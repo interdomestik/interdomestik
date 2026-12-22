@@ -21,10 +21,10 @@ cache or refresh. The page answers 404 and the actions answer unavailable everyw
 file actions opt into the wrapper's `upload` bound: `safe-action.guard.ts` refuses a larger file from
 its verified metadata after admission and before any byte is copied.
 
-`lib/auth/wp18-e2e-session-bridge.server.ts` is a fixture-only transport for a managed built app that
-holds just the restricted login. With `WP18_MANAGED_RUNTIME_ONLY=1` it asks the harness, over a
-private Unix socket, for the request's fresh session and that session's active tenant, and it fails
-closed on any other posture. The shell reader, the get-session GET and the import composition use it.
+The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
+gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
+runtime login as `DATABASE_URL_RLS`, both on one generated database of an exclusively assigned
+disposable cluster. No application code knows about that run.
 
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write

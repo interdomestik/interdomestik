@@ -16,7 +16,7 @@ type Tenant = 'ks' | 'mk';
 const countsSchema = z.record(z.string(), z.number());
 export type Effects = z.output<typeof countsSchema>;
 
-function observe(operation: 'effects' | 'connect' | 'disconnect'): Promise<unknown> {
+function observe(operation: 'effects' | 'refuse-sessions' | 'restore-sessions'): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const socket = connect(process.env.WP18_OBSERVER_SOCKET ?? '');
     let text = '';
@@ -37,13 +37,13 @@ function observe(operation: 'effects' | 'connect' | 'disconnect'): Promise<unkno
 }
 export const committedEffects = async () => countsSchema.parse(await observe('effects'));
 
-/** Runs `work` while the harness answers no fixture read, then restores the transport. */
-export async function withoutFixtureTransport(work: () => Promise<void>) {
-  await observe('disconnect');
+/** Runs `work` while PostgreSQL refuses the app's own session reads, then restores them. */
+export async function withRefusedSessionReads(work: () => Promise<void>) {
+  await observe('refuse-sessions');
   try {
     await work();
   } finally {
-    await observe('connect');
+    await observe('restore-sessions');
   }
 }
 

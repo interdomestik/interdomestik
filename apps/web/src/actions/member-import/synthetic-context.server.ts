@@ -1,7 +1,6 @@
 import 'server-only';
 
 import { auth } from '@/lib/auth';
-import { managedSessionBridge } from '@/lib/auth/wp18-e2e-session-bridge.server';
 import { releaseClass } from '@/lib/runtime-environment';
 import type { ProtectedActionContext } from '@/lib/safe-action';
 import { readActiveTenantId } from '@interdomestik/database';
@@ -34,25 +33,16 @@ export function isSyntheticImportRuntime(
   );
 }
 
-function readFreshSession(headers: Headers) {
-  const bridge = managedSessionBridge();
-  return bridge
-    ? bridge.session(headers)
-    : auth.api.getSession({ headers, query: { disableCookieCache: true, disableRefresh: true } });
-}
-
-function readActiveTenant(headers: Headers, tenantId: string) {
-  const bridge = managedSessionBridge();
-  return bridge ? bridge.activeTenant(headers) : readActiveTenantId(tenantId);
-}
-
 /**
  * One fresh session against the admitted authority. The registrar sets both authority tenants from
  * the access scope, so the stored home tenant is compared here.
  */
 async function readLiveSession({ authority, requestHeaders }: Context) {
   const { accessTenantId, principal } = readTenantAuthority(authority);
-  const fresh = await readFreshSession(requestHeaders);
+  const fresh = await auth.api.getSession({
+    headers: requestHeaders,
+    query: { disableCookieCache: true, disableRefresh: true },
+  });
   const bound =
     fresh !== null &&
     principal !== null &&
@@ -62,7 +52,7 @@ async function readLiveSession({ authority, requestHeaders }: Context) {
     fresh.user.tenantId === accessTenantId &&
     new Date(fresh.session.expiresAt).getTime() > Date.now();
   if (!bound) return null;
-  const active = await readActiveTenant(requestHeaders, accessTenantId);
+  const active = await readActiveTenantId(accessTenantId);
   return { session: fresh.session.id, tenantId: accessTenantId, active: active === accessTenantId };
 }
 

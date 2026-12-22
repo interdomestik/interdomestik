@@ -1,4 +1,4 @@
-import { isRestrictedLoopbackUrl } from './e2e/gate/wp18-runtime-target';
+import { managedCredentialProblem } from './e2e/gate/wp18-runtime-target';
 import { resolveManagedServerUrl } from './e2e/utils/playwright-runtime-url';
 
 /**
@@ -58,25 +58,16 @@ const HARNESS_ONLY = [
 ];
 
 /**
- * The database environment of the managed WP-18 run. The runner and the app get the restricted
- * runtime URL in both slots and nothing else; the harness keeps the setup credential. Any other
- * posture stops the run before a server starts.
+ * The database environment of the managed WP-18 run: this run's read-only identity login and the
+ * restricted runtime login, both given by the harness. The harness keeps the setup credential. Any
+ * other posture stops the run before a server starts.
  */
 export function configureManagedRuntimeDatabaseEnv(): void {
   const retained = HARNESS_ONLY.filter(name => process.env[name]);
   if (retained.length > 0) {
     throw new Error(`The managed WP-18 run must not receive ${retained.join(', ')}`);
   }
-  const runtime = process.env.E2E_SERVER_DATABASE_URL_RLS?.trim();
-  if (!runtime) throw new Error('The managed WP-18 run requires E2E_SERVER_DATABASE_URL_RLS');
-  if (!isRestrictedLoopbackUrl(runtime)) {
-    throw new Error('The managed WP-18 run requires the restricted login on a loopback database');
-  }
-  for (const name of ['DATABASE_URL', 'DATABASE_URL_RLS'] as const) {
-    if (process.env[name] && process.env[name] !== runtime) {
-      throw new Error(`The managed WP-18 run refuses another credential in ${name}`);
-    }
-    process.env[name] = runtime;
-  }
+  const problem = managedCredentialProblem(process.env);
+  if (problem) throw new Error(`The managed WP-18 run ${problem}`);
   process.env.REQUIRE_RLS_INTEGRATION = '1';
 }

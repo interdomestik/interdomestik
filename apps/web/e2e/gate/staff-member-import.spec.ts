@@ -5,7 +5,7 @@ import {
   managedRun,
   syntheticSheet,
   test,
-  withoutFixtureTransport,
+  withRefusedSessionReads,
 } from './wp18-member-import.fixture';
 
 const SCREEN = '/staff/import';
@@ -96,6 +96,9 @@ if (managedRun) {
     for (const actor of ['agent', 'decider'] as const) {
       test(`${actor} cannot open the screen`, async ({ openAs }) => {
         const page = await openAs(actor, SCREEN);
+        // The refusal must be the screen's own 404, not a bounce to sign-in without a session.
+        await expect(page.getByTestId('not-found-page').first()).toBeVisible();
+        expect(new URL(page.url()).pathname).toMatch(/\/staff\/import$/u);
         await expect(page.getByTestId('staff-member-import-page')).toHaveCount(0);
         await expect(page.locator('input[type="file"]')).toHaveCount(0);
       });
@@ -122,15 +125,23 @@ if (managedRun) {
       expect(await committedEffects()).toEqual(before);
     });
 
-    test('fails closed while the fixture transport is unavailable', async ({ openAs, tenant }) => {
+    test('refuses visibly while the session read is unavailable', async ({ openAs, tenant }) => {
       const page = await openAs('staff', SCREEN);
-      await region(page).waitFor();
+      await region(page).locator('input[type="file"]').setInputFiles(syntheticSheet(tenant, 2));
+      await expect(region(page).getByTestId('staff-import-check')).toBeEnabled();
       const before = await committedEffects();
-      await withoutFixtureTransport(async () => {
-        await check(page, syntheticSheet(tenant, 2));
-        await expect(region(page).getByTestId('staff-import-eligible')).toHaveCount(0);
-        await expect(region(page).getByTestId('staff-import-pending')).toHaveCount(0);
+      await withRefusedSessionReads(async () => {
+        await region(page).getByTestId('staff-import-check').click();
+        // The proxy may send the request to sign-in, or the action may fail: both end here.
+        const refused = region(page).getByTestId('staff-import-result-failed');
+        await expect(refused.or(page.getByTestId('auth-ready'))).toBeVisible();
+        await expect(page.getByTestId('staff-import-eligible')).toHaveCount(0);
+        expect(await committedEffects()).toEqual(before);
       });
+      // The same request works again, so the refusal came from the session read alone.
+      const again = await openAs('staff', SCREEN);
+      await check(again, syntheticSheet(tenant, 2));
+      await expect(region(again).getByTestId('staff-import-eligible')).toBeVisible();
       expect(await committedEffects()).toEqual(before);
     });
   });

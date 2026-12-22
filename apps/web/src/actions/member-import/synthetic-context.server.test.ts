@@ -7,12 +7,8 @@ const mocks = vi.hoisted(() => ({
   activeTenant: vi.fn(),
   posture: vi.fn(),
   open: vi.fn(),
-  bridge: vi.fn(),
 }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
-vi.mock('@/lib/auth/wp18-e2e-session-bridge.server', () => ({
-  managedSessionBridge: mocks.bridge,
-}));
 vi.mock('@interdomestik/database', () => ({ readActiveTenantId: mocks.activeTenant }));
 vi.mock('@interdomestik/database/db', () => ({ assertRlsConnectionRoleReady: mocks.posture }));
 vi.mock('@interdomestik/domain-membership-billing/member-import/portal', () => ({
@@ -59,7 +55,6 @@ beforeEach(() => {
   ])
     vi.stubEnv(name, undefined);
   for (const [name, value] of Object.entries(ENV)) vi.stubEnv(name, value);
-  mocks.bridge.mockReturnValue(null);
   mocks.getSession.mockResolvedValue(fresh());
   mocks.activeTenant.mockResolvedValue('tenant_ks');
   mocks.open.mockReturnValue(portal);
@@ -69,12 +64,15 @@ afterEach(() => vi.unstubAllEnvs());
 describe('synthetic import runtime', () => {
   it('needs local E2E and one disposable database behind a restricted login', () => {
     expect(isSyntheticImportRuntime(ENV)).toBe(true);
+    const identity = url('interdomestik_wp18_identity_0123456789ab');
+    expect(isSyntheticImportRuntime({ ...ENV, DATABASE_URL: identity })).toBe(true);
     for (const patch of [
       { INTERDOMESTIK_LOCAL_E2E: undefined },
       { PLAYWRIGHT: undefined },
       { REQUIRE_RLS_INTEGRATION: undefined },
       { DATABASE_URL_RLS: undefined },
       { DATABASE_URL_RLS: url('setup') },
+      { DATABASE_URL_RLS: url('interdomestik_wp18_identity_0123456789ab') },
       { DATABASE_URL_RLS: url('interdomestik_e2e_runtime', 'other') },
       { DATABASE_URL_RLS: url('interdomestik_e2e_runtime', 'interdomestik_test', 5433) },
       { DATABASE_URL: ENV.DATABASE_URL.replace('127.0.0.1', 'db.example.test') },
@@ -141,16 +139,12 @@ describe('fresh session and tenant liveness', () => {
     expect(await openStaffImports(context)).toBe('unavailable');
   });
 
-  it('uses only the socket in managed mode and never falls back to the direct adapters', async () => {
-    const bridge = {
-      session: vi.fn().mockResolvedValue(fresh()),
-      activeTenant: vi.fn().mockResolvedValue('tenant_ks'),
-    };
-    mocks.bridge.mockReturnValue(bridge);
-    expect(await openStaffImports(context)).toBe(portal);
-    bridge.session.mockRejectedValue(new Error('socket closed'));
-    await expect(openStaffImports(context)).rejects.toThrow('socket closed');
-    expect(mocks.getSession).not.toHaveBeenCalled();
-    expect(mocks.activeTenant).not.toHaveBeenCalled();
+  it('opens no portal when either identity read is refused by the database', async () => {
+    const refused = Object.assign(new Error('permission denied'), { code: '42501' });
+    mocks.getSession.mockRejectedValueOnce(refused);
+    await expect(openStaffImports(context)).rejects.toThrow('permission denied');
+    mocks.activeTenant.mockRejectedValueOnce(refused);
+    await expect(openStaffImports(context)).rejects.toThrow('permission denied');
+    expect(mocks.open).not.toHaveBeenCalled();
   });
 });

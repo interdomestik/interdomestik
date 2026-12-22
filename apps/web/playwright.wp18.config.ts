@@ -55,7 +55,7 @@ export default defineConfig({
     url: `${BASE_URL}/robots.txt`,
     reuseExistingServer: false,
     timeout: 120_000,
-    // Reports serialize this object. Credentials and the socket reach the launcher by inheritance.
+    // Reports serialize this object. Credentials reach the launcher by inheritance.
     env: { NODE_ENV: 'production', PORT: String(PORT), HOSTNAME: BIND_HOST },
   },
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Starts the exact-head standalone app for the managed WP-18 run with an explicit environment.
-// It never provisions a role, loads a .env file or falls back to another credential.
+// Starts the exact-head standalone app for the managed WP-18 run with an explicit environment: the
+// run's read-only identity login as DATABASE_URL and the restricted runtime login as
+// DATABASE_URL_RLS. It never provisions a role, loads a .env file or accepts another credential.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
@@ -16,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 const WEB = fileURLToPath(new URL('../../', import.meta.url));
 const ROOT = path.resolve(WEB, '../..');
 const RUNTIME_LOGIN = 'interdomestik_e2e_runtime';
+const IDENTITY_LOGIN = /^interdomestik_wp18_identity_[0-9a-f]{12}$/u;
 const PASSED = [
   'PATH',
   'HOME',
@@ -24,7 +26,6 @@ const PASSED = [
   'BETTER_AUTH_SECRET',
   'MEMBER_IMPORT_HMAC_KEY_V1',
   'WP18_MANAGED_RUN_ID',
-  'WP18_MANAGED_SOCKET',
 ];
 
 export class LaunchRefusal extends Error {}
@@ -32,7 +33,7 @@ function refuse(reason) {
   throw new LaunchRefusal(reason);
 }
 
-function runtimeUrl(value, name) {
+function loopbackUrl(value, name) {
   let url;
   try {
     url = new URL(value ?? '');
@@ -42,9 +43,23 @@ function runtimeUrl(value, name) {
   const loopback = ['127.0.0.1', 'localhost'].includes(url.hostname);
   if (!/^postgres(?:ql)?:$/u.test(url.protocol) || !loopback || url.search)
     refuse(`${name} is not a loopback database`);
-  if (decodeURIComponent(url.username) !== RUNTIME_LOGIN)
-    refuse(`${name} is not the restricted runtime login`);
-  return value;
+  return url;
+}
+
+/** The two logins of this run, each in its own slot, on one database. */
+function credentials(env) {
+  const identity = loopbackUrl(env.DATABASE_URL, 'DATABASE_URL');
+  const runtime = loopbackUrl(env.DATABASE_URL_RLS, 'DATABASE_URL_RLS');
+  if (decodeURIComponent(runtime.username) !== RUNTIME_LOGIN)
+    refuse('DATABASE_URL_RLS is not the restricted runtime login');
+  if (env.DATABASE_URL_RLS !== env.E2E_SERVER_DATABASE_URL_RLS)
+    refuse('DATABASE_URL_RLS names another credential');
+  const login = env.WP18_IDENTITY_LOGIN ?? '';
+  if (!IDENTITY_LOGIN.test(login) || decodeURIComponent(identity.username) !== login)
+    refuse('DATABASE_URL is not the identity login of this run');
+  if (identity.host !== runtime.host || identity.pathname !== runtime.pathname)
+    refuse('the two logins name different databases');
+  return { DATABASE_URL: env.DATABASE_URL, DATABASE_URL_RLS: env.DATABASE_URL_RLS };
 }
 
 /** The complete environment of the standalone child. Nothing else is inherited. */
@@ -57,9 +72,7 @@ export function managedEnvironment(env) {
   if (retained.length > 0)
     refuse(`harness-only settings reached the launcher: ${retained.join(', ')}`);
   if (env.WP18_MANAGED_RUNTIME_ONLY !== '1') refuse('WP18_MANAGED_RUNTIME_ONLY=1 is required');
-  const runtime = runtimeUrl(env.E2E_SERVER_DATABASE_URL_RLS, 'E2E_SERVER_DATABASE_URL_RLS');
-  for (const name of ['DATABASE_URL', 'DATABASE_URL_RLS'])
-    if (runtimeUrl(env[name], name) !== runtime) refuse(`${name} names another credential`);
+  const urls = credentials(env);
   const missing = PASSED.slice(4).filter(name => !env[name]);
   if (missing.length > 0) refuse(`missing ${missing.join(', ')}`);
   const port = env.PORT ?? '3000';
@@ -79,9 +92,7 @@ export function managedEnvironment(env) {
     INTERDOMESTIK_AUTOMATED: '1',
     INTERDOMESTIK_LOCAL_E2E: '1',
     PLAYWRIGHT: '1',
-    WP18_MANAGED_RUNTIME_ONLY: '1',
-    DATABASE_URL: runtime,
-    DATABASE_URL_RLS: runtime,
+    ...urls,
     REQUIRE_RLS_INTEGRATION: '1',
     DEFAULT_PUBLIC_TENANT_ID: 'tenant_ks',
     SENTRY_DSN: '',

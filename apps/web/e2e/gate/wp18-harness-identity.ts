@@ -1,15 +1,38 @@
 import { chmodSync, writeFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { createServer, type Server } from 'node:net';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   signIn,
   type FixtureActor,
   type SeededPopulation,
 } from '../../src/actions/member-import/wp18-action.fixture';
 
-// Identity side of the managed WP-18 harness: real sign-ins and the two fixed fixture reads.
+// Sign-in and observation side of the managed WP-18 harness. The app reads its own sessions; this
+// process only signs the fixture actors in and answers the test runner.
 
 const SIGNED_IN: readonly FixtureActor[] = ['staff', 'peer', 'direct', 'idle', 'agent', 'decider'];
+
+/**
+ * `server-only` is no installed package: Next resolves the name inside its bundler. Outside it, this
+ * process maps exactly that name to the empty module Next ships for server code.
+ */
+function resolveServerOnly() {
+  const empty = pathToFileURL(require.resolve('next/dist/compiled/server-only/empty.js')).href;
+  registerHooks({
+    resolve: (specifier, context, next) =>
+      specifier === 'server-only' ? { url: empty, shortCircuit: true } : next(specifier, context),
+  });
+}
+
+/** The app's own Better Auth, bound to the harness's DATABASE_URL. */
+export async function loadAuth() {
+  resolveServerOnly();
+  const { auth } = await import('../../src/lib/auth');
+  return auth;
+}
+type Auth = Awaited<ReturnType<typeof loadAuth>>;
 
 /** One JSON line in, one JSON reply out. A refused or malformed request gets no answer at all. */
 export function serve(
@@ -40,69 +63,15 @@ export function serve(
   });
 }
 
-type Identity = Awaited<ReturnType<typeof loadIdentity>>;
-/** The app's own Better Auth and active-tenant adapters, bound to the harness connection. */
-export async function loadIdentity() {
-  const { auth } = await import('../../src/lib/auth');
-  const { readActiveTenantId } = await import('@interdomestik/database');
-  return { auth, readActiveTenantId };
-}
-
-export async function fixtureSession(
-  { auth }: Identity,
-  populations: readonly SeededPopulation[],
-  host: string,
-  cookie: string
-) {
-  const found = await auth.api.getSession({
-    headers: new Headers({ host, cookie }),
-    query: { disableCookieCache: true, disableRefresh: true },
-  });
-  const known = populations.some(population =>
-    SIGNED_IN.some(actor => population.actorId(actor) === found?.user.id)
-  );
-  if (!found || !known) return null;
-  const { session, user } = found;
-  return {
-    session: {
-      id: session.id,
-      userId: session.userId,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      expiresAt: session.expiresAt,
-    },
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-      role: user.role,
-      tenantId: user.tenantId,
-      branchId: user.branchId ?? null,
-      agentId: user.agentId ?? null,
-      memberNumber: user.memberNumber ?? null,
-      referralCode: user.referralCode ?? null,
-      tenantClassificationPending: user.tenantClassificationPending ?? false,
-    },
-  };
-}
-
 export async function writeStates(
-  identity: Identity,
+  auth: Auth,
   directory: string,
   origin: string,
   population: SeededPopulation,
   tenant: string
 ) {
   for (const actor of SIGNED_IN) {
-    const header = await signIn(
-      identity.auth,
-      population.email(actor),
-      population.password,
-      origin
-    );
+    const header = await signIn(auth, population.email(actor), population.password, origin);
     const cookies = header.split('; ').map(pair => {
       const split = pair.indexOf('=');
       return {

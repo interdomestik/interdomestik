@@ -1,13 +1,13 @@
-// WP-18 managed run, S2b. Owns the setup credential: it migrates and seeds one scratch database,
-// provisions and attests the restricted login, signs the fixture actors in through Better Auth and
-// answers two fixed fixture reads on a private socket. The runner and the built app start with an
-// allowlisted environment and never receive the setup credential.
+// WP-18 managed run, S2b. Owns the setup credential on an exclusively assigned disposable cluster:
+// it migrates and seeds one generated database, provisions and attests the restricted runtime
+// login, then creates and attests one read-only identity login for this run. The built app gets
+// those two logins and nothing else, so it reads sessions and tenants on its ordinary paths.
 //
-//   E2E_DATABASE_URL=<disposable PostgreSQL 17.12> \
-//     node --conditions=react-server --import tsx e2e/gate/wp18-managed-harness.ts [--list] \
+//   E2E_DATABASE_URL=<superuser on an empty PostgreSQL 17.12 cluster, 127.0.0.1 with a port> \
+//     node --import tsx e2e/gate/wp18-managed-harness.ts [--list] --project=gate-ks-sq \
 //     e2e/gate/staff-member-import.spec.ts
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -18,10 +18,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import type { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { DisposableClient } from '../../../../packages/database/src/disposable-client';
+import {
+  withDisposableClient,
+  type DisposableClient,
+} from '../../../../packages/database/src/disposable-client';
 import {
   migrateJournal,
   withScratchDatabase,
@@ -32,24 +34,32 @@ import {
   verifyInventory,
 } from '../../src/actions/member-import/wp18-action.fixture';
 import {
+  assertAbsent,
+  assertResultsClean,
   attestRuntime,
   childProcessText,
+  credentialForms,
   forcedPolicies,
   refusedLaunches,
 } from './wp18-harness-attestation';
-import { fixtureSession, loadIdentity, serve, writeStates } from './wp18-harness-identity';
+import { withExclusiveCluster } from './wp18-harness-cluster';
+import { loadAuth, serve, writeStates } from './wp18-harness-identity';
+import { attestIdentity, withIdentityLogin, type IdentityLogin } from './wp18-harness-login';
 import { RUNTIME_LOGIN } from './wp18-runtime-target';
 
 const WEB = path.resolve(__dirname, '../..');
 const ROOT = path.resolve(WEB, '../..');
 const MIGRATIONS = path.join(ROOT, 'packages/database/drizzle');
 const RESULTS = path.join(WEB, 'test-results/wp18');
-const LIST_ONLY_URL = `postgresql://${RUNTIME_LOGIN}:list-only-no-connection@127.0.0.1:5432/interdomestik_test`;
 
-type Settings = Readonly<Record<string, string>>;
+type Logins = Readonly<{ identity: Pick<IdentityLogin, 'role' | 'url'>; runtimeUrl: string }>;
+type Setup = Readonly<{ admin: DisposableClient; setupUrl: string; adminUrl: string }>;
 
 /** Everything the Playwright runner and launcher may inherit. */
-function runnerEnvironment(runtimeUrl: string, settings: Settings): NodeJS.ProcessEnv {
+function runnerEnvironment(
+  { identity, runtimeUrl }: Logins,
+  settings: Readonly<Record<string, string>>
+): NodeJS.ProcessEnv {
   const inherited = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'PLAYWRIGHT_BROWSERS_PATH'].flatMap(name =>
     process.env[name] ? [[name, process.env[name]]] : []
   );
@@ -60,43 +70,56 @@ function runnerEnvironment(runtimeUrl: string, settings: Settings): NodeJS.Proce
     PW_EXTERNAL_SERVER: '0',
     PW_REUSE_SERVER: '0',
     WP18_MANAGED_RUNTIME_ONLY: '1',
-    E2E_SERVER_DATABASE_URL_RLS: runtimeUrl,
-    DATABASE_URL: runtimeUrl,
+    WP18_IDENTITY_LOGIN: identity.role,
+    DATABASE_URL: identity.url,
     DATABASE_URL_RLS: runtimeUrl,
+    E2E_SERVER_DATABASE_URL_RLS: runtimeUrl,
     REQUIRE_RLS_INTEGRATION: '1',
     ...settings,
   };
 }
 
-function playwright(args: readonly string[], env: NodeJS.ProcessEnv) {
+let runner: ChildProcess | undefined;
+let interrupted = false;
+// An interrupted run fails, but still removes its database and logins.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  process.on(signal, () => {
+    interrupted = true;
+    runner?.kill('SIGTERM');
+  });
+
+/** Runs Playwright and, on the way, reads the real environment of the app it starts. */
+async function playwright(args: readonly string[], env: NodeJS.ProcessEnv, pidFile = '') {
+  assert.ok(!interrupted, 'the managed run was interrupted');
   const cli = path.join(WEB, 'node_modules/@playwright/test/cli.js');
-  return spawn(
+  const child = spawn(
     process.execPath,
     [cli, 'test', '--config=playwright.wp18.config.ts', '--retries=0', ...args],
     { cwd: WEB, env, stdio: 'inherit' }
   );
+  runner = child;
+  let app = '';
+  const watch = setInterval(() => {
+    if (app || !pidFile || !existsSync(pidFile)) return;
+    app = childProcessText(readFileSync(pidFile, 'utf8').trim());
+  }, 200);
+  const code = await new Promise<number>(resolve =>
+    child.once('exit', status => resolve(status ?? 1))
+  );
+  clearInterval(watch);
+  return { code, app };
 }
-const exitOf = (child: ReturnType<typeof spawn>) =>
-  new Promise<number>(resolve => child.once('exit', code => resolve(code ?? 1)));
 
-async function manage(admin: DisposableClient, setupUrl: string, args: readonly string[]) {
-  const port = process.env.PW_PORT ?? '3000';
-  const origin = `http://127.0.0.1:${port}`;
-  await migrateJournal(admin, MIGRATIONS);
-  const { provisionE2eRuntimeRole } = await import('../../../../scripts/e2e-runtime-role.mjs');
-  const runtimeUrl: string = await provisionE2eRuntimeRole({
-    adminUrl: setupUrl,
-    runtimeUrl: undefined,
-  });
-  const login = await attestRuntime(runtimeUrl);
-  const policies = await forcedPolicies(admin);
-  const ks = await seedPopulation(admin, 'tenant_ks', 3);
-  const mk = await seedPopulation(admin, 'tenant_mk', 3);
-  const populations = [ks, mk];
-  for (const population of populations) await verifyInventory(admin, population);
-
+async function runManaged(
+  { admin, setupUrl, adminUrl }: Setup,
+  logins: Logins & { identity: IdentityLogin },
+  directory: string,
+  args: readonly string[]
+) {
+  const origin = `http://127.0.0.1:${process.env.PW_PORT ?? '3000'}`;
   const canary = `wp18-setup-canary-${randomBytes(16).toString('hex')}`;
   const secret = randomBytes(32).toString('base64url');
+  const key = randomBytes(32).toString('hex');
   Object.assign(process.env, {
     WP18_SETUP_CANARY: canary,
     DATABASE_URL: setupUrl,
@@ -108,143 +131,136 @@ async function manage(admin: DisposableClient, setupUrl: string, args: readonly 
     INTERDOMESTIK_LOCAL_E2E: '1',
     PLAYWRIGHT: '1',
   });
-  const identity = await loadIdentity();
+  const ks = await seedPopulation(admin, 'tenant_ks', 3);
+  const mk = await seedPopulation(admin, 'tenant_mk', 3);
+  for (const population of [ks, mk]) await verifyInventory(admin, population);
+  const maintenance = new URL(adminUrl).pathname.slice(1);
+  const identityProof = await attestIdentity(admin, logins.identity, maintenance);
+  const auth = await loadAuth();
+  await writeStates(auth, directory, origin, ks, 'ks');
+  await writeStates(auth, directory, origin, mk, 'mk');
+
   const run = randomUUID();
-  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-'));
-  chmodSync(directory, 0o700);
-  const sockets = { fixture: path.join(directory, 'f'), observer: path.join(directory, 'o') };
   const pidFile = path.join(directory, 'pid');
-  const servers: Server[] = [];
-  let connected = true;
+  const env = runnerEnvironment(logins, {
+    BETTER_AUTH_SECRET: secret,
+    MEMBER_IMPORT_HMAC_KEY_V1: key,
+    WP18_MANAGED_RUN_ID: run,
+    WP18_OBSERVER_SOCKET: path.join(directory, 'o'),
+    WP18_STATE_DIR: directory,
+  });
+  // For the test runner only: committed counts, and the identity outage of one case.
+  const observer = await serve(path.join(directory, 'o'), async ({ operation, run: asked }) => {
+    if (asked !== run) return null;
+    if (operation === 'effects') return effects(admin);
+    if (operation === 'refuse-sessions') await logins.identity.refuseSessions();
+    else if (operation === 'restore-sessions') await logins.identity.restoreSessions();
+    else return null;
+    return { done: operation };
+  });
   try {
-    await writeStates(identity, directory, origin, ks, 'ks');
-    await writeStates(identity, directory, origin, mk, 'mk');
-    const env = runnerEnvironment(runtimeUrl, {
-      BETTER_AUTH_SECRET: secret,
-      MEMBER_IMPORT_HMAC_KEY_V1: randomBytes(32).toString('hex'),
-      WP18_MANAGED_RUN_ID: run,
-      WP18_MANAGED_SOCKET: sockets.fixture,
-      WP18_OBSERVER_SOCKET: sockets.observer,
-      WP18_STATE_DIR: directory,
-    });
-    // The harness answers exactly the hosts that the launcher makes the app trust.
-    const { managedEnvironment } = await import('./wp18-managed-server.mjs');
-    const hosts = new Set(
-      managedEnvironment(env)
-        .BETTER_AUTH_TRUSTED_ORIGINS.split(',')
-        .map(trusted => new URL(trusted).host)
-    );
-    servers.push(
-      await serve(sockets.fixture, async ({ operation, run: asked, host, cookie, ...rest }) => {
-        const admitted =
-          connected &&
-          asked === run &&
-          typeof host === 'string' &&
-          hosts.has(host) &&
-          typeof cookie === 'string' &&
-          Object.keys(rest).length === 0;
-        if (!admitted || (operation !== 'session' && operation !== 'tenant')) return null;
-        const session = await fixtureSession(identity, populations, host, cookie);
-        if (operation === 'session') return { operation, run, session };
-        const tenant = session ? await identity.readActiveTenantId(session.user.tenantId) : null;
-        return { operation, run, tenant };
-      }),
-      // For the test runner only: committed counts and the state of the fixture transport.
-      await serve(sockets.observer, async ({ operation, run: asked }) => {
-        if (asked !== run) return null;
-        if (operation === 'effects') return effects(admin);
-        if (operation !== 'connect' && operation !== 'disconnect') return null;
-        connected = operation === 'connect';
-        return { connected };
-      })
-    );
-    refusedLaunches(env, setupUrl, pidFile);
-
+    const refusals = refusedLaunches(env, setupUrl, pidFile);
     const before = await effects(admin);
-    const runner = playwright(args, { ...env, WP18_MANAGED_PID_FILE: pidFile });
-    const finished = exitOf(runner);
-    let childText = '';
-    const watch = setInterval(() => {
-      if (childText || !existsSync(pidFile)) return;
-      childText = childProcessText(readFileSync(pidFile, 'utf8').trim());
-    }, 200);
-    const code = await finished;
-    clearInterval(watch);
+    const { code, app } = await playwright(
+      args,
+      { ...env, WP18_MANAGED_PID_FILE: pidFile },
+      pidFile
+    );
 
-    const setupPassword = decodeURIComponent(new URL(setupUrl).password);
-    const report = readFileSync(path.join(RESULTS, 'report.json'), 'utf8');
-    // The run identifier is the positive control: it proves the real child was read.
-    assert.ok(childText.includes(run), 'the standalone child environment was not observed');
-    for (const [name, text] of [
-      ['child process', childText],
-      ['Playwright report', report],
-    ] as const) {
-      assert.ok(!text.includes(canary), `setup canary reached the ${name}`);
-      assert.ok(!text.includes(setupUrl), `setup URL reached the ${name}`);
-      assert.ok(!text.includes('E2E_DATABASE_URL='), `setup setting reached the ${name}`);
-    }
-    assert.ok(!report.includes(new URL(runtimeUrl).password), 'runtime password in the report');
-    assert.ok(!report.includes(secret), 'auth secret in the report');
-    const { stats } = JSON.parse(report);
-    const after = await effects(admin);
-    const [{ version }] = await admin`select current_setting('server_version') as version`;
-    const [{ harness }] = await admin`select session_user::text as harness`;
-    const evidence = {
-      head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(),
-      postgres: version,
-      adapters: { login: harness, database: 'harness only' },
-      app: login,
-      policies,
-      setupPasswordChecked: setupPassword.length > 0,
-      stats,
-      before,
-      after,
-      exitCode: code,
-    };
-    writeFileSync(path.join(RESULTS, 'evidence.json'), JSON.stringify(evidence, null, 2) + '\n');
+    const setup = [canary, ...credentialForms(setupUrl), ...credentialForms(adminUrl)];
+    // The run identifier and both logins are the positive control: the real child was read.
+    for (const expected of [run, logins.identity.role, RUNTIME_LOGIN])
+      assert.ok(app.includes(expected), 'the standalone child environment was not observed');
+    assertAbsent('the app process', app, [...setup, 'E2E_DATABASE_URL=']);
+    const passwords = [logins.identity.url, logins.runtimeUrl].map(url => new URL(url).password);
+    const filesChecked = assertResultsClean(RESULTS, [...setup, ...passwords, secret, key]);
+
+    const { stats } = JSON.parse(readFileSync(path.join(RESULTS, 'report.json'), 'utf8'));
     assert.equal(code, 0, 'the managed Playwright run failed');
     assert.equal(stats.skipped, 0, 'the managed run skipped cases');
     assert.ok(stats.expected > 0, 'the managed run had no cases');
+    return { refusals, before, after: await effects(admin), stats, filesChecked, identityProof };
   } finally {
-    await Promise.all(servers.map(server => new Promise(resolve => server.close(resolve))));
+    await new Promise(resolve => observer.close(resolve));
+  }
+}
+
+async function manage(setup: Setup, args: readonly string[]) {
+  const { admin, setupUrl } = setup;
+  await migrateJournal(admin, MIGRATIONS);
+  const { provisionE2eRuntimeRole } = await import('../../../../scripts/e2e-runtime-role.mjs');
+  const runtimeUrl: string = await provisionE2eRuntimeRole({
+    adminUrl: setupUrl,
+    runtimeUrl: undefined,
+  });
+  const runtimeProof = await attestRuntime(runtimeUrl);
+  const forced = await forcedPolicies(admin);
+  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-'));
+  chmodSync(directory, 0o700);
+  try {
+    const proof = await withIdentityLogin(admin, setupUrl, identity =>
+      runManaged(setup, { identity, runtimeUrl }, directory, args)
+    );
+    const [server] = await admin`select current_setting('server_version') as version`;
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    return { head, postgres: server.version, runtimeProof, forced, ...proof };
+  } finally {
     rmSync(directory, { recursive: true, force: true });
+    // Better Auth opened the application pools in this process; they would block the drop.
     const pools = globalThis as typeof globalThis & {
       queryClientAdmin?: DisposableClient;
       queryClientRls?: DisposableClient;
     };
-    await Promise.all(
-      [...new Set([pools.queryClientAdmin, pools.queryClientRls])].map(pool =>
-        pool?.end({ timeout: 5 })
-      )
-    );
+    const opened = [...new Set([pools.queryClientAdmin, pools.queryClientRls])];
+    await Promise.all(opened.map(pool => pool?.end({ timeout: 5 })));
   }
+}
+
+async function list(args: readonly string[]) {
+  // Discovery needs the same environment shape and opens no connection.
+  const role = `interdomestik_wp18_identity_${'0'.repeat(12)}`;
+  const url = (login: string) =>
+    `postgresql://${login}:list-only-no-connection@127.0.0.1:5432/interdomestik_test`;
+  const logins = { identity: { role, url: url(role) }, runtimeUrl: url(RUNTIME_LOGIN) };
+  const none = { WP18_STATE_DIR: '/nonexistent', WP18_OBSERVER_SOCKET: '/nonexistent' };
+  const env = runnerEnvironment(logins, { WP18_MANAGED_RUN_ID: randomUUID(), ...none });
+  process.exitCode = (await playwright(args, env)).code;
 }
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--list')) return list(args);
+  const adminUrl = process.env.E2E_DATABASE_URL ?? '';
+  const { hostname, port } = new URL(adminUrl);
+  assert.ok(hostname === '127.0.0.1' && port, 'E2E_DATABASE_URL must name 127.0.0.1 and a port');
+  credentialForms(adminUrl);
+  rmSync(RESULTS, { recursive: true, force: true });
   mkdirSync(RESULTS, { recursive: true });
-  if (args.includes('--list')) {
-    // Discovery needs the same environment shape and opens no connection.
-    const env = runnerEnvironment(LIST_ONLY_URL, {
-      WP18_MANAGED_RUN_ID: randomUUID(),
-      WP18_STATE_DIR: '/nonexistent',
-      WP18_OBSERVER_SOCKET: '/nonexistent',
-    });
-    process.exitCode = await exitOf(playwright(args, env));
-    return;
-  }
-  const adminUrl = process.env.E2E_DATABASE_URL;
-  if (!adminUrl) throw new Error('E2E_DATABASE_URL is required');
-  await withScratchDatabase(
-    'wp18_managed',
-    (admin, _maintenance, url) => manage(admin, url.toString(), args),
-    { adminUrl, loopbackOnly: true, maxConnections: 4 }
+  const evidence = await withDisposableClient(
+    adminUrl,
+    { applicationName: 'wp18_managed_cluster' },
+    cluster =>
+      withExclusiveCluster(cluster, () =>
+        withScratchDatabase(
+          'wp18_managed',
+          (admin, _maintenance, url) => manage({ admin, setupUrl: url.toString(), adminUrl }, args),
+          { adminUrl, loopbackOnly: true, maxConnections: 4 }
+        )
+      )
   );
+  // Written last: the file exists only when every proof and the whole cleanup succeeded.
+  const complete = { ...evidence, cleanup: 'database and logins removed' };
+  writeFileSync(path.join(RESULTS, 'evidence.json'), JSON.stringify(complete, null, 2) + '\n');
 }
 
+/** Our own assertion messages name no value. Any other error is reduced to its code. */
+function describe(error: unknown): string {
+  if (error instanceof AggregateError) return error.errors.map(describe).join('; ');
+  if (error instanceof assert.AssertionError) return error.message;
+  const { code, name } = error as { code?: unknown; name?: unknown };
+  return `${String(name)} ${typeof code === 'string' ? code : 'without a code'}`;
+}
 main().catch((error: unknown) => {
-  const code = (error as { code?: unknown } | null)?.code;
-  const detail = error instanceof assert.AssertionError ? error.message : `error ${String(code)}`;
-  console.error(`[wp18-managed-harness] failed: ${detail}`);
+  console.error(`[wp18-managed-harness] failed: ${describe(error)}`);
   process.exit(1);
 });
