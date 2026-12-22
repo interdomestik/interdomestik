@@ -211,9 +211,6 @@
       font-size: 0.9375rem;
       line-height: 1.25rem;
     }
-  }
-
-  @media (min-width: 768px) and (pointer: fine) {
     body {
       font-size: var(--fs-14);
       line-height: 1.25rem; /* §3 body desktop 14/20 */
