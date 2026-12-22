@@ -22,7 +22,10 @@ export function SavedDraftSignIn({
   const href = savedDraftContinuationHref(locale, draftId);
   if (!href) return null;
   return (
-    <div className="w-full max-w-md rounded-xl bg-white p-5" data-testid="saved-draft-sign-in">
+    <div
+      className="w-full min-w-0 rounded-2xl border border-border bg-white p-3.5 sm:p-6"
+      data-testid="saved-draft-sign-in"
+    >
       <SecureSaveOtp
         locale={locale}
         tenantId={tenantId}
