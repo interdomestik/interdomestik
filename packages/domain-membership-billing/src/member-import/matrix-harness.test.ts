@@ -34,7 +34,7 @@ const PREDICATE = {
 const without = (missing: string) =>
   and(
     eq(assignments.tenantId, tenant),
-    ...Object.entries(PREDICATE).flatMap(([name, part]) => (name === missing ? [] : [part]))
+    and(...Object.entries(PREDICATE).flatMap(([name, part]) => (name === missing ? [] : [part])))
   );
 const run = <T>(work: (tx: TenantTransaction) => Promise<T>) => {
   resetStore('delegate');
