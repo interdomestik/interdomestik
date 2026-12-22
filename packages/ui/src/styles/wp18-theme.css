@@ -144,3 +144,10 @@
 [data-wp18-theme='public']:not(header) :is(a, button) {
   scroll-margin-block: 6rem 1rem;
 }
+
+/* On a phone the header may take two rows. */
+@media (max-width: 639px) {
+  [data-wp18-theme='public']:not(header) :is(a, button) {
+    scroll-margin-top: 8.5rem;
+  }
+}
