@@ -82,7 +82,7 @@ export function HomePageRuntime({
     lastDraftOwner.current,
     user,
     isPending,
-    error?.status,
+    error,
     isRefetching
   );
   const draftAccount = useAccountDraftPresentation(lastDraftOwner.current);

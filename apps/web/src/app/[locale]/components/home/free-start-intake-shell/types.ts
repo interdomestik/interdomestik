@@ -133,15 +133,15 @@ export function resolveDraftOwner(
   previous: DraftQueueContext | null,
   user: { id?: string; tenantId?: string | null } | undefined,
   isPending: boolean,
-  status: number | undefined,
+  error: unknown,
   isRefetching = false
 ): DraftQueueContext | null {
-  // A refused refresh can still carry the previous member's cached user.
+  // Better Auth can retain the cached user on a refusal or a failed refetch.
+  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
   if (status === 401 || status === 403) return null;
-  // Starting another request clears the error before it confirms a new owner.
-  if (isRefetching) return previous;
-  if (user?.id && user.tenantId) return { ownerUserId: user.id, tenantId: user.tenantId };
-  return isPending ? previous : null;
+  if (!user?.id || !user.tenantId) return isPending ? previous : null;
+  if (isPending || isRefetching || error != null) return previous;
+  return { ownerUserId: user.id, tenantId: user.tenantId };
 }
 
 export const accountKey = (account: DraftAccount | null | undefined) =>

@@ -10,16 +10,26 @@ beforeEach(() => vi.resetAllMocks());
 describe('draft owner on session refresh', () => {
   const cached = { id: a.ownerUserId, tenantId: a.tenantId };
   it.each([401, 403])('clears a cached owner on %i even during a pending refresh', status => {
-    expect(resolveDraftOwner(a, cached, true, status)).toBeNull();
-    expect(resolveDraftOwner(a, cached, false, status)).toBeNull();
+    expect(resolveDraftOwner(a, cached, true, { status })).toBeNull();
+    expect(resolveDraftOwner(a, cached, false, { status })).toBeNull();
   });
   it('does not grant or replace ownership while a refetch is in progress', () => {
     expect(resolveDraftOwner(null, cached, false, undefined, true)).toBeNull();
     expect(resolveDraftOwner(b, cached, false, undefined, true)).toBe(b);
-    expect(resolveDraftOwner(a, cached, false, 403, true)).toBeNull();
+    expect(resolveDraftOwner(a, cached, false, { status: 403 }, true)).toBeNull();
   });
-  it('preserves cached and pending ownership without hiding a settled logout', () => {
-    expect(resolveDraftOwner(b, cached, false, 503)).toEqual(a);
+  it.each([{ status: 503 }, new TypeError('offline')])(
+    'keeps the last decision on a failed refresh (%s)',
+    error => {
+      expect(resolveDraftOwner(null, cached, false, error)).toBeNull();
+      expect(resolveDraftOwner(b, cached, false, error)).toBe(b);
+      expect(resolveDraftOwner(a, cached, false, error)).toBe(a);
+      expect(resolveDraftOwner(a, undefined, false, error)).toBeNull();
+    }
+  );
+  it('preserves pending ownership and accepts only a confirmed change or logout', () => {
+    expect(resolveDraftOwner(b, cached, true, null)).toBe(b);
+    expect(resolveDraftOwner(b, cached, false, null)).toEqual(a);
     expect(resolveDraftOwner(a, cached, false, undefined)).toEqual(a);
     expect(resolveDraftOwner(a, undefined, true, undefined)).toBe(a);
     expect(resolveDraftOwner(a, undefined, false, undefined)).toBeNull();
