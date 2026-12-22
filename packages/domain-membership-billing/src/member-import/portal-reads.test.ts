@@ -75,7 +75,7 @@ describe('content that was already uploaded', () => {
         : []
     );
   }
-  const prior = (id: string): Population['predecessor'] => ({
+  const prior = (id: string): NonNullable<Population['predecessor']> => ({
     ...directScope.target,
     id,
     assignmentId: 'assignment-0',
