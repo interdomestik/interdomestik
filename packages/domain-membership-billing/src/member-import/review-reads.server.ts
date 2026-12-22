@@ -30,6 +30,8 @@ import { delegations, itemOf, liveDecisionGrant, selectItems } from './review-li
 /**
  * Everything the delegate's assignments expose, without the list under review. Assignments, claims
  * and seats come from one statement, so a revocation between reads cannot look like an empty scope.
+ * The fields stay flat: Drizzle returns null for a nested object of an outer join when its first
+ * column is null, and an individual claim has no contract year.
  */
 async function comparable(
   tx: TenantTransaction,
@@ -39,20 +41,18 @@ async function comparable(
 ): Promise<Population> {
   const facts = await tx
     .select({
-      grant: {
-        id: assignments.id,
-        entity: assignments.legalEntityId,
-        source: assignments.sourceKey,
-        sponsor: assignments.sponsorId,
-      },
-      list: { id: lists.id, origin: lists.origin, submitter: lists.submittedBy },
-      claim: {
-        year: imports.contractYearId,
-        alias: imports.emailAliasKey,
-        member: imports.memberUserId,
-        releasedAt: imports.identityReleasedAt,
-      },
-      claimId: imports.id,
+      id: assignments.id,
+      entity: assignments.legalEntityId,
+      source: assignments.sourceKey,
+      sponsor: assignments.sponsorId,
+      listId: lists.id,
+      origin: lists.origin,
+      submitter: lists.submittedBy,
+      year: imports.contractYearId,
+      alias: imports.emailAliasKey,
+      member: imports.memberUserId,
+      released: imports.identityReleasedAt,
+      row: imports.id,
       slot: seats.slot,
     })
     .from(assignments)
@@ -79,18 +79,18 @@ async function comparable(
     .from(years)
     .where(withTenant(s.tenant, years.tenantId))
     .limit(MAX_PEER_FACTS + 1);
+  const grants = new Map(
+    facts.map(({ id, entity, source, sponsor }) => [id, { id, entity, source, sponsor }])
+  );
   return {
     at,
     complete: facts.length <= MAX_PEER_FACTS && contractYears.length <= MAX_PEER_FACTS,
-    assignments: [...new Map(facts.map(({ grant }) => [grant.id, grant])).values()],
-    reservations: facts.flatMap(({ grant, list, claim, claimId, slot }) => {
-      if (!list || !claim || claimId === null || list.id === listId) return [];
-      const { entity, source, sponsor } = grant;
-      const { year, alias, member, releasedAt } = claim;
-      const { origin, submitter } = list;
-      const released = releasedAt !== null;
-      return [{ entity, source, sponsor, origin, submitter, year, alias, member, released, slot }];
-    }),
+    assignments: [...grants.values()],
+    reservations: facts.flatMap(({ id: _id, row, listId: list, origin, submitter, ...fact }) =>
+      row !== null && list !== listId && origin !== null && submitter !== null
+        ? [{ ...fact, origin, submitter, released: fact.released !== null }]
+        : []
+    ),
     years: contractYears,
     predecessor: null,
   };
