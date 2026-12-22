@@ -162,4 +162,25 @@ describe('i18n shell namespace coverage', () => {
     expect(copy.result.recorded.text).not.toMatch(claim);
     expect(copy.status.pending).toMatch(claim);
   });
+
+  it.each([
+    ['en', 'The result could not be confirmed.', /connection|network/iu],
+    ['sq', 'Rezultati nuk mund të konfirmohej.', /lidhj|rrjet/iu],
+    ['mk', 'Исходот не можеше да се потврди.', /врска|мрежа/iu],
+    ['sr', 'Ishod nije mogao da se potvrdi.', /veza|mrež/iu],
+    ['de', 'Das Ergebnis konnte nicht bestätigt werden.', /Verbindung|Netz/iu],
+  ])(
+    'explains an unknown import answer without naming a cause in %s',
+    async (locale, said, cause) => {
+      // The server delivers this answer too, so nothing is known about the connection.
+      const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+      for (const text of [
+        sponsors.memberImportStaff.result.unknown.text,
+        sponsors.memberImportReview.open.unknown.text,
+      ]) {
+        expect(text.startsWith(said), text).toBe(true);
+        expect(text).not.toMatch(cause);
+      }
+    }
+  );
 });
