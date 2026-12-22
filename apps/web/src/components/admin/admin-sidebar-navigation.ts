@@ -16,6 +16,9 @@ export type AdminSidebarUser = Readonly<{
   role: string;
 }>;
 
+/** Titles that the staff or the admin portal shares through the `nav` catalogue. */
+const NAV_TITLES: ReadonlySet<string> = new Set(['sponsors', 'memberImportReview']);
+
 /** Existing admin sidebar decisions, including branch admission and query-sensitive people. */
 export function useAdminSidebarNavigation(user: AdminSidebarUser): ShellNavigationItem[] {
   const t = useTranslations('admin.sidebar');
@@ -32,7 +35,7 @@ export function useAdminSidebarNavigation(user: AdminSidebarUser): ShellNavigati
 
   return adminSidebarItems(user.role, user.branchId, user.capabilities).map(item => ({
     href: withAdminContext(item.href, searchParams),
-    title: item.title === 'sponsors' ? tNav('sponsors') : t(item.title),
+    title: NAV_TITLES.has(item.title) ? tNav(item.title) : t(item.title),
     icon: item.icon,
     prefetch: item.peopleKey === 'members' || item.peopleKey === 'agents' || undefined,
     selected:
