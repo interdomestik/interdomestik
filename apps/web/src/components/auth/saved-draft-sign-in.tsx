@@ -17,6 +17,9 @@ const CARD = [
   '[&_[data-testid=free-start-save-send-code]]:border-primary',
   '[&_[data-testid=free-start-save-send-code]]:text-primary',
   '[&_[data-testid=free-start-save-verify]]:bg-primary',
+  // A field and its button share a row only while the field keeps room for its text.
+  '[&_div.grid]:flex [&_div.grid]:flex-wrap [&_div.grid>button]:flex-auto',
+  '[&_div.grid>label]:flex-[999_1_14rem]',
 ].join(' ');
 
 export function SavedDraftSignIn({

@@ -131,7 +131,6 @@ describe('CookieConsentBanner', () => {
 
     const banner = await screen.findByTestId('cookie-consent-banner');
     expect(banner).toHaveAttribute('data-wp18-theme');
-    expect(document.documentElement).toHaveClass('consent-banner-beside');
     expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBeNull();
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
       'Necessary Only',
@@ -140,7 +139,33 @@ describe('CookieConsentBanner', () => {
 
     await user.click(screen.getByRole('button', { name: 'Necessary Only' }));
     expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBe('necessary');
-    expect(document.documentElement).not.toHaveClass('consent-banner-beside');
+  });
+
+  it.each([
+    [844, 390, '16px', 'consent-banner-beside'],
+    [768, 390, '32px', 'consent-banner-below'],
+    [640, 360, '32px', 'consent-banner-below'],
+    [667, 375, '16px', 'consent-banner-below'],
+    [390, 844, '16px', null],
+    [1440, 900, '32px', null],
+  ])('at %d x %d with %s text the place is %s', async (width, height, fontSize, place) => {
+    vi.spyOn(navigation, 'usePathname').mockReturnValue('/de');
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('innerHeight', height);
+    const root = document.documentElement;
+    root.style.fontSize = fontSize;
+    try {
+      const { unmount } = render(<CookieConsentBanner />);
+      await screen.findByTestId('cookie-consent-banner');
+      const places = ['consent-banner-beside', 'consent-banner-below'];
+      expect(places.filter(name => root.classList.contains(name))).toEqual(place ? [place] : []);
+
+      unmount();
+      expect(root.className).not.toContain('consent-banner');
+    } finally {
+      root.style.fontSize = '';
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each(['/sq/member', '/sq/login/help', '/sq/pricing'])(

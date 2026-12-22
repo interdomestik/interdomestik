@@ -57,14 +57,14 @@ function MemberContinuation({
         <PublicHeadline text={t('memberTitle')} />
       </h1>
       <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">{t('memberSubtitle')}</p>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+      <div className="mt-8 flex flex-col gap-3 [overflow-wrap:anywhere] sm:flex-row sm:flex-wrap">
         {/* Document navigation keeps protected member entry aligned with the public account action. */}
         <a
           href={memberHref}
           className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-primary px-5 py-3 font-[650] text-primary-foreground transition-colors hover:bg-[hsl(var(--primary-hover))] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
         >
           {t('memberPrimary')}
-          <ArrowRight aria-hidden="true" className="h-5 w-5" />
+          <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
         </a>
         {secondaryDocumentHref ? (
           <a

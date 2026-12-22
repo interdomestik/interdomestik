@@ -11,6 +11,18 @@ import './cookie-consent-banner.css';
 // product look until its own screen moves.
 const NEW_DESIGN_PATH = /^\/[a-z]{2}(?:\/login)?\/?$/;
 
+// On a screen too short for a box at the bottom, the box stands beside the page only when the page
+// keeps enough room for the reader's text size. Otherwise it goes below the page.
+const SHORT_SCREEN_PX = 500;
+const BESIDE_FROM_REM = 48;
+
+function placeBox(root: HTMLElement, isNewDesign: boolean) {
+  const isShort = innerHeight <= SHORT_SCREEN_PX && innerWidth > innerHeight;
+  const hasRoom = innerWidth >= BESIDE_FROM_REM * parseFloat(getComputedStyle(root).fontSize);
+  root.classList.toggle('consent-banner-beside', isNewDesign && isShort && hasRoom);
+  root.classList.toggle('consent-banner-below', isNewDesign && isShort && !hasRoom);
+}
+
 const BOX = 'cookie-consent-banner fixed left-4 right-4 z-50 border border-border p-4 shadow-lg';
 const LOOK = {
   product: {
@@ -19,7 +31,7 @@ const LOOK = {
   },
   // Equal buttons side by side, or one below the other when a label needs the width.
   wp18: {
-    box: `${BOX} rounded-2xl bg-card sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]`,
+    box: `${BOX} rounded-2xl bg-card [overflow-wrap:anywhere] sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]`,
     actions: 'mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2',
   },
 };
@@ -44,15 +56,26 @@ function ConsentBox() {
     const updateHeight = () => {
       root.style.setProperty('--consent-banner-height', `${banner.offsetHeight}px`);
     };
+    const place = () => placeBox(root, isNewDesign);
+    let frame = 0;
+    place();
     updateHeight();
     root.classList.add('consent-banner-open');
-    root.classList.toggle('consent-banner-beside', isNewDesign);
-    const observer = new ResizeObserver(updateHeight);
+    const observer = new ResizeObserver(() => {
+      updateHeight();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    });
     observer.observe(banner, { box: 'border-box' });
+    // The heading changes size with the reader's text size even while the box itself does not.
+    if (banner.firstElementChild) observer.observe(banner.firstElementChild);
+    window.addEventListener('resize', place);
 
     return () => {
       observer.disconnect();
-      root.classList.remove('consent-banner-open', 'consent-banner-beside');
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', place);
+      root.classList.remove('consent-banner-open', 'consent-banner-beside', 'consent-banner-below');
       root.style.removeProperty('--consent-banner-height');
     };
   }, [isNewDesign]);
