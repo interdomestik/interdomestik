@@ -31,7 +31,10 @@ export type Operation = Readonly<{
 
 const UNKNOWN = '{"ok":false,"code":"unknown"}';
 const WRITES = new Set<MatrixStep>(['own', 'peer']);
-const HIDDEN = new Set(['key', 'intent', 'proof', 'view', 'expiresAt', 'listId']);
+const HIDDEN = new Set([
+  ...['key', 'intent', 'proof', 'view', 'expiresAt', 'listId'],
+  ...['submittedAt', 'verifiedAt', 'decidedAt', 'entity', 'id'],
+]);
 /** The answer without tokens and identifiers, which differ between two runs. */
 const plain = (answer: Answer) =>
   JSON.stringify(answer, (name, value: unknown) => (HIDDEN.has(name) ? undefined : value));

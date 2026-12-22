@@ -19,6 +19,7 @@ import type { Scope } from '../../../database/test/sponsor-seed.test-support';
 import { addActor, grant, seedImport } from '../../../database/test/wp18-import.fixture';
 import { portalCoverage } from './portal-coverage.test-support';
 import { counts, session } from './portal-lane.test-support';
+import { portalMatrix } from './portal-matrix.test-support';
 import { portalOwnership } from './portal-ownership.test-support';
 import { portalRecovery } from './portal-recovery.test-support';
 import { portalReviewRaces } from './portal-review-races.test-support';
@@ -253,7 +254,7 @@ afterEach(() => {
 
 it(
   'executes restricted Billing commands, reauthorizes waiters and rolls back every failed effect',
-  { skip: process.env.BILLING_RLS_INTEGRATION !== '1', timeout: 240000 },
+  { skip: process.env.BILLING_RLS_INTEGRATION !== '1', timeout: 1_800_000 },
   async () => {
     await withMigrationOwner('late', async (_owner, db, url, password) => {
       await installClock(db, runtime, decodeURIComponent(url.pathname.slice(1)));
@@ -284,6 +285,7 @@ it(
                 const review = await import('./review.server');
                 await portalReview(db, observer, portal, review);
                 await portalReviewRaces(db, observer, portal, review);
+                await portalMatrix({ db, observer, staff: portal, review });
               }
             );
           } finally {
