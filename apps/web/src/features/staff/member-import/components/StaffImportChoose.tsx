@@ -2,7 +2,7 @@
 
 import { Button, Input, Label } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, type Dispatch } from 'react';
+import { useId, useLayoutEffect, useRef, type Dispatch } from 'react';
 import { chosenEntity, type Event, type Flow, type State } from '../staff-import-state';
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
@@ -36,6 +36,11 @@ export function ChooseCard({
   const entityId = useId();
   const fileId = useId();
   const { draft, note } = flow;
+  const picker = useRef<HTMLInputElement>(null);
+  // The browser keeps its own file. It follows the reducer, so one reset forgets both.
+  useLayoutEffect(() => {
+    if (!draft.file && picker.current?.value) picker.current.value = '';
+  }, [draft.file]);
   const entities = state.scope.list?.entities ?? [];
   const chosen = chosenEntity(state);
   const chosenName = entities.find(entity => entity.id === chosen)?.name ?? '';
@@ -109,6 +114,7 @@ export function ChooseCard({
         <div className="space-y-2">
           <Label htmlFor={fileId}>{t('file')}</Label>
           <Input
+            ref={picker}
             id={fileId}
             type="file"
             accept=".csv,text/csv"

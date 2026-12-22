@@ -23,8 +23,9 @@ import {
   run,
   sending,
   sheet,
+  unknown,
 } from './staff-import-reducer.test-support';
-import { initialState, viewOf } from './staff-import-state';
+import { initialState, isCardConcealed, viewOf } from './staff-import-state';
 
 describe('the ordinary journey', () => {
   it('goes from the selection to a recorded result and reads the history again', () => {
@@ -131,7 +132,9 @@ describe('B3: an unresolved submission', () => {
     ['an unavailable check', failed('unavailable')],
     ['no answer', failed('lost')],
   ])('keeps its original request after a renewal with %s', (_name, answer) => {
-    const state = answered(reduce(asked(), { type: 'renew' }), answer);
+    const after = answered(reduce(asked(), { type: 'renew' }), answer);
+    // A refusal hides it until the scope and the outcome were read again.
+    const state = isCardConcealed(after) ? answered(listed(after), unknown) : after;
     expect(viewOf(state)).toBe('open');
     expect(attemptOf(state)).toMatchObject({ key: 'key-1', intent: 'intent-1', file: sheet });
     expect(reduce(state, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });

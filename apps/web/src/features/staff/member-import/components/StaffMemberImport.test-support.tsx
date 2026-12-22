@@ -114,10 +114,10 @@ export async function confirm(user: User) {
   await user.click(screen.getByTestId('staff-import-submit'));
 }
 /** A submission whose answer was lost, up to the first recovery card. */
-export async function lose(user: User) {
+export async function lose(user: User, upload = file()) {
   mocks.submit.mockRejectedValueOnce(new Error('connection lost'));
   mocks.outcome.mockResolvedValue(unknown);
-  await check(user);
+  await check(user, upload);
   await confirm(user);
   await screen.findByTestId('staff-import-result-unknown');
 }

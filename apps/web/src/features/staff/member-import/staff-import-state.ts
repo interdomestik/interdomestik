@@ -20,8 +20,11 @@ export type Note =
   | 'noFile'
   | 'answerRefused'
   | 'correctionUsed'
+  | 'correctionUnconfirmed'
   | 'entityGone'
   | 'openDropped'
+  /** The renewed proof of an unresolved attempt expired or was not confirmed after a resume. */
+  | 'renewalEnded'
   | 'resultCleared'
   | 'sessionChanged';
 
@@ -51,16 +54,30 @@ export type Flow =
   /** Holds ids only: statuses are read from the shared map. */
   | Readonly<{ at: 'done'; kind: 'recorded'; listIds: readonly string[]; origin: Original }>
   | Readonly<{ at: 'done'; kind: 'existing'; listIds: readonly string[]; origin: Source }>;
+export type Shown = Exclude<Flow, { at: 'choose' }>;
 
 export type ImportRequest = Readonly<{ id: number }> &
   (
     | Readonly<{ kind: 'check'; source: Source }>
-    | Readonly<{ kind: 'submit'; original: Attempt; proof: string; wasUnresolved: boolean }>
+    | Readonly<{
+        kind: 'submit';
+        original: Attempt;
+        proof: string;
+        wasUnresolved: boolean;
+        /** A resume came before its answer, so that answer needs a newer scope to be shown. */
+        carried?: true;
+      }>
     | Readonly<{ kind: 'outcome' | 'renew'; original: Attempt }>
-    /** Re-reads a result that the fresh history page does not show. */
-    | Readonly<{ kind: 'verify'; result: Extract<Flow, { at: 'done' }> }>
+    /** Asks the server for a card that the fresh history cannot confirm. */
+    | Readonly<{ kind: 'verify'; shown: Shown }>
   );
-export type HistoryRead = Readonly<{ id: number; page: number; retried: boolean }>;
+export type HistoryRead = Readonly<{
+  id: number;
+  page: number;
+  retried: boolean;
+  /** A resume stopped a file check. It starts again if the fresh history confirms its selection. */
+  recheck: boolean;
+}>;
 
 export type State = Readonly<{
   /** The viewer tag. Only a history answer sets it. */
@@ -108,7 +125,7 @@ export const initialState: State = {
   scope: { read: 'loading', page: 1, list: null, concealed: false },
   statuses: new Map(),
   flow: emptyFlow(),
-  reading: { id: 1, page: 1, retried: false },
+  reading: { id: 1, page: 1, retried: false, recheck: false },
   request: null,
   sequence: 1,
   focus: { id: 0, to: 'card' },
@@ -120,18 +137,25 @@ export const focusOn = (state: State, to: State['focus']['to']): State => ({
   focus: { id: state.focus.id + 1, to },
 });
 
+type Unsent<T> = T extends unknown ? Omit<T, 'id'> : never;
+/** Makes this the one request whose answer counts. */
+export function send(state: State, request: Unsent<ImportRequest>): State {
+  const id = state.sequence + 1;
+  return { ...state, sequence: id, request: { ...request, id } };
+}
+
 /** Starts the newest history read. Every earlier one stops counting. */
 export function startRead(
   state: State,
   page: number,
-  { conceal = false, retried = false } = {}
+  { conceal = false, retried = false, recheck = false } = {}
 ): State {
   const id = state.sequence + 1;
   const { list, concealed } = state.scope;
   return {
     ...state,
     sequence: id,
-    reading: { id, page, retried },
+    reading: { id, page, retried, recheck },
     scope: {
       ...state.scope,
       read: list ? 'refreshing' : 'loading',
@@ -169,7 +193,7 @@ export const canCorrect = (state: State, item: StaffSubmission): boolean =>
 
 export const isIdle = (state: State): boolean => state.request === null && !state.scope.concealed;
 
-/** The card stays hidden until the fresh history, or its own re-read, confirms it. */
+/** The card stays hidden until the fresh history, or its own check at the server, confirms it. */
 export const isCardConcealed = (state: State): boolean =>
   state.scope.concealed || state.request?.kind === 'verify';
 

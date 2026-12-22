@@ -2,21 +2,12 @@
 
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
-import { isCardConcealed, statusOf, type Note, type State } from '../staff-import-state';
+import { isCardConcealed, statusOf, type State } from '../staff-import-state';
 import { useStaffImport } from '../use-staff-import';
 import { RetryCard, StaffImportCard, WORK } from './StaffImportCard';
 import { StaffMemberImportHistory } from './StaffMemberImportHistory';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useStaffImportText } from './use-staff-import-text';
-
-const BACKGROUND: ReadonlySet<Note> = new Set([
-  'stale',
-  'correctionUsed',
-  'entityGone',
-  'openDropped',
-  'resultCleared',
-  'sessionChanged',
-]);
 
 const FOCUS: Record<State['focus']['to'], string> = {
   card: '[data-card-heading]',
@@ -30,16 +21,19 @@ function useAnnouncement(state: State): string {
   const text = useStaffImportText();
   const { flow, request, scope } = state;
   if (isCardConcealed(state)) return scope.read === 'failed' ? t('loadError') : t('refreshing');
-  if (!scope.list) return '';
+  if (!scope.list) return scope.read === 'refused' ? t('result.refused.title') : '';
   if (request && request.kind !== 'verify') return t(WORK[request.kind]);
   if (flow.at === 'done') {
     const statuses = flow.listIds.map(id => text.status(statusOf(state, id)));
     return [t(`result.${flow.kind}.title`), ...new Set(statuses)].join('. ');
   }
   const { note } = flow;
-  if (!note || note === 'noFile' || !BACKGROUND.has(note)) return '';
-  const shown = text.note(note);
-  return shown.title ? `${shown.title}. ${shown.text}` : shown.text;
+  const shown = note && note !== 'noFile' ? text.note(note) : null;
+  const said = shown && [shown.title, shown.text].filter(Boolean).join('. ');
+  if (flow.at !== 'attempt' || !flow.attempt.unresolved || flow.proof) return said ?? '';
+  // The state of an unresolved submission comes first; the note says what just ended.
+  const title = t(`result.${flow.attempt.asked ? 'stillUnknown' : 'unknown'}.title`);
+  return said ? `${title}. ${said}` : title;
 }
 
 // `visibility` keeps the layout, the native file input and the answer of an open file dialog, and

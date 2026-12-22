@@ -1,3 +1,4 @@
+import type { FailureCode } from '@/components/membership/member-import-answers';
 import { describe, expect, it } from 'vitest';
 import type { ImportAnswer } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
@@ -5,11 +6,13 @@ import {
   answered,
   asked,
   attemptOf,
+  chosen,
   confirmable,
   correcting,
   done,
   eligible,
   failed,
+  format,
   imports,
   item,
   listed,
@@ -89,8 +92,14 @@ describe('after focus or resume', () => {
     const failedRead = listFailed(state, 'lost');
     expect(isCardConcealed(failedRead)).toBe(true);
     const fresh = listed(reduce(failedRead, { type: 'retry' }));
-    expect(isCardConcealed(fresh)).toBe(false);
-    expect(viewOf(fresh)).toBe('confirm');
+    // The entity list says nothing about the checked groups: the server renews them first.
+    expect(fresh.request).toMatchObject({ kind: 'verify' });
+    expect(isCardConcealed(fresh)).toBe(true);
+    expect(reduce(fresh, { type: 'submit', verified: true })).toBe(fresh);
+    const renewal = answered(fresh, eligible('proof-2'));
+    expect(isCardConcealed(renewal)).toBe(false);
+    expect(viewOf(renewal)).toBe('confirm');
+    expect(renewal.flow).toMatchObject({ proof: { token: 'proof-2' } });
   });
 
   it('keeps a file that is chosen while the dialog closes', () => {
@@ -124,6 +133,53 @@ describe('after focus or resume', () => {
     expect(isCardConcealed(state)).toBe(false);
     expect(state.statuses.get('list-1')).toBe('approved');
     expect(state.focus).toEqual(before.focus);
+  });
+
+  it('starts a file check again only when its selection is confirmed', () => {
+    const before = reduce(chosen(), { type: 'check' });
+    const id = before.request!.id;
+    // The browser reports one return as two resumes.
+    const state = run(before, { type: 'resume' }, { type: 'resume' });
+    expect(reduce(state, { type: 'answered', id, answer: eligible() })).toBe(state);
+    expect(listed(state).request).toMatchObject({ kind: 'check', source: { file: sheet } });
+    expect(listed(state, imports([], { entities: [] })).request).toBeNull();
+  });
+
+  it('confirms format errors by a new check', () => {
+    const blocked = answered(reduce(chosen(), { type: 'check' }), format);
+    const state = listed(reduce(blocked, { type: 'resume' }));
+    expect(isCardConcealed(state)).toBe(true);
+    expect(viewOf(answered(state, format))).toBe('blocked');
+    expect(answered(state, failed('lost')).flow).toMatchObject({ at: 'choose', note: 'failed' });
+  });
+
+  it('does not show the answer to an earlier submission before the scope confirms it', () => {
+    const inFlight = listed(reduce(sending(), { type: 'resume' }));
+    const state = answered(inFlight, recorded());
+    expect(isCardConcealed(state)).toBe(true);
+    expect(listed(state).flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
+    expect(isCardConcealed(listed(state, imports([item('list-1')])))).toBe(false);
+  });
+
+  it.each<FailureCode>(['lost', 'unavailable'])(
+    'keeps an unresolved submission hidden, not forgotten, while its outcome check is %s',
+    code => {
+      const state = answered(listed(reduce(renewed(), { type: 'resume' })), failed(code));
+      expect(isCardConcealed(state)).toBe(true);
+      expect(attemptOf(state).key).toBe('key-1');
+      const again = listed(reduce(state, { type: 'retry' }));
+      expect(again.request).toMatchObject({ kind: 'verify' });
+      const open = answered(again, unknown);
+      expect(viewOf(open)).toBe('open');
+      expect(open.flow).toMatchObject({ proof: null, note: 'renewalEnded' });
+    }
+  );
+
+  it('ends an unresolved submission whose outcome check is refused', () => {
+    const state = answered(listed(reduce(asked(), { type: 'resume' })), failed('refused'));
+    expect(state.flow).toMatchObject({ at: 'choose', draft: { file: null }, note: 'openDropped' });
+    expect(isCardConcealed(state)).toBe(true);
+    expect(listed(state).request).toBeNull();
   });
 
   it('ignores every answer but the one to the newest read', () => {

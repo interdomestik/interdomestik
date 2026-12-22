@@ -145,7 +145,7 @@
         },
         "unknown": {
           "title": "Ishod nije potvrđen",
-          "text": "Veza je prekinuta pre nego što je stigao odgovor. Podnošenje je možda zabeleženo. Proverite ishod pre novog pokušaja."
+          "text": "Ishod nije mogao da se potvrdi. Podnošenje je možda zabeleženo. Proverite ishod pre novog pokušaja."
         },
         "stillUnknown": {
           "title": "Ishod još nije potvrđen",
@@ -189,8 +189,10 @@
       "note": {
         "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodno podnošenje još nije potvrđeno.",
         "correctionUsed": "Ova vraćena lista je već zamenjena.",
+        "correctionUnconfirmed": "Vraćena lista nije mogla da se potvrdi za ovu ispravku. Izaberite je ponovo u istoriji ispod.",
         "entityGone": "Vaše zaduženje za izabrano pravno lice je završeno. Obrazac je ispražnjen.",
         "openDropped": "Vaše zaduženje je završeno. Poslednje podnošenje je možda zabeleženo.",
+        "renewalEnded": "Obnovljena provera je istekla ili nije mogla ponovo da se potvrdi. Obnovite je pre potvrde.",
         "renewalInvalid": "Lista više ne prolazi proveru formata, pa ne može da se obnovi. Ishod i dalje možete proveriti.",
         "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
         "sessionChanged": "Sesija je promenjena. Obrazac je ispražnjen. Proverite istoriju ispod."
@@ -282,7 +284,7 @@
       "open": {
         "unknown": {
           "title": "Ishod nije potvrđen",
-          "text": "Veza je prekinuta pre nego što je stigao odgovor. Odluka je možda zabeležena. Proverite ishod pre novog pokušaja."
+          "text": "Ishod nije mogao da se potvrdi. Odluka je možda zabeležena. Proverite ishod pre novog pokušaja."
         },
         "stillUnknown": {
           "title": "Ishod još nije potvrđen",
@@ -317,6 +319,7 @@
         "listGone": "Lista nije dostupna.",
         "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodna odluka još nije potvrđena.",
         "openDropped": "Lista vam više nije dostupna. Vaša poslednja odluka je možda zabeležena.",
+        "renewalEnded": "Obnovljeni zahtev je istekao ili nije mogao ponovo da se potvrdi. Obnovite ga pre potvrde.",
         "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
         "sessionChanged": "Sesija je promenjena. Otvorena lista je zatvorena. Proverite istoriju ispod."
       },

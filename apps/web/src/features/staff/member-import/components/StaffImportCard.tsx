@@ -100,10 +100,10 @@ export function StaffImportCard({
     case 'attempt': {
       const { attempt, proof } = flow;
       if (proof) {
-        // A new proof is a new confirmation, so the self-verification starts empty.
+        // Other groups are another confirmation, so the self-verification starts empty.
         return (
           <ConfirmCard
-            key={proof.token}
+            key={JSON.stringify(attempt.groups)}
             state={state}
             attempt={attempt}
             proof={proof}

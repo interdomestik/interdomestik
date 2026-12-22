@@ -7,7 +7,7 @@ import {
 } from '@/actions/member-import/staff';
 import { failed, LOST, viewerOf } from '@/components/membership/member-import-answers';
 import type { ImportAnswer, ListAnswer, Original, Source } from './staff-import-contract';
-import type { ImportRequest } from './staff-import-state';
+import type { ImportRequest, Shown } from './staff-import-state';
 
 // The four server requests of the staff import screen. Every answer, also a thrown one, becomes one
 // closed value. What it means for the attempt is the reducer's decision.
@@ -86,6 +86,21 @@ async function check({ file, entity, predecessor }: Source): Promise<Performed> 
   return { answer: await preview(form).catch(() => LOST), copy };
 }
 
+const renew = (original: Original) =>
+  preview(formOf(original, { mode: 'renew', ...retained(original) }));
+
+/** The read-only request that confirms a shown card for the present authority. */
+async function verify(shown: Shown): Promise<Performed> {
+  if (shown.at === 'blocked') return check(shown.source);
+  if (shown.at === 'attempt') {
+    const { attempt } = shown;
+    return { answer: await (attempt.unresolved ? outcome(attempt) : renew(attempt)) };
+  }
+  return shown.kind === 'recorded'
+    ? { answer: await outcome(shown.origin) }
+    : { answer: await preview(formOf(shown.origin, { mode: 'new' })) };
+}
+
 export async function perform(request: ImportRequest): Promise<Performed> {
   if (request.kind === 'check') return check(request.source);
   try {
@@ -94,17 +109,10 @@ export async function perform(request: ImportRequest): Promise<Performed> {
         return { answer: await submit(request.original, request.proof) };
       case 'outcome':
         return { answer: await outcome(request.original) };
-      case 'renew': {
-        const { original } = request;
-        const form = formOf(original, { mode: 'renew', ...retained(original) });
-        return { answer: await preview(form) };
-      }
-      case 'verify': {
-        const { result } = request;
-        return result.kind === 'recorded'
-          ? { answer: await outcome(result.origin) }
-          : { answer: await preview(formOf(result.origin, { mode: 'new' })) };
-      }
+      case 'renew':
+        return { answer: await renew(request.original) };
+      case 'verify':
+        return await verify(request.shown);
     }
   } catch {
     return { answer: LOST };

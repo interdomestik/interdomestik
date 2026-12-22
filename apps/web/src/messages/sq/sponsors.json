@@ -145,7 +145,7 @@
         },
         "unknown": {
           "title": "Rezultati nuk është konfirmuar",
-          "text": "Lidhja u ndërpre para se të vinte përgjigjja. Dorëzimi mund të jetë regjistruar. Kontrolloni rezultatin para se të provoni përsëri."
+          "text": "Rezultati nuk mund të konfirmohej. Dorëzimi mund të jetë regjistruar. Kontrolloni rezultatin para se të provoni përsëri."
         },
         "stillUnknown": {
           "title": "Rezultati ende nuk është konfirmuar",
@@ -189,8 +189,10 @@
       "note": {
         "answerRefused": "Përpjekja e fundit nuk u pranua. Dorëzimi i mëparshëm ende nuk është konfirmuar.",
         "correctionUsed": "Kjo listë e kthyer është zëvendësuar tashmë.",
+        "correctionUnconfirmed": "Lista e kthyer nuk mund të konfirmohej për këtë korrigjim. Zgjidheni përsëri në historikun më poshtë.",
         "entityGone": "Caktimi juaj për subjektin e zgjedhur ka përfunduar. Formulari u pastrua.",
         "openDropped": "Caktimi juaj ka përfunduar. Dorëzimi i fundit mund të jetë regjistruar.",
+        "renewalEnded": "Kontrolli i rinovuar ka skaduar ose nuk mund të konfirmohej përsëri. Rinovojeni para se të konfirmoni.",
         "renewalInvalid": "Lista nuk e kalon më kontrollin e formatit, prandaj nuk mund të rinovohet. Rezultatin mund ta kontrolloni ende.",
         "resultCleared": "Rezultati i mëparshëm nuk u konfirmua për caktimin tuaj aktual. Kontrolloni historikun më poshtë.",
         "sessionChanged": "Seanca ndryshoi. Formulari u pastrua. Kontrolloni historikun më poshtë."
@@ -282,7 +284,7 @@
       "open": {
         "unknown": {
           "title": "Rezultati nuk është konfirmuar",
-          "text": "Lidhja u ndërpre para se të vinte përgjigjja. Vendimi mund të jetë regjistruar. Kontrolloni rezultatin para se të provoni përsëri."
+          "text": "Rezultati nuk mund të konfirmohej. Vendimi mund të jetë regjistruar. Kontrolloni rezultatin para se të provoni përsëri."
         },
         "stillUnknown": {
           "title": "Rezultati ende nuk është konfirmuar",
@@ -317,6 +319,7 @@
         "listGone": "Lista nuk është e disponueshme.",
         "answerRefused": "Përpjekja e fundit nuk u pranua. Vendimi i mëparshëm ende nuk është konfirmuar.",
         "openDropped": "Lista nuk është më e disponueshme për ju. Vendimi juaj i fundit mund të jetë regjistruar.",
+        "renewalEnded": "Kërkesa e rinovuar ka skaduar ose nuk mund të konfirmohej përsëri. Rinovojeni para se të konfirmoni.",
         "resultCleared": "Rezultati i mëparshëm nuk u konfirmua për caktimin tuaj aktual. Kontrolloni historikun më poshtë.",
         "sessionChanged": "Seanca ndryshoi. Lista e hapur u mbyll. Kontrolloni historikun më poshtë."
       },

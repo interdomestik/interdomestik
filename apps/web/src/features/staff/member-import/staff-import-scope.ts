@@ -1,6 +1,13 @@
 import { mergeStatuses } from '@/components/membership/member-import-status';
-import type { ListAnswer, StaffSubmission } from './staff-import-contract';
-import { emptyFlow, focusOn, forgetSession, startRead, type State } from './staff-import-state';
+import type { ListAnswer, Source, StaffSubmission } from './staff-import-contract';
+import {
+  emptyFlow,
+  focusOn,
+  forgetSession,
+  send,
+  startRead,
+  type State,
+} from './staff-import-state';
 
 // What a history answer does to the screen: whose session it is, which statuses moved, and which
 // part of the current card it still confirms.
@@ -12,13 +19,32 @@ type Fresh = Readonly<{
   complete: boolean;
 }>;
 
-function isSpent(predecessor: StaffSubmission | null, fresh: Fresh): boolean {
-  if (!predecessor) return false;
+/** The returned list a card replaces: still correctable, used up, or not said by this page. */
+type Correction = Readonly<{
+  predecessor: StaffSubmission | null;
+  note: 'correctionUsed' | 'correctionUnconfirmed' | null;
+}>;
+function correctionOf(
+  predecessor: StaffSubmission | null,
+  fresh: Fresh,
+  concealed: boolean
+): Correction {
+  if (!predecessor) return { predecessor, note: null };
   const shown = fresh.submissions.get(predecessor.listId);
-  return shown ? !shown.correctable : fresh.complete;
+  if (shown?.correctable) return { predecessor: shown, note: null };
+  if (shown || fresh.complete) return { predecessor: null, note: 'correctionUsed' };
+  // It may have been used up on its way to another page.
+  return concealed
+    ? { predecessor: null, note: 'correctionUnconfirmed' }
+    : { predecessor, note: null };
 }
 
-function reconcile(state: State, fresh: Fresh, wasConcealed: boolean): State {
+/**
+ * Keeps of the current card what the fresh history confirms. After a concealment that means the item
+ * itself: an entity in the list says nothing about the assignment behind a checked group, so such a
+ * card is asked for at the server, and what no page shows is not restored.
+ */
+function reconcile(state: State, fresh: Fresh, wasConcealed: boolean, recheck: boolean): State {
   const { flow } = state;
   const unresolved = flow.at === 'attempt' && flow.attempt.unresolved;
   const drop = (note: Parameters<typeof emptyFlow>[0]): State => ({
@@ -30,32 +56,45 @@ function reconcile(state: State, fresh: Fresh, wasConcealed: boolean): State {
 
   switch (flow.at) {
     case 'choose': {
-      const { entity, predecessor } = flow.draft;
+      const { file, entity } = flow.draft;
       if (entity && !fresh.entities.has(entity)) return drop('entityGone');
-      if (!isSpent(predecessor, fresh)) return state;
-      const draft = { ...flow.draft, predecessor: null };
-      return { ...state, flow: { ...flow, draft, note: 'correctionUsed' }, request: null };
+      const { predecessor, note } = correctionOf(flow.draft.predecessor, fresh, wasConcealed);
+      const draft = { ...flow.draft, predecessor };
+      if (note) return { ...state, flow: { ...flow, draft, note }, request: null };
+      const kept: State = { ...state, flow: { ...flow, draft } };
+      return recheck && file && entity && !state.request
+        ? send(kept, { kind: 'check', source: { file, entity, predecessor } })
+        : kept;
     }
     case 'blocked': {
-      if (!fresh.entities.has(flow.source.entity)) return drop('entityGone');
-      if (!isSpent(flow.source.predecessor, fresh)) return state;
-      const source = { ...flow.source, predecessor: null };
-      return { ...state, flow: { ...flow, source, note: 'correctionUsed' } };
+      const { file, entity } = flow.source;
+      if (!fresh.entities.has(entity)) return drop('entityGone');
+      const { predecessor, note } = correctionOf(flow.source.predecessor, fresh, wasConcealed);
+      if (note && wasConcealed) return chooseAgain(state, { file, entity, predecessor }, note);
+      const next = { ...flow, source: { ...flow.source, predecessor }, note: note ?? flow.note };
+      const kept: State = { ...state, flow: next };
+      return wasConcealed ? send(kept, { kind: 'verify', shown: next }) : kept;
     }
     case 'attempt': {
-      const { file, entity, predecessor } = flow.attempt;
+      const { file, entity } = flow.attempt;
       if (!fresh.entities.has(entity)) return drop(unresolved ? 'openDropped' : 'entityGone');
-      if (!isSpent(predecessor, fresh)) return state;
+      const { predecessor, note } = correctionOf(flow.attempt.predecessor, fresh, wasConcealed);
       if (!unresolved) {
-        const draft = { file, entity, predecessor: null };
-        return { ...state, flow: { at: 'choose', draft, note: 'correctionUsed' }, request: null };
+        if (note) return chooseAgain(state, { file, entity, predecessor }, note);
+        // Without a proof the card offers a new check only, which asks the server anyway.
+        return wasConcealed && flow.proof ? send(state, { kind: 'verify', shown: flow }) : state;
       }
       // Our own unconfirmed submission may be what used it, so only the permission to send ends.
-      return {
-        ...state,
-        flow: { ...flow, proof: null, note: 'correctionUsed' },
-        request: state.request?.kind === 'renew' ? null : state.request,
-      };
+      const used = note === 'correctionUsed';
+      if (!wasConcealed) {
+        if (!used) return state;
+        const request = state.request?.kind === 'renew' ? null : state.request;
+        return { ...state, flow: { ...flow, proof: null, note }, request };
+      }
+      if (state.request) return state;
+      const ended = flow.proof ? 'renewalEnded' : flow.note;
+      const open = { ...flow, proof: null, preview: null, note: used ? note : ended };
+      return send({ ...state, flow: open }, { kind: 'verify', shown: open });
     }
     case 'done': {
       if (!fresh.entities.has(flow.origin.entity)) return drop('resultCleared');
@@ -63,12 +102,17 @@ function reconcile(state: State, fresh: Fresh, wasConcealed: boolean): State {
       // The history is the actor's own under exact live assignments: a recorded list missing from
       // all of it is one the actor may no longer read.
       if (flow.kind === 'recorded' && fresh.complete) return drop('resultCleared');
-      if (!wasConcealed) return state;
-      const id = state.sequence + 1;
-      return { ...state, sequence: id, request: { id, kind: 'verify', result: flow } };
+      return wasConcealed ? send(state, { kind: 'verify', shown: flow }) : state;
     }
   }
 }
+
+/** The file is the person's own choice and stays; the check it had does not. */
+const chooseAgain = (state: State, draft: Source, note: Correction['note']): State => ({
+  ...state,
+  flow: { at: 'choose', draft, note },
+  request: null,
+});
 
 export function onListed(state: State, id: number, answer: ListAnswer): State {
   const { reading } = state;
@@ -108,6 +152,6 @@ export function onListed(state: State, id: number, answer: ListAnswer): State {
     statuses: mergeStatuses(own.statuses, imports.submissions, 'history'),
     scope: { read: 'ready', page: reading.page, list: imports, concealed: false },
   };
-  const next = reconcile(listed, fresh, state.scope.concealed);
+  const next = reconcile(listed, fresh, state.scope.concealed, reading.recheck);
   return reading.retried ? focusOn(next, 'card') : next;
 }

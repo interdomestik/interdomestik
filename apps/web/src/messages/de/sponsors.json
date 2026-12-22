@@ -145,7 +145,7 @@
         },
         "unknown": {
           "title": "Das Ergebnis ist nicht bestätigt",
-          "text": "Die Verbindung endete vor der Antwort. Die Einreichung kann erfasst worden sein. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
+          "text": "Das Ergebnis konnte nicht bestätigt werden. Die Einreichung kann erfasst worden sein. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
         },
         "stillUnknown": {
           "title": "Das Ergebnis ist weiterhin nicht bestätigt",
@@ -189,8 +189,10 @@
       "note": {
         "answerRefused": "Der letzte Versuch wurde nicht angenommen. Die frühere Einreichung ist weiterhin nicht bestätigt.",
         "correctionUsed": "Diese zurückgegebene Liste wurde bereits ersetzt.",
+        "correctionUnconfirmed": "Die zurückgegebene Liste konnte für diese Korrektur nicht bestätigt werden. Wählen Sie sie unten im Verlauf erneut aus.",
         "entityGone": "Ihre Zuweisung für den gewählten Rechtsträger ist beendet. Das Formular wurde geleert.",
         "openDropped": "Ihre Zuweisung ist beendet. Die letzte Einreichung kann erfasst worden sein.",
+        "renewalEnded": "Die erneuerte Prüfung ist abgelaufen oder konnte nicht erneut bestätigt werden. Erneuern Sie sie, bevor Sie bestätigen.",
         "renewalInvalid": "Die Liste besteht die Formatprüfung nicht mehr und kann nicht erneuert werden. Das Ergebnis können Sie weiterhin prüfen.",
         "resultCleared": "Das frühere Ergebnis konnte für Ihre aktuelle Zuweisung nicht bestätigt werden. Prüfen Sie den Verlauf unten.",
         "sessionChanged": "Die Sitzung hat sich geändert. Das Formular wurde geleert. Prüfen Sie den Verlauf unten."
@@ -282,7 +284,7 @@
       "open": {
         "unknown": {
           "title": "Das Ergebnis ist nicht bestätigt",
-          "text": "Die Verbindung endete vor der Antwort. Die Entscheidung kann erfasst worden sein. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
+          "text": "Das Ergebnis konnte nicht bestätigt werden. Die Entscheidung kann erfasst worden sein. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
         },
         "stillUnknown": {
           "title": "Das Ergebnis ist weiterhin nicht bestätigt",
@@ -317,6 +319,7 @@
         "listGone": "Die Liste ist nicht verfügbar.",
         "answerRefused": "Der letzte Versuch wurde nicht angenommen. Die frühere Entscheidung ist weiterhin nicht bestätigt.",
         "openDropped": "Die Liste steht Ihnen nicht mehr zur Verfügung. Ihre letzte Entscheidung kann erfasst worden sein.",
+        "renewalEnded": "Die erneuerte Anfrage ist abgelaufen oder konnte nicht erneut bestätigt werden. Erneuern Sie sie, bevor Sie bestätigen.",
         "resultCleared": "Das frühere Ergebnis konnte für Ihre aktuelle Zuweisung nicht bestätigt werden. Prüfen Sie den Verlauf unten.",
         "sessionChanged": "Die Sitzung hat sich geändert. Die geöffnete Liste wurde geschlossen. Prüfen Sie den Verlauf unten."
       },

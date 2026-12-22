@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   check,
   confirm,
@@ -8,6 +8,7 @@ import {
   eligible,
   failure,
   fields,
+  file,
   formatErrors,
   imports,
   installScreenMocks,
@@ -130,7 +131,12 @@ describe('recovery', () => {
 
   it('sends its own copy of the file, not the file on disk', async () => {
     const user = await ready();
-    await lose(user);
+    const disk = file();
+    await lose(user, disk);
+    // The file on disk was moved or changed after the check: it cannot be read any more.
+    for (const read of ['text', 'arrayBuffer'] as const) {
+      vi.spyOn(disk, read).mockRejectedValue(new DOMException('gone', 'NotReadableError'));
+    }
     await user.click(screen.getByTestId('staff-import-check-outcome'));
     const [checked, asked] = [mocks.preview, mocks.outcome].map(
       mock => (mock.mock.calls[0][1] as FormData).get('file') as File
