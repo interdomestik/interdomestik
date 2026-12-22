@@ -543,58 +543,58 @@
     },
     {
       "key": "function [\"public\",\"k1_activate_role_binding()\"]",
-      "value": "4dfb28ec3f81eb926517b2678859c0e5",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "fce37aea0c43948a79bfa4f0da86bcf1",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_delegation_times()\"]",
-      "value": "3cafadbd451547f44759e20b6be9e9fc",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "b7240ccbf8e9dc3540f209be128754b0",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_live_role_actor(actor_id text, session_id text, pilot_tenant text)\"]",
-      "value": "28f1a12f2149e2c429b8b09bf1ad6309",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "00967fd838a657876d93b14410aab412",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_pilot_role_mutation(pilot_tenant text, actor_id text, session_id text, op_key uuid, target_id text, operation text, role_code text, requested_branch text, delegation_id uuid)\"]",
-      "value": "6006ba7ee93d1c12b50db752e19a608f",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "1210e6fe67ee1ab1498842f0a43cde4c",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_pilot_role_receipt(pilot_tenant text, actor_id text, session_id text, op_key uuid, target_id text, operation text, role_code text, requested_branch text, delegation_id uuid)\"]",
-      "value": "0b9df040c563047245432bfc163ce33e",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "9a9654199a1946132f5e0069a474b2c4",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_prior_paid_roster_approved(list_tenant text, list_entity text, list_id text, list_origin text, list_digest text)\"]",
-      "value": "fbe620ad2d1d4e735ad4aa7676bce8ec",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "a62aa94c29fb2127298b64746f5a6502",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_provision_roster_member(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text)\"]",
-      "value": "2674cb28ed5e7583e56157ed43358544",
+      "value": "6c8e850481a8fe20d5047ed65df7e362",
       "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_role_allowed(role_code text)\"]",
-      "value": "6e913039b18194f394668985596245b4",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "ed71ed68b4c72e5a118c66d8f40a2dcd",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_role_needs_branch(role_code text)\"]",
-      "value": "2111f667b1fbc6490e65234511fb86cd",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "c298fd491cbae02abfa350194d98666c",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_role_request_digest(target_id text, operation text, role_code text, branch_id text, delegation_id uuid)\"]",
-      "value": "3dd96d70e47694843fd156df8222fcf2",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "ad1c3358631a4810bd45a4276eb04dc3",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"k1_role_store_guard()\"]",
-      "value": "2163991d7c61f8764d1034f81ed58bcc",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "d93488bb4b47092a0b2bb2cb2933b6c1",
+      "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"legal_acceptance_reject_mutation()\"]",

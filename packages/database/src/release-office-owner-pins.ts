@@ -9,7 +9,7 @@ export const officeOwnerAnchor = {
   idx: 129,
   tag: '0129_office_registration',
   when: 1797816569463,
-  hash: 'bd0762f95e6e0893c7395ef3e4b1b482a08fc809ff6b3c9cb0bb1e4fecf5f51e',
+  hash: 'c6dbfec456c0cc348e72d980a3b63253ba857c7edbd4d93ed3ff7f5a3b1260f6',
 } satisfies JournalEntry;
 
 export const officeOwnerRole = 'interdomestik_office_billing_owner';
@@ -38,63 +38,63 @@ function routine(signature: string, definition: string, ...executors: readonly s
 }
 
 export const officeOwnerRoutines = [
-  routine('public.office_role_version_capture()', '4eaf2927a2b0fd41cbcfd54773668ef7'),
+  routine('public.office_role_version_capture()', 'e3c4b88de66bb4e4c7a5f31d132c172c'),
   routine(
     'public.office_journal_list_is_office(text, text, text)',
-    'd614df8b2b4485393f0b9365e0ef0f98',
+    '2ed06a5906e795885cd73dd5aec378b5',
     'MIGRATION'
   ),
-  routine('public.office_lock_scope(uuid, text)', '2ade21be0ac75397c236d3a27727ecfe'),
+  routine('public.office_lock_scope(uuid, text)', 'ae9d24daa24bfa98461ce6bc7ed36bca'),
   routine(
     'public.office_lock_operator(public.office_registration_scopes, text, text, text)',
-    '403b187653cd9bb30895f1148a038d72'
+    '962bdc220633c7547a05d12a883d9e4c'
   ),
   routine(
     'public.office_operator_live(uuid, text, text, text, text[])',
-    'a914e1997b9e75f07cd13f867fcba647'
+    '1c79c5772785b82389d2a82e8df6b8d5'
   ),
   routine(
     'public.office_check_provenance(public.office_registration_scopes, boolean)',
-    '9be644417768f2c00d3cb82060567581'
+    '2d328ed978c9a49dc3dbb747673e6fbe'
   ),
   routine(
     'public.office_normalized_submission(public.office_registration_scopes, jsonb)',
-    '9292bce1e0cd53c69fa8e940692a11ec'
+    '8eeb277a980af22760c006aef16bb07b'
   ),
-  routine('public.office_decision_day()', '525b1ca06e2ebe94f8fd1bd4616ef968'),
+  routine('public.office_decision_day()', 'e4b5f27df9d7bec676e977aa673aa841'),
   routine(
     'public.office_registration_execute(text, text, text, uuid, text, jsonb)',
-    'ae52558089b2249cf49a2f8adbdcdf7d',
+    '19d132f9d7f603d4c231d1ed7c98f891',
     call
   ),
   routine(
     'public.office_registration_preview(text, text, text, jsonb)',
-    '6a2120adb30d4411789a78e43ce1952b',
+    'e6210330ecc94e3aa2bcae95693f433c',
     call
   ),
   routine(
     'public.office_registration_receipt(text, text, text, uuid, text, jsonb)',
-    '7d1a8d1a63f7d604c70a2cecf69f9613',
+    'eec740fc9bf904efa7379febe3382bfb',
     call
   ),
   routine(
     'public.office_registration_binding(text, text, text, uuid)',
-    '1438c52be57bdd623ac60f0e1213de38',
+    '5b57640e759157a52da22f989008646c',
     call
   ),
   routine(
     'public.office_scope_issue(uuid, uuid, uuid, text, text, text, text, text, text, text, text, text, text, timestamp with time zone)',
-    '6ba83e10990e5ec9aeaa2255731587e8',
+    '62966e43958bfcfc1014f1d6ca697861',
     issuer
   ),
   routine(
     'public.office_scope_revoke(uuid, text, text)',
-    '084cbb48e07992fd705cd27ddbec6e19',
+    '52bcc6fcae2a7f0170c1684d5527f600',
     issuer
   ),
   routine(
     'public.office_operator_baseline(text, text, text)',
-    '5382b16a68a64673f027940321565a81',
+    '75d0b063b7dd9bbbe2f69651d0d4b530',
     issuer
   ),
 ] as const;
