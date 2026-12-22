@@ -27,7 +27,16 @@ const edges = new Map([
       'withOfficeRegistrationConnection',
     ],
   ],
-  [test + 'office-pool.fixture.ts', ['withOfficeRegistrationConnection']],
+  [
+    test + 'office-pool.fixture.ts',
+    [
+      'officePostureProfile',
+      'officePostureSql',
+      'readOfficePosture',
+      'withOfficeRegistrationConnection',
+      'type OfficeCapability',
+    ],
+  ],
 ]);
 const imports = new Set([1]);
 
