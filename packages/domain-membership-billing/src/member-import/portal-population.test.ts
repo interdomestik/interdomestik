@@ -59,6 +59,22 @@ describe('closed synthetic population', () => {
     ).resolves.toHaveLength(3);
   });
 
+  it('refuses a valid sheet once its Finance designation has ended', async () => {
+    const provider = fixtureEvidence(fixture, live);
+    const ended: typeof provider = {
+      ...provider,
+      async source(...request) {
+        const source = await provider.source(...request);
+        const validUntil = '2020-06-01T00:00:00Z';
+        return source && { ...source, designation: { ...source.designation, validUntil } };
+      },
+    };
+    const prepare = (evidence: typeof provider) =>
+      prepareGroups({ ...scope(), provider: evidence }, fixtureSheet(fixture, DIRECT), at);
+    await expect(prepare(provider)).resolves.toHaveLength(1);
+    await expect(prepare(ended)).rejects.toThrow('conflict');
+  });
+
   it('gives a direct-only actor one answer before and after a hidden broker commit', () => {
     // RLS hides the broker list, so the rows read are identical. Coverage alone decides.
     const directOnly = population({ assignments: [grantFor(0)], years: [] });

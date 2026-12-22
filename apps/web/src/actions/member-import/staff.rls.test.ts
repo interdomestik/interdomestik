@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { withDisposableClient } from '../../../../../packages/database/src/disposable-client';
+import {
+  withDisposableClient,
+  type DisposableClient,
+} from '../../../../../packages/database/src/disposable-client';
 import { asPrincipal } from '../../../../../packages/database/test/wp09-import.fixture';
 import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
 import { atClock } from '../../../../../packages/domain-membership-billing/src/member-import/synthetic.test-support';
@@ -18,7 +21,7 @@ import {
   type World,
 } from './wp18-action-world.fixture';
 import { attestRestrictedLogin, rejectList } from './wp18-action-proof.fixture';
-import { effects, ROWS } from './wp18-action.fixture';
+import { effects, ROWS, verifyInventory } from './wp18-action.fixture';
 
 // Z620 lane (PostgreSQL 17.12): the actual staff actions with real Better Auth cookies at the Next
 // request-header boundary, the normal registrar and wrapper, the public Billing portal and the
@@ -33,6 +36,20 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), 
 const bindHeaders = (read: (() => Headers) | null) => {
   request.current = read;
 };
+
+/** Another writer closes the preflight although no list, and so no submitter, exists yet. */
+async function closedWriters({ db, ks }: World) {
+  const undo = new Error('undo');
+  const added = db.begin(async tx => {
+    const scoped = tx as unknown as DisposableClient;
+    await verifyInventory(scoped, ks);
+    await grant(scoped, ks.scope, ks.actorId('idle'), 'import', 'direct');
+    await expect(verifyInventory(scoped, ks)).rejects.toThrow('inventory is not closed');
+    throw undo;
+  });
+  await expect(added).rejects.toBe(undo);
+  await verifyInventory(db, ks);
+}
 
 async function denials(world: World) {
   const { db, ks, mk } = world;
@@ -133,13 +150,16 @@ async function recovery(world: World) {
     code: 'SERVICE_UNAVAILABLE',
   });
 
-  const late = await prepare(world, 'staff', { rows: [ROWS.direct[1]] });
-  await atClock(db, '11 minutes', async () =>
-    expect(await submit(world, 'staff', late)).toMatchObject({ code: 'IMPORT_PROOF_STALE' })
+  // The check is eleven minutes old, so its proof stays expired through renewal and confirmation.
+  const late = await atClock(db, '-11 minutes', () =>
+    prepare(world, 'staff', { rows: [ROWS.direct[1]] })
   );
-  expect(await effects(db)).toEqual(after);
+  const stale = { code: 'IMPORT_PROOF_STALE' };
+  expect(await submit(world, 'staff', late)).toMatchObject(stale);
   const fresh = ok(await renew(world, 'staff', late));
   if (fresh.status !== 'eligible') throw new Error(fresh.status);
+  expect(await submit(world, 'staff', late)).toMatchObject(stale);
+  expect(await effects(db)).toEqual(after);
   const again = { ...late, proof: fresh.proof };
   const first = ok(await submit(world, 'staff', again));
   expect(ok(await submit(world, 'staff', again))).toEqual(first);
@@ -181,6 +201,9 @@ async function predecessors(world: World, { recorded, direct }: Recovered) {
   const pending = { ...next, predecessor: recorded.lists[0].listId };
   for (const actor of ['staff', 'peer'] as const)
     expect(await preview(world, actor, pending), actor).toMatchObject({ code: 'NOT_FOUND' });
+  // Nor when the content itself was uploaded before.
+  const repeated = { ...pending, rows: [ROWS.direct[0], ROWS.broker[0], ROWS.company[0]] };
+  expect(await preview(world, 'staff', repeated)).toMatchObject({ code: 'NOT_FOUND' });
   expect(await effects(world.db)).toEqual(before);
 
   const own = await prepare(world, 'staff', correction);
@@ -207,6 +230,11 @@ async function ownership(world: World, { prepared, recorded }: Recovered) {
   expect(await submit(world, 'peer', prepared)).toMatchObject({ code: 'IMPORT_CONFLICT' });
   expect((await history(world, 'staff')).map(item => item.listId)).toContain(broker);
 
+  // A rejected list that nobody replaced is a valid predecessor while its assignment lasts.
+  await rejectList(world, broker);
+  const successor = { rows: [ROWS.broker[1]], predecessor: broker };
+  expect(ok(await preview(world, 'staff', successor))).toMatchObject({ status: 'eligible' });
+
   await db`update membership_import_assignments set revoked_at=now(), revoked_by=${ks.actorId('approver')}
     where staff_user_id=${ks.actorId('staff')} and source_key='broker'`;
   expect(await outcome(world, 'staff', prepared)).toMatchObject({ code: 'IMPORT_OUTCOME_UNKNOWN' });
@@ -214,6 +242,8 @@ async function ownership(world: World, { prepared, recorded }: Recovered) {
     valid_until: '2060-01-01T00:00:00Z',
   });
   expect((await history(world, 'staff')).map(item => item.listId)).not.toContain(broker);
+  expect(await preview(world, 'staff', successor)).toMatchObject({ code: 'NOT_FOUND' });
+  expect(await submit(world, 'staff', prepared)).toMatchObject({ code: 'IMPORT_OUTCOME_UNKNOWN' });
   const next = await prepare(world, 'staff', { rows: [ROWS.broker[1]] });
   expect(ok(await submit(world, 'staff', next))).toMatchObject({ status: 'recorded' });
 }
@@ -243,6 +273,7 @@ describe.skipIf(!required)('staff import actions under the restricted login', ()
     async (_name, connections) => {
       await withWorld(bindHeaders, connections, async world => {
         await attestRestrictedLogin(world);
+        await closedWriters(world);
         await denials(world);
         const recovered = await recovery(world);
         await predecessors(world, recovered);

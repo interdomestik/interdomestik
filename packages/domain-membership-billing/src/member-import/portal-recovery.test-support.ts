@@ -21,7 +21,9 @@ import { atClock } from './synthetic.test-support';
 export async function portalRecovery(
   db: DisposableClient,
   observer: DisposableClient,
-  module: Portal
+  module: Portal,
+  /** The end of the Finance designation behind every fixture row; null keeps the registered one. */
+  finance: { designationEnds: string | null }
 ) {
   const { s, as, upload, prepare } = await portalFixture(db, module);
   const portal = as(s.staff);
@@ -65,7 +67,18 @@ export async function portalRecovery(
       preview: { lines: [{ issues: [{ code: 'expired' }] }] },
     });
   });
-  // Business evidence that ends separately keeps the same recorded answer.
+  // The Finance designation ends while the sheet is still valid. A new upload fails, recovery holds.
+  finance.designationEnds = '2020-06-01T00:00:00Z';
+  try {
+    expect(await portal.preview({ mode: 'new', ...upload(DIRECT) })).toEqual({
+      ok: false,
+      code: 'conflict',
+    });
+    await recover();
+  } finally {
+    finance.designationEnds = null;
+  }
+  // A lower seat limit keeps the same recorded answer too.
   await db`update sponsor_contract_years set current_limit=1 where id=${s.year}`;
   await recover();
   await db`update sponsor_contract_years set current_limit=10 where id=${s.year}`;
@@ -85,16 +98,14 @@ export async function portalRecovery(
   expect(await counts(observer)).toEqual(effects);
 
   // An uncommitted attempt expires, is renewed under its key and commits exactly once.
-  const late = await prepare(portal, upload(DIRECT));
-  await atClock(db, '11 minutes', async () => {
-    expect(await portal.submit({ ...late.retained, proof: late.proof, verified: true })).toEqual({
-      ok: false,
-      code: 'stale',
-    });
-    expect(await counts(observer)).toEqual(effects);
-  });
+  // It was checked eleven minutes ago, so its proof stays expired through renewal and confirmation.
+  const late = await atClock(db, '-11 minutes', () => prepare(portal, upload(DIRECT)));
+  const expired = { ...late.retained, proof: late.proof, verified: true };
+  expect(await portal.submit(expired)).toEqual({ ok: false, code: 'stale' });
   const renewed = eligible(await portal.preview({ mode: 'renew', ...late.retained }));
   expect(renewed.key).toBe(late.retained.key);
+  expect(await portal.submit(expired)).toEqual({ ok: false, code: 'stale' });
+  expect(await counts(observer)).toEqual(effects);
   const again = { ...late.retained, proof: renewed.proof, verified: true };
   const first = value(await portal.submit(again));
   expect(value(await portal.submit(again))).toEqual(first);

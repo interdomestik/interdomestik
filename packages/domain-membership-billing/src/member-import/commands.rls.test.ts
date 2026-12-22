@@ -31,6 +31,18 @@ import {
   vectorKey,
 } from './synthetic.test-support';
 
+// Lets one case end the Finance designation while the clock, the sheet and the grants stay valid.
+const finance = vi.hoisted(() => ({ designationEnds: null as string | null }));
+vi.mock('./fixture-facts.server', async importOriginal => {
+  const original = await importOriginal<typeof import('./fixture-facts.server')>();
+  const fixtureSource: typeof original.fixtureSource = (...facts) => {
+    const source = original.fixtureSource(...facts);
+    const validUntil = finance.designationEnds ?? source.designation.validUntil;
+    return { ...source, designation: { ...source.designation, validUntil } };
+  };
+  return { ...original, fixtureSource };
+});
+
 function context(s: Scope) {
   const data = synthetic({ sponsor: s.sponsors, term: s.sponsor_terms, year: s.year });
   const staff = session(s);
@@ -264,7 +276,7 @@ it(
                 await failures(db, observer, await seedImport(db), commands);
                 await uploadRaces(db, observer, commands.executeImport);
                 const portal = await import('./staff.server');
-                await portalRecovery(db, observer, portal);
+                await portalRecovery(db, observer, portal, finance);
                 await portalOwnership(db, observer, portal, commands);
                 await portalCoverage(db, observer, portal);
               }
