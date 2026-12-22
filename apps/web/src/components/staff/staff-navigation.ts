@@ -1,14 +1,17 @@
 import type { ShellNavigationItem } from '@/components/shell/shell-navigation';
 import { ROLES } from '@interdomestik/shared-auth';
-import { BarChart3, Building2, FileText, Inbox } from 'lucide-react';
+import { BarChart3, Building2, FileInput, FileText, Inbox } from 'lucide-react';
 
 /** The existing staff sidebar decisions, shared with the responsive shell adapter. */
 export function buildStaffNavigation({
   role,
+  memberImport = false,
   tNav,
   tClaims,
 }: Readonly<{
   role?: string | null;
+  /** Decided on the server: the import screen exists in this runtime. */
+  memberImport?: boolean;
   tNav: (key: string) => string;
   tClaims: (key: string) => string;
 }>): readonly ShellNavigationItem[] {
@@ -21,5 +24,6 @@ export function buildStaffNavigation({
     ...queueItems,
     { title: tNav('staffCrm'), href: '/staff/crm', icon: BarChart3 },
     { title: tNav('sponsors'), href: '/staff/sponsors', icon: Building2 },
+    ...(memberImport ? [{ title: tNav('intake'), href: '/staff/import', icon: FileInput }] : []),
   ];
 }

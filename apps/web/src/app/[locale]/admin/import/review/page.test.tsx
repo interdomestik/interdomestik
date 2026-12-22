@@ -13,6 +13,11 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: mocks.setRequestLocale,
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/actions/member-import/synthetic-context.server', () => ({
@@ -42,6 +47,10 @@ describe('AdminMemberImportReviewRoute', () => {
     const page = screen.getByTestId('member-import-review-page');
     expect(page).toHaveAttribute('data-wp18-theme', 'review');
     expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('title');
+    const targets = within(page)
+      .getAllByRole('link')
+      .map(link => link.getAttribute('href'));
+    expect(targets).toEqual(['/admin/overview', '/admin/import']);
   });
 
   it.each(['member', 'agent', 'staff', 'branch_manager', 'admin', 'super_admin'])(

@@ -81,6 +81,7 @@
     },
     "memberImportStaff": {
       "title": "Importi i anëtarëve",
+      "backToPortal": "Kthehu te radha e punës",
       "intro": "Kontrolloni një listë anëtarësh për burimin ose kompaninë që ju është caktuar, konfirmojeni vetë dhe dorëzojeni për vendim të veçantë.",
       "synthetic": "Vetëm të dhëna sintetike testimi. Dorëzimi nuk aktivizon anëtarësi, nuk dërgon postë dhe nuk kryen pagesë.",
       "loading": "Po ngarkohen caktimet tuaja…",
@@ -216,8 +217,10 @@
     },
     "memberImportReview": {
       "title": "Shqyrto listën",
+      "backToPortal": "Kthehu te paneli",
       "intro": "Kontrolloni një listë të dorëzuar anëtarësh dhe miratojeni ose kthejeni për korrigjim. Vendimi është përfundimtar.",
       "synthetic": "Vetëm të dhëna sintetike testimi. Vendimi nuk aktivizon anëtarësi, nuk dërgon ftesë dhe nuk kryen pagesë.",
+      "formatCheck": "Kontrollo CSV · vetëm lexim",
       "loading": "Po ngarkohen listat që mund të shqyrtoni…",
       "refreshing": "Po konfirmohen caktimet tuaja aktuale…",
       "loadError": "Listat nuk u ngarkuan.",

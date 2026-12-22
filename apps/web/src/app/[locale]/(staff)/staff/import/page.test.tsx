@@ -13,6 +13,11 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: mocks.setRequestLocale,
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/actions/member-import/synthetic-context.server', () => ({
@@ -43,6 +48,8 @@ describe('StaffMemberImportRoute', () => {
     expect(ready).toHaveAttribute('data-wp18-theme', 'staff');
     const page = within(ready).getByTestId('staff-member-import-page');
     expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('title');
+    const back = within(page).getByRole('link', { name: 'backToPortal' });
+    expect(back).toHaveAttribute('href', '/staff/claims');
   });
 
   it.each(['member', 'agent', 'branch_manager', 'tenant_admin', 'admin', 'super_admin'])(

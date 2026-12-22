@@ -1,4 +1,5 @@
 import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
+import { MemberImportLink } from '@/components/membership/member-import-link';
 import { MemberImportReview } from '@/features/admin/member-import/components/MemberImportReview';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { ROLES } from '@interdomestik/shared-auth';
@@ -30,9 +31,11 @@ export default async function AdminMemberImportReviewRoute({
   return (
     <div className="space-y-6" data-testid="member-import-review-page" data-wp18-theme="review">
       <header className="mx-auto w-full max-w-[40rem] space-y-2">
+        <MemberImportLink href="/admin/overview">{t('backToPortal')}</MemberImportLink>
         <h1>{t('title')}</h1>
         <p className="text-muted-foreground">{t('intro')}</p>
         <p>{t('synthetic')}</p>
+        <MemberImportLink href="/admin/import">{t('formatCheck')}</MemberImportLink>
       </header>
       {/* A changed user or role starts with empty component memory. */}
       <MemberImportReview key={`${user.id}:${user.role}`} />

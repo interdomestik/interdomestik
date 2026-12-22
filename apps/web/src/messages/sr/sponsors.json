@@ -81,6 +81,7 @@
     },
     "memberImportStaff": {
       "title": "Uvoz članova",
+      "backToPortal": "Nazad na radnu listu",
       "intro": "Proverite listu članova za izvor ili kompaniju koja vam je dodeljena, lično je potvrdite i podnesite na posebnu odluku.",
       "synthetic": "Samo sintetički podaci za testiranje. Podnošenje ne aktivira članstvo, ne šalje poštu i ne naplaćuje.",
       "loading": "Učitavaju se vaša zaduženja…",
@@ -216,8 +217,10 @@
     },
     "memberImportReview": {
       "title": "Pregledajte listu",
+      "backToPortal": "Nazad na kontrolnu tablu",
       "intro": "Proverite podnetu listu članova i odobrite je ili je vratite na ispravku. Odluka je konačna.",
       "synthetic": "Samo sintetički podaci za testiranje. Odluka ne aktivira članstvo, ne šalje pozivnicu i ne naplaćuje.",
+      "formatCheck": "Proveri CSV · samo za čitanje",
       "loading": "Učitavaju se liste koje možete da pregledate…",
       "refreshing": "Potvrđuju se vaša trenutna zaduženja…",
       "loadError": "Liste nije moguće učitati.",

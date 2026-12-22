@@ -81,6 +81,7 @@
     },
     "memberImportStaff": {
       "title": "Member import",
+      "backToPortal": "Back to the work queue",
       "intro": "Check a member list for your assigned source or company, confirm it yourself and submit it for a separate decision.",
       "synthetic": "Synthetic test data only. Submitting does not activate a membership, send mail or take a payment.",
       "loading": "Loading your assignments…",
@@ -216,8 +217,10 @@
     },
     "memberImportReview": {
       "title": "Review the list",
+      "backToPortal": "Back to the dashboard",
       "intro": "Check a submitted member list and approve it or return it for correction. The decision is final.",
       "synthetic": "Synthetic test data only. A decision does not activate a membership, send an invitation or take a payment.",
+      "formatCheck": "Check a CSV · read only",
       "loading": "Loading the lists you may review…",
       "refreshing": "Confirming your current assignments…",
       "loadError": "The lists could not be loaded.",
