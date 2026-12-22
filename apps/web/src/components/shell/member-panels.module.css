@@ -22,6 +22,14 @@
   border-bottom: 1px solid hsl(var(--border));
 }
 
+/* On a low screen the header scrolls away, so the height goes to the destinations. */
+@media (max-height: 30rem) {
+  .corner {
+    height: env(safe-area-inset-top);
+    border-bottom: 0;
+  }
+}
+
 :where([data-state='collapsed']) .sidebar.sidebar a[data-active] {
   margin-inline: auto;
 }
@@ -66,6 +74,11 @@
   max-height: var(--radix-dropdown-menu-content-available-height);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Signing out keeps its red, dark enough to read (4.5:1). */
+.menu.menu [role='menuitem'][class*='text-red'] {
+  color: hsl(0 72% 40%);
 }
 
 /* A submenu opens to the side, where the width that is left is no measure. */
