@@ -130,10 +130,10 @@ export async function proveTemporaryTypes(logins: Logins) {
         caller`SELECT public.office_scope_revoke(${scope}::pg_catalog.uuid, 'withdrawn', NULL)`,
     };
   });
+}
 
-  await proveK1TemporaryTypes(logins);
-
-  // Every office and K1 routine: created or replaced by 0129, or created by 0126 and altered by it.
+/** Every office and K1 routine: made by 0129, or made by 0126 and altered by 0129. */
+export async function proveSearchPaths({ admin }: Logins) {
   const paths = await admin<{ path: string | null; routines: number }[]>`
     SELECT (SELECT s FROM unnest(p.proconfig) s WHERE s LIKE 'search_path=%') AS path,
       count(*)::int AS routines
@@ -144,13 +144,15 @@ export async function proveTemporaryTypes(logins: Logins) {
   assert.deepEqual([...paths], [{ path: 'search_path=pg_catalog, pg_temp', routines: 29 }]);
 }
 
-/** The same attack on the K1 command owner: its two logins, and the guard on an ordinary write. */
-async function proveK1TemporaryTypes({ admin, url, cast, colleague }: Logins) {
-  const asK1 =
-    (capability: 'role_call' | 'roster_call' | 'runtime') =>
-    (run: (login: postgres.Sql) => Promise<void>) =>
-      withK1Login(admin, url, capability, login => run(login));
-  await withShadowedTypes(asK1('role_call'), caller => {
+const asK1 =
+  ({ admin, url }: Logins, capability: 'role_call' | 'roster_call' | 'runtime'): Open =>
+  run =>
+    withK1Login(admin, url, capability, login => run(login));
+
+/** The same attack on the K1 command owner through its role login. */
+export function proveK1RoleTypes(logins: Logins) {
+  const { cast, colleague } = logins;
+  return withShadowedTypes(asK1(logins, 'role_call'), caller => {
     const key = randomUUID();
     const change = (command: string) => () => caller`SELECT public.${caller(command)}(${ids.pilot},
       ${cast.decider.id}, ${cast.decider.session}, ${key}::pg_catalog.uuid, ${colleague.id}, 'grant',
@@ -160,16 +162,23 @@ async function proveK1TemporaryTypes({ admin, url, cast, colleague }: Logins) {
       receipt: change('k1_pilot_role_receipt'),
     };
   });
-  await withShadowedTypes(
-    asK1('roster_call'),
+}
+
+export function proveK1RosterTypes(logins: Logins) {
+  return withShadowedTypes(
+    asK1(logins, 'roster_call'),
     caller => ({
       roster: () => caller`SELECT public.k1_provision_roster_member(${ids.pilot}, 'absent',
         ${randomUUID()}::pg_catalog.uuid, ${randomUUID()}, 'Synthetic', 'k1.types@example.invalid')`,
     }),
     { roster: 'K1 approved roster list required' }
   );
-  await withShadowedTypes(
-    asK1('runtime'),
+}
+
+/** An ordinary application login reaches the K1 owner's guard with a direct role write. */
+export function proveRuntimeTypes(logins: Logins) {
+  return withShadowedTypes(
+    asK1(logins, 'runtime'),
     caller => ({
       settings: () => caller`SELECT set_config('app.current_tenant_id', ${ids.pilot}, false),
         set_config('app.current_access_tenant_id', ${ids.pilot}, false),

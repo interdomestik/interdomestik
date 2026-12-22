@@ -19,7 +19,13 @@ import {
   type OfficeActor,
   type OfficeCast,
 } from './office-registration.fixture';
-import { proveTemporaryTypes } from './office-temporary-types.fixture';
+import {
+  proveK1RoleTypes,
+  proveK1RosterTypes,
+  proveRuntimeTypes,
+  proveSearchPaths,
+  proveTemporaryTypes,
+} from './office-temporary-types.fixture';
 import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 
 export type RefusalLogins = Readonly<{
@@ -208,6 +214,10 @@ const proofs = [
   ['the release owner routines answer unknown and foreign names alike', proveIssuerAnswers],
   ['a refused caller leaves no effect', proveNoEffects],
   ['a temporary type never runs as a command owner', proveTemporaryTypes],
+  ['a temporary type of the K1 role login never runs as the K1 owner', proveK1RoleTypes],
+  ['a temporary type of the K1 roster login never runs as the K1 owner', proveK1RosterTypes],
+  ['a temporary type of a runtime login never runs as the K1 owner', proveRuntimeTypes],
+  ['every office and K1 routine names pg_temp last', proveSearchPaths],
 ] as const;
 
 /** Each refusal is its own subtest on its own registration, so one failure leaves the others. */
