@@ -120,3 +120,12 @@
     min-height: 3.125rem;
   }
 }
+
+/* Public pages speak to a first-time visitor: the prototype's larger headline. */
+[data-wp18-theme='public'] h1 {
+  max-width: 24ch;
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  text-wrap: balance;
+}

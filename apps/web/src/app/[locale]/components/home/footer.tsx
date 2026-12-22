@@ -3,15 +3,18 @@ import { contactInfo } from '@/lib/contact';
 import { useTranslations } from 'next-intl';
 
 const linkClassName =
-  'inline-flex items-center justify-center rounded-sm px-2 py-1 text-muted-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring [@media(any-pointer:coarse)]:min-h-11 [@media(any-pointer:coarse)]:min-w-11';
+  'inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg px-2.5 py-1 font-[600] text-primary hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring forced-colors:focus-visible:outline';
 
 export function Footer() {
   const t = useTranslations('footer');
   const { phone, telHref, whatsapp } = contactInfo;
 
   return (
-    <footer className="border-t border-border bg-[hsl(var(--surface))] font-sans text-sm">
-      <ul className="container mx-auto flex list-disc flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2 marker:text-transparent">
+    <footer
+      data-wp18-theme="public"
+      className="border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
+    >
+      <ul className="mx-auto flex w-full max-w-[74rem] list-disc flex-wrap items-center justify-center gap-x-1 px-4 pt-4 text-[0.95rem] marker:text-transparent">
         <li>
           <Link href="/legal/privacy" prefetch={false} className={linkClassName}>
             {t('privacy')}
@@ -47,7 +50,7 @@ export function Footer() {
           </li>
         )}
       </ul>
-      <p className="container mx-auto px-4 pb-3 text-center text-xs text-muted-foreground">
+      <p className="mx-auto w-full max-w-[74rem] px-4 pb-6 pt-2 text-center text-sm text-muted-foreground">
         {t('disclaimer')}
       </p>
     </footer>
