@@ -95,7 +95,11 @@ async function denials(world: World, review: Client, target: Target) {
   await db`delete from session where "userId"=${id}`;
   expect(await review.load('delegate', target)).toMatchObject({ code: 'UNAUTHORIZED' });
   await world.forget('delegate');
-  expect(await effects(db)).toEqual({ ...before, sessions: expect.any(Number) });
+  expect(await effects(db)).toEqual({
+    ...before,
+    sessions: expect.any(Number),
+    sessionVersions: expect.any(Number),
+  });
 }
 
 async function recovery(world: World, review: Client, [direct, company]: Target[]) {
