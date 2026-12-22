@@ -1,6 +1,6 @@
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { DisposableClient } from '../../../database/src/disposable-client';
-import { fixtureSource } from './fixture.server';
+import { fixtureSource } from './fixture-facts.server';
 import type { SyntheticEvidence, Target } from './protocol.server';
 import { memberImportTemplate } from './template';
 

@@ -1,19 +1,10 @@
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { isTenantAuthority, readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { executeImport, openScope } from './commands.server';
+import { completePopulation } from './fixture-population.server';
+import { fixtureEvidence, registeredFixture, type ImportFixture } from './fixture.server';
 import {
-  completePopulation,
-  fixtureEvidence,
-  registeredFixture,
-  type FixtureLabel,
-  type ImportFixture,
-} from './fixture.server';
-import type { PreviewDiagnostics } from './preview-diagnostics';
-import {
-  freshnessPattern,
-  intentPattern,
   issueFreshness,
   issueIntent,
   readIntent,
@@ -21,90 +12,25 @@ import {
   shownGroups,
 } from './proof.server';
 import {
-  id,
   Refusal,
   requireFact,
   type PortalCheck,
   type PortalGroup,
   type Scope,
-  type SyntheticEvidence,
 } from './protocol.server';
-import { memberImportTemplate } from './template';
-
-const original = {
-  entity: id,
-  bytes: z
-    .instanceof(Uint8Array)
-    .refine(bytes => bytes.byteLength <= memberImportTemplate.maxBytes)
-    .transform(bytes => new Uint8Array(bytes)),
-  predecessor: id.nullable(),
-};
-const retained = { ...original, key: z.uuid(), intent: z.string().regex(intentPattern) };
-const listSchema = z.strictObject({ page: z.number().int().min(1).max(50) });
-const previewSchema = z.discriminatedUnion('mode', [
-  z.strictObject({ mode: z.literal('new'), ...original }),
-  z.strictObject({ mode: z.literal('renew'), ...retained }),
-]);
-const submitSchema = z.strictObject({
-  ...retained,
-  proof: z.string().regex(freshnessPattern),
-  verified: z.literal(true),
-});
-const outcomeSchema = z.strictObject(retained);
-type Retained = z.output<typeof outcomeSchema>;
-
-export type StaffImportFailure = Refusal['code'];
-export type StaffImportResult<T> =
-  Readonly<{ ok: true; value: T }> | Readonly<{ ok: false; code: StaffImportFailure }>;
-export type RecordedImport = Readonly<{
-  /** `existing_upload` is the same content under another key; the attempted key has no receipt. */
-  status: 'recorded' | 'existing_upload';
-  lists: readonly Readonly<{ listId: string; recorded: string; current: string }>[];
-}>;
-export type StaffImportPreview =
-  | RecordedImport
-  | Readonly<{ status: 'format'; preview: PreviewDiagnostics }>
-  | Readonly<{
-      status: 'eligible';
-      key: string;
-      intent: string;
-      proof: string;
-      expiresAt: number;
-      groups: readonly Readonly<{ position: number; rowCount: number; label: FixtureLabel }>[];
-    }>;
-export type PortalContext = Readonly<{
-  authority: TenantAuthority;
-  /** Identifier of the live session the caller just read; tokens bind to it. */
-  session: string;
-  /** Fresh session and active-tenant facts for that same session. */
-  live: SyntheticEvidence['live'];
-}>;
-
-function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
-  const parsed = schema.safeParse(input);
-  requireFact(parsed.success, 'invalid');
-  return parsed.data;
-}
-
-async function settled<T>(work: () => Promise<T>): Promise<StaffImportResult<T>> {
-  try {
-    return { ok: true, value: await work() };
-  } catch (error) {
-    return { ok: false, code: error instanceof Refusal ? error.code : 'import_unavailable' };
-  }
-}
-
-const recorded = (
-  lists: readonly { listId: string; recorded: string; current: string }[],
-  status: RecordedImport['status'] = 'recorded'
-): RecordedImport => ({
-  status,
-  lists: lists.map(({ listId, recorded: effect, current }) => ({
-    listId,
-    recorded: effect,
-    current,
-  })),
-});
+import {
+  listSchema,
+  outcomeSchema,
+  parse,
+  previewSchema,
+  recorded,
+  settled,
+  submitSchema,
+  type PortalContext,
+  type RecordedImport,
+  type Retained,
+  type StaffImportPreview,
+} from './staff-contract.server';
 
 /** Four staff operations over one closed fixture. Internal: applications use `portal.ts`. */
 export function staffImportPortal(context: PortalContext, fixture: ImportFixture) {

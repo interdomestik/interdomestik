@@ -1,14 +1,5 @@
-import { createHash } from 'node:crypto';
-import type { ImportMac } from './mac.server';
-import {
-  Refusal,
-  requireFact,
-  type Population,
-  type SheetRow,
-  type Source,
-  type SyntheticEvidence,
-  type Target,
-} from './protocol.server';
+import { fixtureSource, hash } from './fixture-facts.server';
+import { Refusal, type SheetRow, type SyntheticEvidence, type Target } from './protocol.server';
 import { columns, memberImportTemplate } from './template';
 
 // WP-18 closed synthetic population. The portal serves these tenants, scopes, writers and rows
@@ -29,80 +20,6 @@ export type ImportFixture = Readonly<{
   writers: readonly string[];
   rows: readonly Readonly<{ entity: string; row: SheetRow }>[];
 }>;
-
-const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-const START = '2020-01-01T00:00:00Z';
-const END = '2041-01-01T00:00:00Z';
-
-/** Synthetic Finance facts of one row. They verify a payment and grant no import authority. */
-export function fixtureSource(
-  tenantId: string,
-  legalEntityId: string,
-  row: SheetRow,
-  target: Target
-): Source {
-  const actorUserId = 'finance-verifier';
-  const scope = {
-    targetKind: target.year ? ('company_year' as const) : ('individual_source' as const),
-    targetId: target.year ?? row.source,
-  };
-  const id = hash(row.email);
-  const subject = {
-    tenantId,
-    legalEntityId,
-    listId: 'finance-list',
-    origin: target.origin,
-    listDigest: hash('finance-list'),
-    importRowId: id,
-    memberUserId: id,
-    memberVerifiedAt: START,
-    evidenceClass: 'receipt' as const,
-    evidenceRef: 'proof:' + id,
-    sourcePaidThrough: row.paid_through_date,
-  };
-  const evidence = {
-    ...subject,
-    ...scope,
-    state: 'available' as const,
-    handle: 'proof-v1',
-    objectVersion: 'v1',
-    contentDigest: hash(row.payment_reference),
-    recorderUserId: 'recorder',
-    recorderAuthorityVersion: 'v1',
-    recordedAt: START,
-  };
-  return {
-    target,
-    active: true,
-    agreement: row.company_agreement_reference,
-    normalizedEmail: row.email,
-    paymentReference: row.payment_reference,
-    principal: {
-      authenticated: true,
-      tenantId,
-      homeTenantId: tenantId,
-      actorUserId,
-      databaseActorUserId: actorUserId,
-      databaseTenantId: tenantId,
-      sessionExpiresAt: END,
-    },
-    designation: {
-      tenantId,
-      legalEntityId,
-      ...scope,
-      actorUserId,
-      issuerUserId: 'issuer',
-      designationId: 'designation',
-      revision: 1,
-      validFrom: START,
-      validUntil: END,
-      revoked: false,
-    },
-    subject,
-    evidence,
-    sourceVersionHandle: evidence.handle,
-  };
-}
 
 const individual = (entity: string, source: 'direct' | 'broker'): FixtureScope => ({
   entity,
@@ -204,7 +121,7 @@ export function fixtureSheet(
   return new TextEncoder().encode(memberImportTemplate.csv + lines.join('\r\n') + '\r\n');
 }
 
-const covers = (
+export const covers = (
   grant: Readonly<{ entity: string; source: string | null; sponsor: string | null }>,
   { entity, target }: FixtureScope
 ) => grant.entity === entity && grant.source === target.source && grant.sponsor === target.sponsor;
@@ -247,65 +164,5 @@ export function fixtureEvidence(
       // The portal compares its own transaction's population; a detached answer is never complete.
       throw new Refusal('import_unavailable');
     },
-  };
-}
-
-/**
- * Proves that the actor's live assignments expose every scope that can hold a reservation, and that
- * nothing outside the closed inventory is present. One answer covers every incomplete population,
- * so it cannot hint at a hidden reservation.
- */
-export function completePopulation(
-  fixture: ImportFixture,
-  mac: ImportMac,
-  population: Population | null
-) {
-  requireFact(population?.complete, 'import_unavailable');
-  const { assignments, years, reservations } = population;
-  const contractYears = fixture.scopes.filter(scope => scope.target.year !== null);
-  requireFact(
-    fixture.scopes.every(scope => assignments.filter(item => covers(item, scope)).length === 1) &&
-      assignments.every(item => fixture.scopes.some(scope => covers(item, scope))) &&
-      years.length === contractYears.length &&
-      years.every(year =>
-        contractYears.some(
-          ({ entity, target }) =>
-            target.year === year.id && target.sponsor === year.sponsor && entity === year.entity
-        )
-      ),
-    'import_unavailable'
-  );
-  const identities = new Map(
-    fixture.rows.map(({ row }) => [
-      mac('alias', row.email),
-      {
-        memberKey: hash(row.email),
-        spelling: { email: row.email, firstName: row.first_name, lastName: row.last_name },
-      },
-    ])
-  );
-  const claims = reservations.map(item => {
-    const scope = scopeOf(fixture, item);
-    const identity = item.alias === null ? undefined : identities.get(item.alias);
-    requireFact(
-      scope && identity && item.member === null && fixture.writers.includes(item.submitter),
-      'import_unavailable'
-    );
-    return { scope, released: item.released, mailboxKey: item.alias ?? '', ...identity };
-  });
-  return {
-    sources: fixture.scopes.map((scope, index) => ({
-      key: `scope-${index}`,
-      reservations: claims
-        .filter(claim => claim.scope === scope && !claim.released)
-        .map(({ mailboxKey, memberKey, spelling }) => ({ mailboxKey, memberKey, spelling })),
-    })),
-    capacity: years.map(({ id, limit }) => ({
-      companyYear: id,
-      approved: limit,
-      usedSeatKeys: reservations.flatMap(item =>
-        item.year === id && item.slot !== null ? [`slot-${item.slot}`] : []
-      ),
-    })),
   };
 }

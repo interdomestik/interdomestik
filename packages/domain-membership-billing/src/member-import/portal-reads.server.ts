@@ -12,7 +12,8 @@ import { alias } from 'drizzle-orm/pg-core';
 import { skopjeDate } from '../port/calendar';
 import { assignment, liveAssignments, liveYear, lockOperation, principal } from './access.server';
 import { comparePopulation, prepareGroups, submissionMac, type Group } from './evidence.server';
-import { completePopulation, scopeOf, type ImportFixture } from './fixture.server';
+import { completePopulation } from './fixture-population.server';
+import { scopeOf, type ImportFixture } from './fixture.server';
 import { canonicalVersion } from './mac.server';
 import { previewMemberImportDiagnostics } from './preview-diagnostics';
 import {

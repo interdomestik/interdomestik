@@ -1,0 +1,112 @@
+import { randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
+import type { DisposableClient } from '../../../database/src/disposable-client';
+import {
+  COMPANY,
+  counts,
+  DIRECT,
+  eligible,
+  FINAL_DAY,
+  LATER_DIRECT,
+  portalFixture,
+  RIVAL,
+  session,
+  value,
+  type Portal,
+} from './portal-lane.test-support';
+import { atClock } from './synthetic.test-support';
+
+/** Receipt-first recovery, expiry and exactly one effect under the restricted login. */
+export async function portalRecovery(
+  db: DisposableClient,
+  observer: DisposableClient,
+  module: Portal
+) {
+  const { s, as, upload, prepare } = await portalFixture(db, module);
+  const portal = as(s.staff);
+  const before = await counts(observer);
+  const { retained, proof } = await prepare(portal, upload(FINAL_DAY, COMPANY));
+  expect(await counts(observer)).toEqual(before);
+  expect(value(await portal.outcome(retained))).toEqual({ status: 'unknown' });
+
+  const committed = value(await portal.submit({ ...retained, proof, verified: true }));
+  expect(committed).toMatchObject({ status: 'recorded' });
+  expect(committed.lists.map(list => [list.recorded, list.current])).toEqual([
+    ['submitted', 'pending'],
+    ['submitted', 'pending'],
+  ]);
+  const effects = await counts(observer);
+  for (const [name, added] of [
+    ['lists', 2],
+    ['rows', 2],
+    ['seats', 1],
+    ['receipts', 2],
+    ['audits', 2],
+    ['revisions', 0],
+    ['periods', 0],
+    ['mail', 0],
+    ['users', 0],
+  ] as const)
+    expect(Number(effects[name]) - Number(before[name]), name).toBe(added);
+
+  const recover = async () => {
+    expect(value(await portal.outcome(retained))).toEqual(committed);
+    expect(value(await portal.preview({ mode: 'renew', ...retained }))).toEqual(committed);
+    expect(value(await portal.submit({ ...retained, proof, verified: true }))).toEqual(committed);
+    expect(await counts(observer)).toEqual(effects);
+  };
+  await recover();
+  // The committed sheet was on its last paid-through day. A new upload of it now fails.
+  await atClock(db, '1 day', async () => {
+    await recover();
+    expect(value(await portal.preview({ mode: 'new', ...upload(FINAL_DAY) }))).toMatchObject({
+      status: 'format',
+      preview: { lines: [{ issues: [{ code: 'expired' }] }] },
+    });
+  });
+  // Business evidence that ends separately keeps the same recorded answer.
+  await db`update sponsor_contract_years set current_limit=1 where id=${s.year}`;
+  await recover();
+  await db`update sponsor_contract_years set current_limit=10 where id=${s.year}`;
+
+  for (const changed of [
+    { ...retained, ...upload(FINAL_DAY, RIVAL) },
+    { ...retained, ...upload(COMPANY, FINAL_DAY) },
+    { ...retained, predecessor: committed.lists[0].listId },
+    { ...retained, key: randomUUID() },
+  ])
+    expect(await portal.outcome(changed)).toEqual({ ok: false, code: 'conflict' });
+  expect(await as(s.staff, 'another-session').outcome(retained)).toMatchObject({
+    code: 'conflict',
+  });
+  expect(await counts(observer)).toEqual(effects);
+
+  // An uncommitted attempt expires, is renewed under its key and commits exactly once.
+  const late = await prepare(portal, upload(DIRECT));
+  await atClock(db, '11 minutes', async () => {
+    expect(await portal.submit({ ...late.retained, proof: late.proof, verified: true })).toEqual({
+      ok: false,
+      code: 'stale',
+    });
+    expect(await counts(observer)).toEqual(effects);
+  });
+  const renewed = eligible(await portal.preview({ mode: 'renew', ...late.retained }));
+  expect(renewed.key).toBe(late.retained.key);
+  const again = { ...late.retained, proof: renewed.proof, verified: true };
+  const first = value(await portal.submit(again));
+  expect(value(await portal.submit(again))).toEqual(first);
+  const [{ n }] = await observer`select count(*)::int as n from membership_import_receipts
+    where tenant_id=${s.tenant} and operation_key=${late.retained.key}`;
+  expect(n).toBe(1);
+
+  // Two keys for one content: the second learns of the earlier upload and records nothing.
+  const [one, two] = [
+    await prepare(portal, upload(LATER_DIRECT)),
+    await prepare(portal, upload(LATER_DIRECT)),
+  ];
+  value(await portal.submit({ ...one.retained, proof: one.proof, verified: true }));
+  expect(
+    value(await portal.submit({ ...two.retained, proof: two.proof, verified: true }))
+  ).toMatchObject({ status: 'existing_upload' });
+  expect(value(await portal.outcome(two.retained))).toEqual({ status: 'unknown' });
+}
