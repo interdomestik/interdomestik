@@ -146,7 +146,7 @@ it('accepts the exact envelope with quoted boundary and accurate or absent lengt
     Buffer.from('\r\nX-Pad: ' + 'a'.repeat(ENVELOPE_LIMIT - bytes.length - 9)),
     bytes.subarray(end),
   ]);
-  expect(body.length).toBe(ENVELOPE_LIMIT);
+  expect(body).toHaveLength(ENVELOPE_LIMIT);
   for (const length of ['', String(ENVELOPE_LIMIT)]) {
     const headers = {
       'Content-Type': 'multipart/form-data; boundary="' + boundary + '"',
