@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
 import { ids, withK1Login } from './k1-role-writer.fixture';
 import { submissionFor } from './office-late-lock.fixture';
 import {
+  evidenceRef,
   issueScope,
   office,
   withOfficeLogin,
@@ -164,15 +165,59 @@ export function proveK1RoleTypes(logins: Logins) {
   });
 }
 
-export function proveK1RosterTypes(logins: Logins) {
-  return withShadowedTypes(
-    asK1(logins, 'roster_call'),
-    caller => ({
-      roster: () => caller`SELECT public.k1_provision_roster_member(${ids.pilot}, 'absent',
-        ${randomUUID()}::pg_catalog.uuid, ${randomUUID()}, 'Synthetic', 'k1.types@example.invalid')`,
-    }),
-    { roster: 'K1 approved roster list required' }
-  );
+/** One approved, non-office roster row with open sales: what the roster login may provision. */
+async function seedApprovedRoster(admin: postgres.Sql) {
+  const list = `types-${randomUUID()}`;
+  const member = {
+    row: `${list}-row`,
+    approval: randomUUID(),
+    user: randomUUID(),
+    name: 'Synthetic Roster Member',
+    email: 'k1.types@example.invalid',
+  };
+  const digest = createHash('sha256').update(list).digest('hex');
+  await admin.begin(async tx => {
+    await tx`INSERT INTO tenant_settings (id, tenant_id, category, key, value)
+      VALUES ('types-sales', ${ids.pilot}, 'pilot', 'new_sales', '{"enabled":true,"revision":1}')`;
+    await tx`INSERT INTO membership_import_lists (id, tenant_id, legal_entity_id, origin, source_key,
+        upload_key, upload_position, upload_list_count, upload_fingerprint, template_version,
+        canonicalization_version, digest, row_count, submitted_by, submitted_at, verified_by, verified_at)
+      VALUES (${list}, ${ids.pilot}, ${office.entity}, 'prior_paid_individual', 'test-source', ${list},
+        1, 1, ${digest}, 't', 'v', ${digest}, 1, ${ids.admin}, now(), ${ids.admin}, now())`;
+    await tx`INSERT INTO membership_import_rows (id, tenant_id, legal_entity_id, list_id, origin,
+        source_row, email_alias_key, evidence_class, evidence_ref, source_paid_through)
+      VALUES (${member.row}, ${ids.pilot}, ${office.entity}, ${list}, 'prior_paid_individual', 1,
+        ${digest}, 'receipt', ${evidenceRef()}, current_date + 30)`;
+    await tx`UPDATE membership_import_lists SET decision = 'approved', decided_by = ${ids.admin2},
+      decided_at = now(), decided_digest = digest WHERE id = ${list}`;
+    await tx`INSERT INTO membership_prior_paid_list_revisions (tenant_id, legal_entity_id, list_id,
+        origin, digest, revision, event_kind, actor_user_id, occurred_at)
+      SELECT tenant_id, legal_entity_id, id, origin, digest, 1, 'approved', decided_by, decided_at
+      FROM membership_import_lists WHERE id = ${list}`;
+    await tx`INSERT INTO pilot_role_roster_approvals (id, roster_id, approval_ref, tenant_id,
+        branch_id, user_id, decision_digest)
+      VALUES (${member.approval}, ${member.row}, 'test', ${ids.pilot}, ${ids.branch}, ${member.user},
+        encode(sha256(convert_to(jsonb_build_array(${ids.pilot}::text, ${ids.branch}::text,
+          ${office.entity}::text, ${list}::text, ${digest}::text, ${member.row}::text,
+          ${member.user}::text, ${member.name}::text, ${member.email}::text)::text, 'UTF8')), 'hex'))`;
+  });
+  return member;
+}
+
+/**
+ * The roster login provisions a real approved row, so the call passes k1_prior_paid_roster_approved
+ * and its profile insert fires k1_role_store_guard, both 0126 routines that 0129 alters.
+ */
+export async function proveK1RosterTypes(logins: Logins) {
+  const { admin } = logins;
+  const { row, approval, user, name, email } = await seedApprovedRoster(admin);
+  await withShadowedTypes(asK1(logins, 'roster_call'), caller => ({
+    roster: () => caller`SELECT public.k1_provision_roster_member(${ids.pilot}, ${row},
+      ${approval}::pg_catalog.uuid, ${user}, ${name}, ${email})`,
+  }));
+  const [provisioned] = await admin`SELECT u.role, r.member_user_id FROM "user" u
+    JOIN membership_import_rows r ON r.member_user_id = u.id WHERE r.id = ${row}`;
+  assert.deepEqual({ ...provisioned }, { role: 'member', member_user_id: user });
 }
 
 /** An ordinary application login reaches the K1 owner's guard with a direct role write. */
