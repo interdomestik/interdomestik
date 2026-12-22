@@ -21,6 +21,9 @@ export function isPilotTestAddress(value: unknown): boolean {
 function isNamedProduction(env: Env = process.env): boolean {
   return (
     !isAutomatedEmail() &&
+    // Also automation in apps/web/src/lib/runtime-environment.ts, matched exactly as there.
+    env.CI !== 'true' &&
+    env.NODE_ENV !== 'test' &&
     env.INTERDOMESTIK_DEPLOY_ENV?.trim().toLowerCase() === 'production' &&
     // A preview of the production project can inherit its deployment name.
     [env.VERCEL_ENV, env.VERCEL_TARGET_ENV].every(

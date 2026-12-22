@@ -37,6 +37,7 @@ const CLEARED = [
   'VERCEL_ENV',
   'VERCEL_TARGET_ENV',
   'INTERDOMESTIK_DEPLOY_ENV',
+  'CI',
   'EMAIL_RECIPIENT_ALLOWLIST',
   'SMTP_HOST',
   'E2E_SMTP_HOST',
@@ -188,10 +189,14 @@ describe('limited mail outside production', () => {
     ['preview of the production project', { ...PRODUCTION, VERCEL_ENV: 'preview' }, true],
     ['custom Vercel target', { ...PRODUCTION, VERCEL_TARGET_ENV: 'qa' }, true],
     ['automated run', { ...PRODUCTION, INTERDOMESTIK_AUTOMATED: '1' }, true],
+    ['automated run (CI=true)', { ...PRODUCTION, CI: 'true' }, true],
+    ['automated run (NODE_ENV=test)', { ...PRODUCTION, NODE_ENV: 'test' }, true],
+    ['CI spelled other than true', { ...PRODUCTION, CI: '1' }, false],
     ['production on Vercel', PRODUCTION, false],
     ['production image off Vercel', { INTERDOMESTIK_DEPLOY_ENV: 'production' }, false],
   ])('%s: limit applies = see table', async (_kind, env, applies) => {
-    deploy(env);
+    // The test runner is itself automation: each row starts as a real runtime and adds its signal.
+    deploy({ NODE_ENV: 'production', ...env });
     const { sendEmail } = await import('./email');
     const result = await sendEmail('member@office.example.test', limited);
     expect(result.success).toBe(!applies);
