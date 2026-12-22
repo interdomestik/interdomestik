@@ -62,12 +62,9 @@ const blank = (value: string) => value.trim() === '';
 
 function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
   const { leaseUntil, transportDeadline } = notice;
-  return (
-    leaseUntil === null ||
-    transportDeadline === null ||
-    databaseNow <= leaseUntil ||
-    databaseNow <= transportDeadline
-  );
+  if (leaseUntil === null || transportDeadline === null) return true;
+  // Asked as "is it over?", so that a time that is not a number keeps the notice held.
+  return !(databaseNow > leaseUntil && databaseNow > transportDeadline);
 }
 
 function evidenceProblem(notice: RecoverableNotice, evidence: DeliveryEvidence): HeldCode | null {

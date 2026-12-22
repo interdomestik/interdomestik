@@ -95,6 +95,20 @@ describe('decideNoticeRecovery', () => {
     }
   });
 
+  it('holds a notice when a time cannot be compared', () => {
+    const invalid = Number.NaN;
+    for (const notice of [
+      lostNotice({ leaseUntil: invalid }),
+      lostNotice({ transportDeadline: invalid }),
+    ]) {
+      expect(decide(notice, refused)).toEqual({ to: 'held', code: 'still_in_flight' });
+    }
+    expect(decide(lostNotice(), refused, admin, invalid)).toEqual({
+      to: 'held',
+      code: 'still_in_flight',
+    });
+  });
+
   it('frees the day when an administrator proves that the provider did not accept', () => {
     expect(decide(lostNotice(), refused)).toEqual({ to: 'skipped' });
     expect(decide(lostNotice({ lastErrorCode: 'timeout' }), refused)).toEqual({ to: 'skipped' });
