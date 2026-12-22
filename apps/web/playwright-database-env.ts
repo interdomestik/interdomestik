@@ -1,7 +1,4 @@
-import {
-  classifySeedTarget,
-  readDisposableTargetClass,
-} from '@interdomestik/database/seed-target-classification';
+import { isRestrictedLoopbackUrl } from './e2e/gate/wp18-runtime-target';
 import { resolveManagedServerUrl } from './e2e/utils/playwright-runtime-url';
 
 /**
@@ -42,7 +39,6 @@ export function configureE2eDatabaseEnv(): string {
   return `E2E_DATABASE_URL_RLS=${runtimeUrl} DATABASE_URL_RLS=${runtimeUrl} REQUIRE_RLS_INTEGRATION=1 `;
 }
 
-const RUNTIME_LOGIN = 'interdomestik_e2e_runtime';
 /** Names that could carry the setup or observer credential, or change where a driver connects. */
 const HARNESS_ONLY = [
   'E2E_DATABASE_URL',
@@ -73,11 +69,7 @@ export function configureManagedRuntimeDatabaseEnv(): void {
   }
   const runtime = process.env.E2E_SERVER_DATABASE_URL_RLS?.trim();
   if (!runtime) throw new Error('The managed WP-18 run requires E2E_SERVER_DATABASE_URL_RLS');
-  const env = { DATABASE_URL: runtime, DATABASE_URL_RLS: runtime };
-  if (
-    readDisposableTargetClass(env) !== 'local' ||
-    classifySeedTarget(env).expected.rls.user !== RUNTIME_LOGIN
-  ) {
+  if (!isRestrictedLoopbackUrl(runtime)) {
     throw new Error('The managed WP-18 run requires the restricted login on a loopback database');
   }
   for (const name of ['DATABASE_URL', 'DATABASE_URL_RLS'] as const) {

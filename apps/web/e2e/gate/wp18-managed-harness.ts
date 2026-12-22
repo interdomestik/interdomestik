@@ -7,7 +7,7 @@
 //     node --conditions=react-server --import tsx e2e/gate/wp18-managed-harness.ts [--list] \
 //     e2e/gate/staff-member-import.spec.ts
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -18,13 +18,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer, type Server } from 'node:net';
+import type { Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import {
-  withDisposableClient,
-  type DisposableClient,
-} from '../../../../packages/database/src/disposable-client';
+import type { DisposableClient } from '../../../../packages/database/src/disposable-client';
 import {
   migrateJournal,
   withScratchDatabase,
@@ -32,19 +29,21 @@ import {
 import {
   effects,
   seedPopulation,
-  signIn,
   verifyInventory,
-  type FixtureActor,
-  type SeededPopulation,
 } from '../../src/actions/member-import/wp18-action.fixture';
+import {
+  attestRuntime,
+  childProcessText,
+  forcedPolicies,
+  refusedLaunches,
+} from './wp18-harness-attestation';
+import { fixtureSession, loadIdentity, serve, writeStates } from './wp18-harness-identity';
+import { RUNTIME_LOGIN } from './wp18-runtime-target';
 
 const WEB = path.resolve(__dirname, '../..');
 const ROOT = path.resolve(WEB, '../..');
 const MIGRATIONS = path.join(ROOT, 'packages/database/drizzle');
 const RESULTS = path.join(WEB, 'test-results/wp18');
-const SERVER = path.join(__dirname, 'wp18-managed-server.mjs');
-const RUNTIME_LOGIN = 'interdomestik_e2e_runtime';
-const SIGNED_IN: readonly FixtureActor[] = ['staff', 'peer', 'direct', 'idle', 'agent', 'decider'];
 const LIST_ONLY_URL = `postgresql://${RUNTIME_LOGIN}:list-only-no-connection@127.0.0.1:5432/interdomestik_test`;
 
 type Settings = Readonly<Record<string, string>>;
@@ -79,182 +78,6 @@ function playwright(args: readonly string[], env: NodeJS.ProcessEnv) {
 }
 const exitOf = (child: ReturnType<typeof spawn>) =>
   new Promise<number>(resolve => child.once('exit', code => resolve(code ?? 1)));
-
-/** One JSON line in, one JSON reply out. A refused or malformed request gets no answer at all. */
-function serve(
-  socketPath: string,
-  answer: (request: Record<string, unknown>) => Promise<object | null>
-): Promise<Server> {
-  const server = createServer({ allowHalfOpen: true }, socket => {
-    let text = '';
-    socket.setTimeout(5_000, () => socket.destroy());
-    socket.on('error', () => socket.destroy());
-    socket.on('data', chunk => {
-      text += chunk.toString('utf8');
-      if (text.length > 16 * 1024) socket.destroy();
-    });
-    socket.on('end', () => {
-      void Promise.resolve()
-        .then(() => answer(JSON.parse(text)))
-        .then(reply => (reply ? socket.end(JSON.stringify(reply)) : socket.destroy()))
-        .catch(() => socket.destroy());
-    });
-  });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(socketPath, () => {
-      chmodSync(socketPath, 0o600);
-      resolve(server);
-    });
-  });
-}
-
-type Identity = Awaited<ReturnType<typeof loadIdentity>>;
-/** The app's own Better Auth and active-tenant adapters, bound to the harness connection. */
-async function loadIdentity() {
-  const { auth } = await import('../../src/lib/auth');
-  const { readActiveTenantId } = await import('@interdomestik/database');
-  return { auth, readActiveTenantId };
-}
-
-async function fixtureSession(
-  { auth }: Identity,
-  populations: readonly SeededPopulation[],
-  host: string,
-  cookie: string
-) {
-  const found = await auth.api.getSession({
-    headers: new Headers({ host, cookie }),
-    query: { disableCookieCache: true, disableRefresh: true },
-  });
-  const known = populations.some(population =>
-    SIGNED_IN.some(actor => population.actorId(actor) === found?.user.id)
-  );
-  if (!found || !known) return null;
-  const { session, user } = found;
-  return {
-    session: {
-      id: session.id,
-      userId: session.userId,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      expiresAt: session.expiresAt,
-    },
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-      role: user.role,
-      tenantId: user.tenantId,
-      branchId: user.branchId ?? null,
-      agentId: user.agentId ?? null,
-      memberNumber: user.memberNumber ?? null,
-      referralCode: user.referralCode ?? null,
-      tenantClassificationPending: user.tenantClassificationPending ?? false,
-    },
-  };
-}
-
-async function writeStates(
-  identity: Identity,
-  directory: string,
-  origin: string,
-  population: SeededPopulation,
-  tenant: string
-) {
-  for (const actor of SIGNED_IN) {
-    const header = await signIn(
-      identity.auth,
-      population.email(actor),
-      population.password,
-      origin
-    );
-    const cookies = header.split('; ').map(pair => {
-      const split = pair.indexOf('=');
-      return {
-        name: pair.slice(0, split),
-        value: pair.slice(split + 1),
-        domain: `${tenant}.127.0.0.1.nip.io`,
-        path: '/',
-        expires: -1,
-        httpOnly: true,
-        secure: false,
-        sameSite: 'Lax' as const,
-      };
-    });
-    const file = path.join(directory, `${tenant}-${actor}.json`);
-    writeFileSync(file, JSON.stringify({ cookies, origins: [] }), { mode: 0o600 });
-  }
-}
-
-/** The login the app uses for everything: restricted, and refused on the identity tables. */
-async function attestRuntime(runtimeUrl: string) {
-  return withDisposableClient(
-    runtimeUrl,
-    { applicationName: 'wp18_managed_runtime_probe' },
-    async login => {
-      const [users] = await login`select session_user::text as "sessionUser",
-        current_user::text as "currentUser"`;
-      assert.deepEqual({ ...users }, { sessionUser: RUNTIME_LOGIN, currentUser: RUNTIME_LOGIN });
-      await assert.rejects(login`select id from public.session limit 1`, { code: '42501' });
-      await assert.rejects(login`select id from public.tenants limit 1`, { code: '42501' });
-      return { ...users, identityReads: '42501' };
-    }
-  );
-}
-
-async function forcedPolicies(admin: DisposableClient) {
-  const rows = await admin<{ table: string; forced: boolean; grants: string }[]>`
-    select c.relname as table, c.relrowsecurity and c.relforcerowsecurity as forced,
-      concat_ws(',', case when has_any_column_privilege(${RUNTIME_LOGIN}, c.oid, 'SELECT') then 'select' end,
-        case when has_any_column_privilege(${RUNTIME_LOGIN}, c.oid, 'INSERT') then 'insert' end,
-        case when has_any_column_privilege(${RUNTIME_LOGIN}, c.oid, 'UPDATE') then 'update' end,
-        case when has_table_privilege(${RUNTIME_LOGIN}, c.oid, 'DELETE') then 'delete' end) as grants
-    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname = any(${[
-      'membership_import_assignments',
-      'membership_import_lists',
-      'membership_import_receipts',
-      'membership_import_rows',
-      'membership_prior_paid_list_revisions',
-      'sponsor_contract_year_seats',
-      'sponsor_contract_years',
-    ]}) order by 1`;
-  assert.equal(rows.length, 7);
-  assert.ok(rows.every(row => row.forced && !row.grants.includes('delete')));
-  return rows.map(row => ({ ...row }));
-}
-
-/** The real child environment and arguments, as the operating system reports them. */
-function childProcessText(pid: string) {
-  if (process.platform === 'linux')
-    return ['environ', 'cmdline']
-      .map(name => readFileSync(`/proc/${pid}/${name}`, 'utf8'))
-      .join('\0');
-  return execFileSync('ps', ['eww', '-o', 'command=', '-p', pid], { encoding: 'utf8' });
-}
-
-function refusedLaunches(env: NodeJS.ProcessEnv, setupUrl: string, pidFile: string) {
-  const runtime = env.E2E_SERVER_DATABASE_URL_RLS;
-  for (const [name, patch] of [
-    ['a missing runtime URL', { E2E_SERVER_DATABASE_URL_RLS: undefined }],
-    ['a setup URL in the runtime slot', { E2E_SERVER_DATABASE_URL_RLS: setupUrl }],
-    ['a setup URL in the admin slot', { DATABASE_URL: setupUrl }],
-    ['a retained harness URL', { E2E_DATABASE_URL: setupUrl }],
-  ] as const) {
-    const run = spawnSync(process.execPath, [SERVER], {
-      cwd: WEB,
-      env: { ...env, ...patch, WP18_MANAGED_PID_FILE: pidFile },
-      encoding: 'utf8',
-      timeout: 30_000,
-    });
-    assert.notEqual(run.status, 0, name);
-    assert.ok(!existsSync(pidFile), `${name} started the app`);
-    assert.ok(![runtime, setupUrl].some(url => url && run.stderr.includes(url)), name);
-  }
-}
 
 async function manage(admin: DisposableClient, setupUrl: string, args: readonly string[]) {
   const port = process.env.PW_PORT ?? '3000';
@@ -296,8 +119,20 @@ async function manage(admin: DisposableClient, setupUrl: string, args: readonly 
   try {
     await writeStates(identity, directory, origin, ks, 'ks');
     await writeStates(identity, directory, origin, mk, 'mk');
+    const env = runnerEnvironment(runtimeUrl, {
+      BETTER_AUTH_SECRET: secret,
+      MEMBER_IMPORT_HMAC_KEY_V1: randomBytes(32).toString('hex'),
+      WP18_MANAGED_RUN_ID: run,
+      WP18_MANAGED_SOCKET: sockets.fixture,
+      WP18_OBSERVER_SOCKET: sockets.observer,
+      WP18_STATE_DIR: directory,
+    });
+    // The harness answers exactly the hosts that the launcher makes the app trust.
+    const { managedEnvironment } = await import('./wp18-managed-server.mjs');
     const hosts = new Set(
-      ['127.0.0.1', 'ks.127.0.0.1.nip.io', 'mk.127.0.0.1.nip.io'].map(host => `${host}:${port}`)
+      managedEnvironment(env)
+        .BETTER_AUTH_TRUSTED_ORIGINS.split(',')
+        .map(trusted => new URL(trusted).host)
     );
     servers.push(
       await serve(sockets.fixture, async ({ operation, run: asked, host, cookie, ...rest }) => {
@@ -323,14 +158,6 @@ async function manage(admin: DisposableClient, setupUrl: string, args: readonly 
         return { connected };
       })
     );
-    const env = runnerEnvironment(runtimeUrl, {
-      BETTER_AUTH_SECRET: secret,
-      MEMBER_IMPORT_HMAC_KEY_V1: randomBytes(32).toString('hex'),
-      WP18_MANAGED_RUN_ID: run,
-      WP18_MANAGED_SOCKET: sockets.fixture,
-      WP18_OBSERVER_SOCKET: sockets.observer,
-      WP18_STATE_DIR: directory,
-    });
     refusedLaunches(env, setupUrl, pidFile);
 
     const before = await effects(admin);
