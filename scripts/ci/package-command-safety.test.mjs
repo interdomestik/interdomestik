@@ -213,7 +213,15 @@ test('package generation alias and Husky prepare execute the intended tools in a
       },
     })
   );
-  const generation = ['generate', '--dialect', 'postgresql', '--schema', journalSchema, '--out', './drizzle'];
+  const generation = [
+    'generate',
+    '--dialect',
+    'postgresql',
+    '--schema',
+    journalSchema,
+    '--out',
+    './drizzle',
+  ];
   for (const [command, args, expected] of [
     ['db:generate', [], generation],
     ['db:generate', ['--name', 'safe-name'], [...generation, '--name', 'safe-name']],
