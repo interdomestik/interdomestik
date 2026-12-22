@@ -538,8 +538,8 @@
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "79d88ebb7746262558a01fcd5c947f35",
-      "migration": "0126_k1_pilot_role_writer"
+      "value": "cfe0bdd896a06db078f256977b4f13a2",
+      "migration": "0127_wp18_import_decisions"
     },
     {
       "key": "function [\"public\",\"k1_activate_role_binding()\"]",

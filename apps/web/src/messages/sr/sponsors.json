@@ -46,6 +46,37 @@
         "duplicate": "Ova adresa e-pošte pojavljuje se više puta u datoteci.",
         "expired": "Datum do kojeg je članstvo plaćeno prethodi datumu otvaranja.",
         "field": "Proverite označeno polje."
+      },
+      "check": {
+        "title": "Provera CSV formata",
+        "valid": "Format v{version} je ispravan. Broj redova je {count}.",
+        "invalid": "Broj redova sa problemima je {count}.",
+        "fileIssue": "Problem sa datotekom",
+        "caption": "Problemi sa formatom po redovima",
+        "line": "Red",
+        "issue": "Problem"
+      },
+      "fields": {
+        "first_name": "Ime",
+        "last_name": "Prezime",
+        "email": "E-pošta",
+        "phone": "Telefon",
+        "preferred_language": "Željeni jezik",
+        "source": "Izvor",
+        "company_agreement_reference": "Referenca ugovora sa kompanijom",
+        "start_date": "Datum početka",
+        "paid_through_date": "Plaćeno do",
+        "payment_reference": "Referenca plaćanja"
+      },
+      "page": {
+        "title": "Uvoz liste članova",
+        "guard": "Samo provera formata. Ne odobrava uvoz, aktivaciju ili plaćanje.",
+        "fileLabel": "Lista članova (CSV)",
+        "fileHelp": "CSV, do 2 MB. Datoteka se proverava u memoriji i ne čuva se.",
+        "submit": "Proveri datoteku",
+        "pending": "Datoteka se proverava…",
+        "noFile": "Prvo izaberite datoteku.",
+        "error": "Datoteku nije moguće proveriti. Pokušajte ponovo."
       }
     },
     "csvHelp": "CSV kolone: firstName, lastName, email. Najviše {max} redova; bez drugih ličnih podataka.",

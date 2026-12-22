@@ -42,7 +42,7 @@ async function expectNoEffectivePrivileges(db: ScratchClient, roles: readonly st
   );
 }
 
-async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
+async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string, historical = false) {
   await migrateJournalBeforeNotificationDeliveries(db, migrations);
   await runSequentially(sponsorCheckpointGrants, async ([relation, column]) => {
     await db`grant update (${db(column)}) on public.${db(relation)} to ${db(sponsorRuntimeRole)}`;
@@ -105,6 +105,7 @@ async function buildWithSupabaseDefaults(db: ScratchClient, carrier: string) {
   // This does not alter any ACL on the WP-07 relations.
   await db`alter default privileges in schema public revoke all on tables from PUBLIC,
     ${db(apiRoles[0])}, ${db(apiRoles[1])}, ${db(apiRoles[2])}, ${db(sponsorRuntimeRole)}, ${db(carrier)}`;
+  if (historical) return migrateJournalThrough(db, migrations, '0126_k1_pilot_role_writer');
   await migrateJournal(db, migrations);
 }
 
@@ -198,7 +199,8 @@ export function withPeriodsTemplate<T>(
 
 export async function withPeriodsFixture(
   work: (fixture: PeriodsFixture) => Promise<void>,
-  template?: PeriodsTemplate
+  template?: PeriodsTemplate,
+  historical = false
 ) {
   const suffix = randomBytes(6).toString('hex');
   const carrier = template?.carrier ?? `wp07_acl_${suffix}`;
@@ -214,7 +216,7 @@ export async function withPeriodsFixture(
     await withScratchDatabase(
       'wp07_periods',
       async (db, _maintenance, scratchUrl) => {
-        if (!template) await buildWithSupabaseDefaults(db, carrier);
+        if (!template) await buildWithSupabaseDefaults(db, carrier, historical);
         await provision(db, sponsorRuntimeRole);
         await provision(db, runtimeRole);
         await expectNoEffectivePrivileges(db, [...applicationRoles, carrier, runtimeRole]);

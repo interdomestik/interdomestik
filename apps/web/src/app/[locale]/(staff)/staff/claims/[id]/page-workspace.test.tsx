@@ -104,6 +104,9 @@ describe('staff case workspace hierarchy', () => {
         claimText(locale, 'details.workspace.context')
       )
     ).toBeInTheDocument();
+    expect(screen.getByTestId('staff-claim-reply-guidance')).toHaveTextContent(
+      claimText(locale, 'details.workspace.reply_guidance')
+    );
     expect(regionNode('staff-status-history')).toBeInTheDocument();
   });
 
@@ -248,6 +251,7 @@ describe('staff case workspace hierarchy', () => {
     expect(sectionLinks()).toEqual(MANAGER_REGIONS);
     expect(regionOrder()).toEqual(MANAGER_REGIONS);
     expect(screen.queryByTestId('staff-claim-detail-actions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claim-reply-guidance')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-internal-note-guidance')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-reassignment-guidance')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-detail-messaging')).not.toBeInTheDocument();

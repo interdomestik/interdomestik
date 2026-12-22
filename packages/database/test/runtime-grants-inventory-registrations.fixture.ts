@@ -92,4 +92,21 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Protects K1 binding and receipt relations during runtime reprovisioning while preserving both predecessor role-store ACLs.',
     },
   ],
+  [
+    'packages/database/drizzle/0127_wp18_import_decisions.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: '9ec480d4197a76d49ed8e272f345bd5d6749acde91be420860c5988574eb97c7',
+      reason:
+        'Applies the scoped prior-paid list, receipt and revision grants through the existing provisioner.',
+    },
+  ],
+  [
+    'packages/database/drizzle/0128_member_sign_in_fence.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'a372e90ee6b88c1abae6b71079c00db9dddf62a9776c4a710eff70bfdde735ad',
+      reason: 'Reapplies runtime grants and attests owner-only fence access and the auth guards.',
+    },
+  ],
 ]);

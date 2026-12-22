@@ -33,10 +33,22 @@ function assertVercelDeployBoundary({
   const job = cdWorkflow.jobs[jobName];
   assert.ok(job, `${jobName} must exist`);
   if (outputsBaseUrl) {
-    assert.equal(job.outputs.base_url, '${{ steps.vercel.outputs.base_url }}');
-    assert.equal(job.outputs.hostname, '${{ steps.vercel.outputs.hostname }}');
-    assert.equal(job.outputs.gate_base_url, '${{ steps.vercel.outputs.gate_base_url }}');
-    assert.equal(job.outputs.gate_hostname, '${{ steps.vercel.outputs.gate_hostname }}');
+    assert.equal(
+      job.outputs.base_url,
+      '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}'
+    );
+    assert.equal(
+      job.outputs.hostname,
+      '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}'
+    );
+    assert.equal(
+      job.outputs.gate_base_url,
+      '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}'
+    );
+    assert.equal(
+      job.outputs.gate_hostname,
+      '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}'
+    );
   }
 
   const step = findStep(job.steps, stepName);

@@ -8,7 +8,7 @@ import { proofConfigArg } from './ci/code-login-proof-config.mjs';
 import { codeLoginProofPaths } from './ci/code-login-proof-paths.mjs';
 import { ensureLocalTestHosts } from './ci/ensure-local-test-hosts.mjs';
 import { assertMkGateSkips } from './ci/mk-gate-skip-report.mjs';
-import { playwrightReportArgs } from './ci/playwright-lane-evidence.mjs';
+import { playwrightReportArgs, setupReportEvidence } from './ci/playwright-lane-evidence.mjs';
 import { runDetachedCommand } from './ci/run-detached-command.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -160,12 +160,35 @@ async function run(command, args, env) {
 }
 
 async function runPlaywright(name, args, env) {
+  if (name === 'state' && env.GITHUB_ACTIONS === 'true' && env.PW_EVIDENCE_LANE === 'pr-gate') {
+    // The gate replaces report.json. Keep the setup report beside it for the evidence summary;
+    // a setup retry or anomaly is never clean for R-04 (not a blocking check, R-10).
+    const reportDir = path.join(rootDir, 'apps/web/test-results/pr-gate');
+    const setupReport = path.join(reportDir, 'setup-report.json');
+    fs.rmSync(setupReport, { force: true });
+    await run('pnpm', args, env);
+    let bytes = Buffer.alloc(0);
+    try {
+      bytes = fs.readFileSync(path.join(reportDir, 'report.json'));
+      fs.renameSync(path.join(reportDir, 'report.json'), setupReport);
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+    const { attemptGate } = setupReportEvidence(bytes);
+    if (!attemptGate.clean) {
+      const reasons = attemptGate.reasons.map(reason => 'setup-' + reason).join(',');
+      console.log(`R04-FULL-M4-REQUIRED ${reasons}`);
+    }
+    return;
+  }
   if (name === 'pr-mk-contract' && env.GITHUB_ACTIONS === 'true') {
     const report = path.join(rootDir, 'apps/web/test-results/pr-gate/report.json');
     // Setup uses this report path too. Require the gate invocation to write its own report.
     fs.rmSync(report, { force: true });
     await run('pnpm', args, env);
-    assertMkGateSkips(JSON.parse(fs.readFileSync(report, 'utf8')));
+    const { retried } = assertMkGateSkips(JSON.parse(fs.readFileSync(report, 'utf8')));
+    // Not a blocking check (R-10): the lane result stands, the merge tooling reads this line.
+    if (retried.length) console.log('R04-FULL-M4-REQUIRED retry-recovered');
     return;
   }
   if (!localMac || !['state', 'gate', 'smoke'].includes(name)) {

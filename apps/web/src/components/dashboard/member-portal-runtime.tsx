@@ -14,7 +14,8 @@ import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
-import { OUTLINED_LINK, PRIMARY_LINK } from './member-portal-link-styles';
+import { caseEntryLink } from './member-case-entry-link';
+import { PRIMARY_LINK } from './member-portal-link-styles';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalRegionCopy } from './member-portal-region-boundary';
 
@@ -79,20 +80,12 @@ export async function PortalCasesRegion({ copy, promise }: CaseProps) {
               ? formatPilotDate(summary.occurredAt, locale, copy.membershipStatus.unavailable)
               : formatNumber(index + 1, locale)
           }`;
-        const linkStyle = summary.nextStep === 'member_action' ? PRIMARY_LINK : OUTLINED_LINK;
-        const entry = (
-          <Link
-            className={`${linkStyle} w-full sm:w-fit`}
-            href={`/member/claims/${encodeURIComponent(summary.id)}`}
-          >
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {copy.caseEntryLabel} {referenceValue}
-            </span>
-            <span aria-hidden="true" className="shrink-0 text-lg leading-none">
-              →
-            </span>
-          </Link>
-        );
+        const entry = caseEntryLink({
+          id: summary.id,
+          isMemberAction: summary.nextStep === 'member_action',
+          label: copy.caseEntryLabel,
+          referenceValue,
+        });
         return renderCaseSummary(summary, labels, entry, referenceValue);
       })}
     </div>
@@ -119,9 +112,9 @@ export async function PortalActionsRegion({ canDraft, copy, locale, promise }: A
   const href = `/${locale}/member/${path}`;
   const showMembership = path === 'membership';
   return (
-    <div className="grid min-w-0 gap-5 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-5 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]">
+    <div className="grid min-w-0 gap-4 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-3 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]">
       <h2 className="text-lg font-semibold tracking-tight">{copy.regions.actions.label}</h2>
-      <a className={PRIMARY_LINK} href={href}>
+      <a className={`${PRIMARY_LINK} w-full scroll-my-32 max-sm:min-h-14 sm:w-fit`} href={href}>
         <span className="min-w-0">
           {showMembership ? copy.navigation.membership : action.label}
         </span>
@@ -200,7 +193,7 @@ export async function PortalUpdatesRegion({ copy, locale, promise }: UpdateProps
   const { occurred, current_status: currentStatus } = copy.updates_item;
 
   return (
-    <div className="min-w-0 space-y-5 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-5 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]">
+    <div className="min-w-0 space-y-5 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-3 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]">
       <h2 className="text-lg font-semibold tracking-tight">{copy.regions.updates.label}</h2>
       <ol
         aria-label={copy.regions.updates.label}
@@ -247,12 +240,12 @@ export function MemberPortalFrame({ actionsRegion, caseRegion, copy, updatesRegi
   return (
     <section
       aria-labelledby="member-portal-title"
-      className="min-w-0 space-y-6 p-4 [overflow-wrap:anywhere] sm:space-y-8 sm:p-6 md:p-0"
+      className="min-w-0 space-y-4 p-3 [overflow-wrap:anywhere] sm:space-y-8 sm:p-6 md:p-0"
     >
-      <header className="max-w-3xl space-y-3 py-1 sm:py-2">
+      <header className="max-w-3xl space-y-1 py-1 sm:space-y-3 sm:py-2">
         <h1
           id="member-portal-title"
-          className="text-3xl font-semibold tracking-[-0.035em] sm:text-4xl"
+          className="text-2xl font-bold leading-[1.35] tracking-tight sm:text-4xl"
         >
           {copy.title}
         </h1>
@@ -262,7 +255,7 @@ export function MemberPortalFrame({ actionsRegion, caseRegion, copy, updatesRegi
       </header>
       <nav
         aria-label={copy.navigation.label}
-        className="grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-full [&_a]:border [&_a]:border-foreground/60 [&_a]:px-3 [&_a]:py-2 [&_a]:font-medium [&_a:hover]:underline [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring [&_a]:focus-visible:ring-offset-2 forced-colors:[&_a]:border-[CanvasText] forced-colors:[&_a]:focus-visible:outline"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 text-sm sm:flex sm:flex-wrap [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-xl [&_a]:border [&_a]:border-foreground/60 [&_a]:px-3 [&_a]:py-2 [&_a]:font-medium [&_a:hover]:underline [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring [&_a]:focus-visible:ring-offset-2 forced-colors:[&_a]:border-[CanvasText] forced-colors:[&_a]:focus-visible:outline"
       >
         <Link className="bg-[hsl(var(--primary-soft))] text-foreground" href="/member/claims">
           {copy.navigation.cases}
@@ -282,7 +275,7 @@ export function MemberPortalFrame({ actionsRegion, caseRegion, copy, updatesRegi
       >
         {copy.disclaimer}
       </aside>
-      <div className="grid min-w-0 items-start gap-6 md:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-4 sm:gap-6 md:grid-cols-2">
         <section aria-label={copy.regions.case.label} className="min-w-0 md:col-span-2">
           {caseRegion}
         </section>

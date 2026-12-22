@@ -124,7 +124,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   runtime.password = password;
   await connect(fixture.url, sql => prepare(sql, fixture.marker, scramVerifier(ownerPassword)));
   const applied = await connect(owner, sql => replay(sql, undefined, undefined, true));
-  assert.equal(applied.journalCount, 127);
+  assert.equal(applied.journalCount, 129);
   await connect(owner, sql => sql`ALTER ROLE postgres SET IntervalStyle = 'iso_8601'`);
   const [proof] = await connect(owner, sql =>
     sql.begin('read only', async tx => {

@@ -7,12 +7,8 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import yaml from 'js-yaml';
 import { classifyScope } from './cd-nondeploy-guard.mjs';
-import { assertPulledPreviewBackend } from './run-with-vercel-env-file.mjs';
-import {
-  assertPreviewAttestation,
-  isPreviewBootstrap,
-} from './vercel-staging-preview-bootstrap.mjs';
-import { PREVIEW_PROJECT_ID } from './vercel-staging-preview-provider.mjs';
+import { assertPulledPreviewBackend, PREVIEW_PROJECT_ID } from './run-with-vercel-env-file.mjs';
+import * as guard from './vercel-staging-preview-bootstrap.mjs';
 
 const SHA = '1'.repeat(40);
 const STAGING_REF = 'a'.repeat(20);
@@ -34,9 +30,10 @@ const DISPATCH = {
 };
 
 test('only a fresh exact main dispatch can select the preview bootstrap', () => {
-  assert.equal(isPreviewBootstrap(DISPATCH), true);
+  assert.equal(guard.isPreviewBootstrap(DISPATCH), true);
   for (const target of [undefined, 'staging', 'production'])
-    assert.equal(isPreviewBootstrap({ CD_TARGET: target }), false);
+    assert.equal(guard.isPreviewBootstrap({ CD_TARGET: target }), false);
+  const select = changes => guard.isPreviewBootstrap({ ...DISPATCH, ...changes });
   for (const changes of [
     { GITHUB_EVENT_NAME: 'push' },
     { GITHUB_REF: 'refs/tags/v1' },
@@ -48,14 +45,8 @@ test('only a fresh exact main dispatch can select the preview bootstrap', () => 
     { CD_STAGING_PREVIEW_SHA: '{}' },
     { CD_STAGING_PREVIEW_SHA: '2'.repeat(40) },
   ])
-    assert.throws(
-      () => isPreviewBootstrap({ ...DISPATCH, ...changes }),
-      /staging-preview-dispatch-refused/u
-    );
-  assert.throws(
-    () => isPreviewBootstrap({ ...DISPATCH, CD_TARGET: 'production' }),
-    /staging-preview-mode-required/u
-  );
+    assert.throws(() => select(changes), /staging-preview-dispatch-refused/u);
+  assert.throws(() => select({ CD_TARGET: 'production' }), /staging-preview-mode-required/u);
 });
 
 test('backend permits only the exact schema-only project bindings and runtime role', () => {
@@ -65,7 +56,8 @@ test('backend permits only the exact schema-only project bindings and runtime ro
     DATABASE_URL: `postgres://postgres:synthetic@db.${STAGING_REF}.supabase.co:5432/postgres?sslmode=require`,
     DATABASE_URL_RLS: `postgres://interdomestik_runtime_rls.${STAGING_REF}:synthetic@aws-0-eu.pooler.supabase.com:6543/postgres`,
   };
-  assert.doesNotThrow(() => assertPulledPreviewBackend(STAGING_ENV, bindings));
+  const check = override => assertPulledPreviewBackend(STAGING_ENV, { ...bindings, ...override });
+  assert.doesNotThrow(() => check({}));
   for (const override of [
     { NEXT_PUBLIC_SUPABASE_URL: `https://${PROD_REF}.supabase.co` },
     { DATABASE_URL: bindings.DATABASE_URL.replace(STAGING_REF, PROD_REF) },
@@ -77,18 +69,9 @@ test('backend permits only the exact schema-only project bindings and runtime ro
     { UPSTASH_REDIS_REST_URL: 'unapproved-redis' },
     { SUPABASE_PRODUCTION_PROJECT_REF: STAGING_REF },
   ])
-    assert.throws(
-      () => assertPulledPreviewBackend(STAGING_ENV, { ...bindings, ...override }),
-      /staging-preview-/u
-    );
-  assert.throws(
-    () =>
-      assertPulledPreviewBackend(
-        { ...STAGING_ENV, SUPABASE_PRODUCTION_PROJECT_REF: STAGING_REF },
-        bindings
-      ),
-    /reference-refused/u
-  );
+    assert.throws(() => check(override), /staging-preview-/u);
+  const sameProject = { ...STAGING_ENV, SUPABASE_PRODUCTION_PROJECT_REF: STAGING_REF };
+  assert.throws(() => assertPulledPreviewBackend(sameProject, bindings), /reference-refused/u);
 });
 
 test('browser proof checks the exact staging artifact and both SHA-256 digests', () => {
@@ -100,12 +83,10 @@ test('browser proof checks the exact staging artifact and both SHA-256 digests',
     VERCEL_OUTPUT_DIGEST: vercelOutputDigest,
   };
   const proof = { environment: 'staging', commitSha: SHA, sourceImageDigest, vercelOutputDigest };
-  assert.doesNotThrow(() => assertPreviewAttestation(proof, env));
+  const check = value => guard.assertPreviewAttestation(value, env);
+  assert.doesNotThrow(() => check(proof));
   for (const key of Object.keys(proof))
-    assert.throws(
-      () => assertPreviewAttestation({ ...proof, [key]: 'wrong' }, env),
-      /attestation-mismatch/u
-    );
+    assert.throws(() => check({ ...proof, [key]: 'wrong' }), /attestation-mismatch/u);
 });
 
 const readRepo = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -171,12 +152,8 @@ test('preview dispatch is isolated from ordinary staging, production, and alias 
   );
   for (const name of ['deploy-staging', 'e2e-staging', 'rollback-staging-alias'])
     assert.match(cd.jobs[name].if, /outputs\.bootstrap == 'false'/u);
-  for (const name of [
-    'production-evidence',
-    'build-production',
-    'deploy-production',
-    'verify-production',
-  ])
+  const prod = ['build-production', 'deploy-production', 'verify-production'];
+  for (const name of ['production-evidence', ...prod])
     assert.match(cd.jobs[name].if, /inputs\.target == 'production'.*github\.event_name == 'push'/u);
 });
 
@@ -191,21 +168,11 @@ test('the trusted parent refuses main-push deployment after edits to extracted C
     'scripts/ci/verify-cd-production-release.sh',
     'scripts/ci/verify-cd-staging-health.sh',
   ];
+  const ref = 'refs/heads/main';
+  const push = { eventName: 'push', ref, manifest: { nonDeployPaths: paths } };
   for (const file of paths)
-    assert.throws(
-      () =>
-        classifyScope({
-          eventName: 'push',
-          ref: 'refs/heads/main',
-          manifest: { nonDeployPaths: paths },
-          changedFiles: [file],
-        }),
-      /control path changed/u
-    );
-  assert.equal(
-    classifyScope({ eventName: 'workflow_dispatch', ref: 'refs/heads/main' }).deploy,
-    true
-  );
+    assert.throws(() => classifyScope({ ...push, changedFiles: [file] }), /control path changed/u);
+  assert.equal(classifyScope({ eventName: 'workflow_dispatch', ref }).deploy, true);
 });
 
 test('ordinary staging build refuses the dedicated project before loading provider runtime settings', () => {
@@ -276,4 +243,56 @@ test('executing the preview owner script reaches only the preview target and ver
   });
   assert.equal(refused.status, 1);
   assert.equal(refused.stderr.trim(), 'staging-preview-artifact-dispatch-refused');
+});
+
+const repeatEnv = {
+  ...DISPATCH,
+  CD_TARGET: 'staging',
+  GITHUB_RUN_ID: '123',
+  GITHUB_SERVER_URL: 'https://github.com',
+  GITHUB_WORKFLOW_SHA: SHA,
+  GITHUB_WORKFLOW_REF: 'interdomestik/interdomestik/.github/workflows/cd.yml@refs/heads/main',
+};
+test('repeat only accepts a fresh approved main dispatch', () => {
+  for (const mode of ['candidate-only', 'canonical']) {
+    const repeat = { ...repeatEnv, CD_STAGING_PREVIEW_MODE: mode };
+    assert.equal(guard.previewMode(repeat), mode);
+    const invalid = key => guard.previewMode({ ...repeat, [key]: 'wrong' });
+    for (const key of Object.keys(repeat))
+      assert.throws(() => invalid(key), /staging-preview-/u, key);
+  }
+});
+
+test('preview CLI keeps each provider value on one output line', () => {
+  const hooks = String.raw`
+    import { registerHooks, syncBuiltinESMExports } from 'node:module';
+    import cp from 'node:child_process';
+    cp.execFileSync = (_, [op]) => process.env.GITHUB_SHA + (op === 'ls-remote' ? '\trefs/heads/main' : '');
+    syncBuiltinESMExports();
+    registerHooks({ load(url, ctx, next) {
+      if (!url.endsWith('/vercel-staging-preview-provider.mjs')) return next(url, ctx);
+      return { format: 'module', shortCircuit: true, source: [
+        'export const identifyPreview = () => ({ id: "dpl_A\\nextra=1" });',
+        'export const inspectRepeatProject = () => ({ revision: "abc\\rdef", sourceId: "dpl_B\\r\\nextra=2" });',
+        'export const requireEmptyProtectedProject = null, verifyLegacyAlias = null;'
+      ].join('\n') };
+    } });
+  `;
+  const env = {
+    ...repeatEnv,
+    ...STAGING_ENV,
+    CD_STAGING_PREVIEW_MODE: 'canonical',
+    NEXT_PUBLIC_SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
+  };
+  const cli = fileURLToPath(new URL('./vercel-staging-preview-bootstrap.mjs', import.meta.url));
+  const args = ['--import', 'data:text/javascript,' + encodeURIComponent(hooks), cli];
+  const run = command => {
+    const result = spawnSync(process.execPath, [...args, command, HOST], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  assert.deepEqual(
+    [run('identify'), run('preflight-build')],
+    ['deployment_id=dpl_A extra=1\n', 'backend_revision=abc def\nsource_id=dpl_B extra=2\n']
+  );
 });

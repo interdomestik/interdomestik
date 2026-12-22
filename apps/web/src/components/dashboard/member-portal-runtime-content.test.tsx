@@ -35,10 +35,22 @@ const PATHS =
 type NextStepCatalog = Record<Exclude<CaseSummary['nextStep'], 'complete'>, string>;
 const NEXT_STEP_CATALOGS: ReadonlyArray<readonly [string, NextStepCatalog]> = [
   ['en', enMessages.dashboard.portal.next_steps],
+  ['de', deMessages.dashboard.portal.next_steps],
   ['mk', mkMessages.dashboard.portal.next_steps],
   ['sq', sqMessages.dashboard.portal.next_steps],
   ['sr', srMessages.dashboard.portal.next_steps],
 ];
+
+function localizedCopy(steps: NextStepCatalog): MemberPortalCopy {
+  return {
+    ...copy,
+    caseLabels: item => ({
+      ...copy.caseLabels(item),
+      statusValue: item.status,
+      nextStepValue: item.nextStep === 'complete' ? copy.status(item.status) : steps[item.nextStep],
+    }),
+  };
+}
 
 describe('Member portal', () => {
   it('renders safe summaries', async () => {
@@ -62,6 +74,32 @@ describe('Member portal', () => {
       'bg-[hsl(var(--primary-soft))]'
     );
   });
+
+  it.each([
+    ['submitted', 'team_review', enMessages.dashboard.portal.next_steps.team_review],
+    ['verification', 'review_case', enMessages.dashboard.portal.next_steps.review_case],
+  ] as const)(
+    'shows title, reference and next action for %s',
+    async (status, nextStep, guidance) => {
+      const title = 'Штета на паркинг или удар без сторител';
+      const summary = { ...summaries[0]!, title, status, nextStep };
+      render(
+        await PortalCasesRegion({
+          copy: localizedCopy(enMessages.dashboard.portal.next_steps),
+          promise: Promise.resolve([summary]),
+        })
+      );
+      const card = within(screen.getByRole('article', { name: title }));
+      expect(card.getByText('CLM-001')).toBeVisible();
+      expect(card.getByText(status)).toBeVisible();
+      expect(card.getByText(guidance)).toBeVisible();
+      expect(card.getByRole('link', { name: 'View case CLM-001' })).toHaveAttribute(
+        'href',
+        '/member/claims/claim-1'
+      );
+      expect(screen.queryByTestId('member-turn')).not.toBeInTheDocument();
+    }
+  );
 
   it('maps one unambiguous detail link to each represented case', async () => {
     const anotherMissingReference = {
@@ -95,6 +133,29 @@ describe('Member portal', () => {
       expect(article.querySelector('button')).toBeNull();
     }
   });
+
+  it.each(['new', '.', '..', ''])(
+    'keeps the summary but links nowhere for unaddressable case id %j',
+    async id => {
+      render(
+        await PortalCasesRegion({
+          copy,
+          promise: Promise.resolve([{ ...summaries[0]!, id }, summaries[1]!]),
+        })
+      );
+      const card = screen.getByRole('article', { name: 'CLM-001' });
+      expect(within(card).getByText('CLM-001')).toBeVisible();
+      expect(card).toHaveTextContent('Team review');
+      expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+      expect(card).not.toHaveTextContent('View case');
+      expect(card).not.toHaveTextContent('→');
+      expect(screen.getByRole('link', { name: 'View case Property damage case' })).toHaveAttribute(
+        'href',
+        '/member/claims/claim-2'
+      );
+      expect(screen.getAllByRole('link')).toHaveLength(1);
+    }
+  );
 
   it('formats the document count using the current request locale', async () => {
     vi.mocked(getLocale).mockResolvedValueOnce('de');
@@ -155,6 +216,8 @@ describe('Member portal', () => {
   });
 
   it('keeps four catalog contracts aligned', () => {
+    expect(deMessages.dashboard.portal.regions.case.label).toBe('Ihre Fälle');
+    expect(srMessages.dashboard.portal.regions.case.label).toBe('Vaši slučajevi');
     const catalogs = [enMessages, mkMessages, sqMessages, srMessages];
     const portals = catalogs.map(({ dashboard }) => dashboard.portal);
     for (const portal of [...portals, deMessages.dashboard.portal]) {
@@ -180,7 +243,7 @@ describe('Member portal', () => {
     }
   });
 
-  it('keeps verification navigation neutral in four locales', async () => {
+  it('keeps verification navigation neutral in five locales', async () => {
     const verification: CaseSummary = {
       caseKind: 'generic',
       documentCount: 1,
@@ -191,10 +254,11 @@ describe('Member portal', () => {
       status: 'verification',
     };
     for (const [locale, steps] of NEXT_STEP_CATALOGS) {
-      // prettier-ignore
-      const localized: MemberPortalCopy = { ...copy, caseLabels: summary => ({ ...copy.caseLabels(summary), nextStepValue: summary.nextStep === 'complete' ? copy.status(summary.status) : steps[summary.nextStep] }) };
       const view = render(
-        await PortalCasesRegion({ copy: localized, promise: Promise.resolve([verification]) })
+        await PortalCasesRegion({
+          copy: localizedCopy(steps),
+          promise: Promise.resolve([verification]),
+        })
       );
       const article = screen.getByRole('article', { name: 'CLM-009' });
       expect(article, locale).toHaveTextContent(steps.review_case);

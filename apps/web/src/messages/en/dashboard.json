@@ -1,5 +1,15 @@
 {
   "dashboard": {
+    "officeCashReceipt": {
+      "title": "Office cash payment receipt",
+      "idle": "Receipt not yet recorded",
+      "pending": "Recording",
+      "recorded": "Receipt recorded",
+      "awaitingVerification": "Payment awaiting verification by another authorized person",
+      "fiscalReference": "Fiscal document reference",
+      "internalReference": "Internal receipt reference",
+      "retry": "Retry recording"
+    },
     "welcome_back": "Welcome back! Here's what's happening with your claims today.",
     "overview": "Dashboard Overview",
     "member_landing": {
@@ -566,7 +576,8 @@
       }
     },
     "settings_page": {
-      "residence_unavailable": "We could not load your residence country. Load the page again before you change it."
+      "residence_unavailable": "We could not load your residence country. Load the page again before you change it.",
+      "notifications_jump": "Go to notification preferences"
     }
   }
 }

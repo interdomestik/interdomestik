@@ -65,6 +65,11 @@ describe('DetailView current-period and grace facts', () => {
   it('never labels the current period end as a confirmed renewal', () => {
     render(<MembershipOpsPage subscriptions={[buildSubscription()]} documents={[]} />);
 
+    const card = screen.getByTestId('membership-status-region');
+    expect(card).toContainElement(screen.getByRole('heading', { name: 'Family' }));
+    expect(card).toContainElement(screen.getByTestId('membership-status'));
+    expect(card).toContainElement(screen.getByTestId('membership-current-period-end'));
+    expect(screen.getByTestId('membership-status')).toHaveTextContent('active');
     expect(screen.getByText('plan.current_period_label')).toBeInTheDocument();
     expect(screen.queryByText('plan.renews_label')).not.toBeInTheDocument();
   });

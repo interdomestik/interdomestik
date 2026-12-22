@@ -1,4 +1,4 @@
-import { isSuperAdmin, ROLES } from '@interdomestik/shared-auth';
+import { isSuperAdmin, isTenantAdmin, ROLES } from '@interdomestik/shared-auth';
 
 /** The existing people-page/action allowlist, also used by navigation. */
 export const ADMIN_USER_ROLES: readonly string[] = [
@@ -33,4 +33,9 @@ export function canReadAdminAnalytics(
 
 export function canManagePlatformSettings(role: string | null | undefined): boolean {
   return isSuperAdmin(role);
+}
+
+/** The member-list import preview is for the office lead only: admin and tenant_admin. */
+export function canPreviewMemberImport(role: string | null | undefined): boolean {
+  return isTenantAdmin(role);
 }

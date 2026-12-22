@@ -46,6 +46,37 @@
         "duplicate": "This email address appears more than once in the sheet.",
         "expired": "The paid-through date is before the opening date.",
         "field": "Check the highlighted field."
+      },
+      "check": {
+        "title": "CSV format check",
+        "valid": "Format v{version} is valid. The number of rows is {count}.",
+        "invalid": "The number of rows with issues is {count}.",
+        "fileIssue": "File issue",
+        "caption": "Format issues by line",
+        "line": "Line",
+        "issue": "Issue"
+      },
+      "fields": {
+        "first_name": "First name",
+        "last_name": "Last name",
+        "email": "Email",
+        "phone": "Phone",
+        "preferred_language": "Preferred language",
+        "source": "Source",
+        "company_agreement_reference": "Company agreement reference",
+        "start_date": "Start date",
+        "paid_through_date": "Paid through",
+        "payment_reference": "Payment reference"
+      },
+      "page": {
+        "title": "Member list import",
+        "guard": "Format check only. It does not approve an import, activate a membership or take a payment.",
+        "fileLabel": "Member list (CSV)",
+        "fileHelp": "CSV, up to 2 MB. The file is checked in memory and is not saved.",
+        "submit": "Check file",
+        "pending": "Checking the file…",
+        "noFile": "Choose a file first.",
+        "error": "The file could not be checked. Try again."
       }
     },
     "csvHelp": "CSV columns: firstName, lastName, email. Maximum {max} rows; no other personal information.",

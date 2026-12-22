@@ -1,5 +1,6 @@
-import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
+import { E2E_CASE_FIXTURES, E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expectListRow } from './gate/nine-role-claim-lists.surfaces';
 import {
   assertSmokeBaselineRestored,
   assertSmokeSavedWithoutClaim,
@@ -221,6 +222,8 @@ test.describe.serial('@smoke Production Smoke Test Plan', () => {
       const origin = new URL(baseURL).origin;
       const loginURL = `${origin}/api/auth/sign-in/email`;
 
+      // The smoke project starts with a seeded KS member session.
+      await page.context().clearCookies();
       const res = await page.request.post(loginURL, {
         data: { email: ADMIN_MK.email, password: ADMIN_MK.password },
         headers: {
@@ -230,8 +233,31 @@ test.describe.serial('@smoke Production Smoke Test Plan', () => {
       });
 
       expect(res.status()).toBe(401);
-      const bodyText = await res.text();
-      expect(bodyText).toContain('WRONG_TENANT_CONTEXT');
+      expect(await res.json()).toEqual({
+        code: 'INVALID_EMAIL_OR_PASSWORD',
+        message: 'Invalid email or password',
+      });
+      expect(
+        res
+          .headersArray()
+          .some(h => h.name.toLowerCase() === 'set-cookie' && h.value.includes('session_token='))
+      ).toBe(false);
+      expect((await page.context().cookies()).some(c => c.name.endsWith('session_token'))).toBe(
+        false
+      );
+      const session = await page.request.get(`${origin}/api/auth/get-session`);
+      expect(session.status()).toBe(200);
+      expect(await session.json()).toBeNull();
+
+      // Prove the KS claim exists and the MK admin's own list works before asserting isolation.
+      const ksClaim = E2E_CASE_FIXTURES.KS_ANCHOR.id;
+      await loginAs(page, { ...ADMIN_KS, tenant: 'tenant_ks' }, testInfo);
+      await expectListRow(page, testInfo, ['admin', ksClaim, true]);
+      const ida = resolveIdaTarget(testInfo);
+      await page.context().setExtraHTTPHeaders({ 'x-tenant-id': 'tenant_mk' });
+      await loginAs(page, { ...ADMIN_MK, tenant: 'tenant_mk' }, ida);
+      await expectListRow(page, ida, ['admin', E2E_CASE_FIXTURES.MK_FOREIGN_TENANT.id, true]);
+      await expectListRow(page, ida, ['admin', ksClaim, false]);
     });
   });
 

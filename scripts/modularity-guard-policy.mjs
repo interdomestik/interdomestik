@@ -1,3 +1,4 @@
+import { SQL_REGISTRY_FILES } from './ci/sql-managed-objects.mjs';
 import { CD_STRUCTURED_OWNERS } from './modularity-guard-cd-owners.mjs';
 import { FREE_START_CATALOG_OWNERS } from './modularity-guard-free-start-owners.mjs';
 import { WP13_LOCALE_OWNERS, WP13_STRUCTURED_OWNERS } from './modularity-guard-wp13-owners.mjs';
@@ -230,12 +231,9 @@ const LOCALE_CATALOG_OWNERS = new Map([
 ]);
 /** Registry keys: a bare filename applies to every locale; `<locale>/<file>` to that locale only. */
 export const LOCALE_CATALOG_OWNER_KEYS = Object.freeze([...LOCALE_CATALOG_OWNERS.keys()]);
-const GENERATED_EXACT_FILES = new Set([
-  'bun.lockb',
-  'package-lock.json',
-  'pnpm-lock.yaml',
-  'yarn.lock',
-]);
+const GENERATED_EXACT_FILES = new Set(
+  'bun.lockb package-lock.json pnpm-lock.yaml yarn.lock'.split(' ')
+);
 const GENERATED_PREFIXES = [
   '.next/',
   'apps/web/.next/',
@@ -266,6 +264,7 @@ export function isExplicitModularityException(filePath) {
 }
 export function structuredArtifactOwner(filePath) {
   const relPath = toPolicyPath(filePath);
+  if (SQL_REGISTRY_FILES.includes(relPath)) return 'script-config-contract';
   const match = /^apps\/web\/src\/messages\/((de|en|mk|sq|sr)\/([^/]+\.json))$/u.exec(relPath);
   const localeOwner =
     match && (LOCALE_CATALOG_OWNERS.get(match[3]) ?? LOCALE_CATALOG_OWNERS.get(match[1]));

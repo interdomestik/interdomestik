@@ -6,14 +6,9 @@ import { TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useId, useLayoutEffect, useRef } from 'react';
 import { MEMBER_CLAIM_DETAIL_COLUMNS, MemberClaimRow } from './member-claim-row';
+import { MemberClaimsEmptyCard } from './member-claims-empty-card';
+import { CARD, PAGE_LINK, PRIMARY_CONTROL } from './member-claims-table-styles';
 import { useMemberClaimsListState } from './member-claims-table-state';
-
-const CARD =
-  'min-w-0 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] [overflow-wrap:anywhere] forced-colors:border-[CanvasText]';
-const CONTROL =
-  'inline-flex min-h-11 min-w-11 max-w-full items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-9 sm:min-w-9 forced-colors:border forced-colors:border-[CanvasText] forced-colors:focus-visible:outline';
-const PRIMARY_CONTROL = `${CONTROL} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`;
-const PAGE_LINK = `${CONTROL} border border-foreground/60 aria-disabled:cursor-default aria-disabled:text-foreground/70 hover:bg-[hsl(var(--surface-strong))]`;
 
 type MemberClaimsTableProps = Readonly<{
   /** Server-resolved entry matching the intake admission; defaults to the plain intake. */
@@ -81,10 +76,6 @@ export function MemberClaimsTable({
   const controlPageLabel = isPlaceholderData
     ? (formatNumber(controlPage, locale) ?? '')
     : pageLabel;
-  let emptyTestId: string | undefined;
-  if (showsSettledEmpty) {
-    emptyTestId = 'member-claims-empty';
-  }
   let announcementClassName = 'text-sm text-foreground/70';
   if (keepsEmptyPage) {
     // Keep the completion announcement mounted without showing the old empty-page copy.
@@ -155,26 +146,18 @@ export function MemberClaimsTable({
         )}
 
         {(showsSettledEmpty || keepsEmptyPage) && (
-          <div className={`${CARD} space-y-4 p-5 sm:p-6`} data-testid={emptyTestId}>
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold">{pageEmptyMessage ?? t('empty.title')}</h3>
-              {!pageEmptyMessage && (
-                <output className="block max-w-prose text-sm leading-6 text-foreground/70">
-                  {t(hasFilters ? 'empty.filtered' : 'empty.description')}
-                </output>
-              )}
-            </div>
-            {pageEmptyMessage && (
-              <Link {...getPageLinkProps(1)} className={PAGE_LINK} ref={watchControl}>
-                {tCommon('previous')}
-              </Link>
-            )}
-            {showsSettledEmpty && effectivePage === 1 && !hasFilters && (
-              <Link className={`${PRIMARY_CONTROL} hover:underline`} href={newCaseHref}>
-                {newCaseLabel ?? t('empty.createFirst')}
-              </Link>
-            )}
-          </div>
+          <MemberClaimsEmptyCard
+            effectivePage={effectivePage}
+            getPageLinkProps={getPageLinkProps}
+            guidanceId={`${headerId}-page-one`}
+            hasFilters={hasFilters}
+            keepsEmptyPage={keepsEmptyPage}
+            newCaseHref={newCaseHref}
+            newCaseLabel={newCaseLabel}
+            pageEmptyMessage={pageEmptyMessage}
+            showsSettledEmpty={showsSettledEmpty}
+            watchControl={watchControl}
+          />
         )}
 
         {showsUpdating && (

@@ -12,9 +12,21 @@ Holds memberships and subscriptions, the Paddle integration (**parked**), compan
 
 ## WP-09 fixed member import format
 
-`src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The new template has no web caller in this slice.
+`src/member-import/template.ts` defines version 1 of the UTF-8 sheet and validates it in memory. It reports file and physical-line errors without echoing rejected values, checking identity, reserving seats or recording a payment. The previous roster and prior-paid upload entry points keep their current formats. The v1 template's only web caller is the read-only admin preview screen (`/admin/import`).
+
+`src/member-import/preview-diagnostics.ts` projects the v1 validator's result for a future preview. A valid sheet yields its format version and row count. A rejected sheet yields error codes and affected field names grouped by physical line. The projection carries no cell values. Its implementation stays internal to Billing.
+
+## WP-18 S2a private prior-paid commands
+
+`src/member-import/commands.server.ts` accepts registered session authority, strict submit, decide or outcome inputs and synthetic evidence providers only. There is no public export or application caller. One Read Committed principal transaction checks home and access tenant, active entity, live role, exact assignment and session again after waits. Staff verify and submit their own ordered v1 groups. A different delegated tenant admin decides each locked list once. Approval requires current complete evidence and appends revision 1. Rejection retains reservations.
+
+Billing owns `membership_import_receipts` and the matching list audits. Replay requires current authority and binds the original actor and request. Results separate recorded effects from current status. No cells, bytes, filenames or MACs enter audit or error output. Only `mac.server.ts` reads `MEMBER_IMPORT_HMAC_KEY_V1` at command entry. Freeze the 32-byte server key for `wp18-v1-key1` until a reviewed rotation. Missing or malformed configuration fails closed. No activation, mail, member binding, new-company submission or real evidence provider runs here. Run focused unit tests and Billing's restricted `test:rls` lane with synthetic fixtures.
 
 ## Public API
+
+`./member-import/preview` exposes `previewMemberImportFile(bytes, asOfEpochMs)` and the `PreviewDiagnostics` type. The function derives the Skopje civil day, runs the v1 validator in memory and returns the cell-value-free projection. It stores nothing. The validator and row data stay private to Billing. The only caller is the admin import preview action; it is a format check and authorizes no import, activation or payment.
+
+`./member-import/preview-types` exposes only the existing `PreviewDiagnostics` type for consumers that present the v1 format check. Import it with `import type`. The package export has only a `types` condition. Validation, projection and row data stay private to Billing.
 
 `./paddle-closed` exposes the client-safe `PADDLE_CLOSED` constant, `PaddleClosedError` and `assertPaddleOpen`. Paddle clients, webhook routes and member actions refuse before provider or local effects in every environment. Reopening requires a code change.
 
@@ -130,7 +142,7 @@ Both entries use one private body. A missing book returns `not_found`. The staff
 
 The `./payment-port` export exposes the staff command and its strict schema, the scheduled command, `getExchangeRateInForce`, `Money` and `toMkdMinor` in PR-1a. The staff action passes the home tenant and actor from the WP-02 wrapper's authenticated session.
 
-The PR-1a migration registers its new SQL-only functions and triggers in `scripts/ci/sql-managed-objects.json` (R-12 registry), new objects only.
+The PR-1a migration registers its new SQL-only functions and triggers in `scripts/ci/sql-managed-objects.json` (the first R-12 registry shard), new objects only. Add new entries to the last shard listed in `scripts/ci/sql-managed-objects.mjs`, currently `scripts/ci/sql-managed-objects.d/0127.json`.
 
 PR-1a tests require refusal of an otherwise valid direct insert with a wrong `week_starts_on` and refusal of injected `stored_by` or `caller_kind` in either rate entry's strict schema. Direct UPDATE, DELETE and TRUNCATE are refused under the restricted role (R-06).
 

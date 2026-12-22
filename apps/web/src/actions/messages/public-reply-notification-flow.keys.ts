@@ -29,7 +29,7 @@ const expression = (name: string, of: (row: Row) => unknown[]): UniqueKey => ({
 });
 
 // Primary keys, column uniques and unique indexes of the schema, plus the SQL-managed unique
-// indexes of scripts/ci/sql-managed-objects.json.
+// indexes from all shards of the CHK-12 registry.
 export const UNIQUE_KEYS: Record<string, readonly UniqueKey[]> = {
   claims: [
     key('pk', 'id'),

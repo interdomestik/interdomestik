@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { loadSqlManagedObjects } from '../../../scripts/ci/sql-managed-objects.mjs';
 import { factKey } from './journal-schema-parity.catalog';
 import {
   type DrizzleSnapshot,
@@ -19,9 +20,7 @@ import {
 // CHK-12, fourth part: what the registry may never admit, and the view namespace. Pure; the
 // comparison rules themselves are journal-schema-parity.test.ts.
 const here = path.dirname(fileURLToPath(import.meta.url));
-const registry = JSON.parse(
-  readFileSync(path.resolve(here, '../../../scripts/ci/sql-managed-objects.json'), 'utf8')
-) as Registry;
+const registry: Registry = loadSqlManagedObjects();
 const snapshot = JSON.parse(
   readFileSync(path.resolve(here, '../drizzle/meta/0100_snapshot.json'), 'utf8')
 ) as DrizzleSnapshot;

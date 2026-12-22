@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { loadSqlManagedObjects } from '../../../scripts/ci/sql-managed-objects.mjs';
 import { catalogFacts, factKey, TWIN_SCHEMA } from './journal-schema-parity.catalog';
 import {
   type DrizzleSnapshot,
@@ -24,9 +25,7 @@ import {
 // database run, with the mutation cases, is test/pg/journal-schema-parity.test.ts.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const drizzleDir = path.resolve(here, '../drizzle');
-const registry = JSON.parse(
-  readFileSync(path.resolve(here, '../../../scripts/ci/sql-managed-objects.json'), 'utf8')
-) as Registry;
+const registry: Registry = loadSqlManagedObjects();
 const journal = JSON.parse(readFileSync(path.join(drizzleDir, 'meta/_journal.json'), 'utf8'));
 const tags: string[] = journal.entries.map((entry: { tag: string }) => entry.tag);
 const snapshot = JSON.parse(

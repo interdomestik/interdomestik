@@ -529,6 +529,11 @@
     "evidence": "apps/web/src/actions/leads/update.ts:32",
     "proof": "52366a28a933"
   },
+  "actions/member-import/preview.ts#previewMemberImportFormat": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/preview.ts:12",
+    "proof": "83e048019ddf"
+  },
   "actions/member-notes.ts#createMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
@@ -1100,9 +1105,13 @@
     "disposition": "checked",
     "via": "requireAdmittedMember"
   },
-  "app/[locale]/(app)/member/membership/_core.ts#getMemberSubscriptionsCore": {
+  "app/[locale]/(app)/member/membership/_core.ts#getMemberMembershipOverviewCore": {
     "disposition": "checked",
     "via": "requireAdmittedMember"
+  },
+  "app/[locale]/(app)/member/membership/_core.ts#getMemberSubscriptionsCore": {
+    "disposition": "checked",
+    "via": "app/[locale]/(app)/member/membership/_core.ts#getMemberMembershipOverviewCore"
   },
   "app/[locale]/(app)/member/membership/card/_core.entry.tsx#default": {
     "disposition": "checked",

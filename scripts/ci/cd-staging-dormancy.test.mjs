@@ -46,7 +46,18 @@ test('dispatch defaults to staging; production needs a v* tag or an explicit tar
   const names = Object.keys(workflow.jobs).filter(
     n => workflow.jobs[n].environment?.name === 'production'
   );
-  assert.equal(names.length, 4);
+  assert.deepEqual(names, [
+    'production-evidence',
+    'build-production',
+    'deploy-production',
+    'verify-production',
+  ]);
+  // Each production job relies on implicit success() over the base release chain.
+  assert.deepEqual(workflow.jobs['build-staging'].needs, 'scope');
+  assert.deepEqual(workflow.jobs['deploy-staging'].needs, ['scope', 'build-staging']);
+  assert.deepEqual(workflow.jobs['e2e-staging'].needs, ['scope', 'deploy-staging']);
+  for (const [i, name] of names.entries())
+    assert.deepEqual(workflow.jobs[name].needs, ['scope', names[i - 1] ?? 'e2e-staging']);
   const guards = names.map(name => workflow.jobs[name].if);
   assert.equal(new Set(guards).size, 1);
   const admits = (event_name, ref, input, deploy = 'true') =>

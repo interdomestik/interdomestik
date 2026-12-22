@@ -1,18 +1,12 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import * as schema from '@interdomestik/database/schema';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+import { loadSqlManagedObjects } from '../../../../../scripts/ci/sql-managed-objects.mjs';
 import { tables } from './public-reply-notification-flow.data';
 import { NOT_MODELLED, UNIQUE_KEYS } from './public-reply-notification-flow.keys';
 
-const registry = JSON.parse(
-  readFileSync(
-    path.resolve(import.meta.dirname, '../../../../../scripts/ci/sql-managed-objects.json'),
-    'utf8'
-  )
-) as { objects: { key: string; value: string }[] };
+const registry: { objects: { key: string; value: string }[] } = loadSqlManagedObjects();
 
 const sorted = (values: readonly string[]) => [...values].sort((a, b) => a.localeCompare(b));
 

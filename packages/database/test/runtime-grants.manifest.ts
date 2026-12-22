@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import type postgres from 'postgres';
 import type { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
+import { runSequentially } from './in-order';
 import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
 const inventory = readFileSync(new URL('../runtime-grants.md', import.meta.url), 'utf8');
@@ -12,15 +14,8 @@ const [renewalNotices] = renewalNoticesAndLater.split(/^## .*$/mu);
 const [, paymentFactsAndLater] = inventory.split(/^## 0125 office payment facts$/mu);
 const [paymentFacts] = paymentFactsAndLater.split(/^## .*$/mu);
 
-export const dormantMembershipRelations = [
-  ...dormantWp09Tables,
-  'membership_periods',
-  'membership_prior_paid_list_revisions',
-  'membership_cash_deposits',
-  'membership_cash_deposit_verifications',
-  'membership_cash_close_variances',
-];
-
+const [, importsAndLater] = inventory.split(/^## 0127 prior-paid import decisions$/mu);
+const [imports] = importsAndLater.split(/^## .*$/mu);
 export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 export type RuntimePrivilege = (typeof privileges)[number];
 type Grant = '*' | string[];
@@ -63,17 +58,30 @@ function relationGrants(section: string) {
   );
 }
 
+const admittedImports = new Map(relationGrants(imports));
+
+export const dormantMembershipRelations = [
+  ...dormantWp09Tables.filter(table => !admittedImports.has(table)),
+  'membership_periods',
+  'membership_cash_deposits',
+  'membership_cash_deposit_verifications',
+  'membership_cash_close_variances',
+];
+
 export const runtimeGrantRelations = new Map(relationGrants(relations));
 
 // The 0116/0117 immutable migrations predate the explicitly approved vehicle writer.
 export const runtimeGrantRelationsAt0116 = new Map(runtimeGrantRelations);
 runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDATE: ['id'] });
 
+export const fenceRelation = 'member_sign_in_fences';
 export const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
   ...relationGrants(renewalNotices),
   ...relationGrants(paymentFacts),
+  ...admittedImports,
+  [fenceRelation, {}],
   ['pilot_role_binding', {}],
   ['pilot_role_delegations', {}],
   ['pilot_role_receipts', {}],
@@ -90,14 +98,45 @@ export const lockGuardRoutines = [
   'public.exchange_rate_reject_mutation_fn()',
   'public.sponsor_reject_update_fn()',
 ];
+export const fenceRoutines = [
+  'public.member_sign_in_closed(text)',
+  'public.member_sign_in_guard()',
+];
 export const vehicleGuardRoutines = ['public.vehicle_transition_evidence_runtime_guard_fn()'];
+
+export async function assertFenceOwner(owner: postgres.Sql) {
+  const [posture] = await owner`
+    select row_security_active(oid) as active, relforcerowsecurity as forced,
+      relowner = current_user::regrole as owned, public.member_sign_in_closed(null) as denied,
+      public.member_sign_in_closed('absent') as closed
+    from pg_class where oid = 'public.member_sign_in_fences'::regclass`;
+  assert.deepEqual(
+    { ...posture },
+    { active: true, forced: true, owned: true, denied: true, closed: false }
+  );
+  await runSequentially(fenceRoutines, async routine => {
+    const [access] = await owner`
+      select proowner = current_user::regrole as owned, prosecdef as definer,
+        has_function_privilege('public', oid, 'EXECUTE') as exposed
+      from pg_proc where oid = ${routine}::regprocedure`;
+    assert.deepEqual({ ...access }, { owned: true, definer: true, exposed: false }, routine);
+  });
+
+  await assert.rejects(
+    owner.begin(async tx => {
+      await tx`drop policy member_sign_in_owner_read on public.member_sign_in_fences`;
+      await tx`select public.member_sign_in_closed('absent')`;
+    }),
+    { code: '42501', message: 'Member sign-in fence visibility rejected' }
+  );
+}
 
 export function compareCodeUnits(a: string, b: string) {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
 
-type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
+export type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
 export function assertRuntimeRelationAcl(
   relation: Pick<RuntimeAcl['relations'][number], 'relation' | 'effectiveTable' | 'columns'>,
   expectedRelations = runtimeGrantRelations
@@ -139,6 +178,21 @@ export function assertRuntimeAcl(
     [...expectedRelations.keys(), ...extraRelations].sort(compareCodeUnits)
   );
   acl.relations.forEach(relation => assertRuntimeRelationAcl(relation, expectedRelations));
+  const fence = acl.routines.filter(({ routine }) => fenceRoutines.includes(routine));
+  assert.deepEqual(
+    fence.map(row => row.routine).sort(compareCodeUnits),
+    expectedRelations.has(fenceRelation) ? fenceRoutines : []
+  );
+  for (const row of fence) {
+    assert.equal(row.owner, acl.relations.find(r => r.relation === 'branches')?.owner);
+    assert.equal(row.prosecdef, true);
+    assert.match(row.definitionSha256 ?? '', /^[a-f0-9]{64}$/u);
+    assert.equal(row.effectiveExecute, false);
+    assert.deepEqual(
+      row.acl.filter(a => a.grantee !== row.owner),
+      []
+    );
+  }
   const guards = [...lockGuardRoutines, ...vehicleGuardRoutines];
   const expectedGuards = expectedRelations.get('claim_transition_evidence')?.INSERT
     ? guards
@@ -155,7 +209,9 @@ export function assertRuntimeAcl(
     assert.equal(guard.prosecdef, false);
   }
   // Trigger functions can inherit PUBLIC EXECUTE. They receive no direct runtime grants.
-  const executionRoutines = acl.routines.filter(({ routine }) => !guards.includes(routine));
+  const executionRoutines = acl.routines.filter(
+    ({ routine }) => !guards.includes(routine) && !fenceRoutines.includes(routine)
+  );
   assert.deepEqual(
     executionRoutines
       .filter(routine => routine.effectiveExecute)

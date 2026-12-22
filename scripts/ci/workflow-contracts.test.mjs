@@ -116,10 +116,11 @@ test('Composite CI setup action uses compatible actions and a bounded ripgrep bo
     /actions\/setup-node@v5[\s\S]*RIPGREP_VERSION='15\.2\.0'[\s\S]*RIPGREP_TARGET='x86_64-unknown-linux-musl'[\s\S]*RIPGREP_SHA256='33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c'[\s\S]*timeout --signal=TERM --kill-after=5s 180s[\s\S]*--proto '=https'[\s\S]*--proto-redir '=https'[\s\S]*--connect-timeout 10[\s\S]*--max-time 120[\s\S]*--retry 2[\s\S]*--retry-max-time 150[\s\S]*--max-filesize 5000000[\s\S]*sha256sum --check --strict[\s\S]*>> "\$\{GITHUB_PATH:\?\}"[\s\S]*macOS\)[\s\S]*brew install ripgrep[\s\S]*actions\/cache@v5/u
   );
 });
-test('V3 onboarding and env docs describe Paddle-only runtime and Vercel deployment config', () => {
+test('V3 onboarding and env docs describe the payment port and Vercel deployment config', () => {
   const readme = readRepoText('README.md');
   const envExample = readRepoText('.env.example');
-  assert.match(readme, /V3 pilot billing uses Paddle only/);
+  assert.match(readme, /Payments go only through the provider-neutral payment port/);
+  assert.doesNotMatch(readme, /V3 pilot billing uses Paddle only/);
   assert.match(envExample, /CLAIM_UPLOAD_INTENT_SECRET/);
   assert.match(envExample, /SUPABASE_PRODUCTION_PROJECT_REF/);
   assert.match(envExample, /VERCEL_ORG_ID/);
@@ -152,6 +153,11 @@ test('Nightly E2E runs on an available hosted runner while preserving full stric
   }
   const lifecycle = findStep(job.steps, 'E2E Subscription Lifecycle (KS+MK)');
   assert.match(lifecycle.run, /e2e\/golden\/subscription-entry\.spec\.ts/);
+});
+test('Node-only CD scope disables package-manager caching without pnpm installed', () => {
+  const { steps } = readWorkflow('.github/workflows/cd.yml').jobs.scope;
+  const setup = steps.find(step => step.uses?.startsWith('actions/setup-node@'));
+  assert.equal(setup?.with?.['package-manager-cache'], false);
 });
 // prettier-ignore
 test('CD builds distinct staging and production artifacts with explicit Supabase environment separation', () => {
@@ -186,13 +192,15 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   assertBuildJob(buildProductionJob, 'production', 'https://www.interdomestik.com');
   assert.deepEqual(normalizeNeeds(buildProductionJob.needs), ['scope', 'production-evidence']);
   assert.deepEqual(normalizeNeeds(deployStagingJob.needs), ['scope', 'build-staging']);
-  assert.equal(deployStagingJob['timeout-minutes'], 25);
+  assert.equal(deployStagingJob['timeout-minutes'], "${{ needs.scope.outputs.repeat == 'canonical' && 60 || 25 }}");
   assert.deepEqual(deployStagingJob.outputs, {
-    alias_moved: '${{ steps.vercel.outputs.alias_moved }}',
-    base_url: '${{ steps.vercel.outputs.base_url }}',
-    hostname: '${{ steps.vercel.outputs.hostname }}',
-    gate_base_url: '${{ steps.vercel.outputs.gate_base_url }}',
-    gate_hostname: '${{ steps.vercel.outputs.gate_hostname }}',
+    preview_id: '${{ steps.preview.outputs.deployment_id }}',
+    preview_host: '${{ steps.preview.outputs.hostname }}',
+    alias_moved: '${{ steps.vercel.outputs.alias_moved || steps.promote.outputs.alias_moved }}',
+    base_url: '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}',
+    hostname: '${{ steps.vercel.outputs.hostname || steps.promote.outputs.hostname }}',
+    gate_base_url: '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}',
+    gate_hostname: '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}',
   });
   assert.equal(deployStagingJob.env.EXPECTED_COMMIT_SHA, '${{ github.sha }}');
   const vercelStagingDeployStep = findStep(deployStagingJob.steps, 'Deploy Staging to Vercel');
@@ -203,8 +211,8 @@ test('CD builds distinct staging and production artifacts with explicit Supabase
   const stagingHealthIndex = findStepIndex(deployStagingJob.steps, 'Verify Staging Health and Provenance');
   assert.ok(stagingHealthIndex > findStepIndex(deployStagingJob.steps, 'Deploy Staging to Vercel'));
   const stagingHealthStep = deployStagingJob.steps[stagingHealthIndex];
-  assert.equal(stagingHealthStep.env.BASE_URL, '${{ steps.vercel.outputs.base_url }}');
-  assert.equal(stagingHealthStep.env.GATE_BASE_URL, '${{ steps.vercel.outputs.gate_base_url }}');
+  assert.equal(stagingHealthStep.env.BASE_URL, '${{ steps.vercel.outputs.base_url || steps.promote.outputs.base_url }}');
+  assert.equal(stagingHealthStep.env.GATE_BASE_URL, '${{ steps.vercel.outputs.gate_base_url || steps.promote.outputs.gate_base_url }}');
   assert.match(stagingHealthStep.env.VERCEL_AUTOMATION_BYPASS_SECRET, /secrets\.VERCEL/u);
   assert.equal(stagingHealthStep.run, 'bash scripts/ci/verify-cd-staging-health.sh');
   const healthSource = fs.readFileSync(path.join(rootDir, 'scripts/ci/verify-cd-staging-health.sh'), 'utf8');

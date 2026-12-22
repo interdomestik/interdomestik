@@ -111,6 +111,18 @@
         "branch-manager sees reporting but no routing rule controls"
       ]
     ],
+    "gate/admin-member-import-preview.spec.ts": [
+      ["WP-18: member list import preview", "admin sees a plain success for a valid sheet"],
+      [
+        "WP-18: member list import preview",
+        "admin sees grouped format issues for a synthetic CSV and nothing is written"
+      ],
+      ["WP-18: member list import preview", "agent cannot open the screen"],
+      ["WP-18: member list import preview", "branch_manager cannot open the screen"],
+      ["WP-18: member list import preview", "member cannot open the screen"],
+      ["WP-18: member list import preview", "staff cannot open the screen"],
+      ["WP-18: member list import preview", "submitting without a file asks for one"]
+    ],
     "gate/admin-mobile-account-menu.spec.ts": [
       ["desktop admin account menu preserves normal logout and protected denial"],
       [
@@ -514,6 +526,10 @@
       ["Member pages reflow inside the role shell", "policies/upload fits narrow mobile viewports"],
       ["Member pages reflow inside the role shell", "rights fits narrow mobile viewports"],
       ["Member pages reflow inside the role shell", "settings fits narrow mobile viewports"],
+      [
+        "Member pages reflow inside the role shell",
+        "the member home keeps three regions and reachable actions with enlarged text"
+      ],
       [
         "Member pages reflow inside the role shell",
         "the neutral membership success recheck fits narrow mobile viewports"
@@ -963,6 +979,20 @@
       ["sr property entry exposes both recovery decisions at 390×844"],
       ["sr vehicle entry exposes both recovery decisions at 390×844"]
     ],
+    "gate/premium-free-start-recovery-states.spec.ts": [
+      [
+        "Free Start recovery states",
+        "discarding a known draft stays discarded after navigating back to the page"
+      ],
+      [
+        "Free Start recovery states",
+        "empty browser offers a usable save panel without activating any save"
+      ],
+      [
+        "Free Start recovery states",
+        "known draft in two tabs stays locked until chosen and restores the original notes"
+      ]
+    ],
     "gate/premium-free-start-recovery.spec.ts": [
       [
         "pre-membership Free Start recovery",
@@ -1128,7 +1158,9 @@
       ]
     ],
     "gate/public-save-options.spec.ts": [
-      ["finds the current disclosure control when the save entry changes"]
+      ["finds the current disclosure control when the save entry changes"],
+      ["opens the save entry only after an empty browser copy finishes loading"],
+      ["waits for a late recovery offer without activating the save entry"]
     ],
     "gate/recovery-decision-visibility.spec.ts": [
       [

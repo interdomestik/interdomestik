@@ -153,13 +153,17 @@ describe('POST /api/auth/[...all] neutral single-entry sign-in', () => {
 
   it('keeps the audited account mismatch denial for an explicit tenant hint', async () => {
     hoisted.lookupUserTenantByEmail.mockResolvedValue('tenant_mk');
+    const denial = Response.json({ code: 'INVALID_EMAIL_OR_PASSWORD' }, { status: 401 });
+    hoisted.handlerPOST.mockResolvedValueOnce(denial);
+    const req = buildSignInRequest({
+      host: 'ida.localhost:3000',
+      headers: { 'x-tenant-id': 'tenant_ks' },
+    });
+    const res = await POST(req);
 
-    const res = await POST(
-      buildSignInRequest({ host: 'ida.localhost:3000', headers: { 'x-tenant-id': 'tenant_ks' } })
-    );
-
+    expect(res).toBe(denial);
+    expect(hoisted.handlerPOST).toHaveBeenCalledExactlyOnceWith(req);
     expect(res.status).toBe(401);
-    expect(hoisted.handlerPOST).not.toHaveBeenCalled();
     expect(hoisted.lookupUserTenantByEmail).toHaveBeenCalledExactlyOnceWith(MEMBER_EMAIL);
     expect(hoisted.appendAnonymousTenantAuditEvent).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -173,6 +177,9 @@ describe('POST /api/auth/[...all] neutral single-entry sign-in', () => {
 
   it('keeps the account mismatch audit within the append cap for hostile paths and headers', async () => {
     hoisted.lookupUserTenantByEmail.mockResolvedValue('tenant_mk');
+    hoisted.handlerPOST.mockResolvedValueOnce(
+      Response.json({ code: 'INVALID_EMAIL_OR_PASSWORD' }, { status: 401 })
+    );
 
     const res = await POST(
       buildSignInRequest({

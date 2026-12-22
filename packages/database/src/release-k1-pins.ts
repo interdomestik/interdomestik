@@ -8,8 +8,29 @@ export const k1Anchor = {
   hash: 'a5d5d72ee3f4e16179935c8c79fdc386c091b6c6149c08fb7db85b7594bae6cf',
 } satisfies JournalEntry;
 
+export const wp18Anchor = {
+  idx: 127,
+  tag: '0127_wp18_import_decisions',
+  when: 1797800937394,
+  hash: '9ec480d4197a76d49ed8e272f345bd5d6749acde91be420860c5988574eb97c7',
+} satisfies JournalEntry;
+
+export const fenceAnchor = {
+  idx: 128,
+  tag: '0128_member_sign_in_fence',
+  when: 1797808818155,
+  hash: 'a372e90ee6b88c1abae6b71079c00db9dddf62a9776c4a710eff70bfdde735ad',
+} satisfies JournalEntry;
+
 export const k1PolicyAndPrivilegeShape = {
-  policies: '481f5504ce49ea8227b9b8148ec9f506',
+  policies: {
+    stock: '9be00f68e2524378991aebb087dad6b5',
+    supabaseShaped: '3a1c5f5770d4abd2f7ea148b0106c6c4',
+  },
+  policiesAt0126: {
+    stock: '5a68de238999fabd0ad3776d39605e56',
+    supabaseShaped: 'cf3a9cbaa0e782752e8970c88ea46e25',
+  },
   privileges: 'f951e5dfed3aad9a72c5a80f04f36cc2',
 } as const;
 
