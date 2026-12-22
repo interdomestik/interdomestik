@@ -56,7 +56,7 @@ export function ChooseCard({
         shown && (
           <div
             data-testid={`staff-import-${shown.title ? 'result' : 'note'}-${note}`}
-            className="space-y-1 rounded-xl border border-[hsl(var(--warning-border))] bg-warning-soft p-3"
+            className="space-y-1 rounded-xl border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-3"
           >
             {shown.title && <p className="font-semibold">{shown.title}</p>}
             <p>{shown.text}</p>
@@ -137,7 +137,7 @@ export function ChooseCard({
           </p>
         </div>
         <details>
-          <summary className="flex cursor-pointer items-center font-semibold text-primary">
+          <summary className="cursor-pointer py-2.5 font-semibold text-primary">
             {t('templateFields')}
           </summary>
           <p className="text-muted-foreground">{FIELDS.map(field => fields(field)).join(' · ')}</p>

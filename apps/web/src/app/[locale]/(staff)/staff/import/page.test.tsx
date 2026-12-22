@@ -1,3 +1,4 @@
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -35,9 +36,13 @@ describe('StaffMemberImportRoute', () => {
 
   it('renders for primary staff in the synthetic runtime', async () => {
     as('staff');
-    const page = await open();
+    render(await open());
     expect(mocks.setRequestLocale).toHaveBeenCalledWith('mk');
-    expect(page.props['data-testid']).toBe('staff-member-import-page');
+    // The area's readiness marker, its own marker, and the one switch of the WP-18 theme.
+    const ready = screen.getByTestId('staff-page-ready');
+    expect(ready).toHaveAttribute('data-wp18-theme', 'staff');
+    const page = within(ready).getByTestId('staff-member-import-page');
+    expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('title');
   });
 
   it.each(['member', 'agent', 'branch_manager', 'tenant_admin', 'admin', 'super_admin'])(

@@ -7,12 +7,16 @@ export type CardTone = 'plain' | 'info' | 'warning' | 'success';
 const TONES: Record<CardTone, string> = {
   plain: 'border-border bg-card',
   info: 'border-[hsl(var(--info-border))] bg-card',
-  warning: 'border-[hsl(var(--warning-border))] bg-warning-soft',
-  success: 'border-[hsl(var(--success-border))] bg-success-soft',
+  warning: 'border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))]',
+  success: 'border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))]',
 };
 
 export function StatusTag({ tone, children }: Readonly<{ tone: CardTone; children: ReactNode }>) {
-  return <Badge variant={tone === 'plain' ? 'outline' : tone}>{children}</Badge>;
+  return (
+    <Badge variant={tone === 'plain' ? 'outline' : tone} className="text-sm">
+      {children}
+    </Badge>
+  );
 }
 
 /** The one active card of an import screen: tag, title, explanation, facts, then the actions. */

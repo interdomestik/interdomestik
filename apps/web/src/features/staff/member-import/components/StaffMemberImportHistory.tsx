@@ -87,7 +87,7 @@ function HistoryTable({
   const t = useTranslations('sponsors.memberImportStaff.history');
   const text = useStaffImportText();
   return (
-    <Table className="[overflow-wrap:anywhere]">
+    <Table className="[overflow-wrap:break-word]">
       <TableCaption className="caption-top pb-2 text-start text-base">{t('caption')}</TableCaption>
       <TableHeader>
         <TableRow>
@@ -95,7 +95,7 @@ function HistoryTable({
           <TableHead>{t('rows')}</TableHead>
           <TableHead>{t('submitted')}</TableHead>
           <TableHead>{t('verified')}</TableHead>
-          <TableHead className="w-2/5">{t('status')}</TableHead>
+          <TableHead className="w-1/3">{t('status')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

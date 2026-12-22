@@ -27,14 +27,16 @@ export default async function StaffMemberImportRoute({
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportStaff' });
 
   return (
-    <div className="space-y-6" data-testid="staff-member-import-page">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('intro')}</p>
-        <p className="text-sm font-medium">{t('synthetic')}</p>
-      </header>
-      {/* A changed user or role starts with empty component memory. */}
-      <StaffMemberImport key={`${user.id}:${user.role}`} />
+    <div data-testid="staff-page-ready" data-wp18-theme="staff">
+      <div className="space-y-6" data-testid="staff-member-import-page">
+        <header className="mx-auto w-full max-w-[40rem] space-y-2">
+          <h1>{t('title')}</h1>
+          <p className="text-muted-foreground">{t('intro')}</p>
+          <p>{t('synthetic')}</p>
+        </header>
+        {/* A changed user or role starts with empty component memory. */}
+        <StaffMemberImport key={`${user.id}:${user.role}`} />
+      </div>
     </div>
   );
 }

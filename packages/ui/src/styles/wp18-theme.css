@@ -87,6 +87,10 @@
   scroll-margin-block: 6rem 8rem;
 }
 
+[data-wp18-theme] input[type='file'] {
+  padding-block: 0.75rem;
+}
+
 [data-wp18-theme] button {
   font-weight: 650;
 }
