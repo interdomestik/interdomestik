@@ -25,12 +25,18 @@ type Ask = MatrixCell['ask'];
 export type Open = (operation: string) => Promise<MatrixCell>;
 const expired = new Date('2041-01-02T09:00:00Z');
 
-function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: string): MatrixCell {
+function cellOf(
+  ask: Ask,
+  commit: (by: string) => boolean,
+  actor: string,
+  other: string
+): MatrixCell {
   store.apply = step => {
-    if (step === 'own' || step === 'peer') commit(step === 'own' ? actor : other);
-    else if (step === 'expire') store.clock = expired;
+    if (step === 'own' || step === 'peer') return commit(step === 'own' ? actor : other);
     // The target of the last list is the one that shows a partly hidden receipt set.
-    else endGrant(store.lists.at(-1)?.scope ?? 0, step === 'replace');
+    if (step !== 'expire') return endGrant(store.lists.at(-1)?.scope ?? 0, step === 'replace');
+    store.clock = expired;
+    return true;
   };
   const receipts = async () => {
     const found = store.lists.flatMap(list =>
@@ -48,8 +54,9 @@ function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: st
     ask,
     change: async step => change(step),
     schedule: marks =>
-      Object.assign(store, { follow: follow(marks), statements: 0, fired: 0, waited: 0 }),
+      Object.assign(store, { follow: follow(marks), statements: 0, fired: 0, waited: 0, late: 0 }),
     fired: () => store.fired,
+    late: () => store.late,
     receipts,
     faults: () => store.faults,
   };
@@ -113,6 +120,7 @@ export const staffCell =
       );
       const taken = store.lists.some(({ digest }) => lists.some(list => list.digest === digest));
       if (!taken) store.lists = [...store.lists, ...lists];
+      return !taken;
     };
     const operations: Record<string, Ask> = {
       list: () => portal.list({ page: 1 }),
@@ -153,14 +161,15 @@ export const reviewCell: Open = async operation => {
   });
   const commit = (by: string) => {
     const [list] = store.lists;
-    if (list.decided) return;
+    if (list.decided) return false;
     const [assignment] = by === actor ? store.grants : ['peer-grant'];
-    if (assignment === null) return;
+    if (assignment === null) return false;
     const used = keyOf(by);
     const s = { ...scope(), actor: by, role: 'tenant_admin' as const };
     const mac = decisionMac(s, { operation: 'decide', ...chosen, key: used, digest });
     const decided = { by, key: used, assignment, mac, outcome: 'approved', reason: null };
     store.lists = [{ ...list, decided }];
+    return true;
   };
   const operations: Record<string, Ask> = {
     list: () => portal.list({ pendingPage: 1, historyPage: 1 }),

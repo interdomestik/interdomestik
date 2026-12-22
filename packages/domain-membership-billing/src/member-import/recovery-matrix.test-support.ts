@@ -16,6 +16,8 @@ export interface MatrixCell {
   /** Commits each change before the statement of the next `ask` that its mark names. */
   schedule(marks: readonly Mark[]): void;
   fired(): number;
+  /** Changes since `schedule` that were due and did not commit there: they waited or were refused. */
+  late(): number;
   receipts(): Promise<Committed>;
   /** What the store itself refuses, such as a statement it does not know. */
   faults(): readonly string[];
@@ -79,10 +81,15 @@ export async function runMatrix(
   let cells = 0;
   /** Requests that ended after the first change and before the statement of the second. */
   const early: string[] = [];
+  /** Requests that held up or ruled out a scheduled write, so it did not commit at its statement. */
+  const late: string[] = [];
   const steps = second ? [first, second] : [first];
   const prepared = async (changes: readonly MatrixStep[]) => {
     const cell = await open();
-    for (const step of changes) await cell.change(step);
+    for (const step of changes) {
+      await cell.change(step);
+      if (cell.late() > 0) throw new Error(`${step} was not committed before the request`);
+    }
     return cell;
   };
   // The answers of the same request alone on each state that existed. A read that shows several
@@ -129,8 +136,9 @@ export async function runMatrix(
     const fired = cell.fired();
     if (fired === 0) return 0;
     const at = second ? `${placeName(i)}/${placeName(j)}` : placeName(i);
-    if (fired === steps.length) cells += 1;
-    else early.push(at);
+    if (fired < steps.length) early.push(at);
+    else if (cell.late() > 0) late.push(at);
+    else cells += 1;
     // A change that was never due explains no answer.
     const { alone, unwritten, revoked, others } = expectations[Number(fired === steps.length)];
     const after = await cell.receipts();
@@ -158,14 +166,14 @@ export async function runMatrix(
   if (typeof pairs === 'object') {
     for (const [i, j] of pairs)
       if ((await run(i, j)) === 0) faults.push(`a boundary was never reached | ${placeName(i)}`);
-    return { faults, answers, cells, early };
+    return { faults, answers, cells, early, late };
   }
   for (let i = 1; ; i += 1) {
     let fired = await run(i, i);
     if (fired === 0) break;
     for (let j = i + 1; pairs && fired === steps.length; j += 1) fired = await run(i, j);
   }
-  return { faults, answers, cells, early };
+  return { faults, answers, cells, early, late };
 }
 
 /** One example and the number of cells for each kind of fault. */

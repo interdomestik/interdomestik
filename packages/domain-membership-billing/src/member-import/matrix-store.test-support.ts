@@ -58,12 +58,15 @@ const FRESH = {
   fired: 0,
   /** Scheduled writes that had to wait for this request. */
   waited: 0,
+  /** Scheduled changes that did not commit where they were due, waiting ones included. */
+  late: 0,
   /** The SQLSTATE of each refused effect. */
   refused: [] as string[],
   faults: [] as string[],
   /** Every statement that names assignments, as the driver sent it. */
   reads: [] as (readonly [text: string, params: readonly unknown[]])[],
-  apply: (_step: MatrixStep) => {},
+  /** Commits a change; false when it had no effect. */
+  apply: (_step: MatrixStep): boolean => false,
   /** What a write by the actor or a peer would lock if it started now. */
   claim: (_step: MatrixStep): Claim => ({ lock: '', digests: [] }),
 };
@@ -83,8 +86,10 @@ export const resetStore = (actor: string) =>
 /** Revokes the live assignment of a scope and, for a replacement, grants another one. */
 export function endGrant(scope: number, replace: boolean) {
   const id = store.grants[scope];
-  if (id !== null) store.ended = [...store.ended, [scope, id]];
+  if (id === null) return false;
+  store.ended = [...store.ended, [scope, id]];
   store.grants[scope] = replace ? `grant-new-${store.ended.length}` : null;
+  return true;
 }
 
 const all = () => {
@@ -110,8 +115,9 @@ export function change(step: MatrixStep) {
   const writes = step === 'own' || step === 'peer';
   if (held && writes && waits(held, store.claim(step))) {
     store.waited += 1;
+    store.late += 1;
     held.waiting.push({ step, grants: String(store.grants) });
-  } else store.apply(step);
+  } else if (!store.apply(step)) store.late += 1;
 }
 /** PostgreSQL refuses an effect with this SQLSTATE. */
 function refuse(code: string, message: string): never {

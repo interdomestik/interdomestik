@@ -77,10 +77,11 @@ const PORTALS = [
   ['review', reviewCell, REVIEW, SCENARIOS],
 ] as const;
 
-const total = { cells: 0, early: 0 };
-const count = ({ cells, early }: Awaited<ReturnType<typeof runMatrix>>) => {
+const total = { cells: 0, early: 0, late: 0 };
+const count = ({ cells, early, late }: Awaited<ReturnType<typeof runMatrix>>) => {
   total.cells += cells;
   total.early += early.length;
+  total.late += late.length;
 };
 describe.each(PORTALS)('%s: a change before every statement', (_name, open, operations, cases) => {
   describe.each(Object.entries(operations))('%s', (name, operation) => {
@@ -89,7 +90,7 @@ describe.each(PORTALS)('%s: a change before every statement', (_name, open, oper
       async (_case, [own, theirs]) => {
         const mine = await runMatrix(() => open(name), operation, own);
         count(mine);
-        expect(mine.cells).toBeGreaterThan(0);
+        expect(mine.cells + mine.late.length).toBeGreaterThan(0);
         const faults = [...mine.faults];
         if (theirs) {
           const others = await runMatrix(() => open(name), operation, theirs);
@@ -114,5 +115,5 @@ it('commits both changes at every reachable pair of named boundaries', async () 
 });
 it('ran the matrix', () => {
   process.stdout.write(`recovery matrix: ${JSON.stringify(total)}\n`);
-  expect(total).toEqual({ cells: 10784, early: 656 });
+  expect(total).toEqual({ cells: 8246, early: 656, late: 2538 });
 });

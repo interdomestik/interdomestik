@@ -7,7 +7,15 @@ import {
 import { and, eq, gt, inArray, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { unlimitedReads } from './live-reads.test-support';
-import { CHECK, LOCK, RECEIPT, TARGET, UPLOAD, type Mark } from './matrix-boundaries.test-support';
+import {
+  CHECK,
+  LOCK,
+  RECEIPT,
+  TARGET,
+  UPLOAD,
+  type Boundary,
+  type Mark,
+} from './matrix-boundaries.test-support';
 import { reviewCell, staffCell } from './matrix-cells.test-support';
 import { resetStore, store, transaction } from './matrix-store.test-support';
 import { DIRECT, installPortalEnvironment, tenant } from './portal-unit.test-support';
@@ -307,6 +315,7 @@ describe('the oracle', () => {
         marks = next.filter(([statement]) => statement === 1).length;
       },
       fired: () => fired,
+      late: () => 0,
       receipts: async () => committed,
       faults: () => [],
     };
@@ -332,6 +341,14 @@ describe('the oracle', () => {
   const command = { keyed: true, writes: true };
   const decision = (during: Scenario['during'], pairs: Scenario['pairs']) =>
     runMatrix(() => reviewCell('decide'), command, { from: [], during, pairs });
+  const overlapping = (who: 'own' | 'peer', first: Boundary, second: Boundary) =>
+    who === 'peer'
+      ? decision(['peer', 'replace'], [[first, second]])
+      : runMatrix(() => staffCell([DIRECT], [DIRECT])('submit'), command, {
+          from: [],
+          during: ['own', 'replace'],
+          pairs: [[first, second]],
+        });
   it('meets a named boundary at its own statement after the first change moved the others', async () => {
     const after = async (marks: readonly Mark[]) => {
       const cell = await reviewCell('decide');
@@ -363,6 +380,24 @@ describe('the oracle', () => {
         ])
       )[1]
     ).toMatch(CHECK.text);
+  });
+  it.each([
+    ['waits for the lock of the same key', 'own', UPLOAD, CHECK],
+    ['waits for the locked list', 'peer', RECEIPT, CHECK],
+  ] as const)('does not credit a commit that %s', async (_name, who, first, second) => {
+    const { cells, late, faults } = await overlapping(who, first, second);
+    expect({ cells, late, faults }).toEqual({
+      cells: 0,
+      late: [`${first.name}/${second.name}`],
+      faults: [],
+    });
+  });
+  it('refuses a case whose earlier commit had no effect', async () => {
+    const twice = runMatrix(() => reviewCell('decide'), command, {
+      from: ['peer', 'own'],
+      during: ['replace'],
+    });
+    await expect(twice).rejects.toThrow('own was not committed');
   });
   it('does not credit a pair that ended before its second change', async () => {
     const { cells, early, faults } = await decision(['own', 'replace'], [[18, 46]]);

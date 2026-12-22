@@ -126,8 +126,8 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
     };
   }
 
-  /** The SQLSTATE of each scheduled write that this request refused. */
-  const waited: string[] = [];
+  /** Why each scheduled write of this request did not commit where it was due. */
+  let waited: string[] = [];
   async function commit(by: string) {
     const [{ id: assignment }] = await observer`select id from membership_import_assignments
       where staff_user_id=${by} and source_key='direct' and revoked_at is null`;
@@ -142,7 +142,8 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
         const { entity } = s;
         const request = { operation: 'decide', entity, listId, key: used, digest } as const;
         const mac = decisionMac(scopeOf(by), { ...request, choice: 'approved' });
-        await decideDirect(tx, s, listId, by, assignment, 'approved', used, mac);
+        if (!(await decideDirect(tx, s, listId, by, assignment, 'approved', used, mac)))
+          waited.push('decided');
         return;
       }
       const [{ alias, evidenceClass, ref, through }] = rows;
@@ -171,8 +172,9 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
   async function change(step: MatrixStep) {
     if (step === 'own' || step === 'peer') return commit(step === 'own' ? actor : other);
     if (step === 'expire') throw new Error('The in-memory matrix covers the clock.');
-    await observer`update membership_import_assignments
-      set revoked_at=now(),revoked_by=${s.user} where id=${s[column]}`;
+    const ended = await observer`update membership_import_assignments
+      set revoked_at=now(),revoked_by=${s.user} where id=${s[column]} and revoked_at is null`;
+    expect(ended.count, `${step} of a live assignment`).toBe(1);
     if (step === 'replace')
       s[column] = await grant(observer, s, actor, staffSide ? 'import' : 'decision', 'direct');
   }
@@ -226,8 +228,10 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
       marks = next;
       events = [];
       fired = 0;
+      waited = [];
     },
     fired: () => fired,
+    late: () => waited.length,
     receipts: async () => {
       const [found] = await observer`select count(*)::int as all,
         count(*) filter (where actor_id=${actor})::int as own,
@@ -377,13 +381,15 @@ export async function portalMatrix(world: World) {
   const watch = watchStatements();
   const faults: string[] = [];
   let cells = 0;
+  let late = 0;
   try {
     for (const [portal, name, operation] of OPERATIONS) {
       const run = async (from: MatrixStep[], during: [MatrixStep, MatrixStep?]) => {
         const open = () => openCell(world, portal, name);
         const found = await runMatrix(open, operation, { from, during });
-        expect(found.cells, `${portal} ${name}`).toBeGreaterThan(5);
+        expect(found.cells + found.late.length, `${portal} ${name}`).toBeGreaterThan(5);
         cells += found.cells;
+        late += found.late.length;
         faults.push(...found.faults.map(fault => `${portal} ${name} ${from} ${during} ${fault}`));
         return found.answers;
       };
@@ -399,6 +405,7 @@ export async function portalMatrix(world: World) {
     await boundaries(world);
     const named = await namedPairs((portal, name) => openCell(world, portal, name));
     cells += named.cells;
+    late += named.late;
     faults.push(...named.faults);
     await operationKeys(world);
     await refusals(world);
@@ -407,6 +414,6 @@ export async function portalMatrix(world: World) {
   } finally {
     watch.mockRestore();
   }
-  process.stdout.write(`recovery matrix on PostgreSQL, cells: ${cells}\n`);
+  process.stdout.write(`recovery matrix on PostgreSQL, cells: ${cells}, late writes: ${late}\n`);
   expect(summary(faults)).toEqual({});
 }
