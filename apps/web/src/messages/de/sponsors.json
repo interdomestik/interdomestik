@@ -116,7 +116,7 @@
       "result": {
         "recorded": {
           "title": "Einreichung erfasst",
-          "text": "Die Liste ist erfasst und wartet auf die Entscheidung einer anderen Person."
+          "text": "Die Liste ist erfasst. Ihr aktueller Status steht unten."
         },
         "existing": {
           "title": "Diese Liste wurde bereits eingereicht",

@@ -148,4 +148,18 @@ describe('i18n shell namespace coverage', () => {
       }
     }
   );
+
+  it.each([
+    ['en', /decision|await/iu],
+    ['sq', /vendim|pret/iu],
+    ['mk', /одлук|чека/iu],
+    ['sr', /odluk|čeka/iu],
+    ['de', /Entscheidung|wartet/iu],
+  ])('keeps the recorded import text neutral about its decision in %s', async (locale, claim) => {
+    // A recovered list can already be approved, rejected or revoked; the status line says which.
+    const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+    const copy = sponsors.memberImportStaff;
+    expect(copy.result.recorded.text).not.toMatch(claim);
+    expect(copy.status.pending).toMatch(claim);
+  });
 });

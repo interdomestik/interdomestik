@@ -116,7 +116,7 @@
       "result": {
         "recorded": {
           "title": "Dorëzimi u regjistrua",
-          "text": "Lista u regjistrua dhe pret vendimin e një personi tjetër."
+          "text": "Lista u regjistrua. Gjendja e saj aktuale shfaqet më poshtë."
         },
         "existing": {
           "title": "Kjo listë ishte dorëzuar më parë",

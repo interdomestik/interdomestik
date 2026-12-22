@@ -116,7 +116,7 @@
       "result": {
         "recorded": {
           "title": "Submission recorded",
-          "text": "The list is recorded and awaits a decision by another person."
+          "text": "The list is recorded. Its current status is shown below."
         },
         "existing": {
           "title": "This list was already submitted",

@@ -116,7 +116,7 @@
       "result": {
         "recorded": {
           "title": "Podnošenje je zabeleženo",
-          "text": "Lista je zabeležena i čeka odluku druge osobe."
+          "text": "Lista je zabeležena. Njen trenutni status je prikazan ispod."
         },
         "existing": {
           "title": "Ova lista je već podneta",
