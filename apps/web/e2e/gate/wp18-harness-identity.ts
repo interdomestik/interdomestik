@@ -56,10 +56,16 @@ export function serve(
     });
   });
   return new Promise((resolve, reject) => {
-    server.once('error', reject);
+    // Stays for the whole run: an error without a listener would end this process before its cleanup.
+    server.on('error', reject);
     server.listen(socketPath, () => {
-      chmodSync(socketPath, 0o600);
-      resolve(server);
+      try {
+        chmodSync(socketPath, 0o600);
+        resolve(server);
+      } catch (error) {
+        // An exception of this callback would escape the promise, and with it every cleanup.
+        server.close(() => reject(error));
+      }
     });
   });
 }

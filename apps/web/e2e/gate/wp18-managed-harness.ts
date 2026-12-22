@@ -36,7 +36,12 @@ import {
 import { withExclusiveCluster } from './wp18-harness-cluster';
 import { loadAuth, serve, writeStates } from './wp18-harness-identity';
 import { attestIdentity, withIdentityLogin, type IdentityLogin } from './wp18-harness-login';
-import { assertCompleteRun, observeRunner, requestedProjects } from './wp18-harness-run';
+import {
+  assertCompleteRun,
+  observeRunner,
+  requestedProjects,
+  withTestedHead,
+} from './wp18-harness-run';
 import { RUNTIME_LOGIN } from './wp18-runtime-target';
 
 const WEB = path.resolve(__dirname, '../..');
@@ -45,7 +50,13 @@ const MIGRATIONS = path.join(ROOT, 'packages/database/drizzle');
 const RESULTS = path.join(WEB, 'test-results/wp18');
 
 type Logins = Readonly<{ identity: Pick<IdentityLogin, 'role' | 'url'>; runtimeUrl: string }>;
-type Setup = Readonly<{ admin: DisposableClient; setupUrl: string; adminUrl: string }>;
+type Setup = Readonly<{
+  admin: DisposableClient;
+  setupUrl: string;
+  adminUrl: string;
+  /** The commit under test, read once when the run starts. */
+  head: string;
+}>;
 
 /** Everything the Playwright runner and launcher may inherit. */
 function runnerEnvironment(
@@ -71,6 +82,9 @@ function runnerEnvironment(
   };
 }
 
+const currentHead = () =>
+  execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+
 let runner: ChildProcess | undefined;
 let interrupted = false;
 // An interrupted run fails, but still removes its database and logins.
@@ -94,7 +108,7 @@ async function playwright(args: readonly string[], env: NodeJS.ProcessEnv, pidFi
 }
 
 async function runManaged(
-  { admin, setupUrl, adminUrl }: Setup,
+  { admin, setupUrl, adminUrl, head }: Setup,
   logins: Logins & { identity: IdentityLogin },
   directory: string,
   args: readonly string[]
@@ -132,6 +146,7 @@ async function runManaged(
     WP18_MANAGED_RUN_ID: run,
     WP18_OBSERVER_SOCKET: path.join(directory, 'o'),
     WP18_STATE_DIR: directory,
+    WP18_TESTED_HEAD: head,
   });
   // For the test runner only: committed counts, and the identity outage of one case.
   const observer = await serve(path.join(directory, 'o'), async ({ operation, run: asked }) => {
@@ -181,26 +196,26 @@ async function manage(setup: Setup, args: readonly string[]) {
   const runtimeProof = await attestRuntime(runtimeUrl);
   const forced = await forcedPolicies(admin);
   const directory = mkdtempSync(path.join(tmpdir(), 'wp18-'));
-  chmodSync(directory, 0o700);
   try {
+    chmodSync(directory, 0o700);
     const proof = await withIdentityLogin(admin, setupUrl, identity =>
       runManaged(setup, { identity, runtimeUrl }, directory, args)
     );
     const [server] = await admin`select current_setting('server_version') as version`;
-    const head = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    }).trim();
-    return { head, postgres: server.version, runtimeProof, forced, ...proof };
+    return { postgres: server.version, runtimeProof, forced, ...proof };
   } finally {
-    rmSync(directory, { recursive: true, force: true });
-    // Better Auth opened the application pools in this process; they would block the drop.
+    // Better Auth opened the application pools in this process; they would block the drop. Neither
+    // cleanup may keep the other from running.
     const pools = globalThis as typeof globalThis & {
       queryClientAdmin?: DisposableClient;
       queryClientRls?: DisposableClient;
     };
     const opened = [...new Set([pools.queryClientAdmin, pools.queryClientRls])];
-    await Promise.all(opened.map(pool => pool?.end({ timeout: 5 })));
+    try {
+      await Promise.all(opened.map(pool => pool?.end({ timeout: 5 })));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   }
 }
 
@@ -225,17 +240,17 @@ async function main() {
   credentialForms(adminUrl);
   rmSync(RESULTS, { recursive: true, force: true });
   mkdirSync(RESULTS, { recursive: true });
-  const evidence = await withDisposableClient(
-    adminUrl,
-    { applicationName: 'wp18_managed_cluster' },
-    cluster =>
+  const evidence = await withTestedHead(currentHead, head =>
+    withDisposableClient(adminUrl, { applicationName: 'wp18_managed_cluster' }, cluster =>
       withExclusiveCluster(cluster, () =>
         withScratchDatabase(
           'wp18_managed',
-          (admin, _maintenance, url) => manage({ admin, setupUrl: url.toString(), adminUrl }, args),
+          (admin, _maintenance, url) =>
+            manage({ admin, setupUrl: url.toString(), adminUrl, head }, args),
           { adminUrl, loopbackOnly: true, maxConnections: 4 }
         )
       )
+    )
   );
   // Written last: the file exists only when every proof and the whole cleanup succeeded.
   const complete = { ...evidence, cleanup: 'database and logins removed' };

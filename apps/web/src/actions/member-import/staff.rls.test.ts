@@ -128,6 +128,8 @@ async function recovery(world: World) {
   await db`update session set "expiresAt"=now() + interval '2 days'
     where "userId"=${world.ks.actorId('staff')}`;
   const after = await effects(db);
+  // The recovery runs in a new server: only the database, the keys and the request carry over.
+  await world.restart();
   const replay = async () => {
     expect(ok(await outcome(world, 'staff', prepared))).toEqual(recorded);
     expect(ok(await renew(world, 'staff', prepared))).toEqual(recorded);

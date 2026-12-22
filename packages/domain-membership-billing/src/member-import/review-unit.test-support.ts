@@ -6,6 +6,7 @@ import { beforeEach, expect, vi, type Mock } from 'vitest';
 
 type Mocked =
   | 'readReview'
+  | 'readDecided'
   | 'readRecordedDecision'
   | 'readReviewLists'
   | 'pendingEvidence'
@@ -13,6 +14,7 @@ type Mocked =
   | 'execute';
 const mocks: Record<Mocked, Mock> = vi.hoisted(() => ({
   readReview: vi.fn(),
+  readDecided: vi.fn(),
   readRecordedDecision: vi.fn(),
   readReviewLists: vi.fn(),
   pendingEvidence: vi.fn(),
@@ -21,6 +23,7 @@ const mocks: Record<Mocked, Mock> = vi.hoisted(() => ({
 }));
 vi.mock('./review-reads.server', () => ({
   readReview: mocks.readReview,
+  readDecided: mocks.readDecided,
   readRecordedDecision: mocks.readRecordedDecision,
   pendingEvidence: mocks.pendingEvidence,
   refreshPopulation: mocks.refreshPopulation,
@@ -42,7 +45,7 @@ import {
 } from './portal-unit.test-support';
 import type { ShownDecision } from './proof.server';
 import { PROOF_LIFETIME_MS } from './proof.server';
-import { Refusal, type Scope, type SyntheticEvidence } from './protocol.server';
+import { Refusal, type Decide, type Scope, type SyntheticEvidence } from './protocol.server';
 import type { ReviewItem } from './review-contract.server';
 import { openImportReviewPortal, type ImportReviewPortal } from './review.server';
 
@@ -117,17 +120,18 @@ export async function issued(choice: Choice = approve) {
   const { key, intent, proof } = result.value;
   return { retained: { ...target, ...choice, key, intent }, proof };
 }
-/** Runs the locked check the way S2a does and answers with its refusal. */
+/** Runs the locked check the way S2a does and answers with its refusal or the requested effect. */
 export const locked = (patch: Partial<ShownDecision> = {}, now = at) => {
   mocks.pendingEvidence.mockResolvedValue({ ...shown, ...patch });
-  mocks.execute.mockImplementation(async (_authority, provider: SyntheticEvidence) => {
+  mocks.execute.mockImplementation(async (_authority, provider: SyntheticEvidence, q: Decide) => {
     try {
       await provider.decision!.confirm({} as TenantTransaction, scopeOfCall, now);
     } catch (error) {
       if (error instanceof Refusal) return { ok: false, code: error.code };
       throw error;
     }
-    return { ok: true, lists: [effect] };
+    const { listId: id, digest, choice } = q;
+    return { ok: true, lists: [{ listId: id, digest, recorded: choice, current: choice }] };
   });
 };
 let scopeOfCall: Scope;
@@ -143,6 +147,7 @@ export function installReviewMocks() {
       return Promise.resolve(pending());
     });
     mocks.readRecordedDecision.mockResolvedValue(null);
+    mocks.readDecided.mockResolvedValue(null);
   });
 }
 export { mocks };

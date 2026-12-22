@@ -22,6 +22,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
 import { principal } from './access.server';
 import { covers, scopeOf, type FixtureScope, type ImportFixture } from './fixture.server';
@@ -31,7 +32,7 @@ import { requireFact, type Scope } from './protocol.server';
 import type { ReviewItem, ReviewLists } from './review-contract.server';
 import { currentEffect, PAGE_SIZE } from './staff-lists.server';
 
-export type Delegation = Readonly<{ scope: FixtureScope; assignmentId: string }>;
+export type Delegation = Readonly<{ scope: FixtureScope }>;
 
 export const liveDecisionGrant = (s: Scope) =>
   and(
@@ -65,7 +66,7 @@ export async function delegations(tx: TenantTransaction, s: Scope, fixture: Impo
   requireFact(grants.length <= MAX_PEER_FACTS, 'import_unavailable');
   return fixture.scopes.flatMap((scope): Delegation[] => {
     const live = grants.filter(grant => covers(grant, scope));
-    return live.length === 1 ? [{ scope, assignmentId: live[0].id }] : [];
+    return live.length === 1 ? [{ scope }] : [];
   });
 }
 
@@ -99,7 +100,10 @@ function reviewable(s: Scope, delegated: readonly Delegation[]) {
 
 const instant = (ms: string) => new Date(Number(ms)).toISOString();
 
-/** Reviewable lists with the actor's own receipt, if any. RLS hides every other receipt too. */
+/**
+ * Reviewable lists with the actor's own receipt, if any. RLS hides every other receipt too. The
+ * live assignment of the receipt is checked here, never by an ID that an earlier statement read.
+ */
 export function selectItems(
   tx: TenantTransaction,
   s: Scope,
@@ -122,6 +126,9 @@ export function selectItems(
       current: currentEffect(tx),
       recorded: events.outcome,
       reason: events.reasonCode,
+      // A set operation has no row order of its own, so each row carries its place. Pending rows
+      // have no decidedAt, so submittedAt orders them; id makes this and both arm orders total.
+      place: sql<number>`(row_number() over (order by ${lists.decidedAt} desc, case when ${lists.decidedAt} is null then ${lists.submittedAt} end asc, ${lists.id} asc))::int`,
     })
     .from(lists)
     .leftJoin(
@@ -134,7 +141,23 @@ export function selectItems(
         eq(events.actorId, s.actor),
         inArray(
           events.assignmentId,
-          delegated.map(item => item.assignmentId)
+          tx
+            .select({ id: assignments.id })
+            .from(assignments)
+            .where(
+              withTenant(
+                s.tenant,
+                assignments.tenantId,
+                and(
+                  liveDecisionGrant(s),
+                  eq(assignments.legalEntityId, lists.legalEntityId),
+                  or(
+                    eq(assignments.sourceKey, lists.sourceKey),
+                    eq(assignments.sponsorId, lists.sponsorId)
+                  )
+                )
+              )
+            )
         )
       )
     )
@@ -162,7 +185,11 @@ export function itemOf(fixture: ImportFixture, row: Row): ReviewItem {
   };
 }
 
-/** One bounded page of pending lists, oldest first, and one of decided lists, newest first. */
+/**
+ * One bounded page of pending lists, oldest first, and one of decided lists, newest first. Both come
+ * from one statement and so from one snapshot: under Read Committed a decision committed between two
+ * statements would show its list as pending and as decided in one answer.
+ */
 export function readReviewLists(
   s: Scope,
   fixture: ImportFixture,
@@ -174,16 +201,21 @@ export function readReviewLists(
     if (delegated.length === 0) {
       return { assigned: false, pending: [], morePending: false, history: [], moreHistory: false };
     }
-    const pending = await selectItems(tx, s, delegated, isNull(lists.decision))
-      .orderBy(asc(lists.submittedAt), asc(lists.id))
-      .limit(PAGE_SIZE + 1)
-      .offset((pages.pendingPage - 1) * PAGE_SIZE);
-    const history = await selectItems(tx, s, delegated, isNotNull(lists.decision))
-      .orderBy(desc(lists.decidedAt), asc(lists.id))
-      .limit(PAGE_SIZE + 1)
-      .offset((pages.historyPage - 1) * PAGE_SIZE);
+    const rows = await unionAll(
+      selectItems(tx, s, delegated, isNull(lists.decision))
+        .orderBy(asc(lists.submittedAt), asc(lists.id))
+        .limit(PAGE_SIZE + 1)
+        .offset((pages.pendingPage - 1) * PAGE_SIZE),
+      selectItems(tx, s, delegated, isNotNull(lists.decision))
+        .orderBy(desc(lists.decidedAt), asc(lists.id))
+        .limit(PAGE_SIZE + 1)
+        .offset((pages.historyPage - 1) * PAGE_SIZE)
+    );
     await principal(tx, s);
-    const shown = (rows: Row[]) => rows.slice(0, PAGE_SIZE).map(row => itemOf(fixture, row));
+    rows.sort((left, right) => left.place - right.place);
+    const pending = rows.filter(row => row.decidedAt === null);
+    const history = rows.filter(row => row.decidedAt !== null);
+    const shown = (page: Row[]) => page.slice(0, PAGE_SIZE).map(row => itemOf(fixture, row));
     return {
       assigned: true,
       pending: shown(pending),

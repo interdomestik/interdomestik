@@ -13,6 +13,7 @@ import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
 import { assignment, lockOperation, principal } from './access.server';
 import { checkRows, parent } from './decide.server';
 import { scopeOf, type ImportFixture } from './fixture.server';
+import { visibleReceipts } from './portal-reads.server';
 import type { DecisionIntent, ShownDecision } from './proof.server';
 import {
   decisionMac,
@@ -22,13 +23,15 @@ import {
   type Population,
   type Scope,
 } from './protocol.server';
-import { outcome, receipts } from './receipts.server';
+import { outcome } from './receipts.server';
 import { sheetOf, type ReviewFacts } from './review-evidence.server';
 import { delegations, itemOf, liveDecisionGrant, selectItems } from './review-lists.server';
 
 /**
  * Everything the delegate's assignments expose, without the list under review. Assignments, claims
  * and seats come from one statement, so a revocation between reads cannot look like an empty scope.
+ * The fields stay flat: Drizzle returns null for a nested object of an outer join when its first
+ * column is null, and an individual claim has no contract year.
  */
 async function comparable(
   tx: TenantTransaction,
@@ -38,20 +41,18 @@ async function comparable(
 ): Promise<Population> {
   const facts = await tx
     .select({
-      grant: {
-        id: assignments.id,
-        entity: assignments.legalEntityId,
-        source: assignments.sourceKey,
-        sponsor: assignments.sponsorId,
-      },
-      list: { id: lists.id, origin: lists.origin, submitter: lists.submittedBy },
-      claim: {
-        year: imports.contractYearId,
-        alias: imports.emailAliasKey,
-        member: imports.memberUserId,
-        releasedAt: imports.identityReleasedAt,
-      },
-      claimId: imports.id,
+      id: assignments.id,
+      entity: assignments.legalEntityId,
+      source: assignments.sourceKey,
+      sponsor: assignments.sponsorId,
+      listId: lists.id,
+      origin: lists.origin,
+      submitter: lists.submittedBy,
+      year: imports.contractYearId,
+      alias: imports.emailAliasKey,
+      member: imports.memberUserId,
+      released: imports.identityReleasedAt,
+      row: imports.id,
       slot: seats.slot,
     })
     .from(assignments)
@@ -78,18 +79,18 @@ async function comparable(
     .from(years)
     .where(withTenant(s.tenant, years.tenantId))
     .limit(MAX_PEER_FACTS + 1);
+  const grants = new Map(
+    facts.map(({ id, entity, source, sponsor }) => [id, { id, entity, source, sponsor }])
+  );
   return {
     at,
     complete: facts.length <= MAX_PEER_FACTS && contractYears.length <= MAX_PEER_FACTS,
-    assignments: [...new Map(facts.map(({ grant }) => [grant.id, grant])).values()],
-    reservations: facts.flatMap(({ grant, list, claim, claimId, slot }) => {
-      if (!list || !claim || claimId === null || list.id === listId) return [];
-      const { entity, source, sponsor } = grant;
-      const { year, alias, member, releasedAt } = claim;
-      const { origin, submitter } = list;
-      const released = releasedAt !== null;
-      return [{ entity, source, sponsor, origin, submitter, year, alias, member, released, slot }];
-    }),
+    assignments: [...grants.values()],
+    reservations: facts.flatMap(({ id: _id, row, listId: list, origin, submitter, ...fact }) =>
+      row !== null && list !== listId && origin !== null && submitter !== null
+        ? [{ ...fact, origin, submitter, released: fact.released !== null }]
+        : []
+    ),
     years: contractYears,
     predecessor: null,
   };
@@ -175,22 +176,54 @@ export async function pendingEvidence(
   };
 }
 
-/** One reviewable list. Everything outside the delegation reads like a list that never existed. */
+/**
+ * One reviewable list in its current state. Everything outside the delegation reads like a list that
+ * never existed. The own receipt is left out: only its exact read, done last, may answer with it.
+ */
+async function currentItem(
+  tx: TenantTransaction,
+  s: Scope,
+  fixture: ImportFixture,
+  listId: string
+) {
+  const delegated = (await delegations(tx, s, fixture)).filter(
+    ({ scope }) => scope.entity === s.entity
+  );
+  requireFact(delegated.length > 0, 'forbidden');
+  const [row] = await selectItems(tx, s, delegated, eq(lists.id, listId)).limit(1);
+  requireFact(row, 'forbidden');
+  return { ...itemOf(fixture, row), own: null };
+}
+
+/** The terminal state of a list, or null while it is pending. */
+export function readDecided(s: Scope, fixture: ImportFixture, listId: string) {
+  return withPrincipalTenantContext(s.authority, async tx => {
+    await principal(tx, s);
+    const item = await currentItem(tx, s, fixture, listId);
+    await principal(tx, s);
+    return item.current === 'pending' ? null : ({ status: 'decided', item } as const);
+  });
+}
+
 export function readReview(s: Scope, fixture: ImportFixture, facts: ReviewFacts, listId: string) {
   return withPrincipalTenantContext(s.authority, async tx => {
     const { at } = await principal(tx, s);
-    const delegated = (await delegations(tx, s, fixture)).filter(
-      ({ scope }) => scope.entity === s.entity
-    );
-    requireFact(delegated.length > 0, 'forbidden');
-    const [row] = await selectItems(tx, s, delegated, eq(lists.id, listId)).limit(1);
-    requireFact(row, 'forbidden');
-    const item = itemOf(fixture, row);
+    const item = await currentItem(tx, s, fixture, listId);
     if (item.current !== 'pending') {
       await principal(tx, s);
       return { status: 'decided', item } as const;
     }
-    const shown = await pendingEvidence(tx, s, fixture, facts, listId, at);
+    let shown: ShownDecision;
+    try {
+      shown = await pendingEvidence(tx, s, fixture, facts, listId, at);
+    } catch (error) {
+      if (!(error instanceof Refusal && error.code === 'conflict')) throw error;
+      // The list may have been decided after the first statement. Its current state then answers.
+      const again = await currentItem(tx, s, fixture, listId);
+      if (again.current === 'pending') throw error;
+      await principal(tx, s);
+      return { status: 'decided', item: again } as const;
+    }
     await principal(tx, s);
     return { status: 'pending', item, shown, at } as const;
   });
@@ -198,7 +231,8 @@ export function readReview(s: Scope, fixture: ImportFixture, facts: ReviewFacts,
 
 /**
  * Receipt-first recovery of the original decision, under the decide operation lock and from
- * recorded facts only. Null when no receipt is visible, which proves neither commit nor rollback.
+ * recorded facts only. Null when no receipt is visible, also when the current assignment hides it:
+ * that proves neither commit nor rollback.
  */
 export function readRecordedDecision(
   s: Scope,
@@ -215,7 +249,8 @@ export function readRecordedDecision(
     await principal(tx, s);
     await lockOperation(tx, s, 'decide', q.key);
     await principal(tx, s);
-    const rows = await receipts(tx, s, 'decide', q.key);
+    const rows = await visibleReceipts(tx, s, 'decide', q.key);
+    await principal(tx, s);
     if (rows.length === 0) return null;
     const [row] = rows;
     requireFact(

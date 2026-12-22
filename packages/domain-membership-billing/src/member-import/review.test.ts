@@ -9,6 +9,7 @@ import {
   effect,
   installReviewMocks,
   issued,
+  item,
   late,
   listId,
   locked,
@@ -21,7 +22,7 @@ import {
   view,
 } from './review-unit.test-support';
 import { at, authorityOf, context, live, tenant } from './portal-unit.test-support';
-import type { SyntheticEvidence } from './protocol.server';
+import { Refusal, type SyntheticEvidence } from './protocol.server';
 import { openImportReviewPortal } from './review.server';
 
 installReviewMocks();
@@ -66,14 +67,35 @@ describe('admission', () => {
 
 describe('review and preparation', () => {
   it('discloses evidence facts and opaque tokens only', async () => {
-    const loaded = await view();
-    const { retained, proof } = await issued();
-    expect(loaded.evidence).toEqual({
+    // The complete answers, so any further field of the evaluated evidence fails here.
+    const evidence = {
       approval: 'ready',
       capacity: null,
       rows: [{ position: 1, kind: 'receipt', through: '2040-12-31' }],
+    };
+    const expiresAt = late.getTime();
+    const token = expect.stringMatching(/^\d+\.[0-9a-f]{64}$/u);
+    const tag = expect.stringMatching(/^[0-9a-f]{64}$/u);
+    const loaded = await portal().review({ mode: 'load', ...target });
+    expect(loaded).toStrictEqual({
+      ok: true,
+      value: { status: 'pending', item, evidence, view: token, expiresAt, viewer: tag },
     });
-    expect(JSON.stringify([loaded, retained, proof])).not.toMatch(/secret|dddd|session-a/u);
+    if (!loaded.ok || loaded.value.status !== 'pending') throw new Error('expected pending');
+    const prepare = { mode: 'prepare', ...target, ...reject, view: loaded.value.view };
+    expect(await portal().review(prepare)).toStrictEqual({
+      ok: true,
+      value: {
+        status: 'ready',
+        item,
+        evidence,
+        key: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+        intent: expect.stringMatching(/^[0-9a-f]{64}\.[0-9a-f]{64}$/u),
+        proof: token,
+        expiresAt,
+        viewer: tag,
+      },
+    });
   });
 
   it('refuses a view of other evidence, another session, another actor or an expired one', async () => {
@@ -118,7 +140,13 @@ describe('decision', () => {
     locked();
     expect(await portal().decide({ ...retained, proof, confirmed: true })).toEqual({
       ok: true,
-      value: answer,
+      value: {
+        status: 'recorded',
+        listId,
+        recorded: 'rejected',
+        current: 'rejected',
+        viewer: expect.any(String),
+      },
     });
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(mocks.execute.mock.calls[0][2]).toEqual({
@@ -155,12 +183,12 @@ describe('decision', () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
-  it('reports a competing decision as a conflict without an attempt', async () => {
+  it('answers unknown at a decided list, without an attempt', async () => {
     const { retained, proof } = await issued();
     mocks.readReview.mockResolvedValue(decided);
     expect(await portal().decide({ ...retained, proof, confirmed: true })).toEqual({
       ok: false,
-      code: 'conflict',
+      code: 'unknown',
     });
     expect(mocks.execute).not.toHaveBeenCalled();
   });
@@ -180,5 +208,26 @@ describe('decision', () => {
     expect(await portal().decide(attempt)).toEqual({ ok: false, code: 'conflict' });
     mocks.readRecordedDecision.mockResolvedValueOnce(null).mockResolvedValueOnce(effect);
     expect(await portal().decide(attempt)).toEqual({ ok: true, value: answer });
+  });
+
+  it('keeps the outcome unknown when the read after a passed locked check is refused', async () => {
+    const { retained, proof } = await issued();
+    const attempt = { ...retained, proof, confirmed: true };
+    mocks.pendingEvidence.mockResolvedValue(shown);
+    // The decision may have committed; its acknowledgement is lost and the principal has ended.
+    for (const failure of [new Refusal('forbidden'), new Error('connection lost')]) {
+      mocks.execute.mockImplementationOnce(async (_authority, provider: SyntheticEvidence) => {
+        await confirmLocked(provider);
+        return { ok: false, code: 'import_unavailable' };
+      });
+      mocks.readRecordedDecision.mockResolvedValueOnce(null).mockRejectedValueOnce(failure);
+      expect(await portal().decide(attempt)).toEqual({ ok: false, code: 'unknown' });
+    }
+    // Without a passed check this request wrote nothing, so the refused read is the answer.
+    mocks.execute.mockResolvedValueOnce({ ok: false, code: 'conflict' });
+    mocks.readRecordedDecision
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Refusal('forbidden'));
+    expect(await portal().decide(attempt)).toEqual({ ok: false, code: 'forbidden' });
   });
 });

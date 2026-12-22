@@ -21,27 +21,30 @@ const bindHeaders = (read: (() => Headers) | null) => {
   request.current = read;
 };
 
-type Actions = typeof import('./review');
 type Target = Readonly<{ entity: string; listId: string }>;
 type Choice = Readonly<{ choice: 'approved' | 'rejected'; reason?: string }>;
 const APPROVE: Choice = { choice: 'approved' };
 const REJECT: Choice = { choice: 'rejected', reason: 'proof_invalid' };
 const PAGES = { pendingPage: 1, historyPage: 1 };
 
-/** The review actions share the module graph that `withWorld` composed for its database. */
-function client(world: World, actions: Actions) {
-  const as = <T>(actor: FixtureActor | null, work: () => Promise<T>, from?: SeededPopulation) =>
-    world.as(actor, work, from);
+type Actions = typeof import('./review');
+/** Each call loads the review actions of the server that `withWorld` composed last. */
+function client(world: World) {
+  const as = <T>(
+    actor: FixtureActor | null,
+    work: (actions: Actions) => Promise<T>,
+    from?: SeededPopulation
+  ) => world.as(actor, async () => work(await import('./review')), from);
   const load = (actor: FixtureActor | null, target: Target, from?: SeededPopulation) =>
-    as(actor, () => actions.reviewMemberImport({ mode: 'load', ...target }), from);
+    as(actor, actions => actions.reviewMemberImport({ mode: 'load', ...target }), from);
   const lists = async (actor: FixtureActor) =>
-    ok(await as(actor, () => actions.listReviewableImports(PAGES)));
+    ok(await as(actor, actions => actions.listReviewableImports(PAGES)));
   const choose = async (actor: FixtureActor, target: Target, choice: Choice) => {
     const shown = ok(await load(actor, target));
     if (shown.status !== 'pending') throw new Error(shown.status);
     const { view } = shown;
     const ready = ok(
-      await as(actor, () =>
+      await as(actor, actions =>
         actions.reviewMemberImport({ mode: 'prepare', ...target, ...choice, view })
       )
     );
@@ -55,11 +58,11 @@ function client(world: World, actions: Actions) {
     lists,
     choose,
     decide: (actor: FixtureActor, { retained, proof }: Chosen) =>
-      as(actor, () => actions.decideMemberImport({ ...retained, proof, confirmed: true })),
+      as(actor, actions => actions.decideMemberImport({ ...retained, proof, confirmed: true })),
     outcome: (actor: FixtureActor, { retained }: Pick<Chosen, 'retained'>) =>
-      as(actor, () => actions.getReviewOutcome(retained)),
+      as(actor, actions => actions.getReviewOutcome(retained)),
     renew: (actor: FixtureActor, { retained }: Pick<Chosen, 'retained'>) =>
-      as(actor, () => actions.reviewMemberImport({ mode: 'renew', ...retained })),
+      as(actor, actions => actions.reviewMemberImport({ mode: 'renew', ...retained })),
   };
 }
 type Client = ReturnType<typeof client>;
@@ -113,6 +116,9 @@ async function recovery(world: World, review: Client, [direct, company]: Target[
     viewer: expect.any(String),
   });
   expect(await effects(db)).toEqual(before);
+  // Preparation, commit and recovery each run in their own server: only the database, the keys and
+  // the retained request carry over.
+  await world.restart();
   const approved = ok(await review.decide('decider', yes));
   expect(approved).toMatchObject({ status: 'recorded', recorded: 'approved' });
   expect(ok(await review.decide('decider', no))).toMatchObject({ recorded: 'rejected' });
@@ -129,6 +135,7 @@ async function recovery(world: World, review: Client, [direct, company]: Target[
     expect(ok(await review.decide('decider', yes))).toEqual(approved);
     expect(await effects(db)).toEqual(after);
   };
+  await world.restart();
   await replay();
   await atClock(db, '1 day', replay);
 
@@ -162,7 +169,7 @@ async function competing(world: World, review: Client, target: Target) {
     review.decide('delegate', theirs),
   ]);
   expect(new Set(answers.map(answer => (answer.success ? 'recorded' : answer.code)))).toEqual(
-    new Set(['recorded', 'IMPORT_CONFLICT'])
+    new Set(['recorded', 'IMPORT_OUTCOME_UNKNOWN'])
   );
   const after = await effects(world.db);
   expect(after).toEqual({
@@ -174,14 +181,15 @@ async function competing(world: World, review: Client, target: Target) {
 
 async function expiry(world: World, review: Client, target: Target) {
   const { db } = world;
-  const late = await review.choose('decider', target, APPROVE);
+  // The review is eleven minutes old, so its proof stays expired through renewal and confirmation.
+  const late = await atClock(db, '-11 minutes', () => review.choose('decider', target, APPROVE));
   const before = await effects(db);
-  await atClock(db, '11 minutes', async () =>
-    expect(await review.decide('decider', late)).toMatchObject({ code: 'IMPORT_PROOF_STALE' })
-  );
+  const stale = { code: 'IMPORT_PROOF_STALE' };
+  expect(await review.decide('decider', late)).toMatchObject(stale);
   const fresh = ok(await review.renew('decider', late));
   if (fresh.status !== 'ready') throw new Error(fresh.status);
   expect(fresh.key).toBe(late.retained.key);
+  expect(await review.decide('decider', late)).toMatchObject(stale);
   expect(await effects(db)).toEqual(before);
   const again = { ...late, proof: fresh.proof };
   const first = ok(await review.decide('decider', again));
@@ -231,7 +239,7 @@ describe.skipIf(!required)('member import review actions under the restricted lo
     async (_name, connections) => {
       await withWorld(bindHeaders, connections, async world => {
         await attestRestrictedLogin(world);
-        const review = client(world, await import('./review'));
+        const review = client(world);
         const [direct, broker, company] = await upload(
           world,
           ROWS.direct[0],

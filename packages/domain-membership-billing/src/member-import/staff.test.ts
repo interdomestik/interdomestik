@@ -20,11 +20,13 @@ import { openStaffImportPortal } from './staff.server';
 const mocks = vi.hoisted(() => ({
   readRecorded: vi.fn(),
   evaluateUpload: vi.fn(),
+  uploadRecorded: vi.fn(),
   execute: vi.fn(),
 }));
 vi.mock('./portal-reads.server', () => ({
   readRecorded: mocks.readRecorded,
   evaluateUpload: mocks.evaluateUpload,
+  uploadRecorded: mocks.uploadRecorded,
 }));
 vi.mock('./commands.server', async importOriginal => ({
   ...(await importOriginal<typeof import('./commands.server')>()),
@@ -34,6 +36,7 @@ vi.mock('./commands.server', async importOriginal => ({
 installPortalEnvironment();
 beforeEach(() => {
   mocks.readRecorded.mockResolvedValue(null);
+  mocks.uploadRecorded.mockResolvedValue(null);
 });
 
 describe('staff portal operations', () => {
@@ -212,21 +215,18 @@ describe('staff portal operations', () => {
     expect(await portal().submit(attempt)).toEqual({ ok: false, code: 'unknown' });
   });
 
-  const earlier = (own: boolean) => ({
-    status: 'existing_upload',
-    own,
-    lists: own ? [] : [list],
-  });
+  const earlier = { status: 'existing_upload', lists: [list] };
+  const hidden = { status: 'recorded' };
 
   it('reports a committed attempt with a hidden receipt as unknown, never as an earlier upload', async () => {
     const { retained, proof } = await issued();
     const attempt = { ...retained, proof, verified: true };
     const unknown = { ok: false, code: 'unknown' };
     mocks.execute.mockResolvedValue({ ok: true, lists: [list] });
-    // S2a committed, then the assignment ended before the receipt was read. Afterwards the list is
-    // this key's own, the content reads as new, or the check itself is refused.
+    // S2a committed, then the assignment ended before the receipt was read. Afterwards the content is
+    // recorded without a visible receipt, reads as new, or the check itself is refused.
     for (const afterwards of [
-      () => Promise.resolve(earlier(true)),
+      () => Promise.resolve(hidden),
       () => Promise.resolve(evaluated()),
       () => Promise.reject(new Refusal('forbidden')),
     ]) {
@@ -244,7 +244,7 @@ describe('staff portal operations', () => {
     expect(mocks.execute).toHaveBeenCalledTimes(5);
 
     // The next submit and the renewal meet the committed list before any new write.
-    mocks.evaluateUpload.mockResolvedValue(earlier(true));
+    mocks.evaluateUpload.mockResolvedValue(hidden);
     expect(await portal().submit(attempt)).toEqual(unknown);
     expect(await portal().preview({ mode: 'renew', ...retained })).toEqual(unknown);
     expect(mocks.execute).toHaveBeenCalledTimes(5);
@@ -252,7 +252,7 @@ describe('staff portal operations', () => {
 
   it('separates an earlier upload under another key from the attempted key', async () => {
     const { retained, proof } = await issued();
-    mocks.evaluateUpload.mockResolvedValueOnce(evaluated()).mockResolvedValueOnce(earlier(false));
+    mocks.evaluateUpload.mockResolvedValueOnce(evaluated()).mockResolvedValueOnce(earlier);
     mocks.execute.mockResolvedValue({ ok: true, lists: [list] });
     expect(await portal().submit({ ...retained, proof, verified: true })).toEqual({
       ok: true,
@@ -262,6 +262,20 @@ describe('staff portal operations', () => {
         viewer: expect.any(String),
       },
     });
+  });
+
+  it('renews into the earlier upload that another key recorded, not into a conflict', async () => {
+    const { retained } = await issued();
+    mocks.evaluateUpload.mockResolvedValue(earlier);
+    expect(await portal().preview({ mode: 'renew', ...retained })).toEqual({
+      ok: true,
+      value: {
+        status: 'existing_upload',
+        lists: [{ listId: 'list-1', recorded: 'submitted', current: 'pending' }],
+        viewer: expect.any(String),
+      },
+    });
+    expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it('requires explicit self-verification and rejects injected fields', async () => {

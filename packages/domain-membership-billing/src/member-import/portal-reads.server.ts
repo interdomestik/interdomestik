@@ -5,7 +5,7 @@ import {
   membershipImportReceipts as events,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { skopjeDate } from '../port/calendar';
 import { assignment, liveYear, lockOperation, principal } from './access.server';
 import { comparePopulation, prepareGroups, submissionMac, type Group } from './evidence.server';
@@ -19,17 +19,42 @@ import {
   type OriginalRequest,
   type readIntent,
 } from './proof.server';
-import { requireFact, type PortalCheck, type Scope } from './protocol.server';
+import {
+  Refusal,
+  requireFact,
+  type PortalCheck,
+  type Request,
+  type Scope,
+} from './protocol.server';
 import { mapInOrder, outcome, receipts, type Outcome } from './receipts.server';
 
 export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
 
 /**
+ * The receipts of one key, or none when the set cannot be shown. `receipts` reads the assignment
+ * again after its rows, so its refusal says only that the visibility changed in between.
+ */
+export async function visibleReceipts(
+  tx: TenantTransaction,
+  s: Scope,
+  operation: Request['operation'],
+  key: string
+) {
+  try {
+    return await receipts(tx, s, operation, key);
+  } catch (error) {
+    if (error instanceof Refusal) return [];
+    throw error;
+  }
+}
+
+/**
  * The actor's complete receipt set for one submit key, with its recorded predecessor vector and
- * its request MAC verified from recorded facts only. Null when no receipt is visible.
+ * its request MAC verified from recorded facts only. Null when no receipt is visible, and also when
+ * the current assignments hide the set or part of it: a hidden receipt reads like no receipt.
  */
 async function recordedUpload(tx: TenantTransaction, s: Scope, key: string) {
-  const rows = await receipts(tx, s, 'submit', key);
+  const rows = await visibleReceipts(tx, s, 'submit', key);
   if (rows.length === 0) return null;
   const facts = await tx
     .select({
@@ -60,14 +85,14 @@ async function recordedUpload(tx: TenantTransaction, s: Scope, key: string) {
       )
     )
     .orderBy(lists.uploadPosition);
+  // The assignment was replaced after the first statement.
+  if (facts.length !== rows.length) return null;
   const file = rows[0].fingerprint;
   requireFact(
-    facts.length === rows.length &&
-      facts.every(
-        (fact, i) =>
-          fact.listId === rows[i].id && fact.submitter === s.actor && fact.verifier === s.actor
-      ) &&
-      rows.every(row => row.fingerprint === file && SUPPORTED.includes(row.origin))
+    facts.every(
+      (fact, i) =>
+        fact.listId === rows[i].id && fact.submitter === s.actor && fact.verifier === s.actor
+    ) && rows.every(row => row.fingerprint === file && SUPPORTED.includes(row.origin))
   );
   const previous = facts.map(fact => fact.previous);
   const verified = outcome(rows, submissionMac(s, key, file, rows, previous));
@@ -90,6 +115,7 @@ export function readRecorded(
     await lockOperation(tx, s, 'submit', q.key);
     await principal(tx, s);
     const found = await recordedUpload(tx, s, q.key);
+    await principal(tx, s);
     if (!found) return null;
     const { rows, previous, file } = found;
     const bound: BoundGroup[] = rows.map((row, i) => ({
@@ -108,8 +134,37 @@ export function readRecorded(
 }
 
 /**
- * The actor's own earlier upload of the same content. The list names the key that recorded it, so
- * `own` needs no receipt: an ended assignment hides the receipt and leaves the list.
+ * Recorded content: a list with the digest of any group of the sheet, visible under the actor's
+ * current assignments. Any one of them blocks the write. It does not say by whom.
+ */
+async function recordedContent(tx: TenantTransaction, s: Scope, digests: readonly string[]) {
+  const [found] = await tx
+    .select({ key: lists.uploadKey })
+    .from(lists)
+    .where(
+      withTenant(
+        s.tenant,
+        lists.tenantId,
+        and(eq(lists.legalEntityId, s.entity), inArray(lists.digest, [...digests]))
+      )
+    )
+    .limit(1);
+  return found ?? null;
+}
+
+/** True when content with one of these digests is recorded, else null. */
+export function uploadRecorded(s: Scope, digests: readonly string[]) {
+  return withPrincipalTenantContext(s.authority, async tx => {
+    await principal(tx, s);
+    const found = await recordedContent(tx, s, digests);
+    await principal(tx, s);
+    return found ? true : null;
+  });
+}
+
+/**
+ * An earlier upload of the same content. `lists` are the actor's own visible receipts under another
+ * key, else null: a peer's upload, this key's own and one with a hidden receipt all read alike.
  */
 async function earlierUpload(
   tx: TenantTransaction,
@@ -117,29 +172,23 @@ async function earlierUpload(
   groups: readonly Group[],
   key: string
 ) {
-  const [prior] = await tx
-    .select({ key: lists.uploadKey })
-    .from(lists)
-    .where(
-      withTenant(
-        s.tenant,
-        lists.tenantId,
-        and(
-          eq(lists.legalEntityId, s.entity),
-          eq(lists.submittedBy, s.actor),
-          eq(lists.digest, groups[0].digest)
-        )
-      )
-    )
-    .limit(1);
-  if (!prior) return null;
-  if (prior.key === key) return { own: true, previous: [], lists: [] };
-  const found = await recordedUpload(tx, s, prior.key);
-  requireFact(
-    found?.rows.length === groups.length &&
-      found.rows.every((row, i) => row.digest === groups[i].digest)
+  const prior = await recordedContent(
+    tx,
+    s,
+    groups.map(group => group.digest)
   );
-  return { own: false, previous: found.previous, lists: found.lists };
+  if (!prior) return null;
+  const hidden = { previous: [], lists: null };
+  if (prior.key === key) return hidden;
+  const found = await recordedUpload(tx, s, prior.key).catch((error: unknown) => {
+    // A receipt set that the current assignments show in part is no visible result either.
+    if (error instanceof Refusal) return null;
+    throw error;
+  });
+  const complete =
+    found?.rows.length === groups.length &&
+    found.rows.every((row, i) => row.digest === groups[i].digest);
+  return complete ? { previous: found.previous, lists: found.lists } : hidden;
 }
 
 /**
@@ -163,11 +212,13 @@ export function evaluateUpload(
     await mapInOrder(groups, group => assignment(tx, s, group.target));
     completePopulation(fixture, s.mac, s.portal.population);
     const earlier = await earlierUpload(tx, s, groups, q.key);
-    // Own and recorded selectors were checked when they were written. Any other one is checked first.
-    const settled = earlier && (earlier.own || selects(earlier.previous, s.portal.predecessor));
+    // A recorded selector was checked when it was written. Any other one is checked first.
+    const settled = earlier?.lists && selects(earlier.previous, s.portal.predecessor);
     const shown = settled ? [] : shownGroups(s.entity, s.portal, groups);
     if (earlier)
-      return { status: 'existing_upload', own: earlier.own, lists: earlier.lists } as const;
+      return earlier.lists
+        ? ({ status: 'existing_upload', lists: earlier.lists } as const)
+        : ({ status: 'recorded' } as const);
     await mapInOrder(groups, ({ target, agreement }) =>
       target.year === null ? Promise.resolve(null) : liveYear(tx, s, target, agreement, at)
     );

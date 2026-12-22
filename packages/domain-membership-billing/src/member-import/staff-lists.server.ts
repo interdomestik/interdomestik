@@ -2,14 +2,15 @@ import type { TenantTransaction } from '@interdomestik/database';
 import { withPrincipalTenantContext } from '@interdomestik/database/free-start-drafts';
 import {
   legalEntities,
+  membershipImportAssignments as assignments,
   membershipImportLists as lists,
   membershipImportReceipts as events,
   membershipPriorPaidListRevisions as revisions,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, desc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { liveAssignments, principal } from './access.server';
+import { liveAssignments, liveImportGrant, principal } from './access.server';
 import { scopeOf, type ImportFixture } from './fixture.server';
 import { canonicalVersion } from './mac.server';
 import { SUPPORTED } from './portal-reads.server';
@@ -67,6 +68,16 @@ export function readStaffImports(s: Scope, fixture: ImportFixture, page: number)
     );
     const entities = fixture.entities.filter(({ id }) => known.some(grant => grant.entity === id));
     if (exact.length === 0) return { entities, submissions: [], hasMore: false };
+    const targets: (SQL | undefined)[] = [];
+    for (const grant of exact) {
+      targets.push(
+        and(
+          eq(lists.legalEntityId, grant.entity),
+          sql`${lists.sourceKey} is not distinct from ${grant.source}::text`,
+          sql`${lists.sponsorId} is not distinct from ${grant.sponsor}::text`
+        )
+      );
+    }
     const successor = alias(events, 'successor');
     const rows = await tx
       .select({
@@ -108,9 +119,27 @@ export function readStaffImports(s: Scope, fixture: ImportFixture, page: number)
             eq(lists.submittedBy, s.actor),
             inArray(lists.origin, SUPPORTED),
             eq(lists.canonicalizationVersion, canonicalVersion),
+            or(...targets),
+            // Checked here, never by an ID that an earlier statement read.
             inArray(
               events.assignmentId,
-              exact.map(grant => grant.id)
+              tx
+                .select({ id: assignments.id })
+                .from(assignments)
+                .where(
+                  withTenant(
+                    s.tenant,
+                    assignments.tenantId,
+                    and(
+                      liveImportGrant(s),
+                      eq(assignments.legalEntityId, lists.legalEntityId),
+                      or(
+                        eq(assignments.sourceKey, lists.sourceKey),
+                        eq(assignments.sponsorId, lists.sponsorId)
+                      )
+                    )
+                  )
+                )
             )
           )
         )

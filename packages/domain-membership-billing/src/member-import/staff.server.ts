@@ -2,6 +2,7 @@ import { isTenantAuthority, readTenantAuthority } from '@interdomestik/database/
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { executeImport, openScope } from './commands.server';
+import { contentDigests } from './evidence.server';
 import { completePopulation } from './fixture-population.server';
 import { fixtureEvidence, registeredFixture, type ImportFixture } from './fixture.server';
 import {
@@ -11,6 +12,7 @@ import {
   requireFreshness,
   shownGroups,
 } from './proof.server';
+import { commandCode, recovery } from './recovery.server';
 import {
   Refusal,
   requireFact,
@@ -96,26 +98,16 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     const s = await open(q);
     const request = { key: q.key, file: s.mac('file', q.bytes), predecessor: q.predecessor };
     const intent = readIntent(s, session, request, q.intent);
-    /** An incomplete or failed read proves neither a commit nor a rollback. */
-    const exact = async () => {
-      const { readRecorded } = await reads();
-      try {
-        return await readRecorded(s, fixture, request, intent);
-      } catch (error) {
-        if (error instanceof Refusal && error.code === 'forbidden') throw error;
-        throw new Refusal('unknown');
-      }
-    };
-    /** Looks once more before a negative answer: an overlapping write may have committed. */
-    const orRecorded = async (error: unknown) => {
-      const found = await exact().catch((readError: unknown) => {
-        // A read that is refused after an ambiguous write does not settle it.
-        throw error instanceof Refusal && error.code === 'unknown' ? error : readError;
-      });
-      if (found) return recorded(found);
-      throw error;
-    };
-    return { s, request, intent, exact, orRecorded };
+    const answers = recovery(
+      async () => {
+        const { readRecorded } = await reads();
+        const found = await readRecorded(s, fixture, request, intent);
+        return found && recorded(found);
+      },
+      // Computed from the sheet alone, so no failed or dated check can empty them.
+      async () => (await reads()).uploadRecorded(s, await contentDigests(s, q.bytes))
+    );
+    return { s, request, intent, ...answers };
   }
 
   async function evaluate(
@@ -159,6 +151,8 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     const result = await evaluate(s, q, request);
     if (result.status === 'format') return result;
     if (result.status === 'existing_upload') return recorded(result.lists, 'existing_upload');
+    // Recorded, and not this actor's to see: a new key cannot use the content.
+    requireFact(result.status === 'eligible');
     return eligible(s, request.key, issueIntent(s, session, request, result.shown), result);
   }
 
@@ -168,51 +162,48 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
    */
   async function earlierUpload(s: Scope, q: Retained, request: { key: string; file: string }) {
     const again = await evaluate(s, q, request).catch(() => null);
-    requireFact(again?.status === 'existing_upload' && !again.own, 'unknown');
+    requireFact(again?.status === 'existing_upload', 'unknown');
     return recorded(again.lists, 'existing_upload');
   }
 
   async function renew(q: Retained): Promise<StaffImportPreview> {
-    const { s, request, intent, exact, orRecorded } = await retainedRequest(q);
+    const { s, request, intent, exact, settled: own, refused } = await retainedRequest(q);
     const found = await exact();
-    if (found) return recorded(found);
+    if (found) return found;
     try {
       const result = await evaluate(s, q, request);
-      if (result.status === 'format') {
-        // The sheet may have expired while an earlier attempt was still committing.
-        const own = await exact();
-        return own ? recorded(own) : result;
-      }
-      requireFact(!(result.status === 'existing_upload' && result.own), 'unknown');
-      requireFact(result.status === 'eligible' && intent.binds(result.shown));
+      // Another key recorded this content: the current state, as preview and submit answer it.
+      if (result.status === 'existing_upload') return recorded(result.lists, 'existing_upload');
+      requireFact(result.status !== 'recorded', 'unknown');
+      // The sheet may have expired after an attempt committed it. Only an unrecorded one is refused.
+      if (result.status === 'format') return (await own()) ?? result;
+      requireFact(intent.binds(result.shown));
       return eligible(s, q.key, intent.token, result);
     } catch (error) {
-      return orRecorded(error);
+      return refused(error);
     }
   }
 
   async function submit(q: z.output<typeof submitSchema>): Promise<RecordedImport> {
-    const { s, request, intent, exact, orRecorded } = await retainedRequest(q);
+    const { s, request, intent, exact, refused } = await retainedRequest(q);
     const found = await exact();
-    if (found) return recorded(found);
+    if (found) return found;
 
     let predecessors: (string | null)[];
     try {
       const result = await evaluate(s, q, request);
       requireFact(result.status !== 'format', 'invalid');
-      if (result.status === 'existing_upload') {
-        // Its own commit, which landed after the first read or whose receipt is hidden now.
-        requireFact(!result.own, 'unknown');
-        return recorded(result.lists, 'existing_upload');
-      }
+      if (result.status === 'existing_upload') return recorded(result.lists, 'existing_upload');
+      // Recorded without a receipt this actor may see: this attempt, an earlier one or a peer's.
+      requireFact(result.status !== 'recorded', 'unknown');
       requireFact(intent.binds(result.shown));
       requireFreshness(s, intent.token, result.shown, q.proof, result.at);
       predecessors = result.shown.map(group => group.previous);
     } catch (error) {
-      return orRecorded(error);
+      return refused(error);
     }
 
-    const { portal, refusal } = check(s, q.predecessor, (current, groups) => {
+    const { portal, refusal: checked } = check(s, q.predecessor, (current, groups) => {
       const shown = shownGroups(s.entity, current, groups);
       requireFact(intent.binds(shown));
       requireFact(current.population, 'import_unavailable');
@@ -229,11 +220,11 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       // S2a may answer from an earlier upload of the same content. Only the exact key is `recorded`,
       // and after a commit no refused read may hide that something was recorded.
       const own = await exact().catch(() => null);
-      return own ? recorded(own) : earlierUpload(s, q, request);
+      return own ?? earlierUpload(s, q, request);
     }
     // Without a refusal of its own, an unavailable answer after dispatch leaves the write unknown.
-    const code = result.code === 'import_unavailable' && !refusal() ? 'unknown' : result.code;
-    return orRecorded(new Refusal(code));
+    const code = result.code === 'import_unavailable' && !checked() ? 'unknown' : result.code;
+    return refused(new Refusal(await commandCode(code, () => evaluate(s, q, request))));
   }
 
   return {
@@ -253,8 +244,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     outcome: (input: unknown) =>
       settled(async (): Promise<RecordedImport | Readonly<{ status: 'unknown' }>> => {
         const { exact } = await retainedRequest(parse(outcomeSchema, input));
-        const found = await exact();
-        return found ? recorded(found) : { status: 'unknown' };
+        return (await exact()) ?? { status: 'unknown' };
       }),
   };
 }

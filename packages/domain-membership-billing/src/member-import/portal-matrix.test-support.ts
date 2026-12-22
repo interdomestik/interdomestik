@@ -1,0 +1,419 @@
+import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js';
+import { expect, vi } from 'vitest';
+import type { DisposableClient } from '../../../database/src/disposable-client';
+import { asPrincipal } from '../../../database/test/wp09-import.fixture';
+import {
+  audit,
+  decideDirect,
+  directList,
+  grant,
+  insertTimedEvidence,
+} from '../../../database/test/wp18-import.fixture';
+import { prepareGroups, submissionMac } from './evidence.server';
+import { fixtureEvidence } from './fixture.server';
+import { importMac } from './mac.server';
+import {
+  CHECK,
+  COMMAND,
+  follow,
+  LOCK,
+  RECEIPT,
+  TARGET,
+  UPLOAD,
+  type Boundary,
+  type Mark,
+} from './matrix-boundaries.test-support';
+import { namedPairs } from './matrix-pairs.test-support';
+import { DIRECT, session, type Portal } from './portal-lane.test-support';
+import { APPROVE, reviewFixture, type ReviewModule } from './portal-review-fixture.test-support';
+import { decisionMac, type Scope } from './protocol.server';
+import {
+  runMatrix,
+  showsOwn,
+  summary,
+  type MatrixCell,
+  type MatrixStep,
+  type Operation,
+} from './recovery-matrix.test-support';
+
+type World = {
+  db: DisposableClient;
+  observer: DisposableClient;
+  staff: Portal;
+  review: ReviewModule;
+};
+/** A change before the first statement that matches, after the event listed before it. */
+type Event = Readonly<{ before: Boundary; run: () => Promise<void> }>;
+type Ask = MatrixCell['ask'];
+
+/** Runs `before` ahead of every statement of `ask`, on whatever connection it uses. */
+const gate = {
+  before: null as ((text: string) => Promise<void>) | null,
+  follow: follow([]),
+  /** The SQLSTATE of each refused statement of the last request. */
+  refused: [] as string[],
+};
+function watchStatements() {
+  const { execute } = PostgresJsPreparedQuery.prototype;
+  return vi.spyOn(PostgresJsPreparedQuery.prototype, 'execute').mockImplementation(async function (
+    this: PostgresJsPreparedQuery<never>,
+    ...values
+  ) {
+    if (!gate.before) return execute.apply(this, values);
+    const { queryString } = this as unknown as { queryString: string };
+    await gate.before(queryString);
+    try {
+      return await execute.apply(this, values);
+    } catch (error) {
+      const { code, cause } = error as { code?: string; cause?: { code?: string } };
+      gate.refused.push(code ?? cause?.code ?? 'none');
+      throw error;
+    }
+  });
+}
+
+/** A new tenant for every cell, one prepared request, and changes on a second connection. */
+async function openCell(world: World, portal: 'staff' | 'review', name: string) {
+  const { db, observer } = world;
+  const base = await reviewFixture(db, world.staff, world.review);
+  const { s, fixture, live, as, upload, prepare, reviewer, submitted, load, choose } = base;
+  const staffSide = portal === 'staff';
+  const [actor, other] = staffSide ? [s.staff, base.peer] : [s.decider, s.other];
+  const role = staffSide ? ('staff' as const) : ('tenant_admin' as const);
+  const scopeOf = (by: string): Scope => ({
+    tenant: s.tenant,
+    entity: s.entity,
+    actor: by,
+    role,
+    authority: session(s, by, role),
+    provider: fixtureEvidence(fixture, live),
+    mac: importMac(s.tenant)!,
+  });
+  const input = upload(DIRECT);
+  const [group] = await prepareGroups(scopeOf(actor), input.bytes, new Date());
+  const { digest, rows } = group;
+  const column = staffSide ? 'submit' : 'decide';
+  const first = s[column];
+
+  let key: string;
+  let listId = '';
+  let operations: Record<string, Ask>;
+  if (staffSide) {
+    const mine = as(actor);
+    const { retained, proof } = await prepare(mine, input);
+    key = retained.key;
+    operations = {
+      list: () => mine.list({ page: 1 }),
+      preview: () => mine.preview({ mode: 'new', ...input }),
+      renew: () => mine.preview({ mode: 'renew', ...retained }),
+      submit: () => mine.submit({ ...retained, proof, verified: true }),
+      outcome: () => mine.outcome(retained),
+    };
+  } else {
+    const mine = reviewer(actor);
+    const [target] = await submitted(DIRECT);
+    listId = target.listId;
+    const { view } = await load(mine, target);
+    const { retained, proof } = await choose(mine, target, APPROVE);
+    key = retained.key;
+    operations = {
+      list: () => mine.list({ pendingPage: 1, historyPage: 1 }),
+      load: () => mine.review({ mode: 'load', ...target }),
+      prepare: () => mine.review({ mode: 'prepare', ...target, ...APPROVE, view }),
+      renew: () => mine.review({ mode: 'renew', ...retained }),
+      decide: () => mine.decide({ ...retained, proof, confirmed: true }),
+      outcome: () => mine.outcome(retained),
+    };
+  }
+
+  /** Why each scheduled write of this request did not commit where it was due. */
+  let waited: string[] = [];
+  async function commit(by: string) {
+    const [{ id: assignment }] = await observer`select id from membership_import_assignments
+      where staff_user_id=${by} and source_key='direct' and revoked_at is null`;
+    // An identical request keeps its key only under the assignment it was prepared with.
+    const used = by === actor && assignment === first ? key : `matrix-${by}`;
+    const file = scopeOf(by).mac('file', input.bytes);
+    await asPrincipal(observer, { tenant: s.tenant, actor: by, role }, async tx => {
+      await tx`set local lock_timeout='250ms'`;
+      const lock = JSON.stringify(['wp18', s.tenant, column, used]);
+      await tx`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
+      if (!staffSide) {
+        const { entity } = s;
+        const request = { operation: 'decide', entity, listId, key: used, digest } as const;
+        const mac = decisionMac(scopeOf(by), { ...request, choice: 'approved' });
+        if (!(await decideDirect(tx, s, listId, by, assignment, 'approved', used, mac)))
+          waited.push('decided');
+        return;
+      }
+      const [{ alias, evidenceClass, ref, through }] = rows;
+      const { list, receipt } = await directList(
+        tx,
+        s,
+        { upload_key: used, upload_fingerprint: file, digest, submitted_by: by, verified_by: by },
+        {
+          email_alias_key: alias,
+          evidence_class: evidenceClass,
+          evidence_ref: ref,
+          source_paid_through: through,
+        }
+      );
+      const request_mac = submissionMac(scopeOf(by), used, file, [group], [null]);
+      const own = { ...receipt, actor_id: by, assignment_id: assignment, request_mac };
+      await insertTimedEvidence(tx, 'membership_import_receipts', { ...own, digest: list.digest });
+      await audit(tx, own);
+    }).catch((error: { code?: string; cause?: { code?: string } }) => {
+      // The request holds the lock or the row, or its effect came first: this write is refused.
+      const code = error.code ?? error.cause?.code;
+      if (code !== '55P03' && code !== '23505') throw error;
+      waited.push(code);
+    });
+  }
+  async function change(step: MatrixStep) {
+    if (step === 'own' || step === 'peer') return commit(step === 'own' ? actor : other);
+    if (step === 'expire') throw new Error('The in-memory matrix covers the clock.');
+    const ended = await observer`update membership_import_assignments
+      set revoked_at=now(),revoked_by=${s.user} where id=${s[column]} and revoked_at is null`;
+    expect(ended.count, `${step} of a live assignment`).toBe(1);
+    if (step === 'replace')
+      s[column] = await grant(observer, s, actor, staffSide ? 'import' : 'decision', 'direct');
+  }
+
+  /** Another person's individual reservation under the other source, outside the inventory. */
+  async function reserveOutside() {
+    const by = base.peer;
+    const [{ id: assignment }] = await observer`select id from membership_import_assignments
+      where staff_user_id=${by} and source_key='broker' and revoked_at is null`;
+    await asPrincipal(observer, { tenant: s.tenant, actor: by, role: 'staff' }, async tx => {
+      const alias = scopeOf(by).mac('alias', 'outside@example.test');
+      const { receipt } = await directList(
+        tx,
+        s,
+        { source_key: 'broker', submitted_by: by, verified_by: by },
+        { email_alias_key: alias }
+      );
+      const own = { ...receipt, actor_id: by, assignment_id: assignment };
+      await insertTimedEvidence(tx, 'membership_import_receipts', own);
+      await audit(tx, own);
+    });
+  }
+
+  let marks: readonly Mark[] = [];
+  let events: readonly Event[] = [];
+  let fired = 0;
+  const cell: MatrixCell = {
+    ask: async () => {
+      Object.assign(gate, { follow: follow(marks), refused: [] });
+      let next = 0;
+      gate.before = async text => {
+        if (events[next]?.before.text.test(text)) {
+          const { run } = events[next];
+          next += 1;
+          fired += 1;
+          await run();
+        }
+        for (const step of gate.follow.before(text)) {
+          fired += 1;
+          await change(step);
+        }
+      };
+      try {
+        return await operations[name]();
+      } finally {
+        gate.before = null;
+      }
+    },
+    change,
+    schedule: next => {
+      marks = next;
+      events = [];
+      fired = 0;
+      waited = [];
+    },
+    fired: () => fired,
+    late: () => waited.length,
+    receipts: async () => {
+      const [found] = await observer`select count(*)::int as all,
+        count(*) filter (where actor_id=${actor})::int as own,
+        (select count(*)::int from membership_import_lists
+          where tenant_id=${s.tenant} and digest=${digest}) as lists,
+        coalesce((select max(decision) from membership_import_lists
+          where tenant_id=${s.tenant} and digest=${digest}),'pending') as state,
+        (select count(*)::int from audit_log where tenant_id=${s.tenant}
+          and action like 'member_import.%') as audits,
+        (select count(*)::int from membership_import_receipts where tenant_id=${s.tenant}) as every
+        from membership_import_receipts
+        where tenant_id=${s.tenant} and digest=${digest} and operation=${column}`;
+      const twice = found.all > 1 || found.lists > 1 || found.audits !== found.every;
+      return { own: found.own, all: found.all, twice, state: found.state };
+    },
+    faults: () => [],
+  };
+  const on = (...next: Event[]) => {
+    events = next;
+    fired = 0;
+  };
+  return { ...cell, on, waited: () => waited, reserveOutside, tenant: s.tenant, actor, role };
+}
+type OpenCell = Awaited<ReturnType<typeof openCell>>;
+
+/** Every named boundary is one statement of an attempt that succeeds, in the order of its name. */
+async function boundaries(world: World) {
+  for (const [portal, name] of [
+    ['staff', 'submit'],
+    ['review', 'decide'],
+  ] as const) {
+    const cell = await openCell(world, portal, name);
+    expect(await cell.ask()).toMatchObject({ ok: true });
+    const kinds = gate.follow.attempt.flatMap(text =>
+      COMMAND[name].filter(boundary => boundary.text.test(text)).map(boundary => boundary.name)
+    );
+    expect(kinds, `${name} boundaries`).toEqual(COMMAND[name].map(boundary => boundary.name));
+  }
+}
+
+/** The advisory lock of an attempt stops a write with the same key and no other one. */
+async function operationKeys(world: World) {
+  for (const [label, marks, status, refused] of [
+    // After the replacement the new upload carries its own key, so it commits at its boundary.
+    ['another key', [[LOCK, 'replace'] as Mark, [UPLOAD, 'own'] as Mark], 'existing_upload', []],
+    ['the same key', [[UPLOAD, 'own'] as Mark], 'recorded', ['55P03']],
+  ] as const) {
+    const cell = await openCell(world, 'staff', 'submit');
+    cell.schedule(marks);
+    expect(await cell.ask(), label).toMatchObject({ ok: true, value: { status } });
+    expect(cell.fired(), label).toBe(marks.length);
+    expect(cell.waited(), label).toEqual(refused);
+    expect(await cell.receipts(), label).toMatchObject({ own: 1, all: 1, twice: false });
+  }
+}
+
+/** The receipt policy and the deferred check each refuse a command on their own. */
+async function refusals(world: World) {
+  // Only a decision that passed its last check reports every later refusal as open.
+  for (const [portal, name, answer] of [
+    ['staff', 'submit', 'conflict'],
+    ['review', 'decide', 'unknown'],
+  ] as const)
+    for (const [before, code] of [
+      [RECEIPT, '42501'],
+      [CHECK, '23514'],
+    ] as const) {
+      const cell = await openCell(world, portal, name);
+      cell.on({ before, run: () => cell.change('replace') });
+      const label = `${portal} ${name} ${code}`;
+      expect(await cell.ask(), label).toEqual({ ok: false, code: answer });
+      expect(cell.fired(), label).toBe(1);
+      expect(gate.refused[0], label).toBe(code);
+      const nothing = { own: 0, all: 0, twice: false, state: 'pending' };
+      expect(await cell.receipts(), label).toEqual(nothing);
+      cell.on();
+      expect(await cell.ask(), `${label} retry`).toEqual({ ok: false, code: 'conflict' });
+      expect(await cell.receipts(), `${label} retry`).toEqual(nothing);
+    }
+}
+
+/** A reservation outside the inventory, committed before, at the locked check and after the write. */
+async function outsideReservation(world: World) {
+  const shown = await openCell(world, 'review', 'load');
+  await shown.reserveOutside();
+  expect(await shown.ask()).toMatchObject({
+    ok: true,
+    value: { status: 'pending', evidence: { approval: 'unavailable' } },
+  });
+  const early = async (cell: OpenCell) => cell.reserveOutside();
+  const during = (before: Boundary) => async (cell: OpenCell) =>
+    cell.on({ before, run: cell.reserveOutside });
+  for (const [label, prepare, code] of [
+    ['before the decision', early, 'stale'],
+    ['at the locked check', during(TARGET), 'stale'],
+    ['after the write', during(RECEIPT), 'unknown'],
+  ] as const) {
+    const cell = await openCell(world, 'review', 'decide');
+    await prepare(cell);
+    expect(await cell.ask(), label).toEqual({ ok: false, code });
+    expect(cell.fired(), label).toBe(label === 'before the decision' ? 0 : 1);
+    expect(await cell.receipts(), label).toMatchObject({ all: 0, state: 'pending' });
+  }
+}
+
+/** What the exact predicate leaves out in PostgreSQL, and what a replacement shows again. */
+async function livePredicate(world: World) {
+  const cell = await openCell(world, 'review', 'list');
+  await cell.change('own');
+  await cell.change('replace');
+  const { tenant, actor, role } = cell;
+  await asPrincipal(world.observer, { tenant, actor, role }, async tx => {
+    const [{ exact, weakened }] = await tx`select
+      count(*) filter (where revoked_at is null and valid_until > statement_timestamp())::int
+        as exact,
+      count(*) filter (where revoked_at is null or valid_until > statement_timestamp())::int
+        as weakened
+      from membership_import_assignments
+      where staff_user_id=${actor} and capacity='decision' and source_key='direct'`;
+    expect({ exact, weakened }).toEqual({ exact: 1, weakened: 2 });
+  });
+  expect(await cell.ask()).toMatchObject({
+    ok: true,
+    value: { pending: [], history: [{ current: 'approved', own: null }] },
+  });
+}
+
+const read: Operation = { keyed: false, writes: false };
+const attempt: Operation = { keyed: true, writes: false };
+const command: Operation = { keyed: true, writes: true };
+const OPERATIONS = [
+  ['staff', 'list', read],
+  ['staff', 'preview', read],
+  ['staff', 'renew', attempt],
+  ['staff', 'submit', command],
+  ['staff', 'outcome', attempt],
+  ['review', 'list', read],
+  ['review', 'load', read],
+  ['review', 'prepare', read],
+  ['review', 'renew', attempt],
+  ['review', 'decide', command],
+  ['review', 'outcome', attempt],
+] as const;
+
+/** The recovery matrix over the real policies, locks and constraints. */
+export async function portalMatrix(world: World) {
+  const watch = watchStatements();
+  const faults: string[] = [];
+  let cells = 0;
+  let late = 0;
+  try {
+    for (const [portal, name, operation] of OPERATIONS) {
+      const run = async (from: MatrixStep[], during: [MatrixStep, MatrixStep?]) => {
+        const open = () => openCell(world, portal, name);
+        const found = await runMatrix(open, operation, { from, during });
+        expect(found.cells + found.late.length, `${portal} ${name}`).toBeGreaterThan(5);
+        cells += found.cells;
+        late += found.late.length;
+        faults.push(...found.faults.map(fault => `${portal} ${name} ${from} ${during} ${fault}`));
+        return found.answers;
+      };
+      const compare = (own: Set<string>, peer: Set<string>) => {
+        for (const answer of own)
+          if (!showsOwn(answer) && !peer.has(answer))
+            faults.push(`${portal} ${name} tells own from peer | ${answer}`);
+      };
+      compare(await run(['own'], ['replace']), await run(['peer'], ['replace']));
+      compare(await run([], ['own', 'replace']), await run([], ['peer', 'replace']));
+      await run([], ['replace', 'own']);
+    }
+    await boundaries(world);
+    const named = await namedPairs((portal, name) => openCell(world, portal, name));
+    cells += named.cells;
+    late += named.late;
+    faults.push(...named.faults);
+    await operationKeys(world);
+    await refusals(world);
+    await outsideReservation(world);
+    await livePredicate(world);
+  } finally {
+    watch.mockRestore();
+  }
+  process.stdout.write(`recovery matrix on PostgreSQL, cells: ${cells}, late writes: ${late}\n`);
+  expect(summary(faults)).toEqual({});
+}
