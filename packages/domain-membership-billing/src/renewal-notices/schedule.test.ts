@@ -111,6 +111,19 @@ describe('runRenewalNoticeSchedule', () => {
     expect(rows.get('tenant-a')).toHaveLength(1);
   });
 
+  it('keeps its own tenant and day when the facts carry other ones', async () => {
+    const { ports, rows } = world([source('tenant-a')], '2027-02-27T08:00:00.000Z');
+    ports.listTenants = async () => ['tenant-a'];
+    const read = ports.readFacts;
+    ports.readFacts = async (tenantId, today) => {
+      const facts = await read(tenantId, today);
+      return Object.assign({ today: '2027-03-10', tenantId: 'tenant-b' }, facts);
+    };
+    const result = await runRenewalNoticeSchedule(ports);
+    expect(result.tenants).toEqual([clean('tenant-a', 0)]);
+    expect(rows.get('tenant-a')).toBeUndefined();
+  });
+
   it('reports what the store inserted when two runs planned from the same facts', async () => {
     const { ports, rows } = world([source('tenant-a')]);
     ports.listTenants = async () => ['tenant-a'];

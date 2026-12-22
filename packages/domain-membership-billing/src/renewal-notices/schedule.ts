@@ -81,7 +81,7 @@ async function runTenant(
 
   const queued = await attempt('queue', async () => {
     const facts = await ports.readFacts(tenantId, today);
-    const { planned, rejected } = planPeriodNotices({ tenantId, today, ...facts });
+    const { planned, rejected } = planPeriodNotices({ ...facts, tenantId, today });
     for (const { source, code } of rejected) failures.push({ step: 'queue', source, cause: code });
     return planned.length === 0 ? 0 : ports.enqueue(tenantId, planned);
   });
