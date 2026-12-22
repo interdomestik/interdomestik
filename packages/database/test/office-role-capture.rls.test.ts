@@ -246,7 +246,12 @@ test('only the named constraint keeps the converter from reviewing the proof', a
       await seedOffice(admin);
       await approveIdentityClass(admin);
       await withOfficeLogin(admin, url, 'scope_issuer', async issuer => {
-        await attestOperators(issuer, [office.colleague, office.converter, office.decider]);
+        await attestOperators(issuer, [
+          office.colleague,
+          office.converter,
+          office.decider,
+          office.verifier,
+        ]);
         const issue = () =>
           issueScope(admin, issuer, { recorder: office.colleague, reviewer: office.converter });
         await assert.rejects(issue(), {

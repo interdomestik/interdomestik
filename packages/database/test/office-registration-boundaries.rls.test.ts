@@ -117,9 +117,9 @@ test('office commands bind one subject, named operators, role provenance and the
           );
           // Neighbouring control: the same operators admit an independently attested recorder.
           const first = await issueScope(admin, issuer);
-          // With both operators attested, only the separation constraint is left to refuse the
+          // With the colleague attested too, only the separation constraint is left to refuse the
           // nominated converter as the reviewer.
-          await attestOperators(issuer, [office.colleague, office.converter]);
+          await attestOperators(issuer, [office.colleague]);
           await assert.rejects(
             issueScope(admin, issuer, {
               email: 'second.subject@example.invalid',

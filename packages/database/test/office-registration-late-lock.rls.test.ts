@@ -5,8 +5,15 @@ import { fileURLToPath } from 'node:url';
 
 import { withDisposableClient } from '../src/disposable-client';
 import { signal, waitForLockWaiters } from './exchange-rates-lock.fixture';
-import { ids, withK1Login } from './k1-role-writer.fixture';
+import { ids } from './k1-role-writer.fixture';
+import { proveFinalWaits } from './office-final-wait.fixture';
+import {
+  proveIssuanceRaces,
+  proveIssuerProvenance,
+  withoutVerifier,
+} from './office-issuance.fixture';
 import { proveIssueDeadline, proveRevokeRequester } from './office-issuer-late-lock.fixture';
+import { withLateLockLogins } from './office-late-lock-logins.fixture';
 import {
   advanceTo,
   approveIdentityClass,
@@ -229,63 +236,29 @@ test('approval reads authority and the Skopje day only after the K1 branch and e
   );
 });
 
-test('submit rechecks its session and scope after the last write, and a receipt settles a lost response', async t => {
-  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
-  if (missing) return t.skip(missing);
+test('submit rechecks its session and scope after the last write, and a receipt settles a lost response', t =>
+  withLateLockLogins(t, 'office_submit_late', async logins => {
+    await proveSubmitAliasWait(logins);
+    await proveResubmitAuditWait(logins);
+    await proveLostSubmitResponse(logins);
+  }));
 
-  await withScratchDatabase(
-    'office_submit_late',
-    async (admin, _, url) => {
-      await migrateJournal(admin, migrations);
-      const cast = officeCast(await seedOffice(admin));
-      await approveIdentityClass(admin);
-      await withOfficeLogin(admin, url, 'scope_issuer', async issuer =>
-        withOfficeLogin(admin, url, 'call', async call =>
-          withDisposableClient(
-            url.href,
-            { applicationName: 'office_submit_observer', max: 2 },
-            async observer => {
-              await attestOperators(issuer);
-              const logins = { admin, observer, issuer, call, cast };
-              await proveSubmitAliasWait(logins);
-              await proveResubmitAuditWait(logins);
-              await proveLostSubmitResponse(logins);
-            }
-          )
-        )
-      );
-    },
-    { loopbackOnly: true }
-  );
-});
+test('every later registration write checks its authority after the final audit wait', t =>
+  withLateLockLogins(t, 'office_final_wait', logins => proveFinalWaits(t, logins)));
 
-test('issuance finishes before its deadline, and a named requester stays administrator through revocation', async t => {
-  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
-  if (missing) return t.skip(missing);
+test('issuance finishes before its deadline, and a named requester stays administrator through revocation', t =>
+  withLateLockLogins(t, 'office_issuer_late', async logins => {
+    await proveIssueDeadline(logins);
+    await proveRevokeRequester(logins);
+  }));
 
-  await withScratchDatabase(
-    'office_issuer_late',
-    async (admin, _, url) => {
-      await migrateJournal(admin, migrations);
-      await seedOffice(admin);
-      await approveIdentityClass(admin);
-      await withOfficeLogin(admin, url, 'scope_issuer', async issuer =>
-        withK1Login(admin, url, 'role_call', async k1 =>
-          withK1Login(admin, url, 'approval', async approver =>
-            withDisposableClient(
-              url.href,
-              { applicationName: 'office_issuer_observer', max: 2 },
-              async observer => {
-                await attestOperators(issuer);
-                const logins = { admin, observer, issuer, k1, approver };
-                await proveIssueDeadline(logins);
-                await proveRevokeRequester(logins);
-              }
-            )
-          )
-        )
-      );
-    },
-    { loopbackOnly: true }
-  );
-});
+test('issuance locks its entity and reads its time after every named operator', t =>
+  withLateLockLogins(t, 'office_issue_race', logins => proveIssuanceRaces(t, logins)));
+
+test('issuance requires independent provenance for every named operator', t =>
+  withLateLockLogins(
+    t,
+    'office_issue_provenance',
+    logins => proveIssuerProvenance(t, logins),
+    withoutVerifier
+  ));

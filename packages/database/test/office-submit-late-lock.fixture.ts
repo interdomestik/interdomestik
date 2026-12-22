@@ -6,6 +6,7 @@ import { runSequentially } from './in-order';
 import { ids } from './k1-role-writer.fixture';
 import {
   assertRefused,
+  auditHolder,
   deadlineIn,
   expiredScope,
   expiredSession,
@@ -134,12 +135,7 @@ export async function proveResubmitAuditWait({ admin, observer, issuer, call, ca
   const successor = { ...request, expectedRevision: 2, evidenceRef: evidenceRef() };
   const resubmit = () =>
     officeCommand(call, cast.recorder, 'submit', successor).then(rows => rows[0]?.result);
-  // Nothing before the final audit INSERT needs this table, so the wait follows every other write.
-  const holder: Holder = {
-    on: observer,
-    hold: tx => tx`LOCK TABLE audit_log IN SHARE ROW EXCLUSIVE MODE`,
-    end: 'commit',
-  };
+  const holder = auditHolder(observer);
   const deadline = await deadlineIn(observer, '1 second');
   await expireSessionAt(admin, cast.recorder.session, deadline);
   assertRefused(await whileBlocked(observer, holder, resubmit, deadline), expiredSession);

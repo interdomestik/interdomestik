@@ -161,7 +161,12 @@ export async function proveOfficePosture(
         await tx`SELECT public.office_operator_baseline(${ids.pilot}, ${office.recorder},
           ${'attest:' + randomUUID()})`;
       });
-      await attestOperators(issuer, [office.reviewer, office.decider]);
+      await attestOperators(issuer, [
+        office.reviewer,
+        office.decider,
+        office.verifier,
+        office.converter,
+      ]);
       try {
         process.env.OFFICE_REGISTRATION_DATABASE_URL = callUrl.href;
         await proveOfficeClients(callUrl, major);

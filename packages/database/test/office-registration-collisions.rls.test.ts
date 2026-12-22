@@ -61,6 +61,8 @@ async function withOffice(t: TestContext, prefix: string, run: (fixture: Office)
                 office.recorder,
                 office.reviewer,
                 office.decider,
+                office.verifier,
+                office.converter,
                 office.colleague,
               ]);
               const colleague = { id: office.colleague, session: sessions.colleague };

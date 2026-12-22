@@ -88,7 +88,13 @@ export function approveIdentityClass(admin: postgres.Sql, tenant: string = ids.p
 /** The owner's referenced baseline for each operator with no captured K1 mutation. */
 export async function attestOperators(
   issuer: postgres.Sql,
-  users: readonly string[] = [office.recorder, office.reviewer, office.decider],
+  users: readonly string[] = [
+    office.recorder,
+    office.reviewer,
+    office.decider,
+    office.verifier,
+    office.converter,
+  ],
   tenant: string = ids.pilot
 ) {
   await runSequentially(users, async user => {
@@ -103,6 +109,9 @@ export async function issueScope(
     email: string;
     recorder: string;
     reviewer: string;
+    verifier: string;
+    converter: string;
+    caseId: string;
     validFor: string;
     /** An exact deadline, instead of `validFor` from the issuing statement's clock. */
     validUntil: string;
@@ -115,10 +124,10 @@ export async function issueScope(
   const [{ commitment }] = await admin<{ commitment: string }[]>`
     SELECT public.office_mailbox_commitment(${tenant}, ${overrides.email ?? office.email}) AS commitment`;
   await issuer`SELECT public.office_scope_issue(${scope}::uuid, ${registration}::uuid,
-    ${randomUUID()}::uuid, ${tenant}, ${office.entity}, ${commitment},
+    ${overrides.caseId ?? randomUUID()}::uuid, ${tenant}, ${office.entity}, ${commitment},
     ${'release:' + randomUUID()}, ${'owner:' + randomUUID()},
     ${overrides.recorder ?? office.recorder}, ${overrides.reviewer ?? office.reviewer},
-    ${office.decider}, ${office.verifier}, ${office.converter},
+    ${office.decider}, ${overrides.verifier ?? office.verifier}, ${overrides.converter ?? office.converter},
     coalesce(${overrides.validUntil ?? null}::text::timestamptz,
       clock_timestamp() + ${overrides.validFor ?? '30 days'}::interval))`;
   return { scope, registration };

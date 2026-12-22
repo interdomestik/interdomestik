@@ -6,6 +6,7 @@ import { runSequentially } from './in-order';
 import { ids, roleCommand } from './k1-role-writer.fixture';
 import {
   assertRefused,
+  auditHolder,
   deadlineIn,
   expiredScope,
   whileBlocked,
@@ -13,7 +14,7 @@ import {
 } from './office-late-lock.fixture';
 import { issueScope, office } from './office-registration.fixture';
 
-type Logins = Readonly<{
+export type IssuerLogins = Readonly<{
   admin: postgres.Sql;
   observer: postgres.Sql;
   issuer: postgres.Sql;
@@ -22,7 +23,7 @@ type Logins = Readonly<{
 }>;
 
 /** Counts of every row a scope issuance writes, across the scratch database. */
-async function issuances(admin: postgres.Sql) {
+export async function issuances(admin: postgres.Sql) {
   const [row] = await admin<Record<string, number>[]>`SELECT
     (SELECT count(*)::int FROM office_registration_scopes) AS scopes,
     (SELECT count(*)::int FROM office_registrations) AS registrations,
@@ -32,15 +33,15 @@ async function issuances(admin: postgres.Sql) {
   return { ...row };
 }
 
-const issued = (before: Awaited<ReturnType<typeof issuances>>, scopes: number) => ({
+export const issued = (before: Awaited<ReturnType<typeof issuances>>, scopes: number) => ({
   scopes: before.scopes! + scopes,
   registrations: before.registrations! + scopes,
   assignments: before.assignments! + 2 * scopes,
   audits: before.audits! + scopes,
 });
 
-/** B1: neither the mailbox index nor the entity foreign key may carry issuance past its deadline. */
-export async function proveIssueDeadline({ admin, observer, issuer }: Logins) {
+/** B1: no wait on the mailbox index, the entity or the audit row carries issuance past its deadline. */
+export async function proveIssueDeadline({ admin, observer, issuer }: IssuerLogins) {
   const competing = (email: string, end: Holder['end']): Holder => ({
     on: issuer,
     hold: tx => issueScope(admin, tx, { email }),
@@ -51,9 +52,9 @@ export async function proveIssueDeadline({ admin, observer, issuer }: Logins) {
     hold: tx => tx`SELECT id FROM legal_entities WHERE id = ${office.entity} FOR UPDATE`,
     end: 'commit',
   };
-  await runSequentially(['mailbox', 'entity'] as const, async wait => {
+  await runSequentially(['mailbox', 'entity', 'audit'] as const, async wait => {
     const holderFor = (email: string) =>
-      wait === 'mailbox' ? competing(email, 'rollback') : entity;
+      ({ mailbox: competing(email, 'rollback'), entity, audit: auditHolder(observer) })[wait];
     const late = `issue.late.${wait}@example.invalid`;
     const before = await issuances(admin);
     const deadline = await deadlineIn(observer, '1 second');
@@ -105,8 +106,31 @@ const revokedBy = (user: string) => ({
   requests: [user],
 });
 
+/** The delegated super administrator's grant of `target`'s tenant administrator role. */
+export async function delegatedAdminRole(approver: postgres.Sql, target: string) {
+  const delegation = randomUUID();
+  await approver`INSERT INTO pilot_role_delegations
+    (id, tenant_id, actor_id, session_id, purpose, approval_ref, expires_at) VALUES
+    (${delegation}, ${ids.pilot}, ${ids.operator}, ${ids.operatorSession},
+     'pilot_role_management', 'test', now() + interval '5 minutes')`;
+  return {
+    actor: ids.operator,
+    session: ids.operatorSession,
+    delegation,
+    target,
+    role: 'tenant_admin',
+    branch: null,
+  } as const;
+}
+
 /** B2: the named requester stays a tenant administrator until the revocation commits. */
-export async function proveRevokeRequester({ admin, observer, issuer, k1, approver }: Logins) {
+export async function proveRevokeRequester({
+  admin,
+  observer,
+  issuer,
+  k1,
+  approver,
+}: IssuerLogins) {
   const requester = ids.admin2;
   const scopes: string[] = [];
   await runSequentially(['held', 'raced', 'owner'], async name => {
@@ -114,19 +138,7 @@ export async function proveRevokeRequester({ admin, observer, issuer, k1, approv
     scopes.push(scope);
   });
   const [held, raced, owner] = scopes as [string, string, string];
-  const delegation = randomUUID();
-  await approver`INSERT INTO pilot_role_delegations
-    (id, tenant_id, actor_id, session_id, purpose, approval_ref, expires_at) VALUES
-    (${delegation}, ${ids.pilot}, ${ids.operator}, ${ids.operatorSession},
-     'pilot_role_management', 'test', now() + interval '5 minutes')`;
-  const adminRole = {
-    actor: ids.operator,
-    session: ids.operatorSession,
-    delegation,
-    target: requester,
-    role: 'tenant_admin',
-    branch: null,
-  } as const;
+  const adminRole = await delegatedAdminRole(approver, requester);
   const demote = (on: postgres.Sql | postgres.TransactionSql) =>
     roleCommand(on, { ...adminRole, operation: 'revoke' });
   const revoke = (on: postgres.Sql | postgres.TransactionSql, scope: string, by: string | null) =>

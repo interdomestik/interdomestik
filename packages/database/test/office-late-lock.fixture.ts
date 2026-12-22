@@ -15,6 +15,11 @@ export type Holder = Readonly<{
   end: 'commit' | 'rollback';
 }>;
 
+/** Every office command writes its audit row last, so this wait follows all its other writes. */
+export const lockAudit = (tx: postgres.TransactionSql) =>
+  tx`LOCK TABLE audit_log IN SHARE ROW EXCLUSIVE MODE`;
+export const auditHolder = (on: postgres.Sql): Holder => ({ on, hold: lockAudit, end: 'commit' });
+
 export const expiredScope = { code: 'PO103', message: 'Office scope expired while waiting' };
 export const expiredSession = { code: 'PO103', message: 'Office live session required' };
 
