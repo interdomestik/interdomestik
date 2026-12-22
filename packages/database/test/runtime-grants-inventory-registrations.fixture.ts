@@ -113,7 +113,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0129_office_registration.sql',
     {
       kind: 'acl-replacement',
-      sha256: '1481716172a3b2d19e92f9a7144f9aef168318940a0ad88ecb56e43d37fe91ad',
+      sha256: 'bd0762f95e6e0893c7395ef3e4b1b482a08fc809ff6b3c9cb0bb1e4fecf5f51e',
       reason: 'Reconciles the two WP18 revision policy role lists after validated runtime grants.',
     },
   ],

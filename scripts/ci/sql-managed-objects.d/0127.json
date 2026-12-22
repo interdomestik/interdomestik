@@ -147,7 +147,7 @@
     },
     {
       "key": "function [\"public\",\"office_registration_execute(p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb)\"]",
-      "value": "3865fb2bedfceb426e24f63a9f7fcb98",
+      "value": "ae52558089b2249cf49a2f8adbdcdf7d",
       "migration": "0129_office_registration"
     },
     {
@@ -167,7 +167,7 @@
     },
     {
       "key": "function [\"public\",\"office_scope_issue(p_scope uuid, p_registration uuid, p_case uuid, p_tenant text, p_entity text, p_mailbox_commitment text, p_release_ref text, p_owner_ref text, p_recorder text, p_proof_reviewer text, p_decider text, p_case_verifier text, p_converter text, p_valid_until timestamp with time zone)\"]",
-      "value": "5d6be72c5c7cfceff9fd92bb9e846853",
+      "value": "6ba83e10990e5ec9aeaa2255731587e8",
       "migration": "0129_office_registration"
     },
     {
