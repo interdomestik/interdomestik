@@ -116,10 +116,12 @@ describe('one current status', () => {
   it('B4: shows a newer decision in the result and in the history alike', async () => {
     const user = await ready();
     await check(user);
-    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    const history = deferred();
+    mocks.list.mockReturnValueOnce(history.promise);
     await confirm(user);
     await screen.findByTestId('staff-import-result-recorded');
-    await resume(imports({ submissions: [submission('list-1', 'rejected')] }));
+    expect(result()).toHaveTextContent(copy.status.pending);
+    await settle(history, imports({ submissions: [submission('list-1', 'rejected')] }));
     expect(within(result()!).getByText(copy.status.rejected, { exact: false })).toBeVisible();
     expect(result()).not.toHaveTextContent(copy.status.pending);
     expect(screen.getByTestId('staff-import-history-row')).toHaveTextContent(copy.status.rejected);
@@ -154,24 +156,13 @@ describe('a replaced assignment under the same viewer tag', () => {
     await waitFor(() => expect(result()).not.toBeInTheDocument());
   });
 
-  it('asks again for a result outside the shown page, and removes it when refused', async () => {
+  it('clears a result outside the shown page, and uploads nothing by itself', async () => {
     await record();
-    mocks.outcome.mockResolvedValueOnce(failure('NOT_FOUND'));
     await resume(imports({ submissions: [submission('list-other')], hasMore: true }));
-    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledOnce());
-    await waitFor(() => expect(result()).not.toBeInTheDocument());
-  });
-
-  it('restores a result outside the shown page only from a fresh answer', async () => {
-    await record();
-    const answer = deferred();
-    mocks.outcome.mockReturnValueOnce(answer.promise);
-    await resume(imports({ submissions: [submission('list-other')], hasMore: true }));
-    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledOnce());
-    expect(result()).not.toBeVisible();
-    await settle(answer, recorded('approved'));
-    expect(result()).toBeVisible();
-    expect(result()).toHaveTextContent(copy.status.approved);
+    expect(result()).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-import-choose')).toBeVisible();
+    expect(mocks.outcome).not.toHaveBeenCalled();
+    expect(mocks.preview).toHaveBeenCalledOnce();
   });
 });
 

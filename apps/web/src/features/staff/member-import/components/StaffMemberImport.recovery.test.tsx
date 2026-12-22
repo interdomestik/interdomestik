@@ -86,25 +86,31 @@ describe('submission', () => {
     ['IMPORT_PROOF_STALE', 'stale', true],
     ['SERVICE_UNAVAILABLE', 'unavailable', true],
     ['IMPORT_CONFLICT', 'conflict', false],
-    ['NOT_FOUND', 'refused', false],
+    ['NOT_FOUND', 'refused', true],
     ['VALIDATION_ERROR', 'invalid', false],
-  ])('shows a first submission refused with %s as %s', async (code, shown, renewable) => {
+  ])('shows a first submission refused with %s as %s', async (code, shown, kept) => {
     mocks.submit.mockResolvedValue(failure(code));
     const user = await ready();
     await check(user);
     await confirm(user);
     expect(await screen.findByTestId(`staff-import-result-${shown}`)).toBeVisible();
     expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
-    expect(screen.queryAllByTestId('staff-import-renew')).toHaveLength(renewable ? 1 : 0);
+    // Nothing is renewed: the file is checked again, or another one is chosen.
+    expect(screen.queryByTestId('staff-import-renew')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-import-check')).toBeEnabled();
+    expect(screen.queryAllByTestId('staff-import-chosen-file')).toHaveLength(kept ? 1 : 0);
   });
 
-  it('expires a preview in place, announces it, and offers renewal only', async () => {
+  it('ends an expired preview, announces it, and offers a new check of the file', async () => {
     mocks.preview.mockResolvedValueOnce(eligible({ expiresAt: Date.now() + 300 }));
     const user = await ready();
     await check(user);
     const card = await screen.findByTestId('staff-import-result-stale');
-    expect(within(card).getByTestId('staff-import-renew')).toBeEnabled();
-    expect(within(card).queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+    expect(card).toHaveTextContent(copy.result.stale.text);
+    expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
+    expect(screen.getByTestId('staff-import-check')).toBeEnabled();
+    expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(copy.result.stale.title);
     expect(mocks.submit).not.toHaveBeenCalled();
   });

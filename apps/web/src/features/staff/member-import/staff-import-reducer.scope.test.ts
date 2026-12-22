@@ -1,6 +1,4 @@
-import type { FailureCode } from '@/components/membership/member-import-answers';
 import { describe, expect, it } from 'vitest';
-import type { ImportAnswer } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
 import {
   answered,
@@ -19,18 +17,18 @@ import {
   listFailed,
   lost,
   open,
+  originalOf,
   recorded,
   renewed,
   run,
   sending,
   sheet,
-  unknown,
 } from './staff-import-reducer.test-support';
-import { isCardConcealed, viewOf, type Event } from './staff-import-state';
+import { viewOf, type Event, type State } from './staff-import-state';
 
 describe('B4: one current status', () => {
   it('keeps no status in the result, and moves the shared one with the history', () => {
-    const state = listed(reduce(done(), { type: 'resume' }), imports([item('list-1', 'rejected')]));
+    const state = listed(reduce(done(), { type: 'retry' }), imports([item('list-1', 'rejected')]));
     expect(state.flow).toEqual(expect.objectContaining({ at: 'done', listIds: ['list-1'] }));
     expect(JSON.stringify(state.flow)).not.toContain('pending');
     expect(state.statuses.get('list-1')).toBe('rejected');
@@ -42,16 +40,21 @@ describe('B4: one current status', () => {
       reduce(inFlight, { type: 'resume' }),
       imports([item('list-1', 'revoked')])
     );
-    expect(answered(newer, recorded('approved')).statuses.get('list-1')).toBe('revoked');
+    const late = {
+      type: 'answered',
+      id: inFlight.request!.id,
+      answer: recorded('approved'),
+    } as const;
+    expect(reduce(newer, late).statuses.get('list-1')).toBe('revoked');
   });
 });
 
 describe('H1: a correction used elsewhere', () => {
   const spent = imports([item('returned', 'rejected', { correctable: false })]);
 
-  it('takes an unsent attempt with it', () => {
+  it('takes a checked file with it', () => {
     const state = answered(correcting(), eligible());
-    expect(attemptOf(state).predecessor?.listId).toBe('returned');
+    expect(state.flow).toMatchObject({ source: { predecessor: { listId: 'returned' } } });
     const after = listed(reduce(state, { type: 'resume' }), spent);
     expect(after.flow).toMatchObject({
       at: 'choose',
@@ -72,34 +75,60 @@ describe('H1: a correction used elsewhere', () => {
     const state = renewed(asked(lost(answered(correcting(), eligible()))));
     const after = listed(reduce(state, { type: 'resume' }), spent);
     expect(viewOf(after)).toBe('open');
-    expect(attemptOf(after).predecessor?.listId).toBe('returned');
+    expect(originalOf(after).predecessor).toBe('returned');
     expect(reduce(after, { type: 'submit', verified: true })).toBe(after);
   });
 
-  it('is not taken for used while another history page is shown', () => {
+  it('is not confirmed by another history page, which ends its check', () => {
     const state = answered(correcting(), eligible());
     const paged = listed(reduce(state, { type: 'page', page: 2 }), imports([item('older')]));
-    expect(viewOf(paged)).toBe('confirm');
-    expect(attemptOf(paged).predecessor?.listId).toBe('returned');
+    expect(paged.flow).toMatchObject({
+      at: 'choose',
+      draft: { file: sheet, predecessor: null },
+      note: 'correctionUnconfirmed',
+    });
+    expect(reduce(paged, { type: 'submit', verified: true })).toBe(paged);
+  });
+
+  it('stays a correction when the fresh page still shows it', () => {
+    const state = answered(correcting(), eligible());
+    const fresh = imports([item('returned', 'rejected')]);
+    const after = listed(reduce(state, { type: 'resume' }), fresh);
+    expect(after.flow).toMatchObject({
+      at: 'choose',
+      draft: { predecessor: { listId: 'returned' } },
+      note: 'checkCleared',
+    });
   });
 });
 
 describe('after focus or resume', () => {
-  it('conceals and suspends everything until the fresh history answers', () => {
-    const state = reduce(confirmable(), { type: 'resume' });
-    expect(isCardConcealed(state)).toBe(true);
+  it.each<[string, () => State]>([
+    ['a checked file', confirmable],
+    ['format errors', () => answered(reduce(chosen(), { type: 'check' }), format)],
+    ['a check in flight', () => reduce(chosen(), { type: 'check' })],
+  ])('forgets %s, keeps the file, and starts nothing by itself', (_name, before) => {
+    const id = before().request?.id ?? -1;
+    // The browser reports one return as two resumes.
+    const gone = run(before(), { type: 'resume' }, { type: 'resume' });
+    expect(viewOf(gone)).toBe('loading');
+    expect(gone.focus).toEqual(before().focus);
+    expect(reduce(gone, { type: 'answered', id, answer: eligible() })).toBe(gone);
+    const failedRead = listFailed(gone, 'lost');
+    expect(viewOf(failedRead)).toBe('error');
+    const state = listed(reduce(failedRead, { type: 'retry' }));
+    expect(state.flow).toMatchObject({
+      at: 'choose',
+      draft: { file: sheet, entity: 'entity-1' },
+      note: 'checkCleared',
+    });
+    expect(state.request).toBeNull();
     expect(reduce(state, { type: 'submit', verified: true })).toBe(state);
-    const failedRead = listFailed(state, 'lost');
-    expect(isCardConcealed(failedRead)).toBe(true);
-    const fresh = listed(reduce(failedRead, { type: 'retry' }));
-    // The entity list says nothing about the checked groups: the server renews them first.
-    expect(fresh.request).toMatchObject({ kind: 'verify' });
-    expect(isCardConcealed(fresh)).toBe(true);
-    expect(reduce(fresh, { type: 'submit', verified: true })).toBe(fresh);
-    const renewal = answered(fresh, eligible('proof-2'));
-    expect(isCardConcealed(renewal)).toBe(false);
-    expect(viewOf(renewal)).toBe('confirm');
-    expect(renewal.flow).toMatchObject({ proof: { token: 'proof-2' } });
+  });
+
+  it('says nothing about a check when there was none', () => {
+    const state = listed(reduce(chosen(), { type: 'resume' }));
+    expect(state.flow).toMatchObject({ at: 'choose', draft: { file: sheet }, note: null });
   });
 
   it('keeps a file that is chosen while the dialog closes', () => {
@@ -107,79 +136,47 @@ describe('after focus or resume', () => {
     expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
   });
 
-  it('removes a result missing from the complete history (replaced assignment)', () => {
-    const state = listed(reduce(done(), { type: 'resume' }), imports());
-    expect(state.epoch).toBe('A');
-    expect(state.flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
+  it('forgets the file with its entity', () => {
+    const other = imports([], { entities: [{ id: 'entity-2', name: 'Other' }] });
+    const state = listed(reduce(confirmable(), { type: 'resume' }), other);
+    expect(state.flow).toMatchObject({ draft: { file: null }, note: 'entityGone' });
   });
 
-  it.each<[string, ImportAnswer]>([
-    ['an unknown outcome', unknown],
-    ['a refusal', failed('refused')],
-    ['no answer', failed('lost')],
-  ])('re-reads a result outside the page and removes it after %s', (_name, answer) => {
-    const page = imports([item('list-2')], { hasMore: true });
-    const state = listed(reduce(done(), { type: 'resume' }), page);
-    expect(state.request).toMatchObject({ kind: 'verify' });
-    expect(isCardConcealed(state)).toBe(true);
-    expect(answered(state, answer).flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
+  it('clears a result, which the history still shows', () => {
+    const state = listed(reduce(done(), { type: 'resume' }), imports([item('list-1')]));
+    expect(state.flow).toMatchObject({ at: 'choose', draft: { file: null }, note: null });
+    expect(state.scope.list?.submissions).toHaveLength(1);
   });
 
-  it('restores a result outside the page from its fresh answer, without a focus move', () => {
-    const page = imports([item('list-2')], { hasMore: true });
-    const before = done();
-    const state = answered(listed(reduce(before, { type: 'resume' }), page), recorded('approved'));
-    expect(viewOf(state)).toBe('done');
-    expect(isCardConcealed(state)).toBe(false);
-    expect(state.statuses.get('list-1')).toBe('approved');
-    expect(state.focus).toEqual(before.focus);
+  it('shows an open submission without content, with its outcome before a renewal', () => {
+    const state = listed(reduce(renewed(), { type: 'resume' }));
+    expect(state.flow).toMatchObject({ at: 'attempt', proof: null, preview: null });
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
+    // Nothing is uploaded again by a return.
+    expect(state.request).toBeNull();
+    expect(reduce(state, { type: 'renew' })).toBe(state);
+    expect(reduce(state, { type: 'submit', verified: true })).toBe(state);
+    const checked = asked(state);
+    expect(attemptOf(checked).shown).toBeNull();
+    expect(attemptOf(renewed(checked)).shown).toMatchObject({ fileName: 'list.csv' });
+    expect(originalOf(renewed(checked))).toEqual(originalOf(lost()));
   });
 
-  it('starts a file check again only when its selection is confirmed', () => {
-    const before = reduce(chosen(), { type: 'check' });
-    const id = before.request!.id;
-    // The browser reports one return as two resumes.
-    const state = run(before, { type: 'resume' }, { type: 'resume' });
-    expect(reduce(state, { type: 'answered', id, answer: eligible() })).toBe(state);
-    expect(listed(state).request).toMatchObject({ kind: 'check', source: { file: sheet } });
-    expect(listed(state, imports([], { entities: [] })).request).toBeNull();
+  it('is only told that a late answer came, and reads the history', () => {
+    const before = sending();
+    const state = listed(reduce(before, { type: 'resume' }));
+    const rung = reduce(state, { type: 'answered', id: before.request!.id, answer: recorded() });
+    expect(viewOf(rung)).toBe('open');
+    expect(rung.statuses).toBe(state.statuses);
+    expect(rung.reading).not.toBeNull();
   });
 
-  it('confirms format errors by a new check', () => {
-    const blocked = answered(reduce(chosen(), { type: 'check' }), format);
-    const state = listed(reduce(blocked, { type: 'resume' }));
-    expect(isCardConcealed(state)).toBe(true);
-    expect(viewOf(answered(state, format))).toBe('blocked');
-    expect(answered(state, failed('lost')).flow).toMatchObject({ at: 'choose', note: 'failed' });
-  });
-
-  it('does not show the answer to an earlier submission before the scope confirms it', () => {
-    const inFlight = listed(reduce(sending(), { type: 'resume' }));
-    const state = answered(inFlight, recorded());
-    expect(isCardConcealed(state)).toBe(true);
-    expect(listed(state).flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
-    expect(isCardConcealed(listed(state, imports([item('list-1')])))).toBe(false);
-  });
-
-  it.each<FailureCode>(['lost', 'unavailable'])(
-    'keeps an unresolved submission hidden, not forgotten, while its outcome check is %s',
-    code => {
-      const state = answered(listed(reduce(renewed(), { type: 'resume' })), failed(code));
-      expect(isCardConcealed(state)).toBe(true);
-      expect(attemptOf(state).key).toBe('key-1');
-      const again = listed(reduce(state, { type: 'retry' }));
-      expect(again.request).toMatchObject({ kind: 'verify' });
-      const open = answered(again, unknown);
-      expect(viewOf(open)).toBe('open');
-      expect(open.flow).toMatchObject({ proof: null, note: 'renewalEnded' });
-    }
-  );
-
-  it('ends an unresolved submission whose outcome check is refused', () => {
-    const state = answered(listed(reduce(asked(), { type: 'resume' })), failed('refused'));
-    expect(state.flow).toMatchObject({ at: 'choose', draft: { file: null }, note: 'openDropped' });
-    expect(isCardConcealed(state)).toBe(true);
-    expect(listed(state).request).toBeNull();
+  it('keeps an open submission after a refused outcome check', () => {
+    const refused = answered(reduce(lost(), { type: 'outcome' }), failed('refused'));
+    expect(viewOf(refused)).toBe('loading');
+    const state = listed(refused);
+    expect(state.flow).toMatchObject({ at: 'attempt', note: 'answerRefused' });
+    expect(attemptOf(state)).toMatchObject({ shown: null, checked: false });
   });
 
   it('ignores every answer but the one to the newest read', () => {

@@ -1,10 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   check,
   confirm,
   copy,
-  deferred,
   eligible,
   failure,
   file,
@@ -16,7 +15,6 @@ import {
   rejected,
   renew,
   resume,
-  settle,
   submission,
 } from './StaffMemberImport.test-support';
 
@@ -48,30 +46,32 @@ describe('B1: one reset for a changed session', () => {
 });
 
 describe('B3: a checked preview after a resume', () => {
-  it('is confirmed by the server, not by the entity list', async () => {
-    const user = await ready();
-    await check(user);
-    await screen.findByTestId('staff-import-eligible');
-    const renewal = deferred();
-    mocks.preview.mockReturnValueOnce(renewal.promise);
-    // The assignment behind the group ended; another one keeps the entity in the list.
-    await resume(imports());
-    expect(screen.queryByTestId('staff-import-eligible')).not.toBeVisible();
-    await settle(renewal, failure('IMPORT_CONFLICT'));
-    expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
-    expect(screen.getByTestId('staff-import-result-conflict')).toBeVisible();
-    expect(announced()).toHaveTextContent(copy.result.conflict.title);
-  });
-
-  it('starts its self-verification again when the server names other groups', async () => {
+  it('is cleared, and only a new check by the person brings the groups back', async () => {
     const user = await ready();
     await check(user);
     await user.click(await screen.findByRole('checkbox'));
-    const groups = [{ position: 1, rowCount: 3, label: { kind: 'broker' } }];
-    mocks.preview.mockResolvedValueOnce(eligible({ proof: 'proof-2', groups }));
+    // The assignment behind the group ended; another one keeps the entity in the list.
     await resume(imports());
-    await waitFor(() => expect(screen.getByTestId('staff-import-eligible')).toBeVisible());
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
+    expect(announced()).toHaveTextContent(copy.note.checkCleared);
+    // A return uploads nothing.
+    expect(mocks.preview).toHaveBeenCalledOnce();
+    mocks.preview.mockResolvedValueOnce(failure('IMPORT_CONFLICT'));
+    await user.click(screen.getByTestId('staff-import-check'));
+    expect(await screen.findByTestId('staff-import-result-conflict')).toBeVisible();
+    expect(announced()).toHaveTextContent(copy.result.conflict.title);
+    expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
+  });
+
+  it('starts its self-verification again with the new check', async () => {
+    const user = await ready();
+    await check(user);
+    await user.click(await screen.findByRole('checkbox'));
+    await resume(imports());
+    await user.click(screen.getByTestId('staff-import-check'));
+    expect(await screen.findByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByTestId('staff-import-submit')).toBeDisabled();
   });
 
   it('is not restored for a correction that the fresh page does not show', async () => {
@@ -88,16 +88,17 @@ describe('B3: a checked preview after a resume', () => {
 });
 
 describe('B4: a refusal', () => {
-  it('hides file, entity and history until the scope is read again', async () => {
+  it('removes file, entity and history until the scope is read again', async () => {
     mocks.list.mockResolvedValue(imports({ submissions: [rejected] }));
     const user = await ready();
     await check(user);
     mocks.submit.mockResolvedValueOnce(failure('UNAUTHORIZED'));
     mocks.list.mockResolvedValue(failure('SERVICE_UNAVAILABLE'));
     await confirm(user);
-    const retry = await screen.findByTestId('staff-import-uncertain');
-    expect(screen.getByText(copy.chosenFile.replace('{name}', 'list.csv'))).not.toBeVisible();
-    expect(screen.getByTestId('staff-import-history-row')).not.toBeVisible();
+    const retry = await screen.findByTestId('staff-import-error');
+    expect(document.body).not.toHaveTextContent('list.csv');
+    expect(document.body).not.toHaveTextContent('Entity');
+    expect(screen.queryByTestId('staff-import-history-row')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: copy.correct })).not.toBeInTheDocument();
     mocks.list.mockResolvedValue(imports());
     await user.click(within(retry).getByRole('button', { name: copy.retry }));
@@ -112,10 +113,15 @@ describe('an unresolved submission after a resume', () => {
     await renew(user);
     await screen.findByTestId('staff-import-eligible');
     await resume(imports());
-    await waitFor(() => expect(mocks.outcome).toHaveBeenCalledTimes(2));
-    expect(await screen.findByTestId('staff-import-result-stillUnknown')).toBeVisible();
+    expect(await screen.findByTestId('staff-import-result-unknown')).toBeVisible();
     expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
-    expect(announced()).toHaveTextContent(copy.result.stillUnknown.title);
+    expect(screen.queryByTestId('staff-import-renew')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('list.csv');
+    expect(announced()).toHaveTextContent(copy.result.unknown.title);
+    // The person asks; the return itself does not upload the sheet again.
+    expect(mocks.outcome).toHaveBeenCalledOnce();
+    await user.click(screen.getByTestId('staff-import-check-outcome'));
+    expect(await screen.findByTestId('staff-import-renew')).toBeEnabled();
     expect(mocks.submit).toHaveBeenCalledOnce();
   });
 

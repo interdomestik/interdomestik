@@ -5,7 +5,6 @@ import { reduce } from './staff-import-reducer';
 import {
   answered,
   asked,
-  attemptOf,
   confirmable,
   correcting,
   done,
@@ -17,6 +16,7 @@ import {
   listFailed,
   lost,
   open,
+  originalOf,
   other,
   recorded,
   renewed,
@@ -25,7 +25,7 @@ import {
   sheet,
   unknown,
 } from './staff-import-reducer.test-support';
-import { initialState, isCardConcealed, viewOf } from './staff-import-state';
+import { initialState, viewOf } from './staff-import-state';
 
 describe('the ordinary journey', () => {
   it('goes from the selection to a recorded result and reads the history again', () => {
@@ -64,10 +64,10 @@ describe('the ordinary journey', () => {
     });
   });
 
-  it('expires an unsent preview in place without moving the focus', () => {
+  it('goes back to the selection when an unsent preview expires, without moving the focus', () => {
     const state = confirmable();
     const stale = reduce(state, { type: 'expired', token: 'proof-1' });
-    expect(viewOf(stale)).toBe('expired');
+    expect(stale.flow).toMatchObject({ at: 'choose', draft: { file: sheet }, note: 'stale' });
     expect(stale.focus).toEqual(state.focus);
     expect(reduce(renewed(), { type: 'expired', token: 'proof-1' })).toEqual(renewed());
   });
@@ -77,9 +77,13 @@ describe('B2: another session', () => {
   it('forgets everything on the first history answer with another viewer tag', () => {
     const inFlight = sending();
     const lateId = inFlight.request!.id;
-    const state = listed(reduce(inFlight, { type: 'resume' }), imports(), 'B');
+    const changed = listed(reduce(inFlight, { type: 'resume' }), imports(), 'B');
+    // The first answer only shows that the session changed; its history is read for the new one.
+    expect(viewOf(changed)).toBe('loading');
+    const state = listed(changed, imports(), 'B');
     expect(state).toMatchObject({
-      epoch: 'B',
+      viewer: 'B',
+      kept: null,
       request: null,
       sessions: 1,
       flow: { at: 'choose', draft: { file: null, predecessor: null }, note: 'sessionChanged' },
@@ -93,7 +97,7 @@ describe('B2: another session', () => {
     expect(viewOf(state)).toBe('loading');
     expect(state.statuses.size).toBe(0);
     expect(state.flow).toMatchObject({ at: 'choose', note: 'sessionChanged' });
-    expect(listed(state, imports(), 'B')).toMatchObject({ epoch: 'B', sessions: 1 });
+    expect(listed(state, imports(), 'B')).toMatchObject({ viewer: 'B', sessions: 1 });
   });
 
   it('opens the new session at its own first page', () => {
@@ -106,7 +110,12 @@ describe('B2: another session', () => {
   it('forgets everything when the history is refused', () => {
     const state = listFailed(reduce(done(), { type: 'resume' }), 'refused');
     expect(viewOf(state)).toBe('refused');
-    expect(state).toMatchObject({ epoch: null, scope: { list: null }, flow: { at: 'choose' } });
+    expect(state).toMatchObject({
+      viewer: null,
+      kept: null,
+      scope: { list: null },
+      flow: { at: 'choose' },
+    });
     expect(state.statuses.size).toBe(0);
   });
 });
@@ -115,7 +124,7 @@ describe('B3: an unresolved submission', () => {
   it('has its own view after a renewal, never the one for an unsent list', () => {
     expect(viewOf(lost())).toBe('open');
     expect(viewOf(renewed())).toBe('reconfirm');
-    expect(attemptOf(renewed())).toMatchObject({ key: 'key-1', unresolved: true });
+    expect(originalOf(renewed())).toMatchObject({ key: 'key-1' });
   });
 
   it('is renewed only after its outcome was checked once', () => {
@@ -133,19 +142,31 @@ describe('B3: an unresolved submission', () => {
     ['no answer', failed('lost')],
   ])('keeps its original request after a renewal with %s', (_name, answer) => {
     const after = answered(reduce(asked(), { type: 'renew' }), answer);
-    // A refusal hides it until the scope and the outcome were read again.
-    const state = isCardConcealed(after) ? answered(listed(after), unknown) : after;
+    // A definite refusal reads the history first, and the attempt comes back without its content.
+    const state = after.scope.list ? after : listed(after);
     expect(viewOf(state)).toBe('open');
-    expect(attemptOf(state)).toMatchObject({ key: 'key-1', intent: 'intent-1', file: sheet });
+    expect(originalOf(state)).toMatchObject({ key: 'key-1', intent: 'intent-1', file: sheet });
     expect(reduce(state, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });
   });
 
   it.each<FailureCode>(['conflict', 'invalid', 'refused', 'stale', 'unavailable', 'lost'])(
     'stays open when its repeated submission is answered with %s',
     code => {
-      const state = answered(sending(renewed()), failed(code));
+      const after = answered(sending(renewed()), failed(code));
+      const state = after.scope.list ? after : listed(after);
       expect(viewOf(state)).toBe('open');
-      expect(attemptOf(state).unresolved).toBe(true);
+      expect(originalOf(state)).toMatchObject({ key: 'key-1' });
+      // Finding 5 of R-03: every dispatch needs its own outcome check before the next renewal.
+      expect(reduce(state, { type: 'renew' })).toBe(state);
+    }
+  );
+
+  it.each<FailureCode>(['lost', 'unavailable', 'invalid'])(
+    'is not renewed after an outcome check that answered %s',
+    code => {
+      const state = answered(reduce(lost(), { type: 'outcome' }), failed(code));
+      expect(viewOf(state)).toBe('open');
+      expect(reduce(state, { type: 'renew' })).toBe(state);
     }
   );
 
@@ -188,15 +209,16 @@ describe('B3: an unresolved submission', () => {
 });
 
 describe('a first submission that was certainly refused', () => {
-  it.each<[FailureCode, string]>([
-    ['stale', 'expired'],
-    ['unavailable', 'expired'],
-    ['conflict', 'choose'],
-    ['invalid', 'choose'],
-    ['refused', 'choose'],
-  ])('answers %s with the %s card', (code, view) => {
-    const state = answered(sending(), failed(code));
-    expect(viewOf(state)).toBe(view);
-    expect(state.flow).toMatchObject({ note: code });
+  it.each<[FailureCode, File | null]>([
+    ['stale', sheet],
+    ['unavailable', sheet],
+    ['refused', sheet],
+    ['conflict', null],
+    ['invalid', null],
+  ])('goes back to the selection after %s, and says why', (code, file) => {
+    const after = answered(sending(), failed(code));
+    const state = after.scope.list ? after : listed(after);
+    expect(state.flow).toMatchObject({ at: 'choose', draft: { file }, note: code });
+    expect(state).toMatchObject({ request: null, kept: null });
   });
 });

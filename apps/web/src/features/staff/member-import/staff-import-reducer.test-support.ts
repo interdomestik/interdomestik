@@ -1,7 +1,9 @@
 import type { FailureCode } from '@/components/membership/member-import-answers';
+import { openSealed } from '@/components/membership/member-import-sealed';
 import type {
   Eligible,
   ImportAnswer,
+  Named,
   StaffImports,
   StaffSubmission,
 } from './staff-import-contract';
@@ -55,11 +57,15 @@ export const listFailed = (state: State, code: FailureCode) =>
   });
 export const answered = (state: State, answer: ImportAnswer) =>
   reduce(state, { type: 'answered', id: state.request?.id ?? -1, answer });
-export const eligible = (proof?: string): ImportAnswer => ({
+export const eligible = (proof?: string, original: Named | null = null): ImportAnswer => ({
   status: 'eligible',
   ready: ready(proof),
+  original,
   viewer: 'A',
 });
+/** The answer to a renewal: only that one says again what the original request was. */
+export const again = (proof = 'proof-2') =>
+  eligible(proof, { fileName: 'list.csv', entity: 'entity-1', predecessor: null });
 export const failed = (code: FailureCode): ImportAnswer => ({ status: 'failed', code });
 export const unknown: ImportAnswer = { status: 'unknown', viewer: 'A' };
 export const format: ImportAnswer = {
@@ -81,8 +87,7 @@ export const confirmable = (list = imports()) =>
 export const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
 export const lost = (state = confirmable()) => answered(sending(state), failed('lost'));
 export const asked = (state = lost()) => answered(reduce(state, { type: 'outcome' }), unknown);
-export const renewed = (state = asked()) =>
-  answered(reduce(state, { type: 'renew' }), eligible('proof-2'));
+export const renewed = (state = asked()) => answered(reduce(state, { type: 'renew' }), again());
 export const done = () => listed(answered(sending(), recorded()), imports([item('list-1')]));
 export const correcting = () =>
   run(
@@ -95,3 +100,5 @@ export const attemptOf = (state: State) => {
   if (state.flow.at !== 'attempt') throw new Error(`no attempt in ${state.flow.at}`);
   return state.flow.attempt;
 };
+/** The original request behind the open submission, as only the request layer reads it. */
+export const originalOf = (state: State) => openSealed(attemptOf(state).sent);

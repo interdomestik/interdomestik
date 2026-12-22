@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
@@ -157,11 +157,14 @@ describe('selection', () => {
   });
 
   it('keeps the file chosen while the closing file dialog reads the scope again', async () => {
-    const user = await ready();
+    await ready();
+    const field = screen.getByLabelText(copy.file);
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
     act(() => void globalThis.dispatchEvent(new Event('focus')));
-    await user.upload(screen.getByLabelText(copy.file), file('late.csv'));
+    // The browser reports the file to the field whose dialog it was, after that field was replaced.
+    expect(field).not.toBeInTheDocument();
+    fireEvent.change(field, { target: { files: [file('late.csv')] } });
     await settle(answer, imports());
     expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('late.csv');
   });
@@ -215,34 +218,34 @@ describe('the format check', () => {
 });
 
 describe('after focus or resume', () => {
-  it('hides the card, keeps the verification, and restores the focus once confirmed', async () => {
+  it('ends the check, keeps the file, and moves the lost focus to the card', async () => {
     const user = await ready();
     await check(user);
-    const box = await screen.findByRole('checkbox');
-    await user.click(box);
+    await user.click(await screen.findByRole('checkbox'));
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
     act(() => void globalThis.dispatchEvent(new Event('focus')));
-    expect(screen.getByTestId('staff-import-eligible')).not.toBeVisible();
+    expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('list.csv');
     expect(screen.getByRole('status')).toHaveTextContent(copy.refreshing);
-    act(() => box.blur());
     await settle(answer, imports());
-    expect(screen.getByTestId('staff-import-eligible')).toBeVisible();
-    expect(box).toBeChecked();
-    expect(box).toHaveFocus();
+    expect(screen.getByTestId('staff-import-note-checkCleared')).toBeVisible();
+    expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
+    expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
   });
 
-  it('stays hidden with a retry when the scope cannot be read', async () => {
+  it('shows only a retry when the scope cannot be read, and the file after it', async () => {
     const user = await ready();
     await check(user);
     await screen.findByTestId('staff-import-eligible');
     await resume(failure('SERVICE_UNAVAILABLE'));
-    expect(screen.getByTestId('staff-import-eligible')).not.toBeVisible();
+    expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('list.csv');
     mocks.list.mockResolvedValue(imports());
     await user.click(
-      within(screen.getByTestId('staff-import-uncertain')).getByRole('button', { name: copy.retry })
+      within(screen.getByTestId('staff-import-error')).getByRole('button', { name: copy.retry })
     );
-    await waitFor(() => expect(screen.getByTestId('staff-import-eligible')).toBeVisible());
+    expect(await screen.findByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
   });
 
   it('says that the session changed, moves the focus there and refreshes the shell', async () => {
