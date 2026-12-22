@@ -2,14 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/lib/auth/better-auth-local-mocks.test-support';
 
-// The four staff actions through the real wrapper, registrar and Better Auth over a local store.
+// The staff and the review import actions through the real wrapper, registrar and Better Auth over a local store.
 // Triggers log every write of a session row, so a refresh that keeps the row count is seen too.
 const request = vi.hoisted(() => ({ headers: new Headers() }));
-const portal = vi.hoisted(() => ({
-  list: vi.fn(),
-  preview: vi.fn(),
-  submit: vi.fn(),
-  outcome: vi.fn(),
+const portals = vi.hoisted(() => ({
+  staff: { list: vi.fn(), preview: vi.fn(), submit: vi.fn(), outcome: vi.fn() },
+  review: { list: vi.fn(), review: vi.fn(), decide: vi.fn(), outcome: vi.fn() },
 }));
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(request.headers),
@@ -28,19 +26,26 @@ vi.mock('@interdomestik/database/db', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database/db')>()),
   assertRlsConnectionRoleReady: () => Promise.resolve(),
 }));
-vi.mock('@interdomestik/domain-membership-billing/member-import/portal', () => ({
-  openStaffImportPortal: ({ live, authority }: { live(a: unknown): unknown; authority: unknown }) =>
-    Object.fromEntries(
-      Object.entries(portal).map(([name, answer]) => [
-        name,
-        // Every portal operation reads the live session again before it answers.
-        async (input: unknown) => {
-          await live(authority);
-          return answer(input);
-        },
-      ])
-    ),
-}));
+vi.mock('@interdomestik/domain-membership-billing/member-import/portal', () => {
+  type Opened = { live(a: unknown): unknown; authority: unknown };
+  const open =
+    (portal: Record<string, (input: unknown) => unknown>) =>
+    ({ live, authority }: Opened) =>
+      Object.fromEntries(
+        Object.entries(portal).map(([name, answer]) => [
+          name,
+          // Every portal operation reads the live session again before it answers.
+          async (input: unknown) => {
+            await live(authority);
+            return answer(input);
+          },
+        ])
+      );
+  return {
+    openStaffImportPortal: open(portals.staff),
+    openImportReviewPortal: open(portals.review),
+  };
+});
 
 import * as authModule from '@/lib/auth';
 import {
@@ -51,6 +56,12 @@ import {
 } from '@/lib/auth/better-auth-sqlite.test-support';
 import { defineAction, runAuthenticatedAction } from '@/lib/safe-action';
 import { z } from 'zod';
+import {
+  decideMemberImport,
+  getReviewOutcome,
+  listReviewableImports,
+  reviewMemberImport,
+} from './review';
 import {
   getStaffImportOutcome,
   listStaffImports,
@@ -73,13 +84,25 @@ function form(fields: Record<string, string>) {
 }
 const retained = { key: 'key', intent: 'intent' };
 const attempt = { ...retained, proof: 'proof', verified: 'yes' };
-const operations = [
+const staffOperations = [
   ['list', () => listStaffImports({ page: 1 })],
   ['preview', () => previewAssignedImport(undefined, form({ mode: 'new' }))],
   ['renewal', () => previewAssignedImport(undefined, form({ mode: 'renew', ...retained }))],
   ['submit', () => submitMemberImport(undefined, form(attempt))],
   ['submit replay', () => submitMemberImport(undefined, form(attempt))],
   ['outcome', () => getStaffImportOutcome(undefined, form(retained))],
+] as const;
+const target = { entity: 'entity', listId: 'list' };
+const rejected = { ...target, choice: 'rejected', reason: 'duplicate' } as const;
+const decision = { ...rejected, ...retained, proof: 'proof', confirmed: true } as const;
+const reviewOperations = [
+  ['list', () => listReviewableImports({ pendingPage: 1, historyPage: 1 })],
+  ['load', () => reviewMemberImport({ mode: 'load', ...target })],
+  ['prepare', () => reviewMemberImport({ mode: 'prepare', ...rejected, view: 'view' })],
+  ['renewal', () => reviewMemberImport({ mode: 'renew', ...rejected, ...retained })],
+  ['decision', () => decideMemberImport(decision)],
+  ['decision replay', () => decideMemberImport(decision)],
+  ['outcome', () => getReviewOutcome({ ...rejected, ...retained })],
 ] as const;
 const ordinary = defineAction({
   name: 'test.ordinary',
@@ -119,7 +142,7 @@ beforeEach(async () => {
     vi.stubEnv(name, value);
   for (const name of ['VERCEL', 'VERCEL_ENV', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'])
     vi.stubEnv(name, undefined);
-  for (const answer of Object.values(portal))
+  for (const answer of Object.values(portals).flatMap(portal => Object.values(portal)))
     answer.mockReset().mockResolvedValue({ ok: true, value: { status: 'unknown' } });
 
   const email = `staff-${(accounts += 1)}@example.test`;
@@ -132,12 +155,21 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe('session rows and the staff import actions', () => {
-  it.each(operations)('writes no session row: %s', async (_name, run) => {
-    const before = sessions();
-    expect(await run()).toMatchObject({ success: true });
-    expect(writes()).toEqual([]);
-    expect(sessions()).toEqual(before);
+async function expectNoSessionWrite(run: () => Promise<unknown>) {
+  const before = sessions();
+  expect(await run()).toMatchObject({ success: true });
+  expect(writes()).toEqual([]);
+  expect(sessions()).toEqual(before);
+}
+
+describe('session rows and the member import actions', () => {
+  it.each(staffOperations)('writes no session row: staff %s', (_name, run) =>
+    expectNoSessionWrite(run)
+  );
+
+  it.each(reviewOperations)('writes no session row: review %s', (_name, run) => {
+    sqlite.exec("update user set role='tenant_admin' where role='staff'");
+    return expectNoSessionWrite(run);
   });
 
   it.each([

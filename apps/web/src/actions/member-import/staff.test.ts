@@ -19,7 +19,9 @@ const byteReads = vi.hoisted(() => {
   });
   return { sizes, restore: () => Object.defineProperty(Blob.prototype, 'arrayBuffer', original) };
 });
-vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+vi.mock('@/lib/tenant-authority.server', () => ({
+  authorizeReadOnlySessionTenant: mocks.authorize,
+}));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('./synthetic-context.server', () => ({ openStaffImports: mocks.open }));
 

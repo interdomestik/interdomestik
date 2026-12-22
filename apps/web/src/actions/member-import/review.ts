@@ -56,6 +56,7 @@ const list = defineAction({
   name: 'memberImport.reviewList',
   basis,
   subject,
+  readOnlySession: true,
   input: z.strictObject({ pendingPage: page, historyPage: page }),
   handler: (input, ctx) => withReviews(ctx, portal => portal.list(input)),
 });
@@ -74,6 +75,7 @@ const review = defineAction({
   name: 'memberImport.review',
   basis,
   subject,
+  readOnlySession: true,
   input: reviewInput,
   handler: (input, ctx) => withReviews(ctx, portal => portal.review(input)),
 });
@@ -83,6 +85,7 @@ const decide = defineAction({
   name: 'memberImport.decide',
   basis,
   subject,
+  readOnlySession: true,
   input: decideInput,
   handler: (input, ctx) => withReviews(ctx, portal => portal.decide(input)),
 });
@@ -92,6 +95,7 @@ const outcome = defineAction({
   name: 'memberImport.reviewOutcome',
   basis,
   subject,
+  readOnlySession: true,
   input: outcomeInput,
   handler: (input, ctx) => withReviews(ctx, portal => portal.outcome(input)),
 });

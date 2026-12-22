@@ -1,4 +1,8 @@
-import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
+import {
+  authorizeReadOnlySessionTenant,
+  authorizeSessionTenant,
+  type AuthorizedSession,
+} from '@/lib/tenant-authority.server';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import * as Sentry from '@sentry/nextjs';
 import { headers as nextHeaders } from 'next/headers';
@@ -31,6 +35,10 @@ type Authenticated =
 
 const SCOPE_CODES = new Set(['FORBIDDEN_NO_BRANCH', 'FORBIDDEN_NO_AGENT']);
 
+function readSession(headers: Headers, readOnly: boolean): Promise<AuthorizedSession | null> {
+  return readOnly ? authorizeReadOnlySessionTenant(headers) : authorizeSessionTenant(headers);
+}
+
 /**
  * Authentication and the session invariants, shared by both wrappers (design §1.1). An action that
  * declares `readOnlySession` never renews the session it reads; every other one still does.
@@ -38,11 +46,9 @@ const SCOPE_CODES = new Set(['FORBIDDEN_NO_BRANCH', 'FORBIDDEN_NO_AGENT']);
 export async function authenticate(readOnlySession = false): Promise<Authenticated> {
   const requestHeaders = await nextHeaders();
   assertPristineObjectPrototype();
-  let authorized: Awaited<ReturnType<typeof authorizeSessionTenant>>;
+  let authorized: AuthorizedSession | null;
   try {
-    authorized = readOnlySession
-      ? await authorizeSessionTenant(requestHeaders, true)
-      : await authorizeSessionTenant(requestHeaders);
+    authorized = await readSession(requestHeaders, readOnlySession);
     assertPristineObjectPrototype();
   } catch (error) {
     if (!checkControlFlow(error)) throw error;

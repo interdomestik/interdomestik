@@ -22,19 +22,41 @@ export type AuthorizedSession = Readonly<{
  * the authority's tenant, access tenant and principal are exactly what the authenticated session
  * carries (the access tenant, as ensureTenantId has always selected). Returns null when the request
  * is unauthenticated; throws MissingTenantError when the session has no tenant.
- *
- * `readOnly` leaves a session that is due for renewal as it is. It needs the request headers: the
- * shared per-request read renews.
  */
 export async function authorizeSessionTenant(
-  requestHeaders?: Headers,
-  readOnly = false
+  requestHeaders?: Headers
 ): Promise<AuthorizedSession | null> {
-  if (readOnly && !requestHeaders) throw new Error('a read-only session read needs its headers');
-  const query = readOnly ? { query: { disableRefresh: true } } : {};
   const session = requestHeaders
-    ? await auth.api.getSession({ headers: requestHeaders, ...query })
+    ? await auth.api.getSession({ headers: requestHeaders })
     : await getCachedSession();
+  if (!session?.user) return null;
+  const tenantId = ensureTenantId(session);
+  const authority = mintTenantAuthority({
+    tenantId,
+    accessTenantId: tenantId,
+    purpose: 'session',
+    principal: {
+      userId: session.user.id,
+      role: session.user.role ?? null,
+      branchId: session.user.branchId ?? null,
+      agentId: session.user.agentId ?? null,
+    },
+  });
+  return Object.freeze({ session, authority });
+}
+
+/**
+ * The same grant for an action that declares `readOnlySession`: a session that is due for renewal
+ * stays as it is. It always reads the given request headers, because the shared per-request read
+ * renews. Its checks and its grant are those of authorizeSessionTenant; the tests compare the two.
+ */
+export async function authorizeReadOnlySessionTenant(
+  requestHeaders: Headers
+): Promise<AuthorizedSession | null> {
+  const session = await auth.api.getSession({
+    headers: requestHeaders,
+    query: { disableRefresh: true },
+  });
   if (!session?.user) return null;
   const tenantId = ensureTenantId(session);
   const authority = mintTenantAuthority({
