@@ -1,6 +1,7 @@
 import type { Transporter } from 'nodemailer';
 import type { Resend } from 'resend';
 import { getResendClient, getResendProvider, unconfiguredEmailResult } from './email-delivery';
+import type { EmailTemplate } from './email/templates/types';
 import {
   renderClaimAssignedEmail,
   renderClaimSubmittedEmail,
@@ -15,10 +16,10 @@ import { configuredSmtpTarget, getSenderAddress } from './email-transport';
 import { createEngagementEmailSenders } from './engagement-email';
 import {
   isAutomatedEmail as isAutomated,
-  selectEmailRecipients,
   suppressedEmailResult,
   type EmailRecipients,
 } from './non-sending-email';
+import { selectMailRecipients } from './pilot-recipient-limit';
 import {
   createEmailTelemetry,
   fallbackResend,
@@ -58,10 +59,10 @@ function getEmailClient(telemetry: EmailTelemetry, options: EmailSendOptions) {
 
 export async function sendEmail(
   recipients: EmailRecipients,
-  template: { subject: string; html: string; text: string },
+  template: EmailTemplate,
   options: EmailSendOptions = {}
 ): Promise<EmailResult> {
-  const to = selectEmailRecipients(recipients, options.automatedCatcher);
+  const to = selectMailRecipients(recipients, template, options.automatedCatcher);
   if (!to) return suppressedEmailResult;
   const telemetry = createEmailTelemetry(options.telemetryPolicy);
   const provider = getEmailClient(telemetry, options);

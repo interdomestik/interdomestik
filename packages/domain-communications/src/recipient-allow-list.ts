@@ -1,7 +1,7 @@
 type Env = Readonly<NodeJS.Dict<string>>;
 
 export type AllowListRefusal =
-  'allowlist_empty' | 'recipient_not_allowlisted' | 'deploy_env_unknown';
+  'allowlist_empty' | 'recipient_not_allowlisted' | 'deploy_env_unknown' | 'not_pilot_test_address';
 export type RecipientPolicy = 'open' | 'allowlist' | 'refuse_all';
 
 const LOCAL_DEPLOY_ENVS: ReadonlySet<string> = new Set(['local', 'development', 'production']);
