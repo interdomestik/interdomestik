@@ -95,8 +95,10 @@ describe('member import review actions', () => {
     expect(portal.outcome).toHaveBeenCalledWith(retained);
     await decideMemberImport(attempt);
     expect(portal.decide).toHaveBeenCalledWith(attempt);
-    const { confirmed: _confirmed, ...unconfirmed } = attempt;
-    for (const input of [unconfirmed, { ...attempt, confirmed: false }])
+    for (const input of [
+      { ...retained, proof: 'proof' },
+      { ...attempt, confirmed: false },
+    ])
       expect(await decideMemberImport(input as never)).toMatchObject({ code: 'VALIDATION_ERROR' });
     expect(portal.decide).toHaveBeenCalledOnce();
   });
