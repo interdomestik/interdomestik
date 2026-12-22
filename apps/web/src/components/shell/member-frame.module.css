@@ -35,6 +35,8 @@ main.main {
   min-width: 44px;
   min-height: 44px;
   font-size: 0.875rem;
+  /* Nothing covers the header, so its controls need no distance when they take the focus. */
+  scroll-margin-block: 0;
 }
 
 .header.header[data-wp18-theme] button[data-sidebar='trigger'] {
@@ -190,6 +192,11 @@ main.main {
     padding-left: 2rem;
   }
 
+  /* With enlarged text the header that stays on top takes two rows. */
+  .main :where(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: 8rem;
+  }
+
   .header.header[data-wp18-theme] {
     position: sticky;
     /* As high as the corner beside it. The sidebar already stands clear of the left edge. */
@@ -206,6 +213,27 @@ main.main {
   .brand svg {
     width: 2.0625rem;
     height: 2.0625rem;
+  }
+}
+
+/* Beside the open sidebar on a phone held sideways, enlarged: the name and the search word stay whole. */
+@container (max-width: 11rem) {
+  .header.header[data-wp18-theme] .brand {
+    margin-right: auto;
+    font-size: 0.98rem;
+  }
+
+  .header.header[data-wp18-theme] .brand svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  .header.header[data-wp18-theme] button:has(kbd) {
+    padding-inline: 12px;
+  }
+
+  .header.header[data-wp18-theme] kbd {
+    display: none;
   }
 }
 

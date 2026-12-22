@@ -40,9 +40,10 @@ type RoleShellProps = Readonly<{
 }>;
 
 const ICON_WIDTH = { '--sidebar-width-icon': '4rem' } as CSSProperties;
-/** Wider by the safe area, so a phone held sideways never cuts the sidebar. */
+/** Wider by the safe area, so a phone held sideways never cuts the sidebar; with enlarged text it
+    leaves more than half of the screen to the page. */
 const THEMED_WIDTHS = {
-  '--sidebar-width': 'calc(16rem + env(safe-area-inset-left))',
+  '--sidebar-width': 'calc(min(16rem, 45vw) + env(safe-area-inset-left))',
   '--sidebar-width-icon': 'calc(4rem + env(safe-area-inset-left))',
 } as CSSProperties;
 
