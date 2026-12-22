@@ -22,7 +22,11 @@ function EvidenceRows({ rows }: Pick<Evidence, 'rows'>) {
   return (
     <details data-testid="import-review-evidence">
       <summary className="cursor-pointer py-2.5 font-semibold text-primary">{t('title')}</summary>
-      <MemberImportTable caption={t('caption')} className="text-base">
+      {/* Words and dates stay whole; a table that is then too wide scrolls inside its card. */}
+      <MemberImportTable
+        caption={t('caption')}
+        className="text-base [overflow-wrap:break-word] [&_td]:px-1 [&_th]:px-1"
+      >
         <TableHeader>
           <TableRow>
             <TableHead className={heading}>{t('row')}</TableHead>
@@ -37,7 +41,6 @@ function EvidenceRows({ rows }: Pick<Evidence, 'rows'>) {
                 {text.number(row.position)}
               </TableHead>
               <TableCell>{text.kind(row.kind)}</TableCell>
-              {/* The card may break anywhere; a split date reads as another one. */}
               <TableCell className="whitespace-nowrap">{text.day(row.through)}</TableCell>
             </TableRow>
           ))}
