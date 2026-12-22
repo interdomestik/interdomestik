@@ -107,9 +107,9 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     };
     /** Looks once more before a negative answer: an overlapping write may have committed. */
     const orRecorded = async (error: unknown) => {
-      const found = await exact().catch((refused: unknown) => {
+      const found = await exact().catch((readError: unknown) => {
         // A read that is refused after an ambiguous write does not settle it.
-        throw error instanceof Refusal && error.code === 'unknown' ? error : refused;
+        throw error instanceof Refusal && error.code === 'unknown' ? error : readError;
       });
       if (found) return recorded(found);
       throw error;
@@ -240,7 +240,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       settled(async () => {
         const { page } = parse(listSchema, input);
         const s = await open({ entity: fixture.entities[0].id });
-        const { readStaffImports } = await reads();
+        const { readStaffImports } = await import('./staff-lists.server');
         return readStaffImports(s, fixture, page);
       }),
     preview: (input: unknown) =>

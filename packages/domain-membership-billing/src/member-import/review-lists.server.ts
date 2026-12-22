@@ -26,9 +26,10 @@ import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
 import { principal } from './access.server';
 import { covers, scopeOf, type FixtureScope, type ImportFixture } from './fixture.server';
 import { canonicalVersion } from './mac.server';
-import { currentEffect, PAGE_SIZE, SUPPORTED } from './portal-reads.server';
+import { SUPPORTED } from './portal-reads.server';
 import { requireFact, type Scope } from './protocol.server';
 import type { ReviewItem, ReviewLists } from './review-contract.server';
+import { currentEffect, PAGE_SIZE } from './staff-lists.server';
 
 export type Delegation = Readonly<{ scope: FixtureScope; assignmentId: string }>;
 
