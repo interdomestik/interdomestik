@@ -27,13 +27,22 @@ export function isNoticeDue(lastCoveredDay: string, today: string): boolean {
   return noticeDay(lastCoveredDay) <= today && today <= lastCoveredDay;
 }
 
+/** Reads the time of a real Date of any JavaScript realm; `instanceof` knows only its own realm. */
+function requireInstant(value: Date): number {
+  let time = Number.NaN;
+  try {
+    time = Date.prototype.getTime.call(value);
+  } catch {
+    // Not a Date: refused below with the same error as an invalid one.
+  }
+  if (!Number.isFinite(time)) throw new RangeError('Expected a valid database time');
+  return time;
+}
+
 /**
  * The civil day of a run in Europe/Skopje. The instant comes from the database clock. A missing one
  * is refused, because the formatter would silently take the process clock instead.
  */
 export function noticeToday(databaseNow: Date): string {
-  if (!(databaseNow instanceof Date) || !Number.isFinite(databaseNow.getTime())) {
-    throw new RangeError('Expected a valid database time');
-  }
-  return skopjeDate(databaseNow);
+  return skopjeDate(new Date(requireInstant(databaseNow)));
 }

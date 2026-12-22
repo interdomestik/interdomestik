@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+
 import { describe, expect, it } from 'vitest';
 
 import { isNoticeDue, noticeDay, noticeToday } from './notice-day';
@@ -57,6 +59,24 @@ describe('noticeToday: the civil day in Skopje', () => {
     ['summer midnight', '2027-06-14T22:00:00.000Z', '2027-06-15'],
   ])('%s', (_name, instant, day) => {
     expect(noticeToday(new Date(instant))).toBe(day);
+  });
+
+  it('accepts a valid Date of another JavaScript realm', () => {
+    const foreign: Date = runInNewContext("new Date('2027-02-27T23:00:00.000Z')");
+    expect(foreign instanceof Date).toBe(false);
+    expect(noticeToday(foreign)).toBe('2027-02-28');
+    expect(() => noticeToday(runInNewContext('new Date(NaN)'))).toThrow(RangeError);
+  });
+
+  it('refuses an object that only looks like a Date', () => {
+    const getTime = () => Date.parse('2027-02-27T23:00:00.000Z');
+    for (const fake of [
+      { getTime },
+      { getTime, valueOf: getTime },
+      Object.create(Date.prototype),
+    ]) {
+      expect(() => noticeToday(fake)).toThrow(RangeError);
+    }
   });
 
   it.each([undefined, null, false, 0, '1803772800000', '2027-02-28', new Date(Number.NaN)])(
