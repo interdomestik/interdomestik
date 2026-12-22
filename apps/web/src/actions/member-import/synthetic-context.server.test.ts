@@ -7,15 +7,21 @@ const mocks = vi.hoisted(() => ({
   activeTenant: vi.fn(),
   posture: vi.fn(),
   open: vi.fn(),
+  openReview: vi.fn(),
 }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock('@interdomestik/database', () => ({ readActiveTenantId: mocks.activeTenant }));
 vi.mock('@interdomestik/database/db', () => ({ assertRlsConnectionRoleReady: mocks.posture }));
 vi.mock('@interdomestik/domain-membership-billing/member-import/portal', () => ({
   openStaffImportPortal: mocks.open,
+  openImportReviewPortal: mocks.openReview,
 }));
 
-import { isSyntheticImportRuntime, openStaffImports } from './synthetic-context.server';
+import {
+  isSyntheticImportRuntime,
+  openImportReviews,
+  openStaffImports,
+} from './synthetic-context.server';
 
 const url = (user: string, database = 'interdomestik_test', port = 5432) =>
   `postgresql://${user}:synthetic-test-password@127.0.0.1:${port}/${database}`;
@@ -130,6 +136,21 @@ describe('fresh session and tenant liveness', () => {
     mocks.getSession.mockResolvedValue(read());
     expect(await openStaffImports(context)).toBe('forbidden');
     expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it('opens the review portal under the same runtime, session and tenant checks', async () => {
+    mocks.openReview.mockReturnValue(portal);
+    expect(await openImportReviews(context)).toBe(portal);
+    expect(mocks.openReview.mock.calls[0][0]).toMatchObject({ authority, session: 'session-1' });
+    expect(mocks.open).not.toHaveBeenCalled();
+    mocks.openReview.mockClear();
+    mocks.getSession.mockResolvedValueOnce(fresh({ role: 'agent' }));
+    expect(await openImportReviews(context)).toBe('forbidden');
+    mocks.activeTenant.mockResolvedValueOnce(null);
+    expect(await openImportReviews(context)).toBe('forbidden');
+    vi.stubEnv('INTERDOMESTIK_LOCAL_E2E', undefined);
+    expect(await openImportReviews(context)).toBe('unavailable');
+    expect(mocks.openReview).not.toHaveBeenCalled();
   });
 
   it('refuses an inactive tenant and reports an unregistered fixture tenant as unavailable', async () => {

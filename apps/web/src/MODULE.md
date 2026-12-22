@@ -21,6 +21,13 @@ cache or refresh. The page answers 404 and the actions answer unavailable everyw
 file actions opt into the wrapper's `upload` bound: `safe-action.guard.ts` refuses a larger file from
 its verified metadata after admission and before any byte is copied.
 
+WP-18 S2c adds the four delegated review actions in `actions/member-import/review.ts`:
+`listReviewableImports`, `reviewMemberImport` (load, prepare or renew), `decideMemberImport` and
+`getReviewOutcome`. All four admit primary `tenant_admin` only and use the same synthetic runtime,
+session and tenant checks through `openImportReviews`. Billing owns the delegation, the separation
+from submitter and verifier, the proofs and the receipt. Answers hold facts and codes and assume no
+layout. No screen uses them yet.
+
 The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
 gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
 runtime login as `DATABASE_URL_RLS`, both on one generated database of an exclusively assigned

@@ -31,6 +31,7 @@ const ACTORS = [
   'agent',
   'approver',
   'decider',
+  'delegate',
 ] as const;
 export type FixtureActor = (typeof ACTORS)[number];
 
@@ -132,7 +133,7 @@ export async function seedPopulation(
   await seedCompany(db, scope);
   const passwordHash = await hash(password, 10);
   const roleOf = (actor: FixtureActor) => {
-    if (actor === 'approver' || actor === 'decider') return 'tenant_admin';
+    if (actor === 'approver' || actor === 'decider' || actor === 'delegate') return 'tenant_admin';
     return actor === 'agent' ? 'agent' : 'staff';
   };
   await runSequentially(ACTORS, async actor => {
@@ -166,6 +167,9 @@ export async function seedPopulation(
     ['decider', 'decision', 'direct'],
     ['decider', 'decision', 'broker'],
     ['decider', 'decision', null],
+    ['delegate', 'decision', 'direct'],
+    ['delegate', 'decision', 'broker'],
+    ['delegate', 'decision', null],
   ];
   await runSequentially(grants, async ([actor, capacity, source]) => {
     await grant(db, scope, actorId(actor), capacity, source, term);

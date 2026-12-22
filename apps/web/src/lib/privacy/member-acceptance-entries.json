@@ -534,6 +534,26 @@
     "evidence": "apps/web/src/actions/member-import/preview.ts:12",
     "proof": "83e048019ddf"
   },
+  "actions/member-import/review.ts#decideMemberImport": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:82",
+    "proof": "30962b2ee908"
+  },
+  "actions/member-import/review.ts#getReviewOutcome": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:91",
+    "proof": "1ab423e42faf"
+  },
+  "actions/member-import/review.ts#listReviewableImports": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:55",
+    "proof": "d11fd88492f3"
+  },
+  "actions/member-import/review.ts#reviewMemberImport": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:73",
+    "proof": "16916c83ef76"
+  },
   "actions/member-import/staff.ts#getStaffImportOutcome": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/member-import/staff.ts:111",

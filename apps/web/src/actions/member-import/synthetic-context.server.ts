@@ -8,7 +8,10 @@ import { assertRlsConnectionRoleReady } from '@interdomestik/database/db';
 import { classifySeedTarget } from '@interdomestik/database/seed-target-classification';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import {
+  openImportReviewPortal,
   openStaffImportPortal,
+  type ImportReviewPortal,
+  type PortalContext,
   type StaffImportPortal,
 } from '@interdomestik/domain-membership-billing/member-import/portal';
 
@@ -57,14 +60,15 @@ async function readLiveSession({ authority, requestHeaders }: Context) {
 }
 
 /** `forbidden` when the session no longer holds; `unavailable` outside the synthetic fixture. */
-export async function openStaffImports(
-  context: Context
-): Promise<StaffImportPortal | 'forbidden' | 'unavailable'> {
+async function openPortal<Portal>(
+  context: Context,
+  open: (portal: PortalContext) => Portal | null
+): Promise<Portal | 'forbidden' | 'unavailable'> {
   if (!isSyntheticImportRuntime()) return 'unavailable';
   await assertRlsConnectionRoleReady();
   const opened = await readLiveSession(context);
   if (!opened?.active) return 'forbidden';
-  const portal = openStaffImportPortal({
+  const portal = open({
     authority: context.authority,
     session: opened.session,
     live: async authority => {
@@ -80,3 +84,14 @@ export async function openStaffImports(
   });
   return portal ?? 'unavailable';
 }
+
+export const openStaffImports = (
+  context: Context
+): Promise<StaffImportPortal | 'forbidden' | 'unavailable'> =>
+  openPortal(context, openStaffImportPortal);
+
+/** The delegated review portal under the same runtime, session and tenant checks. */
+export const openImportReviews = (
+  context: Context
+): Promise<ImportReviewPortal | 'forbidden' | 'unavailable'> =>
+  openPortal(context, openImportReviewPortal);

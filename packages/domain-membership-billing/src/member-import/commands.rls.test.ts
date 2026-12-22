@@ -21,6 +21,8 @@ import { portalCoverage } from './portal-coverage.test-support';
 import { counts, session } from './portal-lane.test-support';
 import { portalOwnership } from './portal-ownership.test-support';
 import { portalRecovery } from './portal-recovery.test-support';
+import { portalReviewRaces } from './portal-review-races.test-support';
+import { portalReview } from './portal-review.test-support';
 import { uploadRaces } from './races.test-support';
 import {
   company,
@@ -267,6 +269,9 @@ it(
                 await portalRecovery(db, observer, portal);
                 await portalOwnership(db, observer, portal, commands);
                 await portalCoverage(db, observer, portal);
+                const review = await import('./review.server');
+                await portalReview(db, observer, portal, review);
+                await portalReviewRaces(db, observer, portal, review);
               }
             );
           } finally {
