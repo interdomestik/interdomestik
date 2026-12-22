@@ -2,6 +2,7 @@ import { buttonVariants } from '@interdomestik/ui';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { contrastRatio, hslToRgb, luminance } from './contrast-ratio';
 
 // Read the shared stylesheet so changes to foundation token values affect the contrast assertions.
 const CSS = readFileSync(
@@ -57,24 +58,8 @@ function readToken(name: string, theme = ':root'): [number, number, number] {
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-function hslToRgb([h, s, l]: [number, number, number]): [number, number, number] {
-  const sat = s / 100;
-  const lig = l / 100;
-  const k = (n: number) => (n + h / 30) % 12;
-  const a = sat * Math.min(lig, 1 - lig);
-  const f = (n: number) => lig - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return [f(0), f(8), f(4)];
-}
-
-function luminance(rgb: [number, number, number]): number {
-  const [r, g, b] = rgb.map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
 function contrast(fg: string, bg: string, theme = ':root'): number {
-  const a = luminance(hslToRgb(readToken(fg, theme)));
-  const b = luminance(hslToRgb(readToken(bg, theme)));
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return contrastRatio(readToken(fg, theme), readToken(bg, theme));
 }
 
 describe('foundation token contrast', () => {
