@@ -45,7 +45,7 @@ function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: st
   return {
     ask,
     change: async step => change(step),
-    schedule: marks => Object.assign(store, { marks, statements: 0, fired: 0 }),
+    schedule: marks => Object.assign(store, { marks, statements: 0, fired: 0, waited: 0 }),
     fired: () => store.fired,
     receipts,
     faults: () => store.faults,
@@ -75,11 +75,20 @@ export const staffCell =
       }))
     );
     const first = [...store.grants];
+    /** An identical request keeps its key only under the assignments it was prepared with. */
+    const keyOf = (by: string) => {
+      const moved = store.grants.some((grant, index) => grant !== first[index]);
+      if (by === peer) return 'peer-key';
+      return moved ? 'second-key' : key;
+    };
+    store.claim = step => {
+      const by = step === 'peer' ? peer : staff;
+      const { groups } = sheets[Number(by === peer)];
+      return { key: keyOf(by), digests: groups.map(({ digest }) => digest) };
+    };
     const commit = (by: string) => {
       const { file, groups } = sheets[Number(by === peer)];
-      const moved = store.grants.some((grant, index) => grant !== first[index]);
-      const other = by === peer ? 'peer-key' : 'second-key';
-      const used = by === staff && !moved ? key : other;
+      const used = keyOf(by);
       const mac = submissionMac(
         { ...scope(), actor: by },
         used,
@@ -128,13 +137,17 @@ export const reviewCell: Open = async operation => {
   if (ready.status !== 'ready') throw new Error(ready.status);
   const { key, intent, proof } = ready;
   const retained = { ...chosen, key, intent };
+  const keyOf = (by: string) => {
+    if (by !== actor) return 'peer-key';
+    return store.grants[0] === 'grant-0' ? key : 'second-key';
+  };
+  store.claim = step => ({ key: keyOf(step === 'own' ? actor : 'peer'), digests: [digest] });
   const commit = (by: string) => {
     const [list] = store.lists;
     if (list.decided) return;
     const [assignment] = by === actor ? store.grants : ['peer-grant'];
     if (assignment === null) return;
-    const other = by === actor ? 'second-key' : 'peer-key';
-    const used = assignment === 'grant-0' ? key : other;
+    const used = keyOf(by);
     const s = { ...scope(), actor: by, role: 'tenant_admin' as const };
     const mac = decisionMac(s, { operation: 'decide', ...chosen, key: used, digest });
     const decided = { by, key: used, assignment, mac, outcome: 'approved', reason: null };

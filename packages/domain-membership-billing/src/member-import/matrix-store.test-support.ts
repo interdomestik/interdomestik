@@ -1,8 +1,9 @@
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import { hash } from './fixture-facts.server';
+import { unlimitedReads } from './live-reads.test-support';
 import { canonicalVersion } from './mac.server';
 import type { MatrixStep } from './recovery-matrix.test-support';
-import { at, entity, fixture, peer, staff } from './portal-unit.test-support';
+import { at, entity, fixture, staff } from './portal-unit.test-support';
 
 // The store behind the in-memory matrix. It answers each real statement from one snapshot, applies
 // the row policies of lists and receipts inside that statement, and runs a scheduled change before
@@ -30,9 +31,12 @@ export type StoredList = Readonly<{
   decided: Receipt | null;
 }>;
 type Written = Readonly<{ id: string; operation: 'submit' | 'decide' }>;
+type Claim = Readonly<{ key: string; digests: readonly string[] }>;
 type Held = {
+  /** The key of the operation lock. */
   lock: string | null;
-  row: boolean;
+  /** Digests of the lists locked for update. */
+  rows: string[];
   lists: StoredList[];
   /** Writes whose deferred constraint trigger has not run yet. */
   deferred: Written[];
@@ -49,8 +53,12 @@ const FRESH = {
   statements: 0,
   marks: [] as (readonly [number, MatrixStep])[],
   fired: 0,
+  /** Scheduled writes that had to wait for this request. */
+  waited: 0,
   faults: [] as string[],
   apply: (_step: MatrixStep) => {},
+  /** The operation key and the lists of a write by the actor or a peer, as it would start now. */
+  claim: (_step: MatrixStep): Claim => ({ key: '', digests: [] }),
 };
 export const store: typeof FRESH & { held: Held | null } = { ...FRESH, held: null };
 export const resetStore = (actor: string) =>
@@ -79,16 +87,25 @@ const readable = () => all().filter(list => store.grants[list.scope] !== null);
 const shown = (list: StoredList, receipt: Receipt | null) =>
   receipt?.by === store.actor && store.grants[list.scope] === receipt.assignment ? receipt : null;
 
-/** A second connection waits for the operation lock and for rows this transaction holds. */
+/**
+ * A second connection waits only for what PostgreSQL would make it wait for: the operation lock of
+ * the same key, a list this transaction inserted with the same digest, or one it holds for update.
+ */
+function waits(held: Held, { key, digests }: Claim) {
+  const taken = [...held.rows, ...held.lists.map(list => list.digest)];
+  const lock = held.lock === null ? null : JSON.parse(held.lock).at(-1);
+  return lock === key || digests.some(digest => taken.includes(digest));
+}
 export function change(step: MatrixStep) {
   const { held } = store;
   const writes = step === 'own' || step === 'peer';
-  if (held && writes && (held.lists.length > 0 || held.row || (step === 'own' && held.lock)))
+  if (held && writes && waits(held, store.claim(step))) {
+    store.waited += 1;
     held.waiting.push({ step, grants: String(store.grants) });
-  else store.apply(step);
+  } else store.apply(step);
 }
 export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
-  const held: Held = { lock: null, row: false, lists: [], deferred: [], waiting: [] };
+  const held: Held = { lock: null, rows: [], lists: [], deferred: [], waiting: [] };
   store.held = held;
   try {
     const result = await work(database);
@@ -126,81 +143,23 @@ const place = ({ scope }: StoredList) => fixture.scopes[scope].target;
 const ms = String(at.getTime());
 const state = (list: StoredList) => list.decided?.outcome ?? 'pending';
 
-/** The live predicate. Each part leaves out one kind of assignment that the policy shows. */
-const LIVE = {
-  actor: /"staff_user_id" = \$(\d+)/u,
-  capacity: /"capacity" = \$(\d+)/u,
-  revoked: /"revoked_at" is null/u,
-  early: /"valid_from" <= statement_timestamp\(\)/u,
-  late: /"valid_until" > statement_timestamp\(\)/u,
-};
-/** The rest of the text up to the end of its own select, without the selects nested in it. */
-function ownSelect(text: string) {
-  let depth = 0;
-  let hidden = Infinity;
-  let own = '';
-  for (let i = 0; i < text.length && depth >= 0; i += 1) {
-    if (text[i] === '(') {
-      depth += 1;
-      if (hidden === Infinity && /^\(\s*select\b/u.test(text.slice(i, i + 20))) hidden = depth;
-    }
-    if (depth < hidden) own += text[i];
-    if (text[i] === ')') {
-      if (depth === hidden) hidden = Infinity;
-      depth -= 1;
-    }
-  }
-  return own;
-}
-/** The part of a statement that belongs to each of its reads of assignments. */
-const assignmentReads = (text: string) =>
-  [...text.matchAll(/ (?:from|join) "membership_import_assignments"/gu)].map(({ index }) =>
-    ownSelect(text.slice(index))
-  );
-
-/** Assignments the policy shows: every one to a tenant admin, to staff only their own for import. */
-function visibleGrants() {
-  const own = store.actor === staff ? 'import' : 'decision';
-  const base = { by: store.actor, capacity: own, revoked: false, early: false, late: false };
-  const live = store.grants.flatMap((id, scope) => (id === null ? [] : [{ ...base, scope, id }]));
-  const ended = store.ended.map(([scope, id]) => ({ ...base, scope, id, revoked: true }));
-  const others = [
-    { revoked: true },
-    { early: true },
-    { late: true },
-    ...(own === 'import' ? [] : [{ by: peer }, { capacity: 'import' }]),
-  ].flatMap((patch, kind) =>
-    fixture.scopes.map((_, scope) => ({
-      ...base,
-      scope,
-      id: `grant-old-${kind}-${scope}`,
-      ...patch,
-    }))
-  );
-  return [...live, ...ended, ...others];
-}
-
-/** What a read of assignments returns. A part of the predicate it does not state filters nothing. */
+const capacity = () => (store.actor === staff ? 'import' : 'decision');
+/**
+ * What a read of assignments returns: the live ones, and without the exact live predicate every
+ * other one the policy shows. A tenant admin sees all of them, staff only their own for import.
+ */
 function grantRows(text: string, params: unknown[]) {
-  const [clause = ''] = assignmentReads(text);
-  const given = (part: RegExp) => {
-    const [, index] = part.exec(clause) ?? [];
-    return index === undefined ? null : params[Number(index) - 1];
-  };
-  const [actor, capacity] = [given(LIVE.actor), given(LIVE.capacity)];
-  return visibleGrants()
-    .filter(
-      grant =>
-        (actor === null || grant.by === actor) &&
-        (capacity === null || grant.capacity === capacity) &&
-        !(grant.revoked && LIVE.revoked.test(clause)) &&
-        !(grant.early && LIVE.early.test(clause)) &&
-        !(grant.late && LIVE.late.test(clause))
-    )
-    .map(({ scope, id }) => {
-      const { source, sponsor } = fixture.scopes[scope].target;
-      return { scope, row: [id, entity, source, sponsor] };
-    });
+  const exact = unlimitedReads(text, params, store.actor, capacity()).length === 0;
+  const live = store.grants.flatMap((id, scope) => (id === null ? [] : [{ scope, id }]));
+  const kinds = ['revoked', 'early', 'late', ...(store.actor === staff ? [] : ['peer', 'import'])];
+  const others = kinds.flatMap(kind =>
+    fixture.scopes.map((_, scope) => ({ scope, id: `grant-old-${kind}-${scope}` }))
+  );
+  const ended = store.ended.map(([scope, id]) => ({ scope, id }));
+  return (exact ? live : [...live, ...ended, ...others]).map(({ scope, id }) => {
+    const { source, sponsor } = fixture.scopes[scope].target;
+    return { scope, row: [id, entity, source, sponsor] };
+  });
 }
 
 function assignmentRows(text: string, params: unknown[]) {
@@ -277,7 +236,8 @@ function listRows(text: string, params: unknown[]) {
   if (/^select "upload_key"/u.test(text)) return matching.slice(0, 1).map(({ key }) => [key]);
   if (/^select "digest"/u.test(text)) return matching.map(({ digest }) => [digest]);
   if (!/^select "origin", "source_key", .*"decision" is null/u.test(text)) return null;
-  if (/for update$/u.test(text) && store.held) store.held.row = true;
+  if (/for update$/u.test(text) && store.held)
+    store.held.rows.push(...matching.map(({ digest }) => digest));
   return matching
     .filter(list => !list.decided)
     .map(list => {
@@ -377,10 +337,8 @@ const database = drizzle(async (text, params) => {
   if (reads && bound(params).length > 0)
     store.faults.push('binds an assignment | ' + text.slice(-90));
   // The rows of an unlimited read may stay unused, so the missing predicate is a fault by itself.
-  for (const clause of assignmentReads(text))
-    for (const [name, part] of Object.entries(LIVE))
-      if (!part.test(clause))
-        store.faults.push(`reads assignments without ${name} | ` + clause.slice(0, 160));
+  for (const clause of unlimitedReads(text, params, store.actor, capacity()))
+    store.faults.push('reads assignments without the exact live predicate | ' + clause);
   const rows = reads ? read(text, params) : write(text, params);
   // A statement the store does not know has no proof here, so the matrix fails.
   if (!rows) store.faults.push('unknown statement | ' + text.slice(0, 160));
