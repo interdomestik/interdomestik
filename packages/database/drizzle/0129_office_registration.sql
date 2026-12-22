@@ -737,7 +737,23 @@ $def$;
     public.k1_provision_office_member(text, text, uuid, text, text, text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.k1_provision_office_member(text, text, uuid, text, text, text)
     TO interdomestik_office_billing_owner;
+  -- 0126 left pg_temp unnamed, so a caller's temporary type could run as this owner. Only the search
+  -- path changes here: first the owner's three remaining routines, then the migration principal's seven.
+  ALTER FUNCTION public.k1_role_store_guard() SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_pilot_role_receipt(text, text, text, uuid, text, text, text, text, uuid)
+    SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_pilot_role_mutation(text, text, text, uuid, text, text, text, text, uuid)
+    SET search_path = pg_catalog, pg_temp;
   EXECUTE format('SET LOCAL ROLE %I', migrator);
+  ALTER FUNCTION public.k1_role_needs_branch(text) SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_role_allowed(text) SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_activate_role_binding() SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_delegation_times() SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_live_role_actor(text, text, text) SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_role_request_digest(text, text, text, text, uuid)
+    SET search_path = pg_catalog, pg_temp;
+  ALTER FUNCTION public.k1_prior_paid_roster_approved(text, text, text, text, text)
+    SET search_path = pg_catalog, pg_temp;
   REVOKE CREATE ON SCHEMA public FROM interdomestik_k1_role_owner;
   IF temporary_set THEN REVOKE interdomestik_k1_role_owner FROM CURRENT_USER GRANTED BY CURRENT_USER; END IF;
   IF has_function_privilege('interdomestik_k1_roster_call',
