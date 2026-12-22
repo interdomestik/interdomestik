@@ -219,21 +219,17 @@ const reviewAnswers: Case[] = [
   ],
 ];
 
-describe('viewer tag on every success', () => {
-  it.each(staffAnswers)('staff: %s', async (_name, kind, run) => {
-    const result = await run();
-    expect(result).toMatchObject({ ok: true, value: kind });
-    expect(tagOf(result)).toMatch(/^[0-9a-f]{64}$/u);
-    expect(tagOf(result)).toBe(tagOf(await staffPortal().list({ page: 1 })));
+const answersOf = (name: string, cases: Case[], run: Case[2]) =>
+  describe(`viewer tag on every success: ${name}`, () => {
+    it.each(cases)('%s', async (_name, kind, operation) => {
+      const result = await operation();
+      expect(result).toMatchObject({ ok: true, value: kind });
+      expect(tagOf(result)).toMatch(/^[0-9a-f]{64}$/u);
+      expect(tagOf(result)).toBe(tagOf(await run()));
+    });
   });
-
-  it.each(reviewAnswers)('review: %s', async (_name, kind, run) => {
-    const result = await run();
-    expect(result).toMatchObject({ ok: true, value: kind });
-    expect(tagOf(result)).toMatch(/^[0-9a-f]{64}$/u);
-    expect(tagOf(result)).toBe(tagOf(await reviewPortal().list(pages)));
-  });
-});
+answersOf('staff', staffAnswers, () => staffPortal().list({ page: 1 }));
+answersOf('review', reviewAnswers, () => reviewPortal().list(pages));
 
 describe('viewer tag value', () => {
   const staffTag = async (session?: string, authority = authorityOf()) =>
