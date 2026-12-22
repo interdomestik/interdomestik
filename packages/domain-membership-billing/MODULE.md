@@ -36,6 +36,16 @@ Sponsor term approvals and new roster provisioning check `pilot/new_sales` in th
 
 `./sponsor-coverage` exports `lockPersonCoverageInputs(tx, tenantId, userId)` for the claim recovery command's existing tenant transaction. It takes the sponsor worker's advisory person lock, then locks the person's terms `FOR SHARE` and roster entries `FOR UPDATE` in ID order.
 
+### Source `period` and the locked entitlement (import to member, P1a)
+
+`evaluateCoverage` knows four answers: `sponsor`, `subscription`, `period` and `none`. A period is a pure input (`CoveragePeriod`): its two covered Skopje days, activation, end and `legalEntityActive`, which is required so that no reader can forget the entity. It counts only when it is activated, not ended, today is inside both days and the entity is active. A roster entry comes first, then a subscription that grants access, then the period, then a subscription that no longer grants access. **No reader supplies a period yet**: the database query is slice P6b, after the cover table of P4.
+
+A period names no plan and no subscription. So it has no matter allowance and no member card, `getActiveSubscription` returns null for it, and the sponsor cache job ignores it. `hasActiveMembership`, the portal, counts, staff views and the new-sale check treat it as active membership.
+
+`./subscription` exports `lockEntitlementInTx(tx, tenantId, userId)` for the first statement of a member's write. It takes the locks above, then the subscription row `FOR SHARE`, and judges coverage in a new statement with the time after the wait. It returns the membership or `MEMBERSHIP_REQUIRED`; a lock failure is thrown. It uses only the transaction it receives, which must be `READ COMMITTED`. It has no caller yet: the two claim writes are slice P1b.
+
+`./testing/coverage-cases` is the one case table of effective membership. A new source or reader adds its cases there and runs them all. It is for tests only.
+
 **Sponsor privacy controls (D3).** The opening and rollback builds return `sponsor_retention_dormant` from the retention pass. Owner-approved disposition and hold enforcement are required before resuming terminal outbox deletion, token hash clearing, roster name, address and HMAC clearing, term, revision and decision purges, or handover, charge and attempt purges.
 
 `optOutByToken` uses the hash resolver for discovery. The tenant transaction locks the person or unbound identity, then terms and roster rows in ID order. It refuses a missing, changed, revoked, consumed or expired origin. The locked decision uses the earlier of 30 days after the effective term end and 12 UTC calendar months after the scheduled term end. A confirmation delivery record also proves consumption for older opt-outs that left `optedOutAt` unset. The originating roster row records new consumption in its set-once `optedOutAt` field, including on a past term. Revocation, audit and confirmation for current and future seats commit together with consumption. Public opt-out, authenticated leave and staff handover revocation preserve token hashes.
