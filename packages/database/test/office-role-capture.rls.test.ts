@@ -63,7 +63,7 @@ function roleAudit(
 ) {
   return tx`INSERT INTO audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata)
     VALUES (${randomUUID()}, ${tenant}, ${actor}, 'tenant_admin', ${action}, 'user', ${target},
-      ${tx.json({ role, branchId: null })}) RETURNING id`;
+      jsonb_build_object('role', ${role}::text, 'branchId', NULL::text)) RETURNING id`;
 }
 
 /** Role-shaped audit rows from anyone but the K1 command owner are ordinary audit rows. */
