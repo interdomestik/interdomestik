@@ -137,7 +137,7 @@
     },
     {
       "key": "function [\"public\",\"office_operator_live(p_registration uuid, p_tenant text, p_actor text, p_session text, p_capacities text[])\"]",
-      "value": "d5eaadbd1c9b24f427ae3cebdd037a02",
+      "value": "f9ed33b68ec7051d25b3a32c5244c4f3",
       "migration": "0129_office_registration"
     },
     {
@@ -147,7 +147,7 @@
     },
     {
       "key": "function [\"public\",\"office_registration_execute(p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb)\"]",
-      "value": "19d132f9d7f603d4c231d1ed7c98f891",
+      "value": "6795c7a89e97160ab2817829717165cc",
       "migration": "0129_office_registration"
     },
     {
@@ -157,7 +157,7 @@
     },
     {
       "key": "function [\"public\",\"office_registration_receipt(p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb)\"]",
-      "value": "eec740fc9bf904efa7379febe3382bfb",
+      "value": "bf3295d8f3d5648658239dc41467bbfa",
       "migration": "0129_office_registration"
     },
     {
