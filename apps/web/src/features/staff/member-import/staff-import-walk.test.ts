@@ -5,6 +5,7 @@ import {
   type Trace,
 } from '@/components/membership/member-import-walk.test-support';
 import { describe, expect, it } from 'vitest';
+import { reduce } from './staff-import-reducer';
 import type { Event, State } from './staff-import-state';
 import {
   answered,
@@ -97,7 +98,8 @@ describe('R-03 on the staff screen', () => {
   it('H1: sends no correction that another page no longer shows', () => {
     // The walk has to stand on a checked correction, or it proves nothing about one.
     const checked = walk(...correct).state.flow;
-    expect(checked).toMatchObject({ at: 'checked', source: { file: correction } });
+    // The file itself: a subset match also takes null or another file for it.
+    expect(checked.at === 'checked' && checked.source.file).toBe(correction);
     expect(checked.at === 'checked' && checked.source.predecessor?.listId).toBe('returned');
     const { state, faults } = walk(
       ...correct,
@@ -108,7 +110,11 @@ describe('R-03 on the staff screen', () => {
     expect(faults).toEqual([]);
     expect(state.request).toBeNull();
     expect(state.owed).toBeNull();
-    expect(state.flow).toMatchObject({ at: 'choose', note: 'correctionUnconfirmed' });
+    expect(state.flow).toEqual({
+      at: 'choose',
+      draft: { file: null, entity: 'entity-1', predecessor: null },
+      note: 'correctionUnconfirmed',
+    });
   });
 });
 
@@ -139,5 +145,23 @@ describe('the generated walk of the staff screen', () => {
   it('shows only what an answer allows and keeps every duty, from every state by every event', () => {
     expect(faultsOf(staffLane, traces)).toEqual([]);
     // Many thousand steps: a few seconds alone, and more beside other test files.
+  }, 30_000);
+});
+
+// The walker has to find what it says it finds: the real reducer with one planted fault.
+describe('the walker and an overtaken outcome check', () => {
+  it('finds a renewal after an outcome check that a list answer had overtaken', () => {
+    const lenient: typeof reduce = (state, event) => {
+      const { request } = state;
+      const late = event.type === 'answered' && request?.kind === 'outcome';
+      // The planted fault: the check counts although a newer list answer came after it was sent.
+      return late
+        ? reduce({ ...state, request: { ...request, after: state.listNo } }, event)
+        : reduce(state, event);
+    };
+    const lane = { ...staffLane, reduce: lenient };
+    expect(faultsOf(lane, explore(lane)).join('\n')).toContain(
+      'sends renew without an outcome check'
+    );
   }, 30_000);
 });

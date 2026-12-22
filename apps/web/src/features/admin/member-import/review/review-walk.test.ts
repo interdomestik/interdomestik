@@ -78,6 +78,12 @@ describe('R-03 on the review screen', () => {
   it('4: opens nothing for another session that the earlier one was opening', () => {
     const opening = [list('pending'), { type: 'open', listId: 'list-1' }] as const;
     let trace = startOf(reviewLane);
+    // The opening has to be on its way, or nothing was there to open for the other session.
+    const pending = opening.reduce(
+      (at, next) => go(at, typeof next === 'function' ? next(at) : next),
+      trace
+    );
+    expect(pending.state.request).toMatchObject({ kind: 'load', target: { listId: 'list-1' } });
     for (const next of [...opening, resume, list('pending', 'B'), list('pending', 'B')]) {
       trace = go(trace, typeof next === 'function' ? next(trace) : next);
     }
@@ -154,5 +160,23 @@ describe('the walker', () => {
     const faults = planted(forgetful, () => true);
     expect(faults).toContain('starts something else while an outcome is unknown');
     expect(faults).toContain('sends a first write while an outcome is unknown');
+  }, 30_000);
+});
+
+// The same for the newest rule of the walker.
+describe('the walker and an overtaken outcome check', () => {
+  it('finds a renewal after an outcome check that a list answer had overtaken', () => {
+    const lenient: typeof reduce = (state, event) => {
+      const { request } = state;
+      const late = event.type === 'answered' && request?.kind === 'outcome';
+      // The planted fault: the check counts although a newer list answer came after it was sent.
+      return late
+        ? reduce({ ...state, request: { ...request, after: state.listNo } }, event)
+        : reduce(state, event);
+    };
+    const lane = { ...reviewLane, reduce: lenient };
+    expect(faultsOf(lane, explore(lane)).join('\n')).toContain(
+      'sends renew without an outcome check'
+    );
   }, 30_000);
 });

@@ -4,6 +4,7 @@
 // So a reducer that forgets a collapse, keeps what an answer took away or drops a duty is found here.
 
 import { seeded } from './member-import-seeded.test-support';
+import { describe, text } from './member-import-walk-text.test-support';
 
 export { seeded };
 const DEFINITE = new Set(['refused', 'conflict', 'stale']);
@@ -13,7 +14,7 @@ export const mark = (id: number) => `~${id}~`;
 export const own = (epoch: number) => `~u${epoch}~`;
 
 type Answer = Readonly<{ status: string; code?: string; viewer?: string | null }>;
-type Answered = Readonly<{
+export type Answered = Readonly<{
   type: string;
   id?: number;
   answer?: Answer;
@@ -43,6 +44,8 @@ export type Lane<State, Event extends Readonly<{ type: string }>> = Readonly<{
   owes: (state: State) => boolean;
   /** What the screen holds that an answer must allow, as `pending:list-1` or `entity:entity-1`. */
   claims: (state: State) => readonly string[];
+  /** What the state does that nothing can allow, as a sentence. A file under another entity, say. */
+  misuse?: (state: State) => readonly string[];
   /** What a successful answer allows. `before` is the state that it answers. */
   grants: (before: State, event: Event) => readonly string[];
   /** The answers that say what became of a write. */
@@ -98,19 +101,6 @@ export const startOf = <State, Event extends Readonly<{ type: string }>>(
     faults: [],
   };
 };
-
-const text = (value: unknown) =>
-  JSON.stringify(value, (_key, part: unknown) => {
-    if (part instanceof Map) return [...part];
-    return part instanceof File ? part.name : part;
-  });
-
-function describe(event: Answered): string {
-  const { type, answer, id, says } = event;
-  if (!answer) return text(event);
-  const told = [says ?? answer.status, answer.code, answer.viewer].filter(Boolean).join(' ');
-  return `${type}#${id} ${told}`;
-}
 
 /** The marks in a text that do not belong to the present epoch. */
 export function strangers(shown: string, trace: Pick<Trace<unknown>, 'epoch' | 'sentIn'>) {
@@ -180,6 +170,7 @@ export function step<State, Event extends Readonly<{ type: string }>>(
   for (const claim of lane.claims(state)) {
     if (!granted.has(claim)) faults.push(`keeps ${claim}, which the last answer does not allow`);
   }
+  faults.push(...(lane.misuse?.(state) ?? []));
 
   // (b) A write without a known outcome is owed a check until an outcome, a Leave or another session.
   const told =
@@ -191,7 +182,9 @@ export function step<State, Event extends Readonly<{ type: string }>>(
   let owed = stranger || result || unsent || shownDone || left ? null : trace.owed;
   if (owed !== null && !lane.owes(state)) faults.push('ends the duty to check without an outcome');
 
-  const answeredCheck = current && asked?.kind === 'outcome' && answer?.status === 'unknown';
+  // An outcome check that a list answer has overtaken is older than that list: it is no check.
+  const answeredCheck =
+    current && asked?.kind === 'outcome' && answer?.status === 'unknown' && !overtaken;
   const checked = !ended && (trace.checked || answeredCheck);
   if (fresh) {
     const repeats = request.kind === 'renew' || (request.kind === 'write' && request.again);

@@ -24,6 +24,15 @@ const CODES = ['refused', 'conflict', 'stale', 'unavailable', 'invalid', 'lost']
 export const sheet = new File(['a,b'], 'own-list.csv');
 /** Chosen in the field of a correction: it is the corrected version of the returned list. */
 export const correction = new File(['a,b'], 'for-returned.csv');
+/** Chosen while no entity was selected, and for entity-2. A file belongs to what it was chosen for. */
+export const loose = new File(['a,b'], 'for-no-entity.csv');
+export const second = new File(['a,b'], 'for-entity-2.csv');
+const CHOSEN_FOR = new Map([
+  [sheet, 'entity-1'],
+  [correction, 'entity-1'],
+  [loose, ''],
+  [second, 'entity-2'],
+]);
 const item = (id: number, listId: string, current: string): StaffSubmission => ({
   listId,
   entity: 'entity-1',
@@ -56,6 +65,7 @@ export const listing = {
   }),
   elsewhere: (id: number) => ({ entities: [entity(id)], submissions: [], hasMore: true }),
   replaced: (id: number) => ({ entities: [entity(id, 'entity-2')], submissions: [] }),
+  both: (id: number) => ({ entities: [entity(id), entity(id, 'entity-2')], submissions: [] }),
   ended: () => ({ entities: [], submissions: [] }),
 } as const;
 export const listed = (id: number, name: keyof typeof listing, viewer = 'A') =>
@@ -140,11 +150,48 @@ function sentOf({ request }: State): Sent | null {
 }
 
 /**
- * What the file dialog was opened for comes with the file: `corrects` is the returned list of a
- * correction. Every file of this walk is one for entity-1.
+ * What the file dialog was opened for comes with the file: the entity that this file is for, and
+ * `corrects`, the returned list of a correction.
  */
 const chooseFile = (file: File | null, viewer: string | null, corrects: string | null = null) =>
-  ({ type: 'chooseFile', file, viewer, entity: 'entity-1', corrects }) as Event;
+  ({
+    type: 'chooseFile',
+    file,
+    viewer,
+    entity: file ? CHOSEN_FOR.get(file) : 'entity-1',
+    corrects,
+  }) as Event;
+
+/** Oracle (a) for the file: it is checked and submitted only under what it was chosen for. */
+function misuseOf({ request, flow, owed }: State): readonly string[] {
+  const sources = [
+    ...(request?.kind === 'check' ? [request.source] : []),
+    ...(flow.at === 'checked' || flow.at === 'blocked' ? [flow.source] : []),
+  ].map(({ file, entity, predecessor }) => ({
+    name: file.name,
+    for: CHOSEN_FOR.get(file),
+    entity,
+    corrects: predecessor?.listId ?? null,
+  }));
+  const sent = owed?.shown
+    ? [
+        {
+          name: owed.shown.fileName,
+          for: [...CHOSEN_FOR].find(([file]) => file.name === owed.shown?.fileName)?.[1],
+          entity: owed.shown.entity,
+          corrects: owed.shown.predecessor,
+        },
+      ]
+    : [];
+  // The fake renewal names a file of its own; only what the person chose is judged.
+  const known = [...sources, ...sent].filter(used => used.for !== undefined);
+  return known.flatMap(used => [
+    ...(used.for === used.entity ? [] : ['uses a file under an entity it was not chosen for']),
+    ...((used.name === correction.name) === (used.corrects === 'returned')
+      ? []
+      : ['uses a file under a correction it was not chosen for']),
+  ]);
+}
 
 /** What the card needs an answer for: the assignment, the returned list, the lists of a result. */
 function claimsOf(state: State): readonly string[] {
@@ -154,8 +201,8 @@ function claimsOf(state: State): readonly string[] {
   const { file, entity, predecessor } = draftOf(state) ?? { file: null, entity: '' };
   return [
     ...(entity ? [`entity:${entity}`] : []),
-    // A file was chosen for entity-1, wherever it stands now.
-    ...(file ? ['entity:entity-1'] : []),
+    // A file was chosen for one entity, wherever it stands now.
+    ...(file && CHOSEN_FOR.get(file) ? [`entity:${CHOSEN_FOR.get(file)}`] : []),
     ...(predecessor ? [`correctable:${predecessor.listId}`] : []),
     ...(file === correction ? ['correctable:returned'] : []),
   ];
@@ -198,6 +245,7 @@ export const staffLane: Lane<State, Event> = {
     flow.draft.predecessor !== null,
   owes: state => state.owed !== null,
   claims: claimsOf,
+  misuse: misuseOf,
   grants: grantsOf,
   results: new Set(['found']),
   epochOf: state => state.epochNo,
@@ -231,7 +279,10 @@ export const staffLane: Lane<State, Event> = {
     { type: 'page', page: 2 },
     ...[...VIEWERS, null].flatMap(viewer => [sheet, null].map(file => chooseFile(file, viewer))),
     chooseFile(correction, 'A', 'returned'),
+    chooseFile(loose, 'A'),
+    chooseFile(second, 'A'),
     { type: 'chooseEntity', entity: 'entity-1' },
+    { type: 'chooseEntity', entity: 'entity-2' },
     { type: 'correct', listId: 'returned' },
     { type: 'submit', verified: true },
     { type: 'submit', verified: false },
