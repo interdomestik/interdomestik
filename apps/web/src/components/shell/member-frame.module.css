@@ -93,8 +93,16 @@ main.main {
 }
 
 .sidebar[data-wp18-theme] {
+  padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   background: hsl(var(--surface));
+}
+
+/* On a low screen the destinations scroll, collapsed too; the account control stays in view. */
+.sidebar.sidebar[data-wp18-theme] [data-sidebar='content'] {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 /* Continues the header's lower edge across the sidebar; the logo stands in the header. */
