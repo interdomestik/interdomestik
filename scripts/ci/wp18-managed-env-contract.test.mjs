@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { managedEnvironment } from '../../apps/web/e2e/gate/wp18-managed-server.mjs';
+import { LaunchRefusal, managedEnvironment } from '../../apps/web/e2e/gate/wp18-managed-server.mjs';
 
 const WEB_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
 const SERVER = path.join(WEB_DIR, 'e2e/gate/wp18-managed-server.mjs');
@@ -82,6 +82,8 @@ test('the config and the launcher refuse every other credential posture, naming 
       /The managed WP-18 run (?:must not receive|requires|refuses)/u,
       name
     );
+    // The credential check itself must refuse. A missing build would also stop the launcher.
+    assert.throws(() => managedEnvironment(environment(overrides)), LaunchRefusal, name);
     const server = launch(overrides);
     assert.equal(server.status, 1, `launcher accepted ${name}`);
     assert.match(server.stderr, /^\[wp18-managed-server\] refused: (?!launch failed)/u, name);

@@ -34,7 +34,7 @@ describe('submission and recovery', () => {
     expect(screen.getByLabelText(`${NS}.file`)).toBeDisabled();
     await settle(answer, recorded());
     expect(mocks.submit).toHaveBeenCalledOnce();
-    expect(fields(mocks.submit.mock.calls[0][0])).toEqual({
+    expect(fields(mocks.submit.mock.calls[0][1])).toEqual({
       entity: 'entity-1',
       key: 'key-1',
       intent: 'intent-1',
@@ -57,7 +57,7 @@ describe('submission and recovery', () => {
     expect(within(unknown).queryByTestId('staff-import-renew')).not.toBeInTheDocument();
     await user.click(within(unknown).getByTestId('staff-import-check-outcome'));
     const open = await screen.findByTestId('staff-import-result-stillUnknown');
-    expect(fields(mocks.outcome.mock.calls[0][0])).toEqual({
+    expect(fields(mocks.outcome.mock.calls[0][1])).toEqual({
       entity: 'entity-1',
       key: 'key-1',
       intent: 'intent-1',
@@ -66,7 +66,7 @@ describe('submission and recovery', () => {
     mocks.preview.mockResolvedValueOnce(eligible({ proof: 'proof-2' }));
     await user.click(within(open).getByTestId('staff-import-renew'));
     expect(await screen.findByRole('checkbox')).not.toBeChecked();
-    expect(fields(mocks.preview.mock.calls[1][0])).toEqual({
+    expect(fields(mocks.preview.mock.calls[1][1])).toEqual({
       mode: 'renew',
       entity: 'entity-1',
       key: 'key-1',
@@ -74,7 +74,7 @@ describe('submission and recovery', () => {
     });
     await confirm(user);
     await screen.findByTestId('staff-import-result-recorded');
-    expect(fields(mocks.submit.mock.calls[1][0])).toMatchObject({ key: 'key-1', proof: 'proof-2' });
+    expect(fields(mocks.submit.mock.calls[1][1])).toMatchObject({ key: 'key-1', proof: 'proof-2' });
   });
 
   it('shows the recorded effect with the current status when the outcome is found', async () => {

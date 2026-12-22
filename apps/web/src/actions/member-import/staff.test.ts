@@ -23,9 +23,9 @@ function form(fields: Record<string, string>, content = 'synthetic') {
 }
 const operations = [
   ['list', () => listStaffImports({ page: 1 })],
-  ['preview', () => previewAssignedImport(form({ mode: 'new', entity: 'entity' }))],
-  ['submit', () => submitMemberImport(form(attempt))],
-  ['outcome', () => getStaffImportOutcome(form(retained))],
+  ['preview', () => previewAssignedImport(undefined, form({ mode: 'new', entity: 'entity' }))],
+  ['submit', () => submitMemberImport(undefined, form(attempt))],
+  ['outcome', () => getStaffImportOutcome(undefined, form(retained))],
 ] as const;
 
 beforeEach(() => {
@@ -75,7 +75,7 @@ describe('staff member import actions', () => {
         [submitMemberImport, attempt],
         [getStaffImportOutcome, retained],
       ] as const)
-        expect(await run(form({ ...fields, [field]: 'injected' }))).toMatchObject({
+        expect(await run(undefined, form({ ...fields, [field]: 'injected' }))).toMatchObject({
           code: 'VALIDATION_ERROR',
         });
       expect(mocks.open).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe('staff member import actions', () => {
       [submitMemberImport, attempt],
       [getStaffImportOutcome, retained],
     ] as const)
-      expect(await run(form(fields, content))).toMatchObject({
+      expect(await run(undefined, form(fields, content))).toMatchObject({
         code: 'VALIDATION_ERROR',
         issues: { file: 'too_big' },
       });
@@ -97,14 +97,17 @@ describe('staff member import actions', () => {
   });
 
   it('passes the original request to Billing and requires explicit self-verification', async () => {
-    await previewAssignedImport(form({ mode: 'renew', predecessor: 'list-1', ...retained }));
+    await previewAssignedImport(
+      undefined,
+      form({ mode: 'renew', predecessor: 'list-1', ...retained })
+    );
     expect(portal.preview).toHaveBeenCalledWith({
       mode: 'renew',
       predecessor: 'list-1',
       bytes: new TextEncoder().encode('synthetic'),
       ...retained,
     });
-    await submitMemberImport(form(attempt));
+    await submitMemberImport(undefined, form(attempt));
     expect(portal.submit).toHaveBeenCalledWith({
       ...retained,
       proof: 'proof',
@@ -116,7 +119,9 @@ describe('staff member import actions', () => {
       { ...retained, proof: 'proof' },
       { ...attempt, verified: 'no' },
     ])
-      expect(await submitMemberImport(form(fields))).toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect(await submitMemberImport(undefined, form(fields))).toMatchObject({
+        code: 'VALIDATION_ERROR',
+      });
     expect(portal.submit).toHaveBeenCalledOnce();
   });
 
@@ -129,7 +134,7 @@ describe('staff member import actions', () => {
     ['forbidden', 'NOT_FOUND'],
   ])('keeps %s distinct as %s', async (code, expected) => {
     portal.submit.mockResolvedValue({ ok: false, code });
-    expect(await submitMemberImport(form(attempt))).toEqual({
+    expect(await submitMemberImport(undefined, form(attempt))).toEqual({
       success: false,
       code: expected,
       error: expect.any(String),
@@ -146,7 +151,7 @@ describe('staff member import actions', () => {
 
   it('keeps cells, file names and proof references out of the refusal record', async () => {
     portal.submit.mockResolvedValue({ ok: false, code: 'forbidden' });
-    await submitMemberImport(form({ ...attempt, entity: 'secret-entity' }));
+    await submitMemberImport(undefined, form({ ...attempt, entity: 'secret-entity' }));
     expect(mocks.audit).toHaveBeenCalled();
     expect(JSON.stringify(mocks.audit.mock.calls.map(([event]) => event.metadata))).not.toMatch(
       /synthetic|private-name|secret-entity|intent|proof/u

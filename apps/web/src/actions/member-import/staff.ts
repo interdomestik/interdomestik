@@ -132,16 +132,16 @@ export async function listStaffImports(input: { page: number }) {
 }
 
 /** Read-only check of an assigned upload, or a fresh proof for the original request. */
-export async function previewAssignedImport(formData: FormData) {
-  return preview(undefined, formData);
+export async function previewAssignedImport(previous: unknown, formData: FormData) {
+  return preview(previous, formData);
 }
 
 /** Self-verified atomic submission. An exact replay returns the recorded receipt. */
-export async function submitMemberImport(formData: FormData) {
-  return submit(undefined, formData);
+export async function submitMemberImport(previous: unknown, formData: FormData) {
+  return submit(previous, formData);
 }
 
 /** Reconciles the original request with its recorded receipt; never claims a rollback. */
-export async function getStaffImportOutcome(formData: FormData) {
-  return outcome(undefined, formData);
+export async function getStaffImportOutcome(previous: unknown, formData: FormData) {
+  return outcome(previous, formData);
 }

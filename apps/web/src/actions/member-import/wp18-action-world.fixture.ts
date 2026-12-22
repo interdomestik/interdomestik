@@ -111,7 +111,7 @@ export function ok<T>(answer: { success: boolean; data?: T; code?: string }): T 
 }
 export const preview = (world: World, actor: FixtureActor | null, selection: Selection) =>
   world.as(actor, actions =>
-    actions.previewAssignedImport(form(world, selection, { mode: 'new' }))
+    actions.previewAssignedImport(undefined, form(world, selection, { mode: 'new' }))
   );
 export async function prepare(world: World, actor: FixtureActor, selection: Selection) {
   const data = ok(await preview(world, actor, selection));
@@ -126,13 +126,18 @@ export const submit = (
   { selection, retained, proof }: Prepared
 ) =>
   world.as(actor, actions =>
-    actions.submitMemberImport(form(world, selection, { ...retained, proof, verified: 'yes' }))
+    actions.submitMemberImport(
+      undefined,
+      form(world, selection, { ...retained, proof, verified: 'yes' })
+    )
   );
 export const outcome = (world: World, actor: FixtureActor, { selection, retained }: Prepared) =>
-  world.as(actor, actions => actions.getStaffImportOutcome(form(world, selection, retained)));
+  world.as(actor, actions =>
+    actions.getStaffImportOutcome(undefined, form(world, selection, retained))
+  );
 export const renew = (world: World, actor: FixtureActor, { selection, retained }: Prepared) =>
   world.as(actor, actions =>
-    actions.previewAssignedImport(form(world, selection, { ...retained, mode: 'renew' }))
+    actions.previewAssignedImport(undefined, form(world, selection, { ...retained, mode: 'renew' }))
   );
 export const history = async (world: World, actor: FixtureActor) =>
   ok(await world.as(actor, actions => actions.listStaffImports({ page: 1 }))).submissions;

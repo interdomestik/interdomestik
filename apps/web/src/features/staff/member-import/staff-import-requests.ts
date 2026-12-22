@@ -85,7 +85,7 @@ export async function preview(selection: Selection): Promise<Phase> {
     };
   }
   try {
-    const answer = await previewAssignedImport(requestForm(selection, { mode: 'new' }));
+    const answer = await previewAssignedImport(undefined, requestForm(selection, { mode: 'new' }));
     if (answer.success)
       return answer.data ? fromPreview(answer.data, selection, false) : result('failed');
     return result(failureCode(answer.code));
@@ -103,6 +103,7 @@ export async function renew(attempt: Attempt): Promise<Phase> {
       : code;
   try {
     const answer = await previewAssignedImport(
+      undefined,
       requestForm(attempt, { mode: 'renew', key, intent })
     );
     if (answer.success && answer.data) return fromPreview(answer.data, attempt, dispatched);
@@ -117,6 +118,7 @@ export async function submit(before: Attempt, proof: string): Promise<Phase> {
   const { key, intent } = attempt;
   try {
     const answer = await submitMemberImport(
+      undefined,
       requestForm(attempt, { key, intent, proof, verified: 'yes' })
     );
     if (answer.success && answer.data) {
@@ -137,7 +139,7 @@ export async function submit(before: Attempt, proof: string): Promise<Phase> {
 export async function checkOutcome(attempt: Attempt): Promise<Phase> {
   const { key, intent } = attempt;
   try {
-    const answer = await getStaffImportOutcome(requestForm(attempt, { key, intent }));
+    const answer = await getStaffImportOutcome(undefined, requestForm(attempt, { key, intent }));
     if (answer.success && answer.data && answer.data.status !== 'unknown') {
       const { status, lists } = answer.data;
       return result(status === 'recorded' ? 'recorded' : 'existing', null, lists);

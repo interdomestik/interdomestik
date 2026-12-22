@@ -56,13 +56,16 @@ async function denials(world: World) {
   expect(
     await world.as(
       'staff',
-      actions => actions.previewAssignedImport(form(world, selection, { mode: 'new' })),
+      actions => actions.previewAssignedImport(undefined, form(world, selection, { mode: 'new' })),
       mk
     )
   ).toMatchObject({ code: 'NOT_FOUND' });
   expect(
     await world.as('staff', actions =>
-      actions.previewAssignedImport(form(world, selection, { mode: 'new', tenantId: 'tenant_mk' }))
+      actions.previewAssignedImport(
+        undefined,
+        form(world, selection, { mode: 'new', tenantId: 'tenant_mk' })
+      )
     )
   ).toMatchObject({ code: 'VALIDATION_ERROR' });
   // One target outside the actor's assignments blocks every group of the upload.

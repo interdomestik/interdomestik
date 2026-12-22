@@ -103,7 +103,7 @@ describe('preview', () => {
     await user.selectOptions(screen.getByLabelText(`${NS}.correction`), 'list-rejected');
     await check(user);
     await screen.findByTestId('staff-import-eligible');
-    expect(fields(mocks.preview.mock.calls[0][0])).toEqual({
+    expect(fields(mocks.preview.mock.calls[0][1])).toEqual({
       mode: 'new',
       entity: 'entity-1',
       predecessor: 'list-rejected',
@@ -204,8 +204,8 @@ describe('a rejected predecessor', () => {
     await screen.findByTestId('staff-import-result-recorded');
     await check(user, file('next.csv'));
     await screen.findByTestId('staff-import-eligible');
-    expect(fields(mocks.submit.mock.calls[0][0])).toMatchObject({ predecessor: 'list-rejected' });
-    expect(fields(mocks.preview.mock.calls[1][0])).not.toHaveProperty('predecessor');
+    expect(fields(mocks.submit.mock.calls[0][1])).toMatchObject({ predecessor: 'list-rejected' });
+    expect(fields(mocks.preview.mock.calls[1][1])).not.toHaveProperty('predecessor');
   });
 
   it.each([
@@ -220,7 +220,7 @@ describe('a rejected predecessor', () => {
     await waitFor(() => expect(screen.getByLabelText(`${NS}.correction`)).toHaveValue(''));
     await check(user);
     await screen.findByTestId('staff-import-eligible');
-    expect(fields(mocks.preview.mock.calls[0][0])).not.toHaveProperty('predecessor');
+    expect(fields(mocks.preview.mock.calls[0][1])).not.toHaveProperty('predecessor');
   });
 
   it('stays shown and sent while the history shows another page', async () => {
@@ -233,6 +233,6 @@ describe('a rejected predecessor', () => {
     expect(screen.getByLabelText(`${NS}.correction`)).toHaveValue('list-rejected');
     await check(user);
     await screen.findByTestId('staff-import-eligible');
-    expect(fields(mocks.preview.mock.calls[0][0])).toMatchObject({ predecessor: 'list-rejected' });
+    expect(fields(mocks.preview.mock.calls[0][1])).toMatchObject({ predecessor: 'list-rejected' });
   });
 });
