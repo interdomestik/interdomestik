@@ -18,7 +18,8 @@ const BESIDE_FROM_REM = 48;
 
 function placeBox(root: HTMLElement, isNewDesign: boolean) {
   const isShort = innerHeight <= SHORT_SCREEN_PX && innerWidth > innerHeight;
-  const hasRoom = innerWidth >= BESIDE_FROM_REM * parseFloat(getComputedStyle(root).fontSize);
+  const hasRoom =
+    innerWidth >= BESIDE_FROM_REM * Number.parseFloat(getComputedStyle(root).fontSize);
   root.classList.toggle('consent-banner-beside', isNewDesign && isShort && hasRoom);
   root.classList.toggle('consent-banner-below', isNewDesign && isShort && !hasRoom);
 }

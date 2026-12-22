@@ -48,7 +48,8 @@ describe('the scoped WP-18 theme', () => {
     const lines = (root: postcss.Root) =>
       root
         .toString()
-        .split(/\s*\n\s*/u)
+        .split('\n')
+        .map(line => line.trim())
         .filter(Boolean);
     expect(removed).toBeGreaterThan(8);
     expect(lines(rest)).toEqual(lines(expected));
