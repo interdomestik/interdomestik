@@ -326,7 +326,21 @@ main.main {
   }
 }
 
+/* Forced colours drop shadows and backgrounds, and show the invisible outline that shared controls
+   always carry. Only the control in focus keeps one. */
 @media (forced-colors: active) {
+  :is(.header.header, .sidebar.sidebar, .sheet.sheet, .dock.dock)[data-wp18-theme] :is(a, button),
+  .menu.menu [role='menuitem'] {
+    outline: none;
+  }
+
+  :is(.header.header, .sidebar.sidebar, .sheet.sheet, .dock.dock)[data-wp18-theme]
+    :is(a, button):focus-visible,
+  .menu.menu [role='menuitem']:focus {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+
   .header.header[data-wp18-theme] .languages button[aria-pressed='true'],
   .dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']),
   :is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
