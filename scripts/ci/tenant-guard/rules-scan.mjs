@@ -59,6 +59,7 @@ export function scanFiles(ctx) {
       sourceFile,
       kernel: KERNEL.test(file),
       driverSite: node => DRIVER_MODULES.has(file) || ctx.office.allows(file, node),
+      officeControl: node => ctx.office.controls(file, node),
       report: (node, rule, detail) => violate(file, node, sourceFile, rule, detail),
     };
 
@@ -283,7 +284,6 @@ function rawExecutionKind(node, callee, sourceFile) {
   return name === 'raw' && callee.expression.getText(sourceFile) === 'sql' ? 'sql.raw' : null;
 }
 
-// Connection-control SQL text.
 function checkConnectionControl(scan, node) {
   const text =
     ts.isStringLiteral(node) ||
@@ -293,7 +293,7 @@ function checkConnectionControl(scan, node) {
     ts.isTemplateTail(node);
   if (!text || !CONNECTION_CONTROL.test(node.text) || CONNECTION_CONTROL_MODULES.has(scan.file))
     return;
-  if (scan.storageReceipt?.controls.has(node)) return;
+  if (scan.storageReceipt?.controls.has(node) || scan.officeControl(node)) return;
   if (scan.covered(scan.fact, node, 'connection-control'))
     scan.connectionControlUnits.push({ fact: scan.fact, unit: unitOf(node) });
   else scan.report(node, 'R-d', 'connection-control SQL outside tenant.ts');

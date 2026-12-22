@@ -88,16 +88,37 @@ function consumerProblem(sources, graph) {
   return pending.keys().next().value;
 }
 
+// The posture predicate must require row_security to be on. Only the opening text of that one
+// exported constant, on its reviewed line, may name it; no other text in the driver may.
+const controlLine = 82;
+function isPostureText(node) {
+  if (!ts.isTemplateHead(node)) return false;
+  const declaration = node.parent.parent;
+  if (
+    !ts.isVariableDeclaration(declaration) ||
+    declaration.initializer !== node.parent ||
+    declaration.name.getText() !== 'officePostureSql'
+  )
+    return false;
+  const statement = declaration.parent.parent;
+  return (
+    ts.isVariableStatement(statement) &&
+    ts.isSourceFile(statement.parent) &&
+    statement.getText().startsWith('export const officePostureSql = `')
+  );
+}
+
 const deny = () => false;
+const denied = problem => ({ problem, allows: deny, controls: deny });
 export function inspectOfficeDriver({ allSources, inventory }) {
   const text = allSources.get(officeDriver);
-  if (text === undefined) return { allows: deny };
-  if (sha256(text) !== driverPin) return { problem: officeDriver, allows: deny };
+  if (text === undefined) return denied();
+  if (sha256(text) !== driverPin) return denied(officeDriver);
   for (const [file, pin] of evidence) {
-    if (sha256(allSources.get(file) ?? '') !== pin) return { problem: file, allows: deny };
+    if (sha256(allSources.get(file) ?? '') !== pin) return denied(file);
   }
   const problem = consumerProblem(allSources, inventory);
-  if (problem) return { problem, allows: deny };
+  if (problem) return denied(problem);
   return {
     allows(file, node) {
       const source = node.getSourceFile();
@@ -106,6 +127,11 @@ export function inspectOfficeDriver({ allSources, inventory }) {
       // The source digest binds the whole node, all constructor arguments
       // and callback lifetimes. Never exempt a different node on this path.
       return ts.isImportDeclaration(node) && imports.has(line);
+    },
+    controls(file, node) {
+      const source = node.getSourceFile();
+      if (file !== officeDriver || source.text !== text || !isPostureText(node)) return false;
+      return source.getLineAndCharacterOfPosition(node.getStart()).line + 1 === controlLine;
     },
   };
 }
