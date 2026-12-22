@@ -43,7 +43,10 @@ export function SelectionForm({
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
   const locale = useLocale();
-  const ids = useId();
+  const entityId = useId();
+  const fileId = useId();
+  const helpId = useId();
+  const correctionId = useId();
   return (
     <form
       className="space-y-4"
@@ -54,9 +57,9 @@ export function SelectionForm({
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={`${ids}-entity`}>{t('entity')}</Label>
+        <Label htmlFor={entityId}>{t('entity')}</Label>
         <select
-          id={`${ids}-entity`}
+          id={entityId}
           className={SELECT}
           value={chosen}
           required
@@ -72,24 +75,24 @@ export function SelectionForm({
         </select>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`${ids}-file`}>{t('file')}</Label>
+        <Label htmlFor={fileId}>{t('file')}</Label>
         <Input
-          id={`${ids}-file`}
+          id={fileId}
           type="file"
           accept=".csv,text/csv"
-          aria-describedby={`${ids}-help`}
+          aria-describedby={helpId}
           disabled={locked}
           onChange={event => onFile(event.target.files?.[0] ?? null)}
         />
-        <p id={`${ids}-help`} className="text-sm text-muted-foreground">
+        <p id={helpId} className="text-sm text-muted-foreground">
           {t('fileHelp')}
         </p>
       </div>
       {correctable.length > 0 && (
         <div className="space-y-1.5">
-          <Label htmlFor={`${ids}-correction`}>{t('correction')}</Label>
+          <Label htmlFor={correctionId}>{t('correction')}</Label>
           <select
-            id={`${ids}-correction`}
+            id={correctionId}
             className={SELECT}
             value={predecessor}
             disabled={locked}
