@@ -185,13 +185,25 @@ describe('a lost scope', () => {
   it.each(DETAILS)('leaves no list, reason or receipt of %s', (_name, before) => {
     const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
     expect(viewOf(refused)).toBe('refused');
-    expect(refused).toMatchObject({ viewer: null, kept: null });
+    expect(refused).toMatchObject({ kept: null });
     const ended = resumed(before(), lists([], [], { assigned: false }));
     expect(viewOf(ended)).toBe('noDelegation');
     for (const state of [refused, ended]) {
       expect(text(state)).not.toContain('duplicate');
       expect(state.flow.at).toBe('queue');
     }
+  });
+
+  it('tells no other session what the refused one was told', () => {
+    const stale = answered(preparing(), failed('stale'));
+    const refused = listFailed(stale, 'refused');
+    const changed = resumed(refused, lists([item()]), 'B');
+    // The shell still shows the earlier session, so it is read again too.
+    expect(changed).toMatchObject({ sessions: 1, scope: { lists: null } });
+    expect(listed(changed, lists([item()]), 'B').flow).toEqual({
+      at: 'queue',
+      note: 'sessionChanged',
+    });
   });
 
   it('says that a decision may be recorded when the delegation ended', () => {

@@ -53,7 +53,6 @@ export function onListed(state: State, id: number, answer: ListAnswer): State {
     const left = isDefinite(answer.code) ? collapse(state, refused ? { kept: null } : {}) : state;
     const failed: State = {
       ...left,
-      viewer: refused ? null : left.viewer,
       reading: null,
       scope: { ...left.scope, read: refused ? 'refused' : 'failed' },
     };

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   check,
@@ -35,6 +35,26 @@ describe('B1: one reset for a changed session', () => {
     expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
     expect(announced()).toHaveTextContent(copy.note.sessionChanged);
+  });
+
+  it('shows the next session no file or note from before a refused history', async () => {
+    const user = await ready();
+    await check(user, file('checked-A.csv'));
+    await screen.findByTestId('staff-import-eligible');
+    await resume(imports());
+    const field = picker();
+    await resume(failure('UNAUTHORIZED'));
+    // The dialog of the replaced field was still open.
+    fireEvent.change(field, { target: { files: [file('late-A.csv')] } });
+    const second = imports({ viewer: 'viewer-2' });
+    mocks.list.mockResolvedValue(second);
+    await resume(second);
+    await screen.findByTestId('staff-import-choose');
+    expect(document.body).not.toHaveTextContent('-A.csv');
+    expect(document.body).not.toHaveTextContent(copy.note.checkCleared);
+    expect(announced()).toHaveTextContent(copy.note.sessionChanged);
+    // The account menu still shows the earlier session.
+    expect(mocks.refreshShell).toHaveBeenCalledOnce();
   });
 
   it('clears it as well when only the chosen entity has ended', async () => {

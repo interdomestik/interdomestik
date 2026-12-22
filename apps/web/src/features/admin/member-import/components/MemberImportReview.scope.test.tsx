@@ -28,6 +28,24 @@ installScreenMocks();
 
 const announced = () => screen.getByRole('status');
 
+describe('another session after a refused read', () => {
+  it('is not told how the decision of the earlier one ended', async () => {
+    const user = await open();
+    await chooseReturn(user);
+    mocks.review.mockResolvedValueOnce(failure('IMPORT_PROOF_STALE'));
+    mocks.list.mockResolvedValueOnce(failure('UNAUTHORIZED'));
+    await confirm(user);
+    await screen.findByTestId('import-review-refused');
+    const second = lists([item()], [], { viewer: 'viewer-2' });
+    mocks.list.mockResolvedValue(second);
+    await resume(second);
+    await screen.findByTestId('import-review-queue');
+    expect(document.body).not.toHaveTextContent(copy.note.refusedStale);
+    expect(announced()).toHaveTextContent(copy.note.sessionChanged);
+    expect(mocks.refreshShell).toHaveBeenCalledOnce();
+  });
+});
+
 describe('B2: a list that is still loading at a resume', () => {
   it('is asked for once more, and its late answer opens nothing', async () => {
     const user = await start();

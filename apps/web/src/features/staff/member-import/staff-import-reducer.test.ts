@@ -24,7 +24,7 @@ import {
   sending,
   sheet,
 } from './staff-import-reducer.test-support';
-import { initialState, viewOf } from './staff-import-state';
+import { initialState, viewOf, type Event, type State } from './staff-import-state';
 
 describe('the ordinary journey', () => {
   it('goes from the selection to a recorded result and reads the history again', () => {
@@ -110,12 +110,28 @@ describe('B2: another session', () => {
     const state = listFailed(reduce(done(), { type: 'resume' }), 'refused');
     expect(viewOf(state)).toBe('refused');
     expect(state).toMatchObject({
-      viewer: null,
       kept: null,
       scope: { list: null },
       flow: { at: 'choose' },
     });
     expect(state.statuses.size).toBe(0);
+  });
+
+  it.each<[string, () => State, Event | null]>([
+    ['the note of a checked file', confirmable, null],
+    ['the note of a refused check', () => answered(sending(), failed('conflict')), null],
+    ['a file chosen meanwhile', open, { type: 'chooseFile', file: sheet }],
+  ])('takes %s to no other session after a refused history', (_name, before, meanwhile) => {
+    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
+    const state = reduce(meanwhile ? reduce(refused, meanwhile) : refused, { type: 'resume' });
+    const changed = listed(state, imports(), 'B');
+    // The shell still shows the earlier session, so it is read again too.
+    expect(changed).toMatchObject({ sessions: 1, scope: { list: null } });
+    expect(listed(changed, imports(), 'B').flow).toMatchObject({
+      at: 'choose',
+      draft: { file: null },
+      note: 'sessionChanged',
+    });
   });
 });
 

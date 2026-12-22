@@ -116,9 +116,9 @@ export function step<State, Event extends Readonly<{ type: string }>>(
   }
   if (stranger && lane.keeps(state)) faults.push('keeps a record of another session');
 
-  const lostSession = read && refused && answer?.code === 'refused';
+  // Also after a refused read: the next session may be another one, and must be noticed as such.
   let viewer = trace.viewer;
-  if (stranger || lostSession) viewer = null;
+  if (stranger) viewer = null;
   else if (read && tag !== null) viewer = tag;
   return {
     state,
