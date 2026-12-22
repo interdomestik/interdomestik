@@ -1163,15 +1163,6 @@ BEGIN
         v_reg.member_name, v_reg.member_email) IS DISTINCT FROM v_target THEN
       RAISE EXCEPTION 'Office provisioning mismatch' USING ERRCODE = 'PO105';
     END IF;
-    -- A wait inside K1 (e.g. a concurrent mailbox insert) must not carry an expired session or
-    -- scope, or yesterday's Skopje day, into the period. Recheck after provisioning.
-    v_role := public.office_lock_operator(v_scope, p_actor, p_session, v_capacity);
-    IF clock_timestamp() >= v_scope.valid_until THEN
-      RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
-    END IF;
-    IF public.office_decision_day() <> v_starts THEN
-      RAISE EXCEPTION 'Office decision crossed the Skopje day' USING ERRCODE = 'PO105';
-    END IF;
     v_period := gen_random_uuid();
     INSERT INTO public.membership_periods (id, tenant_id, member_user_id, starts_on, ends_before)
       VALUES (v_period, v_scope.tenant_id, v_target, v_starts, v_row.source_paid_through + 1);
@@ -1210,12 +1201,13 @@ BEGIN
   VALUES (gen_random_uuid()::text, v_scope.tenant_id, p_actor, v_role, 'office_registration.' || p_operation,
     'office_registration', v_registration::text, jsonb_build_object('revision', v_expected + 1,
       'state', v_state, 'operationKey', p_op_key, 'reasonCode', v_reason));
-  -- An alias reservation can block the import INSERTs past the early check. Recheck after the last write.
-  IF p_operation = 'submit' THEN
-    PERFORM public.office_lock_operator(v_scope, p_actor, p_session, v_capacity);
-    IF clock_timestamp() >= v_scope.valid_until THEN
-      RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
-    END IF;
+  -- The state writes and the audit INSERT can wait. Check authority after the final write.
+  PERFORM public.office_lock_operator(v_scope, p_actor, p_session, v_capacity);
+  IF clock_timestamp() >= v_scope.valid_until THEN
+    RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
+  END IF;
+  IF p_operation = 'approve_and_fulfill' AND public.office_decision_day() <> v_starts THEN
+    RAISE EXCEPTION 'Office decision crossed the Skopje day' USING ERRCODE = 'PO105';
   END IF;
   RETURN jsonb_build_object('outcome', 'applied', 'registrationId', v_registration,
     'state', v_state, 'revision', v_expected + 1);
@@ -1332,11 +1324,13 @@ SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_branch text;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
   v_recorder_version integer;
   v_reviewer_version integer;
   v_decider_version integer;
   v_grantor text;
+  v_converter_changed timestamptz;
+  v_verifier_changed timestamptz;
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'Office command requires read committed' USING ERRCODE = 'PO101';
@@ -1348,8 +1342,12 @@ BEGIN
     RAISE EXCEPTION 'Office identity class not approved' USING ERRCODE = 'PO101';
   END IF;
   PERFORM FROM public.tenants WHERE id = p_tenant AND is_active FOR SHARE;
-  IF NOT FOUND OR NOT EXISTS (SELECT FROM public.legal_entities e
-      WHERE (e.tenant_id, e.id) = (p_tenant, p_entity) AND e.is_active) THEN
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Office tenant or entity refused' USING ERRCODE = 'PO103';
+  END IF;
+  PERFORM FROM public.legal_entities e
+    WHERE (e.tenant_id, e.id) = (p_tenant, p_entity) AND e.is_active FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'Office tenant or entity refused' USING ERRCODE = 'PO103';
   END IF;
   PERFORM FROM public."user" u
@@ -1376,7 +1374,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Office operator provenance missing' USING ERRCODE = 'PO103';
   END IF;
-  IF v_grantor IN (p_proof_reviewer, p_decider) THEN
+  IF v_grantor IN (p_proof_reviewer, p_decider, p_case_verifier) THEN
     RAISE EXCEPTION 'Office recorder provenance refused' USING ERRCODE = 'PO103';
   END IF;
   SELECT v.version INTO v_reviewer_version FROM public.office_operator_role_versions v
@@ -1388,6 +1386,31 @@ BEGIN
     WHERE (v.tenant_id, v.user_id) = (p_tenant, p_decider) FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Office operator provenance missing' USING ERRCODE = 'PO103';
+  END IF;
+  SELECT v.staff_grantor_id, v.changed_at INTO v_grantor, v_converter_changed
+    FROM public.office_operator_role_versions v
+    WHERE (v.tenant_id, v.user_id) = (p_tenant, p_converter)
+      AND v.staff_provenance IS NOT NULL FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Office operator provenance missing' USING ERRCODE = 'PO103';
+  END IF;
+  IF v_grantor IN (p_proof_reviewer, p_decider, p_case_verifier) THEN
+    RAISE EXCEPTION 'Office converter provenance refused' USING ERRCODE = 'PO103';
+  END IF;
+  SELECT v.changed_at INTO v_verifier_changed FROM public.office_operator_role_versions v
+    WHERE (v.tenant_id, v.user_id) = (p_tenant, p_case_verifier) FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Office operator provenance missing' USING ERRCODE = 'PO103';
+  END IF;
+
+  -- One issuance time, read after every lock. A clock that stepped back would leave a scope whose
+  -- case verifier or converter could never act, so a later role version is refused here.
+  v_now := clock_timestamp();
+  IF v_now >= p_valid_until THEN
+    RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
+  END IF;
+  IF greatest(v_converter_changed, v_verifier_changed) > v_now THEN
+    RAISE EXCEPTION 'Office operator provenance postdates issuance' USING ERRCODE = 'PO103';
   END IF;
   INSERT INTO public.office_registration_scopes (id, tenant_id, branch_id, legal_entity_id, source_key,
     case_id, mailbox_commitment, release_ref, owner_ref, recorder_id, proof_reviewer_id, decider_id,
@@ -1409,7 +1432,7 @@ BEGIN
   VALUES (gen_random_uuid()::text, p_tenant, NULL, 'release_owner', 'office_registration.scope_issued',
     'office_registration', p_registration::text,
     jsonb_build_object('scopeId', p_scope, 'ownerRef', p_owner_ref, 'releaseRef', p_release_ref));
-  -- The mailbox index and the entity reference can wait past the deadline.
+  -- The uniqueness checks and subsequent writes, including the audit INSERT, can wait.
   IF clock_timestamp() >= p_valid_until THEN
     RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
   END IF;
