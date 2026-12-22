@@ -71,10 +71,10 @@ const held = (code: HeldCode): RecoveryDecision => ({ to: 'held', code });
 const blank = (value: string) => value.trim() === '';
 
 function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
-  const { leaseUntil, transportDeadline } = notice;
-  if (leaseUntil === null || transportDeadline === null) return true;
-  // Asked as "is it over?", so that a time that is not a number keeps the notice held.
-  return !(databaseNow > leaseUntil && databaseNow > transportDeadline);
+  // Asked as "is it over?", so that a time that is missing or not a number keeps the notice held.
+  return ![notice.authorizedAt, notice.leaseUntil, notice.transportDeadline].every(
+    time => time !== null && databaseNow > time
+  );
 }
 
 /** The stored facts prove that nothing was accepted. Facts that contradict each other do not. */

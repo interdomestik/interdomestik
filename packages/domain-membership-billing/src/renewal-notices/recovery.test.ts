@@ -106,11 +106,13 @@ describe('decideNoticeRecovery', () => {
     }
   });
 
-  it('holds a notice when a time cannot be compared', () => {
+  it('holds a notice when a time cannot be compared or the authorization lies ahead', () => {
     const invalid = Number.NaN;
     for (const notice of [
       lostNotice({ leaseUntil: invalid }),
       lostNotice({ transportDeadline: invalid }),
+      lostNotice({ authorizedAt: invalid }),
+      lostNotice({ authorizedAt: later + 1 }),
     ]) {
       expect(decide(notice, refused)).toEqual({ to: 'held', code: 'still_in_flight' });
     }
