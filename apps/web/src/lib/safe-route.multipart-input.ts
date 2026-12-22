@@ -17,7 +17,7 @@ const ENVELOPE_LIMIT = FILE_LIMIT + 65_536;
 const INVALID = actionFailure('VALIDATION_ERROR');
 const TOO_LARGE = actionFailure('PAYLOAD_TOO_LARGE');
 const media =
-  /^multipart\/form-data[ \t]*;[ \t]*boundary=(?:"([a-z0-9'()+_,.\/:=? -]{1,70})"|([a-z0-9'+_.-]{1,70}))$/iu;
+  /^multipart\/form-data[ \t]*;[ \t]*boundary=(?:"([a-z0-9'()+_,./:=? -]{1,70})"|([a-z0-9'+_.-]{1,70}))$/iu;
 
 export function multipartMedia(headers: Headers) {
   const match = media.exec(headers.get('content-type') ?? '');
@@ -50,7 +50,7 @@ async function validFile(file: File) {
   const { name, size, type } = file;
   if (
     name.includes('..') ||
-    /[\/\\\p{Cc}]/u.test(name) ||
+    /[/\\\p{Cc}]/u.test(name) ||
     !name.slice(0, name.lastIndexOf('.')).trim()
   ) {
     return false;
