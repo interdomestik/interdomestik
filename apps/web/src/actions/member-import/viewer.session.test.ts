@@ -126,6 +126,7 @@ describe('viewer tag and the session of the library', () => {
     const chosen = reduce(listed(initialState, await readImports(1)), {
       type: 'chooseFile',
       file: sheet(),
+      viewer: first,
     });
     expect(chosen.flow).toMatchObject({ at: 'choose', draft: { file: { name: 'list.csv' } } });
 
@@ -145,6 +146,7 @@ describe('viewer tag and the session of the library', () => {
     const chosen = reduce(listed(initialState, await readImports(1)), {
       type: 'chooseFile',
       file: sheet(),
+      viewer: first,
     });
     await signInAgain();
     expect(await staffTag()).not.toBe(first);
