@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { StaffSubmission } from './components/StaffMemberImportHistory';
 import {
   checkOutcome,
@@ -69,8 +69,9 @@ export function useStaffImportFlow(scope: Scope, refresh: (page: number) => Prom
       : correctable;
   const heldEntity = 'attempt' in phase ? phase.attempt?.entity : undefined;
 
-  // A selection that left the current scope takes its preview, tokens and pending answers with it.
-  useEffect(() => {
+  // A selection that left the current scope takes its preview, tokens and pending answers with it,
+  // before the new scope is painted.
+  useLayoutEffect(() => {
     const hidden =
       scope.state === 'refused' || (scope.state === 'ready' && scope.data.entities.length === 0);
     const held = heldEntity || entity;
