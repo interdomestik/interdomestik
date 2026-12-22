@@ -7,8 +7,9 @@ export { PublicSituationActions } from './public-situation-actions';
 type PublicEntryActionsProps = Readonly<{ whatsappHref?: string }>;
 
 const contactCardClassName =
-  'flex min-h-11 items-start gap-3 rounded-[1.0625rem] border border-border bg-background p-4 text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:focus-visible:outline';
-const contactIconClassName = 'h-10 w-10 shrink-0 rounded-xl bg-primary-soft p-2.5 text-primary';
+  'flex min-h-11 items-start gap-[12px] rounded-[1.0625rem] border border-border bg-background p-[16px] text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:focus-visible:outline';
+const contactIconClassName =
+  'h-[40px] w-[40px] shrink-0 rounded-xl bg-primary-soft p-[10px] text-primary';
 
 export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
   const t = useTranslations('hero.publicEntry');
@@ -37,17 +38,17 @@ export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
           </a>
         </>
       ) : null}
-      <p className="flex items-start gap-3 rounded-[1.0625rem] border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-4 text-[0.95rem] leading-6 text-foreground">
+      <p className="flex items-start gap-[12px] rounded-[1.0625rem] border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-[16px] text-[0.95rem] leading-6 text-foreground">
         <ShieldAlert
           aria-hidden="true"
-          className="mt-0.5 h-5 w-5 shrink-0 text-warning-soft-foreground"
+          className="mt-0.5 h-[20px] w-[20px] shrink-0 text-warning-soft-foreground"
         />
         <span className="min-w-0">{t('emergency')}</span>
       </p>
-      <div className="flex items-start gap-3 rounded-[1.0625rem] border border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))] p-4">
+      <div className="flex items-start gap-[12px] rounded-[1.0625rem] border border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))] p-[16px]">
         <ShieldCheck
           aria-hidden="true"
-          className="mt-0.5 h-5 w-5 shrink-0 text-success-soft-foreground"
+          className="mt-0.5 h-[20px] w-[20px] shrink-0 text-success-soft-foreground"
         />
         <p className="min-w-0">
           <strong className="block font-[650] text-foreground">{t('privacyTitle')}</strong>

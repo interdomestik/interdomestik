@@ -28,17 +28,17 @@ export function PublicEntryVehicleAction({ label }: PublicEntryVehicleActionProp
         />
         <span className="absolute inset-0 bg-gradient-to-t from-[#0d3559] to-transparent to-35% sm:bg-gradient-to-r" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-4 p-4 pt-2 sm:gap-6 sm:p-8">
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-4 p-[16px] pt-2 sm:gap-6 sm:p-8">
         <CarFront
           aria-hidden="true"
           className="hidden h-14 w-14 rounded-2xl bg-white/10 p-3 text-[#95ebd6] sm:block"
           strokeWidth={1.6}
         />
-        <span className="flex min-h-[3.25rem] w-full items-center justify-between gap-3 rounded-xl bg-[#a1f3d6] px-4 py-3 text-[1.06rem] font-[650] leading-snug text-[#0a3246] sm:w-fit sm:px-5 sm:text-lg">
+        <span className="flex min-h-[3.25rem] w-full items-center justify-between gap-[12px] rounded-xl bg-[#a1f3d6] px-[16px] py-3 text-[1.06rem] font-[650] leading-snug text-[#0a3246] sm:w-fit sm:px-5 sm:text-lg">
           <span className="min-w-0">{label}</span>
           <ArrowRight
             aria-hidden="true"
-            className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transform-none motion-reduce:transition-none"
+            className="h-[20px] w-[20px] shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transform-none motion-reduce:transition-none"
           />
         </span>
       </span>

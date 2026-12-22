@@ -10,9 +10,9 @@ export function PublicSituationActions() {
   return (
     <ul
       data-testid="public-entry-situations"
-      className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3.5"
+      className="grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(max(14rem,30%),1fr))] sm:gap-3.5"
     >
-      <li className="sm:col-span-3">
+      <li className="col-span-full">
         <PublicEntryVehicleAction label={t('vehicle')} />
       </li>
       <li>
