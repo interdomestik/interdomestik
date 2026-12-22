@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
 import { ids, withK1Login } from './k1-role-writer.fixture';
 import { submissionFor } from './office-late-lock.fixture';
 import {
-  evidenceRef,
   issueScope,
   office,
   withOfficeLogin,
   type OfficeActor,
   type OfficeCast,
 } from './office-registration.fixture';
+import type { Scope } from './sponsor-seed.test-support';
+import { asPrincipal, deciderOf, staffOf } from './wp09-import.fixture';
+import { decideDirect, grant, submitDirect } from './wp18-import.fixture';
 
 type Logins = Readonly<{
   admin: postgres.Sql;
@@ -165,43 +167,47 @@ export function proveK1RoleTypes(logins: Logins) {
   });
 }
 
-/** One approved, non-office roster row with open sales: what the roster login may provision. */
-async function seedApprovedRoster(admin: postgres.Sql) {
-  const list = `types-${randomUUID()}`;
-  const member = {
-    row: `${list}-row`,
-    approval: randomUUID(),
-    user: randomUUID(),
-    name: 'Synthetic Roster Member',
-    email: 'k1.types@example.invalid',
+/**
+ * One approved, non-office roster row with open sales. The WP-18 seed helpers write the list, row,
+ * receipts, revision and audit rows under a runtime login, so the 0127 policies and commit guards
+ * admit only what the import commands can write; the K1 approval login issues the roster approval.
+ */
+async function seedApprovedRoster({ admin, url }: Logins) {
+  const member = { user: randomUUID(), name: 'Roster Member', email: 'k1.types@example.invalid' };
+  const approval = randomUUID();
+  await admin`INSERT INTO tenant_settings (id, tenant_id, category, key, value)
+    VALUES ('types-sales', ${ids.pilot}, 'pilot', 'new_sales', '{"enabled":true,"revision":1}')`;
+  const scope: Scope = {
+    tenant: ids.pilot,
+    entity: office.entity,
+    staff: office.recorder,
+    decider: ids.admin2,
+    user: ids.admin,
   };
-  const digest = createHash('sha256').update(list).digest('hex');
-  await admin.begin(async tx => {
-    await tx`INSERT INTO tenant_settings (id, tenant_id, category, key, value)
-      VALUES ('types-sales', ${ids.pilot}, 'pilot', 'new_sales', '{"enabled":true,"revision":1}')`;
-    await tx`INSERT INTO membership_import_lists (id, tenant_id, legal_entity_id, origin, source_key,
-        upload_key, upload_position, upload_list_count, upload_fingerprint, template_version,
-        canonicalization_version, digest, row_count, submitted_by, submitted_at, verified_by, verified_at)
-      VALUES (${list}, ${ids.pilot}, ${office.entity}, 'prior_paid_individual', 'test-source', ${list},
-        1, 1, ${digest}, 't', 'v', ${digest}, 1, ${ids.admin}, now(), ${ids.admin}, now())`;
-    await tx`INSERT INTO membership_import_rows (id, tenant_id, legal_entity_id, list_id, origin,
-        source_row, email_alias_key, evidence_class, evidence_ref, source_paid_through)
-      VALUES (${member.row}, ${ids.pilot}, ${office.entity}, ${list}, 'prior_paid_individual', 1,
-        ${digest}, 'receipt', ${evidenceRef()}, current_date + 30)`;
-    await tx`UPDATE membership_import_lists SET decision = 'approved', decided_by = ${ids.admin2},
-      decided_at = now(), decided_digest = digest WHERE id = ${list}`;
-    await tx`INSERT INTO membership_prior_paid_list_revisions (tenant_id, legal_entity_id, list_id,
-        origin, digest, revision, event_kind, actor_user_id, occurred_at)
-      SELECT tenant_id, legal_entity_id, id, origin, digest, 1, 'approved', decided_by, decided_at
-      FROM membership_import_lists WHERE id = ${list}`;
-    await tx`INSERT INTO pilot_role_roster_approvals (id, roster_id, approval_ref, tenant_id,
-        branch_id, user_id, decision_digest)
-      VALUES (${member.approval}, ${member.row}, 'test', ${ids.pilot}, ${ids.branch}, ${member.user},
-        encode(sha256(convert_to(jsonb_build_array(${ids.pilot}::text, ${ids.branch}::text,
-          ${office.entity}::text, ${list}::text, ${digest}::text, ${member.row}::text,
-          ${member.user}::text, ${member.name}::text, ${member.email}::text)::text, 'UTF8')), 'hex'))`;
+  scope.submit = await grant(admin, scope, scope.staff, 'import', 'direct');
+  const decide = await grant(admin, scope, scope.decider, 'decision', 'direct');
+  const { list, row } = await withK1Login(admin, url, 'runtime', async (_, dbRole) => {
+    const submitted = await asPrincipal(admin, { ...staffOf(scope), dbRole }, tx =>
+      submitDirect(tx, scope)
+    );
+    const approved = await asPrincipal(admin, { ...deciderOf(scope), dbRole }, tx =>
+      decideDirect(tx, scope, submitted.list.id, scope.decider, decide, 'approved')
+    );
+    assert.equal(approved, true);
+    return submitted;
   });
-  return member;
+  await withK1Login(
+    admin,
+    url,
+    'approval',
+    approver => approver`INSERT INTO pilot_role_roster_approvals
+      (id, roster_id, approval_ref, tenant_id, branch_id, user_id, decision_digest)
+      VALUES (${approval}, ${row.id}, 'test', ${ids.pilot}, ${ids.branch}, ${member.user},
+        encode(sha256(convert_to(jsonb_build_array(${ids.pilot}::text, ${ids.branch}::text,
+          ${office.entity}::text, ${list.id}::text, ${list.digest}::text, ${row.id}::text,
+          ${member.user}::text, ${member.name}::text, ${member.email}::text)::text, 'UTF8')), 'hex'))`
+  );
+  return { ...member, approval, row: row.id };
 }
 
 /**
@@ -210,7 +216,7 @@ async function seedApprovedRoster(admin: postgres.Sql) {
  */
 export async function proveK1RosterTypes(logins: Logins) {
   const { admin } = logins;
-  const { row, approval, user, name, email } = await seedApprovedRoster(admin);
+  const { row, approval, user, name, email } = await seedApprovedRoster(logins);
   await withShadowedTypes(asK1(logins, 'roster_call'), caller => ({
     roster: () => caller`SELECT public.k1_provision_roster_member(${ids.pilot}, ${row},
       ${approval}::pg_catalog.uuid, ${user}, ${name}, ${email})`,
