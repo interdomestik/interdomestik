@@ -2,6 +2,7 @@ import { extractRequestMetadata } from '@/lib/audit.core';
 import { auth } from '@/lib/auth';
 import { withUnavailableSignIn } from '@/lib/auth/member-sign-in-fence';
 import { lookupUserTenantByEmail } from '@/lib/auth/tenant-lookup';
+import { managedSessionBridge } from '@/lib/auth/wp18-e2e-session-bridge.server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
 import { isPublicIntakeOpenForTenant } from '@/lib/tenant/public-intake-admission';
@@ -96,6 +97,19 @@ function recordWrongTenant(
   });
 }
 
+// The managed WP-18 fixture app cannot read identity rows itself; its harness answers this one GET.
+async function readManagedSession(req: Request): Promise<Response | null> {
+  const bridge = managedSessionBridge();
+  if (!bridge || !new URL(req.url).pathname.endsWith('/api/auth/get-session')) return null;
+  const headers = { 'cache-control': 'no-store' };
+  try {
+    return Response.json(await bridge.session(req.headers), { headers });
+  } catch (error) {
+    console.error('[auth] managed fixture session read failed:', error);
+    return Response.json(null, { status: 503, headers });
+  }
+}
+
 const handler = toNextJsHandler(auth);
 const passwordBody = signInEmail().options.body;
 export async function GET(req: Request) {
@@ -107,6 +121,8 @@ export async function GET(req: Request) {
     });
     if (limited) return limited;
   }
+  const managed = await readManagedSession(req);
+  if (managed) return managed;
   return handler.GET(req as unknown as Parameters<typeof handler.GET>[0]);
 }
 export async function POST(req: Request) {

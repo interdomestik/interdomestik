@@ -1,4 +1,5 @@
 import type { auth } from '@/lib/auth';
+import { managedSessionBridge } from '@/lib/auth/wp18-e2e-session-bridge.server';
 import { createHash } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -48,6 +49,8 @@ function enforceSessionCacheLimit() {
 
 async function fetchSessionOnce(logTag: string, requestHeaders: Headers): Promise<SessionResult> {
   try {
+    const bridge = managedSessionBridge();
+    if (bridge) return await bridge.session(requestHeaders);
     // Imported lazily so anonymous requests never initialize the auth module.
     const { auth: authModule } = await import('@/lib/auth');
     return (await authModule.api.getSession({ headers: requestHeaders })) ?? null;
