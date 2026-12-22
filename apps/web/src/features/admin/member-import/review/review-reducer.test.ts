@@ -5,7 +5,6 @@ import { reduce } from './review-reducer';
 import {
   answered,
   asked,
-  attemptOf,
   chosen,
   decided,
   deciding,

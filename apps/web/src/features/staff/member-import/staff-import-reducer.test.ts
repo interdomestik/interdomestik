@@ -23,7 +23,6 @@ import {
   run,
   sending,
   sheet,
-  unknown,
 } from './staff-import-reducer.test-support';
 import { initialState, viewOf } from './staff-import-state';
 
