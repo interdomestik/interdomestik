@@ -94,6 +94,7 @@ const ROUTE_SHAPES = new Set([
   '/:id/staff/claims',
   '/:id/staff/claims/:id',
   '/:id/staff/crm',
+  '/:id/staff/import',
   '/:id/staff/settings',
   '/:id/staff/sponsors',
   '/:id/staff/sponsors/:id',
