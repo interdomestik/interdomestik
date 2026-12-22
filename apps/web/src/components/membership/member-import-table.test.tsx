@@ -1,0 +1,47 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { MemberImportTable } from './member-import-table';
+
+// jsdom has no layout, so both widths and the resize signal are given here.
+let width = 0;
+let resized: () => void = () => undefined;
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => width);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('is a named keyboard stop exactly while it scrolls sideways', async () => {
+  width = 300;
+  render(
+    <MemberImportTable caption="Groups">
+      <tbody />
+    </MemberImportTable>
+  );
+  const scroller = screen.getByRole('region', { name: 'Groups' });
+  await userEvent.tab();
+  expect(scroller).not.toHaveFocus();
+  // 200 % text: the table no longer fits its card.
+  width = 420;
+  act(() => resized());
+  await userEvent.tab();
+  expect(scroller).toHaveFocus();
+  // The focused part itself is the one that scrolls, not the wrapper inside it.
+  expect(scroller).toHaveClass('overflow-x-auto', '[&>div]:overflow-visible');
+  expect(screen.getByRole('table', { name: 'Groups' })).toBeVisible();
+});

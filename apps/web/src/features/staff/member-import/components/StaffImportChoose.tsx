@@ -33,7 +33,8 @@ export function ChooseCard({
   const t = useTranslations('sponsors.memberImportStaff');
   const fields = useTranslations('sponsors.memberImportTemplate.fields');
   const text = useStaffImportText();
-  const id = useId();
+  const entityId = useId();
+  const fileId = useId();
   const { draft, note } = flow;
   const entities = state.scope.list?.entities ?? [];
   const chosen = chosenEntity(state);
@@ -88,9 +89,9 @@ export function ChooseCard({
         )}
         {!fixed && (
           <div className="space-y-2">
-            <Label htmlFor={`${id}-entity`}>{t('entity')}</Label>
+            <Label htmlFor={entityId}>{t('entity')}</Label>
             <select
-              id={`${id}-entity`}
+              id={entityId}
               className="w-full border border-input bg-card px-3 py-2"
               value={chosen}
               required
@@ -106,21 +107,21 @@ export function ChooseCard({
           </div>
         )}
         <div className="space-y-2">
-          <Label htmlFor={`${id}-file`}>{t('file')}</Label>
+          <Label htmlFor={fileId}>{t('file')}</Label>
           <Input
-            id={`${id}-file`}
+            id={fileId}
             type="file"
             accept=".csv,text/csv"
             data-import-file=""
             aria-invalid={missing || undefined}
-            aria-describedby={missing ? `${id}-missing ${id}-help` : `${id}-help`}
+            aria-describedby={missing ? `${fileId}-missing ${fileId}-help` : `${fileId}-help`}
             onChange={event =>
               dispatch({ type: 'chooseFile', file: event.target.files?.[0] ?? null })
             }
           />
           {missing && (
             <p
-              id={`${id}-missing`}
+              id={`${fileId}-missing`}
               data-testid="staff-import-no-file"
               className="font-semibold text-destructive"
             >
@@ -132,7 +133,7 @@ export function ChooseCard({
               {t('chosenFile', { name: draft.file.name })}
             </p>
           )}
-          <p id={`${id}-help`} className="text-muted-foreground">
+          <p id={`${fileId}-help`} className="text-muted-foreground">
             {t('fileHelp')}
           </p>
         </div>
