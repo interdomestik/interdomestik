@@ -147,7 +147,7 @@
     },
     {
       "key": "function [\"public\",\"office_registration_execute(p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb)\"]",
-      "value": "d867f03184bb996fd4f335b770896cfc",
+      "value": "3865fb2bedfceb426e24f63a9f7fcb98",
       "migration": "0129_office_registration"
     },
     {
@@ -167,12 +167,12 @@
     },
     {
       "key": "function [\"public\",\"office_scope_issue(p_scope uuid, p_registration uuid, p_case uuid, p_tenant text, p_entity text, p_mailbox_commitment text, p_release_ref text, p_owner_ref text, p_recorder text, p_proof_reviewer text, p_decider text, p_case_verifier text, p_converter text, p_valid_until timestamp with time zone)\"]",
-      "value": "cd634e60ae433db10264839634af02e3",
+      "value": "5d6be72c5c7cfceff9fd92bb9e846853",
       "migration": "0129_office_registration"
     },
     {
       "key": "function [\"public\",\"office_scope_revoke(p_scope uuid, p_reason text, p_revoked_by text)\"]",
-      "value": "7c2809656627fdaeb6a4d794bd65746a",
+      "value": "084cbb48e07992fd705cd27ddbec6e19",
       "migration": "0129_office_registration"
     },
     {
@@ -507,7 +507,7 @@
     },
     {
       "key": "trigger [\"public\",\"audit_log\",\"office_role_version_capture\"]",
-      "value": "CREATE TRIGGER office_role_version_capture AFTER INSERT ON public.audit_log FOR EACH ROW WHEN (((new.entity_type = 'user'::text) AND (new.action = ANY (ARRAY['user.role_granted'::text, 'user.role_revoked'::text])))) EXECUTE FUNCTION office_role_version_capture() enabled=A",
+      "value": "CREATE TRIGGER office_role_version_capture AFTER INSERT ON public.audit_log FOR EACH ROW WHEN (((CURRENT_USER = 'interdomestik_k1_role_owner'::name) AND (new.entity_type = 'user'::text) AND (new.action = ANY (ARRAY['user.role_granted'::text, 'user.role_revoked'::text])))) EXECUTE FUNCTION office_role_version_capture() enabled=A",
       "migration": "0129_office_registration"
     },
     {

@@ -9,7 +9,7 @@ export const officeOwnerAnchor = {
   idx: 129,
   tag: '0129_office_registration',
   when: 1797816569463,
-  hash: '91916fdd0fb87cfaaf1bbb41d07474cd3c66c6cc83aae973a1817672654cfb71',
+  hash: '1481716172a3b2d19e92f9a7144f9aef168318940a0ad88ecb56e43d37fe91ad',
 } satisfies JournalEntry;
 
 export const officeOwnerRole = 'interdomestik_office_billing_owner';
@@ -64,7 +64,7 @@ export const officeOwnerRoutines = [
   routine('public.office_decision_day()', '525b1ca06e2ebe94f8fd1bd4616ef968'),
   routine(
     'public.office_registration_execute(text, text, text, uuid, text, jsonb)',
-    'd867f03184bb996fd4f335b770896cfc',
+    '3865fb2bedfceb426e24f63a9f7fcb98',
     call
   ),
   routine(
@@ -84,12 +84,12 @@ export const officeOwnerRoutines = [
   ),
   routine(
     'public.office_scope_issue(uuid, uuid, uuid, text, text, text, text, text, text, text, text, text, text, timestamp with time zone)',
-    'cd634e60ae433db10264839634af02e3',
+    '5d6be72c5c7cfceff9fd92bb9e846853',
     issuer
   ),
   routine(
     'public.office_scope_revoke(uuid, text, text)',
-    '7c2809656627fdaeb6a4d794bd65746a',
+    '084cbb48e07992fd705cd27ddbec6e19',
     issuer
   ),
   routine(
