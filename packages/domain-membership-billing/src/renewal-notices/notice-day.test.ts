@@ -58,4 +58,11 @@ describe('noticeToday: the civil day in Skopje', () => {
   ])('%s', (_name, instant, day) => {
     expect(noticeToday(new Date(instant))).toBe(day);
   });
+
+  it.each([undefined, null, false, 0, '1803772800000', '2027-02-28', new Date(Number.NaN)])(
+    'refuses %s as an instant instead of reading the process clock or a wrong day',
+    instant => {
+      expect(() => noticeToday(instant as Date)).toThrow(RangeError);
+    }
+  );
 });

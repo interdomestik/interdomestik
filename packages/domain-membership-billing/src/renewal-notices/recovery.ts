@@ -71,9 +71,10 @@ const held = (code: HeldCode): RecoveryDecision => ({ to: 'held', code });
 const blank = (value: string) => value.trim() === '';
 
 function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
-  // Asked as "is it over?", so that a time that is missing or not a number keeps the notice held.
+  // Asked as "is it over?", so that a missing time keeps the notice held. Text would compare as
+  // text and a boolean as 0 or 1, so only finite numbers are compared.
   return ![notice.authorizedAt, notice.leaseUntil, notice.transportDeadline].every(
-    time => time !== null && databaseNow > time
+    time => time !== null && Number.isFinite(time) && databaseNow > time
   );
 }
 
@@ -121,6 +122,8 @@ export function decideNoticeRecovery(
     evidence.basis === 'stored_record';
   const authorized = notice.state === 'claimed' && notice.authorizedAt !== null;
   if (!authorized && !failedOnRecord) return held('not_recoverable');
+  // Without a readable database time nothing is known to be over.
+  if (!Number.isFinite(databaseNow)) return held('still_in_flight');
   if (authorized && inFlight(notice, databaseNow)) return held('still_in_flight');
 
   const problem = evidenceProblem(notice, evidence);
@@ -172,13 +175,14 @@ function toEvidence(answer: unknown, noticeId: string): DeliveryEvidence {
 
 /**
  * One lookup within the time limit. A failure or a timeout is ambiguous, never a refusal. An answer
- * after the limit is discarded, whatever it says.
+ * after the limit is discarded, whatever it says. Without a finite limit nothing is asked.
  */
 export async function readProviderEvidence(
   lookup: ProviderStatusLookup,
   noticeId: string,
   timeoutMs: number
 ): Promise<DeliveryEvidence> {
+  if (!Number.isFinite(timeoutMs)) return AMBIGUOUS;
   const controller = new AbortController();
   const startedAt = performance.now();
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -27,7 +27,13 @@ export function isNoticeDue(lastCoveredDay: string, today: string): boolean {
   return noticeDay(lastCoveredDay) <= today && today <= lastCoveredDay;
 }
 
-/** The civil day of a run in Europe/Skopje. The instant comes from the database clock. */
+/**
+ * The civil day of a run in Europe/Skopje. The instant comes from the database clock. A missing one
+ * is refused, because the formatter would silently take the process clock instead.
+ */
 export function noticeToday(databaseNow: Date): string {
+  if (!(databaseNow instanceof Date) || !Number.isFinite(databaseNow.getTime())) {
+    throw new RangeError('Expected a valid database time');
+  }
   return skopjeDate(databaseNow);
 }
