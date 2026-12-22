@@ -226,6 +226,7 @@ export async function verifyInventory(
       ...fixture.writers.flatMap(writer => held('import', writer)),
       ...held('import', actorId('direct'), direct),
       ...held('decision', actorId('decider')),
+      ...held('decision', actorId('delegate')),
     ]);
   if (!closed) throw new Error('WP-18 fixture inventory is not closed');
 }

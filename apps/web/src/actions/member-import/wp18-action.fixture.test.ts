@@ -24,6 +24,7 @@ const seeded = {
     ...fixture.writers.flatMap(writer => held(writer)),
     ...held('wp18-ks-direct', 'import', targets.slice(0, 1)),
     ...held('wp18-ks-decider', 'decision'),
+    ...held('wp18-ks-delegate', 'decision'),
   ],
   ended: 0,
   lists: 0,
@@ -46,6 +47,14 @@ describe('closed WP-18 inventory', () => {
     [
       'another writer in the place of a registered one',
       { grants: seeded.grants.map(item => item.replace('wp18-ks-peer', 'wp18-ks-idle')) },
+    ],
+    [
+      'a missing second decision holder',
+      { grants: seeded.grants.filter(item => !item.includes('wp18-ks-delegate')) },
+    ],
+    [
+      'another decision holder',
+      { grants: [...seeded.grants, ...held('wp18-ks-peer', 'decision')] },
     ],
     ['a second grant for one target', { grants: [...seeded.grants, seeded.grants[0]] }],
     ['an ended grant', { ended: 1 }],
