@@ -103,6 +103,7 @@
       "templateFields": "Felder der Vorlage",
       "correction": "Ersetzt die zurückgegebene Liste",
       "correctionOption": "{target}, eingereicht am {submitted}",
+      "correctionElsewhere": "Eine zurückgegebene Liste, die nicht auf dieser Seite steht",
       "cancelCorrection": "Stattdessen als neue Liste einreichen",
       "correct": "Korrigierte Liste einreichen",
       "check": "Liste prüfen",
@@ -153,7 +154,7 @@
         },
         "stale": {
           "title": "Die Prüfung ist abgelaufen",
-          "text": "Dieser Versuch hat nichts eingereicht. Erneuern Sie die ursprüngliche Prüfung und bestätigen Sie sie nochmals."
+          "text": "Es wurde nichts eingereicht. Prüfen Sie die Datei erneut, bevor Sie sie einreichen."
         },
         "conflict": {
           "title": "Die Liste kann nicht eingereicht werden",
@@ -188,6 +189,7 @@
       "rejectedHelp": "Die zurückgegebene Liste bleibt geschlossen. Es wird eine neue Liste eingereicht.",
       "note": {
         "answerRefused": "Der letzte Versuch wurde nicht angenommen. Die frühere Einreichung ist weiterhin nicht bestätigt.",
+        "checkCleared": "Die Prüfung wurde bei Ihrer Rückkehr oder nach einer Änderung verworfen. Dabei wurde nichts eingereicht. Prüfen Sie die Datei erneut.",
         "correctionUsed": "Diese zurückgegebene Liste wurde bereits ersetzt.",
         "correctionUnconfirmed": "Die zurückgegebene Liste konnte für diese Korrektur nicht bestätigt werden. Wählen Sie sie unten im Verlauf erneut aus.",
         "entityGone": "Ihre Zuweisung für den gewählten Rechtsträger ist beendet. Das Formular wurde geleert.",

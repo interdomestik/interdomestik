@@ -8,7 +8,7 @@ import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { ChooseCard } from './StaffImportChoose';
 import { ConfirmCard } from './StaffImportConfirm';
 import { BlockedCard } from './StaffImportDiagnostics';
-import { ExpiredCard, OpenCard } from './StaffImportRecovery';
+import { OpenCard } from './StaffImportRecovery';
 import { ResultCard } from './StaffImportResult';
 import { useStaffImportText } from './use-staff-import-text';
 
@@ -79,13 +79,13 @@ export function StaffImportCard({
       />
     );
   }
-  if (request && request.kind !== 'verify') {
-    const { file } = request.kind === 'check' ? request.source : request.original;
+  if (request) {
+    const open = flow.at === 'attempt' ? flow.attempt.shown?.fileName : undefined;
     return (
       <ImportStatusCard
         testId="staff-import-pending"
         title={t(WORK[request.kind])}
-        text={file.name}
+        text={request.kind === 'check' ? request.source.file.name : open}
         busy
       />
     );
@@ -97,22 +97,35 @@ export function StaffImportCard({
       return <BlockedCard flow={flow} dispatch={dispatch} />;
     case 'done':
       return <ResultCard state={state} flow={flow} dispatch={dispatch} />;
-    case 'attempt': {
-      const { attempt, proof } = flow;
-      if (proof) {
-        // Other groups are another confirmation, so the self-verification starts empty.
-        return (
-          <ConfirmCard
-            key={JSON.stringify(attempt.groups)}
-            state={state}
-            attempt={attempt}
-            proof={proof}
-            dispatch={dispatch}
-          />
-        );
-      }
-      const Card = attempt.unresolved ? OpenCard : ExpiredCard;
-      return <Card flow={flow} dispatch={dispatch} />;
+    case 'checked': {
+      const { source, ready } = flow;
+      const checked = {
+        fileName: source.file.name,
+        entity: source.entity,
+        predecessor: source.predecessor?.listId ?? null,
+        groups: ready.groups,
+      };
+      return (
+        <ConfirmCard
+          state={state}
+          checked={checked}
+          expiresAt={ready.expiresAt}
+          unresolved={false}
+          dispatch={dispatch}
+        />
+      );
     }
+    case 'attempt':
+      return flow.proof && flow.attempt.shown ? (
+        <ConfirmCard
+          state={state}
+          checked={flow.attempt.shown}
+          expiresAt={flow.proof.expiresAt}
+          unresolved
+          dispatch={dispatch}
+        />
+      ) : (
+        <OpenCard flow={flow} dispatch={dispatch} />
+      );
   }
 }

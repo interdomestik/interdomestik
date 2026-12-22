@@ -4,7 +4,14 @@ import { useRouter } from '@/i18n/routing';
 import { useEffect, useReducer, useRef, type Dispatch } from 'react';
 import { perform, readImports } from './staff-import-requests';
 import { reduce } from './staff-import-reducer';
-import { initialState, type Event, type State } from './staff-import-state';
+import { initialState, type Event, type Proof, type State } from './staff-import-state';
+
+function proofOf({ flow }: State): Proof | null {
+  if (flow.at === 'attempt') return flow.proof;
+  return flow.at === 'checked'
+    ? { token: flow.ready.proof, expiresAt: flow.ready.expiresAt }
+    : null;
+}
 
 /**
  * Sends the one read and the one request the reducer asks for, each once, and reports the answers.
@@ -36,15 +43,15 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
     router.refresh();
   }, [router, sessions]);
 
-  const proof = state.flow.at === 'attempt' ? state.flow.proof : null;
+  const { token, expiresAt } = proofOf(state) ?? {};
   useEffect(() => {
-    if (!proof) return;
+    if (token === undefined || expiresAt === undefined) return;
     const timer = setTimeout(
-      () => dispatch({ type: 'expired', token: proof.token }),
-      Math.max(0, proof.expiresAt - Date.now())
+      () => dispatch({ type: 'expired', token }),
+      Math.max(0, expiresAt - Date.now())
     );
     return () => clearTimeout(timer);
-  }, [proof]);
+  }, [token, expiresAt]);
 
   useEffect(() => {
     const resume = () => {

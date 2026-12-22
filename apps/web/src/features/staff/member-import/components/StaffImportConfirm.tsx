@@ -4,7 +4,7 @@ import { MemberImportTable } from '@/components/membership/member-import-table';
 import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
-import type { Attempt, Event, Proof, State } from '../staff-import-state';
+import type { Checked, Event, State } from '../staff-import-state';
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
 
@@ -14,21 +14,30 @@ import { useStaffImportText } from './use-staff-import-text';
  */
 export function ConfirmCard({
   state,
-  attempt,
-  proof,
+  checked,
+  expiresAt,
+  unresolved,
   dispatch,
-}: Readonly<{ state: State; attempt: Attempt; proof: Proof; dispatch: Dispatch<Event> }>) {
+}: Readonly<{
+  state: State;
+  checked: Checked;
+  expiresAt: number;
+  unresolved: boolean;
+  dispatch: Dispatch<Event>;
+}>) {
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
   const [verified, setVerified] = useState(false);
   const verifyId = useId();
-  const { groups, predecessor, unresolved } = attempt;
+  const { groups, predecessor } = checked;
   const rows = groups.reduce((sum, group) => sum + group.rowCount, 0);
   const summary = t('eligible.summary', {
     rows: text.number(rows),
     groups: text.number(groups.length),
   });
-  const entity = state.scope.list?.entities.find(({ id }) => id === attempt.entity)?.name ?? '';
+  const { list } = state.scope;
+  const entity = list?.entities.find(({ id }) => id === checked.entity)?.name ?? '';
+  const returned = list?.submissions.find(({ listId }) => listId === predecessor);
   return (
     <ImportStatusCard
       testId="staff-import-eligible"
@@ -74,9 +83,16 @@ export function ConfirmCard({
     >
       <Facts
         items={[
-          { label: t('fileName'), value: attempt.file.name },
+          { label: t('fileName'), value: checked.fileName },
           { label: t('entity'), value: entity },
-          ...(predecessor ? [{ label: t('correction'), value: text.returned(predecessor) }] : []),
+          ...(predecessor
+            ? [
+                {
+                  label: t('correction'),
+                  value: returned ? text.returned(returned) : t('correctionElsewhere'),
+                },
+              ]
+            : []),
         ]}
       />
       {/* The two number columns are never narrower than their heading's longest word. */}
@@ -106,7 +122,7 @@ export function ConfirmCard({
           ))}
         </TableBody>
       </MemberImportTable>
-      <p>{t('eligible.expires', { time: text.time(proof.expiresAt) })}</p>
+      <p>{t('eligible.expires', { time: text.time(expiresAt) })}</p>
       <label htmlFor={verifyId} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
         <input
           id={verifyId}

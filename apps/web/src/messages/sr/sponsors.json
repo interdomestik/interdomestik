@@ -103,6 +103,7 @@
       "templateFields": "Polja šablona",
       "correction": "Zamenjuje vraćenu listu",
       "correctionOption": "{target}, podneto {submitted}",
+      "correctionElsewhere": "Vraćena lista koja nije na ovoj stranici",
       "cancelCorrection": "Podnesite je kao novu listu",
       "correct": "Podnesi ispravljenu listu",
       "check": "Proveri listu",
@@ -153,7 +154,7 @@
         },
         "stale": {
           "title": "Provera je istekla",
-          "text": "Ovim pokušajem ništa nije podneto. Obnovite prvobitnu proveru i ponovo je potvrdite."
+          "text": "Ništa nije podneto. Proverite datoteku ponovo pre nego što je podnesete."
         },
         "conflict": {
           "title": "Lista ne može da se podnese",
@@ -188,6 +189,7 @@
       "rejectedHelp": "Vraćena lista ostaje zatvorena. Podnosi se nova lista.",
       "note": {
         "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodno podnošenje još nije potvrđeno.",
+        "checkCleared": "Provera je obrisana kada ste se vratili ili kada se nešto promenilo. Njome ništa nije podneto. Proverite datoteku ponovo.",
         "correctionUsed": "Ova vraćena lista je već zamenjena.",
         "correctionUnconfirmed": "Vraćena lista nije mogla da se potvrdi za ovu ispravku. Izaberite je ponovo u istoriji ispod.",
         "entityGone": "Vaše zaduženje za izabrano pravno lice je završeno. Obrazac je ispražnjen.",

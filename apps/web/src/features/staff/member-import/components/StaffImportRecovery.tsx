@@ -11,43 +11,6 @@ import { useStaffImportText } from './use-staff-import-text';
 type AttemptFlow = Extract<Flow, { at: 'attempt' }>;
 type Props = Readonly<{ flow: AttemptFlow; dispatch: Dispatch<Event> }>;
 
-/** An attempt that certainly recorded nothing and has no valid proof. */
-export function ExpiredCard({ flow, dispatch }: Props) {
-  const t = useTranslations('sponsors.memberImportStaff');
-  const text = useStaffImportText();
-  const note = flow.note === 'unavailable' || flow.note === 'failed' ? flow.note : 'stale';
-  const shown = text.note(note);
-  return (
-    <ImportStatusCard
-      testId={`staff-import-result-${note}`}
-      tone="warning"
-      title={shown.title ?? ''}
-      text={shown.text}
-      actions={
-        <>
-          <Button
-            type="button"
-            data-testid="staff-import-renew"
-            onClick={() => dispatch({ type: 'renew' })}
-          >
-            {t('renew')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="staff-import-choose-other"
-            onClick={() => dispatch({ type: 'leave', confirmed: false })}
-          >
-            {t('chooseOther')}
-          </Button>
-        </>
-      }
-    >
-      <Facts items={[{ label: t('fileName'), value: flow.attempt.file.name }]} />
-    </ImportStatusCard>
-  );
-}
-
 /** A submission nobody has confirmed. The outcome comes first; renewal only after one check. */
 export function OpenCard({ flow, dispatch }: Props) {
   const t = useTranslations('sponsors.memberImportStaff');
@@ -55,7 +18,7 @@ export function OpenCard({ flow, dispatch }: Props) {
   const [leaving, setLeaving] = useState(false);
   const warningId = useId();
   const { attempt, note, preview } = flow;
-  const code = attempt.asked ? 'stillUnknown' : 'unknown';
+  const code = attempt.checked ? 'stillUnknown' : 'unknown';
   return (
     <ImportStatusCard
       testId={`staff-import-result-${code}`}
@@ -77,7 +40,7 @@ export function OpenCard({ flow, dispatch }: Props) {
           >
             {t('checkOutcome')}
           </Button>
-          {attempt.asked && (
+          {attempt.checked && (
             <Button
               type="button"
               variant="outline"
@@ -113,7 +76,7 @@ export function OpenCard({ flow, dispatch }: Props) {
         </>
       }
     >
-      <Facts items={[{ label: t('fileName'), value: attempt.file.name }]} />
+      {attempt.shown && <Facts items={[{ label: t('fileName'), value: attempt.shown.fileName }]} />}
       {preview && <FormatIssues preview={preview} />}
     </ImportStatusCard>
   );

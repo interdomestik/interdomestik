@@ -1,10 +1,12 @@
 import type { FailureCode } from '@/components/membership/member-import-answers';
+import type { Sealed } from '@/components/membership/member-import-sealed';
 import type { Statuses } from '@/components/membership/member-import-status';
 import type {
   Eligible,
   FormatPreview,
   ImportAnswer,
   ListAnswer,
+  Named,
   Original,
   Source,
   StaffImports,
@@ -23,26 +25,43 @@ export type Note =
   | 'correctionUnconfirmed'
   | 'entityGone'
   | 'openDropped'
-  /** The renewed proof of an unresolved attempt expired or was not confirmed after a resume. */
+  /** The renewed proof of an unresolved attempt expired. */
   | 'renewalEnded'
-  | 'resultCleared'
+  /** A check or its result ended with a return, a page change or a refusal. The file stays. */
+  | 'checkCleared'
   | 'sessionChanged';
 
 export type Draft = Omit<Source, 'file'> & Readonly<{ file: File | null }>;
-export type Attempt = Original &
+/** What the person confirms: a checked file, or the original request as its renewal returned it. */
+export type Checked = Named & Pick<Eligible, 'groups'>;
+/** A submission that was sent and that nobody has confirmed. Its content is sealed. */
+export type Open = Readonly<{
+  sent: Sealed<Original>;
+  /** The last request that sent it. Its answer may come after a collapse. */
+  write: number;
+}>;
+export type Attempt = Open &
   Readonly<{
-    groups: Eligible['groups'];
-    /** A submission was sent and nobody has confirmed its effect. Only evidence clears this. */
-    unresolved: boolean;
-    /** The outcome was checked at least once without a result, so renewal is offered. */
-    asked: boolean;
+    /** What the last check or renewal of this epoch says about it. */
+    shown: Checked | null;
+    /** Its outcome was checked in this epoch, after the last dispatch. Only then it is renewed. */
+    checked: boolean;
   }>;
 export type Proof = Readonly<{ token: string; expiresAt: number }>;
+/**
+ * All that a collapse keeps: the person's own selection, or the open submission. A returned list is
+ * kept by its id alone, because closing the file dialog is itself a return. It is used only when the
+ * fresh history shows that list as correctable.
+ */
+export type Kept =
+  Readonly<{ file: File | null; entity: string; predecessor: string | null }> | Open;
 
 export type Flow =
   | Readonly<{ at: 'choose'; draft: Draft; note: Note | null }>
-  /** Reachable only while nothing is unresolved. */
   | Readonly<{ at: 'blocked'; source: Source; preview: FormatPreview; note: Note | null }>
+  /** A checked file. Nothing was sent. */
+  | Readonly<{ at: 'checked'; source: Source; ready: Eligible }>
+  /** Only a receipt, or the same content under another key, ends it. */
   | Readonly<{
       at: 'attempt';
       attempt: Attempt;
@@ -52,42 +71,36 @@ export type Flow =
       preview: FormatPreview | null;
     }>
   /** Holds ids only: statuses are read from the shared map. */
-  | Readonly<{ at: 'done'; kind: 'recorded'; listIds: readonly string[]; origin: Original }>
-  | Readonly<{ at: 'done'; kind: 'existing'; listIds: readonly string[]; origin: Source }>;
-export type Shown = Exclude<Flow, { at: 'choose' }>;
+  | Readonly<{ at: 'done'; kind: 'recorded' | 'existing'; listIds: readonly string[] }>;
 
 export type ImportRequest = Readonly<{ id: number }> &
   (
     | Readonly<{ kind: 'check'; source: Source }>
     | Readonly<{
         kind: 'submit';
-        original: Attempt;
+        sent: Sealed<Original>;
         proof: string;
-        wasUnresolved: boolean;
-        /** A resume came before its answer, so that answer needs a newer scope to be shown. */
-        carried?: true;
+        /** The selection of a first submission: it stays when nothing was recorded for certain. */
+        first: Source | null;
       }>
-    | Readonly<{ kind: 'outcome' | 'renew'; original: Attempt }>
-    /** Asks the server for a card that the fresh history cannot confirm. */
-    | Readonly<{ kind: 'verify'; shown: Shown }>
+    | Readonly<{ kind: 'outcome' | 'renew'; sent: Sealed<Original> }>
   );
-export type HistoryRead = Readonly<{
-  id: number;
-  page: number;
-  retried: boolean;
-  /** A resume stopped a file check. It starts again if the fresh history confirms its selection. */
-  recheck: boolean;
-}>;
+export type HistoryRead = Readonly<{ id: number; page: number; retried: boolean }>;
 
 export type State = Readonly<{
-  /** The viewer tag. Only a history answer sets it. */
-  epoch: string | null;
+  /**
+   * Rises with every collapse: after focus or resume, a page change, a definite refusal and another
+   * viewer. Only answers to requests of this epoch are shown.
+   */
+  epochNo: number;
+  /** The viewer tag. Only a history answer sets it, and `kept` belongs to it. */
+  viewer: string | null;
+  /** Set by a collapse, until the history of the new epoch answers. */
+  kept: Kept | null;
   scope: Readonly<{
     read: 'loading' | 'ready' | 'refreshing' | 'failed' | 'refused';
     page: number;
     list: StaffImports | null;
-    /** After focus or resume: nothing earlier is shown until a fresh answer confirms it. */
-    concealed: boolean;
   }>;
   statuses: Statuses;
   flow: Flow;
@@ -121,11 +134,13 @@ export const emptyFlow = (note: Note | null = null): Flow => ({
 });
 
 export const initialState: State = {
-  epoch: null,
-  scope: { read: 'loading', page: 1, list: null, concealed: false },
+  epochNo: 0,
+  viewer: null,
+  kept: null,
+  scope: { read: 'loading', page: 1, list: null },
   statuses: new Map(),
   flow: emptyFlow(),
-  reading: { id: 1, page: 1, retried: false, recheck: false },
+  reading: { id: 1, page: 1, retried: false },
   request: null,
   sequence: 1,
   focus: { id: 0, to: 'card' },
@@ -144,34 +159,69 @@ export function send(state: State, request: Unsent<ImportRequest>): State {
   return { ...state, sequence: id, request: { ...request, id } };
 }
 
-/** Starts the newest history read. Every earlier one stops counting. */
-export function startRead(
+/** Sends an open submission, for the first time or again. Its outcome is unknown from here on. */
+export function sendSubmission(
   state: State,
-  page: number,
-  { conceal = false, retried = false, recheck = false } = {}
+  { sent, shown }: Pick<Attempt, 'sent' | 'shown'>,
+  proof: string,
+  first: Source | null
 ): State {
-  const id = state.sequence + 1;
-  const { list, concealed } = state.scope;
-  return {
-    ...state,
-    sequence: id,
-    reading: { id, page, retried, recheck },
-    scope: {
-      ...state.scope,
-      read: list ? 'refreshing' : 'loading',
-      concealed: list !== null && (concealed || conceal),
-    },
-  };
+  const next = send(state, { kind: 'submit', sent, proof, first });
+  const attempt = { sent, shown, write: next.sequence, checked: false };
+  return { ...next, flow: { at: 'attempt', attempt, proof: null, note: null, preview: null } };
 }
 
-/** Forgets everything of the earlier session: attempt, file, result, statuses, pending answers. */
+/** Starts the newest history read. Every earlier one stops counting. */
+export function startRead(state: State, page: number, retried = false): State {
+  const id = state.sequence + 1;
+  const read = state.scope.list ? 'refreshing' : 'loading';
+  const scope = { ...state.scope, read } as const;
+  return { ...state, sequence: id, reading: { id, page, retried }, scope };
+}
+export const pageOf = (state: State): number => state.reading?.page ?? state.scope.page;
+
+/** The selection behind a card. A result and an open submission have none. */
+export function draftOf({ flow }: State): Draft | null {
+  if (flow.at === 'choose') return flow.draft;
+  return flow.at === 'blocked' || flow.at === 'checked' ? flow.source : null;
+}
+
+function keptOf(state: State): Kept | null {
+  const { flow, scope, kept } = state;
+  if (!scope.list) return kept;
+  if (flow.at === 'attempt') return { sent: flow.attempt.sent, write: flow.attempt.write };
+  const draft = draftOf(state);
+  if (!draft) return null;
+  const { file, entity, predecessor } = draft;
+  return { file, entity, predecessor: predecessor?.listId ?? null };
+}
+
+/** What a return or a page change ended, else the reason for the read that it interrupts. */
+function noteOf({ flow, scope, request }: State): Note | null {
+  if (!scope.list) return flow.at === 'choose' ? flow.note : null;
+  const checked = flow.at === 'checked' || flow.at === 'blocked' || request?.kind === 'check';
+  return checked ? 'checkCleared' : null;
+}
+
+/** Forgets all content, also what is in flight, and reads the history again. */
+export function collapse(
+  state: State,
+  {
+    page = pageOf(state),
+    note = noteOf(state),
+    kept = keptOf(state),
+  }: Partial<Readonly<{ page: number; note: Note | null; kept: Kept | null }>> = {}
+): State {
+  const { epochNo, viewer, sequence, focus, sessions } = state;
+  const scope = { ...initialState.scope, page };
+  const empty = { ...initialState, viewer, sequence, focus, sessions, scope };
+  return startRead({ ...empty, epochNo: epochNo + 1, kept, flow: emptyFlow(note) }, page);
+}
+
+/** Another session: nothing is kept for it, and the shell is read again too. */
 export const forgetSession = (state: State): State => ({
-  ...focusOn(state, 'card'),
-  epoch: null,
-  statuses: new Map(),
-  flow: emptyFlow('sessionChanged'),
-  request: null,
-  scope: { read: 'loading', page: 1, list: null, concealed: false },
+  ...focusOn(collapse(state, { page: 1, note: 'sessionChanged', kept: null }), 'card'),
+  viewer: null,
   sessions: state.sessions + 1,
 });
 
@@ -191,11 +241,7 @@ export const canCorrect = (state: State, item: StaffSubmission): boolean =>
   state.flow.at !== 'attempt' &&
   isIdle(state);
 
-export const isIdle = (state: State): boolean => state.request === null && !state.scope.concealed;
-
-/** The card stays hidden until the fresh history, or its own check at the server, confirms it. */
-export const isCardConcealed = (state: State): boolean =>
-  state.scope.concealed || state.request?.kind === 'verify';
+export const isIdle = (state: State): boolean => state.request === null;
 
 export type View =
   | 'loading'
@@ -207,7 +253,6 @@ export type View =
   | 'blocked'
   | 'confirm'
   | 'reconfirm'
-  | 'expired'
   | 'open'
   | 'done';
 
@@ -219,8 +264,8 @@ export function viewOf(state: State): View {
     return scope.read === 'failed' ? 'error' : 'loading';
   }
   if (scope.list.entities.length === 0) return 'noAssignment';
-  if (request && request.kind !== 'verify') return 'busy';
+  if (request) return 'busy';
+  if (flow.at === 'checked') return 'confirm';
   if (flow.at !== 'attempt') return flow.at;
-  if (flow.attempt.unresolved) return flow.proof ? 'reconfirm' : 'open';
-  return flow.proof ? 'confirm' : 'expired';
+  return flow.proof ? 'reconfirm' : 'open';
 }

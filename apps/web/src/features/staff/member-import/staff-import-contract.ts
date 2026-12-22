@@ -26,14 +26,28 @@ export type Source = Readonly<{
   predecessor: StaffSubmission | null;
 }>;
 /** The original request, unchanged by every outcome check, renewal and repeated submission. */
-export type Original = Source & Readonly<{ key: string; intent: string }>;
+export type Original = Readonly<{
+  file: File;
+  entity: string;
+  predecessor: string | null;
+  key: string;
+  intent: string;
+}>;
+/** What a renewed request may say about itself, added by the request layer to its own answer. */
+export type Named = Readonly<{ fileName: string; entity: string; predecessor: string | null }>;
 
 export type ListAnswer = Failed | (Viewed & Readonly<{ status: 'listed'; imports: StaffImports }>);
 export type ImportAnswer =
   | Failed
   /** `viewer` is null only for a file that was refused here and never sent. */
   | Readonly<{ status: 'format'; preview: FormatPreview; viewer: string | null }>
-  | (Viewed & Readonly<{ status: 'eligible'; ready: Eligible }>)
+  | (Viewed &
+      Readonly<{
+        status: 'eligible';
+        ready: Eligible;
+        /** Null for a new check, whose selection is on the screen. */
+        original: Named | null;
+      }>)
   | (Viewed & Readonly<{ status: 'unknown' }>)
   | (Viewed &
       Readonly<{

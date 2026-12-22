@@ -103,6 +103,7 @@
       "templateFields": "Template fields",
       "correction": "Replaces the returned list",
       "correctionOption": "{target}, submitted {submitted}",
+      "correctionElsewhere": "A returned list that is not on this page",
       "cancelCorrection": "Submit it as a new list instead",
       "correct": "Submit a corrected list",
       "check": "Check list",
@@ -153,7 +154,7 @@
         },
         "stale": {
           "title": "The check has expired",
-          "text": "Nothing was submitted by this attempt. Renew the original check and confirm it again."
+          "text": "Nothing was submitted. Check the file again before you submit it."
         },
         "conflict": {
           "title": "The list cannot be submitted",
@@ -188,6 +189,7 @@
       "rejectedHelp": "The returned list stays closed. A new list is submitted.",
       "note": {
         "answerRefused": "The last attempt was not accepted. The earlier submission is still not confirmed.",
+        "checkCleared": "The check was cleared when you returned or something changed. Nothing was submitted by it. Check the file again.",
         "correctionUsed": "This returned list has already been replaced.",
         "correctionUnconfirmed": "The returned list could not be confirmed for this correction. Choose it again in the history below.",
         "entityGone": "Your assignment for the selected entity has ended. The form was cleared.",

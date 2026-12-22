@@ -37,6 +37,14 @@ export function ChooseCard({
   const fileId = useId();
   const { draft, note } = flow;
   const picker = useRef<HTMLInputElement>(null);
+  // Closing the file dialog is a return, which replaces this card before the browser reports the file.
+  // React no longer hears the replaced field, so the field reports by itself.
+  useLayoutEffect(() => {
+    const input = picker.current;
+    input?.addEventListener('change', () =>
+      dispatch({ type: 'chooseFile', file: input.files?.[0] ?? null })
+    );
+  }, [dispatch]);
   // The browser keeps its own file. It follows the reducer, so one reset forgets both.
   useLayoutEffect(() => {
     if (!draft.file && picker.current?.value) picker.current.value = '';
@@ -121,9 +129,6 @@ export function ChooseCard({
             data-import-file=""
             aria-invalid={missing || undefined}
             aria-describedby={missing ? `${fileId}-missing ${fileId}-help` : `${fileId}-help`}
-            onChange={event =>
-              dispatch({ type: 'chooseFile', file: event.target.files?.[0] ?? null })
-            }
           />
           {missing && (
             <p

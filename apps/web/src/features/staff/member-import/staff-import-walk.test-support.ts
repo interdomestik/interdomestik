@@ -9,7 +9,6 @@ import type { ImportAnswer, ListAnswer, StaffSubmission } from './staff-import-c
 import { reduce } from './staff-import-reducer';
 import {
   initialState,
-  isCardConcealed,
   viewOf,
   type Event,
   type ImportRequest,
@@ -112,7 +111,6 @@ const ANSWERS: Record<ImportRequest['kind'], readonly (keyof typeof bodies)[]> =
   submit: ['found', 'existing', 'unknown'],
   outcome: ['found', 'existing', 'unknown'],
   renew: ['eligible', 'format', 'found', 'existing'],
-  verify: ['eligible', 'format', 'found', 'unknown'],
 };
 const VIEWERS = ['A', 'B'];
 const lists = Object.keys(listing) as (keyof typeof listing)[];
@@ -125,19 +123,16 @@ const requestAnswers = (id: number, kind: ImportRequest['kind']) => [
   ...CODES.map(code => failed('answered', id, code)),
 ];
 
-const tokenOf = ({ flow }: State) => (flow.at === 'attempt' ? (flow.proof?.token ?? '') : '');
+function tokenOf({ flow }: State): string {
+  if (flow.at === 'checked') return flow.ready.proof;
+  return flow.at === 'attempt' ? (flow.proof?.token ?? '') : '';
+}
 
 function sentOf({ request }: State): Sent | null {
   if (!request) return null;
   const { id, kind } = request;
-  if (kind === 'submit') return { id, kind: 'write', again: request.wasUnresolved };
-  if (kind === 'verify') {
-    const { shown } = request;
-    const asks = shown.at === 'attempt' && shown.attempt.unresolved;
-    return { id, kind: asks ? 'outcome' : 'other' };
-  }
-  if (kind === 'renew') return { id, kind: request.original.unresolved ? 'renew' : 'other' };
-  return { id, kind: kind === 'outcome' ? kind : 'other' };
+  if (kind === 'submit') return { id, kind: 'write', again: request.first === null };
+  return { id, kind: kind === 'check' ? 'other' : kind };
 }
 
 export const staffLane: Lane<State, Event> = {
@@ -145,33 +140,34 @@ export const staffLane: Lane<State, Event> = {
   reduce,
   reading: state => state.reading?.id ?? null,
   request: sentOf,
-  // At f323c9c00 the record is the concealed state itself, so only what is not concealed counts.
-  shown: state => ({
-    list: state.scope.concealed ? null : state.scope.list,
-    flow: isCardConcealed(state) ? null : state.flow,
-  }),
-  keeps: ({ flow }) =>
-    flow.at !== 'choose' || flow.draft.file !== null || flow.draft.predecessor !== null,
+  shown: state => ({ ...state, kept: null }),
+  keeps: ({ flow, kept }) =>
+    kept !== null ||
+    flow.at !== 'choose' ||
+    flow.draft.file !== null ||
+    flow.draft.predecessor !== null,
+  epochOf: state => state.epochNo,
   signature: state =>
     [
       viewOf(state),
       state.scope.read,
-      state.scope.concealed,
+      state.kept &&
+        ('sent' in state.kept
+          ? 'open'
+          : [state.kept.file !== null, state.kept.entity, state.kept.predecessor]),
       state.scope.list?.submissions[0]?.listId,
       state.scope.list?.entities[0]?.id,
       state.request?.kind,
-      state.request?.kind === 'submit' && [state.request.wasUnresolved, state.request.carried],
+      state.request?.kind === 'submit' && state.request.first === null,
       state.reading !== null,
-      state.reading?.recheck,
       state.flow.at === 'choose' && [
         state.flow.draft.file !== null,
         state.flow.draft.entity,
         state.flow.draft.predecessor !== null,
       ],
       state.flow.at === 'attempt' && [
-        state.flow.attempt.unresolved,
-        state.flow.attempt.asked,
-        state.flow.attempt.predecessor !== null,
+        state.flow.attempt.checked,
+        state.flow.attempt.shown !== null,
         state.flow.preview !== null,
       ],
     ].join(' '),

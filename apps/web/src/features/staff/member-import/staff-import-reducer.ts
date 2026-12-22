@@ -1,15 +1,18 @@
+import { seal } from '@/components/membership/member-import-sealed';
 import { onAnswered } from './staff-import-answers';
-import type { Source } from './staff-import-contract';
 import { onListed } from './staff-import-scope';
 import {
   canCorrect,
   chosenEntity,
+  collapse,
+  draftOf,
   emptyFlow,
   focusOn,
   isIdle,
+  pageOf,
   send,
+  sendSubmission,
   startRead,
-  type Attempt,
   type Draft,
   type Event,
   type Flow,
@@ -40,15 +43,19 @@ function check(state: State): State {
 
 function submit(state: State, verified: boolean): State {
   const { flow, scope } = state;
-  if (flow.at !== 'attempt' || !flow.proof || !verified) return state;
-  if (!isIdle(state) || scope.read !== 'ready') return state;
-  const wasUnresolved = flow.attempt.unresolved;
-  // Marked before the request leaves: from here on only evidence can say it had no effect.
-  const attempt: Attempt = { ...flow.attempt, unresolved: true };
-  return act(
-    { ...state, flow: { ...flow, attempt, proof: null, note: null, preview: null } },
-    { kind: 'submit', original: attempt, proof: flow.proof.token, wasUnresolved }
-  );
+  if (!verified || !isIdle(state) || scope.read !== 'ready') return state;
+  const sending = focusOn(state, 'card');
+  if (flow.at === 'attempt' && flow.proof) {
+    return sendSubmission(sending, flow.attempt, flow.proof.token, null);
+  }
+  if (flow.at !== 'checked') return state;
+  const { source, ready } = flow;
+  const { file, entity } = source;
+  const predecessor = source.predecessor?.listId ?? null;
+  const { key, intent, groups, proof } = ready;
+  const sent = seal({ file, entity, predecessor, key, intent });
+  const shown = { fileName: file.name, entity, predecessor, groups };
+  return sendSubmission(sending, { sent, shown }, proof, source);
 }
 
 function correct(state: State, listId: string): State {
@@ -61,20 +68,12 @@ function correct(state: State, listId: string): State {
 function leave(state: State, confirmed: boolean): State {
   const { flow } = state;
   if (flow.at === 'choose' || !isIdle(state)) return state;
-  const unresolved = flow.at === 'attempt' && flow.attempt.unresolved;
+  const unresolved = flow.at === 'attempt';
   if (unresolved && !confirmed) return state;
-  let origin: Source | null = null;
-  if (flow.at === 'attempt') origin = flow.attempt;
-  else if (flow.at === 'blocked') origin = flow.source;
-  // A correction stays one while its file is replaced, unless it may already be used up.
-  const next: Flow =
-    origin && !unresolved
-      ? {
-          at: 'choose',
-          draft: { file: null, entity: origin.entity, predecessor: origin.predecessor },
-          note: flow.at === 'blocked' ? flow.note : null,
-        }
-      : emptyFlow();
+  const draft = draftOf(state);
+  // A correction stays one while its file is replaced.
+  const note = flow.at === 'blocked' ? flow.note : null;
+  const next: Flow = draft ? { at: 'choose', draft: { ...draft, file: null }, note } : emptyFlow();
   const left = focusOn({ ...state, flow: next }, 'card');
   // If the abandoned submission was recorded after all, the first page shows it.
   return unresolved ? startRead(left, 1) : left;
@@ -82,23 +81,22 @@ function leave(state: State, confirmed: boolean): State {
 
 function expire(state: State, token: string): State {
   const { flow } = state;
+  if (flow.at === 'checked' && flow.ready.proof === token) {
+    // Nothing was sent. The selection stays, and the person checks it again.
+    return { ...state, flow: { at: 'choose', draft: flow.source, note: 'stale' } };
+  }
   if (flow.at !== 'attempt' || flow.proof?.token !== token) return state;
-  const { unresolved } = flow.attempt;
-  const attempt = { ...flow.attempt, asked: unresolved || flow.attempt.asked };
-  const note = unresolved ? 'renewalEnded' : 'stale';
-  return { ...state, flow: { ...flow, attempt, proof: null, note } };
+  return { ...state, flow: { ...flow, proof: null, note: 'renewalEnded' } };
 }
 
-/**
- * Only a submission is still waited for, because it may have written. Every other request started
- * under a scope that is read again now, so its answer no longer counts.
- */
-function resume(state: State): State {
-  const { request, reading } = state;
-  const page = reading?.page ?? state.scope.page;
-  const recheck = request?.kind === 'check' || (reading?.recheck ?? false);
-  const kept = request?.kind === 'submit' ? { ...request, carried: true as const } : null;
-  return startRead({ ...state, request: kept }, page, { conceal: true, recheck });
+/** Also while the history is read again: closing the file dialog is itself a return. */
+function chooseFile(state: State, file: File | null): State {
+  const { scope, kept } = state;
+  if (scope.list) {
+    return editDraft(state, draft => ({ ...draft, file, entity: chosenEntity(state) }));
+  }
+  if (kept && 'sent' in kept) return state;
+  return { ...state, kept: { entity: '', predecessor: null, ...kept, file } };
 }
 
 export function reduce(state: State, event: Event): State {
@@ -109,18 +107,13 @@ export function reduce(state: State, event: Event): State {
     case 'answered':
       return onAnswered(state, event.id, event.answer, event.copy);
     case 'resume':
-      return resume(state);
+      return collapse(state);
     case 'retry':
-      return startRead(state, state.scope.page, { retried: true });
+      return startRead(state, pageOf(state), true);
     case 'page':
-      return state.scope.concealed ? state : startRead(state, event.page);
+      return collapse(state, { page: event.page });
     case 'chooseFile':
-      // Allowed while the scope is read again: closing the file dialog is itself a resume.
-      return editDraft(state, draft => ({
-        ...draft,
-        file: event.file,
-        entity: chosenEntity(state),
-      }));
+      return chooseFile(state, event.file);
     case 'chooseEntity':
       return editDraft(state, draft => ({ ...draft, entity: event.entity, predecessor: null }));
     case 'cancelCorrection':
@@ -132,15 +125,12 @@ export function reduce(state: State, event: Event): State {
     case 'submit':
       return submit(state, event.verified);
     case 'outcome':
-      return flow.at === 'attempt' && flow.attempt.unresolved && isIdle(state)
-        ? act(state, { kind: 'outcome', original: flow.attempt })
+      return flow.at === 'attempt' && isIdle(state)
+        ? act(state, { kind: 'outcome', sent: flow.attempt.sent })
         : state;
     case 'renew':
-      return flow.at === 'attempt' &&
-        !flow.proof &&
-        (flow.attempt.asked || !flow.attempt.unresolved) &&
-        isIdle(state)
-        ? act(state, { kind: 'renew', original: flow.attempt })
+      return flow.at === 'attempt' && !flow.proof && flow.attempt.checked && isIdle(state)
+        ? act(state, { kind: 'renew', sent: flow.attempt.sent })
         : state;
     case 'leave':
       return leave(state, event.confirmed);

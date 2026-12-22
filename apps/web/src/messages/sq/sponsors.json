@@ -103,6 +103,7 @@
       "templateFields": "Fushat e shabllonit",
       "correction": "Zëvendëson listën e kthyer",
       "correctionOption": "{target}, dorëzuar më {submitted}",
+      "correctionElsewhere": "Një listë e kthyer që nuk është në këtë faqe",
       "cancelCorrection": "Dorëzojeni si listë të re",
       "correct": "Dorëzo listë të korrigjuar",
       "check": "Kontrollo listën",
@@ -153,7 +154,7 @@
         },
         "stale": {
           "title": "Kontrolli ka skaduar",
-          "text": "Kjo përpjekje nuk dorëzoi asgjë. Rinovoni kontrollin fillestar dhe konfirmojeni sërish."
+          "text": "Nuk u dorëzua asgjë. Kontrollojeni përsëri skedarin para se ta dorëzoni."
         },
         "conflict": {
           "title": "Lista nuk mund të dorëzohet",
@@ -188,6 +189,7 @@
       "rejectedHelp": "Lista e kthyer mbetet e mbyllur. Dorëzohet një listë e re.",
       "note": {
         "answerRefused": "Përpjekja e fundit nuk u pranua. Dorëzimi i mëparshëm ende nuk është konfirmuar.",
+        "checkCleared": "Kontrolli u pastrua kur u kthyet ose kur ndryshoi diçka. Me të nuk u dorëzua asgjë. Kontrollojeni përsëri skedarin.",
         "correctionUsed": "Kjo listë e kthyer është zëvendësuar tashmë.",
         "correctionUnconfirmed": "Lista e kthyer nuk mund të konfirmohej për këtë korrigjim. Zgjidheni përsëri në historikun më poshtë.",
         "entityGone": "Caktimi juaj për subjektin e zgjedhur ka përfunduar. Formulari u pastrua.",
