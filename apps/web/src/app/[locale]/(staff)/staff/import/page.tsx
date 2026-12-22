@@ -3,6 +3,7 @@ import { StaffMemberImport } from '@/features/staff/member-import/components/Sta
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { ROLES } from '@interdomestik/shared-auth';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 /**
@@ -17,7 +18,9 @@ export default async function StaffMemberImportRoute({
   // The session is read first, so the route is rendered per request and never prerendered as a 404.
   let authorized: Awaited<ReturnType<typeof authorizeSessionTenant>>;
   try {
-    authorized = await authorizeSessionTenant();
+    // Read from the headers: the shared per-request read turns a failed read into no session, and an
+    // outage would then look like a page that does not exist.
+    authorized = await authorizeSessionTenant(await headers());
   } catch (error) {
     if (error instanceof Error && error.name === 'MissingTenantError') notFound();
     throw error;
