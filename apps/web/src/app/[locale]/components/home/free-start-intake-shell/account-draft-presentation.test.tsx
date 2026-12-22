@@ -1,11 +1,26 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveDraftOwner } from './types';
 import { useAccountDraftPresentation } from './use-account-draft-presentation';
 const account = vi.hoisted(() => vi.fn());
 vi.mock('@/actions/free-start-drafts', () => ({ getFreeStartDraftAccount: account }));
 const a = { ownerUserId: 'owner-a', tenantId: 'tenant_ks' };
 const b = { ...a, ownerUserId: 'owner-b' };
 beforeEach(() => vi.resetAllMocks());
+describe('draft owner on session refresh', () => {
+  const cached = { id: a.ownerUserId, tenantId: a.tenantId };
+  it.each([401, 403])('clears a cached owner on %i even during a pending refresh', status => {
+    expect(resolveDraftOwner(a, cached, true, status)).toBeNull();
+    expect(resolveDraftOwner(a, cached, false, status)).toBeNull();
+  });
+  it('preserves cached and pending ownership without hiding a settled logout', () => {
+    expect(resolveDraftOwner(b, cached, false, 503)).toEqual(a);
+    expect(resolveDraftOwner(a, cached, false, undefined)).toEqual(a);
+    expect(resolveDraftOwner(a, undefined, true, undefined)).toBe(a);
+    expect(resolveDraftOwner(a, undefined, false, undefined)).toBeNull();
+  });
+});
+
 describe('fresh account presentation', () => {
   it('keeps anonymous rendering synchronous without starting a server auth lookup', () => {
     const hook = renderHook(() => useAccountDraftPresentation(null));
