@@ -41,14 +41,11 @@ vi.mock(
   () => ({ evaluateUpload: reads.evaluateUpload, readRecorded: reads.readRecorded })
 );
 
+import { seal } from '@/components/membership/member-import-sealed';
 import type { ListAnswer } from '@/features/staff/member-import/staff-import-contract';
 import { reduce } from '@/features/staff/member-import/staff-import-reducer';
 import { perform, readImports } from '@/features/staff/member-import/staff-import-requests';
-import {
-  initialState,
-  type Attempt,
-  type State,
-} from '@/features/staff/member-import/staff-import-state';
+import { initialState, type State } from '@/features/staff/member-import/staff-import-state';
 import * as authModule from '@/lib/auth';
 import {
   PASSWORD,
@@ -178,20 +175,13 @@ describe('the requests of the staff screen over the real answers', () => {
     if (checked.status !== 'eligible') throw new Error(checked.status);
     expect(checked.viewer).toBe(viewer);
     const { key, intent, proof } = checked.ready;
-    const { groups } = checked.ready;
-    const original: Attempt = { ...source, key, intent, groups, unresolved: true, asked: false };
+    const sent = seal({ ...source, key, intent });
 
-    const outcome = await perform({ id: 2, kind: 'outcome', original });
+    const outcome = await perform({ id: 2, kind: 'outcome', sent });
     expect(outcome.answer).toEqual({ status: 'unknown', viewer });
     // The receipt is already there, so the submission answers without a write.
     reads.readRecorded.mockResolvedValue([list]);
-    const submitted = await perform({
-      id: 3,
-      kind: 'submit',
-      original,
-      proof,
-      wasUnresolved: false,
-    });
+    const submitted = await perform({ id: 3, kind: 'submit', sent, proof, first: source });
     expect(submitted.answer).toMatchObject({ status: 'found', kind: 'recorded', viewer });
     reads.evaluateUpload.mockResolvedValue({ status: 'format', preview: { ok: false, lines: [] } });
     const format = await perform({ id: 4, kind: 'check', source });
