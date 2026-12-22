@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/pg-proxy';
 import { hash } from './fixture-facts.server';
 import { unlimitedReads } from './live-reads.test-support';
 import { canonicalVersion } from './mac.server';
+import { follow } from './matrix-boundaries.test-support';
 import type { MatrixStep } from './recovery-matrix.test-support';
 import { at, entity, fixture, staff } from './portal-unit.test-support';
 
@@ -52,7 +53,8 @@ const FRESH = {
   ended: [] as (readonly [scope: number, id: string])[],
   lists: [] as StoredList[],
   statements: 0,
-  marks: [] as (readonly [number, MatrixStep])[],
+  /** Says which scheduled changes are due before a statement. */
+  follow: follow([]),
   fired: 0,
   /** Scheduled writes that had to wait for this request. */
   waited: 0,
@@ -70,6 +72,7 @@ export const resetStore = (actor: string) =>
   Object.assign(store, FRESH, {
     actor,
     held: null,
+    follow: follow([]),
     grants: [...FRESH.grants],
     ended: [],
     lists: [],
@@ -118,6 +121,7 @@ function refuse(code: string, message: string): never {
 export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
   const held: Held = { locks: [], rows: [], lists: [], deferred: [], waiting: [] };
   store.held = held;
+  store.follow.begin();
   try {
     const result = await work(database);
     checkDeferred(held);
@@ -339,11 +343,10 @@ function read(text: string, params: unknown[]): unknown[][] | null {
 
 const database = drizzle(async (text, params) => {
   store.statements += 1;
-  for (const [statement, step] of store.marks)
-    if (statement === store.statements) {
-      store.fired += 1;
-      change(step);
-    }
+  for (const step of store.follow.before(text)) {
+    store.fired += 1;
+    change(step);
+  }
   const reads = /^\(?select/u.test(text);
   if (reads && bound(params).length > 0)
     store.faults.push('binds an assignment | ' + text.slice(-90));

@@ -7,11 +7,12 @@ import {
 import { and, eq, gt, inArray, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { unlimitedReads } from './live-reads.test-support';
+import { CHECK, LOCK, RECEIPT, TARGET, UPLOAD, type Mark } from './matrix-boundaries.test-support';
 import { reviewCell, staffCell } from './matrix-cells.test-support';
 import { resetStore, store, transaction } from './matrix-store.test-support';
 import { DIRECT, installPortalEnvironment, tenant } from './portal-unit.test-support';
 import type { Scope } from './protocol.server';
-import { runMatrix, type MatrixCell } from './recovery-matrix.test-support';
+import { runMatrix, type MatrixCell, type Scenario } from './recovery-matrix.test-support';
 import { liveDecisionGrant } from './review-lists.server';
 
 // The recovery matrix proves only what its store and its oracle can refuse. These cases show that
@@ -232,8 +233,8 @@ describe('the store', () => {
   it('lets a write with another operation key commit at its own boundary', async () => {
     const cell = await staffCell([DIRECT], [DIRECT])('submit');
     cell.schedule([
-      [14, 'replace'],
-      [26, 'own'],
+      [LOCK, 'replace'],
+      [UPLOAD, 'own'],
     ]);
     const answer = await cell.ask();
     expect(cell.fired()).toBe(2);
@@ -243,7 +244,7 @@ describe('the store', () => {
   });
   it('makes a write with the same operation key wait', async () => {
     const cell = await staffCell([DIRECT], [DIRECT])('submit');
-    cell.schedule([[26, 'own']]);
+    cell.schedule([[UPLOAD, 'own']]);
     const answer = await cell.ask();
     expect(cell.fired()).toBe(1);
     expect(store.waited).toBe(1);
@@ -252,16 +253,16 @@ describe('the store', () => {
   });
 
   it.each([
-    ['submit', 29, '42501', 'conflict'],
-    ['submit', 39, '23514', 'conflict'],
-    ['decide', 36, '42501', 'unknown'],
-    ['decide', 46, '23514', 'unknown'],
+    ['submit', 'receipt', '42501', 'conflict'],
+    ['submit', 'check', '23514', 'conflict'],
+    ['decide', 'receipt', '42501', 'unknown'],
+    ['decide', 'check', '23514', 'unknown'],
   ] as const)(
-    'refuses a %s whose assignment is replaced before statement %i with %s',
-    async (name, statement, refused, code) => {
+    'refuses a %s whose assignment is replaced before its %s with %s',
+    async (name, boundary, refused, code) => {
       const open = name === 'submit' ? staffCell([DIRECT], [DIRECT]) : reviewCell;
       const cell = await open(name);
-      cell.schedule([[statement, 'replace']]);
+      cell.schedule([[boundary === 'check' ? CHECK : RECEIPT, 'replace']]);
       expect(await cell.ask()).toEqual({ ok: false, code });
       expect(cell.fired()).toBe(1);
       expect(store.refused).toEqual([refused]);
@@ -326,6 +327,46 @@ describe('the oracle', () => {
     const { faults, cells } = await reading(wrong, committed);
     expect(cells).toBe(1);
     expect(faults).toEqual([expect.stringContaining(`${kind} | `)]);
+  });
+
+  const command = { keyed: true, writes: true };
+  const decision = (during: Scenario['during'], pairs: Scenario['pairs']) =>
+    runMatrix(() => reviewCell('decide'), command, { from: [], during, pairs });
+  it('meets a named boundary at its own statement after the first change moved the others', async () => {
+    const after = async (marks: readonly Mark[]) => {
+      const cell = await reviewCell('decide');
+      cell.schedule(marks);
+      await cell.ask();
+      return store.follow.reached;
+    };
+    // Alone the list is locked at statement 23. After a commit at 18 the check is there instead.
+    expect(await after([[23, 'replace']])).toEqual([expect.stringMatching(TARGET.text)]);
+    expect(
+      (
+        await after([
+          [18, 'own'],
+          [23, 'replace'],
+        ])
+      )[1]
+    ).toMatch(CHECK.text);
+    expect(
+      await after([
+        [LOCK, 'own'],
+        [TARGET, 'replace'],
+      ])
+    ).toHaveLength(1);
+    expect(
+      (
+        await after([
+          [LOCK, 'own'],
+          [CHECK, 'replace'],
+        ])
+      )[1]
+    ).toMatch(CHECK.text);
+  });
+  it('does not credit a pair that ended before its second change', async () => {
+    const { cells, early, faults } = await decision(['own', 'replace'], [[18, 46]]);
+    expect({ cells, early, faults }).toEqual({ cells: 0, early: ['18/46'], faults: [] });
   });
 
   it('accepts an empty answer during a revocation', async () => {

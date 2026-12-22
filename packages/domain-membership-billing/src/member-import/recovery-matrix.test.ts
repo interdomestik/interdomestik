@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reviewCell, staffCell } from './matrix-cells.test-support';
+import { namedPairs } from './matrix-pairs.test-support';
 import { BROKER, DIRECT, installPortalEnvironment } from './portal-unit.test-support';
 import {
   runMatrix,
@@ -76,19 +77,23 @@ const PORTALS = [
   ['review', reviewCell, REVIEW, SCENARIOS],
 ] as const;
 
-let total = 0;
+const total = { cells: 0, early: 0 };
+const count = ({ cells, early }: Awaited<ReturnType<typeof runMatrix>>) => {
+  total.cells += cells;
+  total.early += early.length;
+};
 describe.each(PORTALS)('%s: a change before every statement', (_name, open, operations, cases) => {
   describe.each(Object.entries(operations))('%s', (name, operation) => {
     it.each(Object.entries(cases))(
       '%s',
       async (_case, [own, theirs]) => {
         const mine = await runMatrix(() => open(name), operation, own);
-        total += mine.cells;
+        count(mine);
         expect(mine.cells).toBeGreaterThan(0);
         const faults = [...mine.faults];
         if (theirs) {
           const others = await runMatrix(() => open(name), operation, theirs);
-          total += others.cells;
+          count(others);
           faults.push(...others.faults);
           // Without a visible receipt no answer may exist for an own record only.
           for (const answer of mine.answers)
@@ -101,7 +106,13 @@ describe.each(PORTALS)('%s: a change before every statement', (_name, open, oper
     );
   });
 });
+it('commits both changes at every reachable pair of named boundaries', async () => {
+  const { faults } = await namedPairs((portal, name) =>
+    portal === 'staff' ? staffCell([DIRECT], [DIRECT])(name) : reviewCell(name)
+  );
+  expect(summary(faults)).toEqual({});
+});
 it('ran the matrix', () => {
-  process.stdout.write(`recovery matrix cells: ${total}\n`);
-  expect(total).toBeGreaterThan(11_000);
+  process.stdout.write(`recovery matrix: ${JSON.stringify(total)}\n`);
+  expect(total).toEqual({ cells: 10784, early: 656 });
 });

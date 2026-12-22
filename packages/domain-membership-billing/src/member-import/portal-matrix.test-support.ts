@@ -12,6 +12,18 @@ import {
 import { prepareGroups, submissionMac } from './evidence.server';
 import { fixtureEvidence } from './fixture.server';
 import { importMac } from './mac.server';
+import {
+  CHECK,
+  COMMAND,
+  follow,
+  LOCK,
+  RECEIPT,
+  TARGET,
+  UPLOAD,
+  type Boundary,
+  type Mark,
+} from './matrix-boundaries.test-support';
+import { namedPairs } from './matrix-pairs.test-support';
 import { DIRECT, session, type Portal } from './portal-lane.test-support';
 import { APPROVE, reviewFixture, type ReviewModule } from './portal-review-fixture.test-support';
 import { decisionMac, type Scope } from './protocol.server';
@@ -30,17 +42,15 @@ type World = {
   staff: Portal;
   review: ReviewModule;
 };
-type Mark = readonly [number, MatrixStep];
 /** A change before the first statement that matches, after the event listed before it. */
-type Event = Readonly<{ before: RegExp; run: () => Promise<void> }>;
+type Event = Readonly<{ before: Boundary; run: () => Promise<void> }>;
 type Ask = MatrixCell['ask'];
 
-/** Runs `before(n)` ahead of the nth statement of `ask`, on whatever connection it uses. */
+/** Runs `before` ahead of every statement of `ask`, on whatever connection it uses. */
 const gate = {
-  before: null as ((statement: number, text: string) => Promise<void>) | null,
-  statements: 0,
-  /** The text of each statement of the last request, and the SQLSTATE of each refused one. */
-  texts: [] as string[],
+  before: null as ((text: string) => Promise<void>) | null,
+  follow: follow([]),
+  /** The SQLSTATE of each refused statement of the last request. */
   refused: [] as string[],
 };
 function watchStatements() {
@@ -51,8 +61,7 @@ function watchStatements() {
   ) {
     if (!gate.before) return execute.apply(this, values);
     const { queryString } = this as unknown as { queryString: string };
-    gate.texts.push(queryString);
-    await gate.before((gate.statements += 1), queryString);
+    await gate.before(queryString);
     try {
       return await execute.apply(this, values);
     } catch (error) {
@@ -192,20 +201,19 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
   let fired = 0;
   const cell: MatrixCell = {
     ask: async () => {
-      Object.assign(gate, { statements: 0, texts: [], refused: [] });
+      Object.assign(gate, { follow: follow(marks), refused: [] });
       let next = 0;
-      gate.before = async (statement, text) => {
-        if (events[next]?.before.test(text)) {
+      gate.before = async text => {
+        if (events[next]?.before.text.test(text)) {
           const { run } = events[next];
           next += 1;
           fired += 1;
           await run();
         }
-        for (const [at, step] of marks)
-          if (at === statement) {
-            fired += 1;
-            await change(step);
-          }
+        for (const step of gate.follow.before(text)) {
+          fired += 1;
+          await change(step);
+        }
       };
       try {
         return await operations[name]();
@@ -245,64 +253,27 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
 }
 type OpenCell = Awaited<ReturnType<typeof openCell>>;
 
-const LOCK = / as operation_lock/u;
-const RECEIPT = /^insert into "membership_import_receipts"/u;
-const DEFERRED = /^set constraints all immediate/u;
-/** The lookup of a recorded upload, the last statement at which a submit may still find one. */
-const UPLOAD = /^select "upload_key"/u;
-/**
- * The statements of the attempt between which a replacement or a commit changes what it may still
- * do. Reads with their own lock run before and after the attempt, which ends with the deferred
- * check, so the last match up to that check counts.
- */
-const COMMAND: Record<string, RegExp[]> = {
-  submit: [LOCK, UPLOAD, /^insert into public.membership_import_lists/u, RECEIPT, DEFERRED],
-  decide: [LOCK, / for update$/u, /^update "membership_import_lists"/u, RECEIPT, DEFERRED],
-};
-
-/** The place of each named boundary in the attempt, from a command that succeeds. */
-async function boundaries(world: World, portal: 'staff' | 'review', name: string) {
-  expect(await (await openCell(world, portal, name)).ask()).toMatchObject({ ok: true });
-  const attempt = gate.texts.slice(0, gate.texts.findIndex(text => DEFERRED.test(text)) + 1);
-  const at = COMMAND[name].map(
-    text => attempt.map(found => text.test(found)).lastIndexOf(true) + 1
-  );
-  expect(at, `${name} boundaries`).not.toContain(0);
-  expect(at, `${name} boundaries`).toEqual([...at].sort((left, right) => left - right));
-  return at;
-}
-
-/** Replacement and commit at separate named boundaries of the two commands. */
-async function separateBoundaries(world: World, faults: string[]) {
-  let cells = 0;
+/** Every named boundary is one statement of an attempt that succeeds, in the order of its name. */
+async function boundaries(world: World) {
   for (const [portal, name] of [
     ['staff', 'submit'],
     ['review', 'decide'],
   ] as const) {
-    const at = await boundaries(world, portal, name);
-    const pairs = at.flatMap((i, index) => at.slice(index + 1).map(j => [i, j] as const));
-    for (const during of [
-      ['replace', 'own'],
-      ['replace', 'peer'],
-      ['own', 'replace'],
-    ] as const) {
-      const open = () => openCell(world, portal, name);
-      const found = await runMatrix(open, command, { from: [], during, pairs });
-      expect(found.cells, `${portal} ${name} apart`).toBe(pairs.length);
-      cells += found.cells;
-      faults.push(...found.faults.map(fault => `${portal} ${name} apart ${during} ${fault}`));
-    }
+    const cell = await openCell(world, portal, name);
+    expect(await cell.ask()).toMatchObject({ ok: true });
+    const kinds = gate.follow.attempt.flatMap(text =>
+      COMMAND[name].filter(boundary => boundary.text.test(text)).map(boundary => boundary.name)
+    );
+    expect(kinds, `${name} boundaries`).toEqual(COMMAND[name].map(boundary => boundary.name));
   }
-  return cells;
 }
 
 /** The advisory lock of an attempt stops a write with the same key and no other one. */
 async function operationKeys(world: World) {
-  const [lock, upload] = await boundaries(world, 'staff', 'submit');
   for (const [label, marks, status, refused] of [
     // After the replacement the new upload carries its own key, so it commits at its boundary.
-    ['another key', [[lock, 'replace'] as Mark, [upload, 'own'] as Mark], 'existing_upload', []],
-    ['the same key', [[upload, 'own'] as Mark], 'recorded', ['55P03']],
+    ['another key', [[LOCK, 'replace'] as Mark, [UPLOAD, 'own'] as Mark], 'existing_upload', []],
+    ['the same key', [[UPLOAD, 'own'] as Mark], 'recorded', ['55P03']],
   ] as const) {
     const cell = await openCell(world, 'staff', 'submit');
     cell.schedule(marks);
@@ -322,7 +293,7 @@ async function refusals(world: World) {
   ] as const)
     for (const [before, code] of [
       [RECEIPT, '42501'],
-      [DEFERRED, '23514'],
+      [CHECK, '23514'],
     ] as const) {
       const cell = await openCell(world, portal, name);
       cell.on({ before, run: () => cell.change('replace') });
@@ -347,11 +318,11 @@ async function outsideReservation(world: World) {
     value: { status: 'pending', evidence: { approval: 'unavailable' } },
   });
   const early = async (cell: OpenCell) => cell.reserveOutside();
-  const during = (before: RegExp) => async (cell: OpenCell) =>
+  const during = (before: Boundary) => async (cell: OpenCell) =>
     cell.on({ before, run: cell.reserveOutside });
   for (const [label, prepare, code] of [
     ['before the decision', early, 'stale'],
-    ['at the locked check', during(/ for update$/u), 'stale'],
+    ['at the locked check', during(TARGET), 'stale'],
     ['after the write', during(RECEIPT), 'unknown'],
   ] as const) {
     const cell = await openCell(world, 'review', 'decide');
@@ -425,7 +396,10 @@ export async function portalMatrix(world: World) {
       compare(await run([], ['own', 'replace']), await run([], ['peer', 'replace']));
       await run([], ['replace', 'own']);
     }
-    cells += await separateBoundaries(world, faults);
+    await boundaries(world);
+    const named = await namedPairs((portal, name) => openCell(world, portal, name));
+    cells += named.cells;
+    faults.push(...named.faults);
     await operationKeys(world);
     await refusals(world);
     await outsideReservation(world);

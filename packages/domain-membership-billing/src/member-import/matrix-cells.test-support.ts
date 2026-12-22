@@ -1,5 +1,6 @@
 import { prepareGroups, submissionMac } from './evidence.server';
 import { fixtureSheet } from './fixture.server';
+import { follow } from './matrix-boundaries.test-support';
 import { change, endGrant, resetStore, store, type StoredList } from './matrix-store.test-support';
 import {
   at,
@@ -46,7 +47,8 @@ function cellOf(ask: Ask, commit: (by: string) => void, actor: string, other: st
   return {
     ask,
     change: async step => change(step),
-    schedule: marks => Object.assign(store, { marks, statements: 0, fired: 0, waited: 0 }),
+    schedule: marks =>
+      Object.assign(store, { follow: follow(marks), statements: 0, fired: 0, waited: 0 }),
     fired: () => store.fired,
     receipts,
     faults: () => store.faults,
