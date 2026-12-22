@@ -4,9 +4,11 @@ export type { CoveredMember, CoverageRow, SubscriptionRow } from './resolve';
 export type {
   CoverageEntry,
   CoverageInputs,
+  CoveragePeriod,
   CoverageSubscription,
   EffectiveMembership,
   EntryInterval,
+  PeriodCoverage,
   SponsorCoverage,
 } from './evaluate';
 export { readSponsorOutlook } from './outlook';

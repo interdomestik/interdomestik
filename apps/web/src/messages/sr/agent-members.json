@@ -83,6 +83,7 @@
         "source": {
           "sponsor": "Sponzor",
           "subscription": "Pretplata",
+          "period": "Period članstva",
           "none": "Nema"
         }
       },
@@ -110,6 +111,7 @@
         "source": {
           "sponsor": "Sponzor",
           "subscription": "Pretplata",
+          "period": "Period članstva",
           "none": "Nema"
         }
       },
