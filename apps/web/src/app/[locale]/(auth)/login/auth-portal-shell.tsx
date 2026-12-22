@@ -48,7 +48,7 @@ function PortalHeader({ locale }: { readonly locale: string }) {
         {/* A document navigation, like the public header's own step across the auth boundary. */}
         <a
           href={`/${locale}`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md text-[1.08rem] font-bold tracking-[-0.045em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline sm:text-[1.35rem]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md text-[1.08rem] font-[730] tracking-[-0.045em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline sm:text-[1.35rem]"
         >
           <svg
             aria-hidden="true"

@@ -161,7 +161,7 @@ export function LoginForm({
           <div className="relative flex min-h-[44px] items-center gap-3">
             <Checkbox
               id="remember"
-              className="relative z-10 !size-6 !min-h-0 !rounded-md border-[hsl(var(--input))]"
+              className="relative z-10 !size-6 !min-h-0 !rounded-[6px] border-[hsl(var(--input))]"
               disabled={loading}
             />
             <Label
