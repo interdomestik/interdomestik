@@ -1409,6 +1409,10 @@ BEGIN
   VALUES (gen_random_uuid()::text, p_tenant, NULL, 'release_owner', 'office_registration.scope_issued',
     'office_registration', p_registration::text,
     jsonb_build_object('scopeId', p_scope, 'ownerRef', p_owner_ref, 'releaseRef', p_release_ref));
+  -- The mailbox index and the entity reference can wait past the deadline.
+  IF clock_timestamp() >= p_valid_until THEN
+    RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
+  END IF;
   RETURN p_scope;
 END;
 $$;
@@ -1433,8 +1437,12 @@ BEGIN
     WHERE s.id = p_scope AND s.revoked_at IS NULL RETURNING s.tenant_id, s.source_key INTO v_tenant, v_source;
   IF NOT FOUND THEN RAISE EXCEPTION 'Office scope absent or already revoked' USING ERRCODE = 'PO105'; END IF;
   IF p_revoked_by IS NOT NULL THEN
-    IF NOT EXISTS (SELECT FROM public."user" u WHERE (u.tenant_id, u.id) = (v_tenant, p_revoked_by)
-        AND u.role = 'tenant_admin' AND NOT u.tenant_classification_pending) THEN
+    -- Hold the named requester's role through commit; a demotion committed during the wait wins.
+    PERFORM FROM public."user" u
+      WHERE (u.tenant_id, u.id) = (v_tenant, p_revoked_by)
+        AND u.role = 'tenant_admin' AND NOT u.tenant_classification_pending
+      FOR SHARE;
+    IF NOT FOUND THEN
       RAISE EXCEPTION 'Office revocation requester refused' USING ERRCODE = 'PO103';
     END IF;
     UPDATE public.membership_import_assignments a SET revoked_at = v_now, revoked_by = p_revoked_by
