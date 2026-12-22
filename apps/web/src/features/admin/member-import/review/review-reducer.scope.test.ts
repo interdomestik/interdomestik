@@ -62,6 +62,13 @@ describe('another session', () => {
     expect(reduce(state, { type: 'answered', id: inFlight, answer: recorded() })).toBe(state);
   });
 
+  it('opens at its own first pages', () => {
+    const paged = listed(reduce(queue(), { type: 'page', pages: { historyPage: 2 } }));
+    const state = resumed(paged, lists([item('b-list')]), 'B');
+    expect(viewOf(state)).toBe('loading');
+    expect(state.reading).toMatchObject({ pages: { pendingPage: 1, historyPage: 1 } });
+  });
+
   it('uses no content of an answer that carries another viewer tag', () => {
     const state = answered(deciding(), recorded('rejected', 'rejected', 'B'));
     expect(viewOf(state)).toBe('loading');
