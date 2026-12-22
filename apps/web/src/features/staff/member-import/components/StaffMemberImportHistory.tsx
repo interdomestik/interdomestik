@@ -1,17 +1,9 @@
 'use client';
 
+import { MemberImportTable } from '@/components/membership/member-import-table';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { toPilotDateTimeAttribute } from '@/lib/utils/date';
-import {
-  Button,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui';
+import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, type Dispatch } from 'react';
 import type { StaffImports, StaffSubmission } from '../staff-import-contract';
@@ -87,8 +79,7 @@ function HistoryTable({
   const t = useTranslations('sponsors.memberImportStaff.history');
   const text = useStaffImportText();
   return (
-    <Table className="[overflow-wrap:break-word]">
-      <TableCaption className="caption-top pb-2 text-start text-base">{t('caption')}</TableCaption>
+    <MemberImportTable caption={t('caption')} className="[overflow-wrap:break-word]">
       <TableHeader>
         <TableRow>
           <TableHead>{t('target')}</TableHead>
@@ -117,7 +108,7 @@ function HistoryTable({
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </MemberImportTable>
   );
 }
 

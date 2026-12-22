@@ -138,6 +138,19 @@ describe('selection', () => {
     for (const heading of headings) expect(heading).toHaveClass('[overflow-wrap:normal]');
   });
 
+  it('lets the keyboard reach and scroll the group table by its caption', async () => {
+    const user = await ready();
+    await check(user);
+    const card = await screen.findByTestId('staff-import-eligible');
+    const scroller = within(card).getByRole('region', { name: copy.eligible.caption });
+    // The heading has the focus; the table is the first stop after it.
+    await user.tab();
+    expect(scroller).toHaveFocus();
+    // jsdom has no layout: the focused part itself must be the one that scrolls.
+    expect(scroller).toHaveClass('overflow-x-auto', '[&>div]:overflow-visible');
+    expect(within(scroller).getByRole('table', { name: copy.eligible.caption })).toBeVisible();
+  });
+
   it('can turn a correction back into a new list', async () => {
     mocks.list.mockResolvedValue(returned);
     const user = await ready();

@@ -1,15 +1,7 @@
 'use client';
 
-import {
-  Button,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui';
+import { MemberImportTable } from '@/components/membership/member-import-table';
+import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
 import type { Attempt, Event, Proof, State } from '../staff-import-state';
@@ -88,10 +80,7 @@ export function ConfirmCard({
         ]}
       />
       {/* The two number columns are never narrower than their heading's longest word. */}
-      <Table className="text-base">
-        <TableCaption className="caption-top pb-2 text-start text-base">
-          {t('eligible.caption')}
-        </TableCaption>
+      <MemberImportTable caption={t('eligible.caption')} className="text-base">
         <TableHeader>
           <TableRow>
             <TableHead className="h-auto w-1/4 py-2 [overflow-wrap:normal]">
@@ -116,7 +105,7 @@ export function ConfirmCard({
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </MemberImportTable>
       <p>{t('eligible.expires', { time: text.time(proof.expiresAt) })}</p>
       <label htmlFor={verifyId} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
         <input
