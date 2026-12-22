@@ -166,7 +166,7 @@ async function competing(world: World, review: Client, target: Target) {
     review.decide('delegate', theirs),
   ]);
   expect(new Set(answers.map(answer => (answer.success ? 'recorded' : answer.code)))).toEqual(
-    new Set(['recorded', 'IMPORT_CONFLICT'])
+    new Set(['recorded', 'IMPORT_OUTCOME_UNKNOWN'])
   );
   const after = await effects(world.db);
   expect(after).toEqual({

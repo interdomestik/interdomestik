@@ -85,7 +85,8 @@ export async function portalReviewRaces(
     loser = mine.decide({ ...retained, proof, confirmed: true });
     await waitForLockWaiters(observer, pid, 1);
   });
-  expect(await loser).toEqual({ ok: false, code: 'conflict' });
+  // The list is decided, and without a receipt nothing says by whom.
+  expect(await loser).toEqual({ ok: false, code: 'unknown' });
   const after = await counts(observer);
   for (const [name, added] of Object.entries({ decided: 1, receipts: 1, audits: 1, revisions: 0 }))
     expect(Number(after[name]) - Number(before[name]), name).toBe(added);

@@ -175,12 +175,12 @@ describe('decision', () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
-  it('reports a competing decision as a conflict without an attempt', async () => {
+  it('answers unknown at a decided list, without an attempt', async () => {
     const { retained, proof } = await issued();
     mocks.readReview.mockResolvedValue(decided);
     expect(await portal().decide({ ...retained, proof, confirmed: true })).toEqual({
       ok: false,
-      code: 'conflict',
+      code: 'unknown',
     });
     expect(mocks.execute).not.toHaveBeenCalled();
   });
@@ -221,21 +221,5 @@ describe('decision', () => {
       .mockResolvedValueOnce(null)
       .mockRejectedValueOnce(new Refusal('forbidden'));
     expect(await portal().decide(attempt)).toEqual({ ok: false, code: 'forbidden' });
-  });
-
-  it('never calls an own decision with a hidden receipt a conflict', async () => {
-    const { retained, proof } = await issued();
-    mocks.readReview.mockResolvedValue({ ...decided, hidden: true });
-    expect(await portal().decide({ ...retained, proof, confirmed: true })).toEqual({
-      ok: false,
-      code: 'unknown',
-    });
-    // Renewal and review answer the authorized current state, without that internal fact.
-    for (const input of [
-      { mode: 'renew', ...retained },
-      { mode: 'load', ...target },
-    ])
-      expect(await portal().review(input)).toStrictEqual({ ok: true, value: decided });
-    expect(mocks.execute).not.toHaveBeenCalled();
   });
 });

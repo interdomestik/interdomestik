@@ -5,7 +5,7 @@ import {
   membershipImportReceipts as events,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { skopjeDate } from '../port/calendar';
 import { assignment, liveYear, lockOperation, principal } from './access.server';
 import { comparePopulation, prepareGroups, submissionMac, type Group } from './evidence.server';
@@ -19,7 +19,7 @@ import {
   type OriginalRequest,
   type readIntent,
 } from './proof.server';
-import { requireFact, type PortalCheck, type Scope } from './protocol.server';
+import { Refusal, requireFact, type PortalCheck, type Scope } from './protocol.server';
 import { mapInOrder, outcome, receipts, type Outcome } from './receipts.server';
 
 export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
@@ -108,8 +108,26 @@ export function readRecorded(
 }
 
 /**
- * The actor's own earlier upload of the same content. The list names the key that recorded it, so
- * `own` needs no receipt: an ended assignment hides the receipt and leaves the list.
+ * True when this file, or a list with one of these digests, is recorded under the actor's current
+ * assignments. It does not say by whom.
+ */
+export function uploadRecorded(s: Scope, file: string, digests: readonly string[]) {
+  return withPrincipalTenantContext(s.authority, async tx => {
+    await principal(tx, s);
+    const same = or(eq(lists.uploadFingerprint, file), inArray(lists.digest, [...digests]));
+    const [found] = await tx
+      .select({ id: lists.id })
+      .from(lists)
+      .where(withTenant(s.tenant, lists.tenantId, and(eq(lists.legalEntityId, s.entity), same)))
+      .limit(1);
+    await principal(tx, s);
+    return found ? true : null;
+  });
+}
+
+/**
+ * An earlier upload of the same content. `lists` are the actor's own visible receipts under another
+ * key, else null: a peer's upload, this key's own and one with a hidden receipt all read alike.
  */
 async function earlierUpload(
   tx: TenantTransaction,
@@ -124,22 +142,22 @@ async function earlierUpload(
       withTenant(
         s.tenant,
         lists.tenantId,
-        and(
-          eq(lists.legalEntityId, s.entity),
-          eq(lists.submittedBy, s.actor),
-          eq(lists.digest, groups[0].digest)
-        )
+        and(eq(lists.legalEntityId, s.entity), eq(lists.digest, groups[0].digest))
       )
     )
     .limit(1);
   if (!prior) return null;
-  if (prior.key === key) return { own: true, previous: [], lists: [] };
-  const found = await recordedUpload(tx, s, prior.key);
-  requireFact(
+  const hidden = { previous: [], lists: null };
+  if (prior.key === key) return hidden;
+  const found = await recordedUpload(tx, s, prior.key).catch((error: unknown) => {
+    // A receipt set that the current assignments show in part is no visible result either.
+    if (error instanceof Refusal) return null;
+    throw error;
+  });
+  const complete =
     found?.rows.length === groups.length &&
-      found.rows.every((row, i) => row.digest === groups[i].digest)
-  );
-  return { own: false, previous: found.previous, lists: found.lists };
+    found.rows.every((row, i) => row.digest === groups[i].digest);
+  return complete ? { previous: found.previous, lists: found.lists } : hidden;
 }
 
 /**
@@ -163,11 +181,13 @@ export function evaluateUpload(
     await mapInOrder(groups, group => assignment(tx, s, group.target));
     completePopulation(fixture, s.mac, s.portal.population);
     const earlier = await earlierUpload(tx, s, groups, q.key);
-    // Own and recorded selectors were checked when they were written. Any other one is checked first.
-    const settled = earlier && (earlier.own || selects(earlier.previous, s.portal.predecessor));
+    // A recorded selector was checked when it was written. Any other one is checked first.
+    const settled = earlier?.lists && selects(earlier.previous, s.portal.predecessor);
     const shown = settled ? [] : shownGroups(s.entity, s.portal, groups);
     if (earlier)
-      return { status: 'existing_upload', own: earlier.own, lists: earlier.lists } as const;
+      return earlier.lists
+        ? ({ status: 'existing_upload', lists: earlier.lists } as const)
+        : ({ status: 'recorded' } as const);
     await mapInOrder(groups, ({ target, agreement }) =>
       target.year === null ? Promise.resolve(null) : liveYear(tx, s, target, agreement, at)
     );

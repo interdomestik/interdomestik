@@ -154,7 +154,7 @@ export async function portalReview(
   expect(state(await lists(peer), direct.listId)?.current).toBe('revoked');
 
   await expired(world, db, observer);
-  await replaced(world, db, yes.retained, direct.listId);
+  await replaced(world, db, yes, direct.listId);
   await separated(world, db);
 }
 
@@ -189,7 +189,7 @@ async function expired(world: ReviewWorld, db: DisposableClient, observer: Dispo
 async function replaced(
   { s, reviewer, lists }: ReviewWorld,
   db: DisposableClient,
-  retained: object,
+  { retained, proof }: { retained: object; proof: string },
   listId: string
 ) {
   const mine = reviewer(s.decider);
@@ -205,6 +205,14 @@ async function replaced(
     own: null,
   });
   expect(value(await mine.outcome(retained))).toEqual({ status: 'unknown' });
+  expect(await mine.decide({ ...retained, proof, confirmed: true })).toEqual({
+    ok: false,
+    code: 'unknown',
+  });
+  expect(value(await mine.review({ mode: 'renew', ...retained }))).toMatchObject({
+    status: 'decided',
+    item: { listId, current: 'revoked', own: null },
+  });
 }
 
 /** Restricted RLS shows every list below, so only the Billing filters exclude them. */

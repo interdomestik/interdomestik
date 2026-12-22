@@ -175,38 +175,56 @@ export async function pendingEvidence(
   };
 }
 
-/** One reviewable list. Everything outside the delegation reads like a list that never existed. */
+/**
+ * One reviewable list in its current state. Everything outside the delegation reads like a list that
+ * never existed. The own receipt is left out: only its exact read, done last, may answer with it.
+ */
+async function currentItem(
+  tx: TenantTransaction,
+  s: Scope,
+  fixture: ImportFixture,
+  listId: string
+) {
+  const delegated = (await delegations(tx, s, fixture)).filter(
+    ({ scope }) => scope.entity === s.entity
+  );
+  requireFact(delegated.length > 0, 'forbidden');
+  const [row] = await selectItems(tx, s, delegated, eq(lists.id, listId)).limit(1);
+  requireFact(row, 'forbidden');
+  return { ...itemOf(fixture, row), own: null };
+}
+
+/** The terminal state of a list, or null while it is pending. */
+export function readDecided(s: Scope, fixture: ImportFixture, listId: string) {
+  return withPrincipalTenantContext(s.authority, async tx => {
+    await principal(tx, s);
+    const item = await currentItem(tx, s, fixture, listId);
+    await principal(tx, s);
+    return item.current === 'pending' ? null : ({ status: 'decided', item } as const);
+  });
+}
+
 export function readReview(s: Scope, fixture: ImportFixture, facts: ReviewFacts, listId: string) {
   return withPrincipalTenantContext(s.authority, async tx => {
     const { at } = await principal(tx, s);
-    const authorized = async () => {
-      const delegated = (await delegations(tx, s, fixture)).filter(
-        ({ scope }) => scope.entity === s.entity
-      );
-      requireFact(delegated.length > 0, 'forbidden');
-      const [row] = await selectItems(tx, s, delegated, eq(lists.id, listId)).limit(1);
-      requireFact(row, 'forbidden');
-      return { item: itemOf(fixture, row), byActor: row.byActor };
-    };
-    const decided = async ({ item, byActor }: Awaited<ReturnType<typeof authorized>>) => {
+    const item = await currentItem(tx, s, fixture, listId);
+    if (item.current !== 'pending') {
       await principal(tx, s);
-      // The actor's own decision whose receipt an ended assignment hides from this read.
-      return { status: 'decided', item, hidden: byActor && item.own === null } as const;
-    };
-    const first = await authorized();
-    if (first.item.current !== 'pending') return decided(first);
+      return { status: 'decided', item } as const;
+    }
     let shown: ShownDecision;
     try {
       shown = await pendingEvidence(tx, s, fixture, facts, listId, at);
     } catch (error) {
       if (!(error instanceof Refusal && error.code === 'conflict')) throw error;
       // The list may have been decided after the first statement. Its current state then answers.
-      const again = await authorized();
-      if (again.item.current === 'pending') throw error;
-      return decided(again);
+      const again = await currentItem(tx, s, fixture, listId);
+      if (again.current === 'pending') throw error;
+      await principal(tx, s);
+      return { status: 'decided', item: again } as const;
     }
     await principal(tx, s);
-    return { status: 'pending', item: first.item, shown, at } as const;
+    return { status: 'pending', item, shown, at } as const;
   });
 }
 

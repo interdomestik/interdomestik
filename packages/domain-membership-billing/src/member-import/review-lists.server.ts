@@ -117,8 +117,6 @@ export function selectItems(
       current: currentEffect(tx),
       recorded: events.outcome,
       reason: events.reasonCode,
-      // Recorded by this actor, also when an ended assignment hides the receipt. Never returned.
-      byActor: sql<boolean>`${lists.decidedBy} is not distinct from ${s.actor}::text`,
       // A set operation has no row order of its own, so each row carries its place.
       place: sql<number>`(row_number() over (order by ${pageOrder(order)}))::int`,
     })

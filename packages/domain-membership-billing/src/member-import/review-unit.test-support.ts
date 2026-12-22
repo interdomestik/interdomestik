@@ -6,6 +6,7 @@ import { beforeEach, vi, type Mock } from 'vitest';
 
 type Mocked =
   | 'readReview'
+  | 'readDecided'
   | 'readRecordedDecision'
   | 'readReviewLists'
   | 'pendingEvidence'
@@ -13,6 +14,7 @@ type Mocked =
   | 'execute';
 const mocks: Record<Mocked, Mock> = vi.hoisted(() => ({
   readReview: vi.fn(),
+  readDecided: vi.fn(),
   readRecordedDecision: vi.fn(),
   readReviewLists: vi.fn(),
   pendingEvidence: vi.fn(),
@@ -21,6 +23,7 @@ const mocks: Record<Mocked, Mock> = vi.hoisted(() => ({
 }));
 vi.mock('./review-reads.server', () => ({
   readReview: mocks.readReview,
+  readDecided: mocks.readDecided,
   readRecordedDecision: mocks.readRecordedDecision,
   pendingEvidence: mocks.pendingEvidence,
   refreshPopulation: mocks.refreshPopulation,
@@ -137,6 +140,7 @@ export function installReviewMocks() {
       return Promise.resolve(pending());
     });
     mocks.readRecordedDecision.mockResolvedValue(null);
+    mocks.readDecided.mockResolvedValue(null);
   });
 }
 export { mocks };

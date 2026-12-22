@@ -13,7 +13,7 @@ import {
   type DecisionIntent,
   type ShownDecision,
 } from './proof.server';
-import { receiptFirst } from './recovery.server';
+import { recovery } from './recovery.server';
 import { Refusal, requireFact, type DecisionCheck, type Scope } from './protocol.server';
 import {
   decideSchema,
@@ -50,12 +50,6 @@ const recorded = (effect: Omit<RecordedDecision, 'status'>): RecordedDecision =>
   listId: effect.listId,
   recorded: effect.recorded,
   current: effect.current,
-});
-
-/** The authorized terminal state, without the internal fact of a hidden own receipt. */
-const terminal = ({ status, item }: Readonly<{ status: 'decided'; item: ReviewItem }>) => ({
-  status,
-  item,
 });
 
 /** An approval needs complete current evidence. A rejection also answers evidence that ended. */
@@ -117,14 +111,17 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
   async function retained(q: RetainedDecision) {
     const { s, facts } = await open(q.entity);
     const intent = readDecisionIntent(s, session, boundTo(q, q.key), q.intent);
-    const { exact, orRecorded } = receiptFirst(async () => {
-      const { readRecordedDecision } = await reads();
-      const { entity, listId, key } = q;
-      const request = { entity, listId, key, ...choiceOf(q) };
-      const found = await readRecordedDecision(s, fixture, request, intent);
-      return found && recorded(found);
-    });
-    return { s, facts, intent, exact, orRecorded };
+    const { entity, listId, key } = q;
+    const request = { entity, listId, key, ...choiceOf(q) };
+    const answers = recovery(
+      async () => {
+        const { readRecordedDecision } = await reads();
+        const found = await readRecordedDecision(s, fixture, request, intent);
+        return found && recorded(found);
+      },
+      async () => (await reads()).readDecided(s, fixture, listId)
+    );
+    return { s, facts, intent, ...answers };
   }
 
   async function read(s: Scope, facts: ReviewFacts, listId: string) {
@@ -135,7 +132,7 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
   async function load(q: Extract<ReviewInput, { mode: 'load' }>): Promise<ImportReview> {
     const { s, facts } = await open(q.entity);
     const found = await read(s, facts, q.listId);
-    if (found.status === 'decided') return terminal(found);
+    if (found.status === 'decided') return found;
     const { item, shown, at } = found;
     const { proof: view, expiresAt } = issueView(s, session, shown, at);
     return { status: 'pending', item, evidence: evidenceOf(shown), view, expiresAt };
@@ -144,7 +141,7 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
   async function prepare(q: Extract<ReviewInput, { mode: 'prepare' }>): Promise<ImportReview> {
     const { s, facts } = await open(q.entity);
     const found = await read(s, facts, q.listId);
-    if (found.status === 'decided') return terminal(found);
+    if (found.status === 'decided') return found;
     requireView(s, session, found.shown, q.view, found.at);
     requireEvidence(q.choice, found.shown);
     const key = randomUUID();
@@ -153,36 +150,34 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
   }
 
   async function renew(q: RetainedDecision): Promise<ImportReview> {
-    const { s, facts, intent, exact, orRecorded } = await retained(q);
+    const { s, facts, intent, exact, renewed } = await retained(q);
     const found = await exact();
     if (found) return found;
     try {
       const current = await read(s, facts, q.listId);
-      if (current.status === 'decided') {
-        // The exact key wins: the list may have been decided by this attempt after the first read.
-        return (await exact()) ?? terminal(current);
-      }
+      // The exact key wins: the list may have been decided by this attempt after the first read.
+      if (current.status === 'decided') return (await exact()) ?? current;
       requireFact(intent.binds(current.shown));
       requireEvidence(q.choice, current.shown);
       return ready(s, q.key, intent.token, current);
     } catch (error) {
-      return orRecorded(error);
+      return renewed(error);
     }
   }
 
   async function decide(q: z.output<typeof decideSchema>): Promise<RecordedDecision> {
-    const { s, facts, intent, exact, orRecorded } = await retained(q);
+    const { s, facts, intent, exact, refused } = await retained(q);
     const found = await exact();
     if (found) return found;
 
     let digest: string;
     try {
       const current = await read(s, facts, q.listId);
-      if (current.status === 'decided') throw new Refusal(current.hidden ? 'unknown' : 'conflict');
+      if (current.status === 'decided') throw new Refusal('unknown');
       admits(s, q, intent, current.shown, current.at);
       digest = current.shown.digest;
     } catch (error) {
-      return orRecorded(error);
+      return refused(error);
     }
 
     const { pendingEvidence, refreshPopulation } = await reads();
@@ -204,7 +199,7 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
       { operation: 'decide', entity, listId, key, digest, ...choiceOf(q) }
     );
     if (result.ok) return recorded(result.lists[0]);
-    return orRecorded(new Refusal(mayHaveWritten ? 'unknown' : result.code));
+    return refused(new Refusal(mayHaveWritten ? 'unknown' : result.code));
   }
 
   return {

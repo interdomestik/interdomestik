@@ -87,18 +87,17 @@ describe('content that was already uploaded', () => {
     });
   };
 
-  it('names the attempted key as the recorder although its receipt is hidden', async () => {
-    await uploaded('attempted', null, false);
-    expect(await evaluate(null)).toEqual({ status: 'existing_upload', own: true, lists: [] });
+  it('names an earlier upload only from a visible receipt of another key', async () => {
     await uploaded('another', null);
     expect(await evaluate(null)).toMatchObject({
       status: 'existing_upload',
-      own: false,
       lists: [{ listId: 'list-1' }],
     });
-    // A hidden receipt of another key is no evidence of an earlier upload.
-    await uploaded('another', null, false);
-    expect(await refusal(evaluate(null))).toBe('conflict');
+    // This key's own list and one whose receipt is hidden read alike and name nobody.
+    for (const key of ['attempted', 'another']) {
+      await uploaded(key, null, false);
+      expect(await evaluate(null)).toEqual({ status: 'recorded' });
+    }
   });
 
   it('refuses an invalid predecessor although the content was uploaded before', async () => {
@@ -117,6 +116,6 @@ describe('content that was already uploaded', () => {
     // The same correction under a second key: the first one already replaced the rejected list.
     mocks.population = population();
     await uploaded('another', 'rejected');
-    expect(await evaluate('rejected')).toMatchObject({ status: 'existing_upload', own: false });
+    expect(await evaluate('rejected')).toMatchObject({ status: 'existing_upload' });
   });
 });

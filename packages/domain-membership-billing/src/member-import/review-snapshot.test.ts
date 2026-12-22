@@ -44,7 +44,7 @@ const itemRow = () => {
   const ms = String(at.getTime());
   const identity = [listId, entity, target.origin, target.source, target.sponsor, target.year];
   const state = store.decided ? [ms, 'rejected'] : [null, 'pending'];
-  return [...identity, '1', 1, ms, ms, ...state, null, null, false, 1];
+  return [...identity, '1', 1, ms, ms, ...state, null, null, 1];
 };
 function answer(text: string): unknown[][] {
   if (/from "membership_import_assignments"/u.test(text))
@@ -116,6 +116,5 @@ describe('a peer decision between two statements', () => {
       ok: true,
       value: { status: 'decided', item: { listId, current: 'rejected', own: null } },
     });
-    expect(answered).not.toHaveProperty('value.hidden');
   });
 });
