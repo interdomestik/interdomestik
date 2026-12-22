@@ -404,8 +404,10 @@ GRANT INSERT (id, roster_id, approval_ref, tenant_id, branch_id, user_id, decisi
 -- Fable r2 N2: K1 reads the reserved source key to refuse the office source on the roster path.
 GRANT SELECT (source_key) ON public.membership_import_lists TO interdomestik_k1_role_owner;
 --> statement-breakpoint
+-- Every routine here names pg_temp last: unnamed, the caller's temporary types would come before
+-- the built-in ones.
 CREATE FUNCTION public.office_journal_list_is_office(p_tenant text, p_entity text, p_list text)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog SET row_security = on
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = on
 AS $$
   SELECT EXISTS (SELECT FROM public.membership_import_lists l
     WHERE (l.tenant_id, l.legal_entity_id, l.id) = (p_tenant, p_entity, p_list)
@@ -560,7 +562,7 @@ CREATE TRIGGER office_registration_scopes_update_scope
   FOR EACH ROW EXECUTE FUNCTION public.wp09_update_scope_guard('revoked_at');
 --> statement-breakpoint
 CREATE FUNCTION public.office_mailbox_commitment(p_tenant text, p_email text) RETURNS text
-LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog
+LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp
 AS $$
   SELECT encode(sha256(convert_to(jsonb_build_array('office-mailbox-v1', p_tenant, p_email)::text, 'UTF8')), 'hex')
 $$;
@@ -570,7 +572,7 @@ $$;
 -- evaluated in the inserting context, before this definer: ordinary runtime can insert a same-tenant
 -- role-shaped audit row, so only a row the K1 command owner writes counts as a role mutation.
 CREATE FUNCTION public.office_role_version_capture() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET row_security = on
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = on
 AS $$
 BEGIN
   -- Every K1 role mutation is captured, including for a user not yet named in any scope, so a
@@ -625,7 +627,7 @@ CREATE FUNCTION public.k1_provision_member_core(
   pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text,
   member_email text, office_source boolean
 ) RETURNS text LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $body$
 DECLARE pilot_branch text;
 DECLARE approved_list record;
@@ -715,7 +717,7 @@ $def$;
 CREATE OR REPLACE FUNCTION public.k1_provision_roster_member(
   pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text
 ) RETURNS text LANGUAGE sql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $body$
   SELECT public.k1_provision_member_core($1, $2, $3, $4, $5, $6, false)
 $body$
@@ -725,7 +727,7 @@ $def$;
 CREATE FUNCTION public.k1_provision_office_member(
   pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text
 ) RETURNS text LANGUAGE sql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $body$
   SELECT public.k1_provision_member_core($1, $2, $3, $4, $5, $6, true)
 $body$
@@ -752,7 +754,7 @@ $k1_office$;
 -- Shared steps. Lock order (Read Committed): binding and tenant, scope, registration, list and row,
 -- then live authority (user, role version, session) so a committed revocation wins after a wait.
 CREATE FUNCTION public.office_lock_scope(p_registration uuid, p_tenant text)
-RETURNS public.office_registration_scopes LANGUAGE plpgsql SET search_path = pg_catalog
+RETURNS public.office_registration_scopes LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   v_tenant text;
@@ -763,9 +765,9 @@ BEGIN
     RAISE EXCEPTION 'Office command requires read committed' USING ERRCODE = 'PO101';
   END IF;
   SELECT r.tenant_id INTO v_tenant FROM public.office_registrations r WHERE r.id = p_registration;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Office registration unavailable' USING ERRCODE = 'PO101'; END IF;
   -- The requested authority tenant (the session's access tenant) must be the registration's.
-  IF p_tenant IS NULL OR p_tenant <> v_tenant THEN
+  -- An unknown registration and another tenant's get one answer: a caller learns of neither.
+  IF NOT FOUND OR p_tenant IS NULL OR p_tenant <> v_tenant THEN
     RAISE EXCEPTION 'Office tenant refused' USING ERRCODE = 'PO103';
   END IF;
   SELECT b.branch_id INTO v_branch FROM public.pilot_role_binding b
@@ -792,7 +794,7 @@ $$;
 --> statement-breakpoint
 CREATE FUNCTION public.office_lock_operator(
   p_scope public.office_registration_scopes, p_actor text, p_session text, p_capacity text
-) RETURNS text LANGUAGE plpgsql SET search_path = pg_catalog
+) RETURNS text LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   v_user text;
@@ -841,12 +843,20 @@ $$;
 -- Lock-free authority for read-only receipt, preview and binding transactions.
 CREATE FUNCTION public.office_operator_live(
   p_registration uuid, p_tenant text, p_actor text, p_session text, p_capacities text[]
-) RETURNS public.office_registration_scopes LANGUAGE plpgsql SET search_path = pg_catalog
+) RETURNS public.office_registration_scopes LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE v_scope public.office_registration_scopes;
 BEGIN
-  IF NOT EXISTS (SELECT FROM public.office_identity_approvals a JOIN public.office_registrations r
-    ON r.tenant_id = a.tenant_id WHERE r.id = p_registration) THEN
+  -- An unknown registration, another tenant's and a caller the scope does not name get one answer.
+  IF NOT EXISTS (SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
+      ON (s.tenant_id, s.id) = (r.tenant_id, r.scope_id)
+    WHERE (r.tenant_id, r.id) = (p_tenant, p_registration) AND (
+      p_actor = s.recorder_id AND 'recorder' = ANY (p_capacities)
+      OR p_actor = s.proof_reviewer_id AND 'proof_reviewer' = ANY (p_capacities)
+      OR p_actor = s.decider_id AND 'decider' = ANY (p_capacities))) THEN
+    RAISE EXCEPTION 'Office scope revoked or expired' USING ERRCODE = 'PO103';
+  END IF;
+  IF NOT EXISTS (SELECT FROM public.office_identity_approvals a WHERE a.tenant_id = p_tenant) THEN
     RAISE EXCEPTION 'Office identity class not approved' USING ERRCODE = 'PO101';
   END IF;
   SELECT s.* INTO v_scope FROM public.office_registration_scopes s
@@ -882,7 +892,7 @@ $$;
 -- mutation of a named operator after authorization invalidates the pinned version.
 CREATE FUNCTION public.office_check_provenance(
   p_scope public.office_registration_scopes, p_include_reviewer boolean
-) RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog
+) RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   v_version integer;
@@ -910,7 +920,7 @@ $$;
 -- mailbox must match the owner's subject commitment, so a changed address is refused by scope.
 CREATE FUNCTION public.office_normalized_submission(
   p_scope public.office_registration_scopes, p_request jsonb
-) RETURNS jsonb LANGUAGE plpgsql SET search_path = pg_catalog
+) RETURNS jsonb LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   v_name text := p_request->>'memberName';
@@ -943,14 +953,14 @@ $$;
 --> statement-breakpoint
 -- The Skopje civil day at the moment of reading (MODULE: Europe/Skopje calendar).
 CREATE FUNCTION public.office_decision_day() RETURNS date
-LANGUAGE sql VOLATILE SET search_path = pg_catalog
+LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp
 AS $$ SELECT (clock_timestamp() AT TIME ZONE 'Europe/Skopje')::date $$;
 --> statement-breakpoint
 -- One Billing transaction per command; no nested transaction, savepoint or EXCEPTION block.
 CREATE FUNCTION public.office_registration_execute(
   p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_registration uuid;
@@ -988,6 +998,15 @@ BEGIN
   v_expected := (p_request->>'expectedRevision')::integer;
   v_capacity := CASE p_operation WHEN 'submit' THEN 'recorder'
     WHEN 'verify_proof' THEN 'proof_reviewer' ELSE 'decider' END;
+
+  -- A caller the scope does not name gets the unknown registration's answer. These columns never
+  -- change; office_lock_operator still decides, last, on live authority.
+  IF NOT EXISTS (SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
+      ON (s.tenant_id, s.id) = (r.tenant_id, r.scope_id)
+    WHERE (r.tenant_id, r.id) = (p_tenant, v_registration) AND p_actor = CASE v_capacity
+      WHEN 'recorder' THEN s.recorder_id WHEN 'proof_reviewer' THEN s.proof_reviewer_id ELSE s.decider_id END) THEN
+    RAISE EXCEPTION 'Office tenant refused' USING ERRCODE = 'PO103';
+  END IF;
 
   -- Office state first: scope, registration, then the list and evidence row it names.
   v_scope := public.office_lock_scope(v_registration, p_tenant);
@@ -1216,7 +1235,7 @@ $$;
 --> statement-breakpoint
 CREATE FUNCTION public.office_registration_preview(p_tenant text, p_actor text, p_session text, p_request jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_scope public.office_registration_scopes;
@@ -1241,7 +1260,7 @@ $$;
 CREATE FUNCTION public.office_registration_receipt(
   p_tenant text, p_actor text, p_session text, p_op_key uuid, p_operation text, p_request jsonb
 ) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_scope public.office_registration_scopes;
@@ -1251,6 +1270,14 @@ BEGIN
     OR p_operation IS NULL OR p_operation NOT IN ('submit', 'verify_proof', 'reject', 'approve_and_fulfill', 'suspend')
     OR coalesce(p_request->>'registrationId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     RAISE EXCEPTION 'Office request invalid' USING ERRCODE = 'PO105';
+  END IF;
+  -- A caller the scope does not name gets the unknown registration's answer. These columns never
+  -- change; office_lock_operator still decides, last, on live authority.
+  IF NOT EXISTS (SELECT FROM public.office_registrations r JOIN public.office_registration_scopes s
+      ON (s.tenant_id, s.id) = (r.tenant_id, r.scope_id)
+    WHERE (r.tenant_id, r.id) = (p_tenant, (p_request->>'registrationId')::uuid) AND p_actor = CASE p_operation
+      WHEN 'submit' THEN s.recorder_id WHEN 'verify_proof' THEN s.proof_reviewer_id ELSE s.decider_id END) THEN
+    RAISE EXCEPTION 'Office tenant refused' USING ERRCODE = 'PO103';
   END IF;
   v_scope := public.office_lock_scope((p_request->>'registrationId')::uuid, p_tenant);
   PERFORM public.office_lock_operator(v_scope, p_actor, p_session,
@@ -1277,7 +1304,7 @@ CREATE FUNCTION public.office_registration_binding(
   p_tenant text, p_actor text, p_session text, p_registration uuid
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_scope public.office_registration_scopes;
@@ -1320,7 +1347,7 @@ CREATE FUNCTION public.office_scope_issue(
   p_proof_reviewer text, p_decider text, p_case_verifier text, p_converter text,
   p_valid_until timestamptz
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_branch text;
@@ -1446,7 +1473,7 @@ $$;
 -- revoked scope alone refuses every office command.
 CREATE FUNCTION public.office_scope_revoke(p_scope uuid, p_reason text, p_revoked_by text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_tenant text;
@@ -1484,7 +1511,7 @@ $$;
 -- mutation. A user who already has provenance keeps it; a K1 grant cannot be overwritten.
 CREATE FUNCTION public.office_operator_baseline(p_tenant text, p_user text, p_attestation_ref text)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog SET row_security = on SET lock_timeout = '2s'
+SET search_path = pg_catalog, pg_temp SET row_security = on SET lock_timeout = '2s'
 AS $$
 BEGIN
   IF p_attestation_ref IS NULL OR p_attestation_ref !~ '^[a-z][a-z0-9_]{0,31}:([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$' THEN
