@@ -44,10 +44,10 @@ export type RecoveryDecision =
   Readonly<{ to: 'sent' | 'skipped' }> | Readonly<{ to: 'held'; code: HeldCode }>;
 
 /**
- * Codes an authorized notice can carry that prove the provider did not accept. The other definite
- * codes of migration 0124 arise before authorization, so here they prove nothing.
+ * The definite codes of the guard of migration 0124 that an authorized notice can carry: they prove
+ * that the provider did not accept.
  */
-const REFUSED_AFTER_AUTHORIZATION: ReadonlySet<string> = new Set([
+const REFUSED_AFTER_AUTHORIZATION = [
   'resend_rejected',
   'resend_pre_acceptance',
   'smtp_pre_acceptance',
@@ -55,7 +55,17 @@ const REFUSED_AFTER_AUTHORIZATION: ReadonlySet<string> = new Set([
   'email_unconfigured',
   'transport_deadline_elapsed',
   'render_failed',
-]);
+] as const;
+
+/** Every definite code of that guard: the only causes with which it lets a notice fail. */
+const DEFINITE_FAILURE = [
+  ...REFUSED_AFTER_AUTHORIZATION,
+  'recipient_missing',
+  'recipient_unverified',
+  'recipient_locale_unavailable',
+  'recipient_changed',
+  'lease_expired',
+] as const;
 
 const held = (code: HeldCode): RecoveryDecision => ({ to: 'held', code });
 const blank = (value: string) => value.trim() === '';
@@ -67,6 +77,15 @@ function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
   return !(databaseNow > leaseUntil && databaseNow > transportDeadline);
 }
 
+/** The stored facts prove that nothing was accepted. Facts that contradict each other do not. */
+function definitelyRefused(notice: RecoverableNotice): boolean {
+  const { state, authorizedAt, transportDeadline, leaseUntil, lastErrorCode } = notice;
+  if (state !== 'failed') return REFUSED_AFTER_AUTHORIZATION.some(code => code === lastErrorCode);
+  // A notice fails only before authorization, and the guard then clears all three times.
+  const cleared = [authorizedAt, transportDeadline, leaseUntil].every(time => time === null);
+  return cleared && DEFINITE_FAILURE.some(code => code === lastErrorCode);
+}
+
 function evidenceProblem(notice: RecoverableNotice, evidence: DeliveryEvidence): HeldCode | null {
   if (evidence.kind === 'ambiguous') return 'ambiguous';
   if (evidence.noticeId !== notice.id) return 'evidence_mismatch';
@@ -76,12 +95,7 @@ function evidenceProblem(notice: RecoverableNotice, evidence: DeliveryEvidence):
   if (evidence.basis !== 'stored_record') {
     return blank(evidence.reference) ? 'evidence_mismatch' : null;
   }
-  const { state, lastErrorCode } = notice;
-  // A failed notice always ended before authorization: any stored cause is its failure record.
-  const definite =
-    lastErrorCode !== null &&
-    (state === 'failed' || REFUSED_AFTER_AUTHORIZATION.has(lastErrorCode));
-  return definite ? null : 'no_definite_refusal';
+  return definitelyRefused(notice) ? null : 'no_definite_refusal';
 }
 
 /**

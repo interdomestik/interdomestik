@@ -27,6 +27,18 @@ function lostNotice(overrides: Partial<RecoverableNotice> = {}): RecoverableNoti
   };
 }
 
+/** A failed notice as the database guard leaves it: never authorized, every time cleared. */
+function failedNotice(overrides: Partial<RecoverableNotice> = {}): RecoverableNotice {
+  return lostNotice({
+    state: 'failed',
+    authorizedAt: null,
+    transportDeadline: null,
+    leaseUntil: null,
+    lastErrorCode: 'recipient_missing',
+    ...overrides,
+  });
+}
+
 const accepted = { kind: 'accepted', noticeId: 'notice-1', providerMessageId: 'msg-1' } as const;
 const stored = { kind: 'not_accepted', noticeId: 'notice-1', basis: 'stored_record' } as const;
 const refused = {
@@ -132,11 +144,10 @@ describe('decideNoticeRecovery', () => {
 
   it('never lets the scheduled worker free a day', () => {
     const rejected = lostNotice({ lastErrorCode: 'resend_rejected' });
-    const failed = lostNotice({ state: 'failed', lastErrorCode: 'recipient_missing' });
     for (const [notice, evidence] of [
       [rejected, stored],
       [lostNotice(), refused],
-      [failed, stored],
+      [failedNotice(), stored],
     ] as const) {
       expect(decide(notice, evidence, worker)).toEqual({
         to: 'held',
@@ -176,19 +187,51 @@ describe('decideNoticeRecovery', () => {
   );
 
   it('frees a failed notice on its stored failure record only', () => {
-    // A failed notice was never authorized, so it has no authorization times.
-    const failed = lostNotice({
-      state: 'failed',
-      authorizedAt: null,
-      transportDeadline: null,
-      leaseUntil: null,
-      lastErrorCode: 'recipient_missing',
-    });
+    const failed = failedNotice();
     expect(decide(failed, stored)).toEqual({ to: 'skipped' });
     expect(decide({ ...failed, lastErrorCode: null }, stored).to).toBe('held');
     expect(decide(failed, accepted)).toEqual({ to: 'held', code: 'not_recoverable' });
     expect(decide(failed, refused)).toEqual({ to: 'held', code: 'not_recoverable' });
   });
+
+  it.each([
+    'resend_rejected',
+    'resend_pre_acceptance',
+    'smtp_pre_acceptance',
+    'email_suppressed',
+    'email_unconfigured',
+    'transport_deadline_elapsed',
+    'render_failed',
+    'recipient_missing',
+    'recipient_unverified',
+    'recipient_locale_unavailable',
+    'recipient_changed',
+    'lease_expired',
+  ])('frees a failed notice on the definite cause %s', lastErrorCode => {
+    expect(decide(failedNotice({ lastErrorCode }), stored)).toEqual({ to: 'skipped' });
+  });
+
+  it.each(['', ' ', 'timeout', 'resend_ambiguous', 'email_failed', 'cancelled', 'other'])(
+    'holds a failed notice whose stored cause is "%s"',
+    lastErrorCode => {
+      expect(decide(failedNotice({ lastErrorCode }), stored)).toEqual({
+        to: 'held',
+        code: 'no_definite_refusal',
+      });
+    }
+  );
+
+  it.each([{ authorizedAt }, { transportDeadline }, { leaseUntil }])(
+    'holds a failed notice that still carries %j, also after every deadline',
+    contradiction => {
+      for (const databaseNow of [authorizedAt + 1, later]) {
+        expect(decide(failedNotice(contradiction), stored, admin, databaseNow)).toEqual({
+          to: 'held',
+          code: 'no_definite_refusal',
+        });
+      }
+    }
+  );
 
   it.each([
     ['queued', lostNotice({ state: 'queued', authorizedAt: null })],
