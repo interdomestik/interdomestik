@@ -3,7 +3,7 @@ import type postgres from 'postgres';
 
 import { withDisposableClient } from '../src/disposable-client';
 import { runSequentially } from './in-order';
-import { ids, seedK1, seedK1Session } from './k1-role-writer.fixture';
+import { ids, pilotBound, seedK1, seedK1Session, type BoundTenant } from './k1-role-writer.fixture';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
 // Synthetic data only (R-26). The K1 fixture supplies the pilot tenant, branch and admins.
@@ -58,16 +58,19 @@ export async function withOfficeLogin<T>(
   }
 }
 
-export async function seedOffice(admin: postgres.Sql): Promise<OfficeSessions> {
-  await seedK1(admin);
+export async function seedOffice(
+  admin: postgres.Sql,
+  bound: BoundTenant = pilotBound
+): Promise<OfficeSessions> {
+  await seedK1(admin, bound);
   await admin`INSERT INTO legal_entities (id, tenant_id, legal_name, country_code, is_active)
-    VALUES (${office.entity}, ${ids.pilot}, 'Office synthetic entity', 'MK', true)`;
+    VALUES (${office.entity}, ${bound.tenant}, 'Office synthetic entity', 'MK', true)`;
   const staff = [office.recorder, office.reviewer, office.colleague, office.converter];
   await runSequentially(staff, async id => {
     await admin`INSERT INTO "user" (id, tenant_id, branch_id, role, name, email, "emailVerified", "createdAt", "updatedAt")
-      VALUES (${id}, ${ids.pilot}, ${ids.branch}, 'staff', 'Synthetic', ${id + '@example.invalid'}, true, now(), now())`;
+      VALUES (${id}, ${bound.tenant}, ${bound.branch}, 'staff', 'Synthetic', ${id + '@example.invalid'}, true, now(), now())`;
   });
-  await admin`INSERT INTO pilot_role_binding VALUES (true, ${ids.pilot}, ${ids.branch})`;
+  await admin`INSERT INTO pilot_role_binding VALUES (true, ${bound.tenant}, ${bound.branch})`;
   return {
     recorder: await seedK1Session(admin, office.recorder),
     reviewer: await seedK1Session(admin, office.reviewer),
@@ -77,36 +80,47 @@ export async function seedOffice(admin: postgres.Sql): Promise<OfficeSessions> {
 }
 
 /** Owner and DPO approval of the identifier class; absent, every office command is dormant. */
-export function approveIdentityClass(admin: postgres.Sql) {
+export function approveIdentityClass(admin: postgres.Sql, tenant: string = ids.pilot) {
   return admin`INSERT INTO office_identity_approvals (tenant_id, approval_ref, normalization_version)
-    VALUES (${ids.pilot}, ${'owner_dpo:' + randomUUID()}, 'office-mailbox-v1')`;
+    VALUES (${tenant}, ${'owner_dpo:' + randomUUID()}, 'office-mailbox-v1')`;
 }
 
 /** The owner's referenced baseline for each operator with no captured K1 mutation. */
 export async function attestOperators(
   issuer: postgres.Sql,
-  users: readonly string[] = [office.recorder, office.reviewer, office.decider]
+  users: readonly string[] = [office.recorder, office.reviewer, office.decider],
+  tenant: string = ids.pilot
 ) {
   await runSequentially(users, async user => {
-    await issuer`SELECT public.office_operator_baseline(${ids.pilot}, ${user}, ${'attest:' + randomUUID()})`;
+    await issuer`SELECT public.office_operator_baseline(${tenant}, ${user}, ${'attest:' + randomUUID()})`;
   });
 }
 
 export async function issueScope(
   admin: postgres.Sql,
-  issuer: postgres.Sql,
-  overrides: Partial<{ email: string; recorder: string; reviewer: string; validFor: string }> = {}
+  issuer: postgres.Sql | postgres.TransactionSql,
+  overrides: Partial<{
+    email: string;
+    recorder: string;
+    reviewer: string;
+    validFor: string;
+    /** An exact deadline, instead of `validFor` from the issuing statement's clock. */
+    validUntil: string;
+    tenant: string;
+  }> = {}
 ) {
+  const tenant = overrides.tenant ?? ids.pilot;
   const scope = randomUUID();
   const registration = randomUUID();
   const [{ commitment }] = await admin<{ commitment: string }[]>`
-    SELECT public.office_mailbox_commitment(${ids.pilot}, ${overrides.email ?? office.email}) AS commitment`;
+    SELECT public.office_mailbox_commitment(${tenant}, ${overrides.email ?? office.email}) AS commitment`;
   await issuer`SELECT public.office_scope_issue(${scope}::uuid, ${registration}::uuid,
-    ${randomUUID()}::uuid, ${ids.pilot}, ${office.entity}, ${commitment},
+    ${randomUUID()}::uuid, ${tenant}, ${office.entity}, ${commitment},
     ${'release:' + randomUUID()}, ${'owner:' + randomUUID()},
     ${overrides.recorder ?? office.recorder}, ${overrides.reviewer ?? office.reviewer},
     ${office.decider}, ${office.verifier}, ${office.converter},
-    clock_timestamp() + ${overrides.validFor ?? '30 days'}::interval)`;
+    coalesce(${overrides.validUntil ?? null}::text::timestamptz,
+      clock_timestamp() + ${overrides.validFor ?? '30 days'}::interval))`;
   return { scope, registration };
 }
 

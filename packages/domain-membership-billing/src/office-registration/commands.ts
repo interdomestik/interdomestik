@@ -77,9 +77,9 @@ function expectedFailure(code: string | undefined): OfficeRegistrationOutcome | 
     case 'PO105':
     case 'PK105':
       return { outcome: 'conflict' };
-    // A mailbox collision, in this tenant or globally, has one neutral result (design §4).
+    // A mailbox collision, in this tenant or globally, has one neutral result (design §4). The
+    // adapter classifies the exact constraints; any other unique violation is an unexpected error.
     case 'PO106':
-    case '23505':
       return { outcome: 'identity_review' };
     default:
       return undefined;

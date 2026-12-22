@@ -19,6 +19,11 @@ import {
   skopjeDay,
   withOfficeLogin,
 } from './office-registration.fixture';
+import {
+  proveLostSubmitResponse,
+  proveResubmitAuditWait,
+  proveSubmitAliasWait,
+} from './office-submit-late-lock.fixture';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
@@ -214,6 +219,36 @@ test('approval reads authority and the Skopje day only after the K1 branch and e
                 { error: (receipt as { error?: { message?: string } }).error?.message },
                 { error: 'Office scope expired while waiting' }
               );
+            }
+          )
+        )
+      );
+    },
+    { loopbackOnly: true }
+  );
+});
+
+test('submit rechecks its session and scope after the last write, and a receipt settles a lost response', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+
+  await withScratchDatabase(
+    'office_submit_late',
+    async (admin, _, url) => {
+      await migrateJournal(admin, migrations);
+      const cast = officeCast(await seedOffice(admin));
+      await approveIdentityClass(admin);
+      await withOfficeLogin(admin, url, 'scope_issuer', async issuer =>
+        withOfficeLogin(admin, url, 'call', async call =>
+          withDisposableClient(
+            url.href,
+            { applicationName: 'office_submit_observer', max: 2 },
+            async observer => {
+              await attestOperators(issuer);
+              const logins = { admin, observer, issuer, call, cast };
+              await proveSubmitAliasWait(logins);
+              await proveResubmitAuditWait(logins);
+              await proveLostSubmitResponse(logins);
             }
           )
         )

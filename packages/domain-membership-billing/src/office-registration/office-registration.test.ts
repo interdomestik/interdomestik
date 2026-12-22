@@ -88,13 +88,22 @@ describe('office registration commands', () => {
     ['PO103', 'denied'],
     ['PO105', 'conflict'],
     ['PO106', 'identity_review'],
-    ['23505', 'identity_review'],
     ['PK103', 'denied'],
   ])('maps %s to %s without reconciliation', async (code, outcome) => {
     db.execute.mockRejectedValue({ code });
     await expect(
       writeOfficeRegistration(authority(), actor, crypto.randomUUID(), 'submit', request)
     ).resolves.toEqual({ outcome });
+    expect(db.receipt).not.toHaveBeenCalled();
+  });
+
+  it('rethrows an unclassified unique violation unchanged, without a receipt lookup', async () => {
+    const unrelated = Object.assign(new Error('unrelated'), { code: '23505' });
+    db.execute.mockRejectedValue(unrelated);
+    await expect(
+      writeOfficeRegistration(authority(), actor, crypto.randomUUID(), 'submit', request)
+    ).rejects.toBe(unrelated);
+    expect(db.execute).toHaveBeenCalledTimes(1);
     expect(db.receipt).not.toHaveBeenCalled();
   });
 

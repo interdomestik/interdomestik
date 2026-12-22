@@ -566,7 +566,9 @@ AS $$
 $$;
 --> statement-breakpoint
 -- K1 role mutations always write their audit row in the same transaction. Capture the grantor
--- and advance the pinned version of a named office operator (design §2 role provenance).
+-- and advance the pinned version of a named office operator (design §2 role provenance). WHEN is
+-- evaluated in the inserting context, before this definer: ordinary runtime can insert a same-tenant
+-- role-shaped audit row, so only a row the K1 command owner writes counts as a role mutation.
 CREATE FUNCTION public.office_role_version_capture() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog SET row_security = on
 AS $$
@@ -592,7 +594,11 @@ END;
 $$;
 --> statement-breakpoint
 CREATE TRIGGER office_role_version_capture AFTER INSERT ON public.audit_log
-  FOR EACH ROW WHEN (NEW.entity_type = 'user' AND NEW.action IN ('user.role_granted', 'user.role_revoked'))
+  FOR EACH ROW WHEN (
+    CURRENT_USER = 'interdomestik_k1_role_owner'
+    AND NEW.entity_type = 'user'
+    AND NEW.action IN ('user.role_granted', 'user.role_revoked')
+  )
   EXECUTE FUNCTION public.office_role_version_capture();
 ALTER TABLE public.audit_log ENABLE ALWAYS TRIGGER office_role_version_capture;
 --> statement-breakpoint
@@ -1065,8 +1071,8 @@ BEGIN
       template_version, canonicalization_version, digest, row_count, submitted_by, submitted_at,
       verified_by, verified_at)
     VALUES (v_list_id, v_scope.tenant_id, v_scope.legal_entity_id, 'prior_paid_individual',
-      v_scope.source_key, 'office_submit:' || p_op_key::text, 1, 1, 1, v_list_digest, 'office-form-v1',
-      'office-mailbox-v1', v_list_digest, 1, p_actor, v_now, p_actor, v_now);
+      v_scope.source_key, 'office_submit:' || v_registration::text || ':' || (v_expected + 1)::text,
+      1, 1, 1, v_list_digest, 'office-form-v1', 'office-mailbox-v1', v_list_digest, 1, p_actor, v_now, p_actor, v_now);
     INSERT INTO public.membership_import_rows (id, tenant_id, legal_entity_id, list_id, origin,
       source_row, review_facts, email_alias_key, evidence_class, evidence_ref, source_paid_through)
     VALUES (v_row_id, v_scope.tenant_id, v_scope.legal_entity_id, v_list_id, 'prior_paid_individual',
@@ -1204,6 +1210,13 @@ BEGIN
   VALUES (gen_random_uuid()::text, v_scope.tenant_id, p_actor, v_role, 'office_registration.' || p_operation,
     'office_registration', v_registration::text, jsonb_build_object('revision', v_expected + 1,
       'state', v_state, 'operationKey', p_op_key, 'reasonCode', v_reason));
+  -- An alias reservation can block the import INSERTs past the early check. Recheck after the last write.
+  IF p_operation = 'submit' THEN
+    PERFORM public.office_lock_operator(v_scope, p_actor, p_session, v_capacity);
+    IF clock_timestamp() >= v_scope.valid_until THEN
+      RAISE EXCEPTION 'Office scope expired while waiting' USING ERRCODE = 'PO103';
+    END IF;
+  END IF;
   RETURN jsonb_build_object('outcome', 'applied', 'registrationId', v_registration,
     'state', v_state, 'revision', v_expected + 1);
 END;

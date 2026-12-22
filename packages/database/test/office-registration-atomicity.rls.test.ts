@@ -141,7 +141,10 @@ test('approve-and-fulfill commits every effect together, retries once and loses 
           await advanceTo(admin, call, cast, colliding.registration, 'proof_verified', collide);
           await admin`INSERT INTO "user" (id, tenant_id, role, name, email, "emailVerified", "createdAt", "updatedAt")
             VALUES ('office-test-foreign-holder', ${ids.other}, 'user', 'Synthetic', ${collide}, true, now(), now())`;
-          await assert.rejects(approve(colliding.registration, randomUUID()), { code: '23505' });
+          await assert.rejects(approve(colliding.registration, randomUUID()), {
+            code: '23505',
+            constraint_name: 'user_email_unique',
+          });
           assert.deepEqual(
             { ...(await fulfillmentEffects(admin, colliding.registration, collide)), profiles: 0 },
             none

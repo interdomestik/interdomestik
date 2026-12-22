@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { proveOfficePools } from './office-pool.fixture';
-import { ids, roleCommand, withK1Login } from './k1-role-writer.fixture';
+import { ids, roleCommand, seedK1Session, withK1Login } from './k1-role-writer.fixture';
 import {
   advanceTo,
   approveIdentityClass,
@@ -117,13 +117,17 @@ test('office commands bind one subject, named operators, role provenance and the
           );
           // Neighbouring control: the same operators admit an independently attested recorder.
           const first = await issueScope(admin, issuer);
-          const second = await issueScope(admin, issuer, {
-            email: 'second.subject@example.invalid',
-            recorder: office.colleague,
-            reviewer: office.converter,
-          }).catch(() => undefined);
-          assert.equal(second, undefined, 'converter cannot also be the reviewer');
-          await attestOperators(issuer, [office.colleague]);
+          // With both operators attested, only the separation constraint is left to refuse the
+          // nominated converter as the reviewer.
+          await attestOperators(issuer, [office.colleague, office.converter]);
+          await assert.rejects(
+            issueScope(admin, issuer, {
+              email: 'second.subject@example.invalid',
+              recorder: office.colleague,
+              reviewer: office.converter,
+            }),
+            { code: '23514', constraint_name: 'office_registration_scope_operators_ck' }
+          );
           const other = await issueScope(admin, issuer, {
             email: 'second.subject@example.invalid',
             recorder: office.colleague,
@@ -213,7 +217,7 @@ test('office commands bind one subject, named operators, role provenance and the
               'submit',
               submission(other.registration, 'second.subject@example.invalid')
             ),
-            (error: { code?: string }) => error.code === '23505' || error.code === 'PO106'
+            { code: '23505', constraint_name: 'membership_import_rows_active_alias_uq' }
           );
           assert.deepEqual(
             [
@@ -222,11 +226,15 @@ test('office commands bind one subject, named operators, role provenance and the
             [{ state: 'authorized', revision: 0 }]
           );
 
-          // A K1 role mutation of a named operator invalidates the pinned version (K1 audit capture).
+          // Genuine K1 mutations of a named operator invalidate the pinned version, even though the
+          // operator ends as staff again with a fresh session on the same ID.
           await advanceTo(admin, call, cast, first.registration, 'pending');
-          await admin`INSERT INTO audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata)
-            VALUES (${randomUUID()}, ${ids.pilot}, ${ids.admin}, 'tenant_admin', 'user.role_granted', 'user',
-              ${office.reviewer}, '{}')`;
+          await withK1Login(admin, url, 'role_call', async k1 => {
+            const change = { target: office.reviewer, role: 'agent' };
+            assert.equal(await roleCommand(k1, change), true);
+            assert.equal(await roleCommand(k1, { ...change, operation: 'revoke' }), true);
+          });
+          await seedK1Session(admin, office.reviewer, sessions.reviewer);
           const [proofRow] =
             await admin`SELECT r.evidence_ref, to_char(r.source_paid_through, 'YYYY-MM-DD') AS paid
             FROM membership_import_rows r JOIN office_registrations g ON g.row_id = r.id WHERE g.id = ${first.registration}`;
