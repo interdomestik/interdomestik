@@ -151,7 +151,7 @@ describe('i18n shell namespace coverage', () => {
 
   it.each([
     ['en', /decision|await/iu],
-    ['sq', /vendim|pret/iu],
+    ['sq', /vendim|miratim/iu],
     ['mk', /одлук|чека/iu],
     ['sr', /odluk|čeka/iu],
     ['de', /Entscheidung|wartet/iu],

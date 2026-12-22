@@ -1,8 +1,7 @@
 'use client';
 
-import type { listStaffImports } from '@/actions/member-import/staff';
-import { formatNumber } from '@/lib/utils/number';
-import { formatPilotDateTime, toPilotDateTimeAttribute } from '@/lib/utils/date';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { toPilotDateTimeAttribute } from '@/lib/utils/date';
 import {
   Button,
   Table,
@@ -13,110 +12,154 @@ import {
   TableHeader,
   TableRow,
 } from '@interdomestik/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { useId, type Dispatch } from 'react';
+import type { StaffImports, StaffSubmission } from '../staff-import-contract';
+import { canCorrect, statusOf, type Event, type State } from '../staff-import-state';
+import { Facts, StatusTag } from './ImportStatusCard';
+import { statusTone, useStaffImportText } from './use-staff-import-text';
 
-type ListAnswer = Awaited<ReturnType<typeof listStaffImports>>;
-export type StaffImports = NonNullable<Extract<ListAnswer, { success: true }>['data']>;
-export type StaffSubmission = StaffImports['submissions'][number];
-type Label = StaffSubmission['label'];
-
-const STATUSES = ['pending', 'approved', 'rejected', 'revoked'] as const;
-
-/** Localized names for the closed target and status vocabularies. */
-export function useStaffImportText() {
-  const t = useTranslations('sponsors.memberImportStaff');
-  return {
-    target: (label: Label) =>
-      label.kind === 'company'
-        ? t('target.company', { name: label.name })
-        : t(`target.${label.kind}`),
-    status: (value: string) => {
-      const known = STATUSES.find(status => status === value);
-      return known ? t(`status.${known}`) : value;
-    },
-  };
-}
+type Props = Readonly<{ state: State; dispatch: Dispatch<Event> }>;
 
 function Instant({ value }: Readonly<{ value: string }>) {
-  const locale = useLocale();
+  const text = useStaffImportText();
+  return <time dateTime={toPilotDateTimeAttribute(value)}>{text.instant(value)}</time>;
+}
+
+function Status({ state, item, dispatch }: Props & Readonly<{ item: StaffSubmission }>) {
+  const t = useTranslations('sponsors.memberImportStaff');
+  const text = useStaffImportText();
+  const status = statusOf(state, item.listId);
   return (
-    <time dateTime={toPilotDateTimeAttribute(value)}>
-      {formatPilotDateTime(value, locale, '—')}
-    </time>
+    <div className="space-y-2">
+      <StatusTag tone={statusTone(status)}>{text.status(status)}</StatusTag>
+      {status === 'rejected' && <p>{t('rejectedHelp')}</p>}
+      {canCorrect(state, item) && (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          data-testid="staff-import-correct"
+          onClick={() => dispatch({ type: 'correct', listId: item.listId })}
+        >
+          {t('correct')}
+        </Button>
+      )}
+    </div>
   );
 }
 
-/** The actor's own submissions. The parent owns loading, so late pages never replace newer ones. */
-export function StaffMemberImportHistory({
-  data,
-  page,
-  busy,
-  onPage,
-}: Readonly<{
-  data: StaffImports;
-  page: number;
-  busy: boolean;
-  onPage: (page: number) => void;
-}>): React.JSX.Element {
+function HistoryCards({
+  state,
+  dispatch,
+  items,
+}: Props & Readonly<{ items: StaffImports['submissions'] }>) {
   const t = useTranslations('sponsors.memberImportStaff.history');
   const text = useStaffImportText();
-  const locale = useLocale();
   return (
-    <section aria-labelledby="staff-import-history" aria-busy={busy} className="min-w-0 space-y-3">
-      <h2 id="staff-import-history" className="text-lg font-semibold">
-        {t('title')}
-      </h2>
-      {data.submissions.length === 0 ? (
-        <p data-testid="staff-import-history-empty" className="text-sm text-muted-foreground">
+    <ul className="space-y-3">
+      {items.map(item => (
+        <li
+          key={item.listId}
+          data-testid="staff-import-history-row"
+          className="space-y-3 rounded-2xl border border-border bg-card p-4"
+        >
+          <h3>{text.target(item.label)}</h3>
+          <Status state={state} item={item} dispatch={dispatch} />
+          <Facts
+            items={[
+              { label: t('rows'), value: text.number(item.rowCount) },
+              { label: t('submitted'), value: <Instant value={item.submittedAt} /> },
+              { label: t('verified'), value: <Instant value={item.verifiedAt} /> },
+            ]}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function HistoryTable({
+  state,
+  dispatch,
+  items,
+}: Props & Readonly<{ items: StaffImports['submissions'] }>) {
+  const t = useTranslations('sponsors.memberImportStaff.history');
+  const text = useStaffImportText();
+  return (
+    <Table className="[overflow-wrap:anywhere]">
+      <TableCaption className="caption-top pb-2 text-start text-base">{t('caption')}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('target')}</TableHead>
+          <TableHead>{t('rows')}</TableHead>
+          <TableHead>{t('submitted')}</TableHead>
+          <TableHead>{t('verified')}</TableHead>
+          <TableHead className="w-2/5">{t('status')}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map(item => (
+          <TableRow key={item.listId} data-testid="staff-import-history-row">
+            <TableHead scope="row" className="h-auto p-2 text-foreground">
+              {text.target(item.label)}
+            </TableHead>
+            <TableCell>{text.number(item.rowCount)}</TableCell>
+            <TableCell>
+              <Instant value={item.submittedAt} />
+            </TableCell>
+            <TableCell>
+              <Instant value={item.verifiedAt} />
+            </TableCell>
+            <TableCell>
+              <Status state={state} item={item} dispatch={dispatch} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** The actor's own submissions with their shared current status. Cards on phones, else a table. */
+export function StaffMemberImportHistory({ state, dispatch }: Props) {
+  const t = useTranslations('sponsors.memberImportStaff.history');
+  const id = useId();
+  const wide = useMediaQuery('(min-width: 768px)');
+  const { list, page, read } = state.scope;
+  if (!list) return null;
+  const busy = read === 'refreshing';
+  const Items = wide ? HistoryTable : HistoryCards;
+  return (
+    <section
+      aria-labelledby={id}
+      aria-busy={busy}
+      className="mx-auto w-full min-w-0 max-w-[48rem] space-y-4"
+    >
+      <h2 id={id}>{t('title')}</h2>
+      {list.submissions.length === 0 ? (
+        <p data-testid="staff-import-history-empty" className="text-muted-foreground">
           {t('empty')}
         </p>
       ) : (
-        <Table className="[overflow-wrap:anywhere]">
-          <TableCaption className="caption-top pb-2 text-start">{t('caption')}</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('target')}</TableHead>
-              <TableHead>{t('rows')}</TableHead>
-              <TableHead>{t('submitted')}</TableHead>
-              <TableHead>{t('verified')}</TableHead>
-              <TableHead>{t('status')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.submissions.map(item => (
-              <TableRow key={item.listId} data-testid="staff-import-history-row">
-                <TableHead scope="row" className="h-auto p-2 text-foreground">
-                  {text.target(item.label)}
-                </TableHead>
-                <TableCell>{formatNumber(item.rowCount, locale)}</TableCell>
-                <TableCell>
-                  <Instant value={item.submittedAt} />
-                </TableCell>
-                <TableCell>
-                  <Instant value={item.verifiedAt} />
-                </TableCell>
-                <TableCell>{text.status(item.current)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <Items state={state} dispatch={dispatch} items={list.submissions} />
       )}
-      {(page > 1 || data.hasMore) && (
+      {(page > 1 || list.hasMore) && (
         <nav aria-label={t('title')} className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
             variant="outline"
             disabled={busy || page === 1}
-            onClick={() => onPage(page - 1)}
+            onClick={() => dispatch({ type: 'page', page: page - 1 })}
           >
             {t('previous')}
           </Button>
-          <span className="text-sm">{t('page', { page })}</span>
+          <span>{t('page', { page })}</span>
           <Button
             type="button"
             variant="outline"
-            disabled={busy || !data.hasMore}
-            onClick={() => onPage(page + 1)}
+            disabled={busy || !list.hasMore}
+            onClick={() => dispatch({ type: 'page', page: page + 1 })}
           >
             {t('next')}
           </Button>

@@ -3,106 +3,123 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
   check,
-  confirm,
+  copy,
   deferred,
-  eligible,
   failure,
   fields,
   file,
+  formatErrors,
   imports,
   installScreenMocks,
   mocks,
-  NS,
   ready,
   rejected,
+  resume,
+  screenOf,
   settle,
+  submission,
 } from './StaffMemberImport.test-support';
-import { StaffMemberImport } from './StaffMemberImport';
 
 installScreenMocks();
 
-describe('assignment scope and history', () => {
-  it('shows loading, then the assigned entity and an empty history', async () => {
+const two = [
+  { id: 'entity-1', name: 'Entity' },
+  { id: 'entity-2', name: 'Second' },
+];
+const returned = imports({ submissions: [rejected] });
+
+describe('assignments and history', () => {
+  it('shows loading, then one assigned entity as a fact and an empty history', async () => {
     const answer = deferred();
     mocks.list.mockReturnValue(answer.promise);
-    render(<StaffMemberImport />);
-    expect(screen.getByTestId('staff-import-loading')).toBeInTheDocument();
+    render(screenOf());
+    expect(screen.getByTestId('staff-import-loading')).toHaveAttribute('aria-busy', 'true');
     await settle(answer, imports());
-    expect(screen.getByLabelText(`${NS}.entity`)).toHaveValue('entity-1');
-    expect(screen.getByTestId('staff-import-history-empty')).toBeInTheDocument();
+    expect(within(screen.getByTestId('staff-import-choose')).getByText('Entity')).toBeVisible();
+    expect(screen.queryByLabelText(copy.entity)).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-import-history-empty')).toBeVisible();
   });
 
-  it('shows no upload form without an assignment', async () => {
+  it('names whom to ask when there is no assignment, and shows no file field', async () => {
     mocks.list.mockResolvedValue(imports({ entities: [] }));
     await ready();
-    expect(screen.getByTestId('staff-import-no-assignment')).toBeInTheDocument();
-    expect(screen.queryByLabelText(`${NS}.file`)).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-import-no-assignment')).toHaveTextContent(
+      copy.noAssignmentHelp
+    );
+    expect(screen.queryByLabelText(copy.file)).not.toBeInTheDocument();
   });
 
   it.each([
     ['an error', () => mocks.list.mockRejectedValueOnce(new Error('network')), 'error'],
     ['a refusal', () => mocks.list.mockResolvedValueOnce(failure('NOT_FOUND')), 'refused'],
+    [
+      'an answer without a viewer tag',
+      () => mocks.list.mockResolvedValueOnce(imports({ viewer: undefined })),
+      'error',
+    ],
   ])('reports %s and can retry', async (_name, arrange, state) => {
     arrange();
     const user = userEvent.setup();
-    render(<StaffMemberImport />);
-    const alert = await screen.findByTestId(`staff-import-${state}`);
-    await user.click(within(alert).getByRole('button', { name: `${NS}.retry` }));
+    render(screenOf());
+    const card = await screen.findByTestId(`staff-import-${state}`);
+    await user.click(within(card).getByRole('button', { name: copy.retry }));
     expect(await screen.findByTestId('staff-member-import')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
   });
 
-  it('keeps the newest page when an older page answers late', async () => {
-    mocks.list.mockResolvedValue(imports({ submissions: [rejected], hasMore: true }));
+  it('returns the focus to the retry control when the retry fails too', async () => {
+    mocks.list.mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
+    render(screenOf());
+    const button = await screen.findByRole('button', { name: copy.retry });
+    expect(button).not.toHaveFocus();
+    await user.click(button);
+    await waitFor(() => expect(screen.getByRole('button', { name: copy.retry })).toHaveFocus());
+  });
+
+  it('pages through the own history', async () => {
+    mocks.list.mockResolvedValueOnce(imports({ submissions: [submission()], hasMore: true }));
     const user = await ready();
-    const [late, latest] = [deferred(), deferred()];
-    mocks.list.mockReturnValueOnce(late.promise).mockReturnValueOnce(latest.promise);
-    await user.click(screen.getByRole('button', { name: `${NS}.history.next` }));
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    await settle(latest, imports({ submissions: [{ ...rejected, current: 'revoked' }] }));
-    await settle(late, imports({ submissions: [{ ...rejected, current: 'approved' }] }));
-    expect(screen.getByTestId('staff-import-history-row')).toHaveTextContent(
-      `${NS}.status.revoked`
+    mocks.list.mockResolvedValueOnce(imports({ submissions: [submission('list-2', 'approved')] }));
+    await user.click(screen.getByRole('button', { name: copy.history.next }));
+    await waitFor(() =>
+      expect(screen.getByTestId('staff-import-history-row')).toHaveTextContent(copy.status.approved)
     );
+    expect(mocks.list).toHaveBeenLastCalledWith({ page: 2 });
+    expect(screen.getByRole('button', { name: copy.history.next })).toBeDisabled();
   });
 });
 
-describe('preview', () => {
-  it('asks for a file, and refuses an oversized one without sending it', async () => {
+describe('selection', () => {
+  it('asks for a file at its own field', async () => {
     const user = await ready();
     await user.click(screen.getByTestId('staff-import-check'));
-    expect(screen.getByTestId('staff-import-no-file')).toBeInTheDocument();
-    await check(user, file('big.csv', 'x'.repeat(2 * 1024 * 1024 - 16 * 1024 + 1)));
-    expect(
-      await screen.findByText('sponsors.memberImportTemplate.errors.limit')
-    ).toBeInTheDocument();
+    const field = screen.getByLabelText(copy.file);
+    expect(field).toHaveFocus();
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(copy.noFile));
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 
-  it('shows cell-free diagnostics by physical line', async () => {
-    mocks.preview.mockResolvedValue({
-      success: true,
-      data: {
-        status: 'format',
-        preview: {
-          ok: false,
-          lines: [{ line: 3, issues: [{ code: 'field', field: 'email' }, { code: 'expired' }] }],
-        },
-      },
-    });
+  it('needs a choice between several entities', async () => {
+    mocks.list.mockResolvedValue(imports({ entities: two }));
     const user = await ready();
-    await check(user);
-    const table = await screen.findByRole('table');
-    expect(within(table).getByRole('rowheader')).toHaveTextContent('3');
-    expect(within(table).getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
-  });
-
-  it('offers an own rejected list as predecessor and sends it with the request', async () => {
-    mocks.list.mockResolvedValue(imports({ submissions: [rejected] }));
-    const user = await ready();
-    await user.selectOptions(screen.getByLabelText(`${NS}.correction`), 'list-rejected');
+    expect(screen.getByTestId('staff-import-check')).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText(copy.entity), 'entity-2');
     await check(user);
     await screen.findByTestId('staff-import-eligible');
+    expect(fields(mocks.preview.mock.calls[0][1])).toEqual({ mode: 'new', entity: 'entity-2' });
+  });
+
+  it('starts a correction from the returned list and sends that list with the request', async () => {
+    mocks.list.mockResolvedValue(returned);
+    const user = await ready();
+    await user.click(screen.getByTestId('staff-import-correct'));
+    const card = screen.getByTestId('staff-import-choose');
+    expect(card).toHaveTextContent(copy.correction);
+    expect(card).toHaveTextContent(copy.rejectedHelp);
+    await check(user);
+    expect(await screen.findByTestId('staff-import-eligible')).toHaveTextContent(copy.correction);
     expect(fields(mocks.preview.mock.calls[0][1])).toEqual({
       mode: 'new',
       entity: 'entity-1',
@@ -110,129 +127,113 @@ describe('preview', () => {
     });
   });
 
-  it('drops a late preview after the file changed', async () => {
+  it('can turn a correction back into a new list', async () => {
+    mocks.list.mockResolvedValue(returned);
     const user = await ready();
-    const late = deferred();
-    mocks.preview.mockReturnValueOnce(late.promise);
-    await check(user);
-    await user.upload(screen.getByLabelText(`${NS}.file`), file('other.csv'));
-    await settle(late, eligible());
-    expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
-    await user.click(screen.getByTestId('staff-import-check'));
-    expect(await screen.findByTestId('staff-import-eligible')).toBeInTheDocument();
-  });
-
-  it('invalidates a confirmed preview when its file or assignment changes', async () => {
-    const user = await ready();
-    await check(user);
-    await screen.findByTestId('staff-import-eligible');
-    await user.upload(screen.getByLabelText(`${NS}.file`), file('next.csv'));
-    expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
-    await user.click(screen.getByTestId('staff-import-check'));
-    await screen.findByTestId('staff-import-eligible');
-    mocks.list.mockResolvedValue(imports({ entities: [] }));
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    expect(await screen.findByTestId('staff-import-no-assignment')).toBeInTheDocument();
-    expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
-  });
-
-  it('blocks confirmation until the scope is refreshed after the tab regains focus', async () => {
-    const user = await ready();
-    await check(user);
-    await user.click(await screen.findByRole('checkbox'));
-    const refresh = deferred();
-    mocks.list.mockReturnValueOnce(refresh.promise);
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    expect(screen.getByTestId('staff-import-submit')).toBeDisabled();
-    await settle(refresh, imports());
-    expect(screen.getByTestId('staff-import-submit')).toBeEnabled();
-    mocks.list.mockResolvedValueOnce(failure('SERVICE_UNAVAILABLE'));
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    expect(await screen.findByTestId('staff-import-uncertain')).toBeInTheDocument();
-    expect(screen.getByTestId('staff-import-submit')).toBeDisabled();
-  });
-});
-
-describe('a scope that hides the form', () => {
-  it.each([
-    ['a revoked assignment', () => imports({ entities: [] }), 'staff-import-no-assignment'],
-    ['a refused list read', () => failure('NOT_FOUND'), 'staff-import-refused'],
-  ])('forgets the chosen file after %s', async (_name, answer, shown) => {
-    const user = await ready();
-    await user.upload(screen.getByLabelText(`${NS}.file`), file());
-    mocks.list.mockResolvedValueOnce(answer());
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    await screen.findByTestId(shown);
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    await user.click(await screen.findByTestId('staff-import-check'));
-    expect(await screen.findByTestId('staff-import-no-file')).toBeInTheDocument();
-    expect(mocks.preview).not.toHaveBeenCalled();
-  });
-
-  it('shows a pending retry, then a new alert with focus when it fails again', async () => {
-    mocks.list.mockRejectedValueOnce(new Error('offline'));
-    const user = userEvent.setup();
-    render(<StaffMemberImport />);
-    const first = await screen.findByTestId('staff-import-error');
-    expect(within(first).getByRole('button')).not.toHaveFocus();
-    const retry = deferred();
-    mocks.list.mockReturnValueOnce(retry.promise);
-    await user.click(within(first).getByRole('button'));
-    expect(screen.getByTestId('staff-import-loading')).toBeInTheDocument();
-    expect(screen.queryByTestId('staff-import-error')).not.toBeInTheDocument();
-    await settle(retry, failure('SERVICE_UNAVAILABLE'));
-    const second = screen.getByTestId('staff-import-error');
-    expect(second).not.toBe(first);
-    expect(within(second).getByRole('button')).toHaveFocus();
-  });
-});
-
-describe('a rejected predecessor', () => {
-  const corrected = { ...rejected, correctable: false };
-  const other = { ...rejected, listId: 'list-other' };
-  async function choose(user: Awaited<ReturnType<typeof ready>>) {
-    await user.selectOptions(screen.getByLabelText(`${NS}.correction`), 'list-rejected');
-  }
-
-  it('is used up by its recorded correction', async () => {
-    mocks.list.mockResolvedValueOnce(imports({ submissions: [rejected] }));
-    mocks.list.mockResolvedValue(imports({ submissions: [corrected] }));
-    const user = await ready();
-    await choose(user);
-    await check(user);
-    await confirm(user);
-    await screen.findByTestId('staff-import-result-recorded');
-    await check(user, file('next.csv'));
-    await screen.findByTestId('staff-import-eligible');
-    expect(fields(mocks.submit.mock.calls[0][1])).toMatchObject({ predecessor: 'list-rejected' });
-    expect(fields(mocks.preview.mock.calls[1][1])).not.toHaveProperty('predecessor');
-  });
-
-  it.each([
-    ['corrected in another tab', [corrected, other]],
-    ['no longer in the complete history', [other]],
-  ])('is dropped once it is %s', async (_name, submissions) => {
-    mocks.list.mockResolvedValueOnce(imports({ submissions: [rejected, other] }));
-    mocks.list.mockResolvedValue(imports({ submissions }));
-    const user = await ready();
-    await choose(user);
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
-    await waitFor(() => expect(screen.getByLabelText(`${NS}.correction`)).toHaveValue(''));
+    await user.click(screen.getByTestId('staff-import-correct'));
+    await user.click(screen.getByTestId('staff-import-cancel-correction'));
     await check(user);
     await screen.findByTestId('staff-import-eligible');
     expect(fields(mocks.preview.mock.calls[0][1])).not.toHaveProperty('predecessor');
   });
 
-  it('stays shown and sent while the history shows another page', async () => {
-    mocks.list.mockResolvedValueOnce(imports({ submissions: [rejected], hasMore: true }));
-    mocks.list.mockResolvedValue(imports({ submissions: [other] }));
+  it('keeps the file chosen while the closing file dialog reads the scope again', async () => {
     const user = await ready();
-    await choose(user);
-    await user.click(screen.getByRole('button', { name: `${NS}.history.next` }));
-    await screen.findByText(`${NS}.history.page{"page":2}`);
-    expect(screen.getByLabelText(`${NS}.correction`)).toHaveValue('list-rejected');
+    const answer = deferred();
+    mocks.list.mockReturnValueOnce(answer.promise);
+    act(() => void globalThis.dispatchEvent(new Event('focus')));
+    await user.upload(screen.getByLabelText(copy.file), file('late.csv'));
+    await settle(answer, imports());
+    expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('late.csv');
+  });
+
+  it('forgets the file when the assignment ends', async () => {
+    const user = await ready();
+    await user.upload(screen.getByLabelText(copy.file), file());
+    await resume(imports({ entities: [] }));
+    await resume(imports());
+    expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
+  });
+});
+
+describe('the format check', () => {
+  it('refuses an oversized file unsent, as a file problem and not as one bad row', async () => {
+    const user = await ready();
+    await check(user, file('big.csv', 'x'.repeat(2 * 1024 * 1024 - 16 * 1024 + 1)));
+    const card = await screen.findByTestId('staff-import-blocked');
+    expect(card).toHaveTextContent('big.csv');
+    expect(card).toHaveTextContent(copy.blocked.file);
+    expect(card).not.toHaveTextContent('Number of rows');
+    expect(mocks.preview).not.toHaveBeenCalled();
+  });
+
+  it('replaces the form with cell-free diagnostics by line, and leads back to it', async () => {
+    mocks.preview.mockResolvedValue(
+      formatErrors([{ line: 3, issues: [{ code: 'field', field: 'email' }, { code: 'expired' }] }])
+    );
+    const user = await ready();
+    await check(user);
+    const card = await screen.findByTestId('staff-import-blocked');
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveFocus();
+    expect(within(card).getByRole('rowheader')).toHaveTextContent('3');
+    expect(within(card).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByLabelText(copy.file)).not.toBeInTheDocument();
+    await user.click(within(card).getByTestId('staff-import-choose-other'));
+    expect(screen.getByLabelText(copy.file)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['SERVICE_UNAVAILABLE', 'unavailable'],
+    ['NOT_FOUND', 'refused'],
+    ['INTERNAL_SERVER_ERROR', 'failed'],
+  ])('explains a check answered with %s in the form', async (code, shown) => {
+    mocks.preview.mockResolvedValue(failure(code));
+    const user = await ready();
+    await check(user);
+    expect(await screen.findByTestId(`staff-import-result-${shown}`)).toBeVisible();
+    expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
+  });
+});
+
+describe('after focus or resume', () => {
+  it('hides the card, keeps the verification, and restores the focus once confirmed', async () => {
+    const user = await ready();
+    await check(user);
+    const box = await screen.findByRole('checkbox');
+    await user.click(box);
+    const answer = deferred();
+    mocks.list.mockReturnValueOnce(answer.promise);
+    act(() => void globalThis.dispatchEvent(new Event('focus')));
+    expect(screen.getByTestId('staff-import-eligible')).not.toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(copy.refreshing);
+    act(() => box.blur());
+    await settle(answer, imports());
+    expect(screen.getByTestId('staff-import-eligible')).toBeVisible();
+    expect(box).toBeChecked();
+    expect(box).toHaveFocus();
+  });
+
+  it('stays hidden with a retry when the scope cannot be read', async () => {
+    const user = await ready();
     await check(user);
     await screen.findByTestId('staff-import-eligible');
-    expect(fields(mocks.preview.mock.calls[0][1])).toMatchObject({ predecessor: 'list-rejected' });
+    await resume(failure('SERVICE_UNAVAILABLE'));
+    expect(screen.getByTestId('staff-import-eligible')).not.toBeVisible();
+    mocks.list.mockResolvedValue(imports());
+    await user.click(
+      within(screen.getByTestId('staff-import-uncertain')).getByRole('button', { name: copy.retry })
+    );
+    await waitFor(() => expect(screen.getByTestId('staff-import-eligible')).toBeVisible());
+  });
+
+  it('says that the session changed, moves the focus there and refreshes the shell', async () => {
+    const user = await ready();
+    await check(user);
+    await screen.findByTestId('staff-import-eligible');
+    mocks.list.mockResolvedValue(imports({ viewer: 'viewer-2' }));
+    await resume();
+    expect(await screen.findByTestId('staff-import-note-sessionChanged')).toBeVisible();
+    expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
+    expect(mocks.refreshShell).toHaveBeenCalledOnce();
   });
 });

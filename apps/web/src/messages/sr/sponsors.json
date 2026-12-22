@@ -80,39 +80,59 @@
       }
     },
     "memberImportStaff": {
-      "title": "Dodeljeni uvoz članova",
+      "title": "Uvoz članova",
       "intro": "Proverite listu članova za izvor ili kompaniju koja vam je dodeljena, lično je potvrdite i podnesite na posebnu odluku.",
       "synthetic": "Samo sintetički podaci za testiranje. Podnošenje ne aktivira članstvo, ne šalje poštu i ne naplaćuje.",
       "loading": "Učitavaju se vaša zaduženja…",
+      "refreshing": "Potvrđuju se vaša trenutna zaduženja…",
       "loadError": "Vaša zaduženja nije moguće učitati.",
       "retry": "Pokušajte ponovo",
       "noAssignment": "Nemate važeće zaduženje za uvoz.",
+      "noAssignmentHelp": "Obratite se odgovornom licu u filijali za svoje zaduženje.",
+      "choose": {
+        "title": "Lista članova"
+      },
       "entity": "Pravno lice",
-      "file": "Lista članova (CSV)",
+      "file": "Izaberite CSV datoteku",
       "fileHelp": "CSV, nešto manje od 2 MB. Datoteka ostaje u memoriji i ne čuva se.",
-      "correction": "Zamenjuje odbijeno podnošenje",
-      "noCorrection": "Ne, ovo je novo podnošenje",
+      "fileName": "Datoteka",
+      "chosenFile": "Izabrana datoteka: {name}",
+      "chooseOther": "Izaberite drugu datoteku",
+      "noFile": "Prvo izaberite datoteku.",
+      "templateFields": "Polja šablona",
+      "correction": "Zamenjuje vraćenu listu",
       "correctionOption": "{target}, podneto {submitted}",
+      "cancelCorrection": "Podnesite je kao novu listu",
+      "correct": "Podnesi ispravljenu listu",
       "check": "Proveri listu",
       "checking": "Lista se proverava…",
-      "noFile": "Prvo izaberite datoteku.",
       "target": {
         "direct": "Direktni članovi",
         "broker": "Članovi preko brokera",
         "company": "Kompanija: {name}"
       },
+      "blocked": {
+        "title": "Provera: {file}",
+        "file": "Proverite datoteku pre nego što nastavite."
+      },
       "eligible": {
         "title": "Spremno za vašu potvrdu",
-        "summary": "Redova: {rows}. Grupa: {groups}. Još ništa nije podneto.",
+        "summary": "Redova: {rows}. Grupa: {groups}.",
         "caption": "Grupe u ovom podnošenju",
         "position": "Redosled",
         "group": "Cilj",
         "rows": "Redovi",
-        "expires": "Potvrdite pre {time}."
+        "expires": "Potvrdite pre {time}.",
+        "nothing": "Još ništa nije podneto."
       },
       "verify": "Uporedio/la sam ovu listu sa izvornim podacima i odgovaram za nju.",
-      "submit": "Podnesi na odluku",
+      "submit": "Podnesi na odobrenje",
       "submitting": "Podnosi se…",
+      "reconfirm": {
+        "title": "Ponovo potvrdite isti zahtev",
+        "text": "Prethodno podnošenje nije potvrđeno. Možda je zabeleženo. Ponovo potvrdite isti zahtev; beleži se samo jednom.",
+        "submit": "Podnesi ponovo"
+      },
       "result": {
         "recorded": {
           "title": "Podnošenje je zabeleženo",
@@ -158,9 +178,24 @@
       "checkOutcome": "Proveri ishod",
       "checkingOutcome": "Ishod se proverava…",
       "renew": "Obnovi proveru",
-      "current": "Trenutni status: {status}",
+      "abandon": {
+        "text": "Podnošenje je možda zabeleženo. Ako jeste, pojaviće se u istoriji.",
+        "leave": "Nastavite sa drugom datotekom"
+      },
+      "checkAnother": "Proveri drugu listu",
+      "noActivation": "Članstvo se ne aktivira.",
+      "rejectedHelp": "Vraćena lista ostaje zatvorena. Podnosi se nova lista.",
+      "note": {
+        "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodno podnošenje još nije potvrđeno.",
+        "correctionUsed": "Ova vraćena lista je već zamenjena.",
+        "entityGone": "Vaše zaduženje za izabrano pravno lice je završeno. Obrazac je ispražnjen.",
+        "openDropped": "Vaše zaduženje je završeno. Poslednje podnošenje je možda zabeleženo.",
+        "renewalInvalid": "Lista više ne prolazi proveru formata, pa ne može da se obnovi. Ishod i dalje možete proveriti.",
+        "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
+        "sessionChanged": "Sesija je promenjena. Obrazac je ispražnjen. Proverite istoriju ispod."
+      },
       "history": {
-        "title": "Vaša podnošenja",
+        "title": "Istorija lista",
         "empty": "Nemate podnošenja u okviru važećih zaduženja.",
         "caption": "Vaša lična podnošenja",
         "target": "Cilj",
@@ -170,13 +205,12 @@
         "status": "Trenutni status",
         "page": "Strana {page}",
         "previous": "Prethodna strana",
-        "next": "Sledeća strana",
-        "refreshing": "Osvežavaju se vaša podnošenja…"
+        "next": "Sledeća strana"
       },
       "status": {
-        "pending": "Čeka odluku",
+        "pending": "Čeka odobrenje",
         "approved": "Odobreno",
-        "rejected": "Odbijeno",
+        "rejected": "Vraćeno na ispravku",
         "revoked": "Odobrenje je opozvano"
       }
     },

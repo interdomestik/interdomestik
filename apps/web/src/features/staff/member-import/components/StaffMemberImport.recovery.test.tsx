@@ -1,212 +1,183 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   check,
   confirm,
+  copy,
   deferred,
   eligible,
   failure,
   fields,
-  file,
+  formatErrors,
+  imports,
   installScreenMocks,
+  lose,
   mocks,
-  NS,
   ready,
   recorded,
+  renew,
+  resume,
   settle,
+  submission,
 } from './StaffMemberImport.test-support';
-import { StaffMemberImport } from './StaffMemberImport';
 
 installScreenMocks();
 
-describe('submission and recovery', () => {
+const original = { entity: 'entity-1', key: 'key-1', intent: 'intent-1' };
+
+describe('submission', () => {
   it('needs the self-verification, submits once and focuses the recorded result', async () => {
     const user = await ready();
     await check(user);
-    expect(await screen.findByTestId('staff-import-submit')).toBeDisabled();
+    const button = await screen.findByTestId('staff-import-submit');
+    expect(button).toBeDisabled();
+    expect(screen.getByTestId('staff-import-eligible')).toHaveTextContent(copy.eligible.nothing);
     const answer = deferred();
     mocks.submit.mockReturnValue(answer.promise);
-    await user.click(screen.getByRole('checkbox'));
-    const button = screen.getByTestId('staff-import-submit');
+    await user.click(screen.getByRole('checkbox', { name: copy.verify }));
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(screen.getByLabelText(`${NS}.file`)).toBeDisabled();
+    expect(screen.getByRole('heading', { name: copy.submitting })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent(copy.submitting);
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
     await settle(answer, recorded());
     expect(mocks.submit).toHaveBeenCalledOnce();
     expect(fields(mocks.submit.mock.calls[0][1])).toEqual({
-      entity: 'entity-1',
-      key: 'key-1',
-      intent: 'intent-1',
+      ...original,
       proof: 'proof-1',
       verified: 'yes',
     });
-    const panel = screen.getByTestId('staff-import-result-recorded');
-    expect(within(panel).getByRole('heading')).toHaveFocus();
-    expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
+    const card = screen.getByTestId('staff-import-result-recorded');
+    expect(within(card).getByRole('heading')).toHaveFocus();
+    expect(card).toHaveTextContent(copy.noActivation);
+    expect(screen.getByRole('status')).toHaveTextContent(copy.status.pending);
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
   });
 
-  it('checks the outcome first after a lost answer, then renews and confirms again', async () => {
-    mocks.submit.mockRejectedValueOnce(new Error('connection lost'));
-    mocks.outcome.mockResolvedValue({ success: true, data: { status: 'unknown' } });
+  it.each([
+    ['pending', 'info'],
+    ['approved', 'success'],
+    ['rejected', 'warning'],
+    ['revoked', 'warning'],
+  ] as const)('shows a recorded list that is %s in words, with the %s tone', async (now, tone) => {
+    mocks.submit.mockResolvedValue(recorded(now));
+    const user = await ready();
+    await check(user);
+    mocks.list.mockResolvedValue(imports({ submissions: [submission('list-1', now)] }));
+    await confirm(user);
+    const card = await screen.findByTestId('staff-import-result-recorded');
+    expect(card).toHaveAttribute('data-tone', tone);
+    expect(card).toHaveTextContent(copy.status[now]);
+    expect(card.textContent?.includes(copy.rejectedHelp)).toBe(now === 'rejected');
+  });
+
+  it('starts another list from a result without its file or attempt', async () => {
+    const user = await ready();
+    await check(user);
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    await confirm(user);
+    await user.click(await screen.findByTestId('staff-import-check-another'));
+    expect(screen.getByLabelText(copy.file)).toBeInTheDocument();
+    expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['IMPORT_PROOF_STALE', 'stale', true],
+    ['SERVICE_UNAVAILABLE', 'unavailable', true],
+    ['IMPORT_CONFLICT', 'conflict', false],
+    ['NOT_FOUND', 'refused', false],
+    ['VALIDATION_ERROR', 'invalid', false],
+  ])('shows a first submission refused with %s as %s', async (code, shown, renewable) => {
+    mocks.submit.mockResolvedValue(failure(code));
     const user = await ready();
     await check(user);
     await confirm(user);
-    const unknown = await screen.findByTestId('staff-import-result-unknown');
-    expect(within(unknown).queryByTestId('staff-import-renew')).not.toBeInTheDocument();
-    await user.click(within(unknown).getByTestId('staff-import-check-outcome'));
-    const open = await screen.findByTestId('staff-import-result-stillUnknown');
-    expect(fields(mocks.outcome.mock.calls[0][1])).toEqual({
-      entity: 'entity-1',
-      key: 'key-1',
-      intent: 'intent-1',
-    });
+    expect(await screen.findByTestId(`staff-import-result-${shown}`)).toBeVisible();
+    expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+    expect(screen.queryAllByTestId('staff-import-renew')).toHaveLength(renewable ? 1 : 0);
+  });
 
+  it('expires a preview in place, announces it, and offers renewal only', async () => {
+    mocks.preview.mockResolvedValueOnce(eligible({ expiresAt: Date.now() + 300 }));
+    const user = await ready();
+    await check(user);
+    const card = await screen.findByTestId('staff-import-result-stale');
+    expect(within(card).getByTestId('staff-import-renew')).toBeEnabled();
+    expect(within(card).queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(copy.result.stale.title);
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('recovery', () => {
+  it('checks the outcome first, then renews and confirms the same request again', async () => {
+    const user = await ready();
+    await lose(user);
+    expect(screen.queryByTestId('staff-import-renew')).not.toBeInTheDocument();
     mocks.preview.mockResolvedValueOnce(eligible({ proof: 'proof-2' }));
-    await user.click(within(open).getByTestId('staff-import-renew'));
-    expect(await screen.findByRole('checkbox')).not.toBeChecked();
-    expect(fields(mocks.preview.mock.calls[1][1])).toEqual({
-      mode: 'renew',
-      entity: 'entity-1',
-      key: 'key-1',
-      intent: 'intent-1',
-    });
+    await renew(user);
+    expect(fields(mocks.outcome.mock.calls[0][1])).toEqual(original);
+    const card = await screen.findByTestId('staff-import-eligible');
+    expect(card).toHaveTextContent(copy.reconfirm.text);
+    expect(within(card).getByRole('checkbox')).not.toBeChecked();
+    expect(within(card).getByTestId('staff-import-check-outcome')).toBeEnabled();
+    expect(fields(mocks.preview.mock.calls[1][1])).toEqual({ mode: 'renew', ...original });
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
     await confirm(user);
     await screen.findByTestId('staff-import-result-recorded');
     expect(fields(mocks.submit.mock.calls[1][1])).toMatchObject({ key: 'key-1', proof: 'proof-2' });
   });
 
-  it('shows the recorded effect with the current status when the outcome is found', async () => {
-    mocks.submit.mockResolvedValueOnce(failure('IMPORT_OUTCOME_UNKNOWN'));
-    mocks.outcome.mockResolvedValue(recorded('revoked'));
+  it('sends its own copy of the file, not the file on disk', async () => {
     const user = await ready();
-    await check(user);
-    await confirm(user);
-    await user.click(await screen.findByTestId('staff-import-check-outcome'));
-    const panel = await screen.findByTestId('staff-import-result-recorded');
-    expect(within(panel).getByRole('listitem')).toHaveTextContent(`${NS}.status.revoked`);
-  });
-
-  it('keeps an open attempt open when renewal itself is unavailable', async () => {
-    mocks.submit.mockRejectedValueOnce(new Error('connection lost'));
-    mocks.outcome.mockRejectedValue(new Error('offline'));
-    const user = await ready();
-    await check(user);
-    await confirm(user);
-    await user.click(await screen.findByTestId('staff-import-check-outcome'));
-    await screen.findByTestId('staff-import-result-stillUnknown');
-    mocks.preview.mockResolvedValueOnce(failure('SERVICE_UNAVAILABLE'));
-    await user.click(screen.getByTestId('staff-import-renew'));
-    expect(await screen.findByTestId('staff-import-result-stillUnknown')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['IMPORT_PROOF_STALE', 'stale'],
-    ['IMPORT_CONFLICT', 'conflict'],
-    ['NOT_FOUND', 'refused'],
-    ['SERVICE_UNAVAILABLE', 'unavailable'],
-    ['VALIDATION_ERROR', 'invalid'],
-    ['INTERNAL_SERVER_ERROR', 'unknown'],
-  ])('shows %s as %s', async (code, shown) => {
-    mocks.submit.mockResolvedValue(failure(code));
-    const user = await ready();
-    await check(user);
-    await confirm(user);
-    expect(await screen.findByTestId(`staff-import-result-${shown}`)).toBeInTheDocument();
-  });
-
-  it('expires a preview in place and offers renewal only', async () => {
-    mocks.preview.mockResolvedValueOnce(eligible({ expiresAt: Date.now() + 150 }));
-    const user = await ready();
-    await check(user);
-    const stale = await screen.findByTestId('staff-import-result-stale');
-    expect(within(stale).getByTestId('staff-import-renew')).toBeInTheDocument();
-    expect(within(stale).queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
-    expect(mocks.submit).not.toHaveBeenCalled();
-  });
-
-  it('ignores an answer that arrives after a user or role change remounts the screen', async () => {
-    const user = userEvent.setup();
-    const view = render(<StaffMemberImport key="user-1:staff" />);
-    await screen.findByTestId('staff-member-import');
-    await check(user);
-    const late = deferred();
-    mocks.submit.mockReturnValue(late.promise);
-    await confirm(user);
-    view.rerender(<StaffMemberImport key="user-2:staff" />);
-    await screen.findByTestId('staff-member-import');
-    const reads = mocks.list.mock.calls.length;
-    await settle(late, recorded());
-    expect(screen.queryByTestId('staff-import-result-recorded')).not.toBeInTheDocument();
-    expect(mocks.list).toHaveBeenCalledTimes(reads);
-  });
-});
-
-describe('an unconfirmed dispatch', () => {
-  async function lose() {
-    mocks.submit.mockRejectedValueOnce(new Error('connection lost'));
-    mocks.outcome.mockResolvedValue({ success: true, data: { status: 'unknown' } });
-    const user = await ready();
-    await check(user);
-    await confirm(user);
-    await screen.findByTestId('staff-import-result-unknown');
-    return user;
-  }
-  async function reopen(user: Awaited<ReturnType<typeof ready>>, expiresAt?: number) {
+    await lose(user);
     await user.click(screen.getByTestId('staff-import-check-outcome'));
-    await screen.findByTestId('staff-import-result-stillUnknown');
-    if (expiresAt) mocks.preview.mockResolvedValueOnce(eligible({ expiresAt }));
-    await user.click(screen.getByTestId('staff-import-renew'));
-  }
-  function stillOpen() {
-    const panel = screen.getByTestId('staff-import-result-stillUnknown');
-    expect(within(panel).getByTestId('staff-import-check-outcome')).toBeInTheDocument();
-    expect(within(panel).getByTestId('staff-import-renew')).toBeInTheDocument();
-  }
-
-  it('cannot be replaced by a new check of the same selection', async () => {
-    const user = await lose();
-    mocks.preview.mockClear().mockRejectedValue(new Error('offline'));
-    const button = screen.getByTestId('staff-import-check');
-    expect(button).toBeDisabled();
-    fireEvent.submit(button.closest('form')!);
-    expect(mocks.preview).not.toHaveBeenCalled();
-    expect(screen.getByTestId('staff-import-check-outcome')).toBeInTheDocument();
-    // Choosing another file deliberately starts a new request, so nobody is trapped.
-    await user.upload(screen.getByLabelText(`${NS}.file`), file('other.csv'));
-    expect(screen.getByTestId('staff-import-check')).toBeEnabled();
+    const [checked, asked] = [mocks.preview, mocks.outcome].map(
+      mock => (mock.mock.calls[0][1] as FormData).get('file') as File
+    );
+    expect(await asked.text()).toBe('a,b');
+    expect(await checked.text()).toBe('a,b');
   });
 
-  it('cannot be replaced by a new check while its renewed preview waits', async () => {
-    const user = await lose();
-    await reopen(user);
-    await screen.findByTestId('staff-import-eligible');
-    mocks.preview.mockClear().mockRejectedValue(new Error('offline'));
-    const button = screen.getByTestId('staff-import-check');
-    expect(button).toBeDisabled();
-    fireEvent.submit(button.closest('form')!);
-    expect(mocks.preview).not.toHaveBeenCalled();
-    expect(screen.getByTestId('staff-import-eligible')).toBeInTheDocument();
+  it('shows the recorded effect with its current status when the outcome is found', async () => {
+    const user = await ready();
+    await lose(user);
+    mocks.outcome.mockResolvedValueOnce(recorded('revoked'));
+    mocks.list.mockResolvedValue(imports({ submissions: [submission('list-1', 'revoked')] }));
+    await user.click(screen.getByTestId('staff-import-check-outcome'));
+    expect(await screen.findByTestId('staff-import-result-recorded')).toHaveTextContent(
+      copy.status.revoked
+    );
   });
 
-  it('stays open when its renewed preview expires', async () => {
-    const user = await lose();
-    await reopen(user, Date.now() + 150);
-    await screen.findByTestId('staff-import-result-stillUnknown', {}, { timeout: 2_000 });
-    expect(screen.queryByTestId('staff-import-result-stale')).not.toBeInTheDocument();
-    stillOpen();
+  it('shows format errors of a renewal beside the open attempt', async () => {
+    const user = await ready();
+    await lose(user);
+    mocks.preview.mockResolvedValueOnce(formatErrors([{ line: 2, issues: [{ code: 'expired' }] }]));
+    await renew(user);
+    const card = await screen.findByTestId('staff-import-result-stillUnknown');
+    await waitFor(() => expect(card).toHaveTextContent(copy.note.renewalInvalid));
+    expect(within(card).getByRole('rowheader')).toHaveTextContent('2');
   });
 
-  it.each(['SERVICE_UNAVAILABLE', 'IMPORT_PROOF_STALE'])(
-    'stays open when its renewed submission answers %s',
-    async code => {
-      const user = await lose();
-      await reopen(user);
-      mocks.submit.mockResolvedValueOnce(failure(code));
-      await confirm(user);
-      await screen.findByTestId('staff-import-result-stillUnknown');
-      stillOpen();
-    }
-  );
+  it('is left only after a second, explained step', async () => {
+    const user = await ready();
+    await lose(user);
+    const other = screen.getByTestId('staff-import-choose-other');
+    await user.click(other);
+    expect(other).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(copy.abandon.text)).toBeVisible();
+    expect(screen.queryByLabelText(copy.file)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('staff-import-leave'));
+    expect(await screen.findByLabelText(copy.file)).toBeInTheDocument();
+  });
+
+  it('says that the submission may be recorded when the assignment ends meanwhile', async () => {
+    const user = await ready();
+    await lose(user);
+    await resume(imports({ entities: [] }));
+    expect(screen.getByTestId('staff-import-no-assignment')).toHaveTextContent(
+      copy.note.openDropped
+    );
+  });
 });

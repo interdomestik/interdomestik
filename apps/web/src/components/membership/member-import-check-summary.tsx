@@ -25,20 +25,18 @@ type RowIssueTable = Readonly<{
   }>[];
 }>;
 
+type MemberImportIssuesProps = Readonly<{
+  fileIssues?: Readonly<{ title: string; issues: readonly IssueLabel[] }>;
+  rowIssues?: RowIssueTable;
+}>;
+
 type MemberImportCheckSummaryProps = Readonly<{
   title: string;
   summary: string;
   /** Supply a new request number when the user finishes a check and should move to its result. */
   focusRequest?: number;
 }> &
-  (
-    | { state: 'format-valid' }
-    | {
-        state: 'format-invalid';
-        fileIssues?: Readonly<{ title: string; issues: readonly IssueLabel[] }>;
-        rowIssues?: RowIssueTable;
-      }
-  );
+  ({ state: 'format-valid' } | ({ state: 'format-invalid' } & MemberImportIssuesProps));
 
 function IssueList({ issues }: Readonly<{ issues: readonly IssueLabel[] }>) {
   return (
@@ -76,6 +74,24 @@ function IssuesTable({ caption, lineHeading, issueHeading, rows }: RowIssueTable
   );
 }
 
+/** The cell-free file and row issues, without a heading or live region of their own. */
+export function MemberImportIssues({ fileIssues, rowIssues }: MemberImportIssuesProps) {
+  const id = useId();
+  return (
+    <>
+      {fileIssues && (
+        <Alert variant="destructive" role="group" aria-labelledby={`${id}-file-issues`}>
+          <h3 id={`${id}-file-issues`} className="mb-1 font-medium">
+            {fileIssues.title}
+          </h3>
+          <IssueList issues={fileIssues.issues} />
+        </Alert>
+      )}
+      {rowIssues && <IssuesTable {...rowIssues} />}
+    </>
+  );
+}
+
 export function MemberImportCheckSummary(props: MemberImportCheckSummaryProps) {
   const id = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -109,15 +125,7 @@ export function MemberImportCheckSummary(props: MemberImportCheckSummaryProps) {
       >
         {summary}
       </p>
-      {fileIssues && (
-        <Alert variant="destructive" role="group" aria-labelledby={`${id}-file-issues`}>
-          <h3 id={`${id}-file-issues`} className="mb-1 font-medium">
-            {fileIssues.title}
-          </h3>
-          <IssueList issues={fileIssues.issues} />
-        </Alert>
-      )}
-      {rowIssues && <IssuesTable {...rowIssues} />}
+      <MemberImportIssues fileIssues={fileIssues} rowIssues={rowIssues} />
     </section>
   );
 }

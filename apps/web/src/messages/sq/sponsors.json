@@ -80,39 +80,59 @@
       }
     },
     "memberImportStaff": {
-      "title": "Importi i caktuar i anëtarëve",
+      "title": "Importi i anëtarëve",
       "intro": "Kontrolloni një listë anëtarësh për burimin ose kompaninë që ju është caktuar, konfirmojeni vetë dhe dorëzojeni për vendim të veçantë.",
       "synthetic": "Vetëm të dhëna sintetike testimi. Dorëzimi nuk aktivizon anëtarësi, nuk dërgon postë dhe nuk kryen pagesë.",
       "loading": "Po ngarkohen caktimet tuaja…",
+      "refreshing": "Po konfirmohen caktimet tuaja aktuale…",
       "loadError": "Caktimet tuaja nuk u ngarkuan.",
       "retry": "Provoni përsëri",
       "noAssignment": "Nuk keni asnjë caktim aktual për import.",
+      "noAssignmentHelp": "Kontaktoni përgjegjësin e degës për caktimin tuaj.",
+      "choose": {
+        "title": "Lista e anëtarëve"
+      },
       "entity": "Subjekti juridik",
-      "file": "Lista e anëtarëve (CSV)",
+      "file": "Zgjidhni skedarin CSV",
       "fileHelp": "CSV, pak nën 2 MB. Skedari mbahet në memorie dhe nuk ruhet.",
-      "correction": "Zëvendëson një dorëzim të refuzuar",
-      "noCorrection": "Jo, ky është dorëzim i ri",
+      "fileName": "Skedari",
+      "chosenFile": "Skedari i zgjedhur: {name}",
+      "chooseOther": "Zgjidhni skedar tjetër",
+      "noFile": "Zgjidhni fillimisht një skedar.",
+      "templateFields": "Fushat e shabllonit",
+      "correction": "Zëvendëson listën e kthyer",
       "correctionOption": "{target}, dorëzuar më {submitted}",
+      "cancelCorrection": "Dorëzojeni si listë të re",
+      "correct": "Dorëzo listë të korrigjuar",
       "check": "Kontrollo listën",
       "checking": "Po kontrollohet lista…",
-      "noFile": "Zgjidhni fillimisht një skedar.",
       "target": {
         "direct": "Anëtarë të drejtpërdrejtë",
         "broker": "Anëtarë nga brokeri",
         "company": "Kompania: {name}"
       },
+      "blocked": {
+        "title": "Parapamja: {file}",
+        "file": "Kontrolloni skedarin para se të vazhdoni."
+      },
       "eligible": {
         "title": "Gati për konfirmimin tuaj",
-        "summary": "Rreshta: {rows}. Grupe: {groups}. Ende nuk është dorëzuar asgjë.",
+        "summary": "Rreshta: {rows}. Grupe: {groups}.",
         "caption": "Grupet në këtë dorëzim",
         "position": "Radha",
         "group": "Objektivi",
         "rows": "Rreshta",
-        "expires": "Konfirmoni para {time}."
+        "expires": "Konfirmoni para {time}.",
+        "nothing": "Ende nuk është dorëzuar asgjë."
       },
       "verify": "E kam krahasuar këtë listë me të dhënat burimore dhe mbaj përgjegjësi për të.",
-      "submit": "Dorëzo për vendim",
+      "submit": "Dorëzo për miratim",
       "submitting": "Po dorëzohet…",
+      "reconfirm": {
+        "title": "Konfirmoni përsëri të njëjtën kërkesë",
+        "text": "Dorëzimi i mëparshëm nuk është konfirmuar. Mund të jetë regjistruar. Konfirmoni përsëri të njëjtën kërkesë; ajo regjistrohet vetëm një herë.",
+        "submit": "Dorëzo përsëri"
+      },
       "result": {
         "recorded": {
           "title": "Dorëzimi u regjistrua",
@@ -158,9 +178,24 @@
       "checkOutcome": "Kontrollo rezultatin",
       "checkingOutcome": "Po kontrollohet rezultati…",
       "renew": "Rinovo kontrollin",
-      "current": "Gjendja aktuale: {status}",
+      "abandon": {
+        "text": "Dorëzimi mund të jetë regjistruar. Nëse po, do të shfaqet në historik.",
+        "leave": "Vazhdoni me skedar tjetër"
+      },
+      "checkAnother": "Kontrollo listë tjetër",
+      "noActivation": "Anëtarësia nuk aktivizohet.",
+      "rejectedHelp": "Lista e kthyer mbetet e mbyllur. Dorëzohet një listë e re.",
+      "note": {
+        "answerRefused": "Përpjekja e fundit nuk u pranua. Dorëzimi i mëparshëm ende nuk është konfirmuar.",
+        "correctionUsed": "Kjo listë e kthyer është zëvendësuar tashmë.",
+        "entityGone": "Caktimi juaj për subjektin e zgjedhur ka përfunduar. Formulari u pastrua.",
+        "openDropped": "Caktimi juaj ka përfunduar. Dorëzimi i fundit mund të jetë regjistruar.",
+        "renewalInvalid": "Lista nuk e kalon më kontrollin e formatit, prandaj nuk mund të rinovohet. Rezultatin mund ta kontrolloni ende.",
+        "resultCleared": "Rezultati i mëparshëm nuk u konfirmua për caktimin tuaj aktual. Kontrolloni historikun më poshtë.",
+        "sessionChanged": "Seanca ndryshoi. Formulari u pastrua. Kontrolloni historikun më poshtë."
+      },
       "history": {
-        "title": "Dorëzimet tuaja",
+        "title": "Historiku i listave",
         "empty": "Nuk keni dorëzime sipas caktimeve tuaja aktuale.",
         "caption": "Dorëzimet tuaja personale",
         "target": "Objektivi",
@@ -170,13 +205,12 @@
         "status": "Gjendja aktuale",
         "page": "Faqja {page}",
         "previous": "Faqja e mëparshme",
-        "next": "Faqja tjetër",
-        "refreshing": "Po rifreskohen dorëzimet tuaja…"
+        "next": "Faqja tjetër"
       },
       "status": {
-        "pending": "Në pritje të vendimit",
+        "pending": "Në pritje të miratimit",
         "approved": "Miratuar",
-        "rejected": "Refuzuar",
+        "rejected": "Kthyer për korrigjim",
         "revoked": "Miratimi u revokua"
       }
     },

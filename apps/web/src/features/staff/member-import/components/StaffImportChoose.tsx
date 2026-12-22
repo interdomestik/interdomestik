@@ -1,0 +1,156 @@
+'use client';
+
+import { Button, Input, Label } from '@interdomestik/ui';
+import { useTranslations } from 'next-intl';
+import { useId, type Dispatch } from 'react';
+import { chosenEntity, type Event, type Flow, type State } from '../staff-import-state';
+import { Facts, ImportStatusCard } from './ImportStatusCard';
+import { useStaffImportText } from './use-staff-import-text';
+
+const FIELDS = [
+  'first_name',
+  'last_name',
+  'email',
+  'phone',
+  'preferred_language',
+  'source',
+  'company_agreement_reference',
+  'start_date',
+  'paid_through_date',
+  'payment_reference',
+] as const;
+
+/** Entity, file and, for a correction, the returned list it replaces. */
+export function ChooseCard({
+  state,
+  flow,
+  dispatch,
+}: Readonly<{
+  state: State;
+  flow: Extract<Flow, { at: 'choose' }>;
+  dispatch: Dispatch<Event>;
+}>) {
+  const t = useTranslations('sponsors.memberImportStaff');
+  const fields = useTranslations('sponsors.memberImportTemplate.fields');
+  const text = useStaffImportText();
+  const id = useId();
+  const { draft, note } = flow;
+  const entities = state.scope.list?.entities ?? [];
+  const chosen = chosenEntity(state);
+  const chosenName = entities.find(entity => entity.id === chosen)?.name ?? '';
+  const missing = note === 'noFile';
+  const shown = note && note !== 'noFile' ? text.note(note) : null;
+  // One entity, or the entity of the returned list, is a fact and not a choice.
+  const fixed = entities.length === 1 || draft.predecessor !== null;
+  const facts = [
+    ...(fixed ? [{ label: t('entity'), value: chosenName }] : []),
+    ...(draft.predecessor
+      ? [{ label: t('correction'), value: text.returned(draft.predecessor) }]
+      : []),
+  ];
+  return (
+    <ImportStatusCard
+      testId="staff-import-choose"
+      title={t('choose.title')}
+      text={
+        shown && (
+          <div
+            data-testid={`staff-import-${shown.title ? 'result' : 'note'}-${note}`}
+            className="space-y-1 rounded-xl border border-[hsl(var(--warning-border))] bg-warning-soft p-3"
+          >
+            {shown.title && <p className="font-semibold">{shown.title}</p>}
+            <p>{shown.text}</p>
+          </div>
+        )
+      }
+    >
+      <form
+        className="space-y-4"
+        onSubmit={event => {
+          event.preventDefault();
+          dispatch({ type: 'check' });
+        }}
+      >
+        {facts.length > 0 && <Facts items={facts} />}
+        {draft.predecessor && (
+          <div className="space-y-3">
+            <p>{t('rejectedHelp')}</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              data-testid="staff-import-cancel-correction"
+              onClick={() => dispatch({ type: 'cancelCorrection' })}
+            >
+              {t('cancelCorrection')}
+            </Button>
+          </div>
+        )}
+        {!fixed && (
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-entity`}>{t('entity')}</Label>
+            <select
+              id={`${id}-entity`}
+              className="w-full border border-input bg-card px-3 py-2"
+              value={chosen}
+              required
+              onChange={event => dispatch({ type: 'chooseEntity', entity: event.target.value })}
+            >
+              <option value="" />
+              {entities.map(entity => (
+                <option key={entity.id} value={entity.id}>
+                  {entity.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-file`}>{t('file')}</Label>
+          <Input
+            id={`${id}-file`}
+            type="file"
+            accept=".csv,text/csv"
+            data-import-file=""
+            aria-invalid={missing || undefined}
+            aria-describedby={missing ? `${id}-missing ${id}-help` : `${id}-help`}
+            onChange={event =>
+              dispatch({ type: 'chooseFile', file: event.target.files?.[0] ?? null })
+            }
+          />
+          {missing && (
+            <p
+              id={`${id}-missing`}
+              data-testid="staff-import-no-file"
+              className="font-semibold text-destructive"
+            >
+              {t('noFile')}
+            </p>
+          )}
+          {draft.file && (
+            <p data-testid="staff-import-chosen-file">
+              {t('chosenFile', { name: draft.file.name })}
+            </p>
+          )}
+          <p id={`${id}-help`} className="text-muted-foreground">
+            {t('fileHelp')}
+          </p>
+        </div>
+        <details>
+          <summary className="flex cursor-pointer items-center font-semibold text-primary">
+            {t('templateFields')}
+          </summary>
+          <p className="text-muted-foreground">{FIELDS.map(field => fields(field)).join(' · ')}</p>
+        </details>
+        <Button
+          type="submit"
+          className="w-full"
+          data-testid="staff-import-check"
+          disabled={state.scope.read !== 'ready' || !chosen}
+        >
+          {t('check')}
+        </Button>
+      </form>
+    </ImportStatusCard>
+  );
+}

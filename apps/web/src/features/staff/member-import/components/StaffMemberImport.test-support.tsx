@@ -1,5 +1,7 @@
-import { act, render, screen } from '@testing-library/react';
+import messages from '@/messages/en/sponsors.json';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -7,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
   submit: vi.fn(),
   outcome: vi.fn(),
+  refreshShell: vi.fn(),
 }));
 vi.mock('@/actions/member-import/staff', () => ({
   listStaffImports: mocks.list,
@@ -14,15 +17,13 @@ vi.mock('@/actions/member-import/staff', () => ({
   submitMemberImport: mocks.submit,
   getStaffImportOutcome: mocks.outcome,
 }));
-vi.mock('next-intl', () => ({
-  useLocale: () => 'sq',
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
-    `${namespace}.${key}${values ? JSON.stringify(values) : ''}`,
-}));
+vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ refresh: mocks.refreshShell }) }));
+// The real catalogue and formatter, so a missing key or a false sentence fails here.
+vi.mock('next-intl', importActual => importActual());
 
 import { StaffMemberImport } from './StaffMemberImport';
 
-export const NS = 'sponsors.memberImportStaff';
+export const copy = messages.sponsors.memberImportStaff;
 export const file = (name = 'list.csv', content = 'a,b') =>
   new File([content], name, { type: 'text/csv' });
 export const rejected = {
@@ -38,11 +39,18 @@ export const rejected = {
   current: 'rejected',
   correctable: true,
 };
+export const submission = (listId = 'list-1', current = 'pending') => ({
+  ...rejected,
+  listId,
+  current,
+  correctable: false,
+});
 export const imports = (patch = {}) => ({
   success: true,
   data: {
+    viewer: 'viewer-1',
     entities: [{ id: 'entity-1', name: 'Entity' }],
-    submissions: [],
+    submissions: [] as unknown[],
     hasMore: false,
     ...patch,
   },
@@ -50,6 +58,7 @@ export const imports = (patch = {}) => ({
 export const eligible = (patch = {}) => ({
   success: true,
   data: {
+    viewer: 'viewer-1',
     status: 'eligible',
     key: 'key-1',
     intent: 'intent-1',
@@ -59,9 +68,19 @@ export const eligible = (patch = {}) => ({
     ...patch,
   },
 });
-export const recorded = (current = 'pending') => ({
+export const recorded = (current = 'pending', patch = {}) => ({
   success: true,
-  data: { status: 'recorded', lists: [{ listId: 'list-1', recorded: 'submitted', current }] },
+  data: {
+    viewer: 'viewer-1',
+    status: 'recorded',
+    lists: [{ listId: 'list-1', recorded: 'submitted', current }],
+    ...patch,
+  },
+});
+export const unknown = { success: true, data: { viewer: 'viewer-1', status: 'unknown' } };
+export const formatErrors = (lines: unknown[]) => ({
+  success: true,
+  data: { viewer: 'viewer-1', status: 'format', preview: { ok: false, lines } },
 });
 export const failure = (code: string) => ({ success: false, error: 'x', code });
 export const fields = (form: FormData) =>
@@ -75,31 +94,65 @@ export function deferred() {
 }
 
 export type User = ReturnType<typeof userEvent.setup>;
+export const screenOf = (key?: string) => (
+  <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
+    <StaffMemberImport key={key} />
+  </NextIntlClientProvider>
+);
 export async function ready() {
   const user = userEvent.setup();
-  render(<StaffMemberImport />);
+  render(screenOf());
   await screen.findByTestId('staff-member-import');
   return user;
 }
 export async function check(user: User, upload = file()) {
-  await user.upload(screen.getByLabelText(`${NS}.file`), upload);
+  await user.upload(screen.getByLabelText(copy.file), upload);
   await user.click(screen.getByTestId('staff-import-check'));
 }
 export async function confirm(user: User) {
-  await user.click(await screen.findByRole('checkbox', { name: `${NS}.verify` }));
+  await user.click(await screen.findByRole('checkbox', { name: copy.verify }));
   await user.click(screen.getByTestId('staff-import-submit'));
+}
+/** A submission whose answer was lost, up to the first recovery card. */
+export async function lose(user: User) {
+  mocks.submit.mockRejectedValueOnce(new Error('connection lost'));
+  mocks.outcome.mockResolvedValue(unknown);
+  await check(user);
+  await confirm(user);
+  await screen.findByTestId('staff-import-result-unknown');
+}
+/** After `lose`: one outcome check without a result, then the renewal it offers. */
+export async function renew(user: User) {
+  await user.click(screen.getByTestId('staff-import-check-outcome'));
+  await screen.findByTestId('staff-import-result-stillUnknown');
+  await user.click(screen.getByTestId('staff-import-renew'));
 }
 
 /** Answers a pending request and lets React finish the update. */
 export const settle = (request: ReturnType<typeof deferred>, value: unknown) =>
-  act(() => {
+  act(async () => {
     request.resolve(value);
-    return Promise.resolve();
+    await Promise.resolve();
   });
+/** The tab regains focus; resolves when the list read it starts has been answered. */
+export async function resume(answer?: unknown) {
+  if (answer) mocks.list.mockResolvedValueOnce(answer);
+  const before = mocks.list.mock.calls.length;
+  await act(async () => {
+    globalThis.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    if (mocks.list.mock.calls.length === before) throw new Error('no list read was started');
+  });
+  await act(async () => {
+    await mocks.list.mock.results.at(-1)?.value;
+  });
+}
 
 export function installScreenMocks() {
   beforeEach(() => {
-    vi.resetAllMocks();
+    for (const mock of Object.values(mocks)) mock.mockReset();
     mocks.list.mockResolvedValue(imports());
     mocks.preview.mockResolvedValue(eligible());
     mocks.submit.mockResolvedValue(recorded());

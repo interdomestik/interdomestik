@@ -80,39 +80,59 @@
       }
     },
     "memberImportStaff": {
-      "title": "Zugewiesener Mitgliederimport",
+      "title": "Mitgliederimport",
       "intro": "Prüfen Sie eine Mitgliederliste für Ihre zugewiesene Quelle oder Firma, bestätigen Sie sie selbst und reichen Sie sie zur gesonderten Entscheidung ein.",
       "synthetic": "Nur synthetische Testdaten. Das Einreichen aktiviert keine Mitgliedschaft, versendet keine Post und löst keine Zahlung aus.",
       "loading": "Ihre Zuweisungen werden geladen …",
+      "refreshing": "Ihre aktuellen Zuweisungen werden bestätigt …",
       "loadError": "Ihre Zuweisungen konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
       "noAssignment": "Sie haben derzeit keine Importzuweisung.",
+      "noAssignmentHelp": "Wenden Sie sich wegen Ihrer Zuweisung an die verantwortliche Person Ihrer Filiale.",
+      "choose": {
+        "title": "Mitgliederliste"
+      },
       "entity": "Rechtsträger",
-      "file": "Mitgliederliste (CSV)",
+      "file": "CSV-Datei wählen",
       "fileHelp": "CSV, knapp unter 2 MB. Die Datei bleibt im Speicher und wird nicht gesichert.",
-      "correction": "Ersetzt eine abgelehnte Einreichung",
-      "noCorrection": "Nein, dies ist eine neue Einreichung",
+      "fileName": "Datei",
+      "chosenFile": "Gewählte Datei: {name}",
+      "chooseOther": "Andere Datei wählen",
+      "noFile": "Wählen Sie zuerst eine Datei.",
+      "templateFields": "Felder der Vorlage",
+      "correction": "Ersetzt die zurückgegebene Liste",
       "correctionOption": "{target}, eingereicht am {submitted}",
+      "cancelCorrection": "Stattdessen als neue Liste einreichen",
+      "correct": "Korrigierte Liste einreichen",
       "check": "Liste prüfen",
       "checking": "Die Liste wird geprüft …",
-      "noFile": "Wählen Sie zuerst eine Datei.",
       "target": {
         "direct": "Direkte Mitglieder",
         "broker": "Mitglieder über Makler",
         "company": "Firma: {name}"
       },
+      "blocked": {
+        "title": "Prüfung: {file}",
+        "file": "Prüfen Sie die Datei, bevor Sie fortfahren."
+      },
       "eligible": {
         "title": "Bereit für Ihre Bestätigung",
-        "summary": "Zeilen: {rows}. Gruppen: {groups}. Es wurde noch nichts eingereicht.",
+        "summary": "Zeilen: {rows}. Gruppen: {groups}.",
         "caption": "Gruppen in dieser Einreichung",
         "position": "Reihenfolge",
         "group": "Ziel",
         "rows": "Zeilen",
-        "expires": "Bestätigen Sie vor {time}."
+        "expires": "Bestätigen Sie vor {time}.",
+        "nothing": "Es wurde noch nichts eingereicht."
       },
       "verify": "Ich habe diese Liste mit den Quelldaten abgeglichen und bin dafür verantwortlich.",
-      "submit": "Zur Entscheidung einreichen",
+      "submit": "Zur Genehmigung einreichen",
       "submitting": "Wird eingereicht …",
+      "reconfirm": {
+        "title": "Dieselbe Anfrage erneut bestätigen",
+        "text": "Die frühere Einreichung ist nicht bestätigt. Sie kann erfasst worden sein. Bestätigen Sie dieselbe Anfrage erneut; sie wird nur einmal erfasst.",
+        "submit": "Erneut einreichen"
+      },
       "result": {
         "recorded": {
           "title": "Einreichung erfasst",
@@ -158,9 +178,24 @@
       "checkOutcome": "Ergebnis prüfen",
       "checkingOutcome": "Das Ergebnis wird geprüft …",
       "renew": "Prüfung erneuern",
-      "current": "Aktueller Status: {status}",
+      "abandon": {
+        "text": "Die Einreichung kann erfasst worden sein. Falls ja, erscheint sie im Verlauf.",
+        "leave": "Mit einer anderen Datei fortfahren"
+      },
+      "checkAnother": "Andere Liste prüfen",
+      "noActivation": "Die Mitgliedschaft wird nicht aktiviert.",
+      "rejectedHelp": "Die zurückgegebene Liste bleibt geschlossen. Es wird eine neue Liste eingereicht.",
+      "note": {
+        "answerRefused": "Der letzte Versuch wurde nicht angenommen. Die frühere Einreichung ist weiterhin nicht bestätigt.",
+        "correctionUsed": "Diese zurückgegebene Liste wurde bereits ersetzt.",
+        "entityGone": "Ihre Zuweisung für den gewählten Rechtsträger ist beendet. Das Formular wurde geleert.",
+        "openDropped": "Ihre Zuweisung ist beendet. Die letzte Einreichung kann erfasst worden sein.",
+        "renewalInvalid": "Die Liste besteht die Formatprüfung nicht mehr und kann nicht erneuert werden. Das Ergebnis können Sie weiterhin prüfen.",
+        "resultCleared": "Das frühere Ergebnis konnte für Ihre aktuelle Zuweisung nicht bestätigt werden. Prüfen Sie den Verlauf unten.",
+        "sessionChanged": "Die Sitzung hat sich geändert. Das Formular wurde geleert. Prüfen Sie den Verlauf unten."
+      },
       "history": {
-        "title": "Ihre Einreichungen",
+        "title": "Listenverlauf",
         "empty": "Sie haben keine Einreichungen unter Ihren aktuellen Zuweisungen.",
         "caption": "Ihre eigenen Einreichungen",
         "target": "Ziel",
@@ -170,13 +205,12 @@
         "status": "Aktueller Status",
         "page": "Seite {page}",
         "previous": "Vorherige Seite",
-        "next": "Nächste Seite",
-        "refreshing": "Ihre Einreichungen werden aktualisiert …"
+        "next": "Nächste Seite"
       },
       "status": {
-        "pending": "Wartet auf Entscheidung",
+        "pending": "Wartet auf Genehmigung",
         "approved": "Genehmigt",
-        "rejected": "Abgelehnt",
+        "rejected": "Zur Korrektur zurückgegeben",
         "revoked": "Genehmigung widerrufen"
       }
     },

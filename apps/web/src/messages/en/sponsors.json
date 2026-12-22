@@ -80,39 +80,59 @@
       }
     },
     "memberImportStaff": {
-      "title": "Assigned member import",
+      "title": "Member import",
       "intro": "Check a member list for your assigned source or company, confirm it yourself and submit it for a separate decision.",
       "synthetic": "Synthetic test data only. Submitting does not activate a membership, send mail or take a payment.",
       "loading": "Loading your assignments…",
+      "refreshing": "Confirming your current assignments…",
       "loadError": "Your assignments could not be loaded.",
       "retry": "Try again",
       "noAssignment": "You have no current import assignment.",
+      "noAssignmentHelp": "Contact the person responsible for your branch about your assignment.",
+      "choose": {
+        "title": "Member list"
+      },
       "entity": "Legal entity",
-      "file": "Member list (CSV)",
+      "file": "Choose the CSV file",
       "fileHelp": "CSV, just under 2 MB. The file stays in memory and is not saved.",
-      "correction": "Replaces a rejected submission",
-      "noCorrection": "No, this is a new submission",
+      "fileName": "File",
+      "chosenFile": "Chosen file: {name}",
+      "chooseOther": "Choose another file",
+      "noFile": "Choose a file first.",
+      "templateFields": "Template fields",
+      "correction": "Replaces the returned list",
       "correctionOption": "{target}, submitted {submitted}",
+      "cancelCorrection": "Submit it as a new list instead",
+      "correct": "Submit a corrected list",
       "check": "Check list",
       "checking": "Checking the list…",
-      "noFile": "Choose a file first.",
       "target": {
         "direct": "Direct members",
         "broker": "Broker members",
         "company": "Company: {name}"
       },
+      "blocked": {
+        "title": "Check: {file}",
+        "file": "Check the file before you continue."
+      },
       "eligible": {
         "title": "Ready for your confirmation",
-        "summary": "Rows: {rows}. Groups: {groups}. Nothing has been submitted yet.",
+        "summary": "Rows: {rows}. Groups: {groups}.",
         "caption": "Groups in this submission",
         "position": "Order",
         "group": "Target",
         "rows": "Rows",
-        "expires": "Confirm before {time}."
+        "expires": "Confirm before {time}.",
+        "nothing": "Nothing has been submitted yet."
       },
       "verify": "I have checked this list against the source records and I am responsible for it.",
-      "submit": "Submit for decision",
+      "submit": "Submit for approval",
       "submitting": "Submitting…",
+      "reconfirm": {
+        "title": "Confirm the same request again",
+        "text": "The earlier submission is not confirmed. It may have been recorded. Confirm the same request again; it is recorded only once.",
+        "submit": "Submit again"
+      },
       "result": {
         "recorded": {
           "title": "Submission recorded",
@@ -158,9 +178,24 @@
       "checkOutcome": "Check outcome",
       "checkingOutcome": "Checking the outcome…",
       "renew": "Renew the check",
-      "current": "Current status: {status}",
+      "abandon": {
+        "text": "The submission may have been recorded. If so, it will appear in the history.",
+        "leave": "Continue with another file"
+      },
+      "checkAnother": "Check another list",
+      "noActivation": "The membership is not activated.",
+      "rejectedHelp": "The returned list stays closed. A new list is submitted.",
+      "note": {
+        "answerRefused": "The last attempt was not accepted. The earlier submission is still not confirmed.",
+        "correctionUsed": "This returned list has already been replaced.",
+        "entityGone": "Your assignment for the selected entity has ended. The form was cleared.",
+        "openDropped": "Your assignment has ended. The last submission may have been recorded.",
+        "renewalInvalid": "The list no longer passes the format check, so it cannot be renewed. You can still check the outcome.",
+        "resultCleared": "The earlier result could not be confirmed for your current assignment. Check the history below.",
+        "sessionChanged": "The session changed. The form was cleared. Check the history below."
+      },
       "history": {
-        "title": "Your submissions",
+        "title": "List history",
         "empty": "You have no submissions under your current assignments.",
         "caption": "Your own submissions",
         "target": "Target",
@@ -170,13 +205,12 @@
         "status": "Current status",
         "page": "Page {page}",
         "previous": "Previous page",
-        "next": "Next page",
-        "refreshing": "Refreshing your submissions…"
+        "next": "Next page"
       },
       "status": {
-        "pending": "Awaiting decision",
+        "pending": "Awaiting approval",
         "approved": "Approved",
-        "rejected": "Rejected",
+        "rejected": "Returned for correction",
         "revoked": "Approval revoked"
       }
     },
