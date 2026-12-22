@@ -3,7 +3,7 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { coverageCases } from './sponsor-coverage/coverage-cases.test-support';
+import { caseEntry, coverageCases } from './sponsor-coverage/coverage-cases.test-support';
 import { evaluateCoverage } from './sponsor-coverage/evaluate';
 import { getActiveSubscription, hasActiveMembership, lockEntitlementInTx } from './subscription';
 
@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   resolve: vi.fn(),
   lockPerson: vi.fn(),
   lockedRows: vi.fn(),
+  storedRow: vi.fn(),
 }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
@@ -33,7 +34,7 @@ const lockQuery = (table: unknown) => ({
 });
 const tx = {
   select: vi.fn(() => ({ from: lockQuery })),
-  query: { subscriptions: { findFirst: vi.fn(async () => null) } },
+  query: { subscriptions: { findFirst: h.storedRow } },
 } as unknown as TenantTransaction;
 
 let authority: TenantAuthority;
@@ -52,6 +53,7 @@ afterEach(() => vi.useRealTimers());
 function given(testCase: (typeof coverageCases)[number]) {
   vi.setSystemTime(testCase.now);
   authority = mintTestTenantAuthority('tenant-1');
+  h.storedRow.mockResolvedValue(testCase.inputs.subscription ?? undefined);
   h.resolve.mockImplementation(async () => {
     h.calls.push('coverage');
     return new Map([['member-1', evaluateCoverage(testCase.inputs, testCase.now)]]);
@@ -64,15 +66,26 @@ describe('coverage case table: billing readers', () => {
     await expect(hasActiveMembership('member-1', authority)).resolves.toBe(testCase.access);
   });
 
-  it.each(coverageCases.filter(({ source }) => source !== 'sponsor'))(
-    'getActiveSubscription returns only a subscription that grants access: $name',
-    async testCase => {
-      given(testCase);
-      const expected =
-        testCase.source === 'subscription' && testCase.access ? testCase.inputs.subscription : null;
-      await expect(getActiveSubscription('member-1', authority)).resolves.toBe(expected);
+  // The stored row is behind the real lookup in every case, also where it must not be used.
+  it.each(coverageCases)('getActiveSubscription: $name', async testCase => {
+    given(testCase);
+    const stored = testCase.inputs.subscription;
+    const active = await getActiveSubscription('member-1', authority);
+    if (testCase.source === 'sponsor' && stored) {
+      expect(active).toEqual({
+        ...stored,
+        status: 'active',
+        cancelAtPeriodEnd: true,
+        gracePeriodEndsAt: null,
+        planId: 'family',
+        planKey: 'family-key',
+        currentPeriodStart: caseEntry.termStart,
+        currentPeriodEnd: caseEntry.termEnd,
+      });
+    } else {
+      expect(active).toBe(testCase.source === 'subscription' && testCase.access ? stored : null);
     }
-  );
+  });
 
   it.each(coverageCases)('lockEntitlementInTx: $name', async testCase => {
     given(testCase);

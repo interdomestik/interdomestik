@@ -100,6 +100,13 @@ export const coverageCases: readonly CoverageCase[] = [
     access: true,
   },
   {
+    name: 'a roster entry beside an ended subscription',
+    now: NOW,
+    inputs: { subscription: expired, entries: [caseEntry] },
+    source: 'sponsor',
+    access: true,
+  },
+  {
     name: 'an activated period',
     now: NOW,
     inputs: withPeriod(),
