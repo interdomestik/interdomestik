@@ -11,6 +11,7 @@ import {
   requireFreshness,
   shownGroups,
 } from './proof.server';
+import { receiptFirst } from './recovery.server';
 import {
   Refusal,
   requireFact,
@@ -95,25 +96,11 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     const s = await open(q);
     const request = { key: q.key, file: s.mac('file', q.bytes), predecessor: q.predecessor };
     const intent = readIntent(s, session, request, q.intent);
-    /** An incomplete or failed read proves neither a commit nor a rollback. */
-    const exact = async () => {
+    const { exact, orRecorded } = receiptFirst(async () => {
       const { readRecorded } = await reads();
-      try {
-        return await readRecorded(s, fixture, request, intent);
-      } catch (error) {
-        if (error instanceof Refusal && error.code === 'forbidden') throw error;
-        throw new Refusal('unknown');
-      }
-    };
-    /** Looks once more before a negative answer: an overlapping write may have committed. */
-    const orRecorded = async (error: unknown) => {
-      const found = await exact().catch((readError: unknown) => {
-        // A read that is refused after an ambiguous write does not settle it.
-        throw error instanceof Refusal && error.code === 'unknown' ? error : readError;
-      });
-      if (found) return recorded(found);
-      throw error;
-    };
+      const found = await readRecorded(s, fixture, request, intent);
+      return found && recorded(found);
+    });
     return { s, request, intent, exact, orRecorded };
   }
 
@@ -174,16 +161,19 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
   async function renew(q: Retained): Promise<StaffImportPreview> {
     const { s, request, intent, exact, orRecorded } = await retainedRequest(q);
     const found = await exact();
-    if (found) return recorded(found);
+    if (found) return found;
     try {
       const result = await evaluate(s, q, request);
       if (result.status === 'format') {
         // The sheet may have expired while an earlier attempt was still committing.
-        const own = await exact();
-        return own ? recorded(own) : result;
+        return (await exact()) ?? result;
       }
-      requireFact(!(result.status === 'existing_upload' && result.own), 'unknown');
-      requireFact(result.status === 'eligible' && intent.binds(result.shown));
+      if (result.status === 'existing_upload') {
+        // Another key recorded this content: the current state, as preview and submit answer it.
+        requireFact(!result.own, 'unknown');
+        return recorded(result.lists, 'existing_upload');
+      }
+      requireFact(intent.binds(result.shown));
       return eligible(s, q.key, intent.token, result);
     } catch (error) {
       return orRecorded(error);
@@ -193,7 +183,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
   async function submit(q: z.output<typeof submitSchema>): Promise<RecordedImport> {
     const { s, request, intent, exact, orRecorded } = await retainedRequest(q);
     const found = await exact();
-    if (found) return recorded(found);
+    if (found) return found;
 
     let predecessors: (string | null)[];
     try {
@@ -228,7 +218,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       // S2a may answer from an earlier upload of the same content. Only the exact key is `recorded`,
       // and after a commit no refused read may hide that something was recorded.
       const own = await exact().catch(() => null);
-      return own ? recorded(own) : earlierUpload(s, q, request);
+      return own ?? earlierUpload(s, q, request);
     }
     // Without a refusal of its own, an unavailable answer after dispatch leaves the write unknown.
     const code = result.code === 'import_unavailable' && !refusal() ? 'unknown' : result.code;
@@ -252,8 +242,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     outcome: (input: unknown) =>
       settled(async (): Promise<RecordedImport | Readonly<{ status: 'unknown' }>> => {
         const { exact } = await retainedRequest(parse(outcomeSchema, input));
-        const found = await exact();
-        return found ? recorded(found) : { status: 'unknown' };
+        return (await exact()) ?? { status: 'unknown' };
       }),
   };
 }

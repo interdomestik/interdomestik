@@ -179,20 +179,34 @@ export async function pendingEvidence(
 export function readReview(s: Scope, fixture: ImportFixture, facts: ReviewFacts, listId: string) {
   return withPrincipalTenantContext(s.authority, async tx => {
     const { at } = await principal(tx, s);
-    const delegated = (await delegations(tx, s, fixture)).filter(
-      ({ scope }) => scope.entity === s.entity
-    );
-    requireFact(delegated.length > 0, 'forbidden');
-    const [row] = await selectItems(tx, s, delegated, eq(lists.id, listId)).limit(1);
-    requireFact(row, 'forbidden');
-    const item = itemOf(fixture, row);
-    if (item.current !== 'pending') {
+    const authorized = async () => {
+      const delegated = (await delegations(tx, s, fixture)).filter(
+        ({ scope }) => scope.entity === s.entity
+      );
+      requireFact(delegated.length > 0, 'forbidden');
+      const [row] = await selectItems(tx, s, delegated, eq(lists.id, listId)).limit(1);
+      requireFact(row, 'forbidden');
+      return { item: itemOf(fixture, row), byActor: row.byActor };
+    };
+    const decided = async ({ item, byActor }: Awaited<ReturnType<typeof authorized>>) => {
       await principal(tx, s);
-      return { status: 'decided', item } as const;
+      // The actor's own decision whose receipt an ended assignment hides from this read.
+      return { status: 'decided', item, hidden: byActor && item.own === null } as const;
+    };
+    const first = await authorized();
+    if (first.item.current !== 'pending') return decided(first);
+    let shown: ShownDecision;
+    try {
+      shown = await pendingEvidence(tx, s, fixture, facts, listId, at);
+    } catch (error) {
+      if (!(error instanceof Refusal && error.code === 'conflict')) throw error;
+      // The list may have been decided after the first statement. Its current state then answers.
+      const again = await authorized();
+      if (again.item.current === 'pending') throw error;
+      return decided(again);
     }
-    const shown = await pendingEvidence(tx, s, fixture, facts, listId, at);
     await principal(tx, s);
-    return { status: 'pending', item, shown, at } as const;
+    return { status: 'pending', item: first.item, shown, at } as const;
   });
 }
 

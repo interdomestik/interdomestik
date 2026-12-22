@@ -12,6 +12,7 @@ import {
   counts,
   DIRECT,
   FINAL_DAY,
+  SPARE_DIRECT,
   value,
   type Portal,
 } from './portal-lane.test-support';
@@ -123,6 +124,22 @@ export async function portalReview(
   expect(others.history.map(item => [item.listId, item.current, item.own])).toEqual(
     own.history.map(item => [item.listId, item.current, null])
   );
+  // The one statement keeps the order of each page: oldest pending first, newest decision first.
+  const inOrder = async (ids: readonly string[], pending: boolean) => {
+    const rows = await observer<{ id: string }[]>`select id from membership_import_lists
+      where id = any(${[...ids]}) order by
+        case when ${pending} then submitted_at end asc, decided_at desc, id asc`;
+    expect(ids).toEqual(rows.map(row => row.id));
+  };
+  expect(own.history.length).toBeGreaterThan(1);
+  await inOrder(
+    own.history.map(item => item.listId),
+    false
+  );
+  const [first] = await submitted(SPARE_DIRECT);
+  const queue = (await lists(mine)).pending;
+  expect(queue).toEqual(expect.arrayContaining([broker.listId, first.listId]));
+  await inOrder(queue, true);
   expect(JSON.stringify(own)).not.toMatch(/assignment|digest|fingerprint|mac|example\.test/iu);
   expect(value(await peer.review({ mode: 'load', ...company }))).toMatchObject({
     status: 'decided',
@@ -146,22 +163,21 @@ async function expired(world: ReviewWorld, db: DisposableClient, observer: Dispo
   const { s, reviewer, submitted, load, choose } = world;
   const mine = reviewer(s.decider);
   const [target] = await submitted(FINAL_DAY);
-  const late = await choose(mine, target, REJECT);
+  // It was reviewed eleven minutes ago, so its proof stays expired through renewal and confirmation.
+  const late = await atClock(db, '-11 minutes', () => choose(mine, target, REJECT));
+  const expiredAttempt = { ...late.retained, proof: late.proof, confirmed: true };
+  const stale = { ok: false, code: 'stale' };
   const before = await counts(observer);
   await atClock(db, '1 day', async () => {
     expect((await load(mine, target)).evidence.approval).toBe('changed');
     await expect(choose(mine, target, APPROVE)).rejects.toThrow('conflict');
     await choose(mine, target, REJECT);
   });
-  await atClock(db, '11 minutes', async () =>
-    expect(await mine.decide({ ...late.retained, proof: late.proof, confirmed: true })).toEqual({
-      ok: false,
-      code: 'stale',
-    })
-  );
+  expect(await mine.decide(expiredAttempt)).toEqual(stale);
   expect(await counts(observer)).toEqual(before);
   const renewed = readyOf(await mine.review({ mode: 'renew', ...late.retained }));
   expect([renewed.key, renewed.intent]).toEqual([late.retained.key, late.retained.intent]);
+  expect(await mine.decide(expiredAttempt)).toEqual(stale);
   expect(await counts(observer)).toEqual(before);
   const again = { ...late.retained, proof: renewed.proof, confirmed: true };
   const first = value(await mine.decide(again));
