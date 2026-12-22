@@ -12,7 +12,7 @@ import {
   requireFreshness,
   shownGroups,
 } from './proof.server';
-import { recovery } from './recovery.server';
+import { commandCode, recovery } from './recovery.server';
 import {
   Refusal,
   requireFact,
@@ -223,7 +223,7 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     }
     // Without a refusal of its own, an unavailable answer after dispatch leaves the write unknown.
     const code = result.code === 'import_unavailable' && !checked() ? 'unknown' : result.code;
-    return refused(new Refusal(code));
+    return refused(new Refusal(await commandCode(code, () => evaluate(s, q, request))));
   }
 
   return {

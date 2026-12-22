@@ -3,6 +3,20 @@ import { Refusal } from './protocol.server';
 const refusedAs = (error: unknown, code: Refusal['code']) =>
   error instanceof Refusal && error.code === code;
 
+/**
+ * A command that wrote nothing refuses a replaced assignment like a lost one. A fresh authorized
+ * read tells them apart: only a target that is still out of reach stays `forbidden`.
+ */
+export async function commandCode(code: Refusal['code'], read: () => Promise<unknown>) {
+  if (code !== 'forbidden') return code;
+  try {
+    await read();
+    return 'conflict';
+  } catch (error) {
+    return error instanceof Refusal ? error.code : code;
+  }
+}
+
 /** An incomplete or failed read proves neither a commit nor a rollback. */
 async function orUnknown<T>(read: () => Promise<T>): Promise<T> {
   try {

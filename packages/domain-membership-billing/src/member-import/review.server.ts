@@ -13,7 +13,7 @@ import {
   type DecisionIntent,
   type ShownDecision,
 } from './proof.server';
-import { recovery } from './recovery.server';
+import { commandCode, recovery } from './recovery.server';
 import { Refusal, requireFact, type DecisionCheck, type Scope } from './protocol.server';
 import {
   decideSchema,
@@ -199,7 +199,8 @@ export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
       { operation: 'decide', entity, listId, key, digest, ...choiceOf(q) }
     );
     if (result.ok) return recorded(result.lists[0]);
-    return refused(new Refusal(mayHaveWritten ? 'unknown' : result.code));
+    const code = mayHaveWritten ? 'unknown' : result.code;
+    return refused(new Refusal(await commandCode(code, () => read(s, facts, q.listId))));
   }
 
   return {
