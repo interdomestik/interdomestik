@@ -63,6 +63,9 @@ function membershipGrantsAccess(
 export type LockedEntitlement =
   { ok: true; membership: CoveredMembership } | { ok: false; code: 'MEMBERSHIP_REQUIRED' };
 
+/** A person has at most one subscription row, so a second round already settles the usual race. */
+const ENTITLEMENT_LOCK_ROUNDS = 3;
+
 /**
  * The entitlement check of a member's write, as the first statement of that write's transaction.
  * It takes the coverage locks in their fixed order (person, terms, roster entries, then the
@@ -77,16 +80,36 @@ export async function lockEntitlementInTx(
   userId: string
 ): Promise<LockedEntitlement> {
   await lockPerson(tx, tenantId, userId);
-  await tx
+  return judgeLockedCoverage(tx, tenantId, userId, ENTITLEMENT_LOCK_ROUNDS);
+}
+
+/**
+ * Locks the subscription row that exists now, then reads coverage. A first subscription takes no
+ * person lock, so it can commit between the two statements. The read then rests on a row nobody
+ * holds: lock again and read again, and throw when the rounds are used up.
+ */
+async function judgeLockedCoverage(
+  tx: TenantTransaction,
+  tenantId: string,
+  userId: string,
+  rounds: number
+): Promise<LockedEntitlement> {
+  if (rounds === 0) throw new Error('Entitlement not decided: the subscription kept changing');
+  const locked = await tx
     .select({ id: subscriptions.id })
     .from(subscriptions)
     .where(and(eq(subscriptions.tenantId, tenantId), eq(subscriptions.userId, userId)))
     .for('share');
   const now = new Date();
   const membership = (await resolveEffectiveMembership(tx, tenantId, [userId], now)).get(userId);
-  return membershipGrantsAccess(membership, now)
-    ? { ok: true, membership }
-    : { ok: false, code: 'MEMBERSHIP_REQUIRED' };
+  if (!membershipGrantsAccess(membership, now)) return { ok: false, code: 'MEMBERSHIP_REQUIRED' };
+  if (
+    membership.source === 'subscription' &&
+    !locked.some(({ id }) => id === membership.subscription.id)
+  ) {
+    return judgeLockedCoverage(tx, tenantId, userId, rounds - 1);
+  }
+  return { ok: true, membership };
 }
 
 export type PaddleSubscriptionLookup = {

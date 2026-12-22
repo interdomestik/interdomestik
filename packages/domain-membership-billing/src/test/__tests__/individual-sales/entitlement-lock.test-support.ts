@@ -1,4 +1,7 @@
-import { restricted } from '../../../../../database/test/exchange-rates.fixture';
+import {
+  restricted,
+  waitForLockWaiters,
+} from '../../../../../database/test/exchange-rates.fixture';
 import type { TenantTransaction } from '@interdomestik/database';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -34,6 +37,19 @@ const setStatus = (f: SaleFixture, id: string, status: string) =>
     f,
     tx => tx`update subscriptions set status = ${status} where id = ${id} returning status`
   );
+
+/**
+ * A first active subscription that commits between the member write's lock and its coverage read:
+ * the read waits for a table only it touches, and a new statement then sees the committed row.
+ */
+const firstSubscription = (f: SaleFixture) => (hold: (pid: number) => Promise<void>) =>
+  f.peer.begin(async tx => {
+    const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+    await tx`lock table sponsor_handover_intents in access exclusive mode`;
+    await tx`insert into subscriptions (id, tenant_id, user_id, status, plan_id)
+      values (${f.member.id}, ${f.tenantId}, ${f.member.id}, 'active', 'basic')`;
+    await hold(pid);
+  });
 
 /**
  * lockEntitlementInTx under the restricted role. The file runs with a pool of one, so a second
@@ -104,6 +120,34 @@ export function registerEntitlementLockCases(fixture: () => Promise<SaleFixture>
       );
       expect(first).toMatchObject({ ok: true });
       expect(second).toEqual([{ status: 'canceled' }]);
+      expect(await entitlement(f)).toEqual(required);
+    });
+
+    it('holds a first subscription committed between its lock and its read until the write is over', async () => {
+      const f = await fixture();
+      const { second } = await race(f, firstSubscription(f), () =>
+        saleScope(f, f.owner, async tx => {
+          const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+          const result = await lockIn(tx, f.tenantId, f.member.id);
+          const cancelled = Promise.resolve(
+            restricted(
+              f.peer,
+              f.tenantId,
+              peer => peer`update subscriptions set status = 'canceled'
+                where user_id = ${f.member.id} returning status`
+            )
+          );
+          // Without the row lock the cancellation commits here, before the member's write.
+          await Promise.race([waitForLockWaiters(f.admin, pid, 1), cancelled]);
+          const [row] = await tx.execute<{ status: string }>(
+            sql`select status from subscriptions where user_id = ${f.member.id}`
+          );
+          return { result, atWrite: row?.status, cancelled: { done: cancelled } };
+        })
+      );
+      expect(second.result).toMatchObject({ ok: true, membership: { source: 'subscription' } });
+      expect(second.atWrite).toBe('active');
+      expect(await second.cancelled.done).toEqual([{ status: 'canceled' }]);
       expect(await entitlement(f)).toEqual(required);
     });
 

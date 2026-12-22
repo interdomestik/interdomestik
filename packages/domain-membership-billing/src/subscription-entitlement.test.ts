@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   context: vi.fn(),
   resolve: vi.fn(),
   lockPerson: vi.fn(),
+  lockedRows: vi.fn(),
 }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
@@ -28,7 +29,7 @@ const lockQuery = {
   where: vi.fn().mockReturnThis(),
   for: vi.fn(async (strength: string) => {
     h.calls.push(`subscription ${strength}`);
-    return [];
+    return h.lockedRows();
   }),
 };
 const tx = {
@@ -45,6 +46,7 @@ beforeEach(() => {
     action(tx)
   );
   h.lockPerson.mockImplementation(async () => void h.calls.push('person'));
+  h.lockedRows.mockReturnValue([{ id: 'sub-1' }]);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -89,6 +91,45 @@ describe('lockEntitlementInTx', () => {
     given(coverageCases[1]);
     await lockEntitlementInTx(tx, 'tenant-1', 'member-1');
     expect(h.calls).toEqual(['person', 'subscription share', 'coverage']);
+  });
+
+  it('locks a subscription that appeared after the first lock before it grants on it', async () => {
+    given(coverageCases[1]);
+    h.lockedRows.mockReturnValueOnce([]);
+    await expect(lockEntitlementInTx(tx, 'tenant-1', 'member-1')).resolves.toMatchObject({
+      ok: true,
+      membership: { source: 'subscription', subscription: { id: 'sub-1' } },
+    });
+    expect(h.calls).toEqual([
+      'person',
+      'subscription share',
+      'coverage',
+      'subscription share',
+      'coverage',
+    ]);
+  });
+
+  it('refuses when the subscription that appeared no longer grants once it is locked', async () => {
+    const [, active, ended] = coverageCases;
+    given(active);
+    h.lockedRows.mockReturnValueOnce([]);
+    h.resolve
+      .mockResolvedValueOnce(new Map([['member-1', evaluateCoverage(active.inputs, active.now)]]))
+      .mockResolvedValueOnce(new Map([['member-1', evaluateCoverage(ended.inputs, ended.now)]]));
+    await expect(lockEntitlementInTx(tx, 'tenant-1', 'member-1')).resolves.toEqual({
+      ok: false,
+      code: 'MEMBERSHIP_REQUIRED',
+    });
+    expect(h.resolve).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws after three rounds on a subscription it never holds, and never decides', async () => {
+    given(coverageCases[1]);
+    h.lockedRows.mockReturnValue([{ id: 'another-row' }]);
+    await expect(lockEntitlementInTx(tx, 'tenant-1', 'member-1')).rejects.toThrow(
+      'Entitlement not decided'
+    );
+    expect(h.resolve).toHaveBeenCalledTimes(3);
   });
 
   it('uses only the transaction it receives', async () => {
