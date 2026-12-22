@@ -12,3 +12,31 @@ html.consent-banner-open body {
 .cookie-consent-banner {
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* New design: enlarged text scrolls inside the box instead of leaving the screen. */
+.cookie-consent-banner[data-wp18-theme] {
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+}
+
+/* On a phone held sideways the box stands beside the page, so it never covers a form field. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  html.consent-banner-beside {
+    --consent-banner-clearance: 0px;
+    --consent-banner-side: calc(min(19rem, 42vw) + env(safe-area-inset-right, 0px));
+  }
+
+  html.consent-banner-beside body {
+    padding-right: var(--consent-banner-side);
+  }
+
+  .cookie-consent-banner[data-wp18-theme] {
+    inset: 0 0 0 auto;
+    width: var(--consent-banner-side);
+    max-height: none;
+    padding: 1rem calc(1rem + env(safe-area-inset-right, 0px))
+      calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
+}

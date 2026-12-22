@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import * as navigation from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COOKIE_CONSENT_COOKIE_NAME, COOKIE_CONSENT_STORAGE_KEY } from '@/lib/cookie-consent';
@@ -122,6 +123,38 @@ describe('CookieConsentBanner', () => {
       style.remove();
     }
   });
+
+  it.each(['/sq', '/mk/login'])('wears the new design on %s with the same choices', async path => {
+    vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
+    const user = userEvent.setup();
+    render(<CookieConsentBanner />);
+
+    const banner = await screen.findByTestId('cookie-consent-banner');
+    expect(banner).toHaveAttribute('data-wp18-theme');
+    expect(document.documentElement).toHaveClass('consent-banner-beside');
+    expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBeNull();
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Necessary Only',
+      'Accept All',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Necessary Only' }));
+    expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBe('necessary');
+    expect(document.documentElement).not.toHaveClass('consent-banner-beside');
+  });
+
+  it.each(['/sq/member', '/sq/login/help', '/sq/pricing'])(
+    'keeps the product look on %s',
+    async path => {
+      vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
+      render(<CookieConsentBanner />);
+
+      expect(await screen.findByTestId('cookie-consent-banner')).not.toHaveAttribute(
+        'data-wp18-theme'
+      );
+      expect(document.documentElement).not.toHaveClass('consent-banner-beside');
+    }
+  );
 
   it('declares the bottom inset directly on the banner without :has()', () => {
     const bannerRule = bannerCss.match(/(?:^|})\s*\.cookie-consent-banner\s*\{([^}]*)\}/)?.[1];
