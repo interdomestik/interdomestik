@@ -58,7 +58,13 @@ describe('verified account arrival', () => {
     expect(continuation()).toBeNull();
   });
 
-  it.each([OWNER_A, OWNER_B])('waits for fresh confirmation of $id after a refusal', async next => {
+  it.each(
+    [OWNER_A, OWNER_B].flatMap(next => [
+      { next, outcome: 'refetch', error: null },
+      { next, outcome: '503', error: { status: 503 } },
+      { next, outcome: 'offline', error: new TypeError('offline') },
+    ])
+  )('waits through $outcome for fresh confirmation of $next.id', async ({ next, error }) => {
     const first = savedVehicleDraft();
     const second = savedVehicleDraft({
       id: '33333333-3333-4333-8333-333333333333',
@@ -75,6 +81,11 @@ describe('verified account arrival', () => {
     provide(OWNER_A, first);
     renderPublicHome();
     expect(await screen.findByText(first.summary)).toBeVisible();
+    const failed = { ...cached, error, isRefetching: false };
+    if (error) {
+      await publishSession(h, failed);
+      expect(reportedFacts()).toBeVisible();
+    }
     const refused = { ...cached, error: { status: 403 } };
     await publishSession(h, refused);
     expect(reportedFacts()).toBeNull();
@@ -82,6 +93,10 @@ describe('verified account arrival', () => {
     const refetch = { ...cached, error: null, isRefetching: true };
     await publishSession(h, refetch);
     expect(reportedFacts()).toBeNull();
+    if (error) {
+      await publishSession(h, failed);
+      expect(reportedFacts()).toBeNull();
+    }
     expect(h.resume).toHaveBeenCalledOnce();
 
     const draft = next === OWNER_A ? first : second;

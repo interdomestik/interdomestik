@@ -185,9 +185,15 @@ function savedRow() {
   };
 }
 
-it.each([initial, other])(
-  'keeps a refused draft hidden until a fresh success for $expectedContext.ownerUserId',
-  async next => {
+it.each(
+  [initial, other].flatMap(next => [
+    { next, outcome: 'refetch', error: null },
+    { next, outcome: '503', error: { status: 503 } },
+    { next, outcome: 'offline', error: new TypeError('offline') },
+  ])
+)(
+  'keeps a refused draft hidden through $outcome until a fresh success for $next.expectedContext.ownerUserId',
+  async ({ next, error }) => {
     const first = savedRow();
     const second = { ...first, id: '33333333-3333-4333-8333-333333333333', summary: 'B facts.' };
     function provide(account: typeof initial, draft: typeof first) {
@@ -204,18 +210,27 @@ it.each([initial, other])(
     const tree = render(view());
     expect(await screen.findByDisplayValue(first.summary)).toBeVisible();
     const cached = a.session;
-    const refused = { ...cached, error: { status: 403 } };
-    a.session = refused;
-    tree.rerender(view());
-    expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+    function publish(failure: unknown, isRefetching = false) {
+      const snapshot = { ...cached, error: failure, isRefetching };
+      a.session = snapshot;
+      return act(() => {
+        tree.rerender(view());
+        return Promise.resolve();
+      });
+    }
 
-    const refetch = { ...cached, error: null, isRefetching: true };
-    a.session = refetch;
-    await act(() => {
-      tree.rerender(view());
-      return Promise.resolve();
-    });
+    if (error) {
+      await publish(error);
+      expect(screen.getByDisplayValue(first.summary)).toBeVisible();
+    }
+    await publish({ status: 403 });
     expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+    await publish(null, true);
+    expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+    if (error) {
+      await publish(error);
+      expect(screen.queryByDisplayValue(first.summary)).toBeNull();
+    }
     expect(a.resume).toHaveBeenCalledOnce();
 
     const draft = next === initial ? first : second;
