@@ -71,8 +71,8 @@ async function runTenant(
   async function attempt<T>(step: ScheduleFailure['step'], work: () => Promise<T>) {
     try {
       return await work();
-    } catch (cause) {
-      failures.push({ step, cause });
+    } catch (error) {
+      failures.push({ step, cause: error });
       return undefined;
     }
   }
@@ -102,9 +102,12 @@ export async function runRenewalNoticeSchedule(
   ports: RenewalNoticeSchedulePorts
 ): Promise<ScheduleResult> {
   const today = noticeToday(await ports.databaseNow());
-  const tenants: TenantScheduleResult[] = [];
-  for (const tenantId of new Set(await ports.listTenants())) {
-    tenants.push(await runTenant(ports, tenantId, today));
-  }
+  const tenantIds = [...new Set(await ports.listTenants())];
+  // Each tenant starts only after the one before it is finished.
+  const tenants = await tenantIds.reduce<Promise<readonly TenantScheduleResult[]>>(
+    (previous, tenantId) =>
+      previous.then(async done => [...done, await runTenant(ports, tenantId, today)]),
+    Promise.resolve([])
+  );
   return { ok: tenants.every(tenant => tenant.failures.length === 0), today, tenants };
 }
