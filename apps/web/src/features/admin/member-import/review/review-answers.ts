@@ -18,8 +18,8 @@ import {
   type State,
 } from './review-state';
 
-// What the answer to the current request does. A decision that was sent stays unresolved until a
-// receipt of the actor is found; no refusal, expiry or renewal says anything about it.
+// What the answer to the current request does. A decision that was sent stays unresolved until its
+// receipt or the terminal state of the list is found; no refusal, expiry or new proof settles it.
 
 type RequestOf<Kind extends ReviewRequest['kind']> = Extract<ReviewRequest, { kind: Kind }>;
 type AttemptFlow = Extract<Flow, { at: 'attempt' }>;
@@ -73,7 +73,7 @@ function afterPrepare(state: State, request: RequestOf<'prepare'>, answer: Revie
   if (answer.status === 'ready' && canSend(state)) {
     const { target, decision } = request;
     const { key, intent, item, proof } = answer;
-    const attempt: Attempt = { target, decision, key, intent, item, asked: false, decided: false };
+    const attempt: Attempt = { target, decision, key, intent, item, asked: false };
     // From here on only evidence can say that the decision had no effect.
     const sent: State = { ...state, flow: { at: 'attempt', attempt, proof: null, note: null } };
     return send(sent, { kind: 'decide', original: attempt, proof, first: true });
@@ -90,12 +90,6 @@ function open(state: State, flow: AttemptFlow, patch: Partial<AttemptFlow>): Sta
   return { ...state, flow: { ...flow, proof: null, note: null, ...patch, attempt } };
 }
 
-/** Another decision may be the reason, or this one. Only the actor's own receipt settles it. */
-function decidedMeanwhile(state: State, flow: AttemptFlow, item: ReviewItem): State {
-  if (item.own) return decided(state, item);
-  return open(state, flow, { attempt: { ...flow.attempt, item, asked: true, decided: true } });
-}
-
 /** An unresolved decision after a refusal, or after no answer at all. */
 function stillOpen(state: State, flow: AttemptFlow, answer: ReviewAnswer): State {
   const code = answer.status === 'failed' ? answer.code : 'lost';
@@ -105,8 +99,6 @@ function stillOpen(state: State, flow: AttemptFlow, answer: ReviewAnswer): State
 }
 
 function renewed(state: State, flow: AttemptFlow, answer: Answer<'ready'>): State {
-  // The renewal was issued before the decision that the lists already show.
-  if (flow.attempt.decided) return open(state, flow, {});
   const { key, intent, item, proof: token, expiresAt } = answer;
   const attempt = { ...flow.attempt, key, intent, item, asked: true };
   return open(state, flow, { attempt, proof: { token, expiresAt } });
@@ -124,7 +116,8 @@ function afterAttempt(
     const origin = { target, decision, key, intent };
     return startRead({ ...state, flow: { at: 'done', kind: 'recorded', item, origin } }, FIRST);
   }
-  if (answer.status === 'decided') return decidedMeanwhile(state, flow, answer.item);
+  // Neither the peer's nor the own decision: the answer does not say, and neither does the screen.
+  if (answer.status === 'decided') return decided(state, answer.item);
   if (request.kind === 'renew' && answer.status === 'ready') return renewed(state, flow, answer);
   if (request.kind === 'decide' && request.first) {
     if (answer.status !== 'failed' || answer.code === 'lost') {
@@ -136,7 +129,7 @@ function afterAttempt(
   }
   const next = stillOpen(state, flow, answer);
   // An outcome check changes no permission: a proof that has not expired stays usable.
-  return request.kind === 'outcome' && next.flow.at === 'attempt' && !flow.attempt.decided
+  return request.kind === 'outcome' && next.flow.at === 'attempt'
     ? { ...next, flow: { ...next.flow, proof: flow.proof } }
     : next;
 }

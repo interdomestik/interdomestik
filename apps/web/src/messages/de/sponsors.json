@@ -288,7 +288,6 @@
           "title": "Das Ergebnis ist weiterhin nicht bestätigt",
           "text": "Es wurde kein Beleg gefunden. Das beweist nicht, dass nichts erfasst wurde. Sie können erneut prüfen oder die ursprüngliche Anfrage erneuern und nochmals bestätigen."
         },
-        "decided": "Für diese Liste gibt es jetzt eine Entscheidung. Es ist nicht bestätigt, ob es Ihre gesendete ist.",
         "checkOutcome": "Ergebnis prüfen",
         "checking": "Das Ergebnis wird geprüft …",
         "renew": "Anfrage erneuern",

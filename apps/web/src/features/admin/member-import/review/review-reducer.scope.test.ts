@@ -156,11 +156,11 @@ describe('a replaced assignment under the same viewer tag', () => {
     expect(text(state)).not.toContain('duplicate');
   });
 
-  it('keeps an open decision open, but no longer renewable', () => {
+  it('ends an open decision with the terminal state, without its receipt or reason', () => {
     const state = resumed(renewed(), peerView);
-    expect(viewOf(state)).toBe('open');
-    expect(attemptOf(state).decided).toBe(true);
-    expect(reduce(state, { type: 'reconfirm' })).toBe(state);
+    expect(state.flow).toMatchObject({ at: 'done', kind: 'decided' });
+    expect(ownIn(state)).toBeNull();
+    expect(text(state)).not.toContain('duplicate');
   });
 
   it('settles an open decision by the actor’s own receipt in the fresh history', () => {
@@ -169,7 +169,7 @@ describe('a replaced assignment under the same viewer tag', () => {
     expect(ownIn(state)).toEqual(own);
   });
 
-  it('shows a peer decision without the receipt it had before', () => {
+  it('shows a decided list without the receipt it had before', () => {
     const before = resumed(renewed(), lists([], [past('rejected', own)]));
     expect(ownIn(resumed(before, peerView))).toBeNull();
   });

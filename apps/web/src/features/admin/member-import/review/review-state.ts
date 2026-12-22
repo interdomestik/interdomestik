@@ -39,8 +39,6 @@ export type Attempt = Original &
     item: ReviewItem;
     /** The outcome was checked at least once without a result, so renewal is offered. */
     asked: boolean;
-    /** The list has a decision that nobody has confirmed to be this one. It cannot be renewed. */
-    decided: boolean;
   }>;
 
 export type Flow =
@@ -54,7 +52,10 @@ export type Flow =
       draft: Draft | null;
       note: Note | null;
     }>
-  /** A decision that was sent and that nobody has confirmed. Only evidence ends it. */
+  /**
+   * A decision that was sent and that nobody has confirmed. It ends with its own receipt, or with the
+   * terminal state of the list: then nothing more can be sent, whoever decided.
+   */
   | Readonly<{ at: 'attempt'; attempt: Attempt; proof: Permit | null; note: Note | null }>
   /** Holds no status and no reason: both are read from the last authorized list. */
   | Readonly<{ at: 'done'; kind: 'recorded'; item: ReviewItem; origin: Original }>
@@ -181,7 +182,7 @@ export const statusOf = (state: State, { listId, current }: ReviewItem): string 
 export const queueOf = (state: State): readonly ReviewItem[] =>
   (state.scope.lists?.pending ?? []).filter(item => statusOf(state, item) === 'pending');
 
-/** The actor's own receipt of a shown list. Only the last authorized answer about it counts. */
+/** The actor's own receipt of a shown list. Only the lists bring it; its absence says nothing. */
 export function ownOf(state: State, item: ReviewItem): ReviewItem['own'] {
   const listed = state.scope.lists?.history.find(({ listId }) => listId === item.listId);
   return (listed ?? item).own;

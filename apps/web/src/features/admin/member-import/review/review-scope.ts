@@ -52,18 +52,14 @@ function reconcile(state: State, fresh: Fresh, wasConcealed: boolean): State {
     case 'detail': {
       const status = state.statuses.get(item.listId);
       if (status === 'pending') return { ...state, flow: { ...flow, item } };
-      // Decided by a peer meanwhile. An unsent choice and its dialog end with it.
+      // Decided meanwhile. An unsent choice and its dialog end with it.
       return { ...state, flow: { at: 'done', kind: 'decided', item }, request: null };
     }
-    case 'attempt': {
-      if (!past) return state;
-      if (past.own) {
-        return { ...state, flow: { at: 'done', kind: 'decided', item: past }, request: null };
-      }
-      const attempt = { ...flow.attempt, item: past, decided: true };
-      const request = state.request?.kind === 'renew' ? null : state.request;
-      return { ...state, flow: { ...flow, attempt, proof: null }, request };
-    }
+    case 'attempt':
+      // The terminal state ends the attempt. The history itself says whether the receipt is own.
+      return past
+        ? { ...state, flow: { at: 'done', kind: 'decided', item: past }, request: null }
+        : state;
     case 'done':
       // The receipt is the actor's under the recorded, still current delegation, or not shown.
       if (flow.kind === 'recorded' && past && !past.own) return drop(state, 'resultCleared');

@@ -288,7 +288,6 @@
           "title": "The outcome is still not confirmed",
           "text": "No receipt was found, which does not prove that nothing was recorded. You can check again, or renew the original request and confirm it again."
         },
-        "decided": "This list has a decision now. It is not confirmed whether it is the one you sent.",
         "checkOutcome": "Check outcome",
         "checking": "Checking the outcome…",
         "renew": "Renew the request",

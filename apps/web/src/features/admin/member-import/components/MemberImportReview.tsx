@@ -36,7 +36,6 @@ function useAnnouncement(state: State): string {
   if (flow.at === 'done') {
     return `${t(`result.${flow.kind}`)}. ${text.status(statusOf(state, flow.item))}`;
   }
-  if (flow.at === 'attempt' && flow.attempt.decided) return t('open.decided');
   return flow.note ? t(`note.${flow.note}`) : '';
 }
 

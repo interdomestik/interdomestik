@@ -129,11 +129,7 @@ export function reduce(state: State, event: Event): State {
         ? send(focusOn(state, 'card'), { kind: 'outcome', original: flow.attempt })
         : state;
     case 'renew':
-      return flow.at === 'attempt' &&
-        !flow.proof &&
-        flow.attempt.asked &&
-        !flow.attempt.decided &&
-        isIdle(state)
+      return flow.at === 'attempt' && !flow.proof && flow.attempt.asked && isIdle(state)
         ? send(focusOn(state, 'card'), { kind: 'renew', original: flow.attempt })
         : state;
     case 'reconfirm':

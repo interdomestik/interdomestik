@@ -41,7 +41,10 @@ export type ReviewAnswer =
   | (Viewed & Readonly<{ status: 'unknown' }>)
   /** The exact receipt of this request. */
   | (Viewed & Readonly<{ status: 'recorded'; effect: Recorded }>)
-  /** The list has a decision; `item.own` is set only when it is the actor's. */
+  /**
+   * The list has a decision. The answer never says whose: `item.own` is null here in every case, and
+   * the actor's own receipt comes only with the lists.
+   */
   | (Viewed & Readonly<{ status: 'decided'; item: ReviewItem }>)
   | (Viewed &
       Readonly<{

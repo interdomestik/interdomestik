@@ -188,7 +188,7 @@ describe('a lost answer', () => {
   });
 });
 
-describe('a decision by a peer', () => {
+describe('a list that is decided meanwhile', () => {
   it('ends an open dialog when the fresh lists show it', () => {
     const state = listed(reduce(chosen(), { type: 'page', pages: {} }), lists([], [past()]));
     expect(dialogOf(state)).toBeNull();
@@ -212,17 +212,16 @@ describe('a decision by a peer', () => {
     }
   });
 
-  it('does not settle a decision that was sent: that needs its own receipt', () => {
+  // An already decided list answers the decision `unknown`, and so does its outcome check.
+  it('ends an unconfirmed decision with the renewal that returns its terminal state', () => {
+    expect(viewOf(asked())).toBe('open');
     const state = answered(reduce(asked(), { type: 'renew' }), decided());
-    expect(viewOf(state)).toBe('open');
-    expect(attemptOf(state).decided).toBe(true);
-    expect(reduce(state, { type: 'renew' })).toBe(state);
-    expect(reduce(state, { type: 'outcome' }).request).toMatchObject({ kind: 'outcome' });
-    const receipt = decided(past('rejected', own));
-    expect(answered(reduce(asked(), { type: 'renew' }), receipt).flow).toMatchObject({
-      at: 'done',
-      kind: 'decided',
-    });
+    expect(state.flow).toMatchObject({ at: 'done', kind: 'decided' });
+    // Whose decision it is comes only with the lists.
+    expect(state.reading).not.toBeNull();
+    expect(JSON.stringify(state.flow)).not.toContain('duplicate');
+    const shown = listed(state, lists([], [past('rejected', own)]));
+    expect(shown.flow).toMatchObject({ kind: 'decided', item: { own } });
   });
 });
 

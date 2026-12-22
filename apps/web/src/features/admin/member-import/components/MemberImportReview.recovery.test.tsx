@@ -22,6 +22,7 @@ import {
   renew,
   resume,
   settle,
+  unknown,
 } from './MemberImportReview.test-support';
 
 installScreenMocks();
@@ -53,7 +54,7 @@ describe('a refused decision', () => {
     expect(screen.queryByTestId('import-review-approve')).not.toBeInTheDocument();
   });
 
-  it('shows the decision of a peer that came first', async () => {
+  it('shows a list that was decided first, and does not say by whom', async () => {
     const user = await open();
     await chooseReturn(user);
     mocks.review.mockResolvedValueOnce(decided());
@@ -95,15 +96,24 @@ describe('an unconfirmed decision', () => {
     expect(await screen.findByTestId('import-review-result-recorded')).toBeInTheDocument();
   });
 
-  it('stays open, without its reason, when the list was decided meanwhile', async () => {
-    const user = await lose();
+  it('ends with the terminal state of the renewal, and shows the own receipt from the lists', async () => {
+    const user = await open();
+    await chooseReturn(user);
+    // What the server answers at a list that is already decided.
+    mocks.decide.mockResolvedValueOnce(failure('IMPORT_OUTCOME_UNKNOWN'));
+    mocks.outcome.mockResolvedValue(unknown);
+    await confirm(user);
+    await screen.findByTestId('import-review-unknown');
+    const answer = deferred();
+    mocks.list.mockReturnValueOnce(answer.promise);
     await renew(user, decided(past('rejected')));
-    await waitFor(() =>
-      expect(screen.getByTestId('import-review-stillUnknown')).toHaveTextContent(copy.open.decided)
-    );
+    const card = await screen.findByTestId('import-review-result-decided');
+    expect(card).toHaveTextContent(copy.result.decided);
+    expect(card).not.toHaveTextContent(copy.result.recordedAs);
     expect(document.body).not.toHaveTextContent(reason);
-    expect(screen.queryByTestId('import-review-renew')).not.toBeInTheDocument();
-    expect(screen.getByTestId('import-review-check-outcome')).toBeEnabled();
+    await settle(answer, lists([], [past('rejected', own)]));
+    expect(card).toHaveTextContent(reason);
+    expect(mocks.decide).toHaveBeenCalledOnce();
   });
 
   it('is settled by the receipt that the outcome check finds', async () => {

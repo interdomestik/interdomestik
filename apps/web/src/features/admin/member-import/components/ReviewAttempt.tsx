@@ -11,19 +11,19 @@ import { useReviewText } from './use-review-text';
 type AttemptFlow = Extract<Flow, { at: 'attempt' }>;
 type Props = Readonly<{ flow: AttemptFlow; dispatch: Dispatch<Event> }>;
 
-/** The original request, read-only. Once another decision may exist, the reason is not shown. */
+/** The original request, read-only. */
 function OriginalFacts({ attempt }: Readonly<{ attempt: Attempt }>) {
   const t = useTranslations('sponsors.memberImportReview');
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
-  const { decision, item, decided } = attempt;
+  const { decision, item } = attempt;
   return (
     <Facts
       items={[
         { label: shared('history.target'), value: text.target(item.label) },
         { label: shared('history.rows'), value: text.number(item.rowCount) },
         { label: t('choice'), value: t(decision.choice === 'approved' ? 'approve' : 'return') },
-        ...(decision.choice === 'rejected' && !decided
+        ...(decision.choice === 'rejected'
           ? [{ label: t('reason'), value: text.reason(decision.reason) }]
           : []),
       ]}
@@ -99,14 +99,14 @@ export function OpenCard({ flow, dispatch }: Props) {
       title={t(`open.${code}.title`)}
       text={
         <>
-          <p>{attempt.decided ? t('open.decided') : t(`open.${code}.text`)}</p>
+          <p>{t(`open.${code}.text`)}</p>
           {note && <ReviewNote note={note} />}
         </>
       }
       actions={
         <>
           <CheckOutcome dispatch={dispatch} />
-          {attempt.asked && !attempt.decided && (
+          {attempt.asked && (
             <Button
               type="button"
               variant="outline"

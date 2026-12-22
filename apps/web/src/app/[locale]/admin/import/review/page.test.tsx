@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   setRequestLocale: vi.fn(),
-  authorize: vi.fn(),
+  getSession: vi.fn(),
   runtime: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND');
@@ -19,7 +19,8 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
-vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+// Only Better Auth is replaced: the registrar and the session reader below the page are the real ones.
+vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock('@/actions/member-import/synthetic-context.server', () => ({
   isSyntheticImportRuntime: mocks.runtime,
 }));
@@ -31,7 +32,7 @@ import AdminMemberImportReviewRoute from './page';
 
 const open = () => AdminMemberImportReviewRoute({ params: Promise.resolve({ locale: 'mk' }) });
 const as = (role: string) =>
-  mocks.authorize.mockResolvedValue({ session: { user: { id: 'u', role } }, authority: {} });
+  mocks.getSession.mockResolvedValue({ user: { id: 'u', role, tenantId: 'tenant_ks' } });
 
 describe('AdminMemberImportReviewRoute', () => {
   beforeEach(() => {
@@ -62,21 +63,19 @@ describe('AdminMemberImportReviewRoute', () => {
   );
 
   it('answers 404 without a session, without a tenant and in every other runtime', async () => {
-    mocks.authorize.mockResolvedValue(null);
+    mocks.getSession.mockResolvedValue(null);
     await expect(open()).rejects.toThrow('NEXT_NOT_FOUND');
-    mocks.authorize.mockRejectedValue(
-      Object.assign(new Error('missing'), { name: 'MissingTenantError' })
-    );
+    mocks.getSession.mockResolvedValue({ user: { id: 'u', role: 'tenant_admin' } });
     await expect(open()).rejects.toThrow('NEXT_NOT_FOUND');
     as('tenant_admin');
     mocks.runtime.mockReturnValue(false);
     await expect(open()).rejects.toThrow('NEXT_NOT_FOUND');
     // The session is read before the runtime check, so a build cannot prerender the 404.
-    expect(mocks.authorize).toHaveBeenCalledTimes(3);
+    expect(mocks.getSession).toHaveBeenCalledTimes(3);
   });
 
   it('does not hide an operational session failure', async () => {
-    mocks.authorize.mockRejectedValue(new Error('session store unavailable'));
+    mocks.getSession.mockRejectedValue(new Error('session store unavailable'));
     await expect(open()).rejects.toThrow('session store unavailable');
   });
 });
