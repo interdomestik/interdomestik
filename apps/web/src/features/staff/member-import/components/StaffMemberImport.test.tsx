@@ -218,7 +218,9 @@ describe('the format check', () => {
 });
 
 describe('the view on a phone', () => {
-  it('starts at the card after an action, and stays where it is after a return', async () => {
+  // F14 section 3 changed the second half: a return that ends a check shows the card from its start
+  // (StaffMemberImport.rules.test.tsx). A return that ends nothing still moves nothing.
+  it('starts at the card after an action, and stays where it is after a plain return', async () => {
     const shown: Element[] = [];
     Element.prototype.scrollIntoView = function start(this: Element, options) {
       expect(options).toEqual({ block: 'start' });
@@ -226,13 +228,12 @@ describe('the view on a phone', () => {
     };
     const user = await ready();
     expect(shown).toHaveLength(0);
+    await resume();
+    expect(shown).toHaveLength(0);
     await check(user);
     const heading = within(await screen.findByTestId('staff-import-eligible')).getByRole('heading');
     expect(heading).toHaveFocus();
     expect(shown.at(-1)).toBe(heading);
-    const before = shown.length;
-    await resume();
-    expect(shown).toHaveLength(before);
   });
 
   it('puts the check directly after the file, before the list of fields', async () => {

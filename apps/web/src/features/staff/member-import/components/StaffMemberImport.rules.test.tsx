@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   check,
   confirm,
@@ -25,6 +25,33 @@ import {
 // (b) A submission without a known outcome is owed a check until an outcome, a Leave or another
 //     session.
 installScreenMocks();
+
+// F14 section 3: at 390 x 844 the note pushed the check button below the screen (f14/after.txt).
+describe('a return that clears a check', () => {
+  it('shows the card from its start, so that the check button stays on a phone', async () => {
+    const user = await ready();
+    await check(user);
+    await screen.findByTestId('staff-import-eligible');
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+    scrolled.mockClear();
+    await resume();
+    const card = screen.getByTestId('staff-import-choose');
+    expect(card).toHaveTextContent(copy.note.checkCleared);
+    const heading = within(card).getByRole('heading');
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+    expect(within(card).getByTestId('staff-import-check')).toBeEnabled();
+  });
+
+  it('moves nothing at a return that cleared nothing', async () => {
+    await ready();
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+    scrolled.mockClear();
+    await resume();
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(screen.getByTestId('staff-import-choose')).not.toHaveTextContent(copy.note.checkCleared);
+  });
+});
 
 describe('R-02 round 4 on the staff screen', () => {
   it('B1: shows no result that the fresh history does not show', async () => {

@@ -112,7 +112,10 @@ describe('after focus or resume', () => {
     // The browser reports one return as two resumes.
     const gone = run(before(), { type: 'resume' }, { type: 'resume' });
     expect(viewOf(gone)).toBe('loading');
-    expect(gone.focus).toEqual(before().focus);
+    // F14 section 3: the note of the ended check stands above the form, so the card is shown from
+    // its start. Before, a return never moved the view, and a phone lost the check button.
+    expect(gone.focus.to).toBe('card');
+    expect(gone.focus.id).toBeGreaterThan(before().focus.id);
     expect(reduce(gone, { type: 'answered', id, answer: eligible() })).toBe(gone);
     const failedRead = listFailed(gone, 'lost');
     expect(viewOf(failedRead)).toBe('error');
@@ -129,6 +132,8 @@ describe('after focus or resume', () => {
   it('says nothing about a check when there was none', () => {
     const state = listed(reduce(chosen(), { type: 'resume' }));
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file: sheet }, note: null });
+    // A return that ended nothing moves nothing.
+    expect(state.focus).toEqual(chosen().focus);
   });
 
   it('keeps a file that is chosen while the dialog closes', () => {

@@ -96,6 +96,16 @@ function chooseFile(state: State, event: Extract<Event, { type: 'chooseFile' }>)
   return { ...state, kept: { entity: '', predecessor: null, ...kept, file } };
 }
 
+/**
+ * A return that ends a check puts its note above the form. The card is then shown from its start,
+ * as after an action of the person, so that a phone still shows the check button under the note.
+ */
+function resume(state: State): State {
+  const next = collapse(state);
+  const cleared = next.flow.at === 'choose' && next.flow.note === 'checkCleared';
+  return cleared ? focusOn(next, 'card') : next;
+}
+
 export function reduce(state: State, event: Event): State {
   if (!permits(state, event)) return state;
   switch (event.type) {
@@ -104,7 +114,7 @@ export function reduce(state: State, event: Event): State {
     case 'answered':
       return onAnswered(state, event.id, event.answer, event.copy);
     case 'resume':
-      return collapse(state);
+      return resume(state);
     case 'retry':
       return startRead(state, pagesOf(state), true);
     case 'page':
