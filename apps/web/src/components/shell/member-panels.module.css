@@ -81,6 +81,11 @@
   color: hsl(0 72% 40%);
 }
 
+/* Likewise the keyboard hints, which the shared menu dims further. */
+.menu.menu [role='menuitem'] [class*='opacity-60'] {
+  opacity: 0.8;
+}
+
 /* A submenu opens to the side, where the width that is left is no measure. */
 .menu.menu:not([data-side='left'], [data-side='right']) {
   min-width: min(14rem, var(--radix-dropdown-menu-content-available-width));
