@@ -24,7 +24,7 @@ const membershipStatusStyles: Record<string, string> = {
 };
 
 export type AgentClientMembership = {
-  source: 'sponsor' | 'subscription' | 'none';
+  source: 'sponsor' | 'subscription' | 'period' | 'none';
   planId: string | null;
   currentPeriodStart: Date | null;
   currentPeriodEnd: Date | null;

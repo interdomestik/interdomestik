@@ -41,7 +41,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   h.calls.length = 0;
-  authority = mintTestTenantAuthority('tenant-1');
   h.context.mockImplementation(async (_authority: unknown, action: (value: unknown) => unknown) =>
     action(tx)
   );
@@ -51,6 +50,7 @@ afterEach(() => vi.useRealTimers());
 
 function given(testCase: (typeof coverageCases)[number]) {
   vi.setSystemTime(testCase.now);
+  authority = mintTestTenantAuthority('tenant-1');
   h.resolve.mockImplementation(async () => {
     h.calls.push('coverage');
     return new Map([['member-1', evaluateCoverage(testCase.inputs, testCase.now)]]);

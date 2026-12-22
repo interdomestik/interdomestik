@@ -3,7 +3,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import {
   caseMembership,
   coverageCases,
-} from '@interdomestik/domain-membership-billing/testing/coverage-cases';
+} from '../../../../../../../../packages/domain-membership-billing/src/sponsor-coverage/coverage-cases.test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveCardSubscription } from '../../../(app)/member/membership/card/membership-card-subscription';
