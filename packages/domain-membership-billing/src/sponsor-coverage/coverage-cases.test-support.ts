@@ -1,4 +1,10 @@
-import type { CoverageEntry, CoverageInputs, CoveragePeriod } from './evaluate';
+import {
+  type CoverageEntry,
+  type CoverageInputs,
+  type CoveragePeriod,
+  type EffectiveMembership,
+  evaluateCoverage,
+} from './evaluate';
 import type { SubscriptionRow } from './resolve';
 
 /**
@@ -185,3 +191,11 @@ export const coverageCases: readonly CoverageCase[] = [
     access: false,
   },
 ];
+
+/** What the real evaluator answers for a case; readers under test get exactly this. */
+export function caseMembership({
+  inputs,
+  now,
+}: CoverageCase): EffectiveMembership<SubscriptionRow> {
+  return evaluateCoverage(inputs, now);
+}

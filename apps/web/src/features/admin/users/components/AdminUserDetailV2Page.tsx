@@ -128,7 +128,7 @@ export async function AdminUserDetailV2Page({
   let effectiveSubscription = null;
   if (membership.source === 'sponsor' || membership.source === 'period') {
     effectiveSubscription = {
-      planId: membership.source === 'sponsor' ? membership.planId : 'none',
+      planId: membership.source === 'sponsor' ? membership.planId : '',
       currentPeriodStart: membership.windowStart,
       currentPeriodEnd: membership.windowEnd,
       ...membership.lifecycle,
