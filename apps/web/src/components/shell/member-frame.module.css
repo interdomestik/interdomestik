@@ -116,8 +116,26 @@ main.main {
   margin-inline: auto;
 }
 
-.sheet[data-wp18-theme] {
+.sheet.sheet[data-wp18-theme] {
+  container-type: inline-size;
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-left: max(16px, env(safe-area-inset-left));
   background: hsl(var(--surface));
+}
+
+/* Three quarters of the screen, as before, and more once enlarged text needs it. */
+.drawer.drawer[data-wp18-theme] {
+  width: min(100%, max(75%, calc(15rem + env(safe-area-inset-left))));
+}
+
+/* Labels wrap between words; only a word longer than its line breaks. Nothing is cut off. */
+:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active] > span:last-child {
+  overflow-wrap: anywhere;
+}
+
+:is(.sidebar.sidebar, .sheet)[data-wp18-theme] [data-sidebar='footer'] button > div > span {
+  overflow: visible;
+  white-space: normal;
 }
 
 :is(.sidebar.sidebar, .sheet)[data-wp18-theme] button {
@@ -205,6 +223,23 @@ main.main {
 @container (max-width: 22rem) {
   .dock.dock[data-wp18-theme] :is(a, button) {
     font-size: 0.75rem;
+  }
+}
+
+/* Only enlarged text makes a sheet this narrow: the width goes to the words. */
+@container (max-width: 12rem) {
+  .sheet.sheet[data-wp18-theme] :is([data-sidebar='group'], [data-sidebar='footer']) {
+    padding-inline: 0;
+  }
+
+  .sheet.sheet[data-wp18-theme] :is(a[data-active], [data-sidebar='footer'] button) {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .sheet.sheet[data-wp18-theme]
+    :is(a[data-active] > svg, [data-sidebar='footer'] button > span:first-child) {
+    display: none;
   }
 }
 

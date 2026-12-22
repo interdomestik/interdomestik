@@ -165,7 +165,7 @@ export function RoleShellMobileNavigation({
         }}
         className={withTheme(
           'max-h-[85dvh] min-w-0 overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-16 motion-reduce:animate-none motion-reduce:transition-none [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center',
-          theme && styles.sheet
+          theme && (isDrawer ? `${styles.sheet} ${styles.drawer}` : styles.sheet)
         )}
       >
         <div className="min-w-0 space-y-4">
