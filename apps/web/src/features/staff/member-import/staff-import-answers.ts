@@ -3,6 +3,7 @@ import type { ImportAnswer, Source } from './staff-import-contract';
 import {
   collapse,
   emptyFlow,
+  soleEntity,
   focusOn,
   rules,
   startRead,
@@ -39,7 +40,8 @@ function chooseAgain(
   const returned = lists?.submissions.find(shown => shown.listId === predecessor?.listId);
   const ended = lists !== null && predecessor !== null && !returned?.correctable;
   const draft = { file: ended ? null : kept, entity, predecessor: ended ? null : predecessor };
-  const chosen: State = { ...state, flow: gone ? emptyFlow(note) : { at: 'choose', draft, note } };
+  const form = gone ? emptyFlow(note, soleEntity(lists)) : { at: 'choose' as const, draft, note };
+  const chosen: State = { ...state, flow: form };
   return isDefinite(code) ? collapse(chosen, { note }) : chosen;
 }
 

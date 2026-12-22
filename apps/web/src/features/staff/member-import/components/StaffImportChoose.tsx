@@ -3,7 +3,7 @@
 import { Button, Input, Label } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, type Dispatch } from 'react';
-import { chosenEntity, type Event, type Flow, type State } from '../staff-import-state';
+import type { Event, Flow, State } from '../staff-import-state';
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
 
@@ -41,7 +41,7 @@ export function ChooseCard({
   const selection = useRef({ viewer: state.viewer, entity: '', corrects: null as string | null });
   useLayoutEffect(() => {
     const corrects = draft.predecessor?.listId ?? null;
-    selection.current = { viewer: state.viewer, entity: chosenEntity(state), corrects };
+    selection.current = { viewer: state.viewer, entity: draft.entity, corrects };
   });
   // Closing the file dialog is a return, which replaces this card before the browser reports the file.
   // React no longer hears the replaced field, so the field reports by itself. What the dialog was
@@ -63,12 +63,13 @@ export function ChooseCard({
       dispatch({ type: 'chooseFile', file: input.files?.[0] ?? null, ...chosenFor });
     });
   }, [dispatch]);
-  // The browser keeps its own file. It follows the reducer, so one reset forgets both.
+  // The browser keeps its own file. It follows the reducer: whenever the form changes and holds no
+  // file, the field is emptied too, also when a file was dropped or not taken.
   useLayoutEffect(() => {
     if (!draft.file && picker.current?.value) picker.current.value = '';
-  }, [draft.file]);
+  }, [flow, draft.file]);
   const entities = state.scope.lists?.entities ?? [];
-  const chosen = chosenEntity(state);
+  const chosen = draft.entity;
   const chosenName = entities.find(entity => entity.id === chosen)?.name ?? '';
   const missing = note === 'noFile';
   const shown = note && note !== 'noFile' ? text.note(note) : null;
@@ -145,6 +146,8 @@ export function ChooseCard({
             type="file"
             accept=".csv,text/csv"
             data-import-file=""
+            // A file is chosen for an entity, so there is none to choose before one is set.
+            disabled={!chosen}
             aria-invalid={missing || undefined}
             aria-describedby={missing ? `${fileId}-missing ${fileId}-help` : `${fileId}-help`}
           />

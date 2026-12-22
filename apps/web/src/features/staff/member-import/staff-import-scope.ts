@@ -3,7 +3,9 @@ import {
   draftOf,
   emptyFlow,
   focusOn,
+  reselect,
   rules,
+  soleEntity,
   type Kept,
   type Note,
   type State,
@@ -23,8 +25,14 @@ function allow(state: State, kept: Kept | null): State {
 }
 
 function allowed(state: State, kept: Kept | null): State {
-  const { flow, scope, request } = state;
-  const blank = (note: Note | null): State => ({ ...state, flow: emptyFlow(note), request: null });
+  const { flow, scope } = state;
+  // The only assignment is the entity of the form from here on: this answer sets it.
+  const sole = soleEntity(scope.lists);
+  const blank = (note: Note | null): State => ({
+    ...state,
+    flow: emptyFlow(note, sole),
+    request: null,
+  });
   if (!scope.lists?.entities.length) return blank(null);
   const { entities, submissions } = scope.lists;
   const listed = (listId: string) => submissions.find(shown => shown.listId === listId);
@@ -36,30 +44,24 @@ function allowed(state: State, kept: Kept | null): State {
   const note = flow.at === 'choose' ? flow.note : null;
   const draft = kept ? { file: kept.file, entity: kept.entity, predecessor: null } : draftOf(state);
   if (!draft) return state;
-  const back: State = kept ? { ...state, flow: { at: 'choose', draft, note } } : state;
-  // A check in flight names the entity that the only one on the list stood for.
-  const entity = request?.kind === 'check' ? request.source.entity : draft.entity;
-  if (entity && !entities.some(({ id }) => id === entity)) return blank('entityGone');
+  if (draft.entity && !entities.some(({ id }) => id === draft.entity)) return blank('entityGone');
   const corrected = kept ? kept.predecessor : (draft.predecessor?.listId ?? null);
   const returned = corrected ? listed(corrected) : null;
-  if (!corrected || returned?.correctable) {
-    const predecessor = returned ?? null;
-    // No history allows a request to confirm: a checked file is checked again. The file stays.
-    if (back.flow.at === 'checked') {
-      const { file } = back.flow.source;
-      const again = { file, entity: draft.entity, predecessor };
-      return { ...state, flow: { at: 'choose', draft: again, note: 'checkCleared' } };
-    }
-    // A selection takes the fresh list; format errors stand on the list they were found with.
-    return back.flow.at === 'choose'
-      ? { ...back, flow: { ...back.flow, draft: { ...back.flow.draft, predecessor } } }
-      : back;
+  if (corrected && !returned?.correctable) {
+    // The returned list was replaced, or this page does not say so. The correction goes, and with
+    // it the file that was chosen for it and a check of it: neither becomes a new list by itself.
+    const ended = returned ? 'correctionUsed' : 'correctionUnconfirmed';
+    const cleared = { file: null, entity: draft.entity, predecessor: null };
+    return { ...state, flow: { at: 'choose', draft: cleared, note: ended }, request: null };
   }
-  // The returned list was replaced, or this page does not say so. The correction goes, and with it
-  // the file that was chosen for it and a check of it: neither becomes a new list by itself.
-  const ended = returned ? 'correctionUsed' : 'correctionUnconfirmed';
-  const cleared = { file: null, entity: draft.entity, predecessor: null };
-  return { ...state, flow: { at: 'choose', draft: cleared, note: ended }, request: null };
+  // Format errors stand on the list they were found with.
+  if (!kept && flow.at === 'blocked') return state;
+  // No history allows a request to confirm: a checked file is checked again. The file stays.
+  const again = !kept && flow.at === 'checked' ? 'checkCleared' : note;
+  // The same selection with the fresh returned list; or the only assignment, where none was set.
+  const held = { ...draft, predecessor: returned ?? null };
+  const to = { entity: draft.entity || sole, predecessor: held.predecessor };
+  return { ...state, flow: reselect(held, to, again) };
 }
 
 export const onListed = (state: State, id: number, answer: ListAnswer): State =>

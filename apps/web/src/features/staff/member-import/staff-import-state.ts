@@ -110,11 +110,30 @@ export type Event =
   | Readonly<{ type: 'leave'; confirmed: boolean }>
   | Readonly<{ type: 'expired'; token: string }>;
 
-export const emptyFlow = (note: Note | null = null): Flow => ({
+export const emptyFlow = (note: Note | null = null, entity = ''): Flow => ({
   at: 'choose',
-  draft: { file: null, entity: '', predecessor: null },
+  draft: { file: null, entity, predecessor: null },
   note,
 });
+/** The only assignment is the entity of every selection. A list answer sets it, nothing else. */
+export const soleEntity = (lists: StaffImports | null): string =>
+  lists?.entities.length === 1 ? lists.entities[0].id : '';
+
+/**
+ * The one way a selection changes, by the person or by a history. A file is held together with the
+ * selection it was chosen for, the entity and the returned list. So another selection has no file,
+ * and the card says that one was not taken, unless `note` already says what ended the selection.
+ */
+export function reselect(
+  draft: Draft,
+  to: Pick<Draft, 'entity' | 'predecessor'>,
+  note: Note | null = null
+): Extract<Flow, { at: 'choose' }> {
+  const same = draft.entity === to.entity && draft.predecessor?.listId === to.predecessor?.listId;
+  if (same) return { at: 'choose', draft: { ...draft, ...to }, note };
+  const ended = draft.file ? ('fileNotTaken' as const) : null;
+  return { at: 'choose', draft: { file: null, ...to }, note: note ?? ended };
+}
 
 /** The selection behind a card. A result has none. */
 export function draftOf({ flow }: Pick<State, 'flow'>): Draft | null {
@@ -150,13 +169,6 @@ export const rules = rulesOf<Parts>({
 });
 export const { focusOn, pagesOf, isIdle, canSend, startRead, send, write, collapse } = rules;
 export const initialState = rules.initial;
-
-/** The chosen entity, or the only one there is. */
-export function chosenEntity({ scope, flow }: State): string {
-  const entities = scope.lists?.entities ?? [];
-  const chosen = flow.at === 'choose' ? flow.draft.entity : '';
-  return chosen || (entities.length === 1 ? entities[0].id : '');
-}
 
 /** The current status of a shown list, whichever answer brought it. */
 export const statusOf = (state: State, listId: string): string => state.statuses.get(listId) ?? '';

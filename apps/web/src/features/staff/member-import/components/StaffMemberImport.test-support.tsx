@@ -1,5 +1,5 @@
 import messages from '@/messages/en/sponsors.json';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, vi } from 'vitest';
@@ -126,6 +126,22 @@ export async function renew(user: User) {
   await user.click(screen.getByTestId('staff-import-check-outcome'));
   await screen.findByTestId('staff-import-result-stillUnknown');
   await user.click(screen.getByTestId('staff-import-renew'));
+}
+
+/**
+ * The file dialog closes with a file. The browser shows that file in the field, whatever the screen
+ * makes of it.
+ */
+export function arrive(field: HTMLInputElement, chosen: File) {
+  let shown = `C:\\fakepath\\${chosen.name}`;
+  Object.defineProperty(field, 'value', {
+    get: () => shown,
+    set: (next: string) => {
+      shown = next;
+    },
+    configurable: true,
+  });
+  fireEvent.change(field, { target: { files: [chosen] } });
 }
 
 /** Answers a pending request and lets React finish the update. */

@@ -5,15 +5,16 @@ import { onListed } from './staff-import-scope';
 import {
   canCorrect,
   canSend,
-  chosenEntity,
   collapse,
   draftOf,
   emptyFlow,
   focusOn,
   isIdle,
   pagesOf,
+  reselect,
   rules,
   send,
+  soleEntity,
   startRead,
   write,
   type Draft,
@@ -30,11 +31,20 @@ const editDraft = (state: State, edit: (draft: Draft) => Draft): State =>
     ? { ...state, flow: { ...state.flow, draft: edit(state.flow.draft), note: null } }
     : state;
 
+/** The person changes the selection of the form. See `reselect`. */
+const reselected = (
+  state: State,
+  to: (draft: Draft) => Pick<Draft, 'entity' | 'predecessor'>
+): State =>
+  state.flow.at === 'choose' && state.request === null
+    ? { ...state, flow: reselect(state.flow.draft, to(state.flow.draft)) }
+    : state;
+
 function check(state: State): State {
   const { flow } = state;
-  const entity = chosenEntity(state);
-  if (flow.at !== 'choose' || !canSend(state) || !entity) return state;
-  const { file, predecessor } = flow.draft;
+  // The entity is the one the draft holds: a file is never checked under one worked out here.
+  if (flow.at !== 'choose' || !canSend(state) || !flow.draft.entity) return state;
+  const { file, entity, predecessor } = flow.draft;
   if (!file) return focusOn({ ...state, flow: { ...flow, note: 'noFile' } }, 'file');
   const checking: State = { ...state, flow: { ...flow, note: null } };
   return focusOn(send(checking, { kind: 'check', source: { file, entity, predecessor } }), 'card');
@@ -57,8 +67,9 @@ function submit(state: State, verified: boolean): State {
 function correct(state: State, listId: string): State {
   const item = state.scope.lists?.submissions.find(shown => shown.listId === listId);
   if (!item || !canCorrect(state, item)) return state;
-  const draft: Draft = { file: null, entity: item.entity, predecessor: item };
-  return focusOn({ ...state, flow: { at: 'choose', draft, note: null } }, 'card');
+  const before = draftOf(state) ?? { file: null, entity: '', predecessor: null };
+  const flow = reselect(before, { entity: item.entity, predecessor: item });
+  return focusOn({ ...state, flow }, 'card');
 }
 
 function leave(state: State, confirmed: boolean): State {
@@ -68,7 +79,8 @@ function leave(state: State, confirmed: boolean): State {
   const draft = draftOf(state);
   // A correction stays one while its file is replaced.
   const note = flow.at === 'blocked' ? flow.note : null;
-  const next: Flow = draft ? { at: 'choose', draft: { ...draft, file: null }, note } : emptyFlow();
+  const fresh = emptyFlow(null, soleEntity(state.scope.lists));
+  const next: Flow = draft ? { at: 'choose', draft: { ...draft, file: null }, note } : fresh;
   return focusOn({ ...state, flow: next }, 'card');
 }
 
@@ -91,19 +103,20 @@ function chooseFile(state: State, event: Extract<Event, { type: 'chooseFile' }>)
   const { scope, kept, flow } = state;
   const { file, viewer, entity, corrects } = event;
   if (viewer !== state.viewer || flow.at !== 'choose' || state.request !== null) return state;
-  const dropped: State = {
-    ...state,
-    flow: { ...flow, note: EXPLAINED.has(flow.note) ? flow.note : 'fileNotTaken' },
-  };
-  if (scope.lists) {
-    const present = (flow.draft.predecessor?.listId ?? null) === corrects;
-    if (!present || chosenEntity(state) !== entity) return dropped;
-    return editDraft(state, chosen => ({ ...chosen, file, entity }));
-  }
   // The history is being read: the selection is the kept one, and the fresh history decides on it.
   const own = kept ?? { file: null, entity: '', predecessor: null };
-  if (own.predecessor !== corrects || (own.entity && own.entity !== entity)) return dropped;
-  return { ...state, kept: { ...own, entity, file } };
+  const { draft } = flow;
+  const held = scope.lists
+    ? { entity: draft.entity, corrects: draft.predecessor?.listId ?? null }
+    : { entity: own.entity, corrects: own.predecessor };
+  // Without an entity there is nothing a file could be chosen for.
+  if (!held.entity || held.entity !== entity || held.corrects !== corrects) {
+    const note = EXPLAINED.has(flow.note) ? flow.note : 'fileNotTaken';
+    const refused: State = { ...state, flow: { ...flow, draft: { ...draft, file: null }, note } };
+    return scope.lists ? refused : { ...refused, kept: kept && { ...kept, file: null } };
+  }
+  if (scope.lists) return editDraft(state, chosen => ({ ...chosen, file }));
+  return { ...state, kept: { ...own, file } };
 }
 
 export function reduce(state: State, event: Event): State {
@@ -124,16 +137,10 @@ export function reduce(state: State, event: Event): State {
     case 'chooseEntity':
       // Only an entity of the fresh history can be chosen.
       return state.scope.lists?.entities.some(({ id }) => id === event.entity)
-        ? editDraft(state, ({ file, predecessor }) => ({
-            // A file that was chosen as a correction goes with it.
-            file: predecessor ? null : file,
-            entity: event.entity,
-            predecessor: null,
-          }))
+        ? reselected(state, () => ({ entity: event.entity, predecessor: null }))
         : state;
     case 'cancelCorrection':
-      // The file was chosen as the corrected version of that list, so a new list is chosen anew.
-      return editDraft(state, draft => ({ ...draft, file: null, predecessor: null }));
+      return reselected(state, draft => ({ entity: draft.entity, predecessor: null }));
     case 'correct':
       return correct(state, event.listId);
     case 'check':
