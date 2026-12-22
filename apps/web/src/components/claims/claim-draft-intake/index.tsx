@@ -12,6 +12,7 @@ import {
 } from '@/app/[locale]/components/home/free-start-intake-shell/helpers';
 import {
   parseSecureSaveCopy,
+  resolveDraftOwner,
   type CategoryId,
 } from '@/app/[locale]/components/home/free-start-intake-shell/types';
 import { useDraftLifecycle } from '@/app/[locale]/components/home/free-start-intake-shell/use-draft-lifecycle';
@@ -33,15 +34,11 @@ function supportedCategory(value?: string): CategoryId | undefined {
   return value === 'property' ? 'property' : undefined;
 }
 function useClaimDraftAccount(initialAccount: DraftAccount | null | undefined) {
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, error, isPending } = authClient.useSession();
   const user = session?.user as { id?: string; tenantId?: string | null } | undefined;
   const lastOwner = useRef(initialAccount?.expectedContext ?? null);
-  if (!isPending || (user?.id && user.tenantId)) {
-    lastOwner.current =
-      user?.id && user.tenantId ? { ownerUserId: user.id, tenantId: user.tenantId } : null;
-  }
-  const hint = lastOwner.current;
-  const freshAccount = useAccountDraftPresentation(hint, initialAccount);
+  lastOwner.current = resolveDraftOwner(lastOwner.current, user, isPending, error?.status);
+  const freshAccount = useAccountDraftPresentation(lastOwner.current, initialAccount);
   return initialAccount === undefined ? undefined : freshAccount;
 }
 function confirmedClaimStart(

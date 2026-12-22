@@ -9,6 +9,8 @@ import {
   expectSaveState,
   heroCopy,
   prepareVehicleReport,
+  publishSession,
+  reportedFacts,
   resetContinuityBoundary,
   settledOwner,
 } from '@/test/free-start-verified-continuity-harness';
@@ -46,5 +48,11 @@ describe('verified account arrival', () => {
     expect(screen.getByTestId('public-entry-hero')).toHaveTextContent(heroCopy.memberTitle);
 
     expect(localStorage).toHaveLength(0);
+
+    expect(reportedFacts()).toBeVisible();
+    const refused = { ...settledOwner(OWNER_A), error: { status: 403 } };
+    await publishSession(h, refused);
+    expect(reportedFacts()).toBeNull();
+    expect(continuation()).toBeNull();
   });
 });

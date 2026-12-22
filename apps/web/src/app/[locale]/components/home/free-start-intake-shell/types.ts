@@ -129,6 +129,18 @@ export type DraftResetBarrier = {
   restored: string | null;
 };
 
+export function resolveDraftOwner(
+  previous: DraftQueueContext | null,
+  user: { id?: string; tenantId?: string | null } | undefined,
+  isPending: boolean,
+  status: number | undefined
+): DraftQueueContext | null {
+  // A refused refresh can still carry the previous member's cached user.
+  if (status === 401 || status === 403) return null;
+  if (user?.id && user.tenantId) return { ownerUserId: user.id, tenantId: user.tenantId };
+  return isPending ? previous : null;
+}
+
 export const accountKey = (account: DraftAccount | null | undefined) =>
   account
     ? JSON.stringify([account.expectedContext.ownerUserId, account.expectedContext.tenantId])

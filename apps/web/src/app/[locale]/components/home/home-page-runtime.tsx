@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getLocaleLandingCore } from '../../_core';
 import { getStartClaimHrefForSession } from '../../home-v2.core';
 import { FreeStartIntakeShell } from './free-start-intake-shell';
+import { resolveDraftOwner } from './free-start-intake-shell/types';
 import { useAccountDraftPresentation } from './free-start-intake-shell/use-account-draft-presentation';
 import { HeroSection } from './hero-section';
 import { PublicEntrySessionSkeleton } from './public-entry-session-skeleton';
@@ -67,7 +68,7 @@ export function HomePageRuntime({
   uiV2Enabled,
 }: HomePageRuntimeProps) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, error, isPending } = authClient.useSession();
   const [hostTenantId, setHostTenantId] = useState<string | null | undefined>(undefined);
   const redirectedToRef = useRef<string | null>(null);
   const user = (
@@ -77,12 +78,7 @@ export function HomePageRuntime({
   const sessionUserRole = user?.role ?? null;
   const sessionTenantId = user?.tenantId ?? null;
   const lastDraftOwner = useRef<{ ownerUserId: string; tenantId: string } | null>(null);
-  if (!isPending || (sessionUserId && sessionTenantId)) {
-    lastDraftOwner.current =
-      sessionUserId && sessionTenantId
-        ? { ownerUserId: sessionUserId, tenantId: sessionTenantId }
-        : null;
-  }
+  lastDraftOwner.current = resolveDraftOwner(lastDraftOwner.current, user, isPending, error?.status);
   const draftAccount = useAccountDraftPresentation(lastDraftOwner.current);
   const [intakeOwner, setIntakeOwner] = useState<IntakeOwner>({
     tenantId: sessionTenantId,
