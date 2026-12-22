@@ -32,7 +32,7 @@ import {
   proveResubmitAuditWait,
   proveSubmitAliasWait,
 } from './office-submit-late-lock.fixture';
-import { proveWaitAssertions } from './office-wait-assertions.fixture';
+import { proveWaitAssertions } from './office-wait-controls.fixture';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));

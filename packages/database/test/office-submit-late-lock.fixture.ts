@@ -35,7 +35,10 @@ type Logins = Readonly<{
 
 /** Every effect of a submission, with the registration row itself. */
 async function submissionEffects(admin: postgres.Sql, registration: string) {
-  const [row] = await admin`SELECT to_jsonb(g) AS registration,
+  type Row = Record<string, unknown>;
+  const [row] = await admin<
+    { registration: Row; receipts: number; lists: number; rows: Row[]; audits: number }[]
+  >`SELECT to_jsonb(g) AS registration,
       (SELECT count(*)::int FROM office_registration_receipts k WHERE k.registration_id = g.id) AS receipts,
       (SELECT count(*)::int FROM membership_import_lists l WHERE l.source_key = s.source_key) AS lists,
       (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.id), '[]') FROM membership_import_rows r
@@ -46,6 +49,18 @@ async function submissionEffects(admin: postgres.Sql, registration: string) {
     WHERE g.id = ${registration}::uuid`;
   assert.ok(row);
   return { ...row };
+}
+
+type Effects = Awaited<ReturnType<typeof submissionEffects>>;
+
+/** The stored state, not the command's answer, names the submitted list and its open row. */
+function assertSubmitted({ registration, rows }: Effects, revision: number) {
+  assert.deepEqual([registration.state, registration.revision], ['pending', revision]);
+  const submitted = rows.filter(row => row.id === registration.row_id);
+  assert.deepEqual(
+    submitted.map(row => [row.list_id, row.fulfillment_state, row.identity_released_at]),
+    [[registration.list_id, 'pending', null]]
+  );
 }
 
 /** An active non-office alias reservation for the mailbox, uncommitted until the wait ends. */
@@ -113,9 +128,10 @@ export async function proveSubmitAliasWait({ admin, observer, issuer, call, cast
   });
   const applied = await submissionEffects(admin, registration);
   assert.deepEqual(
-    [applied.receipts, applied.lists, (applied.rows as unknown[]).length, applied.audits],
+    [applied.receipts, applied.lists, applied.rows.length, applied.audits],
     [1, 1, 1, 1]
   );
+  assertSubmitted(applied, 1);
   assert.equal((await submit())?.outcome, 'replayed');
   assert.deepEqual(await submissionEffects(admin, registration), applied);
 }
@@ -145,7 +161,14 @@ export async function proveResubmitAuditWait({ admin, observer, issuer, call, ca
   const { value } = await whileBlocked(observer, holder, resubmit);
   assert.deepEqual([value?.outcome, value?.state, value?.revision], ['applied', 'pending', 3]);
   const applied = await submissionEffects(admin, registration);
-  assert.deepEqual([applied.receipts, applied.lists, applied.audits], [3, 2, 2]);
+  assert.deepEqual(
+    [applied.receipts, applied.lists, applied.rows.length, applied.audits],
+    [3, 2, 2, 2]
+  );
+  assertSubmitted(applied, 3);
+  const predecessor = applied.rows.find(row => row.id === rejected.registration.row_id);
+  assert.equal(predecessor?.fulfillment_state, 'rejected');
+  assert.ok(predecessor.identity_released_at, 'the predecessor released its mailbox');
   assert.deepEqual(
     [
       ...(await admin`SELECT upload_key FROM membership_import_lists l

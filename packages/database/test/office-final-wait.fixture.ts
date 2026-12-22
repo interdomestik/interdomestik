@@ -83,7 +83,9 @@ type Command = (typeof commands)[number];
 
 /** The exact rows attributable to one registration, with every fulfillment effect. */
 async function effectsOf(admin: postgres.Sql, registration: string, email: string) {
-  const [row] = await admin<OfficeEffects[]>`SELECT to_jsonb(g) AS registration,
+  const [row] = await admin<
+    Omit<OfficeEffects, 'fulfillment'>[]
+  >`SELECT to_jsonb(g) AS registration,
       (SELECT coalesce(jsonb_agg(to_jsonb(k) ORDER BY k.recorded_at, k.operation_key), '[]')
         FROM office_registration_receipts k WHERE k.registration_id = g.id) AS receipts,
       (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id), '[]') FROM audit_log a
@@ -94,6 +96,8 @@ async function effectsOf(admin: postgres.Sql, registration: string, email: strin
         JOIN membership_import_lists l ON l.id = r.list_id WHERE l.source_key = s.source_key) AS rows,
       (SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY j.revision), '[]')
         FROM membership_prior_paid_list_revisions j WHERE j.list_id = g.list_id) AS journal,
+      (SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.id), '[]') FROM membership_periods p
+        JOIN "user" u ON u.id = p.member_user_id WHERE u.email = ${email}) AS coverage,
       (SELECT count(*)::int FROM member_sign_in_fences) AS fences,
       (SELECT count(*)::int FROM pilot_role_roster_approvals) AS approvals,
       (SELECT count(*)::int FROM membership_periods) AS periods
@@ -152,19 +156,6 @@ async function proveExpiry(logins: LateLockLogins, command: Command, expiry: 'sc
   }
 }
 
-/** Approval's member, sign-in fence, period, journal and roster use, each written once. */
-const once = {
-  journal: 1,
-  approvals: 1,
-  consumed: 1,
-  profiles: 1,
-  fences: 1,
-  periods: 1,
-  bound: 1,
-  audits: 1,
-  receipts: 1,
-};
-
 /** The same wait inside the window applies once, and the exact key replays without effects. */
 async function proveTimely(logins: LateLockLogins, command: Command) {
   const { run, effects, applied, replayed } = await arm(logins, command, 'timely');
@@ -173,7 +164,6 @@ async function proveTimely(logins: LateLockLogins, command: Command) {
   assert.deepEqual(outcome, { value: applied });
   const committed = await effects();
   assertOneEffect(before, committed, command);
-  if (command.operation === 'approve_and_fulfill') assert.deepEqual(committed.fulfillment, once);
   assert.deepEqual(await run(), replayed);
   assert.deepEqual(await effects(), committed);
 }

@@ -13,9 +13,13 @@ export type OfficeEffects = Readonly<{
   lists: readonly Row[];
   rows: readonly Row[];
   journal: readonly Row[];
+  /** The membership periods of the registration's own mailbox. */
+  coverage: readonly Row[];
   fences: number;
   approvals: number;
   periods: number;
+  /** `fulfillmentEffects` of the registration. */
+  fulfillment: Readonly<Record<string, number>>;
 }>;
 
 type Write = Readonly<{
@@ -37,8 +41,21 @@ const counts = (effects: OfficeEffects) => ({
   periods: effects.periods,
 });
 
+/** Approval's member, sign-in fence, period, journal and roster use, each written once. */
+export const once = {
+  journal: 1,
+  approvals: 1,
+  consumed: 1,
+  profiles: 1,
+  fences: 1,
+  periods: 1,
+  bound: 1,
+  audits: 1,
+  receipts: 1,
+};
+
 /** One state change, one receipt, one audit row and exactly the write's own further rows. */
-export function assertOneEffect(before: OfficeEffects, after: OfficeEffects, write: Write) {
+export function assertCounts(before: OfficeEffects, after: OfficeEffects, write: Write) {
   const { operation, state, decision, added } = write;
   const revision = write.revision + 1;
   const base = counts(before);
@@ -68,8 +85,50 @@ export function assertOneEffect(before: OfficeEffects, after: OfficeEffects, wri
   );
 }
 
+const fulfilled = (effects: OfficeEffects) =>
+  effects.rows.filter(row => row.fulfillment_state === 'fulfilled');
+const events = (effects: OfficeEffects) => effects.journal.map(row => row.event_kind);
+
+/**
+ * The content behind the counts. K1 already binds the member to the import row, so only the row's
+ * own state and period reference show that approval fulfilled it.
+ */
+function assertContent(before: OfficeEffects, after: OfficeEffects, { operation }: Write) {
+  if (operation !== 'approve_and_fulfill') {
+    const added = operation === 'suspend' ? ['revoked'] : [];
+    assert.deepEqual(events(after), [...events(before), ...added]);
+    assert.deepEqual(fulfilled(after), fulfilled(before), 'only approval fulfills a row');
+    assert.deepEqual(after.coverage, before.coverage);
+    assert.deepEqual(after.fulfillment, {
+      ...before.fulfillment,
+      journal: (before.fulfillment.journal ?? 0) + added.length,
+    });
+    return;
+  }
+  assert.deepEqual(events(after), ['approved']);
+  assert.deepEqual(after.fulfillment, once);
+  assert.deepEqual([before.coverage.length, fulfilled(before).length], [0, 0]);
+  const [period, ...others] = after.coverage;
+  assert.ok(period && others.length === 0, 'one new membership period');
+  const { registration } = after;
+  assert.deepEqual(
+    [registration.period_id, registration.member_user_id],
+    [period.id, period.member_user_id]
+  );
+  assert.deepEqual(
+    fulfilled(after).map(row => [row.id, row.member_user_id, row.period_origin_ref]),
+    [[registration.row_id, period.member_user_id, `period:${String(period.id)}`]]
+  );
+}
+
+/** Every write of one command, by count and by content. */
+export function assertOneEffect(before: OfficeEffects, after: OfficeEffects, write: Write) {
+  assertCounts(before, after, write);
+  assertContent(before, after, write);
+}
+
 /** One waiting backend, its login and the backends that block it directly. */
-type LockWait = Readonly<{ pid: number; login: string; blockers: readonly number[] }>;
+export type LockWait = Readonly<{ pid: number; login: string; blockers: readonly number[] }>;
 type Order = Readonly<{ holder: number; first: string; second: string }>;
 
 /** The first login waits on the holder, and only that backend blocks the second login. */
@@ -106,78 +165,4 @@ export async function waitForDirectQueue(observer: postgres.Sql, order: Order) {
     return check();
   };
   await check();
-}
-
-/** What `waitForLockWaiters` counts: every backend reachable from the holder. */
-function descendants(waits: readonly LockWait[], holder: number) {
-  const reached = new Set([holder]);
-  for (let size = 0; size !== reached.size;) {
-    size = reached.size;
-    for (const wait of waits)
-      if (wait.blockers.some(pid => reached.has(pid))) reached.add(wait.pid);
-  }
-  return reached.size - 1;
-}
-
-/** In-memory controls: each bad state passes the former assertion and fails the present one. */
-export function proveWaitAssertions() {
-  const suspend = {
-    operation: 'suspend',
-    revision: 3,
-    state: 'suspended',
-    decision: 'approved',
-    added: { journal: 1 },
-  };
-  const audit = {
-    action: 'office_registration.suspend',
-    metadata: { state: 'suspended', revision: 4 },
-  };
-  const before: OfficeEffects = {
-    registration: { state: 'registered', revision: 3 },
-    receipts: [],
-    audits: [],
-    lists: [{ decision: 'approved' }],
-    rows: [{}],
-    journal: [{}],
-    fences: 1,
-    approvals: 1,
-    periods: 1,
-  };
-  const receipt = { operation: 'suspend' };
-  const once: OfficeEffects = {
-    ...before,
-    registration: { state: 'suspended', revision: 4 },
-    receipts: [receipt],
-    audits: [audit],
-    journal: [{}, {}],
-  };
-  assertOneEffect(before, once, suspend);
-  for (const wrong of [
-    { audits: [audit, audit] },
-    { audits: [] },
-    { receipts: [receipt, receipt] },
-    { journal: [{}, {}, {}] },
-    { periods: 2 },
-    { registration: { state: 'suspended', revision: 5 } },
-    { registration: before.registration },
-  ]) {
-    const committed = { ...once, ...wrong };
-    const replayed = structuredClone(committed);
-    assert.deepEqual(replayed, committed, 'an unchanged replay hid the wrong first effect');
-    assert.throws(() => assertOneEffect(before, committed, suspend), assert.AssertionError);
-  }
-
-  const order = { holder: 1, first: 'office', second: 'k1' };
-  const office = { pid: 2, login: 'office', blockers: [1] };
-  const queued = [office, { pid: 3, login: 'k1', blockers: [2] }];
-  const independent = [office, { pid: 3, login: 'k1', blockers: [1] }];
-  assert.deepEqual([descendants(queued, 1), descendants(independent, 1)], [2, 2]);
-  assert.equal(queuesDirectly(queued, order), true);
-  for (const waits of [
-    independent,
-    [office],
-    [office, { pid: 3, login: 'k1', blockers: [2, 1] }],
-    [office, { pid: 4, login: 'other', blockers: [1] }, { pid: 3, login: 'k1', blockers: [4] }],
-  ])
-    assert.equal(queuesDirectly(waits, order), false);
 }
