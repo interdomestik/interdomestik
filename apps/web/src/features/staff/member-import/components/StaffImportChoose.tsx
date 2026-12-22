@@ -148,12 +148,6 @@ export function ChooseCard({
             {t('fileHelp')}
           </p>
         </div>
-        <details>
-          <summary className="cursor-pointer py-2.5 font-semibold text-primary">
-            {t('templateFields')}
-          </summary>
-          <p className="text-muted-foreground">{FIELDS.map(field => fields(field)).join(' · ')}</p>
-        </details>
         <Button
           type="submit"
           className="w-full"
@@ -162,6 +156,12 @@ export function ChooseCard({
         >
           {t('check')}
         </Button>
+        <details>
+          <summary className="cursor-pointer py-2.5 font-semibold text-primary">
+            {t('templateFields')}
+          </summary>
+          <p className="text-muted-foreground">{FIELDS.map(field => fields(field)).join(' · ')}</p>
+        </details>
       </form>
     </ImportStatusCard>
   );

@@ -153,6 +153,8 @@ export async function resume(answer?: unknown) {
 export function installScreenMocks() {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset();
+    // jsdom has no layout, so it cannot scroll.
+    Element.prototype.scrollIntoView = vi.fn();
     mocks.list.mockResolvedValue(imports());
     mocks.preview.mockResolvedValue(eligible());
     mocks.submit.mockResolvedValue(recorded());

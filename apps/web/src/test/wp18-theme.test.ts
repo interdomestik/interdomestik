@@ -63,6 +63,22 @@ describe('the scoped WP-18 theme', () => {
     expect(sizes).toHaveLength(2);
     for (const size of sizes) expect(Number.parseFloat(size) * 16).toBeGreaterThanOrEqual(44);
   });
+
+  it('keeps whatever takes the focus clear of the sticky header and the bottom bar', () => {
+    const margins = new Map<string, number>();
+    withTheme.walkDecls('scroll-margin-block', declaration => {
+      const { parent } = declaration;
+      if (parent?.type !== 'rule' || !scoped(parent as Rule)) return;
+      const targets = /:is\((.*)\)$/u.exec((parent as Rule).selector)?.[1].split(', ') ?? [];
+      for (const target of targets) {
+        margins.set(target, Math.min(...declaration.value.split(' ').map(Number.parseFloat)) * 16);
+      }
+    });
+    // The phone header with its row of tools is about 120 px high.
+    for (const target of ['a', 'button', 'select', 'input', 'summary', '[tabindex]']) {
+      expect(margins.get(target), target).toBeGreaterThanOrEqual(128);
+    }
+  });
 });
 
 const TEXT = 4.5;

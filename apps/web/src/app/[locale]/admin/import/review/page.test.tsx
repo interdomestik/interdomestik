@@ -52,6 +52,9 @@ describe('AdminMemberImportReviewRoute', () => {
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
     expect(targets).toEqual(['/admin/overview', '/admin/import']);
+    // On a phone the separate format check may not push the first list below the screen.
+    const formatCheck = within(page).getByRole('link', { name: 'formatCheck' });
+    expect(formatCheck.closest('header')).toBeNull();
   });
 
   it.each(['member', 'agent', 'staff', 'branch_manager', 'admin', 'super_admin'])(

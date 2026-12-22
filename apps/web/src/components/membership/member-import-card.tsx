@@ -54,7 +54,7 @@ export function ImportStatusCard({
       aria-labelledby={id}
       aria-busy={busy}
       className={cn(
-        'min-w-0 space-y-4 rounded-2xl border p-4 text-card-foreground [overflow-wrap:anywhere] md:p-6',
+        'min-w-0 space-y-3 rounded-2xl border p-4 text-card-foreground md:space-y-4 [overflow-wrap:anywhere] md:p-6',
         TONES[tone]
       )}
     >
@@ -64,7 +64,7 @@ export function ImportStatusCard({
         data-card-heading=""
         tabIndex={-1}
         aria-describedby={text ? `${id}-text` : undefined}
-        className="scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
       >
         {title}
       </h2>
@@ -82,7 +82,10 @@ export function Facts({
   return (
     <dl className="divide-y divide-border">
       {items.map(({ label, value }) => (
-        <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+        <div
+          key={label}
+          className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5 md:py-2"
+        >
           <dt className="text-muted-foreground">{label}</dt>
           <dd className="font-semibold">{value}</dd>
         </div>

@@ -38,10 +38,12 @@ export default async function AdminMemberImportReviewRoute({
         <h1>{t('title')}</h1>
         <p className="text-muted-foreground">{t('intro')}</p>
         <p>{t('synthetic')}</p>
-        <MemberImportLink href="/admin/import">{t('formatCheck')}</MemberImportLink>
       </header>
       {/* A changed user or role starts with empty component memory. */}
       <MemberImportReview key={`${user.id}:${user.role}`} />
+      <div className="mx-auto w-full max-w-[48rem]">
+        <MemberImportLink href="/admin/import">{t('formatCheck')}</MemberImportLink>
+      </div>
     </div>
   );
 }

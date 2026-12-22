@@ -217,6 +217,32 @@ describe('the format check', () => {
   });
 });
 
+describe('the view on a phone', () => {
+  it('starts at the card after an action, and stays where it is after a return', async () => {
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function start(this: Element, options) {
+      expect(options).toEqual({ block: 'start' });
+      shown.push(this);
+    };
+    const user = await ready();
+    expect(shown).toHaveLength(0);
+    await check(user);
+    const heading = within(await screen.findByTestId('staff-import-eligible')).getByRole('heading');
+    expect(heading).toHaveFocus();
+    expect(shown.at(-1)).toBe(heading);
+    const before = shown.length;
+    await resume();
+    expect(shown).toHaveLength(before);
+  });
+
+  it('puts the check directly after the file, before the list of fields', async () => {
+    await ready();
+    const fields = screen.getByText(copy.templateFields);
+    const button = screen.getByTestId('staff-import-check');
+    expect(button.compareDocumentPosition(fields)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
 describe('after focus or resume', () => {
   it('ends the check, keeps the file, and moves the lost focus to the card', async () => {
     const user = await ready();

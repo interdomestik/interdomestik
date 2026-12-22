@@ -46,6 +46,8 @@ export function walkScreen<State, Event extends Readonly<{ type: string }>>(
   const faults = new Set<string>();
   const cards = new Set<string>();
   let kept = 0;
+  // jsdom has no layout, so it cannot scroll.
+  Element.prototype.scrollIntoView = () => undefined;
 
   for (let walk = 0; walk < WALKS; walk += 1) {
     const since = new Map<Element, number>();

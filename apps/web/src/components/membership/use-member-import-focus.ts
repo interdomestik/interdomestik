@@ -4,6 +4,7 @@ export type FocusRequest<Target extends string> = Readonly<{ id: number; to: Tar
 
 /**
  * Moves the focus once for each action of the user, to the card, field or control that answers it.
+ * A new card is shown from its start, so that a phone shows its main action too.
  * A background change never moves it. Only when the focused control itself is gone it goes to the new
  * card heading.
  */
@@ -22,7 +23,8 @@ export function useMemberImportFocus<Target extends string>(
       const target = root.querySelector<HTMLElement>(targets[focus.to]);
       if (!target) return;
       served.current = focus.id;
-      target.focus();
+      target.focus({ preventScroll: focus.to === 'card' });
+      if (focus.to === 'card') target.scrollIntoView({ block: 'start' });
       return;
     }
     const active = document.activeElement;

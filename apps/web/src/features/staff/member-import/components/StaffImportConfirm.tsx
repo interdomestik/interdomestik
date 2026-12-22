@@ -46,7 +46,8 @@ export function ConfirmCard({
       text={
         <>
           <p>{unresolved ? t('reconfirm.text') : t('eligible.nothing')}</p>
-          <p>{summary}</p>
+          {/* The table repeats the sums; without this line a phone shows the submit control too. */}
+          {!unresolved && <p>{summary}</p>}
         </>
       }
       actions={
@@ -99,13 +100,13 @@ export function ConfirmCard({
       <MemberImportTable caption={t('eligible.caption')} className="text-base">
         <TableHeader>
           <TableRow>
-            <TableHead className="h-auto w-1/4 py-2 [overflow-wrap:normal]">
+            <TableHead className="h-auto w-1/4 py-1 [overflow-wrap:normal] md:py-2">
               {t('eligible.position')}
             </TableHead>
-            <TableHead className="h-auto py-2 [overflow-wrap:normal]">
+            <TableHead className="h-auto py-1 [overflow-wrap:normal] md:py-2">
               {t('eligible.group')}
             </TableHead>
-            <TableHead className="h-auto w-1/4 py-2 [overflow-wrap:normal]">
+            <TableHead className="h-auto w-1/4 py-1 [overflow-wrap:normal] md:py-2">
               {t('eligible.rows')}
             </TableHead>
           </TableRow>
