@@ -30,7 +30,7 @@ export async function counts(db: DisposableClient) {
 
 export type Portal = typeof import('./staff.server');
 export const [DIRECT, FINAL_DAY, SPARE_DIRECT, LATER_DIRECT, BROKER] = [0, 1, 2, 3, 4];
-export const [COMPANY, RIVAL, LAST_SEAT] = [6, 7, 8];
+export const [SPARE_BROKER, COMPANY, RIVAL, LAST_SEAT] = [5, 6, 7, 8];
 
 export function value<T>(result: StaffImportResult<T>): T {
   if (!result.ok) throw new Error(result.code);

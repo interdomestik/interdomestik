@@ -39,7 +39,13 @@ async function run(s: Scope, q: Request, lookup: boolean) {
     if (code === '23505') return attempt(s, q, 'race');
     if (code?.startsWith('23')) throw new Refusal('conflict');
     // A lost acknowledgement cannot authorize another write. Reconcile on a fresh connection.
-    return attempt(s, q, 'lookup');
+    const found = attempt(s, q, 'lookup');
+    // The write may have committed, so the portal must not read a refused lookup as its refusal.
+    return s.portal
+      ? found.catch(() => {
+          throw new Refusal('import_unavailable');
+        })
+      : found;
   }
 }
 

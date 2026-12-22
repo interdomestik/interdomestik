@@ -112,8 +112,16 @@ export function readRecorded(
   });
 }
 
-/** The actor's own earlier upload of the same content, under whichever key recorded it. */
-async function earlierUpload(tx: TenantTransaction, s: Scope, groups: readonly Group[]) {
+/**
+ * The actor's own earlier upload of the same content. The list names the key that recorded it, so
+ * `own` needs no receipt: an ended assignment hides the receipt and leaves the list.
+ */
+async function earlierUpload(
+  tx: TenantTransaction,
+  s: Scope,
+  groups: readonly Group[],
+  key: string
+) {
   const [prior] = await tx
     .select({ key: lists.uploadKey })
     .from(lists)
@@ -130,12 +138,13 @@ async function earlierUpload(tx: TenantTransaction, s: Scope, groups: readonly G
     )
     .limit(1);
   if (!prior) return null;
+  if (prior.key === key) return { own: true, previous: [], lists: [] };
   const found = await recordedUpload(tx, s, prior.key);
   requireFact(
     found?.rows.length === groups.length &&
       found.rows.every((row, i) => row.digest === groups[i].digest)
   );
-  return found.lists;
+  return { own: false, previous: found.previous, lists: found.lists };
 }
 
 /**
@@ -158,9 +167,12 @@ export function evaluateUpload(
     const groups = await prepareGroups(s, q.bytes, at);
     await mapInOrder(groups, group => assignment(tx, s, group.target));
     completePopulation(fixture, s.mac, s.portal.population);
-    const earlier = await earlierUpload(tx, s, groups);
-    if (earlier) return { status: 'existing_upload', lists: earlier } as const;
-    const shown = shownGroups(s.entity, s.portal, groups);
+    const earlier = await earlierUpload(tx, s, groups, q.key);
+    // Own and recorded selectors were checked when they were written. Any other one is checked first.
+    const settled = earlier && (earlier.own || selects(earlier.previous, s.portal.predecessor));
+    const shown = settled ? [] : shownGroups(s.entity, s.portal, groups);
+    if (earlier)
+      return { status: 'existing_upload', own: earlier.own, lists: earlier.lists } as const;
     await mapInOrder(groups, ({ target, agreement }) =>
       target.year === null ? Promise.resolve(null) : liveYear(tx, s, target, agreement, at)
     );
