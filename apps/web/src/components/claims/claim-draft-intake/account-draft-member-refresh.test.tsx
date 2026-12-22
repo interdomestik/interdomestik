@@ -195,6 +195,9 @@ it.each([initial, other])(
       a.account.mockResolvedValue({ ok: true, ...account });
       a.list.mockResolvedValue({ ok: true, items: [draft], nextCursor: null, expectedContext });
       a.resume.mockResolvedValue({ ok: true, draft, expectedContext });
+      a.update.mockImplementation(input =>
+        Promise.resolve({ ok: true, draft: { ...draft, ...input, version: input.expectedVersion + 1 } })
+      );
     }
 
     provide(initial, first);
