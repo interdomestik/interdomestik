@@ -3,6 +3,14 @@
  * no job has to run for coverage to start, renew, end or hand over.
  */
 
+import { isCivilDate } from '../period-eligibility/predicate';
+import { skopjeDate } from '../port/calendar';
+import {
+  getMembershipAccessBucket,
+  membershipLifecycleGrantsAccess,
+  type MembershipLifecycleInput,
+} from '../subscription/lifecycle';
+
 export type CoverageEntry = {
   id: string;
   sponsorId: string;
@@ -23,11 +31,29 @@ export type CoverageEntry = {
   handoverPaidUntil: Date | null;
 };
 
-export type CoverageSubscription = { provider: string | null };
+/**
+ * One membership period as plain facts. The caller reads `legalEntityActive` live with the period;
+ * it is required so that no reader can forget the entity. Both days are covered, in Skopje time.
+ */
+export type CoveragePeriod = {
+  id: string;
+  legalEntityId: string;
+  legalEntityActive: boolean;
+  firstDay: string;
+  lastDay: string;
+  activatedAt: Date | null;
+  endedAt: Date | null;
+};
+
+export type CoverageSubscription = {
+  provider: string | null;
+} & NonNullable<MembershipLifecycleInput>;
 
 export type CoverageInputs<S extends CoverageSubscription> = {
   subscription: S | null;
   entries: readonly CoverageEntry[];
+  /** No reader supplies periods yet; absent means none. */
+  periods?: readonly CoveragePeriod[];
 };
 
 export type EntryInterval = { start: Date; end: Date };
@@ -48,8 +74,22 @@ export type SponsorCoverage = {
   lifecycle: { status: 'active'; cancelAtPeriodEnd: boolean; gracePeriodEndsAt: null };
 };
 
+/** A period names no plan and no subscription, so it never carries either. */
+export type PeriodCoverage = {
+  source: 'period';
+  periodId: string;
+  legalEntityId: string;
+  /** `[start of the first day, start of the day after the last day)` in Skopje. */
+  windowStart: Date;
+  windowEnd: Date;
+  lifecycle: { status: 'active'; cancelAtPeriodEnd: false; gracePeriodEndsAt: null };
+};
+
 export type EffectiveMembership<S extends CoverageSubscription> =
-  SponsorCoverage | { source: 'subscription'; subscription: S } | { source: 'none' };
+  | SponsorCoverage
+  | PeriodCoverage
+  | { source: 'subscription'; subscription: S }
+  | { source: 'none' };
 
 export const GROUP_SPONSOR_PROVIDER = 'group_sponsor';
 
@@ -150,7 +190,55 @@ function chainEnd(from: EntryInterval, intervals: ReadonlyMap<string, EntryInter
   return end;
 }
 
-/** Source 1 (a covering entry), else source 2 (a non-sponsor row), else none. */
+const HOUR_MS = 3_600_000;
+
+/** Skopje is one or two hours ahead of UTC and never changes its clock at midnight. */
+function skopjeDayStart(day: string, offsetDays = 0): Date {
+  const midnight = new Date(`${day}T00:00:00Z`);
+  midnight.setUTCDate(midnight.getUTCDate() + offsetDays);
+  const summer = new Date(midnight.getTime() - 2 * HOUR_MS);
+  const isMidnight = skopjeDate(summer) === midnight.toISOString().slice(0, 10);
+  return isMidnight ? summer : new Date(midnight.getTime() - HOUR_MS);
+}
+
+/** Activated, not ended, today inside both covered days and the legal entity active right now. */
+function periodInForce(period: CoveragePeriod, today: string): boolean {
+  return (
+    period.legalEntityActive === true &&
+    period.activatedAt !== null &&
+    period.endedAt === null &&
+    isCivilDate(period.firstDay) &&
+    isCivilDate(period.lastDay) &&
+    period.firstDay <= today &&
+    today <= period.lastDay
+  );
+}
+
+function periodCoverage(periods: readonly CoveragePeriod[], now: Date): PeriodCoverage | null {
+  const today = skopjeDate(now);
+  // The database refuses overlapping periods; the order only keeps the answer stable.
+  const [period] = periods
+    .filter(candidate => periodInForce(candidate, today))
+    .sort((a, b) => b.lastDay.localeCompare(a.lastDay) || a.id.localeCompare(b.id));
+  if (!period) return null;
+  return {
+    source: 'period',
+    periodId: period.id,
+    legalEntityId: period.legalEntityId,
+    windowStart: skopjeDayStart(period.firstDay),
+    windowEnd: skopjeDayStart(period.lastDay, 1),
+    lifecycle: { status: 'active', cancelAtPeriodEnd: false, gracePeriodEndsAt: null },
+  };
+}
+
+function grantsAccess(subscription: CoverageSubscription, now: Date): boolean {
+  return membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }));
+}
+
+/**
+ * A covering entry, else a non-sponsor row, else none. A period in force stands behind a row that
+ * grants access, whose plan and allowance the member paid for, and before a row that no longer does.
+ */
 export function evaluateCoverage<S extends CoverageSubscription>(
   inputs: CoverageInputs<S>,
   now: Date
@@ -179,7 +267,8 @@ export function evaluateCoverage<S extends CoverageSubscription>(
     };
   }
   const row = inputs.subscription;
-  if (row && row.provider !== GROUP_SPONSOR_PROVIDER)
-    return { source: 'subscription', subscription: row };
-  return { source: 'none' };
+  const direct = row && row.provider !== GROUP_SPONSOR_PROVIDER ? row : null;
+  const period = inputs.periods?.length ? periodCoverage(inputs.periods, now) : null;
+  if (period && !(direct && grantsAccess(direct, now))) return period;
+  return direct ? { source: 'subscription', subscription: direct } : { source: 'none' };
 }

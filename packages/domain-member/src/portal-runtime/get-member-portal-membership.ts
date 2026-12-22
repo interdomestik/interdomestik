@@ -33,14 +33,15 @@ export async function getMemberPortalMembership(params: {
     const memberships = await resolveEffectiveMembership(tx, tenantId, [memberId], now);
     const membership = memberships.get(memberId);
     const subscription = membership?.source === 'subscription' ? membership.subscription : null;
-    const sponsor = membership?.source === 'sponsor' ? membership : null;
-    const lifecycle = { subscription: sponsor?.lifecycle ?? subscription, now };
+    const window =
+      membership?.source === 'sponsor' || membership?.source === 'period' ? membership : null;
+    const lifecycle = { subscription: window?.lifecycle ?? subscription, now };
     const bucket = getMembershipLifecycleBucket(lifecycle);
     const accessBucket = getMembershipAccessBucket(lifecycle);
 
     return {
       bucket,
-      currentPeriodEnd: sponsor?.windowEnd ?? subscription?.currentPeriodEnd ?? null,
+      currentPeriodEnd: window?.windowEnd ?? subscription?.currentPeriodEnd ?? null,
       grantsNewCaseAccess: membershipLifecycleGrantsAccess(accessBucket),
       ...(bucket !== accessBucket ? { coverageEnded: true as const } : {}),
     };
