@@ -5,11 +5,12 @@
 
 import { isCivilDate } from '../period-eligibility/predicate';
 import { skopjeDate } from '../port/calendar';
+// lifecycle-reporting reads coverage in turn; both sides use only functions, at call time.
 import {
   getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
   type MembershipLifecycleInput,
-} from '../subscription/lifecycle';
+} from '../subscription/lifecycle-reporting';
 
 export type CoverageEntry = {
   id: string;
