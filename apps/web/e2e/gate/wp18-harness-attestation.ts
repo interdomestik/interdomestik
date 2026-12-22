@@ -54,21 +54,26 @@ export function childProcessText(pid: string) {
 export function credentialForms(url: string): string[] {
   const { username, password } = new URL(url);
   assert.ok(username && password, 'the setup URL needs a password, or its absence proves nothing');
-  return [
-    url,
-    `${username}:${password}@`,
-    `${decodeURIComponent(username)}:${decodeURIComponent(password)}@`,
-  ];
+  const decoded = `${decodeURIComponent(username)}:${decodeURIComponent(password)}@`;
+  // JSON escapes a quotation mark or a backslash of the decoded password.
+  return [url, `${username}:${password}@`, decoded, JSON.stringify(decoded).slice(1, -1)];
 }
 
-/** Fails with the name of the place and the number of the secret, never with its value. */
-export function assertAbsent(place: string, text: string, secrets: readonly string[]) {
+/**
+ * Fails with the name of the place and the number of the secret, never with its value. The search is
+ * on UTF-8 bytes, so no decoding of the place can hide a secret outside ASCII.
+ */
+export function assertAbsent(place: string, content: string | Buffer, secrets: readonly string[]) {
   assert.ok(
     secrets.length > 0 && secrets.every(secret => secret.length > 7),
     'no secret to look for'
   );
+  const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
   secrets.forEach((secret, index) =>
-    assert.ok(!text.includes(secret), `secret ${index + 1} of ${secrets.length} reached ${place}`)
+    assert.ok(
+      !bytes.includes(secret, 0, 'utf8'),
+      `secret ${index + 1} of ${secrets.length} reached ${place}`
+    )
   );
 }
 
@@ -80,7 +85,7 @@ export function assertResultsClean(directory: string, secrets: readonly string[]
   assert.ok(files.length > 0, 'the managed run left no result to check');
   for (const { name, parentPath } of files) {
     assert.ok(!/\.(?:zip|webm)$/u.test(name), `the managed run recorded ${name}`);
-    assertAbsent(name, readFileSync(path.join(parentPath, name), 'latin1'), secrets);
+    assertAbsent(name, readFileSync(path.join(parentPath, name)), secrets);
   }
   return files.length;
 }
