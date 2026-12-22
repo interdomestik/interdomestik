@@ -31,18 +31,35 @@ type World = {
   review: ReviewModule;
 };
 type Mark = readonly [number, MatrixStep];
+/** A change before the first statement that matches, after the event listed before it. */
+type Event = Readonly<{ before: RegExp; run: () => Promise<void> }>;
 type Ask = MatrixCell['ask'];
 
 /** Runs `before(n)` ahead of the nth statement of `ask`, on whatever connection it uses. */
-const gate = { before: null as ((statement: number) => Promise<void>) | null, statements: 0 };
+const gate = {
+  before: null as ((statement: number, text: string) => Promise<void>) | null,
+  statements: 0,
+  /** The text of each statement of the last request, and the SQLSTATE of each refused one. */
+  texts: [] as string[],
+  refused: [] as string[],
+};
 function watchStatements() {
   const { execute } = PostgresJsPreparedQuery.prototype;
   return vi.spyOn(PostgresJsPreparedQuery.prototype, 'execute').mockImplementation(async function (
     this: PostgresJsPreparedQuery<never>,
     ...values
   ) {
-    if (gate.before) await gate.before((gate.statements += 1));
-    return execute.apply(this, values);
+    if (!gate.before) return execute.apply(this, values);
+    const { queryString } = this as unknown as { queryString: string };
+    gate.texts.push(queryString);
+    await gate.before((gate.statements += 1), queryString);
+    try {
+      return await execute.apply(this, values);
+    } catch (error) {
+      const { code, cause } = error as { code?: string; cause?: { code?: string } };
+      gate.refused.push(code ?? cause?.code ?? 'none');
+      throw error;
+    }
   });
 }
 
@@ -148,12 +165,39 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
       s[column] = await grant(observer, s, actor, staffSide ? 'import' : 'decision', 'direct');
   }
 
+  /** Another person's individual reservation under the other source, outside the inventory. */
+  async function reserveOutside() {
+    const by = base.peer;
+    const [{ id: assignment }] = await observer`select id from membership_import_assignments
+      where staff_user_id=${by} and source_key='broker' and revoked_at is null`;
+    await asPrincipal(observer, { tenant: s.tenant, actor: by, role: 'staff' }, async tx => {
+      const alias = scopeOf(by).mac('alias', 'outside@example.test');
+      const { receipt } = await directList(
+        tx,
+        s,
+        { source_key: 'broker', submitted_by: by, verified_by: by },
+        { email_alias_key: alias }
+      );
+      const own = { ...receipt, actor_id: by, assignment_id: assignment };
+      await insertTimedEvidence(tx, 'membership_import_receipts', own);
+      await audit(tx, own);
+    });
+  }
+
   let marks: readonly Mark[] = [];
+  let events: readonly Event[] = [];
   let fired = 0;
   const cell: MatrixCell = {
     ask: async () => {
-      gate.statements = 0;
-      gate.before = async statement => {
+      Object.assign(gate, { statements: 0, texts: [], refused: [] });
+      let next = 0;
+      gate.before = async (statement, text) => {
+        if (events[next]?.before.test(text)) {
+          const { run } = events[next];
+          next += 1;
+          fired += 1;
+          await run();
+        }
         for (const [at, step] of marks)
           if (at === statement) {
             fired += 1;
@@ -169,6 +213,7 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
     change,
     schedule: next => {
       marks = next;
+      events = [];
       fired = 0;
     },
     fired: () => fired,
@@ -189,7 +234,118 @@ async function openCell(world: World, portal: 'staff' | 'review', name: string) 
     },
     faults: () => [],
   };
-  return cell;
+  const on = (...next: Event[]) => {
+    events = next;
+    fired = 0;
+  };
+  return { ...cell, on, reserveOutside, tenant: s.tenant, actor, role };
+}
+type OpenCell = Awaited<ReturnType<typeof openCell>>;
+
+const LOCK = / as operation_lock/u;
+const RECEIPT = /^insert into "membership_import_receipts"/u;
+const DEFERRED = /^set constraints all immediate/u;
+/** The statements between which a replacement or a commit changes what a command may still do. */
+const COMMAND: Record<string, RegExp[]> = {
+  submit: [LOCK, /^insert into public.membership_import_lists/u, RECEIPT, DEFERRED],
+  decide: [LOCK, / for update$/u, /^update "membership_import_lists"/u, RECEIPT, DEFERRED],
+};
+
+/** Replacement and commit at separate named boundaries of the two commands. */
+async function separateBoundaries(world: World, faults: string[]) {
+  let cells = 0;
+  for (const [portal, name] of [
+    ['staff', 'submit'],
+    ['review', 'decide'],
+  ] as const) {
+    const plain = await openCell(world, portal, name);
+    expect(await plain.ask()).toMatchObject({ ok: true });
+    const at = COMMAND[name].map(text => gate.texts.findIndex(found => text.test(found)) + 1);
+    expect(at, `${name} boundaries`).not.toContain(0);
+    const pairs = at.flatMap((i, index) => at.slice(index + 1).map(j => [i, j] as const));
+    for (const during of [
+      ['replace', 'own'],
+      ['replace', 'peer'],
+      ['own', 'replace'],
+    ] as const) {
+      const open = () => openCell(world, portal, name);
+      const found = await runMatrix(open, command, { from: [], during, pairs });
+      expect(found.cells).toBeGreaterThan(0);
+      cells += found.cells;
+      faults.push(...found.faults.map(fault => `${portal} ${name} apart ${during} ${fault}`));
+    }
+  }
+  return cells;
+}
+
+/** The receipt policy and the deferred check each refuse a command on their own. */
+async function refusals(world: World) {
+  for (const [portal, name] of [
+    ['staff', 'submit'],
+    ['review', 'decide'],
+  ] as const)
+    for (const [before, code] of [
+      [RECEIPT, '42501'],
+      [DEFERRED, '23514'],
+    ] as const) {
+      const cell = await openCell(world, portal, name);
+      cell.on({ before, run: () => cell.change('replace') });
+      const label = `${portal} ${name} ${code}`;
+      expect(await cell.ask(), label).toEqual({ ok: false, code: 'unknown' });
+      expect(cell.fired(), label).toBe(1);
+      expect(gate.refused[0], label).toBe(code);
+      const nothing = { own: 0, all: 0, twice: false, state: 'pending' };
+      expect(await cell.receipts(), label).toEqual(nothing);
+      cell.on();
+      expect(await cell.ask(), `${label} retry`).toMatchObject({ ok: false });
+      expect(await cell.receipts(), `${label} retry`).toEqual(nothing);
+    }
+}
+
+/** A reservation outside the inventory, committed before, at the locked check and after the write. */
+async function outsideReservation(world: World) {
+  const shown = await openCell(world, 'review', 'load');
+  await shown.reserveOutside();
+  expect(await shown.ask()).toMatchObject({
+    ok: true,
+    value: { status: 'pending', evidence: { approval: 'unavailable' } },
+  });
+  const early = async (cell: OpenCell) => cell.reserveOutside();
+  const during = (before: RegExp) => async (cell: OpenCell) =>
+    cell.on({ before, run: cell.reserveOutside });
+  for (const [label, prepare, code] of [
+    ['before the decision', early, 'stale'],
+    ['at the locked check', during(/ for update$/u), 'stale'],
+    ['after the write', during(RECEIPT), 'unknown'],
+  ] as const) {
+    const cell = await openCell(world, 'review', 'decide');
+    await prepare(cell);
+    expect(await cell.ask(), label).toEqual({ ok: false, code });
+    expect(cell.fired(), label).toBe(label === 'before the decision' ? 0 : 1);
+    expect(await cell.receipts(), label).toMatchObject({ all: 0, state: 'pending' });
+  }
+}
+
+/** What the exact predicate leaves out in PostgreSQL, and what a replacement shows again. */
+async function livePredicate(world: World) {
+  const cell = await openCell(world, 'review', 'list');
+  await cell.change('own');
+  await cell.change('replace');
+  const { tenant, actor, role } = cell;
+  await asPrincipal(world.observer, { tenant, actor, role }, async tx => {
+    const [{ exact, weakened }] = await tx`select
+      count(*) filter (where revoked_at is null and valid_until > statement_timestamp())::int
+        as exact,
+      count(*) filter (where revoked_at is null or valid_until > statement_timestamp())::int
+        as weakened
+      from membership_import_assignments
+      where staff_user_id=${actor} and capacity='decision' and source_key='direct'`;
+    expect({ exact, weakened }).toEqual({ exact: 1, weakened: 2 });
+  });
+  expect(await cell.ask()).toMatchObject({
+    ok: true,
+    value: { pending: [], history: [{ current: 'approved', own: null }] },
+  });
 }
 
 const read: Operation = { keyed: false, writes: false };
@@ -233,6 +389,10 @@ export async function portalMatrix(world: World) {
       compare(await run([], ['own', 'replace']), await run([], ['peer', 'replace']));
       await run([], ['replace', 'own']);
     }
+    cells += await separateBoundaries(world, faults);
+    await refusals(world);
+    await outsideReservation(world);
+    await livePredicate(world);
   } finally {
     watch.mockRestore();
   }

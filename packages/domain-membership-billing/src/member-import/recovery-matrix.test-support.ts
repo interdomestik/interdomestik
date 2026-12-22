@@ -23,8 +23,8 @@ export type Scenario = Readonly<{
   from: readonly MatrixStep[];
   /** Committed during the request, one or two changes. */
   during: readonly [MatrixStep, MatrixStep?];
-  /** Two changes at every pair of statements, instead of together. */
-  pairs?: boolean;
+  /** Two changes at every pair of statements, or only at the listed ones, instead of together. */
+  pairs?: boolean | readonly (readonly [number, number])[];
 }>;
 export type Operation = Readonly<{
   /** An attempt under a key: its refusal would deny a record. */
@@ -130,6 +130,10 @@ export async function runMatrix(
     if (!operation.writes && !others && settled.all > before.all) fault('a read wrote');
     cell.faults().forEach(fault);
     return fired;
+  }
+  if (typeof pairs === 'object') {
+    for (const [i, j] of pairs) await run(i, j);
+    return { faults, answers, cells };
   }
   for (let i = 1; ; i += 1) {
     let fired = await run(i, i);
