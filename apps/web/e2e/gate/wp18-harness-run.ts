@@ -38,6 +38,21 @@ export function observeRunner(runner: ChildProcess, pidFile: string, interval = 
   });
 }
 
+/**
+ * Fixes the commit under test once, before anything starts. The build, the launch and the evidence
+ * name this commit, and a checkout that moved meanwhile fails the run, also after it succeeded.
+ */
+export async function withTestedHead<T extends object>(
+  read: () => string,
+  work: (head: string) => Promise<T>
+): Promise<T & { head: string }> {
+  const head = read();
+  assert.match(head, /^[0-9a-f]{40}$/u, 'the commit under test is unknown');
+  const result = await work(head);
+  assert.ok(read() === head, 'the checkout moved away from the tested commit during the run');
+  return { ...result, head };
+}
+
 /** Every case of a complete run. A case that is removed, renamed or filtered out fails the run. */
 export const MANAGED_CASES = [
   'previews without a write, then records one self-verified submission',

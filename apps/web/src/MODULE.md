@@ -17,7 +17,8 @@ WP-18 S2b adds the assigned staff import screen `/[locale]/staff/import` and its
 and `getStaffImportOutcome`. All four admit primary `staff` only. `synthetic-context.server.ts`
 opens the Billing portal only in the `local-e2e` class, with two explicit disposable URLs of one
 database, a restricted tenant login that proves its posture, and a fresh session without cookie
-cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The three
+cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The page reads
+the session from the request headers, so a failed session read is an error and never a 404. The three
 file actions opt into the wrapper's `upload` bound: `safe-action.guard.ts` refuses a larger file from
 its verified metadata after admission and before any byte is copied.
 
@@ -31,7 +32,8 @@ layout. No screen uses them yet.
 The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
 gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
 runtime login as `DATABASE_URL_RLS`, both on one generated database of an exclusively assigned
-disposable cluster. No application code knows about that run.
+disposable cluster. The harness fixes the tested commit once at the start; the launched build and the
+evidence name it, and a checkout that moved fails the run. No application code knows about that run.
 
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write

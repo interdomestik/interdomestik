@@ -33,6 +33,8 @@ export type World = Readonly<{
     from?: SeededPopulation
   ): Promise<T>;
   forget(actor: FixtureActor): Promise<void>;
+  /** A new server process over the same database, keys and cookies: new modules and new pools. */
+  restart(): Promise<void>;
 }>;
 type Selection = Readonly<{ rows: readonly number[]; predecessor?: string; entity?: string }>;
 
@@ -58,18 +60,22 @@ export async function withWorld(
     vi.stubEnv('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url'));
     vi.stubEnv('BETTER_AUTH_URL', ORIGIN);
     vi.stubEnv('NEXT_PUBLIC_APP_URL', ORIGIN);
-    vi.resetModules();
-    try {
+    const compose = async () => {
+      vi.resetModules();
       const { auth } = await import('@/lib/auth');
       const actions = await import('./staff');
       const { isSyntheticImportRuntime } = await import('./synthetic-context.server');
       if (!isSyntheticImportRuntime()) throw new Error('WP-18 synthetic runtime was refused');
+      return { auth, actions };
+    };
+    try {
+      let server = await compose();
       const store = new AsyncLocalStorage<Headers>();
       bindHeaders(() => store.getStore() ?? new Headers());
       const cookies = new Map<string, Promise<string>>();
       const cookieOf = (actor: FixtureActor, from: SeededPopulation) => {
         const id = from.actorId(actor);
-        const known = cookies.get(id) ?? signIn(auth, from.email(actor), from.password);
+        const known = cookies.get(id) ?? signIn(server.auth, from.email(actor), from.password);
         cookies.set(id, known);
         return known;
       };
@@ -80,10 +86,16 @@ export async function withWorld(
         async as(actor, run, from = ks) {
           const headers = new Headers({ host: new URL(ORIGIN).host });
           if (actor) headers.set('cookie', await cookieOf(actor, from));
-          return store.run(headers, () => run(actions));
+          return store.run(headers, () => run(server.actions));
         },
         async forget(actor) {
           cookies.delete(ks.actorId(actor));
+        },
+        async restart() {
+          const { actions } = server;
+          await closeApplicationPools();
+          server = await compose();
+          if (server.actions === actions) throw new Error('WP-18 server was not composed again');
         },
       });
     } finally {

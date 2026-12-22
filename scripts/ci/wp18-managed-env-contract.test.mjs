@@ -2,10 +2,17 @@
 // identity login and the restricted runtime login, and serialize or print neither.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { LaunchRefusal, managedEnvironment } from '../../apps/web/e2e/gate/wp18-managed-server.mjs';
+import {
+  LaunchRefusal,
+  managedEnvironment,
+  standaloneServer,
+  testedHead,
+} from '../../apps/web/e2e/gate/wp18-managed-server.mjs';
 
 const WEB_DIR = fileURLToPath(new URL('../../apps/web/', import.meta.url));
 const SERVER = path.join(WEB_DIR, 'e2e/gate/wp18-managed-server.mjs');
@@ -126,6 +133,23 @@ test('the app gets exactly the two logins and an explicit environment', () => {
     () => managedEnvironment({ ...MANAGED, WP18_SETUP_CANARY: 'canary-setup' }),
     /harness-only settings/u
   );
+});
+
+test('the launcher serves only a build of the commit the harness fixed', t => {
+  const [tested, moved] = ['a'.repeat(40), 'b'.repeat(40)];
+  assert.equal(testedHead({ WP18_TESTED_HEAD: tested }, tested), tested);
+  for (const env of [{}, { WP18_TESTED_HEAD: 'HEAD' }, { WP18_TESTED_HEAD: tested }])
+    assert.throws(() => testedHead(env, moved), LaunchRefusal);
+
+  const web = mkdtempSync(path.join(tmpdir(), 'wp18-build-'));
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  const app = path.join(web, '.next/standalone/apps/web');
+  mkdirSync(path.join(app, '.next/static'), { recursive: true });
+  writeFileSync(path.join(app, 'server.js'), '');
+  const stamp = JSON.stringify({ gitSha: tested });
+  writeFileSync(path.join(web, '.next/standalone/.build-stamp.json'), stamp);
+  assert.equal(standaloneServer(tested, web), path.join(app, 'server.js'));
+  assert.throws(() => standaloneServer(moved, web), /not from this head/u);
 });
 
 test('the shared gate config registers no managed case', () => {

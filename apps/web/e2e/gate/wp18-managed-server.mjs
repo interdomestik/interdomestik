@@ -102,8 +102,16 @@ export function managedEnvironment(env) {
   };
 }
 
-/** The standalone server built from the checked-out head, without copied secret files. */
-export function standaloneServer(web = WEB, head = currentHead()) {
+/** The commit the harness fixed for this run. The checkout must still be at it. */
+export function testedHead(env, current = currentHead()) {
+  const head = env.WP18_TESTED_HEAD ?? '';
+  if (!/^[0-9a-f]{40}$/u.test(head)) refuse('WP18_TESTED_HEAD is missing or invalid');
+  if (head !== current) refuse('the checkout is not at the tested commit');
+  return head;
+}
+
+/** The standalone server built from the tested commit, without copied secret files. */
+export function standaloneServer(head, web = WEB) {
   const standalone = path.join(web, '.next/standalone');
   const app = path.join(standalone, 'apps/web');
   const server = path.join(app, 'server.js');
@@ -123,7 +131,7 @@ export function standaloneServer(web = WEB, head = currentHead()) {
   return server;
 }
 
-function currentHead() {
+export function currentHead() {
   return execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -132,18 +140,25 @@ function currentHead() {
 
 function launch() {
   const env = managedEnvironment(process.env);
-  const server = standaloneServer();
+  const server = standaloneServer(testedHead(process.env));
   const child = spawn(process.execPath, [server], {
     cwd: path.dirname(server),
     env,
     stdio: 'inherit',
   });
-  // The harness reads the real child environment and arguments from this process identifier.
-  if (process.env.WP18_MANAGED_PID_FILE)
-    writeFileSync(process.env.WP18_MANAGED_PID_FILE, String(child.pid), { mode: 0o600 });
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.on(signal, () => child.kill(signal));
+  child.on('error', () => process.exit(1));
   child.on('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 1)));
+  // The harness reads the real child environment and arguments from this process identifier.
+  try {
+    if (process.env.WP18_MANAGED_PID_FILE)
+      writeFileSync(process.env.WP18_MANAGED_PID_FILE, String(child.pid), { mode: 0o600 });
+  } catch (error) {
+    // An app that outlives its launcher would hold the database the harness has to drop.
+    child.kill('SIGKILL');
+    throw error;
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
