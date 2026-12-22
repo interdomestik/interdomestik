@@ -9,7 +9,7 @@ import {
 import { toPilotDateTimeAttribute } from '@/lib/utils/date';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, type Dispatch } from 'react';
+import type { Dispatch } from 'react';
 import type { ReviewItem } from '../review/review-contract';
 import { canSend, queueOf, type Event, type Flow, type State } from '../review/review-state';
 import { ReviewNote } from './ReviewNote';
@@ -42,19 +42,27 @@ function QueueItem({
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
   const facts = useListFacts();
-  const id = useId();
+  const target = text.target(item.label);
+  // Two lists of one target differ only by their rows and their time, so the name says both. It
+  // starts with the visible label.
+  const name = [
+    t('queue.open'),
+    target,
+    text.number(item.rowCount),
+    text.instant(item.submittedAt),
+  ].join(' · ');
   return (
     <li
       data-testid="import-review-queue-item"
       className="space-y-3 rounded-2xl border border-[hsl(var(--info-border))] bg-card p-4"
     >
       <StatusTag tone={statusTone('pending')}>{text.status('pending')}</StatusTag>
-      <h3 id={id}>{text.target(item.label)}</h3>
+      <h3>{target}</h3>
       <Facts items={facts(item)} />
       <Button
         type="button"
         className="w-full"
-        aria-describedby={id}
+        aria-label={name}
         data-testid="import-review-open"
         disabled={disabled}
         onClick={() => dispatch({ type: 'open', listId: item.listId })}

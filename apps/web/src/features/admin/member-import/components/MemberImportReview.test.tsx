@@ -35,7 +35,10 @@ describe('the queue', () => {
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent(shared.target.broker);
     expect(cards[0]).toHaveTextContent('Entity');
-    expect(within(cards[1]).getByRole('button')).toHaveAccessibleDescription(shared.target.direct);
+    // The target is in the name now, with the rows and the time (ReviewQueue.names.test.tsx).
+    expect(within(cards[1]).getByRole('button')).toHaveAccessibleName(
+      expect.stringContaining(` · ${shared.target.direct} · 2 · `)
+    );
     expect(screen.getByTestId('import-review-history-empty')).toBeVisible();
     expect(mocks.list).toHaveBeenCalledWith({ pendingPage: 1, historyPage: 1 });
   });
