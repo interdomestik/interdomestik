@@ -1,34 +1,24 @@
 // @vitest-environment node
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  withDisposableClient,
-  type DisposableClient,
-} from '../../../../../packages/database/src/disposable-client';
-import { closeApplicationPools } from '../../../../../packages/database/test/pool-proof.fixture';
-import {
-  credential,
-  runtime,
-  withMigrationOwner,
-} from '../../../../../packages/database/test/runtime-grants-fixture';
+import { withDisposableClient } from '../../../../../packages/database/src/disposable-client';
 import { asPrincipal } from '../../../../../packages/database/test/wp09-import.fixture';
 import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
-import { fixtureSheet } from '../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
+import { atClock } from '../../../../../packages/domain-membership-billing/src/member-import/synthetic.test-support';
 import {
-  atClock,
-  installClock,
-} from '../../../../../packages/domain-membership-billing/src/member-import/synthetic.test-support';
-import {
-  effects,
-  ORIGIN,
-  ROWS,
-  seedPopulation,
-  signIn,
-  verifyInventory,
-  type FixtureActor,
-  type SeededPopulation,
-} from './wp18-action.fixture';
+  form,
+  history,
+  ok,
+  outcome,
+  prepare,
+  preview,
+  renew,
+  submit,
+  withWorld,
+  type World,
+} from './wp18-action-world.fixture';
+import { attestRestrictedLogin, rejectList } from './wp18-action-proof.fixture';
+import { effects, ROWS } from './wp18-action.fixture';
 
 // Z620 lane (PostgreSQL 17.12): the actual staff actions with real Better Auth cookies at the Next
 // request-header boundary, the normal registrar and wrapper, the public Billing portal and the
@@ -40,153 +30,9 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
-
-type Actions = typeof import('./staff');
-type World = Readonly<{
-  db: DisposableClient;
-  ks: SeededPopulation;
-  mk: SeededPopulation;
-  as<T>(
-    actor: FixtureActor | null,
-    work: (actions: Actions) => Promise<T>,
-    from?: SeededPopulation
-  ): Promise<T>;
-  forget(actor: FixtureActor): Promise<void>;
-}>;
-type Selection = Readonly<{ rows: readonly number[]; predecessor?: string; entity?: string }>;
-
-async function withWorld(connections: string | undefined, work: (world: World) => Promise<void>) {
-  await withMigrationOwner('late', async (_owner, db, url, password) => {
-    await installClock(db, runtime, decodeURIComponent(url.pathname.slice(1)));
-    const [ks, mk] = [
-      await seedPopulation(db, 'tenant_ks', 2),
-      await seedPopulation(db, 'tenant_mk', 2),
-    ];
-    await verifyInventory(db, ks);
-    await verifyInventory(db, mk);
-    vi.stubEnv('DATABASE_URL', url.toString());
-    vi.stubEnv('DATABASE_URL_RLS', credential(url, runtime, password));
-    vi.stubEnv('REQUIRE_RLS_INTEGRATION', '1');
-    vi.stubEnv('DB_RLS_ROLE', undefined);
-    vi.stubEnv('DB_MAX_CONNECTIONS', connections);
-    vi.stubEnv('MEMBER_IMPORT_HMAC_KEY_V1', randomBytes(32).toString('hex'));
-    vi.stubEnv('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url'));
-    vi.stubEnv('BETTER_AUTH_URL', ORIGIN);
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', ORIGIN);
-    vi.resetModules();
-    try {
-      const { auth } = await import('@/lib/auth');
-      const actions = await import('./staff');
-      const { isSyntheticImportRuntime } = await import('./synthetic-context.server');
-      expect(isSyntheticImportRuntime()).toBe(true);
-      const store = new AsyncLocalStorage<Headers>();
-      request.current = () => store.getStore() ?? new Headers();
-      const cookies = new Map<string, Promise<string>>();
-      const cookieOf = (actor: FixtureActor, from: SeededPopulation) => {
-        const id = from.actorId(actor);
-        const known = cookies.get(id) ?? signIn(auth, from.email(actor), from.password);
-        cookies.set(id, known);
-        return known;
-      };
-      await work({
-        db,
-        ks,
-        mk,
-        async as(actor, run, from = ks) {
-          const headers = new Headers({ host: new URL(ORIGIN).host });
-          if (actor) headers.set('cookie', await cookieOf(actor, from));
-          return store.run(headers, () => run(actions));
-        },
-        async forget(actor) {
-          cookies.delete(ks.actorId(actor));
-        },
-      });
-    } finally {
-      request.current = null;
-      await closeApplicationPools();
-    }
-  });
-}
-
-function form(
-  world: World,
-  { rows, predecessor, entity }: Selection,
-  fields: Record<string, string>
-) {
-  const data = new FormData();
-  data.set('file', new File([fixtureSheet(world.ks.fixture, ...rows)], 'list.csv'));
-  data.set('entity', entity ?? world.ks.fixture.entities[0].id);
-  if (predecessor) data.set('predecessor', predecessor);
-  for (const [name, value] of Object.entries(fields)) data.set(name, value);
-  return data;
-}
-function ok<T>(answer: { success: boolean; data?: T; code?: string }): T {
-  if (!answer.success || answer.data === undefined) throw new Error(answer.code ?? 'no data');
-  return answer.data;
-}
-const preview = (world: World, actor: FixtureActor | null, selection: Selection) =>
-  world.as(actor, actions =>
-    actions.previewAssignedImport(form(world, selection, { mode: 'new' }))
-  );
-async function prepare(world: World, actor: FixtureActor, selection: Selection) {
-  const data = ok(await preview(world, actor, selection));
-  if (data.status !== 'eligible') throw new Error(data.status);
-  const { key, intent, proof } = data;
-  return { selection, retained: { key, intent }, proof };
-}
-type Prepared = Awaited<ReturnType<typeof prepare>>;
-const submit = (world: World, actor: FixtureActor, { selection, retained, proof }: Prepared) =>
-  world.as(actor, actions =>
-    actions.submitMemberImport(form(world, selection, { ...retained, proof, verified: 'yes' }))
-  );
-const outcome = (world: World, actor: FixtureActor, { selection, retained }: Prepared) =>
-  world.as(actor, actions => actions.getStaffImportOutcome(form(world, selection, retained)));
-const renew = (world: World, actor: FixtureActor, { selection, retained }: Prepared) =>
-  world.as(actor, actions =>
-    actions.previewAssignedImport(form(world, selection, { ...retained, mode: 'renew' }))
-  );
-const history = async (world: World, actor: FixtureActor) =>
-  ok(await world.as(actor, actions => actions.listStaffImports({ page: 1 }))).submissions;
-
-async function posture(world: World) {
-  const { withPrincipalTenantContext } = await import('@interdomestik/database/free-start-drafts');
-  const { mintTestTenantAuthority } =
-    await import('@interdomestik/database/testing/tenant-authority');
-  const { sql } = await import('drizzle-orm');
-  const authority = mintTestTenantAuthority('tenant_ks', {
-    purpose: 'session',
-    userId: world.ks.actorId('staff'),
-    role: 'staff',
-  });
-  const [login] = await withPrincipalTenantContext(authority, tx =>
-    tx.execute<{ session: string; current: string }>(
-      sql`select session_user::text as session, current_user::text as current`
-    )
-  );
-  expect({ ...login }).toEqual({ session: runtime, current: runtime });
-  const [role] =
-    await world.db`select rolsuper, rolbypassrls, rolinherit from pg_roles where rolname=${runtime}`;
-  expect({ ...role }).toEqual({ rolsuper: false, rolbypassrls: false, rolinherit: false });
-  const forced =
-    await world.db`select relname from pg_class where relrowsecurity and relforcerowsecurity
-    and relname = any(${[
-      'membership_import_assignments',
-      'membership_import_lists',
-      'membership_import_rows',
-      'membership_import_receipts',
-      'sponsor_contract_year_seats',
-      'sponsor_contract_years',
-      'membership_prior_paid_list_revisions',
-    ]})`;
-  expect(forced).toHaveLength(7);
-  for (const table of ['session', 'tenants'])
-    expect(
-      (
-        await world.db`select has_table_privilege(${runtime}, ${'public.' + table}, 'SELECT') as allowed`
-      )[0].allowed,
-      table
-    ).toBe(false);
-}
+const bindHeaders = (read: (() => Headers) | null) => {
+  request.current = read;
+};
 
 async function denials(world: World) {
   const { db, ks, mk } = world;
@@ -294,13 +140,36 @@ async function recovery(world: World) {
     { ...late, retained: { ...late.retained, key: randomUUID() } },
   ])
     expect(await outcome(world, 'staff', changed)).toMatchObject({ code: 'IMPORT_CONFLICT' });
-  return { prepared, recorded };
+  return { prepared, recorded, direct: first.lists[0].listId };
 }
 
-async function ownership(
-  world: World,
-  { prepared, recorded }: Awaited<ReturnType<typeof recovery>>
-) {
+type Recovered = Awaited<ReturnType<typeof recovery>>;
+
+/** Only the original submitter may correct a rejected list, and only once. */
+async function predecessors(world: World, { recorded, direct }: Recovered) {
+  await rejectList(world, direct);
+  const next = { rows: [ROWS.direct[2]] };
+  const correction = { ...next, predecessor: direct };
+  const before = await effects(world.db);
+  // The peer holds the same targets and may upload this very sheet, but not as a correction.
+  expect(ok(await preview(world, 'peer', next))).toMatchObject({ status: 'eligible' });
+  expect(await preview(world, 'peer', correction)).toMatchObject({ code: 'NOT_FOUND' });
+  // An undecided list is no predecessor for anyone, its submitter included.
+  const pending = { ...next, predecessor: recorded.lists[0].listId };
+  for (const actor of ['staff', 'peer'] as const)
+    expect(await preview(world, actor, pending), actor).toMatchObject({ code: 'NOT_FOUND' });
+  expect(await effects(world.db)).toEqual(before);
+
+  const own = await prepare(world, 'staff', correction);
+  const { lists } = ok(await submit(world, 'staff', own));
+  const [link] = await world.db`select previous_list_id as previous
+    from membership_import_receipts where list_id=${lists[0].listId}`;
+  expect(link.previous).toBe(direct);
+  const again = { rows: [ROWS.direct[3]], predecessor: direct };
+  expect(await preview(world, 'staff', again)).toMatchObject({ code: 'NOT_FOUND' });
+}
+
+async function ownership(world: World, { prepared, recorded }: Recovered) {
   const { db, ks } = world;
   const broker = recorded.lists[1].listId;
   const peerView = await asPrincipal(
@@ -313,9 +182,6 @@ async function ownership(
   expect(await history(world, 'peer')).toEqual([]);
   expect(await outcome(world, 'peer', prepared)).toMatchObject({ code: 'IMPORT_CONFLICT' });
   expect(await submit(world, 'peer', prepared)).toMatchObject({ code: 'IMPORT_CONFLICT' });
-  expect(
-    await preview(world, 'peer', { rows: [ROWS.broker[1]], predecessor: broker })
-  ).toMatchObject({ code: 'NOT_FOUND' });
   expect((await history(world, 'staff')).map(item => item.listId)).toContain(broker);
 
   await db`update membership_import_assignments set revoked_at=now(), revoked_by=${ks.actorId('approver')}
@@ -354,10 +220,12 @@ describe.skipIf(!required)('staff import actions under the restricted login', ()
   ])(
     'denies, records, recovers and arbitrates with %s',
     async (_name, connections) => {
-      await withWorld(connections, async world => {
-        await posture(world);
+      await withWorld(bindHeaders, connections, async world => {
+        await attestRestrictedLogin(world);
         await denials(world);
-        await ownership(world, await recovery(world));
+        const recovered = await recovery(world);
+        await predecessors(world, recovered);
+        await ownership(world, recovered);
         await lastSeat(world);
         await withDisposableClient(
           process.env.DATABASE_URL ?? '',

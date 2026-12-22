@@ -4,7 +4,7 @@ import type { DisposableClient } from '../../../../../packages/database/src/disp
 import {
   createSponsorScope,
   insert,
-  seedSponsorRows,
+  row,
   START,
   type Scope,
 } from '../../../../../packages/database/test/sponsor-seed.test-support';
@@ -49,6 +49,60 @@ function required<T>(value: T | null | undefined, name: string): T {
   return value;
 }
 
+/**
+ * The company behind the fixture. Migration 0008 already created both registered tenants, and 0088
+ * gave each a default legal entity, so this adopts the tenant row and adds only fixture rows.
+ */
+async function seedCompany(db: DisposableClient, s: Scope) {
+  const [adopted] = await db`select id from tenants where id=${s.tenant} and is_active`;
+  required(adopted, 'the active tenant that migration 0008 creates');
+  const tenant = { tenant_id: s.tenant };
+  const dated = { ...tenant, updated_at: START };
+  await insert(db, 'branches', { ...tenant, id: s.branch, name: 'Synthetic', slug: s.branch });
+  for (const id of [s.user, s.staff]) await insert(db, 'user', userRow(s.tenant, id));
+  await insert(db, 'member_leads', {
+    ...dated,
+    id: s.lead,
+    branch_id: s.branch,
+    agent_id: s.user,
+    first_name: 'Synthetic',
+    last_name: 'Company',
+    email: `${s.lead}@example.test`,
+    phone: '000000000',
+    lead_kind: 'company',
+    company_name: 'Synthetic WP-18 company',
+    consent_notice_version: 'p1-agent-notice-v1',
+    consent_captured_at: START,
+    consent_captured_by: s.user,
+    capture_channel: 'agent_assisted',
+  });
+  await insert(db, 'legal_entities', {
+    ...dated,
+    id: s.entity,
+    legal_name: 'Synthetic WP-18 entity',
+    country_code: 'XK',
+  });
+  await insert(db, 'membership_plans', {
+    ...dated,
+    id: s.plan,
+    name: 'Synthetic',
+    tier: 'standard',
+    price: '100.00',
+  });
+  for (const table of ['sponsors', 'sponsor_terms', 'sponsor_term_revisions'] as const)
+    await insert(db, table, row(s, table));
+}
+
+const userRow = (tenant: string, id: string) => ({
+  id,
+  tenant_id: tenant,
+  name: 'Synthetic',
+  email: `${id}@example.test`,
+  emailVerified: true,
+  createdAt: START,
+  updatedAt: START,
+});
+
 export async function seedPopulation(
   db: DisposableClient,
   tenant: string,
@@ -73,7 +127,7 @@ export async function seedPopulation(
     staff,
     user: actorId('approver'),
   };
-  await seedSponsorRows(db, scope);
+  await seedCompany(db, scope);
   const passwordHash = await hash(password, 10);
   const roleOf = (actor: FixtureActor) => {
     if (actor === 'approver' || actor === 'decider') return 'tenant_admin';
@@ -81,16 +135,7 @@ export async function seedPopulation(
   };
   for (const actor of ACTORS) {
     const id = actorId(actor);
-    if (id !== scope.staff && id !== scope.user)
-      await insert(db, 'user', {
-        id,
-        tenant_id: tenant,
-        name: 'Synthetic',
-        email: email(actor),
-        emailVerified: true,
-        createdAt: START,
-        updatedAt: START,
-      });
+    if (id !== scope.staff && id !== scope.user) await insert(db, 'user', userRow(tenant, id));
     await db`update "user" set role=${roleOf(actor)}, "emailVerified"=true where id=${id}`;
     await insert(db, 'account', {
       id: randomUUID(),
@@ -133,33 +178,32 @@ export async function seedPopulation(
   return { fixture, scope, password, actorId, email };
 }
 
-/** The registered scopes, writers and rows are the only ones that can hold a reservation. */
+/**
+ * The registered scopes are the only ones that can hold a reservation. Migration 0088's default
+ * entity (its ID is the tenant ID) exists too and must stay unused: no assignment, year or list.
+ */
 export async function verifyInventory(db: DisposableClient, { fixture }: SeededPopulation) {
-  const company = fixture.scopes.filter(item => item.target.year !== null);
-  const [facts] = await db`select
-    (select array_agg(id order by id) from legal_entities where tenant_id=${fixture.tenant}) as entities,
-    (select array_agg(id order by id) from sponsor_contract_years where tenant_id=${fixture.tenant}) as years,
-    (select count(*)::int from membership_import_lists where tenant_id=${fixture.tenant}) as lists,
-    (select count(*)::int from membership_import_assignments a where a.tenant_id=${fixture.tenant}
-      and not (a.source_key is not null and a.source_key = any(${['direct', 'broker']})
-        or a.sponsor_id is not null and a.sponsor_id = any(${company.map(item => item.target.sponsor ?? '')}))
-    ) as unknown_assignments`;
-  const same = (left: unknown, right: readonly (string | null)[]) =>
-    JSON.stringify(left) ===
-    JSON.stringify([...right].sort((a, b) => (String(a) < String(b) ? -1 : 1)));
-  if (
-    !same(
-      facts.entities,
-      fixture.entities.map(item => item.id)
-    ) ||
-    !same(
+  const targets = fixture.scopes.map(({ entity, target }) =>
+    [entity, target.source ?? '', target.sponsor ?? ''].join('|')
+  );
+  const [facts] = await db<Record<'entities' | 'years' | 'targets', string[]>[]>`select
+    array(select id from legal_entities where tenant_id=${fixture.tenant}) as entities,
+    array(select id from sponsor_contract_years where tenant_id=${fixture.tenant}) as years,
+    array(select distinct concat_ws('|', legal_entity_id, coalesce(source_key, ''), coalesce(sponsor_id, ''))
+      from membership_import_assignments where tenant_id=${fixture.tenant}) as targets`;
+  const [{ lists }] =
+    await db`select count(*)::int as lists from membership_import_lists where tenant_id=${fixture.tenant}`;
+  const same = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && right.every(item => left.includes(item));
+  const closed =
+    lists === 0 &&
+    same(facts.entities, [fixture.tenant, ...fixture.entities.map(item => item.id)]) &&
+    same(
       facts.years,
-      company.map(item => item.target.year)
-    ) ||
-    facts.lists !== 0 ||
-    facts.unknown_assignments !== 0
-  )
-    throw new Error('WP-18 fixture inventory is not closed');
+      fixture.scopes.flatMap(({ target }) => (target.year === null ? [] : [target.year]))
+    ) &&
+    same(facts.targets, targets);
+  if (!closed) throw new Error('WP-18 fixture inventory is not closed');
 }
 
 type AuthHandler = Readonly<{ handler(request: Request): Promise<Response> }>;
