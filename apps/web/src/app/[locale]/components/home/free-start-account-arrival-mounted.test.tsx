@@ -4,12 +4,16 @@ import {
   ACKNOWLEDGED,
   CONTINUATION_HREF,
   OWNER_A,
+  OWNER_B,
   continuation,
   continuityBoundary,
   expectSaveState,
   heroCopy,
   prepareVehicleReport,
+  publishSession,
+  reportedFacts,
   resetContinuityBoundary,
+  savedVehicleDraft,
   settledOwner,
 } from '@/test/free-start-verified-continuity-harness';
 import { HomePageRuntime } from './home-page-runtime';
@@ -46,5 +50,59 @@ describe('verified account arrival', () => {
     expect(screen.getByTestId('public-entry-hero')).toHaveTextContent(heroCopy.memberTitle);
 
     expect(localStorage).toHaveLength(0);
+
+    expect(reportedFacts()).toBeVisible();
+    const refused = { ...settledOwner(OWNER_A), error: { status: 403 } };
+    await publishSession(h, refused);
+    expect(reportedFacts()).toBeNull();
+    expect(continuation()).toBeNull();
+  });
+
+  it.each(
+    [OWNER_A, OWNER_B].flatMap(next => [
+      { next, outcome: 'refetch', error: null },
+      { next, outcome: '503', error: { status: 503 } },
+      { next, outcome: 'offline', error: new TypeError('offline') },
+    ])
+  )('waits through $outcome for fresh confirmation of $next.id', async ({ next, error }) => {
+    const first = savedVehicleDraft();
+    const second = savedVehicleDraft({
+      id: '33333333-3333-4333-8333-333333333333',
+      summary: 'Member B vehicle damage.',
+    });
+    function provide(owner: typeof OWNER_A, draft: typeof first) {
+      const expectedContext = { ownerUserId: owner.id, tenantId: owner.tenantId };
+      h.list.mockResolvedValue({ ok: true, items: [draft], nextCursor: null, expectedContext });
+      h.resume.mockResolvedValue({ ok: true, draft, expectedContext });
+    }
+
+    const cached = settledOwner(OWNER_A);
+    h.set(cached);
+    provide(OWNER_A, first);
+    renderPublicHome();
+    expect(await screen.findByText(first.summary)).toBeVisible();
+    const failed = { ...cached, error, isRefetching: false };
+    if (error) {
+      await publishSession(h, failed);
+      expect(reportedFacts()).toBeVisible();
+    }
+    const refused = { ...cached, error: { status: 403 } };
+    await publishSession(h, refused);
+    expect(reportedFacts()).toBeNull();
+
+    const refetch = { ...cached, error: null, isRefetching: true };
+    await publishSession(h, refetch);
+    expect(reportedFacts()).toBeNull();
+    if (error) {
+      await publishSession(h, failed);
+      expect(reportedFacts()).toBeNull();
+    }
+    expect(h.resume).toHaveBeenCalledOnce();
+
+    const draft = next === OWNER_A ? first : second;
+    provide(next, draft);
+    await publishSession(h, settledOwner(next));
+    expect(await screen.findByText(draft.summary)).toBeVisible();
+    if (next === OWNER_B) expect(reportedFacts()).toBeNull();
   });
 });
