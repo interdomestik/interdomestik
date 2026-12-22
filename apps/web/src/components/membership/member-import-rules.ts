@@ -11,6 +11,7 @@ import type {
 } from './member-import-rules-types';
 import { mergeStatuses } from './member-import-status';
 
+export { permits, standingOf } from './member-import-standing';
 export type { Core, Listed, Owed, Parts, Permit } from './member-import-rules-types';
 
 // The two rules of both import screens, each written once. Every answer of either screen passes
@@ -22,14 +23,6 @@ export type { Core, Listed, Owed, Parts, Permit } from './member-import-rules-ty
 // (b) A write without a known outcome is owed a check, for the same person and through any loss of
 //     access, until an outcome, an explicit Leave or another session. Nothing else ends it, and
 //     nothing else is sent meanwhile.
-
-/** While a write is owed its outcome, the person can only check it, renew it, repeat it or leave. */
-const FREE = new Set([
-  ...['listed', 'answered', 'resume', 'retry', 'page', 'expired'],
-  ...['outcome', 'renew', 'reconfirm', 'submit', 'leave'],
-]);
-export const permits = (state: Readonly<{ owed: unknown }>, event: Readonly<{ type: string }>) =>
-  state.owed === null || FREE.has(event.type);
 
 export function rulesOf<P extends Parts>(screen: Screen<P>) {
   type State = Core<P>;
@@ -291,18 +284,6 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     return focusOn(recovered(idle, owed, request, answer, answers, current), 'card');
   }
 
-  /** What the card shows before the screen's own cards: the state of the read, and an owed write. */
-  function standing(state: State) {
-    const { scope, owed, request } = state;
-    if (!scope.lists) {
-      if (scope.read === 'refused') return 'refused';
-      return scope.read === 'failed' ? 'error' : 'loading';
-    }
-    if (!owed) return null;
-    if (request) return 'busy';
-    return owed.proof ? 'reconfirm' : 'open';
-  }
-
   const acts = { startRead, send, write, again, ask, collapse, abandon, expired };
-  return { initial, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered, standing };
+  return { initial, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
 }

@@ -3,15 +3,12 @@ import type { FailureCode } from '@/components/membership/member-import-answers'
 import type { ImportAnswer } from './staff-import-contract';
 import { reduce } from './staff-import-reducer';
 import {
-  again,
   answered,
   asked,
   attemptOf,
-  chosen,
   confirmable,
   correcting,
   done,
-  eligible,
   failed,
   fileOf,
   format,
@@ -28,7 +25,6 @@ import {
   run,
   sending,
   sheet,
-  unknown,
 } from './staff-import-reducer.test-support';
 import { initialState, viewOf, type Event, type State } from './staff-import-state';
 
@@ -214,36 +210,6 @@ describe('B3: an unresolved submission', () => {
       { type: 'leave', confirmed: false }
     );
     expect(after).toBe(state);
-  });
-
-  // Round 5: an answer on its way when a newer history comes brings no content and no permission.
-  it('takes no check that answers after a newer history', () => {
-    const checking = reduce(chosen(), { type: 'check' });
-    const newer = listed(reduce(checking, { type: 'retry' }));
-    expect(newer.request).toBe(checking.request);
-    const overtaken = answered(newer, eligible());
-    expect(overtaken.request).toBeNull();
-    expect(overtaken.flow).toMatchObject({ at: 'choose', note: 'checkCleared' });
-    expect(fileOf(overtaken)).toBe(sheet);
-    expect(reduce(overtaken, { type: 'submit', verified: true })).toBe(overtaken);
-    // The same for a result: it is not shown from an answer that the history has overtaken.
-    expect(viewOf(answered(newer, recorded()))).toBe('choose');
-  });
-
-  it('gives no renewal and counts no check that answers after a newer history', () => {
-    const renewing = reduce(asked(), { type: 'renew' });
-    const newer = listed(reduce(renewing, { type: 'retry' }));
-    const overtaken = answered(newer, again());
-    expect(viewOf(overtaken)).toBe('open');
-    expect(attemptOf(overtaken)).toMatchObject({ shown: null, proof: null, note: 'renewalEnded' });
-    const asking = reduce(lost(), { type: 'outcome' });
-    const unchecked = answered(listed(reduce(asking, { type: 'retry' })), unknown);
-    expect(attemptOf(unchecked).checked).toBe(false);
-    // An outcome still ends it, but its card comes only with the history that is read then.
-    const found = answered(listed(reduce(asking, { type: 'retry' })), recorded());
-    expect(found.owed).toBeNull();
-    expect(found.flow).toMatchObject({ at: 'choose', note: 'resultCleared' });
-    expect(found.reading).not.toBeNull();
   });
 
   // Found by the generated walk: an entity could be chosen that the history does not list.

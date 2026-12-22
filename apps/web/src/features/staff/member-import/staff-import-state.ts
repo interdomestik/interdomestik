@@ -1,6 +1,7 @@
 import type { FailureCode } from '@/components/membership/member-import-answers';
 import {
   rulesOf,
+  standingOf,
   type Core,
   type Owed as OwedOf,
   type Permit,
@@ -181,7 +182,7 @@ export type View =
 
 /** What the card shows. Copy follows this view, never the last answer alone. */
 export function viewOf(state: State): View {
-  const standing = rules.standing(state);
+  const standing = standingOf(state);
   if (standing) return standing;
   const { scope, request, flow } = state;
   if (!scope.lists?.entities.length) return 'noAssignment';

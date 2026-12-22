@@ -3,6 +3,9 @@
 // count of the epoch, what the last answers allow, and whether a write still waits for its outcome.
 // So a reducer that forgets a collapse, keeps what an answer took away or drops a duty is found here.
 
+import { seeded } from './member-import-seeded.test-support';
+
+export { seeded };
 const DEFINITE = new Set(['refused', 'conflict', 'stale']);
 /** A mark in a server answer: the number of the request that this answer belongs to. */
 export const mark = (id: number) => `~${id}~`;
@@ -230,15 +233,6 @@ export const eventsOf = <State, Event extends Readonly<{ type: string }>>(
   ...lane.events(trace.state, trace.epoch),
   ...[...trace.waiting].flatMap(([id, ask]) => lane.answers(id, ask)),
 ];
-
-/** Small deterministic generator, so a found walk can be repeated. */
-export function seeded(seed: number) {
-  let value = seed;
-  return (below: number) => {
-    value = (Math.imul(value, 1_103_515_245) + 12_345) & 0x7fffffff;
-    return (value >>> 8) % below;
-  };
-}
 
 /** One canonical trace for every signature that any sequence of events reaches. */
 export function explore<State, Event extends Readonly<{ type: string }>>(
