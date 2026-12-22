@@ -16,7 +16,6 @@ import { z } from 'zod';
 import { openImportReviews } from './synthetic-context.server';
 
 const basis = { kind: 'role', roles: [ROLES.tenant_admin] } as const;
-const subject = { type: 'none' } as const;
 const selector = z.string().min(1).max(255);
 const token = z.string().min(1).max(200);
 const page = z.number().int().min(1).max(50);
@@ -55,7 +54,7 @@ async function withReviews<T>(
 const list = defineAction({
   name: 'memberImport.reviewList',
   basis,
-  subject,
+  subject: { type: 'none' },
   readOnlySession: true,
   input: z.strictObject({ pendingPage: page, historyPage: page }),
   handler: (input, ctx) => withReviews(ctx, portal => portal.list(input)),
@@ -74,7 +73,7 @@ const reviewInput = z.strictObject({
 const review = defineAction({
   name: 'memberImport.review',
   basis,
-  subject,
+  subject: { type: 'none' },
   readOnlySession: true,
   input: reviewInput,
   handler: (input, ctx) => withReviews(ctx, portal => portal.review(input)),
@@ -84,7 +83,7 @@ const decideInput = z.strictObject({ ...retained, proof: token, confirmed: z.lit
 const decide = defineAction({
   name: 'memberImport.decide',
   basis,
-  subject,
+  subject: { type: 'none' },
   readOnlySession: true,
   input: decideInput,
   handler: (input, ctx) => withReviews(ctx, portal => portal.decide(input)),
@@ -94,7 +93,7 @@ const outcomeInput = z.strictObject(retained);
 const outcome = defineAction({
   name: 'memberImport.reviewOutcome',
   basis,
-  subject,
+  subject: { type: 'none' },
   readOnlySession: true,
   input: outcomeInput,
   handler: (input, ctx) => withReviews(ctx, portal => portal.outcome(input)),
