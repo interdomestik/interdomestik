@@ -22,12 +22,18 @@ export type AuthorizedSession = Readonly<{
  * the authority's tenant, access tenant and principal are exactly what the authenticated session
  * carries (the access tenant, as ensureTenantId has always selected). Returns null when the request
  * is unauthenticated; throws MissingTenantError when the session has no tenant.
+ *
+ * `readOnly` leaves a session that is due for renewal as it is. It needs the request headers: the
+ * shared per-request read renews.
  */
 export async function authorizeSessionTenant(
-  requestHeaders?: Headers
+  requestHeaders?: Headers,
+  readOnly = false
 ): Promise<AuthorizedSession | null> {
+  if (readOnly && !requestHeaders) throw new Error('a read-only session read needs its headers');
+  const query = readOnly ? { query: { disableRefresh: true } } : {};
   const session = requestHeaders
-    ? await auth.api.getSession({ headers: requestHeaders })
+    ? await auth.api.getSession({ headers: requestHeaders, ...query })
     : await getCachedSession();
   if (!session?.user) return null;
   const tenantId = ensureTenantId(session);

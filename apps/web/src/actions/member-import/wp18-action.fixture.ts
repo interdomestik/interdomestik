@@ -225,7 +225,10 @@ export async function signIn(auth: AuthHandler, email: string, password: string,
   return cookies.join('; ');
 }
 
-/** Committed facts counted around replay and refusal. Refusal audits are not effects. */
+/**
+ * Committed facts counted around replay and refusal. Refusal audits are not effects.
+ * `sessionVersions` changes with every write of a session row, also when the count stays the same.
+ */
 export async function effects(db: DisposableClient) {
   const [counts] = await db`select
     (select count(*)::int from membership_import_lists) as lists,
@@ -235,6 +238,8 @@ export async function effects(db: DisposableClient) {
     (select count(*)::int from membership_prior_paid_list_revisions) as revisions,
     (select count(*)::int from audit_log where action like 'member_import.%') as audits,
     (select count(*)::int from session) as sessions,
+    (select hashtext(coalesce(string_agg(id || ':' || xmin::text || ':' || ctid::text, ',' order by id), ''))
+      from session) as "sessionVersions",
     (select count(*)::int from "user") as users,
     (select count(*)::int from membership_periods) as periods,
     (select count(*)::int from sponsor_mail_outbox) as mail,

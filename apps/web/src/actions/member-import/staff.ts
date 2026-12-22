@@ -57,6 +57,7 @@ const list = defineAction({
   name: 'memberImport.staffList',
   basis,
   subject: { type: 'none' },
+  readOnlySession: true,
   input: z.strictObject({ page: z.number().int().min(1).max(50) }),
   handler: (input, ctx) => withPortal(ctx, portal => portal.list(input)),
 });
@@ -65,6 +66,7 @@ const preview = defineFormAction({
   name: 'memberImport.staffPreview',
   basis,
   subject: { type: 'none' },
+  readOnlySession: true,
   upload,
   input: z.strictObject({
     file: z.file().max(MEMBER_IMPORT_CLIENT_MAX_BYTES),
@@ -84,6 +86,7 @@ const submit = defineFormAction({
   name: 'memberImport.staffSubmit',
   basis,
   subject: { type: 'none' },
+  readOnlySession: true,
   upload,
   input: z.strictObject({
     file: z.file().max(MEMBER_IMPORT_CLIENT_MAX_BYTES),
@@ -112,6 +115,7 @@ const outcome = defineFormAction({
   name: 'memberImport.staffOutcome',
   basis,
   subject: { type: 'none' },
+  readOnlySession: true,
   upload,
   input: z.strictObject({
     file: z.file().max(MEMBER_IMPORT_CLIENT_MAX_BYTES),

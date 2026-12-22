@@ -83,7 +83,11 @@ async function denials(world: World) {
   await db`update tenants set is_active=false where id='tenant_ks'`;
   expect(await preview(world, 'staff', selection)).toMatchObject({ code: 'NOT_FOUND' });
   await db`update tenants set is_active=true where id='tenant_ks'`;
-  expect(await effects(db)).toEqual({ ...before, sessions: expect.any(Number) });
+  expect(await effects(db)).toEqual({
+    ...before,
+    sessions: expect.any(Number),
+    sessionVersions: expect.any(Number),
+  });
 }
 
 async function recovery(world: World) {
@@ -95,8 +99,7 @@ async function recovery(world: World) {
   const recorded = ok(await submit(world, 'staff', prepared));
   expect(recorded).toMatchObject({ status: 'recorded' });
   expect(recorded.lists).toHaveLength(3);
-  const after = await effects(db);
-  expect(after).toEqual({
+  expect(await effects(db)).toEqual({
     ...before,
     lists: before.lists + 3,
     rows: before.rows + 3,
@@ -104,10 +107,15 @@ async function recovery(world: World) {
     receipts: before.receipts + 3,
     audits: before.audits + 3,
   });
+  // The remembered session is now past Better Auth's one-day refresh age of a seven-day lifetime.
+  await db`update session set "expiresAt"=now() + interval '2 days'
+    where "userId"=${world.ks.actorId('staff')}`;
+  const after = await effects(db);
   const replay = async () => {
     expect(ok(await outcome(world, 'staff', prepared))).toEqual(recorded);
     expect(ok(await renew(world, 'staff', prepared))).toEqual(recorded);
     expect(ok(await submit(world, 'staff', prepared))).toEqual(recorded);
+    expect((await history(world, 'staff')).length).toBeGreaterThan(0);
     expect(await effects(db)).toEqual(after);
   };
   await replay();
@@ -143,6 +151,16 @@ async function recovery(world: World) {
     { ...late, retained: { ...late.retained, key: randomUUID() } },
   ])
     expect(await outcome(world, 'staff', changed)).toMatchObject({ code: 'IMPORT_CONFLICT' });
+
+  // The same session was due all along: an ordinary read renews it, and the counts show the write.
+  const settled = await effects(db);
+  await world.as('staff', async () => {
+    const { auth } = await import('@/lib/auth');
+    await auth.api.getSession({ headers: request.current?.() ?? new Headers() });
+  });
+  const renewed = await effects(db);
+  expect(renewed.sessionVersions).not.toBe(settled.sessionVersions);
+  expect({ ...renewed, sessionVersions: settled.sessionVersions }).toEqual(settled);
   return { prepared, recorded, direct: first.lists[0].listId };
 }
 
