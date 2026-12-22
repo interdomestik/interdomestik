@@ -3,14 +3,10 @@ import {
   isUseClientModule,
   isUseServerModule,
 } from '../../../../../scripts/ci/server-mutation/ast.mjs';
-import {
-  callableDeclaration,
-  constDeclaration,
-  descendants,
-  isValueUse,
-} from './member-acceptance-ast.test-support';
+import { constDeclaration } from './member-acceptance-ast.test-support';
 import { unproven } from './member-acceptance-module-uses.test-support';
 import { importBinding, type SourceProgram } from './member-acceptance-program.test-support';
+import { callableUses, indexNames } from './member-acceptance-reader-index.test-support';
 import { directCall, isComponentTag } from './member-acceptance-reader-uses.test-support';
 
 function enclosingBinding(fn: ts.SignatureDeclaration) {
@@ -19,11 +15,6 @@ function enclosingBinding(fn: ts.SignatureDeclaration) {
     const decl = constDeclaration(fn.parent);
     if (decl?.initializer === fn) return decl;
   }
-}
-
-function namedUse(sources: SourceProgram, node: ts.Node) {
-  if (ts.isIdentifier(node) && isValueUse(node)) return sources.symbolAt(node);
-  if (ts.isPropertyAccessExpression(node)) return sources.symbolAt(node.name);
 }
 
 // This wrapper awaits its inline work inside the action span with response capture disabled.
@@ -55,22 +46,8 @@ function isTracingCallback(sources: SourceProgram, fn: ts.SignatureDeclaration) 
   );
 }
 
-function indexCallableUses(sources: SourceProgram, files: Iterable<string>) {
-  const uses = new Map<ts.Node, ts.Expression[]>();
-  for (const file of files) {
-    for (const node of descendants(sources.parse(file))) {
-      const decl = sources.refOf(namedUse(sources, node))?.decl;
-      if (!decl || !callableDeclaration(decl)) continue;
-      const references = uses.get(decl) ?? [];
-      references.push(node as ts.Expression);
-      uses.set(decl, references);
-    }
-  }
-  return uses;
-}
-
 export function createReaderContext(sources: SourceProgram, files: () => Iterable<string>) {
-  let uses: ReturnType<typeof indexCallableUses> | undefined;
+  let index: ReturnType<typeof indexNames> | undefined;
 
   function directCallers(binding: ts.Node) {
     const source = binding.getSourceFile();
@@ -79,8 +56,8 @@ export function createReaderContext(sources: SourceProgram, files: () => Iterabl
       sources
         .exportsOf(sources.fileOf(binding))
         .some(symbol => sources.refOf(symbol)?.decl === binding);
-    uses ??= indexCallableUses(sources, files());
-    return (uses.get(binding) ?? []).flatMap(reference => {
+    index ??= indexNames(sources, files());
+    return callableUses(sources, index, binding).flatMap(reference => {
       if (isComponentTag(reference)) return [];
       const call = directCall(reference);
       if (!call) {

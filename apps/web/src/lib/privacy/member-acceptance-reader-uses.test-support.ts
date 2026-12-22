@@ -25,7 +25,9 @@ export function isComponentTag(node: ts.Node) {
 
 function originalName(decl: ts.Node) {
   if (ts.isFunctionDeclaration(decl) || ts.isVariableDeclaration(decl)) {
-    return decl.name?.getText();
+    // The name itself, not its source text, which keeps a Unicode escape.
+    const { name } = decl;
+    return name && ts.isIdentifier(name) ? name.text : name?.getText();
   }
 }
 

@@ -17,6 +17,7 @@ import {
   type SubjectType,
 } from './safe-action.types';
 import { runRoute } from './safe-route.core';
+import { captureMultipart, type MultipartDefinition } from './safe-route.multipart';
 
 export { routeReply, type RouteReply } from './safe-route.http';
 
@@ -55,6 +56,8 @@ type RouteInput<P extends Schema, Q extends Schema, S extends Schema> = {
 };
 
 export type RouteDefinition<P extends Schema, Q extends Schema, S extends Schema, T> = {
+  mode?: never;
+  preflight?: never;
   name: string;
   method: WritingMethod;
   basis: RouteBasis;
@@ -134,12 +137,22 @@ function readLimits(definition: object, refuse: (detail: string) => never) {
   return { maxBodyBytes, rateLimit: Object.freeze({ limit, windowSeconds }) };
 }
 
-export function defineRoute<
-  P extends Schema = undefined,
-  Q extends Schema = undefined,
-  S extends Schema = undefined,
-  T = unknown,
->(definition: RouteDefinition<P, Q, S, T>): RouteMethod {
+// Keep the overloads on the type so the inventory follows the value directly to runRoute.
+type DefineRoute = {
+  <T>(definition: MultipartDefinition<T>): RouteMethod;
+  <
+    P extends Schema = undefined,
+    Q extends Schema = undefined,
+    S extends Schema = undefined,
+    T = unknown,
+  >(
+    definition: RouteDefinition<P, Q, S, T>
+  ): RouteMethod;
+};
+
+export const defineRoute: DefineRoute = <P extends Schema, Q extends Schema, S extends Schema, T>(
+  definition: RouteDefinition<P, Q, S, T> | MultipartDefinition<T>
+): RouteMethod => {
   assertPristineObjectPrototype();
   const name = ownValue(definition, 'name');
   if (!isOwnReadable(definition) || typeof name !== 'string' || !OPERATION_NAME.test(name)) {
@@ -148,6 +161,11 @@ export function defineRoute<
   const refuse = (detail: string): never => {
     throw new ActionDefinitionError(name, detail);
   };
+  const limits = readLimits(definition, refuse);
+  if (Object.hasOwn(definition, 'mode') || Object.hasOwn(definition, 'preflight')) {
+    const route = captureMultipart(definition, name, limits.rateLimit, refuse);
+    return (request, context) => runRoute(route, request, context);
+  }
   const method = ownValue(definition, 'method');
   if (!(METHODS as readonly unknown[]).includes(method))
     refuse('method must be POST, PUT, PATCH or DELETE');
@@ -157,7 +175,6 @@ export function defineRoute<
   if (handler === ACCESSOR || typeof handler !== 'function' || !isOwnReadable(handler)) {
     refuse('handler missing');
   }
-  const limits = readLimits(definition, refuse);
   const params = readPart(definition, 'params', refuse);
   const query = readPart(definition, 'query', refuse);
   const body = readPart(definition, 'body', refuse);
@@ -174,6 +191,7 @@ export function defineRoute<
     objectParts: PARTS,
   });
   const captured = Object.freeze({
+    mode: 'json' as const,
     name,
     method: method as WritingMethod,
     basis,
@@ -188,4 +206,4 @@ export function defineRoute<
     ) => Promise<T | ActionFailure>,
   });
   return (request, context) => runRoute(captured, request, context);
-}
+};
