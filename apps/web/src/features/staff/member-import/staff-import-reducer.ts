@@ -113,7 +113,7 @@ export function reduce(state: State, event: Event): State {
     case 'page':
       return collapse(state, { page: event.page });
     case 'chooseFile':
-      return chooseFile(state, event.file);
+      return event.viewer === state.viewer ? chooseFile(state, event.file) : state;
     case 'chooseEntity':
       return editDraft(state, draft => ({ ...draft, entity: event.entity, predecessor: null }));
     case 'cancelCorrection':

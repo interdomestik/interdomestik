@@ -120,7 +120,7 @@ describe('B2: another session', () => {
   it.each<[string, () => State, Event | null]>([
     ['the note of a checked file', confirmable, null],
     ['the note of a refused check', () => answered(sending(), failed('conflict')), null],
-    ['a file chosen meanwhile', open, { type: 'chooseFile', file: sheet }],
+    ['a file chosen meanwhile', open, { type: 'chooseFile', file: sheet, viewer: 'A' }],
   ])('takes %s to no other session after a refused history', (_name, before, meanwhile) => {
     const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
     const state = reduce(meanwhile ? reduce(refused, meanwhile) : refused, { type: 'resume' });
@@ -195,7 +195,7 @@ describe('B3: an unresolved submission', () => {
     const state = lost(confirmable(imports([item('returned', 'rejected')])));
     const after = run(
       state,
-      { type: 'chooseFile', file: other },
+      { type: 'chooseFile', file: other, viewer: 'A' },
       { type: 'chooseEntity', entity: 'entity-2' },
       { type: 'correct', listId: 'returned' },
       { type: 'check' },

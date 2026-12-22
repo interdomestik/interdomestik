@@ -1,9 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   check,
   confirm,
   copy,
+  deferred,
   eligible,
   failure,
   file,
@@ -15,6 +16,7 @@ import {
   rejected,
   renew,
   resume,
+  settle,
   submission,
 } from './StaffMemberImport.test-support';
 
@@ -56,6 +58,29 @@ describe('B1: one reset for a changed session', () => {
     // The account menu still shows the earlier session.
     expect(mocks.refreshShell).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])(
+    'takes no file from a dialog of the earlier session, %s the new list',
+    async (_when, listed) => {
+      await ready();
+      const field = picker();
+      const second = imports({ viewer: 'viewer-2' });
+      const answer = deferred();
+      mocks.list.mockResolvedValueOnce(second).mockReturnValueOnce(answer.promise);
+      act(() => void globalThis.dispatchEvent(new Event('focus')));
+      await waitFor(() => expect(mocks.refreshShell).toHaveBeenCalledOnce());
+      if (listed) await settle(answer, second);
+      // The browser reports to the field whose dialog it was.
+      fireEvent.change(field, { target: { files: [file('late-A.csv')] } });
+      if (!listed) await settle(answer, second);
+      await screen.findByTestId('staff-import-choose');
+      expect(document.body).not.toHaveTextContent('late-A.csv');
+      expect(announced()).toHaveTextContent(copy.note.sessionChanged);
+    }
+  );
 
   it('clears it as well when only the chosen entity has ended', async () => {
     const user = await ready();

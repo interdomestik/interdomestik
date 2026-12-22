@@ -81,7 +81,8 @@ export const recorded = (current = 'pending', viewer = 'A'): ImportAnswer => ({
 });
 
 export const open = (list = imports()) => listed(initialState, list);
-export const chosen = (list = imports()) => reduce(open(list), { type: 'chooseFile', file: sheet });
+export const chosen = (list = imports()) =>
+  reduce(open(list), { type: 'chooseFile', file: sheet, viewer: 'A' });
 export const confirmable = (list = imports()) =>
   answered(reduce(chosen(list), { type: 'check' }), eligible());
 export const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
@@ -93,7 +94,7 @@ export const correcting = () =>
   run(
     open(imports([item('returned', 'rejected')])),
     { type: 'correct', listId: 'returned' },
-    { type: 'chooseFile', file: sheet },
+    { type: 'chooseFile', file: sheet, viewer: 'A' },
     { type: 'check' }
   );
 export const attemptOf = (state: State) => {

@@ -132,7 +132,7 @@ describe('after focus or resume', () => {
   });
 
   it('keeps a file that is chosen while the dialog closes', () => {
-    const state = run(open(), { type: 'resume' }, { type: 'chooseFile', file: sheet });
+    const state = run(open(), { type: 'resume' }, { type: 'chooseFile', file: sheet, viewer: 'A' });
     expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
   });
 

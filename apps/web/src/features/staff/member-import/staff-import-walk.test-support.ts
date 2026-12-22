@@ -176,8 +176,9 @@ export const staffLane: Lane<State, Event> = {
       type => ({ type })
     ),
     { type: 'page', page: 2 },
-    { type: 'chooseFile', file: sheet },
-    { type: 'chooseFile', file: null },
+    ...[...VIEWERS, null].flatMap(viewer =>
+      [sheet, null].map(file => ({ type: 'chooseFile' as const, file, viewer }))
+    ),
     { type: 'chooseEntity', entity: 'entity-1' },
     { type: 'correct', listId: 'returned' },
     { type: 'submit', verified: true },

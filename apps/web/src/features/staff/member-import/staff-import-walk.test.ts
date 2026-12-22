@@ -39,7 +39,11 @@ const outcome: Step = { type: 'outcome' };
 const renew: Step = { type: 'renew' };
 const submit: Step = { type: 'submit', verified: true };
 
-const check = [{ type: 'chooseFile', file: sheet }, { type: 'check' }, answer('eligible')] as const;
+const check = [
+  { type: 'chooseFile', file: sheet, viewer: 'A' },
+  { type: 'check' },
+  answer('eligible'),
+] as const;
 const lost = [list('returned'), ...check, submit, fail('lost')] as const;
 
 /** Walks the steps and returns the last state and everything the oracles found on the way. */

@@ -36,15 +36,17 @@ export function ChooseCard({
   const entityId = useId();
   const fileId = useId();
   const { draft, note } = flow;
+  // One card never outlives its session, so this is the viewer the field was opened for.
+  const { viewer } = state;
   const picker = useRef<HTMLInputElement>(null);
   // Closing the file dialog is a return, which replaces this card before the browser reports the file.
   // React no longer hears the replaced field, so the field reports by itself.
   useLayoutEffect(() => {
     const input = picker.current;
     input?.addEventListener('change', () =>
-      dispatch({ type: 'chooseFile', file: input.files?.[0] ?? null })
+      dispatch({ type: 'chooseFile', file: input.files?.[0] ?? null, viewer })
     );
-  }, [dispatch]);
+  }, [dispatch, viewer]);
   // The browser keeps its own file. It follows the reducer, so one reset forgets both.
   useLayoutEffect(() => {
     if (!draft.file && picker.current?.value) picker.current.value = '';

@@ -119,7 +119,8 @@ export type Event =
   | Readonly<{ type: 'answered'; id: number; answer: ImportAnswer; copy?: File }>
   | Readonly<{ type: 'resume' | 'retry' }>
   | Readonly<{ type: 'page'; page: number }>
-  | Readonly<{ type: 'chooseFile'; file: File | null }>
+  /** `viewer`: whose form the file dialog was opened from. It can close in another session. */
+  | Readonly<{ type: 'chooseFile'; file: File | null; viewer: string | null }>
   | Readonly<{ type: 'chooseEntity'; entity: string }>
   | Readonly<{ type: 'correct'; listId: string }>
   | Readonly<{ type: 'cancelCorrection' | 'check' | 'outcome' | 'renew' }>
