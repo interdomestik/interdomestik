@@ -29,7 +29,7 @@ describe('member acceptance inventory', () => {
   it(
     'reads information requests only with same-request admitted authority',
     () => {
-      verifyInformationRequestCallSites(inventory);
+      expect(() => verifyInformationRequestCallSites(inventory)).not.toThrow();
     },
     scanTimeout
   );

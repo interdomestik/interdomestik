@@ -174,7 +174,7 @@ function possibleNames(index: ReturnType<typeof indexNames>, binding: ts.Node) {
   if (declared !== undefined) names.add(declared);
   if (
     (ts.isFunctionDeclaration(binding) || ts.isVariableDeclaration(binding)) &&
-    ts.getCombinedModifierFlags(binding) & ts.ModifierFlags.Default
+    (ts.getCombinedModifierFlags(binding) & ts.ModifierFlags.Default) !== 0
   ) {
     names.add('default');
   }
