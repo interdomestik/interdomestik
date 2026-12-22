@@ -182,6 +182,7 @@
           "reassign": "Neu zuweisen",
           "close": "Schließen",
           "readonly": "Nur lesen",
+          "refused": "Die Aktion wurde nicht ausgeführt. Die Übergabe wurde möglicherweise inzwischen geändert, oder Sie sind nicht mehr dafür zuständig. Bitte prüfen Sie den aktuellen Stand, bevor Sie es erneut versuchen.",
           "reassign_reason": "Grund für die Neuzuweisung",
           "close_reason": "Grund für die Erledigung"
         },
@@ -218,6 +219,7 @@
           "public_response_label": "Öffentliche Antwort",
           "public_response_placeholder": "Schreiben Sie eine kurze Aktualisierung, die das Mitglied sehen kann...",
           "public_response_readonly": "Nur die zugewiesene zuständige Person kann die für das Mitglied sichtbare Antwort senden oder aktualisieren.",
+          "public_response_refused": "Die Antwort wurde nicht gespeichert. Die Übergabe wurde möglicherweise inzwischen geändert, oder Sie sind nicht mehr dafür zuständig. Ihr Text bleibt hier erhalten. Bitte prüfen Sie den aktuellen Stand, bevor Sie ihn erneut senden.",
           "public_response_submit": "Antwort senden",
           "public_response_update": "Antwort aktualisieren"
         }

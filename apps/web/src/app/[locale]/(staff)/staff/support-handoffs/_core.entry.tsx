@@ -37,7 +37,8 @@ import { SupportHandoffAttentionRow } from './support-handoff-attention-row';
 import { SupportHandoffClaimLink } from './support-handoff-claim-link';
 import { SupportHandoffDetailPanel } from './support-handoff-detail-panel';
 import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
-import { SupportHandoffList } from './support-handoff-list';
+import { SupportHandoffLifecycleForm } from './support-handoff-lifecycle-form';
+import { SupportHandoffList, SupportHandoffRefusal } from './support-handoff-list';
 import { SupportHandoffMemberCell } from './support-handoff-member-cell';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import styles from './support-handoffs-workspace.module.css';
@@ -346,7 +347,12 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
           <span>{t('table.owner')}</span>
           <span className="text-right">{t('table.actions')}</span>
         </div>
-        <SupportHandoffList emptyLabel={t('empty')} isEmpty={queue.length === 0} label={t('title')}>
+        <SupportHandoffList
+          emptyLabel={t('empty')}
+          handoffIds={queue.map(handoff => handoff.id)}
+          label={t('title')}
+          refusedLabel={t('actions.refused')}
+        >
           {queue.map(handoff => (
             <SupportHandoffAttentionRow
               key={handoff.id}
@@ -424,27 +430,27 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
               </div>
               <div className={`${styles.actions} space-y-3`}>
                 {staffSession.user.role === 'staff' && handoff.status === 'open' ? (
-                  <form
+                  <SupportHandoffLifecycleForm
                     action={acceptSupportHandoff}
-                    data-testid="staff-support-handoff-accept-form"
-                  >
-                    <input type="hidden" name="handoffId" value={handoff.id} />
-                    <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
-                    <Button type="submit" size="sm" data-testid="staff-support-handoff-accept">
-                      {t('actions.accept')}
-                    </Button>
-                  </form>
+                    expectedVersion={handoff.lifecycleVersion}
+                    handoffId={handoff.id}
+                    label={t('actions.accept')}
+                    subject={handoff.subject}
+                    testId="staff-support-handoff-accept"
+                  />
                 ) : null}
                 {staffSession.user.role === 'staff' &&
                 handoff.status === 'accepted' &&
                 handoff.staffId === staffSession.user.id ? (
-                  <form
+                  <SupportHandoffLifecycleForm
                     action={reassignSupportHandoff}
-                    className="space-y-2"
-                    data-testid="staff-support-handoff-reassign-form"
+                    expectedVersion={handoff.lifecycleVersion}
+                    handoffId={handoff.id}
+                    label={t('actions.reassign')}
+                    subject={handoff.subject}
+                    testId="staff-support-handoff-reassign"
+                    variant="outline"
                   >
-                    <input type="hidden" name="handoffId" value={handoff.id} />
-                    <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
                     <select
                       name="nextStaffId"
                       aria-label={t('table.owner')}
@@ -468,26 +474,20 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                       required
                       data-testid="staff-support-handoff-reassign-reason"
                     />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="outline"
-                      data-testid="staff-support-handoff-reassign"
-                    >
-                      {t('actions.reassign')}
-                    </Button>
-                  </form>
+                  </SupportHandoffLifecycleForm>
                 ) : null}
                 {staffSession.user.role === 'staff' &&
                 handoff.status === 'accepted' &&
                 handoff.staffId === staffSession.user.id ? (
-                  <form
+                  <SupportHandoffLifecycleForm
                     action={closeSupportHandoff}
-                    className="space-y-2"
-                    data-testid="staff-support-handoff-close-form"
+                    expectedVersion={handoff.lifecycleVersion}
+                    handoffId={handoff.id}
+                    label={t('actions.close')}
+                    subject={handoff.subject}
+                    testId="staff-support-handoff-close"
+                    variant="outline"
                   >
-                    <input type="hidden" name="handoffId" value={handoff.id} />
-                    <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
                     <input
                       name="reason"
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
@@ -496,16 +496,9 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                       required
                       data-testid="staff-support-handoff-close-reason"
                     />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="outline"
-                      data-testid="staff-support-handoff-close"
-                    >
-                      {t('actions.close')}
-                    </Button>
-                  </form>
+                  </SupportHandoffLifecycleForm>
                 ) : null}
+                <SupportHandoffRefusal handoffId={handoff.id} message={t('actions.refused')} />
                 {staffSession.user.role === 'branch_manager' ? (
                   <span
                     className="text-xs font-medium text-muted-foreground"

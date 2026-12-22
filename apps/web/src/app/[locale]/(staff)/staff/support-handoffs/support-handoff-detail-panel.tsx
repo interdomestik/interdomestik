@@ -43,8 +43,17 @@ export function SupportHandoffDetailPanel({
   const [isLocalOpen, setLocalOpen] = useState(false);
   const isOpen = row ? row.isOpen : isLocalOpen;
   const setIsOpen = row ? row.setOpen : setLocalOpen;
-  const { detail, error, isPending, isResponsePending, retryDetail, submitPublicResponse } =
-    useHandoffDetail(handoffId, labels.unavailable);
+  const {
+    detail,
+    draft,
+    error,
+    isPending,
+    isResponsePending,
+    isResponseRefused,
+    retryDetail,
+    setDraft,
+    submitPublicResponse,
+  } = useHandoffDetail(handoffId, labels.unavailable);
 
   useEffect(() => {
     setIsHydrated(true);
@@ -205,7 +214,6 @@ export function SupportHandoffDetailPanel({
 
                 {canRespond ? (
                   <form
-                    key={detail.publicResponse.publicResponseVersion}
                     action={submitPublicResponse}
                     className="mt-3 space-y-3"
                     data-testid="staff-support-handoff-public-response-form"
@@ -227,7 +235,8 @@ export function SupportHandoffDetailPanel({
                       name="publicResponse"
                       required
                       maxLength={MAX_PUBLIC_RESPONSE_LENGTH}
-                      defaultValue={detail.publicResponse.publicResponse ?? ''}
+                      value={draft ?? detail.publicResponse.publicResponse ?? ''}
+                      onChange={event => setDraft(event.target.value)}
                       placeholder={labels.publicResponsePlaceholder}
                       className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6"
                       data-testid="staff-support-handoff-public-response-input"
@@ -259,6 +268,11 @@ export function SupportHandoffDetailPanel({
                     {labels.publicResponseReadonly}
                   </p>
                 )}
+                {isResponseRefused ? (
+                  <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+                    {labels.publicResponseRefused}
+                  </p>
+                ) : null}
               </div>
             </div>
           ) : null}

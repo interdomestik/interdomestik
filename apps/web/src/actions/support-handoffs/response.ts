@@ -16,7 +16,7 @@ function getExpectedVersion(formData: FormData) {
 
 export async function updateSupportHandoffPublicResponse(formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await updateSupportHandoffPublicResponseCore({
+  return updateSupportHandoffPublicResponseCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),

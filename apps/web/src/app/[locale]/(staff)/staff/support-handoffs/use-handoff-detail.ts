@@ -10,6 +10,9 @@ import { SUPPORT_HANDOFF_ATTENTION_RESOLVED_EVENT } from './support-handoff-atte
 export function useHandoffDetail(handoffId: string, unavailable: string) {
   const [detail, setDetail] = useState<SupportHandoffStaffDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isResponseRefused, setResponseRefused] = useState(false);
+  // The unsent text outlives a refusal, a new version and a collapsed panel; null means untouched.
+  const [draft, setDraft] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isResponsePending, startResponseTransition] = useTransition();
   const router = useRouter();
@@ -47,11 +50,18 @@ export function useHandoffDetail(handoffId: string, unavailable: string) {
   }
 
   function submitPublicResponse(formData: FormData): void {
+    const value = formData.get('publicResponse');
+    const submitted = typeof value === 'string' ? value : '';
     setError(null);
+    setResponseRefused(false);
+    setDraft(submitted);
     startResponseTransition(async () => {
       try {
-        await updateSupportHandoffPublicResponse(formData);
-        if (!(await readDetail())) return;
+        const result = await updateSupportHandoffPublicResponse(formData);
+        setResponseRefused(!result.success);
+        // The reread brings the current version after a refusal too.
+        if (!(await readDetail()) || !result.success) return;
+        setDraft(current => (current === submitted ? null : current));
         router.refresh();
         globalThis.dispatchEvent(
           new CustomEvent(SUPPORT_HANDOFF_ATTENTION_RESOLVED_EVENT, {
@@ -65,5 +75,15 @@ export function useHandoffDetail(handoffId: string, unavailable: string) {
     });
   }
 
-  return { detail, error, isPending, isResponsePending, retryDetail, submitPublicResponse };
+  return {
+    detail,
+    draft,
+    error,
+    isPending,
+    isResponsePending,
+    isResponseRefused,
+    retryDetail,
+    setDraft,
+    submitPublicResponse,
+  };
 }

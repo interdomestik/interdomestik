@@ -182,6 +182,7 @@
           "reassign": "Reassign",
           "close": "Close",
           "readonly": "Read-only",
+          "refused": "The action was not carried out. The handoff may have changed in the meantime, or you may no longer be responsible for it. Please check its current state before trying again.",
           "reassign_reason": "Reason for reassignment",
           "close_reason": "Resolution reason"
         },
@@ -218,6 +219,7 @@
           "public_response_label": "Public response",
           "public_response_placeholder": "Write a concise update the member can see...",
           "public_response_readonly": "Only the assigned staff owner can send or update the member-visible response.",
+          "public_response_refused": "The response was not saved. The handoff may have changed in the meantime, or you may no longer be responsible for it. Your text is still here. Please check the current state before sending it again.",
           "public_response_submit": "Send response",
           "public_response_update": "Update response"
         }

@@ -18,9 +18,9 @@ function getExpectedVersion(formData: FormData) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export async function acceptSupportHandoff(formData: FormData) {
+export async function acceptSupportHandoff(_previous: unknown, formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await acceptSupportHandoffCore({
+  return acceptSupportHandoffCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),
@@ -29,9 +29,9 @@ export async function acceptSupportHandoff(formData: FormData) {
   });
 }
 
-export async function reassignSupportHandoff(formData: FormData) {
+export async function reassignSupportHandoff(_previous: unknown, formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await reassignSupportHandoffCore({
+  return reassignSupportHandoffCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),
@@ -42,9 +42,9 @@ export async function reassignSupportHandoff(formData: FormData) {
   });
 }
 
-export async function closeSupportHandoff(formData: FormData) {
+export async function closeSupportHandoff(_previous: unknown, formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await closeSupportHandoffCore({
+  return closeSupportHandoffCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),
