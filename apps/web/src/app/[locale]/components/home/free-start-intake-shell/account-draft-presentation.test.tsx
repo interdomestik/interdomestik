@@ -13,6 +13,11 @@ describe('draft owner on session refresh', () => {
     expect(resolveDraftOwner(a, cached, true, status)).toBeNull();
     expect(resolveDraftOwner(a, cached, false, status)).toBeNull();
   });
+  it('does not grant or replace ownership while a refetch is in progress', () => {
+    expect(resolveDraftOwner(null, cached, false, undefined, true)).toBeNull();
+    expect(resolveDraftOwner(b, cached, false, undefined, true)).toBe(b);
+    expect(resolveDraftOwner(a, cached, false, 403, true)).toBeNull();
+  });
   it('preserves cached and pending ownership without hiding a settled logout', () => {
     expect(resolveDraftOwner(b, cached, false, 503)).toEqual(a);
     expect(resolveDraftOwner(a, cached, false, undefined)).toEqual(a);

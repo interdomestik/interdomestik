@@ -133,10 +133,13 @@ export function resolveDraftOwner(
   previous: DraftQueueContext | null,
   user: { id?: string; tenantId?: string | null } | undefined,
   isPending: boolean,
-  status: number | undefined
+  status: number | undefined,
+  isRefetching = false
 ): DraftQueueContext | null {
   // A refused refresh can still carry the previous member's cached user.
   if (status === 401 || status === 403) return null;
+  // Starting another request clears the error before it confirms a new owner.
+  if (isRefetching) return previous;
   if (user?.id && user.tenantId) return { ownerUserId: user.id, tenantId: user.tenantId };
   return isPending ? previous : null;
 }

@@ -68,7 +68,7 @@ export function HomePageRuntime({
   uiV2Enabled,
 }: HomePageRuntimeProps) {
   const router = useRouter();
-  const { data: session, error, isPending } = authClient.useSession();
+  const { data: session, error, isPending, isRefetching } = authClient.useSession();
   const [hostTenantId, setHostTenantId] = useState<string | null | undefined>(undefined);
   const redirectedToRef = useRef<string | null>(null);
   const user = (
@@ -78,7 +78,13 @@ export function HomePageRuntime({
   const sessionUserRole = user?.role ?? null;
   const sessionTenantId = user?.tenantId ?? null;
   const lastDraftOwner = useRef<{ ownerUserId: string; tenantId: string } | null>(null);
-  lastDraftOwner.current = resolveDraftOwner(lastDraftOwner.current, user, isPending, error?.status);
+  lastDraftOwner.current = resolveDraftOwner(
+    lastDraftOwner.current,
+    user,
+    isPending,
+    error?.status,
+    isRefetching
+  );
   const draftAccount = useAccountDraftPresentation(lastDraftOwner.current);
   const [intakeOwner, setIntakeOwner] = useState<IntakeOwner>({
     tenantId: sessionTenantId,

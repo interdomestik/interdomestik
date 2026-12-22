@@ -34,10 +34,16 @@ function supportedCategory(value?: string): CategoryId | undefined {
   return value === 'property' ? 'property' : undefined;
 }
 function useClaimDraftAccount(initialAccount: DraftAccount | null | undefined) {
-  const { data: session, error, isPending } = authClient.useSession();
+  const { data: session, error, isPending, isRefetching } = authClient.useSession();
   const user = session?.user as { id?: string; tenantId?: string | null } | undefined;
   const lastOwner = useRef(initialAccount?.expectedContext ?? null);
-  lastOwner.current = resolveDraftOwner(lastOwner.current, user, isPending, error?.status);
+  lastOwner.current = resolveDraftOwner(
+    lastOwner.current,
+    user,
+    isPending,
+    error?.status,
+    isRefetching
+  );
   const freshAccount = useAccountDraftPresentation(lastOwner.current, initialAccount);
   return initialAccount === undefined ? undefined : freshAccount;
 }
