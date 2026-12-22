@@ -1,6 +1,7 @@
 /* The WP-18 look of the signed-in frame. Every rule needs the theme attribute, which only the
    member role sets, so the frame of the other roles never matches. Target sizes are in pixels:
-   with 200 % text the label grows, not the empty space around it. */
+   with 200 % text the label grows, not the empty space around it. A doubled class outranks the
+   theme's own control rules whichever stylesheet loads first. */
 
 .ground[data-wp18-theme] {
   position: absolute;
@@ -8,7 +9,7 @@
   background: hsl(var(--background));
 }
 
-.main {
+main.main {
   /* Above the ground without a stacking context of its own. */
   position: relative;
   padding-right: env(safe-area-inset-right);
@@ -20,26 +21,27 @@
   scroll-margin-block: 5rem 8rem;
 }
 
-.header[data-wp18-theme] {
+.header.header[data-wp18-theme] {
   /* On a phone it scrolls away with the page, as in the prototype. */
   position: relative;
-  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px
+    max(16px, env(safe-area-inset-left));
   background: hsl(var(--surface));
   backdrop-filter: none;
 }
 
-.header[data-wp18-theme] button {
+.header.header[data-wp18-theme] button {
   min-width: 44px;
   min-height: 44px;
   font-size: 0.875rem;
 }
 
-.header[data-wp18-theme] button[data-sidebar='trigger'] {
+.header.header[data-wp18-theme] button[data-sidebar='trigger'] {
   width: 44px;
   height: 44px;
 }
 
-.header[data-wp18-theme] button[aria-haspopup='menu'] {
+.header.header[data-wp18-theme] button[aria-haspopup='menu'] {
   border-radius: 9999px;
 }
 
@@ -71,13 +73,14 @@
   background: hsl(var(--muted));
 }
 
-.header[data-wp18-theme] .languages button {
+.header.header[data-wp18-theme] .languages button {
+  padding-inline: 6px;
   border-radius: 9px;
   color: hsl(var(--muted-foreground));
   font-size: 0.8125rem;
 }
 
-.header[data-wp18-theme] .languages button[aria-pressed='true'] {
+.header.header[data-wp18-theme] .languages button[aria-pressed='true'] {
   background: hsl(var(--surface));
   box-shadow: 0 1px 5px hsl(var(--foreground) / 0.14);
   color: hsl(var(--primary));
@@ -101,31 +104,35 @@
   border-bottom: 1px solid hsl(var(--border));
 }
 
+:where([data-state='collapsed']) .sidebar.sidebar a[data-active] {
+  margin-inline: auto;
+}
+
 .sheet[data-wp18-theme] {
   background: hsl(var(--surface));
 }
 
-:is(.sidebar, .sheet)[data-wp18-theme] button {
+:is(.sidebar.sidebar, .sheet)[data-wp18-theme] button {
   min-height: 44px;
   font-size: 0.875rem;
 }
 
-:is(.sidebar, .sheet)[data-wp18-theme] a[data-active] {
+:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active] {
   color: hsl(var(--muted-foreground));
 }
 
-:is(.sidebar, .sheet)[data-wp18-theme] a[data-active]:hover {
+:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active]:hover {
   background: hsl(var(--primary-soft));
   color: hsl(var(--foreground));
 }
 
-:is(.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
+:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
   background: hsl(var(--primary-soft));
   color: hsl(var(--primary));
   font-weight: 700;
 }
 
-.dock[data-wp18-theme] {
+.dock.dock[data-wp18-theme] {
   container-type: inline-size;
   padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom))
     max(4px, env(safe-area-inset-left));
@@ -136,14 +143,14 @@
 }
 
 /* An entry is never narrower than its label. When five no longer fit, a whole entry wraps. */
-.dock[data-wp18-theme] > div {
+.dock.dock[data-wp18-theme] > div {
   flex-wrap: wrap;
   justify-content: center;
   gap: 1px;
 }
 
-.dock[data-wp18-theme] :is(a, button) {
-  min-width: max(44px, min-content);
+.dock.dock[data-wp18-theme] :is(a, button) {
+  min-width: min-content;
   min-height: 58px;
   gap: 4px;
   padding: 5px 3px;
@@ -155,46 +162,65 @@
   line-height: 1.14;
 }
 
-.dock[data-wp18-theme] span {
+.dock.dock[data-wp18-theme] span {
   width: auto;
+  /* With the padding, a target of at least 44 px. */
+  min-width: 38px;
   overflow-wrap: normal;
   white-space: nowrap;
 }
 
-.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
+.dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
   background: hsl(var(--primary-soft));
   color: hsl(var(--primary));
   font-weight: 700;
 }
 
+/* One row for the drawer button, the name and the languages down to 320 px. */
+@media (max-width: 359px) {
+  .header.header[data-wp18-theme] {
+    padding-inline: 12px;
+    column-gap: 4px;
+  }
+
+  .brand {
+    font-size: 0.98rem;
+  }
+
+  .brand svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+}
+
 /* Container lengths follow the reader's text size, which viewport queries do not. */
 @container (max-width: 22rem) {
-  .dock[data-wp18-theme] :is(a, button) {
+  .dock.dock[data-wp18-theme] :is(a, button) {
     font-size: 0.75rem;
   }
 }
 
 @container (max-width: 15rem) {
-  .dock[data-wp18-theme] :is(a, button) {
+  .dock.dock[data-wp18-theme] :is(a, button) {
     min-height: 46px;
     padding: 3px 6px;
   }
 
-  .dock[data-wp18-theme] svg {
+  .dock.dock[data-wp18-theme] svg {
     display: none;
   }
 }
 
 @media (min-width: 768px) {
-  .main {
+  main.main {
     padding-right: max(2rem, env(safe-area-inset-right));
     padding-left: 2rem;
   }
 
-  .header[data-wp18-theme] {
+  .header.header[data-wp18-theme] {
     position: sticky;
-    /* The sidebar already stands clear of the left edge. */
-    padding-left: 1rem;
+    /* As high as the corner beside it. The sidebar already stands clear of the left edge. */
+    padding: 4px max(16px, env(safe-area-inset-right)) 4px 16px;
   }
 
   .brand {
@@ -210,9 +236,9 @@
 }
 
 @media (forced-colors: active) {
-  .header[data-wp18-theme] .languages button[aria-pressed='true'],
-  .dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']),
-  :is(.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
+  .header.header[data-wp18-theme] .languages button[aria-pressed='true'],
+  .dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']),
+  :is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
     border: 2px solid Highlight;
   }
 }
