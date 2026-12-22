@@ -1,0 +1,108 @@
+import { state } from './role-shell.mocks.setup';
+import { SidebarProvider } from '@interdomestik/ui';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SidebarBrand } from '@/components/dashboard/sidebar-brand';
+import { AgentRoleShell } from './agent-role-shell';
+import { MemberRoleShell } from './member-role-shell';
+import { StaffRoleShell } from './staff-role-shell';
+
+const switchLocale = vi.hoisted(() => vi.fn());
+const useLocaleSwitch = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/use-locale-switch', () => ({ useLocaleSwitch }));
+
+const mountMember = () =>
+  render(
+    <MemberRoleShell user={{ id: 'member-1', role: 'member', name: 'Member One' }}>
+      <h1>Member page</h1>
+    </MemberRoleShell>
+  );
+const themed = () => [...document.querySelectorAll('[data-wp18-theme]')];
+
+beforeEach(() => {
+  state.pathname = '/member';
+  state.query = '';
+  vi.clearAllMocks();
+  useLocaleSwitch.mockReturnValue(switchLocale);
+});
+
+describe('the WP-18 frame', () => {
+  it('themes the member header, dock and sheet, and leaves the page itself alone', async () => {
+    mountMember();
+    expect(screen.getByRole('banner')).toHaveAttribute('data-wp18-theme', 'member');
+    expect(screen.getByTestId('role-shell-bottom-nav')).toHaveAttribute(
+      'data-wp18-theme',
+      'member'
+    );
+    expect(screen.getByRole('heading').closest('[data-wp18-theme]')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'more' }));
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-wp18-theme', 'member');
+  });
+
+  it.each([
+    [
+      'staff',
+      <StaffRoleShell key="staff" user={{ id: 's', role: 'staff', name: 'S' }} adminAccess={false}>
+        Work
+      </StaffRoleShell>,
+    ],
+    [
+      'agent',
+      <AgentRoleShell key="agent" agentTier="pro" user={{ id: 'a', role: 'agent', name: 'A' }}>
+        Work
+      </AgentRoleShell>,
+    ],
+  ])('never reaches the %s frame', async (_role, shell) => {
+    render(shell);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'more' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(themed()).toEqual([]);
+    expect(screen.queryByRole('group', { name: 'language', hidden: true })).toBeNull();
+  });
+
+  it('names the home link in the header and uses the short catalogue labels in the dock', () => {
+    mountMember();
+    const home = within(screen.getByRole('banner')).getByRole('link', { name: 'Interdomestik' });
+    expect(home).toHaveAttribute('href', '/member');
+    const dock = within(screen.getByTestId('role-shell-bottom-nav'));
+    expect(dock.getAllByRole('link').map(link => link.textContent)).toEqual([
+      'home',
+      'cases',
+      'help',
+      'documents',
+    ]);
+  });
+
+  it('switches between Albanian and Macedonian and marks the current language', async () => {
+    const user = userEvent.setup();
+    state.pathname = '/member/diaspora';
+    mountMember();
+    expect(useLocaleSwitch).toHaveBeenCalledWith(['country', 'origin', 'destination', 'transit']);
+    const group = within(screen.getByRole('group', { name: 'language' }));
+    const albanian = group.getByRole('button', { name: 'SQ · Shqip' });
+    const macedonian = group.getByRole('button', { name: 'МК · Македонски' });
+    expect(albanian).toHaveAttribute('aria-pressed', 'true');
+    expect(macedonian).toHaveAttribute('aria-pressed', 'false');
+    await user.click(albanian);
+    expect(switchLocale).not.toHaveBeenCalled();
+    await user.click(macedonian);
+    await waitFor(() => expect(switchLocale).toHaveBeenCalledExactlyOnceWith('mk'));
+  });
+});
+
+describe('SidebarBrand', () => {
+  it('keeps the name of its link when the sidebar is collapsed', () => {
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <SidebarBrand role="agent" />
+      </SidebarProvider>
+    );
+    const link = screen.getByRole('link', { name: /Interdomestik/ });
+    const text = screen.getByText('Interdomestik').parentElement;
+    expect(link).toContainElement(text);
+    // `hidden` would take the text out of the accessible name; jsdom does not load the CSS.
+    expect(text).toHaveClass('group-data-[state=collapsed]:sr-only');
+    expect(text).not.toHaveClass('group-data-[state=collapsed]:hidden');
+  });
+});

@@ -1,7 +1,7 @@
 'use client';
 
-import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
-import { Link, usePathname, useRouter } from '@/i18n/routing';
+import { useLocaleSwitch } from '@/hooks/use-locale-switch';
+import { Link } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
 import {
@@ -27,23 +27,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ClientShellUser } from '@/components/shell/client-shell-user';
 import { getRoleLabel } from '@/lib/roles-i18n';
 
-function localeSwitchHref(
-  pathname: string,
-  search: string,
-  retainedQueryKeys: readonly string[]
-): string {
-  if (retainedQueryKeys.length === 0) return pathname;
-
-  const retainedKeys = new Set(retainedQueryKeys);
-  const retainedParams = new URLSearchParams();
-  for (const [key, value] of new URLSearchParams(search)) {
-    if (retainedKeys.has(key)) retainedParams.append(key, value);
-  }
-
-  const query = retainedParams.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
-
 function SidebarUserMenuInner({
   user,
   retainedLocaleQueryKeys,
@@ -53,18 +36,10 @@ function SidebarUserMenuInner({
   retainedLocaleQueryKeys: readonly string[];
   profileHref?: string;
 }>) {
-  const pathname = usePathname();
-  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
-  const saveLocale = useSavePreferredLocale();
-
-  const switchLocale = async (nextLocale: 'en' | 'sq' | 'mk' | 'sr' | 'de') => {
-    const href = localeSwitchHref(pathname, window.location.search, retainedLocaleQueryKeys);
-    if ((await saveLocale(nextLocale)) === 'failed') return;
-    router.replace(href, { locale: nextLocale });
-  };
+  const switchLocale = useLocaleSwitch(retainedLocaleQueryKeys);
 
   const handleSignOut = async () => {
     await signOutAndRedirectToLogin({

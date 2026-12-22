@@ -9,8 +9,13 @@ import {
   useSidebar,
 } from '@interdomestik/ui';
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import styles from './member-frame.module.css';
 import { recordMobileSheetOpener, type PendingSheetOpener } from './mobile-sheet-focus';
-import { RoleShellMobileNavigation, type RoleShellLabels } from './role-shell-mobile-navigation';
+import {
+  RoleShellMobileNavigation,
+  withTheme,
+  type RoleShellLabels,
+} from './role-shell-mobile-navigation';
 import { ShellNavigation, type ShellNavigationItem } from './shell-navigation';
 
 type RoleShellProps = Readonly<{
@@ -27,7 +32,18 @@ type RoleShellProps = Readonly<{
   mobileNavigation?: 'bottom' | 'drawer';
   /** Portal marker for the desktop sidebar; existing portal and security specs locate it by test id. */
   sidebarTestId?: string;
+  /** The scoped WP-18 look, with the brand in the header. Without it the frame stays as it was. */
+  theme?: 'member';
+  /** Language choice beside the brand; shown only with a theme. */
+  languages?: ReactNode;
 }>;
+
+const ICON_WIDTH = { '--sidebar-width-icon': '4rem' } as CSSProperties;
+/** Wider by the safe area, so a phone held sideways never cuts the sidebar. */
+const THEMED_WIDTHS = {
+  '--sidebar-width': 'calc(16rem + env(safe-area-inset-left))',
+  '--sidebar-width-icon': 'calc(4rem + env(safe-area-inset-left))',
+} as CSSProperties;
 
 function RoleShellHeaderTrigger({
   mode,
@@ -62,16 +78,25 @@ function RoleShellDesktopSidebar({
   brand,
   sidebarAccount,
   sidebarTestId = 'role-shell-sidebar',
+  theme,
 }: RoleShellProps): ReactNode {
   const { isMobile } = useSidebar();
   if (isMobile) return null;
 
   return (
     <Sidebar collapsible="icon" className="shrink-0 border-r">
-      <div data-testid={sidebarTestId} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="[&_a]:min-h-11 group-data-[state=collapsed]:[&_[data-sidebar=header]]:m-0 group-data-[state=collapsed]:[&_[data-sidebar=header]]:p-0">
-          {brand}
-        </div>
+      <div
+        data-testid={sidebarTestId}
+        data-wp18-theme={theme}
+        className={withTheme('flex min-h-0 min-w-0 flex-1 flex-col', theme && styles.sidebar)}
+      >
+        {theme ? (
+          <div className={styles.corner} />
+        ) : (
+          <div className="[&_a]:min-h-11 group-data-[state=collapsed]:[&_[data-sidebar=header]]:m-0 group-data-[state=collapsed]:[&_[data-sidebar=header]]:p-0">
+            {brand}
+          </div>
+        )}
         <SidebarContent className="min-w-0 px-2 py-3 group-data-[state=collapsed]:px-0 [&_a]:min-w-11">
           <ShellNavigation
             label={labels.menu ?? labels.navigation}
@@ -89,7 +114,7 @@ function RoleShellDesktopSidebar({
 
 /** Presentation only: callers supply admitted destinations, context and account controls. */
 export function RoleShell(props: RoleShellProps): ReactNode {
-  const { children, context, tools, account, mobileNavigation = 'bottom', labels } = props;
+  const { children, context, tools, account, mobileNavigation = 'bottom', labels, theme } = props;
   const [mobilePanel, setMobilePanel] = useState<'more' | 'sidebar'>('more');
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
   const mobileNavigationControl = (
@@ -103,6 +128,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
       panel={mobilePanel}
       pendingOpener={pendingOpener}
       onMoreOpen={() => setMobilePanel('more')}
+      theme={theme}
     />
   );
 
@@ -111,13 +137,20 @@ export function RoleShell(props: RoleShellProps): ReactNode {
       defaultOpen={false}
       className="min-w-0"
       data-testid="role-shell"
-      style={{ '--sidebar-width-icon': '4rem' } as CSSProperties}
+      style={theme ? THEMED_WIDTHS : ICON_WIDTH}
     >
       <RoleShellDesktopSidebar {...props} />
-      <div className="bg-mesh flex min-h-svh min-w-0 flex-1 flex-col">
+      <div
+        className={withTheme('bg-mesh flex min-h-svh min-w-0 flex-1 flex-col', theme && 'relative')}
+      >
+        {theme && <div aria-hidden="true" data-wp18-theme={theme} className={styles.ground} />}
         <header
           data-role-shell-header=""
-          className="sticky top-0 z-30 flex min-h-16 min-w-0 flex-wrap items-center gap-2 border-b bg-background/95 py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xl"
+          data-wp18-theme={theme}
+          className={withTheme(
+            'sticky top-0 z-30 flex min-h-16 min-w-0 flex-wrap items-center gap-2 border-b bg-background/95 py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xl',
+            theme && styles.header
+          )}
         >
           <RoleShellHeaderTrigger
             mode={mobileNavigation}
@@ -126,18 +159,23 @@ export function RoleShell(props: RoleShellProps): ReactNode {
             onOpen={() => setMobilePanel('sidebar')}
           />
           {mobileNavigation === 'drawer' && mobileNavigationControl}
-          <div className="min-w-0 flex-1 break-words">{context}</div>
+          {theme && props.brand}
+          <div className={withTheme('min-w-0 flex-1 break-words', theme && 'max-md:sr-only')}>
+            {context}
+          </div>
+          {theme && props.languages}
           <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 md:w-auto [&_button]:min-h-11 [&_button]:min-w-11">
             {tools}
             {account}
           </div>
         </header>
         <main
-          className={
+          className={withTheme(
             mobileNavigation === 'bottom'
               ? 'min-w-0 flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-8 md:pt-6'
-              : 'min-w-0 flex-1 md:p-8 md:pt-6'
-          }
+              : 'min-w-0 flex-1 md:p-8 md:pt-6',
+            theme && styles.main
+          )}
         >
           {children}
         </main>

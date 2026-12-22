@@ -11,6 +11,7 @@ import {
 } from '@interdomestik/ui';
 import { Menu, MoreHorizontal } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import styles from './member-frame.module.css';
 import {
   canRestoreMobileSheetFocus,
   recordMobileSheetOpener,
@@ -30,6 +31,10 @@ export type RoleShellLabels = Readonly<{
   toggleSidebar?: string;
 }>;
 
+/** Adds the theme's class; without a theme the class list stays exactly as it was. */
+export const withTheme = (base: string, themed: string | undefined): string =>
+  themed ? `${base} ${themed}` : base;
+
 export function RoleShellMobileNavigation({
   items,
   primaryItems,
@@ -40,6 +45,7 @@ export function RoleShellMobileNavigation({
   panel = 'more',
   pendingOpener,
   onMoreOpen,
+  theme,
 }: Readonly<{
   items: readonly ShellNavigationItem[];
   primaryItems: readonly ShellNavigationItem[];
@@ -50,6 +56,7 @@ export function RoleShellMobileNavigation({
   panel?: 'more' | 'sidebar';
   pendingOpener: RefObject<PendingSheetOpener | null>;
   onMoreOpen?: () => void;
+  theme?: 'member';
 }>): ReactNode {
   const { openMobile, setOpenMobile, isMobile } = useSidebar();
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -91,7 +98,11 @@ export function RoleShellMobileNavigation({
           aria-label={labels.navigation}
           data-testid="role-shell-bottom-nav"
           data-role-shell-bottom-navigation=""
-          className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-1 backdrop-blur-xl md:hidden"
+          data-wp18-theme={theme}
+          className={withTheme(
+            'fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-1 backdrop-blur-xl md:hidden',
+            theme && styles.dock
+          )}
         >
           <div className="mx-auto flex max-w-lg items-stretch gap-1">
             {primaryItems.map(item => (
@@ -131,6 +142,7 @@ export function RoleShellMobileNavigation({
         side={isDrawer ? 'left' : 'bottom'}
         data-sidebar="sidebar"
         data-mobile="true"
+        data-wp18-theme={theme}
         titleText={title}
         descriptionText={labels.navigation}
         closeLabel={labels.close}
@@ -151,7 +163,10 @@ export function RoleShellMobileNavigation({
           target.focus();
           if (document.activeElement === target) event.preventDefault();
         }}
-        className="max-h-[85dvh] min-w-0 overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-16 motion-reduce:animate-none motion-reduce:transition-none [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center"
+        className={withTheme(
+          'max-h-[85dvh] min-w-0 overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-16 motion-reduce:animate-none motion-reduce:transition-none [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center',
+          theme && styles.sheet
+        )}
       >
         <div className="min-w-0 space-y-4">
           <p className="text-lg font-semibold">{title}</p>

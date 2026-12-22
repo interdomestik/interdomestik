@@ -3,13 +3,23 @@
 import { SidebarUserMenu } from '@/components/dashboard/sidebar-user-menu';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
 import { usePathname } from '@/i18n/routing';
+import { FileText, FolderOpen, House, LifeBuoy, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { ClientShellUser } from './client-shell-user';
+import { MemberFrameBrand, MemberFrameLanguages } from './member-frame-header';
 import { RoleShell } from './role-shell';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 
 const DIASPORA_LOCALE_QUERY_KEYS = ['country', 'origin', 'destination', 'transit'] as const;
+
+/** Dock label and icon per destination, as on the member home's tiles; the routes stay the model's. */
+const DOCK: Readonly<Record<string, readonly [label: string, icon: LucideIcon]>> = {
+  '/member': ['home', House],
+  '/member/claims': ['cases', FolderOpen],
+  '/member/documents': ['documents', FileText],
+  '/member/help': ['help', LifeBuoy],
+};
 
 export function MemberRoleShell({
   children,
@@ -20,7 +30,13 @@ export function MemberRoleShell({
   const tCommon = useTranslations('common');
   const pathname = usePathname();
   const slots = useDashboardShellSlots(user);
-  const { memberItems } = buildDashboardNavigationModel({ t, role: user.role, adminAccess: false });
+  const model = buildDashboardNavigationModel({ t, role: user.role, adminAccess: false });
+  const memberItems = model.memberItems.map(item => {
+    const dock = DOCK[item.href];
+    return dock ? { ...item, shortTitle: tBottom(dock[0]), icon: dock[1] } : item;
+  });
+  const retainedLocaleQueryKeys =
+    pathname === '/member/diaspora' ? DIASPORA_LOCALE_QUERY_KEYS : undefined;
   const primaryItems = memberItems
     .filter(item => item.mobileOrder !== undefined)
     .sort((a, b) => (a.mobileOrder ?? 0) - (b.mobileOrder ?? 0));
@@ -28,6 +44,9 @@ export function MemberRoleShell({
   return (
     <RoleShell
       {...slots}
+      theme="member"
+      brand={<MemberFrameBrand />}
+      languages={<MemberFrameLanguages retainedLocaleQueryKeys={retainedLocaleQueryKeys} />}
       items={memberItems}
       primaryItems={primaryItems}
       pathname={pathname}
@@ -39,12 +58,7 @@ export function MemberRoleShell({
         toggleSidebar: t('toggleSidebar'),
       }}
       sidebarAccount={
-        <SidebarUserMenu
-          user={user}
-          retainedLocaleQueryKeys={
-            pathname === '/member/diaspora' ? DIASPORA_LOCALE_QUERY_KEYS : undefined
-          }
-        />
+        <SidebarUserMenu user={user} retainedLocaleQueryKeys={retainedLocaleQueryKeys} />
       }
     >
       {/* Matches the previous member layout clip; per-page reflow follows separately. */}
