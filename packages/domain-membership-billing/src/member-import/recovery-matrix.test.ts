@@ -47,7 +47,7 @@ const SCENARIOS: Record<string, Scenario[]> = {
   'recorded and hidden, then replaced': by(['own', 'replace'], ['replace']),
   'recorded meanwhile': by([], ['own']),
   'recorded and replaced meanwhile': by([], ['own', 'replace'], true),
-  'replaced, then recorded meanwhile': by([], ['replace', 'own']),
+  'replaced, then recorded meanwhile': by([], ['replace', 'own'], true),
   'only replaced': [{ from: [], during: ['replace'] }],
   'only revoked': [{ from: [], during: ['revoke'] }],
 };
@@ -103,5 +103,5 @@ describe.each(PORTALS)('%s: a change before every statement', (_name, open, oper
 });
 it('ran the matrix', () => {
   process.stdout.write(`recovery matrix cells: ${total}\n`);
-  expect(total).toBeGreaterThan(5000);
+  expect(total).toBeGreaterThan(11_000);
 });
