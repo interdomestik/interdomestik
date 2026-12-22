@@ -9,6 +9,7 @@ import {
   Refusal,
   requestSchema,
   requireFact,
+  type PortalCheck,
   type Request,
   type Scope,
   type SyntheticEvidence,
@@ -42,36 +43,52 @@ async function run(s: Scope, q: Request, lookup: boolean) {
   }
 }
 
+/** Checks configuration, then `target` supplies the parsed role and entity before any session read. */
+export async function openScope<Q extends { entity: string }>(
+  authority: TenantAuthority,
+  provider: SyntheticEvidence,
+  target: () => { role: Scope['role']; q: Q }
+): Promise<{ scope: Scope; q: Q }> {
+  requireFact(isTenantAuthority(authority), 'forbidden');
+  const {
+    tenantId: tenant,
+    accessTenantId,
+    purpose,
+    principal: actor,
+  } = readTenantAuthority(authority);
+  const mac = importMac(tenant);
+  requireFact(mac && provider?.kind === 'synthetic', 'import_unavailable');
+  const { role, q } = target();
+  requireFact(
+    purpose === 'session' && tenant === accessTenantId && actor?.role === role,
+    'forbidden'
+  );
+  requireFact(await liveSession(authority, provider, tenant), 'forbidden');
+  return {
+    scope: { tenant, actor: actor.userId, role, authority, entity: q.entity, mac, provider },
+    q,
+  };
+}
+
+function parseRequest(input: unknown) {
+  const parsed = requestSchema.safeParse(input);
+  requireFact(parsed.success, 'invalid');
+  return parsed.data;
+}
+
 async function command(
   authority: TenantAuthority,
   provider: SyntheticEvidence,
   input: unknown,
-  lookup: boolean
+  lookup: boolean,
+  portal?: PortalCheck
 ) {
   try {
-    requireFact(isTenantAuthority(authority), 'forbidden');
-    const {
-      tenantId: tenant,
-      accessTenantId,
-      purpose,
-      principal: actor,
-    } = readTenantAuthority(authority);
-    const mac = importMac(tenant);
-    requireFact(mac && provider?.kind === 'synthetic', 'import_unavailable');
-    const parsed = requestSchema.safeParse(input);
-    requireFact(parsed.success, 'invalid');
-    const q = parsed.data;
-    const role = q.operation === 'submit' ? 'staff' : 'tenant_admin';
-    requireFact(
-      purpose === 'session' && tenant === accessTenantId && actor?.role === role,
-      'forbidden'
-    );
-    requireFact(await liveSession(authority, provider, tenant), 'forbidden');
-    return await run(
-      { tenant, actor: actor.userId, role, authority, entity: q.entity, mac, provider },
-      q,
-      lookup
-    );
+    const { scope, q } = await openScope(authority, provider, () => {
+      const request = parseRequest(input);
+      return { role: request.operation === 'submit' ? 'staff' : 'tenant_admin', q: request };
+    });
+    return await run({ ...scope, portal }, q, lookup);
   } catch (error) {
     return {
       ok: false,
@@ -83,9 +100,10 @@ async function command(
 export function executeImport(
   authority: TenantAuthority,
   provider: SyntheticEvidence,
-  input: unknown
+  input: unknown,
+  portal?: PortalCheck
 ) {
-  return command(authority, provider, input, false);
+  return command(authority, provider, input, false, portal);
 }
 
 export function lookupImportOutcome(

@@ -14,7 +14,7 @@ import type { PreparedPriorPaidReplay } from '../prior-paid-import/replay-assess
 import { memberImportTemplate, type validateMemberImportTemplate } from './template';
 import type { ImportMac } from './mac.server';
 
-const id = z
+export const id = z
   .string()
   .max(255)
   .regex(/^[A-Za-z0-9][A-Za-z0-9:._-]*$/u);
@@ -88,6 +88,49 @@ export type SyntheticEvidence = {
     observed: ComparisonEvidence;
   }>;
 };
+
+/** Facts of one principal transaction, read after its waits. Plain data; it carries no authority. */
+export type Population = Readonly<{
+  at: Date;
+  complete: boolean;
+  assignments: readonly Readonly<{
+    id: string;
+    entity: string;
+    source: string | null;
+    sponsor: string | null;
+  }>[];
+  reservations: readonly Readonly<{
+    entity: string;
+    origin: string;
+    source: string | null;
+    sponsor: string | null;
+    year: string | null;
+    alias: string | null;
+    member: string | null;
+    submitter: string;
+    released: boolean;
+    slot: number | null;
+  }>[];
+  years: readonly Readonly<{ id: string; entity: string; sponsor: string; limit: number }>[];
+  predecessor:
+    | (Readonly<Omit<Target, 'origin' | 'revision'>> &
+        Readonly<{ id: string; origin: string; assignmentId: string }>)
+    | null;
+}>;
+export type PortalGroup = Readonly<{
+  target: Target;
+  digest: string;
+  rows: readonly Readonly<{ alias: string }>[];
+}>;
+/** Set only by the synthetic portal. `principal` refreshes the population; no transaction is held. */
+export type PortalCheck = {
+  readonly predecessor: string | null;
+  population: Population | null;
+  compare(
+    replay: PreparedPriorPaidReplay,
+    groups: readonly PortalGroup[]
+  ): Awaited<ReturnType<SyntheticEvidence['comparison']>>;
+};
 export type Scope = {
   tenant: string;
   actor: string;
@@ -96,6 +139,7 @@ export type Scope = {
   authority: TenantAuthority;
   provider: SyntheticEvidence;
   mac: ImportMac;
+  portal?: PortalCheck;
 };
 export async function liveSession(
   authority: TenantAuthority,
@@ -107,7 +151,9 @@ export async function liveSession(
 }
 
 export class Refusal extends Error {
-  constructor(readonly code: 'conflict' | 'forbidden' | 'invalid' | 'import_unavailable') {
+  constructor(
+    readonly code: 'conflict' | 'forbidden' | 'invalid' | 'import_unavailable' | 'stale' | 'unknown'
+  ) {
     super(code);
   }
 }

@@ -166,12 +166,10 @@ export async function comparePopulation(
     exactFileMac: file,
     orderedListMacs: groups.map(g => g.digest),
   };
-  const { expected, observed } = await scope.provider.comparison(
-    scope.tenant,
-    scope.entity,
-    replay,
-    excludingList
-  );
+  // The portal compares the population its own principal transaction read after every wait.
+  const { expected, observed } = scope.portal
+    ? scope.portal.compare(replay, groups)
+    : await scope.provider.comparison(scope.tenant, scope.entity, replay, excludingList);
   const rows = groups.flatMap(group => group.rows.map(row => row.comparison));
   const result = classifyCrossSourcePreview(
     {
@@ -197,8 +195,8 @@ export function submissionMac(
   scope: Scope,
   key: string,
   file: string,
-  groups: Group[],
-  previous: (string | null)[]
+  groups: readonly Pick<Group, 'digest'>[],
+  previous: readonly (string | null)[]
 ) {
   requireFact(previous.length === groups.length, 'invalid');
   return scope.mac(

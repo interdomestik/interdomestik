@@ -2,14 +2,29 @@ import type { TenantTransaction } from '@interdomestik/database';
 import {
   legalEntities,
   membershipImportAssignments as assignments,
+  membershipImportLists as lists,
+  membershipImportReceipts as events,
+  membershipImportRows as imports,
   sponsorContractYears as years,
+  sponsorContractYearSeats as seats,
   user,
 } from '@interdomestik/database/schema';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { skopjeDate } from '../port/calendar';
-import { liveSession, requireFact, type Scope, type Target } from './protocol.server';
+import { MAX_PEER_FACTS } from '../prior-paid-import/cross-source-evidence';
+import { canonicalVersion } from './mac.server';
+import {
+  liveSession,
+  requireFact,
+  type Population,
+  type Scope,
+  type Target,
+} from './protocol.server';
+
+const MAX_CONTRACT_YEARS = 100;
 
 export async function principal(tx: TenantTransaction, s: Scope) {
   requireFact(
@@ -43,7 +58,145 @@ export async function principal(tx: TenantTransaction, s: Scope) {
       )
     );
   requireFact(row, 'forbidden');
-  return { instant: row.instant, at: new Date(Number(row.ms)) };
+  const at = new Date(Number(row.ms));
+  if (s.portal) s.portal.population = await population(tx, s, s.portal.predecessor, at);
+  return { instant: row.instant, at };
+}
+
+const liveImportGrant = (s: Scope) =>
+  and(
+    eq(assignments.staffUserId, s.actor),
+    eq(assignments.capacity, 'import'),
+    isNull(assignments.revokedAt),
+    lte(assignments.validFrom, sql`statement_timestamp()`),
+    gt(assignments.validUntil, sql`statement_timestamp()`)
+  );
+
+export function liveAssignments(tx: TenantTransaction, s: Scope) {
+  return tx
+    .select({
+      id: assignments.id,
+      entity: assignments.legalEntityId,
+      source: assignments.sourceKey,
+      sponsor: assignments.sponsorId,
+    })
+    .from(assignments)
+    .where(withTenant(s.tenant, assignments.tenantId, liveImportGrant(s)))
+    .orderBy(assignments.id)
+    .limit(MAX_PEER_FACTS);
+}
+
+/** The actor's own rejected and not yet replaced submission, named by its opaque list ID. */
+async function rejectedPredecessor(tx: TenantTransaction, s: Scope, listId: string) {
+  const successor = alias(events, 'successor');
+  const [row] = await tx
+    .select({
+      id: lists.id,
+      origin: lists.origin,
+      source: lists.sourceKey,
+      sponsor: lists.sponsorId,
+      term: lists.termId,
+      year: lists.contractYearId,
+      assignmentId: events.assignmentId,
+    })
+    .from(events)
+    .innerJoin(
+      lists,
+      and(
+        eq(lists.tenantId, events.tenantId),
+        eq(lists.legalEntityId, events.legalEntityId),
+        eq(lists.id, events.listId)
+      )
+    )
+    .leftJoin(
+      successor,
+      and(eq(successor.tenantId, events.tenantId), eq(successor.previousListId, events.listId))
+    )
+    .where(
+      withTenant(
+        s.tenant,
+        events.tenantId,
+        and(
+          eq(events.legalEntityId, s.entity),
+          eq(events.operation, 'submit'),
+          eq(events.actorId, s.actor),
+          eq(lists.id, listId),
+          eq(lists.submittedBy, s.actor),
+          eq(lists.decision, 'rejected'),
+          eq(lists.canonicalizationVersion, canonicalVersion),
+          isNull(successor.id)
+        )
+      )
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Assignments, active claims and seats come from one statement, so a revocation between reads can
+ * never present a hidden reservation as a complete, empty scope.
+ */
+async function population(
+  tx: TenantTransaction,
+  s: Scope,
+  predecessor: string | null,
+  at: Date
+): Promise<Population> {
+  const facts = await tx
+    .select({
+      id: assignments.id,
+      entity: assignments.legalEntityId,
+      source: assignments.sourceKey,
+      sponsor: assignments.sponsorId,
+      row: imports.id,
+      origin: lists.origin,
+      submitter: lists.submittedBy,
+      year: imports.contractYearId,
+      alias: imports.emailAliasKey,
+      member: imports.memberUserId,
+      released: imports.identityReleasedAt,
+      slot: seats.slot,
+    })
+    .from(assignments)
+    .leftJoin(
+      lists,
+      and(
+        eq(lists.tenantId, assignments.tenantId),
+        eq(lists.legalEntityId, assignments.legalEntityId),
+        or(eq(lists.sourceKey, assignments.sourceKey), eq(lists.sponsorId, assignments.sponsorId))
+      )
+    )
+    .leftJoin(imports, and(eq(imports.tenantId, lists.tenantId), eq(imports.listId, lists.id)))
+    .leftJoin(seats, and(eq(seats.tenantId, imports.tenantId), eq(seats.importRowId, imports.id)))
+    .where(withTenant(s.tenant, assignments.tenantId, liveImportGrant(s)))
+    .orderBy(assignments.id, imports.id)
+    .limit(MAX_PEER_FACTS + 1);
+  const contractYears = await tx
+    .select({
+      id: years.id,
+      entity: years.legalEntityId,
+      sponsor: years.sponsorId,
+      limit: years.currentLimit,
+    })
+    .from(years)
+    .where(withTenant(s.tenant, years.tenantId))
+    .orderBy(years.id)
+    .limit(MAX_CONTRACT_YEARS + 1);
+  const grants = new Map(
+    facts.map(({ id, entity, source, sponsor }) => [id, { id, entity, source, sponsor }])
+  );
+  return {
+    at,
+    complete: facts.length <= MAX_PEER_FACTS && contractYears.length <= MAX_CONTRACT_YEARS,
+    assignments: [...grants.values()],
+    reservations: facts.flatMap(({ id: _id, row, origin, submitter, released, ...fact }) =>
+      row !== null && origin !== null && submitter !== null
+        ? [{ ...fact, origin, submitter, released: released !== null }]
+        : []
+    ),
+    years: contractYears,
+    predecessor: predecessor === null ? null : await rejectedPredecessor(tx, s, predecessor),
+  };
 }
 
 export async function assignment(

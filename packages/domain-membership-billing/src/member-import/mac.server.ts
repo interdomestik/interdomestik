@@ -2,7 +2,8 @@ import { createHmac } from 'node:crypto';
 
 export const canonicalVersion = 'wp18-v1-key1';
 type Part = string | number | Uint8Array | null;
-type Purpose = 'alias' | 'file' | 'list' | 'submit' | 'decide';
+type Purpose =
+  'alias' | 'file' | 'list' | 'submit' | 'decide' | 'intent' | 'intent-binding' | 'freshness';
 
 function partBytes(part: Part) {
   if (part === null) return null;
