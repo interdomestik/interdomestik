@@ -1,4 +1,4 @@
-import type { TenantTransaction } from '@interdomestik/database';
+import { user, type TenantTransaction } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,16 +24,15 @@ vi.mock('./sponsor-coverage/resolve', async importOriginal => ({
 }));
 vi.mock('./sponsors/handover-worker', () => ({ lockPerson: h.lockPerson }));
 
-const lockQuery = {
-  from: vi.fn().mockReturnThis(),
+const lockQuery = (table: unknown) => ({
   where: vi.fn().mockReturnThis(),
   for: vi.fn(async (strength: string) => {
-    h.calls.push(`subscription ${strength}`);
-    return h.lockedRows();
+    h.calls.push(`${table === user ? 'user' : 'subscription'} ${strength}`);
+    return table === user ? [{ id: 'member-1' }] : h.lockedRows();
   }),
-};
+});
 const tx = {
-  select: vi.fn(() => lockQuery),
+  select: vi.fn(() => ({ from: lockQuery })),
   query: { subscriptions: { findFirst: vi.fn(async () => null) } },
 } as unknown as TenantTransaction;
 
@@ -87,10 +86,10 @@ describe('coverage case table: billing readers', () => {
 });
 
 describe('lockEntitlementInTx', () => {
-  it('locks the person, then the subscription row, and only then reads coverage', async () => {
+  it('locks the person, the user, then the subscription row, and only then reads coverage', async () => {
     given(coverageCases[1]);
     await lockEntitlementInTx(tx, 'tenant-1', 'member-1');
-    expect(h.calls).toEqual(['person', 'subscription share', 'coverage']);
+    expect(h.calls).toEqual(['person', 'user share', 'subscription share', 'coverage']);
   });
 
   it('locks a subscription that appeared after the first lock before it grants on it', async () => {
@@ -102,6 +101,7 @@ describe('lockEntitlementInTx', () => {
     });
     expect(h.calls).toEqual([
       'person',
+      'user share',
       'subscription share',
       'coverage',
       'subscription share',

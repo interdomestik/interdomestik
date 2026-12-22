@@ -4,6 +4,7 @@ import {
   eq,
   resolvePaddleSubscriptionOwner,
   subscriptions,
+  user,
   type TenantTransaction,
 } from '@interdomestik/database';
 import type { IngressCapability } from '@interdomestik/database/ingress';
@@ -68,9 +69,11 @@ const ENTITLEMENT_LOCK_ROUNDS = 3;
 
 /**
  * The entitlement check of a member's write, as the first statement of that write's transaction.
- * It takes the coverage locks in their fixed order (person, terms, roster entries, then the
- * subscription row) and judges coverage in a new statement at the moment the locks are held, so a
- * change of coverage commits wholly before or wholly after the write. It uses only `tx`, and a
+ * It takes the coverage locks in their fixed order (person, terms, roster entries, the user row,
+ * then the subscription row) and judges coverage in a new statement at the moment the locks are
+ * held, so a change of coverage commits wholly before or wholly after the write. The user comes
+ * before the subscription because an agent change updates them in that order, and a claim write
+ * locks the same user again for its notification. It uses only `tx`, and a
  * failed or timed-out lock is thrown, never reported as a missing membership. `tx` must be
  * READ COMMITTED: an older snapshot would hide what committed during the wait.
  */
@@ -80,6 +83,11 @@ export async function lockEntitlementInTx(
   userId: string
 ): Promise<LockedEntitlement> {
   await lockPerson(tx, tenantId, userId);
+  await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.tenantId, tenantId), eq(user.id, userId)))
+    .for('share');
   return judgeLockedCoverage(tx, tenantId, userId, ENTITLEMENT_LOCK_ROUNDS);
 }
 
