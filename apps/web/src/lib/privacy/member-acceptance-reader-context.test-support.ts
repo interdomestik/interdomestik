@@ -21,7 +21,15 @@ function enclosingBinding(fn: ts.SignatureDeclaration) {
   }
 }
 
+function stringKey(node: ts.Node) {
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+    return node.argumentExpression;
+  }
+}
+
 function namedUse(sources: SourceProgram, node: ts.Node) {
+  const key = stringKey(node);
+  if (key) return sources.symbolAt(key);
   if (ts.isIdentifier(node) && isValueUse(node)) return sources.symbolAt(node);
   if (ts.isPropertyAccessExpression(node)) return sources.symbolAt(node.name);
 }
@@ -114,6 +122,7 @@ export function indexNames(sources: SourceProgram, files: Iterable<string>) {
 function usedName(node: ts.Node) {
   if (ts.isIdentifier(node)) return node.text;
   if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  return stringKey(node)?.text;
 }
 
 // The name itself, not its source text, which keeps a Unicode escape.

@@ -273,6 +273,22 @@ describe('fail-closed acceptance reader fixtures', () => {
     );
   });
 
+  it.each(['alias.js', 'alias.ts'])('refuses a reader caller taken by a string key in %s', file => {
+    write(web + member + file, "import * as ns from './barrel'; export const all = [ns['load']];");
+    const inventory = fixture(barrel, '', 'return null;');
+    expect(() => verifyInformationRequestCallSites(inventory)).toThrow(
+      'indirect use of a function containing a reader call'
+    );
+  });
+
+  it('accepts a reader declared with a Unicode escape under its own name', () => {
+    const declared = String.raw`getInformationReque\u0073ts`;
+    const call = 'return getInformationRequests(session, authority);';
+    const inventory = fixture('', named, call, undefined, declared);
+    expect(() => verifyInformationRequestCallSites(inventory)).not.toThrow();
+    expect(() => checkPage(inventory)).not.toThrow();
+  });
+
   it('asks the checker about every name of a file the index cannot read', () => {
     const files = ['barrel.ts', 'computed.ts', 'script.js', 'plain.ts'].map(f => web + member + f);
     write(files[0], 'export default function load() {}');
@@ -322,11 +338,17 @@ function transactionFixture(context: string) {
   );
 }
 
-function fixture(barrel: string, imports: string, body: string, renamed?: string) {
+function fixture(
+  barrel: string,
+  imports: string,
+  body: string,
+  renamed?: string,
+  declared = 'getInformationRequests'
+) {
   const from = path.posix.relative(path.posix.dirname(fixturePage), fixtureReader).slice(0, -3);
   write(
     fixtureReader,
-    'export function getInformationRequests(session: unknown, authority: TenantAuthority) {}'
+    `export function ${declared}(session: unknown, authority: TenantAuthority) {}`
   );
   write(web + member + 'barrel.ts', barrel.replaceAll('READER', from));
   if (renamed) write(web + member + 'renamed.ts', renamed);

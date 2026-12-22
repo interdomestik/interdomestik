@@ -225,7 +225,8 @@ function isDenial(node: ts.Node, ref: Declaration) {
     const [scope] = node.declarationList.declarations;
     const denial = node.parent.statements[node.parent.statements.indexOf(node) + 1];
     return (
-      scope.name.getText() === 'scope' &&
+      ts.isIdentifier(scope.name) &&
+      scope.name.text === 'scope' &&
       scope.initializer?.getText() === 'memberActivityWriteScope(actor.role)' &&
       denial !== undefined &&
       ts.isIfStatement(denial) &&

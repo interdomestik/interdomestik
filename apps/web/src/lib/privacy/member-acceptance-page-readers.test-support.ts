@@ -65,6 +65,10 @@ export function takesAuthority(inventory: Inventory, decl: ts.Node) {
       fn.parameters.some(
         param =>
           /\b(?:authority|authorized|session)\b/iu.test(param.getText()) ||
+          // A Unicode escape hides a name from the source text.
+          descendants(param).some(
+            node => ts.isIdentifier(node) && /^(?:authority|authorized|session)$/iu.test(node.text)
+          ) ||
           usesType(inventory, param.type, 'TenantAuthority') ||
           usesType(inventory, param.type, 'AuthorizedSession')
       )
@@ -105,7 +109,8 @@ function isPageReader(inventory: Inventory, target: Declaration) {
 
 function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string) => never) {
   const { file, call, target } = use;
-  const name = readerName(target) ?? call.expression.getText();
+  const callee = call.expression;
+  const name = readerName(target) ?? (ts.isIdentifier(callee) ? callee.text : callee.getText());
   if (name === 'readTenantLocaleMetadata' && target.file.startsWith('packages/database/')) {
     if (!usesAdmittedTenant(inventory, call)) {
       fail(`protected reader ${name} lacks a tenant from admission in ${file}`);
