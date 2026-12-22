@@ -67,14 +67,14 @@ export type Viewed = Readonly<{ viewer: string }>;
 
 /** The one place where an operation of either portal becomes an answer. */
 export function answers({ authority, session }: PortalContext) {
-  // Read before the work, so a missing key can never turn a committed write into a refusal.
   const viewer = viewerTag(authority, session);
   return async function settled<T extends object>(
     work: () => Promise<T>
   ): Promise<StaffImportResult<T & Viewed>> {
     try {
-      const value = await work();
+      // Before the work: a missing key can never turn a committed write into a refusal.
       requireFact(viewer, 'import_unavailable');
+      const value = await work();
       return { ok: true, value: { ...value, viewer } };
     } catch (error) {
       return { ok: false, code: error instanceof Refusal ? error.code : 'import_unavailable' };
