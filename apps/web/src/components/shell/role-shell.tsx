@@ -160,7 +160,12 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           />
           {mobileNavigation === 'drawer' && mobileNavigationControl}
           {theme && props.brand}
-          <div className={withTheme('min-w-0 flex-1 break-words', theme && 'max-md:sr-only')}>
+          <div
+            className={withTheme(
+              'min-w-0 flex-1 break-words',
+              theme && `max-md:sr-only ${styles.context}`
+            )}
+          >
             {context}
           </div>
           {theme && props.languages}
