@@ -90,7 +90,11 @@ test('every 0129 pin holds a measured md5, never a placeholder', () => {
     ['K1 shaped policies', k1PolicyAndPrivilegeShapeAfterOffice.policies.supabaseShaped],
     ['K1 privileges', k1PolicyAndPrivilegeShapeAfterOffice.privileges],
   ];
-  assert.equal(pins.length, officeOwnerRoutines.length + k1OfficeRoutines.length + 4);
+  // 0129 changes every 0126 routine, so each one carries a second definition.
+  assert.equal(
+    pins.length,
+    officeOwnerRoutines.length + k1OfficeRoutines.length + k1Routines.length + 3
+  );
   for (const [name, value] of pins) assert.match(value, md5, name);
   // Negative control: the former unmeasured literal never passes this check.
   assert.doesNotMatch('MEASURE_ON_Z620', md5);

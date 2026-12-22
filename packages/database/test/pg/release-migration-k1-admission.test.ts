@@ -18,6 +18,7 @@ import {
 } from '../../src/release-k1-pins';
 import { sha256 } from '../../src/release-migrations';
 import { readReleaseJournal } from '../../src/release-runtime-grants-migrations';
+import { runSequentially } from '../in-order';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import {
   withCapabilityDatabase,
@@ -25,6 +26,7 @@ import {
 } from './release-foreign-owner-cluster.fixture';
 import { candidate } from './release-foreign-owner.fixture';
 import { proveK1Release } from './release-k1-cli.proof';
+import { proveK1SearchPaths } from './release-k1-search-path.fixture';
 import { proveOfficeRelease } from './release-office-cli.proof';
 import { officeOwnerAnchor } from '../../src/release-office-owner-pins';
 import { assertRefusal, releaseFixture } from './release-migration-fixture';
@@ -217,6 +219,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
             { ...(await inCli(predecessor, observe)) },
             { wp12: 7, wp08: 12, k1: 11, office: 0 }
           );
+          await proveK1SearchPaths(work => inCli(predecessor, work), observe, 'before');
         } finally {
           predecessor.release();
         }
@@ -243,6 +246,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
             { wp12: 7, wp08: 12, k1: 13, office: 15 }
           );
           await inCli(catalog, tx => verifyK1ExpandShape(tx, 130));
+          await proveK1SearchPaths(work => inCli(catalog, work), observe, 'after');
           // Negative control: with public on the search path five Billing routine definitions
           // render differently (BEN #188 CHK-12 vs release md5s), so admission must refuse.
           await assert.rejects(
@@ -269,27 +273,21 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
             }),
             /PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH/u
           );
-          await assert.rejects(
-            inCli(catalog, async tx => {
-              await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
-              await verifyK1ExpandShape(tx, 130);
-            }),
-            /K1_EXPAND_SCHEMA_DIVERGENT/u
-          );
-          await assert.rejects(
-            inCli(catalog, async tx => {
-              await tx`DROP POLICY k1_receipt_append ON public.pilot_role_receipts`;
-              await verifyK1ExpandShape(tx, 130);
-            }),
-            /K1_EXPAND_SCHEMA_DIVERGENT/u
-          );
-          await assert.rejects(
-            inCli(catalog, async tx => {
-              await tx`REVOKE INSERT ON public.pilot_role_receipts FROM interdomestik_k1_role_owner`;
-              await verifyK1ExpandShape(tx, 130);
-            }),
-            /K1_EXPAND_SCHEMA_DIVERGENT/u
-          );
+          const drifts = [
+            'ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close',
+            'DROP POLICY k1_receipt_append ON public.pilot_role_receipts',
+            'REVOKE INSERT ON public.pilot_role_receipts FROM interdomestik_k1_role_owner',
+          ];
+          await runSequentially(drifts, async drift => {
+            await assert.rejects(
+              inCli(catalog, async tx => {
+                await tx.unsafe(drift);
+                await verifyK1ExpandShape(tx, 130);
+              }),
+              /K1_EXPAND_SCHEMA_DIVERGENT/u,
+              drift
+            );
+          });
         } finally {
           catalog.release();
         }

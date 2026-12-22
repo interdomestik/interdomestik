@@ -135,7 +135,7 @@ async function proveUnnamedCaller(logins: RefusalLogins) {
   const { scope, registration } = await pending(logins, 'unnamed');
   const refuseUnnamed = (condition: string) =>
     runSequentially(entries, async ([name, capacity, refused, ask]) => {
-      const strangers = [colleague, { ...colleague, id: null as unknown as string }];
+      const strangers = [colleague, { ...colleague, id: 'nobody' }];
       // Another named operator holds no other capacity; binding alone admits all three.
       if (name !== 'binding')
         strangers.push(capacity === 'recorder' ? cast.reviewer : cast.recorder);

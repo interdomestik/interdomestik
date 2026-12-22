@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
-import { ids } from './k1-role-writer.fixture';
+import { ids, withK1Login } from './k1-role-writer.fixture';
 import { submissionFor } from './office-late-lock.fixture';
 import {
   issueScope,
@@ -21,20 +21,22 @@ type Logins = Readonly<{
   colleague: OfficeActor;
 }>;
 type Steps = Readonly<Record<string, () => PromiseLike<unknown>>>;
+type Open = (run: (login: postgres.Sql) => Promise<void>) => Promise<void>;
 
 const shadowed = ['uuid', 'date', 'timestamptz', 'text', 'int4', 'bool'];
 const trapped = 'a temporary type ran as ';
 
 /** One unused session whose own temporary types carry the names of the built-in ones. */
 async function withShadowedTypes(
-  { admin, url }: Logins,
-  capability: 'call' | 'scope_issuer',
-  steps: (caller: postgres.ReservedSql) => Steps
+  open: Open,
+  steps: (caller: postgres.ReservedSql) => Steps,
+  refusals: Readonly<Record<string, string>> = {}
 ) {
-  await withOfficeLogin(admin, url, capability, async login => {
+  await open(async login => {
     // A cached plan would keep the types it was compiled with.
     const caller = await login.reserve();
     try {
+      const [identity] = await caller<{ name: string }[]>`SELECT current_user AS name`;
       await runSequentially(shadowed, async name => {
         await caller.unsafe(`CREATE FUNCTION pg_temp.office_trap(value pg_catalog.${name})
           RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
@@ -43,7 +45,7 @@ async function withShadowedTypes(
           CHECK (pg_temp.office_trap(VALUE))`);
         // Positive control: the trap answers the caller's own unqualified name.
         await assert.rejects(caller.unsafe(`SELECT NULL::pg_temp.${name}`), {
-          message: new RegExp(`^${trapped}office_proof_`, 'u'),
+          message: trapped + identity?.name,
         });
       });
       const run = steps(caller);
@@ -57,7 +59,7 @@ async function withShadowedTypes(
       });
       assert.deepEqual(
         outcomes,
-        Object.keys(run).map(name => `${name}: answered`)
+        Object.keys(run).map(name => `${name}: ${refusals[name] ?? 'answered'}`)
       );
     } finally {
       caller.release();
@@ -67,7 +69,10 @@ async function withShadowedTypes(
 
 /** A caller's temporary type must not replace a built-in one inside a definer routine. */
 export async function proveTemporaryTypes(logins: Logins) {
-  const { admin, issuer, cast, colleague } = logins;
+  const { admin, issuer, url, cast, colleague } = logins;
+  const asOffice =
+    (capability: 'call' | 'scope_issuer') => (run: (login: postgres.Sql) => Promise<void>) =>
+      withOfficeLogin(admin, url, capability, login => run(login));
   const email = 'refusal.types@example.invalid';
   const { registration } = await issueScope(admin, issuer, { email });
   const { expectedRevision: _, ...submission } = await submissionFor(admin, registration, email);
@@ -75,7 +80,7 @@ export async function proveTemporaryTypes(logins: Logins) {
   const base = { registrationId: registration };
 
   // The whole life of one registration, so that every helper compiles in this session.
-  await withShadowedTypes(logins, 'call', caller => {
+  await withShadowedTypes(asOffice('call'), caller => {
     const key = randomUUID();
     const execute =
       (actor: OfficeActor, operation: string, request: postgres.JSONValue, using = randomUUID()) =>
@@ -110,7 +115,7 @@ export async function proveTemporaryTypes(logins: Logins) {
 
   const [{ commitment }] = await admin<{ commitment: string }[]>`SELECT
     public.office_mailbox_commitment(${ids.pilot}, 'refusal.issuer@example.invalid') AS commitment`;
-  await withShadowedTypes(logins, 'scope_issuer', caller => {
+  await withShadowedTypes(asOffice('scope_issuer'), caller => {
     const scope = randomUUID();
     return {
       baseline: () => caller`SELECT public.office_operator_baseline(${ids.pilot}, ${colleague.id},
@@ -126,15 +131,53 @@ export async function proveTemporaryTypes(logins: Logins) {
     };
   });
 
-  // Every routine this migration creates or replaces, the three K1 ones included.
+  await proveK1TemporaryTypes(logins);
+
+  // Every office and K1 routine: created or replaced by 0129, or created by 0126 and altered by it.
   const paths = await admin<{ path: string | null; routines: number }[]>`
     SELECT (SELECT s FROM unnest(p.proconfig) s WHERE s LIKE 'search_path=%') AS path,
       count(*)::int AS routines
     FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
       AND (p.proname LIKE 'office\\_%' AND p.proname NOT LIKE 'office\\_case\\_%'
-        AND p.proname <> 'office_agent_contact_guard'
-        OR p.proname IN ('k1_provision_member_core', 'k1_provision_office_member',
-          'k1_provision_roster_member'))
+        AND p.proname <> 'office_agent_contact_guard' OR p.proname LIKE 'k1\\_%')
     GROUP BY 1`;
-  assert.deepEqual([...paths], [{ path: 'search_path=pg_catalog, pg_temp', routines: 19 }]);
+  assert.deepEqual([...paths], [{ path: 'search_path=pg_catalog, pg_temp', routines: 29 }]);
+}
+
+/** The same attack on the K1 command owner: its two logins, and the guard on an ordinary write. */
+async function proveK1TemporaryTypes({ admin, url, cast, colleague }: Logins) {
+  const asK1 =
+    (capability: 'role_call' | 'roster_call' | 'runtime') =>
+    (run: (login: postgres.Sql) => Promise<void>) =>
+      withK1Login(admin, url, capability, login => run(login));
+  await withShadowedTypes(asK1('role_call'), caller => {
+    const key = randomUUID();
+    const change = (command: string) => () => caller`SELECT public.${caller(command)}(${ids.pilot},
+      ${cast.decider.id}, ${cast.decider.session}, ${key}::pg_catalog.uuid, ${colleague.id}, 'grant',
+      'agent', ${ids.branch}, NULL::pg_catalog.uuid)`;
+    return {
+      mutation: change('k1_pilot_role_mutation'),
+      receipt: change('k1_pilot_role_receipt'),
+    };
+  });
+  await withShadowedTypes(
+    asK1('roster_call'),
+    caller => ({
+      roster: () => caller`SELECT public.k1_provision_roster_member(${ids.pilot}, 'absent',
+        ${randomUUID()}::pg_catalog.uuid, ${randomUUID()}, 'Synthetic', 'k1.types@example.invalid')`,
+    }),
+    { roster: 'K1 approved roster list required' }
+  );
+  await withShadowedTypes(
+    asK1('runtime'),
+    caller => ({
+      settings: () => caller`SELECT set_config('app.current_tenant_id', ${ids.pilot}, false),
+        set_config('app.current_access_tenant_id', ${ids.pilot}, false),
+        set_config('app.current_actor_role', 'tenant_admin', false),
+        set_config('app.current_actor_id', ${ids.admin}, false)`,
+      'direct role write': () =>
+        caller`UPDATE public."user" SET role = 'tenant_admin' WHERE id = ${ids.member}`,
+    }),
+    { 'direct role write': 'K1 pilot role store is closed' }
+  );
 }
