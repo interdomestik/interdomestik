@@ -84,7 +84,7 @@ describe('staff member import actions', () => {
     expect(mocks.open).not.toHaveBeenCalled();
   });
 
-  it.each(['tenantId', 'actor', 'role', 'assignmentId', 'digest', 'submittedAt', 'rows'])(
+  it.each(['tenantId', 'actor', 'role', 'assignmentId', 'digest', 'submittedAt', 'rows', 'viewer'])(
     'refuses an injected %s field',
     async field => {
       for (const [run, fields] of [

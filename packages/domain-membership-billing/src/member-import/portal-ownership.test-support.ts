@@ -123,7 +123,10 @@ export async function portalOwnership(
   expect(value(await mine.list({ page: 1 })).submissions.map(item => item.listId)).toEqual([
     pending.listId,
   ]);
-  expect(value(await mine.outcome(corrected.retained))).toEqual({ status: 'unknown' });
+  expect(value(await mine.outcome(corrected.retained))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
   expect(await mine.preview({ mode: 'renew', ...corrected.retained })).toMatchObject({ ok: false });
   await send(mine, upload(LATER_DIRECT));
 

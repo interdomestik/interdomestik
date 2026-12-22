@@ -1,4 +1,9 @@
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
 import { timingSafeEqual } from 'node:crypto';
+import { importMac } from './mac.server';
 import { requireFact, type PortalCheck, type PortalGroup, type Scope } from './protocol.server';
 
 export const PROOF_LIFETIME_MS = 10 * 60_000;
@@ -87,6 +92,17 @@ export function requireFreshness(
     sameTag(tag, freshnessTag(s, intent, expiresAt, shown)) && at.getTime() < expiresAt,
     'stale'
   );
+}
+
+/**
+ * An opaque tag of the tenant, live session, actor and role behind an answer. The browser only
+ * compares two of them to notice a change. It grants nothing, and no input accepts it back. Null
+ * without a key.
+ */
+export function viewerTag(authority: TenantAuthority, session: string): string | null {
+  const { tenantId, principal } = readTenantAuthority(authority);
+  const mac = importMac(tenantId);
+  return principal && mac && mac('viewer', session, principal.userId, principal.role);
 }
 
 /** True when the vector names exactly the selected predecessor, or none when none was selected. */

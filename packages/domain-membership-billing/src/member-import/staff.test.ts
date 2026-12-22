@@ -71,7 +71,7 @@ describe('staff portal operations', () => {
     mocks.evaluateUpload.mockResolvedValueOnce(format);
     expect(await portal().preview({ mode: 'new', entity, bytes, predecessor: null })).toEqual({
       ok: true,
-      value: format,
+      value: { ...format, viewer: expect.any(String) },
     });
     expect(mocks.execute).not.toHaveBeenCalled();
   });
@@ -92,6 +92,7 @@ describe('staff portal operations', () => {
         value: {
           status: 'recorded',
           lists: [{ listId: 'list-1', recorded: 'submitted', current: 'approved' }],
+          viewer: expect.any(String),
         },
       });
     expect(mocks.evaluateUpload).not.toHaveBeenCalled();
@@ -114,7 +115,10 @@ describe('staff portal operations', () => {
 
   it('never reads an absent, incomplete or failed lookup as a rollback', async () => {
     const { retained } = await issued();
-    expect(await portal().outcome(retained)).toEqual({ ok: true, value: { status: 'unknown' } });
+    expect(await portal().outcome(retained)).toEqual({
+      ok: true,
+      value: { status: 'unknown', viewer: expect.any(String) },
+    });
     for (const failure of [new Error('connection lost'), new Refusal('conflict')]) {
       mocks.readRecorded.mockRejectedValueOnce(failure);
       expect(await portal().outcome(retained)).toEqual({ ok: false, code: 'unknown' });
@@ -143,6 +147,7 @@ describe('staff portal operations', () => {
         proof: expect.stringMatching(/^\d+\.[0-9a-f]{64}$/u),
         expiresAt: at.getTime() + 10 * 60_000,
         groups: [group],
+        viewer: expect.stringMatching(/^[0-9a-f]{64}$/u),
       },
     });
   });
@@ -254,6 +259,7 @@ describe('staff portal operations', () => {
       value: {
         status: 'existing_upload',
         lists: [{ listId: 'list-1', recorded: 'submitted', current: 'pending' }],
+        viewer: expect.any(String),
       },
     });
   });

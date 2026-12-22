@@ -19,12 +19,12 @@ import {
   type Scope,
 } from './protocol.server';
 import {
+  answers,
   listSchema,
   outcomeSchema,
   parse,
   previewSchema,
   recorded,
-  settled,
   submitSchema,
   type PortalContext,
   type RecordedImport,
@@ -35,6 +35,7 @@ import {
 /** Four staff operations over one closed fixture. Internal: applications use `portal.ts`. */
 export function staffImportPortal(context: PortalContext, fixture: ImportFixture) {
   const { authority, session } = context;
+  const settled = answers(context);
   const provider = fixtureEvidence(fixture, context.live);
 
   async function open<Q extends { entity: string }>(q: Q) {

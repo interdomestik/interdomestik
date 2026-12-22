@@ -54,7 +54,10 @@ describe('recovery', () => {
 
   it('never reads an absent, incomplete or failed lookup as a rollback', async () => {
     const { retained } = await issued();
-    expect(await portal().outcome(retained)).toEqual({ ok: true, value: { status: 'unknown' } });
+    expect(await portal().outcome(retained)).toEqual({
+      ok: true,
+      value: { status: 'unknown', viewer: expect.any(String) },
+    });
     for (const failure of [new Error('connection lost'), new Refusal('conflict')]) {
       mocks.readRecordedDecision.mockRejectedValueOnce(failure);
       expect(await portal().outcome(retained)).toEqual({ ok: false, code: 'unknown' });
@@ -86,7 +89,7 @@ describe('recovery', () => {
     mocks.readReview.mockResolvedValue(decided);
     expect(await portal().review({ mode: 'renew', ...retained })).toEqual({
       ok: true,
-      value: decided,
+      value: { ...decided, viewer: expect.any(String) },
     });
     mocks.readRecordedDecision.mockResolvedValueOnce(null).mockResolvedValueOnce(effect);
     expect(await portal().review({ mode: 'renew', ...retained })).toEqual({

@@ -108,7 +108,10 @@ async function recovery(world: World, review: Client, [direct, company]: Target[
   const before = await effects(db);
   const yes = await review.choose('decider', direct, APPROVE);
   const no = await review.choose('decider', company, REJECT);
-  expect(ok(await review.outcome('decider', yes))).toEqual({ status: 'unknown' });
+  expect(ok(await review.outcome('decider', yes))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
   expect(await effects(db)).toEqual(before);
   const approved = ok(await review.decide('decider', yes));
   expect(approved).toMatchObject({ status: 'recorded', recorded: 'approved' });

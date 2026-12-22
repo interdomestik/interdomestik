@@ -30,7 +30,10 @@ export async function portalRecovery(
   const before = await counts(observer);
   const { retained, proof } = await prepare(portal, upload(FINAL_DAY, COMPANY));
   expect(await counts(observer)).toEqual(before);
-  expect(value(await portal.outcome(retained))).toEqual({ status: 'unknown' });
+  expect(value(await portal.outcome(retained))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
 
   const committed = value(await portal.submit({ ...retained, proof, verified: true }));
   expect(committed).toMatchObject({ status: 'recorded' });
@@ -122,5 +125,8 @@ export async function portalRecovery(
   expect(
     value(await portal.submit({ ...two.retained, proof: two.proof, verified: true }))
   ).toMatchObject({ status: 'existing_upload' });
-  expect(value(await portal.outcome(two.retained))).toEqual({ status: 'unknown' });
+  expect(value(await portal.outcome(two.retained))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
 }

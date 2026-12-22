@@ -39,6 +39,8 @@ Billing owns `membership_import_receipts` and the matching list audits. Replay r
 - `decide` looks for the exact receipt first, then checks proof, delegation, separation and displayed evidence before the attempt and again at the locked list through `SyntheticEvidence.decision`. After that point an answer without a receipt is `unknown`.
 - `outcome` and `renew` read the exact receipt under the decide operation lock. The review sheet is rebuilt from recorded identity keys of the fixture, so nothing is held between requests.
 
+Every successful answer of both portals carries `viewer`: a keyed MAC (`viewerTag`, its own purpose of `mac.server.ts`) over tenant, live session, actor and role, added in the one function that builds the answers (`answers` in `staff-contract.server.ts`). The browser compares it to notice that one of them changed. It is not a proof: it grants nothing, and every strict input refuses it. A refusal carries none, and without the key every operation refuses.
+
 `./member-import/preview` exposes `previewMemberImportFile(bytes, asOfEpochMs)` and the `PreviewDiagnostics` type. The function derives the Skopje civil day, runs the v1 validator in memory and returns the cell-value-free projection. It stores nothing. The validator and row data stay private to Billing. The only caller is the admin import preview action; it is a format check and authorizes no import, activation or payment.
 
 `./member-import/preview-types` exposes only the existing `PreviewDiagnostics` type for consumers that present the v1 format check. Import it with `import type`. The package export has only a `types` condition. Validation, projection and row data stay private to Billing.

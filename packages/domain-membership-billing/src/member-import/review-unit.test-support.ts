@@ -1,5 +1,5 @@
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
-import { beforeEach, vi, type Mock } from 'vitest';
+import { beforeEach, expect, vi, type Mock } from 'vitest';
 
 // Shared by the review portal unit tests. Database reads and the S2a command are mocked here; the
 // restricted lane proves both.
@@ -86,7 +86,14 @@ export const pending = (patch: Partial<ShownDecision> = {}, now = at) => ({
 });
 export const decided = { status: 'decided', item: { ...item, current: 'rejected' } };
 export const effect = { listId, digest: shown.digest, recorded: 'approved', current: 'approved' };
-export const answer = { status: 'recorded', listId, recorded: 'approved', current: 'approved' };
+/** The browser answer to a recorded approval. */
+export const answer = {
+  status: 'recorded',
+  listId,
+  recorded: 'approved',
+  current: 'approved',
+  viewer: expect.any(String) as string,
+};
 export const admin = (userId = 'delegate'): TenantAuthority => authorityOf(userId, 'tenant_admin');
 export const portal = (
   session = 'session-a',

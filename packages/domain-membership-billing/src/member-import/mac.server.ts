@@ -14,7 +14,8 @@ type Purpose =
   | 'review-view'
   | 'review-intent'
   | 'review-intent-binding'
-  | 'review-freshness';
+  | 'review-freshness'
+  | 'viewer';
 
 function partBytes(part: Part) {
   if (part === null) return null;

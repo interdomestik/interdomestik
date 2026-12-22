@@ -2,7 +2,7 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { z } from 'zod';
 import type { FixtureLabel } from './fixture.server';
 import type { PreviewDiagnostics } from './preview-diagnostics';
-import { freshnessPattern, intentPattern } from './proof.server';
+import { freshnessPattern, intentPattern, viewerTag } from './proof.server';
 import { id, Refusal, requireFact, type SyntheticEvidence } from './protocol.server';
 import { memberImportTemplate } from './template';
 
@@ -62,12 +62,24 @@ export function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<
   return parsed.data;
 }
 
-export async function settled<T>(work: () => Promise<T>): Promise<StaffImportResult<T>> {
-  try {
-    return { ok: true, value: await work() };
-  } catch (error) {
-    return { ok: false, code: error instanceof Refusal ? error.code : 'import_unavailable' };
-  }
+/** On every success of both portals. A refusal has none. See `viewerTag`. */
+export type Viewed = Readonly<{ viewer: string }>;
+
+/** The one place where an operation of either portal becomes an answer. */
+export function answers({ authority, session }: PortalContext) {
+  // Read before the work, so a missing key can never turn a committed write into a refusal.
+  const viewer = viewerTag(authority, session);
+  return async function settled<T extends object>(
+    work: () => Promise<T>
+  ): Promise<StaffImportResult<T & Viewed>> {
+    try {
+      const value = await work();
+      requireFact(viewer, 'import_unavailable');
+      return { ok: true, value: { ...value, viewer } };
+    } catch (error) {
+      return { ok: false, code: error instanceof Refusal ? error.code : 'import_unavailable' };
+    }
+  };
 }
 
 export const recorded = (

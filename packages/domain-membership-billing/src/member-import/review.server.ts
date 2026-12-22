@@ -26,7 +26,7 @@ import {
   type ReviewItem,
 } from './review-contract.server';
 import { reviewProvider, type ReviewFacts } from './review-evidence.server';
-import { parse, settled, type PortalContext } from './staff-contract.server';
+import { answers, parse, type PortalContext } from './staff-contract.server';
 
 type ReviewInput = z.output<typeof reviewSchema>;
 type Pending = Readonly<{ item: ReviewItem; shown: ShownDecision; at: Date }>;
@@ -86,6 +86,7 @@ function admits(
 /** Four delegated operations over one closed fixture. Internal: applications use `portal.ts`. */
 export function reviewPortal(context: PortalContext, fixture: ImportFixture) {
   const { authority, session } = context;
+  const settled = answers(context);
 
   async function open(entity: string) {
     requireFact(session.trim(), 'forbidden');

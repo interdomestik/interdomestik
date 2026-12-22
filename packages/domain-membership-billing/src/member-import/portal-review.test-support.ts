@@ -62,7 +62,10 @@ export async function portalReview(
   const before = await counts(observer);
   const yes = await choose(mine, direct, APPROVE);
   const no = await choose(mine, company, REJECT);
-  expect(value(await mine.outcome(yes.retained))).toEqual({ status: 'unknown' });
+  expect(value(await mine.outcome(yes.retained))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
   expect(await counts(observer)).toEqual(before);
   const approved = value(await mine.decide({ ...yes.retained, proof: yes.proof, confirmed: true }));
   expect(approved).toEqual({
@@ -70,6 +73,7 @@ export async function portalReview(
     listId: direct.listId,
     recorded: 'approved',
     current: 'approved',
+    viewer: expect.any(String),
   });
   value(await mine.decide({ ...no.retained, proof: no.proof, confirmed: true }));
   const effects = await counts(observer);
@@ -188,7 +192,10 @@ async function replaced(
     current: 'revoked',
     own: null,
   });
-  expect(value(await mine.outcome(retained))).toEqual({ status: 'unknown' });
+  expect(value(await mine.outcome(retained))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
 }
 
 /** Restricted RLS shows every list below, so only the Billing filters exclude them. */

@@ -73,7 +73,7 @@ describe('member import review actions', () => {
     expect(await run()).toMatchObject({ success: true });
   });
 
-  it.each(['tenantId', 'actor', 'role', 'assignmentId', 'digest', 'decidedBy'])(
+  it.each(['tenantId', 'actor', 'role', 'assignmentId', 'digest', 'decidedBy', 'viewer'])(
     'refuses an injected %s field',
     async field => {
       const extra = { [field]: 'injected' };

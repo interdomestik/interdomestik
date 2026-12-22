@@ -11,9 +11,10 @@ type DataOf<Action extends (...input: never[]) => Promise<unknown>> = NonNullabl
 >;
 type Preview = DataOf<typeof previewAssignedImport>;
 
-export type StaffImports = DataOf<typeof listStaffImports>;
+// The tag is read once, at the answer, and is no part of what the screen shows.
+export type StaffImports = Omit<DataOf<typeof listStaffImports>, 'viewer'>;
 export type StaffSubmission = StaffImports['submissions'][number];
-export type Eligible = Extract<Preview, { status: 'eligible' }>;
+export type Eligible = Omit<Extract<Preview, { status: 'eligible' }>, 'viewer'>;
 export type FormatPreview = Extract<Preview, { status: 'format' }>['preview'];
 export type RecordedList = DataOf<typeof submitMemberImport>['lists'][number];
 
