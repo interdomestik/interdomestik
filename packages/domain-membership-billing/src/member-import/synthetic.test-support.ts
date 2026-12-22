@@ -1,4 +1,5 @@
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
+import type { DisposableClient } from '../../../database/src/disposable-client';
 import { fixtureSource } from './fixture.server';
 import type { SyntheticEvidence, Target } from './protocol.server';
 import { memberImportTemplate } from './template';
@@ -67,4 +68,31 @@ export function synthetic(
       includeCompany = value;
     },
   };
+}
+
+/**
+ * S2a and the portal read the unqualified `statement_timestamp()`. The disposable database puts a
+ * shiftable copy first on the runtime login's search path, so a test moves the clock that both
+ * read. Policies and constraints keep the real PostgreSQL clock. Install before the login opens.
+ */
+export async function installClock(db: DisposableClient, login: string, database: string) {
+  await db`create schema wp18_clock`;
+  await db`create table wp18_clock.shift (by interval not null)`;
+  await db`insert into wp18_clock.shift values ('0')`;
+  await db.unsafe(`create function wp18_clock.statement_timestamp() returns timestamptz
+    language sql stable as $$ select pg_catalog.statement_timestamp() + by from wp18_clock.shift $$`);
+  await db`grant usage on schema wp18_clock to ${db(login)}`;
+  await db`grant select on wp18_clock.shift to ${db(login)}`;
+  await db`grant execute on function wp18_clock.statement_timestamp() to ${db(login)}`;
+  await db`alter role ${db(login)} in database ${db(database)}
+    set search_path = wp18_clock, pg_catalog, public`;
+}
+
+export async function atClock<T>(db: DisposableClient, by: string, work: () => Promise<T>) {
+  await db`update wp18_clock.shift set by=${by}::text::interval`;
+  try {
+    return await work();
+  } finally {
+    await db`update wp18_clock.shift set by='0'`;
+  }
 }

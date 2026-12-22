@@ -1,0 +1,196 @@
+import { hash } from 'bcryptjs';
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { DisposableClient } from '../../../../../packages/database/src/disposable-client';
+import {
+  createSponsorScope,
+  insert,
+  seedSponsorRows,
+  START,
+  type Scope,
+} from '../../../../../packages/database/test/sponsor-seed.test-support';
+import { insertRecord } from '../../../../../packages/database/test/wp09-import.fixture';
+import { records } from '../../../../../packages/database/test/wp09-import-records.fixture';
+import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
+import {
+  registeredFixture,
+  type ImportFixture,
+} from '../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
+
+// Seeds the registered WP-18 population on a fresh, fully migrated disposable database and signs
+// its actors in through the real Better Auth handler. Shared by the action lane and the managed
+// harness. Every value is synthetic; passwords are generated per run and never written down.
+
+export const ORIGIN = 'http://127.0.0.1:3000';
+const ACTORS = [
+  'staff',
+  'peer',
+  'broker',
+  'direct',
+  'idle',
+  'agent',
+  'approver',
+  'decider',
+] as const;
+export type FixtureActor = (typeof ACTORS)[number];
+
+/** Row numbers of the registered fixture by target. */
+export const ROWS = { direct: [0, 1, 2, 3], broker: [4, 5], company: [6, 7, 8, 9] } as const;
+
+export type SeededPopulation = Readonly<{
+  fixture: ImportFixture;
+  scope: Scope;
+  password: string;
+  actorId(actor: FixtureActor): string;
+  email(actor: FixtureActor): string;
+}>;
+
+function required<T>(value: T | null | undefined, name: string): T {
+  if (value === null || value === undefined) throw new Error(`WP-18 fixture is missing ${name}`);
+  return value;
+}
+
+export async function seedPopulation(
+  db: DisposableClient,
+  tenant: string,
+  seats: number
+): Promise<SeededPopulation> {
+  const fixture = required(registeredFixture(tenant), 'its registered tenant');
+  const company = required(
+    fixture.scopes.find(item => item.target.year !== null),
+    'its company'
+  );
+  const [staff] = fixture.writers;
+  const prefix = staff.replace(/staff$/u, '');
+  const actorId = (actor: FixtureActor) => `${prefix}${actor}`;
+  const email = (actor: FixtureActor) => `${actorId(actor)}@example.test`;
+  const password = randomBytes(24).toString('base64url');
+
+  const scope: Scope = {
+    ...createSponsorScope(tenant),
+    entity: company.entity,
+    sponsors: required(company.target.sponsor, 'its sponsor'),
+    sponsor_terms: required(company.target.term, 'its term'),
+    staff,
+    user: actorId('approver'),
+  };
+  await seedSponsorRows(db, scope);
+  const passwordHash = await hash(password, 10);
+  const roleOf = (actor: FixtureActor) => {
+    if (actor === 'approver' || actor === 'decider') return 'tenant_admin';
+    return actor === 'agent' ? 'agent' : 'staff';
+  };
+  for (const actor of ACTORS) {
+    const id = actorId(actor);
+    if (id !== scope.staff && id !== scope.user)
+      await insert(db, 'user', {
+        id,
+        tenant_id: tenant,
+        name: 'Synthetic',
+        email: email(actor),
+        emailVerified: true,
+        createdAt: START,
+        updatedAt: START,
+      });
+    await db`update "user" set role=${roleOf(actor)}, "emailVerified"=true where id=${id}`;
+    await insert(db, 'account', {
+      id: randomUUID(),
+      accountId: id,
+      providerId: 'credential',
+      userId: id,
+      password: passwordHash,
+      createdAt: START,
+      updatedAt: START,
+    });
+  }
+
+  // Assignments outlive the shifted clock of the expired-sheet cases.
+  const term = { valid_until: '2060-01-01T00:00:00Z' };
+  const grants: readonly [FixtureActor, string, string | null][] = [
+    ['staff', 'import', 'direct'],
+    ['staff', 'import', 'broker'],
+    ['staff', 'import', null],
+    ['peer', 'import', 'direct'],
+    ['peer', 'import', 'broker'],
+    ['peer', 'import', null],
+    ['broker', 'import', 'direct'],
+    ['broker', 'import', 'broker'],
+    ['broker', 'import', null],
+    ['direct', 'import', 'direct'],
+    ['decider', 'decision', 'direct'],
+    ['decider', 'decision', 'broker'],
+    ['decider', 'decision', null],
+  ];
+  for (const [actor, capacity, source] of grants)
+    await grant(db, scope, actorId(actor), capacity, source, term);
+  const year = {
+    ...records(scope).sponsor_contract_years,
+    id: required(company.target.year, 'its contract year'),
+    agreement_key: company.agreement,
+    starts_on: '2020-01-01',
+    current_limit: seats,
+  };
+  await db.begin(tx => insertRecord(tx, 'sponsor_contract_years', year));
+  return { fixture, scope, password, actorId, email };
+}
+
+/** The registered scopes, writers and rows are the only ones that can hold a reservation. */
+export async function verifyInventory(db: DisposableClient, { fixture }: SeededPopulation) {
+  const company = fixture.scopes.filter(item => item.target.year !== null);
+  const [facts] = await db`select
+    (select array_agg(id order by id) from legal_entities where tenant_id=${fixture.tenant}) as entities,
+    (select array_agg(id order by id) from sponsor_contract_years where tenant_id=${fixture.tenant}) as years,
+    (select count(*)::int from membership_import_lists where tenant_id=${fixture.tenant}) as lists,
+    (select count(*)::int from membership_import_assignments a where a.tenant_id=${fixture.tenant}
+      and not (a.source_key is not null and a.source_key = any(${['direct', 'broker']})
+        or a.sponsor_id is not null and a.sponsor_id = any(${company.map(item => item.target.sponsor ?? '')}))
+    ) as unknown_assignments`;
+  const same = (left: unknown, right: readonly (string | null)[]) =>
+    JSON.stringify(left) ===
+    JSON.stringify([...right].sort((a, b) => (String(a) < String(b) ? -1 : 1)));
+  if (
+    !same(
+      facts.entities,
+      fixture.entities.map(item => item.id)
+    ) ||
+    !same(
+      facts.years,
+      company.map(item => item.target.year)
+    ) ||
+    facts.lists !== 0 ||
+    facts.unknown_assignments !== 0
+  )
+    throw new Error('WP-18 fixture inventory is not closed');
+}
+
+type AuthHandler = Readonly<{ handler(request: Request): Promise<Response> }>;
+
+/** Signs in through Better Auth itself and returns the browser's cookie header. */
+export async function signIn(auth: AuthHandler, email: string, password: string, origin = ORIGIN) {
+  const response = await auth.handler(
+    new Request(`${origin}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({ email, password }),
+    })
+  );
+  const cookies = response.headers.getSetCookie().map(cookie => cookie.split(';', 1)[0]);
+  if (!response.ok || cookies.length === 0) throw new Error('WP-18 fixture sign-in failed');
+  return cookies.join('; ');
+}
+
+/** Committed facts counted around replay and refusal. Refusal audits are not effects. */
+export async function effects(db: DisposableClient) {
+  const [counts] = await db`select
+    (select count(*)::int from membership_import_lists) as lists,
+    (select count(*)::int from membership_import_rows) as rows,
+    (select count(*)::int from sponsor_contract_year_seats) as seats,
+    (select count(*)::int from membership_import_receipts) as receipts,
+    (select count(*)::int from membership_prior_paid_list_revisions) as revisions,
+    (select count(*)::int from audit_log where action like 'member_import.%') as audits,
+    (select count(*)::int from session) as sessions,
+    (select count(*)::int from "user") as users,
+    (select count(*)::int from membership_periods) as periods,
+    (select count(*)::int from sponsor_mail_outbox) as mail,
+    (select count(*)::int from notification_deliveries) as deliveries`;
+  return { ...counts } as Record<string, number>;
+}

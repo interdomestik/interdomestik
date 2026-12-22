@@ -33,7 +33,15 @@ import { fixtureEvidence, fixtureSheet, importFixture, type ImportFixture } from
 import { importMac } from './mac.server';
 import { uploadRaces } from './races.test-support';
 import type { StaffImportPreview, StaffImportResult } from './staff.server';
-import { company, direct, sheet, synthetic, vectorKey } from './synthetic.test-support';
+import {
+  atClock,
+  company,
+  direct,
+  installClock,
+  sheet,
+  synthetic,
+  vectorKey,
+} from './synthetic.test-support';
 
 const session = (s: Scope, userId = s.staff, role = 'staff') =>
   mintTestTenantAuthority(s.tenant, { purpose: 'session', userId, role });
@@ -254,32 +262,6 @@ async function failures(
 type Portal = typeof import('./staff.server');
 const [DIRECT, FINAL_DAY, SPARE_DIRECT, LATER_DIRECT, BROKER] = [0, 1, 2, 3, 4];
 const [COMPANY, RIVAL, LAST_SEAT] = [6, 7, 8];
-
-/**
- * S2a and the portal read the unqualified `statement_timestamp()`. The disposable database puts a
- * shiftable copy first on the runtime login's search path, so a test moves the clock that both
- * read. Policies and constraints keep the real PostgreSQL clock.
- */
-async function installClock(db: DisposableClient, database: string) {
-  await db`create schema wp18_clock`;
-  await db`create table wp18_clock.shift (by interval not null)`;
-  await db`insert into wp18_clock.shift values ('0')`;
-  await db.unsafe(`create function wp18_clock.statement_timestamp() returns timestamptz
-    language sql stable as $$ select pg_catalog.statement_timestamp() + by from wp18_clock.shift $$`);
-  await db`grant usage on schema wp18_clock to ${db(runtime)}`;
-  await db`grant select on wp18_clock.shift to ${db(runtime)}`;
-  await db`grant execute on function wp18_clock.statement_timestamp() to ${db(runtime)}`;
-  await db`alter role ${db(runtime)} in database ${db(database)}
-    set search_path = wp18_clock, pg_catalog, public`;
-}
-async function atClock<T>(db: DisposableClient, by: string, work: () => Promise<T>) {
-  await db`update wp18_clock.shift set by=${by}::text::interval`;
-  try {
-    return await work();
-  } finally {
-    await db`update wp18_clock.shift set by='0'`;
-  }
-}
 
 function value<T>(result: StaffImportResult<T>): T {
   if (!result.ok) throw new Error(result.code);
@@ -630,7 +612,7 @@ it(
   { skip: process.env.BILLING_RLS_INTEGRATION !== '1', timeout: 240000 },
   async () => {
     await withMigrationOwner('late', async (_owner, db, url, password) => {
-      await installClock(db, decodeURIComponent(url.pathname.slice(1)));
+      await installClock(db, runtime, decodeURIComponent(url.pathname.slice(1)));
       await withDisposableClient(
         credential(url, runtime, password),
         { applicationName: 'wp18_commands' },
