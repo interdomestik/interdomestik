@@ -42,7 +42,7 @@ export type OfficeInventory = Readonly<{
   routines: readonly Readonly<{ signature: string }>[];
 }>;
 
-export async function readOfficeInventory(
+export function readOfficeInventory(
   login: postgres.Sql,
   capability: OfficeCapability
 ): Promise<OfficeInventory> {
@@ -85,7 +85,7 @@ function checkInventory(inventory: OfficeInventory) {
   const reviewed = (JSON.parse(profile) as { routines: string[] }).routines;
   assert.equal(new Set(reviewed).size, reviewed.length, 'duplicate reviewed signature');
   const actual = routines.map(routine => routine.signature);
-  assert.deepEqual([...reviewed].sort(compareCodeUnits), actual.sort(compareCodeUnits));
+  assert.deepEqual([...reviewed].sort(compareCodeUnits), [...actual].sort(compareCodeUnits));
   return profile;
 }
 

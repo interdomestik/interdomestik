@@ -79,8 +79,9 @@ export const proveOfficeClients = (url: URL, major: 16 | 17) =>
 /** Names each real wrapper whose callback the configured login enters. The pool stays open. */
 export async function enteredOfficeClients(): Promise<string[]> {
   const entered: string[] = [];
-  await withOfficeRegistrationConnection(true, async () => {
+  await withOfficeRegistrationConnection(true, () => {
     entered.push('raw');
+    return Promise.resolve();
   });
   return entered;
 }
