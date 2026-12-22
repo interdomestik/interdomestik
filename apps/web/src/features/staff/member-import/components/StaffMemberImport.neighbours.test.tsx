@@ -1,9 +1,7 @@
 import type english from '@/messages/en/sponsors.json';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
-import { StaffMemberImport } from './StaffMemberImport';
 import {
   arrive,
   check,
@@ -21,6 +19,7 @@ import {
   recorded,
   rejected,
   resume,
+  screenOf,
   settle,
   submission,
   unknown,
@@ -206,11 +205,7 @@ describe('the order of entity and file', () => {
     async locale => {
       mocks.list.mockResolvedValue(imports({ entities: two }));
       const { messages, staff } = await catalogue(locale);
-      render(
-        <NextIntlClientProvider locale={locale} timeZone="Europe/Skopje" messages={messages}>
-          <StaffMemberImport />
-        </NextIntlClientProvider>
-      );
+      render(screenOf(undefined, locale, messages));
       const field = await screen.findByLabelText(staff.file);
       expect(staff.entityFirst).toMatch(/^[^.]+\.$/);
       // Said where the choice is made, and with the field that waits for it.
