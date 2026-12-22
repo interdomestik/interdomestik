@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarBrand } from '@/components/dashboard/sidebar-brand';
 import { AgentRoleShell } from './agent-role-shell';
-import styles from './member-frame.module.css';
+import panels from './member-panels.module.css';
 import { MemberRoleShell } from './member-role-shell';
 import { StaffRoleShell } from './staff-role-shell';
 
@@ -66,22 +66,22 @@ describe('the WP-18 frame', () => {
     const user = userEvent.setup();
     mountMember();
     await user.click(screen.getByRole('button', { name: 'more' }));
-    expect(screen.getByRole('dialog')).toHaveClass(styles.sheet);
-    expect(screen.getByRole('dialog')).not.toHaveClass(styles.drawer);
+    expect(screen.getByRole('dialog')).toHaveClass(panels.sheet);
+    expect(screen.getByRole('dialog')).not.toHaveClass(panels.drawer);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'toggleSidebar' }));
-    expect(screen.getByRole('dialog')).toHaveClass(styles.sheet, styles.drawer);
+    expect(screen.getByRole('dialog')).toHaveClass(panels.sheet, panels.drawer);
   });
 
   it('keeps both account menus within the screen for the member only', async () => {
     const user = userEvent.setup();
     const member = mountMember();
     await user.click(screen.getByTestId('user-nav'));
-    expect(screen.getByRole('menu')).toHaveClass(styles.menu);
+    expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'more' }));
     await user.click(screen.getByTestId('sidebar-user-menu-button'));
-    expect(screen.getByRole('menu')).toHaveClass(styles.menu);
+    expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     member.unmount();
 
     render(
@@ -90,7 +90,7 @@ describe('the WP-18 frame', () => {
       </StaffRoleShell>
     );
     await user.click(screen.getByTestId('user-nav'));
-    expect(screen.getByRole('menu')).not.toHaveClass(styles.menu);
+    expect(screen.getByRole('menu')).not.toHaveClass(panels.menu);
   });
 
   it('names the home link in the header and uses the short catalogue labels in the dock', () => {

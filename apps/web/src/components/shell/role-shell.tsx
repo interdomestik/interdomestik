@@ -10,6 +10,7 @@ import {
 } from '@interdomestik/ui';
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import styles from './member-frame.module.css';
+import panels from './member-panels.module.css';
 import { recordMobileSheetOpener, type PendingSheetOpener } from './mobile-sheet-focus';
 import {
   RoleShellMobileNavigation,
@@ -88,10 +89,10 @@ function RoleShellDesktopSidebar({
       <div
         data-testid={sidebarTestId}
         data-wp18-theme={theme}
-        className={withTheme('flex min-h-0 min-w-0 flex-1 flex-col', theme && styles.sidebar)}
+        className={withTheme('flex min-h-0 min-w-0 flex-1 flex-col', theme && panels.sidebar)}
       >
         {theme ? (
-          <div className={styles.corner} />
+          <div className={panels.corner} />
         ) : (
           <div className="[&_a]:min-h-11 group-data-[state=collapsed]:[&_[data-sidebar=header]]:m-0 group-data-[state=collapsed]:[&_[data-sidebar=header]]:p-0">
             {brand}

@@ -12,6 +12,7 @@ import {
 import { Menu, MoreHorizontal } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import styles from './member-frame.module.css';
+import panels from './member-panels.module.css';
 import {
   canRestoreMobileSheetFocus,
   recordMobileSheetOpener,
@@ -165,7 +166,7 @@ export function RoleShellMobileNavigation({
         }}
         className={withTheme(
           'max-h-[85dvh] min-w-0 overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-16 motion-reduce:animate-none motion-reduce:transition-none [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center',
-          theme && (isDrawer ? `${styles.sheet} ${styles.drawer}` : styles.sheet)
+          theme && (isDrawer ? `${panels.sheet} ${panels.drawer}` : panels.sheet)
         )}
       >
         <div className="min-w-0 space-y-4">
