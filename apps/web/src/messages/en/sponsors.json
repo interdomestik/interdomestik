@@ -79,6 +79,107 @@
         "error": "The file could not be checked. Try again."
       }
     },
+    "memberImportStaff": {
+      "title": "Assigned member import",
+      "intro": "Check a member list for your assigned source or company, confirm it yourself and submit it for a separate decision.",
+      "synthetic": "Synthetic test data only. Submitting does not activate a membership, send mail or take a payment.",
+      "loading": "Loading your assignments…",
+      "loadError": "Your assignments could not be loaded.",
+      "retry": "Try again",
+      "noAssignment": "You have no current import assignment.",
+      "entity": "Legal entity",
+      "file": "Member list (CSV)",
+      "fileHelp": "CSV, just under 2 MB. The file stays in memory and is not saved.",
+      "correction": "Replaces a rejected submission",
+      "noCorrection": "No, this is a new submission",
+      "correctionOption": "{target}, submitted {submitted}",
+      "check": "Check list",
+      "checking": "Checking the list…",
+      "noFile": "Choose a file first.",
+      "target": {
+        "direct": "Direct members",
+        "broker": "Broker members",
+        "company": "Company: {name}"
+      },
+      "eligible": {
+        "title": "Ready for your confirmation",
+        "summary": "Rows: {rows}. Groups: {groups}. Nothing has been submitted yet.",
+        "caption": "Groups in this submission",
+        "position": "Order",
+        "group": "Target",
+        "rows": "Rows",
+        "expires": "Confirm before {time}."
+      },
+      "verify": "I have checked this list against the source records and I am responsible for it.",
+      "submit": "Submit for decision",
+      "submitting": "Submitting…",
+      "result": {
+        "recorded": {
+          "title": "Submission recorded",
+          "text": "The list is recorded and awaits a decision by another person."
+        },
+        "existing": {
+          "title": "This list was already submitted",
+          "text": "You submitted the same content earlier. Nothing new was recorded for this attempt."
+        },
+        "unknown": {
+          "title": "The outcome is not confirmed",
+          "text": "The connection ended before the answer arrived. The submission may have been recorded. Check the outcome before you try again."
+        },
+        "stillUnknown": {
+          "title": "The outcome is still not confirmed",
+          "text": "No receipt was found, which does not prove that nothing was recorded. You can check again, or renew the original request and confirm it again."
+        },
+        "stale": {
+          "title": "The check has expired",
+          "text": "Nothing was submitted by this attempt. Renew the original check and confirm it again."
+        },
+        "conflict": {
+          "title": "The list cannot be submitted",
+          "text": "It conflicts with current records or with the original request. Correct the list and check it again."
+        },
+        "refused": {
+          "title": "This list is outside your current assignment",
+          "text": "Check your assignment and the selected entity, then start again."
+        },
+        "unavailable": {
+          "title": "The check is not available",
+          "text": "The records needed for a complete check are not available to you now. Nothing was submitted."
+        },
+        "invalid": {
+          "title": "The request was not accepted",
+          "text": "Check the selected file and entity, then start again."
+        },
+        "failed": {
+          "title": "The check did not finish",
+          "text": "Try again. Nothing was submitted."
+        }
+      },
+      "checkOutcome": "Check outcome",
+      "checkingOutcome": "Checking the outcome…",
+      "renew": "Renew the check",
+      "current": "Current status: {status}",
+      "history": {
+        "title": "Your submissions",
+        "empty": "You have no submissions under your current assignments.",
+        "caption": "Your own submissions",
+        "target": "Target",
+        "rows": "Rows",
+        "submitted": "Submitted",
+        "verified": "Confirmed",
+        "status": "Current status",
+        "page": "Page {page}",
+        "previous": "Previous page",
+        "next": "Next page",
+        "refreshing": "Refreshing your submissions…"
+      },
+      "status": {
+        "pending": "Awaiting decision",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "revoked": "Approval revoked"
+      }
+    },
     "csvHelp": "CSV columns: firstName, lastName, email. Maximum {max} rows; no other personal information.",
     "uploadSummary": "Inserted: {inserted}. Invalid: {invalid}. Duplicates: {duplicates}. Already listed: {alreadyListed}.",
     "erased": "Removed",

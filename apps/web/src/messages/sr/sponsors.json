@@ -79,6 +79,107 @@
         "error": "Datoteku nije moguće proveriti. Pokušajte ponovo."
       }
     },
+    "memberImportStaff": {
+      "title": "Dodeljeni uvoz članova",
+      "intro": "Proverite listu članova za izvor ili kompaniju koja vam je dodeljena, lično je potvrdite i podnesite na posebnu odluku.",
+      "synthetic": "Samo sintetički podaci za testiranje. Podnošenje ne aktivira članstvo, ne šalje poštu i ne naplaćuje.",
+      "loading": "Učitavaju se vaša zaduženja…",
+      "loadError": "Vaša zaduženja nije moguće učitati.",
+      "retry": "Pokušajte ponovo",
+      "noAssignment": "Nemate važeće zaduženje za uvoz.",
+      "entity": "Pravno lice",
+      "file": "Lista članova (CSV)",
+      "fileHelp": "CSV, nešto manje od 2 MB. Datoteka ostaje u memoriji i ne čuva se.",
+      "correction": "Zamenjuje odbijeno podnošenje",
+      "noCorrection": "Ne, ovo je novo podnošenje",
+      "correctionOption": "{target}, podneto {submitted}",
+      "check": "Proveri listu",
+      "checking": "Lista se proverava…",
+      "noFile": "Prvo izaberite datoteku.",
+      "target": {
+        "direct": "Direktni članovi",
+        "broker": "Članovi preko brokera",
+        "company": "Kompanija: {name}"
+      },
+      "eligible": {
+        "title": "Spremno za vašu potvrdu",
+        "summary": "Redova: {rows}. Grupa: {groups}. Još ništa nije podneto.",
+        "caption": "Grupe u ovom podnošenju",
+        "position": "Redosled",
+        "group": "Cilj",
+        "rows": "Redovi",
+        "expires": "Potvrdite pre {time}."
+      },
+      "verify": "Uporedio/la sam ovu listu sa izvornim podacima i odgovaram za nju.",
+      "submit": "Podnesi na odluku",
+      "submitting": "Podnosi se…",
+      "result": {
+        "recorded": {
+          "title": "Podnošenje je zabeleženo",
+          "text": "Lista je zabeležena i čeka odluku druge osobe."
+        },
+        "existing": {
+          "title": "Ova lista je već podneta",
+          "text": "Isti sadržaj ste podneli ranije. Za ovaj pokušaj nije zabeleženo ništa novo."
+        },
+        "unknown": {
+          "title": "Ishod nije potvrđen",
+          "text": "Veza je prekinuta pre nego što je stigao odgovor. Podnošenje je možda zabeleženo. Proverite ishod pre novog pokušaja."
+        },
+        "stillUnknown": {
+          "title": "Ishod još nije potvrđen",
+          "text": "Potvrda zapisa nije pronađena, ali to ne dokazuje da ništa nije zabeleženo. Možete ponovo proveriti ili obnoviti prvobitni zahtev i ponovo ga potvrditi."
+        },
+        "stale": {
+          "title": "Provera je istekla",
+          "text": "Ovim pokušajem ništa nije podneto. Obnovite prvobitnu proveru i ponovo je potvrdite."
+        },
+        "conflict": {
+          "title": "Lista ne može da se podnese",
+          "text": "U sukobu je sa trenutnim zapisima ili sa prvobitnim zahtevom. Ispravite listu i ponovo je proverite."
+        },
+        "refused": {
+          "title": "Ova lista je izvan vašeg važećeg zaduženja",
+          "text": "Proverite zaduženje i izabrano pravno lice, pa počnite ponovo."
+        },
+        "unavailable": {
+          "title": "Provera nije dostupna",
+          "text": "Zapisi potrebni za potpunu proveru trenutno vam nisu dostupni. Ništa nije podneto."
+        },
+        "invalid": {
+          "title": "Zahtev nije prihvaćen",
+          "text": "Proverite izabranu datoteku i pravno lice, pa počnite ponovo."
+        },
+        "failed": {
+          "title": "Provera nije završena",
+          "text": "Pokušajte ponovo. Ništa nije podneto."
+        }
+      },
+      "checkOutcome": "Proveri ishod",
+      "checkingOutcome": "Ishod se proverava…",
+      "renew": "Obnovi proveru",
+      "current": "Trenutni status: {status}",
+      "history": {
+        "title": "Vaša podnošenja",
+        "empty": "Nemate podnošenja u okviru važećih zaduženja.",
+        "caption": "Vaša lična podnošenja",
+        "target": "Cilj",
+        "rows": "Redovi",
+        "submitted": "Podneto",
+        "verified": "Potvrđeno",
+        "status": "Trenutni status",
+        "page": "Strana {page}",
+        "previous": "Prethodna strana",
+        "next": "Sledeća strana",
+        "refreshing": "Osvežavaju se vaša podnošenja…"
+      },
+      "status": {
+        "pending": "Čeka odluku",
+        "approved": "Odobreno",
+        "rejected": "Odbijeno",
+        "revoked": "Odobrenje je opozvano"
+      }
+    },
     "csvHelp": "CSV kolone: firstName, lastName, email. Najviše {max} redova; bez drugih ličnih podataka.",
     "uploadSummary": "Uneto: {inserted}. Nevažeće: {invalid}. Duplikati: {duplicates}. Već navedeno: {alreadyListed}.",
     "erased": "Uklonjeno",

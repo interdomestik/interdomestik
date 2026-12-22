@@ -79,6 +79,107 @@
         "error": "Die Datei konnte nicht geprüft werden. Versuchen Sie es erneut."
       }
     },
+    "memberImportStaff": {
+      "title": "Zugewiesener Mitgliederimport",
+      "intro": "Prüfen Sie eine Mitgliederliste für Ihre zugewiesene Quelle oder Firma, bestätigen Sie sie selbst und reichen Sie sie zur gesonderten Entscheidung ein.",
+      "synthetic": "Nur synthetische Testdaten. Das Einreichen aktiviert keine Mitgliedschaft, versendet keine Post und löst keine Zahlung aus.",
+      "loading": "Ihre Zuweisungen werden geladen …",
+      "loadError": "Ihre Zuweisungen konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "noAssignment": "Sie haben derzeit keine Importzuweisung.",
+      "entity": "Rechtsträger",
+      "file": "Mitgliederliste (CSV)",
+      "fileHelp": "CSV, knapp unter 2 MB. Die Datei bleibt im Speicher und wird nicht gesichert.",
+      "correction": "Ersetzt eine abgelehnte Einreichung",
+      "noCorrection": "Nein, dies ist eine neue Einreichung",
+      "correctionOption": "{target}, eingereicht am {submitted}",
+      "check": "Liste prüfen",
+      "checking": "Die Liste wird geprüft …",
+      "noFile": "Wählen Sie zuerst eine Datei.",
+      "target": {
+        "direct": "Direkte Mitglieder",
+        "broker": "Mitglieder über Makler",
+        "company": "Firma: {name}"
+      },
+      "eligible": {
+        "title": "Bereit für Ihre Bestätigung",
+        "summary": "Zeilen: {rows}. Gruppen: {groups}. Es wurde noch nichts eingereicht.",
+        "caption": "Gruppen in dieser Einreichung",
+        "position": "Reihenfolge",
+        "group": "Ziel",
+        "rows": "Zeilen",
+        "expires": "Bestätigen Sie vor {time}."
+      },
+      "verify": "Ich habe diese Liste mit den Quelldaten abgeglichen und bin dafür verantwortlich.",
+      "submit": "Zur Entscheidung einreichen",
+      "submitting": "Wird eingereicht …",
+      "result": {
+        "recorded": {
+          "title": "Einreichung erfasst",
+          "text": "Die Liste ist erfasst und wartet auf die Entscheidung einer anderen Person."
+        },
+        "existing": {
+          "title": "Diese Liste wurde bereits eingereicht",
+          "text": "Sie haben denselben Inhalt früher eingereicht. Für diesen Versuch wurde nichts Neues erfasst."
+        },
+        "unknown": {
+          "title": "Das Ergebnis ist nicht bestätigt",
+          "text": "Die Verbindung endete vor der Antwort. Die Einreichung kann erfasst worden sein. Prüfen Sie das Ergebnis, bevor Sie es erneut versuchen."
+        },
+        "stillUnknown": {
+          "title": "Das Ergebnis ist weiterhin nicht bestätigt",
+          "text": "Es wurde kein Beleg gefunden. Das beweist nicht, dass nichts erfasst wurde. Sie können erneut prüfen oder die ursprüngliche Anfrage erneuern und nochmals bestätigen."
+        },
+        "stale": {
+          "title": "Die Prüfung ist abgelaufen",
+          "text": "Dieser Versuch hat nichts eingereicht. Erneuern Sie die ursprüngliche Prüfung und bestätigen Sie sie nochmals."
+        },
+        "conflict": {
+          "title": "Die Liste kann nicht eingereicht werden",
+          "text": "Sie widerspricht aktuellen Daten oder der ursprünglichen Anfrage. Korrigieren Sie die Liste und prüfen Sie sie erneut."
+        },
+        "refused": {
+          "title": "Diese Liste liegt außerhalb Ihrer aktuellen Zuweisung",
+          "text": "Prüfen Sie Ihre Zuweisung und den gewählten Rechtsträger und beginnen Sie erneut."
+        },
+        "unavailable": {
+          "title": "Die Prüfung ist nicht verfügbar",
+          "text": "Die für eine vollständige Prüfung nötigen Daten stehen Ihnen derzeit nicht zur Verfügung. Es wurde nichts eingereicht."
+        },
+        "invalid": {
+          "title": "Die Anfrage wurde nicht angenommen",
+          "text": "Prüfen Sie die gewählte Datei und den Rechtsträger und beginnen Sie erneut."
+        },
+        "failed": {
+          "title": "Die Prüfung wurde nicht abgeschlossen",
+          "text": "Versuchen Sie es erneut. Es wurde nichts eingereicht."
+        }
+      },
+      "checkOutcome": "Ergebnis prüfen",
+      "checkingOutcome": "Das Ergebnis wird geprüft …",
+      "renew": "Prüfung erneuern",
+      "current": "Aktueller Status: {status}",
+      "history": {
+        "title": "Ihre Einreichungen",
+        "empty": "Sie haben keine Einreichungen unter Ihren aktuellen Zuweisungen.",
+        "caption": "Ihre eigenen Einreichungen",
+        "target": "Ziel",
+        "rows": "Zeilen",
+        "submitted": "Eingereicht",
+        "verified": "Bestätigt",
+        "status": "Aktueller Status",
+        "page": "Seite {page}",
+        "previous": "Vorherige Seite",
+        "next": "Nächste Seite",
+        "refreshing": "Ihre Einreichungen werden aktualisiert …"
+      },
+      "status": {
+        "pending": "Wartet auf Entscheidung",
+        "approved": "Genehmigt",
+        "rejected": "Abgelehnt",
+        "revoked": "Genehmigung widerrufen"
+      }
+    },
     "csvHelp": "CSV-Spalten: firstName, lastName, email. Höchstens {max} Zeilen; keine weiteren personenbezogenen Angaben.",
     "uploadSummary": "Eingefügt: {inserted}. Ungültig: {invalid}. Duplikate: {duplicates}. Bereits eingetragen: {alreadyListed}.",
     "erased": "Entfernt",

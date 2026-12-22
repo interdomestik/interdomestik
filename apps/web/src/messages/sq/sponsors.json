@@ -79,6 +79,107 @@
         "error": "Skedari nuk u kontrollua. Provoni përsëri."
       }
     },
+    "memberImportStaff": {
+      "title": "Importi i caktuar i anëtarëve",
+      "intro": "Kontrolloni një listë anëtarësh për burimin ose kompaninë që ju është caktuar, konfirmojeni vetë dhe dorëzojeni për vendim të veçantë.",
+      "synthetic": "Vetëm të dhëna sintetike testimi. Dorëzimi nuk aktivizon anëtarësi, nuk dërgon postë dhe nuk kryen pagesë.",
+      "loading": "Po ngarkohen caktimet tuaja…",
+      "loadError": "Caktimet tuaja nuk u ngarkuan.",
+      "retry": "Provoni përsëri",
+      "noAssignment": "Nuk keni asnjë caktim aktual për import.",
+      "entity": "Subjekti juridik",
+      "file": "Lista e anëtarëve (CSV)",
+      "fileHelp": "CSV, pak nën 2 MB. Skedari mbahet në memorie dhe nuk ruhet.",
+      "correction": "Zëvendëson një dorëzim të refuzuar",
+      "noCorrection": "Jo, ky është dorëzim i ri",
+      "correctionOption": "{target}, dorëzuar më {submitted}",
+      "check": "Kontrollo listën",
+      "checking": "Po kontrollohet lista…",
+      "noFile": "Zgjidhni fillimisht një skedar.",
+      "target": {
+        "direct": "Anëtarë të drejtpërdrejtë",
+        "broker": "Anëtarë nga brokeri",
+        "company": "Kompania: {name}"
+      },
+      "eligible": {
+        "title": "Gati për konfirmimin tuaj",
+        "summary": "Rreshta: {rows}. Grupe: {groups}. Ende nuk është dorëzuar asgjë.",
+        "caption": "Grupet në këtë dorëzim",
+        "position": "Radha",
+        "group": "Objektivi",
+        "rows": "Rreshta",
+        "expires": "Konfirmoni para {time}."
+      },
+      "verify": "E kam krahasuar këtë listë me të dhënat burimore dhe mbaj përgjegjësi për të.",
+      "submit": "Dorëzo për vendim",
+      "submitting": "Po dorëzohet…",
+      "result": {
+        "recorded": {
+          "title": "Dorëzimi u regjistrua",
+          "text": "Lista u regjistrua dhe pret vendimin e një personi tjetër."
+        },
+        "existing": {
+          "title": "Kjo listë ishte dorëzuar më parë",
+          "text": "E keni dorëzuar më herët të njëjtën përmbajtje. Për këtë përpjekje nuk u regjistrua asgjë e re."
+        },
+        "unknown": {
+          "title": "Rezultati nuk është konfirmuar",
+          "text": "Lidhja u ndërpre para se të vinte përgjigjja. Dorëzimi mund të jetë regjistruar. Kontrolloni rezultatin para se të provoni përsëri."
+        },
+        "stillUnknown": {
+          "title": "Rezultati ende nuk është konfirmuar",
+          "text": "Nuk u gjet dëshmi regjistrimi, por kjo nuk vërteton se nuk u regjistrua asgjë. Mund të kontrolloni përsëri ose ta rinovoni kërkesën fillestare dhe ta konfirmoni sërish."
+        },
+        "stale": {
+          "title": "Kontrolli ka skaduar",
+          "text": "Kjo përpjekje nuk dorëzoi asgjë. Rinovoni kontrollin fillestar dhe konfirmojeni sërish."
+        },
+        "conflict": {
+          "title": "Lista nuk mund të dorëzohet",
+          "text": "Ajo bie ndesh me të dhënat aktuale ose me kërkesën fillestare. Korrigjoni listën dhe kontrollojeni përsëri."
+        },
+        "refused": {
+          "title": "Kjo listë është jashtë caktimit tuaj aktual",
+          "text": "Kontrolloni caktimin dhe subjektin e zgjedhur, pastaj filloni përsëri."
+        },
+        "unavailable": {
+          "title": "Kontrolli nuk është i disponueshëm",
+          "text": "Të dhënat e nevojshme për një kontroll të plotë nuk janë të disponueshme për ju tani. Nuk u dorëzua asgjë."
+        },
+        "invalid": {
+          "title": "Kërkesa nuk u pranua",
+          "text": "Kontrolloni skedarin dhe subjektin e zgjedhur, pastaj filloni përsëri."
+        },
+        "failed": {
+          "title": "Kontrolli nuk përfundoi",
+          "text": "Provoni përsëri. Nuk u dorëzua asgjë."
+        }
+      },
+      "checkOutcome": "Kontrollo rezultatin",
+      "checkingOutcome": "Po kontrollohet rezultati…",
+      "renew": "Rinovo kontrollin",
+      "current": "Gjendja aktuale: {status}",
+      "history": {
+        "title": "Dorëzimet tuaja",
+        "empty": "Nuk keni dorëzime sipas caktimeve tuaja aktuale.",
+        "caption": "Dorëzimet tuaja personale",
+        "target": "Objektivi",
+        "rows": "Rreshta",
+        "submitted": "Dorëzuar",
+        "verified": "Konfirmuar",
+        "status": "Gjendja aktuale",
+        "page": "Faqja {page}",
+        "previous": "Faqja e mëparshme",
+        "next": "Faqja tjetër",
+        "refreshing": "Po rifreskohen dorëzimet tuaja…"
+      },
+      "status": {
+        "pending": "Në pritje të vendimit",
+        "approved": "Miratuar",
+        "rejected": "Refuzuar",
+        "revoked": "Miratimi u revokua"
+      }
+    },
     "csvHelp": "Kolonat CSV: firstName, lastName, email. Maksimumi {max} rreshta; pa të dhëna të tjera personale.",
     "uploadSummary": "Të shtuar: {inserted}. Të pavlefshëm: {invalid}. Dublikatë: {duplicates}. Tashmë në listë: {alreadyListed}.",
     "erased": "I fshirë",

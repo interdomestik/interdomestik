@@ -12,6 +12,20 @@ The admin claim detail `ClaimHeader` composes private breadcrumb and summary com
 
 ## Public API
 
+WP-18 S2b adds the assigned staff import screen `/[locale]/staff/import` and its four actions in
+`actions/member-import/staff.ts`: `listStaffImports`, `previewAssignedImport`, `submitMemberImport`
+and `getStaffImportOutcome`. All four admit primary `staff` only. `synthetic-context.server.ts`
+opens the Billing portal only in the `local-e2e` class, with two explicit disposable URLs of one
+database, a restricted tenant login that proves its posture, and a fresh session without cookie
+cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The three
+file actions opt into the wrapper's `upload` bound: `safe-action.guard.ts` refuses a larger file from
+its verified metadata after admission and before any byte is copied.
+
+`lib/auth/wp18-e2e-session-bridge.server.ts` is a fixture-only transport for a managed built app that
+holds just the restricted login. With `WP18_MANAGED_RUNTIME_ONLY=1` it asks the harness, over a
+private Unix socket, for the request's fresh session and that session's active tenant, and it fails
+closed on any other posture. The shell reader, the get-session GET and the import composition use it.
+
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write
 transaction. A metadata replay hint can skip object reads, and replay success still requires

@@ -122,4 +122,30 @@ describe('i18n shell namespace coverage', () => {
     });
     expect(messages).not.toHaveProperty('about');
   });
+
+  it.each(['sq', 'mk', 'sr', 'de'])(
+    'gives the staff import screen its own complete %s copy',
+    async locale => {
+      const leaves = (value: unknown, path = ''): [string, string][] =>
+        typeof value === 'string'
+          ? [[path, value]]
+          : Object.entries(value as object).flatMap(([key, child]) =>
+              leaves(child, `${path}.${key}`)
+            );
+      // Read the files directly: the loader fills a missing key from English and would hide it.
+      const copyOf = (name: string) =>
+        leaves(
+          JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, `../messages/${name}/sponsors.json`), 'utf8')
+          ).sponsors.memberImportStaff
+        );
+      const [english, translated] = [copyOf('en'), copyOf(locale)];
+      const variables = (text: string) => (text.match(/\{\w+\}/gu) ?? []).sort();
+      expect(translated.map(([key]) => key)).toEqual(english.map(([key]) => key));
+      for (const [index, [key, text]] of translated.entries()) {
+        expect(text, key).not.toBe(english[index][1]);
+        expect(variables(text), key).toEqual(variables(english[index][1]));
+      }
+    }
+  );
 });

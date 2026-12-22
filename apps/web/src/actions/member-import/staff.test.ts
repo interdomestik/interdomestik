@@ -1,0 +1,153 @@
+// @vitest-environment node
+import { authorizedSession, MEMBER_A, STAFF_A } from '@/test/safe-action-harness';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MEMBER_IMPORT_CLIENT_MAX_BYTES } from './limits';
+import * as staffModule from './staff';
+
+const mocks = vi.hoisted(() => ({ authorize: vi.fn(), open: vi.fn(), audit: vi.fn() }));
+vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
+vi.mock('./synthetic-context.server', () => ({ openStaffImports: mocks.open }));
+
+const { listStaffImports, previewAssignedImport, submitMemberImport, getStaffImportOutcome } =
+  staffModule;
+const portal = { list: vi.fn(), preview: vi.fn(), submit: vi.fn(), outcome: vi.fn() };
+const retained = { entity: 'entity', key: 'key', intent: 'intent' };
+const attempt = { ...retained, proof: 'proof', verified: 'yes' };
+
+function form(fields: Record<string, string>, content = 'synthetic') {
+  const data = new FormData();
+  data.set('file', new File([content], 'private-name.csv', { type: 'text/csv' }));
+  for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  return data;
+}
+const operations = [
+  ['list', () => listStaffImports({ page: 1 })],
+  ['preview', () => previewAssignedImport(form({ mode: 'new', entity: 'entity' }))],
+  ['submit', () => submitMemberImport(form(attempt))],
+  ['outcome', () => getStaffImportOutcome(form(retained))],
+] as const;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.audit.mockResolvedValue({ ok: true });
+  mocks.authorize.mockResolvedValue(authorizedSession(STAFF_A));
+  mocks.open.mockResolvedValue(portal);
+  for (const operation of Object.values(portal))
+    operation.mockResolvedValue({ ok: true, value: { status: 'unknown' } });
+});
+
+describe('staff member import actions', () => {
+  it("exports only async functions, as a 'use server' module requires", () => {
+    expect(Object.keys(staffModule).sort()).toEqual([
+      'getStaffImportOutcome',
+      'listStaffImports',
+      'previewAssignedImport',
+      'submitMemberImport',
+    ]);
+    for (const value of Object.values(staffModule))
+      expect(value.constructor.name).toBe('AsyncFunction');
+  });
+
+  it.each(operations)('admits primary staff only: %s', async (_name, run) => {
+    for (const user of [
+      MEMBER_A,
+      { ...STAFF_A, role: 'agent' },
+      { ...STAFF_A, role: 'admin' },
+      { ...STAFF_A, role: 'tenant_admin' },
+      { ...STAFF_A, role: 'branch_manager', branchId: 'branch-a' },
+    ]) {
+      mocks.authorize.mockResolvedValue(authorizedSession(user));
+      expect(await run(), user.role).toMatchObject({ success: false, code: 'FORBIDDEN' });
+    }
+    mocks.authorize.mockResolvedValue(null);
+    expect(await run()).toMatchObject({ success: false, code: 'UNAUTHORIZED' });
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it.each(['tenantId', 'actor', 'role', 'assignmentId', 'digest', 'submittedAt', 'rows'])(
+    'refuses an injected %s field',
+    async field => {
+      for (const [run, fields] of [
+        [previewAssignedImport, { mode: 'new', entity: 'entity' }],
+        [submitMemberImport, attempt],
+        [getStaffImportOutcome, retained],
+      ] as const)
+        expect(await run(form({ ...fields, [field]: 'injected' }))).toMatchObject({
+          code: 'VALIDATION_ERROR',
+        });
+      expect(mocks.open).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a file one byte above the bound with zero Billing calls', async () => {
+    const content = 'x'.repeat(MEMBER_IMPORT_CLIENT_MAX_BYTES + 1);
+    for (const [run, fields] of [
+      [previewAssignedImport, { mode: 'new', entity: 'entity' }],
+      [submitMemberImport, attempt],
+      [getStaffImportOutcome, retained],
+    ] as const)
+      expect(await run(form(fields, content))).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        issues: { file: 'too_big' },
+      });
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it('passes the original request to Billing and requires explicit self-verification', async () => {
+    await previewAssignedImport(form({ mode: 'renew', predecessor: 'list-1', ...retained }));
+    expect(portal.preview).toHaveBeenCalledWith({
+      mode: 'renew',
+      predecessor: 'list-1',
+      bytes: new TextEncoder().encode('synthetic'),
+      ...retained,
+    });
+    await submitMemberImport(form(attempt));
+    expect(portal.submit).toHaveBeenCalledWith({
+      ...retained,
+      proof: 'proof',
+      verified: true,
+      predecessor: null,
+      bytes: new TextEncoder().encode('synthetic'),
+    });
+    for (const fields of [
+      { ...retained, proof: 'proof' },
+      { ...attempt, verified: 'no' },
+    ])
+      expect(await submitMemberImport(form(fields))).toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(portal.submit).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['invalid', 'VALIDATION_ERROR'],
+    ['stale', 'IMPORT_PROOF_STALE'],
+    ['conflict', 'IMPORT_CONFLICT'],
+    ['unknown', 'IMPORT_OUTCOME_UNKNOWN'],
+    ['import_unavailable', 'SERVICE_UNAVAILABLE'],
+    ['forbidden', 'NOT_FOUND'],
+  ])('keeps %s distinct as %s', async (code, expected) => {
+    portal.submit.mockResolvedValue({ ok: false, code });
+    expect(await submitMemberImport(form(attempt))).toEqual({
+      success: false,
+      code: expected,
+      error: expect.any(String),
+    });
+  });
+
+  it('separates a lost session from an unavailable fixture', async () => {
+    mocks.open.mockResolvedValue('forbidden');
+    expect(await listStaffImports({ page: 1 })).toMatchObject({ code: 'NOT_FOUND' });
+    mocks.open.mockResolvedValue('unavailable');
+    expect(await listStaffImports({ page: 1 })).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    expect(portal.list).not.toHaveBeenCalled();
+  });
+
+  it('keeps cells, file names and proof references out of the refusal record', async () => {
+    portal.submit.mockResolvedValue({ ok: false, code: 'forbidden' });
+    await submitMemberImport(form({ ...attempt, entity: 'secret-entity' }));
+    expect(mocks.audit).toHaveBeenCalled();
+    expect(JSON.stringify(mocks.audit.mock.calls.map(([event]) => event.metadata))).not.toMatch(
+      /synthetic|private-name|secret-entity|intent|proof/u
+    );
+  });
+});
