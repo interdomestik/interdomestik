@@ -1,5 +1,5 @@
 import { state } from './role-shell.mocks.setup';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberRoleShell } from './member-role-shell';
@@ -109,7 +109,9 @@ describe('the member More sheet', () => {
     vi.stubGlobal('CloseWatcher', CloseWatcher);
     await openSheet();
     expect(watchers).toHaveLength(1);
-    fireEvent(watchers[0], new Event('close'));
+    act(() => {
+      watchers[0].dispatchEvent(new Event('close'));
+    });
     await closed();
     expect(destroy).toHaveBeenCalledOnce();
   });
