@@ -34,6 +34,8 @@ const READ = 'read';
 
 export type Lane<State, Event extends Readonly<{ type: string }>> = Readonly<{
   initial: State;
+  /** Whose write `initial` owes, when an earlier screen of the tab sent it. */
+  heldFor?: string;
   reduce: (state: State, event: Event) => State;
   reading: (state: State) => number | null;
   request: (state: State) => Sent | null;
@@ -89,11 +91,12 @@ export const startOf = <State, Event extends Readonly<{ type: string }>>(
   return {
     state: lane.initial,
     epoch: 0,
-    viewer: null,
+    viewer: lane.heldFor ?? null,
     sentIn: new Map([[first, 0]]),
     waiting: new Map([[first, READ]]),
     checked: false,
-    owed: null,
+    // No request of this screen has the number 0.
+    owed: lane.heldFor === undefined ? null : 0,
     granted: new Set(),
     lists: 0,
     askedAt: new Map(),

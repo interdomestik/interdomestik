@@ -1,8 +1,10 @@
 'use client';
 
+import { hold, recall } from '@/components/membership/member-import-sealed';
 import { useMemberImportSession } from '@/components/membership/member-import-session';
 import { useRouter } from '@/i18n/routing';
 import { useEffect, useReducer, useRef, type Dispatch } from 'react';
+import type { Original, Target } from './review-contract';
 import { reduce } from './review-reducer';
 import { perform, readLists } from './review-requests';
 import { rules, type Event, type Permit, type State } from './review-state';
@@ -19,9 +21,18 @@ function permitOf({ flow, owed }: State): Permit | null {
 export function useReview(): readonly [State, Dispatch<Event>] {
   const router = useRouter();
   const { changed, report } = useMemberImportSession();
-  const [state, dispatch] = useReducer(reduce, changed, rules.begin);
-  const { reading, request, sessions } = state;
+  const [state, dispatch] = useReducer(
+    reduce,
+    { changed, held: recall<Original, Target>('review') },
+    rules.begin
+  );
+  const { reading, request, sessions, viewer, owed } = state;
   const sent = useRef({ reading: 0, request: 0, sessions: 0 });
+
+  // Before the request leaves: from then on the tab remembers it, also when this screen is gone.
+  useEffect(() => {
+    hold('review', viewer, rules.heldOf({ viewer, owed }));
+  }, [viewer, owed]);
 
   useEffect(() => {
     if (!reading || sent.current.reading === reading.id) return;
@@ -56,7 +67,11 @@ export function useReview(): readonly [State, Dispatch<Event>] {
     return () => clearTimeout(timer);
   }, [permit]);
 
+  const opened = useRef(false);
   useEffect(() => {
+    // The router can hide a screen and show it again as it was. That is a return like any other.
+    if (opened.current) dispatch({ type: 'resume' });
+    opened.current = true;
     const resume = () => {
       if (document.visibilityState === 'visible') dispatch({ type: 'resume' });
     };

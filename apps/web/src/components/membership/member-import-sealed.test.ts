@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, it } from 'vitest';
-import { openSealed, seal } from './member-import-sealed';
+import { afterEach, describe, expect, it } from 'vitest';
+import { hold, openSealed, recall, seal } from './member-import-sealed';
 
 const SOURCE = path.resolve(__dirname, '../..');
 
@@ -21,4 +21,30 @@ it('is opened by the two request modules only', () => {
     'features/admin/member-import/review/review-requests.ts',
     'features/staff/member-import/staff-import-requests.ts',
   ]);
+});
+
+describe('the memory of the tab', () => {
+  const held = (viewer: string) => ({ viewer, sent: seal({ key: viewer }), about: null });
+  afterEach(() => hold('staff', 'nobody', null));
+
+  it('gives a record back to the same kind of screen only', () => {
+    const record = held('A');
+    hold('staff', 'A', record);
+    expect(recall('staff')).toBe(record);
+    expect(recall('review')).toBeNull();
+    expect(JSON.stringify(recall('staff'))).toBe('{"viewer":"A","sent":{},"about":null}');
+  });
+
+  it('is cleared by its own screen, and by another viewer on any screen', () => {
+    hold('staff', 'A', held('A'));
+    // The other screen does not know its viewer yet, or it is the same one.
+    hold('review', null, null);
+    hold('review', 'A', null);
+    expect(recall('staff')).not.toBeNull();
+    hold('review', 'B', null);
+    expect(recall('staff')).toBeNull();
+    hold('staff', 'A', held('A'));
+    hold('staff', null, null);
+    expect(recall('staff')).toBeNull();
+  });
 });

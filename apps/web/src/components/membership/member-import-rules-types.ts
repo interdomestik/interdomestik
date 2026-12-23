@@ -1,5 +1,5 @@
 import type { Failed, FailureCode, Viewed } from './member-import-answers';
-import type { Sealed } from './member-import-sealed';
+import type { Held, Sealed } from './member-import-sealed';
 import type { mergeStatuses, Statuses } from './member-import-status';
 import type { FocusRequest } from './use-member-import-focus';
 
@@ -94,6 +94,14 @@ export type Core<P extends Parts> = Readonly<{
   focus: FocusRequest<P['focus'] | 'card' | 'retry'>;
   /** Rises when the session changed, so the shell is read again too. */
   sessions: number;
+}>;
+
+/** What a new screen starts from. */
+export type Start<P extends Parts> = Readonly<{
+  /** It replaced the screen of another session. */
+  changed: boolean;
+  /** What an earlier screen of this tab owes. */
+  held: Held<P['original'], P['about']> | null;
 }>;
 
 export type Screen<P extends Parts> = Readonly<{

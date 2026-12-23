@@ -1,4 +1,5 @@
 import { isDefinite } from './member-import-answers';
+import { readsOf } from './member-import-reads';
 import type {
   Answers,
   Core,
@@ -8,7 +9,9 @@ import type {
   Reads,
   Recovery,
   Screen,
+  Start,
 } from './member-import-rules-types';
+import type { Held } from './member-import-sealed';
 import { mergeStatuses } from './member-import-status';
 
 export { permits, standingOf } from './member-import-standing';
@@ -21,46 +24,14 @@ export type { Core, Listed, Owed, Parts, Permit } from './member-import-rules-ty
 //     is rebuilt by the screen's `allow` from nothing but the person's own selection and the fresh
 //     lists; what answers said of an owed write goes with every list answer.
 // (b) A write without a known outcome is owed a check, for the same person and through any loss of
-//     access, until an outcome, an explicit Leave or another session. Nothing else ends it, and
-//     nothing else is sent meanwhile.
+//     access or of the screen itself, until an outcome, an explicit Leave or another session. Nothing
+//     else ends it, and nothing else is sent meanwhile.
 
 export function rulesOf<P extends Parts>(screen: Screen<P>) {
   type State = Core<P>;
-  type Request = NonNullable<State['request']>;
   const { first, blank, notes } = screen;
-  const isRecovery = (request: Request): request is Request & Recovery<P> =>
-    request.kind === 'write' || request.kind === 'outcome' || request.kind === 'renew';
-
-  const initial: State = {
-    epochNo: 0,
-    viewer: null,
-    kept: null,
-    owed: null,
-    listNo: 0,
-    scope: { read: 'loading', pages: first, lists: null },
-    statuses: new Map(),
-    flow: blank(null, null),
-    reading: { id: 1, pages: first, retried: false },
-    request: null,
-    sequence: 1,
-    focus: { id: 0, to: 'card' },
-    sessions: 0,
-  };
-  const focusOn = (state: State, to: State['focus']['to']): State => ({
-    ...state,
-    focus: { id: state.focus.id + 1, to },
-  });
-  const pagesOf = (state: State): P['pages'] => state.reading?.pages ?? state.scope.pages;
-  const isIdle = (state: State): boolean => state.request === null;
-  const canSend = (state: State): boolean => isIdle(state) && state.scope.read === 'ready';
-
-  /** Starts the newest list read. Every earlier one stops counting. */
-  function startRead(state: State, pages = pagesOf(state), retried = false): State {
-    const id = state.sequence + 1;
-    const read = state.scope.lists ? 'refreshing' : 'loading';
-    const scope = { ...state.scope, read } as const;
-    return { ...state, sequence: id, reading: { id, pages, retried }, scope };
-  }
+  const { unread, focusOn, pagesOf, isIdle, isRecovery, canSend, startRead } = readsOf<P>();
+  const initial: State = { ...unread(first, blank(null, null)), owed: null };
 
   /** Makes this the one request whose answer counts. (b) Beside an owed write nothing is sent. */
   function send(state: State, request: P['request']): State {
@@ -152,11 +123,28 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     sessions: state.sessions + 1,
   });
 
-  /** The first state of a screen, or of the screen that replaced the one of another session. */
-  const begin = (afterAnother: boolean): State =>
-    afterAnother
+  /** (b) What outlives the screen: the write as it was sent, and whose it is. */
+  const heldOf = ({
+    viewer,
+    owed,
+  }: Pick<State, 'viewer' | 'owed'>): Held<P['original'], P['about']> | null =>
+    viewer !== null && owed ? { viewer, sent: owed.sent, about: owed.about } : null;
+
+  /**
+   * The first state of a screen, or of the screen that replaced the one of another session. (b) What
+   * an earlier screen of the tab owes is owed here too, as after a collapse: the first list answer
+   * says whether it is still the same viewer, and until then nothing of it is shown.
+   */
+  function begin({ changed, held }: Start<P>): State {
+    if (held) {
+      const { viewer, sent, about } = held;
+      const said = { shown: null, proof: null, why: null, checked: false, note: null };
+      return { ...initial, viewer, owed: { sent, about, write: 0, ...said } };
+    }
+    return changed
       ? focusOn({ ...initial, flow: blank(notes.sessionChanged, null) }, 'card')
       : initial;
+  }
 
   /** (b) ends: the person leaves it, after the warning. If it was recorded, the first page shows it. */
   const abandon = (state: State, confirmed: boolean): State =>
@@ -295,5 +283,5 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
   }
 
   const acts = { startRead, send, write, again, ask, collapse, abandon, expired };
-  return { initial, begin, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
+  return { initial, begin, heldOf, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
 }

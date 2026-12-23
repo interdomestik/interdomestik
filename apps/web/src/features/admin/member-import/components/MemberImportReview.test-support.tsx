@@ -22,6 +22,7 @@ vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ refresh: mocks.refreshShe
 // The real catalogue and formatter, so a missing key or a false sentence fails here.
 vi.mock('next-intl', importActual => importActual());
 
+import { hold } from '@/components/membership/member-import-sealed';
 import { MemberImportSession } from '@/components/membership/member-import-session';
 import { MemberImportReview } from './MemberImportReview';
 
@@ -175,6 +176,8 @@ export async function resume(answer?: unknown) {
 
 export function installScreenMocks() {
   beforeEach(() => {
+    // Every test is a new tab.
+    hold('review', null, null);
     for (const mock of Object.values(mocks)) mock.mockReset();
     // jsdom has no layout, so it cannot scroll.
     Element.prototype.scrollIntoView = vi.fn();

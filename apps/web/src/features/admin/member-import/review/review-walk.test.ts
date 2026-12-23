@@ -5,10 +5,11 @@ import {
   startOf,
   type Trace,
 } from '@/components/membership/member-import-walk.test-support';
+import { seal } from '@/components/membership/member-import-sealed';
 import { describe, expect, it } from 'vitest';
 import type { Reason } from './review-contract';
 import { reduce } from './review-reducer';
-import type { Event, State } from './review-state';
+import { rules, type Event, type State } from './review-state';
 import { answered, failed, go, listed, listing, reviewLane } from './review-walk.test-support';
 
 type Step = Event | ((trace: Trace<State>) => Event);
@@ -178,5 +179,33 @@ describe('the walker and an overtaken outcome check', () => {
     expect(faultsOf(lane, explore(lane)).join('\n')).toContain(
       'sends renew without an outcome check'
     );
+  }, 30_000);
+});
+
+// The same walk for a screen that replaced one of the same tab, which left a write without an outcome.
+describe('the generated walk after the screen was lost', () => {
+  const target = { entity: 'entity-1', listId: 'list-1' };
+  const held = {
+    viewer: 'A',
+    about: target,
+    sent: seal({
+      target,
+      decision: { choice: 'approved' as const },
+      key: 'key-1',
+      intent: 'intent-1',
+    }),
+  };
+  const lane = { ...reviewLane, initial: rules.begin({ changed: false, held }), heldFor: 'A' };
+  const traces = explore(lane);
+
+  it('reaches the recovery, its end and every state of the read', () => {
+    const reached = traces.map(({ state }) => lane.signature(state)).join('\n');
+    for (const part of ['reconfirm', 'open', 'done', 'error', 'refused', 'queue']) {
+      expect(reached).toContain(part);
+    }
+  });
+
+  it('keeps the duty and every rule from every state by every event', () => {
+    expect(faultsOf(lane, traces)).toEqual([]);
   }, 30_000);
 });
