@@ -8,7 +8,7 @@ import {
   type TenantTransaction,
 } from '@interdomestik/database';
 
-import { skopjeDate } from '../port/calendar';
+import { lastCoveredDay, skopjeDate } from '../port/calendar';
 import { renewalNoticeEnabledInTx } from '../renewal-notices/switch';
 import { parseTimestamp } from '../sponsor-coverage/resolve';
 import type {
@@ -20,7 +20,7 @@ import type {
 } from './types';
 
 /**
- * The delivery queries of the 30-day membership renewal notice (WP-14). The "period id" of the
+ * The delivery queries of the membership renewal notice (WP-14). The "period id" of the
  * expiry worker is the notice row id; each row is one member and one membership period.
  *
  * The lease token is a capability the runtime role writes but cannot read: the worker projects only
@@ -56,8 +56,12 @@ function skipReason(subscription: SubscriptionFacts | undefined, notice: NoticeF
     return 'cancelled';
   }
   const end = subscription.currentPeriodEnd;
-  if (!end || skopjeDate(end) !== notice.periodEnd) return 'period_changed';
-  if (end.getTime() <= Number(notice.clock)) return 'period_ended';
+  if (!end || lastCoveredDay(end) !== notice.periodEnd) return 'period_changed';
+  const clock = Number(notice.clock);
+  if (end.getTime() <= clock) return 'period_ended';
+  // An older end at a clock time leaves some hours of access after the last covered day. The notice
+  // names that day, so it is no longer sent once the day has passed by the database clock.
+  if (skopjeDate(new Date(clock)) > notice.periodEnd) return 'period_ended';
   return null;
 }
 
@@ -85,8 +89,8 @@ async function skipLiveNotice(
 
 /**
  * Locks the notice row first (the order every worker uses), then the member's subscription, and
- * checks that the notice is still true: the period it names is still the current one, ends in the
- * future by the database clock, and the member did not cancel. When it is not, the notice is
+ * checks that the notice is still true: the period it names is still the current one, its last
+ * covered day has not passed by the database clock, and the member did not cancel. When it is not, the notice is
  * recorded as skipped under that lock, only if it is still live and has no authorization (the
  * guard also refuses anything else); a notice another worker already authorized or finished is left
  * exactly as it is.
