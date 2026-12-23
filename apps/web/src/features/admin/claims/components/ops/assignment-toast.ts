@@ -2,15 +2,18 @@ import {
   ASSIGNMENT_CONFLICT_ERROR,
   ASSIGNMENT_DRAFT_ERROR,
   ASSIGNMENT_TARGET_DENIED_ERROR,
+  ASSIGNMENT_TERMINAL_ERROR,
 } from '../../actions/ops-assignment-errors';
 
 /** Keys under `admin.claims_page.assignment`. */
-export type AssignmentErrorToastKey = 'errors.conflict' | 'errors.draft' | 'errors.target_denied';
+export type AssignmentErrorToastKey =
+  'errors.closed' | 'errors.conflict' | 'errors.draft' | 'errors.target_denied';
 
 const ASSIGNMENT_ERROR_TOASTS: ReadonlyMap<string, AssignmentErrorToastKey> = new Map([
   [ASSIGNMENT_CONFLICT_ERROR, 'errors.conflict'],
   [ASSIGNMENT_DRAFT_ERROR, 'errors.draft'],
   [ASSIGNMENT_TARGET_DENIED_ERROR, 'errors.target_denied'],
+  [ASSIGNMENT_TERMINAL_ERROR, 'errors.closed'],
 ]);
 
 /**
