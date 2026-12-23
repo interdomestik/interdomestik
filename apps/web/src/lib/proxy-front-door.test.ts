@@ -176,6 +176,22 @@ describe('proxy ida front-door context', () => {
     // Named limit: Next.js normalizes /<locale>.rsc into the same /<locale> request (MODULE.md).
     ['ks.localhost:3000', '/sq.rsc', 'tenant_ks', '/sq'],
     ['ks.localhost:3000', '/sq.rsc?probe=1', 'tenant_ks', '/sq'],
+    ['ks.localhost:3000', '/sq/pricing', 'tenant_ks', '/sq/pricing'],
+    ['mk.localhost:3000', '/mk/pricing', 'tenant_mk', '/mk/pricing'],
+    ['ks.localhost:3000', '/sq/pricing?tab=1', 'tenant_ks', '/sq/pricing'],
+    ['ks.localhost:3000', '/', 'tenant_ks', '/'],
+    ['ks.localhost:3000', '/hr', 'tenant_ks', '/hr'],
+    ['ks.localhost:3000', '/SQ', 'tenant_ks', '/SQ'],
+    ['ks.localhost:3000', '/sq.json', 'tenant_ks', '/sq.json'],
+    ['ks.localhost:3000', '/sq/.rsc', 'tenant_ks', '/sq/'],
+    ['ks.localhost:3000', '/sq/pricing.rsc', 'tenant_ks', '/sq/pricing'],
+    ['ks.localhost:3000', '/index.rsc', 'tenant_ks', '/index'],
+    [
+      'ks.localhost:3000',
+      '/sq.segments/_tree.segment.rsc',
+      'tenant_ks',
+      '/sq.segments/_tree.segment',
+    ],
   ])(
     'keeps hardening without reissuing an identical cookie on %s%s',
     async (host, path, tenant, proxyPath) => {
@@ -196,10 +212,30 @@ describe('proxy ida front-door context', () => {
     ['homepage action with a stale cookie', '/sq', 'tenantId=tenant_mk', actionPost],
     ['homepage GET with the action header', '/sq', matchingKsCookie, { headers: actionHeaders }],
     ['homepage POST without the action header', '/sq', matchingKsCookie, { method: 'POST' }],
-    ['action on another localized route', '/sq/pricing', matchingKsCookie, actionPost],
-    ['action on an unsupported locale path', '/hr', matchingKsCookie, actionPost],
-    ['action on the unlocalized root', '/', matchingKsCookie, actionPost],
-    ['action on a locale path with a trailing slash', '/sq/', matchingKsCookie, actionPost],
+    ['page action with a missing cookie', '/sq/pricing', undefined, actionPost],
+    ["page action with another tenant's cookie", '/sq/pricing', 'tenantId=tenant_mk', actionPost],
+    ['page action with an empty cookie', '/sq/pricing', 'tenantId=', actionPost],
+    [
+      'page action with a tampered cookie',
+      '/sq/pricing',
+      'tenantId=tenant_ks.tenant_mk',
+      actionPost,
+    ],
+    [
+      'page action with a differently cased cookie',
+      '/sq/pricing',
+      'tenantId=TENANT_KS',
+      actionPost,
+    ],
+    ['page action with a similar cookie name', '/sq/pricing', 'xtenantId=tenant_ks', actionPost],
+    ['page GET', '/sq/pricing', matchingKsCookie, {}],
+    [
+      'page GET with the action header',
+      '/sq/pricing',
+      matchingKsCookie,
+      { headers: actionHeaders },
+    ],
+    ['page POST without the action header', '/sq/pricing', matchingKsCookie, { method: 'POST' }],
   ])('writes the host tenant cookie for a %s', async (_scenario, path, cookie, init) => {
     const response = await proxy(makeRequest(path, cookie, 'ks.localhost:3000', init));
 
@@ -212,30 +248,12 @@ describe('proxy ida front-door context', () => {
   });
 
   it.each([
-    ['/SQ', '/SQ'],
-    ['/sq.segments/_tree.segment.rsc', '/sq.segments/_tree.segment'],
-    ['/sq.json', '/sq.json'],
     // Next.js sets x-nextjs-data in the router before the adapter receives the request.
     ['/_next/data/test-build/sq.json', '/sq', { 'x-nextjs-data': '1' }],
-    ['/_next/data/test-build/sq.rsc', '/_next/data/test-build/sq'],
     ['/_next/data/test-build/index.json', '/', { 'x-nextjs-data': '1' }],
-    [
-      '/_next/data/test-build/sq.segments/_tree.segment.rsc',
-      '/_next/data/test-build/sq.segments/_tree.segment',
-    ],
-    ['/_next/data/test-build/index.rsc', '/_next/data/test-build/index'],
-    [
-      '/_next/data/test-build/index.segments/_tree.segment.rsc',
-      '/_next/data/test-build/index.segments/_tree.segment',
-    ],
-    ['/sq/.rsc', '/sq/'],
-    ['/sq/pricing.rsc', '/sq/pricing'],
-    ['/index.rsc', '/index'],
-    ['/index.segments/_tree.segment.rsc', '/index.segments/_tree.segment'],
-    ['/index.json', '/index.json'],
   ])(
-    'writes the host tenant cookie for action POST %s through Next.js',
-    async (path, proxyPath, transportHeaders?: Record<string, string>) => {
+    'writes the host tenant cookie for the marked data request %s through Next.js',
+    async (path, proxyPath, transportHeaders) => {
       const { response } = await runActionThroughAdapter(
         'ks.localhost:3000',
         path,
