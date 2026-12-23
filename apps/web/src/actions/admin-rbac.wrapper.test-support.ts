@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   mockListUserRolesCore: vi.fn(),
   mockGrantUserRoleCore: vi.fn(),
   mockRevokeUserRoleCore: vi.fn(),
+  mockRefresh: vi.fn(),
   mockRevalidatePath: vi.fn(),
   mockDelegateSuperAdminTenant: vi.fn(),
   mockLogAuditEvent: vi.fn(),
@@ -48,7 +49,7 @@ vi.mock('@/server/auth/effective-portal-access', () => ({
   requireEffectivePortalAccessOrUnauthorized: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock('next/cache', () => ({
-  refresh: vi.fn(),
+  refresh: mocks.mockRefresh,
   revalidatePath: (...args: unknown[]) => mocks.mockRevalidatePath(...args),
 }));
 
@@ -60,6 +61,7 @@ export const {
   mockListUserRolesCore,
   mockGrantUserRoleCore,
   mockRevokeUserRoleCore,
+  mockRefresh,
   mockRevalidatePath,
   mockDelegateSuperAdminTenant,
   mockLogAuditEvent,

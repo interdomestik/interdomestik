@@ -1,7 +1,5 @@
 'use server';
 
-import { refresh } from 'next/cache';
-import type { ActionResult } from '@/lib/safe-action.types';
 import {
   concealContactScope,
   createContactCore,
@@ -10,15 +8,8 @@ import {
   recordContactCore,
 } from './office-agent-contact.core';
 
-/** Both panels start from the server's list, also when the page was left before the answer. */
-async function refreshAfterChange<T>(pending: ActionResult<T>): ActionResult<T> {
-  const result = await pending;
-  if (result.success) refresh();
-  return result;
-}
-
 export async function requestAgentContact(input: { caseId: string; createKey: string }) {
-  return refreshAfterChange(concealContactScope(createContactCore(input)));
+  return concealContactScope(createContactCore(input));
 }
 
 export async function loadOfficeAgentContactRequests(input: { caseId: string; cursor?: string }) {
@@ -34,5 +25,5 @@ export async function recordAgentContactOutcome(input: {
   outcome: 'contacted' | 'not_found';
   note: string;
 }) {
-  return refreshAfterChange(concealContactScope(recordContactCore(input)));
+  return concealContactScope(recordContactCore(input));
 }

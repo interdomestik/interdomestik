@@ -1,7 +1,7 @@
-import { refresh } from 'next/cache';
 import { describe, expect, it } from 'vitest';
 import {
   mockCreateGuardedBranchCore,
+  mockRefresh,
   mockUpdateGuardedBranchCore,
 } from './admin-rbac.wrapper.test-support';
 import { createBranch, updateBranch } from './admin-rbac.core';
@@ -10,13 +10,13 @@ describe('branch policy action contract', () => {
   it('refreshes the open route after a created branch, not after a refused one', async () => {
     mockCreateGuardedBranchCore.mockResolvedValueOnce({ error: 'Branch name is required' });
     expect(await createBranch({ name: 'Second' })).toMatchObject({ error: expect.any(String) });
-    expect(refresh).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
     mockCreateGuardedBranchCore.mockResolvedValueOnce({
       success: true,
       data: { branchId: 'branch-2' },
     });
     expect(await createBranch({ name: 'Second' })).toMatchObject({ success: true });
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(mockRefresh).toHaveBeenCalledOnce();
   });
 
   it('preserves the policy discriminant for both create and reactivation', async () => {

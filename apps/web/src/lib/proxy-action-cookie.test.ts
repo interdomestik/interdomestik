@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCALES } from '@/i18n/locales';
@@ -10,7 +10,7 @@ vi.mock('@/lib/telemetry', () => ({ emitAuthTelemetryEvent: vi.fn() }));
 
 import { proxy } from './proxy-logic';
 
-const SECRET = 'proxy-guard-test-secret-which-is-long-enough-123456';
+const SECRET = randomBytes(32).toString('hex');
 const KS_HOST = 'ks.localhost:3000';
 const matchingKsCookie = 'tenantId=tenant_ks';
 const actionPost = { method: 'POST', headers: { 'next-action': 'test-action' } };

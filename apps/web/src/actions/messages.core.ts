@@ -8,6 +8,7 @@ import { getActionContext } from './messages/context';
 import { getMessagesForClaimCore } from './messages/get';
 import { markMessagesAsReadCore } from './messages/mark-read';
 import { sendMessageCore } from './messages/send';
+import type { MessageWithSender } from './messages/types';
 
 /**
  * Get messages for a claim.
@@ -16,7 +17,7 @@ import { sendMessageCore } from './messages/send';
  */
 export async function getMessagesForClaim(claimId: string): Promise<{
   success: boolean;
-  messages?: import('./messages/types').MessageWithSender[];
+  messages?: MessageWithSender[];
   canAcknowledge?: boolean;
   error?: string;
 }> {

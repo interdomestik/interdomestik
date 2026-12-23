@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, vi } from 'vitest';
 
 const load = vi.hoisted(() => () => import('./public-reply-notification-flow.fixture'));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock('@/lib/auth', () => ({
   auth: { api: { getSession: async () => (await load()).state.session } },
 }));
