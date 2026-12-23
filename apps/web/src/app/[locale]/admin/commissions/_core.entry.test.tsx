@@ -185,6 +185,7 @@ describe('Admin commissions page', () => {
     await waitFor(() => {
       expect(commissionsAdmin.bulkApproveCommissions).toHaveBeenCalledWith(['commission-1']);
       expect(screen.getByTestId('commission-control-violation')).toHaveTextContent('commission-1');
+      expect(screen.getByRole('alert')).toHaveTextContent('FINANCE_BATCH_PAYABILITY_BLOCKED');
     });
   });
 

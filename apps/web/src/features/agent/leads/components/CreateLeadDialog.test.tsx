@@ -178,6 +178,9 @@ describe('CreateLeadDialog', () => {
       'POSSIBLE_DUPLICATE',
       'INVALID_PAYLOAD',
       'FORBIDDEN',
+      'BRANCH_REQUIRED',
+      'UNAUTHORIZED',
+      'IDEMPOTENCY_KEY_REQUIRED',
       'IDEMPOTENCY_KEY_REUSED',
       'IDEMPOTENCY_IN_PROGRESS',
       'INTERNAL_SERVER_ERROR',
@@ -200,7 +203,8 @@ describe('CreateLeadDialog', () => {
     await send('+38344111222', 1);
     await send('+38344111222', 2);
     await send('123', 3);
-    await send('+38344111222', 4);
+    // The server drops outer spaces, so this is the first contact again.
+    await send(' +38344111222 ', 4);
 
     const [first, again, other, restored] = hoisted.createLeadAction.mock.calls.map(
       call => call[1] as string
@@ -209,6 +213,25 @@ describe('CreateLeadDialog', () => {
     expect(other).not.toBe(first);
     expect(restored).toBe(first);
     await waitFor(() => expect(phone).toBeEnabled());
+  });
+
+  it('names a key the server already used as unconfirmed and saves the edited contact', async () => {
+    hoisted.createLeadAction
+      .mockRejectedValueOnce(new Error('transport failed'))
+      .mockResolvedValueOnce({ success: false, code: 'IDEMPOTENCY_KEY_REUSED' });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(1));
+    const email = screen.getByTestId('lead-form-email');
+    fireEvent.change(email, { target: { value: 'other@example.test' } });
+    submit();
+    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(2));
+    expect(hoisted.toastError).toHaveBeenLastCalledWith('errors.unconfirmed');
+    expect(email).toHaveValue('other@example.test');
+    submit();
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
+    expect(screen.queryByTestId('create-lead-form')).not.toBeInTheDocument();
   });
 
   it('gives the next contact its own key after a save and after closing', async () => {
@@ -253,6 +276,14 @@ describe('CreateLeadDialog', () => {
     fireEvent.click(screen.getByTestId('lead-form-kind-company'));
     expect(screen.getByTestId('lead-form-company')).toHaveValue('Demo Sh.p.k.');
     expect(screen.getByTestId('lead-form-team-size')).toHaveValue('11-25');
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    expect(hoisted.createLeadAction.mock.calls[1]?.[0]).toMatchObject({
+      leadKind: 'company',
+      companyName: 'Demo Sh.p.k.',
+      teamSize: '11-25',
+    });
+    await waitFor(() => expect(screen.getByTestId('lead-form-email')).toBeEnabled());
   });
 
   it('explains a possible duplicate instead of a generic error', async () => {
@@ -276,7 +307,10 @@ describe('CreateLeadDialog', () => {
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
 
-    expect(screen.getByTestId('lead-form-email')).toBeDisabled();
+    const form = screen.getByTestId('create-lead-form');
+    const fields = form.querySelectorAll('input, select, textarea, button');
+    expect(fields.length).toBeGreaterThan(8);
+    fields.forEach(field => expect(field).toBeDisabled());
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.getByTestId('create-lead-form')).toBeInTheDocument();
 

@@ -73,6 +73,11 @@ it('knows an unanswered request from every surface, so another note sends nothin
   expect(mocks.submit).toHaveBeenCalledOnce();
   expect(mocks.refresh).toHaveBeenCalledOnce();
   expect(mocks.error).toHaveBeenLastCalledWith('toasts.error');
+
+  // Back to the first note on the unchanged version: the same request, so it cannot count twice.
+  mocks.submit.mockResolvedValue({ success: true, data: { replay: true, status: 'needs_info' } });
+  expect(await drawer('id', version, 'needs_info', 'from the queue')).toBe(true);
+  expect(mocks.submit.mock.calls[1]).toEqual(mocks.submit.mock.calls[0]);
 });
 it('refuses a second request for one payment while the first is on its way', async () => {
   const [queue, drawer] = [hook(), hook()];

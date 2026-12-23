@@ -25,6 +25,7 @@ import { saveSettings, type Settings, type SettingsNotice } from './_referral-se
 import { formatRewardCents } from './_reward-amount';
 
 export type ReadState = 'loading' | 'loaded' | 'failed';
+
 /**
  * Owns the settings, their version and every answer about them. They are read when the page opens
  * and on retry, never because a list below was reloaded, so a draft is not touched from outside.
@@ -38,16 +39,24 @@ export function ReferralSettingsCard() {
   const [notice, setNotice] = useState<SettingsNotice | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
+  const latestRead = useRef(0);
+  const hasSettings = useRef(false);
 
   const readSettings = useCallback(async () => {
+    const current = ++latestRead.current;
     setSettingsRead('loading');
     const read = await getMemberReferralProgramSettings().catch(() => null);
-    if (read?.success) setReferralSettings(read.data);
+    if (current !== latestRead.current) return;
+    if (read?.success) {
+      hasSettings.current = true;
+      setReferralSettings(read.data);
+    }
     setSettingsRead(read?.success ? 'loaded' : 'failed');
   }, []);
 
+  // The router may hide this page and show it again: a form that was read keeps its draft.
   useEffect(() => {
-    void readSettings();
+    if (!hasSettings.current) void readSettings();
   }, [readSettings]);
 
   function handleSettingsChange<Key extends keyof Settings>(key: Key, value: Settings[Key]) {

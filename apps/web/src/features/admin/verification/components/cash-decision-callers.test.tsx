@@ -286,11 +286,11 @@ it('keeps the drawer open while a decision is on its way and closes only its own
 
   // The address can still lead to another payment, for example with the back button.
   view.rerender(drawer('payment-b'));
+  fireEvent.click(await screen.findByRole('button', { name: 'reject drawer' }));
+  expect(screen.getByRole('textbox', { name: 'labels.note' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'dismiss drawer' }));
+  expect(close).toHaveBeenCalledOnce();
   finish({ success: true, data: {} });
   await waitFor(() => expect(actions.refresh).toHaveBeenCalledOnce());
-  expect(close).not.toHaveBeenCalled();
-  await waitFor(() => {
-    fireEvent.click(screen.getByRole('button', { name: 'dismiss drawer' }));
-    expect(close).toHaveBeenCalled();
-  });
+  expect(close).toHaveBeenCalledOnce();
 });

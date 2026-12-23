@@ -42,7 +42,9 @@ export function VerificationDetailsDrawer({
   const [note, setNote] = useState('');
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [pendingDecision, setPendingDecision] = useState<'reject' | 'needs_info' | null>(null);
-  const [actionPending, setActionPending] = useState(false);
+  // Per payment: an answer still on its way for one payment never locks another.
+  const [pendingIds, setPendingIds] = useState<readonly string[]>([]);
+  const actionPending = attemptId !== null && pendingIds.includes(attemptId);
   const [approveOpen, setApproveOpen] = useState(false);
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export function VerificationDetailsDrawer({
     }
 
     if (data?.id !== attemptId) return;
-    setActionPending(true);
+    setPendingIds(current => [...current, attemptId]);
     try {
       await submitDecision(
         attemptId,
@@ -125,7 +127,7 @@ export function VerificationDetailsDrawer({
         decision === 'approve' ? undefined : note
       );
     } finally {
-      setActionPending(false);
+      setPendingIds(current => current.filter(id => id !== attemptId));
     }
   };
 

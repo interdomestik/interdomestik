@@ -1,5 +1,5 @@
 import { intl } from './_core.entry.test-support';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import AdminCommissionsPage from './_core.entry';
@@ -162,12 +162,46 @@ describe('Admin commission referral settings and rewards', () => {
     const { listMemberReferralRewards, updateMemberReferralRewardStatus } =
       await import('@/actions/member-referrals');
     vi.mocked(updateMemberReferralRewardStatus).mockImplementationOnce(answer as never);
+    const rewards = vi.mocked(listMemberReferralRewards);
+    const first = await rewards();
+    if (!first.success || !first.data) throw new Error('rewards fixture');
+    rewards.mockClear();
+    rewards.mockResolvedValueOnce(first).mockResolvedValueOnce({
+      ...first,
+      data: first.data.map(item => ({ ...item, status: 'void' as const })),
+    });
     render(<AdminCommissionsPage />);
     const reward = await screen.findByText(/^Reward /);
     const row = reward.closest<HTMLElement>('div.rounded-lg')!;
     fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(`rewards.${message}`);
-    await waitFor(() => expect(listMemberReferralRewards).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(within(row).getByRole('textbox')).toHaveValue('void'));
+    expect(rewards).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the reward rows during a reload and clears them when access was refused', async () => {
+    const { listMemberReferralRewards, updateMemberReferralRewardStatus } =
+      await import('@/actions/member-referrals');
+    const rewards = vi.mocked(listMemberReferralRewards);
+    const first = await rewards();
+    let finish!: (value: Awaited<ReturnType<typeof listMemberReferralRewards>>) => void;
+    rewards
+      .mockResolvedValueOnce(first)
+      .mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+    vi.mocked(updateMemberReferralRewardStatus).mockResolvedValueOnce({
+      success: false,
+      error: 'x',
+    });
+    render(<AdminCommissionsPage />);
+    const reward = await screen.findByText(/^Reward /);
+    const status = within(reward.closest<HTMLElement>('div.rounded-lg')!).getByRole('textbox');
+    fireEvent.change(status, { target: { value: 'approved' } });
+    expect(await screen.findByText('loading')).toBeInTheDocument();
+    expect(reward).toBeVisible();
+    expect(status).toBeDisabled();
+    await act(async () => finish({ success: false, error: 'Unauthorized' }));
+    await waitFor(() => expect(reward).not.toBeInTheDocument());
+    expect(screen.getByText('The list could not be loaded.')).toBeInTheDocument();
   });
 });

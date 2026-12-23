@@ -20,7 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 
-import { newLeadRequestKey } from './lead-request-key';
+import { leadContent, newLeadRequestKey } from './lead-request-key';
 
 const TEAM_SIZES = ['1-10', '11-25', '26-50', '51-100', '100+'] as const;
 const DEFINITE_REFUSALS = new Set([
@@ -71,7 +71,7 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
       notes: readOptional(formData, 'notes'),
       consentConfirmed: consent,
     };
-    const content = JSON.stringify(payload);
+    const content = leadContent(payload);
     const requestKey = requestKeys.current.get(content) ?? newLeadRequestKey();
     requestKeys.current.set(content, requestKey);
     const res = await createLeadAction(payload, requestKey).catch(() => null);

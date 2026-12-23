@@ -1,6 +1,7 @@
 import './_core.entry.test-support';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Activity, StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import AdminCommissionsPage from './_core.entry';
 
@@ -54,7 +55,8 @@ describe('Admin commission referral settings form', () => {
     notice?: string;
     next: string;
   }>([
-    { answer: 'success', shows: 820, next: 'v2' },
+    // The server's answer is shown, not what was typed.
+    { answer: 'success', shows: 825, next: 'v2' },
     { answer: 'conflict', shows: 900, notice: 'overtaken', next: 'v2' },
     { answer: 'refused', shows: 820, notice: 'save_failed', next: 'v1' },
     { answer: 'none', reread: { fixedRewardCents: 820, version: 'v2' }, shows: 820, next: 'v2' },
@@ -87,7 +89,7 @@ describe('Admin commission referral settings form', () => {
         Promise.resolve({
           success: true,
           changed: true,
-          data: { ...data, fixedRewardCents: 820, version: 'v2' },
+          data: { ...data, fixedRewardCents: 825, version: 'v2' },
         }),
       conflict: () =>
         Promise.resolve({
@@ -148,6 +150,13 @@ describe('Admin commission referral settings form', () => {
       await import('@/actions/commissions.admin');
     const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
     vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+    const commissions = vi.mocked(getAllCommissions);
+    const answer = await commissions.getMockImplementation()!();
+    commissions.mockClear();
+    let finishReload!: (value: typeof answer) => void;
+    commissions
+      .mockResolvedValueOnce(answer)
+      .mockReturnValueOnce(new Promise(resolve => (finishReload = resolve)));
     render(<AdminCommissionsPage />);
     const amount = await screen.findByLabelText('settings.fixed_reward');
     fireEvent.change(amount, { target: { value: '820' } });
@@ -155,16 +164,55 @@ describe('Admin commission referral settings form', () => {
     fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
 
     await waitFor(() => expect(getAllCommissions).toHaveBeenCalledTimes(2));
+    expect(amount).toHaveValue(820);
+    await act(async () => finishReload(answer));
+    await waitFor(() => expect(screen.queryByText('loading')).not.toBeInTheDocument());
     expect(getMemberReferralProgramSettings).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('settings.fixed_reward')).toBe(amount);
     expect(amount).toHaveValue(820);
     expect(amount).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save referral settings' })).toBeEnabled();
+  });
+
+  it('keeps the draft when the page is hidden and shown again', async () => {
+    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <AdminCommissionsPage />
+      </Activity>
+    );
+    const view = render(page('visible'));
+    const amount = await screen.findByLabelText('settings.fixed_reward');
+    fireEvent.change(amount, { target: { value: '820' } });
+    view.rerender(page('hidden'));
+    view.rerender(page('visible'));
+    await screen.findByTestId('commission-row-commission-1');
+    expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(820);
+    expect(getMemberReferralProgramSettings).toHaveBeenCalledOnce();
+  });
+
+  it('ignores an older opening read that ends after the form was filled', async () => {
+    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
+    const read = vi.mocked(getMemberReferralProgramSettings);
+    const answer = await read();
+    let finishOlder!: (value: typeof answer) => void;
+    read.mockReturnValueOnce(new Promise(resolve => (finishOlder = resolve)));
+    render(
+      <StrictMode>
+        <AdminCommissionsPage />
+      </StrictMode>
+    );
+    const amount = await screen.findByLabelText('settings.fixed_reward');
+    fireEvent.change(amount, { target: { value: '820' } });
+    await act(async () => finishOlder(answer));
+    expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(820);
   });
 
   it('stays on screen while a currency is typed letter by letter', async () => {
     render(<AdminCommissionsPage />);
     const currency = await screen.findByLabelText('settings.currency_code');
     const save = screen.getByRole('button', { name: 'Save referral settings' });
-    for (const typed of ['', 'M', 'MK', 'M1!']) {
+    for (const typed of ['', 'M', 'MK', 'M1!', 'ZZZ']) {
       fireEvent.change(currency, { target: { value: typed } });
       expect(currency).toHaveValue(typed);
       expect(save).toBeDisabled();

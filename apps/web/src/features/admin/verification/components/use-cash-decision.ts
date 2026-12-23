@@ -33,10 +33,21 @@ function showFailureToast(
 // all of them, so the same version never gets a second, different request.
 const outstanding = new Map<string, Intent>();
 const sending = new Set<string>();
+// The key belongs to the content: the same question about the same version always carries the same
+// key, also when another note was tried in between.
+const keys = new Map<string, string>();
+
+function questionKey(attemptId: string, observedVersion: string, note?: string) {
+  const content = JSON.stringify([attemptId, observedVersion, note]);
+  const key = keys.get(content) ?? createClientUuidV4();
+  keys.set(content, key);
+  return key;
+}
 
 export function resetCashDecisionsForTest() {
   outstanding.clear();
   sending.clear();
+  keys.clear();
 }
 
 // Keep the submitted preimage until a definitive answer. Editing an uncertain
@@ -65,7 +76,7 @@ export function useCashDecision(t: (key: string) => string, refresh: (attemptId:
       observedVersion,
       decision,
       note,
-      ...(decision === 'needs_info' ? { key: createClientUuidV4() } : {}),
+      ...(decision === 'needs_info' ? { key: questionKey(attemptId, observedVersion, note) } : {}),
     };
     outstanding.set(attemptId, intent);
     sending.add(attemptId);
