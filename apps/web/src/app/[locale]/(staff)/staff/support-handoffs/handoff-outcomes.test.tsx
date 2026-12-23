@@ -5,6 +5,7 @@ import { applyDefaultMocks, queueItem } from './_core.entry.test-support';
 
 const STALE = { success: false, code: 'CONFLICT', error: 'Conflict' };
 const DENIED = { success: false, code: 'FORBIDDEN', error: 'Forbidden' };
+const FAILED = { success: false, code: 'INTERNAL_SERVER_ERROR', error: 'Internal Server Error' };
 const REFUSED = 'detail.public_response_refused';
 const mine = { ...queueItem, needsFollowUp: true, staffId: 'staff-1', status: 'accepted' } as const;
 const second = { ...mine, id: 'handoff-2', subject: 'Second request' };
@@ -26,6 +27,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+/** The outcomes above the rows, as the live region announces them. */
+const alerts = () =>
+  within(screen.getByTestId('staff-support-handoffs-list'))
+    .queryAllByRole('alert')
+    .map(alert => alert.textContent);
+const announced = (subject: string, label: string, message: string) =>
+  `${subject} · ${queueItem.member.name}. ${label}: ${message}`;
+const RESPONSE = 'detail.public_response_label';
 const rows = () => screen.getAllByTestId('staff-support-handoffs-row');
 const inRow = (index: number) => within(rows()[index]);
 const responseInput = (index: number) =>
@@ -61,7 +70,8 @@ describe('support handoff response outcome', () => {
 
     expect(rows()).toHaveLength(2);
     const section = inRow(0).getByTestId('staff-support-handoff-public-response-section');
-    expect(within(section).getByRole('alert')).toHaveTextContent(REFUSED);
+    expect(within(section).getByText(REFUSED)).toBeVisible();
+    expect(alerts()).toEqual([announced(mine.subject, RESPONSE, REFUSED)]);
     expect(section).toHaveTextContent('Answer from a colleague');
     expect(responseInput(0)).toHaveValue('My typed answer');
     expect(
@@ -122,12 +132,35 @@ describe('support handoff response outcome', () => {
     expect(other.queryByRole('alert')).not.toBeInTheDocument();
     if (remaining === 1) return;
     await openDetail(0);
-    expect(inRow(0).getByRole('alert')).toHaveTextContent(REFUSED);
+    expect(alerts()).toEqual([announced(mine.subject, RESPONSE, REFUSED)]);
+    expect(inRow(0).getByText(REFUSED)).toBeVisible();
     expect(responseInput(0)).toHaveValue('Text for the first');
   });
 });
 
-const refusal = (action: string) => `actions.${action}: actions.refused`;
+describe('support handoff response outcome without its row', () => {
+  it.each([
+    ['refusal', STALE, REFUSED],
+    ['unexpected failure', FAILED, 'actions.unconfirmed'],
+  ])('shows a late %s', async (_name, answer, message) => {
+    applyDefaultMocks(mocks);
+    const late = deferred<unknown>();
+    mocks.getQueue.mockResolvedValue([mine]);
+    mocks.updateSupportHandoffPublicResponse.mockReturnValue(late.promise);
+    const view = await renderPage();
+    await openDetail();
+    await respond('My typed answer');
+    mocks.getQueue.mockResolvedValue([]);
+    view.rerender(await pageTree({ status: 'closed' }));
+    await act(() => {
+      late.resolve(answer);
+    });
+    expect(alerts()).toEqual([announced(mine.subject, RESPONSE, message)]);
+  });
+});
+
+const refusal = (action: string, subject: string = queueItem.subject) =>
+  announced(subject, `actions.${action}`, 'actions.refused');
 
 async function submitLifecycle(action: 'accept' | 'reassign' | 'close', index = 0) {
   const form = inRow(index).getByTestId(`staff-support-handoff-${action}-form`);
@@ -157,8 +190,11 @@ describe('support handoff lifecycle outcome', () => {
       fireEvent.change(staff, { target: { value: 'staff-2' } });
       await submitLifecycle(action);
 
-      expect(inRow(0).getByRole('alert')).toHaveTextContent(refusal(action));
-      expect(inRow(1).queryByRole('alert')).not.toBeInTheDocument();
+      expect(alerts()).toEqual([refusal(action)]);
+      expect(inRow(0).getByTestId(`staff-support-handoff-${action}`)).toHaveAccessibleDescription(
+        'actions.refused'
+      );
+      expect(inRow(1).queryByText('actions.refused')).not.toBeInTheDocument();
       expect(mocks.routerRefresh).toHaveBeenCalledOnce();
 
       mocks.getQueue.mockResolvedValue([{ ...mine, lifecycleVersion: 5 }, second]);
@@ -167,7 +203,7 @@ describe('support handoff lifecycle outcome', () => {
       expect(version(form)).toHaveValue('5');
       expect(within(form).getByRole('textbox')).toHaveValue('My typed reason');
       expect(inRow(0).getByRole('combobox')).toHaveValue('staff-2');
-      expect(inRow(0).getByRole('alert')).toBeVisible();
+      expect(alerts()).toEqual([refusal(action)]);
 
       actions[action].mockResolvedValue({ success: true, data: {} });
       await act(() => {
@@ -185,15 +221,62 @@ describe('support handoff lifecycle outcome', () => {
     mocks.acceptSupportHandoff.mockResolvedValue(STALE);
     const view = await renderPage();
     await submitLifecycle('accept');
-    expect(inRow(0).getByRole('alert')).toHaveTextContent(refusal('accept'));
+    expect(alerts()).toEqual([refusal('accept')]);
 
     mocks.getQueue.mockResolvedValue([other]);
     view.rerender(await pageTree());
     expect(rows()).toHaveLength(1);
-    expect(inRow(0).queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      `${queueItem.subject}. ${refusal('accept')}`
-    );
+    expect(inRow(0).queryByText('actions.refused')).not.toBeInTheDocument();
+    expect(alerts()).toEqual([refusal('accept')]);
+  });
+
+  it.each([
+    ['refusal', () => STALE, 'actions.refused'],
+    ['lost answer', () => Promise.reject(new Error('network')), 'actions.unconfirmed'],
+    ['unexpected failure', () => FAILED, 'actions.unconfirmed'],
+  ])('shows a late %s after the filters took its row away', async (_name, answer, message) => {
+    const late = deferred<unknown>();
+    mocks.getQueue.mockResolvedValue([queueItem]);
+    mocks.acceptSupportHandoff.mockReturnValue(late.promise);
+    const view = await renderPage();
+    await submitLifecycle('accept');
+
+    mocks.getQueue.mockResolvedValue([]);
+    view.rerender(await pageTree({ status: 'closed' }));
+    expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
+    expect(alerts()).toEqual([]);
+    await act(() => {
+      late.resolve(answer());
+    });
+    expect(alerts()).toEqual([announced(queueItem.subject, 'actions.accept', message)]);
+
+    // The row that comes back carries the same outcome, and a confirmed retry removes it.
+    mocks.getQueue.mockResolvedValue([queueItem]);
+    view.rerender(await pageTree());
+    expect(inRow(0).getByText(message)).toBeVisible();
+    mocks.acceptSupportHandoff.mockResolvedValue({ success: true });
+    await submitLifecycle('accept');
+    expect(alerts()).toEqual([]);
+  });
+
+  it('keeps a step that is still pending disabled when its row comes back', async () => {
+    const late = deferred<unknown>();
+    mocks.getQueue.mockResolvedValue([queueItem]);
+    mocks.acceptSupportHandoff.mockReturnValue(late.promise);
+    const view = await renderPage();
+    await submitLifecycle('accept');
+    mocks.getQueue.mockResolvedValue([]);
+    view.rerender(await pageTree({ status: 'closed' }));
+    mocks.getQueue.mockResolvedValue([queueItem]);
+    view.rerender(await pageTree());
+
+    expect(inRow(0).getByTestId('staff-support-handoff-accept')).toBeDisabled();
+    await submitLifecycle('accept');
+    expect(mocks.acceptSupportHandoff).toHaveBeenCalledOnce();
+    await act(() => {
+      late.resolve({ success: true });
+    });
+    expect(inRow(0).getByTestId('staff-support-handoff-accept')).toBeEnabled();
   });
 
   it('keeps a refused accept in the row when the row stays without the form', async () => {
@@ -205,7 +288,7 @@ describe('support handoff lifecycle outcome', () => {
     mocks.getQueue.mockResolvedValue([{ ...queueItem, status: 'accepted', staffId: 'staff-2' }]);
     view.rerender(await pageTree({ status: 'all' }));
     expect(screen.queryByTestId('staff-support-handoff-accept-form')).not.toBeInTheDocument();
-    expect(inRow(0).getByRole('alert')).toHaveTextContent(refusal('accept'));
+    expect(alerts()).toEqual([refusal('accept')]);
   });
 
   it('keeps a late refusal on its own handoff after acting on another', async () => {
@@ -219,8 +302,9 @@ describe('support handoff lifecycle outcome', () => {
       late.resolve(STALE);
     });
 
-    expect(inRow(0).getByRole('alert')).toHaveTextContent(refusal('close'));
-    expect(inRow(1).queryByRole('alert')).not.toBeInTheDocument();
+    expect(alerts()).toEqual([refusal('close')]);
+    expect(inRow(0).getByText('actions.refused')).toBeVisible();
+    expect(inRow(1).queryByText('actions.refused')).not.toBeInTheDocument();
   });
 
   it.each(['accept', 'reassign', 'close'] as const)(

@@ -38,7 +38,7 @@ import { SupportHandoffClaimLink } from './support-handoff-claim-link';
 import { SupportHandoffDetailPanel } from './support-handoff-detail-panel';
 import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
 import { SupportHandoffLifecycleForm } from './support-handoff-lifecycle-form';
-import { SupportHandoffList, SupportHandoffRefusal } from './support-handoff-list';
+import { SupportHandoffList } from './support-handoff-list';
 import { SupportHandoffMemberCell } from './support-handoff-member-cell';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import styles from './support-handoffs-workspace.module.css';
@@ -50,6 +50,11 @@ type Props = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/** How the outcome of a step names its handoff once the row may be gone. */
+function handoffReference(handoff: Readonly<{ member: { name: string }; subject: string }>) {
+  return `${handoff.subject} · ${handoff.member.name}`;
+}
 
 async function getAssignableStaff(args: { branchId: string | null; authority: TenantAuthority }) {
   const { tenantId } = readTenantAuthority(args.authority);
@@ -349,9 +354,13 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
         </div>
         <SupportHandoffList
           emptyLabel={t('empty')}
-          handoffIds={queue.map(handoff => handoff.id)}
+          isEmpty={queue.length === 0}
           label={t('title')}
-          refusedLabel={t('actions.refused')}
+          outcomeLabels={{
+            refused: t('actions.refused'),
+            responseRefused: detailLabels.publicResponseRefused,
+            unconfirmed: t('actions.unconfirmed'),
+          }}
         >
           {queue.map(handoff => (
             <SupportHandoffAttentionRow
@@ -435,8 +444,8 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     expectedVersion={handoff.lifecycleVersion}
                     handoffId={handoff.id}
                     label={t('actions.accept')}
-                    subject={handoff.subject}
-                    testId="staff-support-handoff-accept"
+                    reference={handoffReference(handoff)}
+                    step="accept"
                   />
                 ) : null}
                 {staffSession.user.role === 'staff' &&
@@ -447,8 +456,8 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     expectedVersion={handoff.lifecycleVersion}
                     handoffId={handoff.id}
                     label={t('actions.reassign')}
-                    subject={handoff.subject}
-                    testId="staff-support-handoff-reassign"
+                    reference={handoffReference(handoff)}
+                    step="reassign"
                     variant="outline"
                   >
                     <select
@@ -484,8 +493,8 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     expectedVersion={handoff.lifecycleVersion}
                     handoffId={handoff.id}
                     label={t('actions.close')}
-                    subject={handoff.subject}
-                    testId="staff-support-handoff-close"
+                    reference={handoffReference(handoff)}
+                    step="close"
                     variant="outline"
                   >
                     <input
@@ -498,7 +507,6 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     />
                   </SupportHandoffLifecycleForm>
                 ) : null}
-                <SupportHandoffRefusal handoffId={handoff.id} message={t('actions.refused')} />
                 {staffSession.user.role === 'branch_manager' ? (
                   <span
                     className="text-xs font-medium text-muted-foreground"
@@ -519,6 +527,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                 labels={detailLabels}
                 locale={locale}
                 message={handoff.message}
+                reference={handoffReference(handoff)}
               />
             </SupportHandoffAttentionRow>
           ))}

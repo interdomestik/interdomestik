@@ -6,15 +6,23 @@ import type { SupportHandoffStaffDetail } from '@interdomestik/domain-claims/sup
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { SUPPORT_HANDOFF_ATTENTION_RESOLVED_EVENT } from './support-handoff-attention-row';
+import { useHandoffStep } from './support-handoff-outcomes';
 
-export function useHandoffDetail(handoffId: string, unavailable: string) {
+type Params = Readonly<{
+  handoffId: string;
+  label: string;
+  reference: string;
+  unavailable: string;
+}>;
+
+export function useHandoffDetail({ handoffId, label, reference, unavailable }: Params) {
   const [detail, setDetail] = useState<SupportHandoffStaffDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isResponseRefused, setResponseRefused] = useState(false);
   // The unsent text outlives a refusal, a new version and a collapsed panel; null means untouched.
   const [draft, setDraft] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [isResponsePending, startResponseTransition] = useTransition();
+  // The list keeps the outcome: this panel and its row can be gone before the answer arrives.
+  const step = useHandoffStep(handoffId, 'response');
   const router = useRouter();
   const readGeneration = useRef(0);
   useEffect(
@@ -49,35 +57,33 @@ export function useHandoffDetail(handoffId: string, unavailable: string) {
     });
   }
 
-  function submitPublicResponse(formData: FormData): void {
+  async function sendPublicResponse(formData: FormData): Promise<void> {
     const value = formData.get('publicResponse');
     const submitted = typeof value === 'string' ? value : '';
     setError(null);
-    setResponseRefused(false);
     setDraft(submitted);
-    startResponseTransition(async () => {
-      try {
-        const result = await updateSupportHandoffPublicResponse(null, formData);
-        // The wrapper answers an unexpected failure instead of throwing it: the write is ambiguous.
-        if (!result.success && result.code === 'INTERNAL_SERVER_ERROR') {
-          setError(unavailable);
-          return;
-        }
-        setResponseRefused(!result.success);
-        // The reread brings the current version after a refusal too.
-        if (!(await readDetail()) || !result.success) return;
-        setDraft(current => (current === submitted ? null : current));
-        router.refresh();
-        globalThis.dispatchEvent(
-          new CustomEvent(SUPPORT_HANDOFF_ATTENTION_RESOLVED_EVENT, {
-            detail: { handoffId },
-          })
-        );
-      } catch {
-        // An ambiguous write is never automatically replayed. Retry only reloads detail.
-        setError(unavailable);
-      }
-    });
+    const state = await step.submit({ label, reference }, () =>
+      updateSupportHandoffPublicResponse(null, formData)
+    );
+    if (state === 'unconfirmed') {
+      // An ambiguous write is never automatically replayed. Retry only reloads detail.
+      setError(unavailable);
+      return;
+    }
+    // The reread brings the current version after a refusal too.
+    if (!(await readDetail()) || state === 'refused') return;
+    setDraft(current => (current === submitted ? null : current));
+    router.refresh();
+    globalThis.dispatchEvent(
+      new CustomEvent(SUPPORT_HANDOFF_ATTENTION_RESOLVED_EVENT, {
+        detail: { handoffId },
+      })
+    );
+  }
+
+  // Not awaited by the form: a pending answer must not hold back a change of the filters.
+  function submitPublicResponse(formData: FormData): void {
+    if (!step.isPending) void sendPublicResponse(formData);
   }
 
   return {
@@ -85,8 +91,8 @@ export function useHandoffDetail(handoffId: string, unavailable: string) {
     draft,
     error,
     isPending,
-    isResponsePending,
-    isResponseRefused,
+    isResponsePending: step.isPending,
+    responseMessage: step.message,
     retryDetail,
     setDraft,
     submitPublicResponse,

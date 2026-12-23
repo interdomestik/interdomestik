@@ -6,6 +6,7 @@ import { Button } from '@interdomestik/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useHandoffDetail } from './use-handoff-detail';
+import { HandoffStepMessage } from './support-handoff-outcomes';
 import { useSupportHandoffRowDetail } from './support-handoff-row-detail';
 import type { DetailLabels } from './support-handoff-detail-labels';
 import {
@@ -27,6 +28,7 @@ type Props = Readonly<{
   labels: DetailLabels;
   locale: string;
   message: string;
+  reference: string;
 }>;
 
 export function SupportHandoffDetailPanel({
@@ -36,6 +38,7 @@ export function SupportHandoffDetailPanel({
   labels,
   locale,
   message,
+  reference,
 }: Props) {
   const [isHydrated, setIsHydrated] = useState(false);
   // Inside a queue row the open state and toggle are shared with that row's follow-up badge.
@@ -49,11 +52,16 @@ export function SupportHandoffDetailPanel({
     error,
     isPending,
     isResponsePending,
-    isResponseRefused,
+    responseMessage,
     retryDetail,
     setDraft,
     submitPublicResponse,
-  } = useHandoffDetail(handoffId, labels.unavailable);
+  } = useHandoffDetail({
+    handoffId,
+    label: labels.publicResponseLabel,
+    reference,
+    unavailable: labels.unavailable,
+  });
 
   useEffect(() => {
     setIsHydrated(true);
@@ -253,6 +261,9 @@ export function SupportHandoffDetailPanel({
                       type="submit"
                       size="sm"
                       disabled={isResponsePending}
+                      aria-describedby={
+                        responseMessage ? `public-response-message-${handoffId}` : undefined
+                      }
                       data-testid="staff-support-handoff-public-response-submit"
                     >
                       {detail.publicResponse.publicResponse
@@ -268,10 +279,13 @@ export function SupportHandoffDetailPanel({
                     {labels.publicResponseReadonly}
                   </p>
                 )}
-                {isResponseRefused ? (
-                  <p role="alert" className="mt-3 text-sm font-medium text-red-700">
-                    {labels.publicResponseRefused}
-                  </p>
+                {responseMessage ? (
+                  <div className="mt-3">
+                    <HandoffStepMessage
+                      id={`public-response-message-${handoffId}`}
+                      message={responseMessage}
+                    />
+                  </div>
                 ) : null}
               </div>
             </div>

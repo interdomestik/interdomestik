@@ -452,6 +452,7 @@
           "close": "Mbyll",
           "readonly": "Vetëm lexim",
           "refused": "Veprimi nuk u krye. Dorëzimi mund të ketë ndryshuar ndërkohë ose mund të mos jeni më përgjegjës për të. Ju lutemi kontrolloni gjendjen aktuale para se të provoni përsëri.",
+          "unconfirmed": "Nuk mund të konfirmohej nëse veprimi u krye. Ju lutemi kontrolloni gjendjen aktuale para se të provoni përsëri.",
           "reassign_reason": "Arsyeja e ricaktimit",
           "close_reason": "Arsyeja e zgjidhjes"
         },
