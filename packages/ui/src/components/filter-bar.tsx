@@ -41,21 +41,38 @@ export type FilterBarProps = LinkAs &
     className?: string;
   }>;
 
+type Draft = Readonly<{
+  value: string;
+  /** The number of submits so far, and the applied value at the last of them. */
+  submits: number;
+  appliedThen: string | null;
+}>;
+
 /**
  * What the person has typed or chosen but not applied. Only their own change sets it. It ends when it
- * is applied, taken back or no longer offered; until then the applied value never overwrites it.
+ * is applied, taken back or no longer offered, and with the first new applied value after a submit
+ * (the page may shorten what was sent). Until then the applied value never overwrites it.
  */
-function useDraft(applied: string, isOffered: (value: string) => boolean = () => true) {
-  const [draft, setDraft] = React.useState<string | null>(null);
-  const isLive = draft !== null && draft !== applied && isOffered(draft);
-  // Forgotten at once, so that a later applied value or option does not bring it back.
+function useDraft(
+  applied: string,
+  submits: number,
+  isOffered: (value: string) => boolean = () => true
+) {
+  const [draft, setDraft] = React.useState<Draft | null>(null);
+  const isAnswered = draft?.appliedThen != null && draft.appliedThen !== applied;
+  const isLive = draft !== null && draft.value !== applied && isOffered(draft.value) && !isAnswered;
+  // Settled during render, so that no later applied value or option brings an old draft back.
   if (draft !== null && !isLive) setDraft(null);
-  return [isLive ? draft : applied, setDraft] as const;
+  else if (draft !== null && draft.submits !== submits) {
+    setDraft({ ...draft, submits, appliedThen: applied });
+  }
+  const change = (value: string) => setDraft({ value, submits, appliedThen: null });
+  return [isLive ? draft.value : applied, change] as const;
 }
 
-function FilterField({ filter }: Readonly<{ filter: FilterSelect }>) {
+function FilterField({ filter, submits }: Readonly<{ filter: FilterSelect; submits: number }>) {
   const isListed = (value: string) => filter.options.some(option => option.value === value);
-  const [value, setDraft] = useDraft(filter.value, isListed);
+  const [value, setDraft] = useDraft(filter.value, submits, isListed);
   const field = React.useRef<HTMLSelectElement>(null);
   const first = React.useRef(value);
   // A choice made before the page was live is dropped: the list shows what the page knows.
@@ -112,12 +129,14 @@ export function FilterBar({
   const active = activeNames(filters);
   // Without filters there is no phone button, so the group with the submit button stays open.
   const isGroupOpen = open || filters.length === 0;
-  const [searchText, setSearchDraft] = useDraft(search.value ?? '');
+  const [submits, setSubmits] = React.useState(0);
+  const [searchText, setSearchDraft] = useDraft(search.value ?? '', submits);
   const searchField = React.useRef<HTMLInputElement>(null);
+  const keepEarlyText = React.useRef(setSearchDraft);
   // Text typed before the page was live is kept. Only a person writes there, never the browser.
   React.useEffect(() => {
-    if (searchField.current) setSearchDraft(searchField.current.value);
-  }, [setSearchDraft]);
+    if (searchField.current) keepEarlyText.current(searchField.current.value);
+  }, []);
   const named = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
   const clearSearch = (event: React.MouseEvent) => {
@@ -136,6 +155,7 @@ export function FilterBar({
       return;
     }
     setOpen(false);
+    setSubmits(count => count + 1);
     if (!onApply) return;
     event.preventDefault();
     const values: Record<string, string> = {};
@@ -198,7 +218,7 @@ export function FilterBar({
       ) : null}
       <div id={id} data-slot="filter-group" data-open={isGroupOpen ? '' : undefined}>
         {filters.map(filter => (
-          <FilterField key={filter.name} filter={filter} />
+          <FilterField key={filter.name} filter={filter} submits={submits} />
         ))}
         <Button type="submit" variant="outline" disabled={busy} data-testid={named('submit')}>
           {submitLabel}

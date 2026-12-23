@@ -65,17 +65,18 @@ describe('FilterBar drafts', () => {
   });
 
   it.each([
-    ['no edit', NO_EDIT, 'open', 'closed'],
-    ['an edit', EDIT, 'waiting', 'waiting'],
-    ['an edit taken back', TAKEN_BACK, 'open', 'closed'],
-  ])('options change after %s', (_name, steps, expected, afterwards) => {
+    ['no edit', NO_EDIT, 'open'],
+    ['an edit', EDIT, 'waiting'],
+    ['an edit taken back', TAKEN_BACK, 'open'],
+  ])('options change after %s', (_name, steps, expected) => {
     const { view, select, expectStatus } = setup();
     const { rerender } = render(view('open', ALL));
     for (const value of steps) fireEvent.change(select(), { target: { value } });
     rerender(view('open', ['all', 'waiting', 'open']));
     expectStatus(expected);
     rerender(view('closed', ALL));
-    expectStatus(afterwards);
+    // expectStatus submits: the new applied value is the answer to that.
+    expectStatus('closed');
   });
 
   it.each([
@@ -151,5 +152,29 @@ describe('FilterBar drafts', () => {
       unmount();
       container.remove();
     }
+  });
+
+  it('ends a submitted draft with the answer, even when the page changed what was sent', () => {
+    const { view, search } = setup();
+    const { rerender } = render(view('open', ALL));
+    fireEvent.change(search(), { target: { value: 'Besa  ' } });
+    // Another change arrives first: the text is not submitted yet and stays.
+    rerender(view('open', ALL, 'Drita'));
+    fireEvent.submit(screen.getByRole('search'));
+    expect(search()).toHaveValue('Besa  ');
+    rerender(view('open', ALL, 'Besa'));
+    expect(search()).toHaveValue('Besa');
+    rerender(view('open', ALL, 'Arta'));
+    expect(search()).toHaveValue('Arta');
+  });
+
+  it('keeps what is typed after a submit while the answer is on its way', () => {
+    const { view, search } = setup();
+    const { rerender } = render(view('open', ALL));
+    fireEvent.change(search(), { target: { value: 'Besa' } });
+    fireEvent.submit(screen.getByRole('search'));
+    fireEvent.change(search(), { target: { value: 'Besart' } });
+    rerender(view('open', ALL, 'Besa'));
+    expect(search()).toHaveValue('Besart');
   });
 });
