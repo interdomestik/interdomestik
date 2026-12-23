@@ -70,6 +70,12 @@
     background: hsl(var(--primary-soft));
   }
 
+  /* The button's own ring is a shadow, which the rule above removes. */
+  .onComputer.onComputer button:focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: -1px;
+  }
+
   .onComputer.onComputer button > div {
     display: none;
   }
