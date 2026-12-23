@@ -44,6 +44,8 @@
 /* Three quarters of the screen, as before, and more once enlarged text needs it. */
 .drawer.drawer[data-wp18-theme] {
   width: min(100%, max(75%, calc(15rem + env(safe-area-inset-left))));
+  /* A side drawer reaches the bottom edge; the limit is for the sheet that rises from below. */
+  max-height: none;
   /* Below the close button, which the status bar pushes down. */
   padding-top: calc(max(16px, env(safe-area-inset-top)) + 48px);
 }
