@@ -4,6 +4,7 @@ import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
 import { ArrowRight, CarFront } from 'lucide-react';
 import Image from 'next/image';
 import { usePublicEntryActivation } from './public-entry-activation';
+import vehicleDamagePhoto from './vehicle-damage.webp';
 
 type PublicEntryVehicleActionProps = Readonly<{ label: string }>;
 
@@ -24,7 +25,7 @@ export function PublicEntryVehicleAction({ label }: PublicEntryVehicleActionProp
           fill
           priority
           sizes="(min-width: 1184px) 474px, (min-width: 640px) 40vw, 100vw"
-          src="/home/vehicle-damage.webp"
+          src={vehicleDamagePhoto}
         />
         <span className="absolute inset-0 bg-gradient-to-t from-[#0d3559] to-transparent to-35% sm:bg-gradient-to-r" />
       </span>

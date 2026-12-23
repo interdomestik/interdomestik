@@ -102,8 +102,18 @@ vi.mock('@interdomestik/ui', () => ({
     type,
     required,
     disabled,
-  }: Pick<ComponentProps<'input'>, 'id' | 'name' | 'type' | 'required' | 'disabled'>) => (
-    <input id={id} name={name} type={type} required={required} disabled={disabled} />
+    'data-testid': testId,
+  }: Pick<ComponentProps<'input'>, 'id' | 'name' | 'type' | 'required' | 'disabled'> & {
+    'data-testid'?: string;
+  }) => (
+    <input
+      id={id}
+      name={name}
+      type={type}
+      required={required}
+      disabled={disabled}
+      data-testid={testId}
+    />
   ),
   Label: ({ children, htmlFor }: { children: ReactNode; htmlFor: string }) => (
     <label htmlFor={htmlFor}>{children}</label>
