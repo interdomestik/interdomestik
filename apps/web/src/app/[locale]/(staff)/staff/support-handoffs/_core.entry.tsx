@@ -35,6 +35,7 @@ import {
 } from './support-handoff-filters';
 import { SupportHandoffAttentionRow } from './support-handoff-attention-row';
 import { SupportHandoffClaimLink } from './support-handoff-claim-link';
+import { SupportHandoffColleagueSelect } from './support-handoff-colleague-select';
 import { SupportHandoffDetailPanel } from './support-handoff-detail-panel';
 import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
 import { SupportHandoffLifecycleForm } from './support-handoff-lifecycle-form';
@@ -128,6 +129,9 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
           authority: authorized.authority,
         })
       : [];
+  const colleagues = staffOptions
+    .filter(staff => staff.role === 'staff')
+    .map(staff => ({ id: staff.id, name: staff.name || staff.email }));
 
   const assignmentLabels = {
     all:
@@ -460,21 +464,13 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     step="reassign"
                     variant="outline"
                   >
-                    <select
-                      name="nextStaffId"
-                      aria-label={t('table.owner')}
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                      defaultValue={handoff.staffId ?? staffSession.user.id}
-                      data-testid="staff-support-handoff-reassign-staff"
-                    >
-                      {staffOptions
-                        .filter(staff => staff.role === 'staff')
-                        .map(staff => (
-                          <option key={staff.id} value={staff.id}>
-                            {staff.name || staff.email}
-                          </option>
-                        ))}
-                    </select>
+                    <SupportHandoffColleagueSelect
+                      colleagues={colleagues}
+                      currentStaffId={handoff.staffId ?? staffSession.user.id}
+                      handoffId={handoff.id}
+                      label={t('table.owner')}
+                      placeholder={t('actions.reassign_choose')}
+                    />
                     <input
                       name="reason"
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"

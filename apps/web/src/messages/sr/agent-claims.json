@@ -453,6 +453,7 @@
           "readonly": "Samo za čitanje",
           "refused": "Radnja nije izvršena. Primopredaja je možda u međuvremenu izmenjena ili više niste odgovorni za nju. Molimo Vas da proverite trenutno stanje pre nego što pokušate ponovo.",
           "unconfirmed": "Nije bilo moguće potvrditi da li je radnja izvršena. Molimo Vas da proverite trenutno stanje pre nego što pokušate ponovo.",
+          "reassign_choose": "Izaberite kolegu",
           "reassign_reason": "Razlog preraspodele",
           "close_reason": "Razlog rešenja"
         },

@@ -184,6 +184,7 @@
           "readonly": "Read-only",
           "refused": "The action was not carried out. The handoff may have changed in the meantime, or you may no longer be responsible for it. Please check its current state before trying again.",
           "unconfirmed": "It could not be confirmed whether the action was carried out. Please check the current state before trying again.",
+          "reassign_choose": "Choose a colleague",
           "reassign_reason": "Reason for reassignment",
           "close_reason": "Resolution reason"
         },

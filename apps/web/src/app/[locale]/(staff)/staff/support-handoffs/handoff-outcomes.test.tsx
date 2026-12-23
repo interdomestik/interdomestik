@@ -212,6 +212,48 @@ describe('support handoff lifecycle outcome', () => {
       expect(actions[action].mock.lastCall?.at(-1).get('expectedVersion')).toBe('5');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(within(form).getByRole('textbox')).toHaveValue('');
+      expect(inRow(0).getByRole('combobox')).toHaveValue(
+        action === 'reassign' ? 'staff-1' : 'staff-2'
+      );
+    }
+  );
+
+  it.each(['row that stays', 'row that comes back'])(
+    'never replaces a chosen colleague who is no longer offered, in a %s',
+    async how => {
+      mocks.getQueue.mockResolvedValue([mine]);
+      mocks.reassignSupportHandoff.mockResolvedValue(STALE);
+      const view = await renderPage();
+      fireEvent.change(inRow(0).getByRole('combobox'), { target: { value: 'staff-2' } });
+      await submitLifecycle('reassign');
+      expect(mocks.reassignSupportHandoff.mock.lastCall?.at(-1).get('nextStaffId')).toBe('staff-2');
+
+      if (how === 'row that comes back') {
+        mocks.getQueue.mockResolvedValue([]);
+        view.rerender(await pageTree({ status: 'closed' }));
+        mocks.getQueue.mockResolvedValue([mine]);
+      }
+      mocks.findManyStaff.mockResolvedValue([
+        { email: 'staff@example.com', id: 'staff-1', name: 'Staff One', role: 'staff' },
+        { email: 'staff3@example.com', id: 'staff-3', name: 'Staff Three', role: 'staff' },
+      ]);
+      view.rerender(await pageTree());
+
+      const choice = inRow(0).getByRole('combobox');
+      expect(choice).toHaveValue('');
+      expect(choice).toHaveDisplayValue('actions.reassign_choose');
+      expect(choice).toBeInvalid();
+      const form = inRow(0).getByTestId('staff-support-handoff-reassign-form');
+      if (how === 'row that stays')
+        expect(within(form).getByRole('textbox')).toHaveValue('My typed reason');
+      await submitLifecycle('reassign');
+      expect(mocks.reassignSupportHandoff).toHaveBeenCalledOnce();
+
+      fireEvent.change(choice, { target: { value: 'staff-3' } });
+      mocks.reassignSupportHandoff.mockResolvedValue({ success: true });
+      await submitLifecycle('reassign');
+      const sent = mocks.reassignSupportHandoff.mock.lastCall?.at(-1);
+      expect([sent.get('nextStaffId'), sent.get('reason')]).toEqual(['staff-3', 'My typed reason']);
     }
   );
 

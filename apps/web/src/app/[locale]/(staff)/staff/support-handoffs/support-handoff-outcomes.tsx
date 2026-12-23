@@ -11,7 +11,7 @@ export type HandoffOutcomeLabels = Readonly<{
 }>;
 
 /** What was submitted: the step, and the reference of the handoff it was submitted for. */
-type Submission = Readonly<{ label: string; reference: string }>;
+type Submission = Readonly<{ label: string; nextStaffId?: string; reference: string }>;
 type Outcome = Submission & Readonly<{ state: 'pending' | 'refused' | 'unconfirmed' }>;
 type StepResult = Readonly<{ success: boolean; code?: string }>;
 
@@ -64,6 +64,8 @@ export function useHandoffStep(handoffId: string, step: HandoffStep) {
     /** Shown beside the step for sighted staff. The list announces it. */
     message:
       outcome && outcome.state !== 'pending' ? outcomeMessage(key, outcome.state, labels) : null,
+    /** What was sent and not confirmed, so that a form that comes back can offer it again. */
+    submission: outcome,
     submit,
   };
 }

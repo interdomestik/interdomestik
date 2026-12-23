@@ -7,7 +7,7 @@ import type {
 } from '@/actions/support-handoffs/lifecycle';
 import { Button } from '@interdomestik/ui';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { HandoffStepMessage, useHandoffStep, type HandoffStep } from './support-handoff-outcomes';
 
 type Props = Readonly<{
@@ -34,13 +34,15 @@ export function SupportHandoffLifecycleForm({
 }: Props) {
   const { isPending, message, submit } = useHandoffStep(handoffId, step);
   const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
+  const [round, setRound] = useState(0);
   const messageId = useId();
   const testId = `staff-support-handoff-${step}`;
 
   async function send(formData: FormData): Promise<void> {
-    const state = await submit({ label, reference }, () => action(null, formData));
-    if (state === 'done') formRef.current?.reset();
+    const nextStaffId = formData.get('nextStaffId')?.toString();
+    const state = await submit({ label, nextStaffId, reference }, () => action(null, formData));
+    // A new round starts with empty fields.
+    if (state === 'done') setRound(current => current + 1);
     // The refresh brings the current version, or removes a step that is no longer possible.
     else router.refresh();
   }
@@ -53,12 +55,12 @@ export function SupportHandoffLifecycleForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     // React empties a form after its action, but a refused reason has to stay.
     event.preventDefault();
-    start(new FormData(event.currentTarget));
+    // The browser has already explained a missing field when staff submit; nothing incomplete is sent.
+    if (event.currentTarget.checkValidity()) start(new FormData(event.currentTarget));
   }
 
   return (
     <form
-      ref={formRef}
       action={start}
       onSubmit={handleSubmit}
       className="space-y-2"
@@ -66,7 +68,7 @@ export function SupportHandoffLifecycleForm({
     >
       <input type="hidden" name="handoffId" value={handoffId} />
       <input type="hidden" name="expectedVersion" value={expectedVersion} />
-      {children}
+      <Fragment key={round}>{children}</Fragment>
       <Button
         type="submit"
         size="sm"

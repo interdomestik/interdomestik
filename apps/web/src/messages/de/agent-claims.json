@@ -184,6 +184,7 @@
           "readonly": "Nur lesen",
           "refused": "Die Aktion wurde nicht ausgeführt. Die Übergabe wurde möglicherweise inzwischen geändert, oder Sie sind nicht mehr dafür zuständig. Bitte prüfen Sie den aktuellen Stand, bevor Sie es erneut versuchen.",
           "unconfirmed": "Es konnte nicht bestätigt werden, ob die Aktion ausgeführt wurde. Bitte prüfen Sie den aktuellen Stand, bevor Sie es erneut versuchen.",
+          "reassign_choose": "Kollegen oder Kollegin auswählen",
           "reassign_reason": "Grund für die Neuzuweisung",
           "close_reason": "Grund für die Erledigung"
         },
