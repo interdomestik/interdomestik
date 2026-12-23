@@ -23,16 +23,16 @@ export function PublicEntryVehicleAction({
   const activation = usePublicEntryActivation('vehicle');
   return (
     <div className="group relative flex h-full flex-col overflow-hidden rounded-[1.375rem] bg-brand-deep text-white forced-colors:border sm:flex-row">
-      <span className="relative block h-[4.5rem] shrink-0 min-[400px]:h-[24vw] sm:order-last sm:h-auto sm:w-[42%]">
+      <span className="relative block h-[5rem] shrink-0 min-[400px]:h-[24vw] sm:order-last sm:h-auto sm:w-[42%]">
         <Image
           alt=""
-          className="object-cover object-[50%_20%] sm:object-[35%_50%]"
+          className="object-cover object-[50%_19%] sm:object-[35%_50%]"
           fill
           priority
           sizes="(min-width: 1184px) 290px, (min-width: 768px) 25vw, (min-width: 640px) 42vw, 100vw"
           src={vehicleDamagePhoto}
         />
-        <span className="absolute inset-0 bg-gradient-to-t from-brand-deep to-transparent to-30% sm:bg-gradient-to-r" />
+        <span className="absolute inset-0 bg-gradient-to-t from-brand-deep to-transparent to-20% sm:bg-gradient-to-r" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-[16px] pt-1 sm:gap-6 sm:p-6 lg:p-8">
         {reassurance ? (

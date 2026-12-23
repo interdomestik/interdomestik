@@ -2,6 +2,7 @@
 
 import type { ClaimPack } from '@interdomestik/domain-claims/claim-pack';
 import { useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
 
 import { EvidenceSection } from './claim-pack-result/evidence-section';
 import { LetterSection } from './claim-pack-result/letter-section';
@@ -18,14 +19,20 @@ export type ClaimPackResultProps = Readonly<{
 
 export function ClaimPackResult({ ctaHref, ctaLabel, pack, truthBody }: ClaimPackResultProps) {
   const t = useTranslations('freeStart.result');
+  const articleRef = useRef<HTMLElement>(null);
+  // The result replaces a longer view, so its headline is brought below the sticky header.
+  useEffect(() => {
+    articleRef.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }, []);
   const resolvedHref = ctaHref ?? pack.recommendedNextStep.ctaHref;
   const resolvedLabel = ctaLabel ?? t('nextStep.defaultCta');
 
   return (
     <article
+      ref={articleRef}
       data-testid="claim-pack-result"
       aria-labelledby="claim-pack-result-heading"
-      className="divide-y divide-border"
+      className="scroll-mt-36 divide-y divide-border sm:scroll-mt-28"
     >
       <header className="max-w-[46rem] space-y-3 pb-8">
         <p className="type-small font-[640]">{t('badge')}</p>

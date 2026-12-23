@@ -1,7 +1,12 @@
 import { ArrowRight, Check } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 
-import { ANSWER_ARROW_CLASS, ANSWER_CLASS, QUESTION_HEADING_CLASS } from '../journey-styles';
+import {
+  ANSWER_ARROW_CLASS,
+  ANSWER_CLASS,
+  QUESTION_HEADING_CLASS,
+  QUESTION_LABEL_CLASS,
+} from '../journey-styles';
 import { focusFragmentTarget } from './arrival-navigation';
 import { OUTCOME_IDS } from './constants';
 import type { FactName } from './intake-validation';
@@ -87,7 +92,9 @@ function Narrative({
   return (
     <>
       <Heading name="summary" ref={narrativeHeadingRef}>
-        <label htmlFor="free-start-summary">{t('details.summary')}</label>
+        <label htmlFor="free-start-summary" className={QUESTION_LABEL_CLASS}>
+          {t('details.summary')}
+        </label>
       </Heading>
       {narrativeHeadingRef && hasAdvice ? (
         <a
@@ -119,7 +126,9 @@ function Field({ draft, name, setDraftField, t }: FieldProps) {
   return (
     <>
       <Heading name={name}>
-        <label htmlFor={id}>{t(`details.${name}`)}</label>
+        <label htmlFor={id} className={QUESTION_LABEL_CLASS}>
+          {t(`details.${name}`)}
+        </label>
       </Heading>
       <input
         id={id}

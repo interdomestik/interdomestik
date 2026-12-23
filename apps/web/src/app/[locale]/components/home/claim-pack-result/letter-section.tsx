@@ -69,7 +69,8 @@ export function LetterSection({
         <p className="flex items-start gap-2 text-base leading-6 text-warning-soft-foreground">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
           <span>
-            {t('letter.placeholders')} <code>{letter.placeholders.join(', ')}</code>
+            {t('letter.placeholders')}{' '}
+            <code className="font-sans">{letter.placeholders.join(', ')}</code>
           </span>
         </p>
       ) : null}

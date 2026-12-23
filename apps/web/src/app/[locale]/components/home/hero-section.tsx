@@ -106,7 +106,7 @@ export function HeroSection({
           secondaryHref={secondaryHref}
         />
       ) : (
-        <div className="mx-auto grid w-full grid-cols-1 max-w-[74rem] gap-y-4 px-[16px] pb-10 pt-5 sm:gap-y-6 sm:px-6 sm:pb-14 sm:pt-8">
+        <div className="mx-auto grid w-full grid-cols-1 max-w-[74rem] gap-y-3 px-[16px] pb-10 pt-4 sm:gap-y-6 sm:px-6 sm:pb-14 sm:pt-8">
           <div className="min-w-0">
             <p className="text-sm font-[700] uppercase tracking-[0.06em] text-primary">
               {t('eyebrow')}

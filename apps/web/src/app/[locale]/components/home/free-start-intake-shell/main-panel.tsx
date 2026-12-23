@@ -68,7 +68,7 @@ export function FreeStartMainPanel(props: Props) {
         <h3
           ref={props.headingRef}
           tabIndex={-1}
-          className={asking ? '!text-base outline-none' : QUESTION_HEADING_CLASS}
+          className={`scroll-mt-36 ${asking ? '!text-base outline-none' : QUESTION_HEADING_CLASS}`}
         >
           {props.t(titleKey)}
         </h3>
