@@ -127,6 +127,13 @@
   color: hsl(var(--success));
 }
 
+[data-wp18-theme] [data-slot='public-membership-note'] {
+  max-width: 60ch;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
 [data-wp18-theme] [data-slot='public-membership'] > [data-slot='button'] {
   gap: 0.625rem;
   padding-inline: 1.25rem;
@@ -224,7 +231,7 @@
   }
 
   [data-wp18-theme] [data-slot='public-membership'] > [data-slot='membership-card'] {
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
     grid-column: 2;
     align-self: center;
     margin-top: 0;

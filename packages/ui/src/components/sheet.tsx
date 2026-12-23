@@ -5,7 +5,6 @@ import { Cross2Icon } from '@radix-ui/react-icons';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
-import { designScope } from '../lib/design-scope';
 import { cn } from '../lib/utils';
 
 const Sheet = SheetPrimitive.Root;
@@ -56,6 +55,8 @@ interface SheetContentProps
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {
   closeLabel?: string;
+  /** The page's scope: a portal lies outside it. The overlay follows. */
+  'data-wp18-theme'?: string;
   descriptionText?: string;
   titleText?: string;
 }
@@ -77,7 +78,7 @@ const SheetContent = React.forwardRef<
     ref
   ) => (
     <SheetPortal>
-      <SheetOverlay {...designScope(props)} />
+      <SheetOverlay data-wp18-theme={props['data-wp18-theme']} />
       <SheetPrimitive.Content
         ref={ref}
         data-slot="sheet-content"

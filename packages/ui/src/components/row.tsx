@@ -4,7 +4,7 @@ import * as React from 'react';
 import type { LinkAs } from '../lib/link-target';
 
 /** Rows with a line between them. Inside a `Card` they take its inner edge. */
-export function RowList({ children, ...props }: React.ComponentPropsWithoutRef<'ul'>) {
+export function RowList({ children, ...props }: Readonly<React.ComponentPropsWithoutRef<'ul'>>) {
   // The role stays when the list has no bullets (Safari with VoiceOver).
   return (
     <ul role="list" data-slot="row-list" {...props}>

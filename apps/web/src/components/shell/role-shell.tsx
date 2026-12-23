@@ -165,8 +165,13 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           {topNavigation}
           {/* The themed header names the place by its marked entry; the label stays for screen readers. */}
           <div className={theme ? 'sr-only' : 'min-w-0 flex-1 break-words'}>{context}</div>
+          {/* A themed header is one line; without a theme the controls keep their own row on a phone. */}
           <div
-            className={`flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 ${theme ? '' : 'w-full md:w-auto'}`}
+            className={
+              theme
+                ? 'flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11'
+                : 'flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 md:w-auto [&_button]:min-h-11 [&_button]:min-w-11'
+            }
           >
             {tools}
             {account}
