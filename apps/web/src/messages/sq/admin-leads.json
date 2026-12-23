@@ -51,7 +51,8 @@
         "resend_invite_success": "Emaili i aktivizimit u dërgua sërish.",
         "resend_invite_cooldown": "Sapo u dërgua një email aktivizimi. Prisni një minutë para se të dërgoni një tjetër.",
         "resend_invite_failed": "Emaili i aktivizimit nuk u dërgua. Provoni më vonë.",
-        "resend_invite_already_active": "Ky anëtar e ka aktivizuar tashmë llogarinë."
+        "resend_invite_already_active": "Ky anëtar e ka aktivizuar tashmë llogarinë.",
+        "unconfirmed": "Nuk morëm përgjigje. Vendimi mund të jetë ruajtur. Mund ta dërgoni përsëri; nuk regjistrohet dy herë."
       },
       "actions": {
         "approve": "Miratoni",

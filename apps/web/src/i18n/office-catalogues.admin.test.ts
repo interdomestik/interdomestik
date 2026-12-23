@@ -24,7 +24,12 @@ const officeCatalogueKeys = {
       'description',
       'rewards.empty',
       'settings.load_error',
+      'commissions.action_unconfirmed',
+      'rewards.action_failed',
+      'rewards.action_unconfirmed',
       'settings.overtaken',
+      'settings.save_failed',
+      'settings.save_unconfirmed',
       'title'
     ),
   ],
@@ -106,6 +111,7 @@ const officeCatalogueKeys = {
     'admin.leads.placeholders.needs_info_note',
     'admin.leads.subtitle',
     'admin.leads.title',
+    'admin.leads.toasts.unconfirmed',
     ...keysUnder(
       'admin.leads.actions',
       'approve',

@@ -51,7 +51,8 @@
         "resend_invite_success": "Aktivierungs-E-Mail erneut gesendet.",
         "resend_invite_cooldown": "Gerade wurde eine Aktivierungs-E-Mail gesendet. Warten Sie eine Minute, bevor Sie eine weitere senden.",
         "resend_invite_failed": "Die Aktivierungs-E-Mail konnte nicht gesendet werden. Versuchen Sie es später erneut.",
-        "resend_invite_already_active": "Dieses Mitglied hat sein Konto bereits aktiviert."
+        "resend_invite_already_active": "Dieses Mitglied hat sein Konto bereits aktiviert.",
+        "unconfirmed": "Es kam keine Antwort. Die Entscheidung ist möglicherweise gespeichert. Sie können sie erneut senden; sie wird nicht doppelt erfasst."
       },
       "actions": {
         "approve": "Genehmigen",

@@ -197,5 +197,27 @@ describe('CreateLeadDialog', () => {
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
     await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('errors.duplicate'));
+
+    // The server refers one submission once per key: a repeat must not open a second review.
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
+  });
+
+  it('keeps the form closed to edits and open on screen while the contact is being saved', async () => {
+    let finish!: (result: { success: boolean }) => void;
+    hoisted.createLeadAction.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    expect(screen.getByTestId('lead-form-email')).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByTestId('create-lead-form')).toBeInTheDocument();
+
+    finish({ success: true });
+    await waitFor(() => expect(screen.queryByTestId('create-lead-form')).not.toBeInTheDocument());
+    expect(hoisted.refresh).toHaveBeenCalledOnce();
   });
 });

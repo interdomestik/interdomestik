@@ -288,6 +288,39 @@ describe('Admin commission referral settings and rewards', () => {
     expect(screen.queryByLabelText('settings.fixed_reward')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['refused', () => Promise.resolve({ success: false as const, error: 'x' }), 'save_failed', 1],
+    ['unanswered', () => Promise.reject(new Error('lost')), 'save_unconfirmed', 2],
+  ])('names a %s save and keeps the unsaved values', async (_name, answer, notice, reads) => {
+    const { getMemberReferralProgramSettings, updateMemberReferralProgramSettings } =
+      await import('@/actions/member-referrals');
+    const readSettings = vi.mocked(getMemberReferralProgramSettings);
+    readSettings.mockClear();
+    vi.mocked(updateMemberReferralProgramSettings).mockImplementationOnce(answer);
+
+    render(<AdminCommissionsPage />);
+    fireEvent.change(await screen.findByLabelText('settings.fixed_reward'), {
+      target: { value: '820' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`settings.${notice}`);
+    await waitFor(() => expect(readSettings).toHaveBeenCalledTimes(reads));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save referral settings' })).toBeEnabled()
+    );
+    expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(820);
+  });
+
+  it('takes no input while the settings are being saved', async () => {
+    const { updateMemberReferralProgramSettings } = await import('@/actions/member-referrals');
+    vi.mocked(updateMemberReferralProgramSettings).mockReturnValueOnce(new Promise(() => {}));
+    render(<AdminCommissionsPage />);
+    const amount = await screen.findByLabelText('settings.fixed_reward');
+    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
+    await waitFor(() => expect(amount).toBeDisabled());
+  });
+
   it('removes the settings form when a row refresh cannot confirm access to settings', async () => {
     const { updateCommissionStatus } = await import('@/actions/commissions.admin');
     const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');

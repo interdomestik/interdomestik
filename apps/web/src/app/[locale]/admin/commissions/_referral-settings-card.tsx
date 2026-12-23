@@ -21,9 +21,11 @@ import { useRef } from 'react';
 
 export type ReadState = 'loading' | 'loaded' | 'failed';
 
+/** `overtaken`: someone else saved the same fields meanwhile and the form shows their values. */
+export type SettingsNotice = 'overtaken' | 'save_failed' | 'save_unconfirmed';
+
 type ReferralSettingsCardProps = {
-  /** Someone else saved the same fields meanwhile; the form shows their values. */
-  overtaken: boolean;
+  notice: SettingsNotice | null;
   settingsRead: ReadState;
   referralSettings: MemberReferralProgramSettings | null;
   isPending: boolean;
@@ -36,7 +38,7 @@ type ReferralSettingsCardProps = {
 };
 
 export function ReferralSettingsCard({
-  overtaken,
+  notice,
   settingsRead,
   referralSettings,
   isPending,
@@ -72,10 +74,11 @@ export function ReferralSettingsCard({
           }}
         >
           {referralSettings && (
-            <div className="space-y-6">
-              {overtaken && (
+            // While a change is saved nothing can be typed that its answer would overwrite.
+            <fieldset disabled={isPending} className="m-0 min-w-0 space-y-6 border-0 p-0">
+              {notice && (
                 <p role="alert" className="rounded-lg border p-4 font-medium">
-                  {t('settings.overtaken')}
+                  {t(`settings.${notice}`)}
                 </p>
               )}
               <div className="flex items-center justify-between rounded-lg border p-4">
@@ -254,7 +257,7 @@ export function ReferralSettingsCard({
                   {t('settings.save')}
                 </Button>
               </div>
-            </div>
+            </fieldset>
           )}
         </OpsQueryState>
       </CardContent>

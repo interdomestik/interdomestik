@@ -24,7 +24,6 @@ import { newLeadRequestKey } from './lead-request-key';
 
 const TEAM_SIZES = ['1-10', '11-25', '26-50', '51-100', '100+'] as const;
 const DEFINITE_REFUSALS = new Set([
-  'POSSIBLE_DUPLICATE',
   'INVALID_PAYLOAD',
   'FORBIDDEN',
   'BRANCH_REQUIRED',
@@ -89,6 +88,11 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
       onSuccess?.();
       return;
     }
+    if (res.code === 'POSSIBLE_DUPLICATE') {
+      // Already referred for review. The same key maps a repeat to that one review.
+      toast.error(t('errors.duplicate'));
+      return;
+    }
     if (!DEFINITE_REFUSALS.has(res.code ?? '')) {
       // The contact may be saved: a retry keeps the key, so it cannot save it twice.
       // Only a changed form gets a new one: the server refused it because the key belongs to the
@@ -99,13 +103,15 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
     }
     // A refusal ends this submission; an edited resubmission gets a new key.
     setRequestKey(newLeadRequestKey());
-    toast.error(t(res.code === 'POSSIBLE_DUPLICATE' ? 'errors.duplicate' : 'errors.generic'));
+    toast.error(t('errors.generic'));
   };
 
   return (
     <Dialog
       open={open}
       onOpenChange={next => {
+        // The answer to a running save belongs to this contact, not to the next one.
+        if (pending) return;
         setOpen(next);
         if (!next) reset();
       }}
@@ -126,117 +132,125 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 py-2" data-testid="create-lead-form">
-          <fieldset className="grid grid-cols-2 gap-2" data-testid="lead-form-kind">
-            <legend className="mb-2 text-sm font-medium">{t('kind.label')}</legend>
-            {(['individual', 'company'] as const).map(option => (
-              <label
-                key={option}
-                className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary"
-              >
-                <input
-                  type="radio"
-                  name="leadKind"
-                  value={option}
-                  checked={kind === option}
-                  onChange={() => setKind(option)}
-                  data-testid={`lead-form-kind-${option}`}
-                />
-                {t(`kind.${option}`)}
-              </label>
-            ))}
-          </fieldset>
-          {kind === 'company' && (
+        <form onSubmit={handleSubmit} data-testid="create-lead-form">
+          <fieldset disabled={pending} className="m-0 min-w-0 space-y-4 border-0 p-0 py-2">
+            <fieldset className="grid grid-cols-2 gap-2" data-testid="lead-form-kind">
+              <legend className="mb-2 text-sm font-medium">{t('kind.label')}</legend>
+              {(['individual', 'company'] as const).map(option => (
+                <label
+                  key={option}
+                  className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary"
+                >
+                  <input
+                    type="radio"
+                    name="leadKind"
+                    value={option}
+                    checked={kind === option}
+                    onChange={() => setKind(option)}
+                    data-testid={`lead-form-kind-${option}`}
+                  />
+                  {t(`kind.${option}`)}
+                </label>
+              ))}
+            </fieldset>
+            {kind === 'company' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="companyName">{t('fields.companyName')}</Label>
+                  <Input
+                    id="companyName"
+                    name="companyName"
+                    required
+                    data-testid="lead-form-company"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="teamSize">{t('fields.teamSize')}</Label>
+                  <select
+                    id="teamSize"
+                    name="teamSize"
+                    defaultValue=""
+                    className="flex min-h-[44px] w-full rounded-md border bg-background px-3 text-sm"
+                    data-testid="lead-form-team-size"
+                  >
+                    <option value="">{t('fields.teamSizePlaceholder')}</option>
+                    {TEAM_SIZES.map(size => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="companyName">{t('fields.companyName')}</Label>
+                <Label htmlFor="firstName">{t('fields.firstName')}</Label>
+                <Input id="firstName" name="firstName" required data-testid="lead-form-firstname" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="lastName">{t('fields.lastName')}</Label>
+                <Input id="lastName" name="lastName" required data-testid="lead-form-lastname" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="email">{t('fields.email')}</Label>
                 <Input
-                  id="companyName"
-                  name="companyName"
+                  id="email"
+                  name="email"
+                  type="email"
                   required
-                  data-testid="lead-form-company"
+                  data-testid="lead-form-email"
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="teamSize">{t('fields.teamSize')}</Label>
-                <select
-                  id="teamSize"
-                  name="teamSize"
-                  defaultValue=""
-                  className="flex min-h-[44px] w-full rounded-md border bg-background px-3 text-sm"
-                  data-testid="lead-form-team-size"
-                >
-                  <option value="">{t('fields.teamSizePlaceholder')}</option>
-                  {TEAM_SIZES.map(size => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
+                <Label htmlFor="phone">{t('fields.phone')}</Label>
+                <Input id="phone" name="phone" type="tel" required data-testid="lead-form-phone" />
               </div>
             </div>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="firstName">{t('fields.firstName')}</Label>
-              <Input id="firstName" name="firstName" required data-testid="lead-form-firstname" />
+              <Label htmlFor="notes">{t('fields.notes')}</Label>
+              <Input id="notes" name="notes" data-testid="lead-form-notes" />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="lastName">{t('fields.lastName')}</Label>
-              <Input id="lastName" name="lastName" required data-testid="lead-form-lastname" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="email">{t('fields.email')}</Label>
-              <Input id="email" name="email" type="email" required data-testid="lead-form-email" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="phone">{t('fields.phone')}</Label>
-              <Input id="phone" name="phone" type="tel" required data-testid="lead-form-phone" />
-            </div>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="notes">{t('fields.notes')}</Label>
-            <Input id="notes" name="notes" data-testid="lead-form-notes" />
-          </div>
-          <section
-            aria-labelledby="lead-notice-title"
-            className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm"
-            data-testid="lead-form-notice"
-          >
-            <h3 id="lead-notice-title" className="font-medium">
-              {t('notice.title')}
-            </h3>
-            <p id="lead-notice-body">{t('notice.body')}</p>
-            <a
-              href="mailto:privacy@interdomestik.com"
-              className="inline-flex items-center underline"
+            <section
+              aria-labelledby="lead-notice-title"
+              className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm"
+              data-testid="lead-form-notice"
             >
-              privacy@interdomestik.com
-            </a>
-            {kind === 'company' && <p>{t('notice.company')}</p>}
-          </section>
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="leadConsent"
-              className="size-11 shrink-0"
-              checked={consent}
-              onCheckedChange={value => setConsent(value === true)}
-              aria-required="true"
-              aria-describedby="lead-notice-body"
-              data-testid="lead-form-consent"
-            />
-            <Label htmlFor="leadConsent" className="text-sm leading-snug">
-              {t('notice.attestation')}
-            </Label>
-          </div>
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={!consent || pending}
-            data-testid="lead-form-submit"
-          >
-            {pending ? t('submitting') : t('submit')}
-          </Button>
+              <h3 id="lead-notice-title" className="font-medium">
+                {t('notice.title')}
+              </h3>
+              <p id="lead-notice-body">{t('notice.body')}</p>
+              <a
+                href="mailto:privacy@interdomestik.com"
+                className="inline-flex items-center underline"
+              >
+                privacy@interdomestik.com
+              </a>
+              {kind === 'company' && <p>{t('notice.company')}</p>}
+            </section>
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="leadConsent"
+                className="size-11 shrink-0"
+                checked={consent}
+                onCheckedChange={value => setConsent(value === true)}
+                aria-required="true"
+                aria-describedby="lead-notice-body"
+                data-testid="lead-form-consent"
+              />
+              <Label htmlFor="leadConsent" className="text-sm leading-snug">
+                {t('notice.attestation')}
+              </Label>
+            </div>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={!consent || pending}
+              data-testid="lead-form-submit"
+            >
+              {pending ? t('submitting') : t('submit')}
+            </Button>
+          </fieldset>
         </form>
       </DialogContent>
     </Dialog>

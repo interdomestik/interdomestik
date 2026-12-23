@@ -185,4 +185,18 @@ describe('Admin commissions page', () => {
       expect(screen.getByTestId('commission-control-violation')).toHaveTextContent('commission-1');
     });
   });
+
+  it('names a change without an answer as unknown and reads the list again', async () => {
+    const { getAllCommissions, updateCommissionStatus } =
+      await import('@/actions/commissions.admin');
+    vi.mocked(getAllCommissions).mockClear();
+    vi.mocked(updateCommissionStatus).mockRejectedValueOnce(new Error('lost'));
+
+    render(<AdminCommissionsPage />);
+    const row = await screen.findByTestId('commission-row-commission-1');
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('commissions.action_unconfirmed');
+    await waitFor(() => expect(getAllCommissions).toHaveBeenCalledTimes(2));
+  });
 });

@@ -183,6 +183,7 @@ export function VerificationDetailsDrawer({
                       id={noteId}
                       aria-describedby={noteHintId}
                       required
+                      disabled={actionPending}
                       value={note}
                       onChange={e => setNote(e.target.value)}
                       placeholder={
@@ -194,6 +195,7 @@ export function VerificationDetailsDrawer({
                     <div className="flex justify-end gap-2">
                       <Button
                         variant="outline"
+                        disabled={actionPending}
                         onClick={() => {
                           setShowNoteInput(false);
                           setNote('');

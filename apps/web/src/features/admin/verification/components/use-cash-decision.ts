@@ -60,7 +60,8 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
           outstanding.current.delete(attemptId);
           if (result.code === 'CONFLICT') refresh();
         }
-        toast.error(result.code === 'CLOSED' ? result.error : t('toasts.error'));
+        if (result.code === 'CLOSED') toast.error(result.error);
+        else toast.error(t(definitiveFailure(result.code) ? 'toasts.error' : 'toasts.unconfirmed'));
         return false;
       }
       if (!result.data) {
@@ -72,7 +73,8 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
       refresh();
       return true;
     } catch {
-      toast.error(t('toasts.error'));
+      // No answer: the decision may be saved. The kept request makes a repeat safe.
+      toast.error(t('toasts.unconfirmed'));
       return false;
     } finally {
       busy.current = false;

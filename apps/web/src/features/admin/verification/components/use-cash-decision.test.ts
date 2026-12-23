@@ -39,6 +39,7 @@ it('retries the exact uncertain intent for the version that was reviewed', async
     .mockRejectedValueOnce(new Error('lost'))
     .mockResolvedValueOnce({ success: true, data: { replay: true, status: 'pending' } });
   expect(await submit('id', version, 'needs_info', ' exact ')).toBe(false);
+  expect(mocks.error).toHaveBeenCalledExactlyOnceWith('toasts.unconfirmed');
   expect(await submit('id', version, 'needs_info', ' exact ')).toBe(true);
   const [a, b] = mocks.submit.mock.calls;
   expect(a[0]).toEqual({

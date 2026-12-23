@@ -35,7 +35,11 @@ import { Check, Clock, DollarSign } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
-import { ReferralSettingsCard, type ReadState } from './_referral-settings-card';
+import {
+  ReferralSettingsCard,
+  type ReadState,
+  type SettingsNotice,
+} from './_referral-settings-card';
 import { mergeSettingsDraft } from './_referral-settings-draft';
 
 /** `refreshing`: a list that was read successfully is being read again; it stays on screen. */
@@ -89,7 +93,8 @@ export default function AdminCommissionsPage() {
     null
   );
   const [isPending, startTransition] = useTransition();
-  const [settingsOvertaken, setSettingsOvertaken] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState<SettingsNotice | null>(null);
+  const [rewardActionError, setRewardActionError] = useState<string | null>(null);
   /** As last read or saved, and as the form shows them: the difference is the unsaved draft. */
   const settingsBase = useRef<MemberReferralProgramSettings | null>(null);
   const settingsDraft = useRef<MemberReferralProgramSettings | null>(null);
@@ -158,10 +163,11 @@ export default function AdminCommissionsPage() {
       const merged = mergeSettingsDraft(settingsBase.current, settingsDraft.current, data);
       settingsBase.current = data;
       showSettings(merged.settings);
-      if (merged.overtaken) setSettingsOvertaken(true);
+      if (merged.overtaken) setSettingsNotice('overtaken');
       setSettingsRead('loaded');
     } else {
       showSettings(null);
+      setSettingsNotice(null);
       setSettingsRead('failed');
     }
     if (rewardsResult?.success && rewardsResult.data) {
@@ -182,8 +188,11 @@ export default function AdminCommissionsPage() {
     if (commissionRead !== 'loaded' || isPending) return;
     startTransition(async () => {
       setCommissionActionError(null);
-      const result = await updateCommissionStatus(id, newStatus);
-      if (result.success) {
+      const result = await updateCommissionStatus(id, newStatus).catch(() => null);
+      if (!result) {
+        setCommissionActionError(t('commissions.action_unconfirmed'));
+        await loadData();
+      } else if (result.success) {
         setSelectedCommissionIds(createCommissionRemovalUpdater(id));
         await loadData();
       } else {
@@ -205,8 +214,11 @@ export default function AdminCommissionsPage() {
     if (!canBulkApprove) return;
     startTransition(async () => {
       setCommissionActionError(null);
-      const result = await bulkApproveCommissions(selectedVisibleIds);
-      if (result.success) {
+      const result = await bulkApproveCommissions(selectedVisibleIds).catch(() => null);
+      if (!result) {
+        setCommissionActionError(t('commissions.action_unconfirmed'));
+        await loadData();
+      } else if (result.success) {
         setSelectedCommissionIds([]);
         await loadData();
       } else {
@@ -221,10 +233,12 @@ export default function AdminCommissionsPage() {
   ) {
     if (rewardRead !== 'loaded' || isPending) return;
     startTransition(async () => {
-      const result = await updateMemberReferralRewardStatus(rewardId, newStatus);
-      if (result.success) {
-        await loadData();
-      }
+      setRewardActionError(null);
+      const result = await updateMemberReferralRewardStatus(rewardId, newStatus).catch(() => null);
+      if (!result) setRewardActionError(t('rewards.action_unconfirmed'));
+      else if (!result.success) setRewardActionError(t('rewards.action_failed'));
+      // Without an answer the change may be saved, so the current list is read again.
+      if (!result || result.success) await loadData();
     });
   }
 
@@ -239,6 +253,7 @@ export default function AdminCommissionsPage() {
   function handleSaveReferralSettings() {
     if (settingsRead !== 'loaded' || !referralSettings || isPending) return;
     startTransition(async () => {
+      setSettingsNotice(null);
       const result = await updateMemberReferralProgramSettings({
         enabled: referralSettings.enabled,
         rewardType: referralSettings.rewardType,
@@ -253,12 +268,17 @@ export default function AdminCommissionsPage() {
         fraudReviewEnabled: referralSettings.fraudReviewEnabled,
         currencyCode: referralSettings.currencyCode,
         qualifyingEventType: referralSettings.qualifyingEventType,
-      });
+      }).catch(() => null);
 
-      if (result.success && result.data) {
+      if (!result) {
+        // No answer: the settings may be saved. The fresh read shows them and keeps the draft.
+        setSettingsNotice('save_unconfirmed');
+        await loadData();
+      } else if (result.success && result.data) {
         settingsBase.current = result.data;
         showSettings(result.data);
-        setSettingsOvertaken(false);
+      } else {
+        setSettingsNotice('save_failed');
       }
     });
   }
@@ -355,7 +375,7 @@ export default function AdminCommissionsPage() {
       ) : null}
 
       <ReferralSettingsCard
-        overtaken={settingsOvertaken}
+        notice={settingsNotice}
         settingsRead={settingsRead}
         referralSettings={referralSettings}
         isPending={isPending}
@@ -372,6 +392,14 @@ export default function AdminCommissionsPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
+            {rewardActionError && (
+              <div
+                role="alert"
+                className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {rewardActionError}
+              </div>
+            )}
             <OpsQueryState
               appearance="office"
               loading={rewardRead === 'loading'}

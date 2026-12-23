@@ -26,7 +26,9 @@
         "fraud_review_title": "Kërkohet rishikim i mashtrimit",
         "fraud_review_description": "Mbaji shpërblimet e reja në pritje derisa administratori t'i shqyrtojë dhe miratojë.",
         "save": "Ruaj cilësimet e referimeve",
-        "overtaken": "Dikush tjetër i ndryshoi këto cilësime ndërkohë. Tani shihni vlerat e ruajtura. Kontrolloni ndryshimin tuaj dhe futeni përsëri."
+        "overtaken": "Dikush tjetër i ndryshoi këto cilësime ndërkohë. Tani shihni vlerat e ruajtura. Kontrolloni ndryshimin tuaj dhe futeni përsëri.",
+        "save_failed": "Cilësimet nuk u ruajtën. Kontrolloni vlerat dhe provoni përsëri.",
+        "save_unconfirmed": "Nuk morëm përgjigje. Cilësimet mund të jenë ruajtur. Kontrolloni vlerat para se t’i ruani përsëri."
       },
       "reward_types": {
         "fixed": "Shumë fikse",
@@ -44,14 +46,17 @@
         "empty": "Ende nuk ka shpërblime referimi",
         "reward_label": "Shpërblimi {id} • {amount}",
         "referrer_label": "Referuesi {id}",
-        "referred_member_label": "Anëtari i referuar {id}"
+        "referred_member_label": "Anëtari i referuar {id}",
+        "action_failed": "Ndryshimi i shpërblimit nuk u ruajt.",
+        "action_unconfirmed": "Nuk morëm përgjigje. Ndryshimi mund të jetë ruajtur. Kontrolloni listën."
       },
       "commissions": {
         "title": "Të gjitha komisionet",
         "empty": "Ende nuk ka komisione",
         "unknown_member": "Anëtar i panjohur",
         "bulk_approve": "Mirato në grup",
-        "action_failed": "Veprimi i komisionit dështoi"
+        "action_failed": "Veprimi i komisionit dështoi",
+        "action_unconfirmed": "Nuk morëm përgjigje. Ndryshimi mund të jetë ruajtur. Kontrolloni listën."
       },
       "statuses": {
         "pending": "Në pritje",
