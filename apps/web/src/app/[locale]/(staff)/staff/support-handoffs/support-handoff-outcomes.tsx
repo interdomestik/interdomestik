@@ -1,24 +1,43 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 export type HandoffStep = 'accept' | 'close' | 'reassign' | 'response';
 
 export type HandoffOutcomeLabels = Readonly<{
+  keptText: string;
   refused: string;
   responseRefused: string;
   unconfirmed: string;
 }>;
 
 /** What was submitted: the step, and the reference of the handoff it was submitted for. */
-type Submission = Readonly<{ label: string; nextStaffId?: string; reference: string }>;
+type Submission = Readonly<{
+  label: string;
+  nextStaffId?: string;
+  reference: string;
+  text?: string;
+}>;
+/** What staff can still change after a refusal. */
+type Changes = Partial<Pick<Submission, 'nextStaffId' | 'text'>>;
 type Outcome = Submission & Readonly<{ state: 'pending' | 'refused' | 'unconfirmed' }>;
 type StepResult = Readonly<{ success: boolean; code?: string }>;
 
 type Outcomes = Readonly<{
   entries: Readonly<Record<string, Outcome | null>>;
   labels: HandoffOutcomeLabels;
-  record: (key: string, outcome: Outcome | null) => void;
+  keepChanges: (key: string, changes: Changes) => void;
+  record: (key: string, next: (current: Outcome | null) => Outcome | null) => void;
+  /** The steps whose own field shows the text at present. */
+  showText: (key: string, isShown: boolean) => void;
 }>;
 
 const OutcomesContext = createContext<Outcomes | null>(null);
@@ -48,19 +67,22 @@ async function settle(run: () => Promise<StepResult>) {
 export function useHandoffStep(handoffId: string, step: HandoffStep) {
   const outcomes = useContext(OutcomesContext);
   if (!outcomes) throw new Error('useHandoffStep needs the support handoff list');
-  const { entries, labels, record } = outcomes;
+  const { entries, keepChanges, labels, record } = outcomes;
   const key = `${handoffId}:${step}`;
   const outcome = entries[key] ?? null;
 
   async function submit(submission: Submission, run: () => Promise<StepResult>) {
-    record(key, { ...submission, state: 'pending' });
+    record(key, () => ({ ...submission, state: 'pending' }));
     const state = await settle(run);
-    record(key, state === 'done' ? null : { ...submission, state });
+    // What was changed while the answer was pending is what to keep.
+    record(key, current => (state === 'done' ? null : { ...submission, ...current, state }));
     return state;
   }
 
   return {
     isPending: outcome?.state === 'pending',
+    /** Takes over what staff change in a step that was not accepted. */
+    keepChanges: (changes: Changes) => keepChanges(key, changes),
     /** Shown beside the step for sighted staff. The list announces it. */
     message:
       outcome && outcome.state !== 'pending' ? outcomeMessage(key, outcome.state, labels) : null,
@@ -68,6 +90,32 @@ export function useHandoffStep(handoffId: string, step: HandoffStep) {
     submission: outcome,
     submit,
   };
+}
+
+/** While the step's own field shows the text, the list does not repeat it. */
+export function useShownStepText(handoffId: string, step: HandoffStep, isShown: boolean) {
+  const showText = useContext(OutcomesContext)?.showText;
+  const key = `${handoffId}:${step}`;
+  useEffect(() => {
+    if (!isShown || !showText) return;
+    showText(key, true);
+    return () => showText(key, false);
+  }, [isShown, key, showText]);
+}
+
+/** Text that can no longer be sent from here, but still be read, selected and copied. */
+export function KeptHandoffText({ label, text }: Readonly<{ label: string; text: string }>) {
+  return (
+    <label className="mt-3 block text-xs font-medium text-slate-700">
+      {label}
+      <textarea
+        readOnly
+        value={text}
+        className="mt-1 min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6"
+        data-testid="staff-support-handoff-kept-text"
+      />
+    </label>
+  );
 }
 
 export function HandoffStepMessage({ id, message }: Readonly<{ id: string; message: string }>) {
@@ -85,10 +133,26 @@ export function SupportHandoffOutcomes({
 }: Readonly<{ children: ReactNode; labels: HandoffOutcomeLabels }>) {
   const [entries, setEntries] = useState<Outcomes['entries']>({});
   const record = useCallback<Outcomes['record']>(
-    (key, outcome) => setEntries(current => ({ ...current, [key]: outcome })),
+    (key, next) => setEntries(current => ({ ...current, [key]: next(current[key] ?? null) })),
     []
   );
-  const value = useMemo(() => ({ entries, labels, record }), [entries, labels, record]);
+  const keepChanges = useCallback<Outcomes['keepChanges']>(
+    (key, changes) =>
+      setEntries(current => {
+        const outcome = current[key];
+        return outcome ? { ...current, [key]: { ...outcome, ...changes } } : current;
+      }),
+    []
+  );
+  const [shown, setShown] = useState<Readonly<Record<string, boolean>>>({});
+  const showText = useCallback<Outcomes['showText']>(
+    (key, isShown) => setShown(current => ({ ...current, [key]: isShown })),
+    []
+  );
+  const value = useMemo(
+    () => ({ entries, keepChanges, labels, record, showText }),
+    [entries, keepChanges, labels, record, showText]
+  );
 
   return (
     <OutcomesContext.Provider value={value}>
@@ -98,6 +162,9 @@ export function SupportHandoffOutcomes({
             <p role="alert" className={outcomeClasses}>
               {outcome.reference}. {outcome.label}: {outcomeMessage(key, outcome.state, labels)}
             </p>
+            {outcome.text && !shown[key] ? (
+              <KeptHandoffText label={labels.keptText} text={outcome.text} />
+            ) : null}
           </div>
         ) : null
       )}

@@ -41,6 +41,7 @@ import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
 import { SupportHandoffLifecycleForm } from './support-handoff-lifecycle-form';
 import { SupportHandoffList } from './support-handoff-list';
 import { SupportHandoffMemberCell } from './support-handoff-member-cell';
+import { SupportHandoffReasonInput } from './support-handoff-reason-input';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import styles from './support-handoffs-workspace.module.css';
 import { buildSupportHandoffDetailLabels } from './support-handoff-detail-labels';
@@ -361,6 +362,7 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
           isEmpty={queue.length === 0}
           label={t('title')}
           outcomeLabels={{
+            keptText: detailLabels.keptText,
             refused: t('actions.refused'),
             responseRefused: detailLabels.publicResponseRefused,
             unconfirmed: t('actions.unconfirmed'),
@@ -471,13 +473,10 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                       label={t('table.owner')}
                       placeholder={t('actions.reassign_choose')}
                     />
-                    <input
-                      name="reason"
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                      placeholder={t('actions.reassign_reason')}
-                      aria-label={t('actions.reassign_reason')}
-                      required
-                      data-testid="staff-support-handoff-reassign-reason"
+                    <SupportHandoffReasonInput
+                      handoffId={handoff.id}
+                      label={t('actions.reassign_reason')}
+                      step="reassign"
                     />
                   </SupportHandoffLifecycleForm>
                 ) : null}
@@ -493,13 +492,10 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
                     step="close"
                     variant="outline"
                   >
-                    <input
-                      name="reason"
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                      placeholder={t('actions.close_reason')}
-                      aria-label={t('actions.close_reason')}
-                      required
-                      data-testid="staff-support-handoff-close-reason"
+                    <SupportHandoffReasonInput
+                      handoffId={handoff.id}
+                      label={t('actions.close_reason')}
+                      step="close"
                     />
                   </SupportHandoffLifecycleForm>
                 ) : null}

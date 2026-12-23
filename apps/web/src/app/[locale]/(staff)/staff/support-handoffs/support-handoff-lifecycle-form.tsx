@@ -8,7 +8,12 @@ import type {
 import { Button } from '@interdomestik/ui';
 import { useRouter } from 'next/navigation';
 import { Fragment, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { HandoffStepMessage, useHandoffStep, type HandoffStep } from './support-handoff-outcomes';
+import {
+  HandoffStepMessage,
+  useHandoffStep,
+  useShownStepText,
+  type HandoffStep,
+} from './support-handoff-outcomes';
 
 type Props = Readonly<{
   action: typeof acceptSupportHandoff | typeof closeSupportHandoff | typeof reassignSupportHandoff;
@@ -32,15 +37,21 @@ export function SupportHandoffLifecycleForm({
   step,
   variant,
 }: Props) {
-  const { isPending, message, submit } = useHandoffStep(handoffId, step);
+  const { isPending, keepChanges, message, submit } = useHandoffStep(handoffId, step);
+  useShownStepText(handoffId, step, true);
   const router = useRouter();
   const [round, setRound] = useState(0);
   const messageId = useId();
   const testId = `staff-support-handoff-${step}`;
 
   async function send(formData: FormData): Promise<void> {
-    const nextStaffId = formData.get('nextStaffId')?.toString();
-    const state = await submit({ label, nextStaffId, reference }, () => action(null, formData));
+    const submission = {
+      label,
+      nextStaffId: formData.get('nextStaffId')?.toString(),
+      reference,
+      text: formData.get('reason')?.toString(),
+    };
+    const state = await submit(submission, () => action(null, formData));
     // A new round starts with empty fields.
     if (state === 'done') setRound(current => current + 1);
     // The refresh brings the current version, or removes a step that is no longer possible.
@@ -59,10 +70,16 @@ export function SupportHandoffLifecycleForm({
     if (event.currentTarget.checkValidity()) start(new FormData(event.currentTarget));
   }
 
+  function handleChange({ target }: FormEvent<HTMLFormElement>) {
+    if (target instanceof HTMLSelectElement) keepChanges({ nextStaffId: target.value });
+    else if (target instanceof HTMLInputElement) keepChanges({ text: target.value });
+  }
+
   return (
     <form
       action={start}
       onSubmit={handleSubmit}
+      onChange={handleChange}
       className="space-y-2"
       data-testid={`${testId}-form`}
     >

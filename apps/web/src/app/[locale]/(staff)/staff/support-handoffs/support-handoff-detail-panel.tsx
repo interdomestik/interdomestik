@@ -6,7 +6,7 @@ import { Button } from '@interdomestik/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useHandoffDetail } from './use-handoff-detail';
-import { HandoffStepMessage } from './support-handoff-outcomes';
+import { HandoffStepMessage, KeptHandoffText, useShownStepText } from './support-handoff-outcomes';
 import { useSupportHandoffRowDetail } from './support-handoff-row-detail';
 import type { DetailLabels } from './support-handoff-detail-labels';
 import {
@@ -16,9 +16,8 @@ import {
   getSourceLabel,
   StaffHandoffLifecycleTimeline,
   PublicResponseAcknowledgementStatus,
-  getLatestMemberReply,
+  MemberReplyStatus,
   getCurrentCycleMemberReply,
-  formatDateTime,
 } from './support-handoff-detail-parts';
 
 type Props = Readonly<{
@@ -54,7 +53,7 @@ export function SupportHandoffDetailPanel({
     isResponsePending,
     responseMessage,
     retryDetail,
-    setDraft,
+    changeDraft,
     submitPublicResponse,
   } = useHandoffDetail({
     handoffId,
@@ -62,6 +61,8 @@ export function SupportHandoffDetailPanel({
     reference,
     unavailable: labels.unavailable,
   });
+
+  useShownStepText(handoffId, 'response', isOpen && detail !== null);
 
   useEffect(() => {
     setIsHydrated(true);
@@ -188,38 +189,7 @@ export function SupportHandoffDetailPanel({
                   locale={locale}
                   publicResponse={detail.publicResponse}
                 />
-                {getLatestMemberReply(detail) ? (
-                  <div
-                    className="mt-3 rounded-md border border-sky-200 bg-sky-50 p-3"
-                    data-testid="handoff-member-reply"
-                  >
-                    <div className="text-xs font-semibold uppercase text-sky-700">
-                      {labels.memberReplyTitle}
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">
-                      {getLatestMemberReply(detail)?.memberReply}
-                    </p>
-                    <div className="mt-2 text-xs text-sky-800">
-                      {labels.memberReplyAt.replace(
-                        '{date}',
-                        formatDateTime(
-                          getLatestMemberReply(detail)?.memberReplyAt ?? null,
-                          locale,
-                          labels.lifecyclePending
-                        )
-                      )}
-                    </div>
-                  </div>
-                ) : null}
-                {!getLatestMemberReply(detail) && detail.publicResponse.publicResponse ? (
-                  <p
-                    className="mt-3 text-xs text-muted-foreground"
-                    data-testid="handoff-member-reply-empty"
-                  >
-                    {labels.memberReplyEmpty}
-                  </p>
-                ) : null}
-
+                <MemberReplyStatus detail={detail} labels={labels} locale={locale} />
                 {canRespond ? (
                   <form
                     action={submitPublicResponse}
@@ -244,7 +214,7 @@ export function SupportHandoffDetailPanel({
                       required
                       maxLength={MAX_PUBLIC_RESPONSE_LENGTH}
                       value={draft ?? detail.publicResponse.publicResponse ?? ''}
-                      onChange={event => setDraft(event.target.value)}
+                      onChange={event => changeDraft(event.target.value)}
                       placeholder={labels.publicResponsePlaceholder}
                       className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6"
                       data-testid="staff-support-handoff-public-response-input"
@@ -272,12 +242,15 @@ export function SupportHandoffDetailPanel({
                     </Button>
                   </form>
                 ) : (
-                  <p
-                    className="mt-3 text-xs text-muted-foreground"
-                    data-testid="staff-support-handoff-public-response-readonly"
-                  >
-                    {labels.publicResponseReadonly}
-                  </p>
+                  <>
+                    <p
+                      className="mt-3 text-xs text-muted-foreground"
+                      data-testid="staff-support-handoff-public-response-readonly"
+                    >
+                      {labels.publicResponseReadonly}
+                    </p>
+                    {draft ? <KeptHandoffText label={labels.keptText} text={draft} /> : null}
+                  </>
                 )}
                 {responseMessage ? (
                   <div className="mt-3">

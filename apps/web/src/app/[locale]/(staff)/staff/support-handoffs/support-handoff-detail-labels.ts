@@ -7,6 +7,7 @@ export type DetailLabels = Readonly<{
   contactPreferenceWhatsapp: string;
   expand: string;
   fullMessage: string;
+  keptText: string;
   lifecycle: string;
   lifecycleAccepted: string;
   lifecycleClosed: string;
@@ -48,6 +49,7 @@ export function buildSupportHandoffDetailLabels(
     contactPreferenceWhatsapp: t('detail.contact_preference_whatsapp'),
     expand: t('detail.expand'),
     fullMessage: t('detail.full_message'),
+    keptText: t('actions.kept_text'),
     lifecycle: t('detail.lifecycle'),
     lifecycleAccepted: t('detail.lifecycle_accepted'),
     lifecycleClosed: t('detail.lifecycle_closed'),

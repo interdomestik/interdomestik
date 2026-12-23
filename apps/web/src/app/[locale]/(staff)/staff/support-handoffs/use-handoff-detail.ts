@@ -18,11 +18,12 @@ type Params = Readonly<{
 export function useHandoffDetail({ handoffId, label, reference, unavailable }: Params) {
   const [detail, setDetail] = useState<SupportHandoffStaffDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The unsent text outlives a refusal, a new version and a collapsed panel; null means untouched.
-  const [draft, setDraft] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   // The list keeps the outcome: this panel and its row can be gone before the answer arrives.
   const step = useHandoffStep(handoffId, 'response');
+  // The unsent text outlives a refusal, a new version and a collapsed panel; null means untouched.
+  // A row that comes back after a refusal starts with the refused text.
+  const [draft, setDraft] = useState<string | null>(step.submission?.text ?? null);
   const router = useRouter();
   const readGeneration = useRef(0);
   useEffect(
@@ -62,7 +63,7 @@ export function useHandoffDetail({ handoffId, label, reference, unavailable }: P
     const submitted = typeof value === 'string' ? value : '';
     setError(null);
     setDraft(submitted);
-    const state = await step.submit({ label, reference }, () =>
+    const state = await step.submit({ label, reference, text: submitted }, () =>
       updateSupportHandoffPublicResponse(null, formData)
     );
     if (state === 'unconfirmed') {
@@ -81,6 +82,11 @@ export function useHandoffDetail({ handoffId, label, reference, unavailable }: P
     );
   }
 
+  function changeDraft(text: string): void {
+    setDraft(text);
+    step.keepChanges({ text });
+  }
+
   // Not awaited by the form: a pending answer must not hold back a change of the filters.
   function submitPublicResponse(formData: FormData): void {
     if (!step.isPending) void sendPublicResponse(formData);
@@ -94,7 +100,7 @@ export function useHandoffDetail({ handoffId, label, reference, unavailable }: P
     isResponsePending: step.isPending,
     responseMessage: step.message,
     retryDetail,
-    setDraft,
+    changeDraft,
     submitPublicResponse,
   };
 }
