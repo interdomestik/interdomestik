@@ -39,6 +39,36 @@ function Progress({ current, t }: Readonly<{ current: number; t: FreeStartCopy }
   );
 }
 
+function WayBack({ label, onBack }: Readonly<{ label: string; onBack: () => void }>) {
+  return (
+    <button type="button" onClick={onBack} className={BACK_CLASS}>
+      <ArrowLeft aria-hidden="true" className="h-5 w-5 shrink-0" />
+      {label}
+    </button>
+  );
+}
+
+type ForwardProps = Readonly<{
+  last: boolean;
+  t: FreeStartCopy;
+  onForward: () => void;
+}>;
+
+function Forward({ last, t, onForward }: ForwardProps) {
+  return (
+    <button
+      type="button"
+      data-details-continue={last || undefined}
+      data-testid={last ? 'free-start-review' : 'free-start-next-question'}
+      onClick={onForward}
+      className={`w-full sm:w-auto ${PRIMARY_ACTION_CLASS}`}
+    >
+      {t(last ? 'details.continue' : 'details.next')}
+      <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
+    </button>
+  );
+}
+
 /** One question per view. Every field stays mounted, so moving between them loses nothing. */
 export function FactsStep(props: Props) {
   const { draft, question, t } = props;
@@ -66,14 +96,10 @@ export function FactsStep(props: Props) {
   return (
     <div ref={rootRef} data-arrival className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <button
-          type="button"
-          onClick={question === 0 ? props.onBack : () => goTo(question - 1)}
-          className={BACK_CLASS}
-        >
-          <ArrowLeft aria-hidden="true" className="h-5 w-5 shrink-0" />
-          {t(question === 0 ? 'details.back' : 'details.previous')}
-        </button>
+        <WayBack
+          label={t(question === 0 ? 'details.back' : 'details.previous')}
+          onBack={() => (question === 0 ? props.onBack() : goTo(question - 1))}
+        />
         <Progress current={question} t={t} />
       </div>
       {FACT_QUESTIONS.map((name, index) => (
@@ -91,16 +117,11 @@ export function FactsStep(props: Props) {
         </div>
       ))}
       {waitsForAnswer ? null : (
-        <button
-          type="button"
-          data-details-continue={last || undefined}
-          data-testid={last ? 'free-start-review' : 'free-start-next-question'}
-          onClick={last ? props.onContinue : () => goTo(question + 1)}
-          className={`w-full sm:w-auto ${PRIMARY_ACTION_CLASS}`}
-        >
-          {t(last ? 'details.continue' : 'details.next')}
-          <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
-        </button>
+        <Forward
+          last={last}
+          t={t}
+          onForward={() => (last ? props.onContinue() : goTo(question + 1))}
+        />
       )}
     </div>
   );
