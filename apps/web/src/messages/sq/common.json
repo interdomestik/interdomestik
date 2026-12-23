@@ -12,7 +12,7 @@
       "failed": "Statusi i kërkesës nuk mund të ruhej.",
       "assignmentTarget": "Punonjësi nuk u gjet ose është jashtë fushës suaj.",
       "assignmentFailed": "Caktimi nuk mund të ruhej.",
-      "assignmentClosed": "Kjo kërkesë është e mbyllur, prandaj caktimi i saj nuk mund të ndryshohet."
+      "assignmentClosed": "Kjo kërkesë është e mbyllur, caktimi i kërkesave të mbyllura nuk mund të ndryshohet."
     },
     "pwa": {
       "offlineHeading": "Ndihmë tani — jashtë linje",
