@@ -2,6 +2,8 @@
 // index definitions, policies), for the built database and for the twin of the declared schema
 // alike, under one fixed search_path, so that no text normalization stands between the two.
 
+import { wp18RevisionAudience, wp18RevisionPolicy } from '../src/release-k1-catalog';
+
 /** The schema that holds the twin of the declared schema while the comparison runs. */
 export const TWIN_SCHEMA = '__wp04_declared_twin';
 /** Every read runs under this search_path, so both sides render names the same way. */
@@ -18,7 +20,7 @@ const member = (catalog: string, column: string) =>
   `exists (select 1 from pg_depend e where e.classid = '${catalog}'::regclass and e.objid = ${column} and e.deptype = 'e')`;
 
 const scope = (namespaces: string) => `
-with ns as (
+with ${wp18RevisionAudience}, ns as (
   select n.oid, n.nspname from pg_namespace n
   where ${namespaces} and not ${member('pg_namespace', 'n.oid')}
 ),
@@ -82,8 +84,9 @@ select 'policy', json_build_array(r.nspname, r.relname, p.polname),
   case when p.polpermissive then 'permissive' else 'restrictive' end || ' for ' || case p.polcmd
     when '*' then 'all' when 'r' then 'select' when 'a' then 'insert' when 'w' then 'update'
     when 'd' then 'delete' end
-  || ' to ' || array_to_json(array(select case when role = 0 then 'public' else role::regrole::text end
-       from unnest(p.polroles) role order by 1))::text
+  || ' to ' || case when ${wp18RevisionPolicy} and (select valid from wp18_audience)
+    then '["wp18-validated"]' else array_to_json(array(select case when role = 0 then 'public' else role::regrole::text end
+       from unnest(p.polroles) role order by 1))::text end
   || ' using ' || coalesce(pg_get_expr(p.polqual, p.polrelid), '-')
   || ' check ' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-')
   from pg_policy p join rel r on r.oid = p.polrelid`;

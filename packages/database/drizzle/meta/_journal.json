@@ -904,6 +904,13 @@
       "when": 1797808818155,
       "tag": "0128_member_sign_in_fence",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1797816569463,
+      "tag": "0129_office_registration",
+      "breakpoints": true
     }
   ]
 }

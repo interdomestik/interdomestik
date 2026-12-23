@@ -720,6 +720,12 @@
     "removeWhen": "A CI lane can execute the container lifecycle proof with its required isolation."
   },
   {
+    "file": "packages/database/test/pg/office-posture-pg16.test.ts",
+    "reason": "This proof needs an exclusive disposable PostgreSQL 16 cluster and refuses the PostgreSQL 17.12 CI service. It runs explicitly on Z620 for each office candidate.",
+    "owner": "Database migrations",
+    "removeWhen": "A CI lane provides an exclusive disposable PostgreSQL 16 service."
+  },
+  {
     "file": "packages/domain-claims/src/support-handoffs/queue.detail.test.ts",
     "reason": "CI's Coverage Gate executes the four mocked detail cases through the domain-claims unit runner. The suite also reports the deferred branchless-manager denial as a TODO, which the advisory PG lane rejects.",
     "owner": "Branches",
