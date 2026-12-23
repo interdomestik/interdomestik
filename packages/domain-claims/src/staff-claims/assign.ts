@@ -9,6 +9,7 @@ import { isNull } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
 
+import { LIFECYCLE_CLOSED_STATUSES } from '../claims/lifecycle-read-sql';
 import { resolveClaimStatusActor, type ClaimStatusActor } from '../claims/status-actor';
 import { assignClaimSchema } from '../validators/claims';
 import { buildStaffCaseChangeWhere } from './scope';
@@ -111,13 +112,15 @@ async function recordAssignmentAudit(
   return id;
 }
 
-function findAdminAssignmentDenial(
+/** A closed case keeps its assignment for every role; only the admin path also refuses a draft. */
+function findAssignmentDenial(
+  actor: ClaimStatusActor,
   claim: Parameters<typeof claimStatusFromLifecycleFields>[0],
   staffId: string | null
 ): 'terminal' | 'draft' | null {
   const status = claimStatusFromLifecycleFields(claim);
-  if (status === 'resolved' || status === 'rejected') return 'terminal';
-  if (staffId !== null && status === 'draft') return 'draft';
+  if (LIFECYCLE_CLOSED_STATUSES.includes(status)) return 'terminal';
+  if (actor.kind === 'admin' && staffId !== null && status === 'draft') return 'draft';
   return null;
 }
 
@@ -143,10 +146,9 @@ async function assignInTransaction(
   const [claim] = await tx.select().from(claims).where(claimScope).for('no key update');
   if (!claim) return { ok: false, code: 'not_found' };
 
-  if (actor.kind === 'admin') {
-    const denial = findAdminAssignmentDenial(claim, staffId);
-    if (denial) return { ok: false, code: denial };
-  }
+  // Judged on the locked row, so a close that commits first is seen and refused.
+  const denial = findAssignmentDenial(actor, claim, staffId);
+  if (denial) return { ok: false, code: denial };
 
   if (claim.staffId === staffId && (actor.kind === 'staff' || staffId === null)) {
     return {

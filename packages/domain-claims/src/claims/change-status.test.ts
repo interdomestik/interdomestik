@@ -199,6 +199,22 @@ describe('changeClaimStatus', () => {
     expect(result.writes.audit_log?.[0]?.action).toBe('claim.status_note_added');
   });
 
+  it.each(['resolved', 'rejected'] as const)(
+    'stores a staff note on an unassigned %s case without assigning it',
+    async status => {
+      const result = statusTransaction({
+        'read:claim:no key update': [claimFixture(status, { staffId: null, lifecycleVersion: 6 })],
+      });
+      expect(
+        await run(staff, { toStatus: status, isPublicNote: false, note: 'Paper file archived' })
+      ).toMatchObject({ ok: true, changed: false });
+      expect(result.writes.claim).toEqual([{ updatedAt: expect.any(Date) }]);
+      expect(result.writes.audit_log?.map(audit => audit.action)).toEqual([
+        'claim.status_note_added',
+      ]);
+    }
+  );
+
   it('does not write for a same-status request without a note', async () => {
     const result = statusTransaction({ 'read:claim:no key update': [submitted] });
     expect(await run(admin, { toStatus: 'submitted' })).toMatchObject({ ok: true, changed: false });

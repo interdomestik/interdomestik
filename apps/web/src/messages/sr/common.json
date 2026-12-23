@@ -11,7 +11,8 @@
       "evidence": "Proverite dokaze i ovlašćenja potrebna za ovaj status.",
       "failed": "Status zahteva nije mogao da se sačuva.",
       "assignmentTarget": "Zaposleni nije pronađen ili je izvan vašeg opsega.",
-      "assignmentFailed": "Dodela nije mogla da se sačuva."
+      "assignmentFailed": "Dodela nije mogla da se sačuva.",
+      "assignmentClosed": "Ovaj zahtev je zatvoren, pa dodela ne može da se promeni."
     },
     "pwa": {
       "offlineHeading": "Pomoć odmah — van mreže",
