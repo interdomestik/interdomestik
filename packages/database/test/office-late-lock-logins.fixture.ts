@@ -27,6 +27,21 @@ export type LateLockLogins = Readonly<{
   cast: OfficeCast;
 }>;
 
+type Restricted = Pick<LateLockLogins, 'issuer' | 'call' | 'k1' | 'approver'>;
+
+const withRestrictedLogins = (
+  admin: postgres.Sql,
+  url: URL,
+  run: (logins: Restricted) => Promise<void>
+) =>
+  withOfficeLogin(admin, url, 'scope_issuer', issuer =>
+    withOfficeLogin(admin, url, 'call', call =>
+      withK1Login(admin, url, 'role_call', k1 =>
+        withK1Login(admin, url, 'approval', approver => run({ issuer, call, k1, approver }))
+      )
+    )
+  );
+
 /** A seeded scratch database, its attested operators and one restricted login per capability. */
 export async function withLateLockLogins(
   t: TestContext,
@@ -43,20 +58,14 @@ export async function withLateLockLogins(
       await migrateJournal(admin, migrations);
       const cast = officeCast(await seedOffice(admin));
       await approveIdentityClass(admin);
-      await withOfficeLogin(admin, url, 'scope_issuer', async issuer =>
-        withOfficeLogin(admin, url, 'call', async call =>
-          withK1Login(admin, url, 'role_call', async k1 =>
-            withK1Login(admin, url, 'approval', async approver =>
-              withDisposableClient(
-                url.href,
-                { applicationName: 'office_late_lock_observer', max: 2 },
-                async observer => {
-                  await attestOperators(issuer, attested);
-                  await run({ admin, observer, issuer, call, k1, approver, cast });
-                }
-              )
-            )
-          )
+      await withRestrictedLogins(admin, url, restricted =>
+        withDisposableClient(
+          url.href,
+          { applicationName: 'office_late_lock_observer', max: 2 },
+          async observer => {
+            await attestOperators(restricted.issuer, attested);
+            await run({ admin, observer, cast, ...restricted });
+          }
         )
       );
     },

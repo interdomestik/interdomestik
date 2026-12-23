@@ -99,10 +99,14 @@ async function revocation(admin: postgres.Sql, scope: string) {
   return { ...row };
 }
 
-const unrevoked = { revoked: false, assignments: Array(2).fill([false, null, true]), requests: [] };
+const unrevoked = {
+  revoked: false,
+  assignments: new Array(2).fill([false, null, true]),
+  requests: [],
+};
 const revokedBy = (user: string) => ({
   revoked: true,
-  assignments: Array(2).fill([true, user, true]),
+  assignments: new Array(2).fill([true, user, true]),
   requests: [user],
 });
 

@@ -51,6 +51,15 @@ function recordMeasurement(shape: Shape, tip: string, inventories: readonly Offi
   }
 }
 
+/** The whole journal on an empty scratch database, then the posture proof. */
+async function proveScratch(client: ScratchClient, scratch: URL, major: 16 | 17, shape: Shape) {
+  const tip = journalTip();
+  await migrateJournalThrough(client, migrations, tip);
+  await proveOfficePosture(client, scratch, major, inventories =>
+    recordMeasurement(shape, tip, inventories)
+  );
+}
+
 /**
  * One shape of one server major on a disposable cluster this proof owns alone. The server version
  * is checked before anything is created, and only roles this case added are dropped afterwards.
@@ -82,13 +91,7 @@ export async function proveOfficePostureShape(major: 16 | 17, shape: Shape) {
           await withDisposableClient(
             scratch.href,
             { applicationName: 'office_posture_scratch' },
-            async client => {
-              const tip = journalTip();
-              await migrateJournalThrough(client, migrations, tip);
-              await proveOfficePosture(client, scratch, major, inventories =>
-                recordMeasurement(shape, tip, inventories)
-              );
-            }
+            client => proveScratch(client, scratch, major, shape)
           );
         });
       },

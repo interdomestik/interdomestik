@@ -227,6 +227,11 @@ const proofs = [
   ['every office and K1 routine names pg_temp last', proveSearchPaths],
 ] as const;
 
+const proveEach = (t: TestContext, logins: RefusalLogins) =>
+  runSequentially(proofs, async ([name, prove]) => {
+    await t.test(name, () => prove(logins));
+  });
+
 /** Each refusal is its own subtest on its own registration, so one failure leaves the others. */
 export async function proveRegistrationRefusals(t: TestContext, migrations: string) {
   await withScratchDatabase(
@@ -240,9 +245,7 @@ export async function proveRegistrationRefusals(t: TestContext, migrations: stri
         withOfficeLogin(admin, url, 'call', async call => {
           await attestOperators(issuer);
           const logins = { admin, issuer, call, url, cast: officeCast(sessions), colleague };
-          await runSequentially(proofs, async ([name, prove]) => {
-            await t.test(name, () => prove(logins));
-          });
+          await proveEach(t, logins);
         })
       );
     },
