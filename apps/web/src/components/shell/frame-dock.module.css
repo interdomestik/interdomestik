@@ -112,3 +112,23 @@
     display: block;
   }
 }
+
+/* Forced colours: see member-frame.module.css. */
+@media (forced-colors: active) {
+  .dock.dock[data-wp18-theme] :is(a, button) {
+    outline: none;
+  }
+
+  .dock.dock[data-wp18-theme] :is(a, button):focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+
+  .dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
+    border: 2px solid Highlight;
+  }
+
+  .dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+    border: 0;
+  }
+}
