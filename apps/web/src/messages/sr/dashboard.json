@@ -484,6 +484,14 @@
         "help": "Pomoć",
         "documents": "Dokumenti",
         "more": "Više"
+      },
+      "moreSheet": {
+        "close": "Zatvori",
+        "newCase": "Započnite slučaj",
+        "newCaseHint": "Čak i ako vam nedostaje dokument",
+        "membership": "Članstvo",
+        "membershipHint": "Status i datum isteka",
+        "settingsHint": "Profil, lozinka, obaveštenja"
       }
     },
     "member": {

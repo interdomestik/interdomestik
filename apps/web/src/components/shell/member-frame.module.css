@@ -39,11 +39,6 @@ main.main {
   scroll-margin-block: 0;
 }
 
-.header.header[data-wp18-theme] button[data-sidebar='trigger'] {
-  width: 44px;
-  height: 44px;
-}
-
 .header.header[data-wp18-theme] button[aria-haspopup='menu'] {
   border-radius: 9999px;
 }
@@ -139,7 +134,19 @@ main.main {
   font-weight: 700;
 }
 
-/* One row for the drawer button, the name and the languages down to 320 px. */
+/* In the More sheet the marked entry is the one that closes it. */
+.dockInSheet.dock.dock[data-wp18-theme] {
+  flex: none;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+  background: none;
+  color: hsl(var(--muted-foreground));
+  font-weight: 590;
+}
+
+/* One row for the name and the languages down to 320 px. */
 @media (max-width: 359px) {
   .header.header[data-wp18-theme] {
     padding-inline: 12px;
@@ -163,18 +170,6 @@ main.main {
   }
 }
 
-/* Beside the enlarged name the portal label has no room for a word; it stays for screen readers. */
-@container (max-width: 32rem) {
-  .context {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 @container (max-width: 15rem) {
   .dock.dock[data-wp18-theme] :is(a, button) {
     min-height: 46px;
@@ -186,22 +181,34 @@ main.main {
   }
 }
 
-@media (min-width: 768px) {
+/* A tablet held upright and a phone held sideways keep the phone's navigation (role-shell.tsx). */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  main.main {
+    padding-top: 0;
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+
+  .dock.dock[data-wp18-theme] {
+    display: block;
+  }
+}
+
+@media (min-width: 900px) {
   main.main {
     padding-right: max(2rem, env(safe-area-inset-right));
-    padding-left: 2rem;
+    padding-left: max(2rem, env(safe-area-inset-left));
   }
 
   /* With enlarged text the header that stays on top takes two rows. */
   .main :where(a, button, input, select, textarea, summary, [tabindex]) {
-    scroll-margin-top: 8rem;
+    scroll-margin-top: 10rem;
   }
 
   .header.header[data-wp18-theme] {
     position: sticky;
-    /* As high as the corner beside it. The sidebar already stands clear of the left edge. */
-    min-height: calc(4rem + env(safe-area-inset-top));
-    padding: calc(4px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 4px 16px;
+    min-height: calc(72px + env(safe-area-inset-top));
+    padding: calc(4px + env(safe-area-inset-top)) max(2rem, env(safe-area-inset-right)) 4px
+      max(2rem, env(safe-area-inset-left));
   }
 
   .brand {
@@ -214,9 +221,35 @@ main.main {
     width: 2.0625rem;
     height: 2.0625rem;
   }
+
+  /* The account menu holds every language here. */
+  .header.header[data-wp18-theme] .languages {
+    display: none;
+  }
 }
 
-/* Beside the open sidebar on a phone held sideways, enlarged: the name and the search word stay whole. */
+/* One row for five places: the search button takes the width of its word. */
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .header.header[data-wp18-theme] {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+
+  .brand {
+    margin-right: 0.25rem;
+    font-size: 1.19rem;
+  }
+
+  .header.header[data-wp18-theme] button:has(kbd) {
+    width: auto;
+    padding-inline: 12px;
+  }
+
+  .header.header[data-wp18-theme] kbd {
+    display: none;
+  }
+}
+
+/* Enlarged text on a narrow phone: the name and the search word stay whole. */
 @container (max-width: 11rem) {
   .header.header[data-wp18-theme] .brand {
     margin-right: auto;
@@ -238,7 +271,7 @@ main.main {
 }
 
 /* A header that stayed would cover much of a phone held sideways, or all of it when enlarged. */
-@media (min-width: 768px) and (max-height: 30rem) {
+@media (min-width: 900px) and (max-height: 30rem) {
   .header.header[data-wp18-theme] {
     position: relative;
   }
@@ -259,5 +292,9 @@ main.main {
   .header.header[data-wp18-theme] .languages button[aria-pressed='true'],
   .dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
     border: 2px solid Highlight;
+  }
+
+  .dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+    border: 0;
   }
 }

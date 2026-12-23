@@ -5,12 +5,19 @@ import { vi } from 'vitest';
 export const state = {
   pathname: '/member',
   query: '',
+  mobile: true,
+  breakpoint: undefined as number | undefined,
   signOut: vi.fn(),
   logout: vi.fn(),
   useSession: vi.fn(),
   canAccessAdmin: vi.fn(),
 };
-vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: () => true }));
+vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({
+  useIsMobile: (breakpoint?: number) => {
+    state.breakpoint = breakpoint;
+    return state.mobile;
+  },
+}));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(state.query),
 }));

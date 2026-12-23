@@ -1,0 +1,116 @@
+import { state } from './role-shell.mocks.setup';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemberRoleShell } from './member-role-shell';
+
+const switchLocale = vi.hoisted(() => vi.fn());
+const useLocaleSwitch = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/use-locale-switch', () => ({ useLocaleSwitch }));
+
+async function openSheet() {
+  const user = userEvent.setup();
+  render(
+    <MemberRoleShell user={{ id: 'member-1', role: 'member', name: 'Member One' }}>
+      <h1>Member page</h1>
+    </MemberRoleShell>
+  );
+  const more = screen.getByRole('button', { name: 'more' });
+  await user.click(more);
+  return { user, more, sheet: await screen.findByRole('dialog', { name: 'more' }) };
+}
+const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+beforeEach(() => {
+  state.pathname = '/member';
+  state.query = '';
+  vi.clearAllMocks();
+  useLocaleSwitch.mockReturnValue(switchLocale);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the member More sheet', () => {
+  it('names the person and offers what the dock lacks, the new case first', async () => {
+    const { sheet } = await openSheet();
+    expect(within(sheet).getByRole('button', { name: 'Member One' })).toBeInTheDocument();
+    const menu = within(sheet).getByRole('navigation', { name: 'menu' });
+    expect(
+      within(menu)
+        .getAllByRole('link')
+        .map(link => link.getAttribute('href'))
+    ).toEqual(['/member/claims/new', '/member/membership', '/member/settings']);
+  });
+
+  it('marks the current destination', async () => {
+    state.pathname = '/member/membership/card';
+    const { sheet } = await openSheet();
+    const current = within(sheet)
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('aria-current') === 'page');
+    expect(current.map(link => link.getAttribute('href'))).toEqual(['/member/membership']);
+  });
+
+  it.each(['/member/claims/new', '/member/settings', '/member/help'])(
+    'closes when %s opens here and stays for a new tab',
+    async href => {
+      const { sheet } = await openSheet();
+      const link = within(sheet)
+        .getAllByRole('link')
+        .find(entry => entry.getAttribute('href') === href)!;
+      fireEvent.click(link, { metaKey: true });
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      fireEvent.click(link);
+      await closed();
+    }
+  );
+
+  it('switches the language and signs out', async () => {
+    state.pathname = '/member/diaspora';
+    const { user, sheet } = await openSheet();
+    expect(useLocaleSwitch.mock.calls.every(([keys]) => keys.includes('country'))).toBe(true);
+    const languages = within(within(sheet).getByRole('group', { name: 'language' }));
+    await user.click(languages.getByRole('button', { name: 'МК · Македонски' }));
+    expect(switchLocale).toHaveBeenCalledExactlyOnceWith('mk');
+    await user.click(within(sheet).getByRole('button', { name: 'logout' }));
+    expect(state.logout).toHaveBeenCalledExactlyOnceWith({ locale: 'sq', signOut: state.signOut });
+  });
+
+  it('returns the focus to More after Escape and after its own close entry', async () => {
+    const { user, more, sheet } = await openSheet();
+    await user.keyboard('{Escape}');
+    await closed();
+    await waitFor(() => expect(more).toHaveFocus());
+    await user.click(more);
+    const dock = within(await screen.findByRole('dialog')).getByRole('navigation', {
+      name: 'label',
+    });
+    await user.click(within(dock).getByRole('button', { name: 'close' }));
+    await closed();
+    await waitFor(() => expect(more).toHaveFocus());
+    expect(sheet).not.toBeInTheDocument();
+  });
+
+  it('does not stay open over the page that the back button brings', async () => {
+    await openSheet();
+    fireEvent.popState(window);
+    await closed();
+  });
+
+  it('takes the phone back request itself where the browser offers it', async () => {
+    const watchers: EventTarget[] = [];
+    const destroy = vi.fn();
+    class CloseWatcher extends EventTarget {
+      destroy = destroy;
+      constructor() {
+        super();
+        watchers.push(this);
+      }
+    }
+    vi.stubGlobal('CloseWatcher', CloseWatcher);
+    await openSheet();
+    expect(watchers).toHaveLength(1);
+    fireEvent(watchers[0], new Event('close'));
+    await closed();
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+});

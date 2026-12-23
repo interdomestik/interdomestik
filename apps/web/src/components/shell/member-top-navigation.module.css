@@ -1,0 +1,105 @@
+/* The computer's top row. The rules of member-frame.module.css hold here too: target sizes in
+   pixels, doubled classes. The change of layout at 900 px is the one in role-shell.tsx. */
+
+.places,
+.onComputer {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .onPhone {
+    display: none;
+  }
+
+  .places {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .places a {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 8px;
+    border-radius: 12px;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9375rem;
+    font-weight: 580;
+    letter-spacing: -0.015em;
+  }
+
+  .places a:hover {
+    background: hsl(var(--primary-soft));
+    color: hsl(var(--foreground));
+  }
+
+  .places a[aria-current='page'] {
+    color: hsl(var(--primary));
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 7px;
+  }
+
+  .places a:focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: -1px;
+  }
+
+  .onComputer {
+    display: block;
+  }
+
+  /* The avatar and the arrow; the name is the button's label and the menu's first line. */
+  .onComputer.onComputer button {
+    height: 44px;
+    gap: 6px;
+    padding: 0 8px 0 4px;
+    border: 0;
+    border-radius: 9999px;
+    background: none;
+    box-shadow: none;
+  }
+
+  .onComputer.onComputer button:is(:hover, [data-state='open']) {
+    background: hsl(var(--primary-soft));
+  }
+
+  .onComputer.onComputer button > div {
+    display: none;
+  }
+
+  .onComputer.onComputer button > span:first-child {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+  }
+
+  .onComputer.onComputer button > span:first-child > span {
+    border-radius: 50%;
+    background: hsl(var(--foreground));
+    color: hsl(var(--surface));
+  }
+
+  .onComputer.onComputer button > svg {
+    transform: rotate(180deg);
+  }
+}
+
+@media (min-width: 1200px) {
+  .places a {
+    padding-inline: 14px;
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 900px) and (forced-colors: active) {
+  .places a[aria-current='page'] {
+    border: 2px solid Highlight;
+  }
+}

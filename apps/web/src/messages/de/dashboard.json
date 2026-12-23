@@ -484,6 +484,14 @@
         "help": "Hilfe",
         "documents": "Doks",
         "more": "Mehr"
+      },
+      "moreSheet": {
+        "close": "Schließen",
+        "newCase": "Fall beginnen",
+        "newCaseHint": "Auch wenn noch ein Dokument fehlt",
+        "membership": "Mitgliedschaft",
+        "membershipHint": "Status und Enddatum",
+        "settingsHint": "Profil, Passwort, Benachrichtigungen"
       }
     },
     "member": {

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarBrand } from '@/components/dashboard/sidebar-brand';
 import { AgentRoleShell } from './agent-role-shell';
+import moreSheet from './member-more-sheet.module.css';
 import panels from './member-panels.module.css';
 import { MemberRoleShell } from './member-role-shell';
 import { StaffRoleShell } from './staff-role-shell';
@@ -62,15 +63,22 @@ describe('the WP-18 frame', () => {
     expect(screen.queryByRole('group', { name: 'language', hidden: true })).toBeNull();
   });
 
-  it('gives the drawer, not the sheet of further links, room for the status bar', async () => {
+  it.each(['more', 'shortcut'])('opens one sheet, with the dock in it, by %s', async way => {
     const user = userEvent.setup();
     mountMember();
-    await user.click(screen.getByRole('button', { name: 'more' }));
-    expect(screen.getByRole('dialog')).toHaveClass(panels.sheet);
-    expect(screen.getByRole('dialog')).not.toHaveClass(panels.drawer);
-    await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: 'toggleSidebar' }));
-    expect(screen.getByRole('dialog')).toHaveClass(panels.sheet, panels.drawer);
+    if (way === 'more') await user.click(screen.getByRole('button', { name: 'more' }));
+    else await user.keyboard('{Control>}b{/Control}');
+    const sheet = screen.getByRole('dialog', { name: 'more' });
+    expect(sheet).toHaveClass(moreSheet.sheet);
+    const dock = within(within(sheet).getByRole('navigation', { name: 'label' }));
+    expect(dock.getAllByRole('link').map(link => link.textContent)).toEqual([
+      'home',
+      'cases',
+      'help',
+      'documents',
+    ]);
+    await user.click(dock.getByRole('button', { name: 'close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('keeps both account menus within the screen for the member only', async () => {
@@ -80,7 +88,7 @@ describe('the WP-18 frame', () => {
     expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'more' }));
-    await user.click(screen.getByTestId('sidebar-user-menu-button'));
+    await user.click(within(screen.getByRole('dialog')).getByTestId('sidebar-user-menu-button'));
     expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     member.unmount();
 
