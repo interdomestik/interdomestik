@@ -78,13 +78,16 @@ describe('CreateLeadDialog', () => {
 
   it('shows company fields and the company notice only for a company lead', () => {
     openAndFill();
-    expect(screen.queryByTestId('lead-form-company')).toBeNull();
+    expect(screen.getByTestId('lead-form-company')).toBeDisabled();
+    expect(screen.getByTestId('lead-form-company')).not.toBeVisible();
     fireEvent.click(screen.getByTestId('lead-form-kind-company'));
     expect(screen.getByTestId('lead-form-company')).toBeRequired();
+    expect(screen.getByTestId('lead-form-company')).toBeEnabled();
+    expect(screen.getByTestId('lead-form-company')).toBeVisible();
     expect(screen.getByTestId('lead-form-notice')).toHaveTextContent('notice.company');
   });
 
-  it('sends the confirmed lead, and a resubmission after a refusal with a new key', async () => {
+  it('sends the confirmed lead, and the same lead again under the same key', async () => {
     hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code: 'INVALID_PAYLOAD' });
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
@@ -101,8 +104,7 @@ describe('CreateLeadDialog', () => {
       companyName: undefined,
     });
     expect(first?.[1]).toEqual(expect.any(String));
-    expect(second?.[1]).toEqual(expect.any(String));
-    expect(second?.[1]).not.toBe(first?.[1]);
+    expect(second?.[1]).toBe(first?.[1]);
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalled());
   });
 
@@ -168,27 +170,86 @@ describe('CreateLeadDialog', () => {
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
   });
 
-  it('lets a contact edited after a lost answer be saved with its own key', async () => {
-    hoisted.createLeadAction
-      .mockRejectedValueOnce(new Error('transport failed'))
-      .mockResolvedValueOnce({ success: false, code: 'IDEMPOTENCY_KEY_REUSED' });
+  // The key belongs to the content: whatever the answer was, equal content goes out under its key
+  // and other content under another, also when the first content comes back.
+  it.each([
+    ['no answer', () => Promise.reject(new Error('lost'))],
+    ...[
+      'POSSIBLE_DUPLICATE',
+      'INVALID_PAYLOAD',
+      'FORBIDDEN',
+      'IDEMPOTENCY_KEY_REUSED',
+      'IDEMPOTENCY_IN_PROGRESS',
+      'INTERNAL_SERVER_ERROR',
+      'SOMETHING_NEW',
+    ].map(code => [code, () => Promise.resolve({ success: false, code })] as const),
+  ])('keeps one key per content after %s', async (_name, answer) => {
+    hoisted.createLeadAction.mockImplementation(answer);
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    const phone = screen.getByTestId('lead-form-phone');
+    const send = async (value: string, times: number) => {
+      await waitFor(() => expect(phone).toBeEnabled());
+      fireEvent.change(phone, { target: { value } });
+      submit();
+      await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(times));
+    };
+    await send('+38344111222', 1);
+    await send('+38344111222', 2);
+    await send('123', 3);
+    await send('+38344111222', 4);
+
+    const [first, again, other, restored] = hoisted.createLeadAction.mock.calls.map(
+      call => call[1] as string
+    );
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+    expect(restored).toBe(first);
+    await waitFor(() => expect(phone).toBeEnabled());
+  });
+
+  it('gives the next contact its own key after a save and after closing', async () => {
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('create-lead-form')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('new-lead-button'));
+    for (const [field, value] of [
+      ['firstname', 'Arta'],
+      ['lastname', 'Krasniqi'],
+      ['email', 'arta@example.com'],
+      ['phone', '+38344111222'],
+    ]) {
+      fireEvent.change(screen.getByTestId(`lead-form-${field}`), { target: { value } });
+    }
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(second?.[0]).toEqual(first?.[0]);
+    expect(second?.[1]).not.toBe(first?.[1]);
+  });
 
-    fireEvent.change(screen.getByTestId('lead-form-email'), {
-      target: { value: 'other@example.test' },
+  it('keeps the company fields through a change of kind and sends them only for a company', async () => {
+    hoisted.createLeadAction.mockResolvedValue({ success: false, code: 'FORBIDDEN' });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-kind-company'));
+    fireEvent.change(screen.getByTestId('lead-form-company'), {
+      target: { value: 'Demo Sh.p.k.' },
     });
+    fireEvent.change(screen.getByTestId('lead-form-team-size'), { target: { value: '11-25' } });
+    fireEvent.click(screen.getByTestId('lead-form-kind-individual'));
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(2));
-    expect(hoisted.toastError).toHaveBeenLastCalledWith('errors.unconfirmed');
-
-    submit();
-    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
-    const keys = hoisted.createLeadAction.mock.calls.map(call => call[1]);
-    expect(keys[1]).toBe(keys[0]);
-    expect(keys[2]).not.toBe(keys[1]);
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledOnce());
+    expect(hoisted.createLeadAction.mock.calls[0]?.[0]).toMatchObject({
+      companyName: undefined,
+      teamSize: undefined,
+    });
+    await waitFor(() => expect(screen.getByTestId('lead-form-email')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('lead-form-kind-company'));
+    expect(screen.getByTestId('lead-form-company')).toHaveValue('Demo Sh.p.k.');
+    expect(screen.getByTestId('lead-form-team-size')).toHaveValue('11-25');
   });
 
   it('explains a possible duplicate instead of a generic error', async () => {
