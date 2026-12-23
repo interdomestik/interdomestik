@@ -207,7 +207,7 @@ export async function seedCharges(member: {
     userId: memberId,
     subscriptionId,
     providerSubscriptionId: `sub_${memberId}`,
-    state: 'pending',
+    state: 'staff_review',
   });
   await db.insert(sponsorHandoverCharges).values(
     charges.map(id => ({
