@@ -64,6 +64,20 @@ main.main {
   letter-spacing: -0.045em;
 }
 
+.audience {
+  flex: none;
+  margin-right: auto;
+  padding-left: 10px;
+  border-left: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+
+.brand:has(+ .audience) {
+  margin-right: 4px;
+}
+
 .brand svg {
   width: 1.625rem;
   height: 1.625rem;
@@ -101,62 +115,6 @@ main.main:has([data-frame-page='split']) > div {
   outline-offset: 2px;
 }
 
-.dock.dock[data-wp18-theme] {
-  container-type: inline-size;
-  padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom))
-    max(4px, env(safe-area-inset-left));
-  border-color: hsl(var(--border));
-  background: hsl(var(--surface));
-  box-shadow: 0 -3px 14px hsl(var(--foreground) / 0.03);
-  backdrop-filter: none;
-}
-
-/* An entry is never narrower than its label. When five no longer fit, a whole entry wraps. */
-.dock.dock[data-wp18-theme] > div {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1px;
-}
-
-.dock.dock[data-wp18-theme] :is(a, button) {
-  min-width: min-content;
-  min-height: 58px;
-  gap: 4px;
-  padding: 5px 3px;
-  border-radius: 12px;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.8125rem;
-  font-weight: 590;
-  letter-spacing: -0.03em;
-  line-height: 1.14;
-}
-
-.dock.dock[data-wp18-theme] span {
-  width: auto;
-  /* With the padding, a target of at least 44 px. */
-  min-width: 38px;
-  overflow-wrap: normal;
-  white-space: nowrap;
-}
-
-.dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
-  background: hsl(var(--primary-soft));
-  color: hsl(var(--primary));
-  font-weight: 700;
-}
-
-/* In the More sheet the marked entry is the one that closes it. */
-.dockInSheet.dock.dock[data-wp18-theme] {
-  flex: none;
-  border-top: 1px solid hsl(var(--border));
-}
-
-.dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
-  background: none;
-  color: hsl(var(--muted-foreground));
-  font-weight: 590;
-}
-
 @media (max-width: 360px) {
   .frame {
     --gutter: 1rem;
@@ -167,33 +125,11 @@ main.main:has([data-frame-page='split']) > div {
   }
 }
 
-/* Container lengths follow the reader's text size, which viewport queries do not. */
-@container (max-width: 22rem) {
-  .dock.dock[data-wp18-theme] :is(a, button) {
-    font-size: 0.75rem;
-  }
-}
-
-@container (max-width: 15rem) {
-  .dock.dock[data-wp18-theme] :is(a, button) {
-    min-height: 46px;
-    padding: 3px 6px;
-  }
-
-  .dock.dock[data-wp18-theme] svg {
-    display: none;
-  }
-}
-
 /* A tablet held upright and a phone held sideways keep the phone's navigation (role-shell.tsx). */
 @media (min-width: 768px) and (max-width: 899.98px) {
   main.main {
     padding-top: 0;
     padding-bottom: calc(7rem + env(safe-area-inset-bottom));
-  }
-
-  .dock.dock[data-wp18-theme] {
-    display: block;
   }
 }
 

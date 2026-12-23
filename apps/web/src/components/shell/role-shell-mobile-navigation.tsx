@@ -11,9 +11,12 @@ import {
   useSidebar,
 } from '@interdomestik/ui';
 import { Menu, MoreHorizontal, X } from 'lucide-react';
+import { useLocale } from 'next-intl';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import styles from './member-frame.module.css';
-import sheet from './member-more-sheet.module.css';
+import type { FrameMenu } from './frame-menu';
+import { sheetWaitsFor, takeOpenSheet } from './frame-sheet-language';
+import styles from './frame-dock.module.css';
+import sheet from './frame-more-sheet.module.css';
 import {
   canRestoreMobileSheetFocus,
   recordMobileSheetOpener,
@@ -94,7 +97,7 @@ export function RoleShellMobileNavigation({
   panel?: 'more' | 'sidebar';
   pendingOpener: RefObject<PendingSheetOpener | null>;
   onMoreOpen?: () => void;
-  theme?: 'member';
+  theme?: FrameMenu['audience'];
   /** Replaces the list in the More sheet; the dock then stays in the sheet and closes it. */
   moreSheet?: ReactNode;
 }>): ReactNode {
@@ -111,6 +114,12 @@ export function RoleShellMobileNavigation({
   useEffect(() => {
     if (!isMobile) setOpenMobile(false);
   }, [isMobile, setOpenMobile]);
+
+  const locale = useLocale();
+  const moreButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isMobile && moreSheet && sheetWaitsFor(locale)) setOpenMobile(true);
+  }, [isMobile, locale, moreSheet, setOpenMobile]);
 
   useEffect(() => {
     if (!isMobile || !openMobile) pendingOpener.current = null;
@@ -147,6 +156,7 @@ export function RoleShellMobileNavigation({
           <DockEntries items={primaryItems} activeHref={active?.href}>
             <SheetTrigger asChild>
               <button
+                ref={moreButton}
                 type="button"
                 onClick={event => {
                   recordMobileSheetOpener(
@@ -174,7 +184,16 @@ export function RoleShellMobileNavigation({
         titleText={title}
         descriptionText={labels.navigation}
         closeLabel={labels.close}
-        onOpenAutoFocus={() => {
+        onOpenAutoFocus={event => {
+          // Open again after a language change: the focus returns to the language, later to "more".
+          if (moreSheet && takeOpenSheet(locale)) {
+            event.preventDefault();
+            returnFocus.current = moreButton.current;
+            (event.currentTarget as HTMLElement)
+              .querySelector<HTMLElement>(`button[lang="${locale}"][aria-pressed="true"]`)
+              ?.focus();
+            return;
+          }
           const activeElement = document.activeElement;
           returnFocus.current =
             pendingOpener.current?.element ??

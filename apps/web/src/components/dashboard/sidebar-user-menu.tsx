@@ -48,6 +48,7 @@ function SidebarUserMenuInner({
   settingsHref,
   firstLocales = [],
   menuClassName,
+  line,
 }: Readonly<{
   user: ClientShellUser | null;
   retainedLocaleQueryKeys: readonly string[];
@@ -55,6 +56,7 @@ function SidebarUserMenuInner({
   settingsHref?: string;
   firstLocales?: readonly AppLocale[];
   menuClassName?: string;
+  line?: string;
 }>) {
   const locale = useLocale();
   const t = useTranslations('nav');
@@ -90,7 +92,12 @@ function SidebarUserMenuInner({
               <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[state=collapsed]:hidden">
                 <span className="truncate font-semibold">{user.name}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {getRoleLabel(tCommon, (user as { role?: string }).role, tCommon('roles.member'))}
+                  {line ??
+                    getRoleLabel(
+                      tCommon,
+                      (user as { role?: string }).role,
+                      tCommon('roles.member')
+                    )}
                 </span>
               </div>
               <ChevronUp className="ml-auto size-4 text-muted-foreground group-data-[state=collapsed]:hidden" />
@@ -204,6 +211,7 @@ export function SidebarUserMenu({
   settingsHref,
   firstLocales,
   menuClassName,
+  line,
 }: Readonly<{
   user?: ClientShellUser | null;
   retainedLocaleQueryKeys?: readonly string[];
@@ -213,6 +221,8 @@ export function SidebarUserMenu({
   firstLocales?: readonly AppLocale[];
   /** Sizes both menus for the frame that shows them; without it they stay as they were. */
   menuClassName?: string;
+  /** Second line under the name instead of the role. */
+  line?: string;
 }>) {
   if (user !== undefined) {
     return (
@@ -223,6 +233,7 @@ export function SidebarUserMenu({
         settingsHref={settingsHref}
         firstLocales={firstLocales}
         menuClassName={menuClassName}
+        line={line}
       />
     );
   }

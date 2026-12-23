@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarBrand } from '@/components/dashboard/sidebar-brand';
 import { AgentRoleShell } from './agent-role-shell';
-import moreSheet from './member-more-sheet.module.css';
+import moreSheet from './frame-more-sheet.module.css';
 import panels from './member-panels.module.css';
 import { MemberRoleShell } from './member-role-shell';
 import { StaffRoleShell } from './staff-role-shell';

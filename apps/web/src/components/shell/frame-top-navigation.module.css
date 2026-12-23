@@ -15,36 +15,59 @@
     align-items: center;
   }
 
-  .places a {
+  .places {
+    gap: 0.125rem;
+  }
+
+  .places :is(a, button[type='button']) {
+    position: relative;
     display: inline-flex;
     min-width: 44px;
     min-height: 44px;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     padding-inline: 8px;
-    border-radius: 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
     color: hsl(var(--muted-foreground));
     font-size: 0.9375rem;
-    font-weight: 580;
+    font-weight: 600;
     letter-spacing: -0.015em;
+    white-space: nowrap;
   }
 
-  .places a:hover {
-    background: hsl(var(--primary-soft));
+  .places svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .places :is(a, button):hover {
+    background: hsl(var(--background));
     color: hsl(var(--foreground));
   }
 
-  .places a[aria-current='page'] {
+  /* The current place: blue on soft blue with a blue line. */
+  .places :is(a, button)[aria-current='page'] {
+    background: hsl(var(--primary-soft));
     color: hsl(var(--primary));
-    font-weight: 700;
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 7px;
+    font-weight: 660;
   }
 
-  .places a:focus-visible {
+  .places :is(a, button)[aria-current='page']::after {
+    position: absolute;
+    right: 8px;
+    bottom: 0;
+    left: 8px;
+    height: 3px;
+    background: hsl(var(--primary));
+    content: '';
+  }
+
+  .places :is(a, button):focus-visible {
     outline: 3px solid hsl(var(--ring));
-    outline-offset: -1px;
+    outline-offset: -3px;
   }
 
   .onComputer {
@@ -94,14 +117,19 @@
 }
 
 @media (min-width: 1200px) {
-  .places a {
+  .places :is(a, button[type='button']) {
     padding-inline: 14px;
     font-size: 1rem;
+  }
+
+  .places :is(a, button)[aria-current='page']::after {
+    right: 14px;
+    left: 14px;
   }
 }
 
 @media (min-width: 900px) and (forced-colors: active) {
-  .places a[aria-current='page'] {
+  .places :is(a, button)[aria-current='page'] {
     border: 2px solid Highlight;
   }
 }
