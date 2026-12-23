@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { defineFormAction } from '@/lib/safe-action';
 
 import { updateSupportHandoffPublicResponseCore } from './response.core';
-import { staffStepCaller, staffStepInput, staffStepOutcome } from './staff-step';
+import { staffStep, staffStepInput, staffStepOutcome } from './staff-step';
 
 export const updateSupportHandoffPublicResponse = defineFormAction({
   name: 'supportHandoffs.updatePublicResponse',
@@ -14,13 +14,9 @@ export const updateSupportHandoffPublicResponse = defineFormAction({
   input: staffStepInput.extend({ publicResponse: z.string() }).strict(),
   subject: { type: 'none' },
   async handler({ publicResponse, ...input }, ctx) {
-    const caller = await staffStepCaller(ctx);
+    const step = await staffStep(input, ctx);
     return staffStepOutcome(
-      await updateSupportHandoffPublicResponseCore({
-        ...input,
-        ...caller,
-        response: publicResponse,
-      })
+      await updateSupportHandoffPublicResponseCore({ ...step, response: publicResponse })
     );
   },
 });

@@ -10,7 +10,7 @@ import {
   closeSupportHandoffCore,
   reassignSupportHandoffCore,
 } from './lifecycle.core';
-import { staffStepCaller, staffStepInput, staffStepOutcome } from './staff-step';
+import { staffStep, staffStepInput, staffStepOutcome } from './staff-step';
 
 export const acceptSupportHandoff = defineFormAction({
   name: 'supportHandoffs.accept',
@@ -18,8 +18,7 @@ export const acceptSupportHandoff = defineFormAction({
   input: staffStepInput,
   subject: { type: 'none' },
   async handler(input, ctx) {
-    const caller = await staffStepCaller(ctx);
-    return staffStepOutcome(await acceptSupportHandoffCore({ ...input, ...caller }));
+    return staffStepOutcome(await acceptSupportHandoffCore(await staffStep(input, ctx)));
   },
 });
 
@@ -28,9 +27,9 @@ export const reassignSupportHandoff = defineFormAction({
   basis: { kind: 'role', roles: [ROLES.staff] },
   input: staffStepInput.extend({ nextStaffId: z.string().min(1), reason: z.string() }).strict(),
   subject: { type: 'none' },
-  async handler(input, ctx) {
-    const caller = await staffStepCaller(ctx);
-    return staffStepOutcome(await reassignSupportHandoffCore({ ...input, ...caller }));
+  async handler({ nextStaffId, reason, ...input }, ctx) {
+    const step = await staffStep(input, ctx);
+    return staffStepOutcome(await reassignSupportHandoffCore({ ...step, nextStaffId, reason }));
   },
 });
 
@@ -39,8 +38,8 @@ export const closeSupportHandoff = defineFormAction({
   basis: { kind: 'role', roles: [ROLES.staff] },
   input: staffStepInput.extend({ reason: z.string() }).strict(),
   subject: { type: 'none' },
-  async handler(input, ctx) {
-    const caller = await staffStepCaller(ctx);
-    return staffStepOutcome(await closeSupportHandoffCore({ ...input, ...caller }));
+  async handler({ reason, ...input }, ctx) {
+    const step = await staffStep(input, ctx);
+    return staffStepOutcome(await closeSupportHandoffCore({ ...step, reason }));
   },
 });

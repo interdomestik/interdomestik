@@ -143,6 +143,15 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
     await expectRefusal('VALIDATION_ERROR', { expectedVersion: 'latest' });
   });
 
+  it.each(['', ' ', '\t\n', '0x0', '-0', '0.0', '0e1'])(
+    'refuses the version %j on a handoff that nobody has touched',
+    async expectedVersion => {
+      store.support_handoffs[0].lifecycle_version = 0;
+      await expectRefusal('VALIDATION_ERROR', { expectedVersion });
+      await expect(run({ expectedVersion: '0' })).resolves.toEqual({ success: true });
+    }
+  );
+
   if (name !== 'accept') {
     it('refuses staff who do not own the handoff', async () => {
       signIn({ ...STAFF, id: 'staff-2' });

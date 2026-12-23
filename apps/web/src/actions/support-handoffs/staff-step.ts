@@ -10,17 +10,23 @@ import { resolveStaffSupportSessionBranch } from '@/lib/support-handoffs/staff-s
 /** The handoff and the version the staff member saw. Everything about the caller is the session's. */
 export const staffStepInput = z.strictObject({
   handoffId: z.string().min(1),
-  expectedVersion: z.coerce.number().int().min(0),
+  // Digits only: a blank version would be read as 0, the version of a handoff nobody has touched.
+  expectedVersion: z.string().regex(/^\d{1,9}$/),
 });
 
-/** The caller as the commands expect it: a session without a branch takes the stored one. */
-export async function staffStepCaller({
-  authority,
-  requestHeaders,
-  session,
-}: ProtectedActionContext) {
+/** The step as the commands expect it. A session without a branch takes the stored one. */
+export async function staffStep(
+  { expectedVersion, handoffId }: z.output<typeof staffStepInput>,
+  { authority, requestHeaders, session }: ProtectedActionContext
+) {
   const withBranch = await resolveStaffSupportSessionBranch(session, authority);
-  return { authority, requestHeaders, session: withBranch ?? session };
+  return {
+    authority,
+    expectedVersion: Number(expectedVersion),
+    handoffId,
+    requestHeaders,
+    session: withBranch ?? session,
+  };
 }
 
 // The command refuses a handoff of another tenant, branch or owner as a changed one, so CONFLICT
