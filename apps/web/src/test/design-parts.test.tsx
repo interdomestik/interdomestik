@@ -144,11 +144,11 @@ describe('Button while it waits', () => {
   it.each([['Po ruhet'], [undefined]])('keeps a link a link while it waits: %s', loadingLabel => {
     render(
       <Button asChild loading loadingLabel={loadingLabel}>
-        <a href="/next">Ruani</a>
+        <a href="#next">Ruani</a>
       </Button>
     );
     const link = screen.getByRole('link', { name: loadingLabel ?? 'Loading...' });
-    expect(link).toHaveAttribute('href', '/next');
+    expect(link).toHaveAttribute('href', '#next');
     expect(link).toHaveAttribute('aria-busy', 'true');
     expect(link).toHaveAttribute('data-slot', 'button');
   });
@@ -201,7 +201,7 @@ describe('the type that wins inside the scope', () => {
       <>
         <Button>Ruani</Button>
         <Button asChild>
-          <a href="/next">Hapni</a>
+          <a href="#next">Hapni</a>
         </Button>
       </>
     );
