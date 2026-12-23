@@ -203,8 +203,10 @@ for (const width of [360, 390, 430]) {
         routes.memberNewClaim(testInfo),
         routes.memberSettings(testInfo),
       ];
-      await expect(sheet.getByRole('link')).toHaveCount(secondaryPaths.length);
-      for (const href of secondaryPaths) {
+      // The dock stays in the sheet, so every member destination is reachable from it.
+      const sheetPaths = [...secondaryPaths, ...primaryPaths];
+      await expect(sheet.getByRole('link')).toHaveCount(sheetPaths.length);
+      for (const href of sheetPaths) {
         await expect(sheet.locator(`a[href="${href}"]`)).toBeVisible();
       }
       await expectNoDocumentOverflow(page);
