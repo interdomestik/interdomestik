@@ -47,6 +47,7 @@ async function run() {
       'src/actions/membership-billing/record-rate-verification.rls.test.ts',
       'src/lib/refusal-audit-rls.integration.test.ts',
       'src/actions/staff-claims/case-write-replay.rls.test.ts',
+      'src/actions/support-handoffs/staff-steps.rls.test.ts',
       'src/actions/leads/cash-needs-info.rls.integration.test.ts',
       'src/actions/leads/cash-needs-info-rollback.rls.integration.test.ts',
     ],
