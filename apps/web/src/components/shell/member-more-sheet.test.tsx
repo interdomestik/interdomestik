@@ -92,6 +92,20 @@ describe('the member More sheet', () => {
     }
   );
 
+  it('takes the green away while the membership is read again', async () => {
+    const shell = (membership: Promise<'valid'>) => (
+      <MemberRoleShell user={{ id: 'member-1', role: 'member' }} membership={membership}>
+        Page
+      </MemberRoleShell>
+    );
+    const { rerender } = render(shell(Promise.resolve('valid')));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'more' }));
+    const tile = await screen.findByRole('link', { name: /^membership/ });
+    await waitFor(() => expect(tile).toHaveAttribute('data-tone', 'valid'));
+    rerender(shell(new Promise(() => {})));
+    expect(tile).toHaveAttribute('data-tone', 'inactive');
+  });
+
   it('promises no membership before it is read or when that fails', async () => {
     const { sheet } = await openSheet(Promise.reject(new Error('no database')));
     await act(async () => {});

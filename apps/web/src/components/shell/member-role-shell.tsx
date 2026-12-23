@@ -26,18 +26,19 @@ const DOCK: Readonly<Record<string, readonly [label: string, icon: LucideIcon]>>
 
 /** White until the membership is read, and when it could not be: nothing is promised meanwhile. */
 function useMembershipTone(task: Promise<MembershipTone> | undefined): MembershipTone {
-  const [tone, setTone] = useState<MembershipTone>('inactive');
+  const [read, setRead] = useState<{ task: typeof task; tone: MembershipTone }>();
   useEffect(() => {
     let current = true;
     task?.then(
-      next => current && setTone(next),
-      () => current && setTone('inactive')
+      tone => current && setRead({ task, tone }),
+      () => current && setRead({ task, tone: 'inactive' })
     );
     return () => {
       current = false;
     };
   }, [task]);
-  return tone;
+  // An earlier answer does not stand for a read that is still open.
+  return read && read.task === task ? read.tone : 'inactive';
 }
 
 export function MemberRoleShell({

@@ -121,18 +121,19 @@ export function RoleShellMobileNavigation({
     if (isMobile && moreSheet && sheetWaitsFor(locale)) setOpenMobile(true);
   }, [isMobile, locale, moreSheet, setOpenMobile]);
 
+  // However the sheet was closed (Escape, back, a link), it does not open again by itself.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (moreSheet && wasOpen.current && !openMobile) forgetOpenSheet();
+    wasOpen.current = openMobile;
+  }, [moreSheet, openMobile]);
+
   useEffect(() => {
     if (!isMobile || !openMobile) pendingOpener.current = null;
   }, [isMobile, openMobile, pendingOpener]);
 
   return (
-    <Sheet
-      open={isMobile && openMobile}
-      onOpenChange={open => {
-        if (moreSheet && !open) forgetOpenSheet();
-        setOpenMobile(open);
-      }}
-    >
+    <Sheet open={isMobile && openMobile} onOpenChange={setOpenMobile}>
       {mode === 'drawer' ? (
         <SheetTrigger asChild>
           <Button
