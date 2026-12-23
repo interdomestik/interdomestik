@@ -40,6 +40,7 @@
   --radius: 0.75rem;
 
   color: hsl(var(--foreground));
+  font-family: Onest, var(--font-sans), sans-serif;
   font-size: 1rem;
   line-height: 1.5;
 }
@@ -50,6 +51,11 @@
   --primary-hover: 167.6 84.5% 20.2%;
   --primary-soft: 159 52.6% 92.5%;
   --ring: 167.9 83.9% 22%;
+}
+
+/* The foundation sets a separate display font on headings; the prototype has one family. */
+[data-wp18-theme] :is(h1, h2, h3, h4) {
+  font-family: inherit;
 }
 
 [data-wp18-theme] h1 {
@@ -117,5 +123,31 @@
 
   [data-wp18-theme] :is(button, select, input:not([type='checkbox'], [type='radio'])) {
     min-height: 3.125rem;
+  }
+}
+
+/* Public pages speak to a first-time visitor: the prototype's larger headline. */
+[data-wp18-theme='public'] h1 {
+  max-width: 24ch;
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+/* A long word breaks rather than leaving a narrow screen or enlarged text. */
+[data-wp18-theme='public'] {
+  overflow-wrap: break-word;
+}
+
+/* Keyboard focus moving upwards stops below the sticky public header. */
+[data-wp18-theme='public']:not(header) :is(a, button) {
+  scroll-margin-block: 6rem 1rem;
+}
+
+/* On a phone the header may take two rows. */
+@media (max-width: 639px) {
+  [data-wp18-theme='public']:not(header) :is(a, button) {
+    scroll-margin-top: 8.5rem;
   }
 }

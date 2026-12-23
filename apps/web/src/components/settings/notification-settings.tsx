@@ -13,7 +13,7 @@ import { Label } from '@interdomestik/ui/components/label';
 import { Separator } from '@interdomestik/ui/components/separator';
 import { Bell, Mail, MessageSquare, Smartphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useEffectEvent, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { syncPushSubscription } from '@/lib/pwa/push-subscription';
 import {
@@ -55,7 +55,14 @@ export function NotificationSettings({ initialPreferences }: NotificationSetting
     ...initialPreferences,
   });
 
-  // Load preferences on mount (and on each retry) if not provided as props
+  const reportReadFailure = useEffectEvent(() => {
+    setReadState('failed');
+    toast.error(t('notifications.loadError'));
+  });
+
+  // Load preferences on mount (and on each retry) if not provided as props. The translator must not
+  // be a dependency: the action's response renews the tenant cookie, so Next.js refreshes the route,
+  // the refresh brings a new translator, and reading again would refresh the route without end.
   useEffect(() => {
     if (initialPreferences) return;
     let active = true;
@@ -69,13 +76,11 @@ export function NotificationSettings({ initialPreferences }: NotificationSetting
           setReadState('ready');
           return;
         }
-        setReadState('failed');
-        toast.error(t('notifications.loadError'));
+        reportReadFailure();
       } catch (error) {
         if (!active) return;
         console.error('Failed to load notification preferences:', error);
-        setReadState('failed');
-        toast.error(t('notifications.loadError'));
+        reportReadFailure();
       }
     };
 
@@ -83,7 +88,7 @@ export function NotificationSettings({ initialPreferences }: NotificationSetting
     return () => {
       active = false;
     };
-  }, [t, initialPreferences, readAttempt]);
+  }, [initialPreferences, readAttempt]);
 
   const retryRead = () => {
     setReadState('loading');

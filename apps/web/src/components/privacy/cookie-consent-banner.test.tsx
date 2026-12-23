@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import * as navigation from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COOKIE_CONSENT_COOKIE_NAME, COOKIE_CONSENT_STORAGE_KEY } from '@/lib/cookie-consent';
@@ -122,6 +123,63 @@ describe('CookieConsentBanner', () => {
       style.remove();
     }
   });
+
+  it.each(['/sq', '/mk/login'])('wears the new design on %s with the same choices', async path => {
+    vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
+    const user = userEvent.setup();
+    render(<CookieConsentBanner />);
+
+    const banner = await screen.findByTestId('cookie-consent-banner');
+    expect(banner).toHaveAttribute('data-wp18-theme');
+    expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBeNull();
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Necessary Only',
+      'Accept All',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Necessary Only' }));
+    expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBe('necessary');
+  });
+
+  it.each([
+    [844, 390, '16px', 'consent-banner-beside'],
+    [768, 390, '32px', 'consent-banner-below'],
+    [640, 360, '32px', 'consent-banner-below'],
+    [667, 375, '16px', 'consent-banner-below'],
+    [390, 844, '16px', null],
+    [1440, 900, '32px', null],
+  ])('at %d x %d with %s text the place is %s', async (width, height, fontSize, place) => {
+    vi.spyOn(navigation, 'usePathname').mockReturnValue('/de');
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('innerHeight', height);
+    const root = document.documentElement;
+    root.style.fontSize = fontSize;
+    try {
+      const { unmount } = render(<CookieConsentBanner />);
+      await screen.findByTestId('cookie-consent-banner');
+      const places = ['consent-banner-beside', 'consent-banner-below'];
+      expect(places.filter(name => root.classList.contains(name))).toEqual(place ? [place] : []);
+
+      unmount();
+      expect(root.className).not.toContain('consent-banner');
+    } finally {
+      root.style.fontSize = '';
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(['/sq/member', '/sq/login/help', '/sq/pricing'])(
+    'keeps the product look on %s',
+    async path => {
+      vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
+      render(<CookieConsentBanner />);
+
+      expect(await screen.findByTestId('cookie-consent-banner')).not.toHaveAttribute(
+        'data-wp18-theme'
+      );
+      expect(document.documentElement).not.toHaveClass('consent-banner-beside');
+    }
+  );
 
   it('declares the bottom inset directly on the banner without :has()', () => {
     const bannerRule = bannerCss.match(/(?:^|})\s*\.cookie-consent-banner\s*\{([^}]*)\}/)?.[1];
