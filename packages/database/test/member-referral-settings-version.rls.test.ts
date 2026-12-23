@@ -21,6 +21,8 @@ const FIRST = {
   payoutThresholdCents: 1000,
   currencyCode: 'EUR',
 };
+// The table requires an amount for each reward, also on rows written past the command.
+const STORED = { fixedRewardCents: 100, referredMemberFixedRewardCents: 0 };
 
 // Two administrators may have the same settings open. A save counts only over the version it was
 // made from; the row lock and the version decide, on PostgreSQL and under the restricted role.
@@ -116,7 +118,7 @@ test('member referral settings are saved only over the version that was read', a
       await reset();
       await adminDb
         .insert(memberReferralSettings)
-        .values({ id: 'mrs-undated', tenantId: KS_TENANT_ID, fixedRewardCents: 100 });
+        .values({ ...STORED, id: 'mrs-undated', tenantId: KS_TENANT_ID });
       assert.equal((await read()).version, '');
       const saved = await saveMemberReferralSettings({
         authority: ks,
@@ -155,7 +157,7 @@ test('member referral settings are saved only over the version that was read', a
           adminDb.transaction(async tx => {
             await tx
               .insert(memberReferralSettings)
-              .values({ id: 'mrs-held', tenantId: KS_TENANT_ID });
+              .values({ ...STORED, id: 'mrs-held', tenantId: KS_TENANT_ID });
             raced = Promise.all([save(111), save(222)]);
             const deadline = Date.now() + 10_000;
             for (;;) {
