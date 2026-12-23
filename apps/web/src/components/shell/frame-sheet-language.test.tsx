@@ -1,6 +1,6 @@
 import { state } from './role-shell.mocks.setup';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberRoleShell } from './member-role-shell';
 
@@ -68,11 +68,15 @@ describe('a language change from the open sheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('does not open again when the person closed it before the new page came', async () => {
+  it.each([
+    ['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
+    ['the back button', async () => void fireEvent.popState(window)],
+    ['a link', async () => void fireEvent.click(screen.getByRole('link', { name: /^settings/ }))],
+  ])('does not open again when %s closed it before the new page came', async (_, close) => {
     const { user } = await choose(/Deutsch/);
     await waitFor(() => expect(state.replace).toHaveBeenCalledOnce());
     expect(window.sessionStorage).toHaveLength(1);
-    await user.keyboard('{Escape}');
+    await close(user);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(window.sessionStorage).toHaveLength(0);
   });
