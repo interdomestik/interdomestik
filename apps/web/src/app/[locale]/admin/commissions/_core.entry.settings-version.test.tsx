@@ -30,10 +30,25 @@ describe('Admin commission settings version and currency', () => {
     );
   });
 
+  it('cannot save the placeholder values when the settings could not be read', async () => {
+    const memberReferrals = await import('@/actions/member-referrals');
+    const update = vi.mocked(memberReferrals.updateMemberReferralProgramSettings);
+    update.mockClear();
+    const read = vi.mocked(memberReferrals.getMemberReferralProgramSettings);
+    read.mockResolvedValueOnce({ success: false, error: 'Failed to read' });
+    render(<AdminCommissionsPage />);
+    expect(await screen.findByText(/Reward reward-1/i)).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save referral settings' });
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('stays on screen while a currency is typed letter by letter', async () => {
     render(<AdminCommissionsPage />);
     const currency = await screen.findByLabelText('settings.currency_code');
     const save = screen.getByRole('button', { name: 'Save referral settings' });
+    await waitFor(() => expect(save).toBeEnabled());
     for (const typed of ['', 'M', 'MK', 'M1!']) {
       fireEvent.change(currency, { target: { value: typed } });
       expect(currency).toHaveValue(typed);

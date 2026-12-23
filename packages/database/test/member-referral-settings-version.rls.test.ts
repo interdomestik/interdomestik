@@ -5,7 +5,7 @@ import test from 'node:test';
 import { eq, inArray, sql } from 'drizzle-orm';
 
 import { memberReferralSettings } from '../src/schema';
-import { grantTablePrivileges } from './activity-access-rls.support';
+import { grantColumnPrivileges } from './column-grants.support';
 import {
   KS_TENANT_ID,
   MK_TENANT_ID,
@@ -18,11 +18,32 @@ const FIRST = {
   enabled: true,
   rewardType: 'fixed' as const,
   fixedRewardCents: 750,
+  percentRewardBps: null,
+  settlementMode: 'credit_only' as const,
   payoutThresholdCents: 1000,
+  fraudReviewEnabled: false,
   currencyCode: 'EUR',
+  qualifyingEventType: 'first_paid_membership' as const,
 };
 // The table requires an amount for each reward, also on rows written past the command.
 const STORED = { fixedRewardCents: 100, referredMemberFixedRewardCents: 0 };
+
+const UPDATED_COLUMNS = [
+  'enabled',
+  'reward_type',
+  'fixed_reward_cents',
+  'percent_reward_bps',
+  'referred_member_reward_type',
+  'referred_member_fixed_reward_cents',
+  'referred_member_percent_reward_bps',
+  'settlement_mode',
+  'payout_threshold_cents',
+  'fraud_review_enabled',
+  'currency_code',
+  'qualifying_event_type',
+  'updated_at',
+];
+const ALL_COLUMNS = [...UPDATED_COLUMNS, 'id', 'tenant_id', 'created_at'];
 
 // Two administrators may have the same settings open. A save counts only over the version it was
 // made from; the row lock and the version decide, on PostgreSQL and under the restricted role.
@@ -40,8 +61,11 @@ test('member referral settings are saved only over the version that was read', a
         import('../../domain-referrals/src/member-referrals/settings'),
         import('../src/testing/tenant-authority'),
       ]);
-    revoke = await grantTablePrivileges(adminDb, [
-      ['select, insert, update', 'member_referral_settings'],
+    // As the runtime role in migration 0121: only these columns may be updated.
+    revoke = await grantColumnPrivileges(adminDb, [
+      ['select', 'member_referral_settings', ALL_COLUMNS],
+      ['insert', 'member_referral_settings', ALL_COLUMNS],
+      ['update', 'member_referral_settings', UPDATED_COLUMNS],
     ]);
     const ks = authorities.mintTestTenantAuthority(KS_TENANT_ID);
     const mk = authorities.mintTestTenantAuthority(MK_TENANT_ID);
@@ -50,6 +74,7 @@ test('member referral settings are saved only over the version that was read', a
       adminDb
         .select({
           fixedRewardCents: memberReferralSettings.fixedRewardCents,
+          percentRewardBps: memberReferralSettings.percentRewardBps,
           payoutThresholdCents: memberReferralSettings.payoutThresholdCents,
           updatedAt: sql<string>`${memberReferralSettings.updatedAt}::text`,
         })
@@ -114,18 +139,54 @@ test('member referral settings are saved only over the version that was read', a
       assert.deepEqual(await stored(), [row]);
     });
 
-    await t.test('a row that was never dated is saved over the empty version', async () => {
+    await t.test('a change to a percentage is not hidden from the older fixed amount', async () => {
       await reset();
-      await adminDb
-        .insert(memberReferralSettings)
-        .values({ ...STORED, id: 'mrs-undated', tenantId: KS_TENANT_ID });
-      assert.equal((await read()).version, '');
-      const saved = await saveMemberReferralSettings({
+      const first = await saveMemberReferralSettings({
         authority: ks,
         observedVersion: '',
         settings: FIRST,
       });
-      assert.ok(saved.success && saved.changed && saved.data.version !== '');
+      assert.ok(first.success);
+      const request = {
+        authority: ks,
+        observedVersion: first.data.version,
+        settings: {
+          ...FIRST,
+          rewardType: 'percent' as const,
+          fixedRewardCents: null,
+          percentRewardBps: 500,
+        },
+      };
+      const percent = await saveMemberReferralSettings(request);
+      assert.ok(percent.success && percent.changed);
+      const [row] = await stored();
+      assert.equal(row?.fixedRewardCents, null);
+      assert.equal(row?.percentRewardBps, 500);
+      assert.deepEqual(await read(), percent.data);
+
+      const late = await saveMemberReferralSettings({
+        ...request,
+        settings: { ...FIRST, fixedRewardCents: 900 },
+      });
+      assert.ok(!late.success && late.code === 'CONFLICT');
+      assert.equal(late.data.percentRewardBps, 500);
+      assert.deepEqual(await stored(), [row]);
+    });
+
+    await t.test('a row that was never dated is not the same as no row', async () => {
+      await reset();
+      await adminDb
+        .insert(memberReferralSettings)
+        .values({ ...STORED, id: 'mrs-undated', tenantId: KS_TENANT_ID });
+      const save = (observedVersion: string) =>
+        saveMemberReferralSettings({ authority: ks, observedVersion, settings: FIRST });
+      const unread = await save('');
+      assert.ok(!unread.success && unread.code === 'CONFLICT');
+      const { version } = await read();
+      assert.notEqual(version, '');
+      assert.equal(unread.data.version, version);
+      const saved = await save(version);
+      assert.ok(saved.success && saved.changed && saved.data.version !== version);
     });
 
     await t.test('one tenant never sees or changes the other tenant’s settings', async () => {

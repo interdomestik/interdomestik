@@ -87,9 +87,9 @@ export async function getMemberReferralProgramSettingsCore(params: {
   }
 }
 
-/** Exact to the microsecond, like the cash decision's version; '' while nothing was ever saved. */
+/** Of a stored row, exact to the microsecond. Never '', which means that no row was read. */
 const versionColumn = () =>
-  sql<string>`coalesce(to_char(${memberReferralSettings.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US'), '')`;
+  sql<string>`coalesce(to_char(${memberReferralSettings.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US'), 'undated')`;
 
 function toVersioned(
   tenantId: string,
@@ -180,17 +180,17 @@ export async function saveMemberReferralSettings(params: {
 }): Promise<SaveMemberReferralSettingsResult> {
   const { authority, observedVersion, settings } = params;
   const { tenantId } = readTenantAuthority(authority);
+  const wanted: MemberReferralProgramSettings = { ...settings, tenantId };
 
   try {
     return await withTenantAuthority(authority, async tx => {
       // The lock makes read, comparison and write one step for this tenant's single row.
       const locked = await readVersioned(tx, tenantId, true);
       if (!locked && observedVersion === '') {
-        const first = normalizeSettingsRow(tenantId, settings);
         const [created] = await tx
           .insert(memberReferralSettings)
           .values({
-            ...writtenValues(first),
+            ...writtenValues(wanted),
             id: nanoid(),
             tenantId,
             updatedAt: sql`clock_timestamp() at time zone 'UTC'`,
@@ -198,12 +198,11 @@ export async function saveMemberReferralSettings(params: {
           .onConflictDoNothing({ target: memberReferralSettings.tenantId })
           .returning({ version: versionColumn() });
         if (created) {
-          return { success: true, changed: true, data: { ...first, version: created.version } };
+          return { success: true, changed: true, data: { ...wanted, version: created.version } };
         }
       }
       // Without a row here, another first save won the insert; it is committed and visible now.
       const current = toVersioned(tenantId, locked ?? (await readVersioned(tx, tenantId, true)));
-      const wanted = normalizeSettingsRow(tenantId, { ...current, ...settings });
       if (VALUE_FIELDS.every(field => wanted[field] === current[field])) {
         return { success: true, changed: false, data: current };
       }

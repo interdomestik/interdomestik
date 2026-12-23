@@ -459,7 +459,12 @@ export default function AdminCommissionsPage() {
             <Button
               type="button"
               onClick={handleSaveReferralSettings}
-              disabled={isPending || !isCurrencyCode(referralSettings.currencyCode)}
+              // Without a good read there is no tenant here, and nothing that could be saved.
+              disabled={
+                isPending ||
+                !referralSettings.tenantId ||
+                !isCurrencyCode(referralSettings.currencyCode)
+              }
             >
               {t('settings.save')}
             </Button>

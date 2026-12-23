@@ -1,6 +1,6 @@
 import type { VersionedMemberReferralSettings } from '@/actions/member-referrals';
 
-/** Shown until the settings are read; '' as version never overwrites settings that exist. */
+/** Shown until the settings are read. Without a tenant they cannot be saved. */
 export const EMPTY_REFERRAL_SETTINGS: VersionedMemberReferralSettings = {
   tenantId: '',
   enabled: false,

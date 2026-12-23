@@ -9,8 +9,8 @@ Agent and member referral links, member referral rewards and their settings per 
 ## Public API: settings (`./member-referrals/settings`)
 
 - `getMemberReferralProgramSettingsCore({ authority })` returns the tenant's settings, or safe defaults when none were saved. Rewards, statistics and the member's view use it. It carries no version.
-- `readMemberReferralSettingsForSave({ authority })` returns the same values and `version`, for the one admin screen that saves them. `version` is `updated_at` to the microsecond, or `''` while nothing was saved.
-- `saveMemberReferralSettings({ authority, observedVersion, settings })` is the only writer of `member_referral_settings`. In one tenant transaction it locks the row, compares and writes:
+- `readMemberReferralSettingsForSave({ authority })` returns the same values and `version`, for the one admin screen that saves them. `version` is `updated_at` to the microsecond, `undated` for a stored row without that date, or `''` when there is no row.
+- `saveMemberReferralSettings({ authority, observedVersion, settings })` is the only writer of `member_referral_settings`. `settings` is always complete: from a partial save nobody could tell a repeat from a lost change. In one tenant transaction it locks the row, compares and writes:
   - the wanted values already stand there: success with `changed: false`, no write. A repeat after a lost answer is safe;
   - the version is the one read: success with `changed: true`, the new values and a later version;
   - otherwise: `code: 'CONFLICT'` with the current values and their version, no write.
