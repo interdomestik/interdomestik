@@ -93,6 +93,11 @@
   .dock.dock[data-wp18-theme] :is(a, button) {
     font-size: 0.75rem;
   }
+
+  /* Five entries stay on one row at 320 px. */
+  .dock.dock[data-wp18-theme] svg {
+    padding-inline: 11px;
+  }
 }
 
 @container (max-width: 15rem) {

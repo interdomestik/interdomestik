@@ -62,8 +62,9 @@ function overflowingElements(root: Element): string[] {
 }
 
 async function expectReachableAction(page: Page, action: Locator): Promise<void> {
-  // The resized viewport can report its new width before the shell removes the desktop sidebar.
+  // The resized viewport can report its new width before the shell shows the phone's navigation.
   await expect(page.getByTestId('role-shell-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('role-shell-bottom-nav')).toBeVisible();
   // Seed the tab order without scrolling the document before the keyboard interaction.
   await action.evaluate(element => element.focus({ preventScroll: true }));
   await page.keyboard.press('Shift+Tab');
@@ -97,6 +98,16 @@ async function setRootFontSize(page: Page, size: string, bodyFontSize: string): 
     .toBe(bodyFontSize);
 }
 
+/** The width of a frame drawn after the resize, so that Tab does not scroll in the previous layout. */
+function renderedWidth(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.innerWidth)));
+      })
+  );
+}
+
 async function expectReflow(page: Page, label: string, action?: Locator): Promise<void> {
   const content = memberContent(page);
   await expect(content).toHaveCount(1);
@@ -113,7 +124,7 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
     await page.setViewportSize({ width, height: 800 });
     // The member has no sidebar to wait for: the dock shows that the phone's layout is in place.
     await expect(page.getByTestId('role-shell-bottom-nav')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+    await expect.poll(() => renderedWidth(page)).toBe(width);
     await expect
       .poll(() => content.evaluate(overflowingElements), { message: `${label} at ${width}px` })
       .toEqual([]);

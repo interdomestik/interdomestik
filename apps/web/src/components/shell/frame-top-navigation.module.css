@@ -117,6 +117,13 @@
 }
 
 @media (min-width: 1200px) {
+  .onComputer.onComputer button > span:first-child {
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
   .places :is(a, button[type='button']) {
     padding-inline: 14px;
     font-size: 1rem;
