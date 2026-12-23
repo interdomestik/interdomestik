@@ -201,4 +201,20 @@ describe('Admin commissions page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('commissions.action_unconfirmed');
     await waitFor(() => expect(getAllCommissions).toHaveBeenCalledTimes(2));
   });
+
+  it('reads the list again after a refused change, so no row shows an old state', async () => {
+    const { getAllCommissions, updateCommissionStatus } =
+      await import('@/actions/commissions.admin');
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: false, error: 'refused' });
+    vi.mocked(getAllCommissions)
+      .mockResolvedValueOnce({ success: true, data: [commission] })
+      .mockResolvedValueOnce({ success: true, data: [{ ...commission, status: 'void' }] });
+    render(<AdminCommissionsPage />);
+    const row = await screen.findByTestId('commission-row-commission-1');
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('refused');
+    await waitFor(() => expect(within(row).getByRole('textbox')).toHaveValue('void'));
+    expect(screen.getByTestId('commission-select-commission-1')).toBeDisabled();
+  });
 });

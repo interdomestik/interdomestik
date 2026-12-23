@@ -1,6 +1,12 @@
-import type { MemberReferralProgramSettings } from '@/actions/member-referrals';
+'use client';
+
+import {
+  getMemberReferralProgramSettings,
+  updateMemberReferralProgramSettings,
+  type VersionedMemberReferralSettings,
+} from '@/actions/member-referrals';
 import { OpsQueryState } from '@/components/ops/OpsQueryState';
-import { toIntlLocaleTag } from '@/lib/utils/intl-locale';
+import { isCurrencyCode } from '@/lib/utils/currency';
 import {
   Button,
   Card,
@@ -17,43 +23,100 @@ import {
   SelectValue,
 } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { formatRewardCents } from './_reward-amount';
 
 export type ReadState = 'loading' | 'loaded' | 'failed';
+type Settings = VersionedMemberReferralSettings;
+/** `overtaken`: someone else saved meanwhile and the form shows the saved values. */
+type SettingsNotice = 'overtaken' | 'save_failed' | 'save_unconfirmed';
 
-/** `overtaken`: someone else saved the same fields meanwhile and the form shows their values. */
-export type SettingsNotice = 'overtaken' | 'save_failed' | 'save_unconfirmed';
+function valuesToSave(settings: Settings) {
+  const { rewardType, fixedRewardCents, percentRewardBps } = settings;
+  return {
+    enabled: settings.enabled,
+    rewardType,
+    fixedRewardCents: rewardType === 'fixed' ? (fixedRewardCents ?? 0) : null,
+    percentRewardBps: rewardType === 'percent' ? (percentRewardBps ?? 0) : null,
+    settlementMode: settings.settlementMode,
+    payoutThresholdCents: settings.payoutThresholdCents,
+    fraudReviewEnabled: settings.fraudReviewEnabled,
+    currencyCode: settings.currencyCode,
+    qualifyingEventType: settings.qualifyingEventType,
+  };
+}
 
-type ReferralSettingsCardProps = {
-  notice: SettingsNotice | null;
-  settingsRead: ReadState;
-  referralSettings: MemberReferralProgramSettings | null;
-  isPending: boolean;
-  onRetry: () => void;
-  handleSettingsChange: <Key extends keyof MemberReferralProgramSettings>(
-    key: Key,
-    value: MemberReferralProgramSettings[Key]
-  ) => void;
-  handleSaveReferralSettings: () => void;
-};
+type Outcome = Readonly<{ settings?: Settings; notice: SettingsNotice | null }>;
 
-export function ReferralSettingsCard({
-  notice,
-  settingsRead,
-  referralSettings,
-  isPending,
-  onRetry,
-  handleSettingsChange,
-  handleSaveReferralSettings,
-}: Readonly<ReferralSettingsCardProps>) {
+/** Without an answer one fresh read tells what happened; only a failed read leaves it open. */
+async function findOut(sent: ReturnType<typeof valuesToSave>, version: string): Promise<Outcome> {
+  const read = await getMemberReferralProgramSettings().catch(() => null);
+  if (!read?.success) return { notice: 'save_unconfirmed' };
+  const stored: Record<string, unknown> = valuesToSave(read.data);
+  if (Object.entries(sent).every(([field, value]) => stored[field] === value)) {
+    return { settings: read.data, notice: null };
+  }
+  if (read.data.version === version) return { notice: 'save_failed' };
+  return { settings: read.data, notice: 'overtaken' };
+}
+
+/** The server decides by version; the form only shows what it answers. */
+async function save(settings: Settings): Promise<Outcome> {
+  const sent = valuesToSave(settings);
+  const answer = await updateMemberReferralProgramSettings({
+    observedVersion: settings.version,
+    ...sent,
+  }).catch(() => null);
+  if (!answer) return findOut(sent, settings.version);
+  if (answer.success) return { settings: answer.data, notice: null };
+  if (answer.code === 'CONFLICT') return { settings: answer.data, notice: 'overtaken' };
+  return { notice: 'save_failed' };
+}
+
+/**
+ * Owns the settings, their version and every answer about them. They are read when the page opens
+ * and on retry, never because a list below was reloaded, so a draft is not touched from outside.
+ */
+export function ReferralSettingsCard() {
   const t = useTranslations('admin.commissions_page');
   const locale = useLocale();
   const heading = useRef<HTMLHeadingElement>(null);
+  const [settingsRead, setSettingsRead] = useState<ReadState>('loading');
+  const [referralSettings, setReferralSettings] = useState<Settings | null>(null);
+  const [notice, setNotice] = useState<SettingsNotice | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
+
+  const readSettings = useCallback(async () => {
+    setSettingsRead('loading');
+    const read = await getMemberReferralProgramSettings().catch(() => null);
+    if (read?.success) setReferralSettings(read.data);
+    setSettingsRead(read?.success ? 'loaded' : 'failed');
+  }, []);
+
+  useEffect(() => {
+    void readSettings();
+  }, [readSettings]);
+
+  function handleSettingsChange<Key extends keyof Settings>(key: Key, value: Settings[Key]) {
+    setReferralSettings(current => (current ? { ...current, [key]: value } : current));
+  }
+
+  async function handleSaveReferralSettings() {
+    if (!referralSettings || saving.current) return;
+    saving.current = true;
+    setIsSaving(true);
+    setNotice(null);
+    const outcome = await save(referralSettings);
+    if (outcome.settings) setReferralSettings(outcome.settings);
+    setNotice(outcome.notice);
+    saving.current = false;
+    setIsSaving(false);
+  }
+
   const formatSettingsAmount = (amountCents: number) =>
-    new Intl.NumberFormat(toIntlLocaleTag(locale), {
-      style: 'currency',
-      currency: referralSettings?.currencyCode || 'EUR',
-    }).format(amountCents / 100);
+    formatRewardCents(amountCents, referralSettings?.currencyCode ?? '', locale);
 
   return (
     <Card>
@@ -65,17 +128,17 @@ export function ReferralSettingsCard({
       <CardContent>
         <OpsQueryState
           appearance="office"
-          loading={settingsRead === 'loading' && !referralSettings}
+          loading={settingsRead === 'loading'}
           error={settingsRead === 'failed'}
           errorTitle={t('settings.load_error')}
           onRetry={() => {
             heading.current?.focus();
-            onRetry();
+            void readSettings();
           }}
         >
           {referralSettings && (
-            // While a change is saved nothing can be typed that its answer would overwrite.
-            <fieldset disabled={isPending} className="m-0 min-w-0 space-y-6 border-0 p-0">
+            // Locked while saving, so the form always equals what was sent.
+            <fieldset disabled={isSaving} className="m-0 min-w-0 space-y-6 border-0 p-0">
               {notice && (
                 <p role="alert" className="rounded-lg border p-4 font-medium">
                   {t(`settings.${notice}`)}
@@ -101,12 +164,9 @@ export function ReferralSettingsCard({
                   <Select
                     value={referralSettings.rewardType}
                     onValueChange={value =>
-                      handleSettingsChange(
-                        'rewardType',
-                        value as MemberReferralProgramSettings['rewardType']
-                      )
+                      handleSettingsChange('rewardType', value as Settings['rewardType'])
                     }
-                    disabled={isPending}
+                    disabled={isSaving}
                   >
                     <SelectTrigger id="reward-type">
                       <SelectValue />
@@ -123,12 +183,9 @@ export function ReferralSettingsCard({
                   <Select
                     value={referralSettings.settlementMode}
                     onValueChange={value =>
-                      handleSettingsChange(
-                        'settlementMode',
-                        value as MemberReferralProgramSettings['settlementMode']
-                      )
+                      handleSettingsChange('settlementMode', value as Settings['settlementMode'])
                     }
-                    disabled={isPending}
+                    disabled={isSaving}
                   >
                     <SelectTrigger id="settlement-mode">
                       <SelectValue />
@@ -215,10 +272,10 @@ export function ReferralSettingsCard({
                     onValueChange={value =>
                       handleSettingsChange(
                         'qualifyingEventType',
-                        value as MemberReferralProgramSettings['qualifyingEventType']
+                        value as Settings['qualifyingEventType']
                       )
                     }
-                    disabled={isPending}
+                    disabled={isSaving}
                   >
                     <SelectTrigger id="qualifying-event-type">
                       <SelectValue />
@@ -251,8 +308,8 @@ export function ReferralSettingsCard({
               <div className="flex justify-end">
                 <Button
                   type="button"
-                  onClick={handleSaveReferralSettings}
-                  disabled={isPending || settingsRead !== 'loaded'}
+                  onClick={() => void handleSaveReferralSettings()}
+                  disabled={isSaving || !isCurrencyCode(referralSettings.currencyCode)}
                 >
                   {t('settings.save')}
                 </Button>

@@ -107,10 +107,12 @@ describe('Admin commission referral settings and rewards', () => {
         fraudReviewEnabled: false,
         currencyCode: 'EUR',
         qualifyingEventType: 'first_paid_membership',
+        version: 'v1',
       },
     });
     vi.mocked(memberReferrals.updateMemberReferralProgramSettings).mockResolvedValue({
       success: true,
+      changed: true,
       data: {
         tenantId: 'tenant_ks',
         enabled: true,
@@ -122,6 +124,7 @@ describe('Admin commission referral settings and rewards', () => {
         fraudReviewEnabled: false,
         currencyCode: 'EUR',
         qualifyingEventType: 'first_paid_membership',
+        version: 'v1',
       },
     });
 
@@ -138,6 +141,7 @@ describe('Admin commission referral settings and rewards', () => {
 
     await waitFor(() => {
       expect(memberReferrals.updateMemberReferralProgramSettings).toHaveBeenCalledWith({
+        observedVersion: 'v1',
         enabled: true,
         rewardType: 'percent',
         fixedRewardCents: null,
@@ -149,5 +153,21 @@ describe('Admin commission referral settings and rewards', () => {
         qualifyingEventType: 'first_paid_membership',
       });
     });
+  });
+
+  it.each([
+    ['a refusal', () => Promise.resolve({ success: false as const, error: 'x' }), 'action_failed'],
+    ['no answer', () => Promise.reject(new Error('lost')), 'action_unconfirmed'],
+  ])('reads the rewards again after %s and names it', async (_name, answer, message) => {
+    const { listMemberReferralRewards, updateMemberReferralRewardStatus } =
+      await import('@/actions/member-referrals');
+    vi.mocked(updateMemberReferralRewardStatus).mockImplementationOnce(answer as never);
+    render(<AdminCommissionsPage />);
+    const reward = await screen.findByText(/^Reward /);
+    const row = reward.closest<HTMLElement>('div.rounded-lg')!;
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`rewards.${message}`);
+    await waitFor(() => expect(listMemberReferralRewards).toHaveBeenCalledTimes(2));
   });
 });

@@ -157,6 +157,7 @@ beforeEach(async () => {
       fraudReviewEnabled: true,
       currencyCode: 'EUR',
       qualifyingEventType: 'first_paid_membership',
+      version: 'v1',
     },
   });
   vi.mocked(memberReferrals.listMemberReferralRewards).mockResolvedValue({

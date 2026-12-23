@@ -42,166 +42,147 @@ describe('Admin commission referral settings form', () => {
     expect(updateMemberReferralProgramSettings).not.toHaveBeenCalled();
   });
 
-  it('keeps the loaded settings form and its draft through a row refresh', async () => {
-    const { updateCommissionStatus } = await import('@/actions/commissions.admin');
-    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
-    const readSettings = vi.mocked(getMemberReferralProgramSettings);
-    const settings = await readSettings.getMockImplementation()!();
-    let finishRefresh!: (
-      result: Awaited<ReturnType<typeof getMemberReferralProgramSettings>>
-    ) => void;
-    const refresh = new Promise<Awaited<ReturnType<typeof getMemberReferralProgramSettings>>>(
-      resolve => {
-        finishRefresh = resolve;
-      }
-    );
-    readSettings.mockResolvedValueOnce(settings).mockReturnValueOnce(refresh);
-    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+  type Stored = { fixedRewardCents: number; version: string };
+  type Answer = 'success' | 'conflict' | 'refused' | 'none';
+
+  // The form owns one request: every possible answer, what it then shows, and the version it saves
+  // over next. `reread` is what the one fresh read after a missing answer finds.
+  it.each<{
+    answer: Answer;
+    reread?: Stored | 'failed';
+    shows: number;
+    notice?: string;
+    next: string;
+  }>([
+    { answer: 'success', shows: 820, next: 'v2' },
+    { answer: 'conflict', shows: 900, notice: 'overtaken', next: 'v2' },
+    { answer: 'refused', shows: 820, notice: 'save_failed', next: 'v1' },
+    { answer: 'none', reread: { fixedRewardCents: 820, version: 'v2' }, shows: 820, next: 'v2' },
+    {
+      answer: 'none',
+      reread: { fixedRewardCents: 750, version: 'v1' },
+      shows: 820,
+      notice: 'save_failed',
+      next: 'v1',
+    },
+    {
+      answer: 'none',
+      reread: { fixedRewardCents: 900, version: 'v2' },
+      shows: 900,
+      notice: 'overtaken',
+      next: 'v2',
+    },
+    { answer: 'none', reread: 'failed', shows: 820, notice: 'save_unconfirmed', next: 'v1' },
+  ])('after $answer (reread: $reread) shows $shows and saves over $next', async state => {
+    const { getMemberReferralProgramSettings, updateMemberReferralProgramSettings } =
+      await import('@/actions/member-referrals');
+    const read = vi.mocked(getMemberReferralProgramSettings);
+    const update = vi.mocked(updateMemberReferralProgramSettings);
+    const first = await read();
+    if (!first.success) throw new Error('settings fixture');
+    read.mockClear();
+    const { data } = first;
+    const answers: Record<Answer, () => ReturnType<typeof updateMemberReferralProgramSettings>> = {
+      success: () =>
+        Promise.resolve({
+          success: true,
+          changed: true,
+          data: { ...data, fixedRewardCents: 820, version: 'v2' },
+        }),
+      conflict: () =>
+        Promise.resolve({
+          success: false,
+          code: 'CONFLICT',
+          error: 'x',
+          data: { ...data, fixedRewardCents: 900, version: 'v2' },
+        }),
+      refused: () => Promise.resolve({ success: false, error: 'x' }),
+      none: () => Promise.reject(new Error('lost')),
+    };
+    update.mockReset().mockImplementation(answers[state.answer]);
 
     render(<AdminCommissionsPage />);
     const amount = await screen.findByLabelText('settings.fixed_reward');
-    const save = screen.getByRole('button', { name: 'Save referral settings' });
-    expect(amount).toHaveValue(750);
     fireEvent.change(amount, { target: { value: '820' } });
-    const row = screen.getByTestId('commission-row-commission-1');
+    if (state.reread === 'failed') read.mockRejectedValueOnce(new Error('lost'));
+    else if (state.reread) {
+      read.mockResolvedValueOnce({ success: true, data: { ...data, ...state.reread } });
+    }
+    const save = screen.getByRole('button', { name: 'Save referral settings' });
+    fireEvent.click(save);
+    // Locked while saving: what the answer meets is what was sent.
+    await waitFor(() => expect(amount).toBeDisabled());
+    await waitFor(() => expect(save).toBeEnabled());
+
+    expect(amount).toHaveValue(state.shows);
+    if (state.notice) {
+      expect(screen.getByRole('alert')).toHaveTextContent(`settings.${state.notice}`);
+    } else {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    }
+    expect(read).toHaveBeenCalledTimes(state.reread ? 2 : 1);
+    fireEvent.click(save);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ observedVersion: state.next, fixedRewardCents: state.shows })
+    );
+    await waitFor(() => expect(save).toBeEnabled());
+  });
+
+  it('sends one save for two clicks in one moment', async () => {
+    const { updateMemberReferralProgramSettings } = await import('@/actions/member-referrals');
+    const update = vi.mocked(updateMemberReferralProgramSettings);
+    update.mockReset().mockResolvedValue({ success: false, error: 'x' });
+    render(<AdminCommissionsPage />);
+    const save = await screen.findByRole('button', { name: 'Save referral settings' });
+    act(() => {
+      save.click();
+      save.click();
+    });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(update).toHaveBeenCalledOnce();
+  });
+
+  it('is not read again or touched when a row below changes', async () => {
+    const { getAllCommissions, updateCommissionStatus } =
+      await import('@/actions/commissions.admin');
+    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+    render(<AdminCommissionsPage />);
+    const amount = await screen.findByLabelText('settings.fixed_reward');
+    fireEvent.change(amount, { target: { value: '820' } });
+    const row = await screen.findByTestId('commission-row-commission-1');
     fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
 
-    await waitFor(() => expect(readSettings).toHaveBeenCalledTimes(2));
-    expect(amount).toBeVisible();
+    await waitFor(() => expect(getAllCommissions).toHaveBeenCalledTimes(2));
+    expect(getMemberReferralProgramSettings).toHaveBeenCalledOnce();
     expect(amount).toHaveValue(820);
-    expect(save).toBeDisabled();
+    expect(amount).toBeEnabled();
+  });
 
-    await act(() => {
-      finishRefresh(settings);
-      return refresh;
-    });
-    expect(screen.getByLabelText('settings.fixed_reward')).toBe(amount);
-    expect(amount).toHaveValue(820);
+  it('stays on screen while a currency is typed letter by letter', async () => {
+    render(<AdminCommissionsPage />);
+    const currency = await screen.findByLabelText('settings.currency_code');
+    const save = screen.getByRole('button', { name: 'Save referral settings' });
+    for (const typed of ['', 'M', 'MK', 'M1!']) {
+      fireEvent.change(currency, { target: { value: typed } });
+      expect(currency).toHaveValue(typed);
+      expect(save).toBeDisabled();
+    }
+    fireEvent.change(currency, { target: { value: 'MKD' } });
     expect(save).toBeEnabled();
   });
 
-  it('saves another administrator’s newer value together with this form’s own change', async () => {
-    const { updateCommissionStatus } = await import('@/actions/commissions.admin');
-    const { getMemberReferralProgramSettings, updateMemberReferralProgramSettings } =
-      await import('@/actions/member-referrals');
-    const readSettings = vi.mocked(getMemberReferralProgramSettings);
-    const settings = await readSettings.getMockImplementation()!();
-    if (!settings.success || !settings.data) throw new Error('settings fixture');
-    readSettings.mockResolvedValueOnce(settings).mockResolvedValueOnce({
-      ...settings,
-      data: { ...settings.data, fixedRewardCents: 900 },
+  it('shows a reward that was stored with an invalid currency instead of failing', async () => {
+    const { listMemberReferralRewards } = await import('@/actions/member-referrals');
+    const list = vi.mocked(listMemberReferralRewards);
+    const rewards = await list();
+    if (!rewards.success || !rewards.data) throw new Error('rewards fixture');
+    list.mockResolvedValueOnce({
+      ...rewards,
+      data: rewards.data.map(reward => ({ ...reward, currencyCode: 'A1!' })),
     });
-    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
-    vi.mocked(updateMemberReferralProgramSettings).mockResolvedValueOnce(settings);
-
     render(<AdminCommissionsPage />);
-    expect(await screen.findByLabelText('settings.fixed_reward')).toHaveValue(750);
-    fireEvent.change(screen.getByLabelText('settings.payout_threshold'), {
-      target: { value: '4321' },
-    });
-    const row = screen.getByTestId('commission-row-commission-1');
-    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
-
-    await waitFor(() => expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(900));
-    expect(screen.getByLabelText('settings.payout_threshold')).toHaveValue(4321);
-    const save = screen.getByRole('button', { name: 'Save referral settings' });
-    await waitFor(() => expect(save).toBeEnabled());
-    fireEvent.click(save);
-    await waitFor(() =>
-      expect(updateMemberReferralProgramSettings).toHaveBeenLastCalledWith(
-        expect.objectContaining({ fixedRewardCents: 900, payoutThresholdCents: 4321 })
-      )
-    );
-  });
-
-  it('says so when another administrator changed the kind of reward under an edited amount', async () => {
-    const { updateCommissionStatus } = await import('@/actions/commissions.admin');
-    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
-    const readSettings = vi.mocked(getMemberReferralProgramSettings);
-    const settings = await readSettings.getMockImplementation()!();
-    if (!settings.success || !settings.data) throw new Error('settings fixture');
-    readSettings.mockResolvedValueOnce(settings).mockResolvedValueOnce({
-      ...settings,
-      data: {
-        ...settings.data,
-        rewardType: 'percent',
-        fixedRewardCents: null,
-        percentRewardBps: 500,
-      },
-    });
-    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
-
-    render(<AdminCommissionsPage />);
-    fireEvent.change(await screen.findByLabelText('settings.fixed_reward'), {
-      target: { value: '900' },
-    });
-    const row = screen.getByTestId('commission-row-commission-1');
-    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('settings.overtaken');
-    expect(screen.getByLabelText('settings.percent_reward')).toHaveValue(500);
-    expect(screen.queryByLabelText('settings.fixed_reward')).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ['refused', () => Promise.resolve({ success: false as const, error: 'x' }), 'save_failed', 1],
-    ['unanswered', () => Promise.reject(new Error('lost')), 'save_unconfirmed', 2],
-  ])('names a %s save and keeps the unsaved values', async (_name, answer, notice, reads) => {
-    const { getMemberReferralProgramSettings, updateMemberReferralProgramSettings } =
-      await import('@/actions/member-referrals');
-    const readSettings = vi.mocked(getMemberReferralProgramSettings);
-    readSettings.mockClear();
-    vi.mocked(updateMemberReferralProgramSettings).mockImplementationOnce(answer);
-
-    render(<AdminCommissionsPage />);
-    fireEvent.change(await screen.findByLabelText('settings.fixed_reward'), {
-      target: { value: '820' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(`settings.${notice}`);
-    await waitFor(() => expect(readSettings).toHaveBeenCalledTimes(reads));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save referral settings' })).toBeEnabled()
-    );
-    expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(820);
-  });
-
-  it('takes no input while the settings are being saved', async () => {
-    const { updateMemberReferralProgramSettings } = await import('@/actions/member-referrals');
-    let finish!: (answer: { success: false; error: string }) => void;
-    vi.mocked(updateMemberReferralProgramSettings).mockReturnValueOnce(
-      new Promise(resolve => (finish = resolve))
-    );
-    render(<AdminCommissionsPage />);
-    const amount = await screen.findByLabelText('settings.fixed_reward');
-    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
-    await waitFor(() => expect(amount).toBeDisabled());
-    finish({ success: false, error: 'x' });
-    await waitFor(() => expect(amount).toBeEnabled());
-  });
-
-  it('removes the settings form when a row refresh cannot confirm access to settings', async () => {
-    const { updateCommissionStatus } = await import('@/actions/commissions.admin');
-    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
-    const readSettings = vi.mocked(getMemberReferralProgramSettings);
-    readSettings
-      .mockImplementationOnce(readSettings.getMockImplementation()!)
-      .mockRejectedValueOnce(new Error('Access denied'));
-    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
-
-    render(<AdminCommissionsPage />);
-    const amount = await screen.findByLabelText('settings.fixed_reward');
-    fireEvent.change(amount, { target: { value: '820' } });
-    const row = screen.getByTestId('commission-row-commission-1');
-    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Referral program settings could not be loaded.'
-    );
-    expect(amount).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Save referral settings' })
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(/7\.50 A1!/)).toBeInTheDocument();
   });
 });

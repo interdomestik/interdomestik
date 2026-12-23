@@ -18,6 +18,7 @@ export type {
   MemberReferralLink,
   MemberReferralProgramSettings,
   MemberReferralStats,
+  VersionedMemberReferralSettings,
 } from './member-referrals.core';
 
 export const getMemberReferralCardData = getMemberReferralCardDataCore;

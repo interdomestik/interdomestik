@@ -9,8 +9,15 @@ vi.mock('@interdomestik/domain-users/admin/access', () => ({
 
 vi.mock('@interdomestik/domain-referrals/member-referrals/settings', () => ({
   getMemberReferralProgramSettingsCore: vi.fn(),
-  upsertMemberReferralProgramSettingsCore: vi.fn(),
+  readMemberReferralSettingsForSave: vi.fn(),
+  saveMemberReferralSettings: vi.fn(),
 }));
+
+vi.mock('@/lib/audit', () => ({ logAuditEvent: vi.fn(() => Promise.resolve()) }));
+vi.mock('@/lib/rate-limit', () => ({
+  enforceRateLimitForAction: vi.fn(() => Promise.resolve({ limited: false })),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 import type { Session } from './member-referrals/context';
 import {
@@ -49,7 +56,7 @@ describe('member-referrals settings core', () => {
       } as unknown as NonNullable<Session>,
       authority: mintTestTenantAuthority('tenant-1'),
       requestHeaders: new Headers(),
-      data: { qualifyingEventType: 'renewal' },
+      data: { observedVersion: '', qualifyingEventType: 'renewal' },
     });
 
     expect(result.success).toBe(false);
@@ -57,4 +64,65 @@ describe('member-referrals settings core', () => {
       expect(result.error).toBe('Validation failed');
     }
   });
+
+  const save = async (data: unknown) => {
+    const { requireTenantAdminSession } = await import('@interdomestik/domain-users/admin/access');
+    vi.mocked(requireTenantAdminSession).mockResolvedValueOnce(undefined as never);
+    return updateMemberReferralProgramSettingsCore({
+      session: {
+        user: { id: 'u1', role: 'admin', tenantId: 'tenant-1' },
+      } as unknown as NonNullable<Session>,
+      authority: mintTestTenantAuthority('tenant-1'),
+      requestHeaders: new Headers(),
+      data,
+    });
+  };
+
+  it.each(['A1!', 'EU', 'eur', 'EURO', 'XQZ', ''])(
+    'refuses the currency %j before any write',
+    async currencyCode => {
+      const { saveMemberReferralSettings } =
+        await import('@interdomestik/domain-referrals/member-referrals/settings');
+      vi.mocked(saveMemberReferralSettings).mockClear();
+      expect(await save({ observedVersion: '', currencyCode })).toEqual({
+        success: false,
+        error: 'Validation failed',
+      });
+      expect(saveMemberReferralSettings).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a save that does not say which version it was made from', async () => {
+    expect(await save({ enabled: true })).toEqual({ success: false, error: 'Validation failed' });
+  });
+
+  it.each([
+    ['a change', { success: true, changed: true }, 1],
+    ['a repeat without a change', { success: true, changed: false }, 0],
+    ['a conflict', { success: false, code: 'CONFLICT', error: 'x' }, 0],
+  ])(
+    'records the audit event for %s only when something was written',
+    async (_n, answer, events) => {
+      const { saveMemberReferralSettings } =
+        await import('@interdomestik/domain-referrals/member-referrals/settings');
+      const { logAuditEvent } = await import('@/lib/audit');
+      vi.mocked(logAuditEvent).mockClear();
+      vi.mocked(saveMemberReferralSettings).mockResolvedValueOnce(answer as never);
+
+      const result = await save({ observedVersion: 'v1', enabled: true, currencyCode: 'MKD' });
+
+      expect(result).toEqual(answer);
+      expect(saveMemberReferralSettings).toHaveBeenLastCalledWith({
+        authority: expect.anything(),
+        observedVersion: 'v1',
+        settings: { enabled: true, currencyCode: 'MKD' },
+      });
+      expect(logAuditEvent).toHaveBeenCalledTimes(events);
+      if (events) {
+        expect(logAuditEvent).toHaveBeenCalledWith(
+          expect.objectContaining({ metadata: { keys: ['enabled', 'currencyCode'] } })
+        );
+      }
+    }
+  );
 });
