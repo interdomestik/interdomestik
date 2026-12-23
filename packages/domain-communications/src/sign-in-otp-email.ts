@@ -1,8 +1,6 @@
-import {
-  selectEmailRecipients,
-  suppressedEmailResult,
-  type EmailRecipients,
-} from './non-sending-email';
+import type { EmailTemplate } from './email/templates/types';
+import { suppressedEmailResult, type EmailRecipients } from './non-sending-email';
+import { selectMailRecipients } from './pilot-recipient-limit';
 export { automatedSmtpTarget } from './non-sending-email';
 import { createConnection } from 'node:net';
 import * as nodemailer from 'nodemailer';
@@ -100,11 +98,11 @@ export async function sendViaResend(
   client: Resend,
   from: string,
   recipients: EmailRecipients,
-  template: { subject: string; html: string; text: string },
+  template: EmailTemplate,
   options: EmailSendOptions,
   telemetry: EmailTelemetry
 ): Promise<EmailResult> {
-  const to = selectEmailRecipients(recipients);
+  const to = selectMailRecipients(recipients, template);
   if (!to) return suppressedEmailResult;
   const fail = (error: unknown, fallback: string): EmailResult => {
     telemetry.failed('resend', 'delivery', () => console.error('Resend error:', error));
