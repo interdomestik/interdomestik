@@ -18,6 +18,7 @@ import { inArray, isNotNull, type SQL } from 'drizzle-orm';
 
 import type {
   MemberSupportHandoffPublicResponse,
+  StaffSupportHandoffErrorCode,
   SupportHandoffActionResult,
   SupportHandoffDeps,
   SupportHandoffSession,
@@ -70,17 +71,19 @@ export async function updateSupportHandoffPublicResponseCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<UpdateSupportHandoffPublicResponseResult>> {
+): Promise<
+  SupportHandoffActionResult<UpdateSupportHandoffPublicResponseResult, StaffSupportHandoffErrorCode>
+> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized' };
+    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
   }
   const { tenantId } = readTenantAuthority(authority);
 
   const publicResponse = normalizePublicResponse(params.response);
   if (!publicResponse) {
-    return { success: false, error: 'Public response is required' };
+    return { success: false, error: 'Public response is required', code: 'VALIDATION' };
   }
 
   const expectedVersion = params.expectedVersion ?? 0;
@@ -154,11 +157,15 @@ export async function updateSupportHandoffPublicResponseCore(
     });
   } catch (error) {
     reportServerError('Support handoff public response transaction failed', error);
-    return { success: false, error: 'Public response could not be saved' };
+    return { success: false, error: 'Public response could not be saved', code: 'UNAVAILABLE' };
   }
 
   if (!row) {
-    return { success: false, error: 'Handoff changed before response could be updated' };
+    return {
+      success: false,
+      error: 'Handoff changed before response could be updated',
+      code: 'STALE_VERSION',
+    };
   }
 
   if (deps.logAuditEvent) {

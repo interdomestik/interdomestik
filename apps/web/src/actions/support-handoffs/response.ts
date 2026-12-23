@@ -1,27 +1,26 @@
 'use server';
 
-import { getActionContext } from './context';
+import { ROLES } from '@interdomestik/shared-auth';
+import { z } from 'zod';
+
+import { defineFormAction } from '@/lib/safe-action';
+
 import { updateSupportHandoffPublicResponseCore } from './response.core';
+import { staffStepCaller, staffStepInput, staffStepOutcome } from './staff-step';
 
-function getString(formData: FormData, key: string) {
-  const value = formData.get(key);
-  return typeof value === 'string' ? value : '';
-}
-
-function getExpectedVersion(formData: FormData) {
-  const raw = getString(formData, 'expectedVersion');
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-export async function updateSupportHandoffPublicResponse(formData: FormData) {
-  const { session, authority, requestHeaders } = await getActionContext();
-  return updateSupportHandoffPublicResponseCore({
-    authority,
-    handoffId: getString(formData, 'handoffId'),
-    expectedVersion: getExpectedVersion(formData),
-    requestHeaders,
-    response: getString(formData, 'publicResponse'),
-    session,
-  });
-}
+export const updateSupportHandoffPublicResponse = defineFormAction({
+  name: 'supportHandoffs.updatePublicResponse',
+  basis: { kind: 'role', roles: [ROLES.staff] },
+  input: staffStepInput.extend({ publicResponse: z.string() }).strict(),
+  subject: { type: 'none' },
+  async handler({ publicResponse, ...input }, ctx) {
+    const caller = await staffStepCaller(ctx);
+    return staffStepOutcome(
+      await updateSupportHandoffPublicResponseCore({
+        ...input,
+        ...caller,
+        response: publicResponse,
+      })
+    );
+  },
+});

@@ -53,7 +53,7 @@ describe('support handoff public response', () => {
         response: 'Member-visible update',
         session: null,
       })
-    ).resolves.toEqual({ error: 'Unauthorized', success: false });
+    ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
 
     await expect(
       updateSupportHandoffPublicResponseCore({
@@ -62,7 +62,7 @@ describe('support handoff public response', () => {
         response: 'Member-visible update',
         session: staffSession({ role: 'branch_manager' }),
       })
-    ).resolves.toEqual({ error: 'Unauthorized', success: false });
+    ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
 
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
@@ -75,7 +75,11 @@ describe('support handoff public response', () => {
       session: staffSession(),
     });
 
-    expect(result).toEqual({ error: 'Public response is required', success: false });
+    expect(result).toEqual({
+      code: 'VALIDATION',
+      error: 'Public response is required',
+      success: false,
+    });
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
 
@@ -170,6 +174,7 @@ describe('support handoff public response', () => {
         )
       ).resolves.toEqual({
         success: false,
+        code: 'UNAVAILABLE',
         error: 'Public response could not be saved',
       });
       const patch = mocks.updateSet.mock.calls[0][0];
@@ -225,6 +230,7 @@ describe('support handoff public response', () => {
     );
 
     expect(result).toEqual({
+      code: 'STALE_VERSION',
       error: 'Handoff changed before response could be updated',
       success: false,
     });
@@ -246,6 +252,7 @@ describe('support handoff public response', () => {
     );
 
     expect(result).toEqual({
+      code: 'STALE_VERSION',
       error: 'Handoff changed before response could be updated',
       success: false,
     });
@@ -278,6 +285,7 @@ describe('support handoff public response', () => {
       );
 
       expect(result).toEqual({
+        code: 'STALE_VERSION',
         error: 'Handoff changed before response could be updated',
         success: false,
       });

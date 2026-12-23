@@ -57,7 +57,12 @@ export function useHandoffDetail(handoffId: string, unavailable: string) {
     setDraft(submitted);
     startResponseTransition(async () => {
       try {
-        const result = await updateSupportHandoffPublicResponse(formData);
+        const result = await updateSupportHandoffPublicResponse(null, formData);
+        // The wrapper answers an unexpected failure instead of throwing it: the write is ambiguous.
+        if (!result.success && result.code === 'INTERNAL_SERVER_ERROR') {
+          setError(unavailable);
+          return;
+        }
         setResponseRefused(!result.success);
         // The reread brings the current version after a refusal too.
         if (!(await readDetail()) || !result.success) return;

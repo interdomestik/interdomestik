@@ -8,6 +8,7 @@ import { ensureTenantId } from '@interdomestik/shared-auth';
 
 import type {
   CloseSupportHandoffResult,
+  StaffSupportHandoffErrorCode,
   SupportHandoffActionResult,
   SupportHandoffDeps,
   SupportHandoffLifecycleInput,
@@ -70,11 +71,11 @@ export async function acceptSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<{ lifecycleVersion: number }>> {
+): Promise<SupportHandoffActionResult<{ lifecycleVersion: number }, StaffSupportHandoffErrorCode>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized' };
+    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
   }
   const { tenantId } = readTenantAuthority(authority);
 
@@ -109,7 +110,11 @@ export async function acceptSupportHandoffCore(
 
   const row = updated[0];
   if (!row) {
-    return { success: false, error: 'Handoff changed before it could be accepted' };
+    return {
+      success: false,
+      error: 'Handoff changed before it could be accepted',
+      code: 'STALE_VERSION',
+    };
   }
 
   if (deps.logAuditEvent) {
@@ -137,17 +142,17 @@ export async function reassignSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<{ lifecycleVersion: number }>> {
+): Promise<SupportHandoffActionResult<{ lifecycleVersion: number }, StaffSupportHandoffErrorCode>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized' };
+    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
   }
   const { tenantId } = readTenantAuthority(authority);
 
   const reason = normalizeReason(params.reason);
   if (!reason) {
-    return { success: false, error: 'Reassignment reason is required' };
+    return { success: false, error: 'Reassignment reason is required', code: 'VALIDATION' };
   }
 
   const branchId = staffSession.user.branchId ?? null;
@@ -157,7 +162,11 @@ export async function reassignSupportHandoffCore(
     staffId: params.nextStaffId,
   });
   if (!canAssign) {
-    return { success: false, error: 'Staff member not found or out of scope' };
+    return {
+      success: false,
+      error: 'Staff member not found or out of scope',
+      code: 'OUT_OF_SCOPE',
+    };
   }
 
   const now = new Date();
@@ -190,7 +199,11 @@ export async function reassignSupportHandoffCore(
 
   const row = updated[0];
   if (!row) {
-    return { success: false, error: 'Handoff changed before it could be reassigned' };
+    return {
+      success: false,
+      error: 'Handoff changed before it could be reassigned',
+      code: 'STALE_VERSION',
+    };
   }
 
   if (deps.logAuditEvent) {
@@ -220,17 +233,17 @@ export async function closeSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<CloseSupportHandoffResult>> {
+): Promise<SupportHandoffActionResult<CloseSupportHandoffResult, StaffSupportHandoffErrorCode>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized' };
+    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
   }
   const { tenantId } = readTenantAuthority(authority);
 
   const reason = normalizeReason(params.reason);
   if (!reason) {
-    return { success: false, error: 'Close reason is required' };
+    return { success: false, error: 'Close reason is required', code: 'VALIDATION' };
   }
 
   const now = new Date();
@@ -268,7 +281,11 @@ export async function closeSupportHandoffCore(
 
   const row = updated[0];
   if (!row) {
-    return { success: false, error: 'Handoff changed before it could be closed' };
+    return {
+      success: false,
+      error: 'Handoff changed before it could be closed',
+      code: 'STALE_VERSION',
+    };
   }
 
   if (deps.logAuditEvent) {

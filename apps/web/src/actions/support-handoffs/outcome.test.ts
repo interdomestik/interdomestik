@@ -1,94 +1,159 @@
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+// @vitest-environment node
+import { ROLES } from '@interdomestik/shared-auth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createHandoffStore, createHandoffTransaction, type Write } from './outcome.test-support';
+
 const mocks = vi.hoisted(() => ({
-  getActionContext: vi.fn(),
+  getSession: vi.fn(),
   revalidatePath: vi.fn(),
-  withTenantAuthority: vi.fn(),
+  transaction: vi.fn(),
 }));
 
-// The app wrapper, the app core and the domain command are real; only the transaction is replaced.
-vi.mock('./context', () => ({ getActionContext: mocks.getActionContext }));
+// The session producer, the action wrapper, the app core, the domain command and the audit writer
+// are real. Only the stored session, the request and the transaction are replaced.
+vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
-  withTenantAuthority: mocks.withTenantAuthority,
+  withTenantAuthority: mocks.transaction,
 }));
-vi.mock('@/lib/audit', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/lib/notifications', () => ({
   clearSupportHandoffPublicResponseNotifications: vi.fn().mockResolvedValue({ success: true }),
 }));
-vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 
 import { acceptSupportHandoff, closeSupportHandoff, reassignSupportHandoff } from './lifecycle';
 import { updateSupportHandoffPublicResponse } from './response';
 
-function formData() {
-  const data = new FormData();
-  data.set('handoffId', 'handoff-1');
-  data.set('expectedVersion', '2');
-  data.set('publicResponse', 'Member-visible response');
-  data.set('nextStaffId', 'staff-2');
-  data.set('reason', 'On leave');
-  data.set('tenantId', 'tenant-1');
-  return data;
-}
+type Fields = Record<string, string | null>;
 
-function signIn(role: string, tenantId: string) {
-  const authority = mintTestTenantAuthority(tenantId);
-  mocks.getActionContext.mockResolvedValue({
-    authority,
-    requestHeaders: new Headers(),
-    session: { user: { branchId: 'branch-1', id: 'user-1', role, tenantId } },
-  });
-  return authority;
-}
-
-const row = {
-  handoffId: 'handoff-1',
-  lifecycleVersion: 3,
-  memberId: 'member-1',
-  publicResponseVersion: 3,
-  tenantId: 'tenant-1',
-};
-
-const ACTIONS = [
-  ['accept', () => acceptSupportHandoff(null, formData()), 'it could be accepted', [row]],
-  ['reassign', () => reassignSupportHandoff(null, formData()), 'it could be reassigned', [row]],
-  ['close', () => closeSupportHandoff(null, formData()), 'it could be closed', [row]],
-  [
-    'response',
-    () => updateSupportHandoffPublicResponse(formData()),
-    'response could be updated',
-    row,
+const STAFF = { id: 'staff-1', role: 'staff', tenantId: 'tenant-1', branchId: 'branch-1' };
+const REASSIGN: Fields = { expectedVersion: '2', nextStaffId: 'staff-2', reason: 'On leave' };
+const ACTIONS = {
+  accept: [acceptSupportHandoff, { expectedVersion: '2' }, 'accepted'],
+  reassign: [reassignSupportHandoff, REASSIGN, 'reassigned'],
+  close: [closeSupportHandoff, { expectedVersion: '2', reason: 'Resolved' }, 'closed'],
+  response: [
+    updateSupportHandoffPublicResponse,
+    { expectedVersion: '0', publicResponse: 'An answer' },
+    'public_response_updated',
   ],
-] as const;
+} as const;
 
-describe.each(ACTIONS)('support handoff %s outcome', (name, run, change, written) => {
-  beforeEach(() => vi.clearAllMocks());
+describe.each(['accept', 'reassign', 'close', 'response'] as const)('support handoff %s', name => {
+  const [action, ownFields, event] = ACTIONS[name];
+  let store: ReturnType<typeof createHandoffStore>;
+  let writes: Write[];
 
-  it('returns the confirmed success', async () => {
-    signIn('staff', 'tenant-1');
-    if (name === 'reassign') mocks.withTenantAuthority.mockResolvedValueOnce({ id: 'staff-2' });
-    mocks.withTenantAuthority.mockResolvedValueOnce(written);
+  const signIn = (user: Record<string, unknown> | null) =>
+    mocks.getSession.mockResolvedValue(user && { session: {}, user });
+
+  function run(fields: Fields = {}) {
+    const data = new FormData();
+    for (const [key, value] of Object.entries({ handoffId: 'handoff-1', ...ownFields, ...fields }))
+      if (value !== null) data.set(key, value);
+    return action(null, data);
+  }
+
+  const audits = () => writes.filter(write => write.sql.includes('"audit_log"'));
+  const changes = () => writes.filter(write => !write.sql.includes('"audit_log"'));
+
+  async function expectRefusal(code: string, fields?: Fields) {
+    await expect(run(fields)).resolves.toMatchObject({ success: false, code });
+    expect(changes()).toEqual([]);
+    expect(JSON.stringify(audits())).not.toContain(`support_handoff.${event}`);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    store = createHandoffStore();
+    if (name !== 'accept')
+      Object.assign(store.support_handoffs[0], { status: 'accepted', staff_id: 'staff-1' });
+    writes = [];
+    mocks.transaction.mockImplementation((_authority, work) =>
+      work(createHandoffTransaction(store, writes))
+    );
+    signIn(STAFF);
+  });
+
+  it.each([
+    ['the session', 'branch-1'],
+    ['the stored staff record', null],
+  ])('lets staff act in the branch of %s, once and audited', async (_source, branchId) => {
+    signIn({ ...STAFF, branchId });
     await expect(run()).resolves.toMatchObject({ success: true });
+    expect(changes().filter(write => write.sql.includes('update "support_handoffs"'))).toHaveLength(
+      1
+    );
+    expect(audits()).toHaveLength(1);
+    expect(audits()[0].params).toEqual(
+      expect.arrayContaining(['tenant-1', 'staff-1', 'staff', `support_handoff.${event}`])
+    );
     expect(mocks.revalidatePath).toHaveBeenCalled();
   });
 
-  it.each(['member', 'agent', 'branch_manager'])('returns the refusal for a %s', async role => {
-    signIn(role, 'tenant-1');
-    await expect(run()).resolves.toEqual({ success: false, error: 'Unauthorized' });
-    expect(mocks.withTenantAuthority).not.toHaveBeenCalled();
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  it.each([...Object.values(ROLES).filter(role => role !== 'staff'), 'user', null])(
+    'refuses the role %s and records only the refusal',
+    async role => {
+      signIn({ ...STAFF, role });
+      await expectRefusal('FORBIDDEN');
+      expect(audits().map(write => write.params)).toEqual([
+        expect.arrayContaining(['tenant-1', 'staff-1', 'action.refused']),
+      ]);
+    }
+  );
+
+  it('refuses a caller without a session, without a tenant or without a branch', async () => {
+    signIn(null);
+    await expectRefusal('UNAUTHORIZED');
+    signIn({ ...STAFF, tenantId: null });
+    await expectRefusal('MISSING_TENANT');
+    signIn({ ...STAFF, id: 'unknown', branchId: null });
+    await expectRefusal('FORBIDDEN');
   });
 
-  it('returns the refusal for another tenant, scoped by the session and not by the form', async () => {
-    const authority = signIn('staff', 'tenant-2');
-    if (name === 'reassign') mocks.withTenantAuthority.mockResolvedValueOnce({ id: 'staff-2' });
-    mocks.withTenantAuthority.mockResolvedValueOnce(name === 'response' ? undefined : []);
-    await expect(run()).resolves.toEqual({
-      success: false,
-      error: `Handoff changed before ${change}`,
-    });
-    for (const [scope] of mocks.withTenantAuthority.mock.calls) expect(scope).toBe(authority);
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  // The colleague of a reassignment is looked up first, in the caller's own tenant and branch.
+  const outside = name === 'reassign' ? 'target_denied' : 'CONFLICT';
+  it.each([
+    ['tenant', { tenantId: 'tenant-2' }],
+    ['branch', { branchId: 'branch-2' }],
+  ])('refuses staff of another %s', async (_scope, user) => {
+    signIn({ ...STAFF, ...user });
+    await expectRefusal(outside);
   });
+
+  it('takes no tenant from the form', async () => {
+    signIn({ ...STAFF, tenantId: 'tenant-2' });
+    await expectRefusal('VALIDATION_ERROR', { tenantId: 'tenant-1' });
+  });
+
+  it('refuses a stale, a missing and an unreadable version', async () => {
+    store.support_handoffs[0].lifecycle_version = 3;
+    store.support_handoffs[0].public_response_version = 1;
+    await expectRefusal('CONFLICT');
+    await expectRefusal('VALIDATION_ERROR', { expectedVersion: null });
+    await expectRefusal('VALIDATION_ERROR', { expectedVersion: 'latest' });
+  });
+
+  if (name !== 'accept') {
+    it('refuses staff who do not own the handoff', async () => {
+      signIn({ ...STAFF, id: 'staff-2' });
+      await expectRefusal('CONFLICT');
+    });
+
+    it('refuses an empty text', async () => {
+      await expectRefusal('VALIDATION_ERROR', {
+        [name === 'response' ? 'publicResponse' : 'reason']: '  ',
+      });
+    });
+  }
+
+  if (name === 'reassign') {
+    it.each(['moved', 'foreign', 'manager-1', 'unknown'])(
+      'refuses %s, who is not staff of this branch',
+      nextStaffId => expectRefusal('target_denied', { nextStaffId })
+    );
+  }
 });

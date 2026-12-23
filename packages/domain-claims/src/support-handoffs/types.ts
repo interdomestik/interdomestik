@@ -17,9 +17,13 @@ export type SupportHandoffContactPreference = 'staff_reply' | 'phone' | 'email' 
 export const SUPPORT_HANDOFF_SOURCES = ['member_help', 'member_claim_detail'] as const;
 export type SupportHandoffSource = (typeof SUPPORT_HANDOFF_SOURCES)[number];
 
-export type SupportHandoffActionResult<T = void> =
+export type SupportHandoffActionResult<T = void, Code extends string = string> =
   | { success: true; data: T; error?: undefined }
-  | { success: false; error: string; code?: string; data?: undefined };
+  | { success: false; error: string; code?: Code; data?: undefined };
+
+/** Why a staff step was refused. A handoff of another tenant, branch or owner is `STALE_VERSION`. */
+export type StaffSupportHandoffErrorCode =
+  'OUT_OF_SCOPE' | 'STALE_VERSION' | 'UNAUTHORIZED' | 'UNAVAILABLE' | 'VALIDATION';
 
 export type SupportHandoffSession = ClaimsSession;
 export type SupportHandoffDeps = Pick<ClaimsDeps, 'logAuditEvent'>;

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { mocks, pageTree, renderPage } from './_core.entry.shared.test-support';
 import { applyDefaultMocks, queueItem } from './_core.entry.test-support';
 
-const STALE = { success: false, error: 'Handoff changed before response could be updated' };
-const DENIED = { success: false, error: 'Unauthorized' };
+const STALE = { success: false, code: 'CONFLICT', error: 'Conflict' };
+const DENIED = { success: false, code: 'FORBIDDEN', error: 'Forbidden' };
 const REFUSED = 'detail.public_response_refused';
 const mine = { ...queueItem, needsFollowUp: true, staffId: 'staff-1', status: 'accepted' } as const;
 const second = { ...mine, id: 'handoff-2', subject: 'Second request' };
@@ -70,9 +70,9 @@ describe('support handoff response outcome', () => {
 
     mocks.updateSupportHandoffPublicResponse.mockResolvedValue({ success: true, data: {} });
     await respond('My typed answer');
-    expect(mocks.updateSupportHandoffPublicResponse.mock.lastCall?.[0].get('expectedVersion')).toBe(
-      '4'
-    );
+    expect(
+      mocks.updateSupportHandoffPublicResponse.mock.lastCall?.at(-1).get('expectedVersion')
+    ).toBe('4');
     expect(rows()).toHaveLength(1);
   });
 
