@@ -1,3 +1,4 @@
+import { runSequentially } from '../../../database/test/in-order';
 import { placeName, type Mark, type Place } from './matrix-boundaries.test-support';
 
 // One matrix for both portals, in memory and on PostgreSQL: a change commits before every statement
@@ -70,6 +71,39 @@ function untrue(answer: string, before: Committed, after: Committed) {
   return found;
 }
 
+type Judged = Readonly<{
+  operation: Operation;
+  answer: string;
+  /** The answer of the same request once more. */
+  again: string;
+  before: Committed;
+  after: Committed;
+  settled: Committed;
+  /** The answer is one that a committed state explains. */
+  explained: boolean;
+  revoked: boolean;
+  /** Another write was committed meanwhile. */
+  others: boolean;
+}>;
+/** What a retry may not say of an attempt under a key. */
+function retried({ answer, again, before, after }: Judged) {
+  const found: string[] = [];
+  if (after.all > 0 && refusal(again)) found.push('a recorded target is refused on retry');
+  if (!refusal(answer) && refusal(again) && after.all > before.all) found.push('a retry refuses');
+  return found;
+}
+/** Every fault of one request and its repetition. */
+function judge(judged: Judged) {
+  const { operation, answer, again, before, after, settled, explained, revoked, others } = judged;
+  const found = explained || revoked ? [] : ['matches no committed state'];
+  if (operation.keyed && !revoked) found.push(...retried(judged));
+  found.push(...untrue(answer, before, after));
+  found.push(...untrue(again, after, settled).map(kind => kind + ' on retry'));
+  if (settled.twice) found.push('a second effect');
+  if (!operation.writes && !others && settled.all > before.all) found.push('a read wrote');
+  return found;
+}
+
 export async function runMatrix(
   open: () => Promise<MatrixCell>,
   operation: Operation,
@@ -86,10 +120,10 @@ export async function runMatrix(
   const steps = second ? [first, second] : [first];
   const prepared = async (changes: readonly MatrixStep[]) => {
     const cell = await open();
-    for (const step of changes) {
+    await runSequentially(changes, async step => {
       await cell.change(step);
       if (cell.late() > 0) throw new Error(`${step} was not committed before the request`);
-    }
+    });
     return cell;
   };
   // The answers of the same request alone on each state that existed. A read that shows several
@@ -97,12 +131,12 @@ export async function runMatrix(
   const known = new Map<string, string>();
   const answersOn = async (states: readonly (readonly MatrixStep[])[]) => {
     const found = new Set<string>();
-    for (const state of states) {
+    await runSequentially(states, async state => {
       const name = state.join();
       if (!known.has(name))
         known.set(name, plain(await (await prepared([...from, ...state])).ask()));
       found.add(known.get(name)!);
-    }
+    });
     return found;
   };
   /** What a request may answer when only `happened` was committed while it ran. */
@@ -146,33 +180,33 @@ export async function runMatrix(
     if (recorded) answers.add(answer);
     cell.schedule([]);
     const again = plain(await cell.ask());
-    const fault = (text: string) => faults.push(`${text} | at ${at}: ${answer} then ${again}`);
     // Between two statements an attempt may leave its outcome open. Nothing else may be new.
     const explained =
       (recorded ? alone : unwritten).has(answer) || (operation.keyed && answer === UNKNOWN);
-    if (!explained && !revoked) fault('matches no committed state');
-    if (operation.keyed && !revoked) {
-      if (recorded && refusal(again)) fault('a recorded target is refused on retry');
-      if (!refusal(answer) && refusal(again) && after.all > before.all) fault('a retry refuses');
-    }
     const settled = await cell.receipts();
-    untrue(answer, before, after).forEach(fault);
-    untrue(again, after, settled).forEach(kind => fault(kind + ' on retry'));
-    if (settled.twice) fault('a second effect');
-    if (!operation.writes && !others && settled.all > before.all) fault('a read wrote');
-    cell.faults().forEach(fault);
+    const facts = { before, after, settled, explained, revoked, others };
+    const found = [...judge({ operation, answer, again, ...facts }), ...cell.faults()];
+    faults.push(...found.map(text => `${text} | at ${at}: ${answer} then ${again}`));
     return fired;
   }
   if (typeof pairs === 'object') {
-    for (const [i, j] of pairs)
+    await runSequentially(pairs, async ([i, j]) => {
       if ((await run(i, j)) === 0) faults.push(`a boundary was never reached | ${placeName(i)}`);
+    });
     return { faults, answers, cells, early, late };
   }
-  for (let i = 1; ; i += 1) {
-    let fired = await run(i, i);
-    if (fired === 0) break;
-    for (let j = i + 1; pairs && fired === steps.length; j += 1) fired = await run(i, j);
+  /** The second change at every later statement, until a request ends before it. */
+  async function along(i: number, j: number, fired: number): Promise<void> {
+    if (fired === steps.length) await along(i, j + 1, await run(i, j));
   }
+  /** The first change at every statement, until a request has no such statement. */
+  async function walk(i: number): Promise<void> {
+    const fired = await run(i, i);
+    if (fired === 0) return;
+    if (pairs) await along(i, i + 1, fired);
+    await walk(i + 1);
+  }
+  await walk(1);
   return { faults, answers, cells, early, late };
 }
 

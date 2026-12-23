@@ -61,11 +61,11 @@ installPortalEnvironment();
 beforeEach(() => {
   store.statements = [];
   store.decided = false;
-  store.db = drizzle(async text => {
+  store.db = drizzle(text => {
     store.statements.push(text);
     const rows = answer(text);
     if (store.commitsAfter.test(text)) store.decided = true;
-    return { rows };
+    return Promise.resolve({ rows });
   });
 });
 const reviewer = (): Scope => ({ ...scope(), actor: 'delegate', role: 'tenant_admin' });

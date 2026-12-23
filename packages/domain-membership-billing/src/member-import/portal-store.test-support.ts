@@ -95,9 +95,9 @@ function itemRows(text: string, params: unknown[]): unknown[][] {
 function listRows(text: string, params: unknown[]): unknown[][] {
   if (/left join "membership_import_receipts"/u.test(text)) return itemRows(text, params);
   const known = [store.digest, store.file, upload()?.key].some(fact => params.includes(fact));
-  if (/^select "id"/u.test(text)) return upload() && known ? [[listId]] : [];
-  if (/^select "upload_key"/u.test(text)) return upload() && known ? [[upload()?.key]] : [];
-  if (/^select "digest"/u.test(text)) return [[store.digest]];
+  if (text.startsWith('select "id"')) return upload() && known ? [[listId]] : [];
+  if (text.startsWith('select "upload_key"')) return upload() && known ? [[upload()?.key]] : [];
+  if (text.startsWith('select "digest"')) return [[store.digest]];
   // The parent of a decision is read only while it is pending.
   if (decision()) return [];
   const upper = [origin, source, sponsor, term, year, revision, 1, 1, '1', canonicalVersion, 1];

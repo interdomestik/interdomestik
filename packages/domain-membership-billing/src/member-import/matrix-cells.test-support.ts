@@ -38,21 +38,24 @@ function cellOf(
     store.clock = expired;
     return true;
   };
-  const receipts = async () => {
+  const receipts = () => {
     const found = store.lists.flatMap(list =>
       [actor === staff ? list.submitted : list.decided].flatMap(receipt => receipt ?? [])
     );
     const digests = new Set(store.lists.map(list => list.digest));
-    return {
+    return Promise.resolve({
       own: found.filter(({ by }) => by === actor).length,
       all: found.length,
       twice: digests.size < store.lists.length,
       state: store.lists.find(list => list.decided)?.decided?.outcome ?? 'pending',
-    };
+    });
   };
   return {
     ask,
-    change: async step => change(step),
+    change: step => {
+      change(step);
+      return Promise.resolve();
+    },
     schedule: marks =>
       Object.assign(store, { follow: follow(marks), statements: 0, fired: 0, waited: 0, late: 0 }),
     fired: () => store.fired,

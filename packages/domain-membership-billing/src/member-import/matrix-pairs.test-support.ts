@@ -1,3 +1,4 @@
+import { runSequentially } from '../../../database/test/in-order';
 import { expect } from 'vitest';
 import { COMMAND } from './matrix-boundaries.test-support';
 import { runMatrix, type MatrixCell, type MatrixStep } from './recovery-matrix.test-support';
@@ -121,7 +122,7 @@ export async function namedPairs(open: OpenNamed) {
   const faults: string[] = [];
   let cells = 0;
   let waited = 0;
-  for (const { portal, operation, during, real, late, early } of NAMED) {
+  await runSequentially(NAMED, async ({ portal, operation, during, real, late, early }) => {
     const all = COMMAND[operation];
     const pairs = all.flatMap((first, index) =>
       all.slice(index + 1).map(second => [first, second] as const)
@@ -138,6 +139,6 @@ export async function namedPairs(open: OpenNamed) {
     waited += late.length;
     cells += found.cells;
     faults.push(...found.faults.map(fault => `${label} ${fault}`));
-  }
+  });
   return { cells, late: waited, faults };
 }

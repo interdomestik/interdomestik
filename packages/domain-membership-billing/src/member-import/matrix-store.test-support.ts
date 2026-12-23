@@ -2,128 +2,26 @@ import { drizzle } from 'drizzle-orm/pg-proxy';
 import { hash } from './fixture-facts.server';
 import { unlimitedReads } from './live-reads.test-support';
 import { canonicalVersion } from './mac.server';
-import { follow } from './matrix-boundaries.test-support';
-import type { MatrixStep } from './recovery-matrix.test-support';
+import {
+  all,
+  change,
+  readable,
+  refuse,
+  shown,
+  store,
+  type Held,
+  type Receipt,
+  type StoredList,
+  type Written,
+} from './matrix-state.test-support';
 import { at, entity, fixture, staff } from './portal-unit.test-support';
+
+export { change, endGrant, resetStore, store, type StoredList } from './matrix-state.test-support';
 
 // The store behind the in-memory matrix. It answers each real statement from one snapshot, applies
 // the row policies of lists and receipts inside that statement, and runs a scheduled change before
 // any chosen statement. The assignment policy also shows assignments that ended, so only the live
 // predicate of a statement can leave them out. PostgreSQL runs the same matrix over the real policies.
-type Receipt = Readonly<{
-  by: string;
-  key: string;
-  assignment: string;
-  mac: string;
-  outcome: string;
-  reason: string | null;
-}>;
-export type StoredList = Readonly<{
-  id: string;
-  scope: number;
-  digest: string;
-  key: string;
-  file: string;
-  by: string;
-  position: number;
-  total: number;
-  alias: string;
-  submitted: Receipt | null;
-  decided: Receipt | null;
-}>;
-type Written = Readonly<{ id: string; operation: 'submit' | 'decide' }>;
-/** The operation lock a write takes and the digests of its lists. */
-type Claim = Readonly<{ lock: string; digests: readonly string[] }>;
-type Held = {
-  /** Advisory locks, which last until the transaction ends. */
-  locks: string[];
-  /** Digests of the lists locked for update. */
-  rows: string[];
-  lists: StoredList[];
-  /** Writes whose deferred constraint trigger has not run yet. */
-  deferred: Written[];
-  waiting: { step: MatrixStep; grants: string }[];
-};
-const FRESH = {
-  actor: '',
-  clock: at,
-  /** The live assignment of the actor for each fixture scope; null once it is revoked. */
-  grants: ['grant-0', 'grant-1', 'grant-2'] as (string | null)[],
-  /** Revoked assignments of the actor during the test, by scope. */
-  ended: [] as (readonly [scope: number, id: string])[],
-  lists: [] as StoredList[],
-  statements: 0,
-  /** Says which scheduled changes are due before a statement. */
-  follow: follow([]),
-  fired: 0,
-  /** Scheduled writes that had to wait for this request. */
-  waited: 0,
-  /** Scheduled changes that did not commit where they were due, waiting ones included. */
-  late: 0,
-  /** The SQLSTATE of each refused effect. */
-  refused: [] as string[],
-  faults: [] as string[],
-  /** Every statement that names assignments, as the driver sent it. */
-  reads: [] as (readonly [text: string, params: readonly unknown[]])[],
-  /** Commits a change; false when it had no effect. */
-  apply: (_step: MatrixStep): boolean => false,
-  /** What a write by the actor or a peer would lock if it started now. */
-  claim: (_step: MatrixStep): Claim => ({ lock: '', digests: [] }),
-};
-export const store: typeof FRESH & { held: Held | null } = { ...FRESH, held: null };
-export const resetStore = (actor: string) =>
-  Object.assign(store, FRESH, {
-    actor,
-    held: null,
-    follow: follow([]),
-    grants: [...FRESH.grants],
-    ended: [],
-    lists: [],
-    refused: [],
-    faults: [],
-    reads: [],
-  });
-/** Revokes the live assignment of a scope and, for a replacement, grants another one. */
-export function endGrant(scope: number, replace: boolean) {
-  const id = store.grants[scope];
-  if (id === null) return false;
-  store.ended = [...store.ended, [scope, id]];
-  store.grants[scope] = replace ? `grant-new-${store.ended.length}` : null;
-  return true;
-}
-
-const all = () => {
-  const staged = store.held?.lists ?? [];
-  return [...store.lists.filter(list => !staged.some(({ id }) => id === list.id)), ...staged];
-};
-/** The list policy: a live assignment of this actor for the exact target. */
-const readable = () => all().filter(list => store.grants[list.scope] !== null);
-/** The receipt policy: the actor's own, while the assignment it records is live. */
-const shown = (list: StoredList, receipt: Receipt | null) =>
-  receipt?.by === store.actor && store.grants[list.scope] === receipt.assignment ? receipt : null;
-
-/**
- * A second connection waits only for what PostgreSQL would make it wait for: the operation lock of
- * the same key, a list this transaction inserted with the same digest, or one it holds for update.
- */
-function waits(held: Held, { lock, digests }: Claim) {
-  const taken = [...held.rows, ...held.lists.map(list => list.digest)];
-  return held.locks.includes(lock) || digests.some(digest => taken.includes(digest));
-}
-export function change(step: MatrixStep) {
-  const { held } = store;
-  const writes = step === 'own' || step === 'peer';
-  if (held && writes && waits(held, store.claim(step))) {
-    store.waited += 1;
-    store.late += 1;
-    held.waiting.push({ step, grants: String(store.grants) });
-  } else if (!store.apply(step)) store.late += 1;
-}
-/** PostgreSQL refuses an effect with this SQLSTATE. */
-function refuse(code: string, message: string): never {
-  store.refused.push(code);
-  throw Object.assign(new Error(message), { code });
-}
 export async function transaction<T>(work: (tx: unknown) => Promise<T>) {
   const held: Held = { locks: [], rows: [], lists: [], deferred: [], waiting: [] };
   store.held = held;
@@ -184,7 +82,7 @@ function grantRows(text: string, params: unknown[]) {
 
 function assignmentRows(text: string, params: unknown[]) {
   const grants = grantRows(text, params);
-  if (/^select "id" from/u.test(text))
+  if (text.startsWith('select "id" from'))
     return grants
       .filter(({ row }) => row[2] === params[4] && row[3] === params[5])
       .map(({ row }) => [row[0]]);
@@ -204,7 +102,7 @@ function assignmentRows(text: string, params: unknown[]) {
 
 /** An assignment ID that an earlier statement returned decides nothing in a later one. */
 const bound = (params: unknown[]) =>
-  params.filter(param => typeof param === 'string' && /^grant-/u.test(param));
+  params.filter(param => typeof param === 'string' && param.startsWith('grant-'));
 const covered = (receipt: Receipt | null, params: unknown[]) =>
   receipt && (bound(params).length === 0 || params.includes(receipt.assignment)) ? receipt : null;
 
@@ -252,11 +150,11 @@ function listRows(text: string, params: unknown[]) {
         return [list.id, ...facts, list.decided ? ms : null, ...effect];
       });
   }
-  if (/^select "id"/u.test(text)) return matching.slice(0, 1).map(({ id }) => [id]);
-  if (/^select "upload_key"/u.test(text)) return matching.slice(0, 1).map(({ key }) => [key]);
-  if (/^select "digest"/u.test(text)) return matching.map(({ digest }) => [digest]);
+  if (text.startsWith('select "id"')) return matching.slice(0, 1).map(({ id }) => [id]);
+  if (text.startsWith('select "upload_key"')) return matching.slice(0, 1).map(({ key }) => [key]);
+  if (text.startsWith('select "digest"')) return matching.map(({ digest }) => [digest]);
   if (!/^select "origin", "source_key", .*"decision" is null/u.test(text)) return null;
-  if (/for update$/u.test(text) && store.held)
+  if (text.endsWith('for update') && store.held)
     store.held.rows.push(...matching.map(({ digest }) => digest));
   return matching
     .filter(list => !list.decided)
@@ -299,7 +197,7 @@ function write(text: string, params: unknown[]): unknown[][] | null {
     amend(params[3], { alias: param(7) });
     return [];
   }
-  if (/^insert into "membership_import_receipts"/u.test(text)) {
+  if (text.startsWith('insert into "membership_import_receipts"')) {
     const columns = [...text.split(' values ')[0].matchAll(/"(\w+)"/gu)].slice(1);
     const given = [...text.split(' values ')[1].matchAll(/\$(\d+)|default|null/gu)];
     const fact = (name: string) => {
@@ -317,12 +215,12 @@ function write(text: string, params: unknown[]): unknown[][] | null {
     );
     return [];
   }
-  if (/^update "membership_import_lists" set "decision"/u.test(text)) {
+  if (text.startsWith('update "membership_import_lists" set "decision"')) {
     const found = readable().filter(list => params.includes(list.id) && !list.decided);
     held.deferred.push(...found.map(({ id }): Written => ({ id, operation: 'decide' })));
     return found.map(({ id }) => [id]);
   }
-  if (/^set constraints all immediate/u.test(text)) {
+  if (text.startsWith('set constraints all immediate')) {
     checkDeferred(held);
     return [];
   }
@@ -347,7 +245,7 @@ function read(text: string, params: unknown[]): unknown[][] | null {
   return table === 'membership_import_lists' ? listRows(text, params) : null;
 }
 
-const database = drizzle(async (text, params) => {
+const database = drizzle((text, params) => {
   store.statements += 1;
   for (const step of store.follow.before(text)) {
     store.fired += 1;
@@ -363,5 +261,5 @@ const database = drizzle(async (text, params) => {
   const rows = reads ? read(text, params) : write(text, params);
   // A statement the store does not know has no proof here, so the matrix fails.
   if (!rows) store.faults.push('unknown statement | ' + text.slice(0, 160));
-  return { rows: rows ?? [] };
+  return Promise.resolve({ rows: rows ?? [] });
 });
