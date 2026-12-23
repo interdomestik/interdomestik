@@ -119,18 +119,18 @@ export async function proveTemporaryTypes(logins: Logins) {
   const [{ commitment }] = await admin<{ commitment: string }[]>`SELECT
     public.office_mailbox_commitment(${ids.pilot}, 'refusal.issuer@example.invalid') AS commitment`;
   await withShadowedTypes(asOffice('scope_issuer'), caller => {
-    const scope = randomUUID();
+    const scopeId = randomUUID();
     return {
       baseline: () => caller`SELECT public.office_operator_baseline(${ids.pilot}, ${colleague.id},
         ${'attest:' + randomUUID()})`,
-      issue: () => caller`SELECT public.office_scope_issue(${scope}::pg_catalog.uuid,
+      issue: () => caller`SELECT public.office_scope_issue(${scopeId}::pg_catalog.uuid,
         ${randomUUID()}::pg_catalog.uuid, ${randomUUID()}::pg_catalog.uuid, ${ids.pilot},
         ${office.entity}, ${commitment}, ${'release:' + randomUUID()}, ${'owner:' + randomUUID()},
         ${office.recorder}, ${office.reviewer}, ${office.decider}, ${office.verifier},
         ${office.converter},
         pg_catalog.clock_timestamp() + '1 day'::pg_catalog.interval)`,
       revoke: () =>
-        caller`SELECT public.office_scope_revoke(${scope}::pg_catalog.uuid, 'withdrawn', NULL)`,
+        caller`SELECT public.office_scope_revoke(${scopeId}::pg_catalog.uuid, 'withdrawn', NULL)`,
     };
   });
 }

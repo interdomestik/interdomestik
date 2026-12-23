@@ -78,7 +78,8 @@ async function withOffice(t: TestContext, prefix: string, run: (fixture: Office)
 }
 
 test('two recorders may share an operation key, even in overlapping transactions', t =>
-  withOffice(t, 'office_shared_key', async ({ admin, issuer, call, cast, colleague }) => {
+  withOffice(t, 'office_shared_key', async fixture => {
+    const { admin, issuer, call, cast, colleague } = fixture;
     const key = randomUUID();
     const prepared = async (email: string, actor: OfficeActor) => {
       const { registration } = await issueScope(admin, issuer, { email, recorder: actor.id });
