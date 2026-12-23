@@ -121,10 +121,12 @@ it(
     }
     await seedMember(admin, tenantA, 'last-day', tomorrowMidday);
     await openSwitch(admin, tenantA);
-    const insert = (member: string, periodEnd: string) =>
-      admin`insert into membership_renewal_notices
+    const insert = (member: string, periodEnd: string) => {
+      const subscriptionId = `sub-${member}`;
+      return admin`insert into membership_renewal_notices
         (id, tenant_id, member_user_id, subscription_id, period_end)
-        values (${member}, ${tenantA}, ${member}, ${`sub-${member}`}, ${periodEnd}::date)`;
+        values (${member}, ${tenantA}, ${member}, ${subscriptionId}, ${periodEnd}::date)`;
+    };
     await insert('past-queued', yesterday);
     await insert('past-claimed', today);
     await insert('last-day', today);
