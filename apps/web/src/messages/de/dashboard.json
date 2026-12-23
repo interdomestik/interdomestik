@@ -26,18 +26,25 @@
     },
     "portal": {
       "title": "Ihre Übersicht",
-      "description": "Halten Sie Ihre Fälle, Dokumente und nächsten Schritte beisammen.",
       "disclaimer": "Nur Orientierung; Ergebnisse werden nicht versprochen.",
       "home": {
         "none": "Sie haben keine offenen Fälle.",
         "several": "Offene Fälle",
-        "several_hint": "Status und nächster Schritt stehen bei jedem Fall unter „Ihre Fälle“.",
+        "several_hint": "Den Status jedes Falls finden Sie unter „Ihre Fälle“.",
         "open_case": "Fall ansehen",
         "open_cases": "Fälle ansehen",
         "start_hint": "Auch wenn ein Dokument fehlt",
         "open_membership": "Mitgliedschaft ansehen",
         "membership_error": "Ihre Mitgliedschaftsdaten konnten nicht geladen werden.",
-        "help_hint": "Erste Schritte nach einem Unfall"
+        "help_hint": "Erste Schritte nach einem Unfall",
+        "greeting": "Willkommen, {name}",
+        "greeting_plain": "Willkommen",
+        "calm_lead": "Wenn etwas passiert, können Sie auch ohne vollständige Dokumente beginnen.",
+        "draft_hint": "Zum Einreichen eines Falls brauchen Sie eine aktive Mitgliedschaft.",
+        "help_label": "Brauchen Sie Hilfe?",
+        "all_cases": "Alle Fälle",
+        "total": "Insgesamt",
+        "kept": "Ihre Daten sind unverändert. Bitte versuchen Sie es gleich noch einmal."
       },
       "member_turn": {
         "title": "Sie sind am Zug",
@@ -46,7 +53,6 @@
         "insurer_deadline": "Frist des Versicherers",
         "insurer_unconfirmed": "Noch unbestätigt.",
         "open_request": "Dokumentenanfrage öffnen",
-        "earliest": "Dies ist die Anfrage mit der frühesten Frist. Weitere Anfragen finden Sie gegebenenfalls bei Ihren Fällen.",
         "loading": "Dokumentenanfragen werden geprüft…",
         "error": "Die Dokumentenanfragen konnten nicht geladen werden."
       },
@@ -61,49 +67,31 @@
         "external_response": "Warten auf externe Antwort",
         "court_schedule": "Gerichtstermine prüfen"
       },
-      "updates_item": {
-        "occurred": "Zuletzt aktualisiert",
-        "current_status": "Aktueller Status"
-      },
       "regions": {
         "case": {
           "label": "Ihre Fälle",
           "loading": "Ihre Fälle werden geladen…",
-          "empty": "Wenn Sie einen Fall beginnen, finden Sie ihn hier.",
           "error": "Ihre Fälle konnten nicht geladen werden."
         },
         "actions": {
-          "label": "Etwas Neues beginnen",
-          "loading": "Ihr nächster Schritt wird geladen…",
-          "empty": "Kein nächster Schritt verfügbar.",
-          "error": "Ihr nächster Schritt konnte nicht geladen werden."
-        },
-        "updates": {
-          "label": "Falldaten und Status",
-          "loading": "Falldaten werden geladen…",
-          "empty": "Falldaten erscheinen hier, sobald sie verfügbar sind.",
-          "error": "Falldaten konnten nicht geladen werden."
+          "label": "Etwas Neues beginnen"
         }
       },
       "actions": {
-        "none": "Entwurf – inaktiv",
+        "none": "Entwurf beginnen",
         "active": "Fall beginnen",
         "trialing": "Fall beginnen",
-        "active_in_grace": "Fortfahren – Zahlung fällig",
-        "grace_expired": "Entwurf – Nachfrist abgelaufen",
-        "scheduled_cancel": "Fall beginnen – Mitgliedschaft endet",
-        "canceled": "Entwurf – Mitgliedschaft gekündigt"
+        "active_in_grace": "Fall beginnen",
+        "grace_expired": "Entwurf beginnen",
+        "scheduled_cancel": "Fall beginnen",
+        "canceled": "Entwurf beginnen"
       },
       "membership_status": {
-        "status_label": "Status der Mitgliedschaft",
-        "access_label": "Zugang zu neuen Fällen",
-        "access_allowed": "Verfügbar",
-        "access_denied": "Nicht verfügbar",
-        "current_period_end_label": "Aktueller Zeitraum endet",
-        "unavailable": "Nicht verfügbar",
+        "period_ends": "Aktueller Zeitraum endet",
+        "period_ended": "Zeitraum beendet",
         "retry": "Erneut versuchen",
         "statuses": {
-          "none": "Keine aktive Mitgliedschaft",
+          "none": "Nicht aktiv",
           "active": "Aktiv",
           "trialing": "Testphase",
           "active_in_grace": "Aktiv in der Nachfrist",

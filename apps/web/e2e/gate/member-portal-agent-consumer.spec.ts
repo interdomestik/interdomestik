@@ -24,9 +24,8 @@ test.describe('Member and agent portal separation', () => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
     const portal = page.getByTestId('member-dashboard-ready');
-    const regions = portal.locator('section[aria-label]');
-    await expect(regions).toHaveCount(3);
-    await expect(regions.nth(1).getByRole('link')).toHaveAttribute(
+    await expect(portal.locator('section[aria-label]')).toHaveCount(2);
+    await expect(portal.getByTestId('member-start').getByRole('link')).toHaveAttribute(
       'href',
       routes.memberNewClaim(testInfo)
     );

@@ -30,15 +30,14 @@ async function expectHome(page: Page, info: TestInfo) {
   await expect(portal(page)).toBeVisible();
   const copy = copyFor(info);
   const regions = portal(page).locator('section[aria-label]');
-  await expect(regions).toHaveCount(3);
+  await expect(regions).toHaveCount(2);
   await expect(portal(page).getByTestId('member-portal-disclaimer')).toHaveText(copy.disclaimer);
-  for (const [index, key] of (['case', 'actions', 'updates'] as const).entries()) {
+  for (const [index, key] of (['case', 'actions'] as const).entries()) {
     const region = regions.nth(index);
     await expect(region).toHaveAccessibleName(copy.regions[key].label);
     await expect(region).toBeVisible();
     // Regions must settle beyond structural loading.
-    const settled =
-      key === 'actions' ? 'a,[role="alert"]' : 'article,li,[role="status"],[role="alert"]';
+    const settled = key === 'actions' ? 'a' : 'li,[role="alert"]';
     await expect(region.locator(settled).first()).toBeVisible();
   }
 }
@@ -54,7 +53,7 @@ async function expectChild(page: Page, info: TestInfo, path: string, marker: str
 }
 
 test.describe('Member home parallel-route lifecycle', () => {
-  test('hard load and refresh recover all three home regions exactly once', async ({
+  test('hard load and refresh recover both home regions exactly once', async ({
     authenticatedPage: page,
   }, info) => {
     const response = await gotoApp(page, routes.member(info), info, {

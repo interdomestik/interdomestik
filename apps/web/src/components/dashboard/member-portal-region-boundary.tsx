@@ -1,41 +1,43 @@
-import rows from './member-rows.module.css';
-import styles from './member-task.module.css';
+import { Button, StateBlock } from '@interdomestik/ui';
 
-export type MemberPortalRegionCopy = Readonly<{
-  empty: string;
-  error: string;
-  label: string;
-  loading: string;
-}>;
+export type MemberPortalRegionCopy = Readonly<{ error: string; loading: string }>;
 
-type BoundaryProps = Readonly<{
-  copy: MemberPortalRegionCopy;
-  state: 'empty' | 'error' | 'loading';
-}> &
-  Readonly<
-    | { action: Readonly<{ href: string; label: string }>; locale: string }
-    | { action?: undefined; locale?: string }
-  >;
+type BoundaryProps = Readonly<
+  | { copy: MemberPortalRegionCopy; state: 'loading' }
+  | {
+      copy: MemberPortalRegionCopy;
+      headingLevel?: 2 | 3;
+      /** What is kept although the read failed. */
+      kept: string;
+      locale: string;
+      retry: string;
+      state: 'error';
+    }
+>;
 
-export function MemberPortalRegionBoundary({ action, copy, locale, state }: BoundaryProps) {
-  const isLoading = state === 'loading';
-  const settledRole = state === 'error' ? 'alert' : 'status';
-
+/** One region of the member home while it loads or after its read failed. */
+export function MemberPortalRegionBoundary(props: BoundaryProps) {
+  const { copy } = props;
+  if (props.state === 'loading')
+    return (
+      <div aria-busy="true" data-region-state="loading">
+        <StateBlock kind="waiting" title={copy.loading} />
+      </div>
+    );
   return (
-    <div aria-busy={isLoading || undefined} className={styles.notice} data-region-state={state}>
-      <h2 className={rows.groupTitle}>{copy.label}</h2>
-      <p role={isLoading ? undefined : settledRole}>{copy[state]}</p>
-      {isLoading && (
-        <div aria-hidden="true" className={styles.bars}>
-          <div />
-          <div />
-        </div>
-      )}
-      {action && (
-        <a className={styles.retry} href={`/${locale}${action.href}`}>
-          {action.label}
-        </a>
-      )}
+    <div data-region-state="error">
+      <StateBlock
+        kind="error"
+        title={copy.error}
+        headingLevel={props.headingLevel}
+        description={props.kept}
+        action={
+          <Button asChild variant="outline">
+            {/* A full load: it asks the server for every region again. */}
+            <a href={`/${props.locale}/member`}>{props.retry}</a>
+          </Button>
+        }
+      />
     </div>
   );
 }

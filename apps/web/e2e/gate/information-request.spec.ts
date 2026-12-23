@@ -82,7 +82,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(turn.locator('time')).toHaveAttribute('datetime', dueAt);
       await expect(turn.locator('time')).toHaveText(officeTime);
       await expect(turn).not.toContainText(fixture.privateNote);
-      const cta = turn.getByRole('link', { name: 'Hap kërkesën për dokumentin' });
+      const cta = turn.getByRole('link', { name: 'Hapni kërkesën për dokumentin' });
       const requestAnchor = `information-request-${rows[0].id}`;
       const claimPath = routes.memberClaimDetail(fixture.claimId, testInfo);
       await expect(cta).toHaveAttribute('href', `${claimPath}#${requestAnchor}`);

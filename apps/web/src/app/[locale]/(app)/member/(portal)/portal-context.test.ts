@@ -11,8 +11,6 @@ import CaseSlot from './@case/page';
 import CaseDefault from './@case/default';
 import ActionsSlot from './@actions/page';
 import ActionsDefault from './@actions/default';
-import UpdatesSlot from './@updates/page';
-import UpdatesDefault from './@updates/default';
 
 describe('member portal request context', () => {
   const expectNoProjections = () =>
@@ -26,7 +24,7 @@ describe('member portal request context', () => {
     const context = admitted(await getMemberPortalContext(locale));
     expect(context.locale).toBe(locale);
     expect(context.canDraft).toBe(true);
-    expect(context.copy.membershipStatus.accessAllowed).toBe('access_allowed');
+    expect(context.copy.membershipStatus.periodEnds).toBe('period_ends');
     expect(setRequestLocale).toHaveBeenCalledExactlyOnceWith(locale);
     expect(h.session).toHaveBeenCalledTimes(1);
     expect(h.cases).toHaveBeenCalledExactlyOnceWith(own('member-a'));
@@ -82,7 +80,7 @@ describe('member portal request context', () => {
     expectNoProjections();
   });
 
-  it('shares one guarded identity and exactly three projections across layout and three slots', async () => {
+  it('shares one guarded identity and exactly three projections across layout and slots', async () => {
     const pending = Array.from({ length: 4 }, () => getMemberPortalContext('sq'));
     expect(new Set(pending).size).toBe(1);
     const values = await Promise.all(pending);
@@ -127,7 +125,6 @@ describe('member portal request context', () => {
   it('preserves portal-owned next steps and distinct lifecycle warnings', async () => {
     const { copy } = admitted(await getMemberPortalContext('sq'));
     expect(copy.actions.active_in_grace).toEqual({
-      description: 'description',
       label: 'active_in_grace',
       warning: 'portal-warning-active_in_grace',
     });
@@ -141,49 +138,52 @@ describe('member portal request context', () => {
     );
   });
 
+  it('greets by the first name, and without one when none is known', async () => {
+    expect(admitted(await getMemberPortalContext('sq')).copy.home.greeting).toBe(
+      'portal.home.greeting_plain'
+    );
+    h.requests = new Map();
+    h.session.mockResolvedValue({
+      user: { id: 'member-a', name: ' Blerim Demo ', role: 'member', tenantId: 'tenant_ks' },
+    });
+    expect(admitted(await getMemberPortalContext('sq')).copy.home.greeting).toBe(
+      'portal.home.greeting:Blerim'
+    );
+  });
+
   it('wires named slots and hard-recovery defaults to the same context and case promise', async () => {
     const params: Promise<{ locale: string }> = Promise.resolve({ locale: 'sq' });
-    const [cases, actions, updates] = await Promise.all([
-      CaseSlot({ params }),
-      ActionsSlot({ params }),
-      UpdatesSlot({ params }),
-    ]);
-    const layout = await PortalLayout({
-      params,
-      case: cases,
-      actions,
-      updates,
-      children: PortalPage(),
-    });
+    const [cases, actions] = await Promise.all([CaseSlot({ params }), ActionsSlot({ params })]);
+    const layout = await PortalLayout({ params, case: cases, actions, children: PortalPage() });
     const context = admitted(await getMemberPortalContext('sq'));
-    if (!cases || !updates || !actions) throw new Error('Expected all three admitted regions');
-    const [focus, list] = cases.props.children;
-    const [turn, caseFocus] = focus.props.children;
-    expect(turn.props.children.props.promise).toBe(context.memberTurnTask);
-    expect(caseFocus.props.children.props.promise).toBe(context.caseTask);
-    expect(caseFocus.props.children.props.turnPromise).toBe(context.memberTurnTask);
-    expect(list.props.children.props.children.props.promise).toBe(context.caseTask);
-    expect(updates.props.children.props.promise).toBe(context.caseTask);
-    expect(actions.props.children.props.promise).toBe(context.membershipTask);
-    expect(actions.props.children.props.canDraft).toBe(true);
+    if (!cases || !actions) throw new Error('Expected both admitted regions');
+    const [focus, card, list] = cases.props.children.map(
+      (block: { props: { children: { props: { children: { props: unknown } } } } }) =>
+        block.props.children.props.children.props
+    );
+    const { caseTask, membershipTask, memberTurnTask } = context;
+    const tasks = {
+      membershipPromise: membershipTask,
+      promise: caseTask,
+      turnPromise: memberTurnTask,
+    };
+    expect(focus).toMatchObject({ ...tasks, canDraft: true });
+    expect(card.promise).toBe(membershipTask);
+    expect(list).toMatchObject({ promise: caseTask, turnPromise: memberTurnTask });
+    expect(actions.props.children.props).toMatchObject({ ...tasks, canDraft: true });
     expect(layout.type).toBe(PortalPage);
     const ready = layout.props.content;
     expect(ready.props['data-testid']).toBe('member-dashboard-ready');
-    const { membershipRegion, ...regions } = ready.props.children.props;
-    expect(regions).toEqual({
+    expect(ready.props.children.props).toEqual({
       copy: context.copy,
       caseRegion: cases,
       actionsRegion: actions,
-      updatesRegion: updates,
     });
-    expect(membershipRegion.props.children.props.promise).toBe(context.membershipTask);
-    expect(membershipRegion.props.children.props.canDraft).toBe(true);
     expect(h.session).toHaveBeenCalledTimes(1);
     expect(h.cases).toHaveBeenCalledTimes(1);
     expect(h.membership).toHaveBeenCalledTimes(1);
     expect(CaseDefault).toBe(CaseSlot);
     expect(ActionsDefault).toBe(ActionsSlot);
-    expect(UpdatesDefault).toBe(UpdatesSlot);
     expect(PortalDefault).toBe(PortalPage);
     expect(PortalPage()).toBeNull();
     expect(PortalPage({ content: 'portal' })).toBe('portal');

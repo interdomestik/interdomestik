@@ -26,18 +26,25 @@
     },
     "portal": {
       "title": "Përmbledhja juaj",
-      "description": "Mbani rastet, dokumentet dhe hapat e radhës në një vend.",
       "disclaimer": "Vetëm udhëzim; pa rezultat të premtuar. Mund të duhet shqyrtim.",
       "home": {
         "none": "Nuk keni raste të hapura.",
         "several": "Raste të hapura",
-        "several_hint": "Statusin dhe hapin e pritshëm të secilit i gjeni te “Rastet tuaja”.",
+        "several_hint": "Statusin e secilit e gjeni te “Rastet tuaja”.",
         "open_case": "Shikoni rastin",
         "open_cases": "Shikoni rastet",
         "start_hint": "Edhe nëse ju mungon një dokument",
         "open_membership": "Shikoni anëtarësinë",
         "membership_error": "Të dhënat e anëtarësisë nuk mund të ngarkoheshin.",
-        "help_hint": "Hapat e parë pas një aksidenti"
+        "help_hint": "Hapat e parë pas një aksidenti",
+        "greeting": "Mirë se erdhët, {name}",
+        "greeting_plain": "Mirë se erdhët",
+        "calm_lead": "Nëse pësoni një dëm, mund të filloni edhe nëse ju mungon një dokument.",
+        "draft_hint": "Dërgimi i një rasti kërkon anëtarësi aktive.",
+        "help_label": "Keni nevojë për ndihmë?",
+        "all_cases": "Të gjitha rastet",
+        "total": "Gjithsej",
+        "kept": "Të dhënat tuaja nuk janë prekur. Provoni përsëri pas pak."
       },
       "member_turn": {
         "title": "Radha juaj",
@@ -45,8 +52,7 @@
         "late_upload": "Afati i zyrës ka kaluar. Mund ta ngarkoni ende dokumentin.",
         "insurer_deadline": "Afati i siguruesit",
         "insurer_unconfirmed": "Ende i pakonfirmuar.",
-        "open_request": "Hap kërkesën për dokumentin",
-        "earliest": "Kjo është kërkesa me afatin më të hershëm. Kërkesa të tjera, nëse ka, i gjeni te rastet tuaja.",
+        "open_request": "Hapni kërkesën për dokumentin",
         "loading": "Po kontrollohen kërkesat për dokumente…",
         "error": "Kërkesat për dokumente nuk mund të ngarkoheshin."
       },
@@ -61,49 +67,31 @@
         "external_response": "Po pritet një përgjigje e jashtme",
         "court_schedule": "Kontrolloni orarin e gjykatës"
       },
-      "updates_item": {
-        "occurred": "Përditësimi i fundit",
-        "current_status": "Statusi aktual"
-      },
       "regions": {
         "case": {
           "label": "Rastet tuaja",
           "loading": "Po ngarkohen rastet tuaja…",
-          "empty": "Kur të nisni një rast, do ta gjeni këtu.",
           "error": "Rastet tuaja nuk mund të ngarkoheshin."
         },
         "actions": {
-          "label": "Nisni diçka të re",
-          "loading": "Po ngarkohet hapi i radhës…",
-          "empty": "Nuk ka hap të radhës të disponueshëm.",
-          "error": "Hapi i radhës nuk mund të ngarkohej."
-        },
-        "updates": {
-          "label": "Datat dhe statusi i rasteve",
-          "loading": "Po ngarkohen datat e rasteve…",
-          "empty": "Datat e rasteve do të shfaqen këtu kur të jenë të disponueshme.",
-          "error": "Datat e rasteve nuk mund të ngarkoheshin."
+          "label": "Nisni diçka të re"
         }
       },
       "actions": {
-        "none": "Nisni një skicë — anëtarësia nuk është aktive",
+        "none": "Nisni një skicë",
         "active": "Nisni një rast",
         "trialing": "Nisni një rast",
-        "active_in_grace": "Vazhdoni — pagesa kërkon vëmendje",
-        "grace_expired": "Nisni një skicë — toleranca përfundoi",
-        "scheduled_cancel": "Nisni rast — anëtarësia përfundon",
-        "canceled": "Nisni një skicë — anëtarësia u anulua"
+        "active_in_grace": "Nisni një rast",
+        "grace_expired": "Nisni një skicë",
+        "scheduled_cancel": "Nisni një rast",
+        "canceled": "Nisni një skicë"
       },
       "membership_status": {
-        "status_label": "Statusi i anëtarësisë",
-        "access_label": "Qasja për rast të ri",
-        "access_allowed": "E disponueshme",
-        "access_denied": "Nuk është e disponueshme",
-        "current_period_end_label": "Periudha aktuale përfundon",
-        "unavailable": "Nuk është e disponueshme",
-        "retry": "Provo përsëri",
+        "period_ends": "Periudha aktuale përfundon",
+        "period_ended": "Periudha përfundoi",
+        "retry": "Provoni përsëri",
         "statuses": {
-          "none": "Pa anëtarësi aktive",
+          "none": "Nuk është aktive",
           "active": "Aktive",
           "trialing": "Në provë",
           "active_in_grace": "Aktive në periudhën e tolerancës",
@@ -113,9 +101,9 @@
         }
       },
       "warnings": {
-        "active_in_grace": "Pagesa kërkon vëmendje; qasja mbetet aktive gjatë periudhës së tolerancës.",
-        "grace_expired": "Toleranca përfundoi; riktheni anëtarësinë para dërgimit.",
-        "scheduled_cancel": "Anëtarësia është planifikuar të përfundojë; qasja mund të ndryshojë pas periudhës aktuale."
+        "active_in_grace": "Pagesa kërkon vëmendje. Anëtarësia mbetet aktive gjatë periudhës së tolerancës.",
+        "grace_expired": "Përtërini anëtarësinë para se të dërgoni një rast.",
+        "scheduled_cancel": "Pas kësaj date nuk mund të dërgoni raste të reja pa e përtërirë anëtarësinë."
       }
     },
     "activeClaims": "Kërkesat Aktive për Dëmshpërblim",

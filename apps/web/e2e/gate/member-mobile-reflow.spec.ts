@@ -143,7 +143,7 @@ async function expectClaimsSettled(page: Page): Promise<void> {
 }
 
 test.describe('Member pages reflow inside the role shell', () => {
-  test('the member home keeps three regions and reachable actions with enlarged text', async ({
+  test('the member home keeps its regions and reachable actions with enlarged text', async ({
     authenticatedPage: page,
   }, info) => {
     await initializeConsent(page);
@@ -151,8 +151,8 @@ test.describe('Member pages reflow inside the role shell', () => {
     const path = routes.member(info);
     await gotoApp(page, path, info, { marker: 'member-dashboard-ready' });
     const home = memberContent(page).getByTestId('member-dashboard-ready');
-    await expect(home.locator('section[aria-label]')).toHaveCount(3);
-    const action = home.locator('section[aria-label]').nth(1).getByRole('link');
+    await expect(home.locator('section[aria-label]')).toHaveCount(2);
+    const action = home.getByTestId('member-start').getByRole('link');
     await expect(action).toBeVisible();
     await expectReflow(page, path, action);
   });

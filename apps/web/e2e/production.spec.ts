@@ -82,12 +82,11 @@ test.describe.serial('@smoke Production Smoke Test Plan', () => {
       await expect(dashboard).toBeVisible();
       await expect(portal).toBeVisible();
       await expect(portal.getByTestId('member-portal-disclaimer')).toBeVisible();
-      await expect(regions.nth(0).getByRole('article').first()).toBeVisible();
-      await expect(regions.nth(1).getByRole('link').first()).toHaveAttribute(
+      await expect(regions.nth(0).getByRole('listitem').first()).toBeVisible();
+      await expect(portal.getByTestId('member-start').getByRole('link')).toHaveAttribute(
         'href',
         routes.memberNewClaim(testInfo)
       );
-      await expect(regions.nth(2).getByRole('listitem').first()).toBeVisible();
       await expect(
         portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)
       ).toBeVisible();

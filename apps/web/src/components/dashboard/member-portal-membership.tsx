@@ -1,16 +1,15 @@
 import type * as Member from '@interdomestik/domain-member';
-import { ArrowRight } from 'lucide-react';
+import { MembershipCard } from '@interdomestik/ui';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 
-import { newCasePath } from './member-new-case-path';
-import styles from './member-card.module.css';
+import { actionBucket } from './member-new-case-path';
+import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalCopy } from './member-portal-runtime';
 
 type Props = Readonly<{
-  canDraft: boolean;
   copy: MemberPortalCopy;
   locale: AppLocale;
   promise: Promise<Member.MemberPortalMembership | null>;
@@ -18,55 +17,43 @@ type Props = Readonly<{
 
 /** Green only while the membership runs without a reservation; the text always says the same. */
 function tone({ bucket, grantsNewCaseAccess }: Member.MemberPortalMembership) {
-  if (!grantsNewCaseAccess) return 'ended';
-  return bucket === 'active' || bucket === 'trialing' ? 'active' : 'attention';
+  if (!grantsNewCaseAccess) return 'inactive';
+  return bucket === 'active' || bucket === 'trialing' ? 'valid' : 'attention';
 }
 
-export async function PortalMembershipRegion({ canDraft, copy, locale, promise }: Props) {
+export async function PortalMembershipRegion({ copy, locale, promise }: Props) {
   const membership = await promise.catch(() => null);
-  const heading = copy.navigation.membership;
-  // The region beside it carries the alert and the retry for this same read.
+  const { periodEnded, periodEnds, retry, statuses } = copy.membershipStatus;
   if (!membership)
     return (
-      <div className={styles.card} data-tone="ended">
-        <h2>{heading}</h2>
-        <p>{copy.home.membership_error}</p>
-      </div>
+      <Boundary
+        copy={{ error: copy.home.membership_error, loading: '' }}
+        headingLevel={3}
+        kept={copy.home.kept}
+        locale={locale}
+        retry={retry}
+        state="error"
+      />
     );
 
-  const { membershipStatus: labels } = copy;
-  const grantsAccess = membership.grantsNewCaseAccess;
-  const linked = newCasePath(grantsAccess, canDraft) !== 'membership';
+  const { currentPeriodEnd: end, grantsNewCaseAccess } = membership;
+  const { warning } = copy.actions[actionBucket(membership)];
   return (
-    <div className={styles.card} data-tone={tone(membership)}>
-      <h2>
-        {linked ? (
-          <Link className={styles.cardLink} href="/member/membership">
-            {heading}
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        ) : (
-          heading
-        )}
-      </h2>
-      <dl data-testid="member-membership-access">
-        <div className={styles.cardStatus}>
-          <dt className="sr-only">{labels.statusLabel}</dt>
-          <dd data-lifecycle-status={membership.bucket}>{labels.statuses[membership.bucket]}</dd>
-        </div>
-        <div>
-          <dt>{labels.accessLabel}</dt>
-          <dd data-access={grantsAccess ? 'allowed' : 'denied'}>
-            {grantsAccess ? labels.accessAllowed : labels.accessDenied}
-          </dd>
-        </div>
-        {membership.currentPeriodEnd && (
-          <div>
-            <dt>{labels.currentPeriodEndLabel}</dt>
-            <dd>{formatPilotDate(membership.currentPeriodEnd, locale, labels.unavailable)}</dd>
-          </div>
-        )}
-      </dl>
+    <div data-testid="member-membership-access">
+      <MembershipCard
+        tone={tone(membership)}
+        label={copy.navigation.membership}
+        title={<span data-lifecycle-status={membership.bucket}>{statuses[membership.bucket]}</span>}
+        detail={
+          <span data-access={grantsNewCaseAccess ? 'allowed' : 'denied'}>
+            {end &&
+              `${end.getTime() < Date.now() ? periodEnded : periodEnds}: ${formatPilotDate(end, locale, '')}`}
+            {warning && <span className="mt-2 block font-semibold">{warning}</span>}
+          </span>
+        }
+        href="/member/membership"
+        linkAs={Link}
+      />
     </div>
   );
 }

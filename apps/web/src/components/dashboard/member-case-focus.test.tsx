@@ -5,34 +5,82 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MemberCaseFocus } from './member-case-focus';
 import { headlineClass } from './member-headline';
-import { copy, summaries } from './member-portal-runtime-test-support';
-import type { MemberTurnResult } from './member-turn-region';
+import {
+  copy,
+  FAILED_TURN,
+  membershipOf,
+  NO_REQUEST,
+  request,
+  summaries,
+  turnCopy,
+  WITH_REQUEST,
+} from './member-portal-runtime-test-support';
 
-vi.mock('@/i18n/routing', () => ({ Link: (props: ComponentProps<'a'>) => <a {...props} /> }));
-vi.mock('next-intl/server', () => ({ getLocale: vi.fn(() => Promise.resolve('en')) }));
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a {...props} />
+  ),
+}));
 
 const [submitted, draft] = summaries as [CaseSummary, CaseSummary];
-const NO_REQUEST: MemberTurnResult = { ok: true, request: null };
-const show = async (cases: Promise<CaseSummary[] | null>, turn: MemberTurnResult = NO_REQUEST) =>
-  render(await MemberCaseFocus({ copy, promise: cases, turnPromise: Promise.resolve(turn) }));
+const failure = () => Promise.reject(new Error('private failure'));
+type Focus = Parameters<typeof MemberCaseFocus>[0];
 
-describe('the task in large type without a document request', () => {
+async function show(cases: Focus['promise'], rest: Partial<Focus> = {}) {
+  const view = await MemberCaseFocus({
+    canDraft: false,
+    copy,
+    locale: 'en',
+    membershipPromise: Promise.resolve(membershipOf('active', true)),
+    promise: cases,
+    turnCopy,
+    turnPromise: NO_REQUEST,
+    ...rest,
+  });
+  return render(await settle(view));
+}
+
+/** Awaits the async server components inside the tree, which the test renderer cannot. */
+async function settle(node: React.ReactNode): Promise<React.ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(settle));
+  if (!isElement(node)) return node;
+  if (typeof node.type === 'function' && node.type.constructor.name === 'AsyncFunction')
+    return settle(await (node.type as (props: unknown) => Promise<React.ReactNode>)(node.props));
+  const { children } = node.props;
+  return children === undefined
+    ? node
+    : { ...node, props: { ...node.props, children: await settle(children) } };
+}
+const isElement = (
+  node: React.ReactNode
+): node is React.ReactElement<{ children?: React.ReactNode }> =>
+  typeof node === 'object' && node !== null && 'type' in node && 'props' in node;
+
+describe('the one thing that leads the member home', () => {
+  it('puts an open request before everything else and waits for no other read', async () => {
+    await show(new Promise<never>(() => {}), { turnPromise: WITH_REQUEST });
+    expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
+  });
+
   it('shows the only open case with its status and next step', async () => {
     await show(
       Promise.resolve([submitted, { ...draft, status: 'rejected', nextStep: 'complete' }])
     );
     expect(screen.getByRole('heading', { level: 2, name: 'Team review' })).toBeVisible();
-    expect(screen.getByText('Submitted')).toBeVisible();
+    // Someone else acts: not the tone of the member's turn.
+    expect(screen.getByText('Submitted').parentElement).toHaveAttribute('data-tone', 'waiting');
     expect(screen.getByText('CLM-001')).toBeVisible();
     expect(screen.getByRole('link', { name: 'View the case' })).toHaveAttribute(
       'href',
       '/member/claims/claim-1'
     );
+    expect(screen.getByTestId('member-turn-empty')).not.toBeVisible();
   });
 
   it('prefers the case that waits for the member', async () => {
     await show(Promise.resolve([submitted, draft]));
     expect(screen.getByRole('heading', { level: 2, name: 'Member action' })).toBeVisible();
+    expect(screen.getByText('Draft').parentElement).toHaveAttribute('data-tone', 'turn');
     expect(screen.getByRole('link')).toHaveAttribute('href', '/member/claims/claim-2');
   });
 
@@ -46,36 +94,59 @@ describe('the task in large type without a document request', () => {
     );
   });
 
-  it('calls refused and resolved cases closed and offers no case link', async () => {
-    const refused: CaseSummary = { ...submitted, status: 'rejected', nextStep: 'complete' };
-    await show(Promise.resolve([refused]));
-    expect(screen.getByRole('heading', { level: 2, name: copy.home.none })).toBeVisible();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  });
-
   it('gives an unaddressable case no link', async () => {
     await show(Promise.resolve([{ ...submitted, id: 'new' }]));
     expect(screen.getByRole('heading', { level: 2, name: 'Team review' })).toBeVisible();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('stays out of the way of a request, a failed read and an empty list', async () => {
-    const request = {
-      claimId: 'claim-1',
-      requestId: 'r',
-      requestedInformation: 'Report',
-      explanationForMember: 'Needed',
-      dueAt: '2026-12-05T23:30:00.000Z',
-    };
-    const views = [
-      await show(Promise.resolve([submitted]), { ok: true, request }),
-      await show(Promise.resolve([submitted]), { ok: false }),
-      await show(Promise.resolve([])),
-      await show(Promise.resolve(null)),
-      await show(Promise.reject(new Error('private failure'))),
-    ];
-    for (const { container } of views) expect(container).toBeEmptyDOMElement();
+  it.each([
+    ['active', true, false, 'Action active', 'claims/new', copy.home.calm_lead],
+    ['canceled', false, true, 'Action canceled', 'claims/new?mode=drafts', copy.home.draft_hint],
+    ['canceled', false, false, 'View membership', 'membership', copy.home.draft_hint],
+  ] as const)(
+    'greets with nothing open and says how to start: %s, access %s, drafts %s',
+    async (bucket, access, canDraft, label, path, lead) => {
+      const refused: CaseSummary = { ...submitted, status: 'rejected', nextStep: 'complete' };
+      for (const cases of [[], [refused]]) {
+        const view = await show(Promise.resolve(cases), {
+          canDraft,
+          membershipPromise: Promise.resolve(membershipOf(bucket, access)),
+        });
+        expect(screen.getByText(copy.home.greeting)).toBeVisible();
+        expect(screen.getByRole('heading', { level: 2, name: copy.home.none })).toBeVisible();
+        expect(screen.getByText(lead)).toBeVisible();
+        expect(screen.getByRole('link', { name: label })).toHaveAttribute(
+          'href',
+          `/en/member/${path}`
+        );
+        view.unmount();
+      }
+    }
+  );
+
+  it('promises no start while the membership is unknown', async () => {
+    await show(Promise.resolve([]), { membershipPromise: failure() });
+    expect(screen.getByRole('heading', { level: 2, name: copy.home.none })).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText('private failure')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['cases', failure, NO_REQUEST, copy.regions.case.error],
+    ['no answer', () => Promise.resolve(null), NO_REQUEST, copy.regions.case.error],
+    ['requests', () => Promise.resolve([]), FAILED_TURN, turnCopy.error],
+  ] as const)(
+    'never calls a failed read of %s an empty home',
+    async (_name, cases, turnPromise, text) => {
+      await show(cases(), { turnPromise });
+      expect(screen.getByRole('alert')).toHaveTextContent(text);
+      expect(screen.getByRole('alert')).toHaveTextContent(copy.home.kept);
+      expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/en/member');
+      expect(screen.queryByText(copy.home.none)).not.toBeInTheDocument();
+      expect(screen.queryByText('private failure')).not.toBeInTheDocument();
+    }
+  );
 
   it('steps the type down for long words and long texts', () => {
     const [short, word, long, text] = [

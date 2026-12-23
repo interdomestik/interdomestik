@@ -1,9 +1,9 @@
-import styles from './member-task.module.css';
+import styles from './member-home.module.css';
 
-/** Short text is set very large; a long text or a long word steps down instead of filling the page. */
+/** Short text is set as display; a long text or a long word steps down instead of filling the page. */
 export function headlineClass(text: string) {
   const longestWord = Math.max(...text.split(/[\s-]+/u).map(word => word.length));
   if (text.length > 110) return `${styles.headline} ${styles.headlineText}`;
-  if (text.length > 38 || longestWord > 12) return `${styles.headline} ${styles.headlineLong}`;
-  return styles.headline;
+  const long = text.length > 24 || longestWord > 12;
+  return `${long ? 'type-display-long' : 'type-display'} ${styles.headline}`;
 }

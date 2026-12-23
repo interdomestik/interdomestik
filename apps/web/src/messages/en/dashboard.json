@@ -26,18 +26,25 @@
     },
     "portal": {
       "title": "Your overview",
-      "description": "Keep your cases, documents and next steps together.",
       "disclaimer": "Guidance only; outcomes are not promised.",
       "home": {
         "none": "You have no open cases.",
         "several": "Open cases",
-        "several_hint": "The status and next step of each case are under “Your cases”.",
+        "several_hint": "The status of each case is under “Your cases”.",
         "open_case": "View the case",
         "open_cases": "View your cases",
         "start_hint": "Even if a document is missing",
         "open_membership": "View your membership",
         "membership_error": "Your membership details could not be loaded.",
-        "help_hint": "First steps after an accident"
+        "help_hint": "First steps after an accident",
+        "greeting": "Welcome, {name}",
+        "greeting_plain": "Welcome",
+        "calm_lead": "If something happens, you can start even if a document is missing.",
+        "draft_hint": "Sending a case needs an active membership.",
+        "help_label": "Need help?",
+        "all_cases": "All cases",
+        "total": "Total",
+        "kept": "Your data has not changed. Please try again shortly."
       },
       "member_turn": {
         "title": "Your turn",
@@ -46,7 +53,6 @@
         "insurer_deadline": "Insurer’s deadline",
         "insurer_unconfirmed": "Awaiting confirmation.",
         "open_request": "Open the document request",
-        "earliest": "This is the request with the earliest deadline. Any other requests are in your cases.",
         "loading": "Checking for document requests…",
         "error": "Document requests could not be loaded."
       },
@@ -61,49 +67,31 @@
         "external_response": "Awaiting external response",
         "court_schedule": "Review court schedule"
       },
-      "updates_item": {
-        "occurred": "Last updated",
-        "current_status": "Current status"
-      },
       "regions": {
         "case": {
           "label": "Your cases",
           "loading": "Loading your cases…",
-          "empty": "When you start a case, you will find it here.",
           "error": "Your cases could not be loaded."
         },
         "actions": {
-          "label": "Start something new",
-          "loading": "Loading your next step…",
-          "empty": "No next step available.",
-          "error": "Your next step could not be loaded."
-        },
-        "updates": {
-          "label": "Case dates and status",
-          "loading": "Loading case dates…",
-          "empty": "Case dates will appear here when available.",
-          "error": "Case dates could not be loaded."
+          "label": "Start something new"
         }
       },
       "actions": {
-        "none": "Draft — inactive",
+        "none": "Start a draft",
         "active": "Start a case",
         "trialing": "Start a case",
-        "active_in_grace": "Continue — payment due",
-        "grace_expired": "Draft — grace period ended",
-        "scheduled_cancel": "Start a case — membership ending",
-        "canceled": "Draft — membership canceled"
+        "active_in_grace": "Start a case",
+        "grace_expired": "Start a draft",
+        "scheduled_cancel": "Start a case",
+        "canceled": "Start a draft"
       },
       "membership_status": {
-        "status_label": "Membership status",
-        "access_label": "New-case access",
-        "access_allowed": "Available",
-        "access_denied": "Not available",
-        "current_period_end_label": "Current period ends",
-        "unavailable": "Not available",
+        "period_ends": "Current period ends",
+        "period_ended": "Period ended",
         "retry": "Try again",
         "statuses": {
-          "none": "No active membership",
+          "none": "Not active",
           "active": "Active",
           "trialing": "Trialing",
           "active_in_grace": "Active in grace period",

@@ -1,297 +1,225 @@
-/* The member home: one task in very large type, the rest in plain rows. Colours come from the scoped
-   WP-18 theme on the root; every rule hangs on a class of this file, so no other screen matches.
-   Lengths follow the page's own width (container units), which the sidebar and enlarged text change. */
+/* The member home: the task on white, the rest in a soft blue column beside it (design standard 1.0,
+   pattern "Home"). Buttons, rows, card and states are shared parts; only the arrangement is here.
+   --gutter, --side and --frame-header come from the signed-in frame. */
 .home {
+  --home-gutter: var(--gutter, min(1.25rem, 6vw));
   container-type: inline-size;
-  min-inline-size: 0;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .layout {
-  --inset: min(1.375rem, 6cqi);
-  /* The top colour: a soft wash with two rings of the brand mark. */
-  --wash:
-    radial-gradient(
-      circle at 100% 0,
-      transparent 9rem,
-      hsl(var(--primary) / 0.07) calc(9rem + 1px) 12rem,
-      transparent calc(12rem + 1px)
-    ),
-    linear-gradient(180deg, hsl(212 100% 89%), hsl(212 100% 89% / 0) 24rem);
   display: flex;
   flex-direction: column;
-  padding: 1.25rem var(--inset) 1.5rem;
-  background: var(--wash);
+  padding: 1.75rem var(--home-gutter) 2rem;
 }
 
-.layout p {
-  text-wrap: pretty;
-}
-
-/* Its two blocks stand in the page's own layout, apart from each other on a wide page. */
+/* The blocks of the case region stand in the page's own arrangement. */
 .caseRegion {
   display: contents;
-}
-
-.home .title {
-  color: hsl(var(--muted-foreground));
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
 }
 
 /* Read first, shown last. */
 .disclaimer {
   order: 9;
-  max-inline-size: 46ch;
-  margin-block-start: 1.75rem;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.875rem;
+  max-width: 46ch;
+  margin-top: 1.75rem;
 }
 
-.focus {
-  min-inline-size: 0;
-  margin-block-start: 1.25rem;
+.task {
+  min-width: 0;
 }
 
-.focus:not(:has([data-focus])),
-.focus > [data-focus] ~ [data-focus='loading'] {
-  display: none;
-}
-
-.home a > svg {
-  flex: none;
-  inline-size: 1.375rem;
-  block-size: 1.375rem;
-}
-
-.cases,
-.actions,
-.membership,
-.updates,
-.help {
-  min-inline-size: 0;
-}
-
-.cases {
-  margin-block-start: 2.5rem;
-}
-
-.actions,
-.help {
-  margin-block-start: 0.5rem;
-}
-
-.membership,
-.updates {
-  margin-block-start: 1.75rem;
-}
-
-/* Nothing to date, or the same failed read again: the case list already says it. */
-.layout:has(.cases [data-region-state]) .updates {
-  display: none;
-}
-
-.updates li {
-  padding-block: 0.5rem;
-}
-
-.updates li > p {
-  font-weight: 600;
+.eyebrow.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: hsl(var(--primary));
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   line-height: 1.35;
 }
 
-.skeleton {
-  gap: 2rem;
-  min-block-size: 24rem;
+.eyebrow::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 5px hsl(var(--primary-mark));
+  content: '';
 }
 
-/* With no task to show, an empty or failed case list takes its place and its size. */
-.layout:not(:has(.focus [data-focus]))
-  .cases:has([data-region-state='empty'], [data-region-state='error']) {
-  margin-block-start: 1.25rem;
-}
-
-.layout:not(:has(.focus [data-focus]))
-  .cases:has([data-region-state='empty'], [data-region-state='error'])
-  h2 {
-  max-inline-size: 12ch;
+.headline.headline {
   margin-block: 1rem 0.875rem;
-  color: hsl(var(--foreground));
-  font-size: min(clamp(2.3rem, 1.3rem + 4.9cqi, 5.25rem), 15cqi);
-  font-weight: 660;
-  letter-spacing: -0.052em;
-  line-height: 1.02;
   text-wrap: balance;
+  white-space: pre-wrap;
 }
 
-.layout:not(:has(.focus [data-focus]))
-  .cases:has([data-region-state='empty'], [data-region-state='error'])
-  p {
-  max-inline-size: 38ch;
-  font-size: clamp(1.0625rem, 0.95rem + 0.55cqi, 1.375rem);
-  line-height: 1.45;
+/* A request of several lines is read, not shown. */
+.headlineText.headlineText {
+  max-width: 46ch;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
-.home a:focus-visible {
-  outline: 3px solid hsl(var(--ring));
-  outline-offset: 3px;
-  border-radius: 0.75rem;
+.lead {
+  text-wrap: pretty;
+  white-space: pre-wrap;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .home a > svg {
-    transition: transform 0.15s;
-  }
-
-  .home a:hover > svg {
-    transform: translateX(4px);
-  }
+.due {
+  margin-top: 1.5rem;
 }
 
-/* Between phone and wide page. */
+.due time {
+  font-size: min(clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem), 12vw);
+  font-weight: 640;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+
+.due dd span {
+  display: inline-block;
+}
+
+.late {
+  max-width: 46ch;
+  margin-top: 0.75rem;
+}
+
+.main {
+  width: 100%;
+  margin-top: 1.375rem;
+}
+
+.insurer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.375rem;
+  margin-top: 1rem;
+}
+
+.insurer dd {
+  color: hsl(var(--foreground));
+  font-weight: 650;
+}
+
+.card {
+  margin-top: 2rem;
+}
+
+.cases:not(:empty),
+.help {
+  margin-top: 1.75rem;
+}
+
+/* The start row continues the list of cases. */
+.cases:not(:empty) + .start,
+.caseRegion:has(.cases:not(:empty)) + .start {
+  border-top: 1px solid hsl(var(--border));
+}
+
+.caseRegion:has(.cases:empty) + .start {
+  margin-top: 1rem;
+}
+
+.placeholder {
+  height: 8.625rem;
+}
+
 @container (min-width: 36rem) {
-  .layout {
-    --inset: 2rem;
-    padding-block: 1.75rem 2rem;
+  .main {
+    width: auto;
   }
 }
 
-@media (min-width: 768px) {
+/* Room for both: the task in the middle of the first screen, the side column in full height. */
+@container (min-width: 54rem) {
   .layout {
-    border-radius: 1.75rem;
-    background: var(--wash), hsl(var(--surface));
-  }
-}
-
-/* Wide page: the task on the left in the middle of the first screen, a quiet blue column on the right. */
-@container (min-width: 52rem) {
-  .layout {
-    --inset: clamp(2rem, 5cqi, 4.5rem);
-    --side: clamp(1.5rem, 2.8cqi, 2.5rem);
+    --home-gutter: var(--gutter, max(2.5rem, calc((100vw - 81rem) / 2)));
+    --home-height: calc(100svh - var(--frame-header, 4.75rem));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(20rem, 33cqi, 28rem);
-    grid-template-rows: auto auto auto auto 1fr;
-    min-block-size: calc(100svh - 8rem);
+    grid-template-columns: minmax(0, 1fr) var(--side, clamp(20rem, 31vw, 29rem));
+    grid-template-rows: auto auto auto 1fr;
+    min-height: var(--home-height);
     padding: 0;
   }
 
   .layout::before {
     grid-area: 1 / 2 / -1 / 3;
-    border-radius: 0 1.75rem 1.75rem 0;
-    background: hsl(214 78% 96%);
+    background: var(--side-ground, hsl(214.3 77.8% 96.5%));
     content: '';
   }
 
-  .title,
-  .focus,
-  .disclaimer,
-  .layout:not(:has(.focus [data-focus]))
-    .cases:has([data-region-state='empty'], [data-region-state='error']) {
+  .task,
+  .disclaimer {
     grid-area: 1 / 1 / -1 / 2;
     margin: 0;
-    padding-inline: var(--inset);
+    padding-inline: var(--home-gutter) clamp(2rem, 4vw, 4rem);
   }
 
-  .title {
+  .task {
+    display: grid;
+    align-content: center;
     align-self: start;
-    padding-block-start: 2rem;
+    min-height: var(--home-height);
+    padding-block: 2.5rem 5rem;
   }
 
   .disclaimer {
     align-self: end;
-    padding-block-end: 1.75rem;
+    padding-bottom: 1.75rem;
   }
 
-  .focus,
-  .layout:not(:has(.focus [data-focus]))
-    .cases:has([data-region-state='empty'], [data-region-state='error']) {
-    display: grid;
-    align-content: center;
-    align-self: start;
-    min-block-size: calc(100svh - 8rem);
-    padding-block: 5rem 6rem;
+  .due {
+    margin-top: 2rem;
   }
 
+  .main {
+    margin-top: 1.75rem;
+  }
+
+  .card,
   .cases,
-  .actions,
-  .membership,
-  .updates,
+  .start,
   .help {
     grid-column: 2;
-    margin-inline: var(--side);
+    min-width: 0;
+    margin-inline: clamp(1.75rem, 3vw, 3rem) max(2rem, var(--home-gutter));
+  }
+
+  .card {
+    grid-row: 1;
+    margin-top: 2.5rem;
   }
 
   .cases {
-    grid-row: 1;
-    margin-block-start: 2rem;
-  }
-
-  .actions {
     grid-row: 2;
   }
 
-  .membership {
+  .start {
     grid-row: 3;
   }
 
-  .updates {
-    grid-row: 4;
-  }
-
   .help {
-    grid-row: 5;
-    align-self: end;
-    margin-block: 2rem 1.75rem;
-  }
-
-  /* No cases: the start button stands under the headline, in the left column too. */
-  .layout:not(:has(.focus [data-focus])):has(.cases [data-region-state='empty']) {
-    grid-template-rows: 1fr 1fr;
-  }
-
-  .layout:not(:has(.focus [data-focus])):has(.cases [data-region-state='empty']) .cases {
-    grid-row: 1;
-    align-self: end;
-    min-block-size: 0;
-    margin-inline: 0;
-    padding-block: 5rem 0;
-  }
-
-  .layout:not(:has(.focus [data-focus])):has(.cases [data-region-state='empty']) .actions {
-    grid-area: 2 / 1;
-    margin: 1.5rem 0 0;
-    padding: 0 var(--inset) 6rem;
-  }
-
-  .layout:not(:has(.focus [data-focus])):has(.cases [data-region-state='empty']) .membership {
-    grid-row: 1 / -1;
-    margin-block-start: 2rem;
-  }
-
-  .layout:not(:has(.focus [data-focus])):has(.cases [data-region-state='empty']) .help {
-    grid-row: 1 / -1;
-  }
-
-  .skeleton {
-    align-content: start;
-    padding: 5rem var(--inset);
+    grid-row: 4;
+    margin-bottom: 2.5rem;
   }
 }
 
 @media (forced-colors: active) {
-  .layout,
   .layout::before {
+    border-left: 1px solid CanvasText;
     background: Canvas;
   }
 
-  .layout::before {
-    border-inline-start: 1px solid CanvasText;
-    border-radius: 0;
-  }
-
-  .home a:focus-visible {
-    outline-color: Highlight;
+  .eyebrow::before {
+    border: 1px solid CanvasText;
   }
 }

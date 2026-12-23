@@ -35,13 +35,12 @@ test.describe('Unified Member Portal', () => {
     const regions = portal.locator('section[aria-label]');
 
     await expect(portal).toHaveCount(1);
-    await expect(regions).toHaveCount(3);
+    await expect(regions).toHaveCount(2);
     await expect(portal.getByTestId('member-portal-disclaimer')).toHaveCount(1);
     await expect(portal.getByTestId('member-portal-disclaimer')).toHaveText(copy.disclaimer);
     await expect(portal.getByRole('heading', { level: 1 })).toHaveText(copy.title);
     await expect(regions.nth(0)).toHaveAccessibleName(copy.regions.case.label);
     await expect(regions.nth(1)).toHaveAccessibleName(copy.regions.actions.label);
-    await expect(regions.nth(2)).toHaveAccessibleName(copy.regions.updates.label);
     expect(
       await portal.evaluate(element => {
         const disclaimer = element.querySelector('[data-testid="member-portal-disclaimer"]');
@@ -79,14 +78,15 @@ test.describe('Unified Member Portal', () => {
     const where = eq(subscriptions.id, subId);
     // prettier-ignore
     const set = (values: { status: 'active' | 'canceled' | 'past_due' | 'trialing'; cancelAtPeriodEnd?: boolean; gracePeriodEndsAt?: Date | null }) => db.update(subscriptions).set({ cancelAtPeriodEnd: false, gracePeriodEndsAt: null, ...values }).where(where);
-    const actions = () =>
-      page.getByTestId('member-dashboard-ready').locator('section[aria-label]').nth(1);
+    // With no case the way to start is the main button of the task.
+    const portal = page.getByTestId('member-dashboard-ready');
+    const actions = () => portal.getByTestId('member-start');
     const membership = `${routes.member(testInfo)}/membership`;
     // prettier-ignore
     const state = async (values: Parameters<typeof set>[0], label: string | null, warning: string | null = null, href = routes.memberNewClaim(testInfo)) => {
       await set(values); await page.reload();
       if (label) await expect(actions()).toContainText(label);
-      if (warning) await expect(actions()).toContainText(warning);
+      if (warning) await expect(portal.getByTestId('member-membership-access')).toContainText(warning);
       await expect(actions().getByRole('link')).toHaveAttribute('href', new RegExp(`${href}$`));
     };
     try {
@@ -129,7 +129,7 @@ test.describe('Unified Member Portal', () => {
       const regions = portal.locator('section[aria-label]');
       const links = portal.locator('a:visible');
       // prettier-ignore
-      const settled = ['article,[role="status"],[role="alert"]', 'a', 'li,[role="status"],[role="alert"]'];
+      const settled = ['li,[role="alert"]', 'a'];
       for (const [index, selector] of settled.entries())
         await expect(regions.nth(index).locator(selector).first()).toBeVisible();
 
@@ -143,10 +143,12 @@ test.describe('Unified Member Portal', () => {
       const start = regions.nth(1).getByRole('link');
       const membership = portal.locator(`a[href="${routes.memberMembership(testInfo)}"]`);
       const help = portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`);
-      await start.focus();
-      await expect(start).toBeFocused();
-      await page.keyboard.press('Tab');
+      // Task, card, cases, start, help: the keyboard follows the page.
+      await membership.focus();
       await expect(membership).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(regions.nth(0).getByRole('listitem').first().getByRole('link')).toBeFocused();
+      await start.focus();
       await page.keyboard.press('Tab');
       await expect(help).toBeFocused();
     });
