@@ -87,20 +87,9 @@ export async function getMemberReferralProgramSettingsCore(params: {
   }
 }
 
-const settingsColumns = () => ({
-  enabled: memberReferralSettings.enabled,
-  rewardType: memberReferralSettings.rewardType,
-  fixedRewardCents: memberReferralSettings.fixedRewardCents,
-  percentRewardBps: memberReferralSettings.percentRewardBps,
-  settlementMode: memberReferralSettings.settlementMode,
-  payoutThresholdCents: memberReferralSettings.payoutThresholdCents,
-  fraudReviewEnabled: memberReferralSettings.fraudReviewEnabled,
-  currencyCode: memberReferralSettings.currencyCode,
-  // The column is plain text; every writer passes the checked type.
-  qualifyingEventType: sql<MemberReferralQualifyingEventType>`${memberReferralSettings.qualifyingEventType}`,
-  // Exact to the microsecond, like the cash decision's version; '' while nothing was ever saved.
-  version: sql<string>`coalesce(to_char(${memberReferralSettings.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US'), '')`,
-});
+/** Exact to the microsecond, like the cash decision's version; '' while nothing was ever saved. */
+const versionColumn = () =>
+  sql<string>`coalesce(to_char(${memberReferralSettings.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US'), '')`;
 
 function toVersioned(
   tenantId: string,
@@ -112,7 +101,19 @@ function toVersioned(
 
 async function readVersioned(tx: TenantTransaction, tenantId: string, lock = false) {
   const query = tx
-    .select(settingsColumns())
+    .select({
+      enabled: memberReferralSettings.enabled,
+      rewardType: memberReferralSettings.rewardType,
+      fixedRewardCents: memberReferralSettings.fixedRewardCents,
+      percentRewardBps: memberReferralSettings.percentRewardBps,
+      settlementMode: memberReferralSettings.settlementMode,
+      payoutThresholdCents: memberReferralSettings.payoutThresholdCents,
+      fraudReviewEnabled: memberReferralSettings.fraudReviewEnabled,
+      currencyCode: memberReferralSettings.currencyCode,
+      // The column is plain text; every writer passes the checked type.
+      qualifyingEventType: sql<MemberReferralQualifyingEventType>`${memberReferralSettings.qualifyingEventType}`,
+      version: versionColumn(),
+    })
     .from(memberReferralSettings)
     .where(eq(memberReferralSettings.tenantId, tenantId))
     .limit(1);
@@ -195,9 +196,9 @@ export async function saveMemberReferralSettings(params: {
             updatedAt: sql`clock_timestamp() at time zone 'UTC'`,
           })
           .onConflictDoNothing({ target: memberReferralSettings.tenantId })
-          .returning(settingsColumns());
+          .returning({ version: versionColumn() });
         if (created) {
-          return { success: true, changed: true, data: toVersioned(tenantId, created) };
+          return { success: true, changed: true, data: { ...first, version: created.version } };
         }
       }
       // Without a row here, another first save won the insert; it is committed and visible now.
@@ -218,9 +219,9 @@ export async function saveMemberReferralSettings(params: {
         .update(memberReferralSettings)
         .set(writtenValues(wanted))
         .where(eq(memberReferralSettings.tenantId, tenantId))
-        .returning(settingsColumns());
+        .returning({ version: versionColumn() });
       if (!saved) throw new Error('member referral settings row disappeared under its lock');
-      return { success: true, changed: true, data: toVersioned(tenantId, saved) };
+      return { success: true, changed: true, data: { ...wanted, version: saved.version } };
     });
   } catch (error) {
     console.error('Error saving member referral settings:', error);
