@@ -36,19 +36,8 @@ import { Check, Clock, DollarSign } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
 
-const EMPTY_REFERRAL_SETTINGS: VersionedMemberReferralSettings = {
-  tenantId: '',
-  enabled: false,
-  rewardType: 'fixed',
-  fixedRewardCents: 0,
-  percentRewardBps: null,
-  settlementMode: 'credit_only',
-  payoutThresholdCents: 0,
-  fraudReviewEnabled: false,
-  currencyCode: 'EUR',
-  qualifyingEventType: 'first_paid_membership',
-  version: '',
-};
+import { EMPTY_REFERRAL_SETTINGS } from './_referral-settings-defaults';
+import { formatRewardCents } from './_reward-amount';
 
 const REFERRAL_STATUS_TRANSITIONS: Record<
   MemberReferralAdminRewardRow['status'],
@@ -211,17 +200,11 @@ export default function AdminCommissionsPage() {
     );
   };
 
-  // An unfinished or stored invalid code must not break the page: the plain number stands in.
-  const formatCents = (cents: number, currency: string) =>
-    isCurrencyCode(currency)
-      ? formatAmount(String(cents / 100), currency)
-      : `${(cents / 100).toFixed(2)} ${currency}`.trim();
-
   const formatRewardAmount = (reward: MemberReferralAdminRewardRow) =>
-    formatCents(reward.rewardCents, reward.currencyCode);
+    formatRewardCents(reward.rewardCents, reward.currencyCode, locale);
 
   const formatSettingsAmount = (amountCents: number) =>
-    formatCents(amountCents, referralSettings.currencyCode);
+    formatRewardCents(amountCents, referralSettings.currencyCode, locale);
 
   const formatDate = (value: string | Date | null | undefined) => {
     if (!value) return '-';

@@ -87,7 +87,7 @@ export async function getMemberReferralProgramSettingsCore(params: {
   }
 }
 
-const settingsColumns = {
+const settingsColumns = () => ({
   enabled: memberReferralSettings.enabled,
   rewardType: memberReferralSettings.rewardType,
   fixedRewardCents: memberReferralSettings.fixedRewardCents,
@@ -100,7 +100,7 @@ const settingsColumns = {
   qualifyingEventType: sql<MemberReferralQualifyingEventType>`${memberReferralSettings.qualifyingEventType}`,
   // Exact to the microsecond, like the cash decision's version; '' while nothing was ever saved.
   version: sql<string>`coalesce(to_char(${memberReferralSettings.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US'), '')`,
-};
+});
 
 function toVersioned(
   tenantId: string,
@@ -112,7 +112,7 @@ function toVersioned(
 
 async function readVersioned(tx: TenantTransaction, tenantId: string, lock = false) {
   const query = tx
-    .select(settingsColumns)
+    .select(settingsColumns())
     .from(memberReferralSettings)
     .where(eq(memberReferralSettings.tenantId, tenantId))
     .limit(1);
@@ -195,7 +195,7 @@ export async function saveMemberReferralSettings(params: {
             updatedAt: sql`clock_timestamp() at time zone 'UTC'`,
           })
           .onConflictDoNothing({ target: memberReferralSettings.tenantId })
-          .returning(settingsColumns);
+          .returning(settingsColumns());
         if (created) {
           return { success: true, changed: true, data: toVersioned(tenantId, created) };
         }
@@ -218,7 +218,7 @@ export async function saveMemberReferralSettings(params: {
         .update(memberReferralSettings)
         .set(writtenValues(wanted))
         .where(eq(memberReferralSettings.tenantId, tenantId))
-        .returning(settingsColumns);
+        .returning(settingsColumns());
       if (!saved) throw new Error('member referral settings row disappeared under its lock');
       return { success: true, changed: true, data: toVersioned(tenantId, saved) };
     });
