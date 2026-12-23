@@ -221,3 +221,28 @@ export const A1_RESET_SUCCESSOR_ADMISSION = {
   ],
   seedImport: A1_RESET_ADMISSION.seedImport,
 };
+
+// Each reviewed office image has the complete DG file set and the same units,
+// seed import, contracts and sinks. A catalog or closure alone is not an image.
+function officeImage(authorityDigest, catalog, closure) {
+  const changes = new Map([
+    [authority, authorityDigest],
+    [`${reset}/catalog.ts`, catalog],
+    [`${reset}/closure.ts`, closure],
+  ]);
+  return {
+    ...A1_RESET_ADMISSION,
+    files: A1_RESET_ADMISSION.files.map(entry => ({
+      ...entry,
+      sha256: changes.get(entry.file) ?? entry.sha256,
+    })),
+  };
+}
+
+export const OFFICE_RESET_IMAGES = [
+  officeImage(
+    'd4b259a3bb9153687863df5b0b96aaa4f29f9c9e67fcaf9de00713c3791a5782',
+    '92f54a5c359f54d4582612424544ea518dceb17b34c49e2f5989595d582c00fb',
+    '7af255c98e3533452bbc7c8fdc431bf020d5232e6516b57a2343746d73d738c0'
+  ),
+];

@@ -237,6 +237,16 @@ async function createFixture(maintenance: DisposableClient, url: URL, marker: st
         return evidence;
       })
     );
+  // The 118-entry source predates WP18. Its synthetic policy must never be admitted.
+  await connect(
+    client => client`CREATE POLICY reset_runtime_anchor ON public.claim_counters
+    FOR SELECT TO CURRENT_USER, ${client(runtimeRole)} USING (false)`
+  );
+  try {
+    await refusal(snapshot, 'A1_RESET_AUTHORITY_REFUSED');
+  } finally {
+    await connect(client => client`DROP POLICY reset_runtime_anchor ON public.claim_counters`);
+  }
   const approval: ResetApproval = {
     binding,
     marker,

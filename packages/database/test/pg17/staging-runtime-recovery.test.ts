@@ -8,6 +8,10 @@ import { sha256 } from '../../../../scripts/ci/runtime-attestation/enrol-core.mj
 import { a1RuntimeAuthority } from '../../../../scripts/ci/runtime-attestation/enrol-privileges.mjs';
 import { readExpectedLedger } from '../../../../scripts/ci/runtime-attestation/journal.mjs';
 import { run as replay } from './staging-fresh-release.fixture';
+import {
+  proveRuntimeDependencies,
+  removeProvisionedRuntime,
+} from './staging-reset-authority.fixture';
 import { checkPassword, readPhaseLog, startPhaseLog } from './staging-runtime-recovery-log.fixture';
 
 type Mode = 'provision' | 'resume-enrolment' | 'reconcile-provisioning' | 'reconcile-enrolment';
@@ -124,7 +128,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   runtime.password = password;
   await connect(fixture.url, sql => prepare(sql, fixture.marker, scramVerifier(ownerPassword)));
   const applied = await connect(owner, sql => replay(sql, undefined, undefined, true));
-  assert.equal(applied.journalCount, 129);
+  assert.equal(applied.journalCount, 130);
   await connect(owner, sql => sql`ALTER ROLE postgres SET IntervalStyle = 'iso_8601'`);
   const [proof] = await connect(owner, sql =>
     sql.begin('read only', async tx => {
@@ -255,6 +259,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
       'COMMIT_UNACKNOWLEDGED'
     );
     await redaction(provisioningLog, true);
+    await connect(fixture.url, proveRuntimeDependencies);
     assert.equal((await run()).code, 'A1_RUNTIME_ALREADY_EXISTS');
     const approved = await observed();
     const unrelated = new URL(runtime);
@@ -275,10 +280,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   });
   await t.test('preserved marker is verified before granting the new role OID', async () => {
     const before = await observed();
-    await connect(fixture.url, async sql => {
-      await sql`DROP OWNED BY ${sql(ROLE)}`;
-      await sql`DROP ROLE ${sql(ROLE)}`;
-    });
+    await connect(fixture.url, removeProvisionedRuntime);
     const preserved = { ...input, reset: { ...input.reset, markerState: 'preserved' } };
     await connect(owner, sql => sql`GRANT USAGE ON SCHEMA runtime_attestation TO PUBLIC`);
     assert.equal((await run('provision', { binding: preserved })).code, 'A1_MARKER_ACL_REFUSED');
@@ -293,5 +295,6 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   });
   await t.test('real restricted login proves positive scope and required denials', async () => {
     await connect(owner, sql => connect(runtime, login => denials(sql, login)));
+    await connect(fixture.url, removeProvisionedRuntime);
   });
 });

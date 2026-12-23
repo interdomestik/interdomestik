@@ -267,21 +267,21 @@ test('A1 disposable transaction on PG17.12', async t => {
     );
 
     await t.test(
-      'rebuilds the ordered journal through 0128 and restores owner posture',
+      'rebuilds the ordered journal through 0129 and restores owner posture',
       async () => {
         const originalAuthority = await connect(client =>
           inReadTransaction(client, readRoutineAuthority)
         );
         const result = await run();
         assert.equal(result.status, 'RESET_COMMITTED');
-        assert.equal(result.journalCount, 129);
+        assert.equal(result.journalCount, 130);
         assert.equal(result.schemaFingerprint, expectedFingerprint);
-        assert.equal(result.forceFacts, 67);
+        assert.equal(result.forceFacts, 72);
         await connect(async client => {
           await assertJournalDependencyPlan(client);
           assert.equal(
             (await readVerifiedLedger(client, request().journal.migrations)).length,
-            129
+            130
           );
           assert.equal(await inReadTransaction(client, readRoutineAuthority), originalAuthority);
           const [state] = await client<{ runtime: boolean; fixture_rows: number }[]>`

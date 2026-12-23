@@ -1,18 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readBuiltFacts } from './journal-schema-parity.reader';
+import { proveOfficeRevisionAudience } from './office-revision-audience.proof';
+import { scratchServerMissing } from './pg/scratch-database';
 import { runtime } from './runtime-grants-fixture';
-import { insert, uid, type Row } from './sponsor-seed.test-support';
+import { insert, uid, type Row, type Tx } from './sponsor-seed.test-support';
 import { adminOf, asPrincipal, deciderOf, staffOf } from './wp09-import.fixture';
 import { denied, withWp18 } from './wp18-import-rls.harness';
 import { addActor, decideDirect, directList, grant, submitDirect } from './wp18-import.fixture';
 
+test('0129 reconciles the WP18 audience through upgrade, contention and removal', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await proveOfficeRevisionAudience();
+});
+
 test('WP-18 real provisioner, invoker evidence and direct restricted SQL', async t => {
-  await withWp18(t, async ({ db, a, b, staff, admin, submit, list, row, read }) => {
+  await withWp18(t, async ({ owner, db, a, b, staff, admin, submit, list, row, read }) => {
     await t.test(
       'registered flags, four policies, invoker-only guard and no collateral grants',
       async () => {
-        const facts = await db.begin(tx => readBuiltFacts(tx));
+        const facts = await owner.begin(tx => readBuiltFacts(tx));
+        const revisionPair = [...facts].filter(([key]) => key.includes('"wp18_revision_'));
+        assert.equal(revisionPair.length, 2);
+        assert.ok(revisionPair.every(([, value]) => value.includes(' to ["wp18-validated"] ')));
         const managed = [...facts]
           .filter(
             ([key]) =>
@@ -24,7 +35,15 @@ test('WP-18 real provisioner, invoker evidence and direct restricted SQL', async
         assert.equal(managed.length, 16);
         t.diagnostic(
           JSON.stringify(
-            managed.map(([key, value]) => ({ key, value, migration: '0127_wp18_import_decisions' }))
+            managed.map(([key, value]) => ({
+              key,
+              value,
+              migration:
+                key.includes('"wp18_revision_') ||
+                key.includes('interdomestik_apply_runtime_grants(')
+                  ? '0129_office_registration'
+                  : '0127_wp18_import_decisions',
+            }))
           )
         );
         const [r] =
@@ -152,5 +171,67 @@ test('WP-18 real provisioner, invoker evidence and direct restricted SQL', async
       );
       await db`update "user" set role='staff' where id=${a.staff}`;
     });
+    await t.test(
+      'delegated Billing can lock pilot rows but cannot edit either tenant',
+      async () => {
+        // K1 allows one permanent binding. Its activation scan requires a branch for every staff user.
+        await db`UPDATE public."user" SET branch_id = ${b.branch} WHERE id = ${b.staff}`;
+        await db`INSERT INTO public.pilot_role_binding (legacy_role_writers_closed, tenant_id, branch_id)
+        VALUES (true, ${b.tenant}, ${b.branch})`;
+        for (const scope of [a, b]) {
+          for (const principal of [staffOf(scope), deciderOf(scope)]) {
+            const billing = { ...principal, dbRole: 'interdomestik_office_billing_owner' };
+            for (const [table, id] of [
+              ['branches', scope.branch],
+              ['legal_entities', scope.entity],
+              ['user', principal.actor],
+            ]) {
+              const read = (tx: Tx) => tx`SELECT id FROM public.${tx(table)}
+              WHERE tenant_id = ${scope.tenant} AND id = ${id}`;
+              assert.equal((await asPrincipal(db, principal, read)).length, 1, table);
+              await asPrincipal(db, billing, async tx => {
+                const outside =
+                  await tx`SELECT id FROM public.${tx(table)} WHERE tenant_id = ${a.tenant}`;
+                assert.equal(outside.length, 0, table);
+                if (scope === b) {
+                  const locked = await tx`${read(tx)} FOR SHARE`;
+                  assert.deepEqual(
+                    locked.map(row => row.id),
+                    [id],
+                    table
+                  );
+                }
+              });
+            }
+            // Use only granted columns. Billing cannot read "updatedAt", even in RETURNING.
+            const branch = (tx: Tx) => tx`UPDATE public.branches SET is_active = false
+            WHERE tenant_id = ${scope.tenant} AND id = ${scope.branch} RETURNING id`;
+            const entity = (tx: Tx) => tx`UPDATE public.legal_entities SET is_active = false
+            WHERE tenant_id = ${scope.tenant} AND id = ${scope.entity} RETURNING id`;
+            const user = (tx: Tx) => tx`UPDATE public."user" SET "updatedAt" = clock_timestamp()
+            WHERE tenant_id = ${scope.tenant} AND id = ${principal.actor} RETURNING id`;
+            if (scope === a) {
+              for (const update of [branch, entity, user]) {
+                assert.equal((await asPrincipal(db, billing, update)).length, 0);
+              }
+              continue;
+            }
+            // The pilot branch's BEFORE trigger runs ahead of the RLS WITH CHECK.
+            await assert.rejects(asPrincipal(db, billing, branch), {
+              code: 'PK101',
+              message: 'K1 pilot role store is closed',
+            });
+            await assert.rejects(asPrincipal(db, billing, entity), {
+              ...denied,
+              message: /row-level security policy .*for table "legal_entities"/u,
+            });
+            await assert.rejects(asPrincipal(db, billing, user), {
+              ...denied,
+              message: /row-level security policy .*for table "user"/u,
+            });
+          }
+        }
+      }
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { require as loadTs } from 'tsx/cjs/api';
 import { PG_VERSION, ROLE, requireA1, verifyLedger } from './a1-staging-authority.mjs';
-
 
 // U2-e staging enrolment privilege proof: what the restricted runtime role holds on the enrolled
 // marker, the migration ledger and everything else in the ledger schema, read inside the enrolment
@@ -124,6 +124,7 @@ export const EXPECTED_MATRIX = Object.freeze({
 
 /** The journal function verifies its application ACL. Seal its actual grantor-specific post-state. */
 export async function a1RuntimeAuthority(tx, role) {
+  if (role !== ROLE) return null;
   const [runtime] = await tx`
     SELECT r.oid::text AS oid,
       r.rolcanlogin AND NOT r.rolinherit AND NOT r.rolsuper AND NOT r.rolbypassrls
@@ -138,10 +139,17 @@ export async function a1RuntimeAuthority(tx, role) {
           FROM pg_catalog.pg_auth_members m WHERE r.oid IN (m.member, m.roleid, m.grantor)) AS allowed
     FROM pg_catalog.pg_roles r WHERE r.rolname = ${role}`;
   if (runtime?.allowed !== true) return null;
+  const { wp18RuntimeDependencies } = loadTs(
+    '../../../packages/database/src/release-k1-catalog.ts',
+    import.meta.url
+  );
   const dependencies = await tx`
-    SELECT d.classid::text, d.objid::text, d.objsubid AS column, n.nspname::text AS schema,
-      d.dbid = db.oid AND d.deptype = 'a' AND g.safe AS safe, g.acl
-    FROM pg_catalog.pg_shdepend d
+    WITH ${tx.unsafe(wp18RuntimeDependencies)}
+    SELECT d.classid::text, d.objid::text, d.objsubid AS column,
+      CASE WHEN d.polname IS NOT NULL THEN 'public' ELSE n.nspname::text END AS schema,
+      d.dbid = db.oid AND ((d.deptype = 'a' AND g.safe) OR d.polname IS NOT NULL) AS safe,
+      d.polname AS policy, g.acl
+    FROM runtime_dependencies d
     JOIN pg_catalog.pg_database db ON db.datname = current_database()
     LEFT JOIN pg_catalog.pg_class c ON d.classid = 'pg_class'::regclass AND c.oid = d.objid
     LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid
@@ -158,15 +166,15 @@ export async function a1RuntimeAuthority(tx, role) {
         CASE WHEN d.classid = 'pg_namespace'::regclass THEN n.nspacl END) ELSE a.attacl END) e
       WHERE ${runtime.oid}::oid IN (e.grantee,e.grantor)
     ) g
-    WHERE d.refclassid = 'pg_authid'::regclass AND d.refobjid = ${runtime.oid}::oid
+    WHERE d.refobjid = ${runtime.oid}::oid
     ORDER BY d.dbid,d.classid,d.objid,d.objsubid,d.deptype`;
-  if (
-    !dependencies.length ||
-    dependencies.some(
-      d => d.safe !== true || !['public', 'drizzle', 'runtime_attestation'].includes(d.schema)
-    )
-  )
-    return null;
+  requireA1(
+    dependencies.filter(d => d.policy !== null).length === 2 &&
+      dependencies.every(
+        d => d.safe === true && ['public', 'drizzle', 'runtime_attestation'].includes(d.schema)
+      ),
+    'A1_RUNTIME_ACL_REFUSED'
+  );
   const application = dependencies.filter(d => d.schema === 'public');
   if (!application.length) return null;
   return { oid: runtime.oid, application, enrollment: dependencies.length - application.length };

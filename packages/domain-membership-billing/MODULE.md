@@ -22,6 +22,10 @@ Holds memberships and subscriptions, the Paddle integration (**parked**), compan
 
 Billing owns `membership_import_receipts` and the matching list audits. Replay requires current authority and binds the original actor and request. Results separate recorded effects from current status. No cells, bytes, filenames or MACs enter audit or error output. Only `mac.server.ts` reads `MEMBER_IMPORT_HMAC_KEY_V1` at command entry. Freeze the 32-byte server key for `wp18-v1-key1` until a reviewed rotation. Missing or malformed configuration fails closed. No activation, mail, member binding, new-company submission or real evidence provider runs here. Run focused unit tests and Billing's restricted `test:rls` lane with synthetic fixtures.
 
+## Office registration (staff-intake PR 3)
+
+`./office-registration` exposes `writeOfficeRegistration`, `previewOfficeRegistration` and `readOfficeRegistrationEligibility`. Each refuses before the database unless the tenant authority is the session's own (purpose `session`, principal = actor, no cross-tenant access). Writes retry one `40001`/`40P01` with the same key; an unknown commit is settled only by the matching receipt (`inconclusive` otherwise). A mailbox collision, local or global, has the single neutral outcome `identity_review`. The eligibility reader projects the committed period, fulfilled row, reviewer proof, approved list and latest journal event into the existing `imported` predicate. Mounted entries: `apps/web/src/actions/office-registration.ts`. Dormant until the owner/DPO identifier-class approval is installed.
+
 ## Public API
 
 `./member-import/preview` exposes `previewMemberImportFile(bytes, asOfEpochMs)` and the `PreviewDiagnostics` type. The function derives the Skopje civil day, runs the v1 validator in memory and returns the cell-value-free projection. It stores nothing. The validator and row data stay private to Billing. The only caller is the admin import preview action; it is a format check and authorizes no import, activation or payment.

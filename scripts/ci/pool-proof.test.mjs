@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import test from 'node:test';
 import { checkSources, requiredSelectors } from './pool-proof/contracts.mjs';
+import './pool-proof/office.test-support.mjs';
 import { overlaps } from './pool-proof/overlaps.mjs';
 import { root } from './pool-proof/observer.mjs';
 import { childProof } from './pool-proof/supervisor.mjs';
@@ -25,17 +26,24 @@ test('all registered selectors and their transitive edges are accounted for', ()
   assert.ok(requiredSelectors().includes(k1));
   assert.equal(application.has(k1), false);
   assert.equal(overlaps[k1], undefined);
+  const catalog = 'packages/database/test/k1-role-writer-catalog.fixture.ts';
   assert.deepEqual(
-    controls.filter(site => site.startsWith(k1 + ':')),
+    controls.filter(site => site.startsWith(catalog + ':') || site.startsWith(k1 + ':')),
     [
-      k1 + ':38 verifyK1ExpandShape (K1 catalog inspection)',
-      k1 + ':40 inReleaseTransaction (K1 catalog rollback)',
-      k1 + ':42 verifyK1ExpandShape (K1 catalog inspection)',
+      catalog + ':12 inReleaseTransaction (K1 catalog rollback)',
+      catalog + ':14 verifyK1ExpandShape (K1 catalog inspection)',
+      catalog + ':17 inReleaseTransaction (K1 catalog rollback)',
+      catalog + ':20 verifyK1ExpandShape (K1 catalog inspection)',
     ]
   );
   assert.ok(
     controls.includes(
-      'packages/database/test/runtime-grants-fixture.ts:51 inspectReleaseRuntimeAcl (release ACL inspection)'
+      'packages/database/test/runtime-grants-fixture.ts:45 inspectReleaseRuntimeAcl (release ACL inspection)'
+    )
+  );
+  assert.ok(
+    controls.includes(
+      'packages/database/test/e2e-runtime-role-grants.test.ts:34 inspectReleaseRuntimeAcl (release ACL inspection)'
     )
   );
   assert.ok(application.has('packages/database/test/wp11-notification-deliveries-rls.test.ts'));
