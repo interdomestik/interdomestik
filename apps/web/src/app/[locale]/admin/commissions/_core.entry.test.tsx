@@ -153,6 +153,7 @@ describe('Admin commissions page', () => {
         fraudReviewEnabled: true,
         currencyCode: 'EUR',
         qualifyingEventType: 'first_paid_membership',
+        version: 'v1',
       },
     });
     vi.mocked(memberReferrals.listMemberReferralRewards).mockResolvedValue({
@@ -247,10 +248,12 @@ describe('Admin commissions page', () => {
         fraudReviewEnabled: false,
         currencyCode: 'EUR',
         qualifyingEventType: 'first_paid_membership',
+        version: 'v1',
       },
     });
     vi.mocked(memberReferrals.updateMemberReferralProgramSettings).mockResolvedValue({
       success: true,
+      changed: true,
       data: {
         tenantId: 'tenant_ks',
         enabled: true,
@@ -262,6 +265,7 @@ describe('Admin commissions page', () => {
         fraudReviewEnabled: false,
         currencyCode: 'EUR',
         qualifyingEventType: 'first_paid_membership',
+        version: 'v1',
       },
     });
 
@@ -278,6 +282,7 @@ describe('Admin commissions page', () => {
 
     await waitFor(() => {
       expect(memberReferrals.updateMemberReferralProgramSettings).toHaveBeenCalledWith({
+        observedVersion: 'v1',
         enabled: true,
         rewardType: 'percent',
         fixedRewardCents: null,
@@ -289,5 +294,59 @@ describe('Admin commissions page', () => {
         qualifyingEventType: 'first_paid_membership',
       });
     });
+  });
+
+  it('shows the saved values after a conflict and saves over their version next', async () => {
+    const memberReferrals = await import('@/actions/member-referrals');
+    const read = await vi.mocked(memberReferrals.getMemberReferralProgramSettings)();
+    if (!read.success) throw new Error('settings fixture');
+    const update = vi.mocked(memberReferrals.updateMemberReferralProgramSettings);
+    update.mockReset();
+    update.mockResolvedValue({
+      success: false,
+      code: 'CONFLICT',
+      error: 'changed',
+      data: { ...read.data, fixedRewardCents: 900, version: 'v2' },
+    });
+    render(<AdminCommissionsPage />);
+    const amount = await screen.findByLabelText('settings.fixed_reward');
+    await waitFor(() => expect(amount).toHaveValue(750));
+    fireEvent.change(amount, { target: { value: '820' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('settings.overtaken');
+    expect(amount).toHaveValue(900);
+    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
+    await waitFor(() =>
+      expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ observedVersion: 'v2' }))
+    );
+  });
+
+  it('stays on screen while a currency is typed letter by letter', async () => {
+    render(<AdminCommissionsPage />);
+    const currency = await screen.findByLabelText('settings.currency_code');
+    const save = screen.getByRole('button', { name: 'Save referral settings' });
+    for (const typed of ['', 'M', 'MK', 'M1!']) {
+      fireEvent.change(currency, { target: { value: typed } });
+      expect(currency).toHaveValue(typed);
+      expect(save).toBeDisabled();
+    }
+    fireEvent.change(currency, { target: { value: 'MKD' } });
+    expect(save).toBeEnabled();
+  });
+
+  it('shows a reward that was stored with an invalid currency instead of failing', async () => {
+    const memberReferrals = await import('@/actions/member-referrals');
+    const list = vi.mocked(memberReferrals.listMemberReferralRewards);
+    const rewards = await list();
+    if (!rewards.success || !rewards.data) throw new Error('rewards fixture');
+    list.mockResolvedValueOnce({
+      ...rewards,
+      data: rewards.data.map(reward => ({ ...reward, currencyCode: 'A1!' })),
+    });
+    render(<AdminCommissionsPage />);
+    expect(await screen.findByText('Commission Management')).toBeInTheDocument();
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Save referral settings' })).toBeInTheDocument();
   });
 });

@@ -13,8 +13,9 @@ import {
   updateMemberReferralProgramSettings,
   updateMemberReferralRewardStatus,
   type MemberReferralAdminRewardRow,
-  type MemberReferralProgramSettings,
+  type VersionedMemberReferralSettings,
 } from '@/actions/member-referrals';
+import { isCurrencyCode } from '@/lib/utils/currency';
 import { toIntlLocaleTag } from '@/lib/utils/intl-locale';
 import {
   Button,
@@ -35,7 +36,7 @@ import { Check, Clock, DollarSign } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
 
-const EMPTY_REFERRAL_SETTINGS: MemberReferralProgramSettings = {
+const EMPTY_REFERRAL_SETTINGS: VersionedMemberReferralSettings = {
   tenantId: '',
   enabled: false,
   rewardType: 'fixed',
@@ -46,6 +47,7 @@ const EMPTY_REFERRAL_SETTINGS: MemberReferralProgramSettings = {
   fraudReviewEnabled: false,
   currencyCode: 'EUR',
   qualifyingEventType: 'first_paid_membership',
+  version: '',
 };
 
 const REFERRAL_STATUS_TRANSITIONS: Record<
@@ -84,7 +86,8 @@ export default function AdminCommissionsPage() {
   const [selectedCommissionIds, setSelectedCommissionIds] = useState<string[]>([]);
   const [commissionActionError, setCommissionActionError] = useState<string | null>(null);
   const [referralSettings, setReferralSettings] =
-    useState<MemberReferralProgramSettings>(EMPTY_REFERRAL_SETTINGS);
+    useState<VersionedMemberReferralSettings>(EMPTY_REFERRAL_SETTINGS);
+  const [settingsOvertaken, setSettingsOvertaken] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -163,9 +166,9 @@ export default function AdminCommissionsPage() {
     });
   }
 
-  function handleSettingsChange<Key extends keyof MemberReferralProgramSettings>(
+  function handleSettingsChange<Key extends keyof VersionedMemberReferralSettings>(
     key: Key,
-    value: MemberReferralProgramSettings[Key]
+    value: VersionedMemberReferralSettings[Key]
   ) {
     setReferralSettings(current => ({
       ...current,
@@ -175,7 +178,9 @@ export default function AdminCommissionsPage() {
 
   function handleSaveReferralSettings() {
     startTransition(async () => {
+      setSettingsOvertaken(false);
       const result = await updateMemberReferralProgramSettings({
+        observedVersion: referralSettings.version,
         enabled: referralSettings.enabled,
         rewardType: referralSettings.rewardType,
         fixedRewardCents:
@@ -191,8 +196,11 @@ export default function AdminCommissionsPage() {
         qualifyingEventType: referralSettings.qualifyingEventType,
       });
 
-      if (result.success && result.data) {
+      if (result.success) {
         setReferralSettings(result.data);
+      } else if (result.code === 'CONFLICT') {
+        setReferralSettings(result.data);
+        setSettingsOvertaken(true);
       }
     });
   }
@@ -203,17 +211,17 @@ export default function AdminCommissionsPage() {
     );
   };
 
+  // An unfinished or stored invalid code must not break the page: the plain number stands in.
+  const formatCents = (cents: number, currency: string) =>
+    isCurrencyCode(currency)
+      ? formatAmount(String(cents / 100), currency)
+      : `${(cents / 100).toFixed(2)} ${currency}`.trim();
+
   const formatRewardAmount = (reward: MemberReferralAdminRewardRow) =>
-    new Intl.NumberFormat(toIntlLocaleTag(locale), {
-      style: 'currency',
-      currency: reward.currencyCode,
-    }).format(reward.rewardCents / 100);
+    formatCents(reward.rewardCents, reward.currencyCode);
 
   const formatSettingsAmount = (amountCents: number) =>
-    new Intl.NumberFormat(toIntlLocaleTag(locale), {
-      style: 'currency',
-      currency: referralSettings.currencyCode || 'EUR',
-    }).format(amountCents / 100);
+    formatCents(amountCents, referralSettings.currencyCode);
 
   const formatDate = (value: string | Date | null | undefined) => {
     if (!value) return '-';
@@ -296,6 +304,11 @@ export default function AdminCommissionsPage() {
           <CardTitle>{t('settings.title')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
+          {settingsOvertaken && (
+            <p role="alert" className="rounded-lg border p-4 font-medium">
+              {t('settings.overtaken')}
+            </p>
+          )}
           <div className="flex items-center justify-between rounded-lg border p-4">
             <div className="space-y-1">
               <Label htmlFor="member-referrals-enabled">{t('settings.enable_title')}</Label>
@@ -316,7 +329,7 @@ export default function AdminCommissionsPage() {
                 onValueChange={value =>
                   handleSettingsChange(
                     'rewardType',
-                    value as MemberReferralProgramSettings['rewardType']
+                    value as VersionedMemberReferralSettings['rewardType']
                   )
                 }
                 disabled={isPending}
@@ -338,7 +351,7 @@ export default function AdminCommissionsPage() {
                 onValueChange={value =>
                   handleSettingsChange(
                     'settlementMode',
-                    value as MemberReferralProgramSettings['settlementMode']
+                    value as VersionedMemberReferralSettings['settlementMode']
                   )
                 }
                 disabled={isPending}
@@ -426,7 +439,7 @@ export default function AdminCommissionsPage() {
                 onValueChange={value =>
                   handleSettingsChange(
                     'qualifyingEventType',
-                    value as MemberReferralProgramSettings['qualifyingEventType']
+                    value as VersionedMemberReferralSettings['qualifyingEventType']
                   )
                 }
                 disabled={isPending}
@@ -460,7 +473,11 @@ export default function AdminCommissionsPage() {
           </div>
 
           <div className="flex justify-end">
-            <Button type="button" onClick={handleSaveReferralSettings} disabled={isPending}>
+            <Button
+              type="button"
+              onClick={handleSaveReferralSettings}
+              disabled={isPending || !isCurrencyCode(referralSettings.currencyCode)}
+            >
               {t('settings.save')}
             </Button>
           </div>

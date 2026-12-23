@@ -24,6 +24,21 @@ export interface MemberReferralProgramSettings {
   qualifyingEventType: MemberReferralQualifyingEventType;
 }
 
+/** For the screen that saves: `version` names exactly what was read. Never sent to members. */
+export interface VersionedMemberReferralSettings extends MemberReferralProgramSettings {
+  version: string;
+}
+
+export type SaveMemberReferralSettingsResult =
+  | { success: true; changed: boolean; data: VersionedMemberReferralSettings }
+  | {
+      success: false;
+      code: 'CONFLICT';
+      error: string;
+      data: VersionedMemberReferralSettings;
+    }
+  | { success: false; code?: undefined; error: string };
+
 export interface MemberReferralSettingsInput {
   enabled?: boolean;
   rewardType?: MemberReferralRewardType;
