@@ -1,6 +1,7 @@
 import '@/test/tenant-transaction.test-support';
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
 import { render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectCommercialTerms } from '@/test/commercial-terms-test-utils';
 import { getNamespacedTranslation } from '@/test/coverage-matrix-test-utils';
@@ -10,6 +11,7 @@ const hoisted = vi.hoisted(() => ({
   headersMock: vi.fn(
     async () => new Headers({ cookie: 'better-auth.session_token=member-fixture' })
   ),
+  notificationReadMock: vi.fn(),
   redirectMock: vi.fn(),
   getSessionMock: vi.fn(async () => ({
     user: {
@@ -66,7 +68,14 @@ function mockLanguageSettingsModule() {
 }
 
 function mockNotificationSettingsModule() {
-  return { NotificationSettings: renderNull };
+  return {
+    NotificationSettings: () => {
+      useEffect(() => {
+        hoisted.notificationReadMock();
+      }, []);
+      return null;
+    },
+  };
 }
 
 function mockResidenceCountrySettingsModule() {
@@ -216,5 +225,29 @@ describe('SettingsPage commercial billing terms', () => {
     const jump = screen.getByRole('link', { name: 'dashboard.settings_page.notifications_jump' });
     expect(jump).toHaveAttribute('href', '#notifications');
     expect(document.getElementById('notifications')).not.toBeNull();
+  });
+
+  it('reads the notification choices again for another member or tenant, not on a refresh', async () => {
+    const page = () => SettingsPage({ params: Promise.resolve({ locale: 'en' }) });
+    const { user: member } = await hoisted.getSessionMock();
+    hoisted.getSessionMock.mockClear();
+    hoisted.notificationReadMock.mockClear();
+    const { rerender } = render(await page());
+    rerender(await page());
+    expect(hoisted.notificationReadMock).toHaveBeenCalledTimes(1);
+
+    try {
+      hoisted.getSessionMock.mockResolvedValue({ user: { ...member, id: 'member-2' } });
+      rerender(await page());
+      expect(hoisted.notificationReadMock).toHaveBeenCalledTimes(2);
+
+      hoisted.getSessionMock.mockResolvedValue({
+        user: { ...member, id: 'member-2', tenantId: 'tenant-2' },
+      });
+      rerender(await page());
+      expect(hoisted.notificationReadMock).toHaveBeenCalledTimes(3);
+    } finally {
+      hoisted.getSessionMock.mockResolvedValue({ user: member });
+    }
   });
 });

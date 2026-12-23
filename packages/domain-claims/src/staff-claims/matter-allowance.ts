@@ -156,7 +156,8 @@ async function subscriptionContextForUser(
 ): Promise<MatterAllowanceSubscriptionContext | null> {
   const memberships = await resolveEffectiveMembership(scope.tx, scope.tenantId, [userId], now);
   const membership = memberships.get(userId);
-  if (!membership || membership.source === 'none') return null;
+  // A period names no plan and no subscription to count usage against, so it has no allowance.
+  if (!membership || membership.source === 'none' || membership.source === 'period') return null;
   if (membership.source === 'subscription') {
     const {
       id: subscriptionId,

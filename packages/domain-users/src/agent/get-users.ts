@@ -31,7 +31,7 @@ export type AgentUser = typeof user.$inferSelect & {
   agent: typeof user.$inferSelect | null;
   subscriptions: Subscription[];
   subscription: Subscription | null;
-  membershipSource: 'sponsor' | 'subscription' | 'none';
+  membershipSource: 'sponsor' | 'subscription' | 'period' | 'none';
   unreadCount: number;
   alertLink: null;
 };

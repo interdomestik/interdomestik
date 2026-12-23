@@ -4,6 +4,8 @@ import {
   eq,
   resolvePaddleSubscriptionOwner,
   subscriptions,
+  user,
+  type TenantTransaction,
 } from '@interdomestik/database';
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import {
@@ -12,7 +14,9 @@ import {
 } from '@interdomestik/database/tenant-authority';
 
 import { PaddleSubscriptionReferenceAmbiguousError } from './paddle-webhooks/errors';
-import { resolveEffectiveMembership } from './sponsor-coverage/resolve';
+import type { EffectiveMembership } from './sponsor-coverage/evaluate';
+import { resolveEffectiveMembership, type SubscriptionRow } from './sponsor-coverage/resolve';
+import { lockPerson } from './sponsors/handover-worker';
 
 import {
   getMembershipAccessBucket,
@@ -40,11 +44,80 @@ export async function hasActiveMembership(
     const now = new Date();
     const memberships = await resolveEffectiveMembership(tx, tenantId, [userId], now);
     const membership = memberships.get(userId);
-    let subscription = null;
-    if (membership?.source === 'sponsor') subscription = membership.lifecycle;
-    else if (membership?.source === 'subscription') subscription = membership.subscription;
-    return membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }));
+    return membershipGrantsAccess(membership, now);
   });
+}
+
+type ResolvedMembership = EffectiveMembership<SubscriptionRow>;
+type CoveredMembership = Exclude<ResolvedMembership, { source: 'none' }>;
+
+function membershipGrantsAccess(
+  membership: ResolvedMembership | undefined,
+  now: Date
+): membership is CoveredMembership {
+  if (!membership || membership.source === 'none') return false;
+  const subscription =
+    membership.source === 'subscription' ? membership.subscription : membership.lifecycle;
+  return membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }));
+}
+
+export type LockedEntitlement =
+  { ok: true; membership: CoveredMembership } | { ok: false; code: 'MEMBERSHIP_REQUIRED' };
+
+/** A person has at most one subscription row, so a second round already settles the usual race. */
+const ENTITLEMENT_LOCK_ROUNDS = 3;
+
+/**
+ * The entitlement check of a member's write, as the first statement of that write's transaction.
+ * It takes the coverage locks in their fixed order (person, terms, roster entries, the user row,
+ * then the subscription row) and judges coverage in a new statement at the moment the locks are
+ * held, so a change of coverage commits wholly before or wholly after the write. The user comes
+ * before the subscription because an agent change updates them in that order, and a claim write
+ * locks the same user again for its notification. It uses only `tx`, and a
+ * failed or timed-out lock is thrown, never reported as a missing membership. `tx` must be
+ * READ COMMITTED: an older snapshot would hide what committed during the wait.
+ */
+export async function lockEntitlementInTx(
+  tx: TenantTransaction,
+  tenantId: string,
+  userId: string
+): Promise<LockedEntitlement> {
+  await lockPerson(tx, tenantId, userId);
+  await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.tenantId, tenantId), eq(user.id, userId)))
+    .for('share');
+  return judgeLockedCoverage(tx, tenantId, userId, ENTITLEMENT_LOCK_ROUNDS);
+}
+
+/**
+ * Locks the subscription row that exists now, then reads coverage. A first subscription takes no
+ * person lock, so it can commit between the two statements. The read then rests on a row nobody
+ * holds: lock again and read again, and throw when the rounds are used up.
+ */
+async function judgeLockedCoverage(
+  tx: TenantTransaction,
+  tenantId: string,
+  userId: string,
+  rounds: number
+): Promise<LockedEntitlement> {
+  if (rounds === 0) throw new Error('Entitlement not decided: the subscription kept changing');
+  const locked = await tx
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.tenantId, tenantId), eq(subscriptions.userId, userId)))
+    .for('share');
+  const now = new Date();
+  const membership = (await resolveEffectiveMembership(tx, tenantId, [userId], now)).get(userId);
+  if (!membershipGrantsAccess(membership, now)) return { ok: false, code: 'MEMBERSHIP_REQUIRED' };
+  if (
+    membership.source === 'subscription' &&
+    !locked.some(({ id }) => id === membership.subscription.id)
+  ) {
+    return judgeLockedCoverage(tx, tenantId, userId, rounds - 1);
+  }
+  return { ok: true, membership };
 }
 
 export type PaddleSubscriptionLookup = {
@@ -149,6 +222,8 @@ export async function getActiveSubscription(
         ? sub
         : null;
     }
+    // A period has no subscription row; an old row of the same person must not stand in for it.
+    if (membership.source === 'period') return null;
     const sub = await tx.query.subscriptions.findFirst({
       where: and(eq(subscriptions.userId, userId), eq(subscriptions.tenantId, tenantId)),
     });

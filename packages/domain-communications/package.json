@@ -32,6 +32,7 @@
     "./email/templates": "./src/email/templates/index.ts",
     "./sponsor-mail": "./src/sponsor-mail/index.ts",
     "./membership-renewal-mail": "./src/membership-renewal-mail/index.ts",
+    "./member-invitation-mail": "./src/member-invitation-mail.ts",
     "./cron-service": "./src/cron-service.ts"
   },
   "scripts": {

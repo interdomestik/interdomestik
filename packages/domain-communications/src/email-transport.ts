@@ -1,4 +1,5 @@
-import { isAutomatedEmail as isAutomated, selectEmailRecipients } from './non-sending-email';
+import { isAutomatedEmail as isAutomated, suppressedEmailResult } from './non-sending-email';
+import { selectMailRecipients } from './pilot-recipient-limit';
 import { automatedSmtpTarget, smtpTransport } from './sign-in-otp-email';
 import {
   DeliveryTimeout,
@@ -44,15 +45,15 @@ export async function sendEmailOutcome(
   rendered: EmailTemplate,
   { idempotencyKey, timeoutMs }: { idempotencyKey: string; timeoutMs: number }
 ): Promise<DeliveryOutcome<EmailTransport>> {
-  const to = selectEmailRecipients(recipient);
+  const to = selectMailRecipients(recipient, rendered);
   if (!to || typeof to !== 'string') {
     return {
       ok: false,
       retryable: false,
       ambiguous: false,
       preAcceptance: false,
-      code: 'email_suppressed',
-      detail: 'email_suppressed',
+      code: suppressedEmailResult.error,
+      detail: suppressedEmailResult.error,
     };
   }
 

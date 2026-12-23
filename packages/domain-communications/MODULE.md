@@ -36,11 +36,17 @@ The single-provider email outcome path logs only the classified failure code at 
 
 `src/recipient-allow-list.ts` adds the recipient policy to `selectEmailRecipients`, the one recipient filter every application send path uses. A hosted (Vercel) runtime is keyed on `INTERDOMESTIK_DEPLOY_ENV`, set in each Vercel project's settings: `production` sends as before; `staging` sends only to mailboxes `EMAIL_RECIPIENT_ALLOWLIST` names (ASCII dot-atom, case-insensitive) or to their exact domain, and an empty or invalid list refuses every recipient; an unset or unknown value refuses every send. Off Vercel, `staging` is gated the same way, other unrecognised values refuse every send, and unset, `local`, `development` and `production` are unchanged, so local development keeps its loopback catcher. Where the policy is not open, `.invalid` stays refused even through the automated catcher. A refused send ends as `email_suppressed` and logs only its reason (`deploy_env_unknown`, `allowlist_empty` or `recipient_not_allowlisted`), never the address. Claim deliveries pre-check it and record `skipped`; the expiry worker has no pre-check and records such a refusal as a terminal, non-retryable failure with `email_suppressed`.
 
+`src/pilot-recipient-limit.ts` adds a stricter limit for mail that carries `recipientLimit: 'pilot_test'`. Outside production such a mail goes to one bare address from `pilot-test+m0001@interdomestik.com` to `pilot-test+m1400@interdomestik.com`, compared exactly, or to nobody. `sendEmailOutcome`, `sendEmail` and `sendViaResend` all apply it, before the policy above, which still applies. Only `INTERDOMESTIK_DEPLOY_ENV=production` lifts it, never in an automated run or a Vercel preview. A refusal ends as `email_suppressed` with the reason `not_pilot_test_address`. Mail without the mark is unchanged.
+
 `src/closed-office-mail-contract.ts` specifies dormant office-only recipient admission and content-free skipped receipts. It reads an opaque authority and accepts a supplied recipient snapshot. It has no runtime callers or package export. The synthetic tests simulate dispatch and receipt recording without reaching a provider or database.
 
 ## Membership renewal notice
 
 `./membership-renewal-mail` exposes `renderMembershipRenewalMail` for the 30-day renewal notice (WP-14), a service message. It renders pure content with no side effects: no database, provider, network or clock access, and it sends nothing. The caller supplies `locale` (`sq`, `en`, `mk`, `sr` or `de`; Serbian is in Latin script, like the sponsor copy), `endDate` (already formatted for the recipient's locale), `renewUrl` and `supportEmail`. It returns `{ subject, html, text }` and uses the shared sponsor-mail layout, without a first name. Recipient resolution, tenant gating and delivery stay with the expiry notice worker.
+
+## Member invitation
+
+`./member-invitation-mail` exposes `renderMemberInvitationMail` (`sq` and `mk`), which renders the invitation to activate an imported member's account. It sends nothing and has no runtime caller yet. The caller supplies the name, the activation link, the formatted link expiry, the privacy link and the support address. The wording is a draft for the lawyer. The result carries `recipientLimit: 'pilot_test'`; pass it to the sender whole.
 
 ## Office-to-agent contact notices
 

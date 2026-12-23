@@ -30,7 +30,7 @@ export function cacheStatusValues(status: CacheStatusChange['status']): {
   return { status, updatedAt: sql`${subscriptions.updatedAt}` };
 }
 
-/** Only resolver source 1 can make this display cache active; no other provider is writable. */
+/** Only a roster entry makes this display cache active, never a period; no other provider is writable. */
 export function planCacheStatuses(
   rows: readonly CacheRow[],
   covered: readonly CoverageSource[]

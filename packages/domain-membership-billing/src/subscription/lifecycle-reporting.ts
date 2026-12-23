@@ -24,7 +24,7 @@ export type MembershipLifecycleInput =
   | undefined;
 
 export type MembershipLifecycleCounts = {
-  /** Effective members (sources 1 and 2), deduplicated by the coverage set. */
+  /** Effective members (every coverage source), deduplicated by the coverage set. */
   total: number;
   /** Persisted provider rows; denominator for provider lifecycle reporting, not membership. */
   providerLifecycleTotal: number;
@@ -165,7 +165,7 @@ export async function getTenantMembershipLifecycleCounts(args: {
     const covered = await effectiveCoverageMembers(tx, tenantId, now);
     const membershipCounts = summarizeMembershipLifecycle(
       covered.map(({ membership }) =>
-        membership.source === 'sponsor' ? membership.lifecycle : membership.subscription
+        membership.source === 'subscription' ? membership.subscription : membership.lifecycle
       ),
       now
     );

@@ -43,7 +43,7 @@ type User = {
   createdAt: Date;
   unreadCount?: number;
   alertLink?: string | null;
-  membershipSource?: 'sponsor' | 'subscription' | 'none';
+  membershipSource?: 'sponsor' | 'subscription' | 'period' | 'none';
   subscription?: {
     status: string;
     planId: string | null;

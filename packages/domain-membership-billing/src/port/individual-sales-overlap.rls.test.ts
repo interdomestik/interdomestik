@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { registerEntitlementOrderCases } from '../test/__tests__/individual-sales/entitlement-order.test-support';
 import {
   registerClosureRaces,
   verifyClosureAfterSale,
@@ -64,6 +65,7 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     const fixture = (maxAgeSeconds?: number | null) => saleFixture(database, maxAgeSeconds);
 
     registerCoverageRaces(fixture);
+    registerEntitlementOrderCases(fixture);
     registerClosureRaces(fixture);
     it(
       'waits to close until an admitted composed sale commits and denies the next sale',

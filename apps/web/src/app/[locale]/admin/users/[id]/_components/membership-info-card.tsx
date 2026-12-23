@@ -23,7 +23,7 @@ export async function MembershipInfoCard({
   userId,
 }: {
   locale: string;
-  membershipSource: 'sponsor' | 'subscription' | 'none';
+  membershipSource: 'sponsor' | 'subscription' | 'period' | 'none';
   coverageEnd?: Date | null;
   providerStatus?: string | null;
   subscription: {

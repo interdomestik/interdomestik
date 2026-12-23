@@ -83,6 +83,7 @@
         "source": {
           "sponsor": "Sponsorizim",
           "subscription": "Abonim",
+          "period": "Periudhë anëtarësimi",
           "none": "Asnjë"
         }
       },
@@ -110,6 +111,7 @@
         "source": {
           "sponsor": "Sponsorizim",
           "subscription": "Abonim",
+          "period": "Periudhë anëtarësimi",
           "none": "Asnjë"
         }
       },

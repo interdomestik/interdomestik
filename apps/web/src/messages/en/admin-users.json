@@ -199,6 +199,7 @@
       "source": {
         "sponsor": "Sponsor",
         "subscription": "Subscription",
+        "period": "Membership period",
         "none": "None"
       }
     }

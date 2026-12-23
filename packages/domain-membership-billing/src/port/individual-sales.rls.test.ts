@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { registerEntitlementLockCases } from '../test/__tests__/individual-sales/entitlement-lock.test-support';
 import { registerClaimErrorCases } from '../test/individual-sales/individual-sale-claim-errors.test-support';
 import { registerSaleClosureCases } from '../test/__tests__/individual-sales/individual-sale-closure.test-support';
 import { registerCoverageCases } from '../test/__tests__/individual-sales/individual-sale-coverage.test-support';
@@ -128,6 +129,7 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     registerInvariantCases(fixture);
     registerScopeCases(fixture);
     registerCoverageCases(fixture);
+    registerEntitlementLockCases(fixture);
     registerVerificationCases(fixture);
     registerRateAgeCases(fixture);
     registerLimitReleaseCases(fixture);

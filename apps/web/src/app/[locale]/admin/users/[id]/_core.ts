@@ -148,8 +148,8 @@ export async function getAdminUserProfileCore(args: {
     const memberships = await resolveEffectiveMembership(tx, tenantId, [member.id], now);
     const membership = memberships.get(member.id) ?? { source: 'none' as const };
     let membershipLifecycle = null;
-    if (membership.source === 'sponsor') membershipLifecycle = membership.lifecycle;
-    else if (membership.source === 'subscription') membershipLifecycle = membership.subscription;
+    if (membership.source === 'subscription') membershipLifecycle = membership.subscription;
+    else if (membership.source !== 'none') membershipLifecycle = membership.lifecycle;
     const membershipStatus = getAdminUserMembershipStatus(membershipLifecycle, now);
 
     return {

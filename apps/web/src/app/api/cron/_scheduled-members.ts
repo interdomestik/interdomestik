@@ -44,7 +44,7 @@ export async function selectActiveSubscriptionMembers(args: {
         const userIds = covered
           .filter(
             ({ membership }) =>
-              membership.source === 'sponsor' ||
+              membership.source !== 'subscription' ||
               membershipLifecycleGrantsAccess(
                 getMembershipAccessBucket({ subscription: membership.subscription, now })
               )

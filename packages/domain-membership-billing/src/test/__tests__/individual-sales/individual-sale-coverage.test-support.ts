@@ -18,7 +18,7 @@ import {
   type SaleFixture,
 } from './individual-sales.test-support';
 
-async function seedCompanySeat(f: SaleFixture, startsInDays = -1) {
+export async function seedCompanySeat(f: SaleFixture, startsInDays = -1) {
   const { tenantId, homeBranch, owner, member, legalEntityId, planId } = f;
   const companyLeadId = await f.lead(f.agent.id, homeBranch, 'company');
   const sponsorId = randomUUID();
@@ -47,7 +47,7 @@ async function seedCompanySeat(f: SaleFixture, startsInDays = -1) {
   return entryId;
 }
 
-async function seatAdmission(
+export async function seatAdmission(
   f: SaleFixture,
   entryId: string,
   hold?: (pid: number) => Promise<void>
@@ -65,7 +65,7 @@ async function seatAdmission(
   );
 }
 
-async function seedIndividualSubscription(f: SaleFixture, status: 'active' | 'canceled') {
+export async function seedIndividualSubscription(f: SaleFixture, status: 'active' | 'canceled') {
   const id = randomUUID();
   await f.admin`insert into subscriptions (id, tenant_id, user_id, status, plan_id)
     values (${id}, ${f.tenantId}, ${f.member.id}, ${status}, 'basic')`;

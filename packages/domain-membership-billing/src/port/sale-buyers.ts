@@ -82,7 +82,7 @@ export async function buyerCoverageFailure(
   const now = new Date();
   const membership = (await resolveEffectiveMembership(tx, tenantId, [userId], now)).get(userId);
   if (!membership) return 'not_found';
-  if (membership.source === 'sponsor') return 'already_covered';
+  if (membership.source === 'sponsor' || membership.source === 'period') return 'already_covered';
   if (
     membership.source === 'subscription' &&
     membershipLifecycleGrantsAccess(
