@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { ROLES } from '@interdomestik/shared-auth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +7,7 @@ import { createHandoffStore, createHandoffTransaction, type Write } from './outc
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
+  granted: [] as unknown[],
   revalidatePath: vi.fn(),
   transaction: vi.fn(),
 }));
@@ -13,6 +15,18 @@ const mocks = vi.hoisted(() => ({
 // The session producer, the action wrapper, the app core, the domain command and the audit writer
 // are real. Only the stored session, the request and the transaction are replaced.
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock('@/lib/tenant-authority.server', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/tenant-authority.server')>();
+  return {
+    ...actual,
+    // The real producer; the authority it grants is remembered by identity.
+    authorizeSessionTenant: async (requestHeaders?: Headers) => {
+      const authorized = await actual.authorizeSessionTenant(requestHeaders);
+      if (authorized) mocks.granted.push(authorized.authority);
+      return authorized;
+    },
+  };
+});
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
@@ -62,6 +76,20 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
   const audits = () => writes.filter(write => write.sql.includes('"audit_log"'));
   const changes = () => writes.filter(write => !write.sql.includes('"audit_log"'));
 
+  /** Every transaction of a call, the audit included, ran under the caller's own authority. */
+  function expectCallerAuthority(user: Record<string, unknown>) {
+    expect(mocks.transaction).toHaveBeenCalled();
+    expect(mocks.granted).toHaveLength(1);
+    for (const [authority] of mocks.transaction.mock.calls)
+      expect(authority).toBe(mocks.granted[0]);
+    expect(readTenantAuthority(mocks.transaction.mock.calls[0][0])).toMatchObject({
+      tenantId: user.tenantId,
+      accessTenantId: user.tenantId,
+      purpose: 'session',
+      principal: { userId: user.id, role: user.role, branchId: user.branchId },
+    });
+  }
+
   async function expectRefusal(code: string, fields?: Fields) {
     const result = await run(fields);
     expect(result).toMatchObject({ success: false, code });
@@ -77,6 +105,7 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.granted.length = 0;
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     store = createHandoffStore();
     if (name !== 'accept')
@@ -94,6 +123,7 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
   ])('lets staff act in the branch of %s, once and audited', async (_source, branchId) => {
     signIn({ ...STAFF, branchId });
     await expect(run()).resolves.toEqual({ success: true });
+    expectCallerAuthority({ ...STAFF, branchId });
     expect(changes().filter(write => write.sql.includes('update "support_handoffs"'))).toHaveLength(
       1
     );
@@ -109,6 +139,7 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
     async role => {
       signIn({ ...STAFF, role });
       await expectRefusal('FORBIDDEN');
+      expectCallerAuthority({ ...STAFF, role });
       expect(audits().map(write => write.params)).toEqual([
         expect.arrayContaining(['tenant-1', 'staff-1', 'action.refused']),
       ]);
@@ -132,6 +163,7 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
   ])('refuses staff of another %s', async (_scope, user) => {
     signIn({ ...STAFF, ...user });
     await expectRefusal(outside);
+    expectCallerAuthority({ ...STAFF, ...user });
   });
 
   it('takes no tenant from the form', async () => {
