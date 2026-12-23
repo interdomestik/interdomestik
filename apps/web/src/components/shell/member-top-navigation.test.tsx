@@ -102,7 +102,9 @@ describe("the member's top row on the computer", () => {
       'Srpski',
       'Deutsch',
     ]);
-    await action.click(screen.getByRole('menuitem', { name: /Deutsch/ }));
+    // The keyboard chooses: a simulated pointer leaves the submenu on its way to an entry.
+    screen.getByRole('menuitem', { name: /Deutsch/ }).focus();
+    await action.keyboard('{Enter}');
     expect(switchLocale).toHaveBeenCalledExactlyOnceWith('de');
     await action.click(screen.getByRole('button', { name: 'Member One' }));
     await action.click(screen.getByRole('menuitem', { name: 'logout' }));
