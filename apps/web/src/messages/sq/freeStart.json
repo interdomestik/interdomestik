@@ -171,7 +171,7 @@
         "heading": "Hapi i rekomanduar i radhës",
         "levels": {
           "high": "Si anëtar, ekipi jua shqyrton rastin dhe dokumentet.",
-          "medium": "Kaloni te rishikimi i dokumenteve para se të dërgoni ankesën ose njoftimin e parë.",
+          "medium": "Kontrolloni dokumentet para se të dërgoni ankesën ose njoftimin e parë.",
           "low": "Na telefononi për orientim dhe për hapin e radhës."
         }
       },
@@ -191,6 +191,10 @@
         "hotline": {
           "low": "Na telefononi për hapin e radhës",
           "secondary": "Na telefononi"
+        },
+        "help": {
+          "high": "Shihni udhëzimet falas",
+          "medium": "Shihni udhëzimet falas"
         },
         "login": {
           "high": "Jeni anëtar? Hyni",
@@ -266,7 +270,7 @@
       "heading": "Deri tani"
     },
     "sent": {
-      "nothing": "Ende nuk është dërguar asgjë.",
+      "nothing": "Përgjigjet tuaja ende nuk janë dërguar.",
       "page": "Shënimet janë vetëm në këtë faqe.",
       "device": "Shënimet mbahen edhe në këtë shfletues."
     }

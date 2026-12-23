@@ -9,6 +9,7 @@ import type { BrowserRecoveryDecision } from './browser-recovery-disclosure';
 import { EMPTY_DRAFT } from './constants';
 import { useFreeStartViewModel, useSecureIntentGuard } from './free-start-view-model';
 import { FreeStartMainPanel } from './main-panel';
+import { NoScriptSituationGuidance } from '../closed-situation-guidance';
 import { NothingSentNotice } from './nothing-sent-notice';
 import { OrganizerHeader } from './organizer-header';
 // prettier-ignore
@@ -160,9 +161,12 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
       data-wp18-theme="public"
       className={`${opened ? '' : 'hidden target:block has-[:target]:block '}scroll-mt-24 border-t border-border bg-card [overflow-wrap:anywhere]`}
     >
+      <noscript>
+        <NoScriptSituationGuidance />
+      </noscript>
       <NothingSentNotice
+        maybeSent={flow.maybeSent}
         recovery={recovery}
-        submitted={flow.submitted}
         t={t}
         verified={draftLifecycle.verified}
       />
@@ -195,7 +199,11 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
           </p>
         ) : null}
         {flow.step === 'details' ? (
-          <UrgentAdvice selectedCategory={flow.selectedCategory} t={t} />
+          <UrgentAdvice
+            selectedCategory={flow.selectedCategory}
+            t={t}
+            onSummary={() => flow.setQuestion(0)}
+          />
         ) : null}
         {flow.step === 'complete' && flow.claimPack ? (
           <div data-testid="free-start-complete" data-layout="full-width">

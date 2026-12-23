@@ -72,6 +72,7 @@ describe('HomePageRuntime', () => {
     h.session.mockReturnValue({ data: { user: { id: 'user-1', role: 'member' } } });
     render(
       <HomePageRuntime
+        countryTenantId={null}
         defaultPublicTenantId="tenant_ks"
         locale="sq"
         neutralOtpHost="front-door.localhost:3000"
@@ -90,6 +91,7 @@ describe('HomePageRuntime', () => {
       h.session.mockReturnValue({ data: null, isPending: pending });
       render(
         <HomePageRuntime
+          countryTenantId={null}
           defaultPublicTenantId="tenant_ks"
           locale="sq"
           neutralOtpHost="front-door.localhost:3000"
@@ -139,6 +141,7 @@ describe('HomePageRuntime', () => {
     // A fresh element per render keeps React from bailing out on identical props.
     const runtime = () => (
       <HomePageRuntime
+        countryTenantId={null}
         defaultPublicTenantId="tenant_ks"
         locale="sq"
         neutralOtpHost="front-door.localhost:3000"

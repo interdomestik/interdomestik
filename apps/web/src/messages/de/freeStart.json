@@ -171,7 +171,7 @@
         "heading": "Empfohlener nächster Schritt",
         "levels": {
           "high": "Als Mitglied prüft das Team Ihren Fall und Ihre Unterlagen.",
-          "medium": "Wechseln Sie zu einem höheren Tarif für eine Prüfung der Dokumente, bevor Sie die erste Beschwerde oder Mitteilung senden.",
+          "medium": "Prüfen Sie Ihre Unterlagen, bevor Sie die erste Beschwerde oder Mitteilung senden.",
           "low": "Nutzen Sie die Hotline für Weiterleitungsunterstützung und den klarsten nächsten Schritt, bevor Sie eskalieren."
         }
       },
@@ -191,6 +191,10 @@
         "hotline": {
           "low": "Hotline für Hinweise zum nächsten Schritt anrufen",
           "secondary": "Hotline anrufen"
+        },
+        "help": {
+          "high": "Kostenlose Hinweise ansehen",
+          "medium": "Kostenlose Hinweise ansehen"
         },
         "login": {
           "high": "Schon Mitglied? Anmelden",
@@ -266,7 +270,7 @@
       "heading": "Bisher"
     },
     "sent": {
-      "nothing": "Es wurde noch nichts gesendet.",
+      "nothing": "Ihre Antworten wurden noch nicht gesendet.",
       "page": "Ihre Notizen sind nur auf dieser Seite.",
       "device": "Ihre Notizen werden auch in diesem Browser aufbewahrt."
     }

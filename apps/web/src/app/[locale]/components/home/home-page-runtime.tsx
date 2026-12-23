@@ -2,7 +2,10 @@
 
 import { FunnelLandingTracker } from '@/components/analytics/funnel-trackers';
 import { authClient } from '@/lib/auth-client';
-import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
+import {
+  PUBLIC_FREE_START_ANCHOR_HREF,
+  isPublicMembershipEntryHref,
+} from '@/lib/public-membership-entry';
 import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -41,15 +44,17 @@ function startsNewIntakeInstance(
   return previous.tenantId !== null && previous.tenantId !== next.tenantId;
 }
 
-/** Without open sales a visitor is not sent to a price page; a member signs in and goes on. */
+const HELP_HREF = '/help-now';
+
+/** Without open sales nobody is sent to a price page: a visitor can sign in, others get the help. */
 function getContinueHref(
   locale: string,
   session: ReturnType<typeof getLandingSession>,
   salesOpen: boolean
 ) {
-  return session === null && !salesOpen
-    ? '/login'
-    : getStartClaimHrefForSession({ locale, session });
+  const href = getStartClaimHrefForSession({ locale, session });
+  if (salesOpen || !isPublicMembershipEntryHref(href)) return href;
+  return session === null ? '/login' : HELP_HREF;
 }
 
 function getLandingSession(userId: string | null, role: string | null) {
@@ -60,10 +65,13 @@ function getSecondaryHref(isAnonymous: boolean, publicIntakeOpen: boolean, conti
   if (isAnonymous) {
     return publicIntakeOpen ? PUBLIC_FREE_START_ANCHOR_HREF : undefined;
   }
-  return continueHref;
+  // The link promises a new case, which the help page does not start.
+  return continueHref === HELP_HREF ? undefined : continueHref;
 }
 
 type HomePageRuntimeProps = Readonly<{
+  /** The country the server admitted for this host; it holds without JavaScript as well. */
+  countryTenantId: string | null;
   defaultPublicTenantId: string;
   locale: string;
   neutralOtpHost: string | null;
@@ -76,6 +84,7 @@ type HomePageRuntimeProps = Readonly<{
 }>;
 
 export function HomePageRuntime({
+  countryTenantId,
   defaultPublicTenantId,
   locale,
   neutralOtpHost,
@@ -187,10 +196,9 @@ export function HomePageRuntime({
   const tenantId = sessionTenantId ?? hostTenantId ?? null;
   const shouldTrackLanding = sessionTenantId !== null || hostTenantId !== undefined;
   // `undefined` until the host is known, so that no market's own channel shows too early.
-  const contactTenantId = sessionTenantId ?? hostTenantId;
+  const contactTenantId = sessionTenantId ?? countryTenantId ?? hostTenantId;
   const continueHref = getContinueHref(locale, landingSession, salesOpen);
-  const publicHelpNowHref = '/help-now';
-  const primaryHref = landingSession === null ? publicHelpNowHref : '/member';
+  const primaryHref = landingSession === null ? HELP_HREF : '/member';
   const secondaryHref = getSecondaryHref(landingSession === null, publicIntakeOpen, continueHref);
   const intake = publicIntakeOpen ? (
     <FreeStartIntakeShell

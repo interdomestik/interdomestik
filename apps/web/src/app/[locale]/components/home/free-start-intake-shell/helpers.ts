@@ -107,6 +107,10 @@ export function getContinueRouteKey(continueHref: string): ContinueRouteKey {
     return 'login';
   }
 
+  if (continueHref === '/help-now') {
+    return 'help';
+  }
+
   if (continueHref.startsWith('/member')) {
     return 'member';
   }

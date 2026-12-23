@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ intake: vi.fn((_: unknown) => null), session: vi.fn() }));
+const h = vi.hoisted(() => ({
+  hero: vi.fn((_: unknown) => null),
+  intake: vi.fn((_: unknown) => null),
+  session: vi.fn(),
+}));
 vi.mock('@/actions/free-start-drafts', () => ({ getFreeStartDraftAccount: vi.fn() }));
 vi.mock('@/lib/auth-client', () => ({ authClient: { useSession: h.session } }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
@@ -11,7 +16,7 @@ vi.mock('@/components/analytics/funnel-trackers', () => ({ FunnelLandingTracker:
 vi.mock('./free-start-intake-shell/use-account-draft-presentation', () => ({
   useAccountDraftPresentation: () => null,
 }));
-vi.mock('./hero-section', () => ({ HeroSection: () => null }));
+vi.mock('./hero-section', () => ({ HeroSection: (props: unknown) => h.hero(props) }));
 vi.mock('./free-start-intake-shell', () => ({
   FreeStartIntakeShell: (props: unknown) => h.intake(props),
 }));
@@ -27,6 +32,7 @@ describe('HomePageRuntime and the public offer', () => {
   it('keeps the rest of the page for a visitor and leaves it out for a signed-in person', () => {
     const page = () => (
       <HomePageRuntime
+        countryTenantId={null}
         defaultPublicTenantId="tenant_ks"
         locale="sq"
         neutralOtpHost={null}
@@ -50,12 +56,15 @@ describe('HomePageRuntime and the public offer', () => {
     { role: null, salesOpen: true, href: '/pricing' },
     { role: null, salesOpen: false, href: '/login' },
     { role: 'member', salesOpen: false, href: '/member/claims/new' },
+    { role: 'promoter', salesOpen: true, href: '/pricing' },
+    { role: 'promoter', salesOpen: false, href: '/help-now' },
   ])(
     'continues to $href for role $role while sales are open: $salesOpen',
     ({ href, role, salesOpen }) => {
       h.session.mockReturnValue({ data: role ? { user: { id: 'user-1', role } } : null });
       render(
         <HomePageRuntime
+          countryTenantId={null}
           defaultPublicTenantId="tenant_ks"
           locale="sq"
           neutralOtpHost={null}
@@ -65,6 +74,27 @@ describe('HomePageRuntime and the public offer', () => {
         />
       );
       expect(h.intake).toHaveBeenLastCalledWith(expect.objectContaining({ continueHref: href }));
+      // The hero link promises a new case; the help page starts none.
+      if (href === '/help-now')
+        expect(h.hero).toHaveBeenLastCalledWith(
+          expect.objectContaining({ secondaryHref: undefined })
+        );
     }
   );
+
+  it('names the office of the admitted country from the first server render', () => {
+    renderToString(
+      <HomePageRuntime
+        countryTenantId="tenant_mk"
+        defaultPublicTenantId="tenant_ks"
+        locale="sq"
+        neutralOtpHost={null}
+        publicIntakeOpen
+        salesOpen
+        uiV2Enabled
+      />
+    );
+    expect(h.hero).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_mk' }));
+    expect(h.hero).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: undefined }));
+  });
 });

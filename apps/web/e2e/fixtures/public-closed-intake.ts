@@ -20,12 +20,16 @@ async function withClosed(tenantId: PublicTenant, key: PublicSwitch, run: () => 
   if (!readDisposableTargetClass(process.env)) {
     throw new Error('The closed switch fixture requires a disposable database');
   }
-  await setSwitch(tenantId, key, false);
-  try {
-    await run();
-  } finally {
-    await setSwitch(tenantId, key, true);
-  }
+  // The switches belong to the whole tenant: a second worker waits until this one opens them again.
+  await dbAdmin.transaction(async lock => {
+    await lock.execute(sql`select pg_advisory_xact_lock(hashtext(${`e2e-switch:${tenantId}`}))`);
+    await setSwitch(tenantId, key, false);
+    try {
+      await run();
+    } finally {
+      await setSwitch(tenantId, key, true);
+    }
+  });
 }
 
 export function withClosedPublicIntake(tenantId: PublicTenant, run: () => Promise<void>) {

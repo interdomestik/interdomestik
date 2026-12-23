@@ -89,6 +89,17 @@ describe('one question per view', () => {
     expect(soFar.getByText(copy.issues.vehicle.collision)).toBeInTheDocument();
   });
 
+  it('brings the summary back into view from the safety advice', () => {
+    renderQuestions();
+    answerFact(copy.details.summary, 'A van hit my parked car.');
+    next();
+    expect(shownQuestions()).toEqual(['issueType']);
+    const advice = within(screen.getByTestId('free-start-urgent-advice'));
+    fireEvent.click(advice.getByRole('link', { name: copy.details.summary }));
+    expect(shownQuestions()).toEqual(['summary']);
+    expect(document.getElementById('free-start-narrative-heading')).toHaveFocus();
+  });
+
   it('returns to the first question without an answer and says why', () => {
     renderQuestions();
     answerFact(copy.details.summary, 'A van hit my parked car.');

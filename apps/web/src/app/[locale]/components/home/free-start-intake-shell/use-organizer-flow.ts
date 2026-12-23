@@ -15,7 +15,8 @@ export function useOrganizerFlow(
     initialCategory ?? null
   );
   const [question, setQuestion] = useState(0);
-  const [submitted, setSubmitted] = useState(false);
+  /** The facts were sent for a summary, or an earlier visit wrote them and may have sent them. */
+  const [maybeSent, setMaybeSent] = useState(false);
   const [draft, setDraft] = useState<DraftState>(EMPTY_DRAFT);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isFinishingIntake, setIsFinishingIntake] = useState(false);
@@ -59,7 +60,7 @@ export function useOrganizerFlow(
 
   const beginIntakeOperation = () => {
     intakeOperationRef.current += 1;
-    setSubmitted(true);
+    setMaybeSent(true);
     return intakeOperationRef.current;
   };
 
@@ -109,6 +110,7 @@ export function useOrganizerFlow(
   const resumeDraft = (saved: SavedDraft) => {
     releaseIntakeOperation();
     setSelectedCategory(saved.category);
+    setMaybeSent(true);
     setQuestion(0);
     setDraft({
       counterparty: saved.counterparty,
@@ -124,6 +126,8 @@ export function useOrganizerFlow(
   const restoreAnonymousDraft = (saved: AnonymousDraftSnapshot) => {
     releaseIntakeOperation();
     setSelectedCategory(saved.category);
+    // An empty draft only clears the facts of the previous situation; it comes from no visit.
+    if (saved.draft !== EMPTY_DRAFT) setMaybeSent(true);
     setQuestion(0);
     setDraft(saved.draft);
     setStep(saved.resumeStep);
@@ -135,7 +139,7 @@ export function useOrganizerFlow(
     setSelectedCategory(initialCategory ?? null);
     setDraft(EMPTY_DRAFT);
     setQuestion(0);
-    setSubmitted(false);
+    setMaybeSent(false);
     setStep(initialCategory ? 'details' : 'category');
     setValidationError(null);
   };
@@ -145,6 +149,7 @@ export function useOrganizerFlow(
     claimPack,
     draft,
     isFinishingIntake,
+    maybeSent,
     navigate,
     moveToDetails,
     moveToPreview,
@@ -163,7 +168,6 @@ export function useOrganizerFlow(
     setValidationError,
     stageHeadingRef,
     step,
-    submitted,
     validationError,
     validationErrorRef,
   };

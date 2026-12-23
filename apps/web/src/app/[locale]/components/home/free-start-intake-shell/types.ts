@@ -39,7 +39,7 @@ export type FreeStartOrganizerProps = FreeStartIntakeShellProps &
 
 export type StepId = 'category' | 'details' | 'preview' | 'complete';
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
-export type ContinueRouteKey = 'login' | 'membership' | 'member' | 'portal';
+export type ContinueRouteKey = 'help' | 'login' | 'membership' | 'member' | 'portal';
 export type EvidenceItemId = 'first' | 'second' | 'third';
 
 export type DraftState = {

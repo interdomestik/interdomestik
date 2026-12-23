@@ -65,6 +65,7 @@ export default async function HomePage({ params }: Props) {
         <div data-testid="page-ready" className="sr-only" aria-hidden="true" />
         <Header />
         <HomePageRuntime
+          countryTenantId={countryTenantId}
           defaultPublicTenantId={defaultPublicTenantId}
           locale={locale}
           neutralOtpHost={neutralOtpHost}

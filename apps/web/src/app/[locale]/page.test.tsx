@@ -121,6 +121,7 @@ import * as page from './page';
 const home = async (locale = 'sq') =>
   render(await HomePage({ params: Promise.resolve({ locale }) }));
 const props = (locale: string, neutralOtpHost: string | null = 'ida.localhost:3000') => ({
+  countryTenantId: null,
   defaultPublicTenantId: 'tenant_ks',
   locale,
   neutralOtpHost,
@@ -199,11 +200,14 @@ describe('HomePage server shell', () => {
     },
     { admission: { kind: 'door', tenantId: 'tenant_ks' }, asked: 'tenant_ks', footer: null },
     { admission: null, asked: null, footer: null },
-  ])('names a country in the footer only on its own host: $admission', async expected => {
+  ])('names a country in both contacts only on its own host: $admission', async expected => {
     hoisted.admission.mockReturnValue(expected.admission);
     await home();
     expect(hoisted.offer).toHaveBeenCalledExactlyOnceWith(expected.asked);
     expect(hoisted.footer).toHaveBeenLastCalledWith({ tenantId: expected.footer });
+    expect(hoisted.runtime).toHaveBeenLastCalledWith(
+      expect.objectContaining({ countryTenantId: expected.footer })
+    );
   });
 
   it('propagates AX1', async () => {

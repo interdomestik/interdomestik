@@ -171,7 +171,7 @@
         "heading": "Recommended next step",
         "levels": {
           "high": "As a member, the team reviews your case and documents.",
-          "medium": "Upgrade for document review before you send the first complaint or notice.",
+          "medium": "Check your documents before you send the first complaint or notice.",
           "low": "Use the hotline for routing support and the clearest next step before you escalate."
         }
       },
@@ -191,6 +191,10 @@
         "hotline": {
           "low": "Call the hotline for next-step guidance",
           "secondary": "Call the hotline"
+        },
+        "help": {
+          "high": "See the free guidance",
+          "medium": "See the free guidance"
         },
         "login": {
           "high": "Already a member? Sign in",
@@ -266,7 +270,7 @@
       "heading": "So far"
     },
     "sent": {
-      "nothing": "Nothing has been sent yet.",
+      "nothing": "Your answers have not been sent yet.",
       "page": "Your notes are only on this page.",
       "device": "Your notes are also kept in this browser."
     }

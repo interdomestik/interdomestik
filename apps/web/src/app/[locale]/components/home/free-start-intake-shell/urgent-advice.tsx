@@ -1,4 +1,5 @@
 import { ShieldAlert } from 'lucide-react';
+import { flushSync } from 'react-dom';
 
 import { focusFragmentTarget } from './arrival-navigation';
 import type { CategoryId, FreeStartCopy } from './types';
@@ -13,6 +14,8 @@ const ADVICE_ITEM_KEYS: Readonly<Record<AdvisedCategory, ReadonlyArray<string>>>
 type Props = Readonly<{
   selectedCategory: CategoryId | null;
   t: FreeStartCopy;
+  /** Brings the summary question into view; only one question is shown at a time. */
+  onSummary: () => void;
 }>;
 
 function advisedCategory(category: CategoryId | null): AdvisedCategory | null {
@@ -24,7 +27,7 @@ function advisedCategory(category: CategoryId | null): AdvisedCategory | null {
  * question stages: the advice stays visible beside the facts instead of gating them, and it never
  * promises a response, a medical judgement or coverage.
  */
-export function UrgentAdvice({ selectedCategory, t }: Props) {
+export function UrgentAdvice({ onSummary, selectedCategory, t }: Props) {
   const category = advisedCategory(selectedCategory);
   if (!category) return null;
 
@@ -54,7 +57,11 @@ export function UrgentAdvice({ selectedCategory, t }: Props) {
         </ul>
         <a
           href="#free-start-narrative-heading"
-          onClick={focusFragmentTarget}
+          onClick={event => {
+            // The question must be in view before it can take the focus.
+            flushSync(onSummary);
+            focusFragmentTarget(event);
+          }}
           className="inline-flex min-h-11 items-center rounded-lg text-base font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           {t('details.summary')}

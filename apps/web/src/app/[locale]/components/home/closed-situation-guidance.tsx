@@ -125,6 +125,49 @@ function GuidanceList({ icon: Icon, items, note, title }: GuidanceListProps) {
   );
 }
 
+function GuidanceBody({ content }: Readonly<{ content: ClosedSituation }>) {
+  const t = useTranslations();
+  return (
+    <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10">
+      <GuidanceList
+        icon={ShieldAlert}
+        title={t(content.safetyTitle)}
+        items={content.safety.map(key => t(key))}
+      />
+      <GuidanceList
+        icon={ListChecks}
+        title={t(content.factsTitle)}
+        note={content.factsNote ? t(content.factsNote) : undefined}
+        items={content.facts.map(key => t(key))}
+      />
+    </div>
+  );
+}
+
+/**
+ * The guided intake needs JavaScript. Without it, its three situations offer the same reviewed
+ * guidance as the closed page; the flight one has its own.
+ */
+export function NoScriptSituationGuidance() {
+  const t = useTranslations();
+  return (
+    <div
+      data-testid="no-script-situations"
+      className="mx-auto w-full max-w-[74rem] px-[16px] pt-6 sm:px-6"
+    >
+      <p>{t(NOT_AVAILABLE)}</p>
+      {(['vehicle', 'injury', 'property'] as const).map(situation => (
+        <details key={situation} className="border-b border-border py-3">
+          <summary className="min-h-11 cursor-pointer py-2 font-[650]">
+            {t(`hero.publicEntry.${situation}`)}
+          </summary>
+          <GuidanceBody content={CLOSED_SITUATIONS[situation]} />
+        </details>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The destination of the four situations while the public intake is closed. The browser shows the
  * chosen one through its fragment, so the choice, the Back button and a shared link work the same
@@ -147,19 +190,7 @@ export function ClosedSituationGuidance() {
       >
         <h2 id={headingId}>{t(`hero.publicEntry.${situation}`)}</h2>
         <p className="mt-2 max-w-3xl">{t(content.explanation)}</p>
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10">
-          <GuidanceList
-            icon={ShieldAlert}
-            title={t(content.safetyTitle)}
-            items={content.safety.map(key => t(key))}
-          />
-          <GuidanceList
-            icon={ListChecks}
-            title={t(content.factsTitle)}
-            note={content.factsNote ? t(content.factsNote) : undefined}
-            items={content.facts.map(key => t(key))}
-          />
-        </div>
+        <GuidanceBody content={content} />
         <p className="mt-6 font-[650]">{t('hero.publicEntry.closedContact')}</p>
       </section>
     );

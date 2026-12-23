@@ -171,7 +171,7 @@
         "heading": "Preporučeni sledeći korak",
         "levels": {
           "high": "Kao članu, tim vam pregleda slučaj i dokumenta.",
-          "medium": "Nadogradi za pregled dokumenata pre nego što pošalješ prvi prigovor ili obaveštenje.",
+          "medium": "Proverite dokumente pre nego što pošaljete prvu žalbu ili obaveštenje.",
           "low": "Koristi hotline za usmeravanje i najjasniji sledeći korak pre nego što eskaliraš."
         }
       },
@@ -191,6 +191,10 @@
         "hotline": {
           "low": "Pozovi hotline za sledeći korak",
           "secondary": "Pozovi hotline"
+        },
+        "help": {
+          "high": "Pogledajte besplatna uputstva",
+          "medium": "Pogledajte besplatna uputstva"
         },
         "login": {
           "high": "Već ste član? Prijavite se",
@@ -266,7 +270,7 @@
       "heading": "Do sada"
     },
     "sent": {
-      "nothing": "Još ništa nije poslato.",
+      "nothing": "Vaši odgovori još nisu poslati.",
       "page": "Beleške su samo na ovoj stranici.",
       "device": "Beleške se čuvaju i u ovom pregledaču."
     }

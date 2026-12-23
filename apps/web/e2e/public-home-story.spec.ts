@@ -10,9 +10,27 @@ type State = 'closed' | 'open';
 
 function market(info: TestInfo) {
   return routes.getLocale(info) === 'mk'
-    ? { copy: mkHero.hero.story, locale: 'mk' as const, tenant: 'tenant_mk' as const }
-    : { copy: sqHero.hero.story, locale: 'sq' as const, tenant: 'tenant_ks' as const };
+    ? {
+        copy: mkHero.hero.story,
+        publicEntry: mkHero.hero.publicEntry,
+        locale: 'mk' as const,
+        tenant: 'tenant_mk' as const,
+      }
+    : {
+        copy: sqHero.hero.story,
+        publicEntry: sqHero.hero.publicEntry,
+        locale: 'sq' as const,
+        tenant: 'tenant_ks' as const,
+      };
 }
+
+/** What only this situation shows, so a choice that leaves the previous one in view fails. */
+const CHOSEN = {
+  vehicle: '[data-testid="free-start-urgent-advice"][data-category="vehicle"]',
+  property: '[data-testid="free-start-urgent-advice"][data-category="property"]',
+  injury: '[data-testid="injury-safety-journey"]',
+  flight: '[data-testid="flight-disruption-journey"]',
+} as const;
 
 async function withVisitor(
   browser: Browser,
@@ -118,7 +136,7 @@ test.describe('the rest of the public home follows the switches', () => {
   });
 
   test('works without JavaScript', async ({ browser }, info) => {
-    const { copy } = market(info);
+    const { copy, publicEntry } = market(info);
     await withVisitor(
       browser,
       info,
@@ -127,6 +145,24 @@ test.describe('the rest of the public home follows the switches', () => {
         const { title, text } = copy.questions.items.insured;
         await story.locator('summary', { hasText: title }).click();
         await expect(story.getByText(text)).toBeVisible();
+        // The guided intake cannot run here, so its choices lead to the written guidance.
+        for (const situation of ['vehicle', 'injury', 'property'] as const) {
+          await page.getByTestId(`public-entry-${situation}`).click();
+          const guidance = page.getByTestId('no-script-situations');
+          await expect(guidance).toBeInViewport();
+          const entry = guidance.locator('details', { hasText: publicEntry[situation] });
+          await entry.locator('summary').click();
+          await expect(entry.getByRole('listitem').first()).toBeVisible();
+          await entry.locator('summary').click();
+        }
+        // In either language the help card names the office of this country, as the footer does.
+        await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
+        const whatsapp = page.locator('a[href^="https://wa.me/"]');
+        const numbers = await whatsapp.evaluateAll(links =>
+          links.map(link => link.getAttribute('href'))
+        );
+        expect(numbers.length).toBeGreaterThan(1);
+        expect(new Set(numbers).size).toBe(1);
       },
       { javaScriptEnabled: false }
     );
@@ -161,6 +197,7 @@ test.describe('the rest of the public home follows the switches', () => {
         await expect(intake).toBeVisible();
         // The first choice carries the kind of case, so it is not asked again.
         await expect(page.getByTestId(`free-start-category-${situation}`)).toHaveCount(0);
+        await expect(page.locator(CHOSEN[situation])).toBeVisible();
       }
     });
   });
