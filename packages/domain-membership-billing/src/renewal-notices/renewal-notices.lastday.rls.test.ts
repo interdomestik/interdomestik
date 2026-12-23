@@ -81,6 +81,37 @@ it(
     });
     const refused = { ok: false, code: 'period_unavailable' };
 
+    // A lock wait can carry a write across midnight after the check: the write itself refuses.
+    const { withTenantAuthority } =
+      await import('@interdomestik/database/tenant-authority-context');
+    const queries = await import('../expiry-deliveries/delivery-queries');
+    const token = '00000000-0000-4000-8000-000000000001';
+    const claimWithoutCheck = (periodId: string) =>
+      withTenantAuthority(authority, async tx => {
+        const locked = (await queries.lockDeliveryInTx(tx, { tenantId: tenantA, periodId }))!;
+        const lease = { token, expiresAt: locked.clock + 600_000 };
+        return queries.saveDeliveryInTx(
+          tx,
+          locked,
+          { ...locked.metadata, state: 'claimed', attempts: 1, nextAttemptAt: null, lease },
+          { leaseToken: null, timeoutMs: 500, finishReserveMs: 1000 }
+        );
+      });
+    const authorizeWithoutCheck = (periodId: string, leaseToken: string) =>
+      withTenantAuthority(authority, async tx => {
+        const locked = (await queries.lockDeliveryInTx(tx, { tenantId: tenantA, periodId }))!;
+        const authorizedAt = locked.clock;
+        const authorization = { leaseToken, authorizedAt, transportDeadline: authorizedAt + 1000 };
+        return queries.saveDeliveryInTx(
+          tx,
+          locked,
+          { ...locked.metadata, authorization },
+          { leaseToken, timeoutMs: 500, finishReserveMs: 1000 }
+        );
+      });
+    expect(await claimWithoutCheck((await find('past-queued')).id)).toBeNull();
+    expect(await find('past-queued')).toMatchObject({ state: 'queued', attempts: 0 });
+
     // Claim: the day has passed, the instant has not.
     expect(await worker.claim(authority, (await find('past-queued')).id)).toEqual(refused);
 
@@ -89,6 +120,8 @@ it(
     const claim = await worker.claim(authority, (await find('past-claimed')).id);
     if (!claim.ok) throw new Error('claim failed');
     await move('past-claimed', laterToday, yesterday);
+    const claimed = (await find('past-claimed')).id;
+    expect(await authorizeWithoutCheck(claimed, claim.claim.leaseToken)).toBeNull();
     expect(await worker.dispatch(authority, claim.claim)).toEqual(refused);
     expect(provider).not.toHaveBeenCalled();
     for (const member of ['past-queued', 'past-claimed']) {
