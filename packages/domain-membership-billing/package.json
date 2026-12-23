@@ -17,6 +17,7 @@
     "./payment-port": "./src/payment-port.ts",
     "./payment-port/compose": "./src/payment-port-compose.ts",
     "./prior-paid-import": "./src/prior-paid-import/index.ts",
+    "./office-registration": "./src/office-registration/index.ts",
     "./paddle": "./src/paddle.ts",
     "./paddle-closed": "./src/paddle-closed.ts",
     "./paddle-server": "./src/paddle-server.ts",

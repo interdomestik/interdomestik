@@ -10,6 +10,8 @@ const schema = 'packages/database/src/schema/member-sign-in-fences.ts';
 const fence = 'apps/web/src/lib/auth/member-sign-in-fence.ts';
 const sqlFixtures = new Set([
   'apps/web/src/lib/auth/member-sign-in-fence.contract.test.ts',
+  'packages/database/test/office-final-wait.fixture.ts',
+  'packages/database/test/office-registration.fixture.ts',
   'packages/database/test/runtime-grants.manifest.ts',
 ]);
 

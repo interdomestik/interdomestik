@@ -83,32 +83,39 @@ function resetMismatch(digests, { files }) {
   return [...digests.keys()].find(file => !files.some(entry => entry.file === file));
 }
 
-function resetImage(digests, predecessor, successor) {
+function resetImage(digests, [predecessor, ...successors]) {
   if (digests.size === 0) return {};
   const mismatch = resetMismatch(digests, predecessor);
   if (!mismatch) return { admission: predecessor };
-  if (!resetMismatch(digests, successor)) return { admission: successor };
+  for (const admission of successors) {
+    if (!resetMismatch(digests, admission)) return { admission };
+  }
   return { mismatch };
 }
 
-// Only the reviewed predecessor can land on a dormant base. Once the exact successor lands,
-// no later merge can remove it or restore the predecessor.
-export function installA1ResetAdmission(ctx, schema, [predecessor, successor]) {
+// DG2 and the office series are separate successors of DG. Neither branch can
+// jump into the other, omit a stage or replace a complete image by a partial one.
+export function resetTransition(images, base, candidate) {
+  const [original, protectedImage, ...office] = images;
+  if (!base) return candidate === original;
+  if (candidate === base) return true;
+  if (candidate === protectedImage) return base === original;
+  const index = office.indexOf(candidate);
+  return index >= 0 && base === (index === 0 ? original : office[index - 1]);
+}
+
+export function installA1ResetAdmission(ctx, schema, images) {
+  const [predecessor] = images;
   const reject = (file, detail) => {
     ctx.violations.push({ file, line: 1, rule: 'C1', unit: predecessor.id, detail });
     return null;
   };
-  const base = resetImage(
-    resetDigests(schema?.base?.sources, schema?.base?.files),
-    predecessor,
-    successor
-  );
+  const base = resetImage(resetDigests(schema?.base?.sources, schema?.base?.files), images);
   if (base.mismatch)
     return reject(base.mismatch, 'A1 reset base does not match the complete reviewed image');
   const candidate = resetImage(
     resetDigests(ctx.sources, schema?.candidate?.files, file => ctx.graph.sourceFileOf(file)?.text),
-    predecessor,
-    successor
+    images
   );
   if (candidate.mismatch)
     return reject(
@@ -121,9 +128,9 @@ export function installA1ResetAdmission(ctx, schema, [predecessor, successor]) {
   if (!admission && base.admission)
     return reject(file, 'A1 reset candidate does not match the complete reviewed image');
   if (!admission) return null;
-  if (!base.admission && admission === successor)
+  if (!base.admission && admission !== predecessor)
     return reject(file, 'A1 reset candidate requires the reviewed predecessor on the base');
-  if (base.admission === successor && admission === predecessor)
+  if (!resetTransition(images, base.admission, admission))
     return reject(file, 'A1 reset candidate cannot restore the reviewed predecessor');
 
   const { id, seedImport } = admission;

@@ -141,6 +141,19 @@ export {
   type PilotRoleCommandOutcome,
   type PilotRoleRequest,
 } from './pilot-role-command';
+export {
+  closeOfficeRegistrationPool,
+  executeOfficeRegistration,
+  officeRegistrationClosed,
+  officeRegistrationSqlState,
+  previewOfficeRegistrationRow,
+  readOfficeRegistrationBindingRow,
+  readOfficeRegistrationReceipt,
+  type OfficeRegistrationActor,
+  type OfficeRegistrationClosed,
+  type OfficeRegistrationOperation,
+  type OfficeRegistrationRequest,
+} from './office-registration-command';
 
 // Export Drizzle instance and schema
 export { db, dbAdmin, dbRls } from './db';

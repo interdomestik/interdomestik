@@ -2,11 +2,9 @@ import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-
 import { PgDialect } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';
 import { require as loadTs } from 'tsx/cjs/api';
-
 import {
   MARKER,
   OPERATION,
@@ -33,14 +31,14 @@ import { readExpectedLedger } from './journal.mjs';
 
 let baselineModule;
 async function verifyJournalBaseline(tx) {
-  const { classifyJournalBaseline } = (baselineModule ??= loadTs(
+  const { classifyA1RecoveryBaseline } = (baselineModule ??= loadTs(
     '../../../packages/database/src/seed-first-build/classify.ts',
     import.meta.url
   ));
   // PostgreSQL renders constraint intervals in the style used by the fingerprint pins.
   await tx`SET LOCAL IntervalStyle = 'postgres'`;
   const dialect = new PgDialect();
-  const result = await classifyJournalBaseline({
+  const result = await classifyA1RecoveryBaseline({
     execute(query) {
       const { sql, params } = dialect.sqlToQuery(query);
       return tx.unsafe(sql, params);
@@ -244,7 +242,8 @@ function connect(target, credentials) {
   });
 }
 
-export async function runRecovery({ env, head, root, open = connect, now = Date.now, fetchImpl = fetch }) {
+export async function runRecovery(options) {
+  const { env, head, root, open = connect, now = Date.now, fetchImpl = fetch } = options;
   const receipt = {
     operation: OPERATION,
     projectRef: PROJECT,
@@ -296,5 +295,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
   console.log(`A1 recovery: ${receipt.phase} ${receipt.code ?? 'OK'}`);
-  process.exitCode = receipt.ok || (!receipt.code && receipt.phase === 'RUNTIME_PROVISIONED') ? 0 : 1;
+  const provisioned = !receipt.code && receipt.phase === 'RUNTIME_PROVISIONED';
+  process.exitCode = receipt.ok || provisioned ? 0 : 1;
 }

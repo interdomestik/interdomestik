@@ -1,14 +1,40 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { wp18RevisionAudience, wp18RevisionPolicy } from '../release-k1-catalog';
+import { sponsorRuntimeRole } from '../release-sponsor-checkpoint';
 import type { SeedTransaction } from './index';
 import { publicRelations, publicTableInheritance } from './session-checks';
 
-export async function readFirstBuildSchema(tx: SeedTransaction) {
+const literalRoles = sql`array(select (case when roles.oid = 0 then 'PUBLIC' else pg_get_userbyid(roles.oid)::text end) collate "C"
+          from unnest(p.polroles) roles(oid) order by 1)`;
+
+export function readFirstBuildSchema(tx: SeedTransaction) {
+  return readSchema(tx, sql.empty(), literalRoles);
+}
+
+// A1's stable label is the migration owner's name already in the fresh-build pin.
+// Check the K1 witness and the exact A1 runtime set in the facts' own snapshot.
+// Invalid evidence produces NULL even if a damaged policy lists only the owner.
+export function readA1RecoverySchema(tx: SeedTransaction) {
+  const roles = sql`case when ${sql.raw(wp18RevisionPolicy)} then
+          case when (select valid from wp18_audience)
+            and array(select grantee from wp18_provisioned order by grantee) =
+              array(select oid from pg_catalog.pg_roles where rolname = ${sponsorRuntimeRole})
+          then array[current_user::text] end
+        else ${literalRoles} end`;
+  return readSchema(tx, sql`${sql.raw(wp18RevisionAudience)},`, roles);
+}
+
+async function readSchema(
+  tx: SeedTransaction,
+  witness: typeof literalRoles,
+  roles: typeof literalRoles
+) {
   const [version] = await tx.execute<{ major: number }>(sql`
     select current_setting('server_version_num')::int / 10000 as major
   `);
   const rows = await tx.execute<{ fact: string }>(sql`
-    with relations as (${publicRelations}), facts(fact) as (
+    with relations as (${publicRelations}), ${witness} facts(fact) as (
       select jsonb_build_array('relation', r.relname, r.relkind, r.relpersistence,
         r.relispartition, r.relrowsecurity, r.relforcerowsecurity,
         array(select item from unnest(r.reloptions) item order by item collate "C"))
@@ -47,8 +73,7 @@ export async function readFirstBuildSchema(tx: SeedTransaction) {
       left join pg_constraint c on c.oid = t.tgconstraint
       union all
       select jsonb_build_array('policy', r.relname, p.polname, p.polcmd, p.polpermissive,
-        array(select (case when roles.oid = 0 then 'PUBLIC' else pg_get_userbyid(roles.oid)::text end) collate "C"
-          from unnest(p.polroles) roles(oid) order by 1),
+        ${roles},
         pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid))
       from relations r join pg_policy p on p.polrelid = r.oid
       union all

@@ -4,6 +4,7 @@ export { walk };
 import ts from 'typescript';
 import { root } from './observer.mjs';
 import { overlaps } from './overlaps.mjs';
+import { officeSelection } from './office-selection.mjs';
 import { checkCapabilities } from './transactions.mjs';
 import { checkPreflightUse, isPreflightDriver } from './preflight.mjs';
 
@@ -67,7 +68,8 @@ export function inspectSelection(files, base = root) {
     relative(base, node.getSourceFile().fileName) +
     ':' +
     (node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1);
-  const state = { base, checker, errors, fixtures, location, modules, resolveLocal };
+  const office = officeSelection(program, base, errors);
+  const state = { base, checker, errors, fixtures, location, modules, resolveLocal, office };
   for (const syntax of program.getSourceFiles()) scanSource(syntax, state);
   // Follow imports of executable modules. A dependency used only by a dormant
   // dynamic helper does not by itself turn a direct SQL control into an app.
@@ -157,7 +159,8 @@ function recordImport(node, load, context) {
     /^(?:pg|postgres|drizzle-orm\/(?:postgres-js|node-postgres))$/u.test(spec.text) &&
     !seedTls &&
     file !== 'packages/database/src/disposable-client.ts' &&
-    !isPreflightDriver(node, context)
+    !isPreflightDriver(node, context) &&
+    !context.office?.allows(file, node)
   )
     errors.push(location(node) + ' alternate application driver ' + spec.text);
 }

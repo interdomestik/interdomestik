@@ -46,6 +46,13 @@ export function checkSources(base = root) {
     'packages/database/test/vehicle-transition-evidence-command.test-support.ts'
   );
   const { errors, application, denials, controls } = inspectSelection(files, base);
+  for (const required of [
+    'k1-role-writer.rls.test.ts',
+    'office-registration-boundaries.rls.test.ts',
+  ]) {
+    if (!files.includes('packages/database/test/' + required))
+      errors.push('missing control selector ' + required);
+  }
   const ids = new Set();
   for (const [file, [id]] of Object.entries(overlaps)) {
     if (!files.includes(file) || ids.has(id)) errors.push('stale or duplicate overlap ' + file);

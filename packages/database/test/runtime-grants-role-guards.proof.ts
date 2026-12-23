@@ -202,7 +202,10 @@ export async function proveRoleGuards(
         await tx`set local role b1_not_owner`;
         await assert.rejects(
           tx.savepoint(sp => provision(sp, target)),
-          /must be applied by the migration owner/u
+          {
+            code: 'P0001',
+            message: 'Runtime grants must be applied by the migration owner',
+          }
         );
         throw new RollbackProbe();
       }),

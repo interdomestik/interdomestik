@@ -18,17 +18,11 @@ import {
 } from './journal-prefix.support';
 import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
+import { installationCapabilityRoles } from './runtime-grants-installation-roles';
 import { asTenant } from './runtime-grants-restricted.proof';
 
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const runtime = sponsorRuntimeRole;
-const installationCapabilityRoles = [
-  'interdomestik_wp12_guard',
-  'interdomestik_wp12_receipt_writer',
-  'interdomestik_wp12_verifier',
-  'interdomestik_wp08_cash_close',
-  'interdomestik_k1_role_owner',
-];
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
   sql`select public.interdomestik_apply_runtime_grants(${role})`;
 

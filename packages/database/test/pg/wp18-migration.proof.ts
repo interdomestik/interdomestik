@@ -53,11 +53,19 @@ export async function proveImportReentry(
 ) {
   if (fixture.journal.entries.length >= throughWp18) {
     await fixture.withOwner(async owner => {
+      const [{ roles }] = await owner<{ roles: string }[]>`SELECT string_agg(
+        CASE WHEN id = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(id)) END, ', ' ORDER BY id) AS roles
+        FROM pg_policy p CROSS JOIN LATERAL unnest(p.polroles) id
+        WHERE p.polrelid = 'public.membership_prior_paid_list_revisions'::regclass
+          AND p.polname = 'wp18_revision_read'`;
+      assert.ok(roles);
       await owner`ALTER POLICY wp18_revision_read ON public.membership_prior_paid_list_revisions TO interdomestik_k1_role_owner`;
       try {
         assertRefusal(await fixture.run('expand'), 'K1_EXPAND_SCHEMA_DIVERGENT');
       } finally {
-        await owner`ALTER POLICY wp18_revision_read ON public.membership_prior_paid_list_revisions TO PUBLIC`;
+        await owner.unsafe(
+          `ALTER POLICY wp18_revision_read ON public.membership_prior_paid_list_revisions TO ${roles}`
+        );
       }
     });
     if (supabaseShaped) await proveCompatibleRevert(t, fixture, armed);

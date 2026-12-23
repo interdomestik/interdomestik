@@ -1,5 +1,6 @@
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
 import { wp12RoutineIdentities } from '../release-foreign-owner-admissions';
+import { wp18RuntimeDependencies } from '../release-k1-catalog';
 import { queryWp08OwnerAdmission } from '../release-wp08-owner-admission';
 import { wp08OwnerRole, wp08OwnerRoutines } from '../release-wp08-owner-pins';
 import { executor, refuse, runtimeRole, seal } from './contract';
@@ -65,10 +66,12 @@ type RuntimeAcl = {
 
 async function readRuntimeAcl(sql: Session, oid: string): Promise<RuntimeAcl[]> {
   return sql<RuntimeAcl[]>`
+    WITH ${sql.unsafe(wp18RuntimeDependencies)}
     SELECT d.classid::text,d.objid::text AS oid,d.objsubid AS subid,
       coalesce(ns.nspname,sch.nspname) AS schema, sch.oid IS NOT NULL AS namespace,
-      d.dbid = db.oid AND d.deptype = 'a' AND a.safe AS safe, a.grants
-    FROM pg_catalog.pg_shdepend d
+      d.dbid = db.oid AND ((d.deptype = 'a' AND a.safe) OR d.polname IS NOT NULL) AS safe,
+      coalesce(a.grants,to_jsonb(d.polname)) AS grants
+    FROM runtime_dependencies d
     JOIN pg_catalog.pg_database db ON db.datname = pg_catalog.current_database()
     LEFT JOIN pg_catalog.pg_class c ON d.classid = 'pg_catalog.pg_class'::regclass AND c.oid = d.objid
     LEFT JOIN pg_catalog.pg_attribute col ON col.attrelid = c.oid AND col.attnum = d.objsubid
@@ -85,7 +88,7 @@ async function readRuntimeAcl(sql: Session, oid: string): Promise<RuntimeAcl[]> 
         THEN coalesce(c.relacl,p.proacl,t.typacl,sch.nspacl) ELSE col.attacl END) g
       WHERE ${oid}::oid IN (g.grantee,g.grantor)
     ) a
-    WHERE d.refclassid = 'pg_catalog.pg_authid'::regclass AND d.refobjid = ${oid}::oid
+    WHERE d.refobjid = ${oid}::oid
     ORDER BY d.dbid,d.classid,d.objid,d.objsubid,d.deptype`;
 }
 
@@ -119,7 +122,7 @@ export async function readRuntimeAuthority(
 }
 
 export async function dropResetRuntime(sql: Session, oid: string) {
-  // The closure removed object and column ACLs with their objects. The sole allowed survivor is
+  // The closure removed policies and object and column ACLs. The sole allowed survivor is
   // the reviewed public-schema ACL. Leave the original creator edge in place through DROP ROLE.
   await sql`REVOKE ALL ON SCHEMA public FROM ${sql(runtimeRole)} RESTRICT`;
   if ((await readRuntimeAcl(sql, oid)).length !== 0) refuse('AUTHORITY_REFUSED');

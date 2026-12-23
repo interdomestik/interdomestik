@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { inReleaseTransaction } from '../src/release-journal-ledger';
-import { verifyK1ExpandShape } from '../src/release-k1-owner-admission';
+import { proveK1Catalog } from './k1-role-writer-catalog.fixture';
 import { proveK1Approvals } from './k1-role-writer-approvals.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
 import {
@@ -33,19 +32,7 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
     await admin`INSERT INTO user_roles (id, tenant_id, user_id, role)
       VALUES ('k1-fixture-extra-admin', ${ids.pilot}, ${ids.clerk}, 'tenant_admin')`;
     await migrateJournal(admin, migrations);
-    const catalog = await admin.reserve();
-    try {
-      await verifyK1ExpandShape(catalog, 129);
-      await assert.rejects(
-        inReleaseTransaction(catalog, async tx => {
-          await tx`ALTER TABLE public.user_roles DISABLE TRIGGER k1_grants_legacy_close`;
-          await verifyK1ExpandShape(tx, 129);
-        }),
-        /K1_EXPAND_SCHEMA_DIVERGENT/u
-      );
-    } finally {
-      catalog.release();
-    }
+    await proveK1Catalog(admin, 130);
 
     await withK1Login(admin, url, 'runtime', async (runtime, runtimeRole) =>
       withK1Login(admin, url, 'role_call', async command =>
