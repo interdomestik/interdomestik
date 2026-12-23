@@ -109,4 +109,12 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
       reason: 'Reapplies runtime grants and attests owner-only fence access and the auth guards.',
     },
   ],
+  [
+    'packages/database/drizzle/0129_office_registration.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'd02fb575aabb51f923674ba35c8f7646269c85b86fb834d70362ee2e68dff24a',
+      reason: 'Reconciles the two WP18 revision policy role lists after validated runtime grants.',
+    },
+  ],
 ]);

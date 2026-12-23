@@ -58,6 +58,8 @@ export function scanFiles(ctx) {
       fact,
       sourceFile,
       kernel: KERNEL.test(file),
+      driverSite: node => DRIVER_MODULES.has(file) || ctx.office.allows(file, node),
+      officeControl: node => ctx.office.controls(file, node),
       report: (node, rule, detail) => violate(file, node, sourceFile, rule, detail),
     };
 
@@ -209,7 +211,7 @@ function checkStaticImport(scan, node) {
 }
 
 function checkDriverImport(scan, node, specifier) {
-  if (DRIVER_SPECIFIERS.test(specifier) && !DRIVER_MODULES.has(scan.file))
+  if (DRIVER_SPECIFIERS.test(specifier) && !scan.driverSite(node))
     scan.report(node, 'R-d', `driver import ${specifier}`);
 }
 
@@ -246,7 +248,7 @@ function checkCall(scan, node) {
       scan.report(node, 'C3', `${kind} needs a source-bound contract`);
   }
   // drizzle() construction.
-  if (ts.isIdentifier(callee) && callee.text === 'drizzle' && !DRIVER_MODULES.has(scan.file)) {
+  if (ts.isIdentifier(callee) && callee.text === 'drizzle' && !scan.driverSite(node)) {
     scan.report(node, 'R-d', 'drizzle() client construction');
   }
 }
@@ -282,7 +284,6 @@ function rawExecutionKind(node, callee, sourceFile) {
   return name === 'raw' && callee.expression.getText(sourceFile) === 'sql' ? 'sql.raw' : null;
 }
 
-// Connection-control SQL text.
 function checkConnectionControl(scan, node) {
   const text =
     ts.isStringLiteral(node) ||
@@ -292,7 +293,7 @@ function checkConnectionControl(scan, node) {
     ts.isTemplateTail(node);
   if (!text || !CONNECTION_CONTROL.test(node.text) || CONNECTION_CONTROL_MODULES.has(scan.file))
     return;
-  if (scan.storageReceipt?.controls.has(node)) return;
+  if (scan.storageReceipt?.controls.has(node) || scan.officeControl(node)) return;
   if (scan.covered(scan.fact, node, 'connection-control'))
     scan.connectionControlUnits.push({ fact: scan.fact, unit: unitOf(node) });
   else scan.report(node, 'R-d', 'connection-control SQL outside tenant.ts');

@@ -7,6 +7,7 @@ import {
 } from './release-foreign-owner-admissions';
 import { checkWp08OwnerAnchor, checkWp08OwnerPrefix } from './release-wp08-owner-admission';
 import { checkK1OwnerAnchor, verifyK1Ledger } from './release-k1-owner-admission';
+import { checkOfficeOwnerAnchor, checkOfficeOwnerPrefix } from './release-office-owner-admission';
 import { consumeReleaseAttempt, verifyBackend } from './release-migration-catalog';
 import { sha256, type JournalEntry } from './release-migration-journal';
 import { verifyReleaseShape } from './release-migration-shape';
@@ -170,6 +171,7 @@ export async function runReleaseMigrations(
   checkReleaseOwnerAnchor(journal.entries);
   checkWp08OwnerAnchor(journal.entries);
   checkK1OwnerAnchor(journal.entries);
+  checkOfficeOwnerAnchor(journal.entries);
   if (request.mode === 'expand') assertKnownRuntimeGrantsPins(request.runtimeGrants?.pins);
   const plan =
     request.mode === 'expand'
@@ -202,6 +204,7 @@ export async function runReleaseMigrations(
     const ledger = await readLedger(sql, journal.entries, readOnly);
     checkReleaseOwnerPrefix(identities.wp12, ledger.count);
     checkWp08OwnerPrefix(identities.wp08, ledger.count);
+    checkOfficeOwnerPrefix(identities.office, ledger.count);
     await verifyK1Ledger(sql, identities.k1, ledger.count, request.k1BindingSha256, readOnly);
     return ledger;
   };

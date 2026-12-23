@@ -2,7 +2,12 @@
 // context: the install stages declare the analyses, then the scan, propagation and report stages
 // execute them in the original evaluation order.
 
-import { A1_RESET_ADMISSION, A1_RESET_SUCCESSOR_ADMISSION } from './a1-reset-admission.mjs';
+import {
+  A1_RESET_ADMISSION,
+  A1_RESET_SUCCESSOR_ADMISSION,
+  OFFICE_RESET_IMAGES,
+} from './a1-reset-admission.mjs';
+import { inspectOfficeDriver } from './office-driver.mjs';
 import { C1_ADMISSIONS } from './c1-admissions.mjs';
 import { memberFenceContracts } from './member-fence-admission.mjs';
 import { LIFETIME_RUNNERS } from './lifetime-runners.mjs';
@@ -43,7 +48,7 @@ export function evaluate({
   resolverRecord = undefined,
   stateContracts = STATE_CONTRACTS,
   admissions = C1_ADMISSIONS,
-  a1Reset = [A1_RESET_ADMISSION, A1_RESET_SUCCESSOR_ADMISSION],
+  a1Reset = [A1_RESET_ADMISSION, A1_RESET_SUCCESSOR_ADMISSION, ...OFFICE_RESET_IMAGES],
   lifetimeRunners = LIFETIME_RUNNERS,
 }) {
   const violations = [];
@@ -84,6 +89,20 @@ export function evaluate({
     violate,
     violations,
   };
+  const office = inspectOfficeDriver(
+    schemaAdmission?.candidate?.allSources
+      ? schemaAdmission.candidate
+      : { allSources: sources, inventory: graph }
+  );
+  if (office.problem)
+    violations.push({
+      rule: 'R-d',
+      file: office.problem,
+      line: 1,
+      unit: 'office driver',
+      detail: 'unreviewed office driver or consumer',
+    });
+  ctx.office = office;
   installTrust(ctx);
   ctx.storageReceipt = storageReceiptAdmission(ctx, schemaAdmission?.candidate, CONNECTION_CONTROL);
   const a1Active = installA1ResetAdmission(ctx, schemaAdmission, a1Reset);
