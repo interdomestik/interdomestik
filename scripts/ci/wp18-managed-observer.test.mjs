@@ -64,7 +64,10 @@ test('a live app is read once its identifier is written, and a missing runner is
 const renamed = (t, after, env) => {
   const app = spawn(
     process.execPath,
-    ['-e', `setTimeout(() => { process.title = 'renamed'; }, ${after}); setInterval(() => {}, 1000)`],
+    [
+      '-e',
+      `setTimeout(() => { process.title = 'renamed'; }, ${after}); setInterval(() => {}, 1000)`,
+    ],
     { env: { PATH: process.env.PATH, ...env } }
   );
   t.after(() => app.kill('SIGKILL'));
@@ -91,8 +94,7 @@ test('an app is read before it renames itself, and the later loss is recorded', 
   );
   assert.deepEqual(seen.sightings[0].markers, [true, true]);
   // Linux keeps the environment readable. The first reading decides on both.
-  if (process.platform === 'darwin')
-    assert.deepEqual(seen.sightings[1].markers, [false, false]);
+  if (process.platform === 'darwin') assert.deepEqual(seen.sightings[1].markers, [false, false]);
 });
 
 test('a reading without every marker is no observation, and the report names no value', async t => {
@@ -112,7 +114,10 @@ test('a reading without every marker is no observation, and the report names no 
     ]
   );
   const report = describeSightings(seen.sightings);
-  assert.match(report, /^first after \d+ ms: read, markers yes no; ready after \d+ ms: read, markers yes no$/u);
+  assert.match(
+    report,
+    /^first after \d+ ms: read, markers yes no; ready after \d+ ms: read, markers yes no$/u
+  );
   for (const marker of MARKERS) assert.ok(!report.includes(marker));
   assert.equal(describeSightings([]), 'the process was never seen');
 });

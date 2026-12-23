@@ -2,6 +2,7 @@ import messages from '@/messages/en/sponsors.json';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import { useEffect, useState } from 'react';
 import { beforeEach, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ refresh: mocks.refreshShe
 // The real catalogue and formatter, so a missing key or a false sentence fails here.
 vi.mock('next-intl', importActual => importActual());
 
+import { MemberImportSession } from '@/components/membership/member-import-session';
 import { MemberImportReview } from './MemberImportReview';
 
 export const copy = messages.sponsors.memberImportReview;
@@ -94,6 +96,23 @@ export const show = () =>
       <MemberImportReview />
     </NextIntlClientProvider>
   );
+/**
+ * The page keys the screen by the signed-in person, and its refresh gives another person a new
+ * screen. Here `first` opened it, and a refresh finds `next` signed in.
+ */
+export function Personal({ first, next }: Readonly<{ first: string; next: string }>) {
+  const [person, setPerson] = useState(first);
+  useEffect(() => {
+    mocks.refreshShell.mockImplementation(() => setPerson(next));
+  }, [next]);
+  return (
+    <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
+      <MemberImportSession>
+        <MemberImportReview key={person} />
+      </MemberImportSession>
+    </NextIntlClientProvider>
+  );
+}
 export async function start(user = userEvent.setup()) {
   show();
   await screen.findByTestId('member-import-review');

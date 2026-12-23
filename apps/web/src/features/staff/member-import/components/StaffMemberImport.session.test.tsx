@@ -1,11 +1,6 @@
-import { MemberImportSession } from '@/components/membership/member-import-session';
-import messages from '@/messages/en/sponsors.json';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { NextIntlClientProvider } from 'next-intl';
-import { useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { StaffMemberImport } from './StaffMemberImport';
 import {
   check,
   copy,
@@ -13,31 +8,18 @@ import {
   imports,
   installScreenMocks,
   mocks,
+  Personal,
   resume,
   submission,
 } from './StaffMemberImport.test-support';
 
-// The page keys the screen by the signed-in person, and its refresh gives another person a new
-// screen. Here the refresh does the same, so what a remount loses is lost here too.
+// The refresh really replaces the screen here, so what a remount loses is lost here too.
 installScreenMocks();
 
-function Page({ first, next }: Readonly<{ first: string; next: string }>) {
-  const [person, setPerson] = useState(first);
-  useEffect(() => {
-    mocks.refreshShell.mockImplementation(() => setPerson(next));
-  }, [next]);
-  return (
-    <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
-      <MemberImportSession>
-        <StaffMemberImport key={person} />
-      </MemberImportSession>
-    </NextIntlClientProvider>
-  );
-}
 /** The page as `first` opened it; its refresh finds `next` signed in. */
 async function open(first: string, next: string) {
   const user = userEvent.setup();
-  render(<Page first={first} next={next} />);
+  render(<Personal first={first} next={next} />);
   await screen.findByTestId('staff-member-import');
   return user;
 }
