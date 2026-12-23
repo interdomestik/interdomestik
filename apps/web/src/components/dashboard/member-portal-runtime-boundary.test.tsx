@@ -201,7 +201,7 @@ describe('Member portal', () => {
       copy,
       locale: 'sq',
       promise: Promise.resolve({
-        bucket: 'active',
+        bucket: 'active' as const,
         currentPeriodEnd: null,
         grantsNewCaseAccess: true,
       }),

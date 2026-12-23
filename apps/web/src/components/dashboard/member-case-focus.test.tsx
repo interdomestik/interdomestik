@@ -13,7 +13,7 @@ vi.mock('next-intl/server', () => ({ getLocale: vi.fn(() => Promise.resolve('en'
 
 const [submitted, draft] = summaries as [CaseSummary, CaseSummary];
 const NO_REQUEST: MemberTurnResult = { ok: true, request: null };
-const show = async (cases: Promise<CaseSummary[] | null>, turn = NO_REQUEST) =>
+const show = async (cases: Promise<CaseSummary[] | null>, turn: MemberTurnResult = NO_REQUEST) =>
   render(await MemberCaseFocus({ copy, promise: cases, turnPromise: Promise.resolve(turn) }));
 
 describe('the task in large type without a document request', () => {
