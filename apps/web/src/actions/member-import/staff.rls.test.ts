@@ -239,7 +239,10 @@ async function ownership(world: World, { prepared, recorded }: Recovered) {
 
   await db`update membership_import_assignments set revoked_at=now(), revoked_by=${ks.actorId('approver')}
     where staff_user_id=${ks.actorId('staff')} and source_key='broker'`;
-  expect(ok(await outcome(world, 'staff', prepared))).toEqual({ status: 'unknown' });
+  expect(ok(await outcome(world, 'staff', prepared))).toEqual({
+    status: 'unknown',
+    viewer: expect.any(String),
+  });
   await grant(db, ks.scope, ks.actorId('staff'), 'import', 'broker', {
     valid_until: '2060-01-01T00:00:00Z',
   });
