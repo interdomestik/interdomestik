@@ -224,8 +224,8 @@ describe('MembershipInfoCard', () => {
     expect(screen.getByText('source.sponsor')).toBeInTheDocument();
     expect(screen.getByText('sponsor-plan')).toBeInTheDocument();
     expect(screen.getByText('01/01/2026')).toBeInTheDocument();
-    expect(screen.getByText('01/01/2027')).toBeInTheDocument();
-    expect(screen.getByText('01/01/2028')).toBeInTheDocument();
+    expect(screen.getByText('12/31/2026')).toBeInTheDocument();
+    expect(screen.getByText('12/31/2027')).toBeInTheDocument();
     expect(screen.getByTestId('provider-lifecycle')).toHaveTextContent('labels.provider_lifecycle');
     expect(screen.getByTestId('provider-lifecycle')).toHaveTextContent('provider_status.canceled');
     expect(screen.getByTestId('membership-lifecycle-status')).toHaveTextContent('status.active');

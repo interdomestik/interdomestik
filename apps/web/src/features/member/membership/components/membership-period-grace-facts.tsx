@@ -2,6 +2,7 @@
 
 import type { SubscriptionRecord } from '@/app/[locale]/(app)/member/membership/_core';
 import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { useEffect, useState } from 'react';
 
 type MembershipPeriodGraceFactsProps = Readonly<{
@@ -53,7 +54,11 @@ function SponsorCoverageFact({ subscription, locale, t }: FactProps) {
       <dt className="text-foreground/70">{t('ops.sponsor_coverage_label')}</dt>
       <dd className="font-semibold" data-testid="membership-sponsor-coverage">
         {t('sponsorCoverage.covered_until', {
-          date: formatPilotDate(subscription.sponsorCoverage.coverageEnd, locale, t('plan.na')),
+          date: formatLastCoveredDay(
+            subscription.sponsorCoverage.coverageEnd,
+            locale,
+            t('plan.na')
+          ),
         })}
       </dd>
     </div>
@@ -68,7 +73,7 @@ function CurrentPeriodFact({ subscription, locale, t }: FactProps) {
         {subscription.sponsorCoverage
           ? `${formatPilotDate(subscription.currentPeriodStart, locale, t('plan.na'))} – `
           : ''}
-        {formatPilotDate(subscription.currentPeriodEnd, locale, t('plan.na'))}
+        {formatLastCoveredDay(subscription.currentPeriodEnd, locale, t('plan.na'))}
       </dd>
     </div>
   );

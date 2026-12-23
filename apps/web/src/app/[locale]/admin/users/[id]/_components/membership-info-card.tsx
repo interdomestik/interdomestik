@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/comp
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { getTranslations } from 'next-intl/server';
 import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import type { AdminTenantOption } from '@/components/admin/admin-tenant-selector';
 import { TenantClassificationControls } from '@/features/admin/users/components/tenant-classification-controls';
 
@@ -86,7 +87,7 @@ export async function MembershipInfoCard({
             {coverageEnd ? (
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">{t('labels.coverage_end')}</span>
-                <span>{formatPilotDate(coverageEnd, locale, tCommon('none'))}</span>
+                <span>{formatLastCoveredDay(coverageEnd, locale, tCommon('none'))}</span>
               </div>
             ) : null}
             {providerStatus ? (
@@ -135,7 +136,11 @@ export async function MembershipInfoCard({
           <span className="text-muted-foreground">{t('labels.period_end')}</span>
           <span className="font-medium text-foreground">
             {isMembershipProfile
-              ? formatPilotDate(subscription?.currentPeriodEnd ?? null, locale, tCommon('none'))
+              ? formatLastCoveredDay(
+                  subscription?.currentPeriodEnd ?? null,
+                  locale,
+                  tCommon('none')
+                )
               : t('labels.not_applicable')}
           </span>
         </div>
@@ -185,7 +190,7 @@ function getLifecycleDetail(args: {
   if (args.status === 'scheduled_cancel') {
     return args.formatMessage(
       'scheduled_cancel',
-      formatPilotDate(args.periodEnd, args.locale, args.fallback)
+      formatLastCoveredDay(args.periodEnd, args.locale, args.fallback)
     );
   }
 

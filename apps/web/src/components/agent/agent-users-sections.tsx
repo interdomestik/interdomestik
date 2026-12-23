@@ -17,7 +17,7 @@ import {
   TableRow,
 } from '@interdomestik/ui/components/table';
 import { ChevronDown } from 'lucide-react';
-import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
@@ -186,7 +186,7 @@ export function AgentUsersSections({
                   </TableCell>
                   <TableCell className="text-sm font-medium">
                     {member.subscription?.currentPeriodEnd ? (
-                      formatPilotDate(member.subscription.currentPeriodEnd, locale, '-')
+                      formatLastCoveredDay(member.subscription.currentPeriodEnd, locale, '-')
                     ) : (
                       <span className="opacity-30">-</span>
                     )}

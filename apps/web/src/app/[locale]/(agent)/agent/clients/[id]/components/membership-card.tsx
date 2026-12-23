@@ -1,4 +1,5 @@
 import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { Badge } from '@interdomestik/ui/components/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 
@@ -53,7 +54,7 @@ export function MembershipCard({
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">{t('labels.period_end')}</span>
           <span className="font-medium text-foreground">
-            {formatPilotDate(membership.currentPeriodEnd ?? null, locale, tCommon('none'))}
+            {formatLastCoveredDay(membership.currentPeriodEnd ?? null, locale, tCommon('none'))}
           </span>
         </div>
         <div className="flex items-center justify-between">

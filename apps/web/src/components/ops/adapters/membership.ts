@@ -1,3 +1,5 @@
+import { lastCoveredDayOf } from '@/lib/utils/last-covered-day';
+
 import { OpsAction, OpsDocument, OpsTimelineEvent } from '../types';
 import { toOpsBadgeVariant } from './status';
 type TranslateFn = (key: string) => string;
@@ -90,6 +92,7 @@ export function toOpsTimelineEvents(
       title,
       description: t('timeline.period_end_description'),
       date: new Date(sub.currentPeriodEnd).toISOString(),
+      day: lastCoveredDayOf(sub.currentPeriodEnd) ?? undefined,
       tone: isPast ? 'warning' : 'neutral',
     });
   }
