@@ -97,7 +97,8 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
         {
           id: 'notifications',
           title: t('notifications.sectionTitle'),
-          content: <NotificationSettings />,
+          // Keyed by member: another person or tenant never inherits the choices already read.
+          content: <NotificationSettings key={`${session.user.tenantId}:${session.user.id}`} />,
         },
       ]}
       terms={
