@@ -2,6 +2,8 @@
 
 export type { MessageWithSender } from './messages/types';
 
+import { isAdmin } from '@/lib/roles.core';
+import { refresh } from 'next/cache';
 import { getActionContext } from './messages/context';
 import { getMessagesForClaimCore } from './messages/get';
 import { markMessagesAsReadCore } from './messages/mark-read';
@@ -56,6 +58,7 @@ export async function sendMessage(
 
 /**
  * Mark messages as read.
+ * An administrator's user list counts unread messages, so going back to it must read it again.
  */
 export async function markMessagesAsRead(
   messageIds: string[]
@@ -63,5 +66,7 @@ export async function markMessagesAsRead(
   const { session, authority, requestHeaders, failure } = await getActionContext();
   if (failure?.code === 'acceptance_required')
     return { success: false as const, error: failure.code };
-  return markMessagesAsReadCore({ session, authority, messageIds, requestHeaders });
+  const result = await markMessagesAsReadCore({ session, authority, messageIds, requestHeaders });
+  if (result.success && isAdmin(session?.user.role)) refresh();
+  return result;
 }

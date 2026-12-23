@@ -251,6 +251,7 @@ export function AdminUserRolesPanel({
       setNewBranchName('');
       setNewBranchCode('');
       await refresh();
+      router.refresh();
     } catch (err) {
       console.error(err);
       toast.error(t('toasts.branch_create_error'));

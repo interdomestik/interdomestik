@@ -12,6 +12,7 @@ import {
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
 import { MessageCircle, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
@@ -44,6 +45,7 @@ function MemberNotesCardForMember({
 }: Readonly<MemberNotesCardProps>) {
   const t = useTranslations('agent.notes');
   const tCommon = useTranslations('common');
+  const router = useRouter();
   // No server list (none given, or the server read failed): this card reads the notes itself.
   const needsInitialRead = initialNotes === undefined;
   const [notes, setNotes] = useState<readonly MemberNote[]>(() => initialNotes ?? []);
@@ -93,7 +95,7 @@ function MemberNotesCardForMember({
 
   useEffect(() => {
     mounted.current = true;
-    // An initial read from the browser can revalidate the surrounding case route.
+    // Read here only without a server list.
     if (needsInitialRead) void fetchNotes();
     return () => {
       mounted.current = false;
@@ -147,6 +149,7 @@ function MemberNotesCardForMember({
       toast.success(editing ? t('noteUpdated') : t('noteCreated'));
       handleCloseDialog();
       await fetchNotes();
+      router.refresh();
     });
   };
 
@@ -160,6 +163,7 @@ function MemberNotesCardForMember({
       }
       toast.success(t('noteDeleted'));
       setNotes(prev => prev.filter(n => n.id !== noteId));
+      router.refresh();
     });
   };
 
@@ -175,9 +179,11 @@ function MemberNotesCardForMember({
       // A success without the new state: read the list again rather than guess.
       if (isPinned === undefined) {
         await fetchNotes();
+        router.refresh();
         return;
       }
       setNotes(prev => prev.map(n => (n.id === noteId ? { ...n, isPinned } : n)));
+      router.refresh();
     });
   };
 

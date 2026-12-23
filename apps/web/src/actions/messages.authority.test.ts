@@ -1,3 +1,4 @@
+import { refresh } from 'next/cache';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +19,33 @@ import { getMessagesForClaim, markMessagesAsRead, sendMessage } from './messages
 const authority = mintTestTenantAuthority('tenant-1');
 const session = { user: { id: 'user-1', role: 'user', tenantId: 'tenant-1' } };
 const requestHeaders = new Headers();
+
+describe('a read receipt refreshes the user list of an administrator', () => {
+  const receipt = async (role: string, success: boolean) => {
+    vi.clearAllMocks();
+    mocks.context.mockResolvedValue({
+      session: { user: { ...session.user, role } },
+      authority,
+      requestHeaders,
+    });
+    mocks.markRead.mockResolvedValue({ success });
+    await expect(markMessagesAsRead(['message-1'])).resolves.toEqual({ success });
+  };
+
+  it.each(['admin', 'tenant_admin', 'super_admin'])('refreshes once for %s', async role => {
+    await receipt(role, true);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['admin', false],
+    ['staff', true],
+    ['member', true],
+  ])('does not refresh for %s when success is %s', async (role, success) => {
+    await receipt(role, success);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
 
 describe('message actions derive the tenant authority from the request session', () => {
   beforeEach(() => {

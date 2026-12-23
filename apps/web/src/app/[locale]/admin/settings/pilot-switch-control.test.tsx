@@ -7,6 +7,8 @@ import { PilotSwitchControl, type PilotSwitchControlProps } from './pilot-switch
 
 vi.unmock('next-intl');
 const setPilotSwitch = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/actions/admin-settings/set-pilot-switch', () => ({ setPilotSwitch }));
 
 const switches: PilotSwitchControlProps['pilotSwitches'] = [
@@ -54,6 +56,7 @@ describe('PilotSwitchControl', () => {
 
     await act(async () => complete());
     expect(screen.getByRole('status')).toHaveTextContent(copy.saved);
+    expect(refresh).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: copy.open_switch })).toBeEnabled();
   });
 
@@ -77,6 +80,7 @@ describe('PilotSwitchControl', () => {
       approvalReference: 'signed record',
     });
     expect(open).toBeDisabled();
+    expect(refresh).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: copy.reload })).toBeEnabled();
   });
 

@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   loadOffice: vi.fn(),
   loadAgent: vi.fn(),
   record: vi.fn(),
+  refresh: vi.fn(),
 }));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 
 vi.mock('@/actions/office-agent-contact', () => ({
   requestAgentContact: mocks.create,
@@ -44,6 +47,8 @@ describe('Office-to-agent contact panels', () => {
     fireEvent.click(send);
 
     await waitFor(() => expect(mocks.loadOffice).toHaveBeenCalledOnce());
+    // The refused attempt refreshes nothing, the saved one refreshes the route once.
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
     expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(mocks.create.mock.calls[0]?.[0]).toEqual(mocks.create.mock.calls[1]?.[0]);
     expect(mocks.create.mock.calls[1]?.[0]).toEqual({
@@ -99,6 +104,7 @@ describe('Office-to-agent contact panels', () => {
       outcome: 'contacted',
       note: 'Client reached',
     });
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
   });
 
   it('drops the office notes when the server returns an empty or unavailable snapshot', () => {

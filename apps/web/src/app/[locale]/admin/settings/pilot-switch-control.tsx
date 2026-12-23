@@ -13,6 +13,7 @@ import {
   Label,
 } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type FormEvent } from 'react';
 
 export type PilotSwitchControlProps = {
@@ -23,6 +24,7 @@ type Message = 'saved' | 'failed' | 'conflict';
 
 export function PilotSwitchControl({ pilotSwitches }: Readonly<PilotSwitchControlProps>) {
   const t = useTranslations('admin.settings_page.pilot');
+  const router = useRouter();
   const id = useId();
   const switchId = `${id}-switch`;
   const reasonId = `${id}-reason`;
@@ -64,6 +66,7 @@ export function PilotSwitchControl({ pilotSwitches }: Readonly<PilotSwitchContro
         );
         form.reset();
         setMessage('saved');
+        router.refresh();
       } catch {
         setMessage('failed');
       }

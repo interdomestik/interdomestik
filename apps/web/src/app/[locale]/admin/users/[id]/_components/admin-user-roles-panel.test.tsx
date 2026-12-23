@@ -293,4 +293,20 @@ describe('AdminUserRolesPanel', () => {
     expect(screen.getByRole('button', { name: 'Додели улога' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Акции' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['refreshes the route once after creating a branch', { success: true as const }, 1],
+    ['does not refresh after a refused branch', { success: false as const, error: 'refused' }, 0],
+  ])('%s', async (_name, result, refreshes) => {
+    rbacMocks.createBranch.mockResolvedValue(result as { success: true });
+    render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
+    await waitFor(() => expect(rbacMocks.listUserRoles).toHaveBeenCalledOnce());
+
+    fireEvent.change(screen.getByLabelText('New branch name'), { target: { value: 'Peja' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create branch' }));
+
+    await waitFor(() => expect(rbacMocks.createBranch).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByLabelText('New branch name')).toBeEnabled());
+    await waitFor(() => expect(navigationMocks.refresh).toHaveBeenCalledTimes(refreshes));
+  });
 });
