@@ -53,7 +53,7 @@ async function expectChild(page: Page, info: TestInfo, path: string, marker: str
 }
 
 test.describe('Member home parallel-route lifecycle', () => {
-  test('hard load and refresh recover both home regions exactly once', async ({
+  test('hard load and refresh recover all three home regions exactly once', async ({
     authenticatedPage: page,
   }, info) => {
     const response = await gotoApp(page, routes.member(info), info, {

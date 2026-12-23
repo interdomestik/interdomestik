@@ -143,7 +143,7 @@ async function expectClaimsSettled(page: Page): Promise<void> {
 }
 
 test.describe('Member pages reflow inside the role shell', () => {
-  test('the member home keeps its regions and reachable actions with enlarged text', async ({
+  test('the member home keeps three regions and reachable actions with enlarged text', async ({
     authenticatedPage: page,
   }, info) => {
     await initializeConsent(page);
