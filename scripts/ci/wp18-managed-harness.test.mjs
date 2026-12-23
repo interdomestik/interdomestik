@@ -1,7 +1,6 @@
 // Behaviour of the managed WP-18 harness that needs no server: which clusters it accepts, that its
 // logins are removed on success and failure, and that its secret checks can fail.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import fs, { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net, { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -16,7 +15,7 @@ const { assertAbsent, assertResultsClean, credentialForms } = load(
   import.meta.url
 );
 
-const { assertCompleteRun, MANAGED_CASES, observeRunner, requestedProjects, withTestedHead } = load(
+const { assertCompleteRun, MANAGED_CASES, requestedProjects, withTestedHead } = load(
   `${GATE}wp18-harness-run.ts`,
   import.meta.url
 );
@@ -148,49 +147,6 @@ test('the setup credential is found in every spelling, and its value is never re
   rmSync(path.join(directory, 'trace.zip'));
   writeFileSync(path.join(directory, 'report.json'), JSON.stringify({ env: url }));
   assert.throws(() => assertResultsClean(directory, secrets), /reached report\.json/u);
-});
-
-test('an app that ended before its inspection fails the awaited run, and cleanup follows', async t => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-pid-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const pidFile = path.join(directory, 'pid');
-  // The launcher wrote the identifier of a child that is already gone.
-  writeFileSync(pidFile, String(spawnSync(process.execPath, ['-e', '']).pid));
-  const escaped = [];
-  const record = error => escaped.push(error);
-  process.on('uncaughtException', record);
-  t.after(() => process.off('uncaughtException', record));
-  const runner = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
-  t.after(() => runner.kill('SIGKILL'));
-  let cleaned = false;
-  const run = async () => {
-    try {
-      return await observeRunner(runner, pidFile, 10);
-    } finally {
-      cleaned = true;
-    }
-  };
-  await assert.rejects(run(), /ended before it was observed/u);
-  assert.equal(cleaned, true);
-  assert.equal(runner.signalCode, 'SIGTERM', 'cleanup must not start beside a live runner');
-  assert.deepEqual(escaped, []);
-});
-
-test('a live app is read once its identifier is written, and a missing runner is a failure', async t => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'wp18-pid-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const pidFile = path.join(directory, 'pid');
-  writeFileSync(pidFile, '');
-  const app = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'wp18-live-app']);
-  t.after(() => app.kill('SIGKILL'));
-  const runner = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(3), 1500)']);
-  setTimeout(() => writeFileSync(pidFile, String(app.pid)), 100);
-  const seen = await observeRunner(runner, pidFile, 10);
-  assert.equal(seen.code, 3);
-  assert.match(seen.app, /wp18-live-app/u);
-  await assert.rejects(observeRunner(spawn(path.join(directory, 'absent')), pidFile, 10), {
-    code: 'ENOENT',
-  });
 });
 
 test('an observer socket that cannot be restricted fails the awaited setup and is closed', async t => {

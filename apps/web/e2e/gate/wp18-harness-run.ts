@@ -1,41 +1,118 @@
 import assert from 'node:assert/strict';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { childProcessText } from './wp18-harness-attestation';
 
 // Run side of the managed WP-18 harness: watching the app that Playwright starts, and deciding
 // whether the report covers every case. Both must fail through the awaited run, so cleanup follows.
 
+/** What one look at the process showed. Which markers were there, never a value. */
+export type Sighting = Readonly<{
+  at: 'first' | 'ready';
+  ms: number;
+  available: boolean;
+  markers: readonly boolean[];
+}>;
+type Watch = Readonly<{
+  /** The texts that only the real environment of this run holds. A reading counts with all of them. */
+  markers?: readonly string[];
+  /** Resolves once the server answers. The process is then looked at once more, for the record. */
+  ready?: (signal: AbortSignal) => Promise<unknown>;
+  interval?: number;
+}>;
+
 /**
- * Waits for the runner and reads the environment of the app it starts. A failed reading stops the
- * runner and rejects here, after it has ended; it never escapes as an error of the timer.
+ * Waits for the runner and reads the environment of the app it starts. Next renames its process when
+ * the server starts, and macOS then shows no environment any more. So the look is frequent, and only
+ * a reading with every marker counts; without one `app` stays empty and the caller fails. A process
+ * that is already gone stops the runner and rejects here, after the runner has ended; it never
+ * escapes as an error of the timer.
  */
-export function observeRunner(runner: ChildProcess, pidFile: string, interval = 200) {
-  return new Promise<{ code: number; app: string }>((resolve, reject) => {
+export function observeRunner(
+  runner: ChildProcess,
+  pidFile: string,
+  { markers = [], ready, interval = 10 }: Watch = {}
+) {
+  type Observed = { code: number; app: string; sightings: Sighting[] };
+  return new Promise<Observed>((resolve, reject) => {
+    const over = new AbortController();
+    const sightings: Sighting[] = [];
     let app = '';
     let failure: unknown;
+    let started = 0;
+    const pidOf = () => (existsSync(pidFile) ? readFileSync(pidFile, 'utf8').trim() : '');
+    const look = (pid: string, at: Sighting['at'] | null) => {
+      const text = childProcessText(pid);
+      const found = markers.map(marker => text.includes(marker));
+      if (at) sightings.push({ at, ms: Date.now() - started, available: true, markers: found });
+      if (!app && found.every(Boolean)) app = text;
+    };
     const watch = setInterval(() => {
-      if (app || !pidFile || !existsSync(pidFile)) return;
+      if (!pidFile) return;
       try {
-        const pid = readFileSync(pidFile, 'utf8').trim();
         // The launcher creates the file before it writes the identifier.
-        if (pid) app = childProcessText(pid);
+        const pid = pidOf();
+        if (!pid) return;
+        started ||= Date.now();
+        look(pid, sightings.length === 0 ? 'first' : null);
+        if (app) clearInterval(watch);
       } catch (error) {
-        failure = error;
         clearInterval(watch);
+        // It was seen before, so the missing markers are the finding, not its end.
+        if (sightings.length > 0) return;
+        failure = error;
         runner.kill('SIGTERM');
       }
     }, interval);
-    runner.once('error', error => {
+    const record = async () => {
+      await ready?.(over.signal);
+      if (!ready || over.signal.aborted || !started) return;
       clearInterval(watch);
+      try {
+        look(pidOf(), 'ready');
+      } catch {
+        const none = markers.map(() => false);
+        sightings.push({ at: 'ready', ms: Date.now() - started, available: false, markers: none });
+      }
+    };
+    // Only for the record: what it cannot say fails nothing, and it proves nothing.
+    record().catch(() => undefined);
+    const end = () => {
+      clearInterval(watch);
+      over.abort();
+    };
+    runner.once('error', error => {
+      end();
       reject(error);
     });
     runner.once('exit', status => {
-      clearInterval(watch);
+      end();
       if (failure) reject(new Error('the app ended before it was observed', { cause: failure }));
-      else resolve({ code: status ?? 1, app });
+      else resolve({ code: status ?? 1, app, sightings });
     });
   });
+}
+
+/** The sightings as words, without a value. */
+export function describeSightings(sightings: readonly Sighting[]): string {
+  const told = sightings.map(({ at, ms, available, markers }) => {
+    const found = markers.map(marker => (marker ? 'yes' : 'no')).join(' ');
+    return `${at} after ${ms} ms: ${available ? 'read' : 'not readable'}, markers ${found}`;
+  });
+  return told.join('; ') || 'the process was never seen';
+}
+
+/** Resolves when the server answers, or when the run is over. */
+export async function serverReady(url: string, signal: AbortSignal) {
+  while (!signal.aborted) {
+    const answered = await fetch(url, { signal }).then(
+      ({ ok }) => ok,
+      () => false
+    );
+    if (answered) return;
+    await sleep(100);
+  }
 }
 
 /**

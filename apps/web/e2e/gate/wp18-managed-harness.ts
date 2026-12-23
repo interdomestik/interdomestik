@@ -38,8 +38,10 @@ import { loadAuth, serve, writeStates } from './wp18-harness-identity';
 import { attestIdentity, withIdentityLogin, type IdentityLogin } from './wp18-harness-login';
 import {
   assertCompleteRun,
+  describeSightings,
   observeRunner,
   requestedProjects,
+  serverReady,
   withTestedHead,
 } from './wp18-harness-run';
 import { RUNTIME_LOGIN } from './wp18-runtime-target';
@@ -95,7 +97,11 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
   });
 
 /** Runs Playwright and, on the way, reads the real environment of the app it starts. */
-async function playwright(args: readonly string[], env: NodeJS.ProcessEnv, pidFile = '') {
+async function playwright(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  watch: Parameters<typeof observeRunner>[2] & { pidFile?: string } = {}
+) {
   assert.ok(!interrupted, 'the managed run was interrupted');
   const cli = path.join(WEB, 'node_modules/@playwright/test/cli.js');
   const child = spawn(
@@ -104,7 +110,7 @@ async function playwright(args: readonly string[], env: NodeJS.ProcessEnv, pidFi
     { cwd: WEB, env, stdio: 'inherit' }
   );
   runner = child;
-  return observeRunner(child, pidFile);
+  return observeRunner(child, watch.pidFile ?? '', watch);
 }
 
 async function runManaged(
@@ -160,16 +166,21 @@ async function runManaged(
   try {
     const refusals = refusedLaunches(env, setupUrl, pidFile);
     const before = await effects(admin);
-    const { code, app } = await playwright(
+    // The run identifier and both logins are the positive control: the real child was read.
+    const { code, app, sightings } = await playwright(
       args,
       { ...env, WP18_MANAGED_PID_FILE: pidFile },
-      pidFile
+      {
+        pidFile,
+        markers: [run, logins.identity.role, RUNTIME_LOGIN],
+        ready: signal => serverReady(`${origin}/robots.txt`, signal),
+      }
     );
+    const observed = describeSightings(sightings);
+    console.log(`[wp18-managed-harness] app process, ${observed}`);
 
     const setup = [canary, ...credentialForms(setupUrl), ...credentialForms(adminUrl)];
-    // The run identifier and both logins are the positive control: the real child was read.
-    for (const expected of [run, logins.identity.role, RUNTIME_LOGIN])
-      assert.ok(app.includes(expected), 'the standalone child environment was not observed');
+    assert.ok(app, `the standalone child environment was not observed: ${observed}`);
     assertAbsent('the app process', app, [...setup, 'E2E_DATABASE_URL=']);
     const passwords = [logins.identity.url, logins.runtimeUrl].map(url => new URL(url).password);
     const filesChecked = assertResultsClean(RESULTS, [...setup, ...passwords, secret, key]);
@@ -179,7 +190,7 @@ async function runManaged(
     const complete = assertCompleteRun(report, requestedProjects(args));
     const { stats } = report;
     const after = await effects(admin);
-    return { refusals, before, after, stats, ...complete, filesChecked, identityProof };
+    return { refusals, observed, before, after, stats, ...complete, filesChecked, identityProof };
   } finally {
     await new Promise(resolve => observer.close(resolve));
   }
