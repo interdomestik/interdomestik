@@ -1,4 +1,11 @@
-import { db, eq, leadPaymentAttempts, memberLeads, user } from '@interdomestik/database';
+import {
+  db,
+  eq,
+  leadPaymentAttempts,
+  memberLeads,
+  memberNotes,
+  user,
+} from '@interdomestik/database';
 import type { Page, TestInfo } from '@playwright/test';
 
 import mkAgent from '../../src/messages/mk/agent.json';
@@ -18,10 +25,14 @@ import {
 } from '../utils/owned-member-lead';
 import {
   acceptElsewhere,
+  contactOutcomes,
+  holdActionAnswers,
   isMk,
   isRead,
   leaveAndComeBack,
+  provideRandomUuid,
   removeBranch,
+  seedCharges,
   softGo,
   visible,
   watchRouteReads,
@@ -33,6 +44,12 @@ const STAFF_PAGES = [
   '/staff/crm',
   '/staff/settings',
   '/staff/sponsors',
+] as const;
+const SPONSOR_LEAVE_PAGES = [
+  '/staff/support-handoffs',
+  '/staff/crm',
+  '/staff/settings',
+  '/staff/claims',
 ] as const;
 const AGENT_PAGES = ['/agent/members', '/agent/crm', '/agent/leads', '/agent/commissions'] as const;
 const ADMIN_PAGES = [
@@ -174,6 +191,7 @@ test.describe('tenant cookie on server actions', () => {
     });
   });
 
+  // Each change below is saved while the page is left: its answer arrives on another page.
   test('a branch created on a user page is in the branch list after going back', async ({
     adminPage: page,
   }, info) => {
@@ -185,12 +203,15 @@ test.describe('tenant cookie on server actions', () => {
         await gotoApp(page, routes.adminBranches(info), info, { marker: 'branches-screen' });
         const start = page.url();
         await softGo(page, info, `/admin/users/${memberId}`);
-        const field = visible(page.getByLabel(text.new_branch_name, { exact: true }));
-        await field.fill(name);
-        await page.getByRole('button', { name: text.create_branch, exact: true }).click();
-        await expect(field).toHaveValue('');
+        await visible(page.getByLabel(text.new_branch_name, { exact: true })).fill(name);
+        const create = page.getByRole('button', { name: text.create_branch, exact: true });
+        await expect(create).toBeEnabled();
+        const answer = await holdActionAnswers(page);
+        await create.click();
+        await answer.saved;
         await page.goBack();
         await expect(page).toHaveURL(start);
+        await answer.deliver();
         await expect(visible(page.getByTestId('branches-cards'))).toContainText(name);
       });
     } finally {
@@ -198,61 +219,104 @@ test.describe('tenant cookie on server actions', () => {
     }
   });
 
-  test('a note written on a staff case is kept after going back', async ({
+  test('a note deleted on a staff case stays deleted after going back', async ({
     staffPage: page,
   }, info) => {
-    await withRefreshFixture(info, async ({ claimId, memberId }) => {
-      const text = copy(info);
-      const note = `${memberId}-note`;
+    await withRefreshFixture(info, async ({ claimId, memberId, staffId, tenantId }) => {
+      const contents = [`${memberId} deleted note`, `${memberId} kept note`] as const;
+      await db
+        .insert(memberNotes)
+        .values(
+          contents.map(content => ({ id: content, tenantId, memberId, authorId: staffId, content }))
+        );
       await openStaffCase(page, info, claimId);
-      await page.getByRole('button', { name: text.agent.notes.addNote, exact: true }).click();
-      await page.getByLabel(text.agent.notes.noteContent, { exact: true }).fill(note);
-      await page.getByRole('button', { name: text.agent.notes.create, exact: true }).click();
-      const saved = visible(page.getByText(note, { exact: true }));
-      await expect(saved).toHaveCount(1);
-      await leaveAndComeBack(page, info, STAFF_PAGES);
-      await expect(saved).toHaveCount(1);
+      const note = (content: string) => visible(page.getByText(content, { exact: true }));
+      await note(contents[0]).locator('..').getByRole('button').click();
+      const answer = await holdActionAnswers(page);
+      await page
+        .getByRole('menuitem', { name: copy(info).agent.notes.delete, exact: true })
+        .click();
+      await answer.saved;
+      await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver);
+      await expect(note(contents[1])).toHaveCount(1);
+      await expect(note(contents[0])).toHaveCount(0);
     });
   });
 
-  test('a contact request made on a staff case is kept after going back', async ({
-    staffPage: page,
-  }, info) => {
-    await withRefreshFixture(info, async ({ claimId }) => {
-      await openStaffCase(page, info, claimId);
-      const requests = visible(page.getByTestId('office-agent-contact-row'));
-      await expect(requests).toHaveCount(0);
-      const create = copy(info).claims.claims.officeContact.create;
-      await page.getByRole('button', { name: create, exact: true }).click();
-      await expect(requests).toHaveCount(1);
-      await leaveAndComeBack(page, info, STAFF_PAGES);
-      await expect(requests).toHaveCount(1);
-    });
-  });
-
-  test('an answered contact request stays closed for the agent after going back', async ({
+  test('a contact request is kept for staff and stays closed for the agent after going back', async ({
     agentPage,
     staffPage,
   }, info) => {
     await withRefreshFixture(info, async ({ claimId, memberId }) => {
-      const text = copy(info);
+      await provideRandomUuid(staffPage);
       await openStaffCase(staffPage, info, claimId);
-      const create = text.claims.claims.officeContact.create;
-      await staffPage.getByRole('button', { name: create, exact: true }).click();
-      await expect(visible(staffPage.getByTestId('office-agent-contact-row'))).toHaveCount(1);
+      const create = staffPage.getByRole('button', {
+        name: copy(info).claims.claims.officeContact.create,
+        exact: true,
+      });
+      const requests = visible(staffPage.getByTestId('office-agent-contact-row'));
+      await create.click();
+      await expect(requests).toHaveCount(1);
+      await expect(create).toBeEnabled();
+      const second = await holdActionAnswers(staffPage);
+      await create.click();
+      await second.saved;
+      await leaveAndComeBack(staffPage, info, STAFF_PAGES, second.deliver);
+      await expect(requests).toHaveCount(2);
 
       await initializeConsent(agentPage);
       await gotoApp(agentPage, routes.agentWorkspace(info), info, { marker: 'agent-pro-shell' });
-      const row = visible(
+      const rows = visible(
         agentPage.getByTestId('agent-contact-request-row').filter({ hasText: memberId })
       );
+      await expect(rows).toHaveCount(2);
+      const row = rows.first();
       await row.locator('select[name="outcome"]').selectOption('contacted');
       await row.locator('textarea[name="note"]').fill('Reached by phone');
+      const outcome = await holdActionAnswers(agentPage);
       await row.locator('button[type="submit"]').click();
-      await expect(row).toHaveCount(0);
-      await leaveAndComeBack(agentPage, info, AGENT_PAGES);
-      await expect(visible(agentPage.getByTestId('agent-contact-request-panel'))).toHaveCount(1);
-      await expect(row).toHaveCount(0);
+      await outcome.saved;
+      await leaveAndComeBack(agentPage, info, AGENT_PAGES, outcome.deliver);
+      // The open request proves that the list loaded; the answered one is gone and is stored.
+      await expect(rows).toHaveCount(1);
+      expect(await contactOutcomes(memberId)).toEqual([null, 'contacted']);
+    });
+  });
+
+  // This caller refreshes from the browser after the answer, as every register form of the case does.
+  test('a saved case detail is kept after going back', async ({ staffPage: page }, info) => {
+    await withRefreshFixture(info, async ({ claimId }) => {
+      await openStaffCase(page, info, claimId);
+      const field = visible(page.locator('input[name="insuranceProofReference"]'));
+      const form = visible(
+        page.locator('form', { has: page.locator('input[name="insuranceProofReference"]') })
+      );
+      await field.fill('REFRESH-1');
+      const answer = await holdActionAnswers(page);
+      await form.locator('button[type="submit"]').click();
+      await answer.saved;
+      await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver);
+      await expect(field).toHaveValue('REFRESH-1');
+    });
+  });
+
+  test('an acknowledged sponsor charge stays closed after going back', async ({
+    staffPage: page,
+  }, info) => {
+    await withRefreshFixture(info, async member => {
+      const [acknowledged, open] = await seedCharges(member);
+      await initializeConsent(page);
+      const tasks = `/${routes.getLocale(info)}/staff/sponsors/tasks`;
+      await gotoApp(page, tasks, info, { marker: 'staff-sponsor-tasks-page-ready' });
+      const form = (id: string) =>
+        visible(page.locator('form', { has: page.locator(`input[value="${id}"]`) }));
+      await expect(form(open)).toHaveCount(1);
+      const answer = await holdActionAnswers(page);
+      await form(acknowledged).locator('button[type="submit"]').click();
+      await answer.saved;
+      await leaveAndComeBack(page, info, SPONSOR_LEAVE_PAGES, answer.deliver);
+      await expect(form(open)).toHaveCount(1);
+      await expect(form(acknowledged)).toHaveCount(0);
     });
   });
 
@@ -299,9 +363,10 @@ test.describe('tenant cookie on server actions', () => {
         .update(user)
         .set({ emailVerified: true })
         .where(eq(user.id, `${id}_member`));
+      const answer = await holdActionAnswers(page);
       await resend.click();
-      await expect(resend).toHaveCount(0);
-      await leaveAndComeBack(page, info, ADMIN_PAGES);
+      await answer.saved;
+      await leaveAndComeBack(page, info, ADMIN_PAGES, answer.deliver);
       await expect(row).toHaveCount(1);
       await expect(resend).toHaveCount(0);
     } finally {

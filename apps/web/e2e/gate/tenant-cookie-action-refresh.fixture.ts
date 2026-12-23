@@ -9,6 +9,9 @@ import {
   eq,
   inArray,
   memberNotes,
+  sponsorHandoverCharges,
+  sponsorHandoverIntents,
+  subscriptions,
   supportHandoffs,
   user,
 } from '@interdomestik/database';
@@ -19,7 +22,7 @@ import {
   crmTasks,
   officeAgentContactRequests,
 } from '@interdomestik/database/schema';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, Request, TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import { expect } from '../fixtures/auth.fixture';
@@ -39,6 +42,8 @@ export async function withRefreshFixture(
     leadId: string;
     memberId: string;
     messageId: string;
+    staffId: string;
+    tenantId: string;
   }) => Promise<void>
 ): Promise<void> {
   const seeded = isMk(info)
@@ -123,7 +128,16 @@ export async function withRefreshFixture(
       source: 'e2e',
       stage: 'new',
     });
-    await run({ claimId, email, handoffSubject: memberId, leadId, memberId, messageId });
+    await run({
+      claimId,
+      email,
+      handoffSubject: memberId,
+      leadId,
+      memberId,
+      messageId,
+      staffId: staff.id,
+      tenantId,
+    });
   } finally {
     await db.transaction(async tx => {
       const tasks = await tx
@@ -140,6 +154,11 @@ export async function withRefreshFixture(
       await tx
         .delete(officeAgentContactRequests)
         .where(eq(officeAgentContactRequests.memberId, memberId));
+      await tx
+        .delete(sponsorHandoverCharges)
+        .where(eq(sponsorHandoverCharges.intentId, `${memberId}-intent`));
+      await tx.delete(sponsorHandoverIntents).where(eq(sponsorHandoverIntents.userId, memberId));
+      await tx.delete(subscriptions).where(eq(subscriptions.userId, memberId));
       await tx.delete(memberNotes).where(eq(memberNotes.memberId, memberId));
       await tx.delete(claimMessages).where(eq(claimMessages.claimId, claimId));
       await tx.delete(claims).where(eq(claims.id, claimId));
@@ -164,6 +183,99 @@ export async function isRead(messageId: string): Promise<boolean> {
   return row?.readAt != null;
 }
 
+/** Two found charges of one handover: one is acknowledged, the other shows that the list loaded. */
+export async function seedCharges(member: {
+  memberId: string;
+  tenantId: string;
+}): Promise<readonly [string, string]> {
+  const { memberId, tenantId } = member;
+  const subscriptionId = `${memberId}-subscription`;
+  const intentId = `${memberId}-intent`;
+  const charges = [`${memberId}-charge-a`, `${memberId}-charge-b`] as const;
+  await db.insert(subscriptions).values({
+    id: subscriptionId,
+    tenantId,
+    userId: memberId,
+    planId: 'standard',
+    status: 'active',
+    provider: 'paddle',
+    providerSubscriptionId: `sub_${memberId}`,
+  });
+  await db.insert(sponsorHandoverIntents).values({
+    id: intentId,
+    tenantId,
+    userId: memberId,
+    subscriptionId,
+    providerSubscriptionId: `sub_${memberId}`,
+    state: 'pending',
+  });
+  await db.insert(sponsorHandoverCharges).values(
+    charges.map(id => ({
+      id,
+      tenantId,
+      intentId,
+      providerTransactionId: `txn_${id}`,
+      billingPeriodStartsAt: new Date().toISOString(),
+    }))
+  );
+  return charges;
+}
+
+export async function contactOutcomes(memberId: string): Promise<(string | null)[]> {
+  const rows = await db
+    .select({ outcome: officeAgentContactRequests.outcome })
+    .from(officeAgentContactRequests)
+    .where(eq(officeAgentContactRequests.memberId, memberId));
+  return rows.map(row => row.outcome).sort((a, b) => (a ?? '').localeCompare(b ?? ''));
+}
+
+/** The test hosts use plain HTTP, where browsers offer no crypto.randomUUID. */
+export async function provideRandomUuid(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const uuid = () =>
+      '10000000-1000-4000-8000-100000000000'.replace(/[018]/gu, digit => {
+        const [random = 0] = crypto.getRandomValues(new Uint8Array(1));
+        return (Number(digit) ^ (random & (15 >> (Number(digit) / 4)))).toString(16);
+      });
+    crypto.randomUUID ??= uuid as Crypto['randomUUID'];
+  });
+}
+
+function signal() {
+  let resolve = () => {};
+  const promise = new Promise<void>(done => {
+    resolve = done;
+  });
+  return { promise, resolve: () => resolve() };
+}
+
+/**
+ * Holds the answers of server actions back: the change is saved, but the browser does not know it
+ * until `deliver` runs. `saved` resolves once the server answered.
+ */
+export async function holdActionAnswers(page: Page) {
+  const held = signal();
+  const answered = signal();
+  const isAction = (request: Request) =>
+    request.method() === 'POST' && Boolean(request.headers()['next-action']);
+  await page.route('**/*', async route => {
+    if (!isAction(route.request())) return route.fallback();
+    const response = await route.fetch();
+    answered.resolve();
+    await held.promise;
+    return route.fulfill({ response });
+  });
+  return {
+    saved: answered.promise,
+    deliver: async () => {
+      const delivery = page.waitForResponse(response => isAction(response.request()));
+      held.resolve();
+      await (await delivery).finished();
+      await page.unrouteAll({ behavior: 'wait' });
+    },
+  };
+}
+
 export async function removeBranch(name: string): Promise<void> {
   await db.delete(branches).where(eq(branches.name, name));
 }
@@ -186,10 +298,14 @@ export async function softGo(page: Page, info: TestInfo, path: string): Promise<
 export async function leaveAndComeBack(
   page: Page,
   info: TestInfo,
-  paths: readonly [string, string, string, string]
+  paths: readonly [string, string, string, string],
+  afterLeaving: () => Promise<void>
 ): Promise<void> {
   const start = page.url();
-  for (const path of paths) await softGo(page, info, path);
+  const [first, ...others] = paths;
+  await softGo(page, info, first);
+  await afterLeaving();
+  for (const path of others) await softGo(page, info, path);
   await page.evaluate(() => history.go(-4));
   await expect(page).toHaveURL(start);
 }
