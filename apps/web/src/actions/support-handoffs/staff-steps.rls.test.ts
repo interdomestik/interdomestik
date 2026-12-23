@@ -83,7 +83,9 @@ describe.skipIf(!enabled)('staff handoff steps under the restricted database rol
     const otherColleague = person('other-colleague', 'staff', other);
     const foreignStaff = person('foreign-staff', 'staff', foreign);
     const foreignColleague = person('foreign-colleague', 'staff', foreign);
-    const people = [member, owner, colleague, manager, otherStaff, otherColleague];
+    // Still assigned to a handoff of the old branch after a move: only the branch refuses this one.
+    const movedOwner = person('moved-owner', 'staff', other);
+    const people = [member, owner, colleague, manager, otherStaff, otherColleague, movedOwner];
     people.push(foreignStaff, foreignColleague);
     const peopleIds = people.map(item => item.id);
 
@@ -106,7 +108,9 @@ describe.skipIf(!enabled)('staff handoff steps under the restricted database rol
     });
     const answered = handoff('session-branch', 1);
     const untouched = handoff('stored-branch', 0);
+    const leftBehind = { ...handoff('moved-owner', 1), staffId: isOpen ? null : movedOwner.id };
     const handoffIds = [answered.id, untouched.id];
+    const allHandoffIds = [...handoffIds, leftBehind.id];
 
     const actions = {
       accept: acceptSupportHandoff,
@@ -144,7 +148,7 @@ describe.skipIf(!enabled)('staff handoff steps under the restricted database rol
       ]);
       await dbAdmin.insert(branches).values([own, other, foreign]);
       await dbAdmin.insert(user).values(people);
-      await dbAdmin.insert(supportHandoffs).values([answered, untouched]);
+      await dbAdmin.insert(supportHandoffs).values([answered, untouched, leftBehind]);
 
       const posture = await withTenantAuthority(mintTestTenantAuthority(tenantId), tx =>
         tx.execute<{ role: string; bypass: boolean; superuser: boolean }>(
@@ -174,6 +178,15 @@ describe.skipIf(!enabled)('staff handoff steps under the restricted database rol
         expect(await rows(answered.id), refusal.who.name).toEqual(before);
         expect(await audits(event), refusal.who.name).toEqual([]);
       }
+      const kept = await rows(leftBehind.id);
+      expect(kept).toHaveLength(1);
+      signIn(movedOwner);
+      await expect(
+        run(leftBehind.id, current(leftBehind), otherColleague.id),
+        movedOwner.name
+      ).resolves.toMatchObject({ success: false, code: 'CONFLICT' });
+      expect(await rows(leftBehind.id)).toEqual(kept);
+      expect(await audits(event)).toEqual([]);
       expect(await audits('action.refused')).toEqual([
         expect.objectContaining({ actorId: manager.id, actorRole: 'branch_manager', tenantId }),
       ]);
@@ -233,8 +246,8 @@ describe.skipIf(!enabled)('staff handoff steps under the restricted database rol
       await dbAdmin.delete(notifications).where(inArray(notifications.userId, peopleIds));
       await dbAdmin
         .delete(supportHandoffFirstResponses)
-        .where(inArray(supportHandoffFirstResponses.handoffId, handoffIds));
-      await dbAdmin.delete(supportHandoffs).where(inArray(supportHandoffs.id, handoffIds));
+        .where(inArray(supportHandoffFirstResponses.handoffId, allHandoffIds));
+      await dbAdmin.delete(supportHandoffs).where(inArray(supportHandoffs.id, allHandoffIds));
       await dbAdmin.delete(user).where(inArray(user.id, peopleIds));
       await dbAdmin.delete(branches).where(inArray(branches.id, [own.id, other.id, foreign.id]));
       await dbAdmin.delete(tenants).where(inArray(tenants.id, [tenantId, foreignTenantId]));
