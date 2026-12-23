@@ -1,4 +1,4 @@
-import type { ElementType } from 'react';
+import type { ElementType, ReactNode } from 'react';
 
 import type { CaseSummary } from '@interdomestik/domain-member';
 import { Row } from '@interdomestik/ui';
@@ -10,8 +10,8 @@ export type CaseSummaryLabels = Readonly<{
 }>;
 
 export type CaseSummaryCardProps = Readonly<{
-  /** The status, and that it is the member's turn: one line. */
-  detail: string;
+  /** The status, whether it is the member's turn, and the reference. */
+  detail: ReactNode;
   /** Undefined for an id without an addressable page. */
   href: string | undefined;
   linkAs: ElementType;

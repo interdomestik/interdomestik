@@ -104,7 +104,14 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
     const isNameShared = (uses.get(name) ?? 0) > 1;
     const mark = name ? reference || (isNameShared && (time || place)) : null;
     const row = {
-      detail: [labels.statusValue, isTurn && copy.turn, mark].filter(Boolean).join(' · '),
+      detail: (
+        <>
+          {isTurn ? `${labels.statusValue} · ${copy.turn}` : labels.statusValue}
+          {mark && ' · '}
+          {/* A number that no longer fits goes to the next line as a whole. */}
+          {mark && <span className="inline-block">{mark}</span>}
+        </>
+      ),
       href: memberCaseHref(summary.id),
       linkAs: Link,
       summary,
