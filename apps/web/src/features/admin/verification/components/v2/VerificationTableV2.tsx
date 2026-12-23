@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { OpsTable } from '@/components/ops';
+import { OpsQueryState, OpsTable } from '@/components/ops';
 import { CashVerificationRequestDTO } from '../../server/types';
 import { ProofCell } from './ProofCell';
 import { ResendActivationInviteButton } from './ResendActivationInviteButton';
@@ -15,6 +15,7 @@ interface VerificationTableV2Props {
   data: CashVerificationRequestDTO[];
   historyMode: boolean;
   onViewDetails: (id: string) => void;
+  readFailed?: boolean;
   onAction: (id: string, decision: 'reject' | 'needs_info') => void;
   onVerify: (id: string) => void;
   onResendInvite: (id: string) => Promise<void>;
@@ -24,6 +25,7 @@ export function VerificationTableV2({
   data,
   historyMode,
   onViewDetails,
+  readFailed,
   onAction,
   onVerify,
   onResendInvite,
@@ -77,6 +79,15 @@ export function VerificationTableV2({
     ],
     actions: actionsFor(req),
   }));
+
+  // A failed read must never look like an empty queue.
+  if (readFailed) {
+    return (
+      <OpsQueryState appearance="office" error>
+        {null}
+      </OpsQueryState>
+    );
+  }
 
   return (
     <OpsTable

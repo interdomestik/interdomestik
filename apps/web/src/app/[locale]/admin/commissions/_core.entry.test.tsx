@@ -1,208 +1,156 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
+import { commission } from './_core.entry.test-support';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import AdminCommissionsPage from './_core.entry';
 
-const intl = vi.hoisted(() => ({ locale: 'en' }));
-
-vi.mock('@/actions/commissions.admin', () => ({
-  bulkApproveCommissions: vi.fn(),
-  getAllCommissions: vi.fn(),
-  getGlobalCommissionSummary: vi.fn(),
-  updateCommissionStatus: vi.fn(),
-}));
-
-vi.mock('@/actions/member-referrals', () => ({
-  getMemberReferralProgramSettings: vi.fn(),
-  listMemberReferralRewards: vi.fn(),
-  updateMemberReferralProgramSettings: vi.fn(),
-  updateMemberReferralRewardStatus: vi.fn(),
-}));
-
-vi.mock('@interdomestik/ui', () => ({
-  Button: ({
-    children,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { children: React.ReactNode }) => (
-    <button {...props}>{children}</button>
-  ),
-  Card: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardContent: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardHeader: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardTitle: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h2 {...props}>{children}</h2>
-  ),
-  Checkbox: ({
-    checked,
-    onCheckedChange,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    checked?: boolean;
-    onCheckedChange?: (checked: boolean) => void;
-  }) => (
-    <button
-      type="button"
-      aria-pressed={checked}
-      onClick={() => onCheckedChange?.(!checked)}
-      {...props}
-    />
-  ),
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-  Label: ({ children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) => (
-    <label {...props}>{children}</label>
-  ),
-  Select: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  SelectItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  SelectTrigger: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button type="button" {...props}>
-      {children}
-    </button>
-  ),
-  SelectValue: () => <span>Select value</span>,
-}));
-
-vi.mock('lucide-react', () => ({
-  Check: () => <span>Check</span>,
-  Clock: () => <span>Clock</span>,
-  DollarSign: () => <span>Dollar</span>,
-}));
-
-vi.mock('next-intl', () => ({
-  useLocale: () => intl.locale,
-  useTranslations: () => (key: string, values?: Record<string, string | number>) => {
-    const translations: Record<string, string> = {
-      title: 'Commission Management',
-      'settings.title': 'Member Referral Program Settings',
-      'settings.save': 'Save referral settings',
-      'rewards.title': 'Member Referral Rewards',
-      'rewards.reward_label': 'Reward {id} • {amount}',
-      'commissions.title': 'All Commissions',
-      'commissions.bulk_approve': 'Bulk approve',
-      'commissions.action_failed': 'Commission action failed',
-    };
-
-    return Object.entries(values ?? {}).reduce(
-      (result, [name, replacement]) => result.replace(`{${name}}`, String(replacement)),
-      translations[key] ?? key
-    );
-  },
-}));
-
 describe('Admin commissions page', () => {
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    intl.locale = 'en';
-
+  it('announces a refused commission read without reporting an empty commission list', async () => {
     const commissionsAdmin = await import('@/actions/commissions.admin');
-    vi.mocked(commissionsAdmin.getAllCommissions).mockResolvedValue({
-      success: true,
-      data: [
-        {
-          id: 'commission-1',
-          agentId: 'agent-1',
-          agentName: 'Agent Smith',
-          agentEmail: 'agent@example.com',
-          memberId: 'member-1',
-          memberName: 'Jane Member',
-          memberEmail: 'jane@example.com',
-          subscriptionId: 'sub-1',
-          type: 'renewal',
-          amount: '25.00',
-          currency: 'EUR',
-          status: 'pending',
-          earnedAt: new Date('2026-03-20T10:00:00Z'),
-          paidAt: null,
-          metadata: {},
-        },
-      ],
-    });
-    vi.mocked(commissionsAdmin.getGlobalCommissionSummary).mockResolvedValue({
-      success: true,
-      data: {
-        totalPending: 25,
-        totalApproved: 10,
-        totalPaid: 5,
-        pendingCount: 1,
-        approvedCount: 1,
-        paidCount: 1,
-      },
-    });
-    vi.mocked(commissionsAdmin.bulkApproveCommissions).mockResolvedValue({
-      success: true,
-      data: { count: 1 },
+    vi.mocked(commissionsAdmin.getAllCommissions).mockResolvedValueOnce({
+      success: false,
+      error: 'Access denied',
     });
 
-    const memberReferrals = await import('@/actions/member-referrals');
-    vi.mocked(memberReferrals.getMemberReferralProgramSettings).mockResolvedValue({
-      success: true,
-      data: {
-        tenantId: 'tenant_ks',
-        enabled: true,
-        rewardType: 'fixed',
-        fixedRewardCents: 750,
-        percentRewardBps: null,
-        settlementMode: 'credit_or_payout',
-        payoutThresholdCents: 10000,
-        fraudReviewEnabled: true,
-        currencyCode: 'EUR',
-        qualifyingEventType: 'first_paid_membership',
-      },
-    });
-    vi.mocked(memberReferrals.listMemberReferralRewards).mockResolvedValue({
-      success: true,
-      data: [
-        {
-          id: 'reward-1234',
-          tenantId: 'tenant_ks',
-          referralId: 'ref-1',
-          subscriptionId: 'sub-2',
-          referrerMemberId: 'referrer-1',
-          referredMemberId: 'referred-1',
-          qualifyingEventId: 'txn-1',
-          qualifyingEventType: 'first_paid_membership',
-          rewardType: 'fixed',
-          status: 'pending',
-          rewardCents: 750,
-          rewardPercentBps: null,
-          currencyCode: 'EUR',
-          earnedAt: new Date('2026-03-21T10:00:00Z'),
-          approvedAt: null,
-          creditedAt: null,
-          paidAt: null,
-          voidedAt: null,
-          updatedAt: new Date('2026-03-21T10:00:00Z'),
-          metadata: {},
-        },
-      ],
-    });
-  });
-
-  it('renders referral settings and rewards alongside commissions', async () => {
     render(<AdminCommissionsPage />);
 
-    expect(await screen.findByText('Commission Management')).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getByText('Member Referral Program Settings')).toBeInTheDocument();
-      expect(screen.getByText('Member Referral Rewards')).toBeInTheDocument();
-      expect(screen.getByDisplayValue('750')).toBeInTheDocument();
-      expect(screen.getByText(/Reward reward-1/i)).toBeInTheDocument();
-      expect(screen.getByText('All Commissions')).toBeInTheDocument();
-    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Access denied');
+    expect(screen.queryByText('commissions.empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('commission-select-commission-1')).not.toBeInTheDocument();
+    expect(screen.getByText(/Reward reward-1/i)).toBeInTheDocument();
+    expect(screen.getByTestId('bulk-approve-commissions')).toBeDisabled();
   });
 
-  it('formats German reward amounts with the German Intl locale', async () => {
-    intl.locale = 'de';
-    render(<AdminCommissionsPage />);
+  it('keeps stale rows read-only, then bulk approves only pending rows still visible after retry', async () => {
+    const { getAllCommissions, updateCommissionStatus, bulkApproveCommissions } =
+      await import('@/actions/commissions.admin');
+    vi.mocked(getAllCommissions)
+      .mockResolvedValueOnce({
+        success: true,
+        data: [commission, { ...commission, id: 'removed' }, { ...commission, id: 'updated' }],
+      })
+      .mockResolvedValueOnce({ success: false, error: 'Failed to fetch commissions' });
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
 
-    expect(await screen.findByText(/Reward reward-1\S* • 7,50\s€/u)).toBeInTheDocument();
+    render(<AdminCommissionsPage />);
+    fireEvent.click(await screen.findByTestId('commission-select-commission-1'));
+    fireEvent.click(screen.getByTestId('commission-select-removed'));
+    const changedRow = screen.getByTestId('commission-row-updated');
+    fireEvent.change(within(changedRow).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('staleAfterReadFailure');
+    expect(changedRow).toBeVisible();
+    expect(within(changedRow).getByRole('textbox')).toBeDisabled();
+    expect(screen.getByTestId('commission-select-removed')).toBeDisabled();
+    const bulk = screen.getByTestId('bulk-approve-commissions');
+    expect(bulk).toBeDisabled();
+    fireEvent.click(bulk);
+    expect(bulkApproveCommissions).not.toHaveBeenCalled();
+
+    const retry = screen.getByRole('button', { name: 'retry' });
+    retry.focus();
+    await userEvent.setup().keyboard('{Enter}');
+    await waitFor(() => expect(bulk).toBeEnabled());
+    expect(screen.getByRole('heading', { name: 'All Commissions' })).toHaveFocus();
+    expect(screen.queryByTestId('commission-row-removed')).not.toBeInTheDocument();
+    fireEvent.click(bulk);
+    expect(bulkApproveCommissions).toHaveBeenCalledExactlyOnceWith(['commission-1']);
+  });
+
+  it.each(['Unauthorized', 'Admin or staff access required'])(
+    'clears previously visible rows when a reload returns %s',
+    async error => {
+      const { getAllCommissions, updateCommissionStatus, bulkApproveCommissions } =
+        await import('@/actions/commissions.admin');
+      vi.mocked(getAllCommissions).mockResolvedValueOnce({ success: true, data: [commission] });
+      vi.mocked(getAllCommissions).mockResolvedValueOnce({ success: false, error });
+      vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+
+      render(<AdminCommissionsPage />);
+      const row = await screen.findByTestId('commission-row-commission-1');
+      fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(error);
+      expect(row).not.toBeInTheDocument();
+      expect(screen.getByTestId('bulk-approve-commissions')).toBeDisabled();
+      expect(bulkApproveCommissions).not.toHaveBeenCalled();
+    }
+  );
+
+  it('clears commission rows when the read rejects after a successful row change', async () => {
+    const { getAllCommissions, updateCommissionStatus, bulkApproveCommissions } =
+      await import('@/actions/commissions.admin');
+    vi.mocked(getAllCommissions)
+      .mockResolvedValueOnce({
+        success: true,
+        data: [commission, { ...commission, id: 'updated' }],
+      })
+      .mockRejectedValueOnce(new Error('Connection lost'));
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+
+    render(<AdminCommissionsPage />);
+    fireEvent.click(await screen.findByTestId('commission-select-commission-1'));
+    const bulk = screen.getByTestId('bulk-approve-commissions');
+    expect(bulk).toBeEnabled();
+    const changedRow = screen.getByTestId('commission-row-updated');
+    fireEvent.change(within(changedRow).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^The list could not be loaded\.$/);
+    expect(screen.queryByTestId('commission-row-commission-1')).not.toBeInTheDocument();
+    expect(changedRow).not.toBeInTheDocument();
+    expect(bulk).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'retry' })).toBeEnabled();
+    expect(updateCommissionStatus).toHaveBeenCalledExactlyOnceWith('updated', 'approved');
+    expect(bulkApproveCommissions).not.toHaveBeenCalled();
+  });
+
+  it('keeps the rows while a row change reloads and announces the reload once', async () => {
+    const { getAllCommissions, updateCommissionStatus } =
+      await import('@/actions/commissions.admin');
+    const { listMemberReferralRewards } = await import('@/actions/member-referrals');
+    // An empty reward list must not turn into a second loading block during the reload.
+    vi.mocked(listMemberReferralRewards).mockResolvedValue({ success: true, data: [] });
+    let finishReload!: (value: Awaited<ReturnType<typeof getAllCommissions>>) => void;
+    vi.mocked(getAllCommissions)
+      .mockResolvedValueOnce({ success: true, data: [commission] })
+      .mockReturnValueOnce(new Promise(resolve => (finishReload = resolve)));
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+
+    render(<AdminCommissionsPage />);
+    const row = await screen.findByTestId('commission-row-commission-1');
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByText('loading')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByText('common.loading')).not.toBeInTheDocument();
+    expect(row).toBeVisible();
+    expect(screen.getByTestId('bulk-approve-commissions')).toBeDisabled();
+
+    await act(async () => finishReload({ success: true, data: [commission] }));
+    expect(screen.queryByText('loading')).not.toBeInTheDocument();
+  });
+
+  it('ignores an older commission response that arrives after the latest read', async () => {
+    const { getAllCommissions } = await import('@/actions/commissions.admin');
+    let finishOlderRead!: (value: Awaited<ReturnType<typeof getAllCommissions>>) => void;
+    const olderRead = new Promise<Awaited<ReturnType<typeof getAllCommissions>>>(resolve => {
+      finishOlderRead = resolve;
+    });
+    vi.mocked(getAllCommissions).mockReturnValueOnce(olderRead);
+
+    render(
+      <StrictMode>
+        <AdminCommissionsPage />
+      </StrictMode>
+    );
+
+    expect(await screen.findByTestId('commission-row-commission-1')).toBeVisible();
+    await act(() => {
+      finishOlderRead({ success: true, data: [{ ...commission, id: 'older' }] });
+      return olderRead;
+    });
+    expect(screen.getByTestId('commission-row-commission-1')).toBeVisible();
+    expect(screen.queryByTestId('commission-row-older')).not.toBeInTheDocument();
   });
 
   it('shows a deterministic enterprise-control violation when bulk approval is blocked', async () => {
@@ -229,65 +177,6 @@ describe('Admin commissions page', () => {
     await waitFor(() => {
       expect(commissionsAdmin.bulkApproveCommissions).toHaveBeenCalledWith(['commission-1']);
       expect(screen.getByTestId('commission-control-violation')).toHaveTextContent('commission-1');
-    });
-  });
-
-  it('submits percent referral settings with a null fixed reward payload and no renewal option', async () => {
-    const memberReferrals = await import('@/actions/member-referrals');
-    vi.mocked(memberReferrals.getMemberReferralProgramSettings).mockResolvedValueOnce({
-      success: true,
-      data: {
-        tenantId: 'tenant_ks',
-        enabled: true,
-        rewardType: 'percent',
-        fixedRewardCents: null,
-        percentRewardBps: 500,
-        settlementMode: 'credit_only',
-        payoutThresholdCents: 10000,
-        fraudReviewEnabled: false,
-        currencyCode: 'EUR',
-        qualifyingEventType: 'first_paid_membership',
-      },
-    });
-    vi.mocked(memberReferrals.updateMemberReferralProgramSettings).mockResolvedValue({
-      success: true,
-      data: {
-        tenantId: 'tenant_ks',
-        enabled: true,
-        rewardType: 'percent',
-        fixedRewardCents: 0,
-        percentRewardBps: 500,
-        settlementMode: 'credit_only',
-        payoutThresholdCents: 10000,
-        fraudReviewEnabled: false,
-        currencyCode: 'EUR',
-        qualifyingEventType: 'first_paid_membership',
-      },
-    });
-
-    render(<AdminCommissionsPage />);
-
-    expect(await screen.findByText('Commission Management')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByLabelText('settings.percent_reward')).toHaveValue(500);
-      expect(screen.queryByLabelText('settings.fixed_reward')).toBeNull();
-      expect(screen.queryByText('Renewal')).not.toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
-
-    await waitFor(() => {
-      expect(memberReferrals.updateMemberReferralProgramSettings).toHaveBeenCalledWith({
-        enabled: true,
-        rewardType: 'percent',
-        fixedRewardCents: null,
-        percentRewardBps: 500,
-        settlementMode: 'credit_only',
-        payoutThresholdCents: 10000,
-        fraudReviewEnabled: false,
-        currencyCode: 'EUR',
-        qualifyingEventType: 'first_paid_membership',
-      });
     });
   });
 });

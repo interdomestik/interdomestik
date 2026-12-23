@@ -11,6 +11,7 @@
       "retry": "Pokušajte ponovo",
       "end_of_list": "Nema više neuspelih poruka.",
       "first_page": "Nazad na prvu stranicu",
+      "redrive_consequence": "Poruka se stavlja u red za ponovno slanje.",
       "send_again": "Pošalji ponovo",
       "sending": "Šalje se...",
       "redrive_sent": "Stavljeno u red za ponovno slanje.",

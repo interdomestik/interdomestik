@@ -11,6 +11,7 @@
         "items": "{count} Einträge"
       },
       "settings": {
+        "load_error": "Die Einstellungen des Empfehlungsprogramms konnten nicht geladen werden.",
         "title": "Einstellungen des Mitglieder-Empfehlungsprogramms",
         "enable_title": "Empfehlungsprämien für Mitglieder aktivieren",
         "enable_description": "Mitgliedern erlauben, Prämien für die erste bezahlte Mitgliedschaft zu erhalten, die sie empfehlen.",

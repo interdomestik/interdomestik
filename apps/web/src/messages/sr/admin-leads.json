@@ -41,25 +41,25 @@
         "all_branches": "Sve filijale"
       },
       "toasts": {
-        "approve_success": "Plaćanje je odobreno.",
-        "approve_fulfillment_pending": "Plaćanje je odobreno, ali podešavanje članstva nije završeno i zahteva proveru.",
-        "reject_success": "Plaćanje je odbijeno.",
+        "approve_success": "Uplata je odobrena.",
+        "approve_fulfillment_pending": "Uplata je odobrena, ali podešavanje članstva nije završeno i zahteva proveru.",
+        "reject_success": "Uplata je odbijena.",
         "needs_info_success": "Zahtev za informacijama je poslat.",
         "note_required": "Napomena je obavezna.",
         "error": "Došlo je do greške tokom verifikacije.",
-        "approve_invite_pending": "Plaćanje je odobreno i članstvo je kreirano, ali imejl za aktivaciju nije poslat. Pošaljite ga ponovo iz Istorije.",
+        "approve_invite_pending": "Uplata je odobrena i članstvo je kreirano, ali imejl za aktivaciju nije poslat. Pošaljite ga ponovo iz Istorije.",
         "resend_invite_success": "Imejl za aktivaciju je ponovo poslat.",
         "resend_invite_cooldown": "Imejl za aktivaciju je upravo poslat. Sačekajte minut pre slanja novog.",
         "resend_invite_failed": "Imejl za aktivaciju nije poslat. Pokušajte kasnije.",
         "resend_invite_already_active": "Ovaj član je već aktivirao svoj nalog."
       },
       "actions": {
-        "approve": "Odobri",
-        "reject": "Odbij",
+        "approve": "Odobrite",
+        "reject": "Odbijte",
         "view_proof": "Prikaži dokaz",
-        "needs_info": "Potrebne informacije",
-        "cancel": "Otkaži",
-        "submit": "Pošalji",
+        "needs_info": "Zatražite informacije",
+        "cancel": "Otkažite",
+        "submit": "Pošaljite",
         "details": "Detalji",
         "resend_invite": "Ponovo pošalji imejl za aktivaciju"
       },
@@ -78,9 +78,12 @@
         "note": "Napomena"
       },
       "dialogs": {
-        "needs_info_title": "Zatraži dodatne informacije",
-        "needs_info_description": "Dodaj napomenu koja objašnjava šta nedostaje pre slanja ovog zahteva.",
-        "reject_description": "Dodaj napomenu koja objašnjava zašto se ova verifikacija plaćanja odbija."
+        "needs_info_title": "Zatražite dodatne informacije",
+        "needs_info_description": "Obavezna je napomena u kojoj ćete navesti koje informacije nedostaju.",
+        "approve_consequence": "Odobrenjem potvrđujete uplatu i pokrećete pripremu članstva.",
+        "reject_consequence": "Odbijanjem beležite razlog. Uplata ostaje neodobrena.",
+        "needs_info_consequence": "Zahtev beleži napomenu za agenta. Za uplatu su potrebne dodatne informacije.",
+        "reject_description": "Obavezna je napomena u kojoj ćete navesti razlog odbijanja uplate."
       },
       "placeholders": {
         "search": "Pretraži (Ime, Email, ID)...",
@@ -116,8 +119,10 @@
         "state": "Pregled",
         "state_pending": "Na čekanju",
         "lead_missing": "Postojeći kontakt nije dostupan",
-        "keep_existing": "Zadrži postojeći kontakt",
-        "dismiss": "Odbaci",
+        "keep_consequence": "Pregled se zatvara uz zadržavanje postojećeg kontakta. Kontakti se ne spajaju. Odluka je konačna.",
+        "dismiss_consequence": "Pregled se zatvara kao odbačen. Postojeći kontakt ostaje isti. Odluka je konačna.",
+        "keep_existing": "Zadržite postojeći kontakt",
+        "dismiss": "Odbacite",
         "outcome_kept_existing": "Postojeći kontakt je zadržan",
         "outcome_dismissed": "Odbačeno",
         "resolved_by": "od strane {name}",

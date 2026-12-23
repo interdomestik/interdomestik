@@ -11,6 +11,7 @@
       "retry": "Try again",
       "end_of_list": "No more failed messages.",
       "first_page": "Back to the first page",
+      "redrive_consequence": "This queues the message for another delivery attempt.",
       "send_again": "Send again",
       "sending": "Sending...",
       "redrive_sent": "Queued to send again.",

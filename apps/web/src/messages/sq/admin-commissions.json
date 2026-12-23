@@ -11,6 +11,7 @@
         "items": "{count} artikuj"
       },
       "settings": {
+        "load_error": "Cilësimet e programit të referimeve nuk mund të ngarkoheshin.",
         "title": "Cilësimet e programit të referimeve të anëtarëve",
         "enable_title": "Aktivizo shpërblimet e referimeve të anëtarëve",
         "enable_description": "Lejo anëtarët të fitojnë shpërblime nga anëtarësia e parë me pagesë që referojnë.",

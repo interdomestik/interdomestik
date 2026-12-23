@@ -1,6 +1,7 @@
 'use client';
 
 import { createLeadAction } from '@/actions/leads/create';
+import officeList from '@/components/ops/office-list.module.css';
 import {
   Button,
   Checkbox,
@@ -22,6 +23,13 @@ import { toast } from 'sonner';
 import { newLeadRequestKey } from './lead-request-key';
 
 const TEAM_SIZES = ['1-10', '11-25', '26-50', '51-100', '100+'] as const;
+const DEFINITE_REFUSALS = new Set([
+  'INVALID_PAYLOAD',
+  'FORBIDDEN',
+  'BRANCH_REQUIRED',
+  'UNAUTHORIZED',
+  'IDEMPOTENCY_KEY_REQUIRED',
+]);
 type LeadKind = 'individual' | 'company';
 
 function readOptional(formData: FormData, key: string): string | undefined {
@@ -31,6 +39,7 @@ function readOptional(formData: FormData, key: string): string | undefined {
 
 export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => void }>) {
   const t = useTranslations('agent.leads_pro.create');
+  const tAgent = useTranslations('agent');
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<LeadKind>('individual');
@@ -63,8 +72,14 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
         consentConfirmed: consent,
       },
       requestKey
-    ).finally(() => setPending(false));
+    )
+      .catch(() => {
+        toast.error(t('errors.unconfirmed'));
+        return null;
+      })
+      .finally(() => setPending(false));
 
+    if (!res) return;
     if (res.success) {
       toast.success(t('success'));
       setOpen(false);
@@ -73,9 +88,15 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
       onSuccess?.();
       return;
     }
-    // A refused submission is finished: an edited resubmission is a new request with its own key.
+    // A returned failure ends this submission; an edited resubmission gets a new key.
     setRequestKey(newLeadRequestKey());
-    toast.error(res.code === 'POSSIBLE_DUPLICATE' ? t('errors.duplicate') : t('errors.generic'));
+    if (res.code === 'POSSIBLE_DUPLICATE') {
+      toast.error(t('errors.duplicate'));
+    } else if (DEFINITE_REFUSALS.has(res.code ?? '')) {
+      toast.error(t('errors.generic'));
+    } else {
+      toast.error(t('errors.unconfirmed'));
+    }
   };
 
   return (
@@ -87,12 +108,18 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
       }}
     >
       <DialogTrigger asChild>
-        <Button data-testid="new-lead-button">
+        <Button
+          className="h-auto min-h-11 max-w-full whitespace-normal py-2"
+          data-testid="new-lead-button"
+        >
           <Plus className="w-4 h-4 mr-2" aria-hidden="true" /> {t('trigger')}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent
+        className={`${officeList.targets} max-h-[calc(100dvh_-_2_*_max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom)))] max-w-[min(32rem,calc(100%_-_2_*_max(0.5rem,env(safe-area-inset-left),env(safe-area-inset-right))))] overflow-y-auto rounded-lg p-4 [overflow-wrap:anywhere] [&>button]:grid [&>button]:place-items-center`}
+        closeLabel={tAgent('activity_dialog.close')}
+      >
+        <DialogHeader className="pr-12 text-start">
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
@@ -176,8 +203,11 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
             <h3 id="lead-notice-title" className="font-medium">
               {t('notice.title')}
             </h3>
-            <p>{t('notice.body')}</p>
-            <a href="mailto:privacy@interdomestik.com" className="underline">
+            <p id="lead-notice-body">{t('notice.body')}</p>
+            <a
+              href="mailto:privacy@interdomestik.com"
+              className="inline-flex items-center underline"
+            >
               privacy@interdomestik.com
             </a>
             {kind === 'company' && <p>{t('notice.company')}</p>}
@@ -185,9 +215,11 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
           <div className="flex items-start gap-3">
             <Checkbox
               id="leadConsent"
+              className="size-11 shrink-0"
               checked={consent}
               onCheckedChange={value => setConsent(value === true)}
               aria-required="true"
+              aria-describedby="lead-notice-body"
               data-testid="lead-form-consent"
             />
             <Label htmlFor="leadConsent" className="text-sm leading-snug">

@@ -85,7 +85,7 @@ describe('CreateLeadDialog', () => {
   });
 
   it('sends the confirmed lead, and a resubmission after a refusal with a new key', async () => {
-    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code: 'INTERNAL' });
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code: 'INVALID_PAYLOAD' });
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
@@ -104,6 +104,62 @@ describe('CreateLeadDialog', () => {
     expect(second?.[1]).toEqual(expect.any(String));
     expect(second?.[1]).not.toBe(first?.[1]);
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalled());
+  });
+
+  it.each(['FORBIDDEN', 'BRANCH_REQUIRED'])('shows a definite refusal for %s', async code => {
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    await waitFor(() =>
+      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.generic')
+    );
+    expect(screen.getByTestId('create-lead-form')).toBeInTheDocument();
+    expect(hoisted.refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not describe an internal server result as a definite refusal', async () => {
+    hoisted.createLeadAction.mockResolvedValueOnce({
+      success: false,
+      code: 'INTERNAL_SERVER_ERROR',
+    });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    await waitFor(() =>
+      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
+    );
+    expect(hoisted.refresh).not.toHaveBeenCalled();
+  });
+
+  it('reports an unconfirmed save after a rejected action and retains the request key', async () => {
+    let rejectSave!: (error: Error) => void;
+    hoisted.createLeadAction.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectSave = reject;
+      })
+    );
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    expect(screen.getByTestId('lead-form-submit')).toBeDisabled();
+    submit();
+    expect(hoisted.createLeadAction).toHaveBeenCalledTimes(1);
+
+    rejectSave(new Error('transport failed'));
+    await waitFor(() =>
+      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
+    );
+    expect(screen.getByTestId('lead-form-submit')).toBeEnabled();
+    expect(hoisted.refresh).not.toHaveBeenCalled();
+
+    submit();
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(first?.[1]).toEqual(expect.any(String));
+    expect(second?.[1]).toBe(first?.[1]);
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
   });
 
   it('explains a possible duplicate instead of a generic error', async () => {

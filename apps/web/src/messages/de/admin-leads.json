@@ -79,8 +79,11 @@
       },
       "dialogs": {
         "needs_info_title": "Zusätzliche Informationen anfordern",
-        "needs_info_description": "Fügen Sie eine Notiz hinzu, die beschreibt, was fehlt, bevor Sie diese Anfrage senden.",
-        "reject_description": "Fügen Sie eine Notiz hinzu, die erklärt, warum diese Zahlungsverifizierung abgelehnt wird."
+        "needs_info_description": "Eine Notiz mit den fehlenden Informationen ist erforderlich.",
+        "approve_consequence": "Die Genehmigung bestätigt die Zahlung und startet die Einrichtung der Mitgliedschaft.",
+        "reject_consequence": "Die Ablehnung hält Ihre Begründung fest. Die Zahlung bleibt unbestätigt.",
+        "needs_info_consequence": "Die Anfrage hält Ihren Hinweis für den Agenten fest. Für die Zahlung sind weitere Angaben erforderlich.",
+        "reject_description": "Eine Notiz mit dem Grund für die Ablehnung der Zahlung ist erforderlich."
       },
       "placeholders": {
         "search": "Suchen (Name, E-Mail, ID)...",
@@ -116,6 +119,8 @@
         "state": "Prüfung",
         "state_pending": "Ausstehend",
         "lead_missing": "Bestehender Lead nicht verfügbar",
+        "keep_consequence": "Die Prüfung wird abgeschlossen und der bestehende Kontakt bleibt erhalten. Kontakte werden nicht zusammengeführt. Diese Entscheidung ist endgültig.",
+        "dismiss_consequence": "Die Prüfung wird als verworfen abgeschlossen. Der bestehende Kontakt bleibt erhalten. Diese Entscheidung ist endgültig.",
         "keep_existing": "Bestehenden Lead behalten",
         "dismiss": "Verwerfen",
         "outcome_kept_existing": "Bestehender Lead behalten",

@@ -3,15 +3,17 @@
 import { Button, Label, Textarea } from '@interdomestik/ui';
 import { Check, HelpCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { OpsActionBar, OpsDrawer, OpsQueryState } from '@/components/ops';
+import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
 import { getVerificationActions } from '@/components/ops/adapters/verification';
 import { useCashDecision } from './use-cash-decision';
 import { type CashVerificationDetailsDTO } from '../server/types';
 import { VerificationDocuments } from './VerificationDocuments';
 import { VerificationSummary } from './VerificationSummary';
 import { VerificationTimeline } from './VerificationTimeline';
+import { AmountCell } from './v2/VerificationRowCells';
 
 import { fetchVerificationDetails } from './verification-details-fetch';
 
@@ -31,6 +33,8 @@ export function VerificationDetailsDrawer({
   viewerRole,
 }: VerificationDetailsDrawerProps) {
   const t = useTranslations('admin.leads');
+  const noteId = useId();
+  const noteHintId = `${noteId}-hint`;
   const [data, setData] = useState<CashVerificationDetailsDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -39,8 +43,10 @@ export function VerificationDetailsDrawer({
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [pendingDecision, setPendingDecision] = useState<'reject' | 'needs_info' | null>(null);
   const [actionPending, setActionPending] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
 
   useEffect(() => {
+    setApproveOpen(false);
     if (!isOpen || !attemptId) {
       setData(null);
       setLoading(false);
@@ -85,6 +91,7 @@ export function VerificationDetailsDrawer({
   }, [isOpen, attemptId, t]);
 
   const submitDecision = useCashDecision(t, () => {
+    setApproveOpen(false);
     onActionComplete();
     onClose();
   });
@@ -105,7 +112,12 @@ export function VerificationDetailsDrawer({
     if (data?.id !== attemptId) return;
     setActionPending(true);
     try {
-      await submitDecision(attemptId, data.observedVersion, decision, note);
+      await submitDecision(
+        attemptId,
+        data.observedVersion,
+        decision,
+        decision === 'approve' ? undefined : note
+      );
     } finally {
       setActionPending(false);
     }
@@ -114,7 +126,7 @@ export function VerificationDetailsDrawer({
   const actions = data
     ? getVerificationActions({
         status: data.status,
-        onApprove: () => executeVerify('approve'),
+        onApprove: () => setApproveOpen(true),
         onReject: () => initiateAction('reject'),
         onNeedsInfo: () => initiateAction('needs_info'),
         labels: {
@@ -155,29 +167,70 @@ export function VerificationDetailsDrawer({
             <VerificationTimeline timeline={data.timeline} />
 
             {actions && (
-              <OpsActionBar primary={actions.primary} secondary={actions.secondary}>
-                {showNoteInput && (
+              <OpsActionBar
+                primary={actions.primary}
+                secondary={actions.secondary}
+                className="[&_button]:min-h-11"
+              >
+                {showNoteInput && pendingDecision && (
                   <div className="w-full space-y-3">
-                    <Label>{t('labels.note')}</Label>
+                    <p>{t(`dialogs.${pendingDecision}_consequence`)}</p>
+                    <Label htmlFor={noteId}>{t('labels.note')}</Label>
+                    <p id={noteHintId} className="text-sm text-muted-foreground">
+                      {t(`dialogs.${pendingDecision}_description`)}
+                    </p>
                     <Textarea
+                      id={noteId}
+                      aria-describedby={noteHintId}
+                      required
                       value={note}
                       onChange={e => setNote(e.target.value)}
-                      placeholder={t('placeholders.needs_info_note')}
+                      placeholder={
+                        pendingDecision === 'needs_info'
+                          ? t('placeholders.needs_info_note')
+                          : undefined
+                      }
                     />
                     <div className="flex justify-end gap-2">
-                      <Button variant="outline" onClick={() => setShowNoteInput(false)}>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setShowNoteInput(false);
+                          setNote('');
+                        }}
+                      >
                         {t('actions.cancel')}
                       </Button>
                       <Button
-                        onClick={() => executeVerify(pendingDecision!)}
+                        onClick={() => executeVerify(pendingDecision)}
                         disabled={actionPending}
                       >
-                        {t('actions.submit')}
+                        {t(pendingDecision === 'reject' ? 'actions.reject' : 'actions.submit')}
                       </Button>
                     </div>
                   </div>
                 )}
               </OpsActionBar>
+            )}
+            {actions && data.id === attemptId && (
+              <OfficeDecisionDialog
+                open={approveOpen}
+                title={t('actions.approve')}
+                description={t('dialogs.approve_consequence')}
+                cancelLabel={t('actions.cancel')}
+                confirmLabel={t('actions.approve')}
+                confirmTestId="verification-drawer-confirm-approve"
+                pending={actionPending}
+                onClose={() => setApproveOpen(false)}
+                onConfirm={() => executeVerify('approve')}
+              >
+                <p className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span>
+                    {data.firstName} {data.lastName}
+                  </span>
+                  <AmountCell request={data} />
+                </p>
+              </OfficeDecisionDialog>
             )}
           </>
         )}

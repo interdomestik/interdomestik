@@ -116,6 +116,8 @@ test.describe('S2 branch overview scope protection', () => {
         );
         await expectBranchTitle(page, fixture.branches.own.name);
         await expect(page.locator('body')).not.toContainText(deniedBranch.name);
+        await expect(page.getByTestId('create-branch-button')).toHaveCount(0);
+        await expect(page.getByTestId('branch-actions-trigger')).toHaveCount(0);
       }
 
       await signIn(

@@ -88,6 +88,39 @@ describe('D1 verification page-data boundary', () => {
     expect((await loadVerificationPageData(Promise.resolve({}))).leads).toEqual([]);
   });
 
+  it('exposes an infrastructure failure as a failed read without sending diagnostics', async () => {
+    authorizeRole(ROLE_ADMIN);
+    mocks.getVerificationRequestsAction.mockResolvedValue({
+      success: false,
+      error: 'private details',
+      code: 'INTERNAL_SERVER_ERROR',
+    });
+
+    const result = await loadVerificationPageData(Promise.resolve({ query: 'test' }));
+    expect(result).toEqual({
+      view: 'queue',
+      query: 'test',
+      viewerRole: ROLE_ADMIN,
+      leads: [],
+      readFailed: true,
+    });
+  });
+
+  it.each(['FORBIDDEN', 'FORBIDDEN_NO_BRANCH', 'UNAUTHORIZED', 'MISSING_TENANT'])(
+    'keeps a %s refusal empty and leaves operational recovery unavailable',
+    async code => {
+      authorizeRole(ROLE_BRANCH_MANAGER);
+      mocks.getVerificationRequestsAction.mockResolvedValue({ success: false, code });
+      const result = await loadVerificationPageData(Promise.resolve({}));
+      expect(result).toEqual({
+        view: 'queue',
+        query: '',
+        viewerRole: ROLE_BRANCH_MANAGER,
+        leads: [],
+      });
+    }
+  );
+
   it('fails closed for a missing role before calling the list action', async () => {
     authorizeRole(null);
 

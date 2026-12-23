@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +43,11 @@ function Screen({ ids, gone }: Readonly<{ ids: string[]; gone: Set<string> }>) {
 
 const live = () => screen.getByTestId('failed-deliveries-result');
 const alertRegion = () => screen.getByTestId('failed-deliveries-result-error');
+async function confirmRedrive() {
+  fireEvent.click(screen.getByTestId('failed-delivery-redrive-d-1'));
+  expect(await screen.findByRole('dialog')).toHaveAccessibleDescription('redrive_consequence');
+  await userEvent.click(screen.getByTestId('failed-delivery-confirm-redrive'));
+}
 
 describe('RedriveDeliveryButton', () => {
   beforeEach(() => {
@@ -52,7 +58,7 @@ describe('RedriveDeliveryButton', () => {
     hoisted.redrive.mockResolvedValue({ success: true, data: { id: 'd-1' } });
     render(<Screen ids={['d-1', 'd-2']} gone={new Set()} />);
 
-    fireEvent.click(screen.getByTestId('failed-delivery-redrive-d-1'));
+    await confirmRedrive();
 
     await waitFor(() => expect(live().textContent).toBe('redrive_sent'));
     expect(hoisted.redrive).toHaveBeenCalledTimes(1);
@@ -63,7 +69,7 @@ describe('RedriveDeliveryButton', () => {
     hoisted.redrive.mockResolvedValue({ success: true, data: { id: 'd-1' } });
     render(<Screen ids={['d-1', 'd-2']} gone={new Set(['d-1'])} />);
 
-    fireEvent.click(screen.getByTestId('failed-delivery-redrive-d-1'));
+    await confirmRedrive();
 
     await waitFor(() => expect(screen.queryByTestId('failed-delivery-redrive-d-1')).toBeNull());
     expect(screen.getByTestId('failed-delivery-redrive-d-2')).toBeTruthy();
@@ -75,7 +81,7 @@ describe('RedriveDeliveryButton', () => {
     hoisted.redrive.mockResolvedValue({ success: true, data: { id: 'd-1' } });
     render(<Screen ids={['d-1']} gone={new Set(['d-1'])} />);
 
-    fireEvent.click(screen.getByTestId('failed-delivery-redrive-d-1'));
+    await confirmRedrive();
 
     await waitFor(() => expect(screen.getByTestId('empty')).toBeTruthy());
     expect(live().textContent).toBe('redrive_sent');
@@ -85,7 +91,7 @@ describe('RedriveDeliveryButton', () => {
     hoisted.redrive.mockResolvedValue({ success: false, error: 'x', code: 'CONFLICT' });
     render(<Screen ids={['d-1']} gone={new Set(['d-1'])} />);
 
-    fireEvent.click(screen.getByTestId('failed-delivery-redrive-d-1'));
+    await confirmRedrive();
 
     await waitFor(() => expect(screen.getByTestId('empty')).toBeTruthy());
     expect(live().textContent).toBe('redrive_conflict');
@@ -98,9 +104,7 @@ describe('RedriveDeliveryButton', () => {
     hoisted.redrive.mockImplementation(outcome);
     render(<Screen ids={['d-1']} gone={new Set(['d-1'])} />);
 
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('failed-delivery-redrive-d-1'));
-    });
+    await confirmRedrive();
 
     await waitFor(() => expect(alertRegion().textContent).toBe('redrive_error'));
     expect(screen.getByTestId('failed-delivery-redrive-d-1')).toBeTruthy();

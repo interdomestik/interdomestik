@@ -79,8 +79,11 @@
       },
       "dialogs": {
         "needs_info_title": "Request Additional Info",
-        "needs_info_description": "Add a note describing what is missing before sending this request.",
-        "reject_description": "Add a note explaining why this payment verification is being rejected."
+        "needs_info_description": "A note describing what information is missing is required.",
+        "approve_consequence": "Approval verifies the payment and starts membership setup.",
+        "reject_consequence": "Rejection records your reason and leaves the payment unapproved.",
+        "needs_info_consequence": "This records your note for the agent and marks the payment as needing more information.",
+        "reject_description": "A note explaining why the payment is being rejected is required."
       },
       "placeholders": {
         "search": "Search (Name, Email, ID)...",
@@ -116,6 +119,8 @@
         "state": "Review",
         "state_pending": "Pending",
         "lead_missing": "Existing lead unavailable",
+        "keep_consequence": "This closes the review and keeps the existing lead. No leads are merged. This decision is final.",
+        "dismiss_consequence": "This closes the review as dismissed. The existing lead stays as it is. This decision is final.",
         "keep_existing": "Keep existing lead",
         "dismiss": "Dismiss",
         "outcome_kept_existing": "Existing lead kept",

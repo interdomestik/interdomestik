@@ -11,6 +11,7 @@
       "retry": "Erneut versuchen",
       "end_of_list": "Keine weiteren fehlgeschlagenen Nachrichten.",
       "first_page": "Zurück zur ersten Seite",
+      "redrive_consequence": "Die Nachricht wird für einen weiteren Zustellversuch in die Warteschlange gestellt.",
       "send_again": "Erneut senden",
       "sending": "Wird gesendet...",
       "redrive_sent": "Zum erneuten Senden eingereiht.",

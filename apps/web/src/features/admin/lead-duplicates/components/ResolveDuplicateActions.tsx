@@ -1,20 +1,27 @@
 'use client';
 
 import { Button } from '@interdomestik/ui';
+import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import { resolveLeadDuplicateAction } from '../actions/lead-duplicates';
 import type { DuplicateResolutionOutcome } from '../server/duplicate-resolution-constants';
 
-export function ResolveDuplicateActions({ referralId }: Readonly<{ referralId: string }>) {
+export function ResolveDuplicateActions({
+  referralId,
+  leadName,
+}: Readonly<{ referralId: string; leadName?: string }>) {
   const t = useTranslations('admin.leads.duplicates');
+  const tActions = useTranslations('admin.leads.actions');
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [decision, setDecision] = useState<DuplicateResolutionOutcome | null>(null);
 
   const resolve = (outcome: DuplicateResolutionOutcome) => {
+    if (isPending) return;
     startTransition(async () => {
       // A transport failure (rejected action) gets the same recoverable error as a refusal.
       const result = await resolveLeadDuplicateAction({ referralId, outcome }).catch(() => null);
@@ -27,6 +34,7 @@ export function ResolveDuplicateActions({ referralId }: Readonly<{ referralId: s
       } else {
         toast.error(t('toast_error'));
       }
+      setDecision(null);
     });
   };
 
@@ -35,7 +43,8 @@ export function ResolveDuplicateActions({ referralId }: Readonly<{ referralId: s
       <Button
         size="sm"
         disabled={isPending}
-        onClick={() => resolve('kept_existing')}
+        onClick={() => setDecision('kept_existing')}
+        className="min-h-11"
         data-testid={`duplicate-keep-${referralId}`}
       >
         {t('keep_existing')}
@@ -44,11 +53,27 @@ export function ResolveDuplicateActions({ referralId }: Readonly<{ referralId: s
         size="sm"
         variant="outline"
         disabled={isPending}
-        onClick={() => resolve('dismissed')}
+        onClick={() => setDecision('dismissed')}
+        className="min-h-11"
         data-testid={`duplicate-dismiss-${referralId}`}
       >
         {t('dismiss')}
       </Button>
+      {decision && (
+        <OfficeDecisionDialog
+          open
+          title={t(decision === 'kept_existing' ? 'keep_existing' : 'dismiss')}
+          description={t(decision === 'kept_existing' ? 'keep_consequence' : 'dismiss_consequence')}
+          cancelLabel={tActions('cancel')}
+          confirmLabel={t(decision === 'kept_existing' ? 'keep_existing' : 'dismiss')}
+          pending={isPending}
+          onConfirm={() => resolve(decision)}
+          onClose={() => setDecision(null)}
+          confirmTestId="duplicate-confirm-decision"
+        >
+          {leadName && <p className="text-sm font-medium">{leadName}</p>}
+        </OfficeDecisionDialog>
+      )}
     </div>
   );
 }

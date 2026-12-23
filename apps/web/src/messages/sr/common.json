@@ -1,5 +1,12 @@
 {
   "common": {
+    "officeList": {
+      "empty": "Lista je prazna.",
+      "filteredEmpty": "Nema rezultata za izabrane filtere.",
+      "readFailed": "Lista nije mogla da se učita.",
+      "staleAfterReadFailure": "Prikazani redovi su iz poslednjeg uspešnog učitavanja i možda nisu ažurni.",
+      "retry": "Pokušajte ponovo"
+    },
     "claimStatusErrors": {
       "forbidden": "Nemate dozvolu da izmenite ovaj zahtev.",
       "notFound": "Zahtev nije pronađen ili je pristup odbijen.",

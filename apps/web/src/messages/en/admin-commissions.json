@@ -11,6 +11,7 @@
         "items": "{count} items"
       },
       "settings": {
+        "load_error": "Referral program settings could not be loaded.",
         "title": "Member Referral Program Settings",
         "enable_title": "Enable member referral rewards",
         "enable_description": "Allow members to earn rewards from the first paid membership they refer.",

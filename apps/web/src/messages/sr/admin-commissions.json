@@ -11,6 +11,7 @@
         "items": "{count} stavki"
       },
       "settings": {
+        "load_error": "Podešavanja programa preporuka nisu mogla da se učitaju.",
         "title": "Podešavanja programa preporuka članova",
         "enable_title": "Omogući nagrade za preporuke članova",
         "enable_description": "Dozvoli članovima da zarade nagrade od prvog plaćenog članstva koje preporuče.",
