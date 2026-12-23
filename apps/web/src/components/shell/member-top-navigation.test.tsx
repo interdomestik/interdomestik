@@ -41,7 +41,8 @@ describe("the member's top row on the computer", () => {
     expect(state.breakpoint).toBe(900);
     expect(screen.queryByTestId('role-shell-sidebar')).toBeNull();
     expect(container.querySelector('[data-sidebar="trigger"]')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
   });
 
   it('leaves the staff sidebar and its width alone', () => {

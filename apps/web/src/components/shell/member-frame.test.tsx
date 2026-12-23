@@ -83,10 +83,14 @@ describe('the WP-18 frame', () => {
 
   it('keeps both account menus within the screen for the member only', async () => {
     const user = userEvent.setup();
-    const member = mountMember();
-    await user.click(screen.getByTestId('user-nav'));
+    state.mobile = false;
+    const computer = mountMember();
+    await user.click(within(screen.getByRole('banner')).getByTestId('sidebar-user-menu-button'));
     expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     await user.keyboard('{Escape}');
+    computer.unmount();
+    state.mobile = true;
+    const member = mountMember();
     await user.click(screen.getByRole('button', { name: 'more' }));
     await user.click(within(screen.getByRole('dialog')).getByTestId('sidebar-user-menu-button'));
     expect(screen.getByRole('menu')).toHaveClass(panels.menu);
@@ -118,6 +122,8 @@ describe('the WP-18 frame', () => {
     const user = userEvent.setup();
     state.pathname = '/member/diaspora';
     mountMember();
+    expect(screen.queryByRole('group', { name: 'language' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'more' }));
     expect(useLocaleSwitch).toHaveBeenCalledWith(['country', 'origin', 'destination', 'transit']);
     const group = within(screen.getByRole('group', { name: 'language' }));
     const albanian = group.getByRole('button', { name: 'SQ · Shqip' });

@@ -52,28 +52,23 @@ export function MemberTopNavigation({
   );
 }
 
-/** The phone keeps its account menu; the computer's also holds settings and all languages. */
+/** The computer's account menu, with settings and all languages; the phone has its sheet. */
 export function MemberHeaderAccount({
   user,
   retainedLocaleQueryKeys,
-  children,
 }: Readonly<{
   user: ClientShellUser;
   retainedLocaleQueryKeys?: readonly string[];
-  children: ReactNode;
 }>): ReactNode {
   return (
-    <>
-      <div className={styles.onPhone}>{children}</div>
-      <div className={styles.onComputer}>
-        <SidebarUserMenu
-          user={user}
-          retainedLocaleQueryKeys={retainedLocaleQueryKeys}
-          settingsHref="/member/settings"
-          firstLocales={MEMBER_FIRST_LOCALES}
-          menuClassName={panels.menu}
-        />
-      </div>
-    </>
+    <div className={styles.onComputer}>
+      <SidebarUserMenu
+        user={user}
+        retainedLocaleQueryKeys={retainedLocaleQueryKeys}
+        settingsHref="/member/settings"
+        firstLocales={MEMBER_FIRST_LOCALES}
+        menuClassName={panels.menu}
+      />
+    </div>
   );
 }

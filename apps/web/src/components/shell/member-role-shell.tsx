@@ -6,10 +6,10 @@ import { FileText, FolderOpen, House, LifeBuoy, type LucideIcon } from 'lucide-r
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { ClientShellUser } from './client-shell-user';
-import { MemberFrameBrand, MemberFrameLanguages } from './member-frame-header';
+import { NotificationBell } from '@/components/notifications';
+import { MemberFrameBrand } from './member-frame-header';
 import { MemberMoreSheet } from './member-more-sheet';
 import { MemberHeaderAccount, MemberTopNavigation } from './member-top-navigation';
-import panels from './member-panels.module.css';
 import { RoleShell } from './role-shell';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 
@@ -31,7 +31,7 @@ export function MemberRoleShell({
   const tBottom = useTranslations('dashboard.member_assistance.bottomNav');
   const tMenu = useTranslations('dashboard.member_assistance.moreSheet');
   const pathname = usePathname();
-  const slots = useDashboardShellSlots(user, false, panels.menu);
+  const slots = useDashboardShellSlots(user);
   const model = buildDashboardNavigationModel({ t, role: user.role, adminAccess: false });
   const memberItems = model.memberItems.map(item => {
     const dock = DOCK[item.href];
@@ -49,7 +49,6 @@ export function MemberRoleShell({
       {...slots}
       theme="member"
       brand={<MemberFrameBrand />}
-      languages={<MemberFrameLanguages retainedLocaleQueryKeys={retainedLocaleQueryKeys} />}
       items={memberItems}
       primaryItems={primaryItems}
       pathname={pathname}
@@ -67,10 +66,10 @@ export function MemberRoleShell({
           label={tBottom('label')}
         />
       }
+      // Calm density has no search here; the phone's account and language are in the sheet.
+      tools={<NotificationBell subscriberId={user.id} prefetchNotifications={false} />}
       account={
-        <MemberHeaderAccount user={user} retainedLocaleQueryKeys={retainedLocaleQueryKeys}>
-          {slots.account}
-        </MemberHeaderAccount>
+        <MemberHeaderAccount user={user} retainedLocaleQueryKeys={retainedLocaleQueryKeys} />
       }
       moreSheet={
         <MemberMoreSheet
