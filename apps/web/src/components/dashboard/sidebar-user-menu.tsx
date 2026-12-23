@@ -23,7 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@interdomestik/ui';
-import { Check, ChevronUp, Globe, Home, LogOut, Settings, User } from 'lucide-react';
+import { Check, ChevronUp, Globe, Home, LogOut, Plus, Settings, User } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ClientShellUser } from '@/components/shell/client-shell-user';
 import { getRoleLabel } from '@/lib/roles-i18n';
@@ -41,6 +41,8 @@ const LANGUAGES = [
 const rank = (first: readonly AppLocale[], locale: AppLocale) =>
   first.includes(locale) ? first.indexOf(locale) : first.length;
 
+type MenuAction = Readonly<{ href: string; title: string }>;
+
 function SidebarUserMenuInner({
   user,
   retainedLocaleQueryKeys,
@@ -49,6 +51,8 @@ function SidebarUserMenuInner({
   firstLocales = [],
   menuClassName,
   line,
+  action,
+  currentPath,
 }: Readonly<{
   user: ClientShellUser | null;
   retainedLocaleQueryKeys: readonly string[];
@@ -57,6 +61,8 @@ function SidebarUserMenuInner({
   firstLocales?: readonly AppLocale[];
   menuClassName?: string;
   line?: string;
+  action?: MenuAction;
+  currentPath?: string;
 }>) {
   const locale = useLocale();
   const t = useTranslations('nav');
@@ -125,6 +131,18 @@ function SidebarUserMenuInner({
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {action && (
+              <DropdownMenuItem asChild>
+                <Link
+                  href={action.href}
+                  className="cursor-pointer font-semibold"
+                  aria-current={currentPath === action.href ? 'page' : undefined}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {action.title}
+                </Link>
+              </DropdownMenuItem>
+            )}
             {profileHref && (
               <DropdownMenuItem asChild>
                 <Link href={profileHref} className="cursor-pointer">
@@ -135,7 +153,11 @@ function SidebarUserMenuInner({
             )}
             {settingsHref && (
               <DropdownMenuItem asChild>
-                <Link href={settingsHref} className="cursor-pointer">
+                <Link
+                  href={settingsHref}
+                  className="cursor-pointer"
+                  aria-current={currentPath === settingsHref ? 'page' : undefined}
+                >
                   <Settings className="mr-2 h-4 w-4" />
                   {t('settings')}
                 </Link>
@@ -212,6 +234,8 @@ export function SidebarUserMenu({
   firstLocales,
   menuClassName,
   line,
+  action,
+  currentPath,
 }: Readonly<{
   user?: ClientShellUser | null;
   retainedLocaleQueryKeys?: readonly string[];
@@ -223,6 +247,10 @@ export function SidebarUserMenu({
   menuClassName?: string;
   /** Second line under the name instead of the role. */
   line?: string;
+  /** The person's one action, first in the menu. */
+  action?: MenuAction;
+  /** Marks the entry of the page that is open. */
+  currentPath?: string;
 }>) {
   if (user !== undefined) {
     return (
@@ -234,6 +262,8 @@ export function SidebarUserMenu({
         firstLocales={firstLocales}
         menuClassName={menuClassName}
         line={line}
+        action={action}
+        currentPath={currentPath}
       />
     );
   }

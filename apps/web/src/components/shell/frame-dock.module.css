@@ -21,7 +21,7 @@
   min-height: 58px;
   gap: 4px;
   padding: 5px 3px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   color: hsl(var(--muted-foreground));
   font-size: 0.8125rem;
   font-weight: 590;

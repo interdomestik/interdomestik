@@ -6,7 +6,7 @@
   gap: 0;
   padding: 0;
   border: 0;
-  border-radius: 32px 32px 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   overflow: hidden;
   background: hsl(var(--surface));
 }
@@ -49,7 +49,7 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   gap: 14px;
   padding: 4px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-panel);
   background: none;
   box-shadow: none;
 }
@@ -122,7 +122,7 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  border-radius: 24px;
+  border-radius: var(--radius-panel);
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
@@ -154,7 +154,7 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   justify-content: space-between;
   gap: 18px;
   padding: 18px;
-  border-radius: 24px;
+  border-radius: var(--radius-panel);
   background: hsl(var(--primary-soft));
 }
 
@@ -170,12 +170,26 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   color: hsl(var(--muted-foreground));
 }
 
-.tile[data-tone='success'] {
+/* The membership: green only while it runs, amber with a reservation, else white. */
+.tile[data-tone='valid'] {
   background: hsl(var(--success-soft));
 }
 
-.tile[data-tone='success'] svg {
+.tile[data-tone='valid'] svg {
   color: hsl(var(--success-soft-foreground));
+}
+
+.tile[data-tone='attention'] {
+  background: hsl(var(--warning-soft));
+}
+
+.tile[data-tone='attention'] :is(svg, small) {
+  color: hsl(var(--warning-soft-foreground));
+}
+
+.tile[data-tone='inactive'] {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--surface));
 }
 
 .group {

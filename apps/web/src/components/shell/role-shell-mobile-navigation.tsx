@@ -14,7 +14,7 @@ import { Menu, MoreHorizontal, X } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { FrameMenu } from './frame-menu';
-import { sheetWaitsFor, takeOpenSheet } from './frame-sheet-language';
+import { forgetOpenSheet, sheetWaitsFor, takeOpenSheet } from './frame-sheet-language';
 import styles from './frame-dock.module.css';
 import sheet from './frame-more-sheet.module.css';
 import {
@@ -126,7 +126,13 @@ export function RoleShellMobileNavigation({
   }, [isMobile, openMobile, pendingOpener]);
 
   return (
-    <Sheet open={isMobile && openMobile} onOpenChange={setOpenMobile}>
+    <Sheet
+      open={isMobile && openMobile}
+      onOpenChange={open => {
+        if (moreSheet && !open) forgetOpenSheet();
+        setOpenMobile(open);
+      }}
+    >
       {mode === 'drawer' ? (
         <SheetTrigger asChild>
           <Button
@@ -167,6 +173,8 @@ export function RoleShellMobileNavigation({
                   onMoreOpen?.();
                 }}
                 data-active={moreActive}
+                // Of its entries only the open sheet could tell which page this is.
+                aria-current={moreSheet && moreActive ? 'page' : undefined}
                 className={`${DOCK_ENTRY} data-[active=true]:bg-primary data-[active=true]:text-primary-foreground`}
               >
                 <MoreHorizontal aria-hidden="true" className="size-5 shrink-0" />
@@ -185,13 +193,16 @@ export function RoleShellMobileNavigation({
         descriptionText={labels.navigation}
         closeLabel={labels.close}
         onOpenAutoFocus={event => {
-          // Open again after a language change: the focus returns to the language, later to "more".
+          // Open again after a language change: the focus returns to the language, or for one that has
+          // no button here to the account that lists it; later to "more".
           if (moreSheet && takeOpenSheet(locale)) {
             event.preventDefault();
             returnFocus.current = moreButton.current;
-            (event.currentTarget as HTMLElement)
-              .querySelector<HTMLElement>(`button[lang="${locale}"][aria-pressed="true"]`)
-              ?.focus();
+            const content = event.currentTarget as HTMLElement;
+            const chosen =
+              content.querySelector<HTMLElement>(`button[lang="${locale}"][aria-pressed="true"]`) ??
+              content.querySelector<HTMLElement>('[data-testid="sidebar-user-menu-button"]');
+            (chosen ?? content).focus();
             return;
           }
           const activeElement = document.activeElement;

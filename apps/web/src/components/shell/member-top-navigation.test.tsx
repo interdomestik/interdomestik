@@ -112,6 +112,23 @@ describe("the member's top row on the computer", () => {
     expect(state.logout).toHaveBeenCalledExactlyOnceWith({ locale: 'sq', signOut: state.signOut });
   });
 
+  it.each(['/member/settings', '/member/documents'])(
+    'starts a case from the account menu on %s',
+    async pathname => {
+      state.pathname = pathname;
+      const action = userEvent.setup();
+      mount();
+      await action.click(screen.getByRole('button', { name: 'Member One' }));
+      const entries = screen.getAllByRole('menuitem');
+      expect(entries[0]).toHaveAccessibleName('newCase');
+      expect(entries[0]).toHaveAttribute('href', '/member/claims/new');
+      expect(entries[0]).not.toHaveAttribute('aria-current');
+      const settings = screen.getByRole('menuitem', { name: 'settings' });
+      if (pathname === '/member/settings') expect(settings).toHaveAttribute('aria-current', 'page');
+      else expect(settings).not.toHaveAttribute('aria-current');
+    }
+  );
+
   it('keeps the order of languages and the entries of the other roles', async () => {
     const action = userEvent.setup();
     render(
@@ -121,6 +138,7 @@ describe("the member's top row on the computer", () => {
     );
     await action.click(screen.getByRole('button', { name: 'Member One' }));
     expect(screen.queryByRole('menuitem', { name: 'settings' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'newCase' })).toBeNull();
     expect(await languages(action)).toEqual([
       'English',
       'Shqip',

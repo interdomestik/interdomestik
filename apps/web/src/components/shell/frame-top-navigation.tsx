@@ -108,17 +108,20 @@ export function FrameTopNavigation({
   );
 }
 
-/** The computer's account menu, with settings and all languages; the phone has its sheet. */
+/** The computer's account menu: the one action, settings and all languages; the phone has its sheet. */
 export function FrameHeaderAccount({
   user,
   menu,
-}: Readonly<{ user: ClientShellUser; menu: FrameMenu }>): ReactNode {
+  pathname,
+}: Readonly<{ user: ClientShellUser; menu: FrameMenu; pathname: string }>): ReactNode {
   return (
     <div className={styles.onComputer}>
       <SidebarUserMenu
         user={user}
         retainedLocaleQueryKeys={menu.retainedLocaleQueryKeys}
         settingsHref={menu.settingsHref}
+        action={menu.action}
+        currentPath={pathname}
         firstLocales={FIRST_LOCALES}
         menuClassName={panels.menu}
       />

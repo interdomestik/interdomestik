@@ -53,7 +53,6 @@ export function FrameMoreSheet({
   user: NonNullable<ComponentProps<typeof SidebarUserMenu>['user']>;
 }>): ReactNode {
   const t = useTranslations('nav');
-  const tMenu = useTranslations('dashboard.member_assistance.moreSheet');
   const locale = useLocale();
   const closePanel = useClosePanelOnNavigate();
   useCloseOnBack();

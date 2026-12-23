@@ -68,7 +68,7 @@ export function FrameShell({
           moreLabel={tBottom('more')}
         />
       }
-      account={<FrameHeaderAccount user={user} menu={menu} />}
+      account={<FrameHeaderAccount user={user} menu={menu} pathname={pathname} />}
       moreSheet={<FrameMoreSheet menu={menu} items={items} pathname={pathname} user={user} />}
     >
       {children}

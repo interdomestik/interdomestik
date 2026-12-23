@@ -1,11 +1,12 @@
+import type { MembershipTone } from '@/components/dashboard/membership-tone';
 import type { ShellNavigationItem } from './shell-navigation';
 
 export type FrameEntry = ShellNavigationItem &
   Readonly<{
     /** One line under the name in the sheet. */
     hint?: string;
-    /** The sheet's green tile: what is in order. */
-    tone?: 'success';
+    /** The membership's tile: green in order, amber look, white not running or not known. */
+    tone?: MembershipTone;
   }>;
 
 /** An audience is configuration: name, density and menu (design standard 1.0, sections 4 and 8). */
@@ -21,7 +22,7 @@ export type FrameMenu = Readonly<{
   main: readonly FrameEntry[];
   /** The computer's row, at most five; without it, `main`. */
   row?: readonly FrameEntry[];
-  /** The one action of the sheet (the member's new case). */
+  /** The one action (the member's new case): in the phone's sheet, first in the computer's account menu. */
   action?: FrameEntry;
   /** The sheet, in groups when there are many; what the row lacks is also under "more" there. */
   more: readonly Readonly<{ label?: string; entries: readonly FrameEntry[] }>[];

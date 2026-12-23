@@ -18,6 +18,12 @@
   opacity: 0.8;
 }
 
+/* The page that is open, as in the bar. */
+.menu.menu [role='menuitem'][aria-current='page'] {
+  background: hsl(213 100% 96.1%);
+  font-weight: 650;
+}
+
 /* A submenu opens to the side, where the width that is left is no measure. */
 .menu.menu:not([data-side='left'], [data-side='right']) {
   min-width: min(14rem, var(--radix-dropdown-menu-content-available-width));

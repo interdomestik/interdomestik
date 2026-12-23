@@ -6,6 +6,8 @@ export const state = {
   pathname: '/member',
   query: '',
   mobile: true,
+  locale: 'sq',
+  replace: vi.fn(),
   breakpoint: undefined as number | undefined,
   signOut: vi.fn(),
   logout: vi.fn(),
@@ -28,10 +30,10 @@ vi.mock('@/i18n/routing', () => ({
     ...props
   }: ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
   usePathname: () => state.pathname,
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: state.replace }),
 }));
 vi.mock('next-intl', () => ({
-  useLocale: () => 'sq',
+  useLocale: () => state.locale,
   useTranslations: () => (key: string) => key,
 }));
 vi.mock('@/actions/admin-access', () => ({ canAccessAdmin: state.canAccessAdmin }));
