@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 type SessionChange = Readonly<{
   /** Another session took over while the page was open. */
@@ -19,6 +27,8 @@ export function MemberImportSession({
 }: Readonly<{ children: ReactNode }>): React.JSX.Element {
   const [changed, setChanged] = useState(false);
   const report = useCallback(() => setChanged(true), []);
+  // Told once: a page that the router hid and shows again does not repeat it.
+  useLayoutEffect(() => () => setChanged(false), []);
   const value = useMemo(() => ({ changed, report }), [changed, report]);
   return <Session.Provider value={value}>{children}</Session.Provider>;
 }

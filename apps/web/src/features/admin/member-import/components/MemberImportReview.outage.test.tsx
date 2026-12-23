@@ -1,16 +1,25 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Activity } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
+  chooseReturn,
+  confirm,
   copy,
+  deferred,
   installScreenMocks,
   lists,
   lose,
   mocks,
   own,
   past,
+  pending,
+  ready,
   reason,
   recorded,
   renew,
+  screenOf,
+  settle,
   start,
 } from './MemberImportReview.test-support';
 
@@ -71,4 +80,23 @@ describe('an unconfirmed decision after the screen was lost', () => {
     expect(screen.queryByTestId('import-review-check-outcome')).not.toBeInTheDocument();
     expect(mocks.outcome).not.toHaveBeenCalled();
   });
+});
+
+it('sends no decision whose permission came while the router hid the screen', async () => {
+  const page = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{screenOf()}</Activity>;
+  const view = render(page('visible'));
+  const user = userEvent.setup();
+  mocks.review.mockResolvedValueOnce(pending());
+  await user.click(await screen.findByTestId('import-review-open'));
+  await screen.findByTestId('import-review-detail');
+  await chooseReturn(user);
+  const permission = deferred();
+  mocks.review.mockReturnValueOnce(permission.promise);
+  await confirm(user);
+  await waitFor(() => expect(mocks.review).toHaveBeenCalledTimes(2));
+  view.rerender(page('hidden'));
+  await settle(permission, ready());
+  view.rerender(page('visible'));
+  expect(await screen.findByTestId('import-review-queue')).toBeVisible();
+  expect(mocks.decide).not.toHaveBeenCalled();
 });

@@ -1,9 +1,18 @@
 'use client';
 
+import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
+import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
-import { dialogOf, statusOf, viewOf, type FocusTarget, type State } from '../review/review-state';
+import {
+  dialogOf,
+  statusOf,
+  viewOf,
+  type FocusTarget,
+  type Owed,
+  type State,
+} from '../review/review-state';
 import { useReview } from '../review/use-review';
 import { MemberImportDecisionDialog } from './MemberImportDecisionDialog';
 import { MemberImportReviewHistory } from './MemberImportReviewHistory';
@@ -26,7 +35,7 @@ function useReadMessage({ scope, epochNo }: State): string {
   return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
 }
 
-function useOwedMessage(owed: State['owed']): string {
+function useOwedMessage(owed: Owed | null): string {
   const t = useTranslations('sponsors.memberImportReview');
   const note = owed?.note ? t(`note.${owed.note}`) : '';
   if (!owed || owed.proof) return note;
@@ -54,8 +63,8 @@ function useAnnouncement(state: State): string {
   return flow.note ? t(`note.${flow.note}`) : '';
 }
 
-/** Queue, evidence, one confirmed decision, its recovery and the history for one delegate. */
-export function MemberImportReview(): React.JSX.Element {
+/** One opening of the screen. */
+function Opened(): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
   const [state, dispatch] = useReview();
   const region = useRef<HTMLDivElement>(null);
@@ -89,6 +98,18 @@ export function MemberImportReview(): React.JSX.Element {
         <MemberImportReviewHistory state={state} dispatch={dispatch} />
       </div>
       {dialog && <MemberImportDecisionDialog key={epochNo} view={dialog} dispatch={dispatch} />}
+    </div>
+  );
+}
+
+/** Queue, evidence, one confirmed decision, its recovery and the history for one delegate. */
+export function MemberImportReview(): React.JSX.Element {
+  const t = useTranslations('sponsors.memberImportReview');
+  const opening = useMemberImportOpening();
+  if (opening !== null) return <Opened key={opening} />;
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-[40rem]" aria-busy>
+      <ImportStatusCard testId="import-review-loading" title={t('loading')} busy />
     </div>
   );
 }

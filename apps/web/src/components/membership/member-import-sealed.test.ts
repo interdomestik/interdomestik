@@ -16,7 +16,8 @@ it('is opened by the two request modules only', () => {
   const opened = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
     .filter(file => /\.tsx?$/.test(file) && !/\.test(-support)?\.tsx?$/.test(file))
     .filter(file => readFileSync(path.join(SOURCE, file), 'utf8').includes('openSealed'));
-  expect(opened.toSorted((one, other) => one.localeCompare(other))).toEqual([
+  opened.sort((one, other) => one.localeCompare(other));
+  expect(opened).toEqual([
     'components/membership/member-import-sealed.ts',
     'features/admin/member-import/review/review-requests.ts',
     'features/staff/member-import/staff-import-requests.ts',

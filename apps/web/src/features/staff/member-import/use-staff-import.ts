@@ -68,11 +68,7 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
     return () => clearTimeout(timer);
   }, [token, expiresAt]);
 
-  const opened = useRef(false);
   useEffect(() => {
-    // The router can hide a screen and show it again as it was. That is a return like any other.
-    if (opened.current) dispatch({ type: 'resume' });
-    opened.current = true;
     const resume = () => {
       if (document.visibilityState === 'visible') dispatch({ type: 'resume' });
     };

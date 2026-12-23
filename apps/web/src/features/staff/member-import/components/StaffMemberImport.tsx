@@ -2,11 +2,13 @@
 
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
-import { statusOf, type Note, type State } from '../staff-import-state';
+import { statusOf, type Note, type Owed, type State } from '../staff-import-state';
 import { useStaffImport } from '../use-staff-import';
 import { RetryCard, StaffImportCard, WORK } from './StaffImportCard';
 import { StaffMemberImportHistory } from './StaffMemberImportHistory';
+import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
+import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
 import { useStaffImportText } from './use-staff-import-text';
 
 const FOCUS: Record<State['focus']['to'], string> = {
@@ -30,7 +32,7 @@ function useNoteMessage(note: Note | null): string {
   return shown ? [shown.title, shown.text].filter(Boolean).join('. ') : '';
 }
 
-function useOwedMessage(owed: State['owed']): string {
+function useOwedMessage(owed: Owed | null): string {
   const t = useTranslations('sponsors.memberImportStaff');
   const said = useNoteMessage(owed?.note ?? null);
   if (!owed || owed.proof) return said;
@@ -58,8 +60,8 @@ function useAnnouncement(state: State): string {
   return note;
 }
 
-/** Assigned preview, self-verification, submission and recovery for one staff member. */
-export function StaffMemberImport(): React.JSX.Element {
+/** One opening of the screen. */
+function Opened(): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportStaff');
   const [state, dispatch] = useStaffImport();
   const region = useRef<HTMLDivElement>(null);
@@ -86,6 +88,18 @@ export function StaffMemberImport(): React.JSX.Element {
         </div>
         <StaffMemberImportHistory state={state} dispatch={dispatch} />
       </div>
+    </div>
+  );
+}
+
+/** Assigned preview, self-verification, submission and recovery for one staff member. */
+export function StaffMemberImport(): React.JSX.Element {
+  const t = useTranslations('sponsors.memberImportStaff');
+  const opening = useMemberImportOpening();
+  if (opening !== null) return <Opened key={opening} />;
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-[40rem]" aria-busy>
+      <ImportStatusCard testId="staff-import-loading" title={t('loading')} busy />
     </div>
   );
 }

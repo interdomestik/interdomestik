@@ -91,12 +91,12 @@ export function deferred() {
 }
 
 export type User = ReturnType<typeof userEvent.setup>;
-export const show = () =>
-  render(
-    <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
-      <MemberImportReview />
-    </NextIntlClientProvider>
-  );
+export const screenOf = () => (
+  <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
+    <MemberImportReview />
+  </NextIntlClientProvider>
+);
+export const show = () => render(screenOf());
 /**
  * The page keys the screen by the signed-in person, and its refresh gives another person a new
  * screen. Here `first` opened it, and a refresh finds `next` signed in.

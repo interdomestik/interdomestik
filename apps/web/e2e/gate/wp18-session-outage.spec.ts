@@ -23,6 +23,16 @@ async function confirm(page: Page) {
 const isAction = (request: { method(): string; headers(): Record<string, string> }) =>
   request.method() === 'POST' && 'next-action' in request.headers();
 
+/** Counts the submissions the page sends. The same one twice leaves the database as once. */
+function countSubmissions(page: Page) {
+  let sent = 0;
+  page.on('request', request => {
+    // Only a submission carries the confirmation of the person.
+    if (isAction(request) && request.postDataBuffer()?.includes('verified"')) sent += 1;
+  });
+  return () => sent;
+}
+
 /** One more list with one company member. */
 const oneMore = (before: Effects): Effects => ({
   ...before,
@@ -90,11 +100,13 @@ if (managedRun) {
       tenant,
     }) => {
       const page = await openAs('staff', SCREEN);
+      const submissions = countSubmissions(page);
       const { before, sent } = await loseThroughOutage(page, syntheticSheet(tenant, 8), true);
       expect(sent).toEqual(oneMore(before));
       await region(page).getByTestId('staff-import-check-outcome').click();
       await expect(region(page).getByTestId('staff-import-result-recorded')).toBeVisible();
       expect(await committedEffects()).toEqual(sent);
+      expect(submissions()).toBe(1);
     });
 
     test('repeats an unrecorded submission after a session outage only when confirmed again', async ({
@@ -102,6 +114,7 @@ if (managedRun) {
       tenant,
     }) => {
       const page = await openAs('staff', SCREEN);
+      const submissions = countSubmissions(page);
       const { before, sent } = await loseThroughOutage(page, syntheticSheet(tenant, 9), false);
       expect(sent).toEqual(before);
       await expect(region(page).getByTestId('staff-import-renew')).toHaveCount(0);
@@ -111,9 +124,11 @@ if (managedRun) {
       await expect(region(page).getByTestId('staff-import-eligible')).toBeVisible();
       await expect(region(page).getByTestId('staff-import-submit')).toBeDisabled();
       expect(await committedEffects()).toEqual(before);
+      expect(submissions()).toBe(1);
       await confirm(page);
       await expect(region(page).getByTestId('staff-import-result-recorded')).toBeVisible();
       expect(await committedEffects()).toEqual(oneMore(before));
+      expect(submissions()).toBe(2);
     });
   });
 }
