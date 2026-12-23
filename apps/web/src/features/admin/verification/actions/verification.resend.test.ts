@@ -23,7 +23,9 @@ describe('resending an activation invite', () => {
   it.each([
     [{ success: false, error: 'already_active' }, 1],
     [{ success: false, error: 'cooldown' }, 0],
-    [{ success: true, invite: 'sent' }, 0],
+    [{ success: false, error: 'not_found' }, 0],
+    [{ success: false, error: 'delivery_failed' }, 1],
+    [{ success: true, invite: 'sent' }, 1],
   ])('answers %o with %i route refreshes', async (result, refreshes) => {
     mocks.resend.mockResolvedValue(result);
     expect(await resendActivationInviteAction({ attemptId: 'attempt-1' })).toEqual(result);

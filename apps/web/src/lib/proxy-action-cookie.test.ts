@@ -27,6 +27,17 @@ function request(
   return new NextRequest(`http://${host}${path}`, { ...init, headers });
 }
 
+function expectSecurityHeaders(response: Response): void {
+  const csp = response.headers.get('content-security-policy');
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+  expect(response.headers.get('x-frame-options')).toBe('DENY');
+  expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+  expect(response.headers.get('permissions-policy')).toContain('camera=()');
+}
+
 /** The matrix of single requests is in proxy-front-door.test.ts. */
 describe('tenant cookie on server actions', () => {
   beforeEach(() => {
@@ -103,8 +114,7 @@ describe('tenant cookie on server actions', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('x-e2e-tenant')).toBe('tenant_ks');
     expect(response.headers.get('x-auth-guard')).toBeNull();
-    expect(response.headers.get('content-security-policy')).toContain("default-src 'self'");
-    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    expectSecurityHeaders(response);
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
@@ -115,6 +125,6 @@ describe('tenant cookie on server actions', () => {
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(`http://${KS_HOST}/sq/login`);
     expect(response.headers.get('x-auth-guard')).toBe('middleware-redirect');
-    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    expectSecurityHeaders(response);
   });
 });

@@ -1,4 +1,4 @@
-import { refresh } from 'next/cache';
+import { revalidatePath } from 'next/cache';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,7 +34,7 @@ describe('a read receipt refreshes the user list of an administrator', () => {
 
   it.each(['admin', 'tenant_admin', 'super_admin'])('refreshes once for %s', async role => {
     await receipt(role, true);
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/[locale]/admin/users', 'page');
   });
 
   it.each([
@@ -43,7 +43,7 @@ describe('a read receipt refreshes the user list of an administrator', () => {
     ['member', true],
   ])('does not refresh for %s when success is %s', async (role, success) => {
     await receipt(role, success);
-    expect(refresh).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

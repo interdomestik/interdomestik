@@ -109,26 +109,43 @@ test.describe('tenant cookie on server actions', () => {
     });
   });
 
-  test('the unread badge of the user list is gone after reading and going back', async ({
-    adminPage: page,
-  }, info) => {
-    await withRefreshFixture(info, async ({ claimId, email, memberId, messageId }) => {
-      await initializeConsent(page);
-      const list = `${routes.adminUsers(info)}?search=${encodeURIComponent(email)}`;
-      await gotoApp(page, list, info, { marker: 'admin-users-page' });
-      const start = page.url();
-      const badge = visible(page.locator(`a[href*="/admin/claims/${claimId}"]`));
-      const receipt = page.waitForResponse(answer =>
-        Boolean(answer.request().postData()?.includes(messageId))
-      );
-      await badge.click();
-      await expect(page).toHaveURL(url => url.pathname.endsWith(`/admin/claims/${claimId}`));
-      expect((await receipt).ok()).toBe(true);
-      await expect.poll(() => isRead(messageId)).toBe(true);
-      await page.goBack();
-      await expect(page).toHaveURL(start);
-      await expect(visible(page.getByText(memberId, { exact: true })).first()).toBeVisible();
-      await expect(badge).toHaveCount(0);
+  for (const loadedAhead of [false, true]) {
+    const list = loadedAhead ? 'user list loaded ahead by the menu' : 'searched user list';
+    test(`the unread badge of the ${list} is gone after reading and going back`, async ({
+      adminPage: page,
+    }, info) => {
+      await withRefreshFixture(info, async ({ claimId, email, memberId, messageId }) => {
+        await initializeConsent(page);
+        const users = routes.adminUsers(info);
+        if (loadedAhead) {
+          const ahead = page.waitForResponse(
+            answer =>
+              new URL(answer.url()).pathname === users && answer.request().headers().rsc === '1'
+          );
+          await gotoApp(page, routes.adminBranches(info), info, { marker: 'branches-screen' });
+          await (await ahead).finished();
+          await visible(page.locator(`a[href="${users}"]`))
+            .first()
+            .click();
+          await expect(visible(page.getByTestId('admin-users-page'))).toHaveCount(1);
+        } else {
+          const search = `${users}?search=${encodeURIComponent(email)}`;
+          await gotoApp(page, search, info, { marker: 'admin-users-page' });
+        }
+        const start = page.url();
+        const badge = visible(page.locator(`a[href*="/admin/claims/${claimId}"]`));
+        const receipt = page.waitForResponse(answer =>
+          Boolean(answer.request().postData()?.includes(messageId))
+        );
+        await badge.click();
+        await expect(page).toHaveURL(url => url.pathname.endsWith(`/admin/claims/${claimId}`));
+        expect((await receipt).ok()).toBe(true);
+        await expect.poll(() => isRead(messageId)).toBe(true);
+        await page.goBack();
+        await expect(page).toHaveURL(start);
+        await expect(visible(page.getByText(memberId, { exact: true })).first()).toBeVisible();
+        await expect(badge).toHaveCount(0);
+      });
     });
-  });
+  }
 });

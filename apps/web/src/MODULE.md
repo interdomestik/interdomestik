@@ -132,7 +132,9 @@ every case (`proxy-secure.ts:97-112`). Regression matrix: `proxy-front-door.test
 **What an action must do itself.** Next reads the route again only when the action calls `revalidatePath` or `refresh`, or
 the caller calls `router.refresh`. Without one of them the open page keeps its data, and so does a page reached with the
 browser's Back button. An action that changes data a page shows must therefore refresh explicitly, and so must a refused
-plain form that shows no message. Prefer `refresh` in the action: it also works when the page is left before the answer. Browser proof:
+plain form that shows no message. Prefer `refresh` in the action: it also works when the page is left before the answer.
+`refresh` keeps pages that a link loaded in full ahead of time (`prefetch`, today the Members and Agents links of the admin
+menu); a change shown there needs `revalidatePath`. The audit log is a page too: an action that only writes an entry must refresh. Browser proof:
 `e2e/gate/tenant-cookie-action-refresh.spec.ts` and `e2e/gate/tenant-cookie-back-navigation.spec.ts`.
 
 **What the skip omits.** It keeps the host-resolved tenant, the session authority and every configured hardening

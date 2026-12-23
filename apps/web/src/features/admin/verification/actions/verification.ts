@@ -73,8 +73,10 @@ export async function resendActivationInviteAction(input: unknown) {
   return runAuthenticatedAction(async ctx => {
     const data = resendActivationInviteSchema.parse(input);
     const result = await resendActivationInviteCore(ctx, data);
-    // The member activated meanwhile: the open history must stop offering the invite.
-    if (!result.success && result.error === 'already_active') refresh();
+    // An attempt is in the audit log even when the delivery failed; an active member must no
+    // longer be offered the invite. The other refusals change nothing.
+    if (result.success || result.error === 'already_active' || result.error === 'delivery_failed')
+      refresh();
     return result;
   });
 }
