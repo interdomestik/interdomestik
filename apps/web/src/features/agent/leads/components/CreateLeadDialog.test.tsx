@@ -172,7 +172,7 @@ describe('CreateLeadDialog', () => {
 
   // The key belongs to the content: whatever the answer was, equal content goes out under its key
   // and other content under another, also when the first content comes back.
-  it.each([
+  it.each<readonly [string, () => Promise<unknown>]>([
     ['no answer', () => Promise.reject(new Error('lost'))],
     ...[
       'POSSIBLE_DUPLICATE',
@@ -182,7 +182,10 @@ describe('CreateLeadDialog', () => {
       'IDEMPOTENCY_IN_PROGRESS',
       'INTERNAL_SERVER_ERROR',
       'SOMETHING_NEW',
-    ].map(code => [code, () => Promise.resolve({ success: false, code })] as const),
+    ].map((code): readonly [string, () => Promise<unknown>] => [
+      code,
+      () => Promise.resolve({ success: false, code }),
+    ]),
   ])('keeps one key per content after %s', async (_name, answer) => {
     hoisted.createLeadAction.mockImplementation(answer);
     openAndFill();

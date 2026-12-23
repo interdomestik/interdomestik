@@ -146,7 +146,7 @@ export default function AdminCommissionsPage() {
 
   /** Every answer, also a refusal or none, is followed by a fresh read: no row shows an old state. */
   async function settleCommissions(
-    answer: Awaited<ReturnType<typeof updateCommissionStatus>> | null,
+    answer: Readonly<{ success: boolean; error?: string }> | null,
     ids: readonly string[]
   ) {
     if (!answer) setCommissionActionError(t('commissions.action_unconfirmed'));
@@ -178,7 +178,7 @@ export default function AdminCommissionsPage() {
     startTransition(async () => {
       setCommissionActionError(null);
       const answer = await bulkApproveCommissions(selectedVisibleIds).catch(() => null);
-      await settleCommissions(answer?.success ? { success: true } : answer, selectedVisibleIds);
+      await settleCommissions(answer, selectedVisibleIds);
     });
   }
 
