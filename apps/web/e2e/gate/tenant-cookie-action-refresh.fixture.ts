@@ -217,6 +217,19 @@ export async function seedCharges(member: {
   return charges;
 }
 
+/** Notes of a staff member on the case; each one uses its text as its id. */
+export async function addMemberNotes(
+  member: { memberId: string; staffId: string; tenantId: string },
+  contents: readonly string[]
+): Promise<void> {
+  const { memberId, staffId, tenantId } = member;
+  await db
+    .insert(memberNotes)
+    .values(
+      contents.map(content => ({ id: content, tenantId, memberId, authorId: staffId, content }))
+    );
+}
+
 export async function contactOutcomes(memberId: string): Promise<(string | null)[]> {
   const rows = await db
     .select({ outcome: officeAgentContactRequests.outcome })

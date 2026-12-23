@@ -1,11 +1,3 @@
-import {
-  db,
-  eq,
-  leadPaymentAttempts,
-  memberLeads,
-  memberNotes,
-  user,
-} from '@interdomestik/database';
 import type { TestInfo } from '@playwright/test';
 
 import mkAgent from '../../src/messages/mk/agent.json';
@@ -19,11 +11,14 @@ import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
 import {
+  activateConvertedMember,
+  convertOwnedMemberLead,
   insertOwnedMemberLead,
   removeOwnedMemberLead,
   type OwnedLead,
 } from '../utils/owned-member-lead';
 import {
+  addMemberNotes,
   contactOutcomes,
   isMk,
   removeBranch,
@@ -96,13 +91,10 @@ test.describe('pages reached with Back after a server action', () => {
   test('a note deleted on a staff case stays deleted after going back', async ({
     staffPage: page,
   }, info) => {
-    await withRefreshFixture(info, async ({ claimId, memberId, staffId, tenantId }) => {
+    await withRefreshFixture(info, async member => {
+      const { claimId, memberId } = member;
       const contents = [`${memberId} deleted note`, `${memberId} kept note`] as const;
-      await db
-        .insert(memberNotes)
-        .values(
-          contents.map(content => ({ id: content, tenantId, memberId, authorId: staffId, content }))
-        );
+      await addMemberNotes(member, contents);
       await openStaffCase(page, info, claimId);
       const note = (content: string) => visible(page.getByText(content, { exact: true }));
       await note(contents[0]).locator('..').getByRole('button').click();
@@ -200,32 +192,8 @@ test.describe('pages reached with Back after a server action', () => {
     let lead: OwnedLead | undefined;
     try {
       lead = await insertOwnedMemberLead(isMk(info) ? 'mk' : 'ks', 'refresh', 'Invite');
-      const { id, email } = lead;
-      const [owner] = await db.select().from(memberLeads).where(eq(memberLeads.id, id));
-      const now = new Date();
-      await db.insert(user).values({
-        id: `${id}_member`,
-        tenantId: owner.tenantId,
-        branchId: owner.branchId,
-        name: id,
-        email,
-        role: 'member',
-        emailVerified: false,
-        createdAt: now,
-        updatedAt: now,
-      });
-      await db.insert(leadPaymentAttempts).values({
-        id: `${id}_attempt`,
-        tenantId: owner.tenantId,
-        leadId: id,
-        method: 'cash',
-        status: 'succeeded',
-        amount: 15000,
-      });
-      await db
-        .update(memberLeads)
-        .set({ status: 'converted', convertedUserId: `${id}_member` })
-        .where(eq(memberLeads.id, id));
+      const { email } = lead;
+      await convertOwnedMemberLead(lead);
 
       await initializeConsent(page);
       const history = `/admin/leads?${new URLSearchParams({ view: 'history', query: email })}`;
@@ -233,10 +201,7 @@ test.describe('pages reached with Back after a server action', () => {
       const row = visible(page.getByTestId('cash-verification-row').filter({ hasText: email }));
       const resend = row.getByTestId('resend-activation-invite');
       await expect(resend).toBeVisible();
-      await db
-        .update(user)
-        .set({ emailVerified: true })
-        .where(eq(user.id, `${id}_member`));
+      await activateConvertedMember(lead);
       const answer = await holdActionAnswers(page);
       await resend.click();
       await answer.saved;
