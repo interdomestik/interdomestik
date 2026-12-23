@@ -8,12 +8,11 @@ import { ensureTenantId } from '@interdomestik/shared-auth';
 
 import type {
   CloseSupportHandoffResult,
-  StaffSupportHandoffErrorCode,
-  SupportHandoffActionResult,
   SupportHandoffDeps,
   SupportHandoffLifecycleInput,
   SupportHandoffSession,
 } from './types';
+import { staffRefusal, type StaffStepResult } from './staff-refusal';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 type StaffUser = SupportHandoffSession['user'] & { branchId?: string | null };
@@ -71,11 +70,11 @@ export async function acceptSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<{ lifecycleVersion: number }, StaffSupportHandoffErrorCode>> {
+): Promise<StaffStepResult<{ lifecycleVersion: number }>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
+    return staffRefusal('UNAUTHORIZED', 'Unauthorized');
   }
   const { tenantId } = readTenantAuthority(authority);
 
@@ -110,11 +109,7 @@ export async function acceptSupportHandoffCore(
 
   const row = updated[0];
   if (!row) {
-    return {
-      success: false,
-      error: 'Handoff changed before it could be accepted',
-      code: 'STALE_VERSION',
-    };
+    return staffRefusal('STALE_VERSION', 'Handoff changed before it could be accepted');
   }
 
   if (deps.logAuditEvent) {
@@ -142,17 +137,17 @@ export async function reassignSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<{ lifecycleVersion: number }, StaffSupportHandoffErrorCode>> {
+): Promise<StaffStepResult<{ lifecycleVersion: number }>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
+    return staffRefusal('UNAUTHORIZED', 'Unauthorized');
   }
   const { tenantId } = readTenantAuthority(authority);
 
   const reason = normalizeReason(params.reason);
   if (!reason) {
-    return { success: false, error: 'Reassignment reason is required', code: 'VALIDATION' };
+    return staffRefusal('VALIDATION', 'Reassignment reason is required');
   }
 
   const branchId = staffSession.user.branchId ?? null;
@@ -162,11 +157,7 @@ export async function reassignSupportHandoffCore(
     staffId: params.nextStaffId,
   });
   if (!canAssign) {
-    return {
-      success: false,
-      error: 'Staff member not found or out of scope',
-      code: 'OUT_OF_SCOPE',
-    };
+    return staffRefusal('OUT_OF_SCOPE', 'Staff member not found or out of scope');
   }
 
   const now = new Date();
@@ -199,11 +190,7 @@ export async function reassignSupportHandoffCore(
 
   const row = updated[0];
   if (!row) {
-    return {
-      success: false,
-      error: 'Handoff changed before it could be reassigned',
-      code: 'STALE_VERSION',
-    };
+    return staffRefusal('STALE_VERSION', 'Handoff changed before it could be reassigned');
   }
 
   if (deps.logAuditEvent) {
@@ -233,17 +220,17 @@ export async function closeSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<CloseSupportHandoffResult, StaffSupportHandoffErrorCode>> {
+): Promise<StaffStepResult<CloseSupportHandoffResult>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
+    return staffRefusal('UNAUTHORIZED', 'Unauthorized');
   }
   const { tenantId } = readTenantAuthority(authority);
 
   const reason = normalizeReason(params.reason);
   if (!reason) {
-    return { success: false, error: 'Close reason is required', code: 'VALIDATION' };
+    return staffRefusal('VALIDATION', 'Close reason is required');
   }
 
   const now = new Date();
@@ -281,11 +268,7 @@ export async function closeSupportHandoffCore(
 
   const row = updated[0];
   if (!row) {
-    return {
-      success: false,
-      error: 'Handoff changed before it could be closed',
-      code: 'STALE_VERSION',
-    };
+    return staffRefusal('STALE_VERSION', 'Handoff changed before it could be closed');
   }
 
   if (deps.logAuditEvent) {

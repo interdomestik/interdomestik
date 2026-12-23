@@ -21,6 +21,12 @@ function staffSession(overrides: Partial<SupportHandoffSession['user']> = {}) {
 const authority = mintTestTenantAuthority('tenant-1');
 const tenantTwoAuthority = mintTestTenantAuthority('tenant-2');
 
+const changed = {
+  code: 'STALE_VERSION',
+  error: 'Handoff changed before response could be updated',
+  success: false,
+};
+
 describe('support handoff public response', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -173,9 +179,9 @@ describe('support handoff public response', () => {
           { logAuditEvent: mocks.logAuditEvent }
         )
       ).resolves.toEqual({
-        success: false,
         code: 'UNAVAILABLE',
         error: 'Public response could not be saved',
+        success: false,
       });
       const patch = mocks.updateSet.mock.calls[0][0];
       expect(patch).not.toHaveProperty('firstPublicResponseAt');
@@ -229,11 +235,7 @@ describe('support handoff public response', () => {
       { logAuditEvent: mocks.logAuditEvent }
     );
 
-    expect(result).toEqual({
-      code: 'STALE_VERSION',
-      error: 'Handoff changed before response could be updated',
-      success: false,
-    });
+    expect(result).toEqual(changed);
     expect(mocks.logAuditEvent).not.toHaveBeenCalled();
   });
 
@@ -251,11 +253,7 @@ describe('support handoff public response', () => {
       { logAuditEvent: mocks.logAuditEvent }
     );
 
-    expect(result).toEqual({
-      code: 'STALE_VERSION',
-      error: 'Handoff changed before response could be updated',
-      success: false,
-    });
+    expect(result).toEqual(changed);
     expect(mocks.eq).toHaveBeenCalledWith('support_handoffs.branch_id', 'branch-2');
     expect(mocks.selectLock).toHaveBeenCalledOnce();
     expect(mocks.db.update).not.toHaveBeenCalled();
@@ -284,11 +282,7 @@ describe('support handoff public response', () => {
         { logAuditEvent: mocks.logAuditEvent }
       );
 
-      expect(result).toEqual({
-        code: 'STALE_VERSION',
-        error: 'Handoff changed before response could be updated',
-        success: false,
-      });
+      expect(result).toEqual(changed);
       expect(mocks.logAuditEvent).not.toHaveBeenCalled();
     }
 
