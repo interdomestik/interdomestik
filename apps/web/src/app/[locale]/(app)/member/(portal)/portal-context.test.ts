@@ -157,20 +157,27 @@ describe('member portal request context', () => {
     });
     const context = admitted(await getMemberPortalContext('sq'));
     if (!cases || !updates || !actions) throw new Error('Expected all three admitted regions');
-    expect(cases.props.children[0].props.children.props.promise).toBe(context.memberTurnTask);
-    expect(cases.props.children[1].props.children.props.promise).toBe(context.caseTask);
+    const [focus, list] = cases.props.children;
+    const [turn, caseFocus] = focus.props.children;
+    expect(turn.props.children.props.promise).toBe(context.memberTurnTask);
+    expect(caseFocus.props.children.props.promise).toBe(context.caseTask);
+    expect(caseFocus.props.children.props.turnPromise).toBe(context.memberTurnTask);
+    expect(list.props.children.props.children.props.promise).toBe(context.caseTask);
     expect(updates.props.children.props.promise).toBe(context.caseTask);
     expect(actions.props.children.props.promise).toBe(context.membershipTask);
     expect(actions.props.children.props.canDraft).toBe(true);
     expect(layout.type).toBe(PortalPage);
     const ready = layout.props.content;
     expect(ready.props['data-testid']).toBe('member-dashboard-ready');
-    expect(ready.props.children.props).toEqual({
+    const { membershipRegion, ...regions } = ready.props.children.props;
+    expect(regions).toEqual({
       copy: context.copy,
       caseRegion: cases,
       actionsRegion: actions,
       updatesRegion: updates,
     });
+    expect(membershipRegion.props.children.props.promise).toBe(context.membershipTask);
+    expect(membershipRegion.props.children.props.canDraft).toBe(true);
     expect(h.session).toHaveBeenCalledTimes(1);
     expect(h.cases).toHaveBeenCalledTimes(1);
     expect(h.membership).toHaveBeenCalledTimes(1);

@@ -88,15 +88,13 @@ test.describe.serial('@smoke Production Smoke Test Plan', () => {
         routes.memberNewClaim(testInfo)
       );
       await expect(regions.nth(2).getByRole('listitem').first()).toBeVisible();
-      const navigation = portal.getByRole('navigation');
-      await expect(navigation.locator('a').nth(3)).toHaveAttribute(
-        'href',
-        new RegExp(`/${routes.getLocale(testInfo)}/help-now$`)
-      );
-      await expect(navigation.locator('a').nth(1)).toHaveAttribute(
-        'href',
-        `${routes.member(testInfo)}/documents`
-      );
+      await expect(
+        portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)
+      ).toBeVisible();
+      const navigation = page.getByTestId('role-shell').locator('nav');
+      await expect(
+        navigation.locator(`a[href="${routes.member(testInfo)}/documents"]:visible`).first()
+      ).toBeVisible();
     });
 
     test('Member (KS) saves a dormant draft without creating a claim', async ({

@@ -53,13 +53,15 @@ test.describe('Unified Member Portal', () => {
         );
       })
     ).toBe(true);
-    const navigation = portal.getByRole('navigation');
-    // prettier-ignore
-    const hrefs = [`${routes.member(testInfo)}/claims`, `${routes.member(testInfo)}/documents`, `${routes.member(testInfo)}/membership`, `/${routes.getLocale(testInfo)}/help-now`];
-    await expect(navigation.locator('a')).toHaveCount(hrefs.length);
-    // prettier-ignore
-    for (const [index, href] of hrefs.entries())
-      await expect(navigation.locator('a').nth(index)).toHaveAttribute('href', new RegExp(`${href}$`));
+    // The frame's navigation replaces the page's own shortcut row; immediate help stays on the page.
+    await expect(portal.getByRole('navigation')).toHaveCount(0);
+    const navigation = page.getByTestId('role-shell').locator('nav');
+    for (const path of ['claims', 'documents', 'membership']) {
+      const link = navigation.locator(`a[href="${routes.member(testInfo)}/${path}"]:visible`);
+      await expect(link.first()).toBeVisible();
+    }
+    const help = `/${routes.getLocale(testInfo)}/help-now`;
+    await expect(portal.locator(`a[href="${help}"]`)).toBeVisible();
   });
 
   test('maps actions', async ({ page }, testInfo) => {
@@ -138,16 +140,15 @@ test.describe('Unified Member Portal', () => {
       // prettier-ignore
       expect(await links.evaluateAll(nodes => nodes.every(node => { const box = node.getBoundingClientRect(); return box.height >= 44 && box.width >= 44; }))).toBe(true);
 
-      const nav = portal.getByRole('navigation');
-      const cases = nav.locator('a').nth(0);
-      const docs = nav.locator('a').nth(1);
-      const membership = nav.locator('a').nth(2);
-      await cases.focus();
-      await expect(cases).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(docs).toBeFocused();
+      const start = regions.nth(1).getByRole('link');
+      const membership = portal.locator(`a[href="${routes.memberMembership(testInfo)}"]`);
+      const help = portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`);
+      await start.focus();
+      await expect(start).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(membership).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(help).toBeFocused();
     });
   }
 });

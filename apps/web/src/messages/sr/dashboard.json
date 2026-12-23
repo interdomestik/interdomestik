@@ -24,9 +24,19 @@
       "empty_body": "Kada podnesete svoj prvi zahtev, on će se pojaviti ovde."
     },
     "portal": {
-      "title": "Vaši slučajevi, jasno.",
+      "title": "Vaš pregled",
       "description": "Držite slučajeve, dokumente i sledeće korake na jednom mestu.",
       "disclaimer": "Samo smernice; ishodi nisu obećani. Moguća stručna provera.",
+      "home": {
+        "none": "Nemate otvorenih slučajeva.",
+        "several": "Otvoreni slučajevi",
+        "several_hint": "Status i sledeći korak za svaki slučaj nalaze se pod „Vaši slučajevi“.",
+        "open_case": "Pogledajte slučaj",
+        "open_cases": "Pogledajte slučajeve",
+        "start_hint": "Čak i ako vam nedostaje dokument",
+        "open_membership": "Pogledajte članstvo",
+        "help_hint": "Prvi koraci posle nezgode"
+      },
       "member_turn": {
         "title": "Vaš red",
         "office_deadline": "Rok koji je zatražila kancelarija",
@@ -34,14 +44,12 @@
         "insurer_deadline": "Rok osiguravača",
         "insurer_unconfirmed": "Još nije potvrđen.",
         "open_request": "Otvorite zahtev za dokument",
+        "earliest": "Ovo je zahtev sa najranijim rokom. Druge zahteve, ako ih ima, naći ćete kod svojih slučajeva.",
         "loading": "Proveravamo zahteve za dokumente…",
         "error": "Zahtevi za dokumente nisu mogli da se učitaju."
       },
       "navigation": {
-        "label": "Prečice",
         "help_now": "Pomoć sada",
-        "cases": "Slučajevi",
-        "documents": "Dokumenti",
         "membership": "Članstvo"
       },
       "next_steps": {
@@ -52,14 +60,14 @@
         "court_schedule": "Proverite raspored suda"
       },
       "updates_item": {
-        "occurred": "Datum događaja",
+        "occurred": "Poslednje ažuriranje",
         "current_status": "Trenutni status"
       },
       "regions": {
         "case": {
           "label": "Vaši slučajevi",
           "loading": "Učitavanje vaših slučajeva…",
-          "empty": "Ovde još nema slučajeva. Kada budete spremni, koristite sledeći korak ispod.",
+          "empty": "Kada započnete slučaj, naći ćete ga ovde.",
           "error": "Vaši slučajevi nisu mogli da se učitaju."
         },
         "actions": {

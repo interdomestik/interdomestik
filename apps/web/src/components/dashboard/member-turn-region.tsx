@@ -3,11 +3,11 @@ import { ArrowRight } from 'lucide-react';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
-import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
-import { OUTLINED_LINK, PRIMARY_LINK } from './member-portal-link-styles';
-import styles from './member-document-turn.module.css';
+import { memberCaseHref } from './member-case-entry-link';
+import { headlineClass } from './member-headline';
+import styles from './member-home.module.css';
 
 type PendingRequest = Awaited<ReturnType<typeof getMemberPendingInformationRequest>>;
 
@@ -21,6 +21,7 @@ export type MemberTurnCopy = Readonly<{
   insurer_deadline: string;
   insurer_unconfirmed: string;
   open_request: string;
+  earliest: string;
   loading: string;
   error: string;
 }>;
@@ -32,13 +33,28 @@ type Props = Readonly<{
   retry: string;
 }>;
 
+/** Large outline of the task. Only the first of two at a time shows; its text is announced. */
+export function MemberFocusLoading({ label }: Readonly<{ label?: string }>) {
+  return (
+    <div data-focus="loading">
+      {label && <output className={styles.lead}>{label}</output>}
+      <div aria-hidden="true" className={styles.bars} data-size="large">
+        <div />
+        <div />
+      </div>
+    </div>
+  );
+}
+
 export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) {
   const result = await promise;
   if (!result.ok) {
     return (
-      <div className="min-w-0 space-y-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-card p-4 [overflow-wrap:anywhere]">
-        <p role="alert">{copy.error}</p>
-        <a className={`${OUTLINED_LINK} w-full sm:w-fit`} href={`/${locale}/member`}>
+      <div data-focus="turn-error">
+        <p className={styles.focusAlert} role="alert">
+          {copy.error}
+        </p>
+        <a className={styles.retry} href={`/${locale}/member`}>
           {retry}
         </a>
       </div>
@@ -50,39 +66,37 @@ export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) 
   const officeDeadline = formatPilotDateTime(request.dueAt, locale, '');
   const overdue = Date.parse(request.dueAt) < Date.now();
   // A claim id without an addressable detail URL keeps the request content but gets no link.
-  const caseSegment = toLinkPathSegment(request.claimId, STATIC_CHILD_SEGMENTS.memberClaims);
+  const caseHref = memberCaseHref(request.claimId);
   return (
-    <section aria-labelledby="member-turn-title" className={styles.card} data-testid="member-turn">
-      <h2 id="member-turn-title" className={styles.turn}>
-        <span aria-hidden="true" className={styles.dot} />
-        <span className="min-w-0">{copy.title}</span>
+    <section aria-labelledby="member-turn-title" data-focus="turn" data-testid="member-turn">
+      <h2 id="member-turn-title" className={styles.eyebrow}>
+        {copy.title}
       </h2>
-      <p className={styles.request}>{request.requestedInformation}</p>
-      <p className="whitespace-pre-wrap">{request.explanationForMember}</p>
-      <dl className={styles.officeDeadline}>
-        <dt className="font-semibold">{copy.office_deadline}</dt>
+      <p className={headlineClass(request.requestedInformation)}>{request.requestedInformation}</p>
+      <p className={styles.lead}>{request.explanationForMember}</p>
+      <dl className={styles.deadline}>
+        <dt>{copy.office_deadline}</dt>
         <dd>
-          <time className="text-base font-bold tabular-nums" dateTime={request.dueAt}>
-            {officeDeadline}
-          </time>{' '}
-          ({copy.office_time_zone})
-          {overdue && <p className="mt-2 font-medium">{copy.late_upload}</p>}
+          <time dateTime={request.dueAt}>{officeDeadline}</time>{' '}
+          <span>({copy.office_time_zone})</span>
+          {overdue && <p className={styles.late}>{copy.late_upload}</p>}
         </dd>
       </dl>
-      {caseSegment !== null && (
+      {caseHref !== null && (
         <Link
-          className={`${PRIMARY_LINK} ${styles.openRequest}`}
-          href={`/member/claims/${caseSegment}#information-request-${encodeURIComponent(request.requestId)}`}
+          className={styles.button}
+          href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
           prefetch={false}
         >
-          <span className="min-w-0">{copy.open_request}</span>
-          <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
+          {copy.open_request}
+          <ArrowRight aria-hidden="true" />
         </Link>
       )}
-      <dl className={styles.insurerDeadline}>
-        <dt className="font-semibold">{copy.insurer_deadline}</dt>
+      <dl className={styles.insurer}>
+        <dt>{copy.insurer_deadline}</dt>
         <dd>{copy.insurer_unconfirmed}</dd>
       </dl>
+      <p className={styles.earliest}>{copy.earliest}</p>
     </section>
   );
 }

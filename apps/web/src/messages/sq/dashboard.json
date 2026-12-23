@@ -25,9 +25,19 @@
       "empty_body": "Kur ta dërgoni kërkesën e parë, ajo do të shfaqet këtu."
     },
     "portal": {
-      "title": "Rastet tuaja, qartë.",
+      "title": "Përmbledhja juaj",
       "description": "Mbani rastet, dokumentet dhe hapat e radhës në një vend.",
       "disclaimer": "Vetëm udhëzim; pa rezultat të premtuar. Mund të duhet shqyrtim.",
+      "home": {
+        "none": "Nuk keni raste të hapura.",
+        "several": "Raste të hapura",
+        "several_hint": "Statusin dhe hapin e pritshëm të secilit i gjeni te “Rastet tuaja”.",
+        "open_case": "Shikoni rastin",
+        "open_cases": "Shikoni rastet",
+        "start_hint": "Edhe nëse ju mungon një dokument",
+        "open_membership": "Shikoni anëtarësinë",
+        "help_hint": "Hapat e parë pas një aksidenti"
+      },
       "member_turn": {
         "title": "Radha juaj",
         "office_deadline": "Afati i kërkuar nga zyra",
@@ -35,14 +45,12 @@
         "insurer_deadline": "Afati i siguruesit",
         "insurer_unconfirmed": "Ende i pakonfirmuar.",
         "open_request": "Hap kërkesën për dokumentin",
+        "earliest": "Kjo është kërkesa me afatin më të hershëm. Kërkesa të tjera, nëse ka, i gjeni te rastet tuaja.",
         "loading": "Po kontrollohen kërkesat për dokumente…",
         "error": "Kërkesat për dokumente nuk mund të ngarkoheshin."
       },
       "navigation": {
-        "label": "Shkurtore për anëtarin",
         "help_now": "Ndihmë tani",
-        "cases": "Rastet",
-        "documents": "Dokumentet",
         "membership": "Anëtarësia"
       },
       "next_steps": {
@@ -53,14 +61,14 @@
         "court_schedule": "Kontrolloni orarin e gjykatës"
       },
       "updates_item": {
-        "occurred": "Data e ngjarjes",
+        "occurred": "Përditësimi i fundit",
         "current_status": "Statusi aktual"
       },
       "regions": {
         "case": {
           "label": "Rastet tuaja",
           "loading": "Po ngarkohen rastet tuaja…",
-          "empty": "Ende nuk ka raste këtu. Përdorni hapin më poshtë kur të jeni gati të filloni.",
+          "empty": "Kur të nisni një rast, do ta gjeni këtu.",
           "error": "Rastet tuaja nuk mund të ngarkoheshin."
         },
         "actions": {

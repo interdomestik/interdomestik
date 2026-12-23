@@ -15,7 +15,7 @@ test.describe('Member portal intake', () => {
     const portal = page.getByTestId('member-dashboard-ready');
     const copy = CATALOGS[routes.getLocale(testInfo)].dashboard.portal;
     await expect(portal.getByRole('heading', { level: 1 })).toHaveText(copy.title);
-    await expect(portal.getByRole('navigation').locator('a')).toHaveCount(4);
+    await expect(portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)).toBeVisible();
     await expect(portal.locator('section[aria-label]').nth(2)).toHaveAccessibleName(
       copy.regions.updates.label
     );

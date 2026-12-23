@@ -84,6 +84,7 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
       insurer_deadline: dashboard('portal.member_turn.insurer_deadline'),
       insurer_unconfirmed: dashboard('portal.member_turn.insurer_unconfirmed'),
       open_request: dashboard('portal.member_turn.open_request'),
+      earliest: dashboard('portal.member_turn.earliest'),
       loading: dashboard('portal.member_turn.loading'),
       error: dashboard('portal.member_turn.error'),
     };

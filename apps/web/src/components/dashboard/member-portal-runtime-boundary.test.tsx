@@ -1,13 +1,17 @@
 import { Suspense, type ComponentProps } from 'react';
-import type { MembershipLifecycleBucket } from '@interdomestik/domain-member';
+import type {
+  MemberPortalMembership,
+  MembershipLifecycleBucket,
+} from '@interdomestik/domain-member';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { formatPilotDate } from '@/lib/utils/date';
 
 import { MemberPortalRegionBoundary } from './member-portal-region-boundary';
+import { MemberPortalFrame } from './member-portal-frame';
+import { PortalMembershipRegion } from './member-portal-membership';
 import {
-  MemberPortalFrame,
   PortalActionsRegion,
   PortalCasesRegion,
   PortalUpdatesRegion,
@@ -19,17 +23,58 @@ vi.mock('@/i18n/routing', () => ({
 }));
 vi.mock('next-intl/server', () => ({ getLocale: vi.fn(() => Promise.resolve('en')) }));
 
-// prettier-ignore
-const action = (bucket: MembershipLifecycleBucket, canDraft: boolean, currentPeriodEnd: Date | null = new Date('2026-12-30T23:30:00.000Z')) => PortalActionsRegion({ canDraft, copy, locale: 'sq', promise: Promise.resolve({ bucket, currentPeriodEnd, grantsNewCaseAccess: ['active', 'trialing', 'active_in_grace', 'scheduled_cancel'].includes(bucket) }) });
+/** The action and the membership card, which read the same promise on the page. */
+async function membershipViews(membership: MemberPortalMembership, canDraft: boolean) {
+  const props = { canDraft, copy, locale: 'sq', promise: Promise.resolve(membership) } as const;
+  return (
+    <>
+      <section aria-label="Action region">{await PortalActionsRegion(props)}</section>
+      {await PortalMembershipRegion(props)}
+    </>
+  );
+}
+const action = (
+  bucket: MembershipLifecycleBucket,
+  canDraft: boolean,
+  currentPeriodEnd: Date | null = new Date('2026-12-30T23:30:00.000Z')
+) => {
+  const grantsNewCaseAccess = [
+    'active',
+    'trialing',
+    'active_in_grace',
+    'scheduled_cancel',
+  ].includes(bucket);
+  return membershipViews({ bucket, currentPeriodEnd, grantsNewCaseAccess }, canDraft);
+};
+const actionRegion = () => within(screen.getByRole('region', { name: 'Action region' }));
 
 describe('Member portal', () => {
+  it.each([
+    ['active', true, 'active'],
+    ['trialing', true, 'active'],
+    ['active_in_grace', true, 'attention'],
+    ['scheduled_cancel', true, 'attention'],
+    ['grace_expired', false, 'ended'],
+    ['active', false, 'ended'],
+  ] as const)('shows %s with access %s as %s, never green without access', async (...row) => {
+    const [bucket, grantsNewCaseAccess, tone] = row;
+    render(await membershipViews({ bucket, currentPeriodEnd: null, grantsNewCaseAccess }, true));
+    const card = screen.getByTestId('member-membership-access').parentElement;
+    expect(card).toHaveAttribute('data-tone', tone);
+  });
+
   it('maps lifecycle actions', async () => {
     for (const bucket of buckets) {
       const view = render(await action(bucket, true));
       const inactive = bucket === 'none' || bucket === 'canceled' || bucket === 'grace_expired';
       // prettier-ignore
       expect(screen.getByRole('link', { name: new RegExp(`Action ${bucket}`, 'u') })).toHaveAttribute('href', `/sq/member/claims/new${inactive ? '?mode=drafts' : ''}`);
-      expect(screen.getAllByRole('link')).toHaveLength(1);
+      expect(actionRegion().getAllByRole('link')).toHaveLength(1);
+      expect(screen.getByRole('link', { name: 'Membership' })).toHaveAttribute(
+        'href',
+        '/member/membership'
+      );
+      expect(screen.queryAllByText(copy.home.start_hint)).toHaveLength(inactive ? 0 : 1);
       expect(screen.getAllByText('Actions')).toHaveLength(1);
       expect(screen.queryByText(copy.actions[bucket].description)).not.toBeInTheDocument();
       expect(screen.getByText(`Status ${bucket}`)).toBeVisible();
@@ -50,13 +95,13 @@ describe('Member portal', () => {
     }
 
     const inactive = render(await action('canceled', false));
-    expect(screen.getByRole('link', { name: /Membership/u })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: copy.home.open_membership })).toHaveAttribute(
       'href',
       '/sq/member/membership'
     );
     inactive.unmount();
     render(await action('none', false));
-    expect(screen.getByRole('link', { name: /Membership/u })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: copy.home.open_membership })).toHaveAttribute(
       'href',
       '/sq/member/membership'
     );
@@ -70,7 +115,7 @@ describe('Member portal', () => {
       const { container } = render(await action(bucket, false, null));
       const { label, warning } = copy.actions[bucket];
       expect(screen.getAllByRole('link')).toHaveLength(1);
-      expect(screen.getByRole('link', { name: 'Membership' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: copy.home.open_membership })).toHaveAttribute(
         'href',
         '/sq/member/membership'
       );
@@ -87,17 +132,15 @@ describe('Member portal', () => {
 
   it('offers a draft and keeps the provider lifecycle when the direct period is over', async () => {
     render(
-      await PortalActionsRegion({
-        canDraft: true,
-        copy,
-        locale: 'sq',
-        promise: Promise.resolve({
+      await membershipViews(
+        {
           bucket: 'active',
           currentPeriodEnd: new Date('2026-12-30T23:30:00.000Z'),
           coverageEnded: true,
           grantsNewCaseAccess: false,
-        }),
-      })
+        },
+        true
+      )
     );
 
     expect(screen.getByRole('link', { name: 'Action none' })).toHaveAttribute(
@@ -116,7 +159,7 @@ describe('Member portal', () => {
     expect(screen.getByRole('list', { name: 'Recent case updates' })).toHaveTextContent('CLM-001');
     expect(screen.queryByText('claim-1')).not.toBeInTheDocument();
     view.rerender(await PortalCasesRegion({ copy, promise: Promise.resolve([]) }));
-    expect(screen.getByRole('heading', { name: 'Case' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: copy.home.none })).toBeVisible();
     expect(screen.getByText('No cases yet')).toHaveAttribute('role', 'status');
     expect(screen.getByText('No cases yet')).not.toHaveAttribute('aria-label');
     // prettier-ignore
@@ -153,13 +196,24 @@ describe('Member portal', () => {
 
   it('renders disclaimer and ready regions while Case is pending', async () => {
     const pending = new Promise<never>(() => {});
+    const membershipProps = {
+      canDraft: false,
+      copy,
+      locale: 'sq',
+      promise: Promise.resolve({
+        bucket: 'active',
+        currentPeriodEnd: null,
+        grantsNewCaseAccess: true,
+      }),
+    } as const;
     function SlowCase(): never {
       throw pending;
     }
     const { container } = render(
       <MemberPortalFrame
         copy={copy}
-        actionsRegion={await action('active', false)}
+        actionsRegion={await PortalActionsRegion(membershipProps)}
+        membershipRegion={await PortalMembershipRegion(membershipProps)}
         caseRegion={
           <Suspense
             fallback={<MemberPortalRegionBoundary copy={copy.regions.case} state="loading" />}
@@ -187,13 +241,13 @@ describe('Member portal', () => {
     ).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();
-    expect(
-      within(screen.getByRole('navigation'))
-        .getAllByRole('link')
-        .map(link => link.getAttribute('href'))
-    ).toEqual(['/member/claims', '/member/documents', '/member/membership', '/help-now']);
-    expect(sections[0]).toHaveClass('md:col-span-2');
-    expect(sections[0]?.parentElement).toHaveClass('md:grid-cols-2');
+    // The frame around the page carries the navigation; the page keeps what that frame lacks.
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help-now');
+    expect(screen.getByRole('link', { name: 'Membership' })).toHaveAttribute(
+      'href',
+      '/member/membership'
+    );
     expect(disclaimer).toBeVisible();
     expect(
       disclaimer.compareDocumentPosition(loading) & Node.DOCUMENT_POSITION_FOLLOWING
@@ -201,7 +255,6 @@ describe('Member portal', () => {
     expect(screen.getByRole('link', { name: /Action active/u })).toBeVisible();
     expect(screen.getByText('Updates unavailable')).toBeVisible();
     expect(screen.getByText('Updates unavailable')).toHaveAttribute('role', 'alert');
-    expect(screen.getByRole('link', { name: 'Cases' })).toHaveAttribute('href', '/member/claims');
     expect(screen.queryByTestId('member-dashboard-ready')).not.toBeInTheDocument();
   });
 
@@ -223,6 +276,13 @@ describe('Member portal', () => {
     expect(screen.getByText('Actions unavailable')).toBeVisible();
     expect(screen.getByText('Actions unavailable')).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/en/member');
+    // The card beside it neither repeats the alert nor claims a status.
+    view.rerender(
+      await PortalMembershipRegion({ canDraft: true, copy, locale: 'en', promise: promise() })
+    );
+    expect(screen.getByText(copy.membershipStatus.unavailable)).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('member-membership-access')).not.toBeInTheDocument();
     view.rerender(await PortalUpdatesRegion({ copy, locale: 'en', promise: promise() }));
     expect(screen.getByText('Updates unavailable')).toBeVisible();
     expect(screen.getByText('Updates unavailable')).toHaveAttribute('role', 'alert');

@@ -1,7 +1,8 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
-import { MemberPortalFrame } from '@/components/dashboard/member-portal-runtime';
+import { MemberPortalFrame } from '@/components/dashboard/member-portal-frame';
+import { PortalMembershipRegion } from '@/components/dashboard/member-portal-membership';
 
 import { getMemberPortalContext } from './portal-context';
 import MemberPortalPage from './page';
@@ -32,6 +33,16 @@ export default async function MemberPortalLayout({
             copy={copy}
             actionsRegion={actions}
             caseRegion={caseRegion}
+            membershipRegion={
+              <Suspense>
+                <PortalMembershipRegion
+                  canDraft={context.canDraft}
+                  copy={copy}
+                  locale={context.locale}
+                  promise={context.membershipTask}
+                />
+              </Suspense>
+            }
             updatesRegion={updates}
           />
         </div>

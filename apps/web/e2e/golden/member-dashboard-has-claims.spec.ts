@@ -35,6 +35,6 @@ test.describe('Portal with cases', () => {
       await expect(articles.nth(index).locator('dt')).toHaveCount(3);
       await expect(articles.nth(index).locator('dd').nth(2)).toHaveText(/^\d+$/);
     }
-    await expect(portal.getByRole('navigation').locator('a')).toHaveCount(4);
+    await expect(portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)).toBeVisible();
   });
 });

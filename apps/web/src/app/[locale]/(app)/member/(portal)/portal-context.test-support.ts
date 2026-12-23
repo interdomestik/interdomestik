@@ -73,15 +73,13 @@ vi.mock('next-intl/server', () => ({
             actions: values,
             description: 'description',
             disclaimer: 'disclaimer',
+            home: values,
             membership_status: new Proxy(
               { statuses: values },
               { get: (target, key) => (key === 'statuses' ? target.statuses : String(key)) }
             ),
             navigation: {
-              cases: 'cases',
-              documents: 'documents',
               help_now: 'help',
-              label: 'label',
               membership: 'membership',
             },
             next_steps: new Proxy({}, { get: (_target, key) => `portal-next-${String(key)}` }),

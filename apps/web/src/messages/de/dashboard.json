@@ -25,9 +25,19 @@
       "empty_body": "Wenn Sie Ihren ersten Fall einreichen, erscheint er hier."
     },
     "portal": {
-      "title": "Ihre Fälle, klar und übersichtlich.",
+      "title": "Ihre Übersicht",
       "description": "Halten Sie Ihre Fälle, Dokumente und nächsten Schritte beisammen.",
       "disclaimer": "Nur Orientierung; Ergebnisse werden nicht versprochen.",
+      "home": {
+        "none": "Sie haben keine offenen Fälle.",
+        "several": "Offene Fälle",
+        "several_hint": "Status und nächster Schritt stehen bei jedem Fall unter „Ihre Fälle“.",
+        "open_case": "Fall ansehen",
+        "open_cases": "Fälle ansehen",
+        "start_hint": "Auch wenn ein Dokument fehlt",
+        "open_membership": "Mitgliedschaft ansehen",
+        "help_hint": "Erste Schritte nach einem Unfall"
+      },
       "member_turn": {
         "title": "Sie sind am Zug",
         "office_deadline": "Vom Büro gesetzte Frist",
@@ -35,14 +45,12 @@
         "insurer_deadline": "Frist des Versicherers",
         "insurer_unconfirmed": "Noch unbestätigt.",
         "open_request": "Dokumentenanfrage öffnen",
+        "earliest": "Dies ist die Anfrage mit der frühesten Frist. Weitere Anfragen finden Sie gegebenenfalls bei Ihren Fällen.",
         "loading": "Dokumentenanfragen werden geprüft…",
         "error": "Die Dokumentenanfragen konnten nicht geladen werden."
       },
       "navigation": {
-        "label": "Schnellzugriffe",
         "help_now": "Soforthilfe",
-        "cases": "Fälle",
-        "documents": "Dokumente",
         "membership": "Mitgliedschaft"
       },
       "next_steps": {
@@ -53,14 +61,14 @@
         "court_schedule": "Gerichtstermine prüfen"
       },
       "updates_item": {
-        "occurred": "Datum des Vorfalls",
+        "occurred": "Zuletzt aktualisiert",
         "current_status": "Aktueller Status"
       },
       "regions": {
         "case": {
           "label": "Ihre Fälle",
           "loading": "Ihre Fälle werden geladen…",
-          "empty": "Hier gibt es noch keine Fälle. Nutzen Sie den nächsten Schritt unten, wenn Sie beginnen möchten.",
+          "empty": "Wenn Sie einen Fall beginnen, finden Sie ihn hier.",
           "error": "Ihre Fälle konnten nicht geladen werden."
         },
         "actions": {

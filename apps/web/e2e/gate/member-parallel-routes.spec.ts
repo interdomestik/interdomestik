@@ -86,7 +86,8 @@ test.describe('Member home parallel-route lifecycle', () => {
         value: identity,
       });
       const path = child.path(info);
-      await portal(page).getByRole('navigation').locator(`a[href="${path}"]`).click();
+      const navigation = page.getByTestId('role-shell').locator('nav');
+      await navigation.locator(`a[href="${path}"]:visible`).first().click();
       await expectChild(page, info, path, child.marker);
       expect(await page.evaluate(key => Reflect.get(window, key), DOCUMENT_ID)).toBe(identity);
 

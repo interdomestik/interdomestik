@@ -18,6 +18,7 @@ const copy: MemberTurnCopy = {
   insurer_deadline: 'Afati i siguruesit',
   insurer_unconfirmed: 'Ende i pakonfirmuar.',
   open_request: 'Hap kërkesën për dokumentin',
+  earliest: 'Kjo është kërkesa me afatin më të hershëm.',
   loading: 'Po kontrollohen kërkesat për dokumente…',
   error: 'Kërkesat për dokumente nuk mund të ngarkoheshin.',
 };
@@ -56,6 +57,8 @@ describe('member turn', () => {
     const insurerDeadline = within(card).getByText(copy.insurer_deadline);
     expect(insurerDeadline.nextElementSibling).toHaveTextContent(copy.insurer_unconfirmed);
     expect(card.querySelectorAll('time')).toHaveLength(1);
+    // More requests can be open than the one that is read.
+    expect(within(card).getByText(copy.earliest)).toBeVisible();
     expect(within(card).queryByText(copy.late_upload)).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',

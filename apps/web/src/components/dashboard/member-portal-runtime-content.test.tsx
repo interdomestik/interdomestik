@@ -31,7 +31,7 @@ function leafPaths(value: unknown, prefix = ''): string[] {
   });
 }
 const PATHS =
-  'actions.active|actions.active_in_grace|actions.canceled|actions.grace_expired|actions.none|actions.scheduled_cancel|actions.trialing|description|disclaimer|member_turn.error|member_turn.insurer_deadline|member_turn.insurer_unconfirmed|member_turn.late_upload|member_turn.loading|member_turn.office_deadline|member_turn.open_request|member_turn.title|membership_status.access_allowed|membership_status.access_denied|membership_status.access_label|membership_status.current_period_end_label|membership_status.retry|membership_status.status_label|membership_status.statuses.active|membership_status.statuses.active_in_grace|membership_status.statuses.canceled|membership_status.statuses.grace_expired|membership_status.statuses.none|membership_status.statuses.scheduled_cancel|membership_status.statuses.trialing|membership_status.unavailable|navigation.cases|navigation.documents|navigation.help_now|navigation.label|navigation.membership|next_steps.court_schedule|next_steps.external_response|next_steps.member_action|next_steps.review_case|next_steps.team_review|regions.actions.empty|regions.actions.error|regions.actions.label|regions.actions.loading|regions.case.empty|regions.case.error|regions.case.label|regions.case.loading|regions.updates.empty|regions.updates.error|regions.updates.label|regions.updates.loading|title|updates_item.current_status|updates_item.occurred|warnings.active_in_grace|warnings.grace_expired|warnings.scheduled_cancel';
+  'actions.active|actions.active_in_grace|actions.canceled|actions.grace_expired|actions.none|actions.scheduled_cancel|actions.trialing|description|disclaimer|home.help_hint|home.none|home.open_case|home.open_cases|home.open_membership|home.several|home.several_hint|home.start_hint|member_turn.earliest|member_turn.error|member_turn.insurer_deadline|member_turn.insurer_unconfirmed|member_turn.late_upload|member_turn.loading|member_turn.office_deadline|member_turn.open_request|member_turn.title|membership_status.access_allowed|membership_status.access_denied|membership_status.access_label|membership_status.current_period_end_label|membership_status.retry|membership_status.status_label|membership_status.statuses.active|membership_status.statuses.active_in_grace|membership_status.statuses.canceled|membership_status.statuses.grace_expired|membership_status.statuses.none|membership_status.statuses.scheduled_cancel|membership_status.statuses.trialing|membership_status.unavailable|navigation.help_now|navigation.membership|next_steps.court_schedule|next_steps.external_response|next_steps.member_action|next_steps.review_case|next_steps.team_review|regions.actions.empty|regions.actions.error|regions.actions.label|regions.actions.loading|regions.case.empty|regions.case.error|regions.case.label|regions.case.loading|regions.updates.empty|regions.updates.error|regions.updates.label|regions.updates.loading|title|updates_item.current_status|updates_item.occurred|warnings.active_in_grace|warnings.grace_expired|warnings.scheduled_cancel';
 type NextStepCatalog = Record<Exclude<CaseSummary['nextStep'], 'complete'>, string>;
 const NEXT_STEP_CATALOGS: ReadonlyArray<readonly [string, NextStepCatalog]> = [
   ['en', enMessages.dashboard.portal.next_steps],
@@ -60,19 +60,11 @@ describe('Member portal', () => {
     expect(screen.getByRole('article', { name: 'Property damage case' })).toHaveTextContent('0');
     expect(screen.queryByText('claim-1')).not.toBeInTheDocument();
     expect(screen.queryByText('member_action')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View case CLM-001' })).toHaveClass(
-      'border-foreground/60',
-      'min-h-11'
-    );
-    expect(screen.getByRole('link', { name: 'View case Property damage case' })).toHaveClass(
-      'bg-[hsl(var(--primary))]',
-      'min-h-11'
-    );
-    const nextStep = screen.getByText('Member action').closest('div');
-    expect(nextStep).toHaveClass('bg-[hsl(var(--primary-soft))]');
-    expect(screen.getByText('Team review').closest('div')).not.toHaveClass(
-      'bg-[hsl(var(--primary-soft))]'
-    );
+    expect(screen.getByRole('link', { name: 'View case CLM-001' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'View case Property damage case' })).toBeVisible();
+    // Only the case that waits for the member is marked.
+    expect(screen.getByText('Member action').closest('div')).toHaveAttribute('data-needs-member');
+    expect(screen.getByText('Team review').closest('div')).not.toHaveAttribute('data-needs-member');
   });
 
   it.each([
