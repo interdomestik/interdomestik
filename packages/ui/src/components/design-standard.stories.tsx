@@ -13,7 +13,7 @@ import { Row, RowList } from './row';
 import { StateBlock } from './state-block';
 import { Status } from './status';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table';
-import { Tabs, TabsList, TabsTrigger } from './tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 
 type Language = 'sq' | 'mk';
 
@@ -35,7 +35,8 @@ export function OfficeParts({ language }: Readonly<{ language: Language }>) {
         action={<Button size="xl">{t('Hapni detyrën', 'Отворете ја задачата')}</Button>}
       />
       <FilterBar
-        search={{ name: 'q', label: t('Rasti ose anëtari', 'Случај или член') }}
+        search={{ name: 'q', label: t('Rasti ose anëtari', 'Случај или член'), value: 'Arta' }}
+        clear={{ href: '#', label: t('Pastroni', 'Исчистете') }}
         filters={[
           {
             name: 'queue',
@@ -61,10 +62,12 @@ export function OfficeParts({ language }: Readonly<{ language: Language }>) {
           <TabsTrigger value="a">{t('Detyra', 'Задача')}</TabsTrigger>
           <TabsTrigger value="b">{t('Dokumentet', 'Документи')}</TabsTrigger>
         </TabsList>
+        <TabsContent value="a">{t('Një detyrë e hapur.', 'Една отворена задача.')}</TabsContent>
+        <TabsContent value="b">{t('Dy dokumente.', 'Два документа.')}</TabsContent>
       </Tabs>
       <div className="grid gap-4">
         <Card className="overflow-hidden">
-          <Table>
+          <Table scrollLabel={t('Rastet', 'Случаи')}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('Rasti', 'Случај')}</TableHead>

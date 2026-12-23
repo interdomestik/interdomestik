@@ -2,8 +2,9 @@
    Outside it they keep their own classes. Width, margin and padding stay with the caller; height,
    corner, colour and weight belong to the standard. */
 
-/* Button: default = filled, secondary = quiet, outline = line, destructive = danger, xl = main. */
-[data-wp18-theme] [data-slot='button'] {
+/* Button: default = filled, secondary = quiet, outline = line, destructive = danger, xl = main.
+   `data-size` is always there; it lets a button and a link in its form beat the rule for controls. */
+[data-wp18-theme] [data-slot='button'][data-size] {
   height: auto;
   min-height: 3.125rem;
   max-width: 100%;
@@ -86,6 +87,12 @@
   line-height: 1.3;
 }
 
+/* A label that somebody can press is a target. */
+[data-wp18-theme] [data-slot='badge']:is([data-pressable], [role='button'], [tabindex]) {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
 /* Tabs: a line under the current one. */
 [data-wp18-theme] [data-slot='tabs-list'] {
   height: auto;
@@ -122,6 +129,11 @@
 }
 
 /* Table */
+[data-wp18-theme] [data-slot='table-scroll']:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: -3px;
+}
+
 [data-wp18-theme] [data-slot='table'] :is(th, td) {
   padding: 0.75rem 1rem;
 }
