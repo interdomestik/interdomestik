@@ -1,9 +1,15 @@
 {
   "freeStart": {
-    "differentEmailRecovery": { "CLOSED": "Changing your sign-in email is currently closed." },
+    "differentEmailRecovery": {
+      "CLOSED": "Changing your sign-in email is currently closed."
+    },
     "CLOSED": "Free Start is currently closed.",
-    "claimPack": { "CLOSED": "Claim pack generation is currently closed." },
-    "draft": { "CLOSED": "Saving changes to Free Start drafts is currently closed." },
+    "claimPack": {
+      "CLOSED": "Claim pack generation is currently closed."
+    },
+    "draft": {
+      "CLOSED": "Saving changes to Free Start drafts is currently closed."
+    },
     "eyebrow": "ORGANIZE YOUR CASE",
     "title": "Gather the key facts in one place.",
     "subtitle": "You do not have to keep the whole situation in your head. Add only what you know now.",
@@ -90,7 +96,10 @@
       "summaryPlaceholder": "Write the key facts as you would repeat them in a complaint, a notice, or a phone call.",
       "selectPlaceholder": "Select one option",
       "back": "Back to claim type",
-      "continue": "Review your summary"
+      "continue": "Review your summary",
+      "progress": "{current} of {total}",
+      "previous": "Previous question",
+      "next": "Continue"
     },
     "issues": {
       "vehicle": {
@@ -161,7 +170,7 @@
       "nextStep": {
         "heading": "Recommended next step",
         "levels": {
-          "high": "Join Asistenca for a team review within 24 business hours.",
+          "high": "As a member, the team reviews your case and documents.",
           "medium": "Upgrade for document review before you send the first complaint or notice.",
           "low": "Use the hotline for routing support and the clearest next step before you escalate."
         }
@@ -182,6 +191,10 @@
         "hotline": {
           "low": "Call the hotline for next-step guidance",
           "secondary": "Call the hotline"
+        },
+        "login": {
+          "high": "Already a member? Sign in",
+          "medium": "Already a member? Sign in"
         }
       }
     },
@@ -236,9 +249,9 @@
         "body": "You do not need to upload documents in Free Start. Start with the minimum facts, and share evidence later only if you want a team review through membership or hotline follow-up."
       },
       "triage": {
-        "badge": "Team review timing",
-        "heading": "Membership starts the review clock.",
-        "body": "Asistenca members receive a response from the team within 24 business hours after a complete claim pack arrives. If something is missing, we ask for it within the same window. Free Start stays informational, and the hotline stays routing-only."
+        "badge": "Team review",
+        "heading": "The team reviews members’ cases.",
+        "body": "If something is missing, we tell you. Free Start stays informational, and the hotline stays routing-only."
       }
     },
     "validation": {
@@ -248,6 +261,14 @@
     "accountDraft": {
       "body": "Supported facts save automatically to this verified account, even without paid membership. Saving never submits a claim.",
       "ready": "Enter vehicle or property facts to save them to this account."
+    },
+    "soFar": {
+      "heading": "So far"
+    },
+    "sent": {
+      "nothing": "Nothing has been sent yet.",
+      "page": "Your notes are only on this page.",
+      "device": "Your notes are also kept in this browser."
     }
   }
 }

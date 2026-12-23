@@ -4,7 +4,9 @@
       "CLOSED": "Ndryshimi i emailit të hyrjes është përkohësisht i mbyllur."
     },
     "CLOSED": "Free Start është përkohësisht i mbyllur.",
-    "claimPack": { "CLOSED": "Përgatitja e paketës së kërkesës është përkohësisht e mbyllur." },
+    "claimPack": {
+      "CLOSED": "Përgatitja e paketës së kërkesës është përkohësisht e mbyllur."
+    },
     "draft": {
       "CLOSED": "Ruajtja e ndryshimeve në draftet e Free Start është përkohësisht e mbyllur."
     },
@@ -94,7 +96,10 @@
       "summaryPlaceholder": "Shkruani faktet kryesore, ashtu siç do t’i përsërisnit në një ankesë, njoftim ose telefonatë.",
       "selectPlaceholder": "Zgjidhni një mundësi",
       "back": "Kthehuni te lloji i rastit",
-      "continue": "Shikoni përmbledhjen"
+      "continue": "Shikoni përmbledhjen",
+      "progress": "{current} nga {total}",
+      "previous": "Pyetja e mëparshme",
+      "next": "Vazhdoni"
     },
     "issues": {
       "vehicle": {
@@ -165,7 +170,7 @@
       "nextStep": {
         "heading": "Hapi i rekomanduar i radhës",
         "levels": {
-          "high": "Bashkohuni me Asistenca për rishikim nga ekipi brenda 24 orëve të punës.",
+          "high": "Si anëtar, ekipi jua shqyrton rastin dhe dokumentet.",
           "medium": "Kaloni te rishikimi i dokumenteve para se të dërgoni ankesën ose njoftimin e parë.",
           "low": "Na telefononi për orientim dhe për hapin e radhës."
         }
@@ -186,6 +191,10 @@
         "hotline": {
           "low": "Na telefononi për hapin e radhës",
           "secondary": "Na telefononi"
+        },
+        "login": {
+          "high": "Jeni anëtar? Hyni",
+          "medium": "Jeni anëtar? Hyni"
         }
       }
     },
@@ -240,9 +249,9 @@
         "body": "Nuk keni nevojë të ngarkoni dokumente në Fillimin falas. Filloni me faktet minimale dhe ndani dëshmitë më vonë vetëm nëse dëshironi rishikim nga ekipi përmes anëtarësimit ose ndjekje nga linja telefonike."
       },
       "triage": {
-        "badge": "Koha e rishikimit nga ekipi",
-        "heading": "Anëtarësimi e nis orën e rishikimit.",
-        "body": "Anëtarët e Asistenca marrin përgjigje nga ekipi brenda 24 orëve të punës pasi të mbërrijë një paketë e plotë kërkese. Nëse mungon diçka, ta kërkojmë brenda të njëjtit afat. Fillimi falas mbetet informues dhe linja telefonike mbetet vetëm për drejtim."
+        "badge": "Rishikimi nga ekipi",
+        "heading": "Ekipi i shqyrton rastet e anëtarëve.",
+        "body": "Nëse mungon diçka, jua themi. Fillimi falas mbetet informues dhe linja telefonike mbetet vetëm për drejtim."
       }
     },
     "validation": {
@@ -252,6 +261,14 @@
     "accountDraft": {
       "body": "Faktet e mbështetura ruhen automatikisht në këtë llogari të verifikuar, edhe pa anëtarësim me pagesë. Ruajtja nuk e dorëzon kërkesën.",
       "ready": "Shkruani faktet për automjetin ose pronën për t’i ruajtur në këtë llogari."
+    },
+    "soFar": {
+      "heading": "Deri tani"
+    },
+    "sent": {
+      "nothing": "Ende nuk është dërguar asgjë.",
+      "page": "Shënimet janë vetëm në këtë faqe.",
+      "device": "Shënimet mbahen edhe në këtë shfletues."
     }
   }
 }

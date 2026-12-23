@@ -4,7 +4,9 @@
       "CLOSED": "Die Änderung Ihrer Anmelde-E-Mail-Adresse ist derzeit nicht verfügbar."
     },
     "CLOSED": "Free Start ist derzeit geschlossen.",
-    "claimPack": { "CLOSED": "Die Erstellung von Schadenunterlagen ist derzeit geschlossen." },
+    "claimPack": {
+      "CLOSED": "Die Erstellung von Schadenunterlagen ist derzeit geschlossen."
+    },
     "draft": {
       "CLOSED": "Das Speichern von Änderungen an Free-Start-Entwürfen ist derzeit geschlossen."
     },
@@ -94,7 +96,10 @@
       "summaryPlaceholder": "Schreiben Sie die wichtigsten Fakten so, wie Sie sie in einer Beschwerde, einer Mitteilung oder einem Telefonat wiederholen würden.",
       "selectPlaceholder": "Eine Option auswählen",
       "back": "Zurück zur Fallart",
-      "continue": "Zusammenfassung prüfen"
+      "continue": "Zusammenfassung prüfen",
+      "progress": "{current} von {total}",
+      "previous": "Vorherige Frage",
+      "next": "Weiter"
     },
     "issues": {
       "vehicle": {
@@ -165,7 +170,7 @@
       "nextStep": {
         "heading": "Empfohlener nächster Schritt",
         "levels": {
-          "high": "Treten Sie Asistenca bei, um innerhalb von 24 Geschäftsstunden eine Prüfung durch das Team zu erhalten.",
+          "high": "Als Mitglied prüft das Team Ihren Fall und Ihre Unterlagen.",
           "medium": "Wechseln Sie zu einem höheren Tarif für eine Prüfung der Dokumente, bevor Sie die erste Beschwerde oder Mitteilung senden.",
           "low": "Nutzen Sie die Hotline für Weiterleitungsunterstützung und den klarsten nächsten Schritt, bevor Sie eskalieren."
         }
@@ -186,6 +191,10 @@
         "hotline": {
           "low": "Hotline für Hinweise zum nächsten Schritt anrufen",
           "secondary": "Hotline anrufen"
+        },
+        "login": {
+          "high": "Schon Mitglied? Anmelden",
+          "medium": "Schon Mitglied? Anmelden"
         }
       }
     },
@@ -240,9 +249,9 @@
         "body": "Im Kostenlosen Start müssen Sie keine Dokumente hochladen. Beginnen Sie mit den nötigsten Fakten und teilen Sie Nachweise später nur, wenn Sie über die Mitgliedschaft oder das Nachfassen über die Hotline eine Prüfung durch das Team wünschen."
       },
       "triage": {
-        "badge": "Zeitrahmen der Prüfung durch das Team",
-        "heading": "Mit der Mitgliedschaft beginnt die Prüffrist.",
-        "body": "Mitglieder von Asistenca erhalten innerhalb von 24 Geschäftsstunden nach Eingang eines vollständigen Fallpakets eine Antwort des Teams. Fehlt etwas, fordern wir es innerhalb desselben Zeitraums an. Der Kostenlose Start bleibt informativ, und die Hotline dient nur der Weiterleitung."
+        "badge": "Prüfung durch das Team",
+        "heading": "Das Team prüft die Fälle der Mitglieder.",
+        "body": "Fehlt etwas, sagen wir es Ihnen. Der Kostenlose Start bleibt informativ, und die Hotline dient nur der Weiterleitung."
       }
     },
     "validation": {
@@ -252,6 +261,14 @@
     "accountDraft": {
       "body": "Unterstützte Fakten werden automatisch in diesem verifizierten Konto gespeichert, auch ohne bezahlte Mitgliedschaft. Das Speichern reicht niemals einen Fall ein.",
       "ready": "Geben Sie Fakten zu Fahrzeug oder Eigentum ein, um sie in diesem Konto zu speichern."
+    },
+    "soFar": {
+      "heading": "Bisher"
+    },
+    "sent": {
+      "nothing": "Es wurde noch nichts gesendet.",
+      "page": "Ihre Notizen sind nur auf dieser Seite.",
+      "device": "Ihre Notizen werden auch in diesem Browser aufbewahrt."
     }
   }
 }

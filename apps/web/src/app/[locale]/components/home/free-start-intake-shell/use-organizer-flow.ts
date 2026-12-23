@@ -2,7 +2,7 @@ import type { ClaimPack } from '@interdomestik/domain-claims/claim-pack';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { EMPTY_DRAFT } from './constants';
-import { hasIncompleteDraft } from './intake-validation';
+import { findUnansweredQuestion, hasIncompleteDraft } from './intake-validation';
 import type { AnonymousDraftSnapshot } from './anonymous-draft-recovery';
 import type { CategoryId, DraftState, SavedDraft, SetDraftField, StepId } from './types';
 
@@ -14,6 +14,8 @@ export function useOrganizerFlow(
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(
     initialCategory ?? null
   );
+  const [question, setQuestion] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
   const [draft, setDraft] = useState<DraftState>(EMPTY_DRAFT);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isFinishingIntake, setIsFinishingIntake] = useState(false);
@@ -57,6 +59,7 @@ export function useOrganizerFlow(
 
   const beginIntakeOperation = () => {
     intakeOperationRef.current += 1;
+    setSubmitted(true);
     return intakeOperationRef.current;
   };
 
@@ -66,6 +69,7 @@ export function useOrganizerFlow(
     // A different situation is a different intake: whatever the previous one returns is obsolete.
     releaseIntakeOperation();
     setSelectedCategory(category);
+    setQuestion(0);
     setDraft(current => ({ ...current, issueType: '' }));
     setValidationError(null);
   };
@@ -73,11 +77,16 @@ export function useOrganizerFlow(
   const moveToDetails = (message: string) => {
     if (!selectedCategory) return setValidationError(message);
     setValidationError(null);
+    setQuestion(0);
     setStep('details');
   };
 
   const moveToPreview = (message: string) => {
-    if (hasIncompleteDraft(selectedCategory, draft)) return setValidationError(message);
+    if (hasIncompleteDraft(selectedCategory, draft)) {
+      // One question is in view, so the message and the missing answer appear together.
+      setQuestion(Math.max(findUnansweredQuestion(draft), 0));
+      return setValidationError(message);
+    }
     setValidationError(null);
     setStep('preview');
   };
@@ -93,12 +102,14 @@ export function useOrganizerFlow(
     // return to the facts; the completion the customer left behind no longer owns this organizer.
     releaseIntakeOperation();
     setValidationError(null);
+    setQuestion(0);
     setStep(nextStep);
   };
 
   const resumeDraft = (saved: SavedDraft) => {
     releaseIntakeOperation();
     setSelectedCategory(saved.category);
+    setQuestion(0);
     setDraft({
       counterparty: saved.counterparty,
       desiredOutcome: saved.desiredOutcome,
@@ -113,6 +124,7 @@ export function useOrganizerFlow(
   const restoreAnonymousDraft = (saved: AnonymousDraftSnapshot) => {
     releaseIntakeOperation();
     setSelectedCategory(saved.category);
+    setQuestion(0);
     setDraft(saved.draft);
     setStep(saved.resumeStep);
     setValidationError(null);
@@ -122,6 +134,8 @@ export function useOrganizerFlow(
     releaseIntakeOperation();
     setSelectedCategory(initialCategory ?? null);
     setDraft(EMPTY_DRAFT);
+    setQuestion(0);
+    setSubmitted(false);
     setStep(initialCategory ? 'details' : 'category');
     setValidationError(null);
   };
@@ -135,6 +149,7 @@ export function useOrganizerFlow(
     moveToDetails,
     moveToPreview,
     ownsIntakeOperation,
+    question,
     resetDraft,
     restoreAnonymousDraft,
     resumeDraft,
@@ -143,10 +158,12 @@ export function useOrganizerFlow(
     setClaimPack,
     setDraftField,
     setIsFinishingIntake,
+    setQuestion,
     setStep,
     setValidationError,
     stageHeadingRef,
     step,
+    submitted,
     validationError,
     validationErrorRef,
   };

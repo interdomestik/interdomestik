@@ -1,7 +1,8 @@
 import type { RefObject } from 'react';
 
+import { QUESTION_HEADING_CLASS } from '../journey-styles';
 import { CategoryStep } from './category-step';
-import { DetailsStep } from './details-step';
+import { FactsStep } from './facts-step';
 import { PreviewStep } from './preview-step';
 import type {
   CategoryId,
@@ -21,6 +22,7 @@ type Props = Readonly<{
   issueLabel: string;
   isFinishing: boolean;
   outcomeLabel: string;
+  question: number;
   secondaryFinish?: boolean;
   selectedCategory: CategoryId | null;
   setDraftField: SetDraftField;
@@ -34,6 +36,7 @@ type Props = Readonly<{
   onFinish: () => void;
   onMoveToDetails: () => void;
   onMoveToPreview: () => void;
+  onQuestion: (question: number) => void;
 }>;
 
 export function FreeStartMainPanel(props: Props) {
@@ -41,32 +44,35 @@ export function FreeStartMainPanel(props: Props) {
   const titleKey = contentStep === 'category' ? 'choose.heading' : `${contentStep}.heading`;
   const bodyKey = contentStep === 'category' ? 'choose.body' : `${contentStep}.body`;
 
+  const asking = props.step === 'details' && props.selectedCategory !== null;
+
   return (
-    <div className="space-y-6">
-      {props.selectedCategory && props.step === 'details' ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#001a33]/15 pb-4">
-          <p className="text-sm text-[#526274]">
+    <div className="space-y-5">
+      {asking ? (
+        <div className="type-small flex flex-wrap items-center gap-x-3">
+          <p>
             {props.t('selectedSituation.label')}{' '}
-            <strong className="text-[#001a33]">{props.categoryLabel}</strong>
+            <strong className="font-[640] text-foreground">{props.categoryLabel}</strong>
           </p>
           <button
             type="button"
             onClick={props.onBackToCategory}
-            className="min-h-11 rounded-lg px-3 text-base font-bold text-[#006b7b] underline decoration-[#008f91]/40 underline-offset-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+            className="!min-h-11 rounded-lg px-1 !text-base text-primary underline decoration-1 underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring forced-colors:focus-visible:outline"
           >
             {props.t('selectedSituation.change')}
           </button>
         </div>
       ) : null}
+      {/* While a question is in view it is the headline; the name of the step steps back. */}
       <div className="space-y-2">
         <h3
           ref={props.headingRef}
           tabIndex={-1}
-          className="text-[min(1.5rem,12vw)] font-bold leading-tight text-[#001a33] outline-none sm:text-3xl"
+          className={asking ? '!text-base outline-none' : QUESTION_HEADING_CLASS}
         >
           {props.t(titleKey)}
         </h3>
-        <p className="max-w-2xl text-base leading-7 text-[#526274]">{props.t(bodyKey)}</p>
+        {asking ? null : <p className="text-muted-foreground">{props.t(bodyKey)}</p>}
       </div>
       {props.step === 'category' ? (
         <CategoryStep
@@ -77,15 +83,17 @@ export function FreeStartMainPanel(props: Props) {
         />
       ) : null}
       {props.step === 'details' && props.selectedCategory ? (
-        <DetailsStep
+        <FactsStep
           draft={props.draft}
           narrativeHeadingRef={props.narrativeHeadingRef}
+          question={props.question}
           issueIds={props.issueIds}
           selectedCategory={props.selectedCategory}
           setDraftField={props.setDraftField}
           t={props.t}
           onBack={props.onBackToCategory}
           onContinue={props.onMoveToPreview}
+          onQuestion={props.onQuestion}
         />
       ) : null}
       {props.step === 'preview' || props.step === 'complete' ? (

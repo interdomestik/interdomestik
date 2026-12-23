@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ViberMark, WhatsappMark } from './contact-channel-icons';
+import { HOME_ANCHORS } from './home-anchors';
 import { PublicViberCopy } from './public-viber-copy';
 
 export type PublicHelpContacts = Pick<
@@ -44,9 +45,11 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
 
   return (
     <section
+      id={HOME_ANCHORS.contact}
+      tabIndex={-1}
       data-testid="public-help-card"
       aria-labelledby="public-help-title"
-      className="mt-6 grid grid-cols-1 gap-4 rounded-[1.375rem] bg-background p-[16px] sm:p-6 md:grid-cols-2 md:items-center md:gap-8 md:p-8"
+      className="mt-6 grid scroll-mt-24 grid-cols-1 gap-4 outline-none rounded-[1.375rem] bg-background p-[16px] sm:p-6 md:grid-cols-2 md:items-center md:gap-8 md:p-8"
     >
       <div className="min-w-0">
         <h2 id="public-help-title">{t('helpTitle')}</h2>

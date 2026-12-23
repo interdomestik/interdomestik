@@ -5,14 +5,18 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
-import { authorizeOpenPublicIntake } from '@/lib/tenant/public-intake-admission';
-import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
+import {
+  authorizeOpenPublicIntake,
+  isPublicCheckoutOpen,
+} from '@/lib/tenant/public-intake-admission';
+import { resolveDefaultPublicTenantId, resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 
 // Vercel Best Practice: Direct Imports (bundle-barrel-imports)
 // Avoid barrel files for heavy landing page components to improve tree-shaking
 import { Footer } from './components/home/footer';
 import { Header } from './components/home/header';
 import { HomePageRuntime } from './components/home/home-page-runtime';
+import { HomeStory } from './components/home/home-story';
 export { generateLocaleStaticParams as generateStaticParams } from '@/app/_locale-static-params';
 
 export const instant = false;
@@ -38,8 +42,13 @@ export default async function HomePage({ params }: Props) {
   await connection();
   const { locale } = await params;
   setRequestLocale(locale);
-  const admissionTenantId = resolvePublicAdmissionTenant(await headers());
-  const publicIntakeOpen = (await authorizeOpenPublicIntake(admissionTenantId)) !== null;
+  const requestHeaders = await headers();
+  const intakeAuthority = await authorizeOpenPublicIntake(
+    resolvePublicAdmissionTenant(requestHeaders)
+  );
+  const publicIntakeOpen = intakeAuthority !== null;
+  // As on the price page: nothing is sold to the public while its intake is closed.
+  const salesOpen = intakeAuthority !== null && (await isPublicCheckoutOpen(intakeAuthority));
   const defaultPublicTenantId = resolveDefaultPublicTenantId();
   const neutralOtpHost = resolveNeutralOtpHost();
 
@@ -64,9 +73,11 @@ export default async function HomePage({ params }: Props) {
           locale={locale}
           neutralOtpHost={neutralOtpHost}
           publicIntakeOpen={publicIntakeOpen}
+          salesOpen={salesOpen}
+          story={<HomeStory salesOpen={salesOpen} />}
           uiV2Enabled={true}
         />
-        <Footer />
+        <Footer tenantId={resolveTenantFromHost(requestHeaders.get('host') ?? '')} />
       </main>
     </NextIntlClientProvider>
   );

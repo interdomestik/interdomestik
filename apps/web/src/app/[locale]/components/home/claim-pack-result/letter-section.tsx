@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import type { ResultCopy } from './result-copy';
 
 const ACTION_CLASS =
-  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#001a33]/30 bg-white px-4 py-2 text-base font-bold text-[#001a33] outline-none transition [overflow-wrap:anywhere] hover:border-[#008f91] focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:outline lg:w-auto';
+  'inline-flex min-h-[3.125rem] w-full items-center justify-center gap-2 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 py-2 font-[640] outline-none transition [overflow-wrap:anywhere] hover:border-primary focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:outline lg:w-auto';
 
 export function LetterSection({
   letter,
@@ -42,14 +42,17 @@ export function LetterSection({
     <section
       data-testid="claim-pack-letter"
       aria-labelledby="claim-pack-letter-heading"
-      className="space-y-6 border-t border-[#001a33]/15 bg-[#f7f2e9] px-5 py-8 sm:px-8 lg:px-10 lg:py-10"
+      className="space-y-5 py-8"
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl space-y-2">
-          <h4 id="claim-pack-letter-heading" className="text-2xl font-bold text-[#001a33]">
+          <h4
+            id="claim-pack-letter-heading"
+            className="text-[1.375rem] font-[670] leading-tight tracking-[-0.025em]"
+          >
             {t('letter.heading')}
           </h4>
-          <p className="text-base leading-7 text-[#405267]">{t('letter.helper')}</p>
+          <p className="text-muted-foreground">{t('letter.helper')}</p>
         </div>
         <div className="flex min-w-0 flex-col gap-3 lg:flex-row">
           <button type="button" onClick={handleCopy} className={ACTION_CLASS}>
@@ -63,8 +66,8 @@ export function LetterSection({
         </div>
       </div>
       {letter.placeholders.length > 0 ? (
-        <p className="flex items-start gap-2 text-base leading-7 text-[#704700]">
-          <AlertTriangle aria-hidden="true" className="mt-1 h-5 w-5 shrink-0" />
+        <p className="flex items-start gap-2 text-base leading-6 text-warning-soft-foreground">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
           <span>
             {t('letter.placeholders')} <code>{letter.placeholders.join(', ')}</code>
           </span>
@@ -76,12 +79,12 @@ export function LetterSection({
       {copyError ? (
         <p
           role="alert"
-          className="rounded-xl border border-[#a63d50] bg-[#fff0f2] p-4 text-base text-[#7f2436]"
+          className="rounded-lg border border-[hsl(var(--destructive))] bg-[hsl(var(--destructive-soft))] p-4 text-base text-[hsl(var(--destructive-soft-foreground))]"
         >
           {copyError}
         </p>
       ) : null}
-      <pre className="whitespace-pre-wrap rounded-2xl border border-[#001a33]/15 bg-white p-5 font-sans text-base leading-7 text-[#1f3347] [overflow-wrap:anywhere] sm:p-6">
+      <pre className="whitespace-pre-wrap rounded-panel border border-border bg-card p-5 font-sans text-base leading-6 text-foreground [overflow-wrap:anywhere] sm:p-6">
         {letter.body}
       </pre>
     </section>

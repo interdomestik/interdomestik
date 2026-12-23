@@ -1,0 +1,131 @@
+{
+  "homeStory": {
+    "benefits": {
+      "title": "For the insurer, this is everyday work. For you, perhaps the first time.",
+      "intro": "You do not have to face it alone. As a member, you have a team that helps you prepare your claim and follow it until there is an answer.",
+      "items": {
+        "start": {
+          "title": "You know where to start",
+          "text": "Photos, the other party’s details, receipts: we tell you what is worth keeping. Free of charge, for everyone."
+        },
+        "prepare": {
+          "title": "The insurer reviews. We prepare you.",
+          "text": "As a member, you get your documents ready with our help, and we tell you what is missing."
+        },
+        "progress": {
+          "title": "You know where things stand",
+          "text": "In your member account you find the documents, the messages and what is expected from you, all together."
+        }
+      }
+    },
+    "steps": {
+      "open": {
+        "title": "From the day of the damage to the answer",
+        "first": {
+          "title": "Safety first, then the facts",
+          "text": "The guidance on this page is free, even if you are not a member.",
+          "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
+        },
+        "second": {
+          "title": "Open a case as a member",
+          "text": "Add what you have. If a document is missing, we tell you which one."
+        },
+        "third": {
+          "title": "We follow it together",
+          "text": "We help you follow your claim until there is an answer. The decisions remain yours."
+        }
+      },
+      "closed": {
+        "title": "What you can do today",
+        "first": {
+          "title": "Choose what happened to you",
+          "text": "Accident, injury, property damage or flight.",
+          "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
+        },
+        "second": {
+          "title": "Read the free guidance",
+          "text": "What to do for your safety and what to keep, even if you are not a member. No case is opened here."
+        },
+        "third": {
+          "title": "Already a member?",
+          "text": "Sign in to your account to open or follow a case."
+        }
+      }
+    },
+    "membership": {
+      "title": "If something happens to you tomorrow, you know who to turn to.",
+      "facts": {
+        "orientation": "Guidance for the first steps",
+        "documents": "Help with the documents of your case",
+        "updates": "Updates on how your claim is going",
+        "together": "Case, documents and messages in one place"
+      },
+      "action": "See the membership",
+      "closedNote": "New online membership is not open yet.",
+      "memberAction": "Already a member? Sign in",
+      "card": {
+        "label": "Membership",
+        "sample": "Sample",
+        "name": "Member’s name",
+        "detail": "The card is valid for as long as the membership lasts"
+      }
+    },
+    "trust": {
+      "title": "Why you can trust us",
+      "items": {
+        "side": {
+          "title": "We are on your side",
+          "text": "Interdomestik is on the side of the person who suffered the damage. The insurer has no access to your case on the platform."
+        },
+        "costs": {
+          "title": "You know the costs beforehand",
+          "text": "If a lawyer is needed or there are extra costs, we agree on them with you before we go on."
+        },
+        "language": {
+          "title": "In your language",
+          "text": "The website and the member account are available in Albanian and Macedonian."
+        },
+        "company": {
+          "title": "You know who you are dealing with",
+          "text": "Interdomestik DOOEL, Skopje. We are an assistance service, not an insurer and not a law firm."
+        }
+      }
+    },
+    "questions": {
+      "title": "Questions you may have",
+      "items": {
+        "insured": {
+          "title": "I have insurance. Why do I need a membership?",
+          "text": "Because they do different jobs. The insurer reviews the claim. We help you prepare it and follow it. The membership is not insurance and does not pay for the damage."
+        },
+        "myself": {
+          "title": "Can I sort it out myself?",
+          "text": "Yes. The guidance here is free and you can use it on your own. As a member, you also have a team that helps you with the documents and the follow-up."
+        },
+        "guarantee": {
+          "title": "Do you guarantee compensation?",
+          "text": "No. Whether there is compensation, and how much, depends on the circumstances of each case."
+        },
+        "lawyer": {
+          "title": "What if a lawyer is needed?",
+          "text": "We are not a law firm. If the case needs a lawyer, we tell you and agree separately on the steps and the costs before we go on."
+        },
+        "year": {
+          "title": "What happens when the year ends?",
+          "text": "We let you know one month beforehand. You decide whether to renew the membership."
+        }
+      }
+    },
+    "closing": {
+      "contact": "Write to us",
+      "open": {
+        "title": "Damage gives no warning. You can be ready.",
+        "action": "See the membership"
+      },
+      "closed": {
+        "title": "See what to do first.",
+        "action": "Choose what happened"
+      }
+    }
+  }
+}

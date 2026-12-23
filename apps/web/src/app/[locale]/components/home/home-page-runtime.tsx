@@ -5,7 +5,7 @@ import { authClient } from '@/lib/auth-client';
 import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
 import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getLocaleLandingCore } from '../../_core';
 import { getStartClaimHrefForSession } from '../../home-v2.core';
 import { FreeStartIntakeShell } from './free-start-intake-shell';
@@ -41,6 +41,17 @@ function startsNewIntakeInstance(
   return previous.tenantId !== null && previous.tenantId !== next.tenantId;
 }
 
+/** Without open sales a visitor is not sent to a price page; a member signs in and goes on. */
+function getContinueHref(
+  locale: string,
+  session: ReturnType<typeof getLandingSession>,
+  salesOpen: boolean
+) {
+  return session === null && !salesOpen
+    ? '/login'
+    : getStartClaimHrefForSession({ locale, session });
+}
+
 function getLandingSession(userId: string | null, role: string | null) {
   return userId === null ? null : { userId, role: role ?? undefined };
 }
@@ -57,6 +68,10 @@ type HomePageRuntimeProps = Readonly<{
   locale: string;
   neutralOtpHost: string | null;
   publicIntakeOpen: boolean;
+  /** New membership sales, by the switch of the tenant. */
+  salesOpen: boolean;
+  /** The rest of the page for a visitor; a signed-in person does not see it. */
+  story?: ReactNode;
   uiV2Enabled: boolean;
 }>;
 
@@ -65,6 +80,8 @@ export function HomePageRuntime({
   locale,
   neutralOtpHost,
   publicIntakeOpen,
+  salesOpen,
+  story,
   uiV2Enabled,
 }: HomePageRuntimeProps) {
   const router = useRouter();
@@ -171,10 +188,7 @@ export function HomePageRuntime({
   const shouldTrackLanding = sessionTenantId !== null || hostTenantId !== undefined;
   // `undefined` until the host is known, so that no market's own channel shows too early.
   const contactTenantId = sessionTenantId ?? hostTenantId;
-  const continueHref = getStartClaimHrefForSession({
-    locale,
-    session: landingSession,
-  });
+  const continueHref = getContinueHref(locale, landingSession, salesOpen);
   const publicHelpNowHref = '/help-now';
   const primaryHref = landingSession === null ? publicHelpNowHref : '/member';
   const secondaryHref = getSecondaryHref(landingSession === null, publicIntakeOpen, continueHref);
@@ -204,6 +218,7 @@ export function HomePageRuntime({
           tenantId={contactTenantId}
         />
         {intake}
+        {landingSession === null ? story : null}
       </>
     );
   }
@@ -221,6 +236,7 @@ export function HomePageRuntime({
         tenantId={contactTenantId}
       />
       {intake}
+      {landingSession === null ? story : null}
     </>
   );
 }
