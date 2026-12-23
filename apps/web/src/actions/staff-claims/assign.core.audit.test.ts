@@ -72,6 +72,7 @@ describe('staff assignment action', () => {
     ['not_found', 'NOT_FOUND', 'notFound'],
     ['target_denied', 'target_denied', 'assignmentTarget'],
     ['conflict', 'conflict', 'conflict'],
+    ['terminal', 'terminal', 'assignmentClosed'],
   ] as const)(
     'returns a typed %s failure without refreshing the case',
     async (code, resultCode, error) => {

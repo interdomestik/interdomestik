@@ -14,7 +14,9 @@ import {
   notifications,
   user,
 } from '../src/schema';
+import { proveClosedAssignmentRace } from './closed-assignment-rls.proof';
 import { KS_TENANT_ID } from './s8-claim-restricted-rls.fixture';
+import { loadCaseCommands } from './staff-case-change-rls.test-support';
 import {
   assertVerificationEffects,
   whileClaimWriterHoldsLock,
@@ -193,6 +195,8 @@ export async function runStatusProof(t: TestContext, mode: 'serial' | 'race') {
       );
     }
     if (mode === 'race') {
+      await proveClosedAssignmentRace(t, fixture, await loadCaseCommands());
+
       await t.test(
         'two status changes see the committed lifecycle and write one set of effects',
         async subtest => {
