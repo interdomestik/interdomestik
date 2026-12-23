@@ -1,3 +1,4 @@
+import { currentMemberPredicate } from '@interdomestik/domain-communications/recipient-locale';
 import {
   and,
   eq,
@@ -5,6 +6,7 @@ import {
   membershipRenewalNotices as notices,
   sql,
   subscriptions,
+  user,
   type TenantTransaction,
 } from '@interdomestik/database';
 
@@ -84,8 +86,8 @@ async function skipLiveNotice(
 }
 
 /**
- * Locks the notice row first (the order every worker uses), then the member's subscription, and
- * checks that the notice is still true: the period it names is still the current one, ends in the
+ * Locks the notice row first (the order every worker uses), then the member's user row, then the
+ * subscription, and checks that the notice is still true: the period it names is still the current one, ends in the
  * future by the database clock, and the member did not cancel. When it is not, the notice is
  * recorded as skipped under that lock, only if it is still live and has no authorization (the
  * guard also refuses anything else); a notice another worker already authorized or finished is left
@@ -108,6 +110,14 @@ export async function lockEligiblePeriodInTx(
     .where(and(eq(notices.tenantId, tenantId), eq(notices.id, periodId)))
     .for('update');
   if (!notice?.subscriptionId) return null;
+  // The user before the subscription, as an agent change updates them; the other way round the two
+  // deadlock. By the condition of the verified recipient: someone who is no longer a member is not
+  // waited for. Nobody locked here is a missing recipient, so the row is never first asked for later.
+  const [member] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(currentMemberPredicate(tenantId, notice.memberUserId))
+    .for('share');
   const [subscription] = await tx
     .select({
       status: subscriptions.status,
@@ -126,7 +136,7 @@ export async function lockEligiblePeriodInTx(
     )
     .for('share');
   const reason = skipReason(subscription, notice);
-  if (reason === null) return { memberId: notice.memberUserId };
+  if (reason === null) return { memberId: member?.id ?? null };
   await skipLiveNotice(tx, { tenantId, periodId }, notice, reason);
   return null;
 }
