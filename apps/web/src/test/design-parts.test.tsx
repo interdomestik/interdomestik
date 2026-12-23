@@ -176,6 +176,10 @@ describe('Button while it waits', () => {
     expect(link).toHaveAttribute('aria-disabled', 'true');
     fireEvent.pointerDown(link);
     expect(fireEvent.click(link)).toBe(false);
+    // The middle button opens a new tab.
+    expect(fireEvent(link, new MouseEvent('auxclick', { bubbles: true, cancelable: true }))).toBe(
+      false
+    );
     expect(onCapture).not.toHaveBeenCalled();
     expect(onClick).not.toHaveBeenCalled();
     expect(onOuterClick).not.toHaveBeenCalled();

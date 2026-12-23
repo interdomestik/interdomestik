@@ -1,6 +1,6 @@
 import { FilterBar } from '@interdomestik/ui';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +32,11 @@ describe('FilterBar drafts', () => {
     const select = () => screen.getByLabelText<HTMLSelectElement>('Statusi');
     const search = () => screen.getByRole<HTMLInputElement>('searchbox');
     const expectStatus = (status: string) => {
+      const label = Object.values(OPTIONS).find(option => option.value === status)?.label;
+      const isOffered = Array.from(select().options).some(option => option.text === label);
+      const word = isOffered ? label : status;
+      const name = status ? `Filtrat: ${word}` : 'Filtrat';
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
       expect(select().value).toBe(status);
       expect(select().selectedOptions).toHaveLength(1);
       onApply.mockClear();
@@ -176,5 +181,53 @@ describe('FilterBar drafts', () => {
     fireEvent.change(search(), { target: { value: 'Besart' } });
     rerender(view('open', ALL, 'Besa'));
     expect(search()).toHaveValue('Besart');
+  });
+
+  it.each([
+    ['an edit', EDIT, 'waiting'],
+    ['an edit taken back', TAKEN_BACK, 'open'],
+    ['a choice of all', [''], ''],
+  ])('the person closes the group after %s', (_name, steps, expected) => {
+    const { view, select, expectStatus } = setup();
+    render(view('open', ALL));
+    fireEvent.click(screen.getByRole('button', { name: /^Filtrat/u }));
+    for (const value of steps) fireEvent.change(select(), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: /^Filtrat/u }));
+    expect(screen.getByRole('button', { name: /^Filtrat/u })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expectStatus(expected);
+    // The page answered with the same applied value: the choice is still there, and still named.
+    expectStatus(expected);
+  });
+
+  it('takes an answer that comes in the same step as the submit', () => {
+    function Page() {
+      const [applied, setApplied] = useState({ q: 'Arta', status: 'open' });
+      return (
+        <FilterBar
+          search={{ name: 'q', label: 'Kërko', value: applied.q }}
+          filters={[
+            {
+              name: 'status',
+              label: 'Statusi',
+              value: applied.status,
+              options: [OPTIONS.all, OPTIONS.open, OPTIONS.closed],
+            },
+          ]}
+          filtersLabel="Filtrat"
+          submitLabel="Zbatoni"
+          onApply={values => setApplied({ q: values.q.trim(), status: '' })}
+        />
+      );
+    }
+    render(<Page />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Besa  ' } });
+    fireEvent.change(screen.getByLabelText('Statusi'), { target: { value: 'closed' } });
+    fireEvent.submit(screen.getByRole('search'));
+    expect(screen.getByRole('searchbox')).toHaveValue('Besa');
+    expect(screen.getByLabelText('Statusi')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Filtrat' })).toBeInTheDocument();
   });
 });

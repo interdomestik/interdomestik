@@ -41,38 +41,54 @@ export type FilterBarProps = LinkAs &
     className?: string;
   }>;
 
-type Draft = Readonly<{
-  value: string;
-  /** The number of submits so far, and the applied value at the last of them. */
-  submits: number;
-  appliedThen: string | null;
-}>;
+type Field = Readonly<{ name: string; applied: string; isOffered: (value: string) => boolean }>;
+/** `appliedThen` is the applied value when the draft was submitted; null before that. */
+type Draft = Readonly<{ value: string; appliedThen: string | null }>;
+type Drafts = Readonly<Record<string, Draft>>;
 
 /**
- * What the person has typed or chosen but not applied. Only their own change sets it. It ends when it
- * is applied, taken back or no longer offered, and with the first new applied value after a submit
- * (the page may shorten what was sent). Until then the applied value never overwrites it.
+ * What the person has typed or chosen but not applied, per field. Only their own change sets it. It
+ * ends when it is applied, taken back or no longer offered, and with the first new applied value after
+ * a submit (the page may shorten what was sent). Until then the applied value never overwrites it.
  */
-function useDraft(
-  applied: string,
-  submits: number,
-  isOffered: (value: string) => boolean = () => true
-) {
-  const [draft, setDraft] = React.useState<Draft | null>(null);
-  const isAnswered = draft?.appliedThen != null && draft.appliedThen !== applied;
-  const isLive = draft !== null && draft.value !== applied && isOffered(draft.value) && !isAnswered;
-  // Settled during render, so that no later applied value or option brings an old draft back.
-  if (draft !== null && !isLive) setDraft(null);
-  else if (draft !== null && draft.submits !== submits) {
-    setDraft({ ...draft, submits, appliedThen: applied });
+function useDrafts(fields: readonly Field[]) {
+  const [drafts, setDrafts] = React.useState<Drafts>({});
+  const live = fields.flatMap(({ name, applied, isOffered }) => {
+    const draft = drafts[name];
+    if (!draft || draft.value === applied || !isOffered(draft.value)) return [];
+    const isAnswered = draft.appliedThen !== null && draft.appliedThen !== applied;
+    return isAnswered ? [] : [{ name, applied, draft }];
+  });
+  // Forgotten during render, so that no later applied value or option brings an old draft back.
+  if (live.length < Object.keys(drafts).length) {
+    setDrafts(Object.fromEntries(live.map(({ name, draft }) => [name, draft])));
   }
-  const change = (value: string) => setDraft({ value, submits, appliedThen: null });
-  return [isLive ? draft.value : applied, change] as const;
+  const change = React.useCallback((name: string, value: string) => {
+    setDrafts(current => ({ ...current, [name]: { value, appliedThen: null } }));
+  }, []);
+  return {
+    /** What the field shows and what is sent. */
+    valueOf: ({ name, applied }: Field) =>
+      live.find(entry => entry.name === name)?.draft.value ?? applied,
+    change,
+    /** Called before the page hears of the submit: it may answer at once. */
+    submit: () =>
+      setDrafts(
+        Object.fromEntries(
+          live.map(({ name, applied, draft }) => [name, { ...draft, appliedThen: applied }])
+        )
+      ),
+  };
 }
 
-function FilterField({ filter, submits }: Readonly<{ filter: FilterSelect; submits: number }>) {
-  const isListed = (value: string) => filter.options.some(option => option.value === value);
-  const [value, setDraft] = useDraft(filter.value, submits, isListed);
+const isListed = (filter: FilterSelect, value: string) =>
+  filter.options.some(option => option.value === value);
+
+function FilterField({
+  filter,
+  value,
+  onChange,
+}: Readonly<{ filter: FilterSelect; value: string; onChange: (value: string) => void }>) {
   const field = React.useRef<HTMLSelectElement>(null);
   const first = React.useRef(value);
   // A choice made before the page was live is dropped: the list shows what the page knows.
@@ -86,11 +102,13 @@ function FilterField({ filter, submits }: Readonly<{ filter: FilterSelect; submi
         ref={field}
         name={filter.name}
         value={value}
-        onChange={event => setDraft(event.target.value)}
-        data-active={filter.value ? '' : undefined}
+        onChange={event => onChange(event.target.value)}
+        data-active={value ? '' : undefined}
       >
         {/* Applied but not offered: it stays visible and is sent as it is, as the phone button says. */}
-        {isListed(filter.value) ? null : <option value={filter.value}>{filter.value}</option>}
+        {isListed(filter, filter.value) ? null : (
+          <option value={filter.value}>{filter.value}</option>
+        )}
         {filter.options.map(option => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -101,14 +119,8 @@ function FilterField({ filter, submits }: Readonly<{ filter: FilterSelect; submi
   );
 }
 
-function activeNames(filters: readonly FilterSelect[]): string {
-  return filters
-    .filter(filter => filter.value !== '')
-    .map(
-      filter => filter.options.find(option => option.value === filter.value)?.label ?? filter.value
-    )
-    .join(' + ');
-}
+const labelOf = (filter: FilterSelect, value: string) =>
+  filter.options.find(option => option.value === value)?.label ?? value;
 
 export function FilterBar({
   search,
@@ -126,27 +138,41 @@ export function FilterBar({
 }: FilterBarProps) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
-  const active = activeNames(filters);
+  const searchName = search.name;
+  const searchField: Field = {
+    name: searchName,
+    applied: search.value ?? '',
+    isOffered: () => true,
+  };
+  const selects = filters.map(filter => ({
+    filter,
+    name: filter.name,
+    applied: filter.value,
+    isOffered: (value: string) => isListed(filter, value),
+  }));
+  const { valueOf, change, submit: submitDrafts } = useDrafts([searchField, ...selects]);
+  // The phone button stands for the hidden lists, so it says what they would send.
+  const active = selects
+    .filter(field => valueOf(field) !== '')
+    .map(field => labelOf(field.filter, valueOf(field)))
+    .join(' + ');
   // Without filters there is no phone button, so the group with the submit button stays open.
   const isGroupOpen = open || filters.length === 0;
-  const [submits, setSubmits] = React.useState(0);
-  const [searchText, setSearchDraft] = useDraft(search.value ?? '', submits);
-  const searchField = React.useRef<HTMLInputElement>(null);
-  const keepEarlyText = React.useRef(setSearchDraft);
-  // Text typed before the page was live is kept. Only a person writes there, never the browser.
+  const input = React.useRef<HTMLInputElement>(null);
+  // Text typed before the page was live, or restored by the browser, is kept.
   React.useEffect(() => {
-    if (searchField.current) keepEarlyText.current(searchField.current.value);
-  }, []);
+    if (input.current) change(searchName, input.current.value);
+  }, [change, searchName]);
   const named = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
   const clearSearch = (event: React.MouseEvent) => {
     clear?.onClick?.(event);
     // A modified click opens another tab and leaves this page as it is.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !searchField.current) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !input.current) {
       return;
     }
-    setSearchDraft('');
-    searchField.current.focus();
+    change(searchName, '');
+    input.current.focus();
   };
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -155,7 +181,7 @@ export function FilterBar({
       return;
     }
     setOpen(false);
-    setSubmits(count => count + 1);
+    submitDrafts();
     if (!onApply) return;
     event.preventDefault();
     const values: Record<string, string> = {};
@@ -182,11 +208,11 @@ export function FilterBar({
       <div data-slot="filter-search">
         <Search aria-hidden="true" />
         <input
-          ref={searchField}
+          ref={input}
           type="search"
           name={search.name}
-          value={searchText}
-          onChange={event => setSearchDraft(event.target.value)}
+          value={valueOf(searchField)}
+          onChange={event => change(searchName, event.target.value)}
           aria-label={search.label}
           placeholder={search.label}
           data-testid={named('input')}
@@ -217,8 +243,13 @@ export function FilterBar({
         </button>
       ) : null}
       <div id={id} data-slot="filter-group" data-open={isGroupOpen ? '' : undefined}>
-        {filters.map(filter => (
-          <FilterField key={filter.name} filter={filter} submits={submits} />
+        {selects.map(field => (
+          <FilterField
+            key={field.name}
+            filter={field.filter}
+            value={valueOf(field)}
+            onChange={value => change(field.name, value)}
+          />
         ))}
         <Button type="submit" variant="outline" disabled={busy} data-testid={named('submit')}>
           {submitLabel}
