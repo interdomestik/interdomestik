@@ -169,6 +169,10 @@ if (managedRun) {
         await detail.getByTestId('import-review-return').click();
         const dialog = page.getByTestId('import-review-dialog');
         await expect(dialog).toBeVisible();
+        // It opens with a scale. Its targets have their size once that has ended.
+        await dialog.evaluate(node =>
+          Promise.all(node.getAnimations({ subtree: true }).map(({ finished }) => finished))
+        );
         await fits(dialog);
         await dialog.getByTestId('import-review-cancel').click();
         await expect(detail.getByTestId('import-review-return')).toBeFocused();
