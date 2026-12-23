@@ -8,7 +8,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./context', () => ({
-  getActionContext: vi.fn(async () => ({ session: null, authority: null, requestHeaders: {} })),
+  getActionContext: vi.fn(() =>
+    Promise.resolve({ session: null, authority: null, requestHeaders: {} })
+  ),
 }));
 vi.mock('./lifecycle.core', () => ({
   acceptSupportHandoffCore: mocks.accept,

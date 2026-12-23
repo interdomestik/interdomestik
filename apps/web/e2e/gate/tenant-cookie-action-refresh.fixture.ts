@@ -22,16 +22,12 @@ import {
   crmTasks,
   officeAgentContactRequests,
 } from '@interdomestik/database/schema';
-import type { Locator, Page, Request, TestInfo } from '@playwright/test';
+import type { TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 import { expect } from '../fixtures/auth.fixture';
-import { routes } from '../routes';
 
 export const isMk = (info: TestInfo) => info.project.name.includes('mk');
-/** Next.js keeps a hidden copy of a page that was left. */
-export const visible = (locator: Locator) => locator.filter({ visible: true });
-
 /** One synthetic member with an assigned case, an unread message, an open request and a lead. */
 export async function withRefreshFixture(
   info: TestInfo,
@@ -229,96 +225,6 @@ export async function contactOutcomes(memberId: string): Promise<(string | null)
   return rows.map(row => row.outcome).sort((a, b) => (a ?? '').localeCompare(b ?? ''));
 }
 
-/** The test hosts use plain HTTP, where browsers offer no crypto.randomUUID. */
-export async function provideRandomUuid(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const uuid = () =>
-      '10000000-1000-4000-8000-100000000000'.replace(/[018]/gu, digit => {
-        const [random = 0] = crypto.getRandomValues(new Uint8Array(1));
-        return (Number(digit) ^ (random & (15 >> (Number(digit) / 4)))).toString(16);
-      });
-    crypto.randomUUID ??= uuid as Crypto['randomUUID'];
-  });
-}
-
-function signal() {
-  let resolve = () => {};
-  const promise = new Promise<void>(done => {
-    resolve = done;
-  });
-  return { promise, resolve: () => resolve() };
-}
-
-/**
- * Holds the answers of server actions back: the change is saved, but the browser does not know it
- * until `deliver` runs. `saved` resolves once the server answered.
- */
-export async function holdActionAnswers(page: Page) {
-  const held = signal();
-  const answered = signal();
-  const isAction = (request: Request) =>
-    request.method() === 'POST' && Boolean(request.headers()['next-action']);
-  await page.route('**/*', async route => {
-    if (!isAction(route.request())) return route.fallback();
-    const response = await route.fetch();
-    answered.resolve();
-    await held.promise;
-    return route.fulfill({ response });
-  });
-  return {
-    saved: answered.promise,
-    deliver: async () => {
-      const delivery = page.waitForResponse(response => isAction(response.request()));
-      held.resolve();
-      await (await delivery).finished();
-      await page.unrouteAll({ behavior: 'wait' });
-    },
-  };
-}
-
 export async function removeBranch(name: string): Promise<void> {
   await db.delete(branches).where(eq(branches.name, name));
-}
-
-/** Navigates through Next's own router, so the browser's Back button stays inside the app. */
-export async function softGo(page: Page, info: TestInfo, path: string): Promise<void> {
-  const target = `/${routes.getLocale(info)}${path}`;
-  await page.evaluate(href => {
-    (globalThis as unknown as { next: { router: { push(url: string): void } } }).next.router.push(
-      href
-    );
-  }, target);
-  await expect(page).toHaveURL(url => url.pathname === target);
-}
-
-/**
- * Visits the pages and returns with Back. Next.js keeps the state of three pages, so after four
- * others the first page starts again from the data the browser holds for it.
- */
-export async function leaveAndComeBack(
-  page: Page,
-  info: TestInfo,
-  paths: readonly [string, string, string, string],
-  afterLeaving: () => Promise<void>
-): Promise<void> {
-  const start = page.url();
-  const [first, ...others] = paths;
-  await softGo(page, info, first);
-  await afterLeaving();
-  for (const path of others) await softGo(page, info, path);
-  await page.evaluate(() => history.go(-4));
-  await expect(page).toHaveURL(start);
-}
-
-/** Records every read of the open route by Next's router, prefetches excluded. */
-export function watchRouteReads(page: Page): string[] {
-  const pathname = new URL(page.url()).pathname;
-  const reads: string[] = [];
-  page.on('request', request => {
-    const headers = request.headers();
-    const isRouteRead = request.method() === 'GET' && headers.rsc === '1';
-    if (!isRouteRead || headers['next-router-prefetch']) return;
-    if (new URL(request.url()).pathname === pathname) reads.push(request.url());
-  });
-  return reads;
 }

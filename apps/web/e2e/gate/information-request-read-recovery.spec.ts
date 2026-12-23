@@ -146,12 +146,8 @@ async function openFailedDetail(
     await expect(messaging.getByRole('alert')).toHaveCount(0);
   }
   await seam.finishInitial();
-  expect(seam.counts()).toMatchObject({
-    initialNavigation: 1,
-    backgroundInitial: 0,
-    initialOutstanding: 0,
-    errors: 0,
-  });
+  const quiet = { initialNavigation: 1, backgroundInitial: 0, initialOutstanding: 0, errors: 0 };
+  expect(seam.counts()).toMatchObject(quiet);
 }
 
 // Page-side: measures in the same task as an optional swap of the single label text node (React

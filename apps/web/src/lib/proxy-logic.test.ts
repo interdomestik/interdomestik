@@ -51,13 +51,13 @@ async function signSessionToken(token: string, secret: string): Promise<string> 
 function makeRequest(
   pathname: string,
   cookieHeader?: string,
-  init?: { protocol?: 'http:' | 'https:'; host?: string; headers?: HeadersInit; method?: string }
+  init?: { protocol?: 'http:' | 'https:'; host?: string; headers?: HeadersInit }
 ): NextRequest {
   const protocol = init?.protocol ?? 'http:';
   const host = init?.host ?? 'ks.localhost:3000';
   const headers = new Headers({ host, ...init?.headers });
   if (cookieHeader) headers.set('cookie', cookieHeader);
-  return new NextRequest(`${protocol}//${host}${pathname}`, { headers, method: init?.method });
+  return new NextRequest(`${protocol}//${host}${pathname}`, { headers });
 }
 
 function mockSessionLookup(payload: unknown, status = 200) {
@@ -462,36 +462,6 @@ describe('proxy auth guard hardening', () => {
     expect(setCookie).toContain('SameSite=lax');
     expect(setCookie).toContain('Path=/');
     expect(setCookie).toContain('Max-Age=2592000');
-  });
-
-  it('omits an identical tenant cookie on a protected server action that passes the guard', async () => {
-    const signed = await signSessionToken(
-      'token-action-identical',
-      process.env.BETTER_AUTH_SECRET as string
-    );
-    mockSessionLookup(activeSessionPayload('token-action-identical'));
-    const response = await proxy(
-      makeRequest('/sq/staff/claims/1', `better-auth.session_token=${signed}; tenantId=tenant_ks`, {
-        headers: { 'next-action': 'test-action' },
-        method: 'POST',
-      })
-    );
-
-    expectAllowedProtectedRoute(response);
-    expectCompatibleSecurityHeaders(response);
-    expect(response.headers.get('set-cookie')).toBeNull();
-  });
-
-  it('still sends a server action without a session to login', async () => {
-    const response = await proxy(
-      makeRequest('/sq/staff/claims/1', 'tenantId=tenant_ks', {
-        headers: { 'next-action': 'test-action' },
-        method: 'POST',
-      })
-    );
-
-    expectRedirectToLogin(response);
-    expectCompatibleSecurityHeaders(response);
   });
 
   it('sets Secure on the tenant cookie for HTTPS requests', async () => {

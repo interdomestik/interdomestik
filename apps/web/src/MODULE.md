@@ -120,17 +120,20 @@ A new server action is a file `apps/web/src/actions/<area>/<name>.ts` that begin
 
 A caller **without a session** reaches, per `A/raw/R2b/entry/public-entry-inventory.md`: the whole `/api/auth/*` surface including `POST /api/auth/sign-up/email`, which is enabled, guarded by a tenant-context check only and **has no mounted UI** (`:35`); the e-mailed-code paths; Free Start, of which three entries need **no** session — the intake `submitFreeStartIntake` (`apps/web/src/actions/free-start/submit.core.ts:46-64`, "anonymous public intake"), the claim-pack action and the e-mailed code of "secure save" (`:67-69`) — while its six draft actions need one (`:70`); the E2E helper route `/api/e2e/branches`, which is closed only while `E2E_API_SECRET` is unset and, with the secret configured, accepts a request that carries it under `NODE_ENV=production` too (`apps/web/src/app/api/e2e/branches/route.ts:18-43`; WP-10 makes production refuse the variable); pages without a session (section C); 13 route handlers without authentication, all of which R1 judged intended or inert (`A/modules/security.md:42`); and 10 action rows without authentication, 4 of them a real gap (`A/modules/security.md:44`). Section H lists what a closure **must not break**: the activation invite → password-reset chain, sign-in by password and by code, session reads, the sponsor opt-out link, claim tracking by token and share packs (`…/public-entry-inventory.md:199-212`). Not live: `RegisterForm` is referenced only by its own test and `/[locale]/register` redirects to `/pricing` (`:35`); the dead prototype and legacy entry points of SEC-09; four cron routes have no scheduler in the repository (MAIN-11; SCTX-08 is another name of the same record).
 
-## Proxy: identical tenant cookie on server actions (WP-10, owner 2026-11-24 "Yes, approve"; every route since 2026-12-23, R-37)
+## Proxy: identical tenant cookie on homepage actions (WP-10, owner 2026-11-24 "Yes, approve")
+
+Since 2026-12-23 (R-37) this holds for server actions on every route, not only the homepage.
 
 `apps/web/src/lib/proxy-logic.ts` does not re-issue the `tenantId` cookie for a server-action POST (`next-action`, no
 `x-nextjs-data`) on any route whose incoming cookie already equals the host-resolved tenant, so Next does not read the
 whole route again after every action. Every other request writes the cookie as before, and every hardening header is set in
-every case (`proxy-secure.ts:97-112`). Regression matrix: `proxy-front-door.test.ts`.
+every case (`proxy-secure.ts:97-112`). Regression matrix: `proxy-front-door.test.ts` and `proxy-action-cookie.test.ts`.
 
 **What an action must do itself.** Next reads the route again only when the action calls `revalidatePath` or `refresh`, or
 the caller calls `router.refresh`. Without one of them the open page keeps its data, and so does a page reached with the
 browser's Back button. An action that changes data a page shows must therefore refresh explicitly, and so must a refused
-plain form that shows no message. Prefer `refresh` in the action: it also works when the page is left before the answer. Browser proof: `e2e/gate/tenant-cookie-action-refresh.spec.ts`.
+plain form that shows no message. Prefer `refresh` in the action: it also works when the page is left before the answer. Browser proof:
+`e2e/gate/tenant-cookie-action-refresh.spec.ts` and `e2e/gate/tenant-cookie-back-navigation.spec.ts`.
 
 **What the skip omits.** It keeps the host-resolved tenant, the session authority and every configured hardening
 header. It omits only `Set-Cookie` (and Next's `x-middleware-set-cookie`) for `tenantId`, so that response does not renew
