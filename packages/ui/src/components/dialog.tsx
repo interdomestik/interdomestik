@@ -4,7 +4,6 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import * as React from 'react';
 
-import { designScope } from '../lib/design-scope';
 import { cn } from '../lib/utils';
 
 const Dialog = DialogPrimitive.Root;
@@ -36,10 +35,12 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     /** Accessible name of the corner close button; callers pass their localized label. */
     readonly closeLabel?: string;
+    /** The page's scope: a portal lies outside it. The overlay follows. */
+    readonly 'data-wp18-theme'?: string;
   }
 >(({ className, children, closeLabel = 'Close', ...props }, ref) => (
   <DialogPortal>
-    <DialogOverlay {...designScope(props)} />
+    <DialogOverlay data-wp18-theme={props['data-wp18-theme']} />
     <DialogPrimitive.Content
       ref={ref}
       data-slot="dialog-content"

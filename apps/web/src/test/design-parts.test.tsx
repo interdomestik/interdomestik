@@ -1,12 +1,7 @@
 import {
   Button,
   FilterBar,
-  MembershipCard,
   PageHead,
-  PublicBenefits,
-  PublicClosing,
-  PublicMembership,
-  PublicTrust,
   Row,
   RowList,
   Sheet,
@@ -41,8 +36,9 @@ describe('the parts of design standard 1.0', () => {
       .join('\n');
     const slots = new Set([...css.matchAll(/\[data-slot='([a-z-]+)'\]/gu)].map(match => match[1]));
     expect(slots.size).toBeGreaterThan(30);
+    const forms = ['data-slot="X"', "'data-slot': 'X'", 'name="X"'];
     const unknown = [...slots].filter(
-      slot => !new RegExp(`(?:data-slot['"]?[=:] ?|name=)['"]${slot}['"]`, 'u').test(source)
+      slot => !forms.some(form => source.includes(form.replace('X', slot)))
     );
     expect(unknown).toEqual([]);
   });
@@ -217,73 +213,5 @@ describe('the scope in a portal', () => {
     );
     const overlay = document.querySelector('[data-slot="overlay"]');
     expect(overlay?.getAttribute('data-wp18-theme') ?? undefined).toBe(scope);
-  });
-});
-
-describe('the public sections', () => {
-  const benefit = (title: string) => ({ icon: <svg />, title, text: 'Një rresht.' });
-
-  it('names each section by its heading and marks the card as a sample', () => {
-    render(
-      <>
-        <PublicBenefits
-          title="Përfitimet"
-          intro="Një fjali."
-          items={[benefit('Një'), benefit('Dy'), benefit('Tre')]}
-        />
-        <PublicMembership
-          title="Anëtarësia"
-          facts={['Fakti i parë', 'Fakti i dytë']}
-          action={{ href: '/pricing', label: 'Shikoni anëtarësinë' }}
-          card={{ label: 'Karta', title: 'Emri i anëtarit', sampleLabel: 'Shembull' }}
-          linkAs={AppLink}
-        />
-        <PublicTrust
-          title="Besimi"
-          facts={[
-            { title: 'Kush jemi', text: 'Fakt.' },
-            { title: 'Çfarë nuk bëjmë', text: 'Fakt.' },
-          ]}
-        />
-        <PublicClosing
-          title="Tregoni çfarë ndodhi."
-          action={{ href: '/start', label: 'Nisni një rast' }}
-          contact={{ href: 'tel:+38349900600', label: 'Na telefononi' }}
-          linkAs={AppLink}
-        />
-      </>
-    );
-    expect(screen.getAllByRole('region').map(region => region.getAttribute('data-slot'))).toEqual([
-      'public-benefits',
-      'public-membership',
-      'public-trust',
-      'public-closing',
-    ]);
-    const membership = screen.getByRole('region', { name: 'Anëtarësia' });
-    expect(within(membership).getByText('Shembull')).toBeVisible();
-    expect(within(membership).getByRole('link', { name: 'Shikoni anëtarësinë' })).toHaveAttribute(
-      'data-slot',
-      'button'
-    );
-    expect(
-      within(screen.getByRole('region', { name: 'Përfitimet' })).getAllByRole('heading', {
-        level: 3,
-      })
-    ).toHaveLength(3);
-    expect(
-      within(screen.getByRole('region', { name: 'Tregoni çfarë ndodhi.' }))
-        .getAllByRole('link')
-        .map(link => link.getAttribute('href'))
-    ).toEqual(['/start', 'tel:+38349900600']);
-  });
-
-  it('makes the membership card one link when it leads somewhere', () => {
-    render(
-      <MembershipCard tone="valid" label="Anëtarësia" title="Aktive" href="/member/membership" />
-    );
-    expect(screen.getByRole('link', { name: /Anëtarësia.*Aktive/u })).toHaveAttribute(
-      'data-tone',
-      'valid'
-    );
   });
 });

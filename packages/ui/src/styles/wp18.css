@@ -1,0 +1,6 @@
+/* Design standard 1.0. The order matters: a part may refine the base rules of the theme. */
+@import './wp18-theme.css';
+@import './wp18-components.css';
+@import './wp18-parts.css';
+@import './wp18-filters.css';
+@import './wp18-public.css';

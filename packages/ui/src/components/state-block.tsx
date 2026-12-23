@@ -33,7 +33,7 @@ export function StateBlock(props: StateBlockProps) {
   if (props.kind === 'waiting') {
     return (
       <div data-slot="state-block" data-kind="waiting" className={props.className}>
-        <p role="status">{props.title}</p>
+        <output>{props.title}</output>
         <div aria-hidden="true" data-slot="state-placeholder">
           {props.placeholder ??
             LINES.map(width => <Skeleton key={width} className={`h-4 ${width}`} />)}
