@@ -17,6 +17,7 @@ import {
   type OwnedLead,
 } from '../utils/owned-member-lead';
 import {
+  acceptElsewhere,
   isMk,
   isRead,
   leaveAndComeBack,
@@ -102,6 +103,24 @@ test.describe('tenant cookie on server actions', () => {
       await page.reload();
       await expect(visible(page.getByTestId('messaging-panel'))).toHaveCount(1);
       expect((await tenantCookie())!.expires).toBeGreaterThan(afterCorrection!.expires);
+    });
+  });
+
+  test('a support request taken by a colleague leaves the open state after the refusal', async ({
+    staffPage: page,
+  }, info) => {
+    await withRefreshFixture(info, async ({ handoffSubject }) => {
+      await initializeConsent(page);
+      const queue = `${routes.staffSupportHandoffs(info)}?search=${handoffSubject}`;
+      await gotoApp(page, queue, info, { marker: 'staff-page-ready' });
+      const row = visible(
+        page.getByTestId('staff-support-handoffs-row').filter({ hasText: handoffSubject })
+      );
+      const accept = row.getByTestId('staff-support-handoff-accept');
+      await expect(accept).toBeVisible();
+      await acceptElsewhere(handoffSubject);
+      await accept.click();
+      await expect(accept).toHaveCount(0);
     });
   });
 

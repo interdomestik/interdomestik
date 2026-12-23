@@ -1,5 +1,6 @@
 import {
   agentClients,
+  and,
   branches,
   claimMessages,
   claims,
@@ -8,6 +9,7 @@ import {
   eq,
   inArray,
   memberNotes,
+  supportHandoffs,
   user,
 } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
@@ -33,6 +35,7 @@ export async function withRefreshFixture(
   run: (fixture: {
     claimId: string;
     email: string;
+    handoffSubject: string;
     leadId: string;
     memberId: string;
     messageId: string;
@@ -97,6 +100,16 @@ export async function withRefreshFixture(
       isInternal: false,
       createdAt: now,
     });
+    await db.insert(supportHandoffs).values({
+      id: `${memberId}-handoff`,
+      tenantId,
+      memberId,
+      branchId,
+      subject: memberId,
+      message: 'Synthetic support request',
+      urgency: 'normal',
+      trustRisk: 'low',
+    });
     await db.insert(crmLeads).values({
       id: leadId,
       tenantId,
@@ -110,7 +123,7 @@ export async function withRefreshFixture(
       source: 'e2e',
       stage: 'new',
     });
-    await run({ claimId, email, leadId, memberId, messageId });
+    await run({ claimId, email, handoffSubject: memberId, leadId, memberId, messageId });
   } finally {
     await db.transaction(async tx => {
       const tasks = await tx
@@ -123,6 +136,7 @@ export async function withRefreshFixture(
         await tx.delete(crmTasks).where(inArray(crmTasks.id, taskIds));
       }
       await tx.delete(crmLeads).where(eq(crmLeads.id, leadId));
+      await tx.delete(supportHandoffs).where(eq(supportHandoffs.memberId, memberId));
       await tx
         .delete(officeAgentContactRequests)
         .where(eq(officeAgentContactRequests.memberId, memberId));
@@ -133,6 +147,16 @@ export async function withRefreshFixture(
       await tx.delete(user).where(eq(user.id, memberId));
     });
   }
+}
+
+/** A colleague accepts the request while this queue is open. */
+export async function acceptElsewhere(subject: string): Promise<void> {
+  const [handoff] = await db
+    .update(supportHandoffs)
+    .set({ status: 'accepted', lifecycleVersion: 1 })
+    .where(and(eq(supportHandoffs.subject, subject), eq(supportHandoffs.status, 'open')))
+    .returning({ id: supportHandoffs.id });
+  expect(handoff, 'the colleague accepts first').toBeTruthy();
 }
 
 export async function isRead(messageId: string): Promise<boolean> {
