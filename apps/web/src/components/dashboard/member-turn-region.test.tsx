@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import mk from '@/messages/mk/dashboard.json';
+import styles from './member-home.module.css';
 import { MemberTurn, type MemberTurnCopy } from './member-turn-region';
 
 vi.mock('@/i18n/routing', () => ({
@@ -50,6 +51,7 @@ describe('member turn', () => {
     const insurerDeadline = within(card).getByText(`${copy.insurer_deadline}:`);
     expect(insurerDeadline.nextElementSibling).toHaveTextContent(copy.insurer_unconfirmed);
     expect(card.querySelectorAll('time')).toHaveLength(1);
+    expect(card.querySelectorAll(`.${styles.short}`)).toHaveLength(2);
     expect(within(card).queryByText(copy.late_upload)).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
@@ -103,6 +105,8 @@ describe('member turn', () => {
       expect(within(card).getByText('06.12.2026 00:30')).toHaveAttribute('datetime', request.dueAt);
       expect(within(card).getByText(`${copy.insurer_deadline}:`)).toBeVisible();
       expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+      // Without a page that shows the rest, nothing is cut.
+      expect(card.querySelector(`.${styles.short}`)).toBeNull();
       expect(card).not.toHaveTextContent(copy.open_request);
     }
   );

@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { formatNumber } from '@/lib/utils/number';
-import { formatPilotDate } from '@/lib/utils/date';
+import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import deMessages from '@/messages/de/dashboard.json';
 import enMessages from '@/messages/en/dashboard.json';
 import mkMessages from '@/messages/mk/dashboard.json';
@@ -84,16 +84,23 @@ describe('Member portal', () => {
   it('tells two cases with the same name apart', async () => {
     const title = 'Parking damage';
     const dated = { ...submitted, title, reference: null };
-    await show([
+    const view = await show([
       { ...submitted, id: 'a', title },
       { ...submitted, id: 'b', title, reference: 'CLM-002' },
       dated,
+      { ...dated, id: 'c', occurredAt: '2026-08-29T14:00:00.000Z' },
     ]);
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
       `${title}Submitted · CLM-001`,
       `${title}Submitted · CLM-002`,
-      `${title}Submitted · ${formatPilotDate(dated.occurredAt, 'en', '')}`,
+      `${title}Submitted · ${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
+      `All casesTotal: ${formatNumber(4, 'en')}`,
     ]);
+    view.unmount();
+    // Two without a reference, updated on one day.
+    await show([dated, { ...dated, id: 'c', occurredAt: '2026-08-29T14:00:00.000Z' }]);
+    const [first, second] = screen.getAllByRole('link').map(link => link.textContent);
+    expect(first).not.toBe(second);
   });
 
   it('shows the first three and leads to all of them, open cases before closed ones', async () => {

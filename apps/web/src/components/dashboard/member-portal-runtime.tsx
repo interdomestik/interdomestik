@@ -5,7 +5,7 @@ import type { CaseSummaryLabels } from '@/components/dashboard/case-summary/acci
 import { renderCaseSummary } from '@/components/dashboard/case-summary/case-kind-registry';
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
-import { formatPilotDate } from '@/lib/utils/date';
+import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
 import { isOpenCase } from './member-case-focus';
@@ -89,17 +89,20 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
 
   const waiting = new Set(request?.waitingClaimIds);
   const names = summaries.map(({ title }) => title?.trim() ?? '');
+  const uses = new Map<string, number>();
+  for (const name of names) uses.set(name, (uses.get(name) ?? 0) + 1);
   const rows = summaries.map((summary, index) => {
     const labels = copy.caseLabels(summary);
     const place = summary.occurredAt
       ? formatPilotDate(summary.occurredAt, locale, '')
       : formatNumber(index + 1, locale);
     const isTurn = summary.nextStep === 'member_action' || waiting.has(summary.id);
-    const name = names[index];
+    const name = names[index] ?? '';
     const reference = summary.reference?.trim();
-    // Two cases can have the same name: the reference tells them apart, or else the date.
-    const isNameShared = names.filter(other => other === name).length > 1;
-    const mark = name ? reference || (isNameShared && place) : null;
+    // Two cases can have the same name: the reference tells them apart, or else the time.
+    const time = summary.occurredAt && formatPilotDateTime(summary.occurredAt, locale, '');
+    const isNameShared = (uses.get(name) ?? 0) > 1;
+    const mark = name ? reference || (isNameShared && (time || place)) : null;
     const row = {
       detail: [labels.statusValue, isTurn && copy.turn, mark].filter(Boolean).join(' · '),
       href: memberCaseHref(summary.id),

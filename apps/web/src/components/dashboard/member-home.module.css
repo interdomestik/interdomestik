@@ -60,15 +60,15 @@
 
 /* A request of several lines is read, not shown. Its page has the full text: here a very long one
    ends early, so that the deadline and the button stay in the first screen. */
-.headlineText.headlineText,
-.short.short {
+.short.headlineText,
+.short.lead {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
 }
 
-.short.short {
+.short.lead {
   -webkit-line-clamp: 4;
 }
 

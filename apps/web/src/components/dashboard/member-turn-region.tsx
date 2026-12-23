@@ -36,16 +36,17 @@ export function MemberTurn({ copy, locale, request }: Props) {
   const overdue = Date.parse(request.dueAt) < Date.now();
   // A claim id without an addressable detail URL keeps the request content but gets no link.
   const caseHref = memberCaseHref(request.claimId);
+  // The page of the request shows both texts in full; here the action stays in the first screen.
+  const short = caseHref ? styles.short : '';
   return (
     <section aria-labelledby="member-turn-title" data-testid="member-turn">
       <p id="member-turn-title" className={styles.eyebrow}>
         {copy.title}
       </p>
-      <h2 className={headlineClass(request.requestedInformation)}>
+      <h2 className={`${headlineClass(request.requestedInformation)} ${short}`}>
         {request.requestedInformation}
       </h2>
-      {/* The page of the request shows both texts in full; here the action stays in the first screen. */}
-      <p className={`type-lead ${styles.lead} ${styles.short}`}>{request.explanationForMember}</p>
+      <p className={`type-lead ${styles.lead} ${short}`}>{request.explanationForMember}</p>
       <dl className={styles.due}>
         <dt className="type-small">{copy.office_deadline}</dt>
         <dd>
