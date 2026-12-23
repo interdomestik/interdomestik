@@ -8,17 +8,20 @@ export function PublicSituationActions() {
   const t = useTranslations('hero.publicEntry');
 
   return (
-    <ul data-testid="public-entry-situations" className="border-t border-[#B8C7C7]">
-      <li className="border-b border-[#B8C7C7]">
+    <ul
+      data-testid="public-entry-situations"
+      className="grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(max(14rem,30%),1fr))] sm:gap-3.5"
+    >
+      <li className="col-span-full">
         <PublicEntryVehicleAction label={t('vehicle')} />
       </li>
-      <li className="border-b border-[#B8C7C7]">
+      <li>
         <PublicEntryInjuryAction label={t('injury')} />
       </li>
-      <li className="border-b border-[#B8C7C7]">
+      <li>
         <PublicEntryPropertyAction label={t('property')} />
       </li>
-      <li className="border-b border-[#B8C7C7]">
+      <li>
         <PublicEntryFlightAction label={t('flight')} />
       </li>
     </ul>
