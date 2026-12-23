@@ -30,7 +30,7 @@
       "home": {
         "none": "Nuk keni raste të hapura.",
         "several": "Raste të hapura",
-        "several_hint": "Statusin e secilit e gjeni te “Rastet tuaja”.",
+        "several_hint": "Statusin e secilit rast e gjeni në listë.",
         "open_case": "Shikoni rastin",
         "open_cases": "Shikoni rastet",
         "start_hint": "Edhe nëse ju mungon një dokument",
@@ -65,7 +65,7 @@
         "review_case": "Shikoni të dhënat dhe përditësimet e rastit tuaj",
         "team_review": "Ekipi ynë po shqyrton rastin tuaj",
         "external_response": "Po pritet një përgjigje e jashtme",
-        "court_schedule": "Kontrolloni orarin e gjykatës"
+        "court_schedule": "Rasti juaj është në gjykatë"
       },
       "regions": {
         "case": {
@@ -103,7 +103,7 @@
       "warnings": {
         "active_in_grace": "Pagesa kërkon vëmendje. Anëtarësia mbetet aktive gjatë periudhës së tolerancës.",
         "grace_expired": "Përtërini anëtarësinë para se të dërgoni një rast.",
-        "scheduled_cancel": "Pas kësaj date nuk mund të dërgoni raste të reja pa e përtërirë anëtarësinë."
+        "scheduled_cancel": "Pas përfundimit të periudhës nuk mund të dërgoni raste të reja pa e përtërirë anëtarësinë."
       }
     },
     "activeClaims": "Kërkesat Aktive për Dëmshpërblim",

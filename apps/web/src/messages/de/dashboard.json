@@ -30,7 +30,7 @@
       "home": {
         "none": "Sie haben keine offenen Fälle.",
         "several": "Offene Fälle",
-        "several_hint": "Den Status jedes Falls finden Sie unter „Ihre Fälle“.",
+        "several_hint": "Den Status jedes Falls finden Sie in der Liste.",
         "open_case": "Fall ansehen",
         "open_cases": "Fälle ansehen",
         "start_hint": "Auch wenn ein Dokument fehlt",
@@ -65,7 +65,7 @@
         "review_case": "Falldetails und Aktualisierungen prüfen",
         "team_review": "Ihr Fall wird geprüft",
         "external_response": "Warten auf externe Antwort",
-        "court_schedule": "Gerichtstermine prüfen"
+        "court_schedule": "Ihr Fall liegt beim Gericht"
       },
       "regions": {
         "case": {

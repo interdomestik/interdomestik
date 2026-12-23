@@ -32,13 +32,15 @@ export async function PortalMembershipRegion({ copy, locale, promise }: Props) {
     );
 
   const { currentPeriodEnd: end, grantsNewCaseAccess } = membership;
-  const { warning } = copy.actions[actionBucket(membership)];
+  // A period that is over reads like no membership, whatever the stored status still says.
+  const bucket = actionBucket(membership);
+  const { warning } = copy.actions[bucket];
   return (
     <div data-testid="member-membership-access">
       <MembershipCard
         tone={membershipTone(membership)}
         label={copy.navigation.membership}
-        title={<span data-lifecycle-status={membership.bucket}>{statuses[membership.bucket]}</span>}
+        title={<span data-lifecycle-status={membership.bucket}>{statuses[bucket]}</span>}
         detail={
           <span data-access={grantsNewCaseAccess ? 'allowed' : 'denied'}>
             {end &&

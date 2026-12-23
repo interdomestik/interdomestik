@@ -70,7 +70,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       const dashboard = member.page.getByTestId('member-dashboard-ready').filter({ visible: true });
       const turn = member.page.getByTestId('member-turn').filter({ visible: true });
       await expect(turn).toHaveCount(1);
-      await expect(turn.getByRole('heading', { name: 'Radha juaj' })).toBeVisible();
+      await expect(turn.getByText('Radha juaj', { exact: true })).toBeVisible();
+      await expect(turn.getByRole('heading', { name: 'S4 repair estimate' })).toBeVisible();
       await expect(turn).toContainText('S4 repair estimate');
       await expect(turn).toContainText('S4 member-visible assessment explanation');
       await expect(turn).toContainText('Mund ta ngarkoni ende dokumentin.');

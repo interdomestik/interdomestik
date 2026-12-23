@@ -10,6 +10,8 @@ import { PortalCasesRegion } from '@/components/dashboard/member-portal-runtime'
 
 import { getMemberPortalContext } from '../portal-context';
 
+const REQUESTS_UNREAD = Promise.resolve({ ok: true, request: null } as const);
+
 export default async function MemberCaseSlot({
   params,
 }: Readonly<{ params: Promise<{ locale: string }> }>) {
@@ -45,12 +47,24 @@ export default async function MemberCaseSlot({
         <Suspense
           fallback={<MemberPortalRegionBoundary copy={copy.regions.case} state="loading" />}
         >
-          <PortalCasesRegion
-            copy={copy}
-            locale={locale}
-            promise={caseTask}
-            turnPromise={memberTurnTask}
-          />
+          {/* The cases do not wait for the requests, which add whose turn it is. */}
+          <Suspense
+            fallback={
+              <PortalCasesRegion
+                copy={copy}
+                locale={locale}
+                promise={caseTask}
+                turnPromise={REQUESTS_UNREAD}
+              />
+            }
+          >
+            <PortalCasesRegion
+              copy={copy}
+              locale={locale}
+              promise={caseTask}
+              turnPromise={memberTurnTask}
+            />
+          </Suspense>
         </Suspense>
       </div>
     </>

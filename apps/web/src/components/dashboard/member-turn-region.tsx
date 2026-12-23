@@ -38,11 +38,14 @@ export function MemberTurn({ copy, locale, request }: Props) {
   const caseHref = memberCaseHref(request.claimId);
   return (
     <section aria-labelledby="member-turn-title" data-testid="member-turn">
-      <h2 id="member-turn-title" className={styles.eyebrow}>
+      <p id="member-turn-title" className={styles.eyebrow}>
         {copy.title}
+      </p>
+      <h2 className={headlineClass(request.requestedInformation)}>
+        {request.requestedInformation}
       </h2>
-      <p className={headlineClass(request.requestedInformation)}>{request.requestedInformation}</p>
-      <p className={`type-lead ${styles.lead}`}>{request.explanationForMember}</p>
+      {/* The page of the request shows both texts in full; here the action stays in the first screen. */}
+      <p className={`type-lead ${styles.lead} ${styles.short}`}>{request.explanationForMember}</p>
       <dl className={styles.due}>
         <dt className="type-small">{copy.office_deadline}</dt>
         <dd>

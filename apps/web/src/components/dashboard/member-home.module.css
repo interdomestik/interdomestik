@@ -58,7 +58,20 @@
   white-space: pre-wrap;
 }
 
-/* A request of several lines is read, not shown. */
+/* A request of several lines is read, not shown. Its page has the full text: here a very long one
+   ends early, so that the deadline and the button stay in the first screen. */
+.headlineText.headlineText,
+.short.short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.short.short {
+  -webkit-line-clamp: 4;
+}
+
 .headlineText.headlineText {
   max-width: 46ch;
   font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);

@@ -157,5 +157,7 @@ describe('the one thing that leads the member home', () => {
     ].map(headlineClass);
     expect(new Set([short, word, text])).toHaveLength(3);
     expect(long).toBe(word);
+    // Many short lines are a text too, which ends early on the page.
+    expect(headlineClass('a\n'.repeat(32))).toBe(text);
   });
 });

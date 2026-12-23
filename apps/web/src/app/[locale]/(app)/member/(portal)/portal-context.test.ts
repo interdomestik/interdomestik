@@ -169,7 +169,10 @@ describe('member portal request context', () => {
     };
     expect(focus).toMatchObject({ ...tasks, canDraft: true });
     expect(card.promise).toBe(membershipTask);
-    expect(list).toMatchObject({ promise: caseTask, turnPromise: memberTurnTask });
+    // The cases stand there at once; whose turn it is follows when the requests are read.
+    expect(list.children.props).toMatchObject({ promise: caseTask, turnPromise: memberTurnTask });
+    expect(list.fallback.props.promise).toBe(caseTask);
+    await expect(list.fallback.props.turnPromise).resolves.toEqual({ ok: true, request: null });
     expect(actions.props.children.props).toMatchObject({ ...tasks, canDraft: true });
     expect(layout.type).toBe(PortalPage);
     const ready = layout.props.content;

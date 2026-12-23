@@ -87,21 +87,25 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
     ) : null;
   if (summaries.length === 0) return null;
 
+  const waiting = new Set(request?.waitingClaimIds);
+  const names = summaries.map(({ title }) => title?.trim() ?? '');
   const rows = summaries.map((summary, index) => {
     const labels = copy.caseLabels(summary);
     const place = summary.occurredAt
       ? formatPilotDate(summary.occurredAt, locale, '')
       : formatNumber(index + 1, locale);
-    const isTurn = summary.nextStep === 'member_action' || summary.id === request?.claimId;
+    const isTurn = summary.nextStep === 'member_action' || waiting.has(summary.id);
+    const name = names[index];
+    const reference = summary.reference?.trim();
+    // Two cases can have the same name: the reference tells them apart, or else the date.
+    const isNameShared = names.filter(other => other === name).length > 1;
+    const mark = name ? reference || (isNameShared && place) : null;
     const row = {
-      detail: isTurn ? `${labels.statusValue} · ${copy.turn}` : labels.statusValue,
+      detail: [labels.statusValue, isTurn && copy.turn, mark].filter(Boolean).join(' · '),
       href: memberCaseHref(summary.id),
       linkAs: Link,
       summary,
-      title:
-        summary.title?.trim() ||
-        summary.reference?.trim() ||
-        `${labels.referenceFallback} · ${place}`,
+      title: name || reference || `${labels.referenceFallback} · ${place}`,
     };
     if (isTurn) return { rank: 0, row };
     return { rank: isOpenCase(summary) ? 1 : 2, row };
@@ -126,19 +130,28 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
   );
 }
 
+/** Whether nothing is open. One read that finds something is enough; the other may still run. */
+async function isNothingOpen({ promise, turnPromise }: Pick<CaseProps, 'promise' | 'turnPromise'>) {
+  const cases = promise.then(
+    summaries => summaries !== null && !summaries.some(isOpenCase),
+    () => false
+  );
+  const turn = turnPromise.then(result => result.ok && !result.request);
+  return (await Promise.race([cases, turn])) && (await cases) && (await turn);
+}
+
 /** "Start a case" beside the list. With nothing open it is the main button of the task instead. */
 export async function PortalActionsRegion(props: ActionProps) {
-  const { canDraft, copy, locale, membershipPromise, promise, turnPromise } = props;
-  const [summaries, turn, membership] = await Promise.all([
-    promise.catch(() => null),
-    turnPromise,
+  const { canDraft, copy, locale, membershipPromise } = props;
+  const [isCalm, membership] = await Promise.all([
+    isNothingOpen(props),
     membershipPromise.catch(() => null),
   ]);
   if (!membership) return null;
-  const isCalm = turn.ok && !turn.request && summaries !== null && !summaries.some(isOpenCase);
   const grantsAccess = membership.grantsNewCaseAccess;
   const path = newCasePath(grantsAccess, canDraft);
-  if (isCalm || path === 'membership') return null;
+  if (isCalm) return null;
+  const label = copy.actions[actionBucket(membership)].label;
   return (
     <section
       aria-label={copy.regions.actions.label}
@@ -147,7 +160,8 @@ export async function PortalActionsRegion(props: ActionProps) {
     >
       <RowList>
         <Row
-          title={copy.actions[actionBucket(membership)].label}
+          // Without access and without drafts it says why no case can start.
+          title={path === 'membership' ? copy.home.open_membership : label}
           detail={grantsAccess ? copy.home.start_hint : copy.home.draft_hint}
           href={`/${locale}/member/${path}`}
         />

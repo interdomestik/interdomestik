@@ -79,10 +79,12 @@ describe('Member portal membership', () => {
     expect(access()).toHaveTextContent('Period ended: 02.01.2020');
   });
 
-  it('keeps the provider lifecycle when the direct period is over', async () => {
+  it('does not call a membership active when its period is over', async () => {
     const over = membershipOf('active', false, { coverageEnded: true });
     const view = await card(over);
-    expect(screen.getByText('Status active')).toBeVisible();
+    expect(screen.queryByText('Status active')).not.toBeInTheDocument();
+    // The stored lifecycle stays readable for the lifecycle checks.
+    expect(screen.getByText('Status none')).toHaveAttribute('data-lifecycle-status', 'active');
     expect(access().querySelector('[data-tone]')).toHaveAttribute('data-tone', 'inactive');
     view.unmount();
     render(await start(over));
@@ -108,8 +110,18 @@ describe('Member portal start row', () => {
 
   it('offers nothing that the member may not do', async () => {
     const ended = membershipOf('canceled', false);
-    expect(await start(ended, { canDraft: false })).toBeNull();
     expect(await start(ended, { membershipPromise: failure() })).toBeNull();
+    render(await start(ended, { canDraft: false }));
+    const link = screen.getByRole('link');
+    expect(link).toHaveTextContent(`${copy.home.open_membership}${copy.home.draft_hint}`);
+    expect(link).toHaveAttribute('href', '/sq/member/membership');
+  });
+
+  it('waits for no slower read once one of them finds something open', async () => {
+    const active = membershipOf('active', true);
+    const never = new Promise<never>(() => {});
+    expect(await start(active, { turnPromise: never })).not.toBeNull();
+    expect(await start(active, { promise: never, turnPromise: WITH_REQUEST })).not.toBeNull();
   });
 
   it('leaves the start to the task when nothing is open, and stays when a read failed', async () => {

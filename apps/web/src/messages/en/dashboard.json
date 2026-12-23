@@ -30,7 +30,7 @@
       "home": {
         "none": "You have no open cases.",
         "several": "Open cases",
-        "several_hint": "The status of each case is under “Your cases”.",
+        "several_hint": "The list shows the status of each case.",
         "open_case": "View the case",
         "open_cases": "View your cases",
         "start_hint": "Even if a document is missing",
@@ -65,7 +65,7 @@
         "review_case": "Review your case details and updates",
         "team_review": "Your case is under review",
         "external_response": "Awaiting external response",
-        "court_schedule": "Review court schedule"
+        "court_schedule": "Your case is before the court"
       },
       "regions": {
         "case": {

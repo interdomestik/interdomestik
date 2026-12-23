@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { CaseSummary } from '@interdomestik/domain-member';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { formatNumber } from '@/lib/utils/number';
@@ -12,7 +12,13 @@ import sqMessages from '@/messages/sq/dashboard.json';
 import srMessages from '@/messages/sr/dashboard.json';
 
 import { PortalCasesRegion } from './member-portal-runtime';
-import { copy, NO_REQUEST, summaries, WITH_REQUEST } from './member-portal-runtime-test-support';
+import {
+  copy,
+  NO_REQUEST,
+  request,
+  summaries,
+  WITH_REQUEST,
+} from './member-portal-runtime-test-support';
 
 vi.mock('@/i18n/routing', () => ({
   Link: (props: ComponentProps<'a'>) => <a data-soft-navigation="true" {...props} />,
@@ -59,6 +65,35 @@ describe('Member portal', () => {
     expect(first).toHaveTextContent('CLM-001Submitted · Your turn');
     expect(second).toHaveTextContent('CLM-009Submitted');
     expect(second).not.toHaveTextContent('Your turn');
+  });
+
+  it('says so in every case that waits for a document', async () => {
+    const other = { ...submitted, id: 'claim-9', reference: 'CLM-009' };
+    const third = { ...submitted, id: 'claim-5', reference: 'CLM-005' };
+    const turn = { ...request, waitingClaimIds: ['claim-1', 'claim-9'] };
+    await show([third, other, submitted], {
+      turnPromise: Promise.resolve({ ok: true, request: turn }),
+    });
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      'CLM-009Submitted · Your turn',
+      'CLM-001Submitted · Your turn',
+      'CLM-005Submitted',
+    ]);
+  });
+
+  it('tells two cases with the same name apart', async () => {
+    const title = 'Parking damage';
+    const dated = { ...submitted, title, reference: null };
+    await show([
+      { ...submitted, id: 'a', title },
+      { ...submitted, id: 'b', title, reference: 'CLM-002' },
+      dated,
+    ]);
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      `${title}Submitted · CLM-001`,
+      `${title}Submitted · CLM-002`,
+      `${title}Submitted · ${formatPilotDate(dated.occurredAt, 'en', '')}`,
+    ]);
   });
 
   it('shows the first three and leads to all of them, open cases before closed ones', async () => {
@@ -111,6 +146,10 @@ describe('Member portal', () => {
   it('keeps four catalog contracts aligned', () => {
     expect(deMessages.dashboard.portal.regions.case.label).toBe('Ihre Fälle');
     expect(srMessages.dashboard.portal.regions.case.label).toBe('Vaši slučajevi');
+    // Someone else acts in court: no order to the member.
+    expect(sqMessages.dashboard.portal.next_steps.court_schedule).toBe(
+      'Rasti juaj është në gjykatë'
+    );
     const catalogs = [enMessages, mkMessages, sqMessages, srMessages];
     const portals = catalogs.map(({ dashboard }) => dashboard.portal);
     for (const portal of [...portals, deMessages.dashboard.portal]) {

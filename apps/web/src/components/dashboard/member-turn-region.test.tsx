@@ -28,6 +28,7 @@ const request = {
   requestedInformation: 'Procesverbali i policisë',
   explanationForMember: 'Na duhet për shqyrtim.',
   dueAt: '2026-12-05T23:30:00.000Z',
+  waitingClaimIds: ['claim-a'],
 };
 
 const renderTurn = (value = request) =>
@@ -40,7 +41,8 @@ describe('member turn', () => {
   it('shows the localized office deadline and opens the specific request', () => {
     renderTurn();
     const card = screen.getByRole('region', { name: copy.title });
-    expect(card).toHaveTextContent(request.requestedInformation);
+    const headings = within(card).getAllByRole('heading');
+    expect(headings.map(heading => heading.textContent)).toEqual([request.requestedInformation]);
     expect(card).toHaveTextContent(request.explanationForMember);
     const officeTime = within(card).getByText('06.12.2026 00:30');
     expect(officeTime).toHaveAttribute('datetime', request.dueAt);

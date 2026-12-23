@@ -29,7 +29,7 @@
       "home": {
         "none": "Nemate otvorenih slučajeva.",
         "several": "Otvoreni slučajevi",
-        "several_hint": "Status svakog slučaja je pod „Vaši slučajevi“.",
+        "several_hint": "Status svakog slučaja je na spisku.",
         "open_case": "Pogledajte slučaj",
         "open_cases": "Pogledajte slučajeve",
         "start_hint": "Čak i ako vam nedostaje dokument",
@@ -64,7 +64,7 @@
         "review_case": "Pregledajte podatke i ažuriranja vašeg slučaja",
         "team_review": "Naš tim pregleda vaš slučaj",
         "external_response": "Čeka se spoljni odgovor",
-        "court_schedule": "Proverite raspored suda"
+        "court_schedule": "Vaš slučaj je na sudu"
       },
       "regions": {
         "case": {

@@ -89,6 +89,7 @@ export const request: PendingRequest = {
   requestedInformation: 'Report',
   explanationForMember: 'Needed',
   dueAt: '2026-12-05T23:30:00.000Z',
+  waitingClaimIds: ['claim-1'],
 };
 export const WITH_REQUEST: Promise<MemberTurnResult> = Promise.resolve({ ok: true, request });
 
