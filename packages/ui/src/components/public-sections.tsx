@@ -65,13 +65,23 @@ type SampleCard = Pick<MembershipCardProps, 'label' | 'title' | 'detail'> &
 
 export function PublicMembership({
   facts,
+  note,
   action,
+  actionVariant = 'default',
   card,
   linkAs: LinkComponent = 'a',
   ...section
 }: SectionProps &
   LinkAs &
-  Readonly<{ facts: UpToFour<string>; action: LinkTarget; card: SampleCard }>) {
+  Readonly<{
+    facts: UpToFour<string>;
+    /** One muted line below the facts, for example that joining is not open yet. */
+    note?: string;
+    action: LinkTarget;
+    /** On the soft blue panel the second choice is the line button, never the quiet one. */
+    actionVariant?: 'default' | 'outline';
+    card: SampleCard;
+  }>) {
   return (
     <Section name="public-membership" {...section}>
       <ul role="list">
@@ -82,7 +92,8 @@ export function PublicMembership({
           </li>
         ))}
       </ul>
-      <Button asChild>
+      {note ? <p data-slot="public-membership-note">{note}</p> : null}
+      <Button asChild variant={actionVariant}>
         <LinkComponent href={action.href}>
           {action.label}
           <ArrowRight aria-hidden="true" />

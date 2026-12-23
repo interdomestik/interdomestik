@@ -3,6 +3,7 @@
 import { ChevronDown, ListFilter, Search } from 'lucide-react';
 import * as React from 'react';
 
+import type { LinkAs, LinkTarget } from '../lib/link-target';
 import { Button } from './button';
 
 export type FilterSelect = Readonly<{
@@ -14,24 +15,67 @@ export type FilterSelect = Readonly<{
   options: readonly Readonly<{ value: string; label: string }>[];
 }>;
 
-export type FilterBarProps = Readonly<{
-  search: Readonly<{ name: string; label: string; value?: string }>;
-  /** At most three. */
-  filters?:
-    | readonly []
-    | readonly [FilterSelect]
-    | readonly [FilterSelect, FilterSelect]
-    | readonly [FilterSelect, FilterSelect, FilterSelect];
-  /** The phone button, for example "Filtrat". It adds what is on. */
-  filtersLabel: string;
-  submitLabel: string;
-  /** Without `onApply` the bar is a GET form to this address (default: the current page). */
-  action?: string;
-  /** Other query values to keep, for example the current tab. */
-  keep?: Readonly<Record<string, string>>;
-  onApply?: (values: Readonly<Record<string, string>>) => void;
-  className?: string;
-}>;
+export type FilterBarProps = LinkAs &
+  Readonly<{
+    search: Readonly<{ name: string; label: string; value?: string }>;
+    /** At most three. */
+    filters?:
+      | readonly []
+      | readonly [FilterSelect]
+      | readonly [FilterSelect, FilterSelect]
+      | readonly [FilterSelect, FilterSelect, FilterSelect];
+    /** The phone button, for example "Filtrat". It adds what is on. */
+    filtersLabel: string;
+    submitLabel: string;
+    /** Without `onApply` the bar is a GET form to this address (default: the current page). */
+    action?: string;
+    /** Other query values to keep, for example the current tab. */
+    keep?: Readonly<Record<string, string>>;
+    onApply?: (values: Readonly<Record<string, string>>) => void;
+    /** A link beside the search while one is applied. Focus goes back to the search field. */
+    clear?: LinkTarget & Readonly<{ onClick?: (event: React.MouseEvent) => void }>;
+    /** The list is on its way: no second submit; nothing is rebuilt. */
+    busy?: boolean;
+    /** Gives `-form`, `-input`, `-submit` and `-clear`. */
+    testId?: string;
+    className?: string;
+  }>;
+
+/**
+ * The field follows the applied value (a history step, a cleared filter) and stays the same element,
+ * so focus is kept. What the person has typed or chosen but not applied is never overwritten.
+ */
+function useApplied<T extends HTMLInputElement | HTMLSelectElement>(value: string) {
+  const ref = React.useRef<T>(null);
+  const applied = React.useRef(value);
+  React.useEffect(() => {
+    const field = ref.current;
+    if (field && field.value === applied.current) field.value = value;
+    applied.current = value;
+  }, [value]);
+  return ref;
+}
+
+function FilterField({ filter }: Readonly<{ filter: FilterSelect }>) {
+  const ref = useApplied<HTMLSelectElement>(filter.value);
+  return (
+    <label data-slot="filter-field">
+      <span>{filter.label}</span>
+      <select
+        ref={ref}
+        name={filter.name}
+        defaultValue={filter.value}
+        data-active={filter.value ? '' : undefined}
+      >
+        {filter.options.map(option => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 function activeNames(filters: readonly FilterSelect[]): string {
   return filters
@@ -50,11 +94,27 @@ export function FilterBar({
   action,
   keep = {},
   onApply,
+  clear,
+  busy = false,
+  testId,
+  linkAs: LinkComponent = 'a',
   className,
 }: FilterBarProps) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
   const active = activeNames(filters);
+  const searchField = useApplied<HTMLInputElement>(search.value ?? '');
+  const named = (part: string) => (testId ? `${testId}-${part}` : undefined);
+
+  const clearSearch = (event: React.MouseEvent) => {
+    clear?.onClick?.(event);
+    // A modified click opens another tab and leaves this page as it is.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !searchField.current) {
+      return;
+    }
+    searchField.current.value = '';
+    searchField.current.focus();
+  };
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     setOpen(false);
@@ -73,7 +133,9 @@ export function FilterBar({
       action={action}
       method="get"
       onSubmit={submit}
+      aria-busy={busy || undefined}
       data-slot="filter-bar"
+      data-testid={named('form')}
       className={className}
     >
       {Object.entries(keep).map(([name, value]) => (
@@ -82,13 +144,24 @@ export function FilterBar({
       <div data-slot="filter-search">
         <Search aria-hidden="true" />
         <input
-          key={search.value}
+          ref={searchField}
           type="search"
           name={search.name}
           defaultValue={search.value}
           aria-label={search.label}
           placeholder={search.label}
+          data-testid={named('input')}
         />
+        {clear && search.value ? (
+          <LinkComponent
+            href={clear.href}
+            onClick={clearSearch}
+            data-slot="filter-clear"
+            data-testid={named('clear')}
+          >
+            {clear.label}
+          </LinkComponent>
+        ) : null}
       </div>
       {filters.length > 0 ? (
         <button
@@ -106,23 +179,9 @@ export function FilterBar({
       ) : null}
       <div id={id} data-slot="filter-group" data-open={open ? '' : undefined}>
         {filters.map(filter => (
-          <label key={filter.name} data-slot="filter-field">
-            <span>{filter.label}</span>
-            <select
-              key={filter.value}
-              name={filter.name}
-              defaultValue={filter.value}
-              data-active={filter.value ? '' : undefined}
-            >
-              {filter.options.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterField key={filter.name} filter={filter} />
         ))}
-        <Button type="submit" variant="outline">
+        <Button type="submit" variant="outline" disabled={busy} data-testid={named('submit')}>
           {submitLabel}
         </Button>
       </div>

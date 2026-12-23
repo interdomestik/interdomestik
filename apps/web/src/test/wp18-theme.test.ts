@@ -10,8 +10,10 @@ const UI = path.resolve(__dirname, '../../../../packages/ui');
 const read = (file: string) => readFileSync(path.join(UI, 'src', file), 'utf8');
 const THEME = read('styles/wp18-theme.css');
 const GLOBALS = read('globals.css');
-const IMPORT = /@import '\.\/(styles\/wp18-[a-z]+\.css)';\n/gu;
-const FILES = [...GLOBALS.matchAll(IMPORT)].map(match => match[1]);
+const IMPORT = "@import './styles/wp18.css';\n";
+const FILES = [...read('styles/wp18.css').matchAll(/@import '\.\/(wp18-[a-z]+\.css)';/gu)].map(
+  match => `styles/${match[1]}`
+);
 const DESIGN = FILES.map(read).join('\n');
 
 async function build(css: string) {
@@ -35,15 +37,9 @@ describe('the scoped WP-18 theme', () => {
         .map(file => `styles/${file}`)
         .sort((a, b) => a.localeCompare(b))
     );
-    let first = true;
-    withTheme = await build(
-      GLOBALS.replace(IMPORT, () => {
-        const css = first ? DESIGN : '';
-        first = false;
-        return css;
-      })
-    );
-    without = await build(GLOBALS.replace(IMPORT, ''));
+    expect(GLOBALS).toContain(IMPORT);
+    withTheme = await build(GLOBALS.replaceAll(IMPORT, () => DESIGN));
+    without = await build(GLOBALS.replaceAll(IMPORT, ''));
   }, 30_000);
 
   it('leaves the generated CSS of every other screen as it was', () => {

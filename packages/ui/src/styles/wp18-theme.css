@@ -142,6 +142,44 @@
   min-height: 2.75rem;
 }
 
+/* Type beyond the headings. Display is for a home page only. */
+[data-wp18-theme] .type-display {
+  max-width: 13ch;
+  font-size: min(clamp(2.25rem, 1.35rem + 3.9vw, 4.75rem), 14vw);
+  font-weight: 660;
+  letter-spacing: -0.052em;
+  line-height: 1.03;
+}
+
+[data-wp18-theme] .type-display-long {
+  max-width: 18ch;
+  font-size: min(clamp(2rem, 1.3rem + 2.6vw, 3.25rem), 12.5vw);
+  font-weight: 660;
+  letter-spacing: -0.045em;
+  line-height: 1.07;
+}
+
+[data-wp18-theme] .type-lead {
+  max-width: 38ch;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.3125rem);
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}
+
+[data-wp18-theme] .type-small {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+[data-wp18-theme] .type-label {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 @media (min-width: 900px) {
   [data-wp18-theme] h1 {
     font-size: 2.25rem;
