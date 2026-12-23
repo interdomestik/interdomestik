@@ -43,10 +43,13 @@ export function CaseSummaryCard({ entry, labels, referenceValue, summary }: Case
             <dt className="sr-only">{labels.status}</dt>
             <dd>{labels.statusValue}</dd>
           </div>
-          <div data-needs-member={summary.nextStep === 'member_action' || undefined}>
-            <dt>{labels.nextStep}</dt>
-            <dd>{labels.nextStepValue}</dd>
-          </div>
+          {/* A closed case has no next step; its status already says how it ended. */}
+          {summary.nextStep !== 'complete' && (
+            <div data-needs-member={summary.nextStep === 'member_action' || undefined}>
+              <dt>{labels.nextStep}</dt>
+              <dd>{labels.nextStepValue}</dd>
+            </div>
+          )}
           <div>
             <dt>{labels.documentCount}</dt>
             <dd>{labels.documentCountValue ?? String(summary.documentCount)}</dd>

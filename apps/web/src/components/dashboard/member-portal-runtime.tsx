@@ -24,6 +24,7 @@ export type MemberPortalCopy = Readonly<{
   home: Readonly<
     Record<
       | 'help_hint'
+      | 'membership_error'
       | 'none'
       | 'open_case'
       | 'open_cases'
@@ -122,7 +123,7 @@ export async function PortalActionsRegion({ canDraft, copy, locale, promise }: A
         {path === 'membership' ? copy.home.open_membership : action.label}
         <ArrowRight aria-hidden="true" />
       </a>
-      {grantsAccess && <p>{copy.home.start_hint}</p>}
+      {grantsAccess && !action.warning && <p>{copy.home.start_hint}</p>}
       {action.warning && (
         <p className={styles.warning}>
           <TriangleAlert aria-hidden="true" />

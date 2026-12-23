@@ -36,6 +36,7 @@
         "open_cases": "Fälle ansehen",
         "start_hint": "Auch wenn ein Dokument fehlt",
         "open_membership": "Mitgliedschaft ansehen",
+        "membership_error": "Ihre Mitgliedschaftsdaten konnten nicht geladen werden.",
         "help_hint": "Erste Schritte nach einem Unfall"
       },
       "member_turn": {

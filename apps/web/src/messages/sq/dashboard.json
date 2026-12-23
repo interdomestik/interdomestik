@@ -36,6 +36,7 @@
         "open_cases": "Shikoni rastet",
         "start_hint": "Edhe nëse ju mungon një dokument",
         "open_membership": "Shikoni anëtarësinë",
+        "membership_error": "Të dhënat e anëtarësisë nuk mund të ngarkoheshin.",
         "help_hint": "Hapat e parë pas një aksidenti"
       },
       "member_turn": {

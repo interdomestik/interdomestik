@@ -80,7 +80,7 @@
 
 .actions,
 .help {
-  margin-block-start: 1rem;
+  margin-block-start: 0.5rem;
 }
 
 .membership,
@@ -91,10 +91,6 @@
 /* Nothing to date, or the same failed read again: the case list already says it. */
 .layout:has(.cases [data-region-state]) .updates {
   display: none;
-}
-
-.updates ol {
-  margin-block-start: 0.25rem;
 }
 
 .updates li {
@@ -169,7 +165,7 @@
   }
 }
 
-/* Wide page: the task on the left in the middle of the height, a quiet blue column on the right. */
+/* Wide page: the task on the left in the middle of the first screen, a quiet blue column on the right. */
 @container (min-width: 52rem) {
   .layout {
     --inset: clamp(2rem, 5cqi, 4.5rem);
@@ -211,7 +207,10 @@
   .focus,
   .layout:not(:has(.focus [data-focus]))
     .cases:has([data-region-state='empty'], [data-region-state='error']) {
-    align-self: center;
+    display: grid;
+    align-content: center;
+    align-self: start;
+    min-block-size: calc(100svh - 8rem);
     padding-block: 5rem 6rem;
   }
 
@@ -255,6 +254,7 @@
   .layout:not(:has(.focus [data-focus])):has(.cases [data-region-state='empty']) .cases {
     grid-row: 1;
     align-self: end;
+    min-block-size: 0;
     margin-inline: 0;
     padding-block: 5rem 0;
   }

@@ -36,6 +36,7 @@
         "open_cases": "View your cases",
         "start_hint": "Even if a document is missing",
         "open_membership": "View your membership",
+        "membership_error": "Your membership details could not be loaded.",
         "help_hint": "First steps after an accident"
       },
       "member_turn": {

@@ -30,7 +30,7 @@ export async function PortalMembershipRegion({ canDraft, copy, locale, promise }
     return (
       <div className={styles.card} data-tone="ended">
         <h2>{heading}</h2>
-        <p>{copy.membershipStatus.unavailable}</p>
+        <p>{copy.home.membership_error}</p>
       </div>
     );
 
@@ -60,10 +60,12 @@ export async function PortalMembershipRegion({ canDraft, copy, locale, promise }
             {grantsAccess ? labels.accessAllowed : labels.accessDenied}
           </dd>
         </div>
-        <div>
-          <dt>{labels.currentPeriodEndLabel}</dt>
-          <dd>{formatPilotDate(membership.currentPeriodEnd, locale, labels.unavailable)}</dd>
-        </div>
+        {membership.currentPeriodEnd && (
+          <div>
+            <dt>{labels.currentPeriodEndLabel}</dt>
+            <dd>{formatPilotDate(membership.currentPeriodEnd, locale, labels.unavailable)}</dd>
+          </div>
+        )}
       </dl>
     </div>
   );

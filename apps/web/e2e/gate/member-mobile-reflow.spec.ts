@@ -111,6 +111,9 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
   const ported = /\/member(?:\/claims(?:\/[^/]+)?|\/membership)?$/u.test(label);
   for (const width of ported ? [320, 360, 375, 390, 430] : [320, 430]) {
     await page.setViewportSize({ width, height: 800 });
+    // The member has no sidebar to wait for: the dock shows that the phone's layout is in place.
+    await expect(page.getByTestId('role-shell-bottom-nav')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
     await expect
       .poll(() => content.evaluate(overflowingElements), { message: `${label} at ${width}px` })
       .toEqual([]);

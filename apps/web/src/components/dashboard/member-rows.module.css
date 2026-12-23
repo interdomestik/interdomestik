@@ -119,7 +119,7 @@
   place-items: center;
   inline-size: 44px;
   block-size: 44px;
-  margin-inline-end: -0.625rem;
+  margin-inline-end: -10px;
   color: hsl(var(--primary));
 }
 
@@ -127,12 +127,14 @@
   position: relative;
 }
 
+/* The words stand low in the target, so that the hint below is near and never touched. */
 .rowAction {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem;
   min-block-size: 56px;
+  padding-block: 8px 2px;
   font-size: 1.1875rem;
   font-weight: 640;
   letter-spacing: -0.03em;
@@ -150,7 +152,6 @@
 }
 
 .rowAction + p:not(.warning) {
-  margin-block-start: -0.625rem;
   padding-inline-end: 2.5rem;
 }
 

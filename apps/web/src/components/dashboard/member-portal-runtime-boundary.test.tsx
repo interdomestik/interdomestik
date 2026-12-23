@@ -74,7 +74,9 @@ describe('Member portal', () => {
         'href',
         '/member/membership'
       );
-      expect(screen.queryAllByText(copy.home.start_hint)).toHaveLength(inactive ? 0 : 1);
+      expect(screen.queryAllByText(copy.home.start_hint)).toHaveLength(
+        inactive || copy.actions[bucket].warning ? 0 : 1
+      );
       expect(screen.getAllByText('Actions')).toHaveLength(1);
       expect(screen.queryByText(copy.actions[bucket].description)).not.toBeInTheDocument();
       expect(screen.getByText(`Status ${bucket}`)).toBeVisible();
@@ -123,9 +125,7 @@ describe('Member portal', () => {
       const facts = screen.getByTestId('member-membership-access');
       expect(facts).toHaveTextContent(copy.membershipStatus.statuses[bucket]);
       expect(facts.querySelector('[data-access]')).toHaveAttribute('data-access', 'denied');
-      expect(facts.querySelector(':scope > div:last-child dd')).toHaveTextContent(
-        copy.membershipStatus.unavailable
-      );
+      expect(facts).not.toHaveTextContent(copy.membershipStatus.currentPeriodEndLabel);
       if (warning) expect(screen.getByText(warning)).toBeVisible();
     }
   );
@@ -280,7 +280,7 @@ describe('Member portal', () => {
     view.rerender(
       await PortalMembershipRegion({ canDraft: true, copy, locale: 'en', promise: promise() })
     );
-    expect(screen.getByText(copy.membershipStatus.unavailable)).toBeVisible();
+    expect(screen.getByText(copy.home.membership_error)).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByTestId('member-membership-access')).not.toBeInTheDocument();
     view.rerender(await PortalUpdatesRegion({ copy, locale: 'en', promise: promise() }));

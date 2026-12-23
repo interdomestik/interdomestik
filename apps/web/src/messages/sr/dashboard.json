@@ -35,6 +35,7 @@
         "open_cases": "Pogledajte slučajeve",
         "start_hint": "Čak i ako vam nedostaje dokument",
         "open_membership": "Pogledajte članstvo",
+        "membership_error": "Podaci o članstvu nisu mogli da se učitaju.",
         "help_hint": "Prvi koraci posle nezgode"
       },
       "member_turn": {
