@@ -70,8 +70,8 @@ describe('a language change from the open sheet', () => {
 
   it.each([
     ['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
-    ['the back button', async () => void fireEvent.popState(window)],
-    ['a link', async () => void fireEvent.click(screen.getByRole('link', { name: /^settings/ }))],
+    ['the back button', () => fireEvent.popState(window)],
+    ['a link', () => fireEvent.click(screen.getByRole('link', { name: /^settings/ }))],
   ])('does not open again when %s closed it before the new page came', async (_, close) => {
     const { user } = await choose(/Deutsch/);
     await waitFor(() => expect(state.replace).toHaveBeenCalledOnce());
