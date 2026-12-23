@@ -20,13 +20,13 @@ function matches(element: Element, selector: string) {
   }
 }
 
+/** Every list-style declaration of the standard that reaches the element, with its selector. */
 function listStyles(element: Element) {
-  const found: string[] = [];
+  const found: { selector: string; declaration: string }[] = [];
   for (const css of sheets) {
-    postcss.parse(css).walkDecls(/^list-style(-type)?$/, declaration => {
-      const rule = declaration.parent as postcss.Rule;
-      if (rule.selectors.some(selector => matches(element, selector))) {
-        found.push(`${declaration.prop}: ${declaration.value}`);
+    postcss.parse(css).walkDecls(/^list-style(-type)?$/, ({ parent, prop, value }) => {
+      for (const selector of (parent as postcss.Rule).selectors) {
+        if (matches(element, selector)) found.push({ selector, declaration: `${prop}: ${value}` });
       }
     });
   }
@@ -62,17 +62,17 @@ const lists = (
 );
 
 describe('the lists of the design standard stay lists in Safari', () => {
-  it.each([['inside the scope', 'public'] as const, ['outside the scope', undefined] as const])(
-    'give every list an empty marker and never none, %s',
-    (_name, scope) => {
-      const { container } = render(<div data-wp18-theme={scope}>{lists}</div>);
-      const found = [...container.querySelectorAll('ul, ol')];
+  it('give every list in the scope an empty marker that beats the reset, and never none', () => {
+    const { container } = render(<div data-wp18-theme="public">{lists}</div>);
+    const found = [...container.querySelectorAll('ul, ol')];
 
-      expect(found).toHaveLength(4);
-      for (const list of found) {
-        expect(listStyles(list)).toEqual(["list-style-type: ''"]);
-        expect(list.classList.contains('list-none')).toBe(false);
-      }
+    expect(found).toHaveLength(4);
+    for (const list of found) {
+      const styles = listStyles(list);
+      expect(styles.map(style => style.declaration)).toEqual(["list-style-type: ''"]);
+      // Tailwind's reset is `ol, ul, menu`: an attribute in the selector outranks it.
+      expect(styles[0].selector).toContain('[data-wp18-theme]');
+      expect(list.classList.contains('list-none')).toBe(false);
     }
-  );
+  });
 });

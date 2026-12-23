@@ -1,9 +1,9 @@
 /* Design standard 1.0: RowList and Row. The common focus ring is in wp18-parts.css. */
 /* Safari with VoiceOver drops list semantics when a list has `list-style: none` (Tailwind's reset).
    An empty string shows no marker and keeps them. The same for the public sections' lists. */
-[data-slot='row-list'],
-[data-slot='public-benefits'] > ul,
-[data-slot='public-membership'] > ul {
+[data-wp18-theme] [data-slot='row-list'],
+[data-wp18-theme] [data-slot='public-benefits'] > ul,
+[data-wp18-theme] [data-slot='public-membership'] > ul {
   list-style-type: '';
 }
 
