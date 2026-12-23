@@ -18,7 +18,8 @@
       "evidence": "Prüfen Sie die für diesen Status erforderlichen Nachweise und Vollmachten.",
       "failed": "Der Fallstatus konnte nicht gespeichert werden.",
       "assignmentTarget": "Die Person wurde nicht gefunden oder liegt außerhalb Ihres Zuständigkeitsbereichs.",
-      "assignmentFailed": "Die Zuweisung konnte nicht gespeichert werden."
+      "assignmentFailed": "Die Zuweisung konnte nicht gespeichert werden.",
+      "assignmentClosed": "Dieser Fall ist abgeschlossen. Die Zuweisung kann nicht geändert werden."
     },
     "pwa": {
       "offlineHeading": "Soforthilfe — offline",

@@ -16,21 +16,28 @@ import { isCurrencyCode } from '@/lib/utils/currency';
 
 import type { Session } from './context';
 
+/** The whole form, every time: a missing field would hide a lost change behind a success. */
 const settingsSchema = z
   .object({
     /** The version the form was filled from; '' for a tenant that never saved. */
     observedVersion: z.string().max(32),
-    enabled: z.boolean().optional(),
-    rewardType: z.enum(['fixed', 'percent']).optional(),
-    fixedRewardCents: z.number().int().min(0).nullable().optional(),
-    percentRewardBps: z.number().int().min(0).max(10000).nullable().optional(),
-    settlementMode: z.enum(['credit_only', 'credit_or_payout']).optional(),
-    payoutThresholdCents: z.number().int().min(0).optional(),
-    fraudReviewEnabled: z.boolean().optional(),
-    currencyCode: z.string().trim().refine(isCurrencyCode).optional(),
-    qualifyingEventType: z.enum(['first_paid_membership']).optional(),
+    enabled: z.boolean(),
+    rewardType: z.enum(['fixed', 'percent']),
+    fixedRewardCents: z.number().int().min(0).nullable(),
+    percentRewardBps: z.number().int().min(0).max(10000).nullable(),
+    settlementMode: z.enum(['credit_only', 'credit_or_payout']),
+    payoutThresholdCents: z.number().int().min(0),
+    fraudReviewEnabled: z.boolean(),
+    currencyCode: z.string().trim().refine(isCurrencyCode),
+    qualifyingEventType: z.enum(['first_paid_membership']),
   })
-  .strict();
+  .strict()
+  // Exactly the amount of the chosen kind, so nothing that was sent is dropped without a word.
+  .refine(({ rewardType, fixedRewardCents, percentRewardBps }) =>
+    rewardType === 'fixed'
+      ? fixedRewardCents !== null && percentRewardBps === null
+      : percentRewardBps !== null && fixedRewardCents === null
+  );
 
 export async function getMemberReferralProgramSettingsCore(params: {
   session: Session | null;

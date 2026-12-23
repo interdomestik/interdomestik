@@ -18,7 +18,8 @@
       "evidence": "Review the evidence and authorizations required for this status.",
       "failed": "The claim status could not be saved.",
       "assignmentTarget": "Staff member not found or out of scope.",
-      "assignmentFailed": "The assignment could not be saved."
+      "assignmentFailed": "The assignment could not be saved.",
+      "assignmentClosed": "This claim is closed, so its assignment cannot be changed."
     },
     "pwa": {
       "offlineHeading": "Help Now — offline",

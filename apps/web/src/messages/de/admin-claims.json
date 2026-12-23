@@ -13,7 +13,8 @@
         "errors": {
           "target_denied": "Diese Person kann dem Schadensfall nicht zugewiesen werden.",
           "conflict": "Der Schadensfall wurde inzwischen geändert. Laden Sie die Seite neu und versuchen Sie es erneut.",
-          "draft": "Ein Entwurf kann erst zugewiesen werden, wenn das Mitglied ihn eingereicht hat."
+          "draft": "Ein Entwurf kann erst zugewiesen werden, wenn das Mitglied ihn eingereicht hat.",
+          "closed": "Dieser Schadensfall ist abgeschlossen. Die Zuweisung kann nicht geändert werden."
         }
       },
       "sections": {

@@ -25,6 +25,19 @@ import {
   updateMemberReferralProgramSettingsCore,
 } from './member-referrals/settings.core';
 
+const whole = {
+  observedVersion: 'v1',
+  enabled: true,
+  rewardType: 'fixed',
+  fixedRewardCents: 750,
+  percentRewardBps: null,
+  settlementMode: 'credit_only',
+  payoutThresholdCents: 1000,
+  fraudReviewEnabled: false,
+  currencyCode: 'MKD',
+  qualifyingEventType: 'first_paid_membership',
+};
+
 describe('member-referrals settings core', () => {
   it('throws Unauthorized when non-admin reads referral settings', async () => {
     await expect(
@@ -56,7 +69,7 @@ describe('member-referrals settings core', () => {
       } as unknown as NonNullable<Session>,
       authority: mintTestTenantAuthority('tenant-1'),
       requestHeaders: new Headers(),
-      data: { observedVersion: '', qualifyingEventType: 'renewal' },
+      data: { ...whole, qualifyingEventType: 'renewal' },
     });
 
     expect(result.success).toBe(false);
@@ -84,7 +97,7 @@ describe('member-referrals settings core', () => {
       const { saveMemberReferralSettings } =
         await import('@interdomestik/domain-referrals/member-referrals/settings');
       vi.mocked(saveMemberReferralSettings).mockClear();
-      expect(await save({ observedVersion: '', currencyCode })).toEqual({
+      expect(await save({ ...whole, currencyCode })).toEqual({
         success: false,
         error: 'Validation failed',
       });
@@ -93,7 +106,24 @@ describe('member-referrals settings core', () => {
   );
 
   it('refuses a save that does not say which version it was made from', async () => {
-    expect(await save({ enabled: true })).toEqual({ success: false, error: 'Validation failed' });
+    const { observedVersion: _version, ...withoutVersion } = whole;
+    expect(await save(withoutVersion)).toEqual({ success: false, error: 'Validation failed' });
+  });
+
+  it.each([
+    ['a missing field', { enabled: undefined }],
+    ['no amount', { fixedRewardCents: null }],
+    ['two amounts', { percentRewardBps: 500 }],
+    ['the amount of the other kind', { rewardType: 'percent' }],
+  ])('refuses %s, because it could not be saved as it was sent', async (_name, change) => {
+    const { saveMemberReferralSettings } =
+      await import('@interdomestik/domain-referrals/member-referrals/settings');
+    vi.mocked(saveMemberReferralSettings).mockClear();
+    expect(await save({ ...whole, ...change })).toEqual({
+      success: false,
+      error: 'Validation failed',
+    });
+    expect(saveMemberReferralSettings).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -109,18 +139,19 @@ describe('member-referrals settings core', () => {
       vi.mocked(logAuditEvent).mockClear();
       vi.mocked(saveMemberReferralSettings).mockResolvedValueOnce(answer as never);
 
-      const result = await save({ observedVersion: 'v1', enabled: true, currencyCode: 'MKD' });
+      const { observedVersion: _version, ...settings } = whole;
+      const result = await save(whole);
 
       expect(result).toEqual(answer);
       expect(saveMemberReferralSettings).toHaveBeenLastCalledWith({
         authority: expect.anything(),
         observedVersion: 'v1',
-        settings: { enabled: true, currencyCode: 'MKD' },
+        settings,
       });
       expect(logAuditEvent).toHaveBeenCalledTimes(events);
       if (events) {
         expect(logAuditEvent).toHaveBeenCalledWith(
-          expect.objectContaining({ metadata: { keys: ['enabled', 'currencyCode'] } })
+          expect.objectContaining({ metadata: { keys: Object.keys(settings) } })
         );
       }
     }
