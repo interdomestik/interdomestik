@@ -2,7 +2,7 @@ import { ArrowRight, type LucideIcon } from 'lucide-react';
 
 /** Paddings and icons are in px: enlarged text gets the width, not the space around it. */
 export const situationCardClassName =
-  'group flex h-full min-h-[4.25rem] items-center gap-[12px] rounded-[1.0625rem] border border-border bg-card px-[16px] py-3 text-card-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:focus-visible:outline sm:min-h-[5.5rem] sm:py-5';
+  'group flex h-full min-h-[3.75rem] items-center gap-[12px] rounded-[1.25rem] px-[16px] py-2.5 text-card-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none forced-colors:focus-visible:outline forced-colors:focus-visible:-outline-offset-4 sm:min-h-[5rem]';
 
 type PublicSituationCardBodyProps = Readonly<{
   icon: LucideIcon;
@@ -16,7 +16,7 @@ export function PublicSituationCardBody({ icon: Icon, label, tone }: PublicSitua
     <>
       <Icon
         aria-hidden="true"
-        className={`h-[44px] w-[44px] shrink-0 rounded-[14px] p-[10px] ${tone}`}
+        className={`h-[40px] w-[40px] shrink-0 rounded-[13px] p-[9px] ${tone}`}
         strokeWidth={1.8}
       />
       <span className="min-w-0 flex-1 text-[1.04rem] font-[650] leading-snug tracking-[-0.02em]">

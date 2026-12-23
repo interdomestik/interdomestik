@@ -1,7 +1,7 @@
 import { getPathname, routing } from '@/i18n/routing';
 import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
 import { getSupportContacts } from '@/lib/support-contacts';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PublicEntryActions } from './public-entry-actions';
 
@@ -10,6 +10,7 @@ type HeroSectionProps = Readonly<{
   primaryHref?: string;
   publicIntakeOpen: boolean;
   secondaryHref?: string;
+  /** `undefined` while the market of the page is not known yet. */
   tenantId?: string | null;
 }>;
 
@@ -105,20 +106,35 @@ export function HeroSection({
           secondaryHref={secondaryHref}
         />
       ) : (
-        <div className="mx-auto grid w-full grid-cols-1 max-w-[74rem] gap-y-5 px-[16px] pb-10 pt-6 sm:gap-y-8 sm:px-6 sm:pb-14 sm:pt-10">
+        <div className="mx-auto grid w-full grid-cols-1 max-w-[74rem] gap-y-4 px-[16px] pb-10 pt-5 sm:gap-y-6 sm:px-6 sm:pb-14 sm:pt-8">
           <div className="min-w-0">
             <p className="text-sm font-[700] uppercase tracking-[0.06em] text-primary">
               {t('eyebrow')}
             </p>
-            <h1 id="public-entry-title" className="mt-2">
+            <h1
+              id="public-entry-title"
+              className="mt-1 !text-[clamp(1.875rem,1.5rem+1.5vw,2.625rem)]"
+            >
               <PublicHeadline text={t('title')} />
             </h1>
-            <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">{t('subtitle')}</p>
+            <p className="mt-2 max-w-3xl text-muted-foreground sm:text-lg">{t('subtitle')}</p>
+            <p className="mt-2 flex items-start gap-[8px] text-[0.95rem]">
+              <ShieldCheck
+                aria-hidden="true"
+                className="mt-[0.1em] h-[20px] w-[20px] shrink-0 text-success-soft-foreground"
+              />
+              <span className="min-w-0">
+                <strong className="font-[650]">{t('privacyTitle')}</strong>{' '}
+                <span className="text-muted-foreground">{t('privacyBody')}</span>
+              </span>
+            </p>
           </div>
           <div className="min-w-0">
             <PublicEntryActions
               publicIntakeOpen={publicIntakeOpen}
-              whatsappHref={contacts.whatsappHref}
+              contacts={
+                tenantId === undefined ? { ...contacts, viberDisplay: undefined } : contacts
+              }
             />
           </div>
         </div>

@@ -169,6 +169,8 @@ export function HomePageRuntime({
 
   const tenantId = sessionTenantId ?? hostTenantId ?? null;
   const shouldTrackLanding = sessionTenantId !== null || hostTenantId !== undefined;
+  // `undefined` until the host is known, so that no market's own channel shows too early.
+  const contactTenantId = sessionTenantId ?? hostTenantId;
   const continueHref = getStartClaimHrefForSession({
     locale,
     session: landingSession,
@@ -199,7 +201,7 @@ export function HomePageRuntime({
           primaryHref={primaryHref}
           publicIntakeOpen={publicIntakeOpen}
           secondaryHref={secondaryHref}
-          tenantId={tenantId}
+          tenantId={contactTenantId}
         />
         {intake}
       </>
@@ -216,7 +218,7 @@ export function HomePageRuntime({
         primaryHref={primaryHref}
         publicIntakeOpen={publicIntakeOpen}
         secondaryHref={secondaryHref}
-        tenantId={tenantId}
+        tenantId={contactTenantId}
       />
       {intake}
     </>

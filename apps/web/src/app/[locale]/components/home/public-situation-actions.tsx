@@ -18,18 +18,22 @@ export function PublicSituationActions({ publicIntakeOpen }: PublicSituationActi
   return (
     <ul
       data-testid="public-entry-situations"
-      className="grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(max(14rem,30%),1fr))] sm:gap-3.5"
+      className="grid grid-cols-1 md:grid-cols-[3fr_2fr] md:grid-rows-3 md:gap-x-4"
     >
-      <li className="col-span-full">
-        <PublicEntryVehicleAction {...situation('vehicle')} />
+      <li className="mb-2.5 md:row-span-3 md:mb-0">
+        <PublicEntryVehicleAction
+          {...situation('vehicle')}
+          reassurance={{ body: t('reassuranceBody'), title: t('reassuranceTitle') }}
+        />
       </li>
-      <li>
+      {/* The three other situations are one card with rules between them, not three boxes. */}
+      <li className="rounded-t-[1.375rem] border border-border">
         <PublicEntryInjuryAction {...situation('injury')} />
       </li>
-      <li>
+      <li className="border-x border-border">
         <PublicEntryPropertyAction {...situation('property')} />
       </li>
-      <li>
+      <li className="rounded-b-[1.375rem] border border-border">
         <PublicEntryFlightAction {...situation('flight')} />
       </li>
     </ul>

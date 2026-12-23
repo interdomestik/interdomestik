@@ -1,0 +1,43 @@
+'use client';
+
+import { Check, Copy } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+type PublicViberCopyProps = Readonly<{ className: string; number: string }>;
+
+/**
+ * Viber documents no link that opens a chat by phone number, so the number is copied instead.
+ * It stays readable beside the button for a browser that refuses the clipboard.
+ */
+export function PublicViberCopy({ className, number }: PublicViberCopyProps) {
+  const t = useTranslations('hero.publicEntry');
+  const [outcome, setOutcome] = useState<'copied' | 'failed' | null>(null);
+
+  const copyNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(number);
+      setOutcome('copied');
+    } catch {
+      setOutcome('failed');
+    }
+  };
+
+  const Icon = outcome === 'copied' ? Check : Copy;
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="public-help-viber"
+        onClick={copyNumber}
+        className={className}
+      >
+        <span className="min-w-0">{t('viberAction')}</span>
+        <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+      </button>
+      <p role="status" className="text-sm empty:hidden">
+        {outcome ? t(outcome === 'copied' ? 'viberCopied' : 'viberCopyFailed') : null}
+      </p>
+    </>
+  );
+}

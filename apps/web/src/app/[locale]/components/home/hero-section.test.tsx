@@ -16,6 +16,8 @@ const { getPathname, getSupportContacts, mockState } = vi.hoisted(() => ({
     telHref: 'tel:+38349900600',
     whatsappE164: '+38349900600',
     whatsappHref: 'https://wa.me/38349900600' as const,
+    whatsappDisplay: '+383 49 900 600',
+    viberDisplay: '+383 49 900 600',
   })),
   mockState: { locale: 'sq' as 'sq' | 'en' | 'mk' | 'sr' },
 }));
@@ -56,8 +58,8 @@ vi.mock('@/i18n/routing', () => ({
 const MEMBER_CASES = [
   {
     locale: 'sq',
-    primaryLabel: 'Hap hapësirën time',
-    secondaryLabel: 'Nis një rast të ri',
+    primaryLabel: 'Hapni hapësirën time',
+    secondaryLabel: 'Nisni një rast të ri',
     primaryHref: '/sq/member',
     secondaryHref: '/sq/member/claims/new',
   },
@@ -101,9 +103,23 @@ describe('HeroSection', () => {
     expect(hero.querySelector('a[href*="/pricing"]')).toBeNull();
     expect(hero.firstElementChild?.children).toHaveLength(2);
     expect(getSupportContacts).toHaveBeenCalledWith({ locale: 'sq', tenantId: 'tenant_ks' });
+    expect(hero).toHaveTextContent('Pa llogari. Pa pagesë. Ju vendosni kur dërgohen të dhënat.');
     expect(
       within(hero).queryByText(/udhëzime praktike|4\.9|8[.,]500|100\s?%|24\/7/i)
     ).not.toBeInTheDocument();
+  });
+
+  it('shows Viber only once the market of the page is known', () => {
+    const { rerender } = render(
+      <HeroSection locale="sq" primaryHref="/help-now" publicIntakeOpen />
+    );
+    expect(screen.getByTestId('public-help-whatsapp')).toBeInTheDocument();
+    expect(screen.queryByTestId('public-help-viber')).toBeNull();
+
+    rerender(
+      <HeroSection locale="sq" primaryHref="/help-now" publicIntakeOpen tenantId="tenant_ks" />
+    );
+    expect(screen.getByTestId('public-help-viber')).toBeInTheDocument();
   });
 
   it('keeps anonymous acquisition actions on the existing client Link contract', () => {
@@ -113,7 +129,7 @@ describe('HeroSection', () => {
 
     const hero = screen.getByTestId('public-entry-hero');
     const situations = within(hero).getByTestId('public-entry-situations');
-    expect(within(hero).queryByRole('link', { name: /Hap hapësirën time/i })).toBeNull();
+    expect(within(hero).queryByRole('link', { name: /Hapni hapësirën time/i })).toBeNull();
     expect(hero.querySelector('a[href="/member"], a[href="/sq/member"]')).toBeNull();
     expect(situations.querySelector('a[data-client-link="true"]')).not.toBeNull();
   });

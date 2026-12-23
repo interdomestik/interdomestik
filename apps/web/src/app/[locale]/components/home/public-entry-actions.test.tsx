@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import sqHeroMessages from '@/messages/sq/hero.json';
 import { createUseTranslationsMock } from '@/test/next-intl-mock';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PublicEntryActions } from './public-entry-actions';
 import { takePendingPublicEntryIntent } from './public-entry-intent';
 
@@ -22,9 +22,19 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
+const KS_CONTACTS = {
+  viberDisplay: '+383 49 900 600',
+  whatsappDisplay: '+383 49 900 600',
+  whatsappHref: 'https://wa.me/38349900600',
+} as const;
+
 describe('PublicEntryActions', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('makes all four immediate-help situations real and keeps flight orientation honest', () => {
-    render(<PublicEntryActions publicIntakeOpen whatsappHref="https://wa.me/38349900600" />);
+    render(<PublicEntryActions contacts={KS_CONTACTS} publicIntakeOpen />);
 
     const situations = screen.getByTestId('public-entry-situations');
     const links = within(situations).getAllByRole('link');
@@ -48,28 +58,77 @@ describe('PublicEntryActions', () => {
     expect(flight).toHaveAttribute('href', '#flight-guidance');
   });
 
-  it('offers two clearly named asynchronous WhatsApp paths and safety copy', () => {
-    render(<PublicEntryActions publicIntakeOpen whatsappHref="https://wa.me/38349900600" />);
+  it('offers one help card with both confirmed channels and the safety copy', () => {
+    render(<PublicEntryActions contacts={KS_CONTACTS} publicIntakeOpen />);
 
-    expect(screen.getByRole('link', { name: /mesazh në WhatsApp/i })).toHaveAttribute(
+    const help = screen.getByRole('region', { name: 'Nuk jeni të sigurt? Na shkruani.' });
+    expect(screen.getAllByTestId('public-help-card')).toEqual([help]);
+    expect(within(help).getByRole('link', { name: 'Hapni WhatsApp' })).toHaveAttribute(
       'href',
       'https://wa.me/38349900600'
     );
-    expect(screen.getByRole('link', { name: /Jetoni jashtë vendit/i })).toHaveAttribute(
-      'href',
-      'https://wa.me/38349900600'
-    );
-    expect(screen.getByText(/Përgjigjemi gjatë orarit të punës/i)).toBeInTheDocument();
+    expect(document.querySelectorAll('a[href^="https://wa.me/"]')).toHaveLength(1);
+    expect(within(help).getByRole('button', { name: 'Kopjoni numrin' })).toBeInTheDocument();
+    expect(within(help).getAllByText('+383 49 900 600')).toHaveLength(2);
+    expect(help.querySelector('a[href^="viber:"]')).toBeNull();
+    expect(help).toHaveTextContent(/jashtë vendit/i);
+    expect(help).toHaveTextContent('Përgjigjemi gjatë orarit të punës. Mesazhi nuk hap rast.');
     expect(screen.getByText(/shërbimet lokale të emergjencës/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pa llogari\. Pa pagesë\./i)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/24\/7|garant/i);
   });
 
+  it('shows no Viber where the office has no confirmed account', () => {
+    render(
+      <PublicEntryActions
+        contacts={{ whatsappDisplay: '+389 70 337 140', whatsappHref: 'https://wa.me/38970337140' }}
+        publicIntakeOpen
+      />
+    );
+    expect(screen.getByTestId('public-help-whatsapp')).toHaveAttribute(
+      'href',
+      'https://wa.me/38970337140'
+    );
+    expect(screen.queryByTestId('public-help-viber')).toBeNull();
+    expect(document.body).not.toHaveTextContent(/viber/i);
+  });
+
+  it.each([
+    { copied: true, status: 'Numri u kopjua. Hapni Viber dhe ngjiteni te kërkimi.' },
+    { copied: false, status: 'Numri nuk u kopjua. Shkruajeni vetë në Viber.' },
+  ])(
+    'says what happened to the Viber number when copied is $copied',
+    async ({ copied, status }) => {
+      const writeText = vi.fn(() =>
+        copied ? Promise.resolve() : Promise.reject(new Error('clipboard refused'))
+      );
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      render(<PublicEntryActions contacts={KS_CONTACTS} publicIntakeOpen />);
+
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      fireEvent.click(screen.getByTestId('public-help-viber'));
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(status));
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('+383 49 900 600');
+      expect(screen.getByTestId('public-help-card')).toHaveTextContent('+383 49 900 600');
+    }
+  );
+
+  it('reassures a person who has just had an accident beside the accident choice', () => {
+    render(<PublicEntryActions contacts={KS_CONTACTS} publicIntakeOpen />);
+
+    expect(screen.getByTestId('public-entry-reassurance')).toHaveTextContent(
+      'Sapo keni pasur aksident? Siguria vjen e para.'
+    );
+    // The link is named by the situation alone.
+    expect(screen.getByRole('link', { name: 'Kam pasur aksident me veturë' })).toBe(
+      screen.getByTestId('public-entry-vehicle')
+    );
+  });
+
   it('keeps only the immediate-help and support groups without the retired membership row', () => {
-    render(<PublicEntryActions publicIntakeOpen whatsappHref="https://wa.me/38349900600" />);
+    render(<PublicEntryActions contacts={KS_CONTACTS} publicIntakeOpen />);
 
     expect(screen.getByTestId('public-entry-situations')).toBeInTheDocument();
-    expect(screen.getAllByText(/WhatsApp/i)).toHaveLength(2);
     expect(screen.queryByTestId('public-entry-membership')).not.toBeInTheDocument();
     expect(document.querySelector('a[href*="/pricing"]')).toBeNull();
   });
@@ -79,7 +138,7 @@ describe('PublicEntryActions', () => {
     const listener = (event: Event) => received.push((event as CustomEvent).detail);
     window.addEventListener('interdomestik:public-intent', listener);
 
-    render(<PublicEntryActions publicIntakeOpen />);
+    render(<PublicEntryActions contacts={{}} publicIntakeOpen />);
     fireEvent.click(screen.getByTestId('public-entry-vehicle'));
     fireEvent.click(screen.getByTestId('public-entry-injury'));
     fireEvent.click(screen.getByTestId('public-entry-property'));
