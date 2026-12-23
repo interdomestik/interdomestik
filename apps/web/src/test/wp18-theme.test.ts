@@ -127,17 +127,20 @@ describe('the scoped WP-18 theme', () => {
   });
 
   it('writes no text below 14 px and no free colour outside the card and closing action', () => {
-    // Every size is written in rem, alone or as the lower end of clamp(). A limit in vw is measured
-    // on the narrowest phone, 320 px.
-    const SIZE =
-      /^(?:([\d.]+)rem|clamp\(([\d.]+)rem, .+\)|min\((?:clamp\()?([\d.]+)rem(?:, .+\))?, ([\d.]+)vw\))$/u;
+    // Every size is written in rem, alone or as the lower end of clamp(); any other form is
+    // refused. A limit in vw is measured on the narrowest phone, 320 px.
+    const CLAMP = String.raw`clamp\(([\d.]+)rem, [\d.]+rem \+ [\d.]+vw, [\d.]+rem\)`;
+    const SIZE = new RegExp(
+      String.raw`^(?:([\d.]+)rem|${CLAMP}|min\((?:([\d.]+)rem|${CLAMP}), ([\d.]+)vw\))$`,
+      'u'
+    );
     const small: string[] = [];
     let sizes = 0;
     postcss.parse(DESIGN).walkDecls(/^font(?:-size)?$/u, declaration => {
       sizes += 1;
       const size = SIZE.exec(declaration.value);
-      const least = Number(size?.[1] ?? size?.[2] ?? size?.[3] ?? 0) * 16;
-      const limit = size?.[4] ? (Number(size[4]) / 100) * 320 : least;
+      const least = Number(size?.slice(1, 5).find(Boolean) ?? 0) * 16;
+      const limit = size?.[5] ? (Number(size[5]) / 100) * 320 : least;
       if (Math.min(least, limit) < 14) small.push(declaration.toString());
     });
     expect(sizes).toBeGreaterThan(20);

@@ -4,7 +4,10 @@ import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-/** What changes, against what the person did before: the screen and the sent value always agree. */
+/**
+ * What changes, against what the person did before: the list, the phone button and the sent value
+ * always agree.
+ */
 describe('FilterBar drafts', () => {
   const OPTIONS = {
     all: { value: '', label: 'Të gjitha' },
@@ -41,7 +44,7 @@ describe('FilterBar drafts', () => {
       container.innerHTML = renderToString(element);
       return container;
     };
-    return { view, select, search, expectStatus, server };
+    return { view, select, search, expectStatus, server, onApply };
   };
   const ALL: readonly Name[] = ['all', 'open', 'closed', 'waiting'];
   // Applied before: "open". The steps are the choices of the person, in order.
@@ -79,29 +82,54 @@ describe('FilterBar drafts', () => {
     ['no edit', NO_EDIT],
     ['an edit', EDIT],
     ['an edit taken back', TAKEN_BACK],
+  ])('the applied value changes to one that is not offered after %s', (_name, steps) => {
+    const { view, select, expectStatus } = setup();
+    const { rerender } = render(view('open', ALL));
+    for (const value of steps) fireEvent.change(select(), { target: { value } });
+    rerender(view('closed', ['all', 'open']));
+    expectStatus('closed');
+    expect(screen.getByRole('button', { name: 'Filtrat: closed' })).toBeInTheDocument();
+    rerender(view('closed', ALL));
+    expectStatus('closed');
+    expect(select().options).toHaveLength(ALL.length);
+  });
+
+  it.each([
+    ['no edit', NO_EDIT],
+    ['an edit', EDIT],
+    ['an edit taken back', TAKEN_BACK],
   ])('the applied option goes away and comes back after %s', (_name, steps) => {
     const { view, select, expectStatus } = setup();
     const { rerender } = render(view('open', ALL));
     for (const value of steps) fireEvent.change(select(), { target: { value } });
     // The chosen option goes as well, so nothing the person chose is left.
     rerender(view('open', ['all', 'closed']));
-    expectStatus('');
+    expectStatus('open');
     rerender(view('open', ALL));
     expectStatus('open');
   });
 
   it.each([
-    ['no edit', NO_EDIT, 'open', 'closed'],
-    ['an edit', EDIT, 'waiting', 'waiting'],
-    ['an edit taken back', TAKEN_BACK, 'open', 'closed'],
-  ])('the page becomes live after %s', (_name, steps, expected, afterwards) => {
+    ['no edit', NO_EDIT],
+    ['an edit', EDIT],
+    ['an edit taken back', TAKEN_BACK],
+  ])('the page becomes live after %s: a choice from before is dropped', (_name, steps) => {
     const { view, select, expectStatus, server } = setup();
     const container = server(view('open', ALL));
     for (const value of steps) select().value = value;
     const { rerender } = render(view('open', ALL), { container, hydrate: true });
-    expectStatus(expected);
+    expectStatus('open');
     rerender(view('closed', ALL));
-    expectStatus(afterwards);
+    expectStatus('closed');
+  });
+
+  it('the page becomes live with an applied value that is offered only later', () => {
+    const { view, expectStatus, server } = setup();
+    const container = server(view('closed', ['all']));
+    const { rerender } = render(view('closed', ['all']), { container, hydrate: true });
+    expectStatus('closed');
+    rerender(view('closed', ALL));
+    expectStatus('closed');
   });
 
   it.each([
@@ -110,13 +138,16 @@ describe('FilterBar drafts', () => {
     ['an edit taken back', ['Drita', 'Arta'], 'Besa'],
   ])('the applied search changes after %s, typed live or before', (_name, steps, expected) => {
     for (const isLive of [true, false]) {
-      const { view, search, server } = setup();
+      const { view, search, server, onApply } = setup();
       const container = server(view('open', ALL));
       if (!isLive) for (const value of steps) search().value = value;
       const { rerender, unmount } = render(view('open', ALL), { container, hydrate: true });
       if (isLive) for (const value of steps) fireEvent.change(search(), { target: { value } });
       rerender(view('open', ALL, 'Besa'));
       expect(search()).toHaveValue(expected);
+      onApply.mockClear();
+      fireEvent.submit(screen.getByRole('search'));
+      expect(onApply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ q: expected }));
       unmount();
       container.remove();
     }

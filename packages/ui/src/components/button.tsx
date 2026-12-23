@@ -89,12 +89,19 @@ const stop = (event: React.SyntheticEvent) => {
   event.stopPropagation();
 };
 
-/** `disabled` does not stop a link. This replaces the child's own handlers while it waits. */
-const WAITING_CHILD: React.HTMLAttributes<HTMLElement> = {
-  'aria-disabled': true,
-  onClick: stop,
-  onAuxClick: stop,
-};
+/**
+ * `disabled` does not stop a link. While it waits, none of the given handlers run, in either phase,
+ * and a click leads nowhere. The element and its focus stay.
+ */
+function waitingProps(props: object): Record<string, unknown> {
+  const handlers = Object.keys(props).filter(name => /^on[A-Z]/u.test(name));
+  return {
+    ...Object.fromEntries(handlers.map(name => [name, undefined])),
+    'aria-disabled': true,
+    onClick: stop,
+    onAuxClick: stop,
+  };
+}
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
@@ -130,7 +137,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         asChild && React.isValidElement<React.HTMLAttributes<HTMLElement>>(children)
           ? React.cloneElement(
               children,
-              loading ? WAITING_CHILD : undefined,
+              loading ? waitingProps(children.props) : undefined,
               face(children.props.children)
             )
           : face(children);
@@ -145,7 +152,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled || loading}
         aria-busy={loading || undefined}
         {...props}
-        {...(asChild && loading ? { onClick: undefined, onAuxClick: undefined } : {})}
+        {...(asChild && loading ? waitingProps(props) : {})}
       >
         {content}
       </Comp>

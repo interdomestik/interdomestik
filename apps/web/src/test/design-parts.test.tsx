@@ -157,9 +157,16 @@ describe('Button while it waits', () => {
   it('does not let a waiting link lead away or run its handlers', async () => {
     const onClick = vi.fn();
     const onOuterClick = vi.fn();
+    const onCapture = vi.fn();
     const parts = (loading: boolean) => (
-      <Button asChild loading={loading} loadingLabel="Po ruhet" onClick={onOuterClick}>
-        <a href="#next" onClick={onClick}>
+      <Button
+        asChild
+        loading={loading}
+        loadingLabel="Po ruhet"
+        onClick={onOuterClick}
+        onClickCapture={onCapture}
+      >
+        <a href="#next" onClick={onClick} onClickCapture={onCapture} onPointerDown={onCapture}>
           Ruani
         </a>
       </Button>
@@ -167,7 +174,9 @@ describe('Button while it waits', () => {
     const { rerender } = render(parts(true));
     const link = screen.getByRole('link', { name: 'Po ruhet' });
     expect(link).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.pointerDown(link);
     expect(fireEvent.click(link)).toBe(false);
+    expect(onCapture).not.toHaveBeenCalled();
     expect(onClick).not.toHaveBeenCalled();
     expect(onOuterClick).not.toHaveBeenCalled();
     rerender(parts(false));
@@ -243,10 +252,11 @@ describe('the type that wins inside the scope', () => {
           Filtro
         </Badge>
         <Badge onClick={() => undefined}>Mbyllur</Badge>
+        <Badge onClickCapture={() => undefined}>Në pritje</Badge>
       </>
     );
     expect(getComputedStyle(screen.getByText('Hapur')).minHeight).toBe('1.875rem');
-    for (const word of ['Filtro', 'Mbyllur']) {
+    for (const word of ['Filtro', 'Mbyllur', 'Në pritje']) {
       expect(getComputedStyle(screen.getByText(word)).minHeight).toBe('2.75rem');
     }
   });

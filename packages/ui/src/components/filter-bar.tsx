@@ -41,58 +41,39 @@ export type FilterBarProps = LinkAs &
     className?: string;
   }>;
 
-/** A list can come without the applied value, for example while its options still load. */
-function isOptionMissing(field: HTMLInputElement | HTMLSelectElement, value: string): boolean {
-  return (
-    field instanceof HTMLSelectElement &&
-    !Array.from(field.options).some(option => option.value === value)
-  );
-}
-
 /**
- * The field follows the applied value (a history step, a cleared filter) and stays the same element,
- * so focus is kept. What the person has typed or chosen but not applied is never overwritten.
- * A value that the browser chose itself, because the selected option went away, is not a draft.
+ * What the person has typed or chosen but not applied. Only their own change sets it. It ends when it
+ * is applied, taken back or no longer offered; until then the applied value never overwrites it.
  */
-function useApplied<T extends HTMLInputElement | HTMLSelectElement>(value: string) {
-  const ref = React.useRef<T>(null);
-  const draft = React.useRef<string | null>(null);
-  const isMounted = React.useRef(false);
-  // A choice taken back is no draft: the field follows the applied value again.
-  const setDraft = (next: string) => {
-    draft.current = next === value ? null : next;
-  };
-  // After every render: the options can change while the applied value stays.
-  React.useEffect(() => {
-    const field = ref.current;
-    if (!field) return;
-    const isMissing = isOptionMissing(field, value);
-    if (!isMounted.current) {
-      isMounted.current = true;
-      // Typed before the page became interactive, or restored by the browser. The first option of a
-      // list without the applied value is the browser's own choice.
-      const isOwnChoice = isMissing && (field as HTMLSelectElement).selectedIndex <= 0;
-      if (field.value !== value && !isOwnChoice) draft.current = field.value;
-    }
-    if (draft.current !== null && draft.current === field.value && draft.current !== value) return;
-    draft.current = null;
-    if (field.value !== value && !isMissing) field.value = value;
-  });
-  return { ref, setDraft };
+function useDraft(applied: string, isOffered: (value: string) => boolean = () => true) {
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const isLive = draft !== null && draft !== applied && isOffered(draft);
+  // Forgotten at once, so that a later applied value or option does not bring it back.
+  if (draft !== null && !isLive) setDraft(null);
+  return [isLive ? draft : applied, setDraft] as const;
 }
 
 function FilterField({ filter }: Readonly<{ filter: FilterSelect }>) {
-  const { ref, setDraft } = useApplied<HTMLSelectElement>(filter.value);
+  const isListed = (value: string) => filter.options.some(option => option.value === value);
+  const [value, setDraft] = useDraft(filter.value, isListed);
+  const field = React.useRef<HTMLSelectElement>(null);
+  const first = React.useRef(value);
+  // A choice made before the page was live is dropped: the list shows what the page knows.
+  React.useEffect(() => {
+    if (field.current) field.current.value = first.current;
+  }, []);
   return (
     <label data-slot="filter-field">
       <span>{filter.label}</span>
       <select
-        ref={ref}
+        ref={field}
         name={filter.name}
-        defaultValue={filter.value}
+        value={value}
         onChange={event => setDraft(event.target.value)}
         data-active={filter.value ? '' : undefined}
       >
+        {/* Applied but not offered: it stays visible and is sent as it is, as the phone button says. */}
+        {isListed(filter.value) ? null : <option value={filter.value}>{filter.value}</option>}
         {filter.options.map(option => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -131,9 +112,12 @@ export function FilterBar({
   const active = activeNames(filters);
   // Without filters there is no phone button, so the group with the submit button stays open.
   const isGroupOpen = open || filters.length === 0;
-  const { ref: searchField, setDraft: setSearchDraft } = useApplied<HTMLInputElement>(
-    search.value ?? ''
-  );
+  const [searchText, setSearchDraft] = useDraft(search.value ?? '');
+  const searchField = React.useRef<HTMLInputElement>(null);
+  // Text typed before the page was live is kept. Only a person writes there, never the browser.
+  React.useEffect(() => {
+    if (searchField.current) setSearchDraft(searchField.current.value);
+  }, [setSearchDraft]);
   const named = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
   const clearSearch = (event: React.MouseEvent) => {
@@ -142,7 +126,6 @@ export function FilterBar({
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !searchField.current) {
       return;
     }
-    searchField.current.value = '';
     setSearchDraft('');
     searchField.current.focus();
   };
@@ -182,7 +165,7 @@ export function FilterBar({
           ref={searchField}
           type="search"
           name={search.name}
-          defaultValue={search.value}
+          value={searchText}
           onChange={event => setSearchDraft(event.target.value)}
           aria-label={search.label}
           placeholder={search.label}
