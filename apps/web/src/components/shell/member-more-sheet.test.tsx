@@ -1,6 +1,7 @@
 import { state } from './role-shell.mocks.setup';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberRoleShell } from './member-role-shell';
 
@@ -8,10 +9,13 @@ const switchLocale = vi.hoisted(() => vi.fn());
 const useLocaleSwitch = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/use-locale-switch', () => ({ useLocaleSwitch }));
 
-async function openSheet() {
+async function openSheet(membership?: ComponentProps<typeof MemberRoleShell>['membership']) {
   const user = userEvent.setup();
   render(
-    <MemberRoleShell user={{ id: 'member-1', role: 'member', name: 'Member One' }}>
+    <MemberRoleShell
+      user={{ id: 'member-1', role: 'member', name: 'Member One' }}
+      membership={membership}
+    >
       <h1>Member page</h1>
     </MemberRoleShell>
   );
@@ -63,6 +67,39 @@ describe('the member More sheet', () => {
       await closed();
     }
   );
+
+  it('marks More, with its page in the sheet, while the page is one of its own', async () => {
+    state.pathname = '/member/settings';
+    const { more, sheet } = await openSheet();
+    expect(more).toHaveAttribute('aria-current', 'page');
+    const current = within(sheet)
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('aria-current') === 'page');
+    expect(current.map(link => link.getAttribute('href'))).toEqual(['/member/settings']);
+  });
+
+  it('does not mark More on a page of the dock', () => {
+    render(<MemberRoleShell user={{ id: 'member-1', role: 'member' }}>Page</MemberRoleShell>);
+    expect(screen.getByRole('button', { name: 'more' })).not.toHaveAttribute('aria-current');
+  });
+
+  it.each(['valid', 'attention', 'inactive'] as const)(
+    'shows a membership that is %s as such',
+    async tone => {
+      const { sheet } = await openSheet(Promise.resolve(tone));
+      const tile = within(sheet).getByRole('link', { name: /^membership/ });
+      await waitFor(() => expect(tile).toHaveAttribute('data-tone', tone));
+    }
+  );
+
+  it('promises no membership before it is read or when that fails', async () => {
+    const { sheet } = await openSheet(Promise.reject(new Error('no database')));
+    await act(async () => {});
+    expect(within(sheet).getByRole('link', { name: /^membership/ })).toHaveAttribute(
+      'data-tone',
+      'inactive'
+    );
+  });
 
   it('switches the language and signs out', async () => {
     state.pathname = '/member/diaspora';

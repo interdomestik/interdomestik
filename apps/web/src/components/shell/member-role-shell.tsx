@@ -4,7 +4,8 @@ import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation'
 import { usePathname } from '@/i18n/routing';
 import { FileText, FolderOpen, House, LifeBuoy, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { MembershipTone } from '@/components/dashboard/membership-tone';
 import type { ClientShellUser } from './client-shell-user';
 import { NotificationBell } from '@/components/notifications';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
@@ -23,10 +24,33 @@ const DOCK: Readonly<Record<string, readonly [label: string, icon: LucideIcon]>>
   '/member/help': ['help', LifeBuoy],
 };
 
+/** White until the membership is read, and when it could not be: nothing is promised meanwhile. */
+function useMembershipTone(task: Promise<MembershipTone> | undefined): MembershipTone {
+  const [tone, setTone] = useState<MembershipTone>('inactive');
+  useEffect(() => {
+    let current = true;
+    task?.then(
+      next => current && setTone(next),
+      () => current && setTone('inactive')
+    );
+    return () => {
+      current = false;
+    };
+  }, [task]);
+  return tone;
+}
+
 export function MemberRoleShell({
   children,
   user,
-}: Readonly<{ children: ReactNode; user: ClientShellUser }>): ReactNode {
+  membership: membershipTask,
+}: Readonly<{
+  children: ReactNode;
+  user: ClientShellUser;
+  /** Read by the layout, which does not wait for it. */
+  membership?: Promise<MembershipTone>;
+}>): ReactNode {
+  const tone = useMembershipTone(membershipTask);
   const t = useTranslations('nav');
   const tBottom = useTranslations('dashboard.member_assistance.bottomNav');
   const tMenu = useTranslations('dashboard.member_assistance.moreSheet');
@@ -43,7 +67,7 @@ export function MemberRoleShell({
     title: tMenu('membership'),
     shortTitle: tMenu('membership'),
     hint: tMenu('membershipHint'),
-    tone: 'success',
+    tone,
   };
   const main = model.memberItems
     .filter(item => item.mobileOrder !== undefined)

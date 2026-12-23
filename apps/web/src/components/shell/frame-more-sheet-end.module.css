@@ -16,12 +16,13 @@
   justify-content: center;
   gap: 10px;
   padding-inline: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-weight: 620;
 }
 
 .sheetEnd.sheetEnd fieldset button {
-  border-radius: 9px;
+  /* The outer radius less the inset of 3 px. */
+  border-radius: calc(var(--radius) - 3px);
   color: hsl(var(--muted-foreground));
   font-size: 0.875rem;
 }
