@@ -17,6 +17,7 @@ import {
 } from '../staff-claims/rejected-claim-public-note';
 import type { RecoveryDeclineReasonCode } from '../staff-claims/types';
 import type { RecoveryUsage } from './change-status-recovery';
+import { LIFECYCLE_CLOSED_STATUSES } from './lifecycle-read-sql';
 import {
   ClaimTransitionConflictError,
   recordAuthorizedTransitionSideEffects,
@@ -119,7 +120,9 @@ export async function persistClaimStatusChange(
   await recordAuthorizedTransitionSideEffects(tx, transition, written, note);
   if (!changed) await writeAuthorizedTransitionStatus(tx, transition, scope, now);
   if (usage) await recordMatterServiceUsage(tx, tenantId, usage);
-  if (actor.role === 'staff' && previousStaffId === null)
+  // A note on a case that is closed and stays closed is stored, but never assigns the case.
+  const staysClosed = !changed && LIFECYCLE_CLOSED_STATUSES.includes(toStatus);
+  if (actor.role === 'staff' && previousStaffId === null && !staysClosed)
     await autoAssign(tx, scope, transition, now);
 
   // db-access-guard: tenant-scoped -- reason: tenant is read from the command authority.
