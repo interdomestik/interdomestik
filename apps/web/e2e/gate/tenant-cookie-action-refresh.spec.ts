@@ -10,10 +10,15 @@ import {
   isRead,
   withRefreshFixture,
 } from './tenant-cookie-action-refresh.fixture';
-import { openStaffCase, visible, watchRouteReads } from './tenant-cookie-navigation.fixture';
+import {
+  controlRouterReads,
+  openStaffCase,
+  visible,
+  watchRouteReads,
+} from './tenant-cookie-navigation.fixture';
 
 /** Reads the messages with the panel's button and returns the headers of that action's answer. */
-async function readMessages(page: Page) {
+async function readMessages(page: Page, onAnswer?: () => void) {
   const panel = visible(page.getByTestId('messaging-panel'));
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   const [response] = await Promise.all([
@@ -25,6 +30,7 @@ async function readMessages(page: Page) {
   ]);
   expect(response.ok()).toBe(true);
   const headers = await response.allHeaders();
+  onAnswer?.();
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   return { cookie: headers['set-cookie'], revalidated: headers['x-action-revalidated'] };
 }
@@ -40,6 +46,7 @@ test.describe('tenant cookie on server actions', () => {
       const tenantCookie = async () =>
         (await page.context().cookies(origin)).find(cookie => cookie.name === 'tenantId');
       const reads = watchRouteReads(page);
+      const router = await controlRouterReads(page);
 
       // The router handles answers in order: a read caused by the first comes before the second.
       expect(await readMessages(page)).toEqual({ cookie: undefined, revalidated: undefined });
@@ -48,16 +55,20 @@ test.describe('tenant cookie on server actions', () => {
 
       const loaded = await tenantCookie();
       expect(loaded?.value).toBe(tenant);
+      await router.pause();
       await page.context().addCookies([{ ...loaded!, value: 'tenant_other' }]);
-      const corrected = await readMessages(page);
+      const corrected = await readMessages(page, router.resume);
       expect(corrected.cookie).toContain(`tenantId=${tenant};`);
       expect(corrected.revalidated).toBe('1');
       await expect.poll(() => reads.length).toBeGreaterThan(0);
+      await router.pause();
       const afterCorrection = await tenantCookie();
       expect(afterCorrection?.value).toBe(tenant);
 
       expect(await readMessages(page)).toEqual({ cookie: undefined, revalidated: undefined });
       expect((await tenantCookie())?.expires).toBe(afterCorrection!.expires);
+      router.resume();
+      await page.unrouteAll({ behavior: 'wait' });
       await page.reload();
       await expect(visible(page.getByTestId('messaging-panel'))).toHaveCount(1);
       expect((await tenantCookie())!.expires).toBeGreaterThan(afterCorrection!.expires);

@@ -107,6 +107,41 @@ export async function leaveAndComeBack(
   await expect(page).toHaveURL(start);
 }
 
+/**
+ * Every page read by Next's router renews the tenant cookie, pages loaded ahead included, and the
+ * menu loads ahead again after each refresh. `pause` waits for the reads under way and holds new
+ * ones back, so that only the action under test can write the cookie; `resume` lets them go on.
+ */
+export async function controlRouterReads(page: Page) {
+  const underWay = new Set<Request>();
+  let held: ReturnType<typeof signal> | undefined;
+  const isRead = (request: Request) => request.method() === 'GET' && request.headers().rsc === '1';
+  page.on('request', request => {
+    if (isRead(request) && !held) underWay.add(request);
+  });
+  page.on('response', response => underWay.delete(response.request()));
+  page.on('requestfailed', request => underWay.delete(request));
+  await page.route('**/*', async route => {
+    const request = route.request();
+    if (held && isRead(request) && !underWay.has(request)) {
+      await held.promise;
+      // Released reads are under way again; one the page gave up in the meantime is not.
+      if (!request.failure()) underWay.add(request);
+    }
+    await route.fallback();
+  });
+  return {
+    pause: async () => {
+      held = signal();
+      await expect.poll(() => underWay.size).toBe(0);
+    },
+    resume: () => {
+      held?.resolve();
+      held = undefined;
+    },
+  };
+}
+
 /** Records every read of the open route by Next's router, prefetches excluded. */
 export function watchRouteReads(page: Page): string[] {
   const pathname = new URL(page.url()).pathname;
