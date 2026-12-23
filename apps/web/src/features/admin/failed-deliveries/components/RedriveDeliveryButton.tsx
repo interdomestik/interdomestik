@@ -24,13 +24,18 @@ export function RedriveDeliveryButton({
   const redrive = () => {
     if (isPending) return;
     startTransition(async () => {
-      // A transport failure (rejected action) reads as the same recoverable error as a refusal.
       const result = await redriveNotificationDelivery({ id }).catch(() => null);
-      const conflict = !result?.success && /conflict/i.test(result?.code ?? '');
-      const failureOutcome = conflict ? 'conflict' : 'error';
-      report(result?.success ? 'sent' : failureOutcome);
       setOpen(false);
-      if (result?.success || conflict) router.refresh();
+      if (!result) {
+        // No answer came back: the message may be queued. Say so and show the current list.
+        report('unconfirmed');
+        router.refresh();
+        return;
+      }
+      const conflict = !result.success && /conflict/i.test(result.code ?? '');
+      const failureOutcome = conflict ? 'conflict' : 'error';
+      report(result.success ? 'sent' : failureOutcome);
+      if (result.success || conflict) router.refresh();
     });
   };
 

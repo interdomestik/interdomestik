@@ -24,6 +24,7 @@ import { newLeadRequestKey } from './lead-request-key';
 
 const TEAM_SIZES = ['1-10', '11-25', '26-50', '51-100', '100+'] as const;
 const DEFINITE_REFUSALS = new Set([
+  'POSSIBLE_DUPLICATE',
   'INVALID_PAYLOAD',
   'FORBIDDEN',
   'BRANCH_REQUIRED',
@@ -88,15 +89,14 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
       onSuccess?.();
       return;
     }
-    // A returned failure ends this submission; an edited resubmission gets a new key.
-    setRequestKey(newLeadRequestKey());
-    if (res.code === 'POSSIBLE_DUPLICATE') {
-      toast.error(t('errors.duplicate'));
-    } else if (DEFINITE_REFUSALS.has(res.code ?? '')) {
-      toast.error(t('errors.generic'));
-    } else {
+    if (!DEFINITE_REFUSALS.has(res.code ?? '')) {
+      // The contact may be saved: a retry keeps the key, so it cannot save it twice.
       toast.error(t('errors.unconfirmed'));
+      return;
     }
+    // A refusal ends this submission; an edited resubmission gets a new key.
+    setRequestKey(newLeadRequestKey());
+    toast.error(t(res.code === 'POSSIBLE_DUPLICATE' ? 'errors.duplicate' : 'errors.generic'));
   };
 
   return (

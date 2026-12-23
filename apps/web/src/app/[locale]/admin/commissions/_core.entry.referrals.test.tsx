@@ -226,6 +226,39 @@ describe('Admin commission referral settings and rewards', () => {
     expect(save).toBeEnabled();
   });
 
+  it('saves another administrator’s newer value together with this form’s own change', async () => {
+    const { updateCommissionStatus } = await import('@/actions/commissions.admin');
+    const { getMemberReferralProgramSettings, updateMemberReferralProgramSettings } =
+      await import('@/actions/member-referrals');
+    const readSettings = vi.mocked(getMemberReferralProgramSettings);
+    const settings = await readSettings.getMockImplementation()!();
+    if (!settings.success || !settings.data) throw new Error('settings fixture');
+    readSettings.mockResolvedValueOnce(settings).mockResolvedValueOnce({
+      ...settings,
+      data: { ...settings.data, fixedRewardCents: 900 },
+    });
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+
+    render(<AdminCommissionsPage />);
+    expect(await screen.findByLabelText('settings.fixed_reward')).toHaveValue(750);
+    fireEvent.change(screen.getByLabelText('settings.payout_threshold'), {
+      target: { value: '4321' },
+    });
+    const row = screen.getByTestId('commission-row-commission-1');
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+    await waitFor(() => expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(900));
+    expect(screen.getByLabelText('settings.payout_threshold')).toHaveValue(4321);
+    const save = screen.getByRole('button', { name: 'Save referral settings' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(updateMemberReferralProgramSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ fixedRewardCents: 900, payoutThresholdCents: 4321 })
+      )
+    );
+  });
+
   it('removes the settings form when a row refresh cannot confirm access to settings', async () => {
     const { updateCommissionStatus } = await import('@/actions/commissions.admin');
     const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');

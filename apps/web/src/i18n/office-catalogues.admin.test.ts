@@ -89,6 +89,7 @@ const officeCatalogueKeys = {
       'kinds.staff_member_message',
       'load_error',
       'redrive_consequence',
+      'redrive_unconfirmed',
       'retry',
       'send_again',
       'sending',
@@ -145,7 +146,8 @@ const officeCatalogueKeys = {
       'state_pending',
       'submitted_by',
       'tab',
-      'title'
+      'title',
+      'toast_unconfirmed'
     ),
   ],
   'admin-settings.json': [

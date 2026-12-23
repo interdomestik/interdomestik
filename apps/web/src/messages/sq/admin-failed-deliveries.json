@@ -35,7 +35,8 @@
       "channels": {
         "email": "Postë elektronike",
         "push": "Njoftim push"
-      }
+      },
+      "redrive_unconfirmed": "Nuk morëm përgjigje. Mesazhi mund të jetë futur në radhë. Kontrolloni listën."
     }
   }
 }

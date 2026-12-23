@@ -71,7 +71,10 @@ describe('Admin commissions page', () => {
       const row = await screen.findByTestId('commission-row-commission-1');
       fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(error);
+      // The page says it in its own language; the server's English diagnostics stay out.
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('readFailed');
+      expect(alert).not.toHaveTextContent(error);
       expect(row).not.toBeInTheDocument();
       expect(screen.getByTestId('bulk-approve-commissions')).toBeDisabled();
       expect(bulkApproveCommissions).not.toHaveBeenCalled();

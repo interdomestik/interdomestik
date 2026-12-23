@@ -23,12 +23,15 @@ export function ResolveDuplicateActions({
   const resolve = (outcome: DuplicateResolutionOutcome) => {
     if (isPending) return;
     startTransition(async () => {
-      // A transport failure (rejected action) gets the same recoverable error as a refusal.
       const result = await resolveLeadDuplicateAction({ referralId, outcome }).catch(() => null);
-      if (result?.success) {
+      if (!result) {
+        // No answer came back: the review may be saved. Say so and show the current list.
+        toast.error(t('toast_unconfirmed'));
+        router.refresh();
+      } else if (result.success) {
         toast.success(t('toast_resolved'));
         router.refresh();
-      } else if (result?.code === 'ALREADY_RESOLVED') {
+      } else if (result.code === 'ALREADY_RESOLVED') {
         toast.error(t('toast_already_resolved'));
         router.refresh();
       } else {

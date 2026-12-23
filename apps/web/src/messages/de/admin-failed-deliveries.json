@@ -35,7 +35,8 @@
       "channels": {
         "email": "E-Mail",
         "push": "Push-Benachrichtigung"
-      }
+      },
+      "redrive_unconfirmed": "Es kam keine Antwort. Die Nachricht ist möglicherweise eingereiht. Prüfen Sie die Liste."
     }
   }
 }

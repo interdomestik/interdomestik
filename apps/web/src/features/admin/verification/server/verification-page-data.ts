@@ -38,10 +38,8 @@ export async function loadVerificationPageData(
     (result?.success ? result.data : []) as CashVerificationRequestDTO[],
     session.user.role
   );
-  if (
-    !result.success &&
-    (result.code === 'INTERNAL_SERVER_ERROR' || result.code === 'SERVICE_UNAVAILABLE')
-  ) {
+  // A refused or failed read shows no rows and says so; it never looks like an empty queue.
+  if (!result.success) {
     return { view, query, leads, viewerRole: session.user.role, readFailed: true };
   }
   return { view, query, leads, viewerRole: session.user.role };

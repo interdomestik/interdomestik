@@ -24,6 +24,8 @@ function showDecisionToast(decision: Decision, key: string, t: (key: string) => 
 
 // Keep the submitted preimage until a definitive answer. Editing an uncertain
 // submission forces a refresh, never a second key against the same stale view.
+// A question asked about a newer version is a new request: repeating the old one would
+// be answered from its receipt and leave the version on screen undecided.
 export function useCashDecision(t: (key: string) => string, refresh: () => void) {
   const outstanding = useRef(new Map<string, Intent>());
   const busy = useRef(false);
@@ -34,7 +36,8 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
     note?: string
   ) => {
     if (busy.current) return false;
-    const prior = outstanding.current.get(attemptId);
+    const kept = outstanding.current.get(attemptId);
+    const prior = kept?.observedVersion === observedVersion ? kept : undefined;
     if (!observedVersion || (prior && (prior.note !== note || prior.decision !== decision))) {
       outstanding.current.delete(attemptId);
       refresh();

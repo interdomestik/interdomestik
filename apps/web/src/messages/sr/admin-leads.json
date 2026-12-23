@@ -133,7 +133,8 @@
         "resolved_tab": "Rešeni",
         "resolved_empty": "Još nema rešenih duplikata.",
         "load_error": "Pregled duplikata nije moguće učitati.",
-        "retry": "Pokušaj ponovo"
+        "retry": "Pokušaj ponovo",
+        "toast_unconfirmed": "Nismo dobili odgovor. Odluka je možda sačuvana. Proverite listu."
       },
       "events": {
         "created": "Uplata evidentirana",

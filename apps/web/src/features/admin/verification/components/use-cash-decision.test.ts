@@ -33,13 +33,13 @@ it('submits a valid needs-info key on HTTP tenant origins without randomUUID', a
   expect(intent.key).toBeDefined();
 });
 
-it('retries the exact uncertain intent even when the displayed version changed', async () => {
+it('retries the exact uncertain intent for the version that was reviewed', async () => {
   const submit = hook();
   mocks.submit
     .mockRejectedValueOnce(new Error('lost'))
     .mockResolvedValueOnce({ success: true, data: { replay: true, status: 'pending' } });
   expect(await submit('id', version, 'needs_info', ' exact ')).toBe(false);
-  expect(await submit('id', edited, 'needs_info', ' exact ')).toBe(true);
+  expect(await submit('id', version, 'needs_info', ' exact ')).toBe(true);
   const [a, b] = mocks.submit.mock.calls;
   expect(a[0]).toEqual({
     attemptId: 'id',
@@ -50,6 +50,18 @@ it('retries the exact uncertain intent even when the displayed version changed',
   });
   expect(b).toEqual(a);
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
+});
+it('sends the same note about a newer version as a new request, never as the old one', async () => {
+  const submit = hook();
+  mocks.submit
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ success: true, data: { status: 'needs_info' } });
+  await submit('id', version, 'needs_info', 'same note');
+  expect(await submit('id', edited, 'needs_info', 'same note')).toBe(true);
+  const [[first], [second]] = mocks.submit.mock.calls;
+  expect(second).toMatchObject({ observedVersion: edited, note: 'same note' });
+  expect(second.key).toMatch(/^[a-f0-9-]{36}$/);
+  expect(second.key).not.toBe(first.key);
 });
 it('requires a refresh for an edited uncertain request and after a definite conflict', async () => {
   const submit = hook();

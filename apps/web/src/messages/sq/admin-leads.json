@@ -133,7 +133,8 @@
         "resolved_tab": "Të zgjidhura",
         "resolved_empty": "Ende nuk ka dublikata të zgjidhura.",
         "load_error": "Shqyrtimi i dublikatave nuk u ngarkua.",
-        "retry": "Provo përsëri"
+        "retry": "Provo përsëri",
+        "toast_unconfirmed": "Nuk morëm përgjigje. Vendimi mund të jetë ruajtur. Kontrolloni listën."
       },
       "events": {
         "created": "Pagesa u regjistrua",

@@ -132,6 +132,12 @@ describe('CreateLeadDialog', () => {
       expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
     );
     expect(hoisted.refresh).not.toHaveBeenCalled();
+
+    // The contact may already be saved, so the retry must carry the same request key.
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
   });
 
   it('reports an unconfirmed save after a rejected action and retains the request key', async () => {

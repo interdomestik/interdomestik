@@ -35,7 +35,8 @@
       "channels": {
         "email": "Email",
         "push": "Push"
-      }
+      },
+      "redrive_unconfirmed": "No answer came back. The message may be queued. Check the list."
     }
   }
 }

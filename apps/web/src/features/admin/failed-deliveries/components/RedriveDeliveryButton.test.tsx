@@ -97,11 +97,18 @@ describe('RedriveDeliveryButton', () => {
     expect(live().textContent).toBe('redrive_conflict');
   });
 
-  it.each([
-    ['a refusal', () => Promise.resolve({ success: false, error: 'x', code: 'FORBIDDEN' })],
-    ['a transport failure', () => Promise.reject(new Error('network'))],
-  ])('alerts after %s, keeps the row (no refresh)', async (_name, outcome) => {
-    hoisted.redrive.mockImplementation(outcome);
+  it('says after a lost answer that the outcome is unknown and shows the current list', async () => {
+    hoisted.redrive.mockRejectedValue(new Error('network'));
+    render(<Screen ids={['d-1']} gone={new Set(['d-1'])} />);
+
+    await confirmRedrive();
+
+    await waitFor(() => expect(alertRegion().textContent).toBe('redrive_unconfirmed'));
+    await waitFor(() => expect(screen.getByTestId('empty')).toBeTruthy());
+  });
+
+  it('alerts after a refusal and keeps the row (no refresh)', async () => {
+    hoisted.redrive.mockResolvedValue({ success: false, error: 'x', code: 'FORBIDDEN' });
     render(<Screen ids={['d-1']} gone={new Set(['d-1'])} />);
 
     await confirmRedrive();

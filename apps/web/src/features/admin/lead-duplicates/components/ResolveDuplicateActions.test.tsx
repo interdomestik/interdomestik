@@ -79,7 +79,7 @@ describe('ResolveDuplicateActions', () => {
     expect(hoisted.resolveLeadDuplicateAction).toHaveBeenCalledTimes(2);
   });
 
-  it('treats a rejected action (transport failure) as a recoverable error', async () => {
+  it('says after a lost answer that the outcome is unknown, reloads and allows a retry', async () => {
     hoisted.resolveLeadDuplicateAction
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce({ success: true, data: {} });
@@ -87,11 +87,13 @@ describe('ResolveDuplicateActions', () => {
 
     fireEvent.click(dismiss());
     confirm();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('toast_error'));
+    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('toast_unconfirmed'));
+    expect(hoisted.toastError).not.toHaveBeenCalledWith('toast_error');
+    expect(hoisted.refresh).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(dismiss()).not.toBeDisabled());
 
     fireEvent.click(dismiss());
     confirm();
-    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(2));
   });
 });

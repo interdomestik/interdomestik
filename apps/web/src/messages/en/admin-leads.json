@@ -133,7 +133,8 @@
         "resolved_tab": "Resolved",
         "resolved_empty": "No resolved duplicates yet.",
         "load_error": "The duplicate review could not be loaded.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "toast_unconfirmed": "No answer came back. The decision may be saved. Check the list."
       },
       "events": {
         "created": "Payment recorded",

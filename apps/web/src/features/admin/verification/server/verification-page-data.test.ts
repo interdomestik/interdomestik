@@ -107,7 +107,7 @@ describe('D1 verification page-data boundary', () => {
   });
 
   it.each(['FORBIDDEN', 'FORBIDDEN_NO_BRANCH', 'UNAUTHORIZED', 'MISSING_TENANT'])(
-    'keeps a %s refusal empty and leaves operational recovery unavailable',
+    'shows a %s refusal as a failed read without rows or diagnostics',
     async code => {
       authorizeRole(ROLE_BRANCH_MANAGER);
       mocks.getVerificationRequestsAction.mockResolvedValue({ success: false, code });
@@ -117,6 +117,7 @@ describe('D1 verification page-data boundary', () => {
         query: '',
         viewerRole: ROLE_BRANCH_MANAGER,
         leads: [],
+        readFailed: true,
       });
     }
   );

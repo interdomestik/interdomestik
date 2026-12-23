@@ -133,7 +133,8 @@
         "resolved_tab": "Erledigt",
         "resolved_empty": "Noch keine erledigten Duplikate.",
         "load_error": "Die Duplikatprüfung konnte nicht geladen werden.",
-        "retry": "Erneut versuchen"
+        "retry": "Erneut versuchen",
+        "toast_unconfirmed": "Es kam keine Antwort. Die Entscheidung ist möglicherweise gespeichert. Prüfen Sie die Liste."
       },
       "events": {
         "created": "Zahlung erfasst",

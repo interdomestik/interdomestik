@@ -35,7 +35,8 @@
       "channels": {
         "email": "E-pošta",
         "push": "Push obaveštenje"
-      }
+      },
+      "redrive_unconfirmed": "Nismo dobili odgovor. Poruka je možda stavljena u red. Proverite listu."
     }
   }
 }

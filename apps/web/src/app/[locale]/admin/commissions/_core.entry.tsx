@@ -55,6 +55,19 @@ const REFERRAL_STATUS_TRANSITIONS: Record<
   void: [],
 };
 
+/** Fresh settings with this form's own unsaved changes on top; untouched fields follow the server. */
+function keepDraft(
+  base: MemberReferralProgramSettings | null,
+  draft: MemberReferralProgramSettings | null,
+  fresh: MemberReferralProgramSettings
+): MemberReferralProgramSettings {
+  if (!base || !draft || base.tenantId !== fresh.tenantId) return fresh;
+  const changed = Object.entries(draft).filter(
+    ([key, value]) => base[key as keyof MemberReferralProgramSettings] !== value
+  );
+  return { ...fresh, ...Object.fromEntries(changed) };
+}
+
 function removeCommissionId(ids: string[], id: string) {
   return ids.filter(selectedId => selectedId !== id);
 }
@@ -82,13 +95,14 @@ export default function AdminCommissionsPage() {
   const [selectedCommissionIds, setSelectedCommissionIds] = useState<string[]>([]);
   const [commissionActionError, setCommissionActionError] = useState<string | null>(null);
   const [commissionRead, setCommissionRead] = useState<ListState>('loading');
-  const [commissionReadError, setCommissionReadError] = useState<string>();
   const [rewardRead, setRewardRead] = useState<ListState>('loading');
   const [settingsRead, setSettingsRead] = useState<ReadState>('loading');
   const [referralSettings, setReferralSettings] = useState<MemberReferralProgramSettings | null>(
     null
   );
   const [isPending, startTransition] = useTransition();
+  /** The settings as last read or saved: what the form changed is measured against them. */
+  const settingsBase = useRef<MemberReferralProgramSettings | null>(null);
   const latestRead = useRef(0);
   const rewardsHeading = useRef<HTMLHeadingElement>(null);
   const commissionsHeading = useRef<HTMLHeadingElement>(null);
@@ -125,7 +139,6 @@ export default function AdminCommissionsPage() {
     } else {
       const error = commResult?.success === false ? commResult.error : undefined;
       setCommissionRead('failed');
-      setCommissionReadError(error);
       // Only the server's post-authorization read failure permits retaining visible rows.
       if (error !== 'Failed to fetch commissions') {
         setCommissions([]);
@@ -147,7 +160,9 @@ export default function AdminCommissionsPage() {
   ) {
     if (settingsResult?.success && settingsResult.data) {
       const { data } = settingsResult;
-      setReferralSettings(current => (current?.tenantId === data.tenantId ? current : data));
+      const base = settingsBase.current;
+      settingsBase.current = data;
+      setReferralSettings(current => keepDraft(base, current, data));
       setSettingsRead('loaded');
     } else {
       setReferralSettings(null);
@@ -244,6 +259,7 @@ export default function AdminCommissionsPage() {
       });
 
       if (result.success && result.data) {
+        settingsBase.current = result.data;
         setReferralSettings(result.data);
       }
     });
@@ -456,7 +472,7 @@ export default function AdminCommissionsPage() {
               appearance="office"
               loading={commissionRead === 'loading'}
               error={commissionRead === 'failed'}
-              errorLabel={commissions.length ? tList('staleAfterReadFailure') : commissionReadError}
+              errorLabel={commissions.length ? tList('staleAfterReadFailure') : undefined}
               onRetry={() => retryList(commissionsHeading.current)}
             >
               {commissions.length === 0 && (

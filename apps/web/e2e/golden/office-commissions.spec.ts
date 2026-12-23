@@ -174,7 +174,9 @@ test('case 6: on a phone a change far down does not move the page', async ({
 }, info) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const ids = await ownedCommissions(info, 25, i => new Date(Date.UTC(2001, 0, 25 - i)));
+  // The page lists the newest hundred, so the owned rows are the newest ones.
+  const newest = Date.now() + 60 * 60_000;
+  const ids = await ownedCommissions(info, 25, i => new Date(newest - i * 60_000));
   try {
     const onNextRead = await openCommissions(page, info, ids[0]);
     const target = ids[22];
