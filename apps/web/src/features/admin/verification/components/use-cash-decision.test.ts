@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { verifyCashSchema } from '../server/schemas';
-import { useCashDecision } from './use-cash-decision';
+import { resetCashDecisionsForTest, useCashDecision } from './use-cash-decision';
 
 const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
@@ -17,6 +17,7 @@ const edited = '2026-01-02 00:00:00.123457';
 const hook = () => renderHook(() => useCashDecision(key => key, mocks.refresh)).result.current;
 beforeEach(() => {
   vi.resetAllMocks();
+  resetCashDecisionsForTest();
 });
 
 it('submits a valid needs-info key on HTTP tenant origins without randomUUID', async ({
@@ -63,6 +64,25 @@ it('sends the same note about a newer version as a new request, never as the old
   expect(second).toMatchObject({ observedVersion: edited, note: 'same note' });
   expect(second.key).toMatch(/^[a-f0-9-]{36}$/);
   expect(second.key).not.toBe(first.key);
+});
+it('knows an unanswered request from every surface, so another note sends nothing', async () => {
+  const [queue, drawer] = [hook(), hook()];
+  mocks.submit.mockRejectedValueOnce(new Error('lost'));
+  await queue('id', version, 'needs_info', 'from the queue');
+  expect(await drawer('id', version, 'needs_info', 'from the drawer')).toBe(false);
+  expect(mocks.submit).toHaveBeenCalledOnce();
+  expect(mocks.refresh).toHaveBeenCalledOnce();
+  expect(mocks.error).toHaveBeenLastCalledWith('toasts.error');
+});
+it('refuses a second request for one payment while the first is on its way', async () => {
+  const [queue, drawer] = [hook(), hook()];
+  let finish!: (answer: unknown) => void;
+  mocks.submit.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+  const first = queue('id', version, 'approve');
+  expect(await drawer('id', version, 'reject', 'x')).toBe(false);
+  finish({ success: true, data: {} });
+  expect(await first).toBe(true);
+  expect(mocks.submit).toHaveBeenCalledOnce();
 });
 it('requires a refresh for an edited uncertain request and after a definite conflict', async () => {
   const submit = hook();

@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { toast } from 'sonner';
 import { createClientUuidV4 } from '@/lib/client-request-id';
 import { verifyCashAttemptAction } from '../actions/verification';
@@ -30,24 +29,32 @@ function showFailureToast(
   else toast.error(t(definitiveFailure(code) ? 'toasts.error' : 'toasts.unconfirmed'));
 }
 
+// One owner per tab for the queue, the list and the drawer: a request without an answer is known to
+// all of them, so the same version never gets a second, different request.
+const outstanding = new Map<string, Intent>();
+const sending = new Set<string>();
+
+export function resetCashDecisionsForTest() {
+  outstanding.clear();
+  sending.clear();
+}
+
 // Keep the submitted preimage until a definitive answer. Editing an uncertain
 // submission forces a refresh, never a second key against the same stale view.
 // A question asked about a newer version is a new request: repeating the old one would
 // be answered from its receipt and leave the version on screen undecided.
 export function useCashDecision(t: (key: string) => string, refresh: () => void) {
-  const outstanding = useRef(new Map<string, Intent>());
-  const busy = useRef(false);
   return async (
     attemptId: string,
     observedVersion: string | undefined,
     decision: Decision,
     note?: string
   ) => {
-    if (busy.current) return false;
-    const kept = outstanding.current.get(attemptId);
+    if (sending.has(attemptId)) return false;
+    const kept = outstanding.get(attemptId);
     const prior = kept?.observedVersion === observedVersion ? kept : undefined;
     if (!observedVersion || (prior && (prior.note !== note || prior.decision !== decision))) {
-      outstanding.current.delete(attemptId);
+      outstanding.delete(attemptId);
       refresh();
       toast.error(t('toasts.error'));
       return false;
@@ -59,13 +66,13 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
       note,
       ...(decision === 'needs_info' ? { key: createClientUuidV4() } : {}),
     };
-    outstanding.current.set(attemptId, intent);
-    busy.current = true;
+    outstanding.set(attemptId, intent);
+    sending.add(attemptId);
     try {
       const result = await verifyCashAttemptAction(intent);
       if (!result.success) {
         if (definitiveFailure(result.code)) {
-          outstanding.current.delete(attemptId);
+          outstanding.delete(attemptId);
           if (result.code === 'CONFLICT') refresh();
         }
         showFailureToast(result, t);
@@ -75,7 +82,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
         toast.error(t('toasts.error'));
         return false;
       }
-      outstanding.current.delete(attemptId);
+      outstanding.delete(attemptId);
       showDecisionToast(decision, verificationToastKey(decision, result.data), t);
       refresh();
       return true;
@@ -84,7 +91,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
       toast.error(t('toasts.unconfirmed'));
       return false;
     } finally {
-      busy.current = false;
+      sending.delete(attemptId);
     }
   };
 }
