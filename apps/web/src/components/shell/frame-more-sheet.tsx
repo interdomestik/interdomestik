@@ -84,6 +84,7 @@ export function FrameMoreSheet({
           retainedLocaleQueryKeys={retainedLocaleQueryKeys}
           firstLocales={FIRST_LOCALES}
           menuClassName={panels.menu}
+          theme={menu.audience}
           line={menu.person?.line}
         />
       </SidebarFooter>
