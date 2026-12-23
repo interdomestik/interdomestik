@@ -63,7 +63,7 @@ describe('noticeToday: the civil day in Skopje', () => {
 
   it('accepts a valid Date of another JavaScript realm', () => {
     const foreign: Date = runInNewContext("new Date('2027-02-27T23:00:00.000Z')");
-    expect(foreign instanceof Date).toBe(false);
+    expect(foreign).not.toBeInstanceOf(Date);
     expect(noticeToday(foreign)).toBe('2027-02-28');
     expect(() => noticeToday(runInNewContext('new Date(NaN)'))).toThrow(RangeError);
   });
