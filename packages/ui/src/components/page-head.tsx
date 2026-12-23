@@ -37,7 +37,9 @@ export function PageHead({
         </LinkComponent>
       ) : null}
       <div data-slot="page-head-title">
-        <h1 id={titleId}>{title}</h1>
+        <h1 id={titleId} tabIndex={titleId ? -1 : undefined}>
+          {title}
+        </h1>
         {status}
       </div>
       {description ? <p>{description}</p> : null}

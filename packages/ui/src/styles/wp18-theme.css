@@ -190,8 +190,8 @@
   }
 
   /* Work density (staff, agent, admin), on the scope element or inside it. */
-  [data-wp18-theme][data-density='work'] h1,
-  [data-wp18-theme] [data-density='work'] h1 {
+  [data-wp18-theme][data-density='work'] h1:where(:not(.type-display):not(.type-display-long)),
+  [data-wp18-theme] [data-density='work'] h1:where(:not(.type-display):not(.type-display-long)) {
     font-size: 2rem;
   }
 

@@ -1,4 +1,4 @@
-/* Design standard 1.0: Status, PageHead, StateBlock and Row.
+/* Design standard 1.0: Status, PageHead and StateBlock.
    They stand inside `data-wp18-theme`; outside it they have no look of their own. */
 
 /* The round-cornered ground of an icon. */
@@ -33,7 +33,8 @@
   font-size: 0.875rem;
   font-weight: 620;
   line-height: 1.3;
-  overflow-wrap: anywhere;
+  /* In a table cell a whole word stays whole; a lone pill still breaks at the edge of its place. */
+  overflow-wrap: break-word;
 }
 
 [data-wp18-theme] [data-slot='status-mark'] {
@@ -139,6 +140,7 @@
 /* State block: empty, error, waiting. */
 [data-wp18-theme] [data-slot='state-block'] {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: 0.75rem;
   max-width: 34rem;
@@ -181,74 +183,6 @@
   width: 100%;
 }
 
-/* Rows */
-[data-wp18-theme] [data-slot='row-list'] > li + li {
-  border-top: 1px solid hsl(var(--border));
-}
-
-[data-wp18-theme] [data-slot='row'] {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-  width: 100%;
-  min-height: 4.25rem;
-  padding-block: 0.75rem;
-  text-align: start;
-}
-
-[data-wp18-theme] button[data-slot='row'] {
-  min-height: 4.25rem;
-  border-radius: 0;
-  font-weight: inherit;
-}
-
-[data-wp18-theme][data-density='work'] [data-slot='row'][data-lines='1'],
-[data-wp18-theme] [data-density='work'] [data-slot='row'][data-lines='1'] {
-  min-height: 3.5rem;
-}
-
-[data-wp18-theme] [data-slot='row-text'] {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-[data-wp18-theme] [data-slot='row-title'] {
-  display: block;
-  font-size: 1.0625rem;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
-[data-wp18-theme] [data-slot='row-detail'] {
-  display: block;
-  margin-top: 0.125rem;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.9375rem;
-  line-height: 1.4;
-}
-
-[data-wp18-theme] [data-slot='row-arrow'] {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: hsl(var(--primary));
-}
-
-[data-wp18-theme] [data-slot='card'] > [data-slot='row-list'] {
-  overflow: hidden;
-  border-radius: calc(var(--radius-panel) - 1px);
-}
-
-[data-wp18-theme] [data-slot='card'] > [data-slot='row-list'] [data-slot='row'] {
-  padding-inline: 1.25rem;
-}
-
-[data-wp18-theme] :is(a, button)[data-slot='row']:hover {
-  background-color: hsl(var(--background));
-}
-
 [data-wp18-theme]
   :is(
     [data-slot='page-head-back'],
@@ -259,10 +193,6 @@
   outline: 3px solid hsl(var(--ring));
   outline-offset: 2px;
   box-shadow: none;
-}
-
-[data-wp18-theme] [data-slot='row']:focus-visible {
-  outline-offset: -3px;
 }
 
 @media (min-width: 900px) {

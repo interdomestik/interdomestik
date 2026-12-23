@@ -84,6 +84,25 @@ function SteadyLabel({
   );
 }
 
+const stop = (event: React.SyntheticEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+/**
+ * `disabled` does not stop a link. While it waits, none of the given handlers run, in either phase,
+ * and a click leads nowhere. The element and its focus stay.
+ */
+function waitingProps(props: object): Record<string, unknown> {
+  const handlers = Object.keys(props).filter(name => /^on[A-Z]/u.test(name));
+  return {
+    ...Object.fromEntries(handlers.map(name => [name, undefined])),
+    'aria-disabled': true,
+    onClick: stop,
+    onAuxClick: stop,
+  };
+}
+
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -100,20 +119,28 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const Comp = asChild ? Slot : 'button';
-    let content = children;
-    if (loadingLabel && !asChild) {
-      content = (
+    const face = (label: React.ReactNode) =>
+      loadingLabel ? (
         <SteadyLabel loading={Boolean(loading)} loadingLabel={loadingLabel}>
-          {children}
+          {label}
         </SteadyLabel>
-      );
-    } else if (loading) {
-      content = (
+      ) : (
         <>
           <Spinner className="mr-2" />
           Loading...
         </>
       );
+    let content = children;
+    if (loadingLabel || loading) {
+      // With `asChild` the child stays the element (a link stays a link); only its text changes.
+      content =
+        asChild && React.isValidElement<React.HTMLAttributes<HTMLElement>>(children)
+          ? React.cloneElement(
+              children,
+              loading ? waitingProps(children.props) : undefined,
+              face(children.props.children)
+            )
+          : face(children);
     }
     return (
       <Comp
@@ -125,6 +152,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled || loading}
         aria-busy={loading || undefined}
         {...props}
+        {...(asChild && loading ? waitingProps(props) : {})}
       >
         {content}
       </Comp>

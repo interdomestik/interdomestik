@@ -51,8 +51,8 @@ describe('the scoped WP-18 theme', () => {
       removed += 1;
     });
     rest.walkComments(comment => void comment.remove());
-    rest.walkAtRules('media', media => {
-      if (media.nodes?.length === 0) media.remove();
+    rest.walkAtRules(/^(?:media|container)$/u, group => {
+      if (group.nodes?.length === 0) group.remove();
     });
     const expected = without.clone();
     expected.walkComments(comment => void comment.remove());
@@ -67,13 +67,24 @@ describe('the scoped WP-18 theme', () => {
   });
 
   it('gives controls room to wrap and a target of at least 44 px', () => {
-    const sizes: string[] = [];
+    let base = 0;
     withTheme.walkRules(/^\[data-wp18-theme\]\s+:is\(\s*button:not/u, rule => {
-      rule.walkDecls('min-height', declaration => void sizes.push(declaration.value));
+      rule.walkDecls('min-height', () => void (base += 1));
       rule.walkDecls('white-space', declaration => expect(declaration.value).toBe('normal'));
     });
-    expect(sizes).toHaveLength(1);
-    for (const size of sizes) expect(Number.parseFloat(size) * 16).toBeGreaterThanOrEqual(44);
+    expect(base).toBe(1);
+    // No later rule makes one smaller. Only marks that nobody can press may be lower.
+    const low = new Set<string>();
+    withTheme.walkDecls(/^(?:min-height|min-block-size)$/u, ({ parent, value }) => {
+      if (parent?.type !== 'rule' || !scoped(parent as Rule)) return;
+      const rem = /^([\d.]+)rem$/u.exec(value);
+      if (!rem || Number(rem[1]) * 16 < 44) low.add((parent as Rule).selector);
+    });
+    expect([...low].sort((a, b) => a.localeCompare(b))).toEqual([
+      "[data-wp18-theme] [data-slot='badge']",
+      "[data-wp18-theme] [data-slot='membership-card-head']",
+      "[data-wp18-theme] [data-slot='status']",
+    ]);
   });
 
   it('keeps whatever takes the focus clear of the sticky header and the bottom bar', () => {
@@ -116,11 +127,23 @@ describe('the scoped WP-18 theme', () => {
   });
 
   it('writes no text below 14 px and no free colour outside the card and closing action', () => {
+    // Every size is written in rem, alone or as the lower end of clamp(); any other form is
+    // refused. A limit in vw is measured on the narrowest phone, 320 px.
+    const CLAMP = String.raw`clamp\(([\d.]+)rem, [\d.]+rem \+ [\d.]+vw, [\d.]+rem\)`;
+    const SIZE = new RegExp(
+      String.raw`^(?:([\d.]+)rem|${CLAMP}|min\((?:([\d.]+)rem|${CLAMP}), ([\d.]+)vw\))$`,
+      'u'
+    );
     const small: string[] = [];
-    postcss.parse(DESIGN).walkDecls('font-size', declaration => {
-      const size = /^([\d.]+)rem$/u.exec(declaration.value);
-      if (size && Number(size[1]) < 0.875) small.push(declaration.toString());
+    let sizes = 0;
+    postcss.parse(DESIGN).walkDecls(/^font(?:-size)?$/u, declaration => {
+      sizes += 1;
+      const size = SIZE.exec(declaration.value);
+      const least = Number(size?.slice(1, 5).find(Boolean) ?? 0) * 16;
+      const limit = size?.[5] ? (Number(size[5]) / 100) * 320 : least;
+      if (Math.min(least, limit) < 14) small.push(declaration.toString());
     });
+    expect(sizes).toBeGreaterThan(20);
     expect(small).toEqual([]);
     expect(DESIGN).not.toMatch(/#[\da-f]{3,8}\b/iu);
   });

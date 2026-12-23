@@ -1,5 +1,5 @@
 import { FilterBar, type FilterBarProps, type FilterSelect } from '@interdomestik/ui';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MouseEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -94,6 +94,81 @@ describe('FilterBar', () => {
     expect(screen.getByRole('button', { name: 'Filtrat' })).toBeInTheDocument();
   });
 
+  it('follows the applied filter when its old option goes away in the same step', async () => {
+    const onApply = vi.fn();
+    const closed = { value: 'closed', label: 'Të mbyllura' };
+    const [all, open] = STATUS_FILTER.options;
+    const { rerender } = render(
+      bar(onApply, { filters: [{ ...STATUS_FILTER, options: [all, open, closed] }] })
+    );
+    const select = screen.getByLabelText('Statusi');
+    rerender(
+      bar(onApply, { filters: [{ ...STATUS_FILTER, value: 'closed', options: [all, closed] }] })
+    );
+    expect(screen.getByLabelText('Statusi')).toBe(select);
+    expect(select).toHaveValue('closed');
+    await userEvent.click(screen.getByRole('button', { name: 'Zbatoni' }));
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 'closed' }));
+  });
+
+  it('keeps a chosen filter that is not applied yet, and drops it when its option goes away', async () => {
+    const closed = { value: 'closed', label: 'Të mbyllura' };
+    const options = [...STATUS_FILTER.options, closed];
+    const { rerender } = render(bar(undefined, { filters: [{ ...STATUS_FILTER, options }] }));
+    const select = screen.getByLabelText('Statusi');
+    await userEvent.selectOptions(select, 'closed');
+    rerender(bar(undefined, { filters: [{ ...STATUS_FILTER, options }], busy: true }));
+    expect(select).toHaveValue('closed');
+    rerender(bar());
+    expect(select).toHaveValue('open');
+  });
+
+  it('follows the applied filter again after a choice was taken back', async () => {
+    const onApply = vi.fn();
+    const options = [...STATUS_FILTER.options, { value: 'closed', label: 'Të mbyllura' }];
+    const applied = (value: string) =>
+      bar(onApply, { filters: [{ ...STATUS_FILTER, value, options }] });
+    const { rerender } = render(applied('open'));
+    const select = screen.getByLabelText('Statusi');
+    await userEvent.selectOptions(select, 'closed');
+    await userEvent.selectOptions(select, 'open');
+    rerender(applied('closed'));
+    await userEvent.click(screen.getByRole('button', { name: 'Zbatoni' }));
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 'closed' }));
+  });
+
+  it('shows the submit button at once when there is only a search', () => {
+    render(bar(undefined, { filters: [] }));
+    expect(screen.queryByRole('button', { name: /^Filtrat/u })).toBeNull();
+    const group = screen.getByRole('button', { name: 'Zbatoni' }).parentElement;
+    expect(group).toHaveAttribute('data-slot', 'filter-group');
+    expect(group).toHaveAttribute('data-open');
+  });
+
+  it('is a GET form to the given address when nobody handles the values', () => {
+    render(bar(undefined, { action: '/staff/claims' }));
+    const form = screen.getByRole<HTMLFormElement>('search');
+    expect(form.method).toBe('get');
+    expect(form).toHaveAttribute('action', '/staff/claims');
+    expect(Object.fromEntries(new FormData(form))).toEqual({
+      tab: 'mine',
+      q: 'Arta',
+      status: 'open',
+      origin: '',
+    });
+    // `true`: nothing stopped the browser from sending the form.
+    expect(fireEvent.submit(form)).toBe(true);
+  });
+
+  it.each([['with a handler', vi.fn()] as const, ['as a GET form', undefined] as const])(
+    'refuses a submit by script while the list is on its way: %s',
+    (_name, onApply) => {
+      render(bar(onApply, { busy: true }));
+      expect(fireEvent.submit(screen.getByRole('search'))).toBe(false);
+      if (onApply) expect(onApply).not.toHaveBeenCalled();
+    }
+  );
+
   it('refuses a second submit while the list is on its way', async () => {
     const onApply = vi.fn();
     render(bar(onApply, { busy: true, testId: 'queue' }));
@@ -113,6 +188,9 @@ describe('FilterBar', () => {
     expect(onClick).toHaveBeenCalledOnce();
     expect(field).toHaveValue('');
     expect(field).toHaveFocus();
+    // The list is still on its way: the old search does not come back.
+    rerender(bar(undefined, { clear, busy: true }));
+    expect(field).toHaveValue('');
     rerender(bar(undefined, { clear, search: { name: 'q', label: 'Kërko', value: '' } }));
     expect(screen.queryByRole('link', { name: 'Pastroni' })).toBeNull();
   });
