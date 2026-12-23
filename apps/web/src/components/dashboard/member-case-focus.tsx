@@ -7,8 +7,9 @@ import { formatNumber } from '@/lib/utils/number';
 
 import { memberCaseHref } from './member-case-entry-link';
 import { headlineClass } from './member-headline';
-import styles from './member-home.module.css';
 import type { MemberPortalCopy } from './member-portal-runtime';
+import rows from './member-rows.module.css';
+import styles from './member-task.module.css';
 import type { MemberTurnResult } from './member-turn-region';
 
 type Props = Readonly<{
@@ -47,7 +48,7 @@ export async function MemberCaseFocus({ copy, promise, turnPromise }: Props) {
       <div data-focus="several">
         <h2 className={headlineClass(headline)}>{headline}</h2>
         <p className={styles.lead}>{copy.home.several_hint}</p>
-        <Link className={styles.button} href="/member/claims">
+        <Link className={rows.button} href="/member/claims">
           {copy.home.open_cases}
           <ArrowRight aria-hidden="true" />
         </Link>
@@ -65,7 +66,7 @@ export async function MemberCaseFocus({ copy, promise, turnPromise }: Props) {
         {single.title?.trim() || single.reference?.trim() || labels.referenceFallback}
       </p>
       {href && (
-        <Link className={styles.button} href={href}>
+        <Link className={rows.button} href={href}>
           {copy.home.open_case}
           <ArrowRight aria-hidden="true" />
         </Link>

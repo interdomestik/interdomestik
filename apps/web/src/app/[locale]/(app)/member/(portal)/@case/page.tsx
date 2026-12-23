@@ -33,7 +33,7 @@ export default async function MemberCaseSlot({
           />
         </Suspense>
       </div>
-      <div className={styles.cases}>
+      <div className={styles.cases} data-cases="">
         <Suspense
           fallback={<MemberPortalRegionBoundary copy={context.copy.regions.case} state="loading" />}
         >

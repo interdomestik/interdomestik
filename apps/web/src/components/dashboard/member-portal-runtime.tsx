@@ -9,7 +9,7 @@ import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
 import { caseEntryLink } from './member-case-entry-link';
-import styles from './member-home.module.css';
+import styles from './member-rows.module.css';
 import { newCasePath } from './member-new-case-path';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalRegionCopy } from './member-portal-region-boundary';

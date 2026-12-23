@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 
-import styles from './member-home.module.css';
+import styles from './member-rows.module.css';
 
 /** The detail page of a case, or null for an id without an addressable detail URL. */
 export function memberCaseHref(id: string) {

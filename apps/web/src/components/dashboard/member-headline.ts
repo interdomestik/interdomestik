@@ -1,4 +1,4 @@
-import styles from './member-home.module.css';
+import styles from './member-task.module.css';
 
 /** Short text is set very large; a long text or a long word steps down instead of filling the page. */
 export function headlineClass(text: string) {

@@ -6,7 +6,7 @@ import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 
 import { newCasePath } from './member-new-case-path';
-import styles from './member-home.module.css';
+import styles from './member-card.module.css';
 import type { MemberPortalCopy } from './member-portal-runtime';
 
 type Props = Readonly<{

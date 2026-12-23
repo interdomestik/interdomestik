@@ -1,0 +1,227 @@
+/* The buttons and quiet rows of the member home. The data attributes are set by its frame:
+   without an open case, "start" is the main action of the page and becomes a button. */
+.warning {
+  max-inline-size: 46ch;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
+  font-size: 0.9375rem;
+  font-weight: 560;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.warning svg {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-block-start: 0.1875rem;
+}
+
+.button,
+[data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+  [data-start]
+  .rowAction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-block-size: 60px;
+  margin-block-start: 1.375rem;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid transparent;
+  border-radius: 1.125rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 1.0938rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.button:hover,
+[data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+  [data-start]
+  .rowAction:hover {
+  background: hsl(var(--primary-hover));
+}
+
+.facts dt:not(:global(.sr-only))::after {
+  content: ':';
+}
+
+[data-wp18-theme] .groupTitle {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.875rem;
+}
+
+.row + .row {
+  border-block-start: 1px solid hsl(var(--border));
+}
+
+.row > div {
+  min-inline-size: 0;
+}
+
+[data-wp18-theme] .row h3 {
+  font-size: 1.1875rem;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  margin-block-start: 0.25rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.facts dt,
+.facts dd {
+  display: inline;
+}
+
+.facts dt::after {
+  margin-inline-end: 0.25rem;
+}
+
+.facts .status dd {
+  color: hsl(var(--foreground));
+  font-weight: 620;
+}
+
+.facts [data-needs-member] dd {
+  color: hsl(var(--primary));
+  font-weight: 650;
+}
+
+.rowLink {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-end: -0.625rem;
+  color: hsl(var(--primary));
+}
+
+.linkRow {
+  position: relative;
+}
+
+.rowAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 56px;
+  font-size: 1.1875rem;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.linkRow .rowAction > svg {
+  color: hsl(var(--primary));
+}
+
+.linkRow > p {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.rowAction + p:not(.warning) {
+  margin-block-start: -0.625rem;
+  padding-inline-end: 2.5rem;
+}
+
+.linkRow > .warning {
+  margin-block-start: 0.5rem;
+  color: hsl(var(--warning-soft-foreground));
+}
+
+/* The whole row or card is the link's target. */
+.rowLink::after,
+.linkRow .rowAction::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+
+/* As the main action of the page, "start" is a button like the task's own. */
+[data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+  [data-start]
+  .rowAction {
+  margin-block-start: 0.5rem;
+}
+
+[data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+  [data-start]
+  .rowAction::after {
+  content: none;
+}
+
+[data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+  [data-start]
+  .rowAction
+  > svg {
+  color: inherit;
+}
+
+[data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+  [data-start]
+  .rowAction
+  + p {
+  margin-block-start: 0.75rem;
+  padding-inline-end: 0;
+}
+
+[data-wp18-theme] .button:focus-visible,
+[data-wp18-theme] [data-start] .rowAction:focus-visible {
+  border-radius: 1.125rem;
+}
+
+/* From here the button takes its own width. */
+@container (min-width: 36rem) {
+  .button,
+  [data-member-home]:has([data-focus='closed'], [data-cases] [data-region-state='empty'])
+    [data-start]
+    .rowAction {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    padding-inline: 2.125rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .button,
+  [data-wp18-theme] [data-start] .rowAction,
+  .warning {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+
+  [data-wp18-theme] [data-start] .rowAction {
+    padding-inline: 1rem;
+  }
+}

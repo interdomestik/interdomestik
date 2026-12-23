@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 
 import styles from './member-home.module.css';
+import rows from './member-rows.module.css';
 import type { MemberPortalCopy } from './member-portal-runtime';
 
 type FrameProps = Readonly<{
@@ -28,7 +29,7 @@ export function MemberPortalFrame({
 }: FrameProps) {
   return (
     <section aria-labelledby="member-portal-title" className={styles.home} data-wp18-theme="member">
-      <div className={styles.layout}>
+      <div className={styles.layout} data-member-home="">
         <h1 id="member-portal-title" className={styles.title}>
           {copy.title}
         </h1>
@@ -38,15 +39,15 @@ export function MemberPortalFrame({
         <section aria-label={copy.regions.case.label} className={styles.caseRegion}>
           {caseRegion}
         </section>
-        <section aria-label={copy.regions.actions.label} className={styles.actions}>
+        <section aria-label={copy.regions.actions.label} className={styles.actions} data-start="">
           {actionsRegion}
         </section>
         <div className={styles.membership}>{membershipRegion}</div>
         <section aria-label={copy.regions.updates.label} className={styles.updates}>
           {updatesRegion}
         </section>
-        <div className={`${styles.help} ${styles.linkRow}`}>
-          <Link className={styles.rowAction} href="/help-now">
+        <div className={`${styles.help} ${rows.linkRow}`}>
+          <Link className={rows.rowAction} href="/help-now">
             {copy.navigation.helpNow}
             <ArrowRight aria-hidden="true" />
           </Link>

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { CaseSummary } from '@interdomestik/domain-member';
 
-import styles from '../member-home.module.css';
+import styles from '../member-rows.module.css';
 
 export type CaseSummaryLabels = {
   reference: string;

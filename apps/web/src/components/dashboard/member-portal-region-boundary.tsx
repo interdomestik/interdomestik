@@ -1,4 +1,5 @@
-import styles from './member-home.module.css';
+import rows from './member-rows.module.css';
+import styles from './member-task.module.css';
 
 export type MemberPortalRegionCopy = Readonly<{
   empty: string;
@@ -22,7 +23,7 @@ export function MemberPortalRegionBoundary({ action, copy, locale, state }: Boun
 
   return (
     <div aria-busy={isLoading || undefined} className={styles.notice} data-region-state={state}>
-      <h2 className={styles.groupTitle}>{copy.label}</h2>
+      <h2 className={rows.groupTitle}>{copy.label}</h2>
       <p role={isLoading ? undefined : settledRole}>{copy[state]}</p>
       {isLoading && (
         <div aria-hidden="true" className={styles.bars}>

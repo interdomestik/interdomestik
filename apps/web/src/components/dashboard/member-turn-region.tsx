@@ -7,7 +7,8 @@ import { formatPilotDateTime } from '@/lib/utils/date';
 
 import { memberCaseHref } from './member-case-entry-link';
 import { headlineClass } from './member-headline';
-import styles from './member-home.module.css';
+import rows from './member-rows.module.css';
+import styles from './member-task.module.css';
 
 type PendingRequest = Awaited<ReturnType<typeof getMemberPendingInformationRequest>>;
 
@@ -79,12 +80,12 @@ export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) 
         <dd>
           <time dateTime={request.dueAt}>{officeDeadline}</time>{' '}
           <span>({copy.office_time_zone})</span>
-          {overdue && <p className={styles.late}>{copy.late_upload}</p>}
+          {overdue && <p className={`${rows.warning} ${styles.late}`}>{copy.late_upload}</p>}
         </dd>
       </dl>
       {caseHref !== null && (
         <Link
-          className={styles.button}
+          className={rows.button}
           href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
           prefetch={false}
         >
