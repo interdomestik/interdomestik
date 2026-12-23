@@ -224,7 +224,7 @@ async function insertSale(
   coverageUserId: string | null
 ) {
   const { tenantId, userId } = principal;
-  // Sale locks person, subscriptions, book, plan, entity, then buyer.
+  // Sale locks person, user, subscriptions, book, plan, entity, then buyer (a lead or that user).
   // Admission takes person before terms and entries. Paddle updates the subscription
   // before writing its domain event and never takes the person lock in that transaction.
   if (coverageUserId !== null) {

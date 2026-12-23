@@ -1,5 +1,6 @@
 import { authorizedSession } from '@/test/safe-action-harness';
 import { MissingTenantError } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), transaction: vi.fn(), write: vi.fn() }));
@@ -77,6 +78,7 @@ describe('setPilotSwitch action', () => {
     mocks.authorize.mockResolvedValue(context);
     mocks.transaction.mockResolvedValue({ ok: true, switch: state });
     expect(await setPilotSwitch(close)).toEqual({ success: true, data: state });
+    expect(refresh).toHaveBeenCalledOnce();
     expect(mocks.transaction).toHaveBeenCalledExactlyOnceWith(
       context.authority,
       expect.any(Function)
@@ -86,6 +88,7 @@ describe('setPilotSwitch action', () => {
   it('returns revision conflicts without classifying them as refusals', async () => {
     mocks.transaction.mockResolvedValue({ ok: false, code: 'CONFLICT' });
     expect(await setPilotSwitch(close)).toMatchObject({ success: false, code: 'CONFLICT' });
+    expect(refresh).not.toHaveBeenCalled();
     expect(mocks.write).not.toHaveBeenCalled();
   });
 });
