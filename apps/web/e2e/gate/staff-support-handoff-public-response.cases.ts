@@ -22,6 +22,7 @@ import {
   openSupportHandoffDetail,
   submitVisibleMemberReply,
 } from './support-handoff-response.test-support';
+import { expectPendingCloseSurvivesSearch } from './support-handoff-pending-search.test-support';
 import { expectManagerHandoffMetadata } from './support-handoff-metadata.test-support';
 
 export function registerPublicResponseCase() {
@@ -197,6 +198,9 @@ function publicResponseCase() {
         updatedResponse,
         memberReply,
       ]);
+
+      const staleRow = await openAcceptedSupportHandoffRow(staffPage, subject, testInfo);
+      await expectPendingCloseSurvivesSearch(staffPage, staleRow, subject);
 
       const closeRow = await openAcceptedSupportHandoffRow(staffPage, subject, testInfo);
       await closeRow.getByTestId('staff-support-handoff-close-reason').fill('Resolved in E2E');

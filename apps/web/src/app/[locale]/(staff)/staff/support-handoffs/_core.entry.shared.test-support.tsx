@@ -15,7 +15,7 @@ vi.mock('@/actions/support-handoffs/detail', () => ({
   getSupportHandoffDetail: mocks.getSupportHandoffDetail,
 }));
 vi.mock('@/actions/support-handoffs/response', () => ({
-  updateSupportHandoffPublicResponse: mocks.updateSupportHandoffPublicResponse,
+  sendSupportHandoffPublicResponse: mocks.sendSupportHandoffPublicResponse,
 }));
 vi.mock('@/components/shell/session', () => ({
   getSessionSafe: mocks.getSessionSafe,
@@ -45,12 +45,17 @@ vi.mock('next/navigation', () => ({
     refresh: mocks.routerRefresh,
   }),
 }));
-async function renderPage(searchParams: Record<string, string | string[] | undefined> = {}) {
-  const tree = await StaffSupportHandoffsPage({
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function pageTree(searchParams: SearchParams = {}) {
+  return StaffSupportHandoffsPage({
     params: Promise.resolve({ locale: 'en' }),
     searchParams: Promise.resolve(searchParams),
   });
-  render(tree);
 }
 
-export { mocks, renderPage };
+async function renderPage(searchParams: SearchParams = {}) {
+  return render(await pageTree(searchParams));
+}
+
+export { mocks, pageTree, renderPage };

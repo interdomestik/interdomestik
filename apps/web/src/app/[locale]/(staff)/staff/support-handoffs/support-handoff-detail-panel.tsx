@@ -6,6 +6,7 @@ import { Button } from '@interdomestik/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useHandoffDetail } from './use-handoff-detail';
+import { HandoffStepMessage, KeptHandoffText, useShownStepText } from './support-handoff-outcomes';
 import { useSupportHandoffRowDetail } from './support-handoff-row-detail';
 import type { DetailLabels } from './support-handoff-detail-labels';
 import {
@@ -15,9 +16,8 @@ import {
   getSourceLabel,
   StaffHandoffLifecycleTimeline,
   PublicResponseAcknowledgementStatus,
-  getLatestMemberReply,
+  MemberReplyStatus,
   getCurrentCycleMemberReply,
-  formatDateTime,
 } from './support-handoff-detail-parts';
 
 type Props = Readonly<{
@@ -27,6 +27,7 @@ type Props = Readonly<{
   labels: DetailLabels;
   locale: string;
   message: string;
+  reference: string;
 }>;
 
 export function SupportHandoffDetailPanel({
@@ -36,6 +37,7 @@ export function SupportHandoffDetailPanel({
   labels,
   locale,
   message,
+  reference,
 }: Props) {
   const [isHydrated, setIsHydrated] = useState(false);
   // Inside a queue row the open state and toggle are shared with that row's follow-up badge.
@@ -43,8 +45,24 @@ export function SupportHandoffDetailPanel({
   const [isLocalOpen, setLocalOpen] = useState(false);
   const isOpen = row ? row.isOpen : isLocalOpen;
   const setIsOpen = row ? row.setOpen : setLocalOpen;
-  const { detail, error, isPending, isResponsePending, retryDetail, submitPublicResponse } =
-    useHandoffDetail(handoffId, labels.unavailable);
+  const {
+    detail,
+    draft,
+    error,
+    isPending,
+    isResponsePending,
+    responseMessage,
+    retryDetail,
+    changeDraft,
+    submitPublicResponse,
+  } = useHandoffDetail({
+    handoffId,
+    label: labels.publicResponseLabel,
+    reference,
+    unavailable: labels.unavailable,
+  });
+
+  useShownStepText(handoffId, 'response', isOpen && detail !== null);
 
   useEffect(() => {
     setIsHydrated(true);
@@ -171,41 +189,9 @@ export function SupportHandoffDetailPanel({
                   locale={locale}
                   publicResponse={detail.publicResponse}
                 />
-                {getLatestMemberReply(detail) ? (
-                  <div
-                    className="mt-3 rounded-md border border-sky-200 bg-sky-50 p-3"
-                    data-testid="handoff-member-reply"
-                  >
-                    <div className="text-xs font-semibold uppercase text-sky-700">
-                      {labels.memberReplyTitle}
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">
-                      {getLatestMemberReply(detail)?.memberReply}
-                    </p>
-                    <div className="mt-2 text-xs text-sky-800">
-                      {labels.memberReplyAt.replace(
-                        '{date}',
-                        formatDateTime(
-                          getLatestMemberReply(detail)?.memberReplyAt ?? null,
-                          locale,
-                          labels.lifecyclePending
-                        )
-                      )}
-                    </div>
-                  </div>
-                ) : null}
-                {!getLatestMemberReply(detail) && detail.publicResponse.publicResponse ? (
-                  <p
-                    className="mt-3 text-xs text-muted-foreground"
-                    data-testid="handoff-member-reply-empty"
-                  >
-                    {labels.memberReplyEmpty}
-                  </p>
-                ) : null}
-
+                <MemberReplyStatus detail={detail} labels={labels} locale={locale} />
                 {canRespond ? (
                   <form
-                    key={detail.publicResponse.publicResponseVersion}
                     action={submitPublicResponse}
                     className="mt-3 space-y-3"
                     data-testid="staff-support-handoff-public-response-form"
@@ -227,7 +213,8 @@ export function SupportHandoffDetailPanel({
                       name="publicResponse"
                       required
                       maxLength={MAX_PUBLIC_RESPONSE_LENGTH}
-                      defaultValue={detail.publicResponse.publicResponse ?? ''}
+                      value={draft ?? detail.publicResponse.publicResponse ?? ''}
+                      onChange={event => changeDraft(event.target.value)}
                       placeholder={labels.publicResponsePlaceholder}
                       className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6"
                       data-testid="staff-support-handoff-public-response-input"
@@ -244,6 +231,9 @@ export function SupportHandoffDetailPanel({
                       type="submit"
                       size="sm"
                       disabled={isResponsePending}
+                      aria-describedby={
+                        responseMessage ? `public-response-message-${handoffId}` : undefined
+                      }
                       data-testid="staff-support-handoff-public-response-submit"
                     >
                       {detail.publicResponse.publicResponse
@@ -252,13 +242,24 @@ export function SupportHandoffDetailPanel({
                     </Button>
                   </form>
                 ) : (
-                  <p
-                    className="mt-3 text-xs text-muted-foreground"
-                    data-testid="staff-support-handoff-public-response-readonly"
-                  >
-                    {labels.publicResponseReadonly}
-                  </p>
+                  <>
+                    <p
+                      className="mt-3 text-xs text-muted-foreground"
+                      data-testid="staff-support-handoff-public-response-readonly"
+                    >
+                      {labels.publicResponseReadonly}
+                    </p>
+                    {draft ? <KeptHandoffText label={labels.keptText} text={draft} /> : null}
+                  </>
                 )}
+                {responseMessage ? (
+                  <div className="mt-3">
+                    <HandoffStepMessage
+                      id={`public-response-message-${handoffId}`}
+                      message={responseMessage}
+                    />
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}

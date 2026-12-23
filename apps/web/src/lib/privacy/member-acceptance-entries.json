@@ -927,16 +927,19 @@
     "via": "actions/support-handoffs/context.core.ts#getActionContext"
   },
   "actions/support-handoffs/lifecycle.ts#acceptSupportHandoff": {
-    "disposition": "checked",
-    "via": "actions/support-handoffs/context.core.ts#getActionContext"
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/support-handoffs/lifecycle.ts:15",
+    "proof": "ca6bbbecd7f4"
   },
   "actions/support-handoffs/lifecycle.ts#closeSupportHandoff": {
-    "disposition": "checked",
-    "via": "actions/support-handoffs/context.core.ts#getActionContext"
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/support-handoffs/lifecycle.ts:36",
+    "proof": "4f69c524b572"
   },
   "actions/support-handoffs/lifecycle.ts#reassignSupportHandoff": {
-    "disposition": "checked",
-    "via": "actions/support-handoffs/context.core.ts#getActionContext"
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/support-handoffs/lifecycle.ts:25",
+    "proof": "b10670fb6bd5"
   },
   "actions/support-handoffs/reply.ts#submitSupportHandoffMemberReply": {
     "disposition": "checked",
@@ -946,9 +949,10 @@
     "disposition": "checked",
     "via": "actions/support-handoffs/context.core.ts#getActionContext"
   },
-  "actions/support-handoffs/response.ts#updateSupportHandoffPublicResponse": {
-    "disposition": "checked",
-    "via": "actions/support-handoffs/context.core.ts#getActionContext"
+  "actions/support-handoffs/response.ts#sendSupportHandoffPublicResponse": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/support-handoffs/response.ts:13",
+    "proof": "9bf00414640e"
   },
   "actions/uploads/upload.ts#uploadVoiceNote": {
     "disposition": "checked",

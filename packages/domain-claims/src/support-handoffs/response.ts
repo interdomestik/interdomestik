@@ -18,13 +18,13 @@ import { inArray, isNotNull, type SQL } from 'drizzle-orm';
 
 import type {
   MemberSupportHandoffPublicResponse,
-  SupportHandoffActionResult,
   SupportHandoffDeps,
   SupportHandoffSession,
   UpdateSupportHandoffPublicResponseInput,
   UpdateSupportHandoffPublicResponseResult,
 } from './types';
 import { ACTIVE_HANDOFF_STATUSES, MAX_PUBLIC_RESPONSE_LENGTH } from './types';
+import { staffRefusal, type StaffStepResult } from './staff-refusal';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 type StaffUser = SupportHandoffSession['user'] & { branchId?: string | null };
@@ -70,17 +70,17 @@ export async function updateSupportHandoffPublicResponseCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<UpdateSupportHandoffPublicResponseResult>> {
+): Promise<StaffStepResult<UpdateSupportHandoffPublicResponseResult>> {
   const staffSession = requireStaffSession(params.session);
   const authority = params.authority;
   if (!staffSession || !authority) {
-    return { success: false, error: 'Unauthorized' };
+    return staffRefusal('UNAUTHORIZED', 'Unauthorized');
   }
   const { tenantId } = readTenantAuthority(authority);
 
   const publicResponse = normalizePublicResponse(params.response);
   if (!publicResponse) {
-    return { success: false, error: 'Public response is required' };
+    return staffRefusal('VALIDATION', 'Public response is required');
   }
 
   const expectedVersion = params.expectedVersion ?? 0;
@@ -154,11 +154,11 @@ export async function updateSupportHandoffPublicResponseCore(
     });
   } catch (error) {
     reportServerError('Support handoff public response transaction failed', error);
-    return { success: false, error: 'Public response could not be saved' };
+    return staffRefusal('UNAVAILABLE', 'Public response could not be saved');
   }
 
   if (!row) {
-    return { success: false, error: 'Handoff changed before response could be updated' };
+    return staffRefusal('STALE_VERSION', 'Handoff changed before response could be updated');
   }
 
   if (deps.logAuditEvent) {

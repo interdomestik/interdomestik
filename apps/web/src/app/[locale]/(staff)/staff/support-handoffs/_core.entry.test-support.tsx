@@ -18,7 +18,7 @@ export function createStaffHandoffMocks() {
     requireSessionOrRedirect: vi.fn(session => session),
     routerRefresh: vi.fn(),
     setRequestLocale: vi.fn(),
-    updateSupportHandoffPublicResponse: vi.fn(),
+    sendSupportHandoffPublicResponse: vi.fn(),
   };
 }
 
@@ -157,5 +157,12 @@ export function applyDefaultMocks(mocks: StaffHandoffMocks) {
     { email: 'staff@example.com', id: 'staff-1', name: 'Staff One', role: 'staff' },
     { email: 'staff2@example.com', id: 'staff-2', name: 'Staff Two', role: 'staff' },
   ]);
-  mocks.updateSupportHandoffPublicResponse.mockResolvedValue(undefined);
+  for (const action of [
+    mocks.acceptSupportHandoff,
+    mocks.closeSupportHandoff,
+    mocks.reassignSupportHandoff,
+    mocks.sendSupportHandoffPublicResponse,
+  ]) {
+    action.mockResolvedValue({ success: true, data: {} });
+  }
 }

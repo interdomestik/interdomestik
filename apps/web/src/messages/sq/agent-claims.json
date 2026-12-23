@@ -451,6 +451,10 @@
           "reassign": "Ricakto",
           "close": "Mbyll",
           "readonly": "Vetëm lexim",
+          "refused": "Veprimi nuk u krye. Dorëzimi mund të ketë ndryshuar ndërkohë ose mund të mos jeni më përgjegjës për të. Ju lutemi kontrolloni gjendjen aktuale para se të provoni përsëri.",
+          "unconfirmed": "Nuk mund të konfirmohej nëse veprimi u krye. Ju lutemi kontrolloni gjendjen aktuale para se të provoni përsëri.",
+          "kept_text": "Teksti që keni shkruar",
+          "reassign_choose": "Zgjidhni një koleg",
           "reassign_reason": "Arsyeja e ricaktimit",
           "close_reason": "Arsyeja e zgjidhjes"
         },
@@ -487,6 +491,7 @@
           "public_response_label": "Përgjigje publike",
           "public_response_placeholder": "Shkruani një përditësim të shkurtër që anëtari mund ta shohë...",
           "public_response_readonly": "Vetëm stafi përgjegjës i caktuar mund të dërgojë ose përditësojë përgjigjen e dukshme për anëtarin.",
+          "public_response_refused": "Përgjigjja nuk u ruajt. Dorëzimi mund të ketë ndryshuar ndërkohë ose mund të mos jeni më përgjegjës për të. Ju lutemi kontrolloni gjendjen aktuale para se ta dërgoni përsëri.",
           "public_response_submit": "Dërgo përgjigjen",
           "public_response_update": "Përditëso përgjigjen"
         }

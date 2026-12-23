@@ -29,7 +29,7 @@ describe('support handoff public response admission', () => {
           },
           { logAuditEvent: mocks.logAuditEvent }
         )
-      ).resolves.toEqual({ error: 'Unauthorized', success: false });
+      ).resolves.toEqual({ code: 'UNAUTHORIZED', error: 'Unauthorized', success: false });
 
       expect(mocks.transaction).not.toHaveBeenCalled();
       expect(mocks.db.select).not.toHaveBeenCalled();

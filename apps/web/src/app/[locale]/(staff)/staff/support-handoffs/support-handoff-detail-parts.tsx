@@ -76,7 +76,7 @@ export function getCurrentCycleMemberReply(detail: SupportHandoffStaffDetail) {
   return null;
 }
 
-export function getLatestMemberReply(detail: SupportHandoffStaffDetail) {
+function getLatestMemberReply(detail: SupportHandoffStaffDetail) {
   return detail.memberReply.memberReply ? detail.memberReply : null;
 }
 
@@ -187,5 +187,40 @@ export function PublicResponseAcknowledgementStatus({
       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{labels.publicResponseAcknowledgedAt.replace('{date}', acknowledgedAt)}</span>
     </div>
+  );
+}
+
+export function MemberReplyStatus({
+  detail,
+  labels,
+  locale,
+}: Readonly<{ detail: SupportHandoffStaffDetail; labels: DetailLabels; locale: string }>) {
+  const reply = getLatestMemberReply(detail);
+  if (reply) {
+    return (
+      <div
+        className="mt-3 rounded-md border border-sky-200 bg-sky-50 p-3"
+        data-testid="handoff-member-reply"
+      >
+        <div className="text-xs font-semibold uppercase text-sky-700">
+          {labels.memberReplyTitle}
+        </div>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">
+          {reply.memberReply}
+        </p>
+        <div className="mt-2 text-xs text-sky-800">
+          {labels.memberReplyAt.replace(
+            '{date}',
+            formatDateTime(reply.memberReplyAt, locale, labels.lifecyclePending)
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (!detail.publicResponse.publicResponse) return null;
+  return (
+    <p className="mt-3 text-xs text-muted-foreground" data-testid="handoff-member-reply-empty">
+      {labels.memberReplyEmpty}
+    </p>
   );
 }

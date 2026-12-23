@@ -89,6 +89,7 @@ function staffSession(overrides: Partial<SupportHandoffSession['user']> = {}) {
 }
 
 const authority = mintTestTenantAuthority('tenant-1');
+const denied = { code: 'UNAUTHORIZED', error: 'Unauthorized', success: false };
 
 describe('support handoff lifecycle', () => {
   beforeEach(() => {
@@ -145,6 +146,7 @@ describe('support handoff lifecycle', () => {
     });
 
     expect(result).toEqual({
+      code: 'STALE_VERSION',
       error: 'Handoff changed before it could be accepted',
       success: false,
     });
@@ -158,7 +160,7 @@ describe('support handoff lifecycle', () => {
       session: staffSession({ role: 'branch_manager' }),
     });
 
-    expect(result).toEqual({ error: 'Unauthorized', success: false });
+    expect(result).toEqual(denied);
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
 
@@ -169,7 +171,7 @@ describe('support handoff lifecycle', () => {
       session: staffSession({ branchId: null }),
     });
 
-    expect(result).toEqual({ error: 'Unauthorized', success: false });
+    expect(result).toEqual(denied);
     expect(mocks.db.update).not.toHaveBeenCalled();
   });
 
@@ -192,11 +194,8 @@ describe('support handoff lifecycle', () => {
 
       await expect(
         reassignSupportHandoffCore({ ...input, nextStaffId: 'staff-2' }, deps)
-      ).resolves.toEqual({ error: 'Unauthorized', success: false });
-      await expect(closeSupportHandoffCore(input, deps)).resolves.toEqual({
-        error: 'Unauthorized',
-        success: false,
-      });
+      ).resolves.toEqual(denied);
+      await expect(closeSupportHandoffCore(input, deps)).resolves.toEqual(denied);
 
       expect(withTenantContext).not.toHaveBeenCalled();
       expect(mocks.db.query.user.findFirst).not.toHaveBeenCalled();
@@ -216,6 +215,7 @@ describe('support handoff lifecycle', () => {
     });
 
     expect(missingReason).toEqual({
+      code: 'VALIDATION',
       error: 'Reassignment reason is required',
       success: false,
     });
@@ -235,6 +235,7 @@ describe('support handoff lifecycle', () => {
     );
 
     expect(outOfScope).toEqual({
+      code: 'OUT_OF_SCOPE',
       error: 'Staff member not found or out of scope',
       success: false,
     });

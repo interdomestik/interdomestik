@@ -19,6 +19,10 @@ The same run also executes `apps/web/src/features/admin/branches/branch-dashboar
 the R-06 proof of the branch dashboard role checks (the admin-portal allow-list and a branch
 manager bound to its assigned branch id), which creates and removes its own tenant and branches.
 
+It also executes `apps/web/src/actions/support-handoffs/staff-steps.rls.test.ts`, the R-06 proof of the
+four staff handoff steps (role, tenant, branch, owner and version), which creates and removes its own
+tenants, branches, users and handoffs.
+
 The runner requires a fresh restricted login before starting the Vitest files,
 sets `REQUIRE_RLS_INTEGRATION=1` and `S8_STAFF_DETAIL_DB_PROOF=1`, and supplies a run
 token and a single-connection pool. The test overrides the web unit configuration's

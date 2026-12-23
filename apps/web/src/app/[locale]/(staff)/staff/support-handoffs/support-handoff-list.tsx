@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { HandoffOutcomeAlerts } from './support-handoff-outcomes';
 
 type Props = Readonly<{
   children: ReactNode;
@@ -11,6 +12,9 @@ type Props = Readonly<{
  * The mounted staff support-handoff queue list. A resolved attention row returns keyboard
  * focus here (SupportHandoffAttentionRow), so the named section (a labelled region) takes programmatic focus
  * only (tabIndex -1) and adds no tab stop.
+ *
+ * The outcomes stand above the rows. The page keeps them, so a refused step is shown whatever the
+ * queue lists when the answer arrives.
  */
 export function SupportHandoffList({ children, emptyLabel, isEmpty, label }: Props) {
   return (
@@ -20,6 +24,7 @@ export function SupportHandoffList({ children, emptyLabel, isEmpty, label }: Pro
       tabIndex={-1}
       data-testid="staff-support-handoffs-list"
     >
+      <HandoffOutcomeAlerts />
       {children}
       {isEmpty ? (
         <div

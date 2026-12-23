@@ -7,6 +7,7 @@ export type DetailLabels = Readonly<{
   contactPreferenceWhatsapp: string;
   expand: string;
   fullMessage: string;
+  keptText: string;
   lifecycle: string;
   lifecycleAccepted: string;
   lifecycleClosed: string;
@@ -25,6 +26,7 @@ export type DetailLabels = Readonly<{
   publicResponseLabel: string;
   publicResponsePlaceholder: string;
   publicResponseReadonly: string;
+  publicResponseRefused: string;
   publicResponseSubmit: string;
   publicResponseTitle: string;
   publicResponseUpdate: string;
@@ -47,6 +49,7 @@ export function buildSupportHandoffDetailLabels(
     contactPreferenceWhatsapp: t('detail.contact_preference_whatsapp'),
     expand: t('detail.expand'),
     fullMessage: t('detail.full_message'),
+    keptText: t('actions.kept_text'),
     lifecycle: t('detail.lifecycle'),
     lifecycleAccepted: t('detail.lifecycle_accepted'),
     lifecycleClosed: t('detail.lifecycle_closed'),
@@ -67,6 +70,7 @@ export function buildSupportHandoffDetailLabels(
     publicResponseLabel: t('detail.public_response_label'),
     publicResponsePlaceholder: t('detail.public_response_placeholder'),
     publicResponseReadonly: t('detail.public_response_readonly'),
+    publicResponseRefused: t('detail.public_response_refused'),
     publicResponseSubmit: t('detail.public_response_submit'),
     publicResponseTitle: t('detail.public_response_title'),
     publicResponseUpdate: t('detail.public_response_update'),

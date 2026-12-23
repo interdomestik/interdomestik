@@ -451,6 +451,10 @@
           "reassign": "Preraspodeli",
           "close": "Zatvori",
           "readonly": "Samo za čitanje",
+          "refused": "Radnja nije izvršena. Primopredaja je možda u međuvremenu izmenjena ili više niste odgovorni za nju. Molimo Vas da proverite trenutno stanje pre nego što pokušate ponovo.",
+          "unconfirmed": "Nije bilo moguće potvrditi da li je radnja izvršena. Molimo Vas da proverite trenutno stanje pre nego što pokušate ponovo.",
+          "kept_text": "Tekst koji ste uneli",
+          "reassign_choose": "Izaberite kolegu",
           "reassign_reason": "Razlog preraspodele",
           "close_reason": "Razlog rešenja"
         },
@@ -487,6 +491,7 @@
           "public_response_label": "Javni odgovor",
           "public_response_placeholder": "Napišite kratak odgovor koji član može da vidi...",
           "public_response_readonly": "Samo dodeljeni odgovorni član osoblja može da pošalje ili ažurira odgovor vidljiv članu.",
+          "public_response_refused": "Odgovor nije sačuvan. Primopredaja je možda u međuvremenu izmenjena ili više niste odgovorni za nju. Molimo Vas da proverite trenutno stanje pre nego što ga ponovo pošaljete.",
           "public_response_submit": "Pošalji odgovor",
           "public_response_update": "Ažuriraj odgovor"
         }
