@@ -82,6 +82,6 @@ describe('the one frame, fed by a menu', () => {
 
   it('does not ask for a sheet when the language changes outside one', () => {
     rememberOpenSheet('mk');
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage).toHaveLength(0);
   });
 });
