@@ -23,22 +23,19 @@ export function mergeSettingsDraft(
   if (!base || !draft || base.tenantId !== fresh.tenantId) {
     return { settings: fresh, overtaken: false };
   }
-  const settings = { ...fresh };
-  let overtaken = false;
-  for (const fields of TOGETHER) {
-    const edited = fields.filter(field => draft[field] !== base[field]);
-    const open = edited.some(field => draft[field] !== fresh[field]);
-    if (!open) continue;
-    if (fields.some(field => fresh[field] !== base[field])) overtaken = true;
-    else Object.assign(settings, Object.fromEntries(edited.map(field => [field, draft[field]])));
-  }
-  if (overtaken) {
-    // A shared field must not slip in through its other group.
-    for (const fields of TOGETHER) {
-      if (fields.some(field => fresh[field] !== base[field])) {
-        for (const field of fields) Object.assign(settings, { [field]: fresh[field] });
-      }
-    }
-  }
-  return { settings, overtaken };
+  const savedByOthers = (fields: readonly (keyof Settings)[]) =>
+    fields.some(field => fresh[field] !== base[field]);
+  // An edit that equals the saved value is done; only the others are still open.
+  const open = (Object.keys(draft) as (keyof Settings)[]).filter(
+    field => draft[field] !== base[field] && draft[field] !== fresh[field]
+  );
+  // A shared field such as the currency is blocked by any of its groups.
+  const blocked = open.filter(field =>
+    TOGETHER.some(fields => fields.includes(field) && savedByOthers(fields))
+  );
+  const kept = open.filter(field => !blocked.includes(field)).map(field => [field, draft[field]]);
+  return {
+    settings: { ...fresh, ...Object.fromEntries(kept) },
+    overtaken: blocked.length > 0,
+  };
 }

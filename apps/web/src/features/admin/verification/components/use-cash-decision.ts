@@ -22,6 +22,14 @@ function showDecisionToast(decision: Decision, key: string, t: (key: string) => 
   else toast.success(t(key));
 }
 
+function showFailureToast(
+  { code, error }: Readonly<{ code?: string; error?: string }>,
+  t: (key: string) => string
+) {
+  if (code === 'CLOSED') toast.error(error);
+  else toast.error(t(definitiveFailure(code) ? 'toasts.error' : 'toasts.unconfirmed'));
+}
+
 // Keep the submitted preimage until a definitive answer. Editing an uncertain
 // submission forces a refresh, never a second key against the same stale view.
 // A question asked about a newer version is a new request: repeating the old one would
@@ -60,8 +68,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
           outstanding.current.delete(attemptId);
           if (result.code === 'CONFLICT') refresh();
         }
-        if (result.code === 'CLOSED') toast.error(result.error);
-        else toast.error(t(definitiveFailure(result.code) ? 'toasts.error' : 'toasts.unconfirmed'));
+        showFailureToast(result, t);
         return false;
       }
       if (!result.data) {

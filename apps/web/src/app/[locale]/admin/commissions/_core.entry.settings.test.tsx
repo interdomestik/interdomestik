@@ -92,6 +92,7 @@ describe('Admin commission referral settings form', () => {
       data: { ...settings.data, fixedRewardCents: 900 },
     });
     vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+    vi.mocked(updateMemberReferralProgramSettings).mockResolvedValueOnce(settings);
 
     render(<AdminCommissionsPage />);
     expect(await screen.findByLabelText('settings.fixed_reward')).toHaveValue(750);
@@ -168,11 +169,16 @@ describe('Admin commission referral settings form', () => {
 
   it('takes no input while the settings are being saved', async () => {
     const { updateMemberReferralProgramSettings } = await import('@/actions/member-referrals');
-    vi.mocked(updateMemberReferralProgramSettings).mockReturnValueOnce(new Promise(() => {}));
+    let finish!: (answer: { success: false; error: string }) => void;
+    vi.mocked(updateMemberReferralProgramSettings).mockReturnValueOnce(
+      new Promise(resolve => (finish = resolve))
+    );
     render(<AdminCommissionsPage />);
     const amount = await screen.findByLabelText('settings.fixed_reward');
     fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
     await waitFor(() => expect(amount).toBeDisabled());
+    finish({ success: false, error: 'x' });
+    await waitFor(() => expect(amount).toBeEnabled());
   });
 
   it('removes the settings form when a row refresh cannot confirm access to settings', async () => {

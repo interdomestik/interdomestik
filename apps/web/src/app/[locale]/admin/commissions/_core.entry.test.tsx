@@ -15,7 +15,9 @@ describe('Admin commissions page', () => {
 
     render(<AdminCommissionsPage />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Access denied');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The list could not be loaded.');
+    expect(alert).not.toHaveTextContent('Access denied');
     expect(screen.queryByText('commissions.empty')).not.toBeInTheDocument();
     expect(screen.queryByTestId('commission-select-commission-1')).not.toBeInTheDocument();
     expect(screen.getByText(/Reward reward-1/i)).toBeInTheDocument();
@@ -73,7 +75,7 @@ describe('Admin commissions page', () => {
 
       // The page says it in its own language; the server's English diagnostics stay out.
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent('readFailed');
+      expect(alert).toHaveTextContent('The list could not be loaded.');
       expect(alert).not.toHaveTextContent(error);
       expect(row).not.toBeInTheDocument();
       expect(screen.getByTestId('bulk-approve-commissions')).toBeDisabled();
