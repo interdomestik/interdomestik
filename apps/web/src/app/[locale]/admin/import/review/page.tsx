@@ -40,7 +40,8 @@ export default async function AdminMemberImportReviewRoute({
         <p className="text-muted-foreground">{t('intro')}</p>
         <p>{t('synthetic')}</p>
       </header>
-      {/* A changed user or role starts with empty component memory. */}
+      {/* A changed user or role starts with empty component memory. An unconfirmed request of the
+          tab shows only to the session that sent it. */}
       <MemberImportSession>
         <MemberImportReview key={`${user.id}:${user.role}`} />
       </MemberImportSession>
