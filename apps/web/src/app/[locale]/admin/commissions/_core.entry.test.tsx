@@ -126,7 +126,10 @@ describe('Admin commissions page', () => {
     expect(row).toBeVisible();
     expect(screen.getByTestId('bulk-approve-commissions')).toBeDisabled();
 
-    await act(async () => finishReload({ success: true, data: [commission] }));
+    await act(() => {
+      finishReload({ success: true, data: [commission] });
+      return Promise.resolve();
+    });
     expect(screen.queryByText('loading')).not.toBeInTheDocument();
   });
 

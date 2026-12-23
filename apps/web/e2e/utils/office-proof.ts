@@ -94,12 +94,12 @@ export async function doubleClickThroughExit(page: Page, button: Locator): Promi
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.dblclick(x, y);
-  let extra = 0;
-  while (extra < 200 && (await button.count()) > 0) {
+  const clickWhileShown = async (extra: number): Promise<number> => {
+    if (extra >= 200 || (await button.count()) === 0) return extra;
     await page.mouse.click(x, y);
-    extra += 1;
-  }
-  return extra;
+    return clickWhileShown(extra + 1);
+  };
+  return clickWhileShown(0);
 }
 
 export async function expectNoErrorToast(page: Page): Promise<void> {

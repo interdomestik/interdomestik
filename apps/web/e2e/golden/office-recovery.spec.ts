@@ -184,6 +184,7 @@ test('case 4: a double click sends a failed message again once', async ({
 test('case 9: super admin keeps the chosen tenant when changing language', async ({
   page,
 }, info) => {
+  // One seeded super admin exists, on the MK host; the KS project has no such account to sign in.
   test.skip(tenantOf(info) !== 'mk', 'The super admin is seeded on the MK host');
   test.setTimeout(240_000);
   const [root] = await db.select().from(user).where(eq(user.email, E2E_USERS.SUPER_ADMIN.email));
