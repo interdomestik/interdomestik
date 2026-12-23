@@ -28,6 +28,15 @@ export const ids = {
   clerkSession: 'k1-test-clerk-session',
 } as const;
 
+/** The tenant the permanent K1 binding names, its branch, and the tenant left outside it. */
+export type BoundTenant = Readonly<{ tenant: string; branch: string; away: string }>;
+export const pilotBound: BoundTenant = { tenant: ids.pilot, branch: ids.branch, away: ids.other };
+export const otherBound: BoundTenant = {
+  tenant: ids.other,
+  branch: ids.foreignBranch,
+  away: ids.pilot,
+};
+
 export async function withK1Login<T>(
   admin: postgres.Sql,
   dbUrl: URL,
@@ -80,22 +89,22 @@ export async function seedK1Session(
   return session;
 }
 
-export async function seedK1(admin: postgres.Sql) {
+export async function seedK1(admin: postgres.Sql, bound: BoundTenant = pilotBound) {
   await admin`INSERT INTO tenants (id, name, legal_name, country_code)
     VALUES (${ids.pilot}, 'K1 Pilot', 'K1 Pilot', 'MK'), (${ids.other}, 'K1 Other', 'K1 Other', 'KS')`;
   await admin`INSERT INTO branches (id, tenant_id, name, slug)
     VALUES (${ids.branch}, ${ids.pilot}, 'Pilot', 'k1-pilot'),
       (${ids.foreignBranch}, ${ids.other}, 'Other', 'k1-other')`;
   const users = [
-    [ids.admin, ids.pilot, 'tenant_admin', null],
-    [ids.admin2, ids.pilot, 'tenant_admin', null],
-    [ids.operator, ids.other, 'super_admin', null],
-    [ids.member, ids.pilot, 'member', null],
-    [ids.primaryRegrantAgent, ids.pilot, 'agent', ids.branch],
-    [ids.primaryPromoteAgent, ids.pilot, 'agent', ids.branch],
-    [ids.clerk, ids.pilot, 'member', null],
-    [ids.protected, ids.pilot, 'branch_manager', ids.branch],
-    [ids.foreign, ids.other, 'user', null],
+    [ids.admin, bound.tenant, 'tenant_admin', null],
+    [ids.admin2, bound.tenant, 'tenant_admin', null],
+    [ids.operator, bound.away, 'super_admin', null],
+    [ids.member, bound.tenant, 'member', null],
+    [ids.primaryRegrantAgent, bound.tenant, 'agent', bound.branch],
+    [ids.primaryPromoteAgent, bound.tenant, 'agent', bound.branch],
+    [ids.clerk, bound.tenant, 'member', null],
+    [ids.protected, bound.tenant, 'branch_manager', bound.branch],
+    [ids.foreign, bound.away, 'user', null],
   ];
   await runSequentially(users, async ([id, tenant, role, branch]) => {
     await admin`INSERT INTO "user" (id, tenant_id, branch_id, role, name, email, "emailVerified", "createdAt", "updatedAt")

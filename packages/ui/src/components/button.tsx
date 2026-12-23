@@ -40,45 +40,93 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
   loading?: boolean;
+  /** Localized text while `loading`. The button then keeps one width in both states. */
+  loadingLabel?: string;
+}
+
+function Spinner({ className }: { readonly className?: string }) {
+  return (
+    <svg
+      className={cn('h-4 w-4 animate-spin', className)}
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path
+        className="opacity-75"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+      />
+    </svg>
+  );
+}
+
+const FACE = 'inline-flex items-center justify-center gap-2.5 [grid-area:1/1]';
+
+/** Both texts share one grid cell, so the wider one sets the width before and during the wait. */
+function SteadyLabel({
+  loading,
+  loadingLabel,
+  children,
+}: Readonly<{ loading: boolean; loadingLabel: string; children: React.ReactNode }>) {
+  return (
+    <span className="inline-grid">
+      <span aria-hidden={loading || undefined} className={cn(FACE, loading && 'invisible')}>
+        {children}
+      </span>
+      <span aria-hidden={!loading || undefined} className={cn(FACE, !loading && 'invisible')}>
+        <Spinner className="shrink-0" />
+        {loadingLabel}
+      </span>
+    </span>
+  );
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, loading, children, disabled, ...props }, ref) => {
+  (
+    {
+      className,
+      variant,
+      size,
+      asChild = false,
+      loading,
+      loadingLabel,
+      children,
+      disabled,
+      ...props
+    },
+    ref
+  ) => {
     const Comp = asChild ? Slot : 'button';
+    let content = children;
+    if (loadingLabel && !asChild) {
+      content = (
+        <SteadyLabel loading={Boolean(loading)} loadingLabel={loadingLabel}>
+          {children}
+        </SteadyLabel>
+      );
+    } else if (loading) {
+      content = (
+        <>
+          <Spinner className="mr-2" />
+          Loading...
+        </>
+      );
+    }
     return (
       <Comp
+        data-slot="button"
+        data-variant={variant ?? 'default'}
+        data-size={size ?? 'default'}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={disabled || loading}
+        aria-busy={loading || undefined}
         {...props}
       >
-        {loading ? (
-          <>
-            <svg
-              className="mr-2 h-4 w-4 animate-spin"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
-            Loading...
-          </>
-        ) : (
-          children
-        )}
+        {content}
       </Comp>
     );
   }

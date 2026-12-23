@@ -7,6 +7,10 @@ const k1ReplayRoles = [
   'interdomestik_k1_role_call',
   'interdomestik_k1_roster_call',
   'interdomestik_k1_approval',
+  // 0128 (staff-intake PR 3) creates three office capability roles with the same posture.
+  'interdomestik_office_billing_owner',
+  'interdomestik_office_call',
+  'interdomestik_office_scope_issuer',
 ];
 
 export async function readResetCatalog(sql: Session, managed: boolean, afterReplay = false) {

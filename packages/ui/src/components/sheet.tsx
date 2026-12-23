@@ -5,6 +5,7 @@ import { Cross2Icon } from '@radix-ui/react-icons';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
+import { designScope } from '../lib/design-scope';
 import { cn } from '../lib/utils';
 
 const Sheet = SheetPrimitive.Root;
@@ -20,6 +21,7 @@ const SheetOverlay = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
+    data-slot="overlay"
     className={cn(
       'fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className
@@ -75,9 +77,11 @@ const SheetContent = React.forwardRef<
     ref
   ) => (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay {...designScope(props)} />
       <SheetPrimitive.Content
         ref={ref}
+        data-slot="sheet-content"
+        data-side={side ?? 'right'}
         className={cn(sheetVariants({ side }), className)}
         {...props}
       >
@@ -86,6 +90,7 @@ const SheetContent = React.forwardRef<
           {descriptionText}
         </SheetPrimitive.Description>
         <SheetPrimitive.Close
+          data-slot="sheet-close"
           className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary"
           data-testid="sheet-close-button"
         >
