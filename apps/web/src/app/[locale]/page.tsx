@@ -4,9 +4,9 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
-import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
+import { resolvePublicAdmission } from '@/lib/tenant/public-admission-tenant';
 import { readPublicOffer } from '@/lib/tenant/public-offer';
-import { resolveDefaultPublicTenantId, resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
+import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
 
 // Vercel Best Practice: Direct Imports (bundle-barrel-imports)
 // Avoid barrel files for heavy landing page components to improve tree-shaking
@@ -39,10 +39,12 @@ export default async function HomePage({ params }: Props) {
   await connection();
   const { locale } = await params;
   setRequestLocale(locale);
-  const requestHeaders = await headers();
+  const admission = resolvePublicAdmission(await headers());
   const { intakeOpen: publicIntakeOpen, salesOpen } = await readPublicOffer(
-    resolvePublicAdmissionTenant(requestHeaders)
+    admission?.tenantId ?? null
   );
+  // The shared door belongs to no country, so there the language decides the contact.
+  const countryTenantId = admission?.kind === 'country' ? admission.tenantId : null;
   const defaultPublicTenantId = resolveDefaultPublicTenantId();
   const neutralOtpHost = resolveNeutralOtpHost();
 
@@ -71,7 +73,7 @@ export default async function HomePage({ params }: Props) {
           story={<HomeStory salesOpen={salesOpen} />}
           uiV2Enabled={true}
         />
-        <Footer tenantId={resolveTenantFromHost(requestHeaders.get('host') ?? '')} />
+        <Footer tenantId={countryTenantId} />
       </main>
     </NextIntlClientProvider>
   );

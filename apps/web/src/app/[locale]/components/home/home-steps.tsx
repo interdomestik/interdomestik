@@ -10,10 +10,8 @@ export function HomeSteps({ state }: Readonly<{ state: 'closed' | 'open' }>) {
       <div data-slot="public-section-head">
         <h2 id="home-steps-title">{t(`${state}.title`)}</h2>
       </div>
-      <ol
-        role="list"
-        className="mt-5 grid grid-cols-1 gap-5 min-[900px]:grid-cols-3 min-[900px]:gap-8"
-      >
+      {/* The kept list style lets Safari announce a list; the flex items draw no marker. */}
+      <ol className="mt-5 grid list-decimal grid-cols-1 gap-5 min-[900px]:grid-cols-3 min-[900px]:gap-8">
         {STEPS.map((step, index) => (
           <li key={step} className="flex min-w-0 items-start gap-4">
             <span aria-hidden="true" data-slot="tile" className="text-lg font-[680] leading-none">

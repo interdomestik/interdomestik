@@ -6,6 +6,8 @@ const hoisted = vi.hoisted(() => ({
   headers: vi.fn(),
   connection: vi.fn(),
   offer: vi.fn(),
+  admission: vi.fn(),
+  footer: vi.fn(),
   session: vi.fn(),
   messages: vi.fn(async () => ({})),
   retired: vi.fn(),
@@ -39,7 +41,7 @@ vi.mock('next/dynamic', () => {
 vi.mock('next/headers', () => ({ headers: hoisted.headers }));
 vi.mock('next/server', () => ({ connection: hoisted.connection }));
 vi.mock('@/lib/tenant/public-admission-tenant', () => ({
-  resolvePublicAdmissionTenant: () => 'tenant_ks',
+  resolvePublicAdmission: hoisted.admission,
 }));
 vi.mock('@/lib/tenant/public-offer', () => ({
   readPublicOffer: hoisted.offer,
@@ -72,13 +74,17 @@ vi.mock('@/lib/flags', () => ({ isUiV2Enabled: () => hoisted.flag }));
 
 vi.mock('@/lib/tenant/tenant-hosts', () => ({
   resolveDefaultPublicTenantId: hoisted.tenant,
-  resolveTenantFromHost: () => null,
 }));
 
 vi.mock('./components/home/cta-section', () => ({
   CTASection: () => retire('Final CTA'),
 }));
-vi.mock('./components/home/footer', () => ({ Footer: () => keep('Footer') }));
+vi.mock('./components/home/footer', () => ({
+  Footer: (props: unknown) => {
+    hoisted.footer(props);
+    return keep('Footer');
+  },
+}));
 vi.mock('./components/home/free-start-intake-shell', () => ({
   FreeStartIntakeShell: (props: unknown) => hoisted.freeStart(props),
 }));
@@ -130,6 +136,7 @@ describe('HomePage server shell', () => {
     process.env.IDA_HOST = 'https://ida.localhost:3000';
     hoisted.flag = true;
     hoisted.offer.mockResolvedValue({ intakeOpen: true, salesOpen: true });
+    hoisted.admission.mockReturnValue({ kind: 'door', tenantId: 'tenant_ks' });
     hoisted.headers.mockResolvedValue(new Headers({ host: 'ida.localhost:3000' }));
     hoisted.tenant.mockReturnValue('tenant_ks');
   });
@@ -182,6 +189,21 @@ describe('HomePage server shell', () => {
         story: expect.objectContaining({ props: { salesOpen: offer.salesOpen } }),
       })
     );
+  });
+
+  it.each([
+    {
+      admission: { kind: 'country', tenantId: 'tenant_mk' },
+      asked: 'tenant_mk',
+      footer: 'tenant_mk',
+    },
+    { admission: { kind: 'door', tenantId: 'tenant_ks' }, asked: 'tenant_ks', footer: null },
+    { admission: null, asked: null, footer: null },
+  ])('names a country in the footer only on its own host: $admission', async expected => {
+    hoisted.admission.mockReturnValue(expected.admission);
+    await home();
+    expect(hoisted.offer).toHaveBeenCalledExactlyOnceWith(expected.asked);
+    expect(hoisted.footer).toHaveBeenLastCalledWith({ tenantId: expected.footer });
   });
 
   it('propagates AX1', async () => {

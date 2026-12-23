@@ -42,7 +42,7 @@ vi.mock('./injury-safety-journey', () => ({
     <section data-testid="injury-safety-journey">
       <h2>Lëndim personal</h2>
       <button type="button" onClick={onContinue}>
-        Organizoni të dhënat e rastit
+        Organizo të dhënat e rastit
       </button>
     </section>
   ),
@@ -100,7 +100,7 @@ describe('FreeStart public entry routing', () => {
     render(<FreeStartIntakeShell continueHref="/pricing" locale="sq" />);
     dispatchIntent('injury');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Organizoni të dhënat e rastit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Organizo të dhënat e rastit' }));
 
     expect(screen.getByTestId('legacy-free-start')).toHaveAttribute(
       'data-initial-category',
