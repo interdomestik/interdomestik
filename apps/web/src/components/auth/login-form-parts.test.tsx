@@ -22,6 +22,8 @@ describe('sign-in presentation', () => {
     render(<LoginForm />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome Back');
     const form = screen.getByTestId('login-form');
+    expect(form).toContainElement(screen.getByTestId('login-password'));
+    expect(screen.getByTestId('login-password')).toHaveAttribute('name', 'password');
     for (const name of ['Register', 'Back to home']) {
       expect(form).not.toContainElement(screen.getByRole('link', { name }));
     }

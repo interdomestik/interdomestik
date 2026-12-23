@@ -157,7 +157,7 @@ export function LoginForm({
               data-testid="login-email"
             />
           </div>
-          <LoginPasswordField disabled={loading} />
+          <LoginPasswordField disabled={loading} data-testid="login-password" />
           <div className="relative flex min-h-[44px] items-center gap-3">
             <Checkbox
               id="remember"

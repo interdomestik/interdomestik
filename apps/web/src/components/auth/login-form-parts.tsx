@@ -25,7 +25,10 @@ export function LoginError({ message }: Readonly<{ message: string | null }>) {
   );
 }
 
-export function LoginPasswordField({ disabled }: Readonly<{ disabled: boolean }>) {
+export function LoginPasswordField({
+  disabled,
+  'data-testid': testId,
+}: Readonly<{ disabled: boolean; 'data-testid': string }>) {
   const t = useTranslations('auth.login');
   const [showPassword, setShowPassword] = useState(false);
   return (
@@ -44,7 +47,7 @@ export function LoginPasswordField({ disabled }: Readonly<{ disabled: boolean }>
           className="pl-[12px] pr-[56px]"
           suppressHydrationWarning
           disabled={disabled}
-          data-testid="login-password"
+          data-testid={testId}
         />
         <button
           type="button"
