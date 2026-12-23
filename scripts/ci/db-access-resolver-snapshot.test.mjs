@@ -206,6 +206,11 @@ for (const [transition, ref, expectedLockSha256] of [
     '1b797d4319d3d2a9724b8b295d78799fee6acef8',
     'd35b158486ec610430c6301ac774e3a1db7dd551ef02e3a1964aec7695c3f9c1',
   ],
+  [
+    'resend 6.45.0 and es-toolkit 1.53.1',
+    '39f15b7290da886e7be5b22fed36c38cee85ab00',
+    '3ef0fec0e63a9e84cc383aa63cd79a4ffa41607552b3c1fee0e0337182ffd439',
+  ],
 ]) {
   test(`${transition} transition rejects the former lock and retains the identical workspace`, t => {
     const [workspace, lock] = pair;
