@@ -68,10 +68,12 @@ async function seedKnownDraft(context: BrowserContext, origin: string) {
 }
 
 async function openHome(page: Page, info: TestInfo) {
-  const response = await gotoApp(page, routes.freeStart('en'), info, {
+  // Every visit is a new document; the same address with its fragment alone would load nothing.
+  const visit = await gotoApp(page, routes.freeStart('en'), info, {
     baseURL: recoveryOrigin(),
     marker: 'free-start-intake-shell',
   });
+  const response = visit ?? (await page.reload());
   expect([200, 304]).toContain(response?.status());
   const organizer = page.getByTestId('premium-free-start-organizer');
   await expect(organizer).toBeVisible();

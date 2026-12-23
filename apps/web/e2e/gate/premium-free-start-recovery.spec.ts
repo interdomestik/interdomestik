@@ -29,7 +29,8 @@ async function withPage(browser: Browser, info: TestInfo, callback: (page: Page)
 }
 // prettier-ignore
 async function openOrganizer(page: Page, info: TestInfo, recovery = true, enableRecovery = true, locale: Locale = 'en') {
-  const response = await gotoApp(page, routes.freeStart(locale), info, { marker: 'free-start-intake-shell' });
+  // Every visit is a new document; the same address with its fragment alone would load nothing.
+  const response = (await gotoApp(page, routes.freeStart(locale), info, { marker: 'free-start-intake-shell' })) ?? (await page.reload());
   expect([200, 304]).toContain(response?.status());
   const organizer = page.getByTestId('premium-free-start-organizer');
   await expect(organizer).toBeVisible();
