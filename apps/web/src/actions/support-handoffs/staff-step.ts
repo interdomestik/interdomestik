@@ -33,9 +33,10 @@ const FAILURES: Readonly<Record<StaffSupportHandoffErrorCode, string>> = {
   VALIDATION: 'VALIDATION_ERROR',
 };
 
-export function staffStepOutcome<T>(
-  result: SupportHandoffActionResult<T, StaffSupportHandoffErrorCode>
-): T | ActionFailure {
-  if (result.success) return result.data;
+/** A success carries nothing: the command's row names the member and the tenant. */
+export function staffStepOutcome(
+  result: SupportHandoffActionResult<unknown, StaffSupportHandoffErrorCode>
+): ActionFailure | undefined {
+  if (result.success) return undefined;
   return actionFailure(result.code ? FAILURES[result.code] : 'INTERNAL_SERVER_ERROR');
 }

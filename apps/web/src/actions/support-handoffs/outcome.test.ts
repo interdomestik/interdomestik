@@ -59,7 +59,13 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
   const changes = () => writes.filter(write => !write.sql.includes('"audit_log"'));
 
   async function expectRefusal(code: string, fields?: Fields) {
-    await expect(run(fields)).resolves.toMatchObject({ success: false, code });
+    const result = await run(fields);
+    expect(result).toMatchObject({ success: false, code });
+    // The browser learns the code, its fixed text and the names of its own invalid fields.
+    expect(['success', 'code', 'error', 'issues']).toEqual(
+      expect.arrayContaining(Object.keys(result))
+    );
+    expect(JSON.stringify(result)).not.toMatch(/tenant-|member-|branch-|staff-|handoff-/);
     expect(changes()).toEqual([]);
     expect(JSON.stringify(audits())).not.toContain(`support_handoff.${event}`);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
@@ -83,7 +89,7 @@ describe.each(['accept', 'reassign', 'close', 'response'] as const)('support han
     ['the stored staff record', null],
   ])('lets staff act in the branch of %s, once and audited', async (_source, branchId) => {
     signIn({ ...STAFF, branchId });
-    await expect(run()).resolves.toMatchObject({ success: true });
+    await expect(run()).resolves.toEqual({ success: true });
     expect(changes().filter(write => write.sql.includes('update "support_handoffs"'))).toHaveLength(
       1
     );
