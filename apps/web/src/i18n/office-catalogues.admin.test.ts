@@ -24,6 +24,7 @@ const officeCatalogueKeys = {
       'description',
       'rewards.empty',
       'settings.load_error',
+      'settings.overtaken',
       'title'
     ),
   ],

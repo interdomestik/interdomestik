@@ -259,6 +259,35 @@ describe('Admin commission referral settings and rewards', () => {
     );
   });
 
+  it('says so when another administrator changed the kind of reward under an edited amount', async () => {
+    const { updateCommissionStatus } = await import('@/actions/commissions.admin');
+    const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');
+    const readSettings = vi.mocked(getMemberReferralProgramSettings);
+    const settings = await readSettings.getMockImplementation()!();
+    if (!settings.success || !settings.data) throw new Error('settings fixture');
+    readSettings.mockResolvedValueOnce(settings).mockResolvedValueOnce({
+      ...settings,
+      data: {
+        ...settings.data,
+        rewardType: 'percent',
+        fixedRewardCents: null,
+        percentRewardBps: 500,
+      },
+    });
+    vi.mocked(updateCommissionStatus).mockResolvedValueOnce({ success: true });
+
+    render(<AdminCommissionsPage />);
+    fireEvent.change(await screen.findByLabelText('settings.fixed_reward'), {
+      target: { value: '900' },
+    });
+    const row = screen.getByTestId('commission-row-commission-1');
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'approved' } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('settings.overtaken');
+    expect(screen.getByLabelText('settings.percent_reward')).toHaveValue(500);
+    expect(screen.queryByLabelText('settings.fixed_reward')).not.toBeInTheDocument();
+  });
+
   it('removes the settings form when a row refresh cannot confirm access to settings', async () => {
     const { updateCommissionStatus } = await import('@/actions/commissions.admin');
     const { getMemberReferralProgramSettings } = await import('@/actions/member-referrals');

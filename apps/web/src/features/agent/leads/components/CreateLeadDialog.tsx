@@ -91,6 +91,9 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
     }
     if (!DEFINITE_REFUSALS.has(res.code ?? '')) {
       // The contact may be saved: a retry keeps the key, so it cannot save it twice.
+      // Only a changed form gets a new one: the server refused it because the key belongs to the
+      // earlier contact, which may be saved.
+      if (res.code === 'IDEMPOTENCY_KEY_REUSED') setRequestKey(newLeadRequestKey());
       toast.error(t('errors.unconfirmed'));
       return;
     }

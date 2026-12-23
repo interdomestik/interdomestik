@@ -168,6 +168,29 @@ describe('CreateLeadDialog', () => {
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
   });
 
+  it('lets a contact edited after a lost answer be saved with its own key', async () => {
+    hoisted.createLeadAction
+      .mockRejectedValueOnce(new Error('transport failed'))
+      .mockResolvedValueOnce({ success: false, code: 'IDEMPOTENCY_KEY_REUSED' });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByTestId('lead-form-email'), {
+      target: { value: 'other@example.test' },
+    });
+    submit();
+    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(2));
+    expect(hoisted.toastError).toHaveBeenLastCalledWith('errors.unconfirmed');
+
+    submit();
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
+    const keys = hoisted.createLeadAction.mock.calls.map(call => call[1]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
   it('explains a possible duplicate instead of a generic error', async () => {
     hoisted.createLeadAction.mockResolvedValue({ success: false, code: 'POSSIBLE_DUPLICATE' });
     openAndFill();

@@ -25,7 +25,8 @@
         "qualifying_event": "Qualifying event",
         "fraud_review_title": "Fraud review required",
         "fraud_review_description": "Keep new rewards pending until admin reviews and approves them.",
-        "save": "Save referral settings"
+        "save": "Save referral settings",
+        "overtaken": "Someone else changed these settings meanwhile. You now see the saved values. Check your change and enter it again."
       },
       "reward_types": {
         "fixed": "Fixed amount",

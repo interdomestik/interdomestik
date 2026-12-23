@@ -22,6 +22,8 @@ import { useRef } from 'react';
 export type ReadState = 'loading' | 'loaded' | 'failed';
 
 type ReferralSettingsCardProps = {
+  /** Someone else saved the same fields meanwhile; the form shows their values. */
+  overtaken: boolean;
   settingsRead: ReadState;
   referralSettings: MemberReferralProgramSettings | null;
   isPending: boolean;
@@ -34,6 +36,7 @@ type ReferralSettingsCardProps = {
 };
 
 export function ReferralSettingsCard({
+  overtaken,
   settingsRead,
   referralSettings,
   isPending,
@@ -70,6 +73,11 @@ export function ReferralSettingsCard({
         >
           {referralSettings && (
             <div className="space-y-6">
+              {overtaken && (
+                <p role="alert" className="rounded-lg border p-4 font-medium">
+                  {t('settings.overtaken')}
+                </p>
+              )}
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-1">
                   <Label htmlFor="member-referrals-enabled">{t('settings.enable_title')}</Label>

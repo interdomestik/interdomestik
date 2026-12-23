@@ -36,6 +36,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { ReferralSettingsCard, type ReadState } from './_referral-settings-card';
+import { mergeSettingsDraft } from './_referral-settings-draft';
 
 /** `refreshing`: a list that was read successfully is being read again; it stays on screen. */
 type ListState = ReadState | 'refreshing';
@@ -54,19 +55,6 @@ const REFERRAL_STATUS_TRANSITIONS: Record<
   paid: [],
   void: [],
 };
-
-/** Fresh settings with this form's own unsaved changes on top; untouched fields follow the server. */
-function keepDraft(
-  base: MemberReferralProgramSettings | null,
-  draft: MemberReferralProgramSettings | null,
-  fresh: MemberReferralProgramSettings
-): MemberReferralProgramSettings {
-  if (!base || !draft || base.tenantId !== fresh.tenantId) return fresh;
-  const changed = Object.entries(draft).filter(
-    ([key, value]) => base[key as keyof MemberReferralProgramSettings] !== value
-  );
-  return { ...fresh, ...Object.fromEntries(changed) };
-}
 
 function removeCommissionId(ids: string[], id: string) {
   return ids.filter(selectedId => selectedId !== id);
@@ -101,8 +89,10 @@ export default function AdminCommissionsPage() {
     null
   );
   const [isPending, startTransition] = useTransition();
-  /** The settings as last read or saved: what the form changed is measured against them. */
+  const [settingsOvertaken, setSettingsOvertaken] = useState(false);
+  /** As last read or saved, and as the form shows them: the difference is the unsaved draft. */
   const settingsBase = useRef<MemberReferralProgramSettings | null>(null);
+  const settingsDraft = useRef<MemberReferralProgramSettings | null>(null);
   const latestRead = useRef(0);
   const rewardsHeading = useRef<HTMLHeadingElement>(null);
   const commissionsHeading = useRef<HTMLHeadingElement>(null);
@@ -149,6 +139,11 @@ export default function AdminCommissionsPage() {
     applyReferralReads(settingsResult, rewardsResult);
   }
 
+  function showSettings(settings: MemberReferralProgramSettings | null) {
+    settingsDraft.current = settings;
+    setReferralSettings(settings);
+  }
+
   function retryList(heading: HTMLHeadingElement | null) {
     heading?.focus();
     void loadData();
@@ -160,12 +155,13 @@ export default function AdminCommissionsPage() {
   ) {
     if (settingsResult?.success && settingsResult.data) {
       const { data } = settingsResult;
-      const base = settingsBase.current;
+      const merged = mergeSettingsDraft(settingsBase.current, settingsDraft.current, data);
       settingsBase.current = data;
-      setReferralSettings(current => keepDraft(base, current, data));
+      showSettings(merged.settings);
+      if (merged.overtaken) setSettingsOvertaken(true);
       setSettingsRead('loaded');
     } else {
-      setReferralSettings(null);
+      showSettings(null);
       setSettingsRead('failed');
     }
     if (rewardsResult?.success && rewardsResult.data) {
@@ -236,7 +232,8 @@ export default function AdminCommissionsPage() {
     key: Key,
     value: MemberReferralProgramSettings[Key]
   ) {
-    setReferralSettings(current => (current ? { ...current, [key]: value } : current));
+    const current = settingsDraft.current;
+    if (current) showSettings({ ...current, [key]: value });
   }
 
   function handleSaveReferralSettings() {
@@ -260,7 +257,8 @@ export default function AdminCommissionsPage() {
 
       if (result.success && result.data) {
         settingsBase.current = result.data;
-        setReferralSettings(result.data);
+        showSettings(result.data);
+        setSettingsOvertaken(false);
       }
     });
   }
@@ -357,6 +355,7 @@ export default function AdminCommissionsPage() {
       ) : null}
 
       <ReferralSettingsCard
+        overtaken={settingsOvertaken}
         settingsRead={settingsRead}
         referralSettings={referralSettings}
         isPending={isPending}

@@ -25,7 +25,8 @@
         "qualifying_event": "Ngjarja kualifikuese",
         "fraud_review_title": "Kërkohet rishikim i mashtrimit",
         "fraud_review_description": "Mbaji shpërblimet e reja në pritje derisa administratori t'i shqyrtojë dhe miratojë.",
-        "save": "Ruaj cilësimet e referimeve"
+        "save": "Ruaj cilësimet e referimeve",
+        "overtaken": "Dikush tjetër i ndryshoi këto cilësime ndërkohë. Tani shihni vlerat e ruajtura. Kontrolloni ndryshimin tuaj dhe futeni përsëri."
       },
       "reward_types": {
         "fixed": "Shumë fikse",
