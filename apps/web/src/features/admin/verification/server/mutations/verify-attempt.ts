@@ -151,8 +151,8 @@ async function convertedLastDay(
     const { readConvertedLastCoveredDay } = await import('@interdomestik/domain-leads/convert');
     const day = await readConvertedLastCoveredDay(authority, { leadId });
     return day ? { lastCoveredDay: day } : {};
-  } catch (err) {
-    console.error('Last covered day not read', { leadId, reason: (err as Error | null)?.name });
+  } catch (error) {
+    console.error('Last covered day not read', { leadId, reason: (error as Error | null)?.name });
     return {};
   }
 }
