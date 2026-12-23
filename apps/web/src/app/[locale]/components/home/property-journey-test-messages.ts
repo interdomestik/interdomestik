@@ -5,7 +5,7 @@ export const propertyJourneyTestMessages = {
     privacy: 'Përgjigjet nuk ruhen dhe nuk dërgohen.',
     title:
       "A ka ende rrezik aktiv, ose nuk jeni të sigurt nëse prona është e sigurt për t'u përdorur?",
-    changeAnswer: 'Ndrysho përgjigjen',
+    changeAnswer: 'Ndryshoni përgjigjen',
     safety: { yes: 'Po', no: 'Jo', unsure: 'Nuk jam i sigurt' },
     danger: {
       title: 'Largohuni nga rreziku para se të vazhdoni.',
@@ -41,7 +41,7 @@ export const propertyJourneyTestMessages = {
     },
     countries: {
       placeholder: 'Zgjidhni shtetin',
-      continue: 'Vazhdo',
+      continue: 'Vazhdoni',
       propertyTitle: 'Në cilin shtet ndodhet prona?',
       propertyHint: 'Zgjidheni vetë; nuk e përcaktojmë nga gjuha ose vendndodhja.',
       propertyLabel: 'Shteti ku ndodhet prona',
@@ -82,7 +82,7 @@ export const propertyJourneyTestMessages = {
         'Rregullat e vendit, policës dhe kontratës kërkojnë shqyrtim të veçantë; nuk supozojmë pse vendet ndryshojnë.',
       handoff:
         'Tani vazhdoni me organizimin e të dhënave të dëmit në Fillimin falas. Asnjë përgjigje nuk kalon automatikisht.',
-      continue: 'Organizo të dhënat e dëmit tim',
+      continue: 'Organizoni të dhënat e dëmit tim',
     },
   },
 } as const;

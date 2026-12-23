@@ -4,7 +4,7 @@
     "intro": "Së pari kontrollojmë sigurinë. Pastaj ju ndihmojmë të ruani faktet dhe të gjeni kontaktin e mundshëm, pa vendosur faj ose mbulim.",
     "privacy": "Përgjigjet përdoren vetëm për t’ju orientuar në këtë faqe. Nuk ruhen dhe nuk dërgohen.",
     "title": "A ka ende rrezik aktiv, ose nuk jeni të sigurt nëse prona është e sigurt për t'u përdorur?",
-    "changeAnswer": "Ndrysho përgjigjen",
+    "changeAnswer": "Ndryshoni përgjigjen",
     "safety": { "yes": "Po", "no": "Jo", "unsure": "Nuk jam i sigurt" },
     "danger": {
       "title": "Largohuni nga rreziku para se të vazhdoni.",
@@ -39,7 +39,7 @@
     },
     "countries": {
       "placeholder": "Zgjidhni shtetin",
-      "continue": "Vazhdo",
+      "continue": "Vazhdoni",
       "propertyTitle": "Në cilin shtet ndodhet prona?",
       "propertyHint": "Zgjidheni vetë; nuk e përcaktojmë nga gjuha, vendbanimi ose vendndodhja juaj.",
       "propertyLabel": "Shteti ku ndodhet prona",
@@ -90,7 +90,7 @@
       "diasporaTitle": "Prona ndodhet jashtë vendit ku banoni?",
       "diasporaBody": "Rregullat e vendit, policës dhe kontratës kërkojnë shqyrtim të veçantë. Nuk supozojmë pse vendet ndryshojnë dhe nuk nxjerrim përfundim ligjor.",
       "handoff": "Tani vazhdoni me organizimin e të dhënave të dëmit në Fillimin falas. Asnjë përgjigje nga ky orientim nuk kalon automatikisht; ju vendosni çfarë të dërgoni.",
-      "continue": "Organizo të dhënat e dëmit tim"
+      "continue": "Organizoni të dhënat e dëmit tim"
     }
   }
 }

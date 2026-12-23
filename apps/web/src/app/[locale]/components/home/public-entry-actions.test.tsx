@@ -69,12 +69,29 @@ describe('PublicEntryActions', () => {
     );
     expect(document.querySelectorAll('a[href^="https://wa.me/"]')).toHaveLength(1);
     expect(within(help).getByRole('button', { name: 'Kopjoni numrin' })).toBeInTheDocument();
-    expect(within(help).getAllByText('+383 49 900 600')).toHaveLength(2);
+    // The phone names the shared number once above the cards; wider screens name it in each card.
+    expect(screen.getByTestId('public-help-shared-number')).toHaveTextContent(
+      'I njëjti numër për të dyja: +383 49 900 600'
+    );
+    expect(within(help).getAllByText('+383 49 900 600')).toHaveLength(3);
     expect(help.querySelector('a[href^="viber:"]')).toBeNull();
     expect(help).toHaveTextContent(/jashtë vendit/i);
     expect(help).toHaveTextContent('Përgjigjemi gjatë orarit të punës. Mesazhi nuk hap rast.');
     expect(screen.getByText(/shërbimet lokale të emergjencës/i)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/24\/7|garant/i);
+  });
+
+  it('names each number in its own card when the channels differ', () => {
+    render(
+      <PublicEntryActions
+        contacts={{ ...KS_CONTACTS, viberDisplay: '+383 49 000 000' }}
+        publicIntakeOpen
+      />
+    );
+    expect(screen.queryByTestId('public-help-shared-number')).toBeNull();
+    for (const number of ['+383 49 900 600', '+383 49 000 000']) {
+      expect(screen.getByText(number)).not.toHaveClass('hidden');
+    }
   });
 
   it('shows no Viber where the office has no confirmed account', () => {
@@ -89,6 +106,7 @@ describe('PublicEntryActions', () => {
       'https://wa.me/38970337140'
     );
     expect(screen.queryByTestId('public-help-viber')).toBeNull();
+    expect(screen.queryByTestId('public-help-shared-number')).toBeNull();
     expect(document.body).not.toHaveTextContent(/viber/i);
   });
 

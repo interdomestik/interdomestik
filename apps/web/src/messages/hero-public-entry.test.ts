@@ -22,6 +22,7 @@ const requiredKeys = [
   'helpTitle',
   'helpDiaspora',
   'helpNoCase',
+  'helpSharedNumber',
   'whatsappAction',
   'viberAction',
   'viberCopied',

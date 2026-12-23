@@ -106,10 +106,15 @@ test.describe('Help Now public entry', () => {
         return;
       }
       await expect(viber).toBeVisible();
+      const shownNumber = hero
+        .getByText('+383 49 900 600', { exact: true })
+        .filter({ visible: true });
+      await expect(shownNumber).toHaveCount(1);
       const [first, second] = [await whatsapp.boundingBox(), await viber.boundingBox()];
       expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(first!.height - second!.height)).toBeLessThanOrEqual(1);
       await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(shownNumber).toHaveCount(2);
       const [wideFirst, wideSecond] = [await whatsapp.boundingBox(), await viber.boundingBox()];
       expect(Math.abs(wideFirst!.height - wideSecond!.height)).toBeLessThanOrEqual(1);
       await viber.click();

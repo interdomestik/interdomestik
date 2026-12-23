@@ -1,4 +1,5 @@
 import type { SupportContacts } from '@/lib/support-contacts';
+import { cn } from '@interdomestik/ui';
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -21,16 +22,19 @@ type ChannelProps = Readonly<{
   mark: ReactNode;
   name: string;
   number?: string;
+  numberClassName?: string;
 }>;
 
-function Channel({ children, mark, name, number }: ChannelProps) {
+function Channel({ children, mark, name, number, numberClassName }: ChannelProps) {
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-[12px] sm:p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-[12px] gap-y-2">
         {mark}
         <p className="min-w-0">
           <strong className="block font-[650] leading-tight">{name}</strong>
-          <span className="block text-sm text-muted-foreground">{number}</span>
+          <span className={cn('block text-sm text-muted-foreground', numberClassName)}>
+            {number}
+          </span>
         </p>
       </div>
       {children}
@@ -42,6 +46,10 @@ function Channel({ children, mark, name, number }: ChannelProps) {
 export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpContacts }>) {
   const t = useTranslations('hero.publicEntry');
   if (!contacts.whatsappHref) return null;
+  // Design standard 1.0: a number both channels share stands once where the cards are narrow.
+  const shared =
+    Boolean(contacts.viberDisplay) && contacts.viberDisplay === contacts.whatsappDisplay;
+  const numberClassName = shared ? 'hidden sm:block' : undefined;
 
   return (
     <section
@@ -49,7 +57,7 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
       tabIndex={-1}
       data-testid="public-help-card"
       aria-labelledby="public-help-title"
-      className="mt-6 grid scroll-mt-24 grid-cols-1 gap-4 outline-none rounded-[1.375rem] bg-background p-[16px] sm:p-6 md:grid-cols-2 md:items-center md:gap-8 md:p-8"
+      className="mt-6 grid scroll-mt-24 grid-cols-1 gap-4 outline-none rounded-[1.375rem] bg-primary-soft p-[16px] sm:p-6 md:grid-cols-2 md:items-center md:gap-8 md:p-8"
     >
       <div className="min-w-0">
         <h2 id="public-help-title">{t('helpTitle')}</h2>
@@ -57,9 +65,20 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
         <p className="mt-2 text-[0.95rem] text-muted-foreground">
           {t('availability')} {t('helpNoCase')}
         </p>
+        {shared ? (
+          <p data-testid="public-help-shared-number" className="mt-3 text-[0.95rem] sm:hidden">
+            {t('helpSharedNumber')}{' '}
+            <strong className="whitespace-nowrap font-[650]">{contacts.viberDisplay}</strong>
+          </p>
+        ) : null}
       </div>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] items-start gap-2.5 sm:gap-3.5">
-        <Channel mark={<WhatsappMark />} name="WhatsApp" number={contacts.whatsappDisplay}>
+        <Channel
+          mark={<WhatsappMark />}
+          name="WhatsApp"
+          number={contacts.whatsappDisplay}
+          numberClassName={numberClassName}
+        >
           <a
             data-testid="public-help-whatsapp"
             href={contacts.whatsappHref}
@@ -70,7 +89,12 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
           </a>
         </Channel>
         {contacts.viberDisplay ? (
-          <Channel mark={<ViberMark />} name="Viber" number={contacts.viberDisplay}>
+          <Channel
+            mark={<ViberMark />}
+            name="Viber"
+            number={contacts.viberDisplay}
+            numberClassName={numberClassName}
+          >
             <PublicViberCopy className={actionClassName} number={contacts.viberDisplay} />
           </Channel>
         ) : null}

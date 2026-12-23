@@ -27,7 +27,7 @@ const messages: Record<string, string> = {
   'countries.incidentHint': 'Zgjidheni vetë; nuk e përcaktojmë nga gjuha ose vendndodhja.',
   'countries.incidentLabel': 'Shteti ku ndodhi aksidenti',
   'countries.placeholder': 'Zgjidhni shtetin',
-  'countries.continue': 'Vazhdo',
+  'countries.continue': 'Vazhdoni',
   'countries.options.XK': 'Kosovë',
   'countries.options.DE': 'Gjermani',
   'countries.options.IT': 'Itali',
@@ -45,8 +45,8 @@ const messages: Record<string, string> = {
   'evidence.items.reference': 'Referencën e policisë ose EAS vetëm kur zbatohet.',
   'evidence.diasporaTitle': 'Jashtë vendit? Jemi me ju.',
   'evidence.diasporaBody': 'Këto vende mbeten të ndara që rruga juaj të jetë e qartë.',
-  'evidence.continue': 'Organizo të dhënat e rastit',
-  changeAnswer: 'Ndrysho përgjigjen',
+  'evidence.continue': 'Organizoni të dhënat e rastit',
+  changeAnswer: 'Ndryshoni përgjigjen',
 };
 
 vi.mock('next-intl', () => ({
@@ -61,7 +61,7 @@ describe('AccidentSafetyJourney', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Po, dikush është lënduar' }));
     expect(screen.getByRole('heading', { name: 'Siguria vjen e para.' })).toBeInTheDocument();
     expect(screen.getByText(/shërbimet lokale të emergjencës/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Organizo të dhënat e rastit/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Organizoni të dhënat e rastit/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Ruaje dhe vazhdo më vonë/i)).not.toBeInTheDocument();
   });
 
@@ -118,22 +118,24 @@ describe('AccidentSafetyJourney', () => {
     fireEvent.change(screen.getByLabelText('Shteti ku ndodhi aksidenti'), {
       target: { value: 'IT' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
     fireEvent.change(screen.getByLabelText('Shteti i regjistrimit të veturës'), {
       target: { value: 'DE' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
     fireEvent.change(screen.getByLabelText('Shteti i siguruesit ose palës tjetër'), {
       target: { value: 'XK' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
 
     expect(
       screen.getByRole('heading', { name: 'Ruani faktet e rëndësishme.' })
     ).toBeInTheDocument();
     expect(screen.getByText('Jashtë vendit? Jemi me ju.')).toBeInTheDocument();
     expect(screen.getByText(/Green Card/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Organizo të dhënat e rastit' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Organizoni të dhënat e rastit' })
+    ).toBeInTheDocument();
   });
 
   it('moves focus once after keyboard activation', () => {

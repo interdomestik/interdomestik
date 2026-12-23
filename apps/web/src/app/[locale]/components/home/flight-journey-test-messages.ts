@@ -4,7 +4,7 @@ export const flightJourneyTestMessages = {
     intro: 'Së pari qartësojmë çfarë ju duhet tani, pastaj ruajmë gjurmët e udhëtimit.',
     privacy: 'Përgjigjet nuk ruhen dhe nuk dërgohen.',
     title: 'A jeni ende në aeroport ose duke u përpjekur ta vazhdoni udhëtimin?',
-    changeAnswer: 'Ndrysho përgjigjen',
+    changeAnswer: 'Ndryshoni përgjigjen',
     answers: { yes: 'Po', no: 'Jo', unsure: 'Nuk jam i sigurt' },
     priority: {
       title: 'Kërkoni ndihmën që ju duhet tani.',

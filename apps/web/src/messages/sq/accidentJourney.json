@@ -4,7 +4,7 @@
     "intro": "Së pari sigurohemi që të gjithë janë të sigurt. Pastaj ju tregojmë çfarë të ruani dhe cili është hapi i qartë i radhës.",
     "privacy": "Përgjigjet përdoren vetëm për t’ju orientuar në këtë faqe. Nuk ruhen dhe nuk dërgohen.",
     "title": "A është dikush i lënduar?",
-    "changeAnswer": "Ndrysho përgjigjen",
+    "changeAnswer": "Ndryshoni përgjigjen",
     "injury": {
       "yes": "Po, dikush është lënduar",
       "materialOnly": "Jo, vetëm dëm material",
@@ -34,7 +34,7 @@
     },
     "countries": {
       "placeholder": "Zgjidhni shtetin",
-      "continue": "Vazhdo",
+      "continue": "Vazhdoni",
       "incidentTitle": "Në cilin shtet ndodhi aksidenti?",
       "incidentHint": "Zgjidheni vetë; nuk e përcaktojmë nga gjuha, vendbanimi ose vendndodhja.",
       "incidentLabel": "Shteti ku ndodhi aksidenti",
@@ -71,7 +71,7 @@
       },
       "diasporaTitle": "Jashtë vendit? Jemi me ju.",
       "diasporaBody": "Vendi i aksidentit, regjistrimi i veturës dhe pala tjetër mbeten të ndara që rruga juaj të jetë e qartë.",
-      "continue": "Organizo të dhënat e rastit"
+      "continue": "Organizoni të dhënat e rastit"
     }
   }
 }
