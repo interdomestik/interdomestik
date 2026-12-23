@@ -22,6 +22,11 @@
       "reason": "Applies a journal folder with the application's migrator to a guarded client it is given; it imports Drizzle's adapter and migrator only, calls the adapter only on that client, and cannot open a connection."
     },
     {
+      "path": "packages/database/test/pg/office-posture-cluster.fixture.ts",
+      "kind": "guarded",
+      "reason": "Opens the maintenance and scratch clients of the office posture matrix through withDisposableClient on an exclusive disposable cluster, checks the server major before any setup, and drops only the roles its own case added."
+    },
+    {
       "path": "packages/database/test/pg/release-foreign-owner-cluster.fixture.ts",
       "kind": "guarded",
       "reason": "Opens maintenance and runtime clients through withDisposableClient and delegates scratch database setup to withReleaseDatabase. The 0114 ownership proof requires an exclusive disposable PostgreSQL server on loopback before creating fixture roles."

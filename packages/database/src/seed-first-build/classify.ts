@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { readReleaseJournal, verifiedReleaseLedger } from '../release-journal-ledger';
 import { firstBuildBaseline, type BaselineSnapshot, type PinnedTable } from './baseline';
 import { CLAIM_VERSION, type BaselineResult, type FirstBuildDecision } from './codes';
-import { readFirstBuildSchema } from './fingerprint';
+import { readA1RecoverySchema, readFirstBuildSchema } from './fingerprint';
 import type { SeedTransaction } from './index';
 import { checkWriterSession, readFirstBuildRelationInventory } from './session-checks';
 
@@ -118,16 +118,28 @@ async function comparePinnedRows(
 }
 
 // The optional snapshot supports read-only comparison. The writing entry always uses the reviewed pins.
-export async function classifyJournalBaseline(
+export function classifyJournalBaseline(
   tx: SeedTransaction,
   expected: BaselineSnapshot = firstBuildBaseline
+): Promise<BaselineResult> {
+  return classify(tx, expected, readFirstBuildSchema);
+}
+
+export function classifyA1RecoveryBaseline(tx: SeedTransaction): Promise<BaselineResult> {
+  return classify(tx, firstBuildBaseline, readA1RecoverySchema);
+}
+
+async function classify(
+  tx: SeedTransaction,
+  expected: BaselineSnapshot,
+  readSchema: typeof readFirstBuildSchema
 ): Promise<BaselineResult> {
   try {
     const reason = await checkWriterSession(tx);
     if (reason) return { baseline: false, reason };
     if (!(await hasFullJournal(tx))) return { baseline: false, reason: 'ledger-not-full-journal' };
 
-    const { major, fingerprint } = await readFirstBuildSchema(tx);
+    const { major, fingerprint } = await readSchema(tx);
     if (major === undefined || expected.fingerprints[major] !== fingerprint) {
       return { baseline: false, reason: 'schema-differs' };
     }

@@ -83,7 +83,29 @@ export function copyLaneRunner(root) {
   cpSync(join(repoRoot, ordering), join(root, ordering));
   for (const file of [
     'scripts/ci/tenant-guard/a1-reset-admission.mjs',
+    'scripts/ci/tenant-guard/c1-admission-successor.mjs',
+    'scripts/ci/tenant-guard/c1-admissions-document-w3d.mjs',
+    'scripts/ci/tenant-guard/contracts.mjs',
+    'scripts/ci/tenant-guard/feature-admissions.mjs',
+    'scripts/ci/tenant-guard/manifest.mjs',
+    'scripts/ci/tenant-guard/modules.mjs',
+    'scripts/ci/tenant-guard/office-driver.mjs',
+    'scripts/ci/tenant-guard/package-exports.mjs',
+    'scripts/ci/tenant-guard/privileged.mjs',
+    'scripts/ci/tenant-guard/rate-book-admissions.mjs',
+    'scripts/ci/tenant-guard/rate-verification-release-admissions.mjs',
+    'scripts/ci/tenant-guard/resolution.mjs',
     'scripts/ci/tenant-guard/rules-digest.mjs',
+    'scripts/ci/tenant-guard/scopes.mjs',
+    'scripts/ci/tenant-guard/seed-tls-computed-loaders.mjs',
+    'scripts/ci/tenant-guard/seed-tls-global-loaders.mjs',
+    'scripts/ci/tenant-guard/seed-tls-import-graph.mjs',
+    'scripts/ci/tenant-guard/sources.mjs',
+    'scripts/ci/tenant-guard/storage-receipt-admission.mjs',
+    'scripts/ci/tenant-guard/storage-receipt-prerequisite.mjs',
+    'scripts/ci/tenant-guard/syntax.mjs',
+    'scripts/ci/tenant-guard/vehicle-evidence-admissions.mjs',
+    'scripts/ci/tenant-guard/wp08-payment-admissions.mjs',
   ]) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     cpSync(join(repoRoot, file), join(root, file));
