@@ -38,10 +38,14 @@ function signal() {
 /**
  * Holds the answers of server actions back: the change is saved, but the browser does not know it
  * until `deliver` runs. `saved` resolves once the server answered.
+ *
+ * `deliver` waits until the held route is fulfilled, not for `response.finished()`: when the page is
+ * left while the body still streams, the browser may never report that body as finished.
  */
 export async function holdActionAnswers(page: Page) {
   const held = signal();
   const answered = signal();
+  const delivered = signal();
   const isAction = (request: Request) =>
     request.method() === 'POST' && Boolean(request.headers()['next-action']);
   await page.route('**/*', async route => {
@@ -49,14 +53,13 @@ export async function holdActionAnswers(page: Page) {
     const response = await route.fetch();
     answered.resolve();
     await held.promise;
-    return route.fulfill({ response });
+    await route.fulfill({ response }).finally(delivered.resolve);
   });
   return {
     saved: answered.promise,
     deliver: async () => {
-      const delivery = page.waitForResponse(response => isAction(response.request()));
       held.resolve();
-      await (await delivery).finished();
+      await delivered.promise;
       await page.unrouteAll({ behavior: 'wait' });
     },
   };
