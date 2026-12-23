@@ -118,12 +118,17 @@ test.describe('tenant cookie on server actions', () => {
         await initializeConsent(page);
         const users = routes.adminUsers(info);
         if (loadedAhead) {
-          const ahead = page.waitForResponse(
-            answer =>
-              new URL(answer.url()).pathname === users && answer.request().headers().rsc === '1'
-          );
-          await gotoApp(page, routes.adminBranches(info), info, { marker: 'branches-screen' });
-          await (await ahead).finished();
+          // The load ahead does not always complete on a first visit: open the page until it did.
+          await expect(async () => {
+            await Promise.all([
+              page.waitForEvent('requestfinished', {
+                predicate: request =>
+                  new URL(request.url()).pathname === users && request.headers().rsc === '1',
+                timeout: 10_000,
+              }),
+              gotoApp(page, routes.adminBranches(info), info, { marker: 'branches-screen' }),
+            ]);
+          }).toPass({ timeout: 45_000 });
           await visible(page.locator(`a[href="${users}"]`))
             .first()
             .click();

@@ -64,7 +64,7 @@ const copy = (info: TestInfo) =>
     ? { agent: mkAgent.agent, claims: mkClaims['agent-claims'], users: mkUsers.admin }
     : { agent: sqAgent.agent, claims: sqClaims['agent-claims'], users: sqUsers.admin };
 
-// Each change is saved while the page is left: its answer arrives on another page.
+// Each change is saved while the page is left: its answer arrives on another page or on the way.
 test.describe('pages reached with Back after a server action', () => {
   test('a branch created on a user page is in the branch list after going back', async ({
     adminPage: page,
@@ -111,7 +111,7 @@ test.describe('pages reached with Back after a server action', () => {
         .getByRole('menuitem', { name: copy(info).agent.notes.delete, exact: true })
         .click();
       await answer.saved;
-      await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver);
+      await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver, 'on the way');
       await expect(note(contents[1])).toHaveCount(1);
       await expect(note(contents[0])).toHaveCount(0);
     });
@@ -169,7 +169,7 @@ test.describe('pages reached with Back after a server action', () => {
       const answer = await holdActionAnswers(page);
       await form.locator('button[type="submit"]').click();
       await answer.saved;
-      await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver);
+      await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver, 'on the way');
       await expect(field).toHaveValue('REFRESH-1');
     });
   });

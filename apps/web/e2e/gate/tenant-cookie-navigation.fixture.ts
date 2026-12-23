@@ -63,29 +63,40 @@ export async function holdActionAnswers(page: Page) {
 }
 
 /** Navigates through Next's own router, so the browser's Back button stays inside the app. */
-export async function softGo(page: Page, info: TestInfo, path: string): Promise<void> {
+export async function softGo(
+  page: Page,
+  info: TestInfo,
+  path: string,
+  onTheWay?: () => Promise<void>
+): Promise<void> {
   const target = `/${routes.getLocale(info)}${path}`;
   await page.evaluate(href => {
     (globalThis as unknown as { next: { router: { push(url: string): void } } }).next.router.push(
       href
     );
   }, target);
+  await onTheWay?.();
   await expect(page).toHaveURL(url => url.pathname === target);
 }
 
 /**
  * Visits the pages and returns with Back. Next.js keeps the state of three pages, so after four
  * others the first page starts again from the data the browser holds for it.
+ *
+ * `deliver` lets the held answer through. By default it arrives on the first other page. A form that
+ * saves inside a React transition keeps the browser on its page until the answer is there: such a
+ * page is left with 'on the way', where the answer arrives after the click on the link.
  */
 export async function leaveAndComeBack(
   page: Page,
   info: TestInfo,
   paths: readonly [string, string, string, string],
-  afterLeaving: () => Promise<void>
+  deliver: () => Promise<void>,
+  arrival: 'after leaving' | 'on the way' = 'after leaving'
 ): Promise<void> {
   const start = page.url();
-  await softGo(page, info, paths[0]);
-  await afterLeaving();
+  await softGo(page, info, paths[0], arrival === 'on the way' ? deliver : undefined);
+  if (arrival === 'after leaving') await deliver();
   await softGo(page, info, paths[1]);
   await softGo(page, info, paths[2]);
   await softGo(page, info, paths[3]);
