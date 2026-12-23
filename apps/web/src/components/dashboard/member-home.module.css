@@ -95,7 +95,9 @@
 
 .main {
   width: 100%;
+  gap: 0.625rem;
   margin-top: 1.375rem;
+  padding-inline: 1.75rem;
 }
 
 .insurer {
