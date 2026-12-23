@@ -6,7 +6,7 @@ import {
 import { and, eq, gt, isNull, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REVIEWED } from './live-reads.forms.test-support';
-import { unlimitedReads } from './live-reads.test-support';
+import { FORMS, normal, unlimitedReads } from './live-reads.test-support';
 import { reviewCell, staffCell } from './matrix-cells.test-support';
 import { resetStore, store, transaction } from './matrix-store.test-support';
 import { DIRECT, installPortalEnvironment, tenant } from './portal-unit.test-support';
@@ -113,14 +113,30 @@ describe('a read through the store', () => {
   });
 });
 
-type Sent = Readonly<{ text: string; faults: (text: string) => string[] }>;
+type Judged = Readonly<{ form: string; faults: string[] }>;
+type Sent = Readonly<{
+  text: string;
+  params: readonly unknown[];
+  /** The normalized statement with its parameters numbered and labelled. */
+  form: string;
+  judge: (text: string, params: readonly unknown[]) => Judged;
+  faults: (text: string) => string[];
+}>;
 /** Every different assignments read the portals send, also after a revocation when asked. */
 async function sentReads(revoked: boolean) {
   const sent = new Map<string, Sent>();
   const keep = (kind: string) => {
     const { actor } = store;
-    for (const [text, params] of store.reads)
-      sent.set(text, { text, faults: other => unlimitedReads(other, params, actor, kind) });
+    const judge: Sent['judge'] = (text, params) => ({
+      form: normal(text, params, actor, kind),
+      faults: unlimitedReads(text, params, actor, kind),
+    });
+    for (const [text, params] of store.reads) {
+      const { form } = judge(text, params);
+      const faults = (other: string) => judge(other, params).faults;
+      // The same text with other labels is another statement.
+      sent.set(form + text, { text, params, form, judge, faults });
+    }
   };
   const ask = async (open: typeof reviewCell, kind: string, name: string) => {
     const cell = await open(name);
@@ -137,6 +153,32 @@ async function sentReads(revoked: boolean) {
   for (const name of ['list', 'load', 'prepare', 'renew', 'decide', 'outcome'])
     await ask(reviewCell, 'decision', name);
   return [...sent.values()];
+}
+
+/** What was sent and is no reviewed form, and which reviewed forms nobody sent. */
+function compared(forms: readonly string[]) {
+  const sent = new Set(forms);
+  return {
+    unknown: [...sent].filter(form => !FORMS.has(form)),
+    unused: [...FORMS].filter(form => !sent.has(form)),
+  };
+}
+/** The history for two targets has 19 parameters; a third target adds three. */
+const isShortHistory = ({ text, params }: Sent) =>
+  text.includes('"successor"') && params.length === 19;
+/** That history as one for three targets: the last target twice, and one space doubled. */
+function repeated({ text, params }: Sent): [string, unknown[]] {
+  const target = /\("membership_import_lists"\."legal_entity_id" = \$\d+ and [^()]*::text\)/gu;
+  const last = [...text.matchAll(target)].at(-1)!;
+  const end = last.index + last[0].length;
+  const again = last[0].replace('distinct from', 'distinct  from');
+  const longer = `${text.slice(0, end)} or ${again}${text.slice(end)}`;
+  let index = 0;
+  const numbered = longer.replace(/\$\d+/gu, () => {
+    index += 1;
+    return `$${index}`;
+  });
+  return [numbered, [...params.slice(0, 15), ...params.slice(12)]];
 }
 
 /** An OR on either side at every level between a read and the end of its last own clause. */
@@ -174,7 +216,18 @@ describe('a statement of the server', () => {
   it('passes in its reviewed form, and every reviewed form is a statement the server sends', async () => {
     const all = await sentReads(true);
     expect(all.flatMap(({ text, faults }) => faults(text))).toEqual([]);
-    expect(all).toHaveLength(REVIEWED.length);
+    expect(compared(all.map(({ form }) => form))).toEqual({ unknown: [], unused: [] });
+    expect(FORMS.size).toBe(REVIEWED.length);
+  });
+  it('finds a reviewed form that nobody sends behind a repeated statement', async () => {
+    const all = await sentReads(true);
+    const short = all.find(isShortHistory)!;
+    const { form, faults } = short.judge(...repeated(short));
+    // It passes: another text of a form that was sent already. So counting texts misses the gap.
+    expect(faults).toEqual([]);
+    const forms = all.map(item => (item === short ? form : item.form));
+    expect(forms).toHaveLength(REVIEWED.length);
+    expect(compared(forms)).toEqual({ unknown: [], unused: [short.form] });
   });
   it('passes with other white space between its words only', () => {
     for (const { text, faults } of sent) {

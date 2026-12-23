@@ -14,10 +14,10 @@ function numbered(form: string) {
     return `$${index}{${name}}`;
   });
 }
-const FORMS: ReadonlySet<string> = new Set(REVIEWED.map(numbered));
+export const FORMS: ReadonlySet<string> = new Set(REVIEWED.map(numbered));
 
 /** The complete text; a parameter with the value of the tenant, actor or capacity says so. */
-function normal(text: string, params: readonly unknown[], actor: string, capacity: string) {
+export function normal(text: string, params: readonly unknown[], actor: string, capacity: string) {
   const known = new Map<unknown, string>([
     [tenant, 'tenant'],
     [actor, 'actor'],
