@@ -1,0 +1,124 @@
+import { FilterBar } from '@interdomestik/ui';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+/** What changes, against what the person did before: the screen and the sent value always agree. */
+describe('FilterBar drafts', () => {
+  const OPTIONS = {
+    all: { value: '', label: 'Të gjitha' },
+    open: { value: 'open', label: 'Të hapura' },
+    closed: { value: 'closed', label: 'Të mbyllura' },
+    waiting: { value: 'waiting', label: 'Në pritje' },
+  };
+  type Name = keyof typeof OPTIONS;
+  const setup = () => {
+    const onApply = vi.fn();
+    const view = (value: string, names: readonly Name[], q = 'Arta') => (
+      <FilterBar
+        search={{ name: 'q', label: 'Kërko', value: q }}
+        filters={[
+          { name: 'status', label: 'Statusi', value, options: names.map(name => OPTIONS[name]) },
+        ]}
+        filtersLabel="Filtrat"
+        submitLabel="Zbatoni"
+        onApply={onApply}
+      />
+    );
+    const select = () => screen.getByLabelText<HTMLSelectElement>('Statusi');
+    const search = () => screen.getByRole<HTMLInputElement>('searchbox');
+    const expectStatus = (status: string) => {
+      expect(select().value).toBe(status);
+      expect(select().selectedOptions).toHaveLength(1);
+      onApply.mockClear();
+      fireEvent.submit(screen.getByRole('search'));
+      expect(onApply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status }));
+    };
+    const server = (element: ReactElement) => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      container.innerHTML = renderToString(element);
+      return container;
+    };
+    return { view, select, search, expectStatus, server };
+  };
+  const ALL: readonly Name[] = ['all', 'open', 'closed', 'waiting'];
+  // Applied before: "open". The steps are the choices of the person, in order.
+  const NO_EDIT: readonly string[] = [];
+  const EDIT = ['waiting'];
+  const TAKEN_BACK = ['waiting', 'open'];
+
+  it.each([
+    ['no edit', NO_EDIT, 'closed'],
+    ['an edit', EDIT, 'waiting'],
+    ['an edit taken back', TAKEN_BACK, 'closed'],
+  ])('applied value changes after %s', (_name, steps, expected) => {
+    const { view, select, expectStatus } = setup();
+    const { rerender } = render(view('open', ALL));
+    for (const value of steps) fireEvent.change(select(), { target: { value } });
+    rerender(view('closed', ALL));
+    expectStatus(expected);
+  });
+
+  it.each([
+    ['no edit', NO_EDIT, 'open', 'closed'],
+    ['an edit', EDIT, 'waiting', 'waiting'],
+    ['an edit taken back', TAKEN_BACK, 'open', 'closed'],
+  ])('options change after %s', (_name, steps, expected, afterwards) => {
+    const { view, select, expectStatus } = setup();
+    const { rerender } = render(view('open', ALL));
+    for (const value of steps) fireEvent.change(select(), { target: { value } });
+    rerender(view('open', ['all', 'waiting', 'open']));
+    expectStatus(expected);
+    rerender(view('closed', ALL));
+    expectStatus(afterwards);
+  });
+
+  it.each([
+    ['no edit', NO_EDIT],
+    ['an edit', EDIT],
+    ['an edit taken back', TAKEN_BACK],
+  ])('the applied option goes away and comes back after %s', (_name, steps) => {
+    const { view, select, expectStatus } = setup();
+    const { rerender } = render(view('open', ALL));
+    for (const value of steps) fireEvent.change(select(), { target: { value } });
+    // The chosen option goes as well, so nothing the person chose is left.
+    rerender(view('open', ['all', 'closed']));
+    expectStatus('');
+    rerender(view('open', ALL));
+    expectStatus('open');
+  });
+
+  it.each([
+    ['no edit', NO_EDIT, 'open', 'closed'],
+    ['an edit', EDIT, 'waiting', 'waiting'],
+    ['an edit taken back', TAKEN_BACK, 'open', 'closed'],
+  ])('the page becomes live after %s', (_name, steps, expected, afterwards) => {
+    const { view, select, expectStatus, server } = setup();
+    const container = server(view('open', ALL));
+    for (const value of steps) select().value = value;
+    const { rerender } = render(view('open', ALL), { container, hydrate: true });
+    expectStatus(expected);
+    rerender(view('closed', ALL));
+    expectStatus(afterwards);
+  });
+
+  it.each([
+    ['no edit', NO_EDIT, 'Besa'],
+    ['an edit', ['Drita'], 'Drita'],
+    ['an edit taken back', ['Drita', 'Arta'], 'Besa'],
+  ])('the applied search changes after %s, typed live or before', (_name, steps, expected) => {
+    for (const isLive of [true, false]) {
+      const { view, search, server } = setup();
+      const container = server(view('open', ALL));
+      if (!isLive) for (const value of steps) search().value = value;
+      const { rerender, unmount } = render(view('open', ALL), { container, hydrate: true });
+      if (isLive) for (const value of steps) fireEvent.change(search(), { target: { value } });
+      rerender(view('open', ALL, 'Besa'));
+      expect(search()).toHaveValue(expected);
+      unmount();
+      container.remove();
+    }
+  });
+});
