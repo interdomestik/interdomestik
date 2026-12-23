@@ -1,7 +1,7 @@
 import { ShieldAlert } from 'lucide-react';
 import { flushSync } from 'react-dom';
 
-import { focusFragmentTarget } from './arrival-navigation';
+import { focusFragmentTarget, isOrdinaryActivation } from './arrival-navigation';
 import type { CategoryId, FreeStartCopy } from './types';
 
 type AdvisedCategory = 'property' | 'vehicle';
@@ -58,8 +58,8 @@ export function UrgentAdvice({ onSummary, selectedCategory, t }: Props) {
         <a
           href="#free-start-narrative-heading"
           onClick={event => {
-            // The question must be in view before it can take the focus.
-            flushSync(onSummary);
+            // The question must be in view before it can take the focus. A new tab changes nothing here.
+            if (isOrdinaryActivation(event)) flushSync(onSummary);
             focusFragmentTarget(event);
           }}
           className="inline-flex min-h-11 items-center rounded-lg text-base font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"

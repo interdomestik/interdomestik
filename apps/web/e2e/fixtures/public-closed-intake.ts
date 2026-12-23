@@ -1,5 +1,6 @@
 import { dbAdmin, sql } from '@interdomestik/database';
 import { readDisposableTargetClass } from '@interdomestik/database/seed-target-classification';
+import postgres from 'postgres';
 
 type PublicTenant = 'tenant_ks' | 'tenant_mk';
 
@@ -15,14 +16,33 @@ async function setSwitch(tenantId: PublicTenant, key: PublicSwitch, enabled: boo
   if (rows.length !== 1) throw new Error(`No single ${key} switch for ${tenantId}`);
 }
 
-/** Runs with one switch of a seeded tenant closed, then opens it again for later specs. */
-async function withClosed(tenantId: PublicTenant, key: PublicSwitch, run: () => Promise<void>) {
+/**
+ * The switches belong to the whole tenant. A spec that closes one holds the lock alone; specs that
+ * need them open share it. The lock has its own connection, so it never waits for the pool.
+ */
+async function holdSwitches(
+  tenantId: PublicTenant,
+  mode: 'alone' | 'shared',
+  run: () => Promise<void>
+) {
   if (!readDisposableTargetClass(process.env)) {
-    throw new Error('The closed switch fixture requires a disposable database');
+    throw new Error('The switch fixture requires a disposable database');
   }
-  // The switches belong to the whole tenant: a second worker waits until this one opens them again.
-  await dbAdmin.transaction(async lock => {
-    await lock.execute(sql`select pg_advisory_xact_lock(hashtext(${`e2e-switch:${tenantId}`}))`);
+  const lock = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => undefined });
+  const key = `e2e-switch:${tenantId}`;
+  try {
+    if (mode === 'alone') await lock`select pg_advisory_lock(hashtext(${key}))`;
+    else await lock`select pg_advisory_lock_shared(hashtext(${key}))`;
+    await run();
+  } finally {
+    // The session ends here and releases its lock.
+    await lock.end();
+  }
+}
+
+/** Runs with one switch of a seeded tenant closed, then opens it again for later specs. */
+function withClosed(tenantId: PublicTenant, key: PublicSwitch, run: () => Promise<void>) {
+  return holdSwitches(tenantId, 'alone', async () => {
     await setSwitch(tenantId, key, false);
     try {
       await run();
@@ -30,6 +50,11 @@ async function withClosed(tenantId: PublicTenant, key: PublicSwitch, run: () => 
       await setSwitch(tenantId, key, true);
     }
   });
+}
+
+/** Runs while no other spec of this fixture can close a switch of the tenant. */
+export function withOpenSwitches(tenantId: PublicTenant, run: () => Promise<void>) {
+  return holdSwitches(tenantId, 'shared', run);
 }
 
 export function withClosedPublicIntake(tenantId: PublicTenant, run: () => Promise<void>) {

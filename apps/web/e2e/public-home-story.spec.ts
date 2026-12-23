@@ -2,7 +2,11 @@ import { expect, test, type Browser, type Page, type TestInfo } from '@playwrigh
 import mkHero from '../src/messages/mk/hero.json';
 import sqHero from '../src/messages/sq/hero.json';
 import { declineCookies } from './fixtures/cookie-choice';
-import { withClosedNewSales, withClosedPublicIntake } from './fixtures/public-closed-intake';
+import {
+  withClosedNewSales,
+  withClosedPublicIntake,
+  withOpenSwitches,
+} from './fixtures/public-closed-intake';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
@@ -14,12 +18,14 @@ function market(info: TestInfo) {
         copy: mkHero.hero.story,
         publicEntry: mkHero.hero.publicEntry,
         locale: 'mk' as const,
+        office: 'https://wa.me/38970337140',
         tenant: 'tenant_mk' as const,
       }
     : {
         copy: sqHero.hero.story,
         publicEntry: sqHero.hero.publicEntry,
         locale: 'sq' as const,
+        office: 'https://wa.me/38349900600',
         tenant: 'tenant_ks' as const,
       };
 }
@@ -52,6 +58,10 @@ async function withVisitor(
   }
 }
 
+/** A visitor of the open page; no other worker can close a switch meanwhile. */
+const withOpenVisitor: typeof withVisitor = (browser, info, run, options) =>
+  withOpenSwitches(market(info).tenant, () => withVisitor(browser, info, run, options));
+
 async function openStory(page: Page, info: TestInfo, state: State) {
   const { copy, locale } = market(info);
   await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
@@ -80,7 +90,7 @@ test.describe('the rest of the public home follows the switches', () => {
 
   test('offers the membership while sales are open', async ({ browser }, info) => {
     const { copy } = market(info);
-    await withVisitor(browser, info, async page => {
+    await withOpenVisitor(browser, info, async page => {
       const story = await openStory(page, info, 'open');
       await expect(story.locator('a[href*="/pricing"]')).toHaveText([
         copy.membership.action,
@@ -136,8 +146,8 @@ test.describe('the rest of the public home follows the switches', () => {
   });
 
   test('works without JavaScript', async ({ browser }, info) => {
-    const { copy, publicEntry } = market(info);
-    await withVisitor(
+    const { copy, office, publicEntry } = market(info);
+    await withOpenVisitor(
       browser,
       info,
       async page => {
@@ -155,14 +165,14 @@ test.describe('the rest of the public home follows the switches', () => {
           await expect(entry.getByRole('listitem').first()).toBeVisible();
           await entry.locator('summary').click();
         }
-        // In either language the help card names the office of this country, as the footer does.
-        await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
-        const whatsapp = page.locator('a[href^="https://wa.me/"]');
-        const numbers = await whatsapp.evaluateAll(links =>
-          links.map(link => link.getAttribute('href'))
-        );
-        expect(numbers.length).toBeGreaterThan(1);
-        expect(new Set(numbers).size).toBe(1);
+        // The country decides the office, in the help card as in the footer; the language does not.
+        for (const language of ['sq', 'mk'] as const) {
+          await gotoApp(page, routes.home(language), info, { marker: 'public-entry-hero' });
+          const offices = await page
+            .locator('a[href^="https://wa.me/"]')
+            .evaluateAll(links => links.map(link => link.getAttribute('href')));
+          expect(offices).toEqual([office, office]);
+        }
       },
       { javaScriptEnabled: false }
     );
@@ -171,7 +181,7 @@ test.describe('the rest of the public home follows the switches', () => {
   test('fits 320 px with doubled text in both states', async ({ browser }, info) => {
     const { tenant } = market(info);
     const check = (state: State) =>
-      withVisitor(
+      (state === 'open' ? withOpenVisitor : withVisitor)(
         browser,
         info,
         async page => {
@@ -187,7 +197,7 @@ test.describe('the rest of the public home follows the switches', () => {
   });
 
   test('keeps the intake out of the way until a situation is chosen', async ({ browser }, info) => {
-    await withVisitor(browser, info, async page => {
+    await withOpenVisitor(browser, info, async page => {
       await openStory(page, info, 'open');
       await declineCookies(page);
       const intake = page.locator('#free-start-intake');
@@ -203,7 +213,7 @@ test.describe('the rest of the public home follows the switches', () => {
   });
 
   test('shows one question at a time, by keyboard, at 320 px', async ({ browser }, info) => {
-    await withVisitor(
+    await withOpenVisitor(
       browser,
       info,
       async page => {

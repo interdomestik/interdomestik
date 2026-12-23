@@ -6,8 +6,8 @@ describe('getSupportContacts', () => {
     vi.unstubAllEnvs();
   });
 
-  it('offers WhatsApp and the confirmed Viber number in Kosovo', () => {
-    expect(getSupportContacts({ locale: 'sq', tenantId: 'tenant_ks' })).toMatchObject({
+  it.each(['sq', 'mk'])('offers the Kosovo office on its host, also in %s', locale => {
+    expect(getSupportContacts({ locale, tenantId: 'tenant_ks' })).toMatchObject({
       viberDisplay: '+383 49 900 600',
       whatsappDisplay: '+383 49 900 600',
       whatsappHref: 'https://wa.me/38349900600',

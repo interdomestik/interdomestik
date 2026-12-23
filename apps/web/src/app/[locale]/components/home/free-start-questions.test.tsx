@@ -95,7 +95,10 @@ describe('one question per view', () => {
     next();
     expect(shownQuestions()).toEqual(['issueType']);
     const advice = within(screen.getByTestId('free-start-urgent-advice'));
-    fireEvent.click(advice.getByRole('link', { name: copy.details.summary }));
+    const link = advice.getByRole('link', { name: copy.details.summary });
+    fireEvent.click(link, { ctrlKey: true });
+    expect(shownQuestions()).toEqual(['issueType']);
+    fireEvent.click(link);
     expect(shownQuestions()).toEqual(['summary']);
     expect(document.getElementById('free-start-narrative-heading')).toHaveFocus();
   });
