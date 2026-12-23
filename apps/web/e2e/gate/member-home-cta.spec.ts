@@ -215,7 +215,10 @@ for (const width of [360, 390, 430]) {
       await expect(more).toHaveAttribute('aria-expanded', 'false');
       await expect(more).toBeFocused();
 
-      const account = page.getByTestId('user-nav');
+      // The phone's header has no account control; the account is in the sheet.
+      await expect(page.getByTestId('user-nav')).toHaveCount(0);
+      await more.click();
+      const account = sheet.getByTestId('sidebar-user-menu-button');
       await expect(account).toBeVisible();
       await account.click();
       const menu = page.getByRole('menu');
@@ -230,6 +233,8 @@ for (const width of [360, 390, 430]) {
       await expectNoDocumentOverflow(page);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
     });
   });
 }
