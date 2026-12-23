@@ -8,7 +8,9 @@ import { defineFormAction } from '@/lib/safe-action';
 import { updateSupportHandoffPublicResponseCore } from './response.core';
 import { staffStep, staffStepInput, staffStepOutcome } from './staff-step';
 
-export const updateSupportHandoffPublicResponse = defineFormAction({
+// A tab from before the wrapper calls `updateSupportHandoffPublicResponse` with one argument and takes
+// any answer for a success. That name stays unused: such a call finds no action and fails visibly.
+export const sendSupportHandoffPublicResponse = defineFormAction({
   name: 'supportHandoffs.updatePublicResponse',
   basis: { kind: 'role', roles: [ROLES.staff] },
   input: staffStepInput.extend({ publicResponse: z.string() }).strict(),

@@ -52,7 +52,7 @@ describe('support handoff response outcome', () => {
   });
 
   it('keeps the row and the typed text, and takes the current version, after a stale response', async () => {
-    mocks.updateSupportHandoffPublicResponse.mockResolvedValue(STALE);
+    mocks.sendSupportHandoffPublicResponse.mockResolvedValue(STALE);
     await renderPage({ attention: 'needs_follow_up' });
     await openDetail();
     mocks.getSupportHandoffDetail.mockResolvedValue(detail(4, 'Answer from a colleague'));
@@ -68,16 +68,16 @@ describe('support handoff response outcome', () => {
       version(within(section).getByTestId('staff-support-handoff-public-response-form'))
     ).toHaveValue('4');
 
-    mocks.updateSupportHandoffPublicResponse.mockResolvedValue({ success: true, data: {} });
+    mocks.sendSupportHandoffPublicResponse.mockResolvedValue({ success: true, data: {} });
     await respond('My typed answer');
     expect(
-      mocks.updateSupportHandoffPublicResponse.mock.lastCall?.at(-1).get('expectedVersion')
+      mocks.sendSupportHandoffPublicResponse.mock.lastCall?.at(-1).get('expectedVersion')
     ).toBe('4');
     expect(rows()).toHaveLength(1);
   });
 
   it('shows a denied response even when the handoff can no longer be read', async () => {
-    mocks.updateSupportHandoffPublicResponse.mockResolvedValue(DENIED);
+    mocks.sendSupportHandoffPublicResponse.mockResolvedValue(DENIED);
     await renderPage({ attention: 'needs_follow_up' });
     await openDetail();
     mocks.getSupportHandoffDetail.mockResolvedValue(null);
@@ -89,7 +89,7 @@ describe('support handoff response outcome', () => {
   });
 
   it('keeps the typed text when the outcome is unknown', async () => {
-    mocks.updateSupportHandoffPublicResponse.mockRejectedValue(new Error('network'));
+    mocks.sendSupportHandoffPublicResponse.mockRejectedValue(new Error('network'));
     await renderPage({ attention: 'needs_follow_up' });
     await openDetail();
     await respond('My typed answer');
@@ -104,7 +104,7 @@ describe('support handoff response outcome', () => {
     ['success', { success: true, data: {} }, 1],
   ])('keeps a late %s on its own handoff after switching', async (_name, outcome, remaining) => {
     const late = deferred<unknown>();
-    mocks.updateSupportHandoffPublicResponse.mockReturnValue(late.promise);
+    mocks.sendSupportHandoffPublicResponse.mockReturnValue(late.promise);
     await renderPage({ attention: 'needs_follow_up' });
     await openDetail(0);
     await respond('Text for the first', 0);
@@ -136,7 +136,7 @@ describe('support handoff response outcome without its row', () => {
     applyDefaultMocks(mocks);
     const late = deferred<unknown>();
     mocks.getQueue.mockResolvedValue([mine]);
-    mocks.updateSupportHandoffPublicResponse.mockReturnValue(late.promise);
+    mocks.sendSupportHandoffPublicResponse.mockReturnValue(late.promise);
     const view = await renderPage();
     await openDetail();
     await respond('My typed answer');

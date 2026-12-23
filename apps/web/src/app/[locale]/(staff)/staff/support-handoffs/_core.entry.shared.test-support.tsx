@@ -15,7 +15,7 @@ vi.mock('@/actions/support-handoffs/detail', () => ({
   getSupportHandoffDetail: mocks.getSupportHandoffDetail,
 }));
 vi.mock('@/actions/support-handoffs/response', () => ({
-  updateSupportHandoffPublicResponse: mocks.updateSupportHandoffPublicResponse,
+  sendSupportHandoffPublicResponse: mocks.sendSupportHandoffPublicResponse,
 }));
 vi.mock('@/components/shell/session', () => ({
   getSessionSafe: mocks.getSessionSafe,

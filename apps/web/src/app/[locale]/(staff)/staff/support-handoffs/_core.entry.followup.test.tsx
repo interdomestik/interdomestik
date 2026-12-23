@@ -73,7 +73,7 @@ describe('StaffSupportHandoffsPage', () => {
     const form = screen.getByTestId('staff-support-handoff-public-response-form');
     await act(async () => fireEvent.submit(form));
 
-    expect(mocks.updateSupportHandoffPublicResponse).toHaveBeenCalled();
+    expect(mocks.sendSupportHandoffPublicResponse).toHaveBeenCalled();
     expect(mocks.getSupportHandoffDetail).toHaveBeenCalledTimes(2);
     expect(mocks.routerRefresh).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('staff-support-handoff-public-response-input')).toHaveValue(
@@ -155,7 +155,7 @@ describe('StaffSupportHandoffsPage', () => {
     const form = screen.getByTestId('staff-support-handoff-public-response-form');
     await act(async () => fireEvent.submit(form));
 
-    expect(mocks.updateSupportHandoffPublicResponse).toHaveBeenCalled();
+    expect(mocks.sendSupportHandoffPublicResponse).toHaveBeenCalled();
     expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
     expect(screen.getByTestId('staff-support-handoffs-list')).toHaveFocus();
   });
@@ -189,7 +189,7 @@ describe('StaffSupportHandoffsPage', () => {
       fireEvent.submit(screen.getByTestId('staff-support-handoff-public-response-form'));
     });
 
-    expect(mocks.updateSupportHandoffPublicResponse).toHaveBeenCalled();
+    expect(mocks.sendSupportHandoffPublicResponse).toHaveBeenCalled();
     expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
     expect(search).toHaveFocus();
     expect(list).not.toHaveFocus();

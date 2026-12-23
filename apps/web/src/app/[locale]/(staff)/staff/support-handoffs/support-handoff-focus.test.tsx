@@ -22,7 +22,7 @@ function followUpRow(id: string, subject: string) {
 function expectNoDetailReadOrWrite() {
   expect(screen.queryByTestId('staff-support-handoff-detail-panel')).not.toBeInTheDocument();
   expect(mocks.getSupportHandoffDetail).not.toHaveBeenCalled();
-  expect(mocks.updateSupportHandoffPublicResponse).not.toHaveBeenCalled();
+  expect(mocks.sendSupportHandoffPublicResponse).not.toHaveBeenCalled();
   expect(mocks.acceptSupportHandoff).not.toHaveBeenCalled();
   expect(mocks.reassignSupportHandoff).not.toHaveBeenCalled();
   expect(mocks.closeSupportHandoff).not.toHaveBeenCalled();

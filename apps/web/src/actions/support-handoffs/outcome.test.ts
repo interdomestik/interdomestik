@@ -23,7 +23,7 @@ vi.mock('@/lib/notifications', () => ({
 }));
 
 import { acceptSupportHandoff, closeSupportHandoff, reassignSupportHandoff } from './lifecycle';
-import { updateSupportHandoffPublicResponse } from './response';
+import * as response from './response';
 
 type Fields = Record<string, string | null>;
 
@@ -34,11 +34,15 @@ const ACTIONS = {
   reassign: [reassignSupportHandoff, REASSIGN, 'reassigned'],
   close: [closeSupportHandoff, { expectedVersion: '2', reason: 'Resolved' }, 'closed'],
   response: [
-    updateSupportHandoffPublicResponse,
+    response.sendSupportHandoffPublicResponse,
     { expectedVersion: '0', publicResponse: 'An answer' },
     'public_response_updated',
   ],
 } as const;
+
+it('leaves no action under the name that older tabs call and read as a success', () => {
+  expect(Object.keys(response)).toEqual(['sendSupportHandoffPublicResponse']);
+});
 
 describe.each(['accept', 'reassign', 'close', 'response'] as const)('support handoff %s', name => {
   const [action, ownFields, event] = ACTIONS[name];

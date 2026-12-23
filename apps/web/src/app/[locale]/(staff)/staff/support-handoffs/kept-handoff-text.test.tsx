@@ -47,7 +47,7 @@ describe('text of a refused handoff step', () => {
     for (const action of [
       mocks.closeSupportHandoff,
       mocks.reassignSupportHandoff,
-      mocks.updateSupportHandoffPublicResponse,
+      mocks.sendSupportHandoffPublicResponse,
     ])
       action.mockResolvedValue(STALE);
   });

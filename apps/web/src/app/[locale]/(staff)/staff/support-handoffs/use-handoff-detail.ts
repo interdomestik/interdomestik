@@ -1,7 +1,7 @@
 'use client';
 
 import { getSupportHandoffDetail } from '@/actions/support-handoffs/detail';
-import { updateSupportHandoffPublicResponse } from '@/actions/support-handoffs/response';
+import { sendSupportHandoffPublicResponse } from '@/actions/support-handoffs/response';
 import type { SupportHandoffStaffDetail } from '@interdomestik/domain-claims/support-handoffs/types';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -64,7 +64,7 @@ export function useHandoffDetail({ handoffId, label, reference, unavailable }: P
     setError(null);
     setDraft(submitted);
     const state = await step.submit({ label, reference, text: submitted }, () =>
-      updateSupportHandoffPublicResponse(null, formData)
+      sendSupportHandoffPublicResponse(null, formData)
     );
     if (state === 'unconfirmed') {
       // An ambiguous write is never automatically replayed. Retry only reloads detail.

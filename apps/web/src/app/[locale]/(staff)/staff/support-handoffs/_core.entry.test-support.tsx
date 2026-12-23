@@ -18,7 +18,7 @@ export function createStaffHandoffMocks() {
     requireSessionOrRedirect: vi.fn(session => session),
     routerRefresh: vi.fn(),
     setRequestLocale: vi.fn(),
-    updateSupportHandoffPublicResponse: vi.fn(),
+    sendSupportHandoffPublicResponse: vi.fn(),
   };
 }
 
@@ -161,7 +161,7 @@ export function applyDefaultMocks(mocks: StaffHandoffMocks) {
     mocks.acceptSupportHandoff,
     mocks.closeSupportHandoff,
     mocks.reassignSupportHandoff,
-    mocks.updateSupportHandoffPublicResponse,
+    mocks.sendSupportHandoffPublicResponse,
   ]) {
     action.mockResolvedValue({ success: true, data: {} });
   }
