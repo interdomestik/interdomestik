@@ -3,7 +3,13 @@ import {
   AppRouterContext,
   type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import { startTransition, useState, type ReactNode } from 'react';
+import {
+  startTransition,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mocks, pageTree } from './_core.entry.shared.test-support';
 import { applyDefaultMocks } from './_core.entry.test-support';
@@ -17,8 +23,29 @@ import {
   STALE,
 } from './handoff-outcomes.test-support';
 
-// The application bundle resolves next/form to this implementation, a unit test does not.
-vi.mock('next/form', () => import('next/dist/client/app-dir/form'));
+// The real form of the application router needs the application bundle and does not load in a unit
+// test. This stand-in keeps its contract: with a router it opens the address there, without one the
+// browser submits. The real one is proven in e2e/gate/staff-support-handoffs.spec.ts.
+vi.mock('next/form', async () => {
+  const { createElement, useContext } = await import('react');
+  const { AppRouterContext: context } =
+    await import('next/dist/shared/lib/app-router-context.shared-runtime');
+  type Props = Omit<ComponentProps<'form'>, 'action'> & { action: string; prefetch?: boolean };
+  const ApplicationForm = ({ action, prefetch: _prefetch, ...props }: Props) => {
+    const router = useContext(context);
+    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+      if (!router) return;
+      event.preventDefault();
+      const address = new URL(action, globalThis.location.href);
+      new FormData(event.currentTarget).forEach((value, name) => {
+        if (typeof value === 'string') address.searchParams.append(name, value);
+      });
+      router.push(address.href);
+    };
+    return createElement('form', { ...props, action, onSubmit });
+  };
+  return { default: ApplicationForm };
+});
 
 type Query = Record<string, string>;
 const visited: string[] = [];
@@ -54,6 +81,7 @@ async function search(text: string) {
   globalThis.addEventListener('submit', observe);
   await act(async () => {
     fireEvent.click(screen.getByTestId('staff-support-handoffs-search-submit'));
+    await Promise.resolve();
   });
   globalThis.removeEventListener('submit', observe);
   return isNative;
@@ -75,6 +103,7 @@ describe('a search while a step is pending', () => {
     });
     await act(async () => {
       fireEvent.click(inRow(0).getByTestId('staff-support-handoff-close'));
+      await Promise.resolve();
     });
 
     expect(await search('Second')).toBe(false);
@@ -86,7 +115,10 @@ describe('a search while a step is pending', () => {
     expect(screen.getAllByTestId('staff-support-handoffs-row')).toHaveLength(1);
     expect(alerts()).toEqual([]);
 
-    await act(async () => late.resolve(STALE));
+    await act(async () => {
+      late.resolve(STALE);
+      await late.promise;
+    });
     expect(alerts()).toEqual([announced(mine.subject, 'actions.close', 'actions.refused')]);
     expect(screen.getByTestId('staff-support-handoff-kept-text')).toHaveValue('My typed reason');
 

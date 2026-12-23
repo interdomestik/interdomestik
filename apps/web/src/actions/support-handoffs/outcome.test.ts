@@ -27,7 +27,7 @@ vi.mock('@/lib/tenant-authority.server', async importOriginal => {
     },
   };
 });
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.transaction,

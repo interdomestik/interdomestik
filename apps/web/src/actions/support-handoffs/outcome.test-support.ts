@@ -60,20 +60,20 @@ function project(rows: Row[], list: string) {
  * separate proof (R-06).
  */
 export function createHandoffTransaction(store: HandoffStore, writes: Write[]) {
-  const db = drizzle(
-    async (sql, params) => {
-      if (sql.startsWith('insert')) {
-        writes.push({ sql, params });
-        return { rows: [] };
-      }
-      const rows = sql.includes('"support_handoffs"') ? store.support_handoffs : store.user;
-      const found = matching(rows, sql, params);
-      if (sql.startsWith('select'))
-        return { rows: project(found, sql.slice(7, sql.indexOf(' from "'))) };
-      if (found.length) writes.push({ sql, params });
-      return { rows: project(found, sql.split(' returning ')[1]) };
-    },
-    { schema }
-  );
+  const answer = (sql: string, params: unknown[]): { rows: unknown[][] } => {
+    if (sql.startsWith('insert')) {
+      writes.push({ sql, params });
+      return { rows: [] };
+    }
+    const rows = sql.includes('"support_handoffs"') ? store.support_handoffs : store.user;
+    const found = matching(rows, sql, params);
+    if (sql.startsWith('select'))
+      return { rows: project(found, sql.slice(7, sql.indexOf(' from "'))) };
+    if (found.length) writes.push({ sql, params });
+    return { rows: project(found, sql.split(' returning ')[1]) };
+  };
+  const db = drizzle((sql, params) => new Promise(resolve => resolve(answer(sql, params))), {
+    schema,
+  });
   return db as unknown as TenantTransaction;
 }
