@@ -11,6 +11,7 @@ import { isMissingRelationError } from './errors';
 import type {
   ActionResult,
   MemberReferralProgramSettings,
+  MemberReferralQualifyingEventType,
   MemberReferralSettingsInput,
   SaveMemberReferralSettingsResult,
   VersionedMemberReferralSettings,
@@ -95,7 +96,8 @@ const settingsColumns = {
   payoutThresholdCents: memberReferralSettings.payoutThresholdCents,
   fraudReviewEnabled: memberReferralSettings.fraudReviewEnabled,
   currencyCode: memberReferralSettings.currencyCode,
-  qualifyingEventType: memberReferralSettings.qualifyingEventType,
+  // The column is plain text; every writer passes the checked type.
+  qualifyingEventType: sql<MemberReferralQualifyingEventType>`${memberReferralSettings.qualifyingEventType}`,
   // Exact to the microsecond, like the cash decision's version; '' while nothing was ever saved.
   version: sql<string>`coalesce(to_char(${memberReferralSettings.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US'), '')`,
 };
