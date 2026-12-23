@@ -9,9 +9,20 @@
   gap: 0;
   padding: 0;
   border: 0;
-  border-radius: 28px 28px 0 0;
+  border-radius: 32px 32px 0 0;
   overflow: hidden;
   background: hsl(var(--surface));
+}
+
+/* The grab line of a sheet. It is only a picture: closing has its own button. */
+.sheet.sheet[data-wp18-theme]::before {
+  width: 40px;
+  height: 5px;
+  flex: none;
+  margin: 10px auto 0;
+  border-radius: 3px;
+  background: hsl(var(--muted-foreground) / 0.3);
+  content: '';
 }
 
 /* A lighter veil than the shared one: the page stays recognisable. */
@@ -27,7 +38,7 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
 .sheetBody {
   container-type: inline-size;
   min-height: 0;
-  padding: 18px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left));
+  padding: 10px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left));
   overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
@@ -113,8 +124,8 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   min-height: 84px;
   grid-column: 1 / -1;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
+  gap: 16px;
+  padding: 18px 20px;
   border-radius: 24px;
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
@@ -140,11 +151,11 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
 .tile {
   display: flex;
   min-width: 0;
-  min-height: 132px;
+  min-height: 148px;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px;
+  gap: 18px;
+  padding: 18px;
   border-radius: 24px;
   background: hsl(var(--primary-soft));
 }
@@ -230,6 +241,12 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   .sheet.sheet[data-wp18-theme] {
     animation: none;
     transition: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .tile {
+    padding: 14px;
   }
 }
 

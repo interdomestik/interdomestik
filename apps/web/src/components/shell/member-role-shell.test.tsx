@@ -85,9 +85,9 @@ describe('MemberRoleShell', () => {
     expect(
       within(drawer)
         .getAllByRole('link')
-        .map(link => link.getAttribute('href'))
-        .sort()
-    ).toEqual(model.memberItems.map(item => item.href).sort());
+        .map(link => link.getAttribute('href') ?? '')
+        .sort((a, b) => a.localeCompare(b))
+    ).toEqual(model.memberItems.map(item => item.href).sort((a, b) => a.localeCompare(b)));
     expect(within(drawer).getByRole('navigation', { name: 'menu' })).toBeInTheDocument();
     const footer = drawer.querySelector(
       '[data-sidebar="footer"] button[data-sidebar="menu-button"]'
