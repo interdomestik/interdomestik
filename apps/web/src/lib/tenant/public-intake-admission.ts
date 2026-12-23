@@ -51,6 +51,12 @@ export async function isPublicCheckoutOpen(authority: TenantAuthority): Promise<
   }
 }
 
+/** New sales to the public. As on the price page, a closed intake closes them as well. */
+export async function isPublicSalesOpen(tenantId: TenantId | null): Promise<boolean> {
+  const authority = await authorizeOpenPublicIntake(tenantId);
+  return authority !== null && (await isPublicCheckoutOpen(authority));
+}
+
 export async function isPublicIntakeOpenForTenant(tenantId: TenantId): Promise<boolean> {
   return (await authorizeOpenPublicIntake(tenantId)) !== null;
 }

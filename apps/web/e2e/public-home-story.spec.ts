@@ -1,0 +1,197 @@
+import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
+import mkStory from '../src/messages/mk/homeStory.json';
+import sqStory from '../src/messages/sq/homeStory.json';
+import { declineCookies } from './fixtures/cookie-choice';
+import { withClosedNewSales, withClosedPublicIntake } from './fixtures/public-closed-intake';
+import { routes } from './routes';
+import { gotoApp } from './utils/navigation';
+
+type State = 'closed' | 'open';
+
+function market(info: TestInfo) {
+  return routes.getLocale(info) === 'mk'
+    ? { copy: mkStory.homeStory, locale: 'mk' as const, tenant: 'tenant_mk' as const }
+    : { copy: sqStory.homeStory, locale: 'sq' as const, tenant: 'tenant_ks' as const };
+}
+
+async function withVisitor(
+  browser: Browser,
+  info: TestInfo,
+  run: (page: Page) => Promise<void>,
+  options: { javaScriptEnabled?: boolean; width?: number } = {}
+) {
+  const context = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    extraHTTPHeaders: info.project.use.extraHTTPHeaders,
+    javaScriptEnabled: options.javaScriptEnabled ?? true,
+    storageState: undefined,
+    viewport: { width: options.width ?? 390, height: options.width === 320 ? 720 : 844 },
+  });
+  try {
+    await run(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
+
+async function openStory(page: Page, info: TestInfo, state: State) {
+  const { copy, locale } = market(info);
+  await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
+  const story = page.getByTestId('home-story');
+  await expect(story).toHaveAttribute('data-state', state);
+  await expect(story.getByRole('heading', { level: 2 })).toHaveText([
+    copy.benefits.title,
+    copy.steps[state].title,
+    copy.membership.title,
+    copy.trust.title,
+    copy.questions.title,
+    copy.closing[state].title,
+  ]);
+  // The first step carries the limit for flights in both states.
+  const steps = page.getByTestId('home-steps').getByRole('listitem');
+  await expect(steps.first()).toContainText(copy.steps[state].first.flights);
+  return story;
+}
+
+const noOverflow = (page: Page) =>
+  page.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth);
+
+test.describe('the rest of the public home follows the switches', () => {
+  // The switches belong to the whole tenant, so these tests never run side by side.
+  test.describe.configure({ mode: 'serial' });
+
+  test('offers the membership while sales are open', async ({ browser }, info) => {
+    const { copy } = market(info);
+    await withVisitor(browser, info, async page => {
+      const story = await openStory(page, info, 'open');
+      await expect(story.locator('a[href*="/pricing"]')).toHaveText([
+        copy.membership.action,
+        copy.closing.open.action,
+      ]);
+      await expect(story).not.toContainText(copy.membership.closedNote);
+    });
+  });
+
+  for (const closed of ['sales', 'intake'] as const) {
+    test(`leads to no price page while the ${closed} switch is closed`, async ({
+      browser,
+    }, info) => {
+      const { copy, locale, tenant } = market(info);
+      const withClosed = closed === 'sales' ? withClosedNewSales : withClosedPublicIntake;
+      await withClosed(tenant, async () => {
+        await withVisitor(browser, info, async page => {
+          const story = await openStory(page, info, 'closed');
+          await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
+          await expect(story).toContainText(copy.membership.closedNote);
+          await expect(
+            story.getByRole('link', { name: copy.membership.memberAction })
+          ).toHaveAttribute('href', /\/login$/);
+
+          await gotoApp(page, routes.login(locale), info, { marker: 'auth-ready' });
+          await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
+          await page.locator('a[href$="#membership"]').click();
+          await expect(page.locator('#membership')).toBeInViewport();
+        });
+      });
+    });
+  }
+
+  test('opens the questions and reaches the choices by keyboard', async ({ browser }, info) => {
+    const { copy, tenant } = market(info);
+    await withClosedPublicIntake(tenant, async () => {
+      await withVisitor(browser, info, async page => {
+        const story = await openStory(page, info, 'closed');
+        await declineCookies(page);
+        const { title, text } = copy.questions.items.year;
+        const question = story.locator('summary', { hasText: title });
+        await expect(story.getByText(text)).toBeHidden();
+        await question.focus();
+        await page.keyboard.press('Enter');
+        await expect(story.getByText(text)).toBeVisible();
+        await page.keyboard.press('Tab');
+        const back = story.getByRole('link', { name: copy.closing.closed.action });
+        await expect(back).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByTestId('public-entry-vehicle')).toBeInViewport({ ratio: 1 });
+      });
+    });
+  });
+
+  test('works without JavaScript', async ({ browser }, info) => {
+    const { copy } = market(info);
+    await withVisitor(
+      browser,
+      info,
+      async page => {
+        const story = await openStory(page, info, 'open');
+        const { title, text } = copy.questions.items.insured;
+        await story.locator('summary', { hasText: title }).click();
+        await expect(story.getByText(text)).toBeVisible();
+      },
+      { javaScriptEnabled: false }
+    );
+  });
+
+  test('fits 320 px with doubled text in both states', async ({ browser }, info) => {
+    const { tenant } = market(info);
+    const check = (state: State) =>
+      withVisitor(
+        browser,
+        info,
+        async page => {
+          await openStory(page, info, state);
+          expect(await noOverflow(page)).toBe(true);
+          await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+          expect(await noOverflow(page)).toBe(true);
+        },
+        { width: 320 }
+      );
+    await check('open');
+    await withClosedPublicIntake(tenant, () => check('closed'));
+  });
+
+  test('keeps the intake out of the way until a situation is chosen', async ({ browser }, info) => {
+    await withVisitor(browser, info, async page => {
+      await openStory(page, info, 'open');
+      await declineCookies(page);
+      const intake = page.locator('#free-start-intake');
+      await expect(intake).toBeHidden();
+      for (const situation of ['vehicle', 'property', 'injury', 'flight'] as const) {
+        await page.getByTestId(`public-entry-${situation}`).click();
+        await expect(intake).toBeVisible();
+        // The first choice carries the kind of case, so it is not asked again.
+        await expect(page.getByTestId(`free-start-category-${situation}`)).toHaveCount(0);
+      }
+    });
+  });
+
+  test('shows one question at a time, by keyboard, at 320 px', async ({ browser }, info) => {
+    await withVisitor(
+      browser,
+      info,
+      async page => {
+        await openStory(page, info, 'open');
+        await declineCookies(page);
+        const vehicle = page.getByTestId('public-entry-vehicle');
+        await expect(vehicle).toHaveAttribute('data-public-entry-ready', 'true');
+        await vehicle.focus();
+        await page.keyboard.press('Enter');
+        const questions = page.locator('[data-question]:visible');
+        await expect(questions).toHaveCount(1);
+        await expect(questions).toHaveAttribute('data-question', 'summary');
+        await page.locator('#free-start-summary').fill('Dëmtim në parking.');
+        await page.getByTestId('free-start-next-question').focus();
+        await page.keyboard.press('Enter');
+        await expect(questions).toHaveCount(1);
+        await expect(questions).toHaveAttribute('data-question', 'issueType');
+        await expect(questions.getByRole('heading')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await expect(questions).toHaveAttribute('data-question', 'incidentDate');
+        await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+        expect(await noOverflow(page)).toBe(true);
+      },
+      { width: 320 }
+    );
+  });
+});

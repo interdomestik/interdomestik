@@ -250,6 +250,18 @@ describe('LoginForm', () => {
     expect(registerLink.closest('a')).toHaveAttribute('href', '/pricing');
   });
 
+  it('offers no price page while new sales are closed', () => {
+    mocks.searchParams = new URLSearchParams('plan=standard');
+    render(<LoginForm salesOpen={false} />);
+
+    expect(screen.queryByText('Register')).toBeNull();
+    expect(screen.getByText('Not open yet')).toBeInTheDocument();
+    expect(screen.getByText('What it offers').closest('a')).toHaveAttribute('href', '/#membership');
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.getAttribute('href')).not.toContain('/pricing');
+    }
+  });
+
   it('preserves selected plan in register link continuity', () => {
     mocks.searchParams = new URLSearchParams('tenantId=tenant_ks&plan=standard');
     render(<LoginForm />);

@@ -25,7 +25,7 @@ export function PublicJourneyFrame(props: PublicJourneyFrameProps) {
       <SentNotice detail={props.privacy} />
       <div className="mx-auto w-full max-w-[74rem] px-[16px] pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-9">
         <div className="max-w-[40rem] space-y-6">
-          <div className="type-small space-y-1">
+          <div className="space-y-1 text-muted-foreground">
             <p className="font-[640] text-foreground">{props.eyebrow}</p>
             <p>{props.intro}</p>
           </div>

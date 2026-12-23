@@ -25,6 +25,7 @@ const renderPublicHome = () =>
       locale="en"
       neutralOtpHost={location.host}
       publicIntakeOpen
+      salesOpen
       uiV2Enabled
     />
   );

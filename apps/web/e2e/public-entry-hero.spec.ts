@@ -135,7 +135,8 @@ test.describe('Help Now public entry', () => {
   test('fits a narrow screen with doubled text', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 320, height: 720 });
-      await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
+      const hero = await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
+      await hero.getByTestId('public-entry-property').click();
       await expect(page.getByTestId('free-start-intake-shell')).toBeVisible();
       await page.addStyleTag({ content: 'html{font-size:200%!important}' });
       await expectFits(page.locator('html'));

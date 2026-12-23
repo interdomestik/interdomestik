@@ -26,9 +26,12 @@ import { buildSocialOnboardingPayload } from './register-onboarding-payload';
 
 export function LoginForm({
   githubOAuthEnabled = false,
+  salesOpen = true,
   tenantId,
 }: {
   githubOAuthEnabled?: boolean;
+  /** New membership sales; the sign-in page reads the switch and passes it. */
+  salesOpen?: boolean;
   tenantId?: string;
 }) {
   const t = useTranslations('auth.login');
@@ -47,7 +50,7 @@ export function LoginForm({
   const locale = getValidatedLocaleFromPathname(pathname);
 
   return (
-    <LoginFrame signupHref={signupHref}>
+    <LoginFrame salesOpen={salesOpen} signupHref={signupHref}>
       <CardContent className={loginCardPadding}>
         <form
           method="POST"

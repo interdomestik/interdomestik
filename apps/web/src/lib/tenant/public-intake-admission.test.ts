@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { authorizeOpenPublicIntake, isPublicCheckoutOpen } from './public-intake-admission';
+import {
+  authorizeOpenPublicIntake,
+  isPublicCheckoutOpen,
+  isPublicSalesOpen,
+} from './public-intake-admission';
 
 const m = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -68,6 +72,21 @@ describe('public intake authority', () => {
         [tx, 'tenant_mk', 'public_intake'],
         [tx, 'tenant_mk', 'new_sales'],
       ]);
+    }
+  );
+
+  it.each([
+    { publicIntake: 'open', newSales: 'open', expected: true },
+    { publicIntake: 'open', newSales: 'closed', expected: false },
+    { publicIntake: 'closed', newSales: 'open', expected: false },
+  ])(
+    'offers new sales only with an open intake: $publicIntake, $newSales',
+    async ({ expected, newSales, publicIntake }) => {
+      m.read.mockImplementation(async (_transaction, _tenantId, key) => ({
+        state: key === 'public_intake' ? publicIntake : newSales,
+      }));
+      await expect(isPublicSalesOpen('tenant_mk')).resolves.toBe(expected);
+      await expect(isPublicSalesOpen(null)).resolves.toBe(false);
     }
   );
 

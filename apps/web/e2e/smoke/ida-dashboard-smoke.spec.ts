@@ -1,3 +1,4 @@
+import { reviewPublicFacts } from '../fixtures/public-facts';
 import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
@@ -77,7 +78,7 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
     let second: BrowserContext | null = null;
     try {
       const p1 = await first.newPage();
-      await gotoApp(p1, routes.home('en'), testInfo, { marker: 'free-start-intake-shell' });
+      await gotoApp(p1, routes.freeStart('en'), testInfo, { marker: 'free-start-intake-shell' });
       await p1.getByTestId('cookie-consent-accept').click();
       const firstSession = await signInMember(p1, origin, headers);
       const flow = p1.getByTestId('premium-free-start-organizer');
@@ -86,12 +87,13 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
       await flow.getByTestId('free-start-manage-open').click();
       await expect(flow.getByRole('heading', { name: 'Your saved drafts' })).toBeFocused();
       await flow.getByTestId('free-start-category-property').click();
-      await flow.getByLabel('What happened?').selectOption('water_damage');
-      await flow.getByLabel('When did it happen?').fill('2026-03-01');
-      await flow.getByLabel('Who are you dealing with?').fill('C31 Building Insurer');
-      await flow.getByLabel('What do you want to recover?').selectOption('repair');
-      await flow.getByLabel('Brief summary').fill(summary);
-      await flow.getByRole('button', { name: 'Review your summary' }).click();
+      await reviewPublicFacts(flow, {
+        counterparty: 'C31 Building Insurer',
+        date: '2026-03-01',
+        issue: 'water_damage',
+        outcome: 'repair',
+        summary,
+      });
       await flow.getByTestId('free-start-save-open').click();
       const status = flow.getByTestId('free-start-save-status');
       await expect(status).toHaveAttribute('data-state', 'saved');

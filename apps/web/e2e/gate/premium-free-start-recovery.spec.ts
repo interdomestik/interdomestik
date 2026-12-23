@@ -1,3 +1,4 @@
+import { reviewPublicFacts } from '../fixtures/public-facts';
 import { db, E2E_PASSWORD, E2E_USERS, eq, user } from '@interdomestik/database';
 import {
   deleteFreeStartDraft,
@@ -28,7 +29,7 @@ async function withPage(browser: Browser, info: TestInfo, callback: (page: Page)
 }
 // prettier-ignore
 async function openOrganizer(page: Page, info: TestInfo, recovery = true, enableRecovery = true, locale: Locale = 'en') {
-  const response = await gotoApp(page, routes.home(locale), info, { marker: 'free-start-intake-shell' });
+  const response = await gotoApp(page, routes.freeStart(locale), info, { marker: 'free-start-intake-shell' });
   expect([200, 304]).toContain(response?.status());
   const organizer = page.getByTestId('premium-free-start-organizer');
   await expect(organizer).toBeVisible();
@@ -187,9 +188,8 @@ test.describe('pre-membership Free Start recovery', () => {
     const ida = resolveIdaTarget(info);
     await withPage(browser, ida, async first => {
       const organizer = await openOrganizer(first, ida); await enterVehicleDetails(organizer);
-      await organizer.getByLabel('What happened?').selectOption('collision'); await organizer.getByLabel('When did it happen?').fill('2026-07-15');
-      await organizer.getByLabel('Who are you dealing with?').fill('Northwind Insurance'); await organizer.getByLabel('What do you want to recover?').selectOption('repair'); await organizer.getByLabel('Brief summary').fill('Rear bumper damage after a low-speed collision.');
-      await organizer.getByRole('button', { name: 'Review your summary' }).click(); await expect(organizer.getByTestId('anonymous-draft-recovery-status')).toContainText('Saved on this browser'); await expect.poll(() => first.evaluate(key => { try { return (JSON.parse(localStorage.getItem(key) ?? '{}') as { draft?: { resumeStep?: string } }).draft?.resumeStep ?? null; } catch { return null; } }, KEY)).toBe('preview');
+      await reviewPublicFacts(organizer, { counterparty: 'Northwind Insurance', date: '2026-07-15', issue: 'collision', outcome: 'repair', summary: 'Rear bumper damage after a low-speed collision.' });
+      await expect(organizer.getByTestId('anonymous-draft-recovery-status')).toContainText('Saved on this browser'); await expect.poll(() => first.evaluate(key => { try { return (JSON.parse(localStorage.getItem(key) ?? '{}') as { draft?: { resumeStep?: string } }).draft?.resumeStep ?? null; } catch { return null; } }, KEY)).toBe('preview');
       const context = first.context(); await first.close(); const returned = await context.newPage(), next = await openOrganizer(returned, ida);
       await next.getByRole('button', { name: 'Continue with these notes' }).click();
       await expect(next.getByRole('heading', { name: 'Review your Free Start pack shell.' })).toBeVisible();
@@ -292,7 +292,7 @@ test.describe('pre-membership Free Start recovery', () => {
     await withPage(browser, ida, async page => { const organizer = await openOrganizer(page, ida); await enterVehicleDetails(organizer); await expect(organizer.getByTestId('anonymous-draft-recovery-status')).toContainText('Saved on this browser'); await expect.poll(() => page.evaluate(key => { try { const draft = JSON.parse(localStorage.getItem(key) ?? '{}').draft; return draft ? { category: draft.category, resumeStep: draft.resumeStep } : null; } catch { return null; } }, KEY)).toEqual({ category: 'vehicle', resumeStep: 'details' }); await page.reload(); const returned = page.getByTestId('premium-free-start-organizer'); await returned.getByRole('button', { name: 'Discard from this device' }).click(); await expect(returned.getByTestId('anonymous-draft-recovery-offer')).toHaveCount(0); expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull(); });
     await withPage(browser, info, async page => { const organizer = await openOrganizer(page, info, false); await organizer.getByTestId('free-start-category-injury').click(); await organizer.getByLabel('Brief summary').fill('Keep these generic-host facts.'); await organizer.getByRole('button', { name: 'Back to claim type' }).click(); await organizer.getByTestId('free-start-category-vehicle').click(); await expect(organizer.getByLabel('Brief summary')).toHaveValue('Keep these generic-host facts.'); await expect(organizer).toHaveAttribute('data-save-behavior', 'explicit-only'); expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull(); });
     const noJs = await browser.newContext({ baseURL: ida.project.use.baseURL, extraHTTPHeaders: ida.project.use.extraHTTPHeaders, ignoreHTTPSErrors: Boolean(ida.project.use.ignoreHTTPSErrors), javaScriptEnabled: false, storageState: undefined });
-    try { const page = await noJs.newPage(); await gotoApp(page, routes.home('en'), ida, { marker: 'free-start-intake-shell' }); await expect(page.getByTestId('premium-free-start-organizer')).not.toContainText('can recover here for 30 days'); } finally { await noJs.close(); }
+    try { const page = await noJs.newPage(); await gotoApp(page, routes.freeStart('en'), ida, { marker: 'free-start-intake-shell' }); await expect(page.getByTestId('premium-free-start-organizer')).not.toContainText('can recover here for 30 days'); } finally { await noJs.close(); }
     await withPage(browser, ida, async page => { await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('blocked', 'SecurityError'); } })); const organizer = await openOrganizer(page, ida); await organizer.getByTestId('free-start-category-injury').click(); await organizer.getByLabel('Brief summary').fill('Fractured my arm at work.'); await organizer.getByRole('button', { name: 'Back to claim type' }).click(); await organizer.getByTestId('free-start-category-vehicle').click(); await expect(organizer.getByLabel('Brief summary')).toHaveValue(''); await expect(organizer).toHaveAttribute('data-save-behavior', 'explicit-only'); await expect(organizer.getByTestId('free-start-recovery-secure-actions')).not.toHaveAttribute('inert', ''); await expect(organizer).toContainText('Browser recovery is unavailable'); });
   });
 });

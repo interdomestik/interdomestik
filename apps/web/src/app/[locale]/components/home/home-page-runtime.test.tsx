@@ -52,6 +52,7 @@ function renderRuntime(defaultPublicTenantId: string | undefined) {
     locale: 'sq',
     neutralOtpHost: 'front-door.localhost:3000',
     publicIntakeOpen: true,
+    salesOpen: true,
     uiV2Enabled: true,
   } as Parameters<typeof HomePageRuntime>[0];
   return render(<HomePageRuntime {...props} />);
@@ -75,6 +76,7 @@ describe('HomePageRuntime', () => {
         locale="sq"
         neutralOtpHost="front-door.localhost:3000"
         publicIntakeOpen
+        salesOpen
         uiV2Enabled={false}
       />
     );
@@ -92,6 +94,7 @@ describe('HomePageRuntime', () => {
           locale="sq"
           neutralOtpHost="front-door.localhost:3000"
           publicIntakeOpen={false}
+          salesOpen
           uiV2Enabled
         />
       );
@@ -140,6 +143,7 @@ describe('HomePageRuntime', () => {
         locale="sq"
         neutralOtpHost="front-door.localhost:3000"
         publicIntakeOpen
+        salesOpen
         uiV2Enabled
       />
     );
@@ -258,4 +262,48 @@ describe('HomePageRuntime', () => {
     expect(h.hero).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
     expect(h.funnel).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
   });
+
+  it('keeps the rest of the page for a visitor and leaves it out for a signed-in person', () => {
+    const page = () => (
+      <HomePageRuntime
+        defaultPublicTenantId="tenant_ks"
+        locale="sq"
+        neutralOtpHost={null}
+        publicIntakeOpen={false}
+        salesOpen={false}
+        story={<p>story</p>}
+        uiV2Enabled
+      />
+    );
+    const { rerender } = render(page());
+    expect(screen.getByText('story')).toBeInTheDocument();
+    h.session.mockReturnValue({ data: null, isPending: true });
+    rerender(page());
+    expect(screen.getByText('story')).toBeInTheDocument();
+    h.session.mockReturnValue({ data: { user: { id: 'user-1', role: 'member' } } });
+    rerender(page());
+    expect(screen.queryByText('story')).toBeNull();
+  });
+
+  it.each([
+    { role: null, salesOpen: true, href: '/pricing' },
+    { role: null, salesOpen: false, href: '/login' },
+    { role: 'member', salesOpen: false, href: '/member/claims/new' },
+  ])(
+    'continues to $href for role $role while sales are open: $salesOpen',
+    ({ href, role, salesOpen }) => {
+      h.session.mockReturnValue({ data: role ? { user: { id: 'user-1', role } } : null });
+      render(
+        <HomePageRuntime
+          defaultPublicTenantId="tenant_ks"
+          locale="sq"
+          neutralOtpHost={null}
+          publicIntakeOpen
+          salesOpen={salesOpen}
+          uiV2Enabled
+        />
+      );
+      expect(h.intake).toHaveBeenLastCalledWith(expect.objectContaining({ continueHref: href }));
+    }
+  );
 });

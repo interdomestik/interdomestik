@@ -22,6 +22,7 @@ import { draftFingerprint, type CategoryId, type FreeStartCopy, type FreeStartOr
 import { UrgentAdvice } from './urgent-advice';
 import { useAnonymousDraftRecovery } from './use-anonymous-draft-recovery';
 import { useDraftLifecycle } from './use-draft-lifecycle';
+import { useIntakeOpened } from './use-intake-opened';
 import { useOrganizerFlow } from './use-organizer-flow';
 import { usePublicCategoryIntent } from './use-public-category-intent';
 import { usePublicIntakeArrival } from './use-public-intake-arrival';
@@ -145,20 +146,15 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
       return await draftLifecycle.startAnother(recovery.clearBeforeReset);
     },
   };
-  // The public choices already ask what happened, so the organizer waits for one of them. Its own
-  // fragment shows it too, which keeps the choices working without JavaScript.
-  const [opened, setOpened] = useState(Boolean(props.startOpen));
-  if (
-    !opened &&
-    (props.startOpen || flow.selectedCategory || recovery.offer || draftLifecycle.verified)
-  ) {
-    setOpened(true);
-  }
+  const { opened, sectionRef } = useIntakeOpened(
+    Boolean(props.startOpen || flow.selectedCategory || recovery.offer || draftLifecycle.verified)
+  );
   let saveBehavior = 'explicit-only';
   if (draftLifecycle.verified) saveBehavior = 'account-autosave';
   else if (recovery.enabled) saveBehavior = 'device-recovery';
   return (
     <section
+      ref={sectionRef}
       id="free-start-intake"
       data-testid="free-start-intake-shell"
       data-wp18-theme="public"

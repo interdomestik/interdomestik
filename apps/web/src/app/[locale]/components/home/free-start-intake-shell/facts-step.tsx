@@ -127,7 +127,7 @@ export function FactsStep(props: Props) {
   const choosing = FACT_QUESTIONS[question] === 'issueType';
 
   return (
-    <>
+    <div data-arrival className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <button
           type="button"
@@ -177,7 +177,7 @@ export function FactsStep(props: Props) {
             value={draft.issueType}
             onSelect={id => {
               setDraftField('issueType', id as DraftState['issueType']);
-              goTo(question + 1);
+              goTo(FACT_QUESTIONS.indexOf('issueType') + 1);
             }}
           />
         </>
@@ -242,6 +242,6 @@ export function FactsStep(props: Props) {
           <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
         </button>
       )}
-    </>
+    </div>
   );
 }

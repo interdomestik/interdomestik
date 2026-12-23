@@ -6,6 +6,7 @@ const hoisted = vi.hoisted(() => ({
   headers: vi.fn(),
   connection: vi.fn(),
   admit: vi.fn(),
+  sales: vi.fn(),
   session: vi.fn(),
   messages: vi.fn(async () => ({})),
   retired: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('@/lib/tenant/public-admission-tenant', () => ({
 }));
 vi.mock('@/lib/tenant/public-intake-admission', () => ({
   authorizeOpenPublicIntake: hoisted.admit,
+  isPublicCheckoutOpen: hoisted.sales,
 }));
 
 vi.mock('@/lib/auth.core', () => ({
@@ -72,6 +74,7 @@ vi.mock('@/lib/flags', () => ({ isUiV2Enabled: () => hoisted.flag }));
 
 vi.mock('@/lib/tenant/tenant-hosts', () => ({
   resolveDefaultPublicTenantId: hoisted.tenant,
+  resolveTenantFromHost: () => null,
 }));
 
 vi.mock('./components/home/cta-section', () => ({
@@ -89,6 +92,7 @@ vi.mock('./components/home/home-page-runtime', () => ({
     return keep('HomePageRuntime');
   },
 }));
+vi.mock('./components/home/home-story', () => ({ HomeStory: () => null }));
 vi.mock('./components/home/how-membership-works-section', () => ({
   HowMembershipWorksSection: () => retire('How Membership Works'),
 }));
@@ -117,6 +121,8 @@ const props = (locale: string, neutralOtpHost: string | null = 'ida.localhost:30
   locale,
   neutralOtpHost,
   publicIntakeOpen: true,
+  salesOpen: true,
+  story: expect.objectContaining({ props: { salesOpen: true } }),
   uiV2Enabled: true,
 });
 
@@ -126,6 +132,8 @@ describe('HomePage server shell', () => {
     process.env.IDA_HOST = 'https://ida.localhost:3000';
     hoisted.flag = true;
     hoisted.admit.mockResolvedValue({});
+    hoisted.sales.mockResolvedValue(true);
+    hoisted.headers.mockResolvedValue(new Headers({ host: 'ida.localhost:3000' }));
     hoisted.tenant.mockReturnValue('tenant_ks');
   });
 
@@ -161,6 +169,25 @@ describe('HomePage server shell', () => {
     );
     expect(hoisted.setLocale).toHaveBeenCalledWith('sq');
     expect(hoisted.session).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { intake: true, sales: true, expected: { publicIntakeOpen: true, salesOpen: true } },
+    { intake: true, sales: false, expected: { publicIntakeOpen: true, salesOpen: false } },
+    { intake: false, sales: true, expected: { publicIntakeOpen: false, salesOpen: false } },
+  ])('follows both switches: intake $intake, sales $sales', async ({ expected, intake, sales }) => {
+    const authority = {};
+    hoisted.admit.mockResolvedValue(intake ? authority : null);
+    hoisted.sales.mockResolvedValue(sales);
+    await home();
+    expect(hoisted.runtime).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ...expected,
+        story: expect.objectContaining({ props: { salesOpen: expected.salesOpen } }),
+      })
+    );
+    // A closed intake is never asked about sales.
+    expect(hoisted.sales.mock.calls).toEqual(intake ? [[authority]] : []);
   });
 
   it('propagates AX1', async () => {

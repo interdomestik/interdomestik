@@ -31,6 +31,7 @@ const localeMessages = {
 } as const;
 
 vi.mock('next-intl', () => ({
+  useLocale: () => hoisted.currentLocale,
   useTranslations: createUseTranslationsMock(() => localeMessages[hoisted.currentLocale]),
 }));
 
@@ -51,19 +52,11 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
-vi.mock('@/lib/contact', () => ({
-  contactInfo: {
-    phone: '+383 49 900 600',
-    telHref: 'tel:+38349900600',
-    whatsapp: 'https://wa.me/38349900600',
-  },
-}));
-
 import { Footer } from './footer';
 
-function renderFooter(locale: keyof typeof localeMessages) {
+function renderFooter(locale: keyof typeof localeMessages, tenantId?: string) {
   hoisted.currentLocale = locale;
-  return render(<Footer />);
+  return render(<Footer tenantId={tenantId} />);
 }
 
 describe('Footer', () => {
@@ -120,14 +113,27 @@ describe('Footer', () => {
         'mailto:info@interdomestik.com'
       );
       const callLink = screen.getByTestId('footer-safety-net-call');
-      expect(callLink).toHaveAttribute('href', 'tel:+38349900600');
+      const number = locale === 'mk' ? '38970337140' : '38349900600';
+      expect(callLink).toHaveAttribute('href', `tel:+${number}`);
       expect(callLink).toHaveAccessibleName(messages.contact);
       // The same page says that the office answers during working hours.
       expect(screen.getByRole('contentinfo')).not.toHaveTextContent('24/7');
       const whatsappLink = screen.getByTestId('footer-safety-net-whatsapp');
-      expect(whatsappLink).toHaveAttribute('href', 'https://wa.me/38349900600');
+      expect(whatsappLink).toHaveAttribute('href', `https://wa.me/${number}`);
       expect(whatsappLink).toHaveAccessibleName(messages.safetyNet.whatsapp);
       expect(screen.getByText(messages.disclaimer)).toBeInTheDocument();
     }
   );
+
+  it('never shows the number of Kosovo on a page of North Macedonia', () => {
+    renderFooter('sq', 'tenant_mk');
+    expect(screen.getByTestId('footer-safety-net-call')).toHaveAttribute(
+      'href',
+      'tel:+38970337140'
+    );
+    expect(screen.getByTestId('footer-safety-net-whatsapp')).toHaveAttribute(
+      'href',
+      'https://wa.me/38970337140'
+    );
+  });
 });

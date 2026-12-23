@@ -1,5 +1,5 @@
 import { Link } from '@/i18n/routing';
-import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
+import { MEMBERSHIP_STORY_ID, PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { PublicBenefits, PublicClosing, PublicMembership, PublicTrust } from '@interdomestik/ui';
 import { Eye, FolderOpen, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -42,7 +42,7 @@ export function HomeStory({ salesOpen }: Readonly<{ salesOpen: boolean }>) {
         />
         <HomeSteps state={state} />
         <PublicMembership
-          id={HOME_ANCHORS.membership}
+          id={MEMBERSHIP_STORY_ID}
           className="scroll-mt-24"
           title={t('membership.title')}
           facts={[

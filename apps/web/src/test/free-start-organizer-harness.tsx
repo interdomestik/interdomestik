@@ -2,6 +2,7 @@
  * Shared setup for the focused Free Start organizer suites: the same module boundaries, locale
  * catalogs and deliberate intake journey, so each suite only holds its own assertions.
  */
+import { answerFact, reviewFacts } from '@/test/free-start-facts';
 import { screen } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
@@ -112,10 +113,7 @@ export async function moveToFreeStartPreview(
   // Choosing the situation opens the facts directly; there is no separate continue prerequisite.
   await user.click(screen.getByTestId(`free-start-category-${category}`));
 
-  await user.selectOptions(
-    screen.getByLabelText(getFreeStartMessage(locale, 'details.issueType')),
-    issueType
-  );
+  answerFact(getFreeStartMessage(locale, 'details.issueType'), issueType);
   await user.type(
     screen.getByLabelText(getFreeStartMessage(locale, 'details.incidentDate')),
     incidentDate
@@ -124,14 +122,9 @@ export async function moveToFreeStartPreview(
     screen.getByLabelText(getFreeStartMessage(locale, 'details.counterparty')),
     counterparty
   );
-  await user.selectOptions(
-    screen.getByLabelText(getFreeStartMessage(locale, 'details.desiredOutcome')),
-    desiredOutcome
-  );
+  answerFact(getFreeStartMessage(locale, 'details.desiredOutcome'), desiredOutcome);
   await user.type(screen.getByLabelText(getFreeStartMessage(locale, 'details.summary')), summary);
-  await user.click(
-    screen.getByRole('button', { name: getFreeStartMessage(locale, 'details.continue') })
-  );
+  reviewFacts();
 }
 
 export async function completeFreeStartIntake(
