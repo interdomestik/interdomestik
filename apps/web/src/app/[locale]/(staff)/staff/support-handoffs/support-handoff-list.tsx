@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
-import { SupportHandoffOutcomes, type HandoffOutcomeLabels } from './support-handoff-outcomes';
+import { HandoffOutcomeAlerts } from './support-handoff-outcomes';
 
 type Props = Readonly<{
   children: ReactNode;
   emptyLabel: string;
   isEmpty: boolean;
   label: string;
-  outcomeLabels: HandoffOutcomeLabels;
 }>;
 
 /**
@@ -14,10 +13,10 @@ type Props = Readonly<{
  * focus here (SupportHandoffAttentionRow), so the named section (a labelled region) takes programmatic focus
  * only (tabIndex -1) and adds no tab stop.
  *
- * The outcomes stand above the rows and outlive them: a refused step is shown whatever the queue
- * lists when the answer arrives.
+ * The outcomes stand above the rows. The page keeps them, so a refused step is shown whatever the
+ * queue lists when the answer arrives.
  */
-export function SupportHandoffList({ children, emptyLabel, isEmpty, label, outcomeLabels }: Props) {
+export function SupportHandoffList({ children, emptyLabel, isEmpty, label }: Props) {
   return (
     <section
       className="divide-y"
@@ -25,7 +24,8 @@ export function SupportHandoffList({ children, emptyLabel, isEmpty, label, outco
       tabIndex={-1}
       data-testid="staff-support-handoffs-list"
     >
-      <SupportHandoffOutcomes labels={outcomeLabels}>{children}</SupportHandoffOutcomes>
+      <HandoffOutcomeAlerts />
+      {children}
       {isEmpty ? (
         <div
           className="px-4 py-10 text-center text-muted-foreground"

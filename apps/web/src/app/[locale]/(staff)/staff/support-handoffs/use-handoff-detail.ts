@@ -19,7 +19,7 @@ export function useHandoffDetail({ handoffId, label, reference, unavailable }: P
   const [detail, setDetail] = useState<SupportHandoffStaffDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  // The list keeps the outcome: this panel and its row can be gone before the answer arrives.
+  // The page keeps the outcome: this panel and its row can be gone before the answer arrives.
   const step = useHandoffStep(handoffId, 'response');
   // The unsent text outlives a refusal, a new version and a collapsed panel; null means untouched.
   // A row that comes back after a refusal starts with the refused text.

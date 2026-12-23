@@ -36,8 +36,9 @@ type Outcomes = Readonly<{
   labels: HandoffOutcomeLabels;
   keepChanges: (key: string, changes: Changes) => void;
   record: (key: string, next: (current: Outcome | null) => Outcome | null) => void;
-  /** The steps whose own field shows the text at present. */
   showText: (key: string, isShown: boolean) => void;
+  /** The steps whose own field shows the text at present. */
+  shown: Readonly<Record<string, boolean>>;
 }>;
 
 const OutcomesContext = createContext<Outcomes | null>(null);
@@ -61,12 +62,12 @@ async function settle(run: () => Promise<StepResult>) {
 }
 
 /**
- * One step of one handoff. Its outcome is kept by the list, so it is shown even when the row, or
+ * One step of one handoff. Its outcome is kept by the page, so it is shown even when the row, or
  * only its form, is gone before the answer arrives.
  */
 export function useHandoffStep(handoffId: string, step: HandoffStep) {
   const outcomes = useContext(OutcomesContext);
-  if (!outcomes) throw new Error('useHandoffStep needs the support handoff list');
+  if (!outcomes) throw new Error('useHandoffStep needs the support handoff outcomes');
   const { entries, keepChanges, labels, record } = outcomes;
   const key = `${handoffId}:${step}`;
   const outcome = entries[key] ?? null;
@@ -126,7 +127,7 @@ export function HandoffStepMessage({ id, message }: Readonly<{ id: string; messa
   );
 }
 
-/** Holds the outcomes and shows them above the rows, each with the reference of its handoff. */
+/** Holds the outcomes above everything on the page that a search, a filter or a refresh changes. */
 export function SupportHandoffOutcomes({
   children,
   labels,
@@ -144,31 +145,35 @@ export function SupportHandoffOutcomes({
       }),
     []
   );
-  const [shown, setShown] = useState<Readonly<Record<string, boolean>>>({});
+  const [shown, setShown] = useState<Outcomes['shown']>({});
   const showText = useCallback<Outcomes['showText']>(
     (key, isShown) => setShown(current => ({ ...current, [key]: isShown })),
     []
   );
   const value = useMemo(
-    () => ({ entries, keepChanges, labels, record, showText }),
-    [entries, keepChanges, labels, record, showText]
+    () => ({ entries, keepChanges, labels, record, showText, shown }),
+    [entries, keepChanges, labels, record, showText, shown]
   );
 
-  return (
-    <OutcomesContext.Provider value={value}>
-      {Object.entries(entries).map(([key, outcome]) =>
-        outcome && outcome.state !== 'pending' ? (
-          <div key={key} className="px-4 py-3" data-testid="staff-support-handoff-outcome">
-            <p role="alert" className={outcomeClasses}>
-              {outcome.reference}. {outcome.label}: {outcomeMessage(key, outcome.state, labels)}
-            </p>
-            {outcome.text && !shown[key] ? (
-              <KeptHandoffText label={labels.keptText} text={outcome.text} />
-            ) : null}
-          </div>
-        ) : null
-      )}
-      {children}
-    </OutcomesContext.Provider>
+  return <OutcomesContext.Provider value={value}>{children}</OutcomesContext.Provider>;
+}
+
+/** The outcomes above the rows, each with the reference of its handoff. */
+export function HandoffOutcomeAlerts() {
+  const outcomes = useContext(OutcomesContext);
+  if (!outcomes) return null;
+  const { entries, labels, shown } = outcomes;
+
+  return Object.entries(entries).map(([key, outcome]) =>
+    outcome && outcome.state !== 'pending' ? (
+      <div key={key} className="px-4 py-3" data-testid="staff-support-handoff-outcome">
+        <p role="alert" className={outcomeClasses}>
+          {outcome.reference}. {outcome.label}: {outcomeMessage(key, outcome.state, labels)}
+        </p>
+        {outcome.text && !shown[key] ? (
+          <KeptHandoffText label={labels.keptText} text={outcome.text} />
+        ) : null}
+      </div>
+    ) : null
   );
 }

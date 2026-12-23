@@ -41,7 +41,9 @@ import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
 import { SupportHandoffLifecycleForm } from './support-handoff-lifecycle-form';
 import { SupportHandoffList } from './support-handoff-list';
 import { SupportHandoffMemberCell } from './support-handoff-member-cell';
+import { SupportHandoffOutcomes } from './support-handoff-outcomes';
 import { SupportHandoffReasonInput } from './support-handoff-reason-input';
+import { SupportHandoffSearchForm } from './support-handoff-search-form';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import styles from './support-handoffs-workspace.module.css';
 import { buildSupportHandoffDetailLabels } from './support-handoff-detail-labels';
@@ -251,280 +253,268 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
   if (currentUrgency !== 'all') hiddenFields.push({ name: 'urgency', value: currentUrgency });
   if (currentClaim !== 'all') hiddenFields.push({ name: 'claim', value: currentClaim });
   const detailLabels = buildSupportHandoffDetailLabels(t);
+  const outcomeLabels = {
+    keptText: detailLabels.keptText,
+    refused: t('actions.refused'),
+    responseRefused: detailLabels.publicResponseRefused,
+    unconfirmed: t('actions.unconfirmed'),
+  };
 
+  // The outcomes wrap everything that a search or a filter changes.
   return (
-    <div className="space-y-6" data-testid="staff-page-ready">
-      <header className={styles.heading}>
-        <h1 className="text-3xl font-bold tracking-tight" data-testid="page-title">
-          {t('title')}
-        </h1>
-        <p className="text-muted-foreground">{t('subtitle')}</p>
-        {staffSession.user.role === 'branch_manager' ? (
-          <p
-            className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
-            data-testid="staff-support-handoffs-readonly-notice"
-          >
-            {t('branch_manager_readonly')}
-          </p>
-        ) : null}
-      </header>
-
-      <div
-        className={`${styles.filters} rounded-lg border bg-white p-4 shadow-sm`}
-        data-testid="staff-support-handoffs-filters"
-      >
-        <form
-          action={`/${locale}/staff/support-handoffs`}
-          className="flex flex-col gap-3 md:flex-row"
-          data-testid="staff-support-handoffs-search-form"
-        >
-          {hiddenFields.map(field => (
-            <input key={field.name} type="hidden" name={field.name} value={field.value} />
-          ))}
-          <input
-            className="h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            name="search"
-            defaultValue={currentSearch ?? ''}
-            placeholder={t('filters.search_placeholder')}
-            aria-label={t('filters.search_placeholder')}
-            data-testid="staff-support-handoffs-search-input"
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            data-testid="staff-support-handoffs-search-submit"
-          >
-            {t('filters.search')}
-          </Button>
-        </form>
-        <div className="mt-4 grid gap-3 md:grid-cols-5">
-          {[
-            {
-              label: t('filters.assignment.label'),
-              options: assignmentOptions,
-              testId: 'staff-support-handoffs-assignment-filters',
-            },
-            {
-              label: t('filters.status.label'),
-              options: statusOptions,
-              testId: 'staff-support-handoffs-status-filters',
-            },
-            {
-              label: t('filters.urgency.label'),
-              options: urgencyOptions,
-              testId: 'staff-support-handoffs-urgency-filters',
-            },
-            {
-              label: t('filters.claim.label'),
-              options: claimOptions,
-              testId: 'staff-support-handoffs-claim-filters',
-            },
-            {
-              label: t('filters.attention.label'),
-              options: attentionOptions,
-              testId: 'staff-support-handoffs-attention-filters',
-            },
-          ].map(group => (
-            <div key={group.testId} className="space-y-2" data-testid={group.testId}>
-              <p className="text-xs font-semibold uppercase text-muted-foreground">{group.label}</p>
-              <div className="flex flex-wrap gap-2">
-                {group.options.map(option => (
-                  <Button
-                    key={option.value}
-                    asChild
-                    size="sm"
-                    variant={option.isActive ? 'default' : 'outline'}
-                    data-testid={option.testId}
-                  >
-                    <Link href={option.href}>{option.label}</Link>
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div
-        className={`${styles.queue} rounded-lg border bg-white shadow-sm`}
-        data-testid="staff-support-handoffs-queue"
-      >
-        <div className={styles.columnHeadings} aria-hidden="true">
-          <span>{t('table.request')}</span>
-          <span>{t('table.member')}</span>
-          <span>{t('table.relationship')}</span>
-          <span>{t('table.risk')}</span>
-          <span>{t('table.owner')}</span>
-          <span className="text-right">{t('table.actions')}</span>
-        </div>
-        <SupportHandoffList
-          emptyLabel={t('empty')}
-          isEmpty={queue.length === 0}
-          label={t('title')}
-          outcomeLabels={{
-            keptText: detailLabels.keptText,
-            refused: t('actions.refused'),
-            responseRefused: detailLabels.publicResponseRefused,
-            unconfirmed: t('actions.unconfirmed'),
-          }}
-        >
-          {queue.map(handoff => (
-            <SupportHandoffAttentionRow
-              key={handoff.id}
-              handoffId={handoff.id}
-              isAttentionQueue={currentAttention === 'needs_follow_up'}
+    <SupportHandoffOutcomes labels={outcomeLabels}>
+      <div className="space-y-6" data-testid="staff-page-ready">
+        <header className={styles.heading}>
+          <h1 className="text-3xl font-bold tracking-tight" data-testid="page-title">
+            {t('title')}
+          </h1>
+          <p className="text-muted-foreground">{t('subtitle')}</p>
+          {staffSession.user.role === 'branch_manager' ? (
+            <p
+              className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
+              data-testid="staff-support-handoffs-readonly-notice"
             >
-              <div className={styles.request}>
-                <div
-                  className="font-medium text-slate-900"
-                  data-testid="staff-support-handoff-subject"
-                >
-                  {handoff.subject}
-                </div>
-                <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {handoff.message}
-                </div>
-                {handoff.publicResponseAt ? (
-                  <div
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-900"
-                    data-testid="staff-support-handoff-public-response-badge"
-                  >
-                    <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t('table.public_response_sent')}</span>
-                  </div>
-                ) : null}
-                {handoff.needsFollowUp ? (
-                  <SupportHandoffFollowUpBadge
-                    collapseLabel={detailLabels.collapse}
-                    expandLabel={detailLabels.expand}
-                    label={t('table.needs_follow_up')}
-                  />
-                ) : null}
-                <SupportHandoffClaimLink
-                  claim={handoff.claim}
-                  fallbackLabel={t('table.claim_link')}
-                  noClaimLabel={t('table.no_claim')}
-                />
-              </div>
-              <div>
-                <span className={styles.cellLabel}>{t('table.member')}</span>
-                <SupportHandoffMemberCell
-                  member={handoff.member}
-                  noMemberNumberLabel={t('table.no_member_number')}
-                />
-              </div>
-              <div
-                className="space-y-1 text-xs text-muted-foreground"
-                data-testid="staff-support-handoff-relationship"
-              >
-                <span className={styles.cellLabel}>{t('table.relationship')}</span>
-                <div>{handoff.relationship.branchName || t('table.no_branch')}</div>
-                <div>{handoff.relationship.planName || t('table.no_plan')}</div>
-                <div>{handoff.relationship.agentName || t('table.no_agent')}</div>
-              </div>
-              <div>
-                <span className={styles.cellLabel}>{t('table.risk')}</span>
-                <div className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-900">
-                  {t(`urgency.${handoff.urgency}`)}
-                </div>
-                <div className="mt-2 text-xs font-medium text-slate-700">
-                  {t(`trust_risk.${handoff.trustRisk}`)}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {t(`status.${handoff.status}`)}
-                </div>
-              </div>
-              <div>
-                <span className={styles.cellLabel}>{t('table.owner')}</span>
-                <div className="font-medium text-slate-900">
-                  {handoff.staffName || t('table.unassigned')}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {new Date(handoff.createdAt).toLocaleDateString(locale)}
+              {t('branch_manager_readonly')}
+            </p>
+          ) : null}
+        </header>
+
+        <div
+          className={`${styles.filters} rounded-lg border bg-white p-4 shadow-sm`}
+          data-testid="staff-support-handoffs-filters"
+        >
+          <SupportHandoffSearchForm
+            action={`/${locale}/staff/support-handoffs`}
+            current={currentSearch ?? ''}
+            hiddenFields={hiddenFields}
+            label={t('filters.search_placeholder')}
+            submitLabel={t('filters.search')}
+          />
+          <div className="mt-4 grid gap-3 md:grid-cols-5">
+            {[
+              {
+                label: t('filters.assignment.label'),
+                options: assignmentOptions,
+                testId: 'staff-support-handoffs-assignment-filters',
+              },
+              {
+                label: t('filters.status.label'),
+                options: statusOptions,
+                testId: 'staff-support-handoffs-status-filters',
+              },
+              {
+                label: t('filters.urgency.label'),
+                options: urgencyOptions,
+                testId: 'staff-support-handoffs-urgency-filters',
+              },
+              {
+                label: t('filters.claim.label'),
+                options: claimOptions,
+                testId: 'staff-support-handoffs-claim-filters',
+              },
+              {
+                label: t('filters.attention.label'),
+                options: attentionOptions,
+                testId: 'staff-support-handoffs-attention-filters',
+              },
+            ].map(group => (
+              <div key={group.testId} className="space-y-2" data-testid={group.testId}>
+                <p className="text-xs font-semibold uppercase text-muted-foreground">
+                  {group.label}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {group.options.map(option => (
+                    <Button
+                      key={option.value}
+                      asChild
+                      size="sm"
+                      variant={option.isActive ? 'default' : 'outline'}
+                      data-testid={option.testId}
+                    >
+                      <Link href={option.href}>{option.label}</Link>
+                    </Button>
+                  ))}
                 </div>
               </div>
-              <div className={`${styles.actions} space-y-3`}>
-                {staffSession.user.role === 'staff' && handoff.status === 'open' ? (
-                  <SupportHandoffLifecycleForm
-                    action={acceptSupportHandoff}
-                    expectedVersion={handoff.lifecycleVersion}
-                    handoffId={handoff.id}
-                    label={t('actions.accept')}
-                    reference={handoffReference(handoff)}
-                    step="accept"
-                  />
-                ) : null}
-                {staffSession.user.role === 'staff' &&
-                handoff.status === 'accepted' &&
-                handoff.staffId === staffSession.user.id ? (
-                  <SupportHandoffLifecycleForm
-                    action={reassignSupportHandoff}
-                    expectedVersion={handoff.lifecycleVersion}
-                    handoffId={handoff.id}
-                    label={t('actions.reassign')}
-                    reference={handoffReference(handoff)}
-                    step="reassign"
-                    variant="outline"
-                  >
-                    <SupportHandoffColleagueSelect
-                      colleagues={colleagues}
-                      currentStaffId={handoff.staffId ?? staffSession.user.id}
-                      handoffId={handoff.id}
-                      label={t('table.owner')}
-                      placeholder={t('actions.reassign_choose')}
-                    />
-                    <SupportHandoffReasonInput
-                      handoffId={handoff.id}
-                      label={t('actions.reassign_reason')}
-                      step="reassign"
-                    />
-                  </SupportHandoffLifecycleForm>
-                ) : null}
-                {staffSession.user.role === 'staff' &&
-                handoff.status === 'accepted' &&
-                handoff.staffId === staffSession.user.id ? (
-                  <SupportHandoffLifecycleForm
-                    action={closeSupportHandoff}
-                    expectedVersion={handoff.lifecycleVersion}
-                    handoffId={handoff.id}
-                    label={t('actions.close')}
-                    reference={handoffReference(handoff)}
-                    step="close"
-                    variant="outline"
-                  >
-                    <SupportHandoffReasonInput
-                      handoffId={handoff.id}
-                      label={t('actions.close_reason')}
-                      step="close"
-                    />
-                  </SupportHandoffLifecycleForm>
-                ) : null}
-                {staffSession.user.role === 'branch_manager' ? (
-                  <span
-                    className="text-xs font-medium text-muted-foreground"
-                    data-testid="staff-support-handoff-readonly"
-                  >
-                    {t('actions.readonly')}
-                  </span>
-                ) : null}
-              </div>
-              <SupportHandoffDetailPanel
-                canRespond={
-                  staffSession.user.role === 'staff' &&
-                  handoff.status === 'accepted' &&
-                  handoff.staffId === staffSession.user.id
-                }
-                createdAt={handoff.createdAt}
+            ))}
+          </div>
+        </div>
+
+        <div
+          className={`${styles.queue} rounded-lg border bg-white shadow-sm`}
+          data-testid="staff-support-handoffs-queue"
+        >
+          <div className={styles.columnHeadings} aria-hidden="true">
+            <span>{t('table.request')}</span>
+            <span>{t('table.member')}</span>
+            <span>{t('table.relationship')}</span>
+            <span>{t('table.risk')}</span>
+            <span>{t('table.owner')}</span>
+            <span className="text-right">{t('table.actions')}</span>
+          </div>
+          <SupportHandoffList
+            emptyLabel={t('empty')}
+            isEmpty={queue.length === 0}
+            label={t('title')}
+          >
+            {queue.map(handoff => (
+              <SupportHandoffAttentionRow
+                key={handoff.id}
                 handoffId={handoff.id}
-                labels={detailLabels}
-                locale={locale}
-                message={handoff.message}
-                reference={handoffReference(handoff)}
-              />
-            </SupportHandoffAttentionRow>
-          ))}
-        </SupportHandoffList>
+                isAttentionQueue={currentAttention === 'needs_follow_up'}
+              >
+                <div className={styles.request}>
+                  <div
+                    className="font-medium text-slate-900"
+                    data-testid="staff-support-handoff-subject"
+                  >
+                    {handoff.subject}
+                  </div>
+                  <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {handoff.message}
+                  </div>
+                  {handoff.publicResponseAt ? (
+                    <div
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-900"
+                      data-testid="staff-support-handoff-public-response-badge"
+                    >
+                      <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t('table.public_response_sent')}</span>
+                    </div>
+                  ) : null}
+                  {handoff.needsFollowUp ? (
+                    <SupportHandoffFollowUpBadge
+                      collapseLabel={detailLabels.collapse}
+                      expandLabel={detailLabels.expand}
+                      label={t('table.needs_follow_up')}
+                    />
+                  ) : null}
+                  <SupportHandoffClaimLink
+                    claim={handoff.claim}
+                    fallbackLabel={t('table.claim_link')}
+                    noClaimLabel={t('table.no_claim')}
+                  />
+                </div>
+                <div>
+                  <span className={styles.cellLabel}>{t('table.member')}</span>
+                  <SupportHandoffMemberCell
+                    member={handoff.member}
+                    noMemberNumberLabel={t('table.no_member_number')}
+                  />
+                </div>
+                <div
+                  className="space-y-1 text-xs text-muted-foreground"
+                  data-testid="staff-support-handoff-relationship"
+                >
+                  <span className={styles.cellLabel}>{t('table.relationship')}</span>
+                  <div>{handoff.relationship.branchName || t('table.no_branch')}</div>
+                  <div>{handoff.relationship.planName || t('table.no_plan')}</div>
+                  <div>{handoff.relationship.agentName || t('table.no_agent')}</div>
+                </div>
+                <div>
+                  <span className={styles.cellLabel}>{t('table.risk')}</span>
+                  <div className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-900">
+                    {t(`urgency.${handoff.urgency}`)}
+                  </div>
+                  <div className="mt-2 text-xs font-medium text-slate-700">
+                    {t(`trust_risk.${handoff.trustRisk}`)}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {t(`status.${handoff.status}`)}
+                  </div>
+                </div>
+                <div>
+                  <span className={styles.cellLabel}>{t('table.owner')}</span>
+                  <div className="font-medium text-slate-900">
+                    {handoff.staffName || t('table.unassigned')}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {new Date(handoff.createdAt).toLocaleDateString(locale)}
+                  </div>
+                </div>
+                <div className={`${styles.actions} space-y-3`}>
+                  {staffSession.user.role === 'staff' && handoff.status === 'open' ? (
+                    <SupportHandoffLifecycleForm
+                      action={acceptSupportHandoff}
+                      expectedVersion={handoff.lifecycleVersion}
+                      handoffId={handoff.id}
+                      label={t('actions.accept')}
+                      reference={handoffReference(handoff)}
+                      step="accept"
+                    />
+                  ) : null}
+                  {staffSession.user.role === 'staff' &&
+                  handoff.status === 'accepted' &&
+                  handoff.staffId === staffSession.user.id ? (
+                    <SupportHandoffLifecycleForm
+                      action={reassignSupportHandoff}
+                      expectedVersion={handoff.lifecycleVersion}
+                      handoffId={handoff.id}
+                      label={t('actions.reassign')}
+                      reference={handoffReference(handoff)}
+                      step="reassign"
+                      variant="outline"
+                    >
+                      <SupportHandoffColleagueSelect
+                        colleagues={colleagues}
+                        currentStaffId={handoff.staffId ?? staffSession.user.id}
+                        handoffId={handoff.id}
+                        label={t('table.owner')}
+                        placeholder={t('actions.reassign_choose')}
+                      />
+                      <SupportHandoffReasonInput
+                        handoffId={handoff.id}
+                        label={t('actions.reassign_reason')}
+                        step="reassign"
+                      />
+                    </SupportHandoffLifecycleForm>
+                  ) : null}
+                  {staffSession.user.role === 'staff' &&
+                  handoff.status === 'accepted' &&
+                  handoff.staffId === staffSession.user.id ? (
+                    <SupportHandoffLifecycleForm
+                      action={closeSupportHandoff}
+                      expectedVersion={handoff.lifecycleVersion}
+                      handoffId={handoff.id}
+                      label={t('actions.close')}
+                      reference={handoffReference(handoff)}
+                      step="close"
+                      variant="outline"
+                    >
+                      <SupportHandoffReasonInput
+                        handoffId={handoff.id}
+                        label={t('actions.close_reason')}
+                        step="close"
+                      />
+                    </SupportHandoffLifecycleForm>
+                  ) : null}
+                  {staffSession.user.role === 'branch_manager' ? (
+                    <span
+                      className="text-xs font-medium text-muted-foreground"
+                      data-testid="staff-support-handoff-readonly"
+                    >
+                      {t('actions.readonly')}
+                    </span>
+                  ) : null}
+                </div>
+                <SupportHandoffDetailPanel
+                  canRespond={
+                    staffSession.user.role === 'staff' &&
+                    handoff.status === 'accepted' &&
+                    handoff.staffId === staffSession.user.id
+                  }
+                  createdAt={handoff.createdAt}
+                  handoffId={handoff.id}
+                  labels={detailLabels}
+                  locale={locale}
+                  message={handoff.message}
+                  reference={handoffReference(handoff)}
+                />
+              </SupportHandoffAttentionRow>
+            ))}
+          </SupportHandoffList>
+        </div>
       </div>
-    </div>
+    </SupportHandoffOutcomes>
   );
 }

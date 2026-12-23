@@ -26,7 +26,7 @@ type Props = Readonly<{
   variant?: 'outline';
 }>;
 
-/** One lifecycle step. The list keeps its outcome, because it outlives this form and its row. */
+/** One lifecycle step. The page keeps its outcome, because it outlives this form and its row. */
 export function SupportHandoffLifecycleForm({
   action,
   children,
