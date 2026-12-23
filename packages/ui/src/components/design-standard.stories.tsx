@@ -35,7 +35,8 @@ export function OfficeParts({ language }: Readonly<{ language: Language }>) {
         action={<Button size="xl">{t('Hapni detyrën', 'Отворете ја задачата')}</Button>}
       />
       <FilterBar
-        search={{ name: 'q', label: t('Rasti ose anëtari', 'Случај или член') }}
+        search={{ name: 'q', label: t('Rasti ose anëtari', 'Случај или член'), value: 'Arta' }}
+        clear={{ href: '#', label: t('Pastroni', 'Исчистете') }}
         filters={[
           {
             name: 'queue',

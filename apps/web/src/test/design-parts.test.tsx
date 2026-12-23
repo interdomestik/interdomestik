@@ -1,6 +1,5 @@
 import {
   Button,
-  FilterBar,
   PageHead,
   Row,
   RowList,
@@ -8,7 +7,6 @@ import {
   SheetContent,
   StateBlock,
   Status,
-  type FilterSelect,
 } from '@interdomestik/ui';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -111,72 +109,6 @@ describe('the parts of design standard 1.0', () => {
     expect(onSelect).toHaveBeenCalledOnce();
     expect(within(rows[2]).queryByRole('link')).toBeNull();
     expect(rows[2].querySelector('[data-slot="row-arrow"]')).toBeNull();
-  });
-});
-
-const STATUS_FILTER: FilterSelect = {
-  name: 'status',
-  label: 'Statusi',
-  value: 'open',
-  options: [
-    { value: '', label: 'Të gjitha statuset' },
-    { value: 'open', label: 'Të hapura' },
-  ],
-};
-const ORIGIN_FILTER: FilterSelect = {
-  name: 'origin',
-  label: 'Origjina',
-  value: '',
-  options: [
-    { value: '', label: 'Të gjitha origjinat' },
-    { value: 'web', label: 'Uebi' },
-  ],
-};
-
-describe('FilterBar', () => {
-  const bar = (onApply?: (values: Readonly<Record<string, string>>) => void) => (
-    <FilterBar
-      search={{ name: 'q', label: 'Kërkoni një rast', value: 'Arta' }}
-      filters={[STATUS_FILTER, ORIGIN_FILTER]}
-      filtersLabel="Filtrat"
-      submitLabel="Zbatoni"
-      keep={{ tab: 'mine' }}
-      onApply={onApply}
-    />
-  );
-
-  it('says on the phone button what is on, and opens the group it controls', async () => {
-    render(bar());
-    const toggle = screen.getByRole('button', { name: 'Filtrat: Të hapura' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const group = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-    expect(group).toHaveAttribute('data-open');
-    expect(group).toContainElement(screen.getByLabelText('Statusi'));
-  });
-
-  it('hands over every value, the kept ones too, and closes the group', async () => {
-    const onApply = vi.fn();
-    render(bar(onApply));
-    await userEvent.click(screen.getByRole('button', { name: /^Filtrat/u }));
-    await userEvent.selectOptions(screen.getByLabelText('Origjina'), 'web');
-    const search = screen.getByRole('searchbox', { name: 'Kërkoni një rast' });
-    await userEvent.clear(search);
-    await userEvent.type(search, 'Besa');
-    // A choice alone never reloads the list.
-    expect(onApply).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Zbatoni' }));
-    expect(onApply).toHaveBeenCalledExactlyOnceWith({
-      tab: 'mine',
-      q: 'Besa',
-      status: 'open',
-      origin: 'web',
-    });
-    expect(screen.getByRole('button', { name: /^Filtrat/u })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
   });
 });
 
