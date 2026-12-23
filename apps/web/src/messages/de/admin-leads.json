@@ -42,6 +42,7 @@
       },
       "toasts": {
         "approve_success": "Zahlung genehmigt.",
+        "membership_last_day": "Letzter Tag des Schutzes: {date}.",
         "approve_fulfillment_pending": "Zahlung genehmigt, aber die Einrichtung der Mitgliedschaft wurde nicht abgeschlossen und muss nachverfolgt werden.",
         "reject_success": "Zahlung abgelehnt.",
         "needs_info_success": "Informationsanfrage gesendet.",

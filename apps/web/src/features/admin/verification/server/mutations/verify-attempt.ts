@@ -13,6 +13,7 @@ import { resolveVerificationReadScope, withSessionStaffBranch } from '../queries
 import { notifyPaymentVerificationUpdate } from '@/lib/notifications';
 import { paymentCopy } from '@/lib/notifications/payment-notice';
 import { sendMemberActivationInvite } from '@/lib/member-activation-invite';
+import type { ConvertLeadResult } from '@interdomestik/domain-leads/convert';
 import { isMemberEmailConflictError } from '@interdomestik/domain-leads/member-email-conflict';
 import { ProtectedActionContext } from '@/lib/safe-action';
 import { actionFailure } from '@/lib/safe-action.failure';
@@ -140,7 +141,7 @@ export async function verifyCashAttemptCore(
 }
 
 async function inviteConvertedMember(
-  conversionResult: { email: string; userId: string; memberNumber: string | null },
+  conversionResult: Pick<ConvertLeadResult, 'email' | 'userId' | 'memberNumber' | 'lastCoveredDay'>,
   tenantId: string
 ) {
   // The member is created unverified and invited to set a password (ACQ-2b2, owner decision B).
@@ -160,6 +161,8 @@ async function inviteConvertedMember(
     status: 'succeeded' as const,
     memberNumber: conversionResult.memberNumber,
     userId: conversionResult.userId,
+    // Named in the confirmation: the cash membership ends after this day.
+    lastCoveredDay: conversionResult.lastCoveredDay,
     invite: invite.sent ? ('sent' as const) : unsent,
   };
 }

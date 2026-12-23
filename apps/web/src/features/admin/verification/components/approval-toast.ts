@@ -12,6 +12,13 @@ export function verificationToastKey(
   return 'toasts.approve_success';
 }
 
+/** The last covered day (YYYY-MM-DD) of the membership this approval created; null without one. */
+export function membershipLastDay(result: object): string | null {
+  return 'lastCoveredDay' in result && typeof result.lastCoveredDay === 'string'
+    ? result.lastCoveredDay
+    : null;
+}
+
 const RESEND_ERROR_TOASTS: Record<string, string> = {
   already_active: 'toasts.resend_invite_already_active',
   cooldown: 'toasts.resend_invite_cooldown',

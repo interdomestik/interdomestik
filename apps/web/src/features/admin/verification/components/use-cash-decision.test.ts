@@ -12,9 +12,12 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../actions/verification', () => ({ verifyCashAttemptAction: mocks.submit }));
 vi.mock('sonner', () => ({ toast: mocks }));
+vi.mock('next-intl', () => ({ useLocale: () => 'sq' }));
 const version = '2026-01-02 00:00:00.123456';
 const edited = '2026-01-02 00:00:00.123457';
-const hook = () => renderHook(() => useCashDecision(key => key, mocks.refresh)).result.current;
+const t = (key: string, values?: Record<string, string>) =>
+  values ? `${key} ${values.date}` : key;
+const hook = () => renderHook(() => useCashDecision(t, mocks.refresh)).result.current;
 beforeEach(() => {
   vi.resetAllMocks();
 });
@@ -77,6 +80,22 @@ it.each([
     'toasts.' + expected
   );
 });
+it.each([
+  ['sent', 'approve_success', 'success'],
+  ['pending', 'approve_invite_pending', 'warning'],
+] as const)(
+  'names the last covered day of the new membership when the invite is %s',
+  async (invite, key, kind) => {
+    mocks.submit.mockResolvedValue({
+      success: true,
+      data: { status: 'succeeded', invite, lastCoveredDay: '2028-08-31' },
+    });
+    expect(await hook()('id', version, 'approve')).toBe(true);
+    expect(mocks[kind]).toHaveBeenCalledExactlyOnceWith(`toasts.${key}`, {
+      description: 'toasts.membership_last_day 31.08.2028',
+    });
+  }
+);
 it('shows the translated closed failure without reporting success', async () => {
   mocks.submit.mockResolvedValue({ success: false, code: 'CLOSED', error: 'localized' });
   expect(await hook()('id', version, 'approve')).toBe(false);

@@ -14,6 +14,7 @@ vi.mock('./verification-details-fetch', () => ({
 vi.mock('../actions/verification', () => ({ verifyCashAttemptAction: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }));
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));
 vi.mock('@/components/ops', async () => ({
