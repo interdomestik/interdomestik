@@ -24,7 +24,9 @@ const hoisted = vi.hoisted(() => ({
     })
   ),
   setRequestLocaleMock: vi.fn(),
-  salesOpenMock: vi.fn((_tenantId: unknown) => Promise.resolve(true)),
+  publicOfferMock: vi.fn((_tenantId: unknown) =>
+    Promise.resolve({ intakeOpen: true, salesOpen: true })
+  ),
 }));
 
 vi.mock('next-intl/server', () => ({
@@ -50,7 +52,7 @@ vi.mock('@/components/shell/session', () => ({
 
 // The switches have their own database tests; this page only passes their answer on.
 vi.mock('@/lib/tenant/public-intake-admission', () => ({
-  isPublicSalesOpen: hoisted.salesOpenMock,
+  readPublicOffer: hoisted.publicOfferMock,
 }));
 
 vi.mock('@/lib/tenant/tenant-request', () => ({

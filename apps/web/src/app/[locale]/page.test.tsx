@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   headers: vi.fn(),
   connection: vi.fn(),
-  admit: vi.fn(),
-  sales: vi.fn(),
+  offer: vi.fn(),
   session: vi.fn(),
   messages: vi.fn(async () => ({})),
   retired: vi.fn(),
@@ -43,8 +42,7 @@ vi.mock('@/lib/tenant/public-admission-tenant', () => ({
   resolvePublicAdmissionTenant: () => 'tenant_ks',
 }));
 vi.mock('@/lib/tenant/public-intake-admission', () => ({
-  authorizeOpenPublicIntake: hoisted.admit,
-  isPublicCheckoutOpen: hoisted.sales,
+  readPublicOffer: hoisted.offer,
 }));
 
 vi.mock('@/lib/auth.core', () => ({
@@ -131,8 +129,7 @@ describe('HomePage server shell', () => {
     vi.clearAllMocks();
     process.env.IDA_HOST = 'https://ida.localhost:3000';
     hoisted.flag = true;
-    hoisted.admit.mockResolvedValue({});
-    hoisted.sales.mockResolvedValue(true);
+    hoisted.offer.mockResolvedValue({ intakeOpen: true, salesOpen: true });
     hoisted.headers.mockResolvedValue(new Headers({ host: 'ida.localhost:3000' }));
     hoisted.tenant.mockReturnValue('tenant_ks');
   });
@@ -156,14 +153,14 @@ describe('HomePage server shell', () => {
 
   it('reads the current switch per request without resolving the session on the server', async () => {
     await home();
-    hoisted.admit.mockResolvedValueOnce(null);
+    hoisted.offer.mockResolvedValueOnce({ intakeOpen: false, salesOpen: false });
     await home();
     expect(hoisted.connection).toHaveBeenCalledTimes(2);
     expect(hoisted.headers).toHaveBeenCalledTimes(2);
     expect(hoisted.connection.mock.invocationCallOrder[0]).toBeLessThan(
-      hoisted.admit.mock.invocationCallOrder[0]
+      hoisted.offer.mock.invocationCallOrder[0]
     );
-    expect(hoisted.admit).toHaveBeenCalledWith('tenant_ks');
+    expect(hoisted.offer).toHaveBeenCalledWith('tenant_ks');
     expect(hoisted.runtime).toHaveBeenLastCalledWith(
       expect.objectContaining({ publicIntakeOpen: false })
     );
@@ -172,22 +169,19 @@ describe('HomePage server shell', () => {
   });
 
   it.each([
-    { intake: true, sales: true, expected: { publicIntakeOpen: true, salesOpen: true } },
-    { intake: true, sales: false, expected: { publicIntakeOpen: true, salesOpen: false } },
-    { intake: false, sales: true, expected: { publicIntakeOpen: false, salesOpen: false } },
-  ])('follows both switches: intake $intake, sales $sales', async ({ expected, intake, sales }) => {
-    const authority = {};
-    hoisted.admit.mockResolvedValue(intake ? authority : null);
-    hoisted.sales.mockResolvedValue(sales);
+    { intakeOpen: true, salesOpen: true },
+    { intakeOpen: true, salesOpen: false },
+    { intakeOpen: false, salesOpen: false },
+  ])('follows both switches: intake $intakeOpen, sales $salesOpen', async offer => {
+    hoisted.offer.mockResolvedValue(offer);
     await home();
     expect(hoisted.runtime).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        ...expected,
-        story: expect.objectContaining({ props: { salesOpen: expected.salesOpen } }),
+        publicIntakeOpen: offer.intakeOpen,
+        salesOpen: offer.salesOpen,
+        story: expect.objectContaining({ props: { salesOpen: offer.salesOpen } }),
       })
     );
-    // A closed intake is never asked about sales.
-    expect(hoisted.sales.mock.calls).toEqual(intake ? [[authority]] : []);
   });
 
   it('propagates AX1', async () => {

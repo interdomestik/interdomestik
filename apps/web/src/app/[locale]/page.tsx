@@ -5,10 +5,7 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
-import {
-  authorizeOpenPublicIntake,
-  isPublicCheckoutOpen,
-} from '@/lib/tenant/public-intake-admission';
+import { readPublicOffer } from '@/lib/tenant/public-intake-admission';
 import { resolveDefaultPublicTenantId, resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 
 // Vercel Best Practice: Direct Imports (bundle-barrel-imports)
@@ -43,12 +40,9 @@ export default async function HomePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const requestHeaders = await headers();
-  const intakeAuthority = await authorizeOpenPublicIntake(
+  const { intakeOpen: publicIntakeOpen, salesOpen } = await readPublicOffer(
     resolvePublicAdmissionTenant(requestHeaders)
   );
-  const publicIntakeOpen = intakeAuthority !== null;
-  // As on the price page: nothing is sold to the public while its intake is closed.
-  const salesOpen = intakeAuthority !== null && (await isPublicCheckoutOpen(intakeAuthority));
   const defaultPublicTenantId = resolveDefaultPublicTenantId();
   const neutralOtpHost = resolveNeutralOtpHost();
 

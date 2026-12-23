@@ -3,7 +3,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import {
   authorizeOpenPublicIntake,
   isPublicCheckoutOpen,
-  isPublicSalesOpen,
+  readPublicOffer,
 } from './public-intake-admission';
 
 const m = vi.hoisted(() => ({
@@ -76,17 +76,29 @@ describe('public intake authority', () => {
   );
 
   it.each([
-    { publicIntake: 'open', newSales: 'open', expected: true },
-    { publicIntake: 'open', newSales: 'closed', expected: false },
-    { publicIntake: 'closed', newSales: 'open', expected: false },
+    {
+      publicIntake: 'open',
+      newSales: 'open',
+      expected: { intakeOpen: true, salesOpen: true },
+    },
+    {
+      publicIntake: 'open',
+      newSales: 'closed',
+      expected: { intakeOpen: true, salesOpen: false },
+    },
+    {
+      publicIntake: 'closed',
+      newSales: 'open',
+      expected: { intakeOpen: false, salesOpen: false },
+    },
   ])(
     'offers new sales only with an open intake: $publicIntake, $newSales',
     async ({ expected, newSales, publicIntake }) => {
       m.read.mockImplementation(async (_transaction, _tenantId, key) => ({
         state: key === 'public_intake' ? publicIntake : newSales,
       }));
-      await expect(isPublicSalesOpen('tenant_mk')).resolves.toBe(expected);
-      await expect(isPublicSalesOpen(null)).resolves.toBe(false);
+      await expect(readPublicOffer('tenant_mk')).resolves.toEqual(expected);
+      await expect(readPublicOffer(null)).resolves.toEqual({ intakeOpen: false, salesOpen: false });
     }
   );
 

@@ -9,7 +9,7 @@ import { getSessionSafe } from '@/components/shell/session';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { hasGitHubOAuthCredentials } from '@/lib/auth/social-providers';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
-import { isPublicSalesOpen } from '@/lib/tenant/public-intake-admission';
+import { readPublicOffer } from '@/lib/tenant/public-intake-admission';
 import { resolveTenantContextFromRequest } from '@/lib/tenant/tenant-request';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -101,7 +101,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
     const resolvedTenantId = tenantIdFromContext;
 
     // Decides one link only: the form never offers a membership that cannot be bought now.
-    const salesOpen = await isPublicSalesOpen(resolvePublicAdmissionTenant(requestHeaders));
+    const { salesOpen } = await readPublicOffer(resolvePublicAdmissionTenant(requestHeaders));
 
     const endTranslationsPhase = timing.begin('translations');
     const t = await getTranslations({ locale, namespace: 'auth.login' });
