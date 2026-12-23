@@ -44,20 +44,31 @@ export type FilterBarProps = LinkAs &
 /**
  * The field follows the applied value (a history step, a cleared filter) and stays the same element,
  * so focus is kept. What the person has typed or chosen but not applied is never overwritten.
+ * A value that the browser chose itself, because the selected option went away, is not a draft.
  */
 function useApplied<T extends HTMLInputElement | HTMLSelectElement>(value: string) {
   const ref = React.useRef<T>(null);
-  const applied = React.useRef(value);
+  const draft = React.useRef<string | null>(null);
+  const isMounted = React.useRef(false);
+  const setDraft = React.useCallback((next: string) => {
+    draft.current = next;
+  }, []);
+  // After every render: the options can change while the applied value stays.
   React.useEffect(() => {
     const field = ref.current;
-    if (field && field.value === applied.current) field.value = value;
-    applied.current = value;
-  }, [value]);
-  return ref;
+    if (!field) return;
+    // Typed before the page became interactive, or restored by the browser.
+    if (!isMounted.current && field.value !== value) draft.current = field.value;
+    isMounted.current = true;
+    if (draft.current !== null && draft.current === field.value && draft.current !== value) return;
+    draft.current = null;
+    if (field.value !== value) field.value = value;
+  });
+  return { ref, setDraft };
 }
 
 function FilterField({ filter }: Readonly<{ filter: FilterSelect }>) {
-  const ref = useApplied<HTMLSelectElement>(filter.value);
+  const { ref, setDraft } = useApplied<HTMLSelectElement>(filter.value);
   return (
     <label data-slot="filter-field">
       <span>{filter.label}</span>
@@ -65,6 +76,7 @@ function FilterField({ filter }: Readonly<{ filter: FilterSelect }>) {
         ref={ref}
         name={filter.name}
         defaultValue={filter.value}
+        onChange={event => setDraft(event.target.value)}
         data-active={filter.value ? '' : undefined}
       >
         {filter.options.map(option => (
@@ -103,7 +115,11 @@ export function FilterBar({
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
   const active = activeNames(filters);
-  const searchField = useApplied<HTMLInputElement>(search.value ?? '');
+  // Without filters there is no phone button, so the group with the submit button stays open.
+  const isGroupOpen = open || filters.length === 0;
+  const { ref: searchField, setDraft: setSearchDraft } = useApplied<HTMLInputElement>(
+    search.value ?? ''
+  );
   const named = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
   const clearSearch = (event: React.MouseEvent) => {
@@ -113,10 +129,15 @@ export function FilterBar({
       return;
     }
     searchField.current.value = '';
+    setSearchDraft('');
     searchField.current.focus();
   };
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
     setOpen(false);
     if (!onApply) return;
     event.preventDefault();
@@ -148,6 +169,7 @@ export function FilterBar({
           type="search"
           name={search.name}
           defaultValue={search.value}
+          onChange={event => setSearchDraft(event.target.value)}
           aria-label={search.label}
           placeholder={search.label}
           data-testid={named('input')}
@@ -177,7 +199,7 @@ export function FilterBar({
           <ChevronDown aria-hidden="true" />
         </button>
       ) : null}
-      <div id={id} data-slot="filter-group" data-open={open ? '' : undefined}>
+      <div id={id} data-slot="filter-group" data-open={isGroupOpen ? '' : undefined}>
         {filters.map(filter => (
           <FilterField key={filter.name} filter={filter} />
         ))}

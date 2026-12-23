@@ -100,20 +100,24 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const Comp = asChild ? Slot : 'button';
-    let content = children;
-    if (loadingLabel && !asChild) {
-      content = (
+    const face = (label: React.ReactNode) =>
+      loadingLabel ? (
         <SteadyLabel loading={Boolean(loading)} loadingLabel={loadingLabel}>
-          {children}
+          {label}
         </SteadyLabel>
-      );
-    } else if (loading) {
-      content = (
+      ) : (
         <>
           <Spinner className="mr-2" />
           Loading...
         </>
       );
+    let content = children;
+    if (loadingLabel || loading) {
+      // With `asChild` the child stays the element (a link stays a link); only its text changes.
+      content =
+        asChild && React.isValidElement<React.PropsWithChildren>(children)
+          ? React.cloneElement(children, undefined, face(children.props.children))
+          : face(children);
     }
     return (
       <Comp

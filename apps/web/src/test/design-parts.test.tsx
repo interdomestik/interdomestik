@@ -7,11 +7,13 @@ import {
   SheetContent,
   StateBlock,
   Status,
+  Table,
 } from '@interdomestik/ui';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import postcss from 'postcss';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -63,10 +65,9 @@ describe('the parts of design standard 1.0', () => {
         linkAs={AppLink}
       />
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Aksident rrugor' })).toHaveAttribute(
-      'id',
-      'case-title'
-    );
+    const title = screen.getByRole('heading', { level: 1, name: 'Aksident rrugor' });
+    document.getElementById('case-title')?.focus();
+    expect(title).toHaveFocus();
     const back = screen.getByRole('link', { name: 'Rastet' });
     expect(back).toHaveAttribute('href', '/staff/claims?page=2');
     expect(back).toHaveAttribute('data-app-link');
@@ -112,6 +113,18 @@ describe('the parts of design standard 1.0', () => {
   });
 });
 
+describe('Table in a narrow place', () => {
+  it('lets the keyboard reach a named scroll area, and changes nothing without the name', () => {
+    const { rerender } = render(<Table scrollLabel="Rastet" />);
+    const area = screen.getByRole('region', { name: 'Rastet' });
+    expect(area).toHaveAttribute('tabindex', '0');
+    expect(area).toContainElement(screen.getByRole('table'));
+    rerender(<Table />);
+    const plain = screen.getByRole('table').parentElement;
+    expect(plain?.getAttributeNames()).toEqual(['class']);
+  });
+});
+
 describe('Button while it waits', () => {
   it('says so in the given words and keeps both texts in one cell for a steady width', () => {
     const { rerender } = render(<Button loadingLabel="Po ruhet">Ruani</Button>);
@@ -126,6 +139,18 @@ describe('Button while it waits', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button.querySelectorAll('[class*="[grid-area:1/1]"]')).toHaveLength(2);
+  });
+
+  it.each([['Po ruhet'], [undefined]])('keeps a link a link while it waits: %s', loadingLabel => {
+    render(
+      <Button asChild loading loadingLabel={loadingLabel}>
+        <a href="/next">Ruani</a>
+      </Button>
+    );
+    const link = screen.getByRole('link', { name: loadingLabel ?? 'Loading...' });
+    expect(link).toHaveAttribute('href', '/next');
+    expect(link).toHaveAttribute('aria-busy', 'true');
+    expect(link).toHaveAttribute('data-slot', 'button');
   });
 
   it('stays as it was without the new label', () => {
@@ -145,5 +170,56 @@ describe('the scope in a portal', () => {
     );
     const overlay = document.querySelector('[data-slot="overlay"]');
     expect(overlay?.getAttribute('data-wp18-theme') ?? undefined).toBe(scope);
+  });
+});
+
+describe('the type that wins inside the scope', () => {
+  const styles = postcss.parse(
+    ['wp18-theme.css', 'wp18-components.css']
+      .map(file => readFileSync(path.join(UI, 'styles', file), 'utf8'))
+      .join('\n')
+  );
+  // jsdom applies no media query and no clamp(): show the computer rules and the largest display size.
+  styles.walkAtRules('media', media => {
+    if (media.params === '(min-width: 900px)' && media.nodes) media.replaceWith(media.nodes);
+  });
+  styles.walkDecls('font-size', declaration => {
+    declaration.value = declaration.value.replace(/^min\(clamp\(.*, ([\d.]+rem)\), .*\)$/u, '$1');
+  });
+  const inScope = (children: ReactNode) =>
+    render(
+      <>
+        <style>{styles.toString()}</style>
+        <div data-wp18-theme="member" data-density="work">
+          {children}
+        </div>
+      </>
+    );
+
+  it('gives a button and a link in its form the same height and line', () => {
+    inScope(
+      <>
+        <Button>Ruani</Button>
+        <Button asChild>
+          <a href="/next">Hapni</a>
+        </Button>
+      </>
+    );
+    for (const part of [screen.getByRole('button'), screen.getByRole('link')]) {
+      expect(getComputedStyle(part).lineHeight).toBe('1.25');
+      expect(getComputedStyle(part).minHeight).toBe('3.125rem');
+    }
+  });
+
+  it('leaves the display headline its size in work density', () => {
+    inScope(
+      <>
+        <h1>Rastet</h1>
+        <h1 className="type-display">Mirë se vini</h1>
+      </>
+    );
+    const [title, display] = screen.getAllByRole('heading', { level: 1 });
+    expect(getComputedStyle(title).fontSize).toBe('2rem');
+    expect(getComputedStyle(display).fontSize).toBe('4.75rem');
   });
 });

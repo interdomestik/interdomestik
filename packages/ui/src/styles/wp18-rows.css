@@ -1,0 +1,113 @@
+/* Design standard 1.0: RowList and Row. The common focus ring is in wp18-parts.css. */
+[data-wp18-theme] [data-slot='row-list'] > li + li {
+  border-top: 1px solid hsl(var(--border));
+}
+
+[data-wp18-theme] [data-slot='row'] {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 4.25rem;
+  padding-block: 0.75rem;
+  text-align: start;
+}
+
+[data-wp18-theme] button[data-slot='row'] {
+  min-height: 4.25rem;
+  border-radius: 0;
+  font-weight: inherit;
+}
+
+[data-wp18-theme][data-density='work'] [data-slot='row'][data-lines='1'],
+[data-wp18-theme] [data-density='work'] [data-slot='row'][data-lines='1'] {
+  min-height: 3.5rem;
+}
+
+[data-wp18-theme] [data-slot='row-text'] {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-wp18-theme] [data-slot='row-title'] {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+[data-wp18-theme] [data-slot='row-detail'] {
+  display: block;
+  margin-top: 0.125rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+[data-wp18-theme] [data-slot='row-arrow'] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: hsl(var(--primary));
+}
+
+[data-wp18-theme] [data-slot='card'] > [data-slot='row-list'] {
+  overflow: hidden;
+  border-radius: calc(var(--radius-panel) - 1px);
+}
+
+[data-wp18-theme] [data-slot='card'] > [data-slot='row-list'] [data-slot='row'] {
+  padding-inline: 1.25rem;
+}
+
+/* A narrow list or enlarged text: the status goes below the text, then the icon gives way. */
+[data-wp18-theme] [data-slot='row-list'] > li {
+  container-type: inline-size;
+}
+
+@container (max-width: 20rem) {
+  [data-wp18-theme] [data-slot='row'] {
+    flex-wrap: wrap;
+  }
+
+  [data-wp18-theme] [data-slot='row'] > [data-slot='row-text'] {
+    flex-basis: calc(100% - 6rem);
+  }
+
+  [data-wp18-theme] [data-slot='row'] > [data-slot='status'] {
+    order: 1;
+  }
+
+  [data-wp18-theme] [data-slot='row'] > [data-slot='tile'] ~ [data-slot='status'] {
+    margin-inline-start: 3.5rem;
+  }
+}
+
+@container (max-width: 15rem) {
+  [data-wp18-theme] [data-slot='card'] > [data-slot='row-list'] [data-slot='row'] {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  [data-wp18-theme] [data-slot='row'] > [data-slot='tile'] {
+    display: none;
+  }
+
+  [data-wp18-theme] [data-slot='row'] > [data-slot='row-text'] {
+    flex-basis: calc(100% - 2.5rem);
+  }
+
+  [data-wp18-theme] [data-slot='row'] > [data-slot='tile'] ~ [data-slot='status'] {
+    margin-inline-start: 0;
+  }
+}
+
+[data-wp18-theme] :is(a, button)[data-slot='row']:hover {
+  background-color: hsl(var(--background));
+}
+
+[data-wp18-theme] [data-slot='row']:focus-visible {
+  outline-offset: -3px;
+}
