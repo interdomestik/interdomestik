@@ -86,6 +86,12 @@ export const currentRuntimeGrantRelations = new Map([
   ['pilot_role_delegations', {}],
   ['pilot_role_receipts', {}],
   ['pilot_role_roster_approvals', {}],
+  // 0129 private office registration relations: owner-only, no runtime grant.
+  ['office_identity_approvals', {}],
+  ['office_operator_role_versions', {}],
+  ['office_registration_receipts', {}],
+  ['office_registration_scopes', {}],
+  ['office_registrations', {}],
 ]);
 
 export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>

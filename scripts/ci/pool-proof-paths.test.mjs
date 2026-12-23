@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -14,6 +15,7 @@ import { basename, join } from 'node:path';
 import test from 'node:test';
 import { require as load } from 'tsx/cjs/api';
 import { receiptPath } from './pool-proof/observer.mjs';
+import { readRegularFile } from './pool-proof/office-selection.mjs';
 import { confinedPath, proofPath, standaloneServerPath } from './pool-proof/paths.mjs';
 import { proofDirectory } from './pool-proof/runtime.test-support.mjs';
 
@@ -35,6 +37,18 @@ test('the server accepts one fixed standalone entry and refuses aliases or extra
   rmSync(flat);
   writeFileSync(flat, '');
   for (const entry of [nested, flat]) assert.equal(standaloneServerPath(root, [entry]), entry);
+});
+
+test('office inputs are read only from regular files', t => {
+  const root = proofDirectory(t);
+  const [file, link, fifo] = ['file', 'link', 'fifo'].map(name => join(root, name));
+  writeFileSync(file, 'office');
+  symlinkSync(file, link);
+  execFileSync('/usr/bin/mkfifo', [fifo]);
+  assert.equal(readRegularFile(file), 'office');
+  assert.throws(() => readRegularFile(link), { code: 'ELOOP' });
+  for (const path of [root, fifo])
+    assert.throws(() => readRegularFile(path), /non-regular office input/u);
 });
 
 test('worktree outputs stay below the selected root even for a new leaf', t => {

@@ -1,0 +1,224 @@
+/* Design standard 1.0, section 3: the form of the existing shared components inside the scope.
+   Outside it they keep their own classes. Width, margin and padding stay with the caller; height,
+   corner, colour and weight belong to the standard. */
+
+/* Button: default = filled, secondary = quiet, outline = line, destructive = danger, xl = main. */
+[data-wp18-theme] [data-slot='button'] {
+  height: auto;
+  min-height: 3.125rem;
+  max-width: 100%;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+[data-wp18-theme] [data-slot='button'][data-size='xl'] {
+  min-height: 3.75rem;
+  font-size: 1.0625rem;
+}
+
+[data-wp18-theme] [data-slot='button'][data-size='icon'] {
+  width: 2.875rem;
+  min-height: 2.875rem;
+  padding: 0;
+}
+
+[data-wp18-theme] [data-slot='button'][data-variant='success']:not(:disabled) {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+[data-wp18-theme] [data-slot='button'][data-variant='success']:not(:disabled):hover {
+  background-color: hsl(var(--primary-hover));
+}
+
+[data-wp18-theme] [data-slot='button'][data-variant='outline']:not(:disabled) {
+  background-color: hsl(var(--surface));
+  color: hsl(var(--primary));
+}
+
+[data-wp18-theme]
+  [data-slot='button']:is([data-variant='outline'], [data-variant='ghost']):not(:disabled):hover {
+  background-color: hsl(var(--primary-soft));
+}
+
+[data-wp18-theme] [data-slot='button'][data-variant='destructive']:not(:disabled) {
+  border: 1px solid hsl(var(--destructive));
+  background-color: hsl(var(--surface));
+  color: hsl(var(--destructive));
+}
+
+[data-wp18-theme] [data-slot='button'][data-variant='destructive']:not(:disabled):hover {
+  background-color: hsl(var(--destructive-soft));
+  color: hsl(var(--destructive-soft-foreground));
+}
+
+[data-wp18-theme] [data-slot='button'][data-variant='link'] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+/* Fields */
+[data-wp18-theme] textarea {
+  min-height: 7rem;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Panel */
+[data-wp18-theme] [data-slot='card'] {
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+/* A label. For the state of a case, a task or a payment use Status, which adds the mark. */
+[data-wp18-theme] [data-slot='badge'] {
+  min-height: 1.875rem;
+  padding: 0.1875rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 620;
+  line-height: 1.3;
+}
+
+/* Tabs: a line under the current one. */
+[data-wp18-theme] [data-slot='tabs-list'] {
+  height: auto;
+  max-width: 100%;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid hsl(var(--border));
+  border-radius: 0;
+  background: none;
+  padding: 0;
+}
+
+[data-wp18-theme] button[data-slot='tabs-trigger'] {
+  min-height: 2.875rem;
+  flex: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: hsl(var(--muted-foreground));
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+[data-wp18-theme] button[data-slot='tabs-trigger'][data-state='active'] {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+}
+
+[data-wp18-theme] button[data-slot='tabs-trigger']:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: -3px;
+}
+
+/* Table */
+[data-wp18-theme] [data-slot='table'] :is(th, td) {
+  padding: 0.75rem 1rem;
+}
+
+[data-wp18-theme] [data-slot='table'] thead th {
+  background-color: hsl(var(--background));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+[data-wp18-theme] [data-slot='table'] tbody td {
+  height: 4.25rem;
+}
+
+[data-wp18-theme] [data-slot='table'] tbody tr:hover {
+  background-color: hsl(var(--background));
+}
+
+[data-wp18-theme][data-density='work'] [data-slot='table'] tbody td,
+[data-wp18-theme] [data-density='work'] [data-slot='table'] tbody td {
+  height: 3.5rem;
+}
+
+/* Notice: amber = know this first, red = this failed. */
+[data-wp18-theme] [data-slot='alert'] {
+  border-radius: var(--radius);
+  background-color: hsl(var(--surface));
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+[data-wp18-theme] [data-slot='alert'][data-variant='warning'] {
+  border-color: transparent;
+  background-color: hsl(var(--warning-surface));
+  color: hsl(var(--foreground));
+}
+
+[data-wp18-theme] [data-slot='alert'][data-variant='destructive'] {
+  border-color: transparent;
+  background-color: hsl(var(--destructive-soft));
+  color: hsl(var(--destructive-soft-foreground));
+}
+
+/* Dialog, sheet and list popup live in a portal: they carry the scope attribute themselves. */
+[data-wp18-theme][data-slot='overlay'] {
+  background-color: hsl(215.5 80% 21.6% / 0.45);
+}
+
+[data-wp18-theme][data-slot='dialog-content'] {
+  width: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border-color: transparent;
+  border-radius: var(--radius-panel);
+  background-color: hsl(var(--surface));
+}
+
+[data-wp18-theme][data-slot='sheet-content'] {
+  max-height: 100dvh;
+  overflow-y: auto;
+  background-color: hsl(var(--surface));
+}
+
+[data-wp18-theme][data-slot='sheet-content'][data-side='bottom'] {
+  max-height: calc(100dvh - 1.5rem);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+[data-wp18-theme] button:is([data-slot='dialog-close'], [data-slot='sheet-close']) {
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+  background: none;
+  opacity: 1;
+}
+
+[data-wp18-theme][data-slot='select-content'] {
+  border-radius: var(--radius);
+}
+
+[data-wp18-theme][data-slot='select-content'] [role='option'] {
+  min-height: 2.75rem;
+  border-radius: calc(var(--radius) - 0.25rem);
+  font-size: 1rem;
+}
+
+[data-wp18-theme] [data-slot='skeleton'] {
+  border-radius: var(--radius);
+  background-color: hsl(var(--muted));
+}
+
+@media (forced-colors: active) {
+  [data-wp18-theme] :is([data-slot='button'], [data-slot='badge'], [data-slot='alert']) {
+    border: 1px solid CanvasText;
+  }
+}

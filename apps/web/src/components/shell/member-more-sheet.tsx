@@ -77,7 +77,14 @@ export function MemberMoreSheet({
   };
 
   return (
-    <div className={styles.sheetBody}>
+    // The dialog's Tab loop moves the focus without scrolling; what takes it is brought into view.
+    <div
+      className={styles.sheetBody}
+      onFocus={({ currentTarget, target }) => {
+        // The account menu lies outside this element; its own scrolling is enough.
+        if (currentTarget.contains(target)) target.scrollIntoView?.({ block: 'nearest' });
+      }}
+    >
       <SidebarFooter className={styles.person}>
         <SidebarUserMenu
           user={user}

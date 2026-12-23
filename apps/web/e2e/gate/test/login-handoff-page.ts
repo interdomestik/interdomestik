@@ -57,9 +57,12 @@ export async function openMobileSidebar(page: Page) {
   const trigger = (await header.count()) > 0 ? header : more;
   const drawer = page.locator('[data-sidebar="sidebar"][data-mobile="true"][data-state="open"]');
   await expect(trigger).toHaveCount(1);
+  const banner = page.getByTestId('cookie-consent-banner');
   // An SSR-visible trigger is not handler readiness; re-click only while the drawer is still closed.
   await expect(async () => {
-    if ((await drawer.count()) === 0) await trigger.click();
+    // On a first visit the cookie banner lies over the dock; answer it, as a member would.
+    if (await banner.isVisible()) await page.getByTestId('cookie-consent-decline').click();
+    if ((await drawer.count()) === 0) await trigger.click({ timeout: 1_000 });
     await expect(drawer).toHaveCount(1, { timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
   await expect(drawer).toBeVisible();

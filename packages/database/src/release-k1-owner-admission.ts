@@ -1,6 +1,15 @@
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { matchesK1Catalog, queryK1PolicyAndPrivilegeShape } from './release-k1-catalog';
-import { k1Anchor, k1Routines, k1Triggers, wp18Anchor, fenceAnchor } from './release-k1-pins';
+import {
+  k1Anchor,
+  wp18Anchor,
+  fenceAnchor,
+  k1OfficeIdx,
+  k1OfficeRoutines,
+  k1OfficeSignature,
+  k1Routines,
+  k1Triggers,
+} from './release-k1-pins';
 import { sha256, type JournalEntry } from './release-migration-journal';
 
 const owner = 'interdomestik_k1_role_owner';
@@ -22,9 +31,17 @@ export function checkK1OwnerAnchor(entries: readonly JournalEntry[]) {
   }
 }
 
+// Staff-intake PR 3 (0129) adds two K1-owned routines and replaces the roster body.
+const admittedK1Routines = [...k1Routines, ...k1OfficeRoutines];
+
+function expectedK1Routines(ledgerCount: number) {
+  if (ledgerCount <= k1Anchor.idx) return 0;
+  if (ledgerCount <= k1OfficeIdx) return k1Routines.length;
+  return admittedK1Routines.length;
+}
+
 export function checkK1OwnerPrefix(count: number, ledgerCount: number) {
-  if (count !== (ledgerCount <= k1Anchor.idx ? 0 : k1Routines.length))
-    throw new Error(inconsistent);
+  if (count !== expectedK1Routines(ledgerCount)) throw new Error(inconsistent);
 }
 
 export async function verifyK1Ledger(
@@ -68,17 +85,22 @@ async function verifyEmptyPredecessor(sql: MigrationExecutionSql) {
 export function queryK1OwnerAdmission(sql: MigrationExecutionSql) {
   return sql`
     WITH expected AS (
-      SELECT * FROM pg_catalog.jsonb_to_recordset(${JSON.stringify(k1Routines)}::text::jsonb)
-        AS spec(signature text, owner text, definition text, executors text[])
+      SELECT * FROM pg_catalog.jsonb_to_recordset(${JSON.stringify(admittedK1Routines)}::text::jsonb)
+        AS spec(signature text, owner text, definition text, office_definition text, executors text[])
+    ), office AS (
+      SELECT pg_catalog.to_regprocedure(${k1OfficeSignature}) IS NOT NULL AS present
     ), capability AS (
       SELECT * FROM pg_catalog.pg_roles WHERE rolname = ${owner}
     ), routines AS (
       SELECT p.oid, p.proowner, p.prokind, p.proacl, p.prosupport, p.proleakproof,
         p.proowner = CASE WHEN expected.owner = 'migration' THEN current_user::regrole
                           ELSE expected.owner::regrole END AS owner_ok,
-        expected.definition = pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) AS definition_ok,
+        CASE WHEN office.present THEN coalesce(expected.office_definition, expected.definition)
+          ELSE expected.definition END = pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid))
+          AS definition_ok,
         expected.executors
-      FROM expected JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(expected.signature)
+      FROM expected CROSS JOIN office
+      JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(expected.signature)
     ), owned AS (
       SELECT d.dbid, d.classid, d.objid, d.objsubid FROM pg_catalog.pg_shdepend d
       JOIN capability c ON c.oid = d.refobjid
@@ -180,6 +202,10 @@ export async function verifyK1ExpandShape(
       FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
       WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal
         AND (left(t.tgname, 3) = 'k1_' OR c.oid IN (SELECT oid FROM protected_relations))
+    ), office AS (
+      -- 0129 admits exactly two Billing policies and the Billing owner's column grants.
+      SELECT pg_catalog.to_regprocedure(${k1OfficeSignature}) IS NOT NULL AS present,
+        (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'interdomestik_office_billing_owner') AS role
     ), private_grants AS (
       SELECT relowner, relacl AS grants FROM protected_relations
       UNION ALL
@@ -189,10 +215,15 @@ export async function verifyK1ExpandShape(
     SELECT NOT EXISTS (SELECT * FROM expected EXCEPT ALL SELECT * FROM measured)
       AND NOT EXISTS (SELECT * FROM measured EXCEPT ALL SELECT * FROM expected)
       AND NOT EXISTS (SELECT FROM pg_catalog.pg_policy p JOIN protected_relations r
-        ON p.polrelid = r.oid WHERE left(p.polname, 3) <> 'k1_')
+        ON p.polrelid = r.oid CROSS JOIN office WHERE left(p.polname, 3) <> 'k1_'
+          AND NOT (office.present AND (r.relname::text, p.polname::text) IN
+            (('pilot_role_binding', 'office_binding_read'),
+             ('pilot_role_roster_approvals', 'office_roster_issue'))))
       AND NOT EXISTS (SELECT FROM private_grants g CROSS JOIN LATERAL pg_catalog.aclexplode(g.grants) a
+        CROSS JOIN office
         WHERE a.grantee <> g.relowner AND (a.is_grantable OR a.grantor <> g.relowner
-          OR a.grantee NOT IN ('interdomestik_k1_role_owner'::regrole, 'interdomestik_k1_approval'::regrole)))
+          OR (a.grantee NOT IN ('interdomestik_k1_role_owner'::regrole, 'interdomestik_k1_approval'::regrole)
+            AND NOT (office.present AND a.grantee = office.role))))
       AND (SELECT count(*) = 4 AND bool_and(relkind = 'r' AND relpersistence = 'p'
           AND NOT relispartition AND relrowsecurity AND relforcerowsecurity
           AND relowner = current_user::regrole) FROM protected_relations)

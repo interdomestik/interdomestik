@@ -1,6 +1,3 @@
-/* The rules of member-frame.module.css hold here too: the theme attribute, target sizes in pixels,
-   doubled classes. */
-
 /* The phone's More sheet: what scrolls, and below it the dock, which stays in place. */
 .sheet.sheet[data-wp18-theme] {
   display: flex;
@@ -14,7 +11,6 @@
   background: hsl(var(--surface));
 }
 
-/* The grab line of a sheet. It is only a picture: closing has its own button. */
 .sheet.sheet[data-wp18-theme]::before {
   width: 40px;
   height: 5px;
@@ -25,12 +21,11 @@
   content: '';
 }
 
-/* A lighter veil than the shared one: the page stays recognisable. */
 div:has(+ .sheet.sheet[data-wp18-theme]) {
   background: hsl(217 61% 16% / 0.5);
 }
 
-/* The dock's last entry closes the sheet; the shared corner button would be a second one. */
+/* The dock's last entry closes the sheet; the corner button would be a second one. */
 .sheet.sheet[data-wp18-theme] > button {
   display: none;
 }
@@ -93,9 +88,10 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   line-height: 1.35;
 }
 
+/* Two tiles to a row; a tile whose longest word does not fit that takes a row of its own. */
 .destinations {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -122,7 +118,7 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
 .newCase {
   display: flex;
   min-height: 84px;
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
@@ -150,7 +146,9 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
 
 .tile {
   display: flex;
-  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 calc(50% - 6px);
+  overflow-wrap: break-word;
   min-height: 148px;
   flex-direction: column;
   justify-content: space-between;
@@ -227,6 +225,11 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
   flex: none;
 }
 
+.sheet.sheet[data-wp18-theme] :is(a, button) {
+  /* The theme's margins clear a header and a dock; here they stop focus from scrolling. */
+  scroll-margin-block: 0;
+}
+
 .sheet.sheet[data-wp18-theme] :is(a, button):focus-visible {
   outline: 3px solid hsl(var(--ring));
   outline-offset: 2px;
@@ -251,8 +254,8 @@ div:has(+ .sheet.sheet[data-wp18-theme]) {
 }
 
 @container (max-width: 16.5rem) {
-  .destinations {
-    grid-template-columns: minmax(0, 1fr);
+  .tile {
+    flex-basis: 100%;
   }
 }
 

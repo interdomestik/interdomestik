@@ -90,6 +90,24 @@ describe('the member More sheet', () => {
     expect(sheet).not.toBeInTheDocument();
   });
 
+  it('scrolls to what takes the focus, but not to the account menu outside it', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const { user, sheet } = await openSheet();
+    const account = within(sheet).getByRole('button', { name: 'Member One' });
+    scrolled.mockClear();
+    account.blur();
+    act(() => account.focus());
+    expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrolled.mock.contexts.at(-1)).toBe(account);
+    await user.keyboard('{Enter}');
+    const entry = await screen.findByRole('menuitem', { name: 'logout' });
+    scrolled.mockClear();
+    act(() => entry.focus());
+    expect(scrolled.mock.contexts).not.toContain(entry);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('does not stay open over the page that the back button brings', async () => {
     await openSheet();
     fireEvent.popState(window);
