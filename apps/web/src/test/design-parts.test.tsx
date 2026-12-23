@@ -154,7 +154,7 @@ describe('Button while it waits', () => {
     expect(link).toHaveAttribute('data-slot', 'button');
   });
 
-  it('does not let a waiting link lead away or run its handlers', async () => {
+  it('does not let a waiting link lead away or run its handlers', () => {
     const onClick = vi.fn();
     const onOuterClick = vi.fn();
     const onCapture = vi.fn();

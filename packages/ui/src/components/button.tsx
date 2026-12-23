@@ -131,16 +131,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         </>
       );
     let content = children;
-    if (loadingLabel || loading) {
-      // With `asChild` the child stays the element (a link stays a link); only its text changes.
-      content =
-        asChild && React.isValidElement<React.HTMLAttributes<HTMLElement>>(children)
-          ? React.cloneElement(
-              children,
-              loading ? waitingProps(children.props) : undefined,
-              face(children.props.children)
-            )
-          : face(children);
+    const hasWaitingFace = Boolean(loadingLabel || loading);
+    if (
+      hasWaitingFace &&
+      asChild &&
+      React.isValidElement<React.HTMLAttributes<HTMLElement>>(children)
+    ) {
+      // The child stays the element (a link stays a link); only its text changes.
+      const childProps = loading ? waitingProps(children.props) : undefined;
+      content = React.cloneElement(children, childProps, face(children.props.children));
+    } else if (hasWaitingFace) {
+      content = face(children);
     }
     return (
       <Comp
