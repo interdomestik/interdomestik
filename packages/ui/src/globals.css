@@ -1,5 +1,8 @@
 @import './styles/keyframes.css';
 @import './styles/wp18-theme.css';
+@import './styles/wp18-components.css';
+@import './styles/wp18-parts.css';
+@import './styles/wp18-public.css';
 
 @tailwind base;
 @tailwind components;

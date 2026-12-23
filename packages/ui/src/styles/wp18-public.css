@@ -1,0 +1,248 @@
+/* Design standard 1.0: the membership card and the four public sections. */
+
+[data-wp18-theme] [data-slot='membership-card'] {
+  display: block;
+  min-width: 0;
+  padding: 1.25rem 1.375rem 1.375rem;
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: var(--radius-sheet);
+  background-color: hsl(var(--surface));
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+/* The one coloured card of a page. White text is 5.4:1 or more on both greens. */
+[data-wp18-theme] [data-slot='membership-card'][data-tone='valid'] {
+  --card-green: 159.3 80.5% 26.1%;
+  --card-green-deep: 161.3 84.6% 17.8%;
+  border-color: transparent;
+  background-color: hsl(var(--card-green-deep));
+  background-image:
+    radial-gradient(
+      circle at 100% 110%,
+      transparent 4.5rem,
+      hsl(0 0% 100% / 0.09) calc(4.5rem + 1px) 6.25rem,
+      transparent calc(6.25rem + 1px)
+    ),
+    linear-gradient(140deg, hsl(var(--card-green)), hsl(var(--card-green-deep)));
+  box-shadow: 0 10px 26px hsl(163 84% 18% / 0.18);
+  color: hsl(0 0% 100%);
+}
+
+[data-wp18-theme] [data-slot='membership-card'][data-tone='attention'] {
+  border-color: hsl(var(--warning-border));
+  background-color: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
+}
+
+[data-wp18-theme] [data-slot='membership-card-head'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 1.75rem;
+  font-weight: 620;
+}
+
+[data-wp18-theme] [data-slot='membership-card-head'] > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+[data-wp18-theme] [data-slot='membership-card-title'] {
+  display: block;
+  margin-block: 0.875rem 0.25rem;
+  font-size: 1.5rem;
+  font-weight: 660;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+[data-wp18-theme] [data-slot='membership-card-detail'] {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+[data-wp18-theme] [data-slot='public-section-head'] {
+  min-width: 0;
+}
+
+[data-wp18-theme] [data-slot='public-section-head'] > h2 {
+  max-width: 38ch;
+  font-size: min(1.75rem, 10vw);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+[data-wp18-theme] [data-slot='public-section-head'] > p {
+  max-width: 38ch;
+  margin-top: 0.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.3125rem);
+  line-height: 1.45;
+}
+
+[data-wp18-theme] [data-slot='public-benefits'] > ul {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+[data-wp18-theme] [data-slot='public-benefits'] li {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+[data-wp18-theme] [data-slot='public-benefits'] li > p {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+[data-wp18-theme] [data-slot='public-membership'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1rem;
+  padding: min(1.25rem, 6vw);
+  border-radius: var(--radius-panel);
+  background-color: hsl(var(--primary-soft));
+}
+
+[data-wp18-theme] [data-slot='public-membership'] li {
+  display: flex;
+  gap: 0.625rem;
+  padding-block: 0.375rem;
+}
+
+[data-wp18-theme] [data-slot='public-membership'] li > svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: 0.0625rem;
+  color: hsl(var(--success));
+}
+
+[data-wp18-theme] [data-slot='public-membership'] > [data-slot='button'] {
+  gap: 0.625rem;
+  padding-inline: 1.25rem;
+}
+
+[data-wp18-theme] [data-slot='public-membership'] > [data-slot='membership-card'] {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+[data-wp18-theme] [data-slot='public-trust'] > ul {
+  margin-top: 1rem;
+  border-block: 1px solid hsl(var(--border));
+}
+
+[data-wp18-theme] [data-slot='public-closing'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1rem;
+  padding: 1.75rem 1.25rem;
+  border-radius: var(--radius-panel);
+  background-color: hsl(var(--brand-deep));
+  color: hsl(0 0% 100%);
+}
+
+[data-wp18-theme] [data-slot='public-closing-action'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  max-width: 100%;
+  min-height: 3.125rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--radius);
+  background-color: hsl(var(--brand-mint));
+  color: hsl(var(--foreground));
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+[data-wp18-theme] [data-slot='public-closing-action']:hover {
+  background-color: hsl(156.3 68.4% 73.9%);
+}
+
+[data-wp18-theme] [data-slot='public-closing-contact'] {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  font-weight: 640;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+[data-wp18-theme] :is([data-slot='public-membership'] > a, [data-slot='public-closing'] > a) > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+[data-wp18-theme] [data-slot='membership-card']:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+[data-wp18-theme] [data-slot='public-closing'] > a:focus-visible {
+  outline: 3px solid hsl(0 0% 100%);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+@media (min-width: 900px) {
+  [data-wp18-theme] [data-slot='public-benefits'] > ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
+
+  [data-wp18-theme] [data-slot='public-benefits'] > ul[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  [data-wp18-theme] [data-slot='public-membership'] {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    column-gap: 3rem;
+    padding: 2.5rem;
+  }
+
+  [data-wp18-theme] [data-slot='public-membership'] > * {
+    grid-column: 1;
+  }
+
+  [data-wp18-theme] [data-slot='public-membership'] > [data-slot='membership-card'] {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    align-self: center;
+    margin-top: 0;
+  }
+
+  [data-wp18-theme] [data-slot='public-closing'] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 2.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-wp18-theme]
+    :is([data-slot='membership-card'], [data-slot^='public-'][data-slot$='action']) {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
