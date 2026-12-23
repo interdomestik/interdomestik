@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,22 +39,15 @@ const clusterRoles = async (admin: ScratchClient) =>
       ORDER BY rolname`
   ).map(({ name }) => name);
 
-/** The measurement stays with the exact candidate's proof output, never in the repository. */
+/** The measurement goes to the exact candidate's proof output, never to a file. */
 function recordMeasurement(shape: Shape, tip: string, inventories: readonly OfficeInventory[]) {
-  const directory = process.env.OFFICE_POSTURE_EVIDENCE_DIR;
-  if (!directory) return;
+  if (process.env.OFFICE_POSTURE_EVIDENCE !== '1') return;
   const git = (...args: string[]) =>
     execFileSync('/usr/bin/git', args, { cwd: migrations, encoding: 'utf8' }).trim();
-  mkdirSync(directory, { recursive: true });
   for (const inventory of inventories) {
     const candidate = { sha: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain') !== '' };
     const recipe = shape === 'stock' ? [] : providerRoles.map(role => role.join(' '));
-    const name = `${inventory.cluster.replace('/', '-')}-${inventory.capability}.json`;
-    writeFileSync(
-      join(directory, name),
-      `${JSON.stringify({ candidate, tip, recipe, ...inventory }, null, 2)}\n`,
-      { flag: 'wx' }
-    );
+    console.log(`OFFICE_POSTURE ${JSON.stringify({ candidate, tip, recipe, ...inventory })}`);
   }
 }
 
