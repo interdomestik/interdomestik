@@ -64,11 +64,12 @@ if (managedRun) {
       await expect(result).toBeVisible();
       await expect(result).toHaveAttribute('data-tone', 'success');
       await expect(region(page).getByTestId('import-review-history-row')).toHaveCount(1);
-      // No membership period, mail or notification follows the approval.
+      // The approval writes its one journal event. No membership period, mail or notification follows.
       expect(await committedEffects()).toEqual({
         ...before,
         receipts: before.receipts + 1,
         audits: before.audits + 1,
+        revisions: before.revisions + 1,
       });
       await page.reload();
       await expect(region(page).getByTestId('import-review-queue-empty')).toBeVisible();
@@ -128,6 +129,7 @@ if (managedRun) {
         ...before,
         receipts: before.receipts + 1,
         audits: before.audits + 1,
+        revisions: before.revisions + 1,
       });
       await unknown.getByTestId('import-review-check-outcome').click();
       await expect(region(page).getByTestId('import-review-result-recorded')).toBeVisible();
