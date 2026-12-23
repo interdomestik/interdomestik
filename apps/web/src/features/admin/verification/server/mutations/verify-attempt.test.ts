@@ -139,6 +139,29 @@ describe('verifyCashAttemptCore approval', () => {
     expect(result).toMatchObject({ success: true, message: 'Already approved' });
   });
 
+  it('names the last covered day again when the answer to an approval was lost', async () => {
+    hoisted.selectRows.mockResolvedValue(row('succeeded', 'converted'));
+    hoisted.convertLeadToMember.mockResolvedValue(null);
+    hoisted.readConvertedLastCoveredDay.mockResolvedValueOnce('2028-08-31');
+
+    await expect(verifyCashAttemptCore(ctx, approve)).resolves.toMatchObject({
+      success: true,
+      lastCoveredDay: '2028-08-31',
+    });
+    expect(hoisted.readConvertedLastCoveredDay).toHaveBeenCalledWith(ctx.authority, {
+      leadId: 'lead-1',
+    });
+
+    // The approval stands when the day cannot be read; it is only left out.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    hoisted.readConvertedLastCoveredDay.mockRejectedValueOnce(new Error('offline'));
+    const result = await verifyCashAttemptCore(ctx, approve);
+    expect(result).toMatchObject({ success: true, message: 'Already approved' });
+    expect(result).not.toHaveProperty('lastCoveredDay');
+    expect(result).not.toHaveProperty('fulfillment');
+    log.mockRestore();
+  });
+
   it('allows a rejection while closed without converting', async () => {
     hoisted.selectRows.mockResolvedValue(row('pending'));
     hoisted.assertNewSalesOpen.mockRejectedValue(new SalesClosedError());

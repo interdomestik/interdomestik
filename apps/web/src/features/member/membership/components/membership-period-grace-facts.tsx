@@ -57,7 +57,8 @@ function SponsorCoverageFact({ subscription, locale, t }: FactProps) {
           date: formatLastCoveredDay(
             subscription.sponsorCoverage.coverageEnd,
             locale,
-            t('plan.na')
+            t('plan.na'),
+            subscription.currentPeriodStart
           ),
         })}
       </dd>
@@ -73,7 +74,12 @@ function CurrentPeriodFact({ subscription, locale, t }: FactProps) {
         {subscription.sponsorCoverage
           ? `${formatPilotDate(subscription.currentPeriodStart, locale, t('plan.na'))} – `
           : ''}
-        {formatLastCoveredDay(subscription.currentPeriodEnd, locale, t('plan.na'))}
+        {formatLastCoveredDay(
+          subscription.currentPeriodEnd,
+          locale,
+          t('plan.na'),
+          subscription.currentPeriodStart
+        )}
       </dd>
     </div>
   );

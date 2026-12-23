@@ -1,19 +1,35 @@
-import { lastCoveredDay } from '@interdomestik/domain-membership-billing/membership-calendar';
+import {
+  lastCoveredDay,
+  skopjeDate,
+} from '@interdomestik/domain-membership-billing/membership-calendar';
 
 import { formatPilotDate, toPilotDateTimeAttribute } from './date';
 
 type MembershipEnd = Parameters<typeof formatPilotDate>[0];
 
-/** The last covered day (YYYY-MM-DD) of a stored, exclusive membership end; null without one. */
-export function lastCoveredDayOf(end: MembershipEnd): string | null {
+/**
+ * The last covered day (YYYY-MM-DD) of a stored, exclusive membership end; null without one. A cover
+ * that begins and ends within one day has no whole day: with its `start`, that day is named, never
+ * the day before it.
+ */
+export function lastCoveredDayOf(end: MembershipEnd, start?: MembershipEnd): string | null {
   const instant = toPilotDateTimeAttribute(end);
-  return instant ? lastCoveredDay(new Date(instant)) : null;
+  if (!instant) return null;
+  const last = lastCoveredDay(new Date(instant));
+  const begin = toPilotDateTimeAttribute(start);
+  const first = begin ? skopjeDate(new Date(begin)) : last;
+  return first > last ? first : last;
 }
 
 /**
  * The one way a screen shows when a membership, a period or a sponsorship ends: its last covered
  * day. Starts, grace deadlines and all other dates use `formatPilotDate`.
  */
-export function formatLastCoveredDay(end: MembershipEnd, locale: string, fallback: string): string {
-  return formatPilotDate(lastCoveredDayOf(end), locale, fallback);
+export function formatLastCoveredDay(
+  end: MembershipEnd,
+  locale: string,
+  fallback: string,
+  start?: MembershipEnd
+): string {
+  return formatPilotDate(lastCoveredDayOf(end, start), locale, fallback);
 }

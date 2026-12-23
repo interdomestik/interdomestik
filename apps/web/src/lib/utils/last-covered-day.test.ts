@@ -28,6 +28,14 @@ describe('the last covered day on screens', () => {
     expect(formatLastCoveredDay('2027-08-31T22:00:00', 'mk', '—')).toBe('31.08.2027');
   });
 
+  it('names the only day of a cover without a whole day, never the day before its start', () => {
+    const start = '2028-09-01T07:00:00Z';
+    expect(formatLastCoveredDay('2028-09-01T15:00:00Z', 'sq', '—', start)).toBe('01.09.2028');
+    expect(formatLastCoveredDay('2028-09-02T15:00:00Z', 'sq', '—', start)).toBe('01.09.2028');
+    expect(formatLastCoveredDay('2028-09-03T15:00:00Z', 'sq', '—', start)).toBe('02.09.2028');
+    expect(formatLastCoveredDay('2028-09-01T15:00:00Z', 'sq', '—', null)).toBe('31.08.2028');
+  });
+
   it.each([null, undefined, '', 'invalid'])('returns the fallback for %s', value => {
     expect(lastCoveredDayOf(value)).toBeNull();
     expect(formatLastCoveredDay(value, 'sq', '—')).toBe('—');

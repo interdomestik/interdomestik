@@ -57,6 +57,7 @@ export async function MembershipInfoCard({
       ? getLifecycleDetail({
           status: membershipStatus,
           locale,
+          periodStart: subscription.currentPeriodStart,
           periodEnd: coverageEnd ?? subscription.currentPeriodEnd,
           gracePeriodEndsAt: subscription.gracePeriodEndsAt ?? null,
           fallback: tCommon('none'),
@@ -87,7 +88,14 @@ export async function MembershipInfoCard({
             {coverageEnd ? (
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">{t('labels.coverage_end')}</span>
-                <span>{formatLastCoveredDay(coverageEnd, locale, tCommon('none'))}</span>
+                <span>
+                  {formatLastCoveredDay(
+                    coverageEnd,
+                    locale,
+                    tCommon('none'),
+                    subscription?.currentPeriodStart
+                  )}
+                </span>
               </div>
             ) : null}
             {providerStatus ? (
@@ -139,7 +147,8 @@ export async function MembershipInfoCard({
               ? formatLastCoveredDay(
                   subscription?.currentPeriodEnd ?? null,
                   locale,
-                  tCommon('none')
+                  tCommon('none'),
+                  subscription?.currentPeriodStart
                 )
               : t('labels.not_applicable')}
           </span>
@@ -175,6 +184,7 @@ export async function MembershipInfoCard({
 function getLifecycleDetail(args: {
   locale: string;
   status: string;
+  periodStart?: Date | null;
   periodEnd: Date | null;
   gracePeriodEndsAt: Date | null;
   fallback: string;
@@ -190,7 +200,7 @@ function getLifecycleDetail(args: {
   if (args.status === 'scheduled_cancel') {
     return args.formatMessage(
       'scheduled_cancel',
-      formatLastCoveredDay(args.periodEnd, args.locale, args.fallback)
+      formatLastCoveredDay(args.periodEnd, args.locale, args.fallback, args.periodStart)
     );
   }
 

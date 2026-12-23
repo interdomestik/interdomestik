@@ -23,6 +23,7 @@ import { nanoid } from 'nanoid';
 import { MemberEmailConflictError } from './member-email-conflict';
 import { assertLeadSalesOpen } from './sales-admission';
 
+export * from './converted-last-day';
 export * from './member-email-conflict';
 
 export interface ConvertLeadResult {

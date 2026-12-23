@@ -54,7 +54,12 @@ export function MembershipCard({
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">{t('labels.period_end')}</span>
           <span className="font-medium text-foreground">
-            {formatLastCoveredDay(membership.currentPeriodEnd ?? null, locale, tCommon('none'))}
+            {formatLastCoveredDay(
+              membership.currentPeriodEnd ?? null,
+              locale,
+              tCommon('none'),
+              membership.currentPeriodStart
+            )}
           </span>
         </div>
         <div className="flex items-center justify-between">

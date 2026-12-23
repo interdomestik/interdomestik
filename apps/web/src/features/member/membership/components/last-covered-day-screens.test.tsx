@@ -220,6 +220,15 @@ describe('every screen names the same last covered day', () => {
     });
   });
 
+  // The screens that also show the first day.
+  it.each(
+    screens.filter(([name]) => /^the (member page|agent view of one|admin view)/u.test(name))
+  )('%s: a cover of some hours never ends before it starts', async (_screen, _times, build) => {
+    const { container } = render(await build(new Date('2026-09-01T15:00:00.000Z')));
+    expect(container.textContent).toContain('01.09.2026');
+    expect(container.textContent).not.toContain('31.08.2026');
+  });
+
   it('keeps the first day of a cover that has not started', () => {
     const date = new Date('2027-08-31T22:00:00.000Z');
     render(<SponsorCheckoutNotice notice={{ key: 'startsOn', date }} locale={LOCALE} t={t} />);

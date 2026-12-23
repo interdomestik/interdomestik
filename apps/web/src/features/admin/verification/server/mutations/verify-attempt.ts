@@ -135,9 +135,26 @@ export async function verifyCashAttemptCore(
     } catch (err) {
       return { ...txResult, ...pendingFulfillment(txResult.leadId, err) };
     }
+    // Already converted: the clerk may be repeating an approval whose answer was lost.
+    return { ...txResult, ...(await convertedLastDay(authority, txResult.leadId)) };
   }
 
   return txResult;
+}
+
+/** The last covered day for a repeated approval. A failed read only leaves the day out. */
+async function convertedLastDay(
+  authority: ProtectedActionContext['authority'],
+  leadId: string
+): Promise<{ lastCoveredDay?: string }> {
+  try {
+    const { readConvertedLastCoveredDay } = await import('@interdomestik/domain-leads/convert');
+    const day = await readConvertedLastCoveredDay(authority, { leadId });
+    return day ? { lastCoveredDay: day } : {};
+  } catch (err) {
+    console.error('Last covered day not read', { leadId, reason: (err as Error | null)?.name });
+    return {};
+  }
 }
 
 async function inviteConvertedMember(
