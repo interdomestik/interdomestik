@@ -7,18 +7,14 @@ import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
 import { SidebarFooter, useSidebar } from '@interdomestik/ui';
 import { ArrowRight, LogOut, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useEffect, type ComponentProps, type ReactNode } from 'react';
 import { MemberFrameLanguages } from './member-frame-header';
-import styles from './member-more-sheet.module.css';
+import end from './frame-more-sheet-end.module.css';
+import styles from './frame-more-sheet.module.css';
 import panels from './member-panels.module.css';
-import { MEMBER_FIRST_LOCALES } from './member-top-navigation';
-import {
-  getActiveShellNavigationItem,
-  useClosePanelOnNavigate,
-  type ShellNavigationItem,
-} from './shell-navigation';
-
-const NEW_CASE = '/member/claims/new';
+import type { FrameEntry, FrameMenu } from './frame-menu';
+import { FIRST_LOCALES } from './frame-top-navigation';
+import { getActiveShellNavigationItem, useClosePanelOnNavigate } from './shell-navigation';
 
 type CloseWatcherWindow = Window & {
   CloseWatcher?: new () => EventTarget & { destroy: () => void };
@@ -43,19 +39,18 @@ function useCloseOnBack(): void {
   }, [setOpenMobile]);
 }
 
-/** What the member's dock lacks: the person, a new case, the other destinations, language, sign-out. */
-export function MemberMoreSheet({
+/** What the dock lacks: the person, the one action, the other destinations, language, sign-out. */
+export function FrameMoreSheet({
+  menu,
   items,
-  secondaryItems,
   pathname,
   user,
-  retainedLocaleQueryKeys,
 }: Readonly<{
-  items: readonly ShellNavigationItem[];
-  secondaryItems: readonly ShellNavigationItem[];
+  menu: FrameMenu;
+  /** Every entry of the menu, to mark the current one. */
+  items: readonly FrameEntry[];
   pathname: string;
   user: NonNullable<ComponentProps<typeof SidebarUserMenu>['user']>;
-  retainedLocaleQueryKeys?: readonly string[];
 }>): ReactNode {
   const t = useTranslations('nav');
   const tMenu = useTranslations('dashboard.member_assistance.moreSheet');
@@ -64,21 +59,20 @@ export function MemberMoreSheet({
   useCloseOnBack();
 
   const activeHref = getActiveShellNavigationItem(items, pathname)?.href;
-  const link = (item: ShellNavigationItem) => ({
+  const link = (item: FrameEntry) => ({
     href: item.href,
     prefetch: item.prefetch,
     'aria-current': activeHref === item.href ? ('page' as const) : undefined,
     onClick: closePanel,
   });
-  const newCase = secondaryItems.find(item => item.href === NEW_CASE);
-  const words: Readonly<Record<string, Readonly<{ title?: string; hint: string }>>> = {
-    '/member/membership': { title: tMenu('membership'), hint: tMenu('membershipHint') },
-    '/member/settings': { hint: tMenu('settingsHint') },
-  };
+  const { action, retainedLocaleQueryKeys } = menu;
+  // Few entries are large tiles; many are compact ones under their group's name.
+  const many = !action || menu.more.flatMap(group => group.entries).length > 2;
 
   return (
     // The dialog's Tab loop moves the focus without scrolling; what takes it is brought into view.
     <div
+      data-frame-sheet=""
       className={styles.sheetBody}
       onFocus={({ currentTarget, target }) => {
         // The account menu lies outside this element; its own scrolling is enough.
@@ -89,34 +83,41 @@ export function MemberMoreSheet({
         <SidebarUserMenu
           user={user}
           retainedLocaleQueryKeys={retainedLocaleQueryKeys}
-          firstLocales={MEMBER_FIRST_LOCALES}
+          firstLocales={FIRST_LOCALES}
           menuClassName={panels.menu}
+          line={menu.person?.line}
         />
       </SidebarFooter>
-      <nav aria-label={t('menu')} className={styles.destinations}>
-        {newCase && (
-          <Link {...link(newCase)} className={styles.newCase}>
+      <nav
+        aria-label={t('menu')}
+        className={many ? `${styles.destinations} ${styles.many}` : styles.destinations}
+      >
+        {action && (
+          <Link {...link(action)} className={styles.newCase}>
             <Plus aria-hidden="true" />
             <span>
-              <strong>{tMenu('newCase')}</strong>
-              <small>{tMenu('newCaseHint')}</small>
+              <strong>{action.title}</strong>
+              {action.hint && <small>{action.hint}</small>}
             </span>
             <ArrowRight aria-hidden="true" />
           </Link>
         )}
-        {secondaryItems
-          .filter(item => item !== newCase)
-          .map(item => (
-            <Link key={item.href} {...link(item)} className={styles.tile}>
-              <item.icon aria-hidden="true" />
-              <span>
-                <strong>{words[item.href]?.title ?? item.title}</strong>
-                {words[item.href] && <small>{words[item.href].hint}</small>}
-              </span>
-            </Link>
-          ))}
+        {menu.more.map(group => (
+          <Fragment key={group.label ?? group.entries[0]?.href}>
+            {group.label && <p className={styles.group}>{group.label}</p>}
+            {group.entries.map(item => (
+              <Link key={item.href} {...link(item)} className={styles.tile} data-tone={item.tone}>
+                <item.icon aria-hidden="true" />
+                <span>
+                  <strong>{item.title}</strong>
+                  {item.hint && !many && <small>{item.hint}</small>}
+                </span>
+              </Link>
+            ))}
+          </Fragment>
+        ))}
       </nav>
-      <div className={styles.sheetEnd}>
+      <div className={end.sheetEnd}>
         <MemberFrameLanguages retainedLocaleQueryKeys={retainedLocaleQueryKeys} />
         <button
           type="button"

@@ -9,6 +9,7 @@ import {
   useSidebar,
 } from '@interdomestik/ui';
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import type { FrameMenu } from './frame-menu';
 import styles from './member-frame.module.css';
 import { recordMobileSheetOpener, type PendingSheetOpener } from './mobile-sheet-focus';
 import {
@@ -34,9 +35,9 @@ type RoleShellProps = Readonly<{
   /** Portal marker for the desktop sidebar; existing portal and security specs locate it by test id. */
   sidebarTestId?: string;
   /** The scoped WP-18 look, with the brand in the header. Without it the frame stays as it was. */
-  theme?: 'member';
-  /** Language choice beside the brand; shown only with a theme. */
-  languages?: ReactNode;
+  theme?: FrameMenu['audience'];
+  /** The office's denser sizes, for pages that take the theme. */
+  density?: FrameMenu['density'];
   /** The phone's More sheet instead of the list and the side drawer. */
   moreSheet?: ReactNode;
   /** The computer's destinations in the header; there is then no sidebar and no button for it. */
@@ -137,7 +138,10 @@ export function RoleShell(props: RoleShellProps): ReactNode {
     >
       {!topNavigation && <RoleShellDesktopSidebar {...props} />}
       <div
-        className={withTheme('bg-mesh flex min-h-svh min-w-0 flex-1 flex-col', theme && 'relative')}
+        className={withTheme(
+          'bg-mesh flex min-h-svh min-w-0 flex-1 flex-col',
+          theme && `relative ${styles.frame}`
+        )}
       >
         {theme && <div aria-hidden="true" data-wp18-theme={theme} className={styles.ground} />}
         <header
@@ -161,13 +165,15 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           {topNavigation}
           {/* The themed header names the place by its marked entry; the label stays for screen readers. */}
           <div className={theme ? 'sr-only' : 'min-w-0 flex-1 break-words'}>{context}</div>
-          {theme && props.languages}
-          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 md:w-auto [&_button]:min-h-11 [&_button]:min-w-11">
+          <div
+            className={`flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 ${theme ? '' : 'w-full md:w-auto'}`}
+          >
             {tools}
             {account}
           </div>
         </header>
         <main
+          data-density={props.density}
           className={withTheme(
             mobileNavigation === 'bottom'
               ? 'min-w-0 flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-8 md:pt-6'

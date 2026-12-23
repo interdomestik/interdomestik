@@ -115,7 +115,10 @@ describe('MemberRoleShell', () => {
     expect(
       screen.getByTestId('member-dashboard-ready').closest('.overflow-x-hidden')
     ).not.toBeNull();
-    expect(await screen.findByTestId('user-nav')).toBeInTheDocument();
+    // The phone's header holds the bell only; the account is in the More sheet.
+    expect(screen.queryByTestId('user-nav')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
     expect(state.useSession).not.toHaveBeenCalled();
     expect(state.canAccessAdmin).not.toHaveBeenCalled();
   });
@@ -145,14 +148,11 @@ describe('MemberRoleShell', () => {
     expect(state.signOut).not.toHaveBeenCalled();
   });
 
-  it('retains the header account menu, profile/settings destinations and logout', async () => {
+  it("keeps settings and logout in the computer's header account menu", async () => {
     const user = userEvent.setup();
+    state.mobile = false;
     mount();
-    await user.click(await screen.findByTestId('user-nav'));
-    expect(await screen.findByRole('menuitem', { name: /profile/ })).toHaveAttribute(
-      'href',
-      '/member/settings'
-    );
+    await user.click(within(screen.getByRole('banner')).getByTestId('sidebar-user-menu-button'));
     expect(screen.getByRole('menuitem', { name: /settings/ })).toHaveAttribute(
       'href',
       '/member/settings'
@@ -162,6 +162,7 @@ describe('MemberRoleShell', () => {
     await waitFor(() =>
       expect(state.logout).toHaveBeenCalledWith({ locale: 'sq', signOut: state.signOut })
     );
+    state.mobile = true;
   });
 });
 

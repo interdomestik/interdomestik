@@ -1,5 +1,6 @@
 'use client';
 
+import { rememberOpenSheet } from '@/components/shell/frame-sheet-language';
 import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import type { AppLocale } from '@/i18n/locales';
 import { usePathname, useRouter } from '@/i18n/routing';
@@ -30,6 +31,7 @@ export function useLocaleSwitch(retainedQueryKeys: readonly string[]) {
   return async (nextLocale: AppLocale) => {
     const href = localeSwitchHref(pathname, window.location.search, retainedQueryKeys);
     if ((await saveLocale(nextLocale)) === 'failed') return;
+    rememberOpenSheet(nextLocale);
     router.replace(href, { locale: nextLocale });
   };
 }
