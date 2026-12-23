@@ -57,14 +57,14 @@
       "short": "Besplatni početak samo organizuje vaše informacije: nijedan slučaj nije otvoren, ništa se ne podnosi osiguravaču i ovo nije pravno zastupanje niti stručni savet."
     },
     "steps": {
-      "choose": "Izaberi tip zahteva",
-      "details": "Vođeni intake",
+      "choose": "Izaberite vrstu zahteva",
+      "details": "Glavni podaci",
       "preview": "Pregled paketa"
     },
     "choose": {
-      "heading": "Počni od problema koji treba rešiti.",
-      "body": "Ovaj javni intake pokriva samo slučajeve u početnom opsegu. Prvo izaberi kategoriju koja odgovara tvojoj situaciji.",
-      "continue": "Nastavi na vođeni intake"
+      "heading": "Počnite od problema koji treba rešiti.",
+      "body": "Ovaj prvi korak obuhvata samo slučajeve koje možemo da obradimo u ovoj fazi. Prvo izaberite kategoriju koja odgovara vašoj situaciji.",
+      "continue": "Nastavite na glavne podatke"
     },
     "categories": {
       "vehicle": {
@@ -81,17 +81,17 @@
       }
     },
     "details": {
-      "heading": "Odgovori na vođeni intake.",
-      "body": "Potrebne su samo osnovne činjenice za kostur paketa: šta se dogodilo, kada se dogodilo, ko je uključen i šta želiš da naplatiš.",
+      "heading": "Unesite glavne podatke.",
+      "body": "Potrebne su nam samo glavne činjenice: šta se dogodilo, kada se dogodilo, ko je uključen i šta želite da postignete.",
       "issueType": "Šta se dogodilo?",
       "incidentDate": "Kada se dogodilo?",
-      "counterparty": "Sa kim postupaš?",
+      "counterparty": "Ko je druga strana?",
       "counterpartyPlaceholder": "Osiguravač, stanodavac, poslodavac, bolnica, vozač ili druga strana",
-      "desiredOutcome": "Šta želiš da naplatiš?",
+      "desiredOutcome": "Šta želite da postignete?",
       "summary": "Kratak sažetak",
-      "summaryPlaceholder": "Dodaj ključne činjenice koje treba dosledno ponavljati u prigovoru, obaveštenju ili narednom pozivu.",
-      "selectPlaceholder": "Izaberi jednu opciju",
-      "back": "Nazad na tip zahteva",
+      "summaryPlaceholder": "Unesite glavne činjenice onako kako biste ih ponovili u prigovoru, obaveštenju ili telefonskom razgovoru.",
+      "selectPlaceholder": "Izaberite jednu mogućnost",
+      "back": "Nazad na vrstu zahteva",
       "continue": "Pregledajte sažetak"
     },
     "issues": {
@@ -189,12 +189,12 @@
     },
     "support": {
       "badge": "Zašto pomaže",
-      "heading": "Drži prvi korak čistim i doslednim.",
-      "body": "Kostur održava prvi javni intake kratkim, ponovljivim i spremnim za sledeće trust površine bez ponovnog otvaranja činjenica.",
+      "heading": "Neka prvi korak bude jednostavan.",
+      "body": "Ovde činjenice ostaju kratke, jasne i spremne za sledeće korake.",
       "points": {
-        "lane": "Prvo biraš pravu komercijalnu kategoriju: vozilo, imovina ili povreda.",
-        "facts": "Intake hvata samo osnovne činjenice potrebne za jasno kretanje dalje.",
-        "handoff": "Iste činjenice mogu preći u članstvo ili follow-up bez promene rutiranja."
+        "lane": "Prvo izaberite vrstu slučaja: vozilo, imovina ili povreda.",
+        "facts": "Ovaj korak prikuplja samo činjenice potrebne za nastavak.",
+        "handoff": "Iste činjenice mogu da se koriste za članstvo ili za dalje korake."
       }
     },
     "trust": {

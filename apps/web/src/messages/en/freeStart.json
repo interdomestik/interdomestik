@@ -56,12 +56,12 @@
     },
     "steps": {
       "choose": "Choose claim type",
-      "details": "Guided intake",
+      "details": "Key facts",
       "preview": "Pack preview"
     },
     "choose": {
       "heading": "Start with the issue you need to solve.",
-      "body": "This public intake stays on the claims already in launch scope. Pick the lane that matches your situation first.",
+      "body": "This first step covers only the cases we can handle at this stage. First choose the category that matches your situation.",
       "continue": "Continue to guided intake"
     },
     "categories": {
@@ -79,15 +79,15 @@
       }
     },
     "details": {
-      "heading": "Answer the guided intake.",
-      "body": "We only need the core facts for the first pack shell: what happened, when it happened, who is involved, and what you want to recover.",
+      "heading": "Enter the key facts.",
+      "body": "We only need the key facts: what happened, when it happened, who is involved, and what you want to achieve.",
       "issueType": "What happened?",
       "incidentDate": "When did it happen?",
       "counterparty": "Who are you dealing with?",
       "counterpartyPlaceholder": "Insurer, landlord, employer, hospital, driver, or other party",
       "desiredOutcome": "What do you want to recover?",
       "summary": "Brief summary",
-      "summaryPlaceholder": "Add the core facts you would want repeated consistently in a complaint, notice, or follow-up call.",
+      "summaryPlaceholder": "Write the key facts as you would repeat them in a complaint, a notice, or a phone call.",
       "selectPlaceholder": "Select one option",
       "back": "Back to claim type",
       "continue": "Review your summary"
@@ -187,12 +187,12 @@
     },
     "support": {
       "badge": "Why this helps",
-      "heading": "Keep the first step clean and consistent.",
-      "body": "The shell is designed to keep your first public intake short, repeatable, and ready for the next trust surfaces without reopening the facts.",
+      "heading": "Keep the first step simple.",
+      "body": "Here your facts stay short, clear, and ready for the next steps.",
       "points": {
-        "lane": "You choose the right commercial lane first: vehicle, property, or injury.",
-        "facts": "The intake captures only the core facts needed to move forward clearly.",
-        "handoff": "The same facts can flow into membership or follow-up without a routing change."
+        "lane": "First choose the type of case: vehicle, property, or injury.",
+        "facts": "This step collects only the facts needed to move forward.",
+        "handoff": "The same facts can be used for membership or for further steps."
       }
     },
     "trust": {

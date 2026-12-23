@@ -59,14 +59,14 @@
       "short": "Fillimi falas vetëm organizon informacionin tuaj: nuk hapet asnjë rast, nuk dërgohet asgjë te siguruesi dhe kjo nuk është përfaqësim ligjor ose këshillë profesionale."
     },
     "steps": {
-      "choose": "Zgjidh llojin e rastit",
+      "choose": "Zgjidhni llojin e rastit",
       "details": "Të dhënat kryesore",
       "preview": "Paraqitja e paketës"
     },
     "choose": {
-      "heading": "Nise me problemin që duhet zgjidhur.",
+      "heading": "Filloni me problemin që duhet zgjidhur.",
       "body": "Ky hap fillestar mbulon vetëm rastet që mund t'i trajtojmë në këtë fazë. Zgjidhni së pari kategorinë që përputhet me situatën tuaj.",
-      "continue": "Vazhdo te të dhënat kryesore"
+      "continue": "Vazhdoni te të dhënat kryesore"
     },
     "categories": {
       "vehicle": {
@@ -83,17 +83,17 @@
       }
     },
     "details": {
-      "heading": "Plotëso të dhënat kryesore.",
-      "body": "Na duhen vetëm faktet bazë për skeletin e paketës: çfarë ndodhi, kur ndodhi, kush është i përfshirë dhe çfarë dëshiron të rikuperosh.",
+      "heading": "Plotësoni të dhënat kryesore.",
+      "body": "Na duhen vetëm faktet kryesore: çfarë ndodhi, kur ndodhi, kush është i përfshirë dhe çfarë dëshironi të arrini.",
       "issueType": "Çfarë ndodhi?",
       "incidentDate": "Kur ndodhi?",
-      "counterparty": "Me kë po merresh?",
+      "counterparty": "Kush është pala tjetër?",
       "counterpartyPlaceholder": "Sigurues, qiradhënës, punëdhënës, spital, shofer ose palë tjetër",
-      "desiredOutcome": "Çfarë dëshiron të rikuperosh?",
+      "desiredOutcome": "Çfarë dëshironi të arrini?",
       "summary": "Përmbledhje e shkurtër",
-      "summaryPlaceholder": "Shto faktet kryesore që duhet të përsëriten njësoj në ankesë, njoftim ose telefonatë pasuese.",
-      "selectPlaceholder": "Zgjidh një opsion",
-      "back": "Kthehu te lloji i rastit",
+      "summaryPlaceholder": "Shkruani faktet kryesore, ashtu siç do t’i përsërisnit në një ankesë, njoftim ose telefonatë.",
+      "selectPlaceholder": "Zgjidhni një mundësi",
+      "back": "Kthehuni te lloji i rastit",
       "continue": "Shikoni përmbledhjen"
     },
     "issues": {
@@ -191,12 +191,12 @@
     },
     "support": {
       "badge": "Pse ndihmon",
-      "heading": "Mbaje hapin e parë të pastër dhe të qëndrueshëm.",
-      "body": "Ky hap i parë i mban të dhënat të shkurtra, të qarta dhe gati për hapat e ardhshëm pa i mbledhur faktet nga fillimi.",
+      "heading": "Mbajeni hapin e parë të thjeshtë.",
+      "body": "Këtu i mbani faktet të shkurtra, të qarta dhe gati për hapat e ardhshëm.",
       "points": {
-        "lane": "Së pari zgjedh kategorinë e duhur komerciale: automjet, pronë ose lëndim.",
-        "facts": "Ky hap mbledh vetëm faktet thelbësore për të ecur përpara qartë.",
-        "handoff": "Të njëjtat fakte mund të kalojnë në anëtarësim ose follow-up pa ndryshim rruge."
+        "lane": "Së pari zgjidhni llojin e rastit: automjet, pronë ose lëndim.",
+        "facts": "Ky hap mbledh vetëm faktet që duhen për të vazhduar.",
+        "handoff": "Të njëjtat fakte mund të përdoren për anëtarësimin ose për hapat e mëtejshëm."
       }
     },
     "trust": {

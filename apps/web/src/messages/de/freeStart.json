@@ -60,13 +60,13 @@
     },
     "steps": {
       "choose": "Fallart wählen",
-      "details": "Geführte Erfassung",
+      "details": "Wichtigste Angaben",
       "preview": "Vorschau des Pakets"
     },
     "choose": {
       "heading": "Beginnen Sie mit dem Problem, das Sie lösen müssen.",
-      "body": "Diese öffentliche Erfassung bleibt bei den Fällen, die bereits zum Startumfang gehören. Wählen Sie zuerst den Bereich, der zu Ihrer Situation passt.",
-      "continue": "Weiter zur geführten Erfassung"
+      "body": "Dieser erste Schritt umfasst nur die Fälle, die wir in dieser Phase bearbeiten können. Wählen Sie zuerst die Kategorie, die zu Ihrer Situation passt.",
+      "continue": "Weiter zu den wichtigsten Angaben"
     },
     "categories": {
       "vehicle": {
@@ -83,15 +83,15 @@
       }
     },
     "details": {
-      "heading": "Beantworten Sie die geführte Erfassung.",
-      "body": "Für das erste Paket benötigen wir nur die Kernfakten: was passiert ist, wann es passiert ist, wer beteiligt ist und was Sie erreichen möchten.",
+      "heading": "Tragen Sie die wichtigsten Angaben ein.",
+      "body": "Wir benötigen nur die wichtigsten Fakten: was passiert ist, wann es passiert ist, wer beteiligt ist und was Sie erreichen möchten.",
       "issueType": "Was ist passiert?",
       "incidentDate": "Wann ist es passiert?",
       "counterparty": "Mit wem haben Sie es zu tun?",
       "counterpartyPlaceholder": "Versicherer, Vermieter, Arbeitgeber, Krankenhaus, Fahrer oder andere Partei",
       "desiredOutcome": "Was möchten Sie erreichen?",
       "summary": "Kurze Zusammenfassung",
-      "summaryPlaceholder": "Fügen Sie die Kernfakten hinzu, die in einer Beschwerde, einer Mitteilung oder einem Nachfassanruf einheitlich wiederholt werden sollen.",
+      "summaryPlaceholder": "Schreiben Sie die wichtigsten Fakten so, wie Sie sie in einer Beschwerde, einer Mitteilung oder einem Telefonat wiederholen würden.",
       "selectPlaceholder": "Eine Option auswählen",
       "back": "Zurück zur Fallart",
       "continue": "Zusammenfassung prüfen"
@@ -191,12 +191,12 @@
     },
     "support": {
       "badge": "Warum das hilft",
-      "heading": "Halten Sie den ersten Schritt klar und einheitlich.",
-      "body": "Das Paket hält Ihre erste öffentliche Erfassung kurz, wiederholbar und bereit für die nächsten Vertrauensstufen, ohne die Fakten erneut aufzurollen.",
+      "heading": "Halten Sie den ersten Schritt einfach.",
+      "body": "Hier bleiben Ihre Fakten kurz, klar und bereit für die nächsten Schritte.",
       "points": {
-        "lane": "Sie wählen zuerst den richtigen Bereich: Fahrzeug, Eigentum oder Personenschaden.",
-        "facts": "Die Erfassung umfasst nur die Kernfakten, die für ein klares Vorankommen nötig sind.",
-        "handoff": "Dieselben Fakten können ohne Änderung der Weiterleitung in die Mitgliedschaft oder das Nachfassen übergehen."
+        "lane": "Wählen Sie zuerst die Art des Falls: Fahrzeug, Eigentum oder Verletzung.",
+        "facts": "Dieser Schritt erfasst nur die Fakten, die für das weitere Vorgehen nötig sind.",
+        "handoff": "Dieselben Fakten können für die Mitgliedschaft oder für weitere Schritte verwendet werden."
       }
     },
     "trust": {
