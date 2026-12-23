@@ -51,18 +51,6 @@ export async function isPublicCheckoutOpen(authority: TenantAuthority): Promise<
   }
 }
 
-/**
- * What a public page may offer now. It decides words and links only and admits no sale: every sale
- * path asks its own guard. As on the price page, a closed intake closes the sales as well.
- */
-export async function readPublicOffer(
-  tenantId: TenantId | null
-): Promise<Readonly<{ intakeOpen: boolean; salesOpen: boolean }>> {
-  const authority = await authorizeOpenPublicIntake(tenantId);
-  if (!authority) return { intakeOpen: false, salesOpen: false };
-  return { intakeOpen: true, salesOpen: await isPublicCheckoutOpen(authority) };
-}
-
 export async function isPublicIntakeOpenForTenant(tenantId: TenantId): Promise<boolean> {
   return (await authorizeOpenPublicIntake(tenantId)) !== null;
 }

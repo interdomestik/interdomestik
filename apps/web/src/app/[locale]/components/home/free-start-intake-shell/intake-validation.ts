@@ -8,6 +8,7 @@ export const FACT_QUESTIONS = [
   'counterparty',
   'desiredOutcome',
 ] as const satisfies readonly DraftField[];
+export type FactName = (typeof FACT_QUESTIONS)[number];
 
 /** The first question without an answer, or -1. */
 export function findUnansweredQuestion(draft: DraftState): number {

@@ -2,11 +2,11 @@ import { render, screen, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import de from '@/messages/de/homeStory.json';
-import en from '@/messages/en/homeStory.json';
-import mk from '@/messages/mk/homeStory.json';
-import sq from '@/messages/sq/homeStory.json';
-import sr from '@/messages/sr/homeStory.json';
+import de from '@/messages/de/hero.json';
+import en from '@/messages/en/hero.json';
+import mk from '@/messages/mk/hero.json';
+import sq from '@/messages/sq/hero.json';
+import sr from '@/messages/sr/hero.json';
 import { createUseTranslationsMock } from '@/test/next-intl-mock';
 
 const catalogs = { de, en, mk, sq, sr };
@@ -31,7 +31,7 @@ const CASES = LOCALES.flatMap(locale => STATES.map(salesOpen => ({ locale, sales
 function renderStory(locale: Locale, salesOpen: boolean) {
   active.locale = locale;
   render(<HomeStory salesOpen={salesOpen} />);
-  return { copy: catalogs[locale].homeStory, story: screen.getByTestId('home-story') };
+  return { copy: catalogs[locale].hero.story, story: screen.getByTestId('home-story') };
 }
 
 describe('HomeStory', () => {
@@ -59,8 +59,8 @@ describe('HomeStory', () => {
 
   it('states the reviewed flight limit word for word', () => {
     const limits = (['open', 'closed'] as const).flatMap(state => [
-      sq.homeStory.steps[state].first.flights,
-      mk.homeStory.steps[state].first.flights,
+      sq.hero.story.steps[state].first.flights,
+      mk.hero.story.steps[state].first.flights,
     ]);
     const albanian =
       'Për fluturimet e vonuara ose të anuluara ofrojmë vetëm udhëzime falas. Aktualisht nuk hapim raste për to.';
@@ -95,7 +95,7 @@ describe('HomeStory', () => {
   });
 
   it.each(LOCALES)('promises no amount, share, price or response time in %s', locale => {
-    const text = JSON.stringify(catalogs[locale]);
+    const text = JSON.stringify(catalogs[locale].hero.story);
     expect(text).not.toMatch(/\d|%|€|24\/7/u);
   });
 });

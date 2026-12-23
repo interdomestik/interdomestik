@@ -10,7 +10,7 @@ function answers(question: HTMLElement): HTMLButtonElement[] {
 
 export function answerFact(label: string, value: string): void {
   const question = screen.getByLabelText(label);
-  if (question.getAttribute('role') !== 'group') {
+  if (question.tagName !== 'FIELDSET') {
     fireEvent.change(question, { target: { value } });
     return;
   }
@@ -22,7 +22,7 @@ export function answerFact(label: string, value: string): void {
 /** The value of a field, or the chosen answer; empty while nothing is given. */
 export function factValue(label: string): string {
   const question = screen.getByLabelText<HTMLInputElement>(label);
-  if (question.getAttribute('role') !== 'group') return question.value;
+  if (question.tagName !== 'FIELDSET') return question.value;
   const chosen = answers(question).filter(button => button.getAttribute('aria-pressed') === 'true');
   if (chosen.length > 1) throw new Error(`More than one answer to ${label}`);
   return chosen[0]?.dataset.answer ?? '';

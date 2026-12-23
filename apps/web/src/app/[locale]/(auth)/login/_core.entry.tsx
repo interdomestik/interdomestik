@@ -9,7 +9,7 @@ import { getSessionSafe } from '@/components/shell/session';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { hasGitHubOAuthCredentials } from '@/lib/auth/social-providers';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
-import { readPublicOffer } from '@/lib/tenant/public-intake-admission';
+import { readPublicOffer } from '@/lib/tenant/public-offer';
 import { resolveTenantContextFromRequest } from '@/lib/tenant/tenant-request';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';

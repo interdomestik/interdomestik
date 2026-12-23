@@ -12,7 +12,7 @@ import { HOME_ANCHORS } from './home-anchors';
  * It offers the membership only while new sales are open; otherwise it says what works today.
  */
 export function HomeStory({ salesOpen }: Readonly<{ salesOpen: boolean }>) {
-  const t = useTranslations('homeStory');
+  const t = useTranslations('hero.story');
   const item = (group: string) => ({ title: t(`${group}.title`), text: t(`${group}.text`) });
   const state = salesOpen ? 'open' : 'closed';
   const membership = salesOpen

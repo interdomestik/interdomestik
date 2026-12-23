@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import mkStory from '../src/messages/mk/homeStory.json';
-import sqStory from '../src/messages/sq/homeStory.json';
+import mkHero from '../src/messages/mk/hero.json';
+import sqHero from '../src/messages/sq/hero.json';
 import { declineCookies } from './fixtures/cookie-choice';
 import { withClosedNewSales, withClosedPublicIntake } from './fixtures/public-closed-intake';
 import { routes } from './routes';
@@ -10,8 +10,8 @@ type State = 'closed' | 'open';
 
 function market(info: TestInfo) {
   return routes.getLocale(info) === 'mk'
-    ? { copy: mkStory.homeStory, locale: 'mk' as const, tenant: 'tenant_mk' as const }
-    : { copy: sqStory.homeStory, locale: 'sq' as const, tenant: 'tenant_ks' as const };
+    ? { copy: mkHero.hero.story, locale: 'mk' as const, tenant: 'tenant_mk' as const }
+    : { copy: sqHero.hero.story, locale: 'sq' as const, tenant: 'tenant_ks' as const };
 }
 
 async function withVisitor(

@@ -5,7 +5,7 @@ const QUESTIONS = ['insured', 'myself', 'guarantee', 'lawyer', 'year'] as const;
 
 /** Native disclosures: they open without JavaScript and by keyboard. */
 export function HomeQuestions() {
-  const t = useTranslations('homeStory.questions');
+  const t = useTranslations('hero.story.questions');
   return (
     <section
       aria-labelledby="home-questions-title"

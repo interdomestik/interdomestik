@@ -5,7 +5,7 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
-import { readPublicOffer } from '@/lib/tenant/public-intake-admission';
+import { readPublicOffer } from '@/lib/tenant/public-offer';
 import { resolveDefaultPublicTenantId, resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 
 // Vercel Best Practice: Direct Imports (bundle-barrel-imports)

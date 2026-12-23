@@ -12,6 +12,7 @@ type FooterProps = Readonly<{
 
 export function Footer({ tenantId }: FooterProps) {
   const t = useTranslations('footer');
+  const help = useTranslations('hero.publicEntry');
   const { telHref, whatsappHref } = getSupportContacts({ locale: useLocale(), tenantId });
 
   return (
@@ -52,7 +53,7 @@ export function Footer({ tenantId }: FooterProps) {
               href={whatsappHref}
               className={linkClassName}
             >
-              {t('safetyNet.whatsapp')}
+              {help('whatsappAction')}
             </a>
           </li>
         )}

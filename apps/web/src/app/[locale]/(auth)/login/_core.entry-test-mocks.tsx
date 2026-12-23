@@ -51,7 +51,7 @@ vi.mock('@/components/shell/session', () => ({
 }));
 
 // The switches have their own database tests; this page only passes their answer on.
-vi.mock('@/lib/tenant/public-intake-admission', () => ({
+vi.mock('@/lib/tenant/public-offer', () => ({
   readPublicOffer: hoisted.publicOfferMock,
 }));
 

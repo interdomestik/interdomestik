@@ -95,6 +95,135 @@
       "memberSubtitle": "Öffnen Sie Ihren Bereich, um Ihre Fälle und den nächsten Schritt zu prüfen, oder starten Sie einen neuen Fall.",
       "memberPrimary": "Meinen Mitgliederbereich öffnen",
       "memberSecondary": "Neuen Fall starten"
+    },
+    "story": {
+      "benefits": {
+        "title": "Für den Versicherer ist es Alltag. Für Sie vielleicht das erste Mal.",
+        "intro": "Sie müssen das nicht allein bewältigen. Als Mitglied haben Sie ein Team, das Ihnen hilft, Ihren Anspruch vorzubereiten und bis zur Antwort zu verfolgen.",
+        "items": {
+          "start": {
+            "title": "Sie wissen, wo Sie anfangen",
+            "text": "Fotos, Angaben der Gegenseite, Belege: Wir sagen Ihnen, was Sie aufbewahren sollten. Kostenlos, für alle."
+          },
+          "prepare": {
+            "title": "Der Versicherer prüft. Wir bereiten Sie vor.",
+            "text": "Als Mitglied stellen Sie Ihre Unterlagen mit unserer Hilfe zusammen, und wir sagen Ihnen, was fehlt."
+          },
+          "progress": {
+            "title": "Sie wissen, wie der Stand ist",
+            "text": "In Ihrem Mitgliedskonto finden Sie Unterlagen, Nachrichten und das, was von Ihnen erwartet wird, an einem Ort."
+          }
+        }
+      },
+      "steps": {
+        "open": {
+          "title": "Vom Schadenstag bis zur Antwort",
+          "first": {
+            "title": "Zuerst die Sicherheit, dann die Fakten",
+            "text": "Die Hinweise auf dieser Seite sind kostenlos, auch wenn Sie kein Mitglied sind.",
+            "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
+          },
+          "second": {
+            "title": "Eröffnen Sie als Mitglied einen Fall",
+            "text": "Fügen Sie hinzu, was Sie haben. Fehlt ein Dokument, sagen wir Ihnen, welches."
+          },
+          "third": {
+            "title": "Wir verfolgen ihn gemeinsam",
+            "text": "Wir helfen Ihnen, Ihren Anspruch bis zur Antwort zu verfolgen. Die Entscheidungen bleiben bei Ihnen."
+          }
+        },
+        "closed": {
+          "title": "Was Sie heute tun können",
+          "first": {
+            "title": "Wählen Sie, was Ihnen passiert ist",
+            "text": "Unfall, Verletzung, Sachschaden oder Flug.",
+            "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
+          },
+          "second": {
+            "title": "Lesen Sie die kostenlosen Hinweise",
+            "text": "Was Sie für Ihre Sicherheit tun und was Sie aufbewahren sollten, auch wenn Sie kein Mitglied sind. Hier wird kein Fall eröffnet."
+          },
+          "third": {
+            "title": "Schon Mitglied?",
+            "text": "Melden Sie sich in Ihrem Konto an, um einen Fall zu eröffnen oder zu verfolgen."
+          }
+        }
+      },
+      "membership": {
+        "title": "Wenn Ihnen morgen etwas passiert, wissen Sie, an wen Sie sich wenden.",
+        "facts": {
+          "orientation": "Orientierung für die ersten Schritte",
+          "documents": "Hilfe mit den Unterlagen zum Fall",
+          "updates": "Informationen zum Stand Ihres Anspruchs",
+          "together": "Fall, Unterlagen und Nachrichten an einem Ort"
+        },
+        "action": "Mitgliedschaft ansehen",
+        "closedNote": "Neue Mitgliedschaften sind online noch nicht möglich.",
+        "memberAction": "Schon Mitglied? Anmelden",
+        "card": {
+          "label": "Mitgliedschaft",
+          "sample": "Muster",
+          "name": "Name des Mitglieds",
+          "detail": "Die Karte gilt, solange die Mitgliedschaft besteht"
+        }
+      },
+      "trust": {
+        "title": "Warum Sie uns vertrauen können",
+        "items": {
+          "side": {
+            "title": "Wir stehen auf Ihrer Seite",
+            "text": "Interdomestik steht auf der Seite der Person, die den Schaden erlitten hat. Der Versicherer hat auf der Plattform keinen Zugriff auf Ihren Fall."
+          },
+          "costs": {
+            "title": "Sie kennen die Kosten im Voraus",
+            "text": "Wenn ein Anwalt nötig ist oder weitere Kosten entstehen, vereinbaren wir das mit Ihnen, bevor wir weitermachen."
+          },
+          "language": {
+            "title": "In Ihrer Sprache",
+            "text": "Die Website und das Mitgliedskonto gibt es auf Albanisch und Mazedonisch."
+          },
+          "company": {
+            "title": "Sie wissen, mit wem Sie es zu tun haben",
+            "text": "Interdomestik DOOEL, Skopje. Wir sind ein Hilfsdienst, kein Versicherer und keine Anwaltskanzlei."
+          }
+        }
+      },
+      "questions": {
+        "title": "Fragen, die Sie vielleicht haben",
+        "items": {
+          "insured": {
+            "title": "Ich bin versichert. Wozu brauche ich eine Mitgliedschaft?",
+            "text": "Weil es zwei verschiedene Aufgaben sind. Der Versicherer prüft den Anspruch. Wir helfen Ihnen, ihn vorzubereiten und zu verfolgen. Die Mitgliedschaft ist keine Versicherung und zahlt den Schaden nicht."
+          },
+          "myself": {
+            "title": "Kann ich das selbst regeln?",
+            "text": "Ja. Die Hinweise hier sind kostenlos, und Sie können sie allein nutzen. Als Mitglied haben Sie zusätzlich ein Team, das Ihnen mit den Unterlagen und beim Verfolgen hilft."
+          },
+          "guarantee": {
+            "title": "Garantieren Sie eine Entschädigung?",
+            "text": "Nein. Ob es eine Entschädigung gibt und wie hoch sie ist, hängt von den Umständen des einzelnen Falls ab."
+          },
+          "lawyer": {
+            "title": "Und wenn ein Anwalt nötig ist?",
+            "text": "Wir sind keine Anwaltskanzlei. Wenn der Fall einen Anwalt braucht, sagen wir es Ihnen und vereinbaren die Schritte und Kosten gesondert, bevor wir weitermachen."
+          },
+          "year": {
+            "title": "Was passiert, wenn das Jahr zu Ende ist?",
+            "text": "Wir informieren Sie einen Monat vorher. Sie entscheiden, ob Sie die Mitgliedschaft verlängern."
+          }
+        }
+      },
+      "closing": {
+        "contact": "Schreiben Sie uns",
+        "open": {
+          "title": "Ein Schaden kündigt sich nicht an. Sie können vorbereitet sein.",
+          "action": "Mitgliedschaft ansehen"
+        },
+        "closed": {
+          "title": "Sehen Sie, was zuerst zu tun ist.",
+          "action": "Wählen Sie, was passiert ist"
+        }
+      }
     }
   }
 }

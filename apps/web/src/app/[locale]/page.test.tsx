@@ -41,7 +41,7 @@ vi.mock('next/server', () => ({ connection: hoisted.connection }));
 vi.mock('@/lib/tenant/public-admission-tenant', () => ({
   resolvePublicAdmissionTenant: () => 'tenant_ks',
 }));
-vi.mock('@/lib/tenant/public-intake-admission', () => ({
+vi.mock('@/lib/tenant/public-offer', () => ({
   readPublicOffer: hoisted.offer,
 }));
 

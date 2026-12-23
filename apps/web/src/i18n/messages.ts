@@ -42,7 +42,6 @@ export const MESSAGE_NAMESPACES = [
   'freeStartResultEvidence',
   'help',
   'hero',
-  'homeStory',
   'howItWorks',
   'howMembershipWorks',
   'injuryJourney',

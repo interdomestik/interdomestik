@@ -2,10 +2,15 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import deFooterMessages from '@/messages/de/footer.json';
+import deHeroMessages from '@/messages/de/hero.json';
 import enFooterMessages from '@/messages/en/footer.json';
+import enHeroMessages from '@/messages/en/hero.json';
 import mkFooterMessages from '@/messages/mk/footer.json';
+import mkHeroMessages from '@/messages/mk/hero.json';
 import sqFooterMessages from '@/messages/sq/footer.json';
+import sqHeroMessages from '@/messages/sq/hero.json';
 import srFooterMessages from '@/messages/sr/footer.json';
+import srHeroMessages from '@/messages/sr/hero.json';
 import { createUseTranslationsMock } from '@/test/next-intl-mock';
 
 const hoisted = vi.hoisted(() => ({
@@ -15,18 +20,23 @@ const hoisted = vi.hoisted(() => ({
 const localeMessages = {
   de: {
     footer: deFooterMessages.footer,
+    hero: deHeroMessages.hero,
   },
   en: {
     footer: enFooterMessages.footer,
+    hero: enHeroMessages.hero,
   },
   mk: {
     footer: mkFooterMessages.footer,
+    hero: mkHeroMessages.hero,
   },
   sq: {
     footer: sqFooterMessages.footer,
+    hero: sqHeroMessages.hero,
   },
   sr: {
     footer: srFooterMessages.footer,
+    hero: srHeroMessages.hero,
   },
 } as const;
 
@@ -120,7 +130,9 @@ describe('Footer', () => {
       expect(screen.getByRole('contentinfo')).not.toHaveTextContent('24/7');
       const whatsappLink = screen.getByTestId('footer-safety-net-whatsapp');
       expect(whatsappLink).toHaveAttribute('href', `https://wa.me/${number}`);
-      expect(whatsappLink).toHaveAccessibleName(messages.safetyNet.whatsapp);
+      expect(whatsappLink).toHaveAccessibleName(
+        localeMessages[locale].hero.publicEntry.whatsappAction
+      );
       expect(screen.getByText(messages.disclaimer)).toBeInTheDocument();
     }
   );

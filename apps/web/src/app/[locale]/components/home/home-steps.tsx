@@ -4,7 +4,7 @@ const STEPS = ['first', 'second', 'third'] as const;
 
 /** Three numbered steps. The first one says that flights get guidance only, in both states. */
 export function HomeSteps({ state }: Readonly<{ state: 'closed' | 'open' }>) {
-  const t = useTranslations('homeStory.steps');
+  const t = useTranslations('hero.story.steps');
   return (
     <section aria-labelledby="home-steps-title" data-testid="home-steps" className="min-w-0">
       <div data-slot="public-section-head">
