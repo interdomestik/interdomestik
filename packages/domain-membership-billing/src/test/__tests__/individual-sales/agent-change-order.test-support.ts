@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   paymentPortTestScheduledAuthority,
+  signal,
   waitForLockWaiters,
 } from '../../../../../database/test/exchange-rates.fixture';
+import { stageRow } from '../../../renewal-notices/__tests__/renewal-notices.test-support';
 import { activeMember, agents, changeAgent } from './entitlement-order.test-support';
 import { holdingChange, race } from './individual-sale-offer-races.test-support';
 import { accepted, completed, type SaleFixture } from './individual-sales.test-support';
@@ -74,6 +76,24 @@ async function noticeOfFormerMember(fixture: () => Promise<SaleFixture>) {
   if (!claimed.ok) throw new Error(`The notice was not claimed: ${claimed.code}`);
   await f.admin`update "user" set role = 'staff' where id = ${f.member.id}`;
   return { f, id, render, dispatch: () => worker.dispatch(authority, claimed.claim) };
+}
+
+/** A due notice with seven failed attempts, whose person is staff now: the next claim is the last. */
+async function lastClaimOfFormerMember(fixture: () => Promise<SaleFixture>) {
+  const { f, id, authority, noticeId, worker } = await queuedNotice(fixture);
+  await f.admin`update "user" set role = 'staff' where id = ${f.member.id}`;
+  await stageRow(
+    f.admin,
+    () => f.admin`update membership_renewal_notices set attempts = 7,
+      next_attempt_at = now() - interval '1 minute', last_error_code = 'recipient_missing'
+      where id = ${noticeId}`
+  );
+  const stored = async () => {
+    const [row] = await f.admin<{ state: string; attempts: number }[]>`
+      select state, attempts from membership_renewal_notices where id = ${noticeId}`;
+    return row;
+  };
+  return { f, id, stored, claim: () => worker.claim(authority, noticeId) };
 }
 
 export function registerAgentChangeOrderCases(fixture: () => Promise<SaleFixture>) {
@@ -164,6 +184,52 @@ export function registerAgentChangeOrderCases(fixture: () => Promise<SaleFixture
       } finally {
         await Promise.allSettled([decision]);
       }
+    });
+
+    it('releases the last claim when the person becomes a member again during its wait', async () => {
+      const { f, id, claim, stored } = await lastClaimOfFormerMember(fixture);
+      const personHeld = signal();
+      const answered = signal();
+      let personHolder: Promise<unknown> | undefined;
+      let person = 0;
+      let first: ReturnType<typeof claim> | undefined;
+      try {
+        await holdingChange(
+          f,
+          tx => tx`select id from subscriptions where id = ${id} for update`
+        )(async holder => {
+          first = claim();
+          await waitForLockWaiters(f.admin, holder, 1);
+          await f.admin`update "user" set role = 'member' where id = ${f.member.id}`;
+          personHolder = holdingChange(
+            f,
+            tx => tx`select id from "user" where id = ${f.member.id} for update`
+          )(async pid => {
+            person = pid;
+            personHeld.resolve();
+            await answered.promise;
+          });
+          await Promise.race([personHeld.promise, personHolder]);
+        });
+        // The user row is still held: a look that asks for its lock would wait here.
+        const answer = await Promise.race([
+          first,
+          waitForLockWaiters(f.admin, person, 1).then(() => 'waited for the held user row'),
+        ]);
+        expect(answer).toEqual({ ok: false, code: 'lease_unavailable' });
+        expect(await stored()).toEqual({ state: 'queued', attempts: 7 });
+      } finally {
+        answered.resolve();
+        await Promise.allSettled([first, personHolder]);
+      }
+      expect(await claim()).toMatchObject({ ok: true });
+      expect(await stored()).toEqual({ state: 'claimed', attempts: 8 });
+    });
+
+    it('ends the notice at the last claim of a person who stays staff', async () => {
+      const { claim, stored } = await lastClaimOfFormerMember(fixture);
+      expect(await claim()).toEqual({ ok: false, code: 'recipient_missing' });
+      expect(await stored()).toEqual({ state: 'failed', attempts: 8 });
     });
   });
 }

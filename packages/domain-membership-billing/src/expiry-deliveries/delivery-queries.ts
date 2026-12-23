@@ -96,7 +96,7 @@ async function skipLiveNotice(
 export async function lockEligiblePeriodInTx(
   tx: TenantTransaction,
   { tenantId, periodId }: ExpiryDeliveryKey
-): Promise<{ memberId: string | null } | null> {
+): Promise<{ memberId: string | null; memberReturned?: boolean } | null> {
   const [notice] = await tx
     .select({
       state: notices.state,
@@ -112,12 +112,9 @@ export async function lockEligiblePeriodInTx(
   if (!notice?.subscriptionId) return null;
   // The user before the subscription, as an agent change updates them; the other way round the two
   // deadlock. By the condition of the verified recipient: someone who is no longer a member is not
-  // waited for. Nobody locked here is a missing recipient, so the row is never first asked for later.
-  const [member] = await tx
-    .select({ id: user.id })
-    .from(user)
-    .where(currentMemberPredicate(tenantId, notice.memberUserId))
-    .for('share');
+  // waited for. Nobody locked here is a missing recipient, so the row is never first locked later.
+  const currentMember = currentMemberPredicate(tenantId, notice.memberUserId);
+  const [member] = await tx.select({ id: user.id }).from(user).where(currentMember).for('share');
   const [subscription] = await tx
     .select({
       status: subscriptions.status,
@@ -136,9 +133,15 @@ export async function lockEligiblePeriodInTx(
     )
     .for('share');
   const reason = skipReason(subscription, notice);
-  if (reason === null) return { memberId: member?.id ?? null };
-  await skipLiveNotice(tx, { tenantId, periodId }, notice, reason);
-  return null;
+  if (reason !== null) {
+    await skipLiveNotice(tx, { tenantId, periodId }, notice, reason);
+    return null;
+  }
+  if (member) return { memberId: member.id };
+  // Never a lock here: asking for the user row after the subscription is the deadlock with an agent
+  // change. This look only tells a claim that the person came back during the wait.
+  const [returned] = await tx.select({ id: user.id }).from(user).where(currentMember);
+  return { memberId: null, memberReturned: returned !== undefined };
 }
 
 export async function lockDeliveryInTx(
