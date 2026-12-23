@@ -38,7 +38,7 @@ export function Footer() {
         {phone && (
           <li>
             <a data-testid="footer-safety-net-call" href={telHref} className={linkClassName}>
-              {t('hotlineLabel')}
+              {t('contact')}
             </a>
           </li>
         )}

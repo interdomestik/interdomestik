@@ -124,7 +124,7 @@ describe('the four situations while the public intake is closed', () => {
       }
       expect(target).toHaveTextContent(publicEntry.closedContact);
       // No translation key may reach the page.
-      expect(target).not.toHaveTextContent(/[a-z]+Journey\.|freeStart\.|publicEntry\./);
+      expect(target).not.toHaveTextContent(/Journey\.|freeStart\.|publicEntry\./);
       if (situation !== 'flight') expect(target).toHaveTextContent(publicEntry.closedBody);
     }
 

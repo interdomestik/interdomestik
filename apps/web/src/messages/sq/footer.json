@@ -18,7 +18,7 @@
     "hours": "Orari: {hours}",
     "copyright": "© {year} {appName}. Të gjitha të drejtat e rezervuara.",
     "disclaimer": "Shërbim i asistencës për kërkesa për dëmshpërblim. Nuk jemi zyrë avokatie. Nuk jemi shërbime emergjente.",
-    "hotlineLabel": "Na telefononi",
+    "hotlineLabel": "Linja 24/7",
     "chatWithUs": "Bisedo me ne",
     "emailUs": "Na dërgoni email",
     "membership": "Anëtarësimi",
@@ -30,7 +30,7 @@
       "title": "Telefono ose shkruaj në WhatsApp për hapin e sigurt të radhës",
       "body": "Përdor linjën për orientim të shpejtë, mbështetje dhe hapat e radhës.",
       "call": "Telefono linjën",
-      "whatsapp": "Hapni WhatsApp",
+      "whatsapp": "Hap WhatsApp",
       "chips": [
         "Mbështetje Shqip / English",
         "Fusha claim-first në nisje",

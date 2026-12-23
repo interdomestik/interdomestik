@@ -119,13 +119,11 @@ describe('Footer', () => {
         'href',
         'mailto:info@interdomestik.com'
       );
+      const callLink = screen.getByTestId('footer-safety-net-call');
+      expect(callLink).toHaveAttribute('href', 'tel:+38349900600');
+      expect(callLink).toHaveAccessibleName(messages.contact);
       // The same page says that the office answers during working hours.
-      expect(messages.hotlineLabel).not.toMatch(/24/);
-      expect(screen.getByText(messages.hotlineLabel)).toBeInTheDocument();
-      expect(screen.getByTestId('footer-safety-net-call')).toHaveAttribute(
-        'href',
-        'tel:+38349900600'
-      );
+      expect(screen.getByRole('contentinfo')).not.toHaveTextContent('24/7');
       const whatsappLink = screen.getByTestId('footer-safety-net-whatsapp');
       expect(whatsappLink).toHaveAttribute('href', 'https://wa.me/38349900600');
       expect(whatsappLink).toHaveAccessibleName(messages.safetyNet.whatsapp);

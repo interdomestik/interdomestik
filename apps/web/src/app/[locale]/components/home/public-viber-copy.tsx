@@ -24,6 +24,7 @@ export function PublicViberCopy({ className, number }: PublicViberCopyProps) {
   };
 
   const Icon = outcome === 'copied' ? Check : Copy;
+  const message = outcome === 'copied' ? t('viberCopied') : t('viberCopyFailed');
   return (
     <>
       <button
@@ -35,9 +36,7 @@ export function PublicViberCopy({ className, number }: PublicViberCopyProps) {
         <span className="min-w-0">{t('viberAction')}</span>
         <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
       </button>
-      <p role="status" className="text-sm empty:hidden">
-        {outcome ? t(outcome === 'copied' ? 'viberCopied' : 'viberCopyFailed') : null}
-      </p>
+      <output className="block text-sm empty:hidden">{outcome ? message : null}</output>
     </>
   );
 }
