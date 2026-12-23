@@ -11,6 +11,7 @@ import {
   useSidebar,
 } from '@interdomestik/ui';
 import type { LucideIcon } from 'lucide-react';
+import type { MouseEvent } from 'react';
 
 export type ShellNavigationItem = Readonly<{
   href: string;
@@ -45,13 +46,30 @@ export function getActiveShellNavigationItem(
     .sort((a, b) => routePath(b.href).length - routePath(a.href).length)[0];
 }
 
+/** Closes the phone's open panel when its link navigates here; a new tab or window leaves it open. */
+export function useClosePanelOnNavigate() {
+  const { isMobile, setOpenMobile } = useSidebar();
+  return (event: MouseEvent) => {
+    if (
+      isMobile &&
+      !event.defaultPrevented &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    )
+      setOpenMobile(false);
+  };
+}
+
 /** Presentation of admitted items only; this component makes no access decisions. */
 export function ShellNavigation({
   label,
   groups,
   pathname,
 }: Readonly<{ label: string; groups: readonly NavigationGroup[]; pathname: string }>) {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const closePanel = useClosePanelOnNavigate();
   const seen = new Set<string>();
   const uniqueGroups = groups.map(group => ({
     ...group,
@@ -90,18 +108,7 @@ export function ShellNavigation({
                         href={item.href}
                         prefetch={item.prefetch}
                         aria-current={active === item ? 'page' : undefined}
-                        onClick={event => {
-                          if (
-                            isMobile &&
-                            !event.defaultPrevented &&
-                            event.button === 0 &&
-                            !event.metaKey &&
-                            !event.ctrlKey &&
-                            !event.shiftKey &&
-                            !event.altKey
-                          )
-                            setOpenMobile(false);
-                        }}
+                        onClick={closePanel}
                       >
                         <item.icon aria-hidden="true" className="size-4 shrink-0" />
                         <span className="min-w-0 leading-5 group-data-[state=collapsed]:sr-only">

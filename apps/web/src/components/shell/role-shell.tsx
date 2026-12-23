@@ -37,6 +37,8 @@ type RoleShellProps = Readonly<{
   theme?: 'member';
   /** Language choice beside the brand; shown only with a theme. */
   languages?: ReactNode;
+  /** The phone's More sheet. With it there is no side drawer: the header button is for the sidebar. */
+  moreSheet?: ReactNode;
 }>;
 
 const ICON_WIDTH = { '--sidebar-width-icon': '4rem' } as CSSProperties;
@@ -48,12 +50,12 @@ const THEMED_WIDTHS = {
 } as CSSProperties;
 
 function RoleShellHeaderTrigger({
-  mode,
+  onPhone,
   labels,
   pendingOpener,
   onOpen,
 }: Readonly<{
-  mode: 'bottom' | 'drawer';
+  onPhone: boolean;
   labels: RoleShellLabels;
   pendingOpener: RefObject<PendingSheetOpener | null>;
   onOpen: () => void;
@@ -61,7 +63,7 @@ function RoleShellHeaderTrigger({
   const { isMobile, openMobile } = useSidebar();
   return (
     <SidebarTrigger
-      className={mode === 'bottom' ? 'size-11 shrink-0' : 'hidden size-11 shrink-0 md:inline-flex'}
+      className={onPhone ? 'size-11 shrink-0' : 'hidden size-11 shrink-0 md:inline-flex'}
       title={labels.toggleSidebar ?? labels.navigation}
       aria-label={labels.toggleSidebar ?? labels.navigation}
       onClick={event => {
@@ -117,6 +119,7 @@ function RoleShellDesktopSidebar({
 /** Presentation only: callers supply admitted destinations, context and account controls. */
 export function RoleShell(props: RoleShellProps): ReactNode {
   const { children, context, tools, account, mobileNavigation = 'bottom', labels, theme } = props;
+  const { moreSheet } = props;
   const [mobilePanel, setMobilePanel] = useState<'more' | 'sidebar'>('more');
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
   const mobileNavigationControl = (
@@ -131,6 +134,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
       pendingOpener={pendingOpener}
       onMoreOpen={() => setMobilePanel('more')}
       theme={theme}
+      moreSheet={moreSheet}
     />
   );
 
@@ -155,7 +159,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           )}
         >
           <RoleShellHeaderTrigger
-            mode={mobileNavigation}
+            onPhone={mobileNavigation === 'bottom' && !moreSheet}
             labels={labels}
             pendingOpener={pendingOpener}
             onOpen={() => setMobilePanel('sidebar')}

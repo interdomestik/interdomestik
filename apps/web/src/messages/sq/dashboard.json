@@ -476,6 +476,14 @@
         "help": "Ndihmë",
         "documents": "Dokumente",
         "more": "Më shumë"
+      },
+      "moreSheet": {
+        "close": "Mbyll",
+        "newCase": "Nisni një rast",
+        "newCaseHint": "Edhe nëse ju mungon një dokument",
+        "membership": "Anëtarësia",
+        "membershipHint": "Statusi dhe data e përfundimit",
+        "settingsHint": "Profili, fjalëkalimi, njoftimet"
       }
     },
     "member": {

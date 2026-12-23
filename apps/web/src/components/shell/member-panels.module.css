@@ -1,5 +1,5 @@
-/* The WP-18 look of the member's navigation panels: sidebar, drawer, sheet of further links and
-   account menus. The rules of member-frame.module.css hold here too: the theme attribute, target
+/* The WP-18 look of the member's navigation panels: sidebar and account menus; the
+   phone's sheet has its own file. The rules of member-frame.module.css hold here too: the theme attribute, target
    sizes in pixels, doubled classes. */
 
 .sidebar[data-wp18-theme] {
@@ -34,38 +34,12 @@
   margin-inline: auto;
 }
 
-.sheet.sheet[data-wp18-theme] {
-  container-type: inline-size;
-  padding-right: max(16px, env(safe-area-inset-right));
-  padding-left: max(16px, env(safe-area-inset-left));
-  background: hsl(var(--surface));
-}
-
-/* Three quarters of the screen, as before, and more once enlarged text needs it. */
-.drawer.drawer[data-wp18-theme] {
-  width: min(100%, max(75%, calc(15rem + env(safe-area-inset-left))));
-  /* A side drawer reaches the bottom edge; the limit is for the sheet that rises from below. */
-  max-height: none;
-  /* Below the close button, which the status bar pushes down. */
-  padding-top: calc(max(16px, env(safe-area-inset-top)) + 48px);
-}
-
-.sheet.sheet[data-wp18-theme] > button {
-  right: max(16px, env(safe-area-inset-right));
-  width: 44px;
-  height: 44px;
-}
-
-.drawer.drawer[data-wp18-theme] > button {
-  top: max(16px, env(safe-area-inset-top));
-}
-
 /* Labels wrap between words; only a word longer than its line breaks. Nothing is cut off. */
-:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active] > span:last-child {
+.sidebar.sidebar[data-wp18-theme] a[data-active] > span:last-child {
   overflow-wrap: anywhere;
 }
 
-:is(.sidebar.sidebar, .sheet)[data-wp18-theme] [data-sidebar='footer'] button > div > span {
+.sidebar.sidebar[data-wp18-theme] [data-sidebar='footer'] button > div > span {
   overflow: visible;
   white-space: normal;
 }
@@ -95,56 +69,39 @@
   overflow-wrap: anywhere;
 }
 
-:is(.sidebar.sidebar, .sheet)[data-wp18-theme] button {
+.sidebar.sidebar[data-wp18-theme] button {
   min-height: 44px;
   font-size: 0.875rem;
 }
 
-:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active] {
+.sidebar.sidebar[data-wp18-theme] a[data-active] {
   color: hsl(var(--muted-foreground));
 }
 
-:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active]:hover {
+.sidebar.sidebar[data-wp18-theme] a[data-active]:hover {
   background: hsl(var(--primary-soft));
   color: hsl(var(--foreground));
 }
 
-:is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
+.sidebar.sidebar[data-wp18-theme] a[data-active='true'] {
   background: hsl(var(--primary-soft));
   color: hsl(var(--primary));
   font-weight: 700;
 }
-/* Only enlarged text makes a sheet this narrow: the width goes to the words. */
-@container (max-width: 12rem) {
-  .sheet.sheet[data-wp18-theme] :is([data-sidebar='group'], [data-sidebar='footer']) {
-    padding-inline: 0;
-  }
-
-  .sheet.sheet[data-wp18-theme] :is(a[data-active], [data-sidebar='footer'] button) {
-    gap: 8px;
-    padding-inline: 12px;
-  }
-
-  .sheet.sheet[data-wp18-theme]
-    :is(a[data-active] > svg, [data-sidebar='footer'] button > span:first-child) {
-    display: none;
-  }
-}
-
 /* Forced colours: see member-frame.module.css. */
 @media (forced-colors: active) {
-  :is(.sidebar.sidebar, .sheet.sheet)[data-wp18-theme] :is(a, button),
+  .sidebar.sidebar[data-wp18-theme] :is(a, button),
   .menu.menu [role='menuitem'] {
     outline: none;
   }
 
-  :is(.sidebar.sidebar, .sheet.sheet)[data-wp18-theme] :is(a, button):focus-visible,
+  .sidebar.sidebar[data-wp18-theme] :is(a, button):focus-visible,
   .menu.menu [role='menuitem']:focus {
     outline: 3px solid CanvasText;
     outline-offset: -3px;
   }
 
-  :is(.sidebar.sidebar, .sheet)[data-wp18-theme] a[data-active='true'] {
+  .sidebar.sidebar[data-wp18-theme] a[data-active='true'] {
     border: 2px solid Highlight;
   }
 }

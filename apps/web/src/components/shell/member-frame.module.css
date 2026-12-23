@@ -139,7 +139,19 @@ main.main {
   font-weight: 700;
 }
 
-/* One row for the drawer button, the name and the languages down to 320 px. */
+/* In the More sheet the marked entry is the one that closes it. */
+.dockInSheet.dock.dock[data-wp18-theme] {
+  flex: none;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+  background: none;
+  color: hsl(var(--muted-foreground));
+  font-weight: 590;
+}
+
+/* One row for the name and the languages down to 320 px. */
 @media (max-width: 359px) {
   .header.header[data-wp18-theme] {
     padding-inline: 12px;
@@ -259,5 +271,9 @@ main.main {
   .header.header[data-wp18-theme] .languages button[aria-pressed='true'],
   .dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
     border: 2px solid Highlight;
+  }
+
+  .dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+    border: 0;
   }
 }

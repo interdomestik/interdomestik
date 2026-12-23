@@ -48,9 +48,13 @@ export async function interactiveLogin(page: Page, locale: string) {
   await expect(password).toHaveAttribute('type', 'password');
 }
 
-/** Opens the mobile sidebar drawer and resolves once its open animation has settled. */
+/** Opens the phone's drawer, or the member's More sheet, and resolves once its open animation has settled. */
 export async function openMobileSidebar(page: Page) {
-  const trigger = page.locator('button[data-sidebar="trigger"]:visible');
+  const header = page.locator('button[data-sidebar="trigger"]:visible');
+  const more = page.getByTestId('role-shell-bottom-nav').getByRole('button');
+  await expect(header.or(more).first()).toBeVisible();
+  // The member's phone has no drawer button; its account menu is in the More sheet of the dock.
+  const trigger = (await header.count()) > 0 ? header : more;
   const drawer = page.locator('[data-sidebar="sidebar"][data-mobile="true"][data-state="open"]');
   await expect(trigger).toHaveCount(1);
   // An SSR-visible trigger is not handler readiness; re-click only while the drawer is still closed.
