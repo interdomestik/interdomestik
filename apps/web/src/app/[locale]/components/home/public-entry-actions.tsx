@@ -6,48 +6,55 @@ export { PublicSituationActions } from './public-situation-actions';
 
 type PublicEntryActionsProps = Readonly<{ whatsappHref?: string }>;
 
+const contactCardClassName =
+  'flex min-h-11 items-start gap-[12px] rounded-[1.0625rem] border border-border bg-background p-[16px] text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:focus-visible:outline';
+const contactIconClassName =
+  'h-[40px] w-[40px] shrink-0 rounded-xl bg-primary-soft p-[10px] text-primary';
+
 export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
   const t = useTranslations('hero.publicEntry');
 
   return (
-    <div className="space-y-4 pt-6 text-[#001A33]">
+    <div className="mt-6 grid grid-cols-1 gap-2.5 sm:mt-8 sm:gap-3.5 md:grid-cols-2">
       {whatsappHref ? (
         <>
-          <a
-            href={whatsappHref}
-            className="group flex min-h-11 items-start gap-3 text-[#005F64] underline decoration-[#65A9A5] underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70]"
-          >
-            <MessageCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-            <span>
-              <strong>{t('whatsappLink')}</strong>
-              <small className="mt-1 block text-sm text-[#334D5C] no-underline">
+          <a href={whatsappHref} className={contactCardClassName}>
+            <MessageCircle aria-hidden="true" className={contactIconClassName} />
+            <span className="min-w-0">
+              <strong className="block font-[650] text-primary">{t('whatsappLink')}</strong>
+              <small className="mt-1 block text-sm text-muted-foreground">
                 {t('availability')}
               </small>
             </span>
           </a>
-          <a
-            href={whatsappHref}
-            className="group flex min-h-11 items-start gap-3 text-[#005F64] underline decoration-[#65A9A5] underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70]"
-          >
-            <Globe2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-            <span>
-              <small className="block text-xs font-bold uppercase tracking-[0.14em] text-[#334D5C] no-underline">
+          <a href={whatsappHref} className={contactCardClassName}>
+            <Globe2 aria-hidden="true" className={contactIconClassName} />
+            <span className="min-w-0">
+              <small className="block text-xs font-[650] uppercase tracking-[0.06em] text-muted-foreground">
                 {t('diasporaEyebrow')}
               </small>
-              <strong className="mt-1 block">{t('diasporaLink')}</strong>
+              <strong className="mt-1 block font-[650] text-primary">{t('diasporaLink')}</strong>
             </span>
           </a>
         </>
       ) : null}
-      <p className="flex gap-3 text-sm leading-6 text-[#334D5C]">
-        <ShieldAlert aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#8A5500]" />
-        {t('emergency')}
+      <p className="flex items-start gap-[12px] rounded-[1.0625rem] border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-[16px] text-[0.95rem] leading-6 text-foreground">
+        <ShieldAlert
+          aria-hidden="true"
+          className="mt-0.5 h-[20px] w-[20px] shrink-0 text-warning-soft-foreground"
+        />
+        <span className="min-w-0">{t('emergency')}</span>
       </p>
-      <div className="flex gap-3 border-t border-[#B8C7C7] pt-4">
-        <ShieldCheck aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 text-[#006A70]" />
-        <p>
-          <strong className="block text-base">{t('privacyTitle')}</strong>
-          <span className="mt-1 block text-sm leading-6 text-[#334D5C]">{t('privacyBody')}</span>
+      <div className="flex items-start gap-[12px] rounded-[1.0625rem] border border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))] p-[16px]">
+        <ShieldCheck
+          aria-hidden="true"
+          className="mt-0.5 h-[20px] w-[20px] shrink-0 text-success-soft-foreground"
+        />
+        <p className="min-w-0">
+          <strong className="block font-[650] text-foreground">{t('privacyTitle')}</strong>
+          <span className="mt-1 block text-[0.95rem] leading-6 text-muted-foreground">
+            {t('privacyBody')}
+          </span>
         </p>
       </div>
     </div>

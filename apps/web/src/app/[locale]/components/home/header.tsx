@@ -4,9 +4,10 @@ import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import { Link, useRouter } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
-import { ChevronDown, ShieldCheck } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, useSyncExternalStore } from 'react';
+import { PublicBrandMark } from './public-brand-mark';
 
 const publicLocales = ['sq', 'en', 'sr', 'mk', 'de'] as const;
 
@@ -47,26 +48,23 @@ export function Header() {
   return (
     <header
       data-testid="public-header"
-      className="sticky top-0 z-50 border-b border-white/10 bg-[#001A33] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-white"
+      data-wp18-theme="public"
+      className="sticky top-0 z-50 border-b border-border bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
     >
-      <div className="mx-auto flex min-h-[4.75rem] w-full max-w-[90rem] flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1 sm:flex-nowrap sm:gap-y-0 sm:px-6 sm:py-0 lg:px-10 xl:px-14">
+      <div className="mx-auto flex min-h-[4.75rem] w-full max-w-[74rem] flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1 sm:flex-nowrap sm:gap-y-0 sm:px-6 sm:py-0">
         <Link
           href="/"
           aria-label="Interdomestik"
-          className="group inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5DE0D7] focus-visible:ring-offset-2 focus-visible:ring-offset-[#001A33] forced-colors:focus-visible:outline sm:gap-3"
+          className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-1 rounded-lg text-foreground sm:gap-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
         >
-          <ShieldCheck
-            aria-hidden="true"
-            className="h-6 w-6 text-[#5DE0D7] sm:h-8 sm:w-8"
-            strokeWidth={1.6}
-          />
-          <span className="font-display text-xs font-semibold sm:text-2xl sm:tracking-[-0.02em]">
+          <PublicBrandMark className="h-[1.625rem] w-[1.625rem] shrink-0 text-primary sm:h-8 sm:w-8" />
+          <span className="min-w-0 text-[0.98rem] font-[730] tracking-[-0.045em] min-[380px]:text-[1.08rem] sm:text-[1.35rem]">
             Interdomestik
           </span>
         </Link>
 
         <div className="relative ml-auto flex max-w-full items-center gap-1 sm:gap-4">
-          <div>
+          <div className="shrink-0">
             <button
               ref={localeTrigger}
               type="button"
@@ -80,7 +78,7 @@ export function Header() {
                 event.preventDefault();
                 setLocaleOpen(false);
               }}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-sm px-1 text-xs font-semibold uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5DE0D7] forced-colors:focus-visible:outline sm:min-w-14 sm:px-3 sm:text-sm"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-0.5 bg-background px-1.5 uppercase text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline sm:min-w-14 sm:px-3"
             >
               {locale}
               <ChevronDown aria-hidden="true" className="h-4 w-4" />
@@ -89,7 +87,7 @@ export function Header() {
           {localeOpen ? (
             <div
               id="public-locale-options"
-              className="absolute right-0 top-full mt-2 grid min-w-28 border border-slate-200 bg-white p-1 text-[#001A33] shadow-xl sm:min-w-32"
+              className="absolute right-0 top-full mt-2 grid min-w-28 rounded-xl border border-border bg-card p-1 text-foreground shadow-xl sm:min-w-32"
             >
               {publicLocales.map(option => (
                 <Link
@@ -127,7 +125,7 @@ export function Header() {
                     setLocaleOpen(false);
                     localeTrigger.current?.focus();
                   }}
-                  className="flex min-h-11 items-center px-4 text-sm font-semibold uppercase hover:bg-[#E8F7F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#006A70] forced-colors:focus-visible:outline"
+                  className="flex min-h-11 items-center rounded-lg px-4 font-[650] uppercase hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline"
                 >
                   {option}
                 </Link>
@@ -138,9 +136,9 @@ export function Header() {
           <a
             href={authHref}
             data-testid="public-auth-action"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center border border-white/70 px-1 text-xs font-semibold transition-colors hover:bg-white hover:text-[#001A33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5DE0D7] motion-reduce:transition-none forced-colors:focus-visible:outline sm:px-6 sm:text-sm"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary px-2 text-center text-[0.9rem] font-[650] !leading-tight text-primary-foreground transition-colors hover:bg-[hsl(var(--primary-hover))] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline min-[380px]:px-3 min-[380px]:text-base sm:px-6"
           >
-            {authLabel}
+            <span className="min-w-0">{authLabel}</span>
           </a>
         </div>
       </div>

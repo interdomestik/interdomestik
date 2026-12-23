@@ -11,6 +11,7 @@ import { BASE_NAMESPACES, loadAllMessages, pickMessages } from '@/i18n/messages'
 import { routing } from '@/i18n/routing';
 import { isCspNonceActive } from '@/lib/security/csp-nonce';
 import '@interdomestik/ui/globals.css';
+import '../fonts/onest.css';
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { headers } from 'next/headers';
