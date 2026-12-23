@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator';
 import { PgDialect, type PgSession } from 'drizzle-orm/pg-core';
-import { inspectMigrationLedgerCatalog } from './migration-ledger-catalog';
+import { inspectMigrationLedgerCatalog, type LedgerOwner } from './migration-ledger-catalog';
 import type { LedgerRow } from './migration-ledger-contracts';
 import type { ReleaseSql } from './release-sponsor-checkpoint';
 
@@ -34,9 +34,10 @@ export function readReleaseJournal(migrationsFolder: string) {
 
 export async function verifiedReleaseLedger(
   sql: ReleaseSql,
-  journal: readonly Pick<MigrationMeta, 'hash' | 'folderMillis'>[]
+  journal: readonly Pick<MigrationMeta, 'hash' | 'folderMillis'>[],
+  owner?: LedgerOwner
 ) {
-  const catalog = await inspectMigrationLedgerCatalog(sql);
+  const catalog = await inspectMigrationLedgerCatalog(sql, owner);
   if (catalog === 'table_absent') throw new Error('Incomplete Drizzle ledger catalog');
   // Preserve integer key order when returning text IDs for evidence.
   const rows =

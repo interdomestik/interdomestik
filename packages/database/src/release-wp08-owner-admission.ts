@@ -1,3 +1,4 @@
+import type { LedgerOwner } from './migration-ledger-catalog';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import type { JournalEntry } from './release-migration-journal';
 import { wp08OwnerAnchor, wp08OwnerRole, wp08OwnerRoutines } from './release-wp08-owner-pins';
@@ -23,12 +24,27 @@ export function checkWp08OwnerPrefix(count: number, ledgerCount: number) {
     throw new Error(inconsistent);
 }
 
-export function queryWp08OwnerAdmission(sql: MigrationExecutionSql) {
+export function queryWp08OwnerAdmission(sql: MigrationExecutionSql, owner?: LedgerOwner) {
+  // Reset execution uses current_user. Independent readback supplies the pinned executor.
+  return wp08OwnerQuery(sql, 'reset', owner);
+}
+
+export function queryWp08ReleaseObservation(sql: MigrationExecutionSql) {
+  // Migration 0125 needs no temporary membership when the runner already has SET access.
+  return wp08OwnerQuery(sql, 'release');
+}
+
+function wp08OwnerQuery(
+  sql: MigrationExecutionSql,
+  mode: 'reset' | 'release',
+  owner?: LedgerOwner
+) {
   return sql`
     WITH capability AS MATERIALIZED (
       SELECT * FROM pg_catalog.pg_roles WHERE rolname = ${wp08OwnerRole}
     ), migration_role AS MATERIALIZED (
-      SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user
+      SELECT oid FROM pg_catalog.pg_roles WHERE CASE WHEN ${owner?.oid ?? null}::text IS NULL THEN rolname = current_user
+        ELSE oid::text = ${owner?.oid ?? null} AND rolname::text = ${owner?.name ?? null} END
     ), runtime_roles AS MATERIALIZED (
       SELECT oid FROM pg_catalog.pg_roles
       WHERE rolname IN ('anon', 'authenticated', 'service_role')
@@ -80,11 +96,11 @@ export function queryWp08OwnerAdmission(sql: MigrationExecutionSql) {
         OR c.rolcreatedb OR c.rolreplication
         OR pg_catalog.has_schema_privilege(c.oid, 'public', 'CREATE') IS NOT FALSE
         OR EXISTS (SELECT FROM pg_catalog.pg_auth_members g WHERE g.member = c.oid)
-        OR EXISTS (
-          SELECT FROM pg_catalog.pg_auth_members g WHERE g.roleid = c.oid
-          GROUP BY g.roleid
-          HAVING count(*) <> 1 OR bool_and(g.member = m.oid AND g.grantor = 10::oid
-            AND g.admin_option AND NOT g.inherit_option AND NOT g.set_option) IS NOT TRUE
+        OR (
+          SELECT CASE WHEN count(*) = 0 THEN ${mode !== 'release'}::boolean
+            ELSE count(*) <> 1 OR bool_and(g.member = m.oid AND g.grantor = 10::oid
+              AND g.admin_option AND NOT g.inherit_option AND NOT g.set_option) IS NOT TRUE END
+          FROM pg_catalog.pg_auth_members g WHERE g.roleid = c.oid
         )
         OR EXISTS (
           SELECT FROM runtime_roles r WHERE pg_catalog.pg_has_role(r.oid, c.oid, 'SET')
@@ -95,6 +111,7 @@ export function queryWp08OwnerAdmission(sql: MigrationExecutionSql) {
       (SELECT count(*)::int FROM admitted, migration_role m
         WHERE proowner <> m.oid AND definition_ok IS TRUE) AS wp08_foreign_count,
       EXISTS (SELECT FROM routines WHERE proowner IS DISTINCT FROM expected_owner)
+        OR NOT EXISTS (SELECT FROM migration_role)
         OR EXISTS (SELECT * FROM dependencies EXCEPT ALL SELECT * FROM admitted_dependencies)
         OR EXISTS (SELECT * FROM admitted_dependencies EXCEPT ALL SELECT * FROM dependencies)
         AS wp08_ownership_rejected,

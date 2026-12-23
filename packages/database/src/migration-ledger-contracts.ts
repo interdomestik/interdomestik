@@ -18,14 +18,17 @@ export type LedgerRow = Readonly<{
   hash: string | null;
   created_at: string | null;
 }>;
+export type LedgerOwner = Readonly<{ name: string; oid: string }>;
 export type LedgerCatalogProbe = Readonly<{
   schema_count: number;
   table_count: number;
   sequence_count: number;
-  schema_owner_ok: boolean | null;
+  current_role_oid: string;
+  schema_owner_oid: string | null;
+  schema_owner_name: string | null;
   schema_acl_ok: boolean | null;
-  table_owner_ok: boolean | null;
-  sequence_owner_ok: boolean | null;
+  table_owner_oid: string | null;
+  sequence_owner_oid: string | null;
   table_acl_ok: boolean | null;
   sequence_acl_ok: boolean | null;
   table_shape_ok: boolean | null;
@@ -57,4 +60,46 @@ export class MigrationLedgerFault extends Error {
 
 export function migrationLedgerFailure(code: MigrationLedgerErrorCode): MigrationLedgerResult {
   return Object.freeze({ ok: false, error: Object.freeze({ code }) });
+}
+
+function reject(code: MigrationLedgerErrorCode): never {
+  throw new MigrationLedgerFault(code);
+}
+
+function validProbe(row: LedgerCatalogProbe) {
+  const counts = [row.schema_count, row.table_count, row.sequence_count];
+  const owners = [row.schema_owner_oid, row.table_owner_oid, row.sequence_owner_oid];
+  const checks = [row.schema_acl_ok, row.table_acl_ok, row.sequence_acl_ok, row.table_shape_ok];
+  return (
+    counts.every(count => Number.isInteger(count) && count >= 0) &&
+    typeof row.current_role_oid === 'string' &&
+    row.current_role_oid.length > 0 &&
+    owners.every(oid => oid === null || (typeof oid === 'string' && oid.length > 0)) &&
+    (row.schema_owner_name === null || typeof row.schema_owner_name === 'string') &&
+    checks.every(value => value === null || typeof value === 'boolean')
+  );
+}
+
+export function validateLedgerCatalog(
+  row: LedgerCatalogProbe | undefined,
+  owner?: LedgerOwner
+): LedgerCatalogState {
+  if (!row || !validProbe(row)) reject('MIGRATION_LEDGER_CATALOG_REJECTED');
+  if (row.schema_count === 0) {
+    if (row.table_count || row.sequence_count) reject('MIGRATION_LEDGER_CATALOG_REJECTED');
+    return 'schema_absent';
+  }
+  if (row.schema_count !== 1) reject('MIGRATION_LEDGER_CATALOG_REJECTED');
+  const expectedOid = owner?.oid ?? row.current_role_oid;
+  if (row.schema_owner_oid !== expectedOid || (owner && row.schema_owner_name !== owner.name))
+    reject('MIGRATION_LEDGER_OWNER_REJECTED');
+  if (row.schema_acl_ok !== true) reject('MIGRATION_LEDGER_ACL_REJECTED');
+  if (row.table_count === 0 && row.sequence_count === 0) return 'table_absent';
+  if (row.table_count !== 1 || row.sequence_count !== 1) reject('MIGRATION_LEDGER_SHAPE_REJECTED');
+  if (row.table_owner_oid !== expectedOid || row.sequence_owner_oid !== expectedOid)
+    reject('MIGRATION_LEDGER_OWNER_REJECTED');
+  if (row.table_acl_ok !== true || row.sequence_acl_ok !== true)
+    reject('MIGRATION_LEDGER_ACL_REJECTED');
+  if (row.table_shape_ok !== true) reject('MIGRATION_LEDGER_SHAPE_REJECTED');
+  return 'table_present';
 }

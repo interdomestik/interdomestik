@@ -9,7 +9,6 @@ import { ownerWorkflowProblems } from './own-database-client-workflow.mjs';
 export { ownerWorkflowProblems };
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const RULES_MODULE = 'scripts/ci/own-database-client-rules.mjs';
-
 const EXTENSIONS = '(?:[cm]?[jt]s|sh|bash|zsh|py)';
 export const SCOPE = new RegExp(
   String.raw`^(?:(?:scripts|tools|ops|apps\/web\/scripts)\/.+|packages\/[^/]+\/(?:test\/pg|src\/scripts)\/.+|packages\/[^/]+\/[^/]+|[^/]+)\.${EXTENSIONS}$`,
@@ -17,7 +16,6 @@ export const SCOPE = new RegExp(
 );
 const PG = /^packages\/[^/]+\/test\/pg\//u;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]s$|\.d\.[cm]?ts$/u;
-
 const DRIVER = String.raw`(?:postgres|pg|pg-pool|drizzle-orm\/(?:postgres-js|node-postgres|pg-proxy|pglite|neon-http|neon-serverless|vercel-postgres|xata-http|aws-data-api\/pg))(?:\/[^'"\x60\s]*)?`;
 const PYTHON_DRIVER = /^[ \t]*(?:import|from)[ \t]+(?:psycopg2?|asyncpg|pg8000|sqlalchemy)\b/mu;
 const COMMAND = /\b(?:psql|pg_dump|pg_dumpall|pg_restore|pgcli|createdb|dropdb)\b/gu;
@@ -27,13 +25,10 @@ const NAMES_CLIENT = [
   /\b(?:psql|pg_dump|pg_dumpall|pg_restore|pgcli|createdb|dropdb)\b/u,
   /\bDATABASE_URL\b(?!_)/u,
 ];
-const LOADS_DRIVER = new RegExp(
-  [
-    String.raw`\b(?:from|import)\s*['"\x60]${DRIVER}['"\x60]`,
-    String.raw`\b(?:import|require)\s*\(\s*['"\x60]${DRIVER}['"\x60]\s*\)`,
-  ].join('|'),
-  'u'
-);
+const LOADS_DRIVER = new RegExp([
+  String.raw`\b(?:from|import)\s*['"\x60]${DRIVER}['"\x60]`,
+  String.raw`\b(?:import|require)\s*\(\s*['"\x60]${DRIVER}['"\x60]\s*\)`,
+].join('|'), 'u');
 const WRITES = [
   /\b(?:insert\s+into|delete\s+from|truncate|grant|revoke)\b/iu,
   /\bdrop\s+(?:table|type|index|schema|policy|database|role|function|trigger|view)\b/iu,
@@ -43,7 +38,17 @@ const WRITES = [
   /\bupdate\s+"?[a-z_.]+"?\s+set\b/iu,
 ];
 export const WRITE = Object.freeze({ test: source => WRITES.some(write => write.test(source)) });
-
+const resetDirectory = 'packages/database/src/staging-pg17-reset';
+const resetModules = [
+  'scripts/ci/staging-db-reset.mjs', 'scripts/ci/staging-db-reset-control.mjs',
+  'packages/database/src/migration-ledger-catalog.ts',
+  'packages/database/src/release-journal-ledger.ts',
+  'packages/database/src/release-wp08-owner-admission.ts',
+  'packages/database/src/seed-first-build/classify.ts',
+  'packages/database/src/staging-pg17-fresh-release.ts',
+  ...['authority', 'catalog', 'closure', 'evidence', 'inventory', 'provenance', 'readback',
+    'session', 'transaction'].map(name => `${resetDirectory}/${name}.ts`),
+];
 // Owner operations are pinned here so the inventory alone cannot admit another.
 export const OWNER_OPERATIONS = Object.freeze([
   Object.freeze({
@@ -64,12 +69,25 @@ export const OWNER_OPERATIONS = Object.freeze([
       'scripts/ci/runtime-attestation/enrol-privileges.mjs',
     ]),
   }),
+  Object.freeze({
+    path: 'scripts/ci/staging-db-reset-dispatch.mjs',
+    operation: 'ida.a1.staging-reset.v1',
+    workflow: '.github/workflows/staging-db-reset.yml',
+    job: 'staging-reset',
+    modules: Object.freeze([...resetModules, `${resetDirectory}/drop.ts`, `${resetDirectory}/protected.ts`]),
+  }),
+  Object.freeze({
+    path: 'scripts/ci/staging-db-reset-readback.mjs',
+    operation: 'ida.a1.staging-reset-readback.v1',
+    workflow: '.github/workflows/staging-db-reset-readback.yml',
+    job: 'staging-reset-readback',
+    modules: Object.freeze(resetModules),
+  }),
 ]);
 export const PINNED_MODULES = new Set(OWNER_OPERATIONS.flatMap(operation => operation.modules));
 export const namesClient = source => NAMES_CLIENT.some(pattern => pattern.test(source));
 export const loadsDriver = source => LOADS_DRIVER.test(source) || PYTHON_DRIVER.test(source);
 const commands = source => [...source.matchAll(COMMAND)];
-
 export function scriptFiles() {
   const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate'];
   const listed = spawnSync('/usr/bin/git', args, { cwd: root, encoding: 'utf8' });
@@ -84,24 +102,20 @@ export function scriptFiles() {
         existsSync(join(root, file))
     );
 }
-
 function checkNoDriver(entry, source) {
   assert.equal(loadsDriver(source), false, `${entry.path}: loads no driver`);
   assert.deepEqual(commands(source), [], `${entry.path}: runs no client command`);
 }
-
 function checkNoClient(entry, source) {
   checkNoDriver(entry, source);
   assert.equal(WRITE.test(source), false, `${entry.path}: holds no write statement`);
 }
-
 function checkReadOnly(entry, source) {
   assert.match(source, /\brunReadOnlyReport\b/u, `${entry.path}: report through the runner`);
   assert.doesNotMatch(source, /\.unsafe\s*\(/u, `${entry.path}: no statement outside it`);
   assert.deepEqual(commands(source), [], entry.path);
   assert.equal(WRITE.test(source), false, entry.path);
 }
-
 // Pinned heredoc bodies open one client on the given URL, run `select 1`, and close it.
 export const PINNED_PROBE_BODIES = new Set([
   '32e877f3131046ec5898821b6d44b3cb7197a3e067bc052ae1415dfb6bcb24b8',
@@ -117,7 +131,6 @@ export const PINNED_PROBE_CONSTRUCTS = Object.freeze({
 const sha256 = text => createHash('sha256').update(text).digest('hex');
 const FUNCTION = /^[A-Za-z_][\w-]*\(\) \{$/u;
 const CLOSER = Object.freeze({ if: ['then', 'fi'], until: ['do', 'done'] });
-
 // Read the heredoc and its same-indent `then`/`do` and `fi`/`done` with the enclosing function.
 export function probeConstructs(source) {
   const lines = source.split('\n');
@@ -139,7 +152,6 @@ export function probeConstructs(source) {
   }
   return found;
 }
-
 // Every heredoc loading a driver must be the pinned condition of its pinned construct.
 export function checkProbe(entry, source) {
   const pinned = PINNED_PROBE_CONSTRUCTS[entry.path];
@@ -166,18 +178,15 @@ export function checkProbe(entry, source) {
     `${entry.path}: each probe stands in its reviewed if or until construct`
   );
 }
-
 export function checkContainerLocal(entry, source) {
   checkNoClient(entry, source);
   assert.doesNotMatch(source, /\bDATABASE_URL\b(?!_)/u, `${entry.path}: reads no URL`);
 }
-
 // Pin the verification machine's one catalogue read over a socket in its local container.
 export const PINNED_READ_PROBES = Object.freeze({
   'scripts/ci/verify-machine-docker.mjs':
     '8a0d0ab5980d59a056e3cfc3073a49f46eff4a3df30d9a78d08492a3d59f88d5',
 });
-
 // Adapters pinned the same way: each uses the guarded client it is given and opens none.
 // Drizzle's string and config overloads would connect, so the reviewed text is the promise.
 export const PINNED_ADAPTERS = Object.freeze({
@@ -188,7 +197,6 @@ export const PINNED_ADAPTERS = Object.freeze({
   'packages/database/test/pg/wp16-1-runtime-grants-rollback.ts':
     '854f4bd7fe285d119b1b4fa7de41d98356053b73809f5941d7a0355a5ed30deb',
 });
-
 const SEED_ADMISSION = 'packages/database/test/pg/seed-golden-first-build-admission.test.ts';
 const PINNED_GUARDED = Object.freeze({
   [SEED_ADMISSION]: 'a3ea98aaa3dc068fe1b6a693f7e56f87dec96609bdde32231a8bb027cdd219f7',
@@ -207,7 +215,6 @@ const PINNED_RELEASE_MIGRATIONS = Object.freeze({
   'scripts/ci/migration-phase/run.mjs':
     'e75668d0c7407359b10ac064b16d553e1c636b4dd8ed21d8dd755f738ed2b066',
 });
-
 const pinnedCheck = (pins, what) => (entry, source) => {
   assert.ok(Object.hasOwn(pins, entry.path), `${entry.path}: not a pinned ${what}`);
   assert.equal(sha256(source), pins[entry.path], `${entry.path}: changed since its review`);
@@ -216,7 +223,6 @@ export const checkPinnedReadProbe = pinnedCheck(PINNED_READ_PROBES, 'probe');
 export const checkClientAdapter = pinnedCheck(PINNED_ADAPTERS, 'adapter');
 const checkGuardedPin = pinnedCheck(PINNED_GUARDED, 'guarded script');
 const checkReleaseMigration = pinnedCheck(PINNED_RELEASE_MIGRATIONS, 'release migration');
-
 function checkOwnerOperation(entry) {
   const pinned = OWNER_OPERATIONS.find(operation => operation.path === entry.path);
   assert.ok(pinned, `${entry.path}: not a pinned owner operation`);
@@ -230,14 +236,12 @@ function checkOwnerOperation(entry) {
     assert.equal(loadsDriver(readFileSync(join(root, module), 'utf8')), false, module);
   }
 }
-
 const CAPACITY_IMPORT =
   "import { withDisposableClient } from '../../../packages/database/src/disposable-client.ts';";
 export const FACTORY_IMPORT_MODULE = /['"](?:\.\.?\/)+(?:src\/)?disposable-client(?:\.ts)?['"]/u;
 export const FACTORY_IMPORT_ROLE =
   /\bimport\s*\{\s*openGuardedClient\s*\}\s*from\s*['"](?:\.\.?\/)+e2e-runtime-role\.mjs['"]/u;
 const FACTORY_CALL = /\b(?:withDisposableClient|openDisposableClient|openGuardedClient)\s*[(<]/u;
-
 export function checkGuarded(entry, source) {
   const imports =
     entry.path === 'scripts/ci/pool-proof/capacity.mjs'
@@ -247,10 +251,8 @@ export function checkGuarded(entry, source) {
   assert.match(source, FACTORY_CALL, `${entry.path}: opens clients through it`);
   checkNoDriver(entry, source);
 }
-
 const PINNED_GUARDED_IMPORT =
   /^[ \t]*import (?:type postgres from ['"]postgres['"]|\{ drizzle \} from ['"]drizzle-orm\/postgres-js['"]);$/gmu;
-
 function checkPinnedGuarded(entry, source) {
   checkGuardedPin(entry, source);
   if (entry.path === SEED_ADMISSION) {
@@ -260,7 +262,6 @@ function checkPinnedGuarded(entry, source) {
   }
   checkGuarded(entry, source.replace(PINNED_GUARDED_IMPORT, ''));
 }
-
 function checkKind(entry, source) {
   switch (entry.kind) {
     case 'launcher':
@@ -289,7 +290,6 @@ function checkKind(entry, source) {
       return assert.fail(`${entry.path}: kind ${entry.kind}`);
   }
 }
-
 /** Applies the entry's kind to `source`; throws an assertion error when a promise is broken. */
 export function checkEntry(entry, source) {
   assert.ok(entry.reason?.length >= 40, `${entry.path}: reason`);

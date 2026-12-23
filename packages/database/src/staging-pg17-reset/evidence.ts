@@ -1,4 +1,5 @@
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
+import type { LedgerOwner } from '../migration-ledger-catalog';
 import { verifiedReleaseLedger } from '../release-journal-ledger';
 import { runSequentially } from '../release-sponsor-sequence';
 import type { Pg17FreshJournal } from '../staging-pg17-fresh-release';
@@ -11,9 +12,14 @@ import { readResetProvenance } from './provenance';
 
 type SequenceState = { value: string; called: boolean };
 
-async function readLedgerSeal(sql: Session, journal: Pg17FreshJournal, count: number) {
-  const rows = await verifiedReleaseLedger(sql, journal.migrations.slice(0, count)).catch(() =>
-    refuse('LEDGER_DRIFT')
+export async function readLedgerSeal(
+  sql: Session,
+  journal: Pg17FreshJournal,
+  count: number,
+  owner?: LedgerOwner
+) {
+  const rows = await verifiedReleaseLedger(sql, journal.migrations.slice(0, count), owner).catch(
+    () => refuse('LEDGER_DRIFT')
   );
   if (rows.length !== count) refuse('LEDGER_DRIFT');
   const [sequence] = await sql<SequenceState[]>`
@@ -21,7 +27,7 @@ async function readLedgerSeal(sql: Session, journal: Pg17FreshJournal, count: nu
   return seal([rows, sequence]);
 }
 
-async function readApplicationSequences(sql: Session) {
+export async function readApplicationSequences(sql: Session) {
   const names = await sql<{ name: string }[]>`
     SELECT c.relname AS name FROM pg_catalog.pg_class c
     WHERE c.relnamespace='public'::regnamespace AND c.relkind='S'
@@ -40,13 +46,15 @@ export async function readResetEvidence(
   tables: readonly Table[],
   journal: Pg17FreshJournal,
   count: number,
-  secret: Uint8Array
+  secret: Uint8Array,
+  owner?: LedgerOwner
 ) {
   const roots = await readResetRoots(sql);
-  requireReviewedOwners(roots);
-  const closure = await readResetClosure(sql, roots);
-  const routineAuthority = await readRoutineAuthority(sql);
-  const runtime = await readRuntimeAuthority(sql, closure);
+  if (!owner) requireReviewedOwners(roots);
+  const closure = await readResetClosure(sql, roots, owner);
+  if (owner) requireReviewedOwners(roots);
+  const routineAuthority = await readRoutineAuthority(sql, owner);
+  const runtime = await readRuntimeAuthority(sql, closure, owner);
   const provenance = await readResetProvenance(
     sql,
     tables.filter(t => t.schema !== 'drizzle'),
@@ -59,7 +67,7 @@ export async function readResetEvidence(
     authority: seal([routineAuthority, runtime.digest]),
     preserved: await readResetCatalog(sql, false),
     data: seal([provenance.seal, await readApplicationSequences(sql)]),
-    ledger: await readLedgerSeal(sql, journal, count),
+    ledger: await readLedgerSeal(sql, journal, count, owner),
   };
   return { evidence, closure, routineAuthority, runtimeOid: runtime.oid };
 }

@@ -1,5 +1,5 @@
 import type { MigrationExecutionSql as Session } from '../migration-execution-contracts';
-import { inspectMigrationLedgerCatalog } from '../migration-ledger-catalog';
+import { inspectMigrationLedgerCatalog, type LedgerOwner } from '../migration-ledger-catalog';
 import { refuse } from './contract';
 import {
   addressKey,
@@ -13,8 +13,13 @@ import type { Root } from './inventory';
 
 type Closure = { objects: Address[]; digest: string; steps: DropStep[] };
 
-export async function readResetClosure(sql: Session, roots: readonly Root[]): Promise<Closure> {
-  if ((await inspectMigrationLedgerCatalog(sql)) !== 'table_present') refuse('CATALOG_DRIFT');
+export async function readResetClosure(
+  sql: Session,
+  roots: readonly Root[],
+  owner?: LedgerOwner
+): Promise<Closure> {
+  if ((await inspectMigrationLedgerCatalog(sql, owner)) !== 'table_present')
+    refuse('CATALOG_DRIFT');
   const [result] = await sql<
     {
       objects: CatalogObject[];

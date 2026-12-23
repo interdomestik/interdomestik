@@ -9,6 +9,7 @@ import type { BaselineMiss, SeedTransaction } from '../src/seed-first-build';
 import { runSeedCli } from '../src/seed';
 import { readReleaseJournal } from '../src/release-journal-ledger';
 import { observedStatements } from './pg/seed-wire-observer';
+import { defaultRows, uuid } from './seed-first-build.test-support';
 
 const ref = 'wqfdihmugkesueisnpdy';
 const direct = `postgres://postgres@db.${ref}.supabase.co:5432/postgres`;
@@ -28,25 +29,6 @@ type Scenario = {
   queryError?: boolean;
 };
 
-const commonTime = '2026-01-01 00:00:00+00';
-const uuid = 'd54f6901-da46-4bed-8b4a-ac2d3d774ab8';
-const otherUuid = '72ef49c3-a564-4f5c-9bbb-987fcd3ba8bc';
-function fixtureRow(projection: Record<string, string>, times = [commonTime], ids: string[] = []) {
-  return { projection, times, ids, valid_time: true };
-}
-
-const defaultRows: Record<string, ReturnType<typeof fixtureRow>[]> = {
-  tenants: [
-    fixtureRow({ id: 'tenant_ks', code: 'KS' }, [commonTime, commonTime]),
-    fixtureRow({ id: 'tenant_mk', code: 'MK' }, [commonTime, commonTime]),
-  ],
-  default_booking_links: [fixtureRow({ id: 'ks_booking', legal_entity_id: 'tenant_ks' })],
-  marketing_hosts: [fixtureRow({ id: 'ks_host', host: 'ks.example.test' })],
-  exchange_rate_books: [
-    fixtureRow({ tenant_id: 'tenant_ks' }, [], [uuid]),
-    fixtureRow({ tenant_id: 'tenant_mk' }, [], [otherUuid]),
-  ],
-};
 const facts = ['["relation","user"]', '["enum","document_category",["photo","other"]]'];
 const journal = readReleaseJournal(fileURLToPath(new URL('../drizzle', import.meta.url)));
 
@@ -83,16 +65,18 @@ function fakeCatalog(scenario: Scenario = {}, queries: string[] = []) {
           },
         ];
       }
-      if (statement.includes('schema_owner_ok')) {
+      if (statement.includes('schema_owner_oid')) {
         if (scenario.ledgerError) throw new Error('fixture ledger catalog failure');
         return [
           {
             schema_count: 1,
             table_count: 1,
             sequence_count: 1,
-            schema_owner_ok: true,
-            table_owner_ok: true,
-            sequence_owner_ok: true,
+            current_role_oid: '42',
+            schema_owner_oid: '42',
+            schema_owner_name: 'fixture_owner',
+            table_owner_oid: '42',
+            sequence_owner_oid: '42',
             schema_acl_ok: true,
             table_acl_ok: true,
             sequence_acl_ok: true,
@@ -116,7 +100,8 @@ function fakeCatalog(scenario: Scenario = {}, queries: string[] = []) {
       if (statement.startsWith('set local')) return [];
       if (statement.includes('select version from public.seed_meta'))
         return scenario.receipt === undefined ? [] : [{ version: scenario.receipt }];
-      if (scenario.queryError) throw new Error('fixture query failure');
+      if (scenario.queryError)
+        throw new Error('fixture query failure', { cause: { code: '42501' } });
       const table = /public\."([^"]+)"/.exec(statement)?.[1];
       assert.ok(table, 'fixture saw an unexpected query');
       if (statement.includes(' as present')) {
@@ -233,6 +218,8 @@ for (const [name, scenario, reason] of refusals) {
     const actual = await classifyJournalBaseline(fakeCatalog(scenario), pins);
     assert.equal(actual.baseline, false);
     if (!actual.baseline) assert.equal(actual.reason, reason);
+    if (scenario.queryError)
+      assert.deepEqual(actual, { baseline: false, reason, sqlState: '42501' });
   });
 }
 

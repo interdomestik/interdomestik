@@ -129,6 +129,10 @@ test('owner operations run only in their own main-only staging jobs', () => {
   for (const pinned of OWNER_OPERATIONS) {
     const realWorkflow = readFileSync(join(root, pinned.workflow), 'utf8');
     assert.deepEqual(ownerWorkflowProblems(realWorkflow, pinned), []);
+    if (pinned.operation.startsWith('ida.a1.staging-reset')) {
+      assert.doesNotMatch(realWorkflow, /id-token:|secrets\.|DATABASE_URL/u);
+      assert.ok(pinned.modules.some(path => path.endsWith('/staging-pg17-reset/closure.ts')));
+    }
     const condition = /^ {4}if: .*refs\/heads\/main.*$/mu;
     assert.match(realWorkflow, condition);
     // The main-ref condition moved from the job to another step of the same job.
