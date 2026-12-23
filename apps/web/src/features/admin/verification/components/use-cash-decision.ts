@@ -43,7 +43,8 @@ export function resetCashDecisionsForTest() {
 // submission forces a refresh, never a second key against the same stale view.
 // A question asked about a newer version is a new request: repeating the old one would
 // be answered from its receipt and leave the version on screen undecided.
-export function useCashDecision(t: (key: string) => string, refresh: () => void) {
+// `refresh` gets the payment its answer belongs to, which may no longer be the one on screen.
+export function useCashDecision(t: (key: string) => string, refresh: (attemptId: string) => void) {
   return async (
     attemptId: string,
     observedVersion: string | undefined,
@@ -55,7 +56,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
     const prior = kept?.observedVersion === observedVersion ? kept : undefined;
     if (!observedVersion || (prior && (prior.note !== note || prior.decision !== decision))) {
       outstanding.delete(attemptId);
-      refresh();
+      refresh(attemptId);
       toast.error(t('toasts.error'));
       return false;
     }
@@ -73,7 +74,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
       if (!result.success) {
         if (definitiveFailure(result.code)) {
           outstanding.delete(attemptId);
-          if (result.code === 'CONFLICT') refresh();
+          if (result.code === 'CONFLICT') refresh(attemptId);
         }
         showFailureToast(result, t);
         return false;
@@ -84,7 +85,7 @@ export function useCashDecision(t: (key: string) => string, refresh: () => void)
       }
       outstanding.delete(attemptId);
       showDecisionToast(decision, verificationToastKey(decision, result.data), t);
-      refresh();
+      refresh(attemptId);
       return true;
     } catch {
       // No answer: the decision may be saved. The kept request makes a repeat safe.

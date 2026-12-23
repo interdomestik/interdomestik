@@ -6,6 +6,7 @@ import { VerificationActionDialog } from './VerificationActionDialog';
 import { VerificationDetailsDrawer } from './VerificationDetailsDrawer';
 import { VerificationOpsCenterClient } from './v2/VerificationOpsCenterClient';
 import { createRequest } from './v2/verification-search.fixture';
+import { resetCashDecisionsForTest } from './use-cash-decision';
 
 const actions = vi.hoisted(() => ({
   submit: vi.fn(),
@@ -38,8 +39,21 @@ vi.mock('./VerificationTimeline', () => ({ VerificationTimeline: () => null }));
 vi.mock('@/components/ops', () => ({
   useOpsSelectionParam: () => ({ selectedId: null }),
   trackOpsEvent: vi.fn(),
-  OpsDrawer: ({ open, children }: { open: boolean; children: ReactNode }) =>
-    open ? children : null,
+  OpsDrawer: ({
+    open,
+    onOpenChange,
+    children,
+  }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    children: ReactNode;
+  }) =>
+    open ? (
+      <>
+        <button onClick={() => onOpenChange(false)}>dismiss drawer</button>
+        {children}
+      </>
+    ) : null,
   OpsQueryState: ({ children }: { children: ReactNode }) => children,
   OpsActionBar: ({
     children,
@@ -85,6 +99,7 @@ vi.mock('./v2/VerificationTableV2', () => ({ VerificationTableV2: Table }));
 const params = { view: 'queue', query: '' } as const;
 beforeEach(() => {
   vi.clearAllMocks();
+  resetCashDecisionsForTest();
   actions.submit.mockRejectedValueOnce(new Error('lost response')).mockResolvedValueOnce({
     success: true,
     data: { replay: true, status: 'pending', isResubmission: true },
@@ -239,4 +254,43 @@ it('labels the queue refusal explicitly and describes its required reason', () =
   expect(note).toHaveAccessibleDescription('dialogs.reject_description');
   fireEvent.click(dialog.getByRole('button', { name: 'actions.reject' }));
   expect(submit).toHaveBeenCalledOnce();
+});
+
+it('keeps the drawer open while a decision is on its way and closes only its own payment', async () => {
+  let finish!: (answer: unknown) => void;
+  actions.submit.mockReset().mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+  actions.details.mockImplementation((id: string) =>
+    Promise.resolve({
+      kind: 'ok',
+      data: { ...createRequest(), id, documents: [], timeline: [] },
+    })
+  );
+  const close = vi.fn();
+  const drawer = (attemptId: string) => (
+    <VerificationDetailsDrawer
+      attemptId={attemptId}
+      isOpen
+      onActionComplete={actions.refresh}
+      onClose={close}
+    />
+  );
+  const view = render(drawer('payment-a'));
+  fireEvent.click(await screen.findByRole('button', { name: 'reject drawer' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'labels.note' }), {
+    target: { value: 'No receipt' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'actions.reject' }));
+  await waitFor(() => expect(actions.submit).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole('button', { name: 'dismiss drawer' }));
+  expect(close).not.toHaveBeenCalled();
+
+  // The address can still lead to another payment, for example with the back button.
+  view.rerender(drawer('payment-b'));
+  finish({ success: true, data: {} });
+  await waitFor(() => expect(actions.refresh).toHaveBeenCalledOnce());
+  expect(close).not.toHaveBeenCalled();
+  await waitFor(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'dismiss drawer' }));
+    expect(close).toHaveBeenCalled();
+  });
 });

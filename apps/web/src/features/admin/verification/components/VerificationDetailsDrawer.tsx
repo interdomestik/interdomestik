@@ -3,7 +3,7 @@
 import { Button, Label, Textarea } from '@interdomestik/ui';
 import { Check, HelpCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { OpsActionBar, OpsDrawer, OpsQueryState } from '@/components/ops';
 import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
@@ -90,9 +90,15 @@ export function VerificationDetailsDrawer({
     };
   }, [isOpen, attemptId, t]);
 
-  const submitDecision = useCashDecision(t, () => {
-    setApproveOpen(false);
+  const shown = useRef(attemptId);
+  useEffect(() => {
+    shown.current = attemptId;
+  }, [attemptId]);
+  const submitDecision = useCashDecision(t, answeredId => {
     onActionComplete();
+    // A late answer closes only its own payment, never the one opened after it.
+    if (shown.current !== answeredId) return;
+    setApproveOpen(false);
     onClose();
   });
   const initiateAction = (decision: 'reject' | 'needs_info') => {
@@ -145,7 +151,9 @@ export function VerificationDetailsDrawer({
   return (
     <OpsDrawer
       open={isOpen}
-      onOpenChange={open => !open && onClose()}
+      onOpenChange={open => {
+        if (!open && !actionPending) onClose();
+      }}
       title={t('drawer.title')}
       descriptionText={t('drawer.description')}
       closeLabel={t('actions.cancel')}

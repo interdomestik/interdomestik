@@ -17,7 +17,7 @@ import {
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 
 import { newLeadRequestKey } from './lead-request-key';
@@ -45,13 +45,14 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
   const [kind, setKind] = useState<LeadKind>('individual');
   const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState(false);
-  // One key per dialog session: a double submit or a retry replays the same result.
-  const [requestKey, setRequestKey] = useState(newLeadRequestKey);
+  // The key belongs to the content, not to the answer: the same contact always goes out under the
+  // same key, however often and after whatever answer; another contact gets its own.
+  const requestKeys = useRef(new Map<string, string>());
 
   const reset = () => {
     setKind('individual');
     setConsent(false);
-    setRequestKey(newLeadRequestKey());
+    requestKeys.current.clear();
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -59,28 +60,24 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
     if (!consent || pending) return;
     const formData = new FormData(e.currentTarget);
     setPending(true);
-    const res = await createLeadAction(
-      {
-        leadKind: kind,
-        firstName: formData.get('firstName'),
-        lastName: formData.get('lastName'),
-        email: formData.get('email'),
-        phone: formData.get('phone'),
-        companyName: kind === 'company' ? readOptional(formData, 'companyName') : undefined,
-        teamSize: kind === 'company' ? readOptional(formData, 'teamSize') : undefined,
-        notes: readOptional(formData, 'notes'),
-        consentConfirmed: consent,
-      },
-      requestKey
-    )
-      .catch(() => {
-        toast.error(t('errors.unconfirmed'));
-        return null;
-      })
-      .finally(() => setPending(false));
+    const payload = {
+      leadKind: kind,
+      firstName: formData.get('firstName'),
+      lastName: formData.get('lastName'),
+      email: formData.get('email'),
+      phone: formData.get('phone'),
+      companyName: kind === 'company' ? readOptional(formData, 'companyName') : undefined,
+      teamSize: kind === 'company' ? readOptional(formData, 'teamSize') : undefined,
+      notes: readOptional(formData, 'notes'),
+      consentConfirmed: consent,
+    };
+    const content = JSON.stringify(payload);
+    const requestKey = requestKeys.current.get(content) ?? newLeadRequestKey();
+    requestKeys.current.set(content, requestKey);
+    const res = await createLeadAction(payload, requestKey).catch(() => null);
+    setPending(false);
 
-    if (!res) return;
-    if (res.success) {
+    if (res?.success) {
       toast.success(t('success'));
       setOpen(false);
       reset();
@@ -88,22 +85,10 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
       onSuccess?.();
       return;
     }
-    if (res.code === 'POSSIBLE_DUPLICATE') {
-      // Already referred for review. The same key maps a repeat to that one review.
-      toast.error(t('errors.duplicate'));
-      return;
-    }
-    if (!DEFINITE_REFUSALS.has(res.code ?? '')) {
-      // The contact may be saved: a retry keeps the key, so it cannot save it twice.
-      // Only a changed form gets a new one: the server refused it because the key belongs to the
-      // earlier contact, which may be saved.
-      if (res.code === 'IDEMPOTENCY_KEY_REUSED') setRequestKey(newLeadRequestKey());
-      toast.error(t('errors.unconfirmed'));
-      return;
-    }
-    // A refusal ends this submission; an edited resubmission gets a new key.
-    setRequestKey(newLeadRequestKey());
-    toast.error(t('errors.generic'));
+    if (res?.code === 'POSSIBLE_DUPLICATE') toast.error(t('errors.duplicate'));
+    else if (DEFINITE_REFUSALS.has(res?.code ?? '')) toast.error(t('errors.generic'));
+    // Anything else, also no answer: the contact may be saved.
+    else toast.error(t('errors.unconfirmed'));
   };
 
   return (
@@ -153,7 +138,12 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
                 </label>
               ))}
             </fieldset>
-            {kind === 'company' && (
+            {/* Kept in the form, so switching the kind and back loses nothing. */}
+            <fieldset
+              disabled={kind !== 'company'}
+              hidden={kind !== 'company'}
+              className="m-0 min-w-0 border-0 p-0"
+            >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="companyName">{t('fields.companyName')}</Label>
@@ -182,7 +172,7 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
                   </select>
                 </div>
               </div>
-            )}
+            </fieldset>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="firstName">{t('fields.firstName')}</Label>
