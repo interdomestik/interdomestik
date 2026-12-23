@@ -104,15 +104,15 @@ export function describeSightings(sightings: readonly Sighting[]): string {
 }
 
 /** Resolves when the server answers, or when the run is over. */
-export async function serverReady(url: string, signal: AbortSignal) {
-  while (!signal.aborted) {
-    const answered = await fetch(url, { signal }).then(
-      ({ ok }) => ok,
-      () => false
-    );
-    if (answered) return;
-    await sleep(100);
-  }
+export async function serverReady(url: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return;
+  const answered = await fetch(url, { signal }).then(
+    ({ ok }) => ok,
+    () => false
+  );
+  if (answered) return;
+  await sleep(100);
+  await serverReady(url, signal);
 }
 
 /**

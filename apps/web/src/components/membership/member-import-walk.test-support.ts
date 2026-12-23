@@ -4,10 +4,9 @@
 // So a reducer that forgets a collapse, keeps what an answer took away or drops a duty is found here.
 
 import { seeded } from './member-import-seeded.test-support';
-import { describe, text } from './member-import-walk-text.test-support';
+import { step, strangers } from './member-import-walk-step.test-support';
 
-export { seeded };
-const DEFINITE = new Set(['refused', 'conflict', 'stale']);
+export { seeded, step, strangers };
 /** A mark in a server answer: the number of the request that this answer belongs to. */
 export const mark = (id: number) => `~${id}~`;
 /** A mark in the person's own unsent input: the epoch in which it was made. */
@@ -104,122 +103,6 @@ export const startOf = <State, Event extends Readonly<{ type: string }>>(
     faults: [],
   };
 };
-
-/** The marks in a text that do not belong to the present epoch. */
-export function strangers(shown: string, trace: Pick<Trace<unknown>, 'epoch' | 'sentIn'>) {
-  const answers = [...shown.matchAll(/~(\d+)~/g)].map(([, id]) => Number(id));
-  const inputs = [...shown.matchAll(/~u(\d+)~/g)].map(([, epoch]) => Number(epoch));
-  return [
-    ...answers.filter(id => trace.sentIn.get(id) !== trace.epoch).map(id => `answer ${id}`),
-    ...inputs.filter(epoch => epoch !== trace.epoch).map(epoch => `input of epoch ${epoch}`),
-  ];
-}
-
-export function step<State, Event extends Readonly<{ type: string }>>(
-  lane: Lane<State, Event>,
-  trace: Trace<State>,
-  event: Event
-): Trace<State> {
-  const { type, id, answer, confirmed }: Answered = event;
-  const before = trace.state;
-  const asked = lane.request(before);
-  const state = lane.reduce(before, event);
-  const read = type === 'listed' && id === lane.reading(before);
-  const current = read || (type === 'answered' && id === asked?.id);
-  const failure = answer?.status === 'failed' ? (answer.code ?? '') : null;
-  const tag = current && failure === null ? (answer?.viewer ?? null) : null;
-  const stranger = tag !== null && trace.viewer !== null && tag !== trace.viewer;
-  const refused = current && failure !== null && DEFINITE.has(failure);
-  // A return or a page change ends the epoch, whatever the reducer makes of it.
-  const turned = type === 'resume' || type === 'page';
-  const ended = stranger || refused || turned;
-  const success = current && failure === null && !stranger;
-
-  const epoch = trace.epoch + (ended ? 1 : 0);
-  const sentIn = new Map(trace.sentIn);
-  const waiting = new Map(trace.waiting);
-  if (id !== undefined) waiting.delete(id);
-  const reading = lane.reading(state);
-  if (reading !== null && !sentIn.has(reading)) {
-    sentIn.set(reading, epoch);
-    waiting.set(reading, READ);
-  }
-  const request = lane.request(state);
-  const fresh = request !== null && !sentIn.has(request.id);
-  const lists = trace.lists + (read && success ? 1 : 0);
-  const askedAt = new Map(trace.askedAt);
-  if (fresh) {
-    sentIn.set(request.id, epoch);
-    waiting.set(request.id, request.ask);
-    askedAt.set(request.id, lists);
-  }
-
-  const faults = strangers(text(lane.shown(state)), { epoch, sentIn }).map(
-    found => `shows ${found} in epoch ${epoch}`
-  );
-  if (lane.epochOf && lane.epochOf(state) !== epoch) {
-    faults.push(`counts epoch ${lane.epochOf(state)} and not ${epoch}`);
-  }
-  if (stranger && lane.keeps(state)) faults.push('keeps a record of another session');
-
-  // (a) What stays after a fresh answer is what that answer allows again. An answer to what was
-  // asked before the last list answer is older than that list: it allows nothing new.
-  let granted = ended ? new Set<string>() : trace.granted;
-  const overtaken = !read && trace.askedAt.get(id ?? -1) !== trace.lists;
-  if (success && !overtaken) {
-    const allowed = lane.grants(before, event);
-    granted = new Set(read ? allowed : [...granted, ...allowed]);
-  }
-  for (const claim of lane.claims(state)) {
-    if (!granted.has(claim)) faults.push(`keeps ${claim}, which the last answer does not allow`);
-  }
-  faults.push(...(lane.misuse?.(state) ?? []));
-
-  // (b) A write without a known outcome is owed a check until an outcome, a Leave or another session.
-  const told =
-    current && type === 'answered' && asked !== null && asked.kind !== 'other' && !stranger;
-  const result = told && failure === null && lane.results.has(answer?.status ?? '');
-  const unsent = told && asked.kind === 'write' && !asked.again && (failure ?? 'lost') !== 'lost';
-  const shownDone = read && success && (lane.settled?.(event) ?? false);
-  const left = type === 'leave' && confirmed === true && state !== before;
-  let owed = stranger || result || unsent || shownDone || left ? null : trace.owed;
-  if (owed !== null && !lane.owes(state)) faults.push('ends the duty to check without an outcome');
-
-  // An outcome check that a list answer has overtaken is older than that list: it is no check.
-  const answeredCheck =
-    current && asked?.kind === 'outcome' && answer?.status === 'unknown' && !overtaken;
-  const checked = !ended && (trace.checked || answeredCheck);
-  if (fresh) {
-    const repeats = request.kind === 'renew' || (request.kind === 'write' && request.again);
-    if (repeats && !checked) faults.push(`sends ${request.kind} without an outcome check`);
-    if (owed !== null && request.kind === 'write' && !request.again) {
-      faults.push('sends a first write while an outcome is unknown');
-    }
-    if (owed !== null && request.kind === 'other') {
-      faults.push('starts something else while an outcome is unknown');
-    }
-    if (request.kind === 'write') owed = request.id;
-  }
-
-  // Also after a refused read: the next session may be another one, and must be noticed as such.
-  let viewer = trace.viewer;
-  if (stranger) viewer = null;
-  else if (read && tag !== null) viewer = tag;
-  return {
-    state,
-    epoch,
-    viewer,
-    sentIn,
-    waiting,
-    checked: fresh && request.kind === 'write' ? false : checked,
-    owed,
-    granted,
-    lists,
-    askedAt,
-    path: [...trace.path, describe(event)],
-    faults,
-  };
-}
 
 /** What the person can do, and every answer that is still on its way: none is too late to come. */
 export const eventsOf = <State, Event extends Readonly<{ type: string }>>(

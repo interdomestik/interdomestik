@@ -17,28 +17,39 @@ const FOCUS: Record<FocusTarget, string> = {
   return: '[data-review-return]',
 };
 
+/** While there are no lists to show. */
+function useReadMessage({ scope, epochNo }: State): string {
+  const t = useTranslations('sponsors.memberImportReview');
+  if (scope.read === 'refused') return t('refused');
+  // The first loading of the page needs no message; a return to it does.
+  if (epochNo === 0) return '';
+  return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
+}
+
+function useOwedMessage(owed: State['owed']): string {
+  const t = useTranslations('sponsors.memberImportReview');
+  const note = owed?.note ? t(`note.${owed.note}`) : '';
+  if (!owed || owed.proof) return note;
+  // The state of an open decision comes first; the note says what just ended.
+  const title = t(`open.${owed.checked ? 'stillUnknown' : 'unknown'}.title`);
+  return note ? `${title}. ${note}` : title;
+}
+
 /** The one message of the live region. Results of the user's action are also read by the focus. */
 function useAnnouncement(state: State): string {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
   const { flow, request, scope, owed } = state;
-  if (!scope.lists) {
-    if (scope.read === 'refused') return t('refused');
-    // The first loading of the page needs no message; a return to it does.
-    if (state.epochNo === 0) return '';
-    return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
-  }
+  const read = useReadMessage(state);
+  const open = useOwedMessage(owed);
+  if (!scope.lists) return read;
   if (request) return t(WORK[request.kind]);
-  if (owed) {
-    const note = owed.note ? t(`note.${owed.note}`) : '';
-    if (owed.proof) return note;
-    // The state of an open decision comes first; the note says what just ended.
-    const title = t(`open.${owed.checked ? 'stillUnknown' : 'unknown'}.title`);
-    return note ? `${title}. ${note}` : title;
-  }
+  if (owed) return open;
   if (viewOf(state) === 'expired') return `${t('expired.title')}. ${t('expired.text')}`;
   if (flow.at === 'done') {
-    return `${t(`result.${flow.kind}`)}. ${text.status(statusOf(state, { listId: flow.listId, current: '' }))}`;
+    const status = text.status(statusOf(state, { listId: flow.listId, current: '' }));
+    const title = t(`result.${flow.kind}`);
+    return `${title}. ${status}`;
   }
   return flow.note ? t(`note.${flow.note}`) : '';
 }

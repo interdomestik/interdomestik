@@ -234,25 +234,34 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     }
     // No refusal, expiry or new proof settles it. A definite refusal also ends what is shown.
     if (code && isDefinite(code)) return collapse(state, { note: notes.answerRefused });
+    return { ...state, owed: stillOwed(owed, request, answer, answers, current) };
+  }
+
+  /** What an answer that ends nothing says of an owed write. */
+  function stillOwed(
+    owed: Owed<P>,
+    request: Recovery<P>,
+    answer: P['answer'],
+    answers: Answers<P>,
+    current: boolean
+  ): Owed<P> {
     // (a) Overtaken: no check counts and no renewal is given. It is asked for again.
     if (!current) {
       const note = request.kind === 'renew' ? notes.renewalEnded : owed.note;
-      return { ...state, owed: { ...owed, proof: null, why: null, note } };
+      return { ...owed, proof: null, why: null, note };
     }
     const renewed = request.kind === 'renew' ? answers.renewed(answer) : null;
-    if (renewed) return { ...state, owed: { ...owed, ...renewed, why: null, note: null } };
+    if (renewed) return { ...owed, ...renewed, why: null, note: null };
     const asked = request.kind === 'outcome';
+    const refused = answer.status === 'failed' && (answer.code ?? 'lost') !== 'lost';
     return {
-      ...state,
-      owed: {
-        ...owed,
-        // No answer is no check, so it permits no renewal.
-        checked: owed.checked || (asked && answer.status === 'unknown'),
-        // An outcome check changes no permission: a proof that has not expired stays usable.
-        proof: asked ? owed.proof : null,
-        why: answers.why?.(answer) ?? null,
-        note: code && code !== 'lost' ? notes.answerRefused : null,
-      },
+      ...owed,
+      // No answer is no check, so it permits no renewal.
+      checked: owed.checked || (asked && answer.status === 'unknown'),
+      // An outcome check changes no permission: a proof that has not expired stays usable.
+      proof: asked ? owed.proof : null,
+      why: answers.why?.(answer) ?? null,
+      note: refused ? notes.answerRefused : null,
     };
   }
 

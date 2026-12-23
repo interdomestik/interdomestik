@@ -69,7 +69,10 @@ describe('the scoped WP-18 theme', () => {
     withTheme.walkDecls('scroll-margin-block', declaration => {
       const { parent } = declaration;
       if (parent?.type !== 'rule' || !scoped(parent as Rule)) return;
-      const targets = /:is\((.*)\)$/u.exec((parent as Rule).selector)?.[1].split(', ') ?? [];
+      const { selector } = parent as Rule;
+      const list = selector.indexOf(':is(');
+      const listed = list >= 0 && selector.endsWith(')');
+      const targets = listed ? selector.slice(list + ':is('.length, -1).split(', ') : [];
       for (const target of targets) {
         margins.set(target, Math.min(...declaration.value.split(' ').map(Number.parseFloat)) * 16);
       }

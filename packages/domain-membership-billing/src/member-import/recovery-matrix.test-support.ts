@@ -97,8 +97,10 @@ function judge(judged: Judged) {
   const { operation, answer, again, before, after, settled, explained, revoked, others } = judged;
   const found = explained || revoked ? [] : ['matches no committed state'];
   if (operation.keyed && !revoked) found.push(...retried(judged));
-  found.push(...untrue(answer, before, after));
-  found.push(...untrue(again, after, settled).map(kind => kind + ' on retry'));
+  found.push(
+    ...untrue(answer, before, after),
+    ...untrue(again, after, settled).map(kind => kind + ' on retry')
+  );
   if (settled.twice) found.push('a second effect');
   if (!operation.writes && !others && settled.all > before.all) found.push('a read wrote');
   return found;

@@ -15,9 +15,9 @@ it('starts no work without a viewer tag, so no committed write can end as a refu
 
 it('answers committed work also when the key disappears while it runs', async () => {
   const settled = answers(context());
-  const work = vi.fn(async () => {
+  const work = vi.fn(() => {
     vi.stubEnv('MEMBER_IMPORT_HMAC_KEY_V1', undefined);
-    return written;
+    return Promise.resolve(written);
   });
   expect(await settled(work)).toMatchObject({ ok: true, value: written });
   expect(work).toHaveBeenCalledOnce();

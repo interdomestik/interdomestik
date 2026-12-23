@@ -15,35 +15,47 @@ const FOCUS: Record<State['focus']['to'], string> = {
   retry: '[data-import-retry]',
 };
 
+/** While there is no history to show. */
+function useReadMessage({ scope, epochNo }: State): string {
+  const t = useTranslations('sponsors.memberImportStaff');
+  if (scope.read === 'refused') return t('result.refused.title');
+  // The first loading of the page needs no message; a return to it does.
+  if (epochNo === 0) return '';
+  return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
+}
+
+function useNoteMessage(note: Note | null): string {
+  const text = useStaffImportText();
+  const shown = note && note !== 'noFile' ? text.note(note) : null;
+  return shown ? [shown.title, shown.text].filter(Boolean).join('. ') : '';
+}
+
+function useOwedMessage(owed: State['owed']): string {
+  const t = useTranslations('sponsors.memberImportStaff');
+  const said = useNoteMessage(owed?.note ?? null);
+  if (!owed || owed.proof) return said;
+  // The state of an unresolved submission comes first; the note says what just ended.
+  const title = t(`result.${owed.checked ? 'stillUnknown' : 'unknown'}.title`);
+  return said ? `${title}. ${said}` : title;
+}
+
 /** The one message of the live region. Results of the user's action are also read by the focus. */
 function useAnnouncement(state: State): string {
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
   const { flow, request, scope, owed } = state;
-  if (!scope.lists) {
-    if (scope.read === 'refused') return t('result.refused.title');
-    // The first loading of the page needs no message; a return to it does.
-    if (state.epochNo === 0) return '';
-    return t(scope.read === 'failed' ? 'loadError' : 'refreshing');
-  }
+  const read = useReadMessage(state);
+  const open = useOwedMessage(owed);
+  const note = useNoteMessage(flow.at === 'choose' || flow.at === 'blocked' ? flow.note : null);
+  if (!scope.lists) return read;
   if (request) return t(WORK[request.kind]);
-  const told = (note: Note | null) => {
-    const shown = note && note !== 'noFile' ? text.note(note) : null;
-    return shown ? [shown.title, shown.text].filter(Boolean).join('. ') : '';
-  };
-  if (owed) {
-    const said = told(owed.note);
-    if (owed.proof) return said;
-    // The state of an unresolved submission comes first; the note says what just ended.
-    const title = t(`result.${owed.checked ? 'stillUnknown' : 'unknown'}.title`);
-    return said ? `${title}. ${said}` : title;
-  }
+  if (owed) return open;
   if (flow.at === 'done') {
     const statuses = flow.listIds.map(id => text.status(statusOf(state, id)));
     return [t(`result.${flow.kind}.title`), ...new Set(statuses)].join('. ');
   }
   // The heading of a checked file has the focus and says it.
-  return flow.at === 'checked' ? '' : told(flow.note);
+  return note;
 }
 
 /** Assigned preview, self-verification, submission and recovery for one staff member. */
