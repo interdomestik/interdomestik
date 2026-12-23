@@ -3,7 +3,7 @@
 import { logAuditEvent } from '@/lib/audit';
 import { runAuthenticatedAction, type ActionResult } from '@/lib/safe-action';
 import { requireEffectivePortalAccessOrUnauthorized } from '@/server/auth/effective-portal-access';
-
+import { refresh } from 'next/cache';
 import {
   createGuardedBranchCore as createBranchDomain,
   deleteBranchCore as deleteBranchDomain,
@@ -20,7 +20,6 @@ import {
   updateBranchSchema,
 } from '@interdomestik/domain-users/admin/schemas';
 import type { UserSession } from '@interdomestik/domain-users/types';
-import { refresh } from 'next/cache';
 import { z } from 'zod';
 import {
   revalidateAdminUserPage,
@@ -94,7 +93,6 @@ export async function createBranch(
         },
         { logAuditEvent }
       );
-
       if ('error' in result) {
         if ('code' in result && result.code === 'single_branch_limit') {
           return { success: false as const, error: result.error, code: result.code };
