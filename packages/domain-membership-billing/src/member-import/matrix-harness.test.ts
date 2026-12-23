@@ -103,7 +103,7 @@ describe('the oracle', () => {
       },
       fired: () => fired,
       late: () => 0,
-      receipts: async () => committed,
+      receipts: () => Promise.resolve(committed),
       faults: () => [],
     };
     const operation = { keyed: false, writes: false };

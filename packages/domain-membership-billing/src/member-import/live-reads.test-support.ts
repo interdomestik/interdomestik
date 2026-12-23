@@ -9,7 +9,10 @@ const spaced = (text: string) => text.replace(/[ \t\r\n\f\v]+/gu, ' ');
 /** A form with its parameters numbered in the order of the text, as the driver numbers them. */
 function numbered(form: string) {
   let index = 0;
-  return spaced(form).replace(/\$([a-z]*)/gu, (_, name: string) => `$${(index += 1)}{${name}}`);
+  return spaced(form).replace(/\$([a-z]*)/gu, (_, name: string) => {
+    index += 1;
+    return `$${index}{${name}}`;
+  });
 }
 const FORMS: ReadonlySet<string> = new Set(REVIEWED.map(numbered));
 
