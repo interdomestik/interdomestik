@@ -1,10 +1,11 @@
 'use client';
 
+import { useMemberImportSession } from '@/components/membership/member-import-session';
 import { useRouter } from '@/i18n/routing';
 import { useEffect, useReducer, useRef, type Dispatch } from 'react';
 import { reduce } from './review-reducer';
 import { perform, readLists } from './review-requests';
-import { initialState, type Event, type Permit, type State } from './review-state';
+import { rules, type Event, type Permit, type State } from './review-state';
 
 function permitOf({ flow, owed }: State): Permit | null {
   if (owed) return owed.proof;
@@ -17,7 +18,8 @@ function permitOf({ flow, owed }: State): Permit | null {
  */
 export function useReview(): readonly [State, Dispatch<Event>] {
   const router = useRouter();
-  const [state, dispatch] = useReducer(reduce, initialState);
+  const { changed, report } = useMemberImportSession();
+  const [state, dispatch] = useReducer(reduce, changed, rules.begin);
   const { reading, request, sessions } = state;
   const sent = useRef({ reading: 0, request: 0, sessions: 0 });
 
@@ -38,9 +40,11 @@ export function useReview(): readonly [State, Dispatch<Event>] {
   useEffect(() => {
     if (sent.current.sessions === sessions) return;
     sent.current.sessions = sessions;
-    // The navigation and the account menu still show the earlier session.
+    // The navigation and the account menu still show the earlier session. For another person the
+    // page also replaces this screen, and the note has to outlive it.
+    report();
     router.refresh();
-  }, [router, sessions]);
+  }, [report, router, sessions]);
 
   const permit = permitOf(state);
   useEffect(() => {

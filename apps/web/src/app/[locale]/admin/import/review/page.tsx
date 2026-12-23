@@ -1,5 +1,6 @@
 import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
 import { MemberImportLink } from '@/components/membership/member-import-link';
+import { MemberImportSession } from '@/components/membership/member-import-session';
 import { MemberImportReview } from '@/features/admin/member-import/components/MemberImportReview';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { ROLES } from '@interdomestik/shared-auth';
@@ -40,7 +41,9 @@ export default async function AdminMemberImportReviewRoute({
         <p>{t('synthetic')}</p>
       </header>
       {/* A changed user or role starts with empty component memory. */}
-      <MemberImportReview key={`${user.id}:${user.role}`} />
+      <MemberImportSession>
+        <MemberImportReview key={`${user.id}:${user.role}`} />
+      </MemberImportSession>
       <div className="mx-auto w-full max-w-[48rem]">
         <MemberImportLink href="/admin/import">{t('formatCheck')}</MemberImportLink>
       </div>

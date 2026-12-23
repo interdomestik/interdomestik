@@ -1,10 +1,11 @@
 'use client';
 
+import { useMemberImportSession } from '@/components/membership/member-import-session';
 import { useRouter } from '@/i18n/routing';
 import { useEffect, useReducer, useRef, type Dispatch } from 'react';
 import { perform, readImports } from './staff-import-requests';
 import { reduce } from './staff-import-reducer';
-import { initialState, type Event, type Proof, type State } from './staff-import-state';
+import { rules, type Event, type Proof, type State } from './staff-import-state';
 
 function proofOf({ flow, owed }: State): Proof | null {
   if (owed) return owed.proof;
@@ -19,7 +20,8 @@ function proofOf({ flow, owed }: State): Proof | null {
  */
 export function useStaffImport(): readonly [State, Dispatch<Event>] {
   const router = useRouter();
-  const [state, dispatch] = useReducer(reduce, initialState);
+  const { changed, report } = useMemberImportSession();
+  const [state, dispatch] = useReducer(reduce, changed, rules.begin);
   const { reading, request, sessions } = state;
   const sent = useRef({ reading: 0, request: 0, sessions: 0 });
 
@@ -39,9 +41,11 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
   useEffect(() => {
     if (sent.current.sessions === sessions) return;
     sent.current.sessions = sessions;
-    // The navigation and the account menu still show the earlier session.
+    // The navigation and the account menu still show the earlier session. For another person the
+    // page also replaces this screen, and the note has to outlive it.
+    report();
     router.refresh();
-  }, [router, sessions]);
+  }, [report, router, sessions]);
 
   const { token, expiresAt } = proofOf(state) ?? {};
   useEffect(() => {

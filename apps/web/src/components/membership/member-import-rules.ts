@@ -152,6 +152,12 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     sessions: state.sessions + 1,
   });
 
+  /** The first state of a screen, or of the screen that replaced the one of another session. */
+  const begin = (afterAnother: boolean): State =>
+    afterAnother
+      ? focusOn({ ...initial, flow: blank(notes.sessionChanged, null) }, 'card')
+      : initial;
+
   /** (b) ends: the person leaves it, after the warning. If it was recorded, the first page shows it. */
   const abandon = (state: State, confirmed: boolean): State =>
     state.owed && confirmed && state.scope.lists && isIdle(state)
@@ -289,5 +295,5 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
   }
 
   const acts = { startRead, send, write, again, ask, collapse, abandon, expired };
-  return { initial, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
+  return { initial, begin, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
 }

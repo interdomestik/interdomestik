@@ -13,7 +13,8 @@ export function useMemberImportFocus<Target extends string>(
   focus: FocusRequest<Target | 'card' | 'retry'>,
   targets: Readonly<Record<Target | 'card' | 'retry', string>>
 ) {
-  const served = useRef(focus.id);
+  // The first state asks for no focus, unless its screen replaced the one of another session.
+  const served = useRef(0);
   const held = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {

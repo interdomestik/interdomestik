@@ -1,5 +1,6 @@
 import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
 import { MemberImportLink } from '@/components/membership/member-import-link';
+import { MemberImportSession } from '@/components/membership/member-import-session';
 import { StaffMemberImport } from '@/features/staff/member-import/components/StaffMemberImport';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { ROLES } from '@interdomestik/shared-auth';
@@ -40,7 +41,9 @@ export default async function StaffMemberImportRoute({
           <p>{t('synthetic')}</p>
         </header>
         {/* A changed user or role starts with empty component memory. */}
-        <StaffMemberImport key={`${user.id}:${user.role}`} />
+        <MemberImportSession>
+          <StaffMemberImport key={`${user.id}:${user.role}`} />
+        </MemberImportSession>
       </div>
     </div>
   );
