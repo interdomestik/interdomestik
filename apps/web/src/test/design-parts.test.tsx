@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   PageHead,
   Row,
@@ -9,7 +10,7 @@ import {
   Status,
   Table,
 } from '@interdomestik/ui';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -153,6 +154,29 @@ describe('Button while it waits', () => {
     expect(link).toHaveAttribute('data-slot', 'button');
   });
 
+  it('does not let a waiting link lead away or run its handlers', async () => {
+    const onClick = vi.fn();
+    const onOuterClick = vi.fn();
+    const parts = (loading: boolean) => (
+      <Button asChild loading={loading} loadingLabel="Po ruhet" onClick={onOuterClick}>
+        <a href="#next" onClick={onClick}>
+          Ruani
+        </a>
+      </Button>
+    );
+    const { rerender } = render(parts(true));
+    const link = screen.getByRole('link', { name: 'Po ruhet' });
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(fireEvent.click(link)).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onOuterClick).not.toHaveBeenCalled();
+    rerender(parts(false));
+    expect(link).not.toHaveAttribute('aria-disabled');
+    expect(fireEvent.click(link)).toBe(true);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onOuterClick).toHaveBeenCalledOnce();
+  });
+
   it('stays as it was without the new label', () => {
     render(<Button>Ruani</Button>);
     expect(screen.getByRole('button').innerHTML).toBe('Ruani');
@@ -208,6 +232,22 @@ describe('the type that wins inside the scope', () => {
     for (const part of [screen.getByRole('button'), screen.getByRole('link')]) {
       expect(getComputedStyle(part).lineHeight).toBe('1.25');
       expect(getComputedStyle(part).minHeight).toBe('3.125rem');
+    }
+  });
+
+  it('makes a label a target of 44 px when it can be pressed', () => {
+    inScope(
+      <>
+        <Badge>Hapur</Badge>
+        <Badge role="button" tabIndex={0}>
+          Filtro
+        </Badge>
+        <Badge onClick={() => undefined}>Mbyllur</Badge>
+      </>
+    );
+    expect(getComputedStyle(screen.getByText('Hapur')).minHeight).toBe('1.875rem');
+    for (const word of ['Filtro', 'Mbyllur']) {
+      expect(getComputedStyle(screen.getByText(word)).minHeight).toBe('2.75rem');
     }
   });
 

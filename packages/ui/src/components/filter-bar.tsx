@@ -41,6 +41,14 @@ export type FilterBarProps = LinkAs &
     className?: string;
   }>;
 
+/** A list can come without the applied value, for example while its options still load. */
+function isOptionMissing(field: HTMLInputElement | HTMLSelectElement, value: string): boolean {
+  return (
+    field instanceof HTMLSelectElement &&
+    !Array.from(field.options).some(option => option.value === value)
+  );
+}
+
 /**
  * The field follows the applied value (a history step, a cleared filter) and stays the same element,
  * so focus is kept. What the person has typed or chosen but not applied is never overwritten.
@@ -50,19 +58,25 @@ function useApplied<T extends HTMLInputElement | HTMLSelectElement>(value: strin
   const ref = React.useRef<T>(null);
   const draft = React.useRef<string | null>(null);
   const isMounted = React.useRef(false);
-  const setDraft = React.useCallback((next: string) => {
-    draft.current = next;
-  }, []);
+  // A choice taken back is no draft: the field follows the applied value again.
+  const setDraft = (next: string) => {
+    draft.current = next === value ? null : next;
+  };
   // After every render: the options can change while the applied value stays.
   React.useEffect(() => {
     const field = ref.current;
     if (!field) return;
-    // Typed before the page became interactive, or restored by the browser.
-    if (!isMounted.current && field.value !== value) draft.current = field.value;
-    isMounted.current = true;
+    const isMissing = isOptionMissing(field, value);
+    if (!isMounted.current) {
+      isMounted.current = true;
+      // Typed before the page became interactive, or restored by the browser. The first option of a
+      // list without the applied value is the browser's own choice.
+      const isOwnChoice = isMissing && (field as HTMLSelectElement).selectedIndex <= 0;
+      if (field.value !== value && !isOwnChoice) draft.current = field.value;
+    }
     if (draft.current !== null && draft.current === field.value && draft.current !== value) return;
     draft.current = null;
-    if (field.value !== value) field.value = value;
+    if (field.value !== value && !isMissing) field.value = value;
   });
   return { ref, setDraft };
 }

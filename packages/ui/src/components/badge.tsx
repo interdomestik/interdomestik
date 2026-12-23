@@ -35,6 +35,7 @@ function Badge({ className, variant, ...props }: BadgeProps) {
     <div
       data-slot="badge"
       data-variant={variant ?? 'default'}
+      data-pressable={props.onClick ? '' : undefined}
       className={cn(badgeVariants({ variant }), className)}
       {...props}
     />

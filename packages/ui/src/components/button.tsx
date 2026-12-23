@@ -84,6 +84,18 @@ function SteadyLabel({
   );
 }
 
+const stop = (event: React.SyntheticEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+/** `disabled` does not stop a link. This replaces the child's own handlers while it waits. */
+const WAITING_CHILD: React.HTMLAttributes<HTMLElement> = {
+  'aria-disabled': true,
+  onClick: stop,
+  onAuxClick: stop,
+};
+
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -115,8 +127,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     if (loadingLabel || loading) {
       // With `asChild` the child stays the element (a link stays a link); only its text changes.
       content =
-        asChild && React.isValidElement<React.PropsWithChildren>(children)
-          ? React.cloneElement(children, undefined, face(children.props.children))
+        asChild && React.isValidElement<React.HTMLAttributes<HTMLElement>>(children)
+          ? React.cloneElement(
+              children,
+              loading ? WAITING_CHILD : undefined,
+              face(children.props.children)
+            )
           : face(children);
     }
     return (
@@ -129,6 +145,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled || loading}
         aria-busy={loading || undefined}
         {...props}
+        {...(asChild && loading ? { onClick: undefined, onAuxClick: undefined } : {})}
       >
         {content}
       </Comp>

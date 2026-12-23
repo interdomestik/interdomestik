@@ -127,16 +127,18 @@ describe('the scoped WP-18 theme', () => {
   });
 
   it('writes no text below 14 px and no free colour outside the card and closing action', () => {
-    // Every size is written in rem, alone or as the lower end of min() and clamp().
+    // Every size is written in rem, alone or as the lower end of clamp(). A limit in vw is measured
+    // on the narrowest phone, 320 px.
     const SIZE =
-      /^(?:([\d.]+)rem|(?:min\()?clamp\(([\d.]+)rem, .+\)|min\(([\d.]+)rem, [\d.]+vw\))$/u;
+      /^(?:([\d.]+)rem|clamp\(([\d.]+)rem, .+\)|min\((?:clamp\()?([\d.]+)rem(?:, .+\))?, ([\d.]+)vw\))$/u;
     const small: string[] = [];
     let sizes = 0;
     postcss.parse(DESIGN).walkDecls(/^font(?:-size)?$/u, declaration => {
       sizes += 1;
       const size = SIZE.exec(declaration.value);
-      const least = Number(size?.[1] ?? size?.[2] ?? size?.[3] ?? 0);
-      if (least < 0.875) small.push(declaration.toString());
+      const least = Number(size?.[1] ?? size?.[2] ?? size?.[3] ?? 0) * 16;
+      const limit = size?.[4] ? (Number(size[4]) / 100) * 320 : least;
+      if (Math.min(least, limit) < 14) small.push(declaration.toString());
     });
     expect(sizes).toBeGreaterThan(20);
     expect(small).toEqual([]);

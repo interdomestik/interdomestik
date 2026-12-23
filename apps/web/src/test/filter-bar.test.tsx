@@ -2,6 +2,7 @@ import { FilterBar, type FilterBarProps, type FilterSelect } from '@interdomesti
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MouseEvent } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 const STATUS_FILTER: FilterSelect = {
@@ -121,6 +122,48 @@ describe('FilterBar', () => {
     expect(select).toHaveValue('closed');
     rerender(bar());
     expect(select).toHaveValue('open');
+  });
+
+  it('follows the applied filter again after a choice was taken back', async () => {
+    const onApply = vi.fn();
+    const options = [...STATUS_FILTER.options, { value: 'closed', label: 'Të mbyllura' }];
+    const applied = (value: string) =>
+      bar(onApply, { filters: [{ ...STATUS_FILTER, value, options }] });
+    const { rerender } = render(applied('open'));
+    const select = screen.getByLabelText('Statusi');
+    await userEvent.selectOptions(select, 'closed');
+    await userEvent.selectOptions(select, 'open');
+    rerender(applied('closed'));
+    await userEvent.click(screen.getByRole('button', { name: 'Zbatoni' }));
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 'closed' }));
+  });
+
+  it('takes the applied filter when its options come after the page is live', () => {
+    const [all, open] = STATUS_FILTER.options;
+    const closed = { value: 'closed', label: 'Të mbyllura' };
+    const withOptions = (options: FilterSelect['options']) =>
+      bar(undefined, { filters: [{ ...STATUS_FILTER, value: 'closed', options }] });
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(withOptions([all]));
+    const { rerender } = render(withOptions([all]), { container, hydrate: true });
+    expect(screen.getByLabelText('Statusi')).toHaveValue('');
+    rerender(withOptions([all, open, closed]));
+    expect(screen.getByLabelText('Statusi')).toHaveValue('closed');
+  });
+
+  it('keeps what was typed and chosen before the page is live', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(bar());
+    const search = container.querySelector<HTMLInputElement>('input[type="search"]');
+    const origin = container.querySelector<HTMLSelectElement>('select[name="origin"]');
+    if (!search || !origin) throw new Error('fields missing');
+    search.value = 'Besa';
+    origin.value = 'web';
+    render(bar(), { container, hydrate: true });
+    expect(search).toHaveValue('Besa');
+    expect(origin).toHaveValue('web');
   });
 
   it('shows the submit button at once when there is only a search', () => {
