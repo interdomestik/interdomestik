@@ -15,7 +15,6 @@ import {
   type MemberReferralAdminRewardRow,
   type VersionedMemberReferralSettings,
 } from '@/actions/member-referrals';
-import { isCurrencyCode } from '@/lib/utils/currency';
 import { toIntlLocaleTag } from '@/lib/utils/intl-locale';
 import {
   Button,
@@ -36,7 +35,7 @@ import { Check, Clock, DollarSign } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
 
-import { EMPTY_REFERRAL_SETTINGS } from './_referral-settings-defaults';
+import { canSaveSettings, EMPTY_REFERRAL_SETTINGS } from './_referral-settings-defaults';
 import { formatRewardCents } from './_reward-amount';
 
 const REFERRAL_STATUS_TRANSITIONS: Record<
@@ -459,12 +458,7 @@ export default function AdminCommissionsPage() {
             <Button
               type="button"
               onClick={handleSaveReferralSettings}
-              // Without a good read there is no tenant here, and nothing that could be saved.
-              disabled={
-                isPending ||
-                !referralSettings.tenantId ||
-                !isCurrencyCode(referralSettings.currencyCode)
-              }
+              disabled={isPending || !canSaveSettings(referralSettings)}
             >
               {t('settings.save')}
             </Button>
