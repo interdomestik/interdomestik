@@ -91,7 +91,7 @@ describe('HeroSection', () => {
   });
 
   it('renders anonymous Help Now hierarchy', () => {
-    render(<HeroSection locale="sq" tenantId="tenant_ks" />);
+    render(<HeroSection publicIntakeOpen locale="sq" tenantId="tenant_ks" />);
     const hero = screen.getByTestId('public-entry-hero');
     expect(within(hero).getByText('NDIHMË TANI')).toBeInTheDocument();
     expect(
@@ -107,7 +107,9 @@ describe('HeroSection', () => {
   });
 
   it('keeps anonymous acquisition actions on the existing client Link contract', () => {
-    render(<HeroSection locale="sq" primaryHref="/help-now" tenantId="tenant_ks" />);
+    render(
+      <HeroSection publicIntakeOpen locale="sq" primaryHref="/help-now" tenantId="tenant_ks" />
+    );
 
     const hero = screen.getByTestId('public-entry-hero');
     const situations = within(hero).getByTestId('public-entry-situations');
@@ -122,6 +124,7 @@ describe('HeroSection', () => {
       mockState.locale = locale;
       render(
         <HeroSection
+          publicIntakeOpen
           locale={locale}
           primaryHref="/member"
           secondaryHref="/member/claims/new"
@@ -156,7 +159,7 @@ describe('HeroSection', () => {
 
   it('uses the active locale when the optional locale prop is absent', () => {
     mockState.locale = 'en';
-    render(<HeroSection primaryHref="/member" tenantId="tenant_ks" />);
+    render(<HeroSection publicIntakeOpen primaryHref="/member" tenantId="tenant_ks" />);
 
     const primary = screen.getByRole('link', { name: 'Open my member space' });
     expect(primary).toHaveAttribute('href', '/en/member');
@@ -165,7 +168,7 @@ describe('HeroSection', () => {
 
   it('renders only the primary native anchor without a secondary destination', () => {
     mockState.locale = 'en';
-    render(<HeroSection locale="en" primaryHref="/member" tenantId="tenant_ks" />);
+    render(<HeroSection publicIntakeOpen locale="en" primaryHref="/member" tenantId="tenant_ks" />);
 
     const links = within(screen.getByTestId('public-entry-hero')).getAllByRole('link');
     expect(links).toHaveLength(1);
@@ -175,7 +178,7 @@ describe('HeroSection', () => {
 
   it('falls back to the active routing locale for an unsupported locale prop', () => {
     mockState.locale = 'mk';
-    render(<HeroSection locale="xx" primaryHref="/member" tenantId="tenant_mk" />);
+    render(<HeroSection publicIntakeOpen locale="xx" primaryHref="/member" tenantId="tenant_mk" />);
 
     const primary = screen.getByRole('link', { name: 'Отворете го мојот простор' });
     expect(primary).toHaveAttribute('href', '/mk/member');

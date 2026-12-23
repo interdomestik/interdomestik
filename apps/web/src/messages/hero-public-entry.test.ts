@@ -1,10 +1,11 @@
+import de from './de/hero.json';
 import en from './en/hero.json';
 import mk from './mk/hero.json';
 import sq from './sq/hero.json';
 import sr from './sr/hero.json';
 import { describe, expect, it } from 'vitest';
 
-const locales = { sq, en, sr, mk } as const;
+const locales = { sq, en, sr, mk, de } as const;
 const requiredKeys = [
   'eyebrow',
   'title',
@@ -19,6 +20,8 @@ const requiredKeys = [
   'diasporaEyebrow',
   'diasporaLink',
   'emergency',
+  'closedBody',
+  'closedContact',
   'privacyTitle',
   'privacyBody',
   'membershipPrompt',

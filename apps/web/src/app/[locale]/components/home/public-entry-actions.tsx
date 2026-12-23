@@ -1,17 +1,17 @@
 import { Globe2, MessageCircle, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { ClosedSituationGuidance } from './closed-situation-guidance';
 import { PublicSituationActions } from './public-situation-actions';
 
-export { PublicSituationActions } from './public-situation-actions';
-
-type PublicEntryActionsProps = Readonly<{ whatsappHref?: string }>;
+type PublicSupportPanelProps = Readonly<{ whatsappHref?: string }>;
+type PublicEntryActionsProps = PublicSupportPanelProps & Readonly<{ publicIntakeOpen: boolean }>;
 
 const contactCardClassName =
   'flex min-h-11 items-start gap-[12px] rounded-[1.0625rem] border border-border bg-background p-[16px] text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:focus-visible:outline';
 const contactIconClassName =
   'h-[40px] w-[40px] shrink-0 rounded-xl bg-primary-soft p-[10px] text-primary';
 
-export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
+export function PublicSupportPanel({ whatsappHref }: PublicSupportPanelProps) {
   const t = useTranslations('hero.publicEntry');
 
   return (
@@ -61,10 +61,11 @@ export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
   );
 }
 
-export function PublicEntryActions({ whatsappHref }: PublicEntryActionsProps) {
+export function PublicEntryActions({ publicIntakeOpen, whatsappHref }: PublicEntryActionsProps) {
   return (
     <>
-      <PublicSituationActions />
+      <PublicSituationActions publicIntakeOpen={publicIntakeOpen} />
+      {publicIntakeOpen ? null : <ClosedSituationGuidance />}
       <PublicSupportPanel whatsappHref={whatsappHref} />
     </>
   );

@@ -24,7 +24,7 @@ vi.mock('@/i18n/routing', () => ({
 
 describe('PublicEntryActions', () => {
   it('makes all four immediate-help situations real and keeps flight orientation honest', () => {
-    render(<PublicEntryActions whatsappHref="https://wa.me/38349900600" />);
+    render(<PublicEntryActions publicIntakeOpen whatsappHref="https://wa.me/38349900600" />);
 
     const situations = screen.getByTestId('public-entry-situations');
     const links = within(situations).getAllByRole('link');
@@ -49,7 +49,7 @@ describe('PublicEntryActions', () => {
   });
 
   it('offers two clearly named asynchronous WhatsApp paths and safety copy', () => {
-    render(<PublicEntryActions whatsappHref="https://wa.me/38349900600" />);
+    render(<PublicEntryActions publicIntakeOpen whatsappHref="https://wa.me/38349900600" />);
 
     expect(screen.getByRole('link', { name: /mesazh në WhatsApp/i })).toHaveAttribute(
       'href',
@@ -66,7 +66,7 @@ describe('PublicEntryActions', () => {
   });
 
   it('keeps only the immediate-help and support groups without the retired membership row', () => {
-    render(<PublicEntryActions whatsappHref="https://wa.me/38349900600" />);
+    render(<PublicEntryActions publicIntakeOpen whatsappHref="https://wa.me/38349900600" />);
 
     expect(screen.getByTestId('public-entry-situations')).toBeInTheDocument();
     expect(screen.getAllByText(/WhatsApp/i)).toHaveLength(2);
@@ -79,7 +79,7 @@ describe('PublicEntryActions', () => {
     const listener = (event: Event) => received.push((event as CustomEvent).detail);
     window.addEventListener('interdomestik:public-intent', listener);
 
-    render(<PublicEntryActions />);
+    render(<PublicEntryActions publicIntakeOpen />);
     fireEvent.click(screen.getByTestId('public-entry-vehicle'));
     fireEvent.click(screen.getByTestId('public-entry-injury'));
     fireEvent.click(screen.getByTestId('public-entry-property'));

@@ -197,6 +197,7 @@ export function HomePageRuntime({
         <HeroSection
           locale={locale}
           primaryHref={primaryHref}
+          publicIntakeOpen={publicIntakeOpen}
           secondaryHref={secondaryHref}
           tenantId={tenantId}
         />
@@ -213,6 +214,7 @@ export function HomePageRuntime({
       <HeroSection
         locale={locale}
         primaryHref={primaryHref}
+        publicIntakeOpen={publicIntakeOpen}
         secondaryHref={secondaryHref}
         tenantId={tenantId}
       />

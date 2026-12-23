@@ -97,7 +97,7 @@ describe('HomePageRuntime', () => {
       );
       expect(h.intake).not.toHaveBeenCalled();
       expect(h.hero).toHaveBeenLastCalledWith(
-        expect.objectContaining({ secondaryHref: undefined })
+        expect.objectContaining({ publicIntakeOpen: false, secondaryHref: undefined })
       );
     }
   );
@@ -113,6 +113,7 @@ describe('HomePageRuntime', () => {
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/help-now',
+        publicIntakeOpen: true,
         secondaryHref: '#free-start-intake',
         tenantId: 'tenant_al',
       });
@@ -198,6 +199,7 @@ describe('HomePageRuntime', () => {
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/help-now',
+        publicIntakeOpen: true,
         secondaryHref: '#free-start-intake',
         tenantId: 'tenant_al',
       });
@@ -223,6 +225,7 @@ describe('HomePageRuntime', () => {
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/member',
+        publicIntakeOpen: true,
         secondaryHref: '/member/claims/new',
         tenantId: 'tenant_mk',
       });

@@ -6,16 +6,20 @@ import Image from 'next/image';
 import { usePublicEntryActivation } from './public-entry-activation';
 import vehicleDamagePhoto from './vehicle-damage.webp';
 
-type PublicEntryVehicleActionProps = Readonly<{ label: string }>;
+type PublicEntryVehicleActionProps = Readonly<{
+  /** Guidance on this page while the public intake is closed. */
+  closedHref?: string;
+  label: string;
+}>;
 
-export function PublicEntryVehicleAction({ label }: PublicEntryVehicleActionProps) {
+export function PublicEntryVehicleAction({ closedHref, label }: PublicEntryVehicleActionProps) {
   const activation = usePublicEntryActivation('vehicle');
   return (
     <a
       data-testid="public-entry-vehicle"
-      href={PUBLIC_FREE_START_ANCHOR_HREF}
+      href={closedHref ?? PUBLIC_FREE_START_ANCHOR_HREF}
       data-public-entry-ready={activation.ready}
-      onClick={activation.onClick}
+      onClick={closedHref ? undefined : activation.onClick}
       className="group relative flex flex-col overflow-hidden rounded-[1.375rem] bg-[#0d3559] text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline sm:min-h-[15.5rem] sm:flex-row"
     >
       <span className="relative block h-32 shrink-0 sm:order-last sm:h-auto sm:w-[40%]">

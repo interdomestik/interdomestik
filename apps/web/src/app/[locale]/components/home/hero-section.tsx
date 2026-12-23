@@ -3,11 +3,12 @@ import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
 import { getSupportContacts } from '@/lib/support-contacts';
 import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { PublicSituationActions, PublicSupportPanel } from './public-entry-actions';
+import { PublicEntryActions } from './public-entry-actions';
 
 type HeroSectionProps = Readonly<{
   locale?: string;
   primaryHref?: string;
+  publicIntakeOpen: boolean;
   secondaryHref?: string;
   tenantId?: string | null;
 }>;
@@ -82,6 +83,7 @@ function MemberContinuation({
 export function HeroSection({
   locale,
   primaryHref = PUBLIC_FREE_START_ANCHOR_HREF,
+  publicIntakeOpen,
   secondaryHref,
   tenantId,
 }: HeroSectionProps) {
@@ -114,8 +116,10 @@ export function HeroSection({
             <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">{t('subtitle')}</p>
           </div>
           <div className="min-w-0">
-            <PublicSituationActions />
-            <PublicSupportPanel whatsappHref={contacts.whatsappHref} />
+            <PublicEntryActions
+              publicIntakeOpen={publicIntakeOpen}
+              whatsappHref={contacts.whatsappHref}
+            />
           </div>
         </div>
       )}
