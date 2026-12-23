@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./annual-membership": "./src/annual-membership.ts",
     "./billing-snapshot": "./src/billing-snapshot.ts",
+    "./membership-calendar": "./src/membership-calendar.ts",
     "./membership-hierarchy": "./src/membership-hierarchy.ts",
     "./member-import/preview": "./src/member-import/preview.ts",
     "./member-import/preview-types": {
@@ -21,6 +22,7 @@
     "./paddle-server": "./src/paddle-server.ts",
     "./subscription": "./src/subscription.ts",
     "./sponsor-coverage": "./src/sponsor-coverage/index.ts",
+    "./testing/calendar-examples": "./src/testing/calendar-examples.ts",
     "./testing/coverage-cases": "./src/sponsor-coverage/coverage-cases.test-support.ts",
     "./sponsors/access": "./src/sponsors/access.ts",
     "./sponsors/cache-job": "./src/sponsors/cache-job.ts",
