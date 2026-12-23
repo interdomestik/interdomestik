@@ -72,14 +72,10 @@ beforeEach(() => {
 });
 
 describe('MemberRoleShell', () => {
-  it('has no drawer button on the phone; More offers every destination and the footer logout helper contract', async () => {
+  it('has no drawer button; More offers every destination and the footer logout helper contract', async () => {
     const user = userEvent.setup();
     const { container } = mount();
-    const triggers = container.querySelectorAll('button[data-sidebar="trigger"]');
-    expect(triggers).toHaveLength(1);
-    expect(triggers[0]).toHaveAccessibleName('toggleSidebar');
-    // jsdom loads no stylesheet: these classes leave the button to the computer's sidebar.
-    expect(triggers[0]).toHaveClass('hidden', 'md:inline-flex');
+    expect(container.querySelector('button[data-sidebar="trigger"]')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'more' }));
     const drawer = await screen.findByRole('dialog');
     expect(drawer).toHaveAttribute('data-sidebar', 'sidebar');

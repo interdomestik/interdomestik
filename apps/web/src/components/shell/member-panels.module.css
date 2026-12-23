@@ -1,48 +1,4 @@
-/* The WP-18 look of the member's navigation panels: sidebar and account menus; the
-   phone's sheet has its own file. The rules of member-frame.module.css hold here too: the theme attribute, target
-   sizes in pixels, doubled classes. */
-
-.sidebar[data-wp18-theme] {
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
-  background: hsl(var(--surface));
-}
-
-/* On a low screen the destinations scroll, collapsed too; the account control stays in view. */
-.sidebar.sidebar[data-wp18-theme] [data-sidebar='content'] {
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-/* Continues the header's lower edge across the sidebar; the logo stands in the header. */
-.corner {
-  height: calc(4rem + env(safe-area-inset-top));
-  flex: none;
-  border-bottom: 1px solid hsl(var(--border));
-}
-
-/* On a low screen the header scrolls away, so the height goes to the destinations. */
-@media (max-height: 30rem) {
-  .corner {
-    height: env(safe-area-inset-top);
-    border-bottom: 0;
-  }
-}
-
-:where([data-state='collapsed']) .sidebar.sidebar a[data-active] {
-  margin-inline: auto;
-}
-
-/* Labels wrap between words; only a word longer than its line breaks. Nothing is cut off. */
-.sidebar.sidebar[data-wp18-theme] a[data-active] > span:last-child {
-  overflow-wrap: anywhere;
-}
-
-.sidebar.sidebar[data-wp18-theme] [data-sidebar='footer'] button > div > span {
-  overflow: visible;
-  white-space: normal;
-}
+/* The WP-18 look of the member's account menus. */
 
 /* The account menus open outside the themed elements. On a low or narrow screen they scroll and
    wrap, so signing out stays within reach. */
@@ -69,39 +25,14 @@
   overflow-wrap: anywhere;
 }
 
-.sidebar.sidebar[data-wp18-theme] button {
-  min-height: 44px;
-  font-size: 0.875rem;
-}
-
-.sidebar.sidebar[data-wp18-theme] a[data-active] {
-  color: hsl(var(--muted-foreground));
-}
-
-.sidebar.sidebar[data-wp18-theme] a[data-active]:hover {
-  background: hsl(var(--primary-soft));
-  color: hsl(var(--foreground));
-}
-
-.sidebar.sidebar[data-wp18-theme] a[data-active='true'] {
-  background: hsl(var(--primary-soft));
-  color: hsl(var(--primary));
-  font-weight: 700;
-}
 /* Forced colours: see member-frame.module.css. */
 @media (forced-colors: active) {
-  .sidebar.sidebar[data-wp18-theme] :is(a, button),
   .menu.menu [role='menuitem'] {
     outline: none;
   }
 
-  .sidebar.sidebar[data-wp18-theme] :is(a, button):focus-visible,
   .menu.menu [role='menuitem']:focus {
     outline: 3px solid CanvasText;
     outline-offset: -3px;
-  }
-
-  .sidebar.sidebar[data-wp18-theme] a[data-active='true'] {
-    border: 2px solid Highlight;
   }
 }

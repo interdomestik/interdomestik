@@ -1,6 +1,5 @@
 'use client';
 
-import { SidebarUserMenu } from '@/components/dashboard/sidebar-user-menu';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
 import { usePathname } from '@/i18n/routing';
 import { FileText, FolderOpen, House, LifeBuoy, type LucideIcon } from 'lucide-react';
@@ -9,6 +8,7 @@ import type { ReactNode } from 'react';
 import type { ClientShellUser } from './client-shell-user';
 import { MemberFrameBrand, MemberFrameLanguages } from './member-frame-header';
 import { MemberMoreSheet } from './member-more-sheet';
+import { MemberHeaderAccount, MemberTopNavigation } from './member-top-navigation';
 import panels from './member-panels.module.css';
 import { RoleShell } from './role-shell';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
@@ -60,6 +60,18 @@ export function MemberRoleShell({
         menu: t('menu'),
         toggleSidebar: t('toggleSidebar'),
       }}
+      topNavigation={
+        <MemberTopNavigation
+          items={[...primaryItems, ...secondaryItems]}
+          pathname={pathname}
+          label={tBottom('label')}
+        />
+      }
+      account={
+        <MemberHeaderAccount user={user} retainedLocaleQueryKeys={retainedLocaleQueryKeys}>
+          {slots.account}
+        </MemberHeaderAccount>
+      }
       moreSheet={
         <MemberMoreSheet
           items={memberItems}
@@ -67,13 +79,6 @@ export function MemberRoleShell({
           pathname={pathname}
           user={user}
           retainedLocaleQueryKeys={retainedLocaleQueryKeys}
-        />
-      }
-      sidebarAccount={
-        <SidebarUserMenu
-          user={user}
-          retainedLocaleQueryKeys={retainedLocaleQueryKeys}
-          menuClassName={panels.menu}
         />
       }
     >

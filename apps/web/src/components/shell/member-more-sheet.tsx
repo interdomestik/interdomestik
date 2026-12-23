@@ -11,6 +11,7 @@ import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { MemberFrameLanguages } from './member-frame-header';
 import styles from './member-more-sheet.module.css';
 import panels from './member-panels.module.css';
+import { MEMBER_FIRST_LOCALES } from './member-top-navigation';
 import {
   getActiveShellNavigationItem,
   useClosePanelOnNavigate,
@@ -81,6 +82,7 @@ export function MemberMoreSheet({
         <SidebarUserMenu
           user={user}
           retainedLocaleQueryKeys={retainedLocaleQueryKeys}
+          firstLocales={MEMBER_FIRST_LOCALES}
           menuClassName={panels.menu}
         />
       </SidebarFooter>

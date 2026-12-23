@@ -38,6 +38,13 @@ describe('useIsMobile follows the desktop CSS query exactly', () => {
     expect(viewport.spy).toHaveBeenCalledWith('(min-width: 768px)');
   });
 
+  it('takes the breakpoint of a caller whose stylesheet changes elsewhere', () => {
+    const viewport = installViewport(1024);
+    renderHook(() => useIsMobile(900));
+
+    expect(viewport.spy).toHaveBeenCalledWith('(min-width: 900px)');
+  });
+
   it.each([
     [767, true],
     [767.5, true],

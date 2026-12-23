@@ -88,7 +88,7 @@ describe('the WP-18 frame', () => {
     expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'more' }));
-    await user.click(screen.getByTestId('sidebar-user-menu-button'));
+    await user.click(within(screen.getByRole('dialog')).getByTestId('sidebar-user-menu-button'));
     expect(screen.getByRole('menu')).toHaveClass(panels.menu);
     member.unmount();
 

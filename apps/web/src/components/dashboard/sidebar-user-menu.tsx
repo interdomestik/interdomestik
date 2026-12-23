@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocaleSwitch } from '@/hooks/use-locale-switch';
+import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
@@ -22,21 +23,37 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@interdomestik/ui';
-import { Check, ChevronUp, Globe, Home, LogOut, User } from 'lucide-react';
+import { Check, ChevronUp, Globe, Home, LogOut, Settings, User } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ClientShellUser } from '@/components/shell/client-shell-user';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { cn } from '@/lib/utils';
 
+const LANGUAGES = [
+  { locale: 'en', flag: '🇬🇧', name: 'English' },
+  { locale: 'sq', flag: '🇦🇱', name: 'Shqip' },
+  { locale: 'mk', flag: '🇲🇰', name: 'Македонски' },
+  { locale: 'sr', flag: '🇷🇸', name: 'Srpski' },
+  { locale: 'de', flag: '🇩🇪', name: 'Deutsch' },
+] as const satisfies readonly { locale: AppLocale; flag: string; name: string }[];
+
+/** The languages named first keep their order; the others follow in theirs. */
+const rank = (first: readonly AppLocale[], locale: AppLocale) =>
+  first.includes(locale) ? first.indexOf(locale) : first.length;
+
 function SidebarUserMenuInner({
   user,
   retainedLocaleQueryKeys,
   profileHref,
+  settingsHref,
+  firstLocales = [],
   menuClassName,
 }: Readonly<{
   user: ClientShellUser | null;
   retainedLocaleQueryKeys: readonly string[];
   profileHref?: string;
+  settingsHref?: string;
+  firstLocales?: readonly AppLocale[];
   menuClassName?: string;
 }>) {
   const locale = useLocale();
@@ -109,6 +126,14 @@ function SidebarUserMenuInner({
                 </Link>
               </DropdownMenuItem>
             )}
+            {settingsHref && (
+              <DropdownMenuItem asChild>
+                <Link href={settingsHref} className="cursor-pointer">
+                  <Settings className="mr-2 h-4 w-4" />
+                  {t('settings')}
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className="cursor-pointer">
                 <Globe className="mr-2 h-4 w-4" />
@@ -118,26 +143,18 @@ function SidebarUserMenuInner({
                 <DropdownMenuSubContent
                   className={cn('[&_[role=menuitem]]:min-h-11', menuClassName)}
                 >
-                  <DropdownMenuItem onClick={() => switchLocale('en')} className="cursor-pointer">
-                    <span className="mr-2">🇬🇧</span> English
-                    {locale === 'en' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('sq')} className="cursor-pointer">
-                    <span className="mr-2">🇦🇱</span> Shqip
-                    {locale === 'sq' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('mk')} className="cursor-pointer">
-                    <span className="mr-2">🇲🇰</span> Македонски
-                    {locale === 'mk' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('sr')} className="cursor-pointer">
-                    <span className="mr-2">🇷🇸</span> Srpski
-                    {locale === 'sr' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('de')} className="cursor-pointer">
-                    <span className="mr-2">🇩🇪</span> Deutsch
-                    {locale === 'de' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
+                  {[...LANGUAGES]
+                    .sort((a, b) => rank(firstLocales, a.locale) - rank(firstLocales, b.locale))
+                    .map(({ locale: option, flag, name }) => (
+                      <DropdownMenuItem
+                        key={option}
+                        onClick={() => switchLocale(option)}
+                        className="cursor-pointer"
+                      >
+                        <span className="mr-2">{flag}</span> {name}
+                        {locale === option && <Check className="ml-auto h-4 w-4" />}
+                      </DropdownMenuItem>
+                    ))}
                 </DropdownMenuSubContent>
               </DropdownMenuPortal>
             </DropdownMenuSub>
@@ -184,11 +201,16 @@ export function SidebarUserMenu({
   user,
   retainedLocaleQueryKeys = [],
   profileHref,
+  settingsHref,
+  firstLocales,
   menuClassName,
 }: Readonly<{
   user?: ClientShellUser | null;
   retainedLocaleQueryKeys?: readonly string[];
   profileHref?: string;
+  settingsHref?: string;
+  /** Languages to list first; without it their order stays as it was. */
+  firstLocales?: readonly AppLocale[];
   /** Sizes both menus for the frame that shows them; without it they stay as they were. */
   menuClassName?: string;
 }>) {
@@ -198,6 +220,8 @@ export function SidebarUserMenu({
         user={user}
         retainedLocaleQueryKeys={retainedLocaleQueryKeys}
         profileHref={profileHref}
+        settingsHref={settingsHref}
+        firstLocales={firstLocales}
         menuClassName={menuClassName}
       />
     );

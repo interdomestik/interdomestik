@@ -81,6 +81,12 @@ export async function normalLogout(page: Page, locale: string) {
     '[data-sidebar="sidebar"] [data-sidebar="footer"] button[data-sidebar="menu-button"]:visible'
   );
   if ((await footer.count()) === 0) {
+    // The member's computer has its account menu in the header instead of a sidebar.
+    footer = page.locator(
+      '[data-role-shell-header] [data-testid="sidebar-user-menu-button"]:visible'
+    );
+  }
+  if ((await footer.count()) === 0) {
     const drawer = await openMobileSidebar(page);
     footer = drawer.locator('[data-sidebar="footer"] button[data-sidebar="menu-button"]:visible');
   }

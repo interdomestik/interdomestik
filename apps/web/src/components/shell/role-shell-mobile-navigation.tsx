@@ -89,7 +89,7 @@ export function RoleShellMobileNavigation({
   primaryItems: readonly ShellNavigationItem[];
   pathname: string;
   labels: RoleShellLabels;
-  account: ReactNode;
+  account?: ReactNode;
   mode: 'bottom' | 'drawer';
   panel?: 'more' | 'sidebar';
   pendingOpener: RefObject<PendingSheetOpener | null>;
