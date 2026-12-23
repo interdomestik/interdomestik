@@ -3,6 +3,7 @@ import mkHero from '../src/messages/mk/hero.json';
 import mkFlight from '../src/messages/mk/flightJourney.json';
 import sqHero from '../src/messages/sq/hero.json';
 import sqFlight from '../src/messages/sq/flightJourney.json';
+import { declineCookies } from './fixtures/cookie-choice';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 import { withClosedPublicIntake } from './fixtures/public-closed-intake';
@@ -78,8 +79,7 @@ test.describe('public home while the public intake is closed', () => {
       const options = { javaScriptEnabled: true, viewport: { width: 390, height: 844 } };
       await withVisitor(browser, info, options, async page => {
         await openClosedHome(page, info);
-        await page.getByTestId('cookie-consent-decline').click();
-        await expect(page.getByTestId('cookie-consent-banner')).toHaveCount(0);
+        await declineCookies(page);
 
         for (const situation of SITUATIONS) {
           await page.getByTestId(`public-entry-${situation}`).click();

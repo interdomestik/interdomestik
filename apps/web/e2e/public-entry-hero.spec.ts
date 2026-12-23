@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { declineCookies } from './fixtures/cookie-choice';
 import { routes, type Locale } from './routes';
 import { withAnonymousPage } from './utils/anonymous-context';
 import { gotoApp } from './utils/navigation';
@@ -68,13 +69,63 @@ test.describe('Help Now public entry', () => {
           'href',
           /#flight-guidance$/
         );
-        await expect(hero.getByText(/WhatsApp/i)).toHaveCount(2);
+        // One ordinary help card, and one WhatsApp contact in it.
+        await expect(hero.getByTestId('public-help-card')).toHaveCount(1);
+        await expect(hero.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
         const retired = hero.locator('[data-testid="public-entry-membership"],a[href*="/pricing"]');
         await expect(retired).toHaveCount(0);
         await expect(hero.locator(':scope > div > div')).toHaveCount(2);
         await expect(hero).not.toContainText(/4\.9|8[.,]500|100\s?%|24\/7|guarantee|garant/i);
         await expectFits(hero);
       }
+    });
+  });
+
+  test('shows only the confirmed channels of the country, equal in size', async ({
+    browser,
+  }, info) => {
+    await withAnonymousPage(browser, info, async page => {
+      const isMk = routes.getLocale(info) === 'mk';
+      await page.setViewportSize({ width: 390, height: 844 });
+      const hero = await openHero(page, info, isMk ? 'mk' : 'sq');
+      const whatsapp = hero.getByTestId('public-help-whatsapp');
+      const viber = hero.getByTestId('public-help-viber');
+      await expect(whatsapp).toHaveAttribute(
+        'href',
+        isMk ? 'https://wa.me/38970337140' : 'https://wa.me/38349900600'
+      );
+      await expect(hero.getByTestId('public-help-card')).toContainText(
+        isMk ? '+389 70 337 140' : '+383 49 900 600'
+      );
+      if (isMk) {
+        await expect(viber).toHaveCount(0);
+        // The Albanian page of the same country must not borrow the Kosovo account.
+        await openHero(page, info, 'sq');
+        await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/38970337140');
+        await expect(viber).toHaveCount(0);
+        return;
+      }
+      await expect(viber).toBeVisible();
+      const [first, second] = [await whatsapp.boundingBox(), await viber.boundingBox()];
+      expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(first!.height - second!.height)).toBeLessThanOrEqual(1);
+      await viber.click();
+      await expect(hero.getByRole('status')).not.toBeEmpty();
+      await expect(hero.getByTestId('public-help-card')).toContainText('+383 49 900 600');
+    });
+  });
+
+  test('shows every choice and the emergency advice on the first phone screen', async ({
+    browser,
+  }, info) => {
+    await withAnonymousPage(browser, info, async page => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const hero = await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
+      await declineCookies(page);
+      for (const id of ['vehicle', 'injury', 'property', 'flight'] as const) {
+        await expect(hero.getByTestId(`public-entry-${id}`)).toBeInViewport({ ratio: 1 });
+      }
+      await expect(hero.getByTestId('public-entry-emergency')).toBeInViewport({ ratio: 1 });
     });
   });
 
@@ -105,7 +156,7 @@ test.describe('Help Now public entry', () => {
         const hero = await openHero(page, info, locale);
         await expectFits(page.locator('html'));
         await expectFits(hero);
-        for (const action of await hero.getByRole('link').all()) {
+        for (const action of await hero.locator('a, button').all()) {
           const box = await action.boundingBox();
           expect(box?.height).toBeGreaterThanOrEqual(44);
           expect(box?.width).toBeGreaterThanOrEqual(44);
