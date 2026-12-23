@@ -22,6 +22,7 @@
     "./paddle-server": "./src/paddle-server.ts",
     "./subscription": "./src/subscription.ts",
     "./sponsor-coverage": "./src/sponsor-coverage/index.ts",
+    "./testing/coverage-cases": "./src/sponsor-coverage/coverage-cases.test-support.ts",
     "./sponsors/access": "./src/sponsors/access.ts",
     "./sponsors/cache-job": "./src/sponsors/cache-job.ts",
     "./sponsors/decisions": "./src/sponsors/decisions.ts",
