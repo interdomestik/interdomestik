@@ -2,7 +2,6 @@
 
 import { useId, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { Button } from '@interdomestik/ui';
 
 import {
@@ -22,7 +21,6 @@ export function OfficeContactPanel({
   initial: ContactPanelSnapshot<OfficeContactRow>;
 }>) {
   const heading = useId();
-  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('agent-claims.claims.officeContact');
   const attempt = useRef<string | null>(null);
@@ -42,7 +40,6 @@ export function OfficeContactPanel({
       attempt.current = null;
       panel.setFeedback('saved');
       await panel.read();
-      router.refresh();
     });
   }
 

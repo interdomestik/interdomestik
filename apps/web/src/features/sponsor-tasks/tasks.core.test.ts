@@ -1,6 +1,7 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PaddleClosedError } from '@interdomestik/domain-membership-billing/paddle-closed';
 import { ROLES } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { acknowledgeChargeAction, closeHandoverAction, recordEvidenceAction } from './actions';
 import { loadSponsorTasks } from './tasks.core';
@@ -222,6 +223,12 @@ describe('staff-only sponsor reader and actions', () => {
     }
   );
 
+  it.each(entries)('refreshes the open route once after a saved $name', async entry => {
+    vi.mocked(refresh).mockClear();
+    expect(await entry.action(form(entry.input))).toEqual({ ok: true });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('accepts the renewing disposition and adjustment evidence', async () => {
     expect(
       await closeHandoverAction(form({ intentId: 'intent-1', disposition: 'renewing_as_member' }))
@@ -252,6 +259,7 @@ describe('staff-only sponsor reader and actions', () => {
       async error => {
         entry.domain.mockResolvedValue({ ok: false, error });
         expect(await entry.action(form(entry.input))).toEqual({ ok: false, error });
+        expect(refresh).not.toHaveBeenCalled();
       }
     );
     it('contains unexpected failures without exposing details', async () => {

@@ -7,7 +7,6 @@ import { MemberNotesCard } from './member-notes-card';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/sq/admin/users/m1',
-  useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams('tab=notes'),
 }));
 

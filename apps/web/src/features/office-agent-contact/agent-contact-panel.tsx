@@ -2,7 +2,6 @@
 
 import { useId, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { Button, Label, Textarea } from '@interdomestik/ui';
 
 import {
@@ -17,7 +16,6 @@ export function AgentContactPanel({
   initial,
 }: Readonly<{ initial: ContactPanelSnapshot<AgentContactRow> }>) {
   const heading = useId();
-  const router = useRouter();
   const t = useTranslations('agent.workspace.contactRequests');
   const panel = useContactPanelState(initial, cursor =>
     loadAgentContactRequests(cursor ? { cursor } : {})
@@ -40,7 +38,6 @@ export function AgentContactPanel({
       }
       panel.setFeedback('saved');
       await panel.read();
-      router.refresh();
     });
   }
 

@@ -4,6 +4,7 @@ import { leadSalesClosedFailure } from '@/actions/leads/sales-closed';
 import { defineAction, runAuthenticatedAction } from '@/lib/safe-action';
 import { actionFailure, isActionFailure } from '@/lib/safe-action.failure';
 import { ROLES } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 import { redactVerificationRequestsForRole } from '../server/branch-manager-redaction';
 import { withSessionStaffBranch } from '../server/queries/read-access';
 import {
@@ -71,6 +72,9 @@ export const resubmitCashAttemptAction = defineAction({
 export async function resendActivationInviteAction(input: unknown) {
   return runAuthenticatedAction(async ctx => {
     const data = resendActivationInviteSchema.parse(input);
-    return await resendActivationInviteCore(ctx, data);
+    const result = await resendActivationInviteCore(ctx, data);
+    // The member activated meanwhile: the open history must stop offering the invite.
+    if (!result.success && result.error === 'already_active') refresh();
+    return result;
   });
 }

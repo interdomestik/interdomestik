@@ -48,6 +48,7 @@ vi.mock('@/server/auth/effective-portal-access', () => ({
   requireEffectivePortalAccessOrUnauthorized: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock('next/cache', () => ({
+  refresh: vi.fn(),
   revalidatePath: (...args: unknown[]) => mocks.mockRevalidatePath(...args),
 }));
 

@@ -130,7 +130,7 @@ every case (`proxy-secure.ts:97-112`). Regression matrix: `proxy-front-door.test
 **What an action must do itself.** Next reads the route again only when the action calls `revalidatePath` or `refresh`, or
 the caller calls `router.refresh`. Without one of them the open page keeps its data, and so does a page reached with the
 browser's Back button. An action that changes data a page shows must therefore refresh explicitly, and so must a refused
-plain form that shows no message. Browser proof: `e2e/gate/tenant-cookie-action-refresh.spec.ts`.
+plain form that shows no message. Prefer `refresh` in the action: it also works when the page is left before the answer. Browser proof: `e2e/gate/tenant-cookie-action-refresh.spec.ts`.
 
 **What the skip omits.** It keeps the host-resolved tenant, the session authority and every configured hardening
 header. It omits only `Set-Cookie` (and Next's `x-middleware-set-cookie`) for `tenantId`, so that response does not renew

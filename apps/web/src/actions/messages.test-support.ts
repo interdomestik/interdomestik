@@ -80,9 +80,7 @@ vi.mock('nanoid', () => ({
   nanoid: () => 'test-message-id',
 }));
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-}));
+vi.mock('next/cache', () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
 vi.mock('next/headers', () => ({
   headers: vi.fn(),

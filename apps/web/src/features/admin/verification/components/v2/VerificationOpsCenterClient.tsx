@@ -158,7 +158,6 @@ export function VerificationOpsCenterClient({
       setRequests(prev =>
         prev.map(r => (r.id === attemptId ? { ...r, memberActivationPending: false } : r))
       );
-      router.refresh();
     } else toast.error(t(toastKey));
   };
 

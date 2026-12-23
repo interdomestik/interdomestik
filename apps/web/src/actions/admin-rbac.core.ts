@@ -20,6 +20,7 @@ import {
   updateBranchSchema,
 } from '@interdomestik/domain-users/admin/schemas';
 import type { UserSession } from '@interdomestik/domain-users/types';
+import { refresh } from 'next/cache';
 import { z } from 'zod';
 import {
   revalidateAdminUserPage,
@@ -100,6 +101,7 @@ export async function createBranch(
         }
         return { error: String(result.error) };
       }
+      refresh();
       return result;
     }
   );
