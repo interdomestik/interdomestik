@@ -8,18 +8,13 @@ import { formatPilotDate } from '@/lib/utils/date';
 import { actionBucket } from './member-new-case-path';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalCopy } from './member-portal-runtime';
+import { membershipTone } from './membership-tone';
 
 type Props = Readonly<{
   copy: MemberPortalCopy;
   locale: AppLocale;
   promise: Promise<Member.MemberPortalMembership | null>;
 }>;
-
-/** Green only while the membership runs without a reservation; the text always says the same. */
-function tone({ bucket, grantsNewCaseAccess }: Member.MemberPortalMembership) {
-  if (!grantsNewCaseAccess) return 'inactive';
-  return bucket === 'active' || bucket === 'trialing' ? 'valid' : 'attention';
-}
 
 export async function PortalMembershipRegion({ copy, locale, promise }: Props) {
   const membership = await promise.catch(() => null);
@@ -41,7 +36,7 @@ export async function PortalMembershipRegion({ copy, locale, promise }: Props) {
   return (
     <div data-testid="member-membership-access">
       <MembershipCard
-        tone={tone(membership)}
+        tone={membershipTone(membership)}
         label={copy.navigation.membership}
         title={<span data-lifecycle-status={membership.bucket}>{statuses[membership.bucket]}</span>}
         detail={
