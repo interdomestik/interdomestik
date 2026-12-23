@@ -31,7 +31,11 @@ const project = (name: string, tenant: string, locale: string) => {
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['gate/staff-member-import.spec.ts', 'gate/admin-member-import-review.spec.ts'],
+  testMatch: [
+    'gate/staff-member-import.spec.ts',
+    'gate/admin-member-import-review.spec.ts',
+    'gate/wp18-session-outage.spec.ts',
+  ],
   forbidOnly: true,
   fullyParallel: false,
   workers: 1,

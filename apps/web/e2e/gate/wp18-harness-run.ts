@@ -152,6 +152,9 @@ export const MANAGED_CASES = [
   'decider cannot open the screen',
   'refuses a multipart body above the transport cap',
   'refuses visibly while the session read is unavailable',
+  // wp18-session-outage.spec.ts
+  'finds a recorded submission after a session outage, with no second write',
+  'repeats an unrecorded submission after a session outage only when confirmed again',
 ] as const;
 const PROJECTS = ['gate-ks-sq', 'gate-mk-mk'];
 
