@@ -150,7 +150,7 @@
         "levels": {
           "high": {
             "label": "Hoch",
-            "body": "Ihre Erfassung zeigt einen klaren Weg zur Durchsetzung mit einer bestimmten Gegenpartei und einem konkreten Ergebnis."
+            "body": "Ihre Angaben nennen die Gegenpartei und das gewünschte Ergebnis."
           },
           "medium": {
             "label": "Mittel",

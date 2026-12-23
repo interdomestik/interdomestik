@@ -62,7 +62,7 @@ export function FreeStartMainPanel(props: Props) {
         <h3
           ref={props.headingRef}
           tabIndex={-1}
-          className="text-2xl font-bold leading-tight text-[#001a33] outline-none sm:text-3xl"
+          className="text-[min(1.5rem,12vw)] font-bold leading-tight text-[#001a33] outline-none sm:text-3xl"
         >
           {props.t(titleKey)}
         </h3>

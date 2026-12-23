@@ -119,6 +119,8 @@ describe('Footer', () => {
         'href',
         'mailto:info@interdomestik.com'
       );
+      // The same page says that the office answers during working hours.
+      expect(messages.hotlineLabel).not.toMatch(/24/);
       expect(screen.getByText(messages.hotlineLabel)).toBeInTheDocument();
       expect(screen.getByTestId('footer-safety-net-call')).toHaveAttribute(
         'href',

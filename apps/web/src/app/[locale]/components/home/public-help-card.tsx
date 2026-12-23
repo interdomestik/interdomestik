@@ -10,9 +10,10 @@ export type PublicHelpContacts = Pick<
   'viberDisplay' | 'whatsappDisplay' | 'whatsappHref'
 >;
 
-/** One look for both channels: neither the link nor the copy button may stand out. */
+/** One look for both channels: neither the link nor the copy button may stand out. The theme gives
+ * buttons alone a minimum height, so it is set here for both. */
 const actionClassName =
-  'flex min-h-[44px] w-full items-center justify-between gap-[8px] rounded-xl bg-primary-soft px-[12px] py-2 text-left font-[650] leading-snug text-primary transition-colors hover:bg-[hsl(var(--info-border))] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:border forced-colors:focus-visible:outline';
+  'flex !min-h-[3.125rem] w-full items-center justify-between gap-[8px] rounded-xl bg-primary-soft px-[12px] py-2 text-left font-[650] leading-snug text-primary transition-colors hover:bg-[hsl(var(--info-border))] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:border forced-colors:focus-visible:outline';
 
 type ChannelProps = Readonly<{
   children: ReactNode;

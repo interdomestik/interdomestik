@@ -23,7 +23,7 @@ export function PublicEntryVehicleAction({
   const activation = usePublicEntryActivation('vehicle');
   return (
     <div className="group relative flex h-full flex-col overflow-hidden rounded-[1.375rem] bg-[#0d3559] text-white forced-colors:border sm:flex-row">
-      <span className="relative block h-24 shrink-0 sm:order-last sm:h-auto sm:w-[42%]">
+      <span className="relative block h-[4.5rem] shrink-0 sm:order-last sm:h-auto sm:w-[42%]">
         <Image
           alt=""
           className="object-cover object-[50%_65%]"

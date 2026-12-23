@@ -109,6 +109,9 @@ test.describe('Help Now public entry', () => {
       const [first, second] = [await whatsapp.boundingBox(), await viber.boundingBox()];
       expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(first!.height - second!.height)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const [wideFirst, wideSecond] = [await whatsapp.boundingBox(), await viber.boundingBox()];
+      expect(Math.abs(wideFirst!.height - wideSecond!.height)).toBeLessThanOrEqual(1);
       await viber.click();
       await expect(hero.getByRole('status')).not.toBeEmpty();
       await expect(hero.getByTestId('public-help-card')).toContainText('+383 49 900 600');
@@ -126,6 +129,16 @@ test.describe('Help Now public entry', () => {
         await expect(hero.getByTestId(`public-entry-${id}`)).toBeInViewport({ ratio: 1 });
       }
       await expect(hero.getByTestId('public-entry-emergency')).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  test('fits a narrow screen with doubled text', async ({ browser }, info) => {
+    await withAnonymousPage(browser, info, async page => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
+      await expect(page.getByTestId('free-start-intake-shell')).toBeVisible();
+      await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+      await expectFits(page.locator('html'));
     });
   });
 

@@ -105,13 +105,16 @@ describe('hero.publicEntry messages', () => {
   });
 
   it('keeps English working words out of the guided facts in Albanian and Macedonian', () => {
-    for (const { choose, details, steps, support } of [
+    for (const { choose, completion, details, preview, steps, support, trust } of [
       sqFreeStart.freeStart,
       mkFreeStart.freeStart,
     ]) {
-      expect(JSON.stringify([choose, details, steps, support])).not.toMatch(
-        /intake|follow-up|trust|hotline/i
-      );
+      const texts: string[] = [];
+      JSON.stringify([choose, completion, details, preview, steps, support, trust], (_, value) => {
+        if (typeof value === 'string') texts.push(value);
+        return value;
+      });
+      expect(texts.join('\n')).not.toMatch(/intake|follow-up|trust|hotline|skelet|скелет/i);
     }
   });
 });

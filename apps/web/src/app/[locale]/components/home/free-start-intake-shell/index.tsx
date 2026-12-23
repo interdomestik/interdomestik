@@ -149,12 +149,12 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
     <section
       id="free-start-intake"
       data-testid="free-start-intake-shell"
-      className="scroll-mt-24 border-b border-[#001a33]/15 bg-[#f9f6f0] text-[#001a33]"
+      className="scroll-mt-24 border-b border-[#001a33]/15 bg-[#f9f6f0] text-[#001a33] [overflow-wrap:anywhere]"
     >
       <div
         data-testid="premium-free-start-organizer"
         data-save-behavior={saveBehavior}
-        className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:px-6 md:py-16"
+        className="mx-auto max-w-6xl space-y-8 px-[16px] py-12 sm:px-6 md:py-16"
       >
         <AnonymousDraftRecoveryBand recovery={recoveryView} />
         <OrganizerHeader step={flow.step} t={t} />
@@ -192,9 +192,9 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
             />
           </div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.35fr_0.65fr]">
             {/* prettier-ignore */}
-            <div data-testid="free-start-recovery-editor" inert={recoveryPending ? true : undefined} className="rounded-3xl border border-[#001a33]/15 bg-[#fffdf9] p-5 sm:p-7">
+            <div data-testid="free-start-recovery-editor" inert={recoveryPending ? true : undefined} className="rounded-3xl border border-[#001a33]/15 bg-[#fffdf9] p-[16px] sm:p-7">
               <FreeStartMainPanel
                 categoryLabel={view.categoryLabel}
                 draft={flow.draft}

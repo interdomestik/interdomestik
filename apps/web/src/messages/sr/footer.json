@@ -18,7 +18,7 @@
     "copyright": "© {year} {appName}. Sva prava zadržana.",
     "disclaimer": "Usluga pomoći pri odštetnim zahtevima. Nismo advokatska kancelarija. Nismo hitna služba.",
     "noWinNoFee": "Nema uspeha, nema naknade",
-    "hotlineLabel": "24/7 linija",
+    "hotlineLabel": "Pozovite nas",
     "chatWithUs": "Razgovarajte sa nama",
     "emailUs": "Pišite nam",
     "membership": "Članstvo",
@@ -30,7 +30,7 @@
       "title": "Pozovite ili pišite na WhatsApp za sledeći bezbedan korak",
       "body": "Koristite liniju za brzo usmeravanje, podršku i sledeće korake.",
       "call": "Pozovi liniju",
-      "whatsapp": "Otvori WhatsApp",
+      "whatsapp": "Otvorite WhatsApp",
       "chips": [
         "Podrška na srpskom / English",
         "Claim-first opseg pri lansiranju",

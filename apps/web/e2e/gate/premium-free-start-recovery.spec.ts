@@ -117,13 +117,13 @@ test.describe('pre-membership Free Start recovery', () => {
       },
       {
         locale: 'sq' as const,
-        heading: 'Zgjidh nëse ky shfletues duhet t’i mbajë mend shënimet',
-        skip: 'Vazhdo pa ruajtje në pajisje',
+        heading: 'Zgjidhni nëse ky shfletues duhet t’i mbajë mend shënimet',
+        skip: 'Vazhdoni pa ruajtje në pajisje',
       },
       {
         locale: 'mk' as const,
         heading: 'Изберете дали овој прелистувач ќе ги запомни белешките',
-        skip: 'Продолжи без зачувување на уредот',
+        skip: 'Продолжете без зачувување на уредот',
       },
       {
         locale: 'sr' as const,

@@ -14,7 +14,7 @@ function EmergencyNote() {
   return (
     <p
       data-testid="public-entry-emergency"
-      className="mt-4 flex items-start gap-[10px] rounded-2xl bg-[hsl(var(--warning-surface))] px-[16px] py-3 forced-colors:border"
+      className="mt-3 flex items-start gap-[10px] rounded-2xl bg-[hsl(var(--warning-surface))] px-[16px] py-3 forced-colors:border"
     >
       <ShieldAlert
         aria-hidden="true"
