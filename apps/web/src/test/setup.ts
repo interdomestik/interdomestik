@@ -54,6 +54,7 @@ vi.mock('next/headers', () => ({
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
+  refresh: vi.fn(),
   unstable_cache: vi.fn(fn => fn),
 }));
 

@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { getActionContext } from './context';
 import {
   acceptSupportHandoffCore,
@@ -12,6 +13,11 @@ function getString(formData: FormData, key: string) {
   return typeof value === 'string' ? value : '';
 }
 
+/** These plain forms show no message: after a refusal the queue is read again to show why. */
+function refreshAfterRefusal(result: { success: boolean }) {
+  if (!result.success) refresh();
+}
+
 function getExpectedVersion(formData: FormData) {
   const raw = getString(formData, 'expectedVersion');
   const parsed = Number(raw);
@@ -20,18 +26,19 @@ function getExpectedVersion(formData: FormData) {
 
 export async function acceptSupportHandoff(formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await acceptSupportHandoffCore({
+  const result = await acceptSupportHandoffCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),
     requestHeaders,
     session,
   });
+  refreshAfterRefusal(result);
 }
 
 export async function reassignSupportHandoff(formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await reassignSupportHandoffCore({
+  const result = await reassignSupportHandoffCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),
@@ -40,11 +47,12 @@ export async function reassignSupportHandoff(formData: FormData) {
     requestHeaders,
     session,
   });
+  refreshAfterRefusal(result);
 }
 
 export async function closeSupportHandoff(formData: FormData) {
   const { session, authority, requestHeaders } = await getActionContext();
-  await closeSupportHandoffCore({
+  const result = await closeSupportHandoffCore({
     authority,
     handoffId: getString(formData, 'handoffId'),
     expectedVersion: getExpectedVersion(formData),
@@ -52,4 +60,5 @@ export async function closeSupportHandoff(formData: FormData) {
     requestHeaders,
     session,
   });
+  refreshAfterRefusal(result);
 }
