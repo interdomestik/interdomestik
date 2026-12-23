@@ -8,6 +8,16 @@
   overscroll-behavior: contain;
 }
 
+/* The person at the top, as in the bar: a round dark mark. */
+.menu.menu [class*='rounded-lg'] {
+  border-radius: 50%;
+}
+
+.menu.menu [class*='rounded-lg'] > span {
+  background: hsl(var(--foreground));
+  color: hsl(var(--surface));
+}
+
 /* Signing out keeps its red, dark enough to read (4.5:1). */
 .menu.menu [role='menuitem'][class*='text-red'] {
   color: hsl(0 72% 40%);
@@ -20,7 +30,7 @@
 
 /* The page that is open, as in the bar. */
 .menu.menu [role='menuitem'][aria-current='page'] {
-  background: hsl(213 100% 96.1%);
+  background: hsl(var(--primary-soft));
   font-weight: 650;
 }
 

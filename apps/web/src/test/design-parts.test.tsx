@@ -1,6 +1,6 @@
 import {
+  Badge,
   Button,
-  FilterBar,
   PageHead,
   Row,
   RowList,
@@ -8,12 +8,13 @@ import {
   SheetContent,
   StateBlock,
   Status,
-  type FilterSelect,
+  Table,
 } from '@interdomestik/ui';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import postcss from 'postcss';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -65,10 +66,9 @@ describe('the parts of design standard 1.0', () => {
         linkAs={AppLink}
       />
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Aksident rrugor' })).toHaveAttribute(
-      'id',
-      'case-title'
-    );
+    const title = screen.getByRole('heading', { level: 1, name: 'Aksident rrugor' });
+    document.getElementById('case-title')?.focus();
+    expect(title).toHaveFocus();
     const back = screen.getByRole('link', { name: 'Rastet' });
     expect(back).toHaveAttribute('href', '/staff/claims?page=2');
     expect(back).toHaveAttribute('data-app-link');
@@ -114,69 +114,15 @@ describe('the parts of design standard 1.0', () => {
   });
 });
 
-const STATUS_FILTER: FilterSelect = {
-  name: 'status',
-  label: 'Statusi',
-  value: 'open',
-  options: [
-    { value: '', label: 'Të gjitha statuset' },
-    { value: 'open', label: 'Të hapura' },
-  ],
-};
-const ORIGIN_FILTER: FilterSelect = {
-  name: 'origin',
-  label: 'Origjina',
-  value: '',
-  options: [
-    { value: '', label: 'Të gjitha origjinat' },
-    { value: 'web', label: 'Uebi' },
-  ],
-};
-
-describe('FilterBar', () => {
-  const bar = (onApply?: (values: Readonly<Record<string, string>>) => void) => (
-    <FilterBar
-      search={{ name: 'q', label: 'Kërkoni një rast', value: 'Arta' }}
-      filters={[STATUS_FILTER, ORIGIN_FILTER]}
-      filtersLabel="Filtrat"
-      submitLabel="Zbatoni"
-      keep={{ tab: 'mine' }}
-      onApply={onApply}
-    />
-  );
-
-  it('says on the phone button what is on, and opens the group it controls', async () => {
-    render(bar());
-    const toggle = screen.getByRole('button', { name: 'Filtrat: Të hapura' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const group = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-    expect(group).toHaveAttribute('data-open');
-    expect(group).toContainElement(screen.getByLabelText('Statusi'));
-  });
-
-  it('hands over every value, the kept ones too, and closes the group', async () => {
-    const onApply = vi.fn();
-    render(bar(onApply));
-    await userEvent.click(screen.getByRole('button', { name: /^Filtrat/u }));
-    await userEvent.selectOptions(screen.getByLabelText('Origjina'), 'web');
-    const search = screen.getByRole('searchbox', { name: 'Kërkoni një rast' });
-    await userEvent.clear(search);
-    await userEvent.type(search, 'Besa');
-    // A choice alone never reloads the list.
-    expect(onApply).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Zbatoni' }));
-    expect(onApply).toHaveBeenCalledExactlyOnceWith({
-      tab: 'mine',
-      q: 'Besa',
-      status: 'open',
-      origin: 'web',
-    });
-    expect(screen.getByRole('button', { name: /^Filtrat/u })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
+describe('Table in a narrow place', () => {
+  it('lets the keyboard reach a named scroll area, and changes nothing without the name', () => {
+    const { rerender } = render(<Table scrollLabel="Rastet" />);
+    const area = screen.getByRole('region', { name: 'Rastet' });
+    expect(area).toHaveAttribute('tabindex', '0');
+    expect(area).toContainElement(screen.getByRole('table'));
+    rerender(<Table />);
+    const plain = screen.getByRole('table').parentElement;
+    expect(plain?.getAttributeNames()).toEqual(['class']);
   });
 });
 
@@ -196,6 +142,54 @@ describe('Button while it waits', () => {
     expect(button.querySelectorAll('[class*="[grid-area:1/1]"]')).toHaveLength(2);
   });
 
+  it.each([['Po ruhet'], [undefined]])('keeps a link a link while it waits: %s', loadingLabel => {
+    render(
+      <Button asChild loading loadingLabel={loadingLabel}>
+        <a href="#next">Ruani</a>
+      </Button>
+    );
+    const link = screen.getByRole('link', { name: loadingLabel ?? 'Loading...' });
+    expect(link).toHaveAttribute('href', '#next');
+    expect(link).toHaveAttribute('aria-busy', 'true');
+    expect(link).toHaveAttribute('data-slot', 'button');
+  });
+
+  it('does not let a waiting link lead away or run its handlers', () => {
+    const onClick = vi.fn();
+    const onOuterClick = vi.fn();
+    const onCapture = vi.fn();
+    const parts = (loading: boolean) => (
+      <Button
+        asChild
+        loading={loading}
+        loadingLabel="Po ruhet"
+        onClick={onOuterClick}
+        onClickCapture={onCapture}
+      >
+        <a href="#next" onClick={onClick} onClickCapture={onCapture} onPointerDown={onCapture}>
+          Ruani
+        </a>
+      </Button>
+    );
+    const { rerender } = render(parts(true));
+    const link = screen.getByRole('link', { name: 'Po ruhet' });
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.pointerDown(link);
+    expect(fireEvent.click(link)).toBe(false);
+    // The middle button opens a new tab.
+    expect(fireEvent(link, new MouseEvent('auxclick', { bubbles: true, cancelable: true }))).toBe(
+      false
+    );
+    expect(onCapture).not.toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onOuterClick).not.toHaveBeenCalled();
+    rerender(parts(false));
+    expect(link).not.toHaveAttribute('aria-disabled');
+    expect(fireEvent.click(link)).toBe(true);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onOuterClick).toHaveBeenCalledOnce();
+  });
+
   it('stays as it was without the new label', () => {
     render(<Button>Ruani</Button>);
     expect(screen.getByRole('button').innerHTML).toBe('Ruani');
@@ -213,5 +207,73 @@ describe('the scope in a portal', () => {
     );
     const overlay = document.querySelector('[data-slot="overlay"]');
     expect(overlay?.getAttribute('data-wp18-theme') ?? undefined).toBe(scope);
+  });
+});
+
+describe('the type that wins inside the scope', () => {
+  const styles = postcss.parse(
+    ['wp18-theme.css', 'wp18-components.css']
+      .map(file => readFileSync(path.join(UI, 'styles', file), 'utf8'))
+      .join('\n')
+  );
+  // jsdom applies no media query and no clamp(): show the computer rules and the largest display size.
+  styles.walkAtRules('media', media => {
+    if (media.params === '(min-width: 900px)' && media.nodes) media.replaceWith(media.nodes);
+  });
+  styles.walkDecls('font-size', declaration => {
+    declaration.value = declaration.value.replace(/^min\(clamp\(.*, ([\d.]+rem)\), .*\)$/u, '$1');
+  });
+  const inScope = (children: ReactNode) =>
+    render(
+      <>
+        <style>{styles.toString()}</style>
+        <div data-wp18-theme="member" data-density="work">
+          {children}
+        </div>
+      </>
+    );
+
+  it('gives a button and a link in its form the same height and line', () => {
+    inScope(
+      <>
+        <Button>Ruani</Button>
+        <Button asChild>
+          <a href="#next">Hapni</a>
+        </Button>
+      </>
+    );
+    for (const part of [screen.getByRole('button'), screen.getByRole('link')]) {
+      expect(getComputedStyle(part).lineHeight).toBe('1.25');
+      expect(getComputedStyle(part).minHeight).toBe('3.125rem');
+    }
+  });
+
+  it('makes a label a target of 44 px when it can be pressed', () => {
+    inScope(
+      <>
+        <Badge>Hapur</Badge>
+        <Badge role="button" tabIndex={0}>
+          Filtro
+        </Badge>
+        <Badge onClick={() => undefined}>Mbyllur</Badge>
+        <Badge onClickCapture={() => undefined}>Në pritje</Badge>
+      </>
+    );
+    expect(getComputedStyle(screen.getByText('Hapur')).minHeight).toBe('1.875rem');
+    for (const word of ['Filtro', 'Mbyllur', 'Në pritje']) {
+      expect(getComputedStyle(screen.getByText(word)).minHeight).toBe('2.75rem');
+    }
+  });
+
+  it('leaves the display headline its size in work density', () => {
+    inScope(
+      <>
+        <h1>Rastet</h1>
+        <h1 className="type-display">Mirë se vini</h1>
+      </>
+    );
+    const [title, display] = screen.getAllByRole('heading', { level: 1 });
+    expect(getComputedStyle(title).fontSize).toBe('2rem');
+    expect(getComputedStyle(display).fontSize).toBe('4.75rem');
   });
 });

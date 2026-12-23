@@ -124,6 +124,7 @@ export function FrameHeaderAccount({
         currentPath={pathname}
         firstLocales={FIRST_LOCALES}
         menuClassName={panels.menu}
+        theme={menu.audience}
       />
     </div>
   );

@@ -32,14 +32,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     response.headers.set('x-e2e-host', context.host);
   }
 
-  // Next.js revalidates the page when the proxy sets a cookie during a server action.
-  // The router marks Pages Router data requests even when their pathname becomes /<locale>.
+  // Next.js refreshes the whole route when the proxy sets a cookie during a server action, so an
+  // action that already carries this host's tenant cookie does not get the same value again.
   const skipTenantCookie =
     request.method === 'POST' &&
     request.headers.has('next-action') &&
     !request.headers.has('x-nextjs-data') &&
-    context.isLocale &&
-    request.nextUrl.pathname === `/${context.locale}` &&
     request.cookies.get(TENANT_COOKIE_NAME)?.value === context.tenant;
 
   return applyResponseHardening(

@@ -22,6 +22,7 @@ export const assignClaimCore = defineAction({
       if (outcome.code === 'conflict') return actionFailure('conflict', t('conflict'));
       if (outcome.code === 'target_denied')
         return actionFailure('target_denied', t('assignmentTarget'));
+      if (outcome.code === 'terminal') return actionFailure('terminal', t('assignmentClosed'));
       return actionFailure(outcome.code, t('assignmentFailed'));
     }
     try {

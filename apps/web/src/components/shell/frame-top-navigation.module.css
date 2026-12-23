@@ -13,9 +13,6 @@
     flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
-  }
-
-  .places {
     gap: 0.125rem;
   }
 

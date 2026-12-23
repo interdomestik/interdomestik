@@ -53,6 +53,7 @@ function SidebarUserMenuInner({
   line,
   action,
   currentPath,
+  theme,
 }: Readonly<{
   user: ClientShellUser | null;
   retainedLocaleQueryKeys: readonly string[];
@@ -63,6 +64,7 @@ function SidebarUserMenuInner({
   line?: string;
   action?: MenuAction;
   currentPath?: string;
+  theme?: string;
 }>) {
   const locale = useLocale();
   const t = useTranslations('nav');
@@ -110,6 +112,7 @@ function SidebarUserMenuInner({
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
+            data-wp18-theme={theme}
             className={cn(
               'w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur [&_[role=menuitem]]:min-h-11',
               menuClassName
@@ -170,6 +173,7 @@ function SidebarUserMenuInner({
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
                 <DropdownMenuSubContent
+                  data-wp18-theme={theme}
                   className={cn('[&_[role=menuitem]]:min-h-11', menuClassName)}
                 >
                   {[...LANGUAGES]
@@ -236,6 +240,7 @@ export function SidebarUserMenu({
   line,
   action,
   currentPath,
+  theme,
 }: Readonly<{
   user?: ClientShellUser | null;
   retainedLocaleQueryKeys?: readonly string[];
@@ -251,6 +256,8 @@ export function SidebarUserMenu({
   action?: MenuAction;
   /** Marks the entry of the page that is open. */
   currentPath?: string;
+  /** The frame's look for both menus, which open outside its elements. */
+  theme?: string;
 }>) {
   if (user !== undefined) {
     return (
@@ -264,6 +271,7 @@ export function SidebarUserMenu({
         line={line}
         action={action}
         currentPath={currentPath}
+        theme={theme}
       />
     );
   }

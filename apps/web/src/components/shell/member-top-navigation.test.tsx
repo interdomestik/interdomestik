@@ -120,6 +120,7 @@ describe("the member's top row on the computer", () => {
       mount();
       await action.click(screen.getByRole('button', { name: 'Member One' }));
       const entries = screen.getAllByRole('menuitem');
+      expect(screen.getByRole('menu')).toHaveAttribute('data-wp18-theme', 'member');
       expect(entries[0]).toHaveAccessibleName('newCase');
       expect(entries[0]).toHaveAttribute('href', '/member/claims/new');
       expect(entries[0]).not.toHaveAttribute('aria-current');
@@ -139,6 +140,7 @@ describe("the member's top row on the computer", () => {
     await action.click(screen.getByRole('button', { name: 'Member One' }));
     expect(screen.queryByRole('menuitem', { name: 'settings' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'newCase' })).toBeNull();
+    expect(screen.getByRole('menu')).not.toHaveAttribute('data-wp18-theme');
     expect(await languages(action)).toEqual([
       'English',
       'Shqip',
