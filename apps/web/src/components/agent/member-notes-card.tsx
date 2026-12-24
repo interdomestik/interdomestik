@@ -93,7 +93,7 @@ function MemberNotesCardForMember({
 
   useEffect(() => {
     mounted.current = true;
-    // An initial read from the browser can revalidate the surrounding case route.
+    // Read here only without a server list.
     if (needsInitialRead) void fetchNotes();
     return () => {
       mounted.current = false;

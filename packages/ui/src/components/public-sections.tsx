@@ -45,7 +45,7 @@ export function PublicBenefits({
 }: SectionProps & Readonly<{ intro: string; items: ThreeOrFour<PublicBenefit> }>) {
   return (
     <Section name="public-benefits" intro={intro} {...section}>
-      <ul role="list" data-count={items.length}>
+      <ul data-count={items.length}>
         {items.map(item => (
           <li key={item.title}>
             <span data-slot="tile" aria-hidden="true">
@@ -84,7 +84,7 @@ export function PublicMembership({
   }>) {
   return (
     <Section name="public-membership" {...section}>
-      <ul role="list">
+      <ul>
         {facts.map(fact => (
           <li key={fact}>
             <Check aria-hidden="true" />

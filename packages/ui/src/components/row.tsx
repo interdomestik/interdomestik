@@ -5,9 +5,9 @@ import type { LinkAs } from '../lib/link-target';
 
 /** Rows with a line between them. Inside a `Card` they take its inner edge. */
 export function RowList({ children, ...props }: Readonly<React.ComponentPropsWithoutRef<'ul'>>) {
-  // The role stays when the list has no bullets (Safari with VoiceOver).
+  // The stylesheet keeps the list a list for Safari with VoiceOver: see wp18-rows.css.
   return (
-    <ul role="list" data-slot="row-list" {...props}>
+    <ul data-slot="row-list" {...props}>
       {children}
     </ul>
   );
