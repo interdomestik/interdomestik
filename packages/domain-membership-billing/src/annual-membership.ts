@@ -5,6 +5,9 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
+import { addMembershipYear, skopjeDate, skopjeDayStart } from './port/calendar';
+
+/** The provider-side year: the same clock time next year. Paddle is parked and keeps it. */
 export function createActiveAnnualMembershipState(now: Date): {
   status: 'active';
   currentPeriodStart: Date;
@@ -142,5 +145,22 @@ export function createActiveAnnualMembershipFulfillment(
   return {
     ...createCanonicalMembershipPlanState(planId, planKey),
     ...createActiveAnnualMembershipState(now),
+  };
+}
+
+/**
+ * The year of a membership sold for cash. It covers whole Skopje days, from the day of the sale
+ * through the day before the same date next year, and stops at the midnight after that day.
+ */
+export function createCashAnnualMembershipFulfillment(
+  planId: string,
+  now: Date,
+  planKey?: string | null
+): ReturnType<typeof createActiveAnnualMembershipFulfillment> {
+  return {
+    ...createCanonicalMembershipPlanState(planId, planKey),
+    status: 'active',
+    currentPeriodStart: now,
+    currentPeriodEnd: skopjeDayStart(addMembershipYear(skopjeDate(now)), 1),
   };
 }

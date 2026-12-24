@@ -42,6 +42,8 @@
       },
       "toasts": {
         "approve_success": "Payment approved.",
+        "membership_last_day": "Last day of coverage: {date}.",
+        "membership_last_day_unread": "The last day of coverage could not be read. Check the member's profile.",
         "approve_fulfillment_pending": "Payment approved, but the membership setup did not finish and needs follow-up.",
         "reject_success": "Payment rejected.",
         "needs_info_success": "Info request sent.",

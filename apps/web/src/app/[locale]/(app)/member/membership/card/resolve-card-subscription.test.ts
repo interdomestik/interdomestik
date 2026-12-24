@@ -9,7 +9,12 @@ const past = new Date('2026-06-10T12:00:00.000Z');
 const direct = (subscription: Record<string, unknown>) =>
   ({
     source: 'subscription',
-    subscription: { provider: 'paddle', planId: 'standard-year', ...subscription },
+    subscription: {
+      provider: 'paddle',
+      planId: 'standard-year',
+      currentPeriodStart: past,
+      ...subscription,
+    },
   }) as const;
 
 const sponsored = {
@@ -63,11 +68,12 @@ describe('resolveCardSubscription (shared by the card page and the membership ca
     expect(resolveCardSubscription({ source: 'none' }, now)).toBeNull();
   });
 
-  it('projects sponsor coverage with its plan and window end, with no subscription row', () => {
+  it('projects sponsor coverage with its plan and window, with no subscription row', () => {
     expect(resolveCardSubscription(sponsored, now)).toEqual({
       kind: 'membership_proof',
       status: 'active',
       planId: 'family',
+      currentPeriodStart: past,
       currentPeriodEnd: future,
       gracePeriodEndsAt: null,
     });

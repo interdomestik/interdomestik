@@ -1,7 +1,9 @@
+import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import { createClientUuidV4 } from '@/lib/client-request-id';
+import { formatPilotDate } from '@/lib/utils/date';
 import { verifyCashAttemptAction } from '../actions/verification';
-import { verificationToastKey } from './approval-toast';
+import { lastDayReadFailed, membershipLastDay, verificationToastKey } from './approval-toast';
 
 type Decision = 'approve' | 'reject' | 'needs_info';
 type Intent = {
@@ -16,9 +18,20 @@ function definitiveFailure(code?: string) {
   return Boolean(code && code !== 'INTERNAL_SERVER_ERROR' && code !== 'SERVICE_UNAVAILABLE');
 }
 
-function showDecisionToast(decision: Decision, key: string, t: (key: string) => string) {
-  if (decision === 'approve' && key !== 'toasts.approve_success') toast.warning(t(key));
-  else toast.success(t(key));
+type Translate = (key: string, values?: Record<string, string>) => string;
+
+function showDecisionToast(decision: Decision, result: object, t: Translate, locale: string) {
+  const key = verificationToastKey(decision, result);
+  const show =
+    decision === 'approve' && key !== 'toasts.approve_success' ? toast.warning : toast.success;
+  if (decision === 'approve' && lastDayReadFailed(result)) {
+    return toast.warning(t(key), { description: t('toasts.membership_last_day_unread') });
+  }
+  const lastDay = decision === 'approve' ? membershipLastDay(result) : null;
+  if (!lastDay) return show(t(key));
+  // The sale is confirmed together with the day the new membership ends.
+  const date = formatPilotDate(lastDay, locale, lastDay);
+  return show(t(key), { description: t('toasts.membership_last_day', { date }) });
 }
 
 function showFailureToast(
@@ -55,7 +68,8 @@ export function resetCashDecisionsForTest() {
 // A question asked about a newer version is a new request: repeating the old one would
 // be answered from its receipt and leave the version on screen undecided.
 // `refresh` gets the payment its answer belongs to, which may no longer be the one on screen.
-export function useCashDecision(t: (key: string) => string, refresh: (attemptId: string) => void) {
+export function useCashDecision(t: Translate, refresh: (attemptId: string) => void) {
+  const locale = useLocale();
   return async (
     attemptId: string,
     observedVersion: string | undefined,
@@ -95,7 +109,7 @@ export function useCashDecision(t: (key: string) => string, refresh: (attemptId:
         return false;
       }
       outstanding.delete(attemptId);
-      showDecisionToast(decision, verificationToastKey(decision, result.data), t);
+      showDecisionToast(decision, result.data, t, locale);
       refresh(attemptId);
       return true;
     } catch {

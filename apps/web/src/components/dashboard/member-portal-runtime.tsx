@@ -12,6 +12,7 @@ import { renderCaseSummary } from '@/components/dashboard/case-summary/case-kind
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { formatNumber } from '@/lib/utils/number';
 
 import { caseEntryLink } from './member-case-entry-link';
@@ -149,10 +150,11 @@ export async function PortalActionsRegion({ canDraft, copy, locale, promise }: A
         <div className="min-w-0 space-y-1">
           <dt className="text-foreground/70">{copy.membershipStatus.currentPeriodEndLabel}</dt>
           <dd className="font-semibold">
-            {formatPilotDate(
+            {formatLastCoveredDay(
               membership.currentPeriodEnd,
               locale,
-              copy.membershipStatus.unavailable
+              copy.membershipStatus.unavailable,
+              membership.currentPeriodStart
             )}
           </dd>
         </div>

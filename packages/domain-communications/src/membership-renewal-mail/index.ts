@@ -11,7 +11,7 @@ export type MembershipRenewalMailInput = {
   supportEmail: string;
 };
 
-/** The 30-day renewal notice (WP-14): a service message with the end date and how to renew. */
+/** The renewal notice (WP-14): a service message with the last covered day and how to renew. */
 export function renderMembershipRenewalMail(input: MembershipRenewalMailInput): EmailTemplate {
   const copy = RENEWAL_COPY[input.locale];
   return renderMailContent(

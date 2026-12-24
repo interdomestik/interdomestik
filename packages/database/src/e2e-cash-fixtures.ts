@@ -26,8 +26,9 @@ export const E2E_CASH_INSTANTS = {
   SUBMITTED: '2025-12-01T09:00:00.000Z',
   DECIDED: '2025-12-02T09:00:00.000Z',
   RESUBMITTED: '2025-12-03T09:00:00.000Z',
-  /** Conversion grants one annual term from the approval (createActiveAnnualMembershipState). */
-  ANNUAL_PERIOD_END: '2026-12-02T09:00:00.000Z',
+  /** Conversion grants one annual term from the approval (createCashAnnualMembershipFulfillment): the
+   * last covered day is 1 December 2026 and cover stops at the Skopje midnight after it. */
+  ANNUAL_PERIOD_END: '2026-12-01T23:00:00.000Z',
 } as const;
 
 export type E2ECashInstant = keyof typeof E2E_CASH_INSTANTS;

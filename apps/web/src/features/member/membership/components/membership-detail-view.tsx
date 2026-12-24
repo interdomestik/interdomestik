@@ -168,7 +168,10 @@ export function DetailView({ subscription, documents, t }: DetailViewProps): Rea
       }
 
       cancellationKeyRef.current = null;
-      toast.success(buildCancellationFeedbackMessage(t, result.cancellationTerms, locale));
+      const { currentPeriodStart } = subscription;
+      toast.success(
+        buildCancellationFeedbackMessage(t, result.cancellationTerms, locale, currentPeriodStart)
+      );
     } catch (error) {
       showActionError(error);
     }
