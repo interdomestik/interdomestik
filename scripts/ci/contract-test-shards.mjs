@@ -124,14 +124,25 @@ export function contractTestPlan(root = REPO_ROOT, { splitCore = true } = {}) {
 
 const passed = outcome => outcome.code === 0 && outcome.signal === null && !outcome.error;
 
-async function waitForShards(running, onResult = outcome => outcome) {
+// One full turn of the event loop: a signal that arrived meanwhile has reached its handler after it.
+const eventLoopTurn = () => new Promise(resolve => setImmediate(setImmediate, resolve));
+
+// Owns SIGINT and SIGTERM from before the first shard starts: without a handler a signal kills this
+// process and leaves the started shards behind. An interrupted run starts no further shard.
+async function runShards(listStarts, onResult = outcome => outcome) {
   let interrupted = false;
+  const running = [];
   const stop = signal => {
     interrupted = true;
     for (const shard of running) shard.stop(signal);
   };
   process.on('SIGINT', stop).on('SIGTERM', stop);
   try {
+    for (const start of listStarts()) {
+      await eventLoopTurn();
+      if (interrupted) break;
+      running.push(start());
+    }
     const outcomes = await Promise.all(running.map(({ result }) => result.then(onResult)));
     return { outcomes, interrupted };
   } finally {
@@ -150,11 +161,16 @@ export async function runParallel({
 } = {}) {
   const { shards, skipArgs } = contractTestPlan(root, { splitCore });
   const grouped = process.env.GITHUB_ACTIONS === 'true';
-  const running = Object.entries(shards)
-    .map(([name, files]) => [name, select ? select(files) : files])
-    .filter(([, files]) => files.length > 0)
-    .map(([name, files]) => runShard(root, name, files, { capture: true, skipArgs, testArgs }));
-  const { outcomes, interrupted } = await waitForShards(running, outcome => {
+  const starts = () =>
+    Object.entries(shards)
+      .map(([name, files]) => [name, select ? select(files) : files])
+      .filter(([, files]) => files.length > 0)
+      .map(
+        ([name, files]) =>
+          () =>
+            runShard(root, name, files, { capture: true, skipArgs, testArgs })
+      );
+  const { outcomes, interrupted } = await runShards(starts, outcome => {
     write(grouped ? `::group::contract shard ${outcome.name}\n` : `--- shard ${outcome.name}\n`);
     write(outcome.output.toString('utf8'));
     if (grouped) write('::endgroup::\n');
@@ -172,8 +188,8 @@ export async function runParallel({
 }
 
 async function runSerial(root, files, skipArgs, capture) {
-  const { outcomes, interrupted } = await waitForShards([
-    runShard(root, 'serial', files, { capture, skipArgs }),
+  const { outcomes, interrupted } = await runShards(() => [
+    () => runShard(root, 'serial', files, { capture, skipArgs }),
   ]);
   return !interrupted && passed(outcomes[0]) ? 0 : 1;
 }
