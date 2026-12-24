@@ -317,6 +317,11 @@
       "reason": "Pilot branch report against an explicit host:port/database argument (never a URL or an environment value); its one report statement runs through runReadOnlyReport, proved unable to write by test/pg/pilot-report-read-only.test.ts."
     },
     {
+      "path": "scripts/release-readiness/restore-drill/cluster.mjs",
+      "kind": "container-local",
+      "reason": "Starts, stops and removes the disposable containers and volumes of one restore drill; names the server account of the image, opens no client and reads no address."
+    },
+    {
       "path": "scripts/release-readiness/restore-drill/run.mjs",
       "kind": "guarded",
       "reason": "The restore drill: opens every client through withDisposableClient on loopback containers that the same run created, and removes only what it created."

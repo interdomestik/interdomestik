@@ -1,6 +1,8 @@
 // Restore drill: every statement of the drill, on a client that the guarded factory opened (R-13).
 import { setTimeout as pause } from 'node:timers/promises';
 
+import { provisionE2eRuntimeRole } from '../../e2e-runtime-role.mjs';
+
 const START_LIMIT_MS = 120_000;
 
 export async function untilReady(open, started = Date.now()) {
@@ -15,6 +17,9 @@ export async function untilReady(open, started = Date.now()) {
     await pause(500);
   }
 }
+
+/** The restricted login that tenant queries use; the restored server must bring it back. */
+export const createTenantLogin = adminUrl => provisionE2eRuntimeRole({ adminUrl });
 
 /** The drill's own ledger: a payment is confirmed once, by its reference. */
 export async function createLedger(client) {

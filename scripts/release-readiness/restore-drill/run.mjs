@@ -13,12 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { openGuardedClient } from '../../e2e-runtime-role.mjs';
-import * as runtimeRole from '../../e2e-runtime-role.mjs';
 import { createDrillCluster } from './cluster.mjs';
 import {
   confirmAll,
   confirmPayment,
   createLedger,
+  createTenantLogin,
   operatorError,
   readLedger,
   tableDigests,
@@ -117,7 +117,7 @@ async function drill() {
   await untilReady(task => using(primary, task));
   step('build the database from the journal and the synthetic seed');
   build(primary);
-  const runtime = await runtimeRole.provisionE2eRuntimeRole({ adminUrl: primary });
+  const runtime = await createTenantLogin(primary);
   await using(primary, createLedger);
   const before = await using(primary, tableDigests);
   cluster.baseBackup();
