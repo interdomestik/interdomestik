@@ -30,15 +30,19 @@ describe('createCashAnnualMembershipFulfillment', () => {
     });
   });
 
-  it('covers whole Skopje days for a sale in any half hour of ten years', () => {
-    const wrong: string[] = [];
-    for (let at = Date.UTC(2026, 0, 1); at < Date.UTC(2036, 0, 1); at += 1_800_000) {
-      const now = new Date(at);
-      const { currentPeriodEnd } = createCashAnnualMembershipFulfillment('standard', now);
-      if (lastCoveredDay(currentPeriodEnd) !== addMembershipYear(skopjeDate(now))) {
-        wrong.push(now.toISOString());
+  // One case per year: all ten in one case came close to the time limit on a busy machine.
+  it.each(Array.from({ length: 10 }, (_, index) => 2026 + index))(
+    'covers whole Skopje days for a sale in any half hour of %i',
+    year => {
+      const wrong: string[] = [];
+      for (let at = Date.UTC(year, 0, 1); at < Date.UTC(year + 1, 0, 1); at += 1_800_000) {
+        const now = new Date(at);
+        const { currentPeriodEnd } = createCashAnnualMembershipFulfillment('standard', now);
+        if (lastCoveredDay(currentPeriodEnd) !== addMembershipYear(skopjeDate(now))) {
+          wrong.push(now.toISOString());
+        }
       }
+      expect(wrong).toEqual([]);
     }
-    expect(wrong).toEqual([]);
-  });
+  );
 });

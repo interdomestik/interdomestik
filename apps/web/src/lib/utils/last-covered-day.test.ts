@@ -1,11 +1,8 @@
 import { MEMBERSHIP_YEAR_EXAMPLES } from '@interdomestik/domain-membership-billing/testing/calendar-examples';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { formatLastCoveredDay, lastCoveredDayOf } from './last-covered-day';
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+import { readDatesOnHostIn } from './last-covered-day.host-zone.test-support';
 
 describe('the last covered day on screens', () => {
   describe.each([
@@ -13,19 +10,26 @@ describe('the last covered day on screens', () => {
     ['America/Los_Angeles', 480],
     ['Asia/Tokyo', -540],
   ])('with the host in %s', (zone, offset) => {
-    it.each(MEMBERSHIP_YEAR_EXAMPLES)('$name', ({ end, lastDay }) => {
-      vi.stubEnv('TZ', zone);
-      expect(new Date('2027-01-01T00:00:00Z').getTimezoneOffset()).toBe(offset);
-      const [year, month, day] = lastDay.split('-');
-      expect(lastCoveredDayOf(new Date(end), null)).toBe(lastDay);
-      expect(formatLastCoveredDay(new Date(end), 'sq', '—', null)).toBe(`${day}.${month}.${year}`);
-      expect(formatLastCoveredDay(end, 'en', '—', null)).toBe(`${month}/${day}/${year}`);
-    });
-  });
+    let host: ReturnType<typeof readDatesOnHostIn>;
+    beforeAll(() => {
+      host = readDatesOnHostIn(zone);
+    }, 30_000);
 
-  it('reads a timestamp without an offset as UTC, like the other date helpers', () => {
-    vi.stubEnv('TZ', 'America/Los_Angeles');
-    expect(formatLastCoveredDay('2027-08-31T22:00:00', 'mk', '—', null)).toBe('31.08.2027');
+    it.each(MEMBERSHIP_YEAR_EXAMPLES)('$name', ({ name, lastDay }) => {
+      expect(host.offset).toBe(offset);
+      const [year, month, day] = lastDay.split('-');
+      expect(host.examples.find(example => example.name === name)).toEqual({
+        name,
+        day: lastDay,
+        sq: `${day}.${month}.${year}`,
+        en: `${month}/${day}/${year}`,
+      });
+    });
+
+    it('reads a timestamp without an offset as UTC, like the other date helpers', () => {
+      expect(host.offset).toBe(offset);
+      expect(host.withoutOffset).toBe('31.08.2027');
+    });
   });
 
   it('names the only day of a cover without a whole day, never the day before its start', () => {
