@@ -141,7 +141,10 @@ describe('handleSubscriptionPastDue', () => {
       tenantId: 'tenant_abc',
     });
 
-    await handleSubscriptionPastDue(createPastDueSubscriptionEvent(), { sendPaymentFailedEmail });
+    await handleSubscriptionPastDue(createPastDueSubscriptionEvent(), {
+      sendPaymentFailedEmail,
+      formatDate: (_date, locale) => `${locale} day`,
+    });
     const sent = log.mock.calls.some(([message]) =>
       String(message).includes('Day 0 dunning email sent')
     );
@@ -155,6 +158,7 @@ describe('handleSubscriptionPastDue', () => {
         memberName: 'Member',
         planName: 'Asistenca',
         gracePeriodDays: 14,
+        gracePeriodEndDate: 'mk day',
       })
     );
   });

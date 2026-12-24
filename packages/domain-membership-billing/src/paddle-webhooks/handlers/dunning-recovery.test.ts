@@ -43,6 +43,16 @@ describe('ordered past-due effect recovery', () => {
     }
   );
 
+  it("freezes the payment deadline in the reader's date format in both copies", async () => {
+    seed('active', T1, 'evt_old');
+    const formatDate = vi.fn((_date: Date, locale: string) => `${locale} day`);
+    await handleSubscriptionPastDue(pastDue(T2, 'evt_due'), { ...deps, formatDate });
+    const facts = vi.mocked(deps.preparePastDueEmail).mock.calls.map(([, params]) => params);
+    expect(facts).toHaveLength(2);
+    for (const params of facts)
+      expect(params).toMatchObject({ locale: 'mk', gracePeriodEndDate: 'mk day' });
+  });
+
   it('recovers effects when execution fails after the ordered state commits', async () => {
     seed('active', T1, 'evt_older');
     hoisted.store.crashAfterCommit = true;

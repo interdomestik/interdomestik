@@ -6,6 +6,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
+import { RetryablePaddleWebhookError } from '../errors';
 import { readSponsorOutlook, type SponsorOutlook } from '../../sponsor-coverage/outlook';
 import { resolveBillingPeriodDate, type SubscriptionEventData } from './dunning-state';
 
@@ -30,7 +31,10 @@ export async function pastDueAccessContinuesInTx(
   return sponsorAccessContinues(outlooks.get(args.userId), args.periodEnd);
 }
 
-/** What the past-due mail needs about its reader. A failed read throws, so Paddle redelivers. */
+/**
+ * What the past-due mail needs about its reader. It runs before any write, so a failed read must be
+ * retryable: any other error closes the receipt, and Paddle's redelivery would count as a duplicate.
+ */
 export async function readPastDueMailContext(args: {
   authority: TenantAuthority;
   userId: string;
@@ -41,7 +45,9 @@ export async function readPastDueMailContext(args: {
   const { outlooks, locale } = await withTenantAuthority(args.authority, async tx => ({
     outlooks: await readSponsorOutlook(tx, tenantId, [args.userId], args.now),
     locale: await resolveRecipientLocale(tx, tenantId, args.userId),
-  }));
+  })).catch((cause: unknown) => {
+    throw new RetryablePaddleWebhookError('Past-due mail context could not be read', { cause });
+  });
   const periodEnd = resolveBillingPeriodDate(
     args.sub.currentBillingPeriod?.endsAt,
     args.sub.current_billing_period?.ends_at as string | null | undefined

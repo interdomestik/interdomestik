@@ -4,6 +4,7 @@ import { PaddleEventOrderingError, RetryablePaddleWebhookError } from '../errors
 import type { PastDueEmailDeps } from '../types';
 import type { PastDueUserRecord } from './dunning-context';
 import { type PastDueEffectInput, deliverPastDueEffects } from './dunning-effects';
+import { graceEndText } from './dunning-state';
 import { persistOrderedPastDueSubscription, type LockedDunningState } from './dunning-order';
 import type { PaddleSubscriptionEventOrder } from './subscription-event-order';
 
@@ -44,7 +45,7 @@ export async function handleOrderedPastDue(args: {
             memberName: args.user.name || 'Member',
             planName: args.planName,
             gracePeriodDays: 14,
-            gracePeriodEndDate: state.gracePeriodEnd.toLocaleDateString(),
+            gracePeriodEndDate: graceEndText(args.deps, state.gracePeriodEnd, args.locale),
           };
           coverageCopy = {
             covered: args.deps.preparePastDueEmail(args.user.email, {

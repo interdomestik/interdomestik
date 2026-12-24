@@ -1,6 +1,8 @@
 import { createCanonicalMembershipPlanState } from '../../annual-membership';
+import { skopjeDate } from '../../port/calendar';
 import { PaddleWebhookPayloadSchemaError } from '../errors';
 import { subscriptionEventDataSchema } from '../schemas';
+import type { PastDueEmailDeps } from '../types';
 import type { ExistingSubscriptionRecord, PastDueUserRecord } from './dunning-context';
 
 export type SubscriptionEventData = ReturnType<typeof subscriptionEventDataSchema.parse>;
@@ -22,6 +24,15 @@ export type PastDueValues = {
 };
 
 export const DUNNING_GRACE_PERIOD_DAYS = 14;
+
+/** The payment deadline as its reader writes dates; the server's own format reads 2 January as 1 February. */
+export function graceEndText(
+  deps: Pick<PastDueEmailDeps, 'formatDate'>,
+  end: Date,
+  locale: string
+) {
+  return deps.formatDate?.(end, locale) ?? skopjeDate(end);
+}
 
 export function parsePastDueSubscription(data: unknown): SubscriptionEventData {
   const parseResult = subscriptionEventDataSchema.safeParse(data);

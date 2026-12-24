@@ -17,6 +17,7 @@ import {
 import {
   DUNNING_GRACE_PERIOD_DAYS,
   buildPastDueState,
+  graceEndText,
   parsePastDueSubscription,
   type PastDueValues,
   type SubscriptionEventData,
@@ -246,7 +247,7 @@ async function logPastDueAuditEvent(args: {
 async function sendInitialPaymentFailedEmail(args: {
   accessContinues: boolean;
   locale: string;
-  deps: Pick<PaddleWebhookDeps, 'sendPaymentFailedEmail'>;
+  deps: Pick<PaddleWebhookDeps, 'sendPaymentFailedEmail' | 'formatDate'>;
   userId: string;
   userRecord: PastDueUserRecord;
   sub: SubscriptionEventData;
@@ -270,7 +271,7 @@ async function sendInitialPaymentFailedEmail(args: {
       memberName: args.userRecord.name || 'Member',
       planName,
       gracePeriodDays: DUNNING_GRACE_PERIOD_DAYS,
-      gracePeriodEndDate: args.gracePeriodEnd.toLocaleDateString(),
+      gracePeriodEndDate: graceEndText(args.deps, args.gracePeriodEnd, args.locale),
     });
     if (!(
       delivery &&

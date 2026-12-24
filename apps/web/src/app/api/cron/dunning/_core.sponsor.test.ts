@@ -125,6 +125,7 @@ describe('dunning sponsor outlook at delivery', () => {
         memberName: 'Member',
         planName: 'individual-plan',
         daysRemaining: 14 - day,
+        gracePeriodEndDate: day === 7 ? '15.11.2026' : '09.11.2026',
       })
     );
     expect(h.outlook).toHaveBeenLastCalledWith(tx, 'tenant-1', ['member-1'], now);

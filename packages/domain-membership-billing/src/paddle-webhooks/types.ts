@@ -40,6 +40,8 @@ export type PreparedPastDueEmail = {
 };
 
 export type PastDueEmailDeps = {
+  /** The app's date format for mails; without it the day is written as YYYY-MM-DD. */
+  formatDate?: (date: Date, locale: string) => string;
   preparePastDueEmail?: (
     to: string,
     params: Parameters<SendPaymentFailedEmail>[1]

@@ -216,7 +216,7 @@ export function seed(status: string, markerAt: string, markerEventId: string) {
 
 export const deps: Required<Pick<PaddleWebhookDeps, 'sendPaymentFailedEmail'>> &
   Required<PaddleWebhookAuditDeps> &
-  Required<PastDueEmailDeps> = {
+  Required<Omit<PastDueEmailDeps, 'formatDate'>> = {
   logAuditEvent: vi.fn(),
   preparePastDueEmail: vi.fn(),
   sendPreparedPastDueEmail: vi.fn(),
