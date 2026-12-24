@@ -16,25 +16,8 @@ vi.mock('@/actions/member-referrals', () => ({
   updateMemberReferralRewardStatus: vi.fn(),
 }));
 
-vi.mock('@interdomestik/ui', () => ({
-  Button: ({
-    children,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { children: React.ReactNode }) => (
-    <button {...props}>{children}</button>
-  ),
-  Card: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardContent: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardHeader: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardTitle: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h2 {...props}>{children}</h2>
-  ),
+vi.mock('@interdomestik/ui', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/ui')>()),
   Checkbox: ({
     checked,
     onCheckedChange,
@@ -49,10 +32,6 @@ vi.mock('@interdomestik/ui', () => ({
       onClick={() => onCheckedChange?.(!checked)}
       {...props}
     />
-  ),
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-  Label: ({ children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) => (
-    <label {...props}>{children}</label>
   ),
   Select: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

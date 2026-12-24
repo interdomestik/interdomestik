@@ -24,7 +24,9 @@ describe('Admin commission settings version and currency', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('settings.overtaken');
     expect(amount).toHaveValue(900);
-    fireEvent.click(screen.getByRole('button', { name: 'Save referral settings' }));
+    const save = screen.getByRole('button', { name: 'Save referral settings' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
     await waitFor(() =>
       expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ observedVersion: 'v2' }))
     );
