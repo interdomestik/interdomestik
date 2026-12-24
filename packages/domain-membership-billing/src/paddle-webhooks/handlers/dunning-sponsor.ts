@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
+import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -29,19 +30,21 @@ export async function pastDueAccessContinuesInTx(
   return sponsorAccessContinues(outlooks.get(args.userId), args.periodEnd);
 }
 
-export async function readPastDueAccessContinues(args: {
+/** What the past-due mail needs about its reader. A failed read throws, so Paddle redelivers. */
+export async function readPastDueMailContext(args: {
   authority: TenantAuthority;
   userId: string;
   sub: SubscriptionEventData;
   now: Date;
-}): Promise<boolean> {
+}): Promise<{ accessContinues: boolean; locale: string }> {
   const { tenantId } = readTenantAuthority(args.authority);
-  const outlooks = await withTenantAuthority(args.authority, tx =>
-    readSponsorOutlook(tx, tenantId, [args.userId], args.now)
-  );
+  const { outlooks, locale } = await withTenantAuthority(args.authority, async tx => ({
+    outlooks: await readSponsorOutlook(tx, tenantId, [args.userId], args.now),
+    locale: await resolveRecipientLocale(tx, tenantId, args.userId),
+  }));
   const periodEnd = resolveBillingPeriodDate(
     args.sub.currentBillingPeriod?.endsAt,
     args.sub.current_billing_period?.ends_at as string | null | undefined
   );
-  return sponsorAccessContinues(outlooks.get(args.userId), periodEnd);
+  return { accessContinues: sponsorAccessContinues(outlooks.get(args.userId), periodEnd), locale };
 }

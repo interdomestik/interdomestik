@@ -2,6 +2,7 @@ import { isDunningSuppressed, recordDunningSuppression } from './dunning-suppres
 import { logAuditEvent } from '@/lib/audit';
 import { sendPaymentFinalWarningEmail, sendPaymentReminderEmail } from '@/lib/email';
 import { listScheduledTenantWork, subscriptions, user } from '@interdomestik/database';
+import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { readSponsorOutlook } from '@interdomestik/domain-membership-billing/sponsor-coverage';
@@ -118,11 +119,12 @@ async function processDunningSubscription(params: {
   ]);
   if (await isDunningSuppressed(authority, suppressionKey)) return;
 
-  const userRecord = await withTenantAuthority(authority, tx =>
-    tx.query.user.findFirst({
+  const { userRecord, locale } = await withTenantAuthority(authority, async tx => ({
+    userRecord: await tx.query.user.findFirst({
       where: and(eq(user.id, sub.userId), eq(user.tenantId, sub.tenantId)),
-    })
-  );
+    }),
+    locale: await resolveRecipientLocale(tx, sub.tenantId, sub.userId),
+  }));
 
   if (!userRecord?.email) return;
 
@@ -137,6 +139,7 @@ async function processDunningSubscription(params: {
 
   const delivery = await sendDunningEmail({
     accessContinues,
+    locale,
     email: userRecord.email,
     userName: userRecord.name,
     sub,
@@ -200,10 +203,12 @@ function sendDunningEmail(params: {
   daysRemaining: number;
   emailType: 'day7' | 'day13';
   accessContinues: boolean;
+  locale: string;
 }) {
   const { email, userName, sub, daysRemaining, emailType } = params;
   const emailParams = {
     accessContinues: params.accessContinues,
+    locale: params.locale,
     memberName: userName || 'Member',
     planName: sub.planId || 'Membership',
     gracePeriodEndDate: sub.gracePeriodEndsAt.toLocaleDateString(),

@@ -117,6 +117,7 @@ it.skipIf(process.env.RUN_DUNNING_POSTGRES !== '1')(
         buildState,
         deps,
         planName: 'Membership',
+        locale: 'sq',
         user: { id: userId, tenantId, email: 'b@example.test', name: 'Synthetic' },
       };
       const receipt = {

@@ -151,6 +151,7 @@ describe('handleSubscriptionPastDue', () => {
     expect(sendPaymentFailedEmail).toHaveBeenCalledWith(
       'test@example.com',
       expect.objectContaining({
+        locale: 'mk',
         memberName: 'Member',
         planName: 'Asistenca',
         gracePeriodDays: 14,

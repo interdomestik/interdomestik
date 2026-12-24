@@ -90,6 +90,21 @@ test('saves the locale only when the session authority covers its own profile', 
       .from(userLocalePreferences)
       .where(eq(userLocalePreferences.userId, absent));
     assert.deepEqual(ghostRows, []);
+
+    // The payment mails read this value with the webhook's and the dunning run's authority. MK
+    // saved 'de' above; under another tenant the row policy hides it and the default answers.
+    const [{ resolveRecipientLocale }, { withTenantAuthority }] = await Promise.all([
+      import('../../domain-communications/src/recipient-locale'),
+      import('../src/tenant-authority-context'),
+    ]);
+    for (const purpose of ['paddle-webhook', 'scheduled-work'] as const) {
+      const read = (tenantId: string) =>
+        withTenantAuthority(mintTenantAuthority({ tenantId, purpose, principal: null }), tx =>
+          resolveRecipientLocale(tx, MK_TENANT_ID, mk.userId)
+        );
+      assert.equal(await read(MK_TENANT_ID), 'de');
+      assert.equal(await read(KS_TENANT_ID), 'mk');
+    }
   } finally {
     try {
       await adminDb

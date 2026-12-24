@@ -8,18 +8,28 @@ import { gotoApp } from '../utils/navigation';
 import { api, json } from './s5-otp-mailbox.fixture';
 import { interactiveLogin } from './test/login-handoff-page';
 
-const SUBJECT = 'Set your password';
+// The activation invite is written in the member tenant's language, the one its reset page is in.
+const MAIL: Record<string, { subject: string; cta: string }> = {
+  en: { subject: 'Set your password', cta: 'Set password' },
+  sq: { subject: 'Vendosni fjalëkalimin tuaj', cta: 'Vendos fjalëkalimin' },
+  mk: { subject: 'Поставете ја вашата лозинка', cta: 'Постави лозинка' },
+};
 
 type Summary = { ID: string; Subject: string };
 
-async function waitForActivationLink(email: string, seen: Set<string>): Promise<URL> {
+async function waitForActivationLink(
+  email: string,
+  seen: Set<string>,
+  locale: string
+): Promise<URL> {
+  const mail = MAIL[locale];
   let found: Summary | undefined;
   await expect
     .poll(
       async () => {
         const query = encodeURIComponent(`to:"${email}"`);
         const list = await json<{ messages: Summary[] }>(await fetch(api(`search?query=${query}`)));
-        found = list.messages.find(message => message.Subject === SUBJECT);
+        found = list.messages.find(message => message.Subject === mail.subject);
         return Boolean(found);
       },
       { message: 'the activation email arrived', timeout: 30_000 }
@@ -29,7 +39,7 @@ async function waitForActivationLink(email: string, seen: Set<string>): Promise<
   const body = await json<{ Text: string }>(
     await fetch(api(`message/${encodeURIComponent(found!.ID)}`))
   );
-  const link = /^Set password: (\S+)$/mu.exec(body.Text)?.[1];
+  const link = new RegExp(`^${mail.cta}: (\\S+)$`, 'mu').exec(body.Text)?.[1];
   expect(link, 'the email carries one set-password link').toBeTruthy();
   return new URL(link!);
 }
@@ -63,10 +73,10 @@ export async function setPasswordFromActivationInvite({
   try {
     // The member opens the exact emailed link: Better Auth checks the token and returns them to
     // the reset page on this deployment, never to a host the lane does not serve.
-    const link = await waitForActivationLink(email, seen);
+    const resetPath = new URL(routePath(testInfo, '/reset-password')).pathname;
+    const link = await waitForActivationLink(email, seen, resetPath.split('/')[1]);
     const servedOrigins = new Set([link.origin, tenantOrigin]);
     expect(link.pathname).toMatch(/^\/api\/auth\/reset-password\/[^/]+$/u);
-    const resetPath = new URL(routePath(testInfo, '/reset-password')).pathname;
     const page = await context.newPage();
     await gotoApp(page, link, testInfo, { baseURL: link.origin, marker: 'domcontentloaded' });
     await expect(page).toHaveURL(url => {

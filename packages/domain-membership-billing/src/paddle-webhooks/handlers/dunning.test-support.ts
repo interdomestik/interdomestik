@@ -15,7 +15,7 @@ vi.mock('../../commissions/create', async function () {
   return support.createCommissionMockModule();
 });
 vi.mock('./dunning-sponsor', () => ({
-  readPastDueAccessContinues: () => Promise.resolve(false),
+  readPastDueMailContext: () => Promise.resolve({ accessContinues: false, locale: 'mk' }),
   pastDueAccessContinuesInTx: () => Promise.resolve(false),
 }));
 vi.mock('@interdomestik/database/member-number', async function () {

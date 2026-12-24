@@ -22,7 +22,7 @@ import {
   type SubscriptionEventData,
 } from './dunning-state';
 import { handleOrderedPastDue } from './dunning-ordered-handler';
-import { readPastDueAccessContinues } from './dunning-sponsor';
+import { readPastDueMailContext } from './dunning-sponsor';
 import { resolveSubscriptionEventOrder } from './subscription-event-order';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
@@ -74,7 +74,7 @@ export async function handleSubscriptionPastDue(
     planId: priceId,
   });
   const now = new Date();
-  const accessContinues = await readPastDueAccessContinues({
+  const { accessContinues, locale } = await readPastDueMailContext({
     authority: context.authority,
     userId: context.userRecord.id,
     sub,
@@ -101,6 +101,7 @@ export async function handleSubscriptionPastDue(
       planName: sub.items?.[0]?.price?.description || 'Membership',
       buildState,
       accessContinues,
+      locale,
       deps,
     });
     return;
@@ -134,6 +135,7 @@ export async function handleSubscriptionPastDue(
   await sendInitialPaymentFailedEmail({
     deps,
     accessContinues,
+    locale,
     userId: context.userRecord.id,
     userRecord: context.userRecord,
     sub,
@@ -243,6 +245,7 @@ async function logPastDueAuditEvent(args: {
 
 async function sendInitialPaymentFailedEmail(args: {
   accessContinues: boolean;
+  locale: string;
   deps: Pick<PaddleWebhookDeps, 'sendPaymentFailedEmail'>;
   userId: string;
   userRecord: PastDueUserRecord;
@@ -263,6 +266,7 @@ async function sendInitialPaymentFailedEmail(args: {
     const planName = args.sub.items?.[0]?.price?.description || 'Membership';
     const delivery = await args.deps.sendPaymentFailedEmail(args.userRecord.email, {
       accessContinues: args.accessContinues,
+      locale: args.locale,
       memberName: args.userRecord.name || 'Member',
       planName,
       gracePeriodDays: DUNNING_GRACE_PERIOD_DAYS,

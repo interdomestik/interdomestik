@@ -16,6 +16,7 @@ export async function handleOrderedPastDue(args: {
   planName: string;
   /** Initial copy only; delivery rechecks coverage before selecting the event-frozen variant. */
   accessContinues?: boolean;
+  locale: string;
   deps: PastDueEmailDeps;
   buildState: (row: LockedDunningState) => {
     values: Partial<typeof subscriptions.$inferInsert>;
@@ -39,6 +40,7 @@ export async function handleOrderedPastDue(args: {
             throw new RetryablePaddleWebhookError('Past-due email preparation unavailable');
           }
           const facts = {
+            locale: args.locale,
             memberName: args.user.name || 'Member',
             planName: args.planName,
             gracePeriodDays: 14,

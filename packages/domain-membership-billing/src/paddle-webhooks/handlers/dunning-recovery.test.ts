@@ -11,7 +11,10 @@ describe('ordered past-due effect recovery', () => {
     'refreshes coverage on delivery replay (access continues: %s)',
     async covered => {
       seed('active', T1, 'evt_old');
-      vi.spyOn(sponsorCoverage, 'readPastDueAccessContinues').mockResolvedValue(!covered);
+      vi.spyOn(sponsorCoverage, 'readPastDueMailContext').mockResolvedValue({
+        accessContinues: !covered,
+        locale: 'sq',
+      });
       const coverage = vi
         .spyOn(sponsorCoverage, 'pastDueAccessContinuesInTx')
         .mockResolvedValue(!covered);
