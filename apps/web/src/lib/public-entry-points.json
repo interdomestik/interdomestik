@@ -529,6 +529,26 @@
       "writes": true,
       "closedBy": null,
       "source": "R2b A6"
+    },
+    {
+      "id": "auth-reset-completion-hook",
+      "kind": "auth-mechanism",
+      "module": "apps/web/src/lib/auth/reset-completion.ts",
+      "export": "resetCompletionPlugin",
+      "configKey": "emailAndPassword",
+      "writes": true,
+      "closedBy": null,
+      "source": "ACQ-2c reset revocation hook; WP-10 line 9"
+    },
+    {
+      "id": "auth-member-sign-in-fence",
+      "kind": "auth-mechanism",
+      "module": "apps/web/src/lib/auth/providers.ts",
+      "export": "buildAuthProviders",
+      "plugin": "apps/web/src/lib/auth/member-sign-in-fence#memberFencePlugin",
+      "writes": false,
+      "closedBy": null,
+      "source": "WP-18 member sign-in fence (#2455); WP-10 line 9"
     }
   ]
 }
