@@ -5,17 +5,21 @@ import { HeartPulse } from 'lucide-react';
 import { dispatchPublicEntryIntent } from './public-entry-intent';
 import { PublicSituationCardBody, situationCardClassName } from './public-situation-card';
 
-type PublicEntryInjuryActionProps = Readonly<{ label: string }>;
+type PublicEntryInjuryActionProps = Readonly<{
+  /** Guidance on this page while the public intake is closed. */
+  closedHref?: string;
+  label: string;
+}>;
 
-export function PublicEntryInjuryAction({ label }: PublicEntryInjuryActionProps) {
+export function PublicEntryInjuryAction({ closedHref, label }: PublicEntryInjuryActionProps) {
   return (
     <a
       data-testid="public-entry-injury"
-      href={PUBLIC_FREE_START_ANCHOR_HREF}
-      onClick={() => dispatchPublicEntryIntent('injury')}
+      href={closedHref ?? PUBLIC_FREE_START_ANCHOR_HREF}
+      onClick={closedHref ? undefined : () => dispatchPublicEntryIntent('injury')}
       className={situationCardClassName}
     >
-      <PublicSituationCardBody icon={HeartPulse} label={label} tone="bg-[#feecf2] text-[#af264a]" />
+      <PublicSituationCardBody icon={HeartPulse} label={label} />
     </a>
   );
 }

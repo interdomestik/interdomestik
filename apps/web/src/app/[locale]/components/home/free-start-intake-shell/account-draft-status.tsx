@@ -44,7 +44,7 @@ export function AccountDraftStatus({
     <div
       data-testid="account-draft-status"
       data-state={state}
-      className="rounded-xl border border-current/20 p-3 text-sm"
+      className="type-small max-w-[40rem] rounded-panel bg-primary-soft p-4 forced-colors:border"
     >
       <p>{t('accountDraft.body')}</p>
       <p

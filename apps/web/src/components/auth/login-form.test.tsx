@@ -216,7 +216,7 @@ describe('LoginForm', () => {
     render(<LoginForm />);
 
     const forgotLink = screen.getByText('Forgot password?');
-    expect(forgotLink.closest('a')).toHaveAttribute('href', '/forgot-password');
+    expect(forgotLink.closest('a')).toHaveAttribute('href', '/en/forgot-password');
   });
 
   it('reveals and masks in place by keyboard without submitting or losing the password', async () => {
