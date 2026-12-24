@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   withDisposableClient,
@@ -18,11 +17,35 @@ import {
 } from '../../../database/test/runtime-grants-fixture';
 import type { Scope } from '../../../database/test/sponsor-seed.test-support';
 import { addActor, grant, seedImport } from '../../../database/test/wp18-import.fixture';
+import { portalCoverage } from './portal-coverage.test-support';
+import { counts, session } from './portal-lane.test-support';
+import { portalMatrix } from './portal-matrix.test-support';
+import { portalOwnership } from './portal-ownership.test-support';
+import { portalRecovery } from './portal-recovery.test-support';
+import { portalReviewRaces } from './portal-review-races.test-support';
+import { portalReview } from './portal-review.test-support';
 import { uploadRaces } from './races.test-support';
-import { company, direct, sheet, synthetic, vectorKey } from './synthetic.test-support';
+import {
+  company,
+  direct,
+  installClock,
+  sheet,
+  synthetic,
+  vectorKey,
+} from './synthetic.test-support';
 
-const session = (s: Scope, userId = s.staff, role = 'staff') =>
-  mintTestTenantAuthority(s.tenant, { purpose: 'session', userId, role });
+// Lets one case end the Finance designation while the clock, the sheet and the grants stay valid.
+const finance = vi.hoisted(() => ({ designationEnds: null as string | null }));
+vi.mock('./fixture-facts.server', async importOriginal => {
+  const original = await importOriginal<typeof import('./fixture-facts.server')>();
+  const fixtureSource: typeof original.fixtureSource = (...facts) => {
+    const source = original.fixtureSource(...facts);
+    const validUntil = finance.designationEnds ?? source.designation.validUntil;
+    return { ...source, designation: { ...source.designation, validUntil } };
+  };
+  return { ...original, fixtureSource };
+});
+
 function context(s: Scope) {
   const data = synthetic({ sponsor: s.sponsors, term: s.sponsor_terms, year: s.year });
   const staff = session(s);
@@ -53,21 +76,6 @@ function approve(entity: string, row: { listId: string; digest: string }) {
     digest: row.digest,
     choice: 'approved',
   };
-}
-
-async function counts(db: DisposableClient) {
-  const [result] = await db`select
-    (select count(*) from membership_import_lists) as lists,
-    (select count(*) from membership_import_lists where decision is not null) as decided,
-    (select count(*) from membership_import_rows) as rows,
-    (select count(*) from sponsor_contract_year_seats) as seats,
-    (select count(*) from membership_import_receipts) as receipts,
-    (select count(*) from membership_prior_paid_list_revisions) as revisions,
-    (select count(*) from audit_log) as audits,
-    (select count(*) from membership_periods) as periods,
-    (select count(*) from "user") as users,
-    (select count(*) from sponsor_mail_outbox) as mail`;
-  return result;
 }
 
 async function mixed(
@@ -246,10 +254,11 @@ afterEach(() => {
 
 it(
   'executes restricted Billing commands, reauthorizes waiters and rolls back every failed effect',
-  { skip: process.env.BILLING_RLS_INTEGRATION !== '1', timeout: 120000 },
+  { skip: process.env.BILLING_RLS_INTEGRATION !== '1', timeout: 1_800_000 },
   async () => {
-    await withMigrationOwner('late', async (_owner, db, url, password) =>
-      withDisposableClient(
+    await withMigrationOwner('late', async (_owner, db, url, password) => {
+      await installClock(db, runtime, decodeURIComponent(url.pathname.slice(1)));
+      await withDisposableClient(
         credential(url, runtime, password),
         { applicationName: 'wp18_commands' },
         async login => {
@@ -269,6 +278,14 @@ it(
                 await revokeWhileWaiting(db, observer, await seedImport(db), commands);
                 await failures(db, observer, await seedImport(db), commands);
                 await uploadRaces(db, observer, commands.executeImport);
+                const portal = await import('./staff.server');
+                await portalRecovery(db, observer, portal, finance);
+                await portalOwnership(db, observer, portal, commands);
+                await portalCoverage(db, observer, portal);
+                const review = await import('./review.server');
+                await portalReview(db, observer, portal, review);
+                await portalReviewRaces(db, observer, portal, review);
+                await portalMatrix({ db, observer, staff: portal, review });
               }
             );
           } finally {
@@ -276,7 +293,7 @@ it(
             if (previous !== undefined) process.env.DB_RLS_ROLE = previous;
           }
         }
-      )
-    );
+      );
+    });
   }
 );

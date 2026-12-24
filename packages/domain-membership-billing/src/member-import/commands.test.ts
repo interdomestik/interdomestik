@@ -3,7 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { executeImport, lookupImportOutcome } from './commands.server';
 import { comparePopulation, groupSheet, prepareGroups, submissionMac } from './evidence.server';
 import { importMac } from './mac.server';
-import { decisionMac, requestSchema, type Scope } from './protocol.server';
+import {
+  decisionMac,
+  Refusal,
+  requestSchema,
+  type PortalCheck,
+  type Scope,
+} from './protocol.server';
 import { broker, company, direct, sheet, synthetic, vectorKey } from './synthetic.test-support';
 
 const tenant = 'tenant';
@@ -165,4 +171,36 @@ it('rejects identity injection, non-session authorities, home mismatch and dead 
   expect(await executeImport(authority, provider, q)).toEqual({ ok: false, code: 'forbidden' });
   provider.live = async () => null;
   expect(await executeImport(authority, provider, q)).toEqual({ ok: false, code: 'forbidden' });
+});
+
+it('leaves a portal write unknown when the lookup after a lost acknowledgement is refused', async () => {
+  const modes: string[] = [];
+  vi.doMock('./attempt.server', () => ({
+    attempt: (_scope: Scope, _request: unknown, mode: string) => {
+      modes.push(mode);
+      // The assignment ended after the commit, so the same lookup is refused.
+      return Promise.reject(
+        mode === 'write' ? new Error('connection lost') : new Refusal('forbidden')
+      );
+    },
+  }));
+  try {
+    const { provider } = synthetic();
+    const portal: PortalCheck = {
+      predecessor: null,
+      population: null,
+      compare: () => {
+        throw new Refusal('import_unavailable');
+      },
+    };
+    expect(await executeImport(authority, provider, q, portal)).toEqual({
+      ok: false,
+      code: 'import_unavailable',
+    });
+    // Outside the portal the refusal keeps its own code.
+    expect(await executeImport(authority, provider, q)).toEqual({ ok: false, code: 'forbidden' });
+    expect(modes).toEqual(['write', 'lookup', 'write', 'lookup']);
+  } finally {
+    vi.doUnmock('./attempt.server');
+  }
 });

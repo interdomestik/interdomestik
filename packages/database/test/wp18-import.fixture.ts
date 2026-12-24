@@ -172,7 +172,8 @@ export async function decideDirect(
   actor: string,
   assignment: string,
   choice: string,
-  key = uid()
+  key = uid(),
+  mac = digest(key)
 ) {
   const [list] = await tx<{ digest: string; at: string }[]>`update public.membership_import_lists
     set decision=${choice},decided_by=${actor},decided_digest=digest,decided_at=clock_timestamp()
@@ -195,7 +196,7 @@ export async function decideDirect(
     operation: 'decide',
     operation_key: key,
     outcome: choice,
-    request_mac: digest(key),
+    request_mac: mac,
     reason_code: choice === 'rejected' ? 'duplicate' : null,
   };
   await insertTimedEvidence(tx, 'membership_import_receipts', receipt);
