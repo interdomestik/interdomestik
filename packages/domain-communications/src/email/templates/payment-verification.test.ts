@@ -44,7 +44,8 @@ describe('renderPaymentVerificationEmail', () => {
       needsInfo
     );
     expect(mail.html).toContain(`<html lang="${locale}">`);
-    if (locale !== 'en') expect(mail.text).not.toMatch(/Status: Rejected|Amount|View in Dashboard/);
+    if (locale !== 'en')
+      expect(mail.text).not.toMatch(/Status: Rejected|Amount|View in Dashboard|Interdomestik Team/);
   });
 
   it('escapes the recorded name and note and links to a whole address', () => {

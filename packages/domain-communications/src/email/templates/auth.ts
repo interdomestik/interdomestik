@@ -1,11 +1,11 @@
 import { recipientLocales, type RecipientLocale } from '../../recipient-locales';
-import { buildEmailTemplate, DEFAULT_APP_NAME } from './base';
+import { buildEmailTemplate } from './base';
 
 // One email serves "forgot password" and a newly converted member's first password (ACQ-2b2,
 // owner decision B), so the copy never claims the reader asked for it.
 const COPY: Record<
   RecipientLocale,
-  { title: string; intro: string; details: string[]; cta: string; footer?: string }
+  { title: string; intro: string; details: string[]; cta: string }
 > = {
   en: {
     title: 'Set your password',
@@ -26,7 +26,6 @@ const COPY: Record<
       'Për siguri, kjo lidhje skadon pas 1 ore.',
     ],
     cta: 'Vendos fjalëkalimin',
-    footer: `Ekipi i ${DEFAULT_APP_NAME}`,
   },
   mk: {
     title: 'Поставете ја вашата лозинка',
@@ -37,7 +36,6 @@ const COPY: Record<
       'Од безбедносни причини, оваа врска истекува за 1 час.',
     ],
     cta: 'Постави лозинка',
-    footer: `Тимот на ${DEFAULT_APP_NAME}`,
   },
   sr: {
     title: 'Postavite svoju lozinku',
@@ -48,7 +46,6 @@ const COPY: Record<
       'Iz bezbednosnih razloga, ova veza ističe za 1 sat.',
     ],
     cta: 'Postavi lozinku',
-    footer: `${DEFAULT_APP_NAME} tim`,
   },
   de: {
     title: 'Legen Sie Ihr Passwort fest',
@@ -59,7 +56,6 @@ const COPY: Record<
       'Aus Sicherheitsgründen läuft dieser Link nach 1 Stunde ab.',
     ],
     cta: 'Passwort festlegen',
-    footer: `Ihr ${DEFAULT_APP_NAME}-Team`,
   },
 };
 
@@ -85,7 +81,6 @@ export function renderPasswordResetEmail(params: { resetUrl: string }) {
     details: copy.details,
     ctaLabel: copy.cta,
     ctaUrl: params.resetUrl,
-    footer: copy.footer,
     locale,
   });
 }
