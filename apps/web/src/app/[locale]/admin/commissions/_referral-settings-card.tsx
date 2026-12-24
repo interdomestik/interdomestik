@@ -22,7 +22,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { saveSettings, type Settings, type SettingsNotice } from './_referral-settings-save';
-import { formatRewardCents } from './_reward-amount';
+import { formatRewardCents, formatRewardPercent } from './_reward-amount';
 
 export type ReadState = 'loading' | 'loaded' | 'failed';
 
@@ -194,7 +194,7 @@ export function ReferralSettingsCard() {
                     />
                     <p className="text-xs text-muted-foreground">
                       {t('settings.current_reward', {
-                        amount: `${((referralSettings.percentRewardBps ?? 0) / 100).toFixed(2)}%`,
+                        amount: formatRewardPercent(referralSettings.percentRewardBps ?? 0, locale),
                       })}
                     </p>
                   </div>

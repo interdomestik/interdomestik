@@ -19,7 +19,7 @@ vi.mock('@/actions/member-referrals', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+  Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 
 vi.mock('@interdomestik/ui', async importOriginal => ({
