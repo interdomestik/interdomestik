@@ -12,9 +12,9 @@ type ActionProps = Readonly<{
 }>;
 
 const FILLED_ACTION_CLASS =
-  'min-h-11 rounded-xl bg-[#006f72] px-5 text-base font-bold text-white outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2';
+  'min-h-11 rounded-lg bg-primary px-5 text-base font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2';
 const OUTLINED_ACTION_CLASS =
-  'min-h-11 rounded-xl border border-[#006f72] bg-white px-5 text-base font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]';
+  'min-h-11 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-5 text-base font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 const hasSaveableChanges = (lifecycle: ReturnType<typeof useDraftLifecycle>) =>
   ['dirty', 'error'].includes(lifecycle.state) ||
@@ -73,7 +73,7 @@ export function SecureSaveActiveActions({
               data-testid="free-start-save-changes"
               disabled={pending}
               onClick={lifecycle.saveChanges}
-              className="min-h-11 rounded-xl bg-[#006f72] px-5 font-bold text-white"
+              className="min-h-11 rounded-lg bg-primary px-5 font-bold text-primary-foreground"
             >
               {copy.saveChanges}
             </button>
@@ -86,7 +86,7 @@ export function SecureSaveActiveActions({
               onClick={() => {
                 void lifecycle.startAnother();
               }}
-              className="min-h-11 rounded-xl border border-[#006f72] bg-white px-5 font-bold text-[#006f72]"
+              className="min-h-11 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-5 font-bold text-primary"
             >
               {copy.startAnother}
             </button>

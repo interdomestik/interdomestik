@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { BACK_ACTION_CLASS, QUESTION_HEADING_CLASS } from './journey-styles';
 
 export type PublicCountryQuestionProps = Readonly<{
   backLabel: string;
@@ -25,14 +26,10 @@ export function PublicCountryQuestion(props: PublicCountryQuestionProps) {
   };
   return (
     <div className="space-y-5">
-      <h2
-        id={props.headingId}
-        tabIndex={-1}
-        className="font-serif text-[clamp(2rem,7vw,3.75rem)] font-semibold leading-[1.03]"
-      >
+      <h2 id={props.headingId} tabIndex={-1} className={QUESTION_HEADING_CLASS}>
         {props.title}
       </h2>
-      <p className="text-base leading-7 text-[#334D5C]">{props.hint}</p>
+      <p className="text-base leading-7 text-muted-foreground">{props.hint}</p>
       <label className="block text-base font-semibold" htmlFor={props.controlId}>
         {props.label}
       </label>
@@ -42,7 +39,7 @@ export function PublicCountryQuestion(props: PublicCountryQuestionProps) {
         onKeyDown={() => (keyboardSelectionRef.current = true)}
         onPointerDown={() => (keyboardSelectionRef.current = false)}
         onChange={event => changeCountry(event.target.value)}
-        className="min-h-12 w-full border border-[#6E8585] bg-white px-4 py-3 text-base text-[#001A33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70] focus-visible:ring-offset-2"
+        className="min-h-12 w-full border border-[hsl(var(--input))] bg-card px-4 py-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <option value="">{props.placeholder}</option>
         {props.options.map(option => (
@@ -61,7 +58,7 @@ export function PublicCountryQuestion(props: PublicCountryQuestionProps) {
                   (props.selectionFocusOnContinue === true && keyboardSelectionRef.current)
               )
             }
-            className="min-h-11 bg-[#006A70] px-5 py-2 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70] focus-visible:ring-offset-2"
+            className="min-h-11 bg-primary px-5 py-2 font-semibold text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {props.continueLabel}
           </button>
@@ -69,7 +66,7 @@ export function PublicCountryQuestion(props: PublicCountryQuestionProps) {
         <button
           type="button"
           onClick={event => props.onBack(event.detail === 0)}
-          className="min-h-11 px-1 font-semibold text-[#005F64] underline decoration-[#65A9A5] underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70]"
+          className={BACK_ACTION_CLASS}
         >
           {props.backLabel}
         </button>

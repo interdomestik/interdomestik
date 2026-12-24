@@ -1,7 +1,8 @@
 import { ArrowRight } from 'lucide-react';
 
+import { ANSWER_ARROW_CLASS, ANSWER_CLASS } from '../journey-styles';
 import { CATEGORY_CONFIG } from './constants';
-import { PRIMARY_ACTION_CLASS } from './organizer-styles';
+import { SECONDARY_ACTION_CLASS } from './organizer-styles';
 import type { CategoryId, FreeStartCopy } from './types';
 
 type Props = Readonly<{
@@ -14,41 +15,33 @@ type Props = Readonly<{
 export function CategoryStep({ selectedCategory, t, onContinue, onSelect }: Props) {
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-2.5">
         {CATEGORY_CONFIG.map(category => {
           const Icon = category.icon;
-          const selected = selectedCategory === category.id;
-
           return (
             <button
               key={category.id}
               type="button"
-              aria-pressed={selected}
+              aria-pressed={selectedCategory === category.id}
               data-testid={`free-start-category-${category.id}`}
               onClick={() => onSelect(category.id)}
-              className={`min-h-32 rounded-2xl border p-4 text-left text-base outline-none transition focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2 ${
-                selected
-                  ? 'border-[#008f91] bg-[#e2f2ef] text-[#001a33]'
-                  : 'border-[#001a33]/20 bg-white text-[#001a33] hover:border-[#008f91]'
-              }`}
+              className={ANSWER_CLASS}
             >
-              <Icon aria-hidden="true" className="mb-4 h-6 w-6 text-[#008f91]" />
-              <span className="block text-base font-bold leading-6">
-                {t(`categories.${category.id}.title`)}
+              <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1">
+                <span className="block">{t(`categories.${category.id}.title`)}</span>
+                <span className="type-small block font-normal tracking-normal">
+                  {t(`categories.${category.id}.examples`)}
+                </span>
               </span>
-              <span className="mt-1 block text-sm leading-5 text-[#526274]">
-                {t(`categories.${category.id}.examples`)}
-              </span>
+              <ArrowRight aria-hidden="true" className={ANSWER_ARROW_CLASS} />
             </button>
           );
         })}
       </div>
-      <div className="flex justify-end">
-        <button type="button" onClick={onContinue} className={PRIMARY_ACTION_CLASS}>
-          {t('choose.continue')}
-          <ArrowRight aria-hidden="true" className="h-4 w-4" />
-        </button>
-      </div>
+      <button type="button" onClick={onContinue} className={SECONDARY_ACTION_CLASS}>
+        {t('choose.continue')}
+      </button>
     </>
   );
 }

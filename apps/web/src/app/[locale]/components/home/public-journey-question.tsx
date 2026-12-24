@@ -1,7 +1,12 @@
 import { ArrowRight } from 'lucide-react';
+import {
+  ANSWER_ARROW_CLASS,
+  ANSWER_CLASS,
+  BACK_ACTION_CLASS,
+  QUESTION_HEADING_CLASS,
+} from './journey-styles';
 
 type PublicJourneyQuestionProps<T extends string> = Readonly<{
-  animateArrow?: boolean;
   backLabel?: string;
   headingId: string;
   hint?: string;
@@ -12,29 +17,22 @@ type PublicJourneyQuestionProps<T extends string> = Readonly<{
 }>;
 
 export function PublicJourneyQuestion<T extends string>(props: PublicJourneyQuestionProps<T>) {
-  const arrowClass = props.animateArrow
-    ? 'h-5 w-5 text-[#006A70] transition-transform group-hover:translate-x-1 motion-reduce:transform-none motion-reduce:transition-none'
-    : 'h-5 w-5 shrink-0 text-[#006A70]';
   return (
     <>
-      <h2
-        id={props.headingId}
-        tabIndex={-1}
-        className="font-serif text-[clamp(2rem,7vw,3.75rem)] font-semibold leading-[1.03]"
-      >
+      <h2 id={props.headingId} tabIndex={-1} className={QUESTION_HEADING_CLASS}>
         {props.title}
       </h2>
-      {props.hint ? <p className="mt-4 text-base leading-7 text-[#334D5C]">{props.hint}</p> : null}
-      <div className="mt-7 border-t border-[#B8C7C7]">
+      {props.hint ? <p className="mt-2 text-muted-foreground">{props.hint}</p> : null}
+      <div className="mt-5 grid gap-2.5">
         {props.options.map(option => (
           <button
             key={option.id}
             type="button"
             onClick={event => props.onSelect(option.id, event.detail === 0)}
-            className="group grid min-h-16 w-full grid-cols-[minmax(0,1fr)_1.5rem] items-center gap-4 border-b border-[#B8C7C7] py-4 text-left text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#006A70] sm:text-lg"
+            className={ANSWER_CLASS}
           >
-            <span>{option.label}</span>
-            <ArrowRight aria-hidden="true" className={arrowClass} />
+            <span className="min-w-0">{option.label}</span>
+            <ArrowRight aria-hidden="true" className={ANSWER_ARROW_CLASS} />
           </button>
         ))}
       </div>
@@ -42,7 +40,7 @@ export function PublicJourneyQuestion<T extends string>(props: PublicJourneyQues
         <button
           type="button"
           onClick={event => props.onBack?.(event.detail === 0)}
-          className="mt-5 min-h-11 px-1 font-semibold text-[#005F64] underline decoration-[#65A9A5] underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70]"
+          className={`mt-4 ${BACK_ACTION_CLASS}`}
         >
           {props.backLabel}
         </button>

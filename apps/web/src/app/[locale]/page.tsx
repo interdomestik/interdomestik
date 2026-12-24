@@ -4,8 +4,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
-import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
-import { authorizeOpenPublicIntake } from '@/lib/tenant/public-intake-admission';
+import { resolvePublicAdmission } from '@/lib/tenant/public-admission-tenant';
+import { readPublicOffer } from '@/lib/tenant/public-offer';
 import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
 
 // Vercel Best Practice: Direct Imports (bundle-barrel-imports)
@@ -13,6 +13,7 @@ import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
 import { Footer } from './components/home/footer';
 import { Header } from './components/home/header';
 import { HomePageRuntime } from './components/home/home-page-runtime';
+import { HomeStory } from './components/home/home-story';
 export { generateLocaleStaticParams as generateStaticParams } from '@/app/_locale-static-params';
 
 export const instant = false;
@@ -38,8 +39,12 @@ export default async function HomePage({ params }: Props) {
   await connection();
   const { locale } = await params;
   setRequestLocale(locale);
-  const admissionTenantId = resolvePublicAdmissionTenant(await headers());
-  const publicIntakeOpen = (await authorizeOpenPublicIntake(admissionTenantId)) !== null;
+  const admission = resolvePublicAdmission(await headers());
+  const { intakeOpen: publicIntakeOpen, salesOpen } = await readPublicOffer(
+    admission?.tenantId ?? null
+  );
+  // The shared door belongs to no country, so there the language decides the contact.
+  const countryTenantId = admission?.kind === 'country' ? admission.tenantId : null;
   const defaultPublicTenantId = resolveDefaultPublicTenantId();
   const neutralOtpHost = resolveNeutralOtpHost();
 
@@ -60,13 +65,16 @@ export default async function HomePage({ params }: Props) {
         <div data-testid="page-ready" className="sr-only" aria-hidden="true" />
         <Header />
         <HomePageRuntime
+          countryTenantId={countryTenantId}
           defaultPublicTenantId={defaultPublicTenantId}
           locale={locale}
           neutralOtpHost={neutralOtpHost}
           publicIntakeOpen={publicIntakeOpen}
+          salesOpen={salesOpen}
+          story={<HomeStory salesOpen={salesOpen} />}
           uiV2Enabled={true}
         />
-        <Footer />
+        <Footer tenantId={countryTenantId} />
       </main>
     </NextIntlClientProvider>
   );
