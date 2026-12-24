@@ -53,9 +53,11 @@ describe('MemberImportPreview', () => {
     const user = userEvent.setup();
     render(<MemberImportPreview />);
     await user.click(screen.getByRole('button', { name: `${NS}.page.submit` }));
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(`${NS}.page.noFile`);
-    expect(alert).toHaveFocus();
+    expect(await screen.findByTestId('member-import-no-file')).toBeVisible();
+    const input = screen.getByLabelText(`${NS}.page.fileLabel`);
+    expect(input).toHaveFocus();
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription(`${NS}.page.noFile ${NS}.page.fileHelp`);
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 

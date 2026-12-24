@@ -39,7 +39,7 @@ export function ImportNotice({
   const Icon = bad ? TriangleAlert : ShieldAlert;
   return (
     <Alert variant={bad ? 'destructive' : 'warning'} role={undefined} data-testid={testId}>
-      <Icon aria-hidden="true" className="size-5" />
+      <Icon aria-hidden="true" className="!top-3 size-5" />
       <div className="grid gap-1.5">{children}</div>
     </Alert>
   );

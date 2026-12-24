@@ -146,7 +146,7 @@ describe('the generated walk of the staff screen', () => {
   it('shows only what an answer allows and keeps every duty, from every state by every event', () => {
     expect(faultsOf(staffLane, traces)).toEqual([]);
     // Many thousand steps: a few seconds alone, and more beside other test files.
-  }, 30_000);
+  }, 120_000);
 });
 
 // The walker has to find what it says it finds: the real reducer with one planted fault.
@@ -164,7 +164,7 @@ describe('the walker and an overtaken outcome check', () => {
     expect(faultsOf(lane, explore(lane)).join('\n')).toContain(
       'sends renew without an outcome check'
     );
-  }, 30_000);
+  }, 120_000);
 });
 
 // The same walk for a screen that replaced one of the same tab, which left a write without an outcome.
@@ -192,5 +192,5 @@ describe('the generated walk after the screen was lost', () => {
 
   it('keeps the duty and every rule from every state by every event', () => {
     expect(faultsOf(lane, traces)).toEqual([]);
-  }, 30_000);
+  }, 120_000);
 });

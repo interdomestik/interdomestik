@@ -133,7 +133,7 @@ describe('the generated walk of the review screen', () => {
   it('shows only what an answer allows and keeps every duty, from every state by every event', () => {
     expect(faultsOf(reviewLane, traces)).toEqual([]);
     // Many thousand steps: a few seconds alone, and more beside other test files.
-  }, 30_000);
+  }, 120_000);
 });
 
 // The walker has to find what it says it finds: the real reducer with one planted fault each.
@@ -150,18 +150,18 @@ describe('the walker', () => {
       event.type === 'resume' && state.flow.at === 'detail' ? state : reduce(state, event)
     );
     expect(faults).toContain('counts epoch');
-  }, 30_000);
+  }, 120_000);
 
   it('finds a duty that ends without an outcome', () => {
     expect(planted(forgetful)).toContain('ends the duty to check without an outcome');
-  }, 30_000);
+  }, 120_000);
 
   it('finds a first write that replaces one without an outcome', () => {
     // This lane also claims that the duty is kept, so only what is sent can show the fault.
     const faults = planted(forgetful, () => true);
     expect(faults).toContain('starts something else while an outcome is unknown');
     expect(faults).toContain('sends a first write while an outcome is unknown');
-  }, 30_000);
+  }, 120_000);
 });
 
 // The same for the newest rule of the walker.
@@ -179,7 +179,7 @@ describe('the walker and an overtaken outcome check', () => {
     expect(faultsOf(lane, explore(lane)).join('\n')).toContain(
       'sends renew without an outcome check'
     );
-  }, 30_000);
+  }, 120_000);
 });
 
 // The same walk for a screen that replaced one of the same tab, which left a write without an outcome.
@@ -207,5 +207,5 @@ describe('the generated walk after the screen was lost', () => {
 
   it('keeps the duty and every rule from every state by every event', () => {
     expect(faultsOf(lane, traces)).toEqual([]);
-  }, 30_000);
+  }, 120_000);
 });

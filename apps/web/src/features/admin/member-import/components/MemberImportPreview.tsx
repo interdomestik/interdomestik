@@ -137,6 +137,12 @@ export function MemberImportPreview(): React.JSX.Element {
   const inputId = useId();
   const [fileName, setFileName] = useState<string | null>(null);
   const { outcome } = state;
+  const field = useRef<HTMLInputElement>(null);
+  const missing = outcome?.kind === 'error' && outcome.reason === 'no-file';
+  // As on the staff screen: the field that answers the check takes the focus.
+  useEffect(() => {
+    if (missing) field.current?.focus();
+  }, [missing, state.seq]);
 
   return (
     <div className="min-w-0 max-w-[40rem] space-y-5" data-testid="member-import-preview">
@@ -154,6 +160,9 @@ export function MemberImportPreview(): React.JSX.Element {
           label={t('fileLabel')}
           help={t('fileHelp')}
           fileName={fileName}
+          ref={field}
+          error={!pending && missing ? t('noFile') : undefined}
+          errorTestId="member-import-no-file"
           disabled={pending}
           onChange={event => setFileName(event.target.files?.[0]?.name ?? null)}
         />
@@ -166,10 +175,8 @@ export function MemberImportPreview(): React.JSX.Element {
           </output>
         )}
       </form>
-      {!pending && outcome?.kind === 'error' && (
-        <ErrorNotice seq={state.seq}>
-          {outcome.reason === 'no-file' ? t('noFile') : t('error')}
-        </ErrorNotice>
+      {!pending && outcome?.kind === 'error' && !missing && (
+        <ErrorNotice seq={state.seq}>{t('error')}</ErrorNotice>
       )}
       {!pending && outcome?.kind === 'result' && (
         <PreviewResult preview={outcome.preview} focusRequest={state.seq} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { Alert, cn } from '@interdomestik/ui';
+import { Check } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import { ImportNotice } from './member-import-card';
 import { MemberImportRows } from './member-import-rows';
@@ -115,7 +116,21 @@ export function MemberImportCheckSummary(props: MemberImportCheckSummaryProps) {
       data-slot="card"
       className="grid min-w-0 max-w-full gap-4 border bg-card p-5 [overflow-wrap:anywhere] min-[900px]:p-6"
     >
-      {invalid ? <ImportNotice>{head}</ImportNotice> : <div className="grid gap-1.5">{head}</div>}
+      {invalid ? (
+        <ImportNotice>{head}</ImportNotice>
+      ) : (
+        // Green means in order: the words say it too.
+        <div className="flex gap-3.5">
+          <span
+            data-slot="tile"
+            aria-hidden="true"
+            className="!bg-[hsl(var(--success-soft))] !text-[hsl(var(--success-soft-foreground))]"
+          >
+            <Check />
+          </span>
+          <div className="grid min-w-0 gap-1.5">{head}</div>
+        </div>
+      )}
       <MemberImportIssues fileIssues={fileIssues} rowIssues={rowIssues} />
     </section>
   );
