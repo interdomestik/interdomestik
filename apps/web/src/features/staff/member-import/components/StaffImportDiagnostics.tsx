@@ -65,6 +65,7 @@ export function BlockedCard({
   return (
     <ImportStatusCard
       testId="staff-import-blocked"
+      look="notice"
       tone="warning"
       title={t('blocked.title', { file: flow.source.file.name })}
       // A problem of the whole file is not a problem of one row.

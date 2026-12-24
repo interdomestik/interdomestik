@@ -3,8 +3,9 @@
 import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
+import { cn } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
   dialogOf,
   statusOf,
@@ -63,8 +64,14 @@ function useAnnouncement(state: State): string {
   return flow.note ? t(`note.${flow.note}`) : '';
 }
 
+type Frame = Readonly<{
+  /** The head of the page. An open list is a record and brings its own. */
+  head?: ReactNode;
+  foot?: ReactNode;
+}>;
+
 /** One opening of the screen. */
-function Opened(): React.JSX.Element {
+function Opened({ head, foot }: Frame): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
   const [state, dispatch] = useReview();
   const region = useRef<HTMLDivElement>(null);
@@ -73,6 +80,8 @@ function Opened(): React.JSX.Element {
   const announcement = useAnnouncement(state);
   const { epochNo, scope } = state;
   const dialog = dialogOf(state);
+  const view = viewOf(state);
+  const record = view === 'detail';
   const uncertain = scope.lists !== null && scope.read === 'failed';
   return (
     <div ref={region} {...focus} className="min-w-0">
@@ -84,18 +93,28 @@ function Opened(): React.JSX.Element {
         data-testid={scope.lists ? 'member-import-review' : undefined}
         aria-busy={!scope.lists && scope.read === 'loading'}
       >
-        <div className="mx-auto w-full min-w-0 max-w-[40rem] space-y-4">
-          {uncertain && (
-            <RetryCard
-              testId="import-review-uncertain"
-              title={t('loadError')}
-              dispatch={dispatch}
-            />
-          )}
-          {/* Another epoch is another card: nothing a component remembers comes with it. */}
-          <ReviewCard key={epochNo} state={state} dispatch={dispatch} />
+        <div>
+          {!record && head}
+          <div
+            className={cn(
+              'w-full min-w-0 space-y-4',
+              !record && view !== 'queue' && 'max-w-[40rem]'
+            )}
+          >
+            {uncertain && (
+              <RetryCard
+                testId="import-review-uncertain"
+                title={t('loadError')}
+                beside
+                dispatch={dispatch}
+              />
+            )}
+            {/* Another epoch is another card: nothing a component remembers comes with it. */}
+            <ReviewCard key={epochNo} state={state} dispatch={dispatch} />
+          </div>
         </div>
-        <MemberImportReviewHistory state={state} dispatch={dispatch} />
+        {!record && <MemberImportReviewHistory state={state} dispatch={dispatch} />}
+        {!record && foot}
       </div>
       {dialog && <MemberImportDecisionDialog key={epochNo} view={dialog} dispatch={dispatch} />}
     </div>
@@ -103,13 +122,16 @@ function Opened(): React.JSX.Element {
 }
 
 /** Queue, evidence, one confirmed decision, its recovery and the history for one delegate. */
-export function MemberImportReview(): React.JSX.Element {
+export function MemberImportReview({ head, foot }: Frame): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
   const opening = useMemberImportOpening();
-  if (opening !== null) return <Opened key={opening} />;
+  if (opening !== null) return <Opened key={opening} head={head} foot={foot} />;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[40rem]" aria-busy>
-      <ImportStatusCard testId="import-review-loading" title={t('loading')} busy />
+    <div aria-busy>
+      {head}
+      <div className="w-full min-w-0 max-w-[40rem]">
+        <ImportStatusCard testId="import-review-loading" look="waiting" title={t('loading')} />
+      </div>
     </div>
   );
 }

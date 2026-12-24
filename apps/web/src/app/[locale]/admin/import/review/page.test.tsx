@@ -25,7 +25,12 @@ vi.mock('@/actions/member-import/synthetic-context.server', () => ({
   isSyntheticImportRuntime: mocks.runtime,
 }));
 vi.mock('@/features/admin/member-import/components/MemberImportReview', () => ({
-  MemberImportReview: () => null,
+  MemberImportReview: ({ head, foot }: Record<'head' | 'foot', React.ReactNode>) => (
+    <>
+      {head}
+      {foot}
+    </>
+  ),
 }));
 
 import AdminMemberImportReviewRoute from './page';

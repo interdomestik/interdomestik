@@ -1,7 +1,7 @@
 'use client';
 
-import { MemberImportTable } from '@/components/membership/member-import-table';
-import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
+import { MemberImportRows } from '@/components/membership/member-import-rows';
+import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
 import type { Checked, Event, State } from '../staff-import-state';
@@ -41,6 +41,7 @@ export function ConfirmCard({
   return (
     <ImportStatusCard
       testId="staff-import-eligible"
+      look={unresolved ? 'notice' : 'panel'}
       tone={unresolved ? 'warning' : 'info'}
       title={t(unresolved ? 'reconfirm.title' : 'eligible.title')}
       text={
@@ -97,32 +98,23 @@ export function ConfirmCard({
         ]}
       />
       {/* The two number columns are never narrower than their heading's longest word. */}
-      <MemberImportTable caption={t('eligible.caption')} className="text-base">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="h-auto w-1/4 py-1 [overflow-wrap:normal] md:py-2">
-              {t('eligible.position')}
-            </TableHead>
-            <TableHead className="h-auto py-1 [overflow-wrap:normal] md:py-2">
-              {t('eligible.group')}
-            </TableHead>
-            <TableHead className="h-auto w-1/4 py-1 [overflow-wrap:normal] md:py-2">
-              {t('eligible.rows')}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {groups.map(group => (
-            <TableRow key={group.position}>
-              <TableCell>{text.number(group.position)}</TableCell>
-              <TableHead scope="row" className="h-auto p-2 text-foreground">
-                {text.target(group.label)}
-              </TableHead>
-              <TableCell>{text.number(group.rowCount)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </MemberImportTable>
+      <MemberImportRows
+        caption={t('eligible.caption')}
+        columns={[
+          { label: t('eligible.position'), className: 'w-1/4' },
+          { label: t('eligible.group') },
+          { label: t('eligible.rows'), className: 'w-1/4' },
+        ]}
+        rows={groups.map(group => ({
+          key: String(group.position),
+          title: `${t('eligible.position')} ${text.number(group.position)}`,
+          cells: [
+            text.number(group.position),
+            text.target(group.label),
+            text.number(group.rowCount),
+          ],
+        }))}
+      />
       <p>{t('eligible.expires', { time: text.time(expiresAt) })}</p>
       <label htmlFor={verifyId} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
         <input
@@ -130,7 +122,7 @@ export function ConfirmCard({
           type="checkbox"
           checked={verified}
           onChange={event => setVerified(event.target.checked)}
-          className="mt-0.5 size-5 shrink-0 accent-[hsl(var(--primary))]"
+          className="size-6 shrink-0 accent-[hsl(var(--primary))]"
         />
         <span>{t('verify')}</span>
       </label>

@@ -22,18 +22,27 @@ export function RetryCard({
   testId,
   title,
   text,
+  beside = false,
   dispatch,
-}: Readonly<{ testId: string; title: string; text?: string; dispatch: Dispatch<Event> }>) {
+}: Readonly<{
+  testId: string;
+  title: string;
+  text?: string;
+  /** Beside the card it concerns: a red notice, not a page state. */
+  beside?: boolean;
+  dispatch: Dispatch<Event>;
+}>) {
   const t = useTranslations('sponsors.memberImportStaff');
   return (
     <ImportStatusCard
       testId={testId}
+      look={beside ? 'failed' : 'error'}
       title={title}
       text={text}
       actions={
         <Button
           type="button"
-          variant="outline"
+          variant={beside ? 'outline' : undefined}
           data-import-retry=""
           onClick={() => dispatch({ type: 'retry' })}
         >
@@ -53,7 +62,7 @@ export function StaffImportCard({
   const { flow, request, owed } = state;
   const view = viewOf(state);
   if (view === 'loading') {
-    return <ImportStatusCard testId="staff-import-loading" title={t('loading')} busy />;
+    return <ImportStatusCard testId="staff-import-loading" look="waiting" title={t('loading')} />;
   }
   if (view === 'error' || view === 'refused') {
     return (
@@ -70,6 +79,7 @@ export function StaffImportCard({
     return (
       <ImportStatusCard
         testId="staff-import-no-assignment"
+        look="empty"
         title={t('noAssignment')}
         text={<p>{t('noAssignmentHelp')}</p>}
       />
@@ -80,9 +90,9 @@ export function StaffImportCard({
     return (
       <ImportStatusCard
         testId="staff-import-pending"
+        look="waiting"
         title={t(WORK[request.kind])}
         text={request.kind === 'check' ? request.source.file.name : open}
-        busy
       />
     );
   }

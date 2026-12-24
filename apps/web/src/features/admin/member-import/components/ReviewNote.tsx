@@ -1,3 +1,4 @@
+import { ImportNotice } from '@/components/membership/member-import-card';
 import { useTranslations } from 'next-intl';
 import type { Note } from '../review/review-state';
 
@@ -5,11 +6,8 @@ import type { Note } from '../review/review-state';
 export function ReviewNote({ note }: Readonly<{ note: Note }>) {
   const t = useTranslations('sponsors.memberImportReview.note');
   return (
-    <p
-      data-testid={`import-review-note-${note}`}
-      className="rounded-xl border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-3"
-    >
-      {t(note)}
-    </p>
+    <ImportNotice testId={`import-review-note-${note}`}>
+      <p>{t(note)}</p>
+    </ImportNotice>
   );
 }

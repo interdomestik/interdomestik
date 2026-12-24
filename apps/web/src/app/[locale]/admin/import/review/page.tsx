@@ -1,4 +1,5 @@
 import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
+import { MemberImportHead } from '@/components/membership/member-import-head';
 import { MemberImportLink } from '@/components/membership/member-import-link';
 import { MemberImportSession } from '@/components/membership/member-import-session';
 import { MemberImportReview } from '@/features/admin/member-import/components/MemberImportReview';
@@ -33,21 +34,28 @@ export default async function AdminMemberImportReviewRoute({
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportReview' });
 
   return (
-    <div className="space-y-6" data-testid="member-import-review-page" data-wp18-theme="review">
-      <header className="mx-auto w-full max-w-[40rem] space-y-2">
-        <MemberImportLink href="/admin/overview">{t('backToPortal')}</MemberImportLink>
-        <h1>{t('title')}</h1>
-        <p className="text-muted-foreground">{t('intro')}</p>
-        <p>{t('synthetic')}</p>
-      </header>
+    <div
+      className="mx-auto w-full max-w-[81rem]"
+      data-testid="member-import-review-page"
+      data-wp18-theme="review"
+      data-density="work"
+    >
       {/* A changed user or role starts with empty component memory. An unconfirmed request of the
           tab shows only to the session that sent it. */}
       <MemberImportSession>
-        <MemberImportReview key={`${user.id}:${user.role}`} />
+        <MemberImportReview
+          key={`${user.id}:${user.role}`}
+          head={
+            <MemberImportHead
+              back={{ href: '/admin/overview', label: t('backToPortal') }}
+              title={t('title')}
+              description={t('intro')}
+              quiet={t('synthetic')}
+            />
+          }
+          foot={<MemberImportLink href="/admin/import">{t('formatCheck')}</MemberImportLink>}
+        />
       </MemberImportSession>
-      <div className="mx-auto w-full max-w-[48rem]">
-        <MemberImportLink href="/admin/import">{t('formatCheck')}</MemberImportLink>
-      </div>
     </div>
   );
 }

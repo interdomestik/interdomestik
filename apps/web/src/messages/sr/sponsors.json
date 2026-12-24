@@ -73,15 +73,20 @@
         "guard": "Samo provera formata. Ne odobrava uvoz, aktivaciju ili plaćanje.",
         "fileLabel": "Lista članova (CSV)",
         "fileHelp": "CSV, do 2 MB. Datoteka se proverava u memoriji i ne čuva se.",
-        "submit": "Proveri datoteku",
+        "submit": "Proverite datoteku",
         "pending": "Datoteka se proverava…",
         "noFile": "Prvo izaberite datoteku.",
         "error": "Datoteku nije moguće proveriti. Pokušajte ponovo."
+      },
+      "picker": {
+        "none": "Još nema datoteke",
+        "choose": "Izaberite",
+        "chosen": "Izabrana datoteka: {name}"
       }
     },
     "memberImportStaff": {
       "title": "Uvoz članova",
-      "backToPortal": "Nazad na radnu listu",
+      "backToPortal": "Radna lista",
       "intro": "Proverite listu članova za izvor ili kompaniju koja vam je dodeljena, lično je potvrdite i podnesite na posebnu odluku.",
       "synthetic": "Samo sintetički podaci za testiranje. Podnošenje ne aktivira članstvo, ne šalje poštu i ne naplaćuje.",
       "loading": "Učitavaju se vaša zaduženja…",
@@ -98,7 +103,6 @@
       "file": "Izaberite CSV datoteku",
       "fileHelp": "CSV, nešto manje od 2 MB. Datoteka ostaje u memoriji i ne čuva se.",
       "fileName": "Datoteka",
-      "chosenFile": "Izabrana datoteka: {name}",
       "chooseOther": "Izaberite drugu datoteku",
       "noFile": "Prvo izaberite datoteku.",
       "templateFields": "Polja šablona",
@@ -223,7 +227,7 @@
     },
     "memberImportReview": {
       "title": "Pregledajte listu",
-      "backToPortal": "Nazad na kontrolnu tablu",
+      "backToPortal": "Kontrolna tabla",
       "intro": "Proverite podnetu listu članova i odobrite je ili je vratite na ispravku. Odluka je konačna.",
       "synthetic": "Samo sintetički podaci za testiranje. Odluka ne aktivira članstvo, ne šalje pozivnicu i ne naplaćuje.",
       "formatCheck": "Proverite CSV · samo za čitanje",

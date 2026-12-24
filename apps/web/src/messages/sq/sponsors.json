@@ -73,15 +73,20 @@
         "guard": "Vetëm kontroll i formatit. Nuk autorizon import, aktivizim ose pagesë.",
         "fileLabel": "Lista e anëtarëve (CSV)",
         "fileHelp": "CSV, deri në 2 MB. Skedari kontrollohet në memorie dhe nuk ruhet.",
-        "submit": "Kontrollo skedarin",
+        "submit": "Kontrolloni skedarin",
         "pending": "Po kontrollohet skedari…",
         "noFile": "Zgjidhni fillimisht një skedar.",
         "error": "Skedari nuk u kontrollua. Provoni përsëri."
+      },
+      "picker": {
+        "none": "Ende nuk ka skedar",
+        "choose": "Zgjidhni",
+        "chosen": "Skedari i zgjedhur: {name}"
       }
     },
     "memberImportStaff": {
       "title": "Importi i anëtarëve",
-      "backToPortal": "Kthehu te radha e punës",
+      "backToPortal": "Radha e punës",
       "intro": "Kontrolloni një listë anëtarësh për burimin ose kompaninë që ju është caktuar, konfirmojeni vetë dhe dorëzojeni për vendim të veçantë.",
       "synthetic": "Vetëm të dhëna sintetike testimi. Dorëzimi nuk aktivizon anëtarësi, nuk dërgon postë dhe nuk kryen pagesë.",
       "loading": "Po ngarkohen caktimet tuaja…",
@@ -98,7 +103,6 @@
       "file": "Zgjidhni skedarin CSV",
       "fileHelp": "CSV, pak nën 2 MB. Skedari mbahet në memorie dhe nuk ruhet.",
       "fileName": "Skedari",
-      "chosenFile": "Skedari i zgjedhur: {name}",
       "chooseOther": "Zgjidhni skedar tjetër",
       "noFile": "Zgjidhni fillimisht një skedar.",
       "templateFields": "Fushat e shabllonit",
@@ -223,7 +227,7 @@
     },
     "memberImportReview": {
       "title": "Shqyrtoni listën",
-      "backToPortal": "Kthehu te paneli",
+      "backToPortal": "Paneli",
       "intro": "Kontrolloni një listë të dorëzuar anëtarësh dhe miratojeni ose kthejeni për korrigjim. Vendimi është përfundimtar.",
       "synthetic": "Vetëm të dhëna sintetike testimi. Vendimi nuk aktivizon anëtarësi, nuk dërgon ftesë dhe nuk kryen pagesë.",
       "formatCheck": "Kontrolloni CSV · vetëm lexim",

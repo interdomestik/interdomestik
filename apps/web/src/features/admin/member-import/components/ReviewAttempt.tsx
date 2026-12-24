@@ -5,7 +5,6 @@ import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type Dispatch } from 'react';
 import { canSend, type Event, type Owed, type State } from '../review/review-state';
-import { ReviewNote } from './ReviewNote';
 import { useReviewText } from './use-review-text';
 
 type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event> }>;
@@ -56,12 +55,13 @@ export function ReconfirmCard({ state, owed, dispatch }: Props & Readonly<{ stat
   return (
     <ImportStatusCard
       testId="import-review-reconfirm"
+      look="notice"
       tone="warning"
       title={t('reconfirm.title')}
       text={
         <>
           <p>{t('reconfirm.text')}</p>
-          {note && <ReviewNote note={note} />}
+          {note && <p data-testid={`import-review-note-${note}`}>{t(`note.${note}`)}</p>}
           {shown?.decision.choice === 'approved' && <p>{t('dialog.approveText')}</p>}
         </>
       }
@@ -95,12 +95,13 @@ export function OpenCard({ owed, dispatch }: Props) {
   return (
     <ImportStatusCard
       testId={`import-review-${code}`}
+      look="notice"
       tone="warning"
       title={t(`open.${code}.title`)}
       text={
         <>
           <p>{t(`open.${code}.text`)}</p>
-          {note && <ReviewNote note={note} />}
+          {note && <p data-testid={`import-review-note-${note}`}>{t(`note.${note}`)}</p>}
         </>
       }
       actions={
@@ -118,7 +119,7 @@ export function OpenCard({ owed, dispatch }: Props) {
           )}
           <Button
             type="button"
-            variant="link"
+            variant="secondary"
             aria-expanded={leaving}
             data-testid="import-review-leave-open"
             onClick={() => setLeaving(shown => !shown)}

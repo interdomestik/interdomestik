@@ -1,19 +1,16 @@
 'use client';
 
-import {
-  Facts,
-  ImportStatusCard,
-  statusTone,
-  StatusTag,
-} from '@/components/membership/member-import-card';
+import { ImportStatusCard } from '@/components/membership/member-import-card';
+import { MemberImportEmpty } from '@/components/membership/member-import-empty';
+import { MemberImportPages } from '@/components/membership/member-import-pages';
 import { toPilotDateTimeAttribute } from '@/lib/utils/date';
-import { Button } from '@interdomestik/ui';
+import { RowList, Status } from '@interdomestik/ui';
+import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import type { ReviewItem } from '../review/review-contract';
 import { canSend, queueOf, type Event, type Flow, type State } from '../review/review-state';
 import { ReviewNote } from './ReviewNote';
-import { ReviewPages } from './ReviewPages';
 import { useReviewText } from './use-review-text';
 
 export function Instant({ value }: Readonly<{ value: string }>) {
@@ -41,34 +38,36 @@ function QueueItem({
 }: Readonly<{ item: ReviewItem; disabled: boolean; dispatch: Dispatch<Event> }>) {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
-  const facts = useListFacts();
-  const target = text.target(item.label);
-  // Two lists of one target differ only by their rows and their time, so the name says both. It
-  // starts with the visible label.
-  const name = [
-    t('queue.open'),
-    target,
-    text.number(item.rowCount),
-    text.instant(item.submittedAt),
-  ].join(' · ');
+  const shared = useTranslations('sponsors.memberImportStaff');
+  // The whole row is the button, and its text is its name: the action, the target, then the rows and
+  // the time, which alone tell two lists of one target apart.
   return (
-    <li
-      data-testid="import-review-queue-item"
-      className="space-y-3 rounded-2xl border border-[hsl(var(--info-border))] bg-card p-4"
-    >
-      <StatusTag tone={statusTone('pending')}>{text.status('pending')}</StatusTag>
-      <h3>{target}</h3>
-      <Facts items={facts(item)} />
-      <Button
+    <li data-testid="import-review-queue-item">
+      <button
         type="button"
-        className="w-full"
-        aria-label={name}
+        data-slot="row"
+        data-lines={2}
         data-testid="import-review-open"
+        className="disabled:!bg-transparent disabled:!text-inherit"
         disabled={disabled}
         onClick={() => dispatch({ type: 'open', listId: item.listId })}
       >
-        {t('queue.open')}
-      </Button>
+        <span data-slot="row-text">
+          <span className="sr-only">{t('queue.open')} · </span>
+          <span data-slot="row-title">{text.target(item.label)}</span>
+          <span data-slot="row-detail">
+            {shared('history.rows')}: {text.number(item.rowCount)} · {shared('history.submitted')}:{' '}
+            <Instant value={item.submittedAt} />
+          </span>
+          <span data-slot="row-detail">
+            {item.entityName} · {t('version')}: {item.version}
+          </span>
+          <span className="mt-2 block">
+            <Status tone="turn">{text.status('pending')}</Status>
+          </span>
+        </span>
+        <ChevronRight data-slot="row-arrow" aria-hidden="true" />
+      </button>
     </li>
   );
 }
@@ -88,27 +87,28 @@ export function ReviewQueue({
   return (
     <ImportStatusCard
       testId="import-review-queue"
+      look="bare"
       title={t('title')}
-      text={
-        <>
-          {flow.note && <ReviewNote note={flow.note} />}
-          {items.length === 0 && <p data-testid="import-review-queue-empty">{t('empty')}</p>}
-        </>
-      }
+      text={flow.note && <ReviewNote note={flow.note} />}
     >
-      {items.length > 0 && (
-        <ul className="space-y-3">
-          {items.map(item => (
-            <QueueItem
-              key={item.listId}
-              item={item}
-              disabled={!canSend(state)}
-              dispatch={dispatch}
-            />
-          ))}
-        </ul>
+      {items.length === 0 && (
+        <MemberImportEmpty testId="import-review-queue-empty">{t('empty')}</MemberImportEmpty>
       )}
-      <ReviewPages
+      {items.length > 0 && (
+        <div data-slot="card" className="border bg-card">
+          <RowList>
+            {items.map(item => (
+              <QueueItem
+                key={item.listId}
+                item={item}
+                disabled={!canSend(state)}
+                dispatch={dispatch}
+              />
+            ))}
+          </RowList>
+        </div>
+      )}
+      <MemberImportPages
         label={t('title')}
         page={state.scope.pages.pendingPage}
         more={state.scope.lists?.morePending ?? false}

@@ -1,5 +1,5 @@
 import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
-import { MemberImportLink } from '@/components/membership/member-import-link';
+import { MemberImportHead } from '@/components/membership/member-import-head';
 import { MemberImportSession } from '@/components/membership/member-import-session';
 import { StaffMemberImport } from '@/features/staff/member-import/components/StaffMemberImport';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
@@ -32,14 +32,14 @@ export default async function StaffMemberImportRoute({
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportStaff' });
 
   return (
-    <div data-testid="staff-page-ready" data-wp18-theme="staff">
-      <div className="space-y-6" data-testid="staff-member-import-page">
-        <header className="mx-auto w-full max-w-[40rem] space-y-2">
-          <MemberImportLink href="/staff/claims">{t('backToPortal')}</MemberImportLink>
-          <h1>{t('title')}</h1>
-          <p className="text-muted-foreground">{t('intro')}</p>
-          <p>{t('synthetic')}</p>
-        </header>
+    <div data-testid="staff-page-ready" data-wp18-theme="staff" data-density="work">
+      <div className="mx-auto w-full max-w-[81rem]" data-testid="staff-member-import-page">
+        <MemberImportHead
+          back={{ href: '/staff/claims', label: t('backToPortal') }}
+          title={t('title')}
+          description={t('intro')}
+          quiet={t('synthetic')}
+        />
         {/* A changed user or role starts with empty component memory. An unconfirmed request of the
             tab shows only to the session that sent it. */}
         <MemberImportSession>

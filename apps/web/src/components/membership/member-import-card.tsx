@@ -1,15 +1,24 @@
-import { Badge, cn } from '@interdomestik/ui';
+import { Alert, cn, Skeleton, Status, type StatusTone } from '@interdomestik/ui';
+import { Inbox, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 
 export type CardTone = 'plain' | 'info' | 'warning' | 'success';
 
-// Each tone is a pair of the scoped WP-18 theme. The tag always names the state in words.
-const TONES: Record<CardTone, string> = {
-  plain: 'border-border bg-card',
-  info: 'border-[hsl(var(--info-border))] bg-card',
-  warning: 'border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))]',
-  success: 'border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))]',
+/**
+ * The part of design standard 1.0 that a card takes. `notice` is a panel whose title and text stand
+ * on amber, `failed` a red notice beside another card, `bare` a section without a panel of its own.
+ */
+type Look = 'panel' | 'notice' | 'failed' | 'bare' | 'empty' | 'error' | 'waiting';
+
+const STATUS: Record<CardTone, StatusTone> = {
+  plain: 'waiting',
+  info: 'waiting',
+  warning: 'attention',
+  success: 'done',
 };
+const PANEL = 'border bg-card p-5 text-card-foreground min-[900px]:p-6';
+const STACK = 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 [overflow-wrap:anywhere]';
+const WAITING = ['w-2/3', 'w-1/2', 'w-3/5'];
 
 export function statusTone(status: string): CardTone {
   if (status === 'approved') return 'success';
@@ -18,75 +27,137 @@ export function statusTone(status: string): CardTone {
 }
 
 export function StatusTag({ tone, children }: Readonly<{ tone: CardTone; children: ReactNode }>) {
+  return <Status tone={STATUS[tone]}>{children}</Status>;
+}
+
+/** Amber: know this first. Red: this failed. The screen's own live region announces it. */
+export function ImportNotice({
+  bad = false,
+  testId,
+  children,
+}: Readonly<{ bad?: boolean; testId?: string; children: ReactNode }>) {
+  const Icon = bad ? TriangleAlert : ShieldAlert;
   return (
-    <Badge variant={tone === 'plain' ? 'outline' : tone} className="text-sm">
-      {children}
-    </Badge>
+    <Alert variant={bad ? 'destructive' : 'warning'} role={undefined} data-testid={testId}>
+      <Icon aria-hidden="true" className="size-5" />
+      <div className="grid gap-1.5">{children}</div>
+    </Alert>
   );
 }
 
 /** The one active card of an import screen: tag, title, explanation, facts, then the actions. */
 export function ImportStatusCard({
   testId,
+  look = 'panel',
   tone = 'plain',
   tag,
   title,
   text,
-  busy = false,
   actions,
   children,
 }: Readonly<{
   testId: string;
+  look?: Look;
   tone?: CardTone;
   tag?: string;
   title: string;
   /** Read with the title when it takes the focus. */
   text?: ReactNode;
-  busy?: boolean;
   actions?: ReactNode;
   children?: ReactNode;
 }>) {
   const id = useId();
+  const waiting = look === 'waiting';
+  const settled = look === 'empty' || look === 'error';
+  const heading = (
+    <h2
+      id={id}
+      data-card-heading=""
+      tabIndex={-1}
+      aria-describedby={text ? `${id}-text` : undefined}
+      className={cn(
+        'rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
+        waiting && '!text-base !tracking-normal'
+      )}
+    >
+      {title}
+    </h2>
+  );
+  const words = text && (
+    <div
+      id={`${id}-text`}
+      data-slot={settled ? 'state-text' : undefined}
+      className={waiting ? 'type-small' : 'grid gap-2'}
+    >
+      {text}
+    </div>
+  );
+  let head = (
+    <>
+      {heading}
+      {words}
+    </>
+  );
+  if (look === 'notice' || look === 'failed') {
+    head = (
+      <ImportNotice bad={look === 'failed'}>
+        {head}
+        {look === 'failed' && <div className="mt-2">{actions}</div>}
+      </ImportNotice>
+    );
+  }
+  if (settled) {
+    head = (
+      <div data-slot="state-block" data-kind={look} className="!py-0">
+        <span data-slot="tile" aria-hidden="true">
+          {look === 'error' ? <TriangleAlert /> : <Inbox />}
+        </span>
+        {head}
+        {actions}
+      </div>
+    );
+  }
+  const boxed = look !== 'bare' && look !== 'failed';
   return (
     <section
       data-testid={testId}
       data-tone={tone}
+      data-slot={boxed ? 'card' : undefined}
       aria-labelledby={id}
-      aria-busy={busy}
-      className={cn(
-        'min-w-0 space-y-3 rounded-2xl border p-4 text-card-foreground md:space-y-4 [overflow-wrap:anywhere] md:p-6',
-        TONES[tone]
-      )}
+      aria-busy={waiting}
+      className={cn(STACK, boxed && PANEL)}
     >
-      {tag && <StatusTag tone={tone}>{tag}</StatusTag>}
-      <h2
-        id={id}
-        data-card-heading=""
-        tabIndex={-1}
-        aria-describedby={text ? `${id}-text` : undefined}
-        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {title}
-      </h2>
-      {text && <div id={`${id}-text`}>{text}</div>}
+      {tag && (
+        <div>
+          <StatusTag tone={tone}>{tag}</StatusTag>
+        </div>
+      )}
+      {head}
+      {waiting && (
+        <div aria-hidden="true" className="divide-y border-t">
+          {WAITING.map(width => (
+            <div key={width} className="grid gap-2 py-4">
+              <Skeleton className={cn('h-4', width)} />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          ))}
+        </div>
+      )}
       {children}
-      {actions && <div className="grid gap-3">{actions}</div>}
+      {actions && boxed && !settled && <div className="grid gap-3">{actions}</div>}
     </section>
   );
 }
 
-/** Label and value rows. They wrap instead of forcing the page wider. */
+/** Facts of one list or file: the label above its value. */
 export function Facts({
   items,
 }: Readonly<{ items: readonly Readonly<{ label: string; value: ReactNode }>[] }>) {
   return (
-    <dl className="divide-y divide-border">
+    <dl className="grid gap-3.5">
       {items.map(({ label, value }) => (
-        <div
-          key={label}
-          className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5 md:py-2"
-        >
-          <dt className="text-muted-foreground">{label}</dt>
+        <div key={label}>
+          <dt className="type-label">{label}</dt>
           <dd className="font-semibold">{value}</dd>
         </div>
       ))}

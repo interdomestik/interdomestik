@@ -1,10 +1,12 @@
 'use client';
 
-import { Button, Input, Label } from '@interdomestik/ui';
+import { Button, Label } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, type Dispatch } from 'react';
 import type { Event, Flow, State } from '../staff-import-state';
-import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
+import { Facts, ImportNotice, ImportStatusCard } from '@/components/membership/member-import-card';
+import { MemberImportDetails } from '@/components/membership/member-import-details';
+import { MemberImportFileField } from '@/components/membership/member-import-file-field';
 import { useStaffImportText } from './use-staff-import-text';
 
 const FIELDS = [
@@ -76,11 +78,6 @@ export function ChooseCard({
   const shown = note && note !== 'noFile' ? text.note(note) : null;
   // One entity, or the entity of the returned list, is a fact and not a choice.
   const fixed = entities.length === 1 || draft.predecessor !== null;
-  const described = [
-    ...(fixed ? [] : [orderId]),
-    ...(missing ? [`${fileId}-missing`] : []),
-    `${fileId}-help`,
-  ].join(' ');
   const facts = [
     ...(fixed ? [{ label: t('entity'), value: chosenName }] : []),
     ...(draft.predecessor
@@ -93,18 +90,15 @@ export function ChooseCard({
       title={t('choose.title')}
       text={
         shown && (
-          <div
-            data-testid={`staff-import-${shown.title ? 'result' : 'note'}-${note}`}
-            className="space-y-1 rounded-xl border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-3"
-          >
+          <ImportNotice testId={`staff-import-${shown.title ? 'result' : 'note'}-${note}`}>
             {shown.title && <p className="font-semibold">{shown.title}</p>}
             <p>{shown.text}</p>
-          </div>
+          </ImportNotice>
         )
       }
     >
       <form
-        className="space-y-4"
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5"
         onSubmit={event => {
           event.preventDefault();
           dispatch({ type: 'check' });
@@ -112,7 +106,7 @@ export function ChooseCard({
       >
         {facts.length > 0 && <Facts items={facts} />}
         {draft.predecessor && (
-          <div className="space-y-3">
+          <div className="grid gap-3">
             <p>{t('rejectedHelp')}</p>
             <Button
               type="button"
@@ -126,11 +120,11 @@ export function ChooseCard({
           </div>
         )}
         {!fixed && (
-          <div className="space-y-2">
+          <div className="grid gap-2">
             <Label htmlFor={entityId}>{t('entity')}</Label>
             <select
               id={entityId}
-              className="w-full border border-input bg-card px-3 py-2"
+              className="w-full border border-input bg-card px-3.5 py-2"
               value={chosen}
               required
               aria-describedby={orderId}
@@ -143,42 +137,25 @@ export function ChooseCard({
                 </option>
               ))}
             </select>
-            <p id={orderId} className="text-muted-foreground">
+            <p id={orderId} className="type-small">
               {t('entityFirst')}
             </p>
           </div>
         )}
-        <div className="space-y-2">
-          <Label htmlFor={fileId}>{t('file')}</Label>
-          <Input
-            ref={picker}
-            id={fileId}
-            type="file"
-            accept=".csv,text/csv"
-            data-import-file=""
-            // A file is chosen for an entity, so there is none to choose before one is set.
-            disabled={!chosen}
-            aria-invalid={missing || undefined}
-            aria-describedby={described}
-          />
-          {missing && (
-            <p
-              id={`${fileId}-missing`}
-              data-testid="staff-import-no-file"
-              className="font-semibold text-destructive"
-            >
-              {t('noFile')}
-            </p>
-          )}
-          {draft.file && (
-            <p data-testid="staff-import-chosen-file">
-              {t('chosenFile', { name: draft.file.name })}
-            </p>
-          )}
-          <p id={`${fileId}-help`} className="text-muted-foreground">
-            {t('fileHelp')}
-          </p>
-        </div>
+        <MemberImportFileField
+          ref={picker}
+          id={fileId}
+          label={t('file')}
+          help={t('fileHelp')}
+          fileName={draft.file?.name ?? null}
+          error={missing ? t('noFile') : undefined}
+          chosenTestId="staff-import-chosen-file"
+          errorTestId="staff-import-no-file"
+          data-import-file=""
+          // A file is chosen for an entity, so there is none to choose before one is set.
+          disabled={!chosen}
+          aria-describedby={fixed ? undefined : orderId}
+        />
         <Button
           type="submit"
           className="w-full"
@@ -187,12 +164,9 @@ export function ChooseCard({
         >
           {t('check')}
         </Button>
-        <details>
-          <summary className="cursor-pointer py-2.5 font-semibold text-primary">
-            {t('templateFields')}
-          </summary>
+        <MemberImportDetails title={t('templateFields')}>
           <p className="text-muted-foreground">{FIELDS.map(field => fields(field)).join(' · ')}</p>
-        </details>
+        </MemberImportDetails>
       </form>
     </ImportStatusCard>
   );

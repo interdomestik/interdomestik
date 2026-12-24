@@ -1,6 +1,6 @@
 'use client';
 
-import { Table, TableCaption } from '@interdomestik/ui';
+import { cn, Table, TableCaption } from '@interdomestik/ui';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 /**
@@ -9,9 +9,19 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
  */
 export function MemberImportTable({
   caption,
+  named = false,
+  panel = false,
   className,
   children,
-}: Readonly<{ caption: string; className?: string; children: ReactNode }>) {
+}: Readonly<{
+  caption: string;
+  /** A heading above says the same: the caption is then for assistive technology. */
+  named?: boolean;
+  /** Its own panel on the page. */
+  panel?: boolean;
+  className?: string;
+  children: ReactNode;
+}>) {
   const id = useId();
   const scroller = useRef<HTMLElement>(null);
   const [scrolls, setScrolls] = useState(false);
@@ -36,10 +46,17 @@ export function MemberImportTable({
       ref={scroller}
       aria-labelledby={id}
       tabIndex={scrolls ? 0 : undefined}
-      className="max-w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-ring [&>div]:overflow-visible"
+      data-slot={panel ? 'card' : undefined}
+      className={cn(
+        'max-w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-ring [&>div]:overflow-visible',
+        panel && 'border bg-card'
+      )}
     >
       <Table className={className}>
-        <TableCaption id={id} className="caption-top pb-2 text-start text-base">
+        <TableCaption
+          id={id}
+          className={named ? 'sr-only' : 'type-label caption-top pb-2 text-start'}
+        >
           {caption}
         </TableCaption>
         {children}

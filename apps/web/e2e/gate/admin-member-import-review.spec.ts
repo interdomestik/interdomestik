@@ -34,7 +34,7 @@ async function openList(page: Page) {
   await expect(queue(page)).toHaveCount(1);
   await queue(page).getByTestId('import-review-open').click();
   const detail = region(page).getByTestId('import-review-detail');
-  await expect(detail.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(detail.getByRole('heading', { level: 1 })).toBeFocused();
   return detail;
 }
 

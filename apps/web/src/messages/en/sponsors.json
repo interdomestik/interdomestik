@@ -77,11 +77,16 @@
         "pending": "Checking the file…",
         "noFile": "Choose a file first.",
         "error": "The file could not be checked. Try again."
+      },
+      "picker": {
+        "none": "No file yet",
+        "choose": "Choose",
+        "chosen": "Chosen file: {name}"
       }
     },
     "memberImportStaff": {
       "title": "Member import",
-      "backToPortal": "Back to the work queue",
+      "backToPortal": "Work queue",
       "intro": "Check a member list for your assigned source or company, confirm it yourself and submit it for a separate decision.",
       "synthetic": "Synthetic test data only. Submitting does not activate a membership, send mail or take a payment.",
       "loading": "Loading your assignments…",
@@ -98,7 +103,6 @@
       "file": "Choose the CSV file",
       "fileHelp": "CSV, just under 2 MB. The file stays in memory and is not saved.",
       "fileName": "File",
-      "chosenFile": "Chosen file: {name}",
       "chooseOther": "Choose another file",
       "noFile": "Choose a file first.",
       "templateFields": "Template fields",
@@ -223,7 +227,7 @@
     },
     "memberImportReview": {
       "title": "Review the list",
-      "backToPortal": "Back to the dashboard",
+      "backToPortal": "Dashboard",
       "intro": "Check a submitted member list and approve it or return it for correction. The decision is final.",
       "synthetic": "Synthetic test data only. A decision does not activate a membership, send an invitation or take a payment.",
       "formatCheck": "Check a CSV · read only",

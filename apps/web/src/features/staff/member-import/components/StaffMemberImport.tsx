@@ -79,9 +79,14 @@ function Opened(): React.JSX.Element {
         data-testid={scope.lists ? 'staff-member-import' : undefined}
         aria-busy={!scope.lists && scope.read === 'loading'}
       >
-        <div className="mx-auto w-full min-w-0 max-w-[40rem] space-y-4">
+        <div className="w-full min-w-0 max-w-[40rem] space-y-4">
           {uncertain && (
-            <RetryCard testId="staff-import-uncertain" title={t('loadError')} dispatch={dispatch} />
+            <RetryCard
+              testId="staff-import-uncertain"
+              title={t('loadError')}
+              beside
+              dispatch={dispatch}
+            />
           )}
           {/* Another epoch is another card: no tick, file field or open warning comes with it. */}
           <StaffImportCard key={epochNo} state={state} dispatch={dispatch} />
@@ -98,8 +103,8 @@ export function StaffMemberImport(): React.JSX.Element {
   const opening = useMemberImportOpening();
   if (opening !== null) return <Opened key={opening} />;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[40rem]" aria-busy>
-      <ImportStatusCard testId="staff-import-loading" title={t('loading')} busy />
+    <div className="w-full min-w-0 max-w-[40rem]" aria-busy>
+      <ImportStatusCard testId="staff-import-loading" look="waiting" title={t('loading')} />
     </div>
   );
 }

@@ -22,18 +22,27 @@ export function RetryCard({
   testId,
   title,
   text,
+  beside = false,
   dispatch,
-}: Readonly<{ testId: string; title: string; text?: string; dispatch: Dispatch<Event> }>) {
+}: Readonly<{
+  testId: string;
+  title: string;
+  text?: string;
+  /** Beside the card it concerns: a red notice, not a page state. */
+  beside?: boolean;
+  dispatch: Dispatch<Event>;
+}>) {
   const t = useTranslations('sponsors.memberImportStaff');
   return (
     <ImportStatusCard
       testId={testId}
+      look={beside ? 'failed' : 'error'}
       title={title}
       text={text}
       actions={
         <Button
           type="button"
-          variant="outline"
+          variant={beside ? 'outline' : undefined}
           data-import-retry=""
           onClick={() => dispatch({ type: 'retry' })}
         >
@@ -53,7 +62,7 @@ export function ReviewCard({
   const { flow, request, owed } = state;
   const view = viewOf(state);
   if (view === 'loading') {
-    return <ImportStatusCard testId="import-review-loading" title={t('loading')} busy />;
+    return <ImportStatusCard testId="import-review-loading" look="waiting" title={t('loading')} />;
   }
   if (view === 'error' || view === 'refused') {
     return (
@@ -70,13 +79,20 @@ export function ReviewCard({
     return (
       <ImportStatusCard
         testId="import-review-no-delegation"
+        look="empty"
         title={t('noDelegation')}
         text={<p>{t('noDelegationHelp')}</p>}
       />
     );
   }
   if (view === 'busy' && request) {
-    return <ImportStatusCard testId="import-review-pending" title={t(WORK[request.kind])} busy />;
+    return (
+      <ImportStatusCard
+        testId="import-review-pending"
+        look="waiting"
+        title={t(WORK[request.kind])}
+      />
+    );
   }
   // A decision without a known outcome comes before every other card, also without a delegation.
   if (owed) {

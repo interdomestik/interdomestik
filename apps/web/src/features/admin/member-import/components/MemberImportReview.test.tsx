@@ -37,7 +37,12 @@ describe('the queue', () => {
     expect(cards[0]).toHaveTextContent('Entity');
     // The target is in the name now, with the rows and the time (ReviewQueue.names.test.tsx).
     expect(within(cards[1]).getByRole('button')).toHaveAccessibleName(
-      expect.stringContaining(` · ${shared.target.direct} · 2 · `)
+      expect.stringMatching(
+        new RegExp(
+          `^${copy.queue.open} ·\\s*${shared.target.direct}\\s*${shared.history.rows}: 2 · `,
+          'u'
+        )
+      )
     );
     expect(screen.getByTestId('import-review-history-empty')).toBeVisible();
     expect(mocks.list).toHaveBeenCalledWith({ pendingPage: 1, historyPage: 1 });
@@ -102,7 +107,7 @@ describe('the detail', () => {
       listId: 'list-1',
     });
     const card = screen.getByTestId('import-review-detail');
-    expect(within(card).getByRole('heading', { level: 2 })).toHaveFocus();
+    expect(within(card).getByRole('heading', { level: 1 })).toHaveFocus();
     expect(screen.queryByTestId('import-review-queue')).not.toBeInTheDocument();
     expect(card).toHaveTextContent('25');
     const table = within(card).getByRole('table', { hidden: true });
@@ -190,6 +195,6 @@ describe('the history', () => {
     await start();
     const row = screen.getByTestId('import-review-history-row');
     expect(row).toHaveTextContent(shared.status.revoked);
-    expect(row).toHaveTextContent(`${copy.result.recordedAs}${shared.status.approved}`);
+    expect(row).toHaveTextContent(`${copy.result.recordedAs}: ${shared.status.approved}`);
   });
 });

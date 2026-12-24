@@ -1,10 +1,12 @@
 'use client';
 
-import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
-import { MemberImportTable } from '@/components/membership/member-import-table';
-import { Button, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
+import { Facts, ImportNotice, ImportStatusCard } from '@/components/membership/member-import-card';
+import { MemberImportDetails } from '@/components/membership/member-import-details';
+import { MemberImportRows } from '@/components/membership/member-import-rows';
+import { Button, Status } from '@interdomestik/ui';
+import { ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { Dispatch } from 'react';
+import { useId, type Dispatch } from 'react';
 import type { Evidence } from '../review/review-contract';
 import { canSend, type Event, type Flow, type State } from '../review/review-state';
 import { ReviewNote } from './ReviewNote';
@@ -13,54 +15,66 @@ import { useReviewText } from './use-review-text';
 
 type DetailFlow = Extract<Flow, { at: 'detail' }>;
 type Props = Readonly<{ state: State; flow: DetailFlow; dispatch: Dispatch<Event> }>;
+type RecordHeadProps = Readonly<{
+  title: string;
+  titleId: string;
+  status: string;
+  dispatch: Dispatch<Event>;
+}>;
 
 /** Position, kind of evidence and end of the paid period. No member and no payment reference. */
 function EvidenceRows({ rows }: Pick<Evidence, 'rows'>) {
   const t = useTranslations('sponsors.memberImportReview.evidence');
   const text = useReviewText();
-  const heading = 'h-auto py-2 [overflow-wrap:normal]';
   return (
-    <details data-testid="import-review-evidence">
-      <summary className="cursor-pointer py-2.5 font-semibold text-primary">{t('title')}</summary>
+    <MemberImportDetails title={t('title')} testId="import-review-evidence">
       {/* Words and dates stay whole; a table that is then too wide scrolls inside its card. */}
-      <MemberImportTable
+      <MemberImportRows
         caption={t('caption')}
-        className="text-base [overflow-wrap:break-word] [&_td]:px-1 [&_th]:px-1"
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead className={heading}>{t('row')}</TableHead>
-            <TableHead className={heading}>{t('kind')}</TableHead>
-            <TableHead className={heading}>{t('paidThrough')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map(row => (
-            <TableRow key={row.position}>
-              <TableHead scope="row" className="h-auto p-2 text-foreground">
-                {text.number(row.position)}
-              </TableHead>
-              <TableCell>{text.kind(row.kind)}</TableCell>
-              <TableCell className="whitespace-nowrap">{text.day(row.through)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </MemberImportTable>
-    </details>
+        tableClassName="[overflow-wrap:break-word]"
+        columns={[{ label: t('row') }, { label: t('kind') }, { label: t('paidThrough') }]}
+        rows={rows.map(row => ({
+          key: String(row.position),
+          title: `${t('row')} ${text.number(row.position)}`,
+          cells: [
+            text.number(row.position),
+            text.kind(row.kind),
+            <span key="through" className="whitespace-nowrap">
+              {text.day(row.through)}
+            </span>,
+          ],
+        }))}
+      />
+    </MemberImportDetails>
   );
 }
 
-function BackButton({ dispatch }: Pick<Props, 'dispatch'>) {
+/** The head of the record. The way back leads to the lists, with the page they were on. */
+function RecordHead({ title, titleId, status, dispatch }: RecordHeadProps) {
   const t = useTranslations('sponsors.memberImportReview');
   return (
-    <Button
-      type="button"
-      variant="link"
-      data-testid="import-review-back"
-      onClick={() => dispatch({ type: 'leave', confirmed: false })}
-    >
-      {t('back')}
-    </Button>
+    <header data-slot="page-head">
+      <button
+        type="button"
+        data-slot="page-head-back"
+        data-testid="import-review-back"
+        onClick={() => dispatch({ type: 'leave', confirmed: false })}
+      >
+        <ArrowLeft aria-hidden="true" />
+        {t('queue.title')}
+      </button>
+      <div data-slot="page-head-title">
+        <h1
+          id={titleId}
+          data-card-heading=""
+          tabIndex={-1}
+          className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {title}
+        </h1>
+        <Status tone="turn">{status}</Status>
+      </div>
+    </header>
   );
 }
 
@@ -69,66 +83,72 @@ export function ReviewDetail({ state, flow, dispatch }: Props) {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
   const facts = useListFacts();
+  const titleId = useId();
   const { item, evidence, view, note } = flow;
   const { approval, capacity } = evidence;
   const ready = approval === 'ready';
   // While a choice is prepared this card stands behind the dialog.
   const disabled = !canSend(state);
-  const blocked = ready ? null : (
-    <p data-testid={`import-review-approval-${approval}`}>{t(`approval.${approval}`)}</p>
-  );
   return (
-    <ImportStatusCard
-      testId="import-review-detail"
-      tone={ready ? 'info' : 'warning'}
-      tag={text.status('pending')}
-      title={text.target(item.label)}
-      text={
-        (note || blocked) && (
-          <>
-            {note && <ReviewNote note={note} />}
-            {blocked}
-          </>
-        )
-      }
-      actions={
-        <>
-          {ready && (
-            <Button
-              type="button"
-              data-testid="import-review-approve"
-              data-review-approve=""
-              aria-haspopup="dialog"
-              disabled={disabled}
-              onClick={() => dispatch({ type: 'choose', choice: 'approved' })}
-            >
-              {t('approve')}
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="import-review-return"
-            data-review-return=""
-            aria-haspopup="dialog"
-            disabled={disabled}
-            onClick={() => dispatch({ type: 'choose', choice: 'rejected' })}
-          >
-            {t('return')}
-          </Button>
-          <BackButton dispatch={dispatch} />
-        </>
-      }
-    >
-      <Facts
-        items={[
-          ...facts(item),
-          ...(capacity === null ? [] : [{ label: t('capacity'), value: text.number(capacity) }]),
-        ]}
+    <section data-testid="import-review-detail" aria-labelledby={titleId} className="min-w-0">
+      <RecordHead
+        title={text.target(item.label)}
+        titleId={titleId}
+        status={text.status('pending')}
+        dispatch={dispatch}
       />
-      <EvidenceRows rows={evidence.rows} />
-      {view && <p>{t('expires', { time: text.time(view.expiresAt) })}</p>}
-    </ImportStatusCard>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_22rem] min-[900px]:gap-7">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+          <div data-slot="card" className="border bg-card px-5 py-2 min-[900px]:px-6">
+            <EvidenceRows rows={evidence.rows} />
+          </div>
+          <div className="grid gap-4 rounded-[var(--radius-panel)] bg-[hsl(var(--primary-soft))] p-5 min-[900px]:p-6">
+            {note && <ReviewNote note={note} />}
+            {!ready && (
+              <ImportNotice testId={`import-review-approval-${approval}`}>
+                <p>{t(`approval.${approval}`)}</p>
+              </ImportNotice>
+            )}
+            {view && <p>{t('expires', { time: text.time(view.expiresAt) })}</p>}
+            <div className="flex flex-wrap gap-3">
+              {ready && (
+                <Button
+                  type="button"
+                  data-testid="import-review-approve"
+                  data-review-approve=""
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  onClick={() => dispatch({ type: 'choose', choice: 'approved' })}
+                >
+                  {t('approve')}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="import-review-return"
+                data-review-return=""
+                aria-haspopup="dialog"
+                disabled={disabled}
+                onClick={() => dispatch({ type: 'choose', choice: 'rejected' })}
+              >
+                {t('return')}
+              </Button>
+            </div>
+          </div>
+        </div>
+        <div data-slot="card" className="border bg-card p-5 min-[900px]:p-6">
+          <Facts
+            items={[
+              ...facts(item),
+              ...(capacity === null
+                ? []
+                : [{ label: t('capacity'), value: text.number(capacity) }]),
+            ]}
+          />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -139,6 +159,7 @@ export function ExpiredDetail({ flow, dispatch }: Omit<Props, 'state'>) {
   return (
     <ImportStatusCard
       testId="import-review-expired"
+      look="notice"
       tone="warning"
       title={t('expired.title')}
       text={t('expired.text')}
@@ -151,7 +172,14 @@ export function ExpiredDetail({ flow, dispatch }: Omit<Props, 'state'>) {
           >
             {t('expired.reload')}
           </Button>
-          <BackButton dispatch={dispatch} />
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="import-review-back"
+            onClick={() => dispatch({ type: 'leave', confirmed: false })}
+          >
+            {t('back')}
+          </Button>
         </>
       }
     >

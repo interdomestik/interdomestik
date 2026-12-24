@@ -77,11 +77,16 @@
         "pending": "Datei wird geprüft …",
         "noFile": "Wählen Sie zuerst eine Datei.",
         "error": "Die Datei konnte nicht geprüft werden. Versuchen Sie es erneut."
+      },
+      "picker": {
+        "none": "Noch keine Datei",
+        "choose": "Wählen",
+        "chosen": "Gewählte Datei: {name}"
       }
     },
     "memberImportStaff": {
       "title": "Mitgliederimport",
-      "backToPortal": "Zurück zur Arbeitsliste",
+      "backToPortal": "Arbeitsliste",
       "intro": "Prüfen Sie eine Mitgliederliste für Ihre zugewiesene Quelle oder Firma, bestätigen Sie sie selbst und reichen Sie sie zur gesonderten Entscheidung ein.",
       "synthetic": "Nur synthetische Testdaten. Das Einreichen aktiviert keine Mitgliedschaft, versendet keine Post und löst keine Zahlung aus.",
       "loading": "Ihre Zuweisungen werden geladen …",
@@ -98,7 +103,6 @@
       "file": "CSV-Datei wählen",
       "fileHelp": "CSV, knapp unter 2 MB. Die Datei bleibt im Speicher und wird nicht gesichert.",
       "fileName": "Datei",
-      "chosenFile": "Gewählte Datei: {name}",
       "chooseOther": "Andere Datei wählen",
       "noFile": "Wählen Sie zuerst eine Datei.",
       "templateFields": "Felder der Vorlage",
@@ -223,7 +227,7 @@
     },
     "memberImportReview": {
       "title": "Liste prüfen",
-      "backToPortal": "Zurück zum Dashboard",
+      "backToPortal": "Dashboard",
       "intro": "Prüfen Sie eine eingereichte Mitgliederliste und genehmigen Sie sie oder geben Sie sie zur Korrektur zurück. Die Entscheidung ist endgültig.",
       "synthetic": "Nur synthetische Testdaten. Eine Entscheidung aktiviert keine Mitgliedschaft, versendet keine Einladung und löst keine Zahlung aus.",
       "formatCheck": "CSV prüfen · nur lesen",

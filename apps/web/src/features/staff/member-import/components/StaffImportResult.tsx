@@ -53,9 +53,9 @@ export function ResultCard({
         </Button>
       }
     >
-      <ul className="divide-y divide-border">
+      <ul className="divide-y border-y">
         {lists.map(({ id, status, shown }) => (
-          <li key={id} className="space-y-2 py-3">
+          <li key={id} className="grid justify-items-start gap-2 py-4">
             <StatusTag tone={statusTone(status)}>{text.status(status)}</StatusTag>
             {shown && (
               <p>
@@ -66,7 +66,7 @@ export function ResultCard({
         ))}
       </ul>
       {statuses.includes('rejected') && <p>{t('rejectedHelp')}</p>}
-      <p>{t('noActivation')}</p>
+      <p className="type-small">{t('noActivation')}</p>
     </ImportStatusCard>
   );
 }

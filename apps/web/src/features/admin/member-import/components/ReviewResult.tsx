@@ -62,7 +62,7 @@ export function ReviewResult({
           ]}
         />
       )}
-      {status === 'approved' && <p>{t('result.noActivation')}</p>}
+      {status === 'approved' && <p className="type-small">{t('result.noActivation')}</p>}
       {status === 'rejected' && <p>{shared('rejectedHelp')}</p>}
     </ImportStatusCard>
   );

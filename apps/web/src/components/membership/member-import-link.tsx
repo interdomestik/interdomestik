@@ -9,7 +9,7 @@ export function MemberImportLink({
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex min-h-11 items-center rounded-sm font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
     >
       {children}
     </Link>

@@ -21,6 +21,7 @@ export function OpenCard({ owed, dispatch }: Props) {
   return (
     <ImportStatusCard
       testId={`staff-import-result-${code}`}
+      look="notice"
       tone="warning"
       title={t(`result.${code}.title`)}
       text={
@@ -51,7 +52,7 @@ export function OpenCard({ owed, dispatch }: Props) {
           )}
           <Button
             type="button"
-            variant="link"
+            variant="secondary"
             aria-expanded={leaving}
             data-testid="staff-import-choose-other"
             onClick={() => setLeaving(open => !open)}

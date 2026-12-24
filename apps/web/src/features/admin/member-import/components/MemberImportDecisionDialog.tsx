@@ -13,6 +13,15 @@ type Props = Readonly<{
   dispatch: Dispatch<Event>;
 }>;
 
+// The shared layer has no confirm dialog in the form of the prototype yet: a sheet at the foot of a
+// phone, a box with the sheet's corner on a computer.
+const PLACE = [
+  'block p-5 [&&]:rounded-[var(--radius-sheet)]',
+  'max-[899px]:bottom-0 max-[899px]:top-auto max-[899px]:max-w-none max-[899px]:translate-y-0',
+  'max-[899px]:[&&]:w-full max-[899px]:[&&]:rounded-b-none',
+  'max-[899px]:pb-[max(1.25rem,env(safe-area-inset-bottom))] min-[900px]:p-6',
+].join(' ');
+
 /**
  * Confirms one approval or one return with its reason. Cancel has the first focus. From the
  * dispatch until its answer nothing closes the dialog; the reducer refuses it.
@@ -39,9 +48,9 @@ export function MemberImportDecisionDialog({ view, dispatch }: Props) {
           event.preventDefault();
           cancel.current?.focus();
         }}
-        className="block max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-card p-4 md:p-6 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:grid [&>button:last-child]:w-11 [&>button:last-child]:place-items-center"
+        className={PLACE}
       >
-        <div className="space-y-4 [overflow-wrap:anywhere]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 [overflow-wrap:anywhere]">
           <DialogTitle className="pr-12">
             {t(returning ? 'dialog.return' : 'dialog.approve')}
           </DialogTitle>
@@ -58,22 +67,27 @@ export function MemberImportDecisionDialog({ view, dispatch }: Props) {
             // Full sentences that wrap. A native select cuts them off on a narrow screen.
             <fieldset aria-describedby={hintId} disabled={sending}>
               <legend className="font-semibold">{t('dialog.reason')}</legend>
-              <p id={hintId} className="text-muted-foreground">
+              <p id={hintId} className="type-small">
                 {t('dialog.chooseReason')}
               </p>
-              {REASONS.map(reason => (
-                <label key={reason} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
-                  <input
-                    type="radio"
-                    name={hintId}
-                    value={reason}
-                    checked={draft.reason === reason}
-                    onChange={() => dispatch({ type: 'reason', reason })}
-                    className="mt-0.5 size-5 shrink-0 accent-[hsl(var(--primary))]"
-                  />
-                  <span>{text.reason(reason)}</span>
-                </label>
-              ))}
+              <div className="divide-y">
+                {REASONS.map(reason => (
+                  <label
+                    key={reason}
+                    className="flex min-h-[3.25rem] cursor-pointer items-center gap-3 py-2"
+                  >
+                    <input
+                      type="radio"
+                      name={hintId}
+                      value={reason}
+                      checked={draft.reason === reason}
+                      onChange={() => dispatch({ type: 'reason', reason })}
+                      className="size-6 shrink-0 accent-[hsl(var(--primary))]"
+                    />
+                    <span>{text.reason(reason)}</span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
           )}
           <div className="grid gap-3">

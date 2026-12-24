@@ -52,19 +52,21 @@ describe('the name of each review button, as in prototype R5.3', () => {
     );
     const action = all.sponsors.memberImportReview.queue.open;
     const target = all.sponsors.memberImportStaff.target.broker;
-    const names = screen.getAllByRole('button').map(button => button.getAttribute('aria-label'));
+    const { rows: rowsLabel, submitted: submittedLabel } = all.sponsors.memberImportStaff.history;
+    const buttons = screen.getAllByRole('button');
+    // The whole row is the button and nothing overrides its text: what is read is what is seen.
+    const names = buttons.map(button => button.textContent);
+    buttons.forEach(button => expect(button).not.toHaveAttribute('aria-label'));
     expect(names).toHaveLength(2);
     expect(new Set(names).size).toBe(2);
     names.forEach((name, index) => {
-      // The visible label starts the name; then the target, the rows and the time of submission.
-      const [first, second, rows, submitted, ...rest] = (name ?? '').split(' · ');
+      // The action starts the name; then the target, the rows and the time of submission.
+      const [first, second, submitted] = (name ?? '').split(' · ');
       expect(first).toBe(action);
-      expect(screen.getAllByRole('button')[index]).toHaveTextContent(action);
-      expect(second).toBe(target);
-      expect(rows).toBe(String(pending[index].rowCount));
+      expect(second).toBe(`${target}${rowsLabel}: ${pending[index].rowCount}`);
+      expect(submitted).toContain(`${submittedLabel}: `);
       expect(submitted).toMatch(/2026/);
       expect(submitted).toMatch(index === 0 ? /20/ : /21/);
-      expect(rest).toEqual([]);
     });
     cleanup();
   });
