@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@interdomestik/database', () => ({
   listScheduledTenantWork: mocks.tenants,
-  recordScheduledJobRun: mocks.record,
+  recordScheduledJobRun: (_tx: object, ...run: unknown[]) => mocks.record(...run),
+}));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
 }));
 vi.mock('@interdomestik/domain-communications/email', () => ({
   configuredEmailTransports: mocks.transports,

@@ -22,7 +22,13 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
   if (!session) return;
   const { adminDb } = session;
   const { mintTenantAuthority } = await import('../src/tenant-authority');
+  const { withTenantAuthority } = await import('../src/tenant-authority-context');
   const { readScheduledJobRuns, recordScheduledJobRun } = await import('../src/scheduled-job-runs');
+  type Authority = ReturnType<typeof mintTenantAuthority>;
+  const record = (authority: Authority, causes: string[]) =>
+    withTenantAuthority(authority, tx => recordScheduledJobRun(tx, authority, JOB, causes));
+  const read = (authority: Authority) =>
+    withTenantAuthority(authority, tx => readScheduledJobRuns(tx, authority));
   const scheduled = (tenantId: string) =>
     mintTenantAuthority({ tenantId, purpose: 'scheduled-work' });
   const admin = (tenantId: string) =>
@@ -31,7 +37,7 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
       purpose: 'session',
       principal: { userId: 'admin-1', role: 'tenant_admin', branchId: null, agentId: null },
     });
-  const runOf = async (tenantId: string) => (await readScheduledJobRuns(admin(tenantId))).at(0);
+  const runOf = async (tenantId: string) => (await read(admin(tenantId))).at(0);
   let revokeColumns: (() => Promise<void>) | undefined;
   let revokeTable: (() => Promise<void>) | undefined;
   try {
@@ -41,7 +47,7 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
     revokeTable = await grantTablePrivileges(adminDb, [['select, insert', 'tenant_settings']]);
 
     assert.equal(await runOf(MK_TENANT_ID), undefined);
-    await recordScheduledJobRun(scheduled(MK_TENANT_ID), JOB, []);
+    await record(scheduled(MK_TENANT_ID), []);
     const first = await runOf(MK_TENANT_ID);
     assert.ok(first?.lastSuccessAt);
     assert.equal(first.lastRunAt, first.lastSuccessAt);
@@ -49,21 +55,21 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
 
     // A failure keeps the last success where it was and stores each cause once.
     const causes = ['recipient_missing', 'recipient_missing', 'resend_rejected'];
-    await recordScheduledJobRun(scheduled(MK_TENANT_ID), JOB, causes);
+    await record(scheduled(MK_TENANT_ID), causes);
     const failed = await runOf(MK_TENANT_ID);
     assert.equal(failed?.lastSuccessAt, first.lastSuccessAt);
     assert.ok(failed?.lastFailureAt && failed.lastFailureAt > first.lastRunAt);
     assert.equal(failed.lastRunAt, failed.lastFailureAt);
     assert.deepEqual(failed.lastFailureCauses, ['recipient_missing', 'resend_rejected']);
 
-    await recordScheduledJobRun(scheduled(MK_TENANT_ID), JOB, []);
+    await record(scheduled(MK_TENANT_ID), []);
     const again = await runOf(MK_TENANT_ID);
     assert.ok(again?.lastSuccessAt && again.lastSuccessAt > failed.lastFailureAt);
     assert.equal(again.lastFailureAt, failed.lastFailureAt);
 
     // One row per tenant and job; another tenant neither sees nor changes it.
     assert.equal(await runOf(KS_TENANT_ID), undefined);
-    await recordScheduledJobRun(scheduled(KS_TENANT_ID), JOB, ['TypeError']);
+    await record(scheduled(KS_TENANT_ID), ['TypeError']);
     assert.deepEqual(await runOf(MK_TENANT_ID), again);
     assert.equal((await runOf(KS_TENANT_ID))?.lastSuccessAt, null);
     const rows = await adminDb
@@ -76,12 +82,12 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
     );
 
     // Only scheduled work writes; an unreadable row is an error, never "no run".
-    await assert.rejects(recordScheduledJobRun(admin(MK_TENANT_ID), JOB, []), /scheduled work/i);
+    await assert.rejects(record(admin(MK_TENANT_ID), []), /scheduled work/i);
     await adminDb
       .update(tenantSettings)
       .set({ value: { lastRunAt: 'yesterday' } })
       .where(eq(tenantSettings.category, CATEGORY));
-    await assert.rejects(readScheduledJobRuns(admin(MK_TENANT_ID)), /Malformed scheduled job run/);
+    await assert.rejects(read(admin(MK_TENANT_ID)), /Malformed scheduled job run/);
   } finally {
     await adminDb.delete(tenantSettings).where(eq(tenantSettings.category, CATEGORY));
     await revokeTable?.();

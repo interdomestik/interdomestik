@@ -6,6 +6,9 @@ import { readScheduledWorkStatus } from './scheduled-work-status';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@interdomestik/database', () => ({ readScheduledJobRuns: mocks.read }));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
+}));
 
 const session = (role: string) =>
   mintTestTenantAuthority('tenant_mk', { purpose: 'session', userId: 'user-1', role });

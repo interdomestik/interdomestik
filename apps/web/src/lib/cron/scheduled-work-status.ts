@@ -3,6 +3,7 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 import { canAccessAdminUsers } from '@/features/admin/access/admin-capabilities';
 
@@ -22,7 +23,8 @@ export async function readScheduledWorkStatus(
   if (purpose !== 'session' || !canAccessAdminUsers(principal?.role)) {
     throw new Error('Only an administrator reads the state of scheduled work');
   }
-  const runs = new Map((await readScheduledJobRuns(authority)).map(run => [run.jobId, run]));
+  const stored = await withTenantAuthority(authority, tx => readScheduledJobRuns(tx, authority));
+  const runs = new Map(stored.map(run => [run.jobId, run]));
   return Object.entries(scheduledWork).map(([jobId, { state, schedule }]) => ({
     lastRunAt: null,
     lastSuccessAt: null,

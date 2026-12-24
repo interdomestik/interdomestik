@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { tenantSettings } from './schema/tenants';
+import type { TenantTransaction } from './tenant';
 import { readTenantAuthority, type TenantAuthority } from './tenant-authority';
-import { withTenantAuthority } from './tenant-authority-context';
 
 /**
  * The last runs of each scheduled job, one row per tenant and job in `tenant_settings`. The row is
@@ -24,9 +24,10 @@ export type ScheduledJobRunState = Readonly<{
 /**
  * Records one finished run of a job for one tenant, at the database clock. No cause means that
  * every item of the run succeeded; only such a run moves the last success. Only scheduled work may
- * write it, for its own tenant.
+ * write it, for its own tenant, inside the transaction the caller opened with this authority.
  */
 export async function recordScheduledJobRun(
+  tx: TenantTransaction,
   authority: TenantAuthority,
   jobId: string,
   causes: readonly string[]
@@ -40,21 +41,19 @@ export async function recordScheduledJobRun(
     causes.length === 0
       ? sql`jsonb_build_object('lastRunAt', statement_timestamp(), 'lastSuccessAt', statement_timestamp())`
       : sql`jsonb_build_object('lastRunAt', statement_timestamp(), 'lastFailureAt', statement_timestamp(), 'lastFailureCauses', ${failure}::jsonb)`;
-  await withTenantAuthority(authority, tx =>
-    tx
-      .insert(tenantSettings)
-      .values({
-        id: randomUUID(),
-        tenantId,
-        category: SCHEDULED_JOB_RUN_CATEGORY,
-        key: jobId,
-        value: run,
-      })
-      .onConflictDoUpdate({
-        target: [tenantSettings.tenantId, tenantSettings.category, tenantSettings.key],
-        set: { value: sql`${tenantSettings.value} || excluded.value`, updatedAt: new Date() },
-      })
-  );
+  await tx
+    .insert(tenantSettings)
+    .values({
+      id: randomUUID(),
+      tenantId,
+      category: SCHEDULED_JOB_RUN_CATEGORY,
+      key: jobId,
+      value: run,
+    })
+    .onConflictDoUpdate({
+      target: [tenantSettings.tenantId, tenantSettings.category, tenantSettings.key],
+      set: { value: sql`${tenantSettings.value} || excluded.value`, updatedAt: new Date() },
+    });
 }
 
 function optionalTime(value: unknown): string | null {
@@ -86,20 +85,19 @@ function parseRun(jobId: string, value: Record<string, unknown>): ScheduledJobRu
 
 /** The recorded runs of the authority's tenant. A job without a row has never finished a run. */
 export async function readScheduledJobRuns(
+  tx: TenantTransaction,
   authority: TenantAuthority
 ): Promise<ScheduledJobRunState[]> {
   const { accessTenantId } = readTenantAuthority(authority);
-  const rows = await withTenantAuthority(authority, tx =>
-    tx
-      .select({ jobId: tenantSettings.key, value: tenantSettings.value })
-      .from(tenantSettings)
-      .where(
-        and(
-          eq(tenantSettings.tenantId, accessTenantId),
-          eq(tenantSettings.category, SCHEDULED_JOB_RUN_CATEGORY)
-        )
+  const rows = await tx
+    .select({ jobId: tenantSettings.key, value: tenantSettings.value })
+    .from(tenantSettings)
+    .where(
+      and(
+        eq(tenantSettings.tenantId, accessTenantId),
+        eq(tenantSettings.category, SCHEDULED_JOB_RUN_CATEGORY)
       )
-      .orderBy(tenantSettings.key)
-  );
+    )
+    .orderBy(tenantSettings.key);
   return rows.map(row => parseRun(row.jobId, row.value));
 }

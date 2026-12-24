@@ -1,6 +1,7 @@
 import { listScheduledTenantWork, recordScheduledJobRun } from '@interdomestik/database';
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
   describeServerError,
   reportServerError,
@@ -28,7 +29,7 @@ export async function recordScheduledRun(
   causes: readonly string[]
 ): Promise<boolean> {
   try {
-    await recordScheduledJobRun(authority, job, causes);
+    await withTenantAuthority(authority, tx => recordScheduledJobRun(tx, authority, job, causes));
     return true;
   } catch (error) {
     reportServerError(`[Scheduled work] ${job}: the outcome could not be stored`, error);

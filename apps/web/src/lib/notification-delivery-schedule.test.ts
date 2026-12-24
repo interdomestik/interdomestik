@@ -5,7 +5,10 @@ import { runNotificationDeliverySchedule } from './notification-delivery-schedul
 const mocks = vi.hoisted(() => ({ tenants: vi.fn(), run: vi.fn(), record: vi.fn() }));
 vi.mock('@interdomestik/database', () => ({
   listScheduledTenantWork: mocks.tenants,
-  recordScheduledJobRun: mocks.record,
+  recordScheduledJobRun: (_tx: object, ...run: unknown[]) => mocks.record(...run),
+}));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
 }));
 vi.mock('@interdomestik/domain-claims/staff-claims/scope', () => ({
   buildStaffClaimReadScope: vi.fn(),

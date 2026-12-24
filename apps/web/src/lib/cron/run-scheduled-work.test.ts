@@ -7,7 +7,10 @@ import { runScheduledWork, type TenantRunOutcome } from './run-scheduled-work';
 const mocks = vi.hoisted(() => ({ tenants: vi.fn(), record: vi.fn() }));
 vi.mock('@interdomestik/database', () => ({
   listScheduledTenantWork: mocks.tenants,
-  recordScheduledJobRun: mocks.record,
+  recordScheduledJobRun: (_tx: object, ...run: unknown[]) => mocks.record(...run),
+}));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
 }));
 
 const JOB = 'membership-renewal-notices';
