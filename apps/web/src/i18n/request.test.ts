@@ -8,7 +8,9 @@ vi.mock('next/navigation', () => ({ unstable_rethrow: vi.fn() }));
 vi.mock('./routing', () => ({
   routing: { locales: ['sq', 'en', 'sr', 'mk'], defaultLocale: 'sq' },
 }));
-vi.mock('./messages', () => ({ loadAllMessages: async (locale: string) => ({ of: locale }) }));
+vi.mock('./messages', () => ({
+  loadAllMessages: (locale: string) => Promise.resolve({ of: locale }),
+}));
 
 import requestConfig from './request';
 
