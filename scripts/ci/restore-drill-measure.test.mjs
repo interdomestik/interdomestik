@@ -44,7 +44,11 @@ test('names a gap, a duplicate and an unknown payment', () => {
 
 const failures = [
   ['a loss above 15 minutes', d => (d.payments.pointSeconds = 901), 'database recovery point'],
-  ['nothing recovered', d => (d.payments = comparePayments(witness, [], LOST_FROM)), 'recovery point'],
+  [
+    'nothing recovered',
+    d => (d.payments = comparePayments(witness, [], LOST_FROM)),
+    'recovery point',
+  ],
   ['a gap', d => (d.payments.gaps = 1), 'in order, once'],
   ['a double entry', d => (d.payments.duplicates = 1), 'in order, once'],
   ['a second entry on replay', d => (d.replay.second = 1), 'entered again'],

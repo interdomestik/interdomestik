@@ -118,11 +118,11 @@ async function recoverUpload({ page, session, url, report }) {
 }
 
 export const JOURNEYS = Object.freeze([
-  { name: 'sign-in', roles: ['member', 'staff'], measures: FULL, run: signIn },
-  { name: 'member-opens-case', roles: ['member'], measures: FULL, run: openCase },
+  { name: 'sign-in', actor: 'everyone', measures: FULL, run: signIn },
+  { name: 'member-opens-case', actor: 'member', measures: FULL, run: openCase },
   {
     name: 'member-writes',
-    roles: ['member'],
+    actor: 'member',
     measures: FULL,
     run: context =>
       sendMessage(
@@ -131,28 +131,36 @@ export const JOURNEYS = Object.freeze([
         'member-claim-detail-messaging'
       ),
   },
-  { name: 'staff-searches', roles: ['staff'], measures: FULL, run: searchQueue },
+  { name: 'staff-searches', actor: 'staff', measures: FULL, run: searchQueue },
   {
     name: 'staff-replies',
-    roles: ['staff'],
+    actor: 'staff',
     measures: FULL,
     run: context =>
-      sendMessage(context, `/staff/claims/${context.session.caseId}`, 'staff-claim-detail-messaging'),
+      sendMessage(
+        context,
+        `/staff/claims/${context.session.caseId}`,
+        'staff-claim-detail-messaging'
+      ),
   },
   {
     name: 'upload-recovery',
-    roles: ['member'],
+    actor: 'member',
     measures: [...NAVIGATION, 'keyAction'],
     run: recoverUpload,
   },
 ]);
+
+/** Whether a session runs this journey. */
+export const takesPart = (journey, session) =>
+  journey.actor === 'everyone' || journey.actor === session.role;
 
 /** Every row the result must hold, with its sample count. */
 export function expectedRows(journeys, sessions, waves) {
   return journeys.flatMap(journey =>
     ['mk', 'ks'].flatMap(tenant => {
       const taking = sessions.filter(
-        session => session.tenant === tenant && journey.roles.includes(session.role)
+        session => session.tenant === tenant && takesPart(journey, session)
       );
       return taking.length === 0
         ? []

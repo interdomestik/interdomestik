@@ -59,7 +59,7 @@ describe('production start', () => {
     ['DEFAULT_PUBLIC_TENANT_ID', 'kosovo', 'malformed'],
     ['INTERDOMESTIK_DEPLOY_ENV', 'Production', 'malformed'],
     ['SUPABASE_PRODUCTION_PROJECT_REF', OTHER_REF, 'other project'],
-    ['NEXT_PUBLIC_SUPABASE_URL', `https://${OTHER_REF}.supabase.co`, 'other project'],
+    ['NEXT_PUBLIC_SUPABASE_URL', 'https://db.example.test', 'malformed'],
     ['SUPABASE_SERVICE_ROLE_KEY', complete.NEXT_PUBLIC_SUPABASE_ANON_KEY, 'same value'],
     ['DATABASE_URL_RLS', complete.DATABASE_URL, 'same login as the privileged address'],
     ['DATABASE_URL', complete.DATABASE_URL?.replace(':6543', ':5432'), 'transaction pooler'],

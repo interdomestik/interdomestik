@@ -24,7 +24,10 @@ Add --opening for the last check before invitations: all three answers are then 
 
 export function expectedMigrations(root = ROOT) {
   const { entries } = JSON.parse(readFileSync(path.join(root, JOURNAL), 'utf8'));
-  return { migrations: entries.length, newestMigration: Math.max(...entries.map(entry => entry.when)) };
+  return {
+    migrations: entries.length,
+    newestMigration: Math.max(...entries.map(entry => entry.when)),
+  };
 }
 
 /** Accepts the bare document, the report line of a log, and the one-cell list of an SQL editor. */
@@ -60,7 +63,12 @@ export function checkTarget(options, read = file => readFileSync(file, 'utf8')) 
   for (const [name, evaluate] of Object.entries(checks)) {
     if (options[name]) findings.push(...evaluate(parseAnswer(read(options[name])), expected));
     else if (expected.opening) {
-      findings.push({ control: '-', title: `The answer ${name}`, status: 'fail', detail: 'not given' });
+      findings.push({
+        control: '-',
+        title: `The answer ${name}`,
+        status: 'fail',
+        detail: 'not given',
+      });
     }
   }
   if (findings.length === 0) throw new Error(USAGE);

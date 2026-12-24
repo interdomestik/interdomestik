@@ -12,8 +12,8 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { withDisposableClient } from '../../../packages/database/src/disposable-client.ts';
-import { provisionE2eRuntimeRole } from '../../e2e-runtime-role.mjs';
+import { openGuardedClient } from '../../e2e-runtime-role.mjs';
+import * as runtimeRole from '../../e2e-runtime-role.mjs';
 import { createDrillCluster } from './cluster.mjs';
 import {
   confirmAll,
@@ -58,8 +58,15 @@ const work = mkdtempSync(path.join(tmpdir(), `restore-drill-${runId}-`));
 const cluster = createDrillCluster(runId, randomBytes(24).toString('hex'));
 const documents = createDocumentStore(work);
 const escrow = createEscrow(work);
-const using = (url, max, task) =>
-  withDisposableClient(url, { applicationName: 'restore_drill', max }, task);
+/** One guarded connection for the task; it is closed also when the task fails. */
+async function using(url, task) {
+  const client = await openGuardedClient(url, 'restore_drill');
+  try {
+    return await task(client);
+  } finally {
+    await client.end({ timeout: 5 });
+  }
+}
 const step = text => console.log(`[restore-drill] ${text}`);
 
 function build(url) {
@@ -107,35 +114,35 @@ async function confirmPayments(client) {
 
 async function drill() {
   const primary = cluster.startPrimary(archiveSeconds);
-  await untilReady(task => using(primary, 1, task));
+  await untilReady(task => using(primary, task));
   step('build the database from the journal and the synthetic seed');
   build(primary);
-  const runtime = await provisionE2eRuntimeRole({ adminUrl: primary });
-  await using(primary, 1, createLedger);
-  const before = await using(primary, 1, tableDigests);
+  const runtime = await runtimeRole.provisionE2eRuntimeRole({ adminUrl: primary });
+  await using(primary, createLedger);
+  const before = await using(primary, tableDigests);
   cluster.baseBackup();
   step(`base backup done; confirm payments for ${writeSeconds} s`);
-  const witness = await using(primary, 1, confirmPayments);
+  const witness = await using(primary, confirmPayments);
   const lostFrom = Date.now();
   const targetTime =
-    options.scenario === 'operator-error' ? await using(primary, 1, operatorError) : undefined;
+    options.scenario === 'operator-error' ? await using(primary, operatorError) : undefined;
   if (!targetTime) cluster.losePrimary();
   documents.lose();
   const incidentAt = Date.now();
   step(`incident (${options.scenario}); restore into a separate server`);
 
   const restored = cluster.startRestored(targetTime);
-  await untilReady(task => using(restored, 1, task));
+  await untilReady(task => using(restored, task));
   const databaseAt = Date.now();
   const copied = documents.restore();
   const configuration = escrow.restore();
   const restoredRuntime = new URL(runtime);
   restoredRuntime.port = new URL(restored).port;
-  const access = await using(restoredRuntime.href, 1, client => tenantAccess(client, 'tenant_mk'));
-  const recovered = await using(restored, 1, readLedger);
+  const access = await using(restoredRuntime.href, client => tenantAccess(client, 'tenant_mk'));
+  const recovered = await using(restored, readLedger);
   const payments = comparePayments(witness, recovered.references, lostFrom);
   const lost = witness.filter(payment => payments.lost.includes(payment.reference));
-  const replay = await using(restored, 1, async client => {
+  const replay = await using(restored, async client => {
     const first = await confirmAll(client, lost);
     const usableAt = Date.now();
     const second = await confirmAll(client, witness);
@@ -143,7 +150,7 @@ async function drill() {
     const expected = witness.reduce((sum, payment) => sum + payment.amountMinor, 0);
     return { first, second, totalMatches: totalMinor === expected, usableAt };
   });
-  const after = await using(restored, 1, tableDigests);
+  const after = await using(restored, tableDigests);
   const { usableAt, ...replayed } = replay;
   return {
     payments,

@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 
-import { expectedRows, JOURNEYS } from './journeys.mjs';
+import { expectedRows, JOURNEYS, takesPart } from './journeys.mjs';
 import { commonInterval, judgeRun, LIMITS, summarise } from './measures.mjs';
 import { applyProfile, observeTimings, PROFILE, watchRequests } from './page-measures.mjs';
 import { readRoster } from './roster.mjs';
@@ -48,7 +48,7 @@ async function runSession(browser, session, wave) {
     const requests = watchRequests(page);
     const url = path => `${session.origin}/${session.locale}${path}`;
     outcome.startedAt = Date.now();
-    for (const journey of journeys.filter(({ roles }) => roles.includes(session.role))) {
+    for (const journey of journeys.filter(entry => takesPart(entry, session))) {
       const report = (measure, value) =>
         outcome.samples.push({
           ...{ wave, session: session.id, tenant: session.tenant },
@@ -78,9 +78,7 @@ const outcomes = [];
 const waveSpans = [];
 try {
   for (let wave = 1; wave <= waves; wave += 1) {
-    const finished = await Promise.all(
-      sessions.map(session => runSession(browser, session, wave))
-    );
+    const finished = await Promise.all(sessions.map(session => runSession(browser, session, wave)));
     outcomes.push(...finished);
     waveSpans.push({ wave, commonMilliseconds: commonInterval(finished) });
     console.log(`[rehearsal] wave ${wave} of ${waves} finished`);

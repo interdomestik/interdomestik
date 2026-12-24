@@ -2,7 +2,7 @@
 const STAGING = 'staging.interdomestik.com';
 const LOCAL = /^(?:localhost|127\.0\.0\.1|(?:[a-z]+\.)?127\.0\.0\.1\.nip\.io)$/u;
 const FIELDS = ['id', 'tenant', 'role', 'locale', 'origin', 'email', 'caseId'];
-const ROLES = new Set(['member', 'staff']);
+const isRole = role => role === 'member' || role === 'staff';
 const TENANTS = new Set(['mk', 'ks']);
 
 /** 'local' or 'staging'; anything else throws. Production is never a target. */
@@ -21,7 +21,7 @@ export function readRoster(text, { ownerRun }) {
   for (const session of sessions) {
     const missing = FIELDS.filter(field => typeof session[field] !== 'string' || !session[field]);
     if (missing.length > 0) throw new Error(`A session lacks ${missing.join(', ')}`);
-    if (!ROLES.has(session.role) || !TENANTS.has(session.tenant)) {
+    if (!isRole(session.role) || !TENANTS.has(session.tenant)) {
       throw new Error(`Session ${session.id}: unknown role or tenant`);
     }
   }

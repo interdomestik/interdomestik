@@ -82,7 +82,9 @@ export function evaluateSettings(document, expected) {
     mustBeEmpty(
       'DB-02',
       'New objects are not granted to the API roles',
-      list(document.defaultGrants)?.map(grant => `${grant.owner} to ${grant.grantee} (${grant.type})`)
+      list(document.defaultGrants)?.map(
+        grant => `${grant.owner} to ${grant.grantee} (${grant.type})`
+      )
     ),
     mustBeEmpty(
       'DB-05',
@@ -91,18 +93,36 @@ export function evaluateSettings(document, expected) {
     ),
     ...runtimeRole(document),
     mustBeEmpty('DB-08', 'No test role exists', document.testRoles),
-    mustBeEmpty('DB-09', 'Every table has row security and a policy', document.tablesWithoutRowSecurity),
+    mustBeEmpty(
+      'DB-09',
+      'Every table has row security and a policy',
+      document.tablesWithoutRowSecurity
+    ),
     mustBeEmpty(
       'DB-10',
       'Every permissive policy names the tenant setting',
       document.policiesToReview,
       'review'
     ),
-    mustBeEmpty('DB-12a', 'Every view reads with the rights of the caller', document.viewsWithOwnerRights),
+    mustBeEmpty(
+      'DB-12a',
+      'Every view reads with the rights of the caller',
+      document.viewsWithOwnerRights
+    ),
     mustEqual('DB-24', 'No storage policy exists', counts.storagePolicies, 0),
     mustEqual('DB-23', 'Two private buckets with their limits', document.buckets, BUCKETS),
-    mustEqual('DB-27', 'Every migration of the release is applied', counts.migrations, expected.migrations),
-    mustEqual('DB-27', 'The newest migration is the one of the release', counts.newestMigration, expected.newestMigration),
+    mustEqual(
+      'DB-27',
+      'Every migration of the release is applied',
+      counts.migrations,
+      expected.migrations
+    ),
+    mustEqual(
+      'DB-27',
+      'The newest migration is the one of the release',
+      counts.newestMigration,
+      expected.newestMigration
+    ),
     mustBeEmpty('DB-27', 'No table has a default tenant', document.tenantDefaults),
     mustEqual('DB-32', 'Only the pilot entity is active', show(tenants), expected.pilotTenant),
     mustEqual('Part 8, line 6', 'No test user exists', counts.testUsers, 0),
@@ -135,7 +155,12 @@ export function evaluateTenantReads(document) {
   const visible = Object.entries(document.visible ?? {});
   const direct = document.login === RUNTIME_LOGIN && document.actsAs === RUNTIME_LOGIN;
   return [
-    finding('DB-06', 'The tenant login itself was used', direct ? 'pass' : 'fail', `${document.login}`),
+    finding(
+      'DB-06',
+      'The tenant login itself was used',
+      direct ? 'pass' : 'fail',
+      `${document.login}`
+    ),
     finding(
       'DB-10',
       'No tenant was set during the read',
@@ -160,11 +185,26 @@ export function evaluateStartReport(document, expected) {
   const door = `https://${expected.door}`;
   const doorTitle = 'The application serves the one door';
   return [
-    mustEqual('Part 8, line 8', 'The release class is the expected one', document.release, expected.release),
+    mustEqual(
+      'Part 8, line 8',
+      'The release class is the expected one',
+      document.release,
+      expected.release
+    ),
     mustBeEmpty('Part 8, line 8', 'Every required setting is present and well formed', problems),
     mustEqual('Part 8, line 13', doorTitle, document.door?.replace(/\/$/u, ''), door),
-    mustEqual('Part 8, line 13', 'Sign-in trusts the one door only', document.signInHosts, expected.door),
-    mustEqual('Part 8, line 8', 'The public tenant is the pilot entity', document.publicTenant, expected.pilotTenant),
+    mustEqual(
+      'Part 8, line 13',
+      'Sign-in trusts the one door only',
+      document.signInHosts,
+      expected.door
+    ),
+    mustEqual(
+      'Part 8, line 8',
+      'The public tenant is the pilot entity',
+      document.publicTenant,
+      expected.pilotTenant
+    ),
     mustEqual('DB-31', 'The project is the expected one', document.projectRef, expected.projectRef),
     mustEqual('DB-06', 'Tenant queries use the tenant login', document.tenantLogin, RUNTIME_LOGIN),
   ];

@@ -62,7 +62,8 @@ export function judgeRun(run) {
   if (failures.length > 0) reasons.push(`${failures.length} action(s) did not complete`);
   if (hung > 0) reasons.push(`${hung} request(s) never ended`);
   if (serverTimeouts > 0) reasons.push(`${serverTimeouts} server time-out(s)`);
-  if (waves.some(wave => wave.commonMilliseconds <= 0)) reasons.push('the sessions did not overlap');
+  if (waves.some(wave => wave.commonMilliseconds <= 0))
+    reasons.push('the sessions did not overlap');
   const missing = [];
   if (!hosted) missing.push('not the hosted staging door');
   if (sessions < BINDING_SESSIONS) missing.push(`${sessions} of ${BINDING_SESSIONS} sessions`);
