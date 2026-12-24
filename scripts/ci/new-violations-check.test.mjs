@@ -138,8 +138,7 @@ test('R-10 negative inputs: an incomplete report is an error, never a pass', () 
   assert.ok(
     checkedReport(
       broken(() => {}),
-      revisions,
-      ['CHK-15c']
+      revisions
     )
   );
 });
