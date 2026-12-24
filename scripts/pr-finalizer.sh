@@ -157,9 +157,10 @@ require_gh_checks() {
   fi
 
   if [[ -n "${skip_polling_env}" ]]; then
-    case "${skip_polling_env,,}" in
-      1|true|yes|on) skip_polling="true" ;;
-      0|false|no|off) skip_polling="false" ;;
+    # Any letter case, spelled as patterns: macOS /bin/bash 3.2 has no ${name,,}.
+    case "${skip_polling_env}" in
+      1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) skip_polling="true" ;;
+      0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]|[Oo][Ff][Ff]) skip_polling="false" ;;
       *)
         fail "invalid PR_FINALIZER_SKIP_CHECK_POLLING value: ${skip_polling_env}"
         ;;
