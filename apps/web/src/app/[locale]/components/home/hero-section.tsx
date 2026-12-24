@@ -1,15 +1,16 @@
 import { getPathname, routing } from '@/i18n/routing';
-import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
-import { getSupportContacts } from '@/lib/support-contacts';
-import { ArrowRight } from 'lucide-react';
+import { MEMBERSHIP_STORY_ID, PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
+import { ArrowRight, Car, ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { PublicSituationActions, PublicSupportPanel } from './public-entry-actions';
+import { HOME_ANCHORS } from './home-anchors';
+import { PublicEntryActions } from './public-entry-actions';
+import { PublicOfferCard } from './public-offer-card';
 
 type HeroSectionProps = Readonly<{
   locale?: string;
   primaryHref?: string;
+  publicIntakeOpen: boolean;
   secondaryHref?: string;
-  tenantId?: string | null;
 }>;
 
 type RoutingLocale = (typeof routing.locales)[number];
@@ -22,6 +23,54 @@ function resolveRoutingLocale(locale: string | undefined, activeLocale: string):
   if (isRoutingLocale(locale)) return locale;
   if (isRoutingLocale(activeLocale)) return activeLocale;
   return routing.defaultLocale;
+}
+
+const actionClassName =
+  'rounded-xl border border-[hsl(var(--border-strong))] text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline';
+
+/** Who we are before anything about an emergency; a shortcut for the person who has one. */
+function PublicIntro() {
+  const t = useTranslations('hero.publicEntry');
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-6">
+        <div className="min-w-0">
+          <a
+            href={`#${MEMBERSHIP_STORY_ID}`}
+            className="hidden min-h-11 items-center rounded-md text-[0.95rem] font-[700] text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring min-[900px]:inline-flex"
+          >
+            {t('eyebrow')}
+          </a>
+          <h1
+            id="public-entry-title"
+            className="!text-[clamp(1.875rem,1.5rem+1.5vw,2.625rem)] [overflow-wrap:anywhere]"
+          >
+            {t('title')} <span className="text-primary">{t('titleAccent')}</span>
+          </h1>
+          <p className="mt-2 max-w-xl text-muted-foreground sm:text-lg">{t('subtitle')}</p>
+        </div>
+        <a
+          href={`#${MEMBERSHIP_STORY_ID}`}
+          className={`hidden min-h-12 items-center gap-3 px-5 py-3 font-[650] min-[900px]:inline-flex ${actionClassName}`}
+        >
+          {t('membershipLink')}
+          <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0" />
+        </a>
+      </div>
+      <a
+        data-testid="public-entry-after-shortcut"
+        href={`#${HOME_ANCHORS.afterAccident}`}
+        className="flex min-h-14 items-center gap-[12px] rounded-2xl border border-border px-[14px] py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring min-[900px]:hidden"
+      >
+        <Car aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-primary" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-[650] leading-snug">{t('after.title')}</span>
+          <span className="block text-sm text-muted-foreground">{t('after.shortcut')}</span>
+        </span>
+        <ChevronDown aria-hidden="true" className="h-[20px] w-[20px] shrink-0 text-primary" />
+      </a>
+    </>
+  );
 }
 
 /** Two-tone headline: the last word takes the action colour. The accessible name is unchanged. */
@@ -82,12 +131,10 @@ function MemberContinuation({
 export function HeroSection({
   locale,
   primaryHref = PUBLIC_FREE_START_ANCHOR_HREF,
+  publicIntakeOpen,
   secondaryHref,
-  tenantId,
 }: HeroSectionProps) {
-  const t = useTranslations('hero.publicEntry');
   const isMemberContinuation = primaryHref === '/member';
-  const contacts = getSupportContacts({ locale, tenantId });
 
   return (
     <section
@@ -103,20 +150,10 @@ export function HeroSection({
           secondaryHref={secondaryHref}
         />
       ) : (
-        <div className="mx-auto grid w-full grid-cols-1 max-w-[74rem] gap-y-5 px-[16px] pb-10 pt-6 sm:gap-y-8 sm:px-6 sm:pb-14 sm:pt-10">
-          <div className="min-w-0">
-            <p className="text-sm font-[700] uppercase tracking-[0.06em] text-primary">
-              {t('eyebrow')}
-            </p>
-            <h1 id="public-entry-title" className="mt-2">
-              <PublicHeadline text={t('title')} />
-            </h1>
-            <p className="mt-3 max-w-2xl text-muted-foreground sm:text-lg">{t('subtitle')}</p>
-          </div>
-          <div className="min-w-0">
-            <PublicSituationActions />
-            <PublicSupportPanel whatsappHref={contacts.whatsappHref} />
-          </div>
+        <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-y-3 px-[16px] pb-10 pt-4 [overflow-wrap:anywhere] sm:gap-y-5 sm:px-6 sm:pb-14 sm:pt-8">
+          <PublicIntro />
+          <PublicOfferCard />
+          <PublicEntryActions publicIntakeOpen={publicIntakeOpen} />
         </div>
       )}
     </section>

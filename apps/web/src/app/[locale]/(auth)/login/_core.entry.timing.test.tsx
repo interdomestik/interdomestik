@@ -114,6 +114,7 @@ describe('LoginPage entry timing', () => {
     );
     expect(hoisted.loginFormMock).toHaveBeenCalledWith({
       githubOAuthEnabled: expect.any(Boolean),
+      salesOpen: true,
       tenantId: 'tenant_ks',
     });
     expect(hoisted.savedDraftSignInMock).toHaveBeenCalledWith({ locale: 'en' });

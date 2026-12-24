@@ -42,25 +42,25 @@ export function SavedDraftList(props: Props) {
   }, [headingAvailable]);
 
   if (props.state === 'loading' && props.items.length === 0) {
-    return <p className="mt-5 text-sm text-[#526274]">{copy.manage.loading}</p>;
+    return <p className="mt-5 text-sm text-muted-foreground">{copy.manage.loading}</p>;
   }
 
   if (props.items.length === 0) {
     return (
       <div
-        className="mt-5 rounded-2xl border border-dashed border-[#001a33]/25 bg-white p-5"
+        className="mt-5 rounded-lg border border-dashed border-[hsl(var(--border-strong))] bg-card p-5"
         aria-labelledby="free-start-manage-heading"
       >
         <h4
           ref={headingRef}
           id="free-start-manage-heading"
           tabIndex={-1}
-          className="text-lg font-bold text-[#001a33] outline-none"
+          className="text-lg font-bold text-foreground outline-none"
         >
           {copy.manage.heading}
         </h4>
-        <p className="mt-2 font-bold text-[#001a33]">{copy.manage.emptyHeading}</p>
-        <p className="mt-2 text-sm leading-6 text-[#526274]">{copy.manage.emptyBody}</p>
+        <p className="mt-2 font-bold text-foreground">{copy.manage.emptyHeading}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.manage.emptyBody}</p>
         <DifferentEmailRecovery />
       </div>
     );
@@ -72,7 +72,7 @@ export function SavedDraftList(props: Props) {
         ref={headingRef}
         id="free-start-manage-heading"
         tabIndex={-1}
-        className="text-lg font-bold text-[#001a33] outline-none"
+        className="text-lg font-bold text-foreground outline-none"
       >
         {copy.manage.heading}
       </h4>
@@ -81,20 +81,20 @@ export function SavedDraftList(props: Props) {
           <li
             key={draft.id}
             data-testid={`free-start-draft-${draft.id}`}
-            className="rounded-2xl border border-[#001a33]/15 bg-white p-4"
+            className="rounded-lg border border-border bg-card p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-bold text-[#001a33]">
+                <p className="font-bold text-foreground">
                   {t(`categories.${draft.category}.title`)}
                 </p>
-                <p className="mt-1 text-sm text-[#526274]">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {isReady(draft) ? copy.manage.ready : copy.manage.inProgress}
                   {' · '}
                   {formatPilotDate(draft.updatedAt, locale, '')}
                 </p>
                 {draft.summary || draft.counterparty ? (
-                  <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-6 text-[#33485c]">
+                  <p className="mt-2 line-clamp-2 max-w-xl text-sm leading-6 text-muted-foreground">
                     {draft.summary || draft.counterparty}
                   </p>
                 ) : null}
@@ -105,7 +105,7 @@ export function SavedDraftList(props: Props) {
                   data-testid={`free-start-resume-${draft.id}`}
                   disabled={props.state === 'loading'}
                   onClick={() => props.onResume(draft.id)}
-                  className="min-h-11 rounded-xl bg-[#006f72] px-4 text-sm font-bold text-white outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2"
+                  className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   {copy.manage.resume}
                 </button>
@@ -114,7 +114,7 @@ export function SavedDraftList(props: Props) {
                   data-testid={`free-start-delete-${draft.id}`}
                   disabled={props.state === 'loading'}
                   onClick={() => props.onDelete(draft)}
-                  className="min-h-11 rounded-xl border border-[#8a2f43] px-4 text-sm font-bold text-[#8a2f43] outline-none focus-visible:ring-3 focus-visible:ring-[#8a2f43]"
+                  className="min-h-11 rounded-lg border border-[hsl(var(--destructive))] px-4 text-sm font-bold text-[hsl(var(--destructive-soft-foreground))] outline-none focus-visible:ring-[3px] focus-visible:ring-[hsl(var(--destructive))]"
                 >
                   {copy.manage.delete}
                 </button>
@@ -128,7 +128,7 @@ export function SavedDraftList(props: Props) {
           type="button"
           disabled={props.state === 'loading'}
           onClick={props.onLoadMore}
-          className="min-h-11 rounded-xl border border-[#006f72] px-4 text-sm font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+          className="min-h-11 rounded-lg border border-[hsl(var(--border-strong))] px-4 text-sm font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           {copy.manage.loadMore}
         </button>

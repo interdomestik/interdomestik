@@ -24,6 +24,9 @@ const hoisted = vi.hoisted(() => ({
     })
   ),
   setRequestLocaleMock: vi.fn(),
+  publicOfferMock: vi.fn((_tenantId: unknown) =>
+    Promise.resolve({ intakeOpen: true, salesOpen: true })
+  ),
 }));
 
 vi.mock('next-intl/server', () => ({
@@ -45,6 +48,11 @@ vi.mock('@/components/auth/login-form', () => ({
 
 vi.mock('@/components/shell/session', () => ({
   getSessionSafe: hoisted.getSessionSafeMock,
+}));
+
+// The switches have their own database tests; this page only passes their answer on.
+vi.mock('@/lib/tenant/public-offer', () => ({
+  readPublicOffer: hoisted.publicOfferMock,
 }));
 
 vi.mock('@/lib/tenant/tenant-request', () => ({
