@@ -104,8 +104,9 @@ const wrap = value => `vi.mock('../../_auth', async load => {
 });
 `;
 test('CHK-26 pins: accepts a mock that keeps the real authenticator', t => {
+  const seen = `${wrap('vi.fn(actual.authorizeCronRequest)')}import { authorizeCronRequest as admit } from '../../_auth';\nexpect(vi.mocked(admit)).toHaveBeenCalledOnce();\n`;
   const kept = "vi.mock('../../_auth', async load => ({ ...(await load()), other: vi.fn() }));\n";
-  for (const mock of [kept, wrap('vi.fn(actual.authorizeCronRequest)')])
+  for (const mock of [kept, seen, wrap('vi.fn(actual.authorizeCronRequest)')])
     assert.deepEqual(problems(t, SAME, {}, TEST + mock), []);
 });
 
@@ -121,6 +122,18 @@ for (const [name, mock] of [
   [
     'a result given to the wrapped function',
     `${wrap('vi.fn(actual.authorizeCronRequest)')}${own}vi.mocked(admit).mockReturnValueOnce(null);\n`,
+  ],
+  [
+    'a handle on the wrapped function that gets its result later',
+    `${wrap('vi.fn(actual.authorizeCronRequest)')}${own}const auth = vi.mocked(admit);\nauth.mockReturnValue(null);\n`,
+  ],
+  [
+    'a passing implementation',
+    `${wrap('vi.fn(actual.authorizeCronRequest)')}${own}admit.withImplementation(() => null, run);\n`,
+  ],
+  [
+    'a spy that gets its result later',
+    "import * as guard from '../../_auth';\nconst spy = vi.spyOn(guard, 'authorizeCronRequest');\nspy.mockReturnValue(null);\n",
   ],
   [
     'a result given through a spy',

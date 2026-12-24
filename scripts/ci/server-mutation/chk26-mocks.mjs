@@ -44,18 +44,29 @@ const moduleMocks = sources =>
     )
   );
 
-const OVERRIDE = /^mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?$/u;
-// `vi.mocked(name).mockResolvedValue(...)`, `vi.spyOn(module, 'name').mockReturnValue(...)` and the like.
+const OVERRIDE =
+  /^(?:mock(?:ReturnValue|ResolvedValue|RejectedValue|Implementation)(?:Once)?|withImplementation)$/u;
+const isExpected = node => {
+  for (let at = node; at.parent; at = at.parent)
+    if (ts.isCallExpression(at.parent) && textOf(at.parent.expression) === 'expect') return true;
+  return false;
+};
+// Any handle that can give the function a result: a spy on it, `vi.mocked` of it outside an `expect`
+// subject, or a mock method called on it. What is done with the handle later is not followed.
 const overrides = (source, names) =>
   callsOf(source, node => {
-    const callee = node.expression;
-    if (!ts.isPropertyAccessExpression(callee) || !OVERRIDE.test(callee.name.text)) return false;
+    const callee = textOf(node.expression);
+    const isHandle =
+      callee === 'vi.spyOn' ||
+      (callee === 'vi.mocked' && !isExpected(node)) ||
+      (ts.isPropertyAccessExpression(node.expression) && OVERRIDE.test(node.expression.name.text));
+    if (!isHandle) return false;
     let named = false;
     (function visit(child) {
       if ((ts.isIdentifier(child) || ts.isStringLiteralLike(child)) && names.has(child.text))
         named = true;
       child.forEachChild(visit);
-    })(callee.expression);
+    })(node);
     return named;
   }).length > 0;
 
