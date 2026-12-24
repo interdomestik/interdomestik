@@ -1,12 +1,8 @@
-import { createElement, type ComponentType, type ReactNode } from 'react';
+import { createElement, type ComponentType } from 'react';
 
-import type { CaseSummary, CaseSummaryKind } from '@interdomestik/domain-member';
+import type { CaseSummaryKind } from '@interdomestik/domain-member';
 
-import {
-  type CaseSummaryLabels,
-  CaseSummaryCard,
-  type CaseSummaryCardProps,
-} from './accident-case-summary';
+import { CaseSummaryCard, type CaseSummaryCardProps } from './accident-case-summary';
 import { GenericCaseSummary } from './generic-case-summary';
 
 type CaseKindDescriptor = { component: ComponentType<CaseSummaryCardProps> };
@@ -16,12 +12,7 @@ export const caseKindRegistry = {
   generic: { component: GenericCaseSummary },
 } satisfies Record<CaseSummaryKind, CaseKindDescriptor>;
 
-export function renderCaseSummary(
-  summary: CaseSummary,
-  labels: CaseSummaryLabels,
-  entry: ReactNode,
-  referenceValue: string
-) {
-  const Component = caseKindRegistry[summary.caseKind].component;
-  return createElement(Component, { entry, key: summary.id, labels, referenceValue, summary });
+export function renderCaseSummary(props: CaseSummaryCardProps) {
+  const { caseKind, id } = props.summary;
+  return createElement(caseKindRegistry[caseKind].component, { ...props, key: id });
 }

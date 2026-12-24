@@ -24,9 +24,27 @@
       "empty_body": "Kada podnesete svoj prvi zahtev, on će se pojaviti ovde."
     },
     "portal": {
-      "title": "Vaši slučajevi, jasno.",
-      "description": "Držite slučajeve, dokumente i sledeće korake na jednom mestu.",
+      "title": "Vaš pregled",
       "disclaimer": "Samo smernice; ishodi nisu obećani. Moguća stručna provera.",
+      "home": {
+        "none": "Nemate otvorenih slučajeva.",
+        "several": "Otvoreni slučajevi",
+        "several_hint": "Status svakog slučaja je na spisku.",
+        "open_case": "Pogledajte slučaj",
+        "open_cases": "Pogledajte slučajeve",
+        "start_hint": "Čak i ako vam nedostaje dokument",
+        "open_membership": "Pogledajte članstvo",
+        "membership_error": "Podaci o članstvu nisu mogli da se učitaju.",
+        "help_hint": "Prvi koraci posle nezgode",
+        "greeting": "Dobro došli, {name}",
+        "greeting_plain": "Dobro došli",
+        "calm_lead": "Ako pretrpite štetu, možete da počnete čak i ako vam nedostaje dokument.",
+        "draft_hint": "Za slanje slučaja potrebno je aktivno članstvo.",
+        "help_label": "Treba vam pomoć?",
+        "all_cases": "Svi slučajevi",
+        "total": "Ukupno",
+        "kept": "Vaši podaci nisu promenjeni. Pokušajte ponovo za kratko vreme."
+      },
       "member_turn": {
         "title": "Vaš red",
         "office_deadline": "Rok koji je zatražila kancelarija",
@@ -38,10 +56,7 @@
         "error": "Zahtevi za dokumente nisu mogli da se učitaju."
       },
       "navigation": {
-        "label": "Prečice",
         "help_now": "Pomoć sada",
-        "cases": "Slučajevi",
-        "documents": "Dokumenti",
         "membership": "Članstvo"
       },
       "next_steps": {
@@ -49,51 +64,33 @@
         "review_case": "Pregledajte podatke i ažuriranja vašeg slučaja",
         "team_review": "Naš tim pregleda vaš slučaj",
         "external_response": "Čeka se spoljni odgovor",
-        "court_schedule": "Proverite raspored suda"
-      },
-      "updates_item": {
-        "occurred": "Datum događaja",
-        "current_status": "Trenutni status"
+        "court_schedule": "Vaš slučaj je na sudu"
       },
       "regions": {
         "case": {
           "label": "Vaši slučajevi",
           "loading": "Učitavanje vaših slučajeva…",
-          "empty": "Ovde još nema slučajeva. Kada budete spremni, koristite sledeći korak ispod.",
           "error": "Vaši slučajevi nisu mogli da se učitaju."
         },
         "actions": {
-          "label": "Započnite nešto novo",
-          "loading": "Učitavanje sledećeg koraka…",
-          "empty": "Nema dostupnog sledećeg koraka.",
-          "error": "Sledeći korak nije mogao da se učita."
-        },
-        "updates": {
-          "label": "Datumi i status slučajeva",
-          "loading": "Učitavanje datuma slučajeva…",
-          "empty": "Datumi slučajeva će se pojaviti ovde kada budu dostupni.",
-          "error": "Datumi slučajeva nisu mogli da se učitaju."
+          "label": "Započnite nešto novo"
         }
       },
       "actions": {
-        "none": "Nacrt — članstvo nije aktivno",
+        "none": "Započnite nacrt",
         "active": "Započnite slučaj",
         "trialing": "Započnite slučaj",
-        "active_in_grace": "Nastavite — proverite uplatu",
-        "grace_expired": "Nacrt — tolerancija je istekla",
-        "scheduled_cancel": "Započnite — članstvo se završava",
-        "canceled": "Nacrt — članstvo je otkazano"
+        "active_in_grace": "Započnite slučaj",
+        "grace_expired": "Započnite nacrt",
+        "scheduled_cancel": "Započnite slučaj",
+        "canceled": "Započnite nacrt"
       },
       "membership_status": {
-        "status_label": "Status članstva",
-        "access_label": "Pristup novom slučaju",
-        "access_allowed": "Dostupan",
-        "access_denied": "Nedostupan",
-        "current_period_end_label": "Tekući period se završava",
-        "unavailable": "Nije dostupno",
+        "period_ends": "Tekući period se završava",
+        "period_ended": "Period je završen",
         "retry": "Pokušajte ponovo",
         "statuses": {
-          "none": "Bez aktivnog članstva",
+          "none": "Nije aktivno",
           "active": "Aktivno",
           "trialing": "Probni period",
           "active_in_grace": "Aktivno u grejs periodu",

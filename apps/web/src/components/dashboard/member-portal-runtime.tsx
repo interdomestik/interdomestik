@@ -1,293 +1,181 @@
-import type { ReactNode } from 'react';
-
 import type * as Member from '@interdomestik/domain-member';
-import { TriangleAlert } from 'lucide-react';
-import { getLocale } from 'next-intl/server';
+import { Row, RowList } from '@interdomestik/ui';
 
-import {
-  caseSummaryStatusPillClass,
-  type CaseSummaryLabels,
-} from '@/components/dashboard/case-summary/accident-case-summary';
+import type { CaseSummaryLabels } from '@/components/dashboard/case-summary/accident-case-summary';
 import { renderCaseSummary } from '@/components/dashboard/case-summary/case-kind-registry';
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
-import { formatPilotDate } from '@/lib/utils/date';
-import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
+import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
-import { caseEntryLink } from './member-case-entry-link';
-import { PRIMARY_LINK } from './member-portal-link-styles';
+import { isOpenCase } from './member-case-focus';
+import { memberCaseHref } from './member-case-href';
+import styles from './member-home.module.css';
+import { actionBucket, newCasePath } from './member-new-case-path';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalRegionCopy } from './member-portal-region-boundary';
+import type { MemberTurnResult } from './member-turn-region';
 
-type ActionCopy = Readonly<{ description: string; label: string; warning: string | null }>;
+type ActionCopy = Readonly<{ label: string; warning: string | null }>;
+type HomeText =
+  | 'all_cases'
+  | 'calm_lead'
+  | 'draft_hint'
+  | 'greeting'
+  | 'help_hint'
+  | 'help_label'
+  | 'kept'
+  | 'membership_error'
+  | 'none'
+  | 'open_case'
+  | 'open_cases'
+  | 'open_membership'
+  | 'several'
+  | 'several_hint'
+  | 'start_hint'
+  | 'total';
 export type MemberPortalCopy = Readonly<{
   actions: Record<Member.MembershipLifecycleBucket, ActionCopy>;
-  caseEntryLabel: string;
   caseLabels: (summary: Member.CaseSummary) => CaseSummaryLabels;
-  description: string;
   disclaimer: string;
-  navigation: Readonly<Record<'cases' | 'documents' | 'helpNow' | 'label' | 'membership', string>>;
+  home: Readonly<Record<HomeText, string>>;
+  navigation: Readonly<Record<'helpNow' | 'membership', string>>;
   membershipStatus: Readonly<{
-    accessAllowed: string;
-    accessDenied: string;
-    accessLabel: string;
-    currentPeriodEndLabel: string;
+    periodEnded: string;
+    periodEnds: string;
     retry: string;
-    statusLabel: string;
     statuses: Record<Member.MembershipLifecycleBucket, string>;
-    unavailable: string;
   }>;
-  referenceFallback: string;
-  regions: Readonly<Record<'actions' | 'case' | 'updates', MemberPortalRegionCopy>>;
-  status: (status: Member.CaseLifecycleStatus) => string;
+  regions: Readonly<{
+    actions: Readonly<{ label: string }>;
+    case: MemberPortalRegionCopy & Readonly<{ label: string }>;
+  }>;
   title: string;
-  updates_item: Readonly<{ occurred: string; current_status: string }>;
+  /** "Your turn", as over the task. */
+  turn: string;
 }>;
 
 type CaseProps = Readonly<{
   copy: MemberPortalCopy;
+  locale: AppLocale;
   promise: Promise<Member.CaseSummary[] | null>;
+  turnPromise: Promise<MemberTurnResult>;
 }>;
-// prettier-ignore
-type ActionProps = Readonly<{ canDraft: boolean; copy: MemberPortalCopy; locale: AppLocale; promise: Promise<Member.MemberPortalMembership | null> }>;
-type UpdateProps = CaseProps & { locale: AppLocale };
-export async function PortalCasesRegion({ copy, promise }: CaseProps) {
-  const summaries = await promise.catch(() => null);
+type ActionProps = CaseProps &
+  Readonly<{
+    canDraft: boolean;
+    membershipPromise: Promise<Member.MemberPortalMembership | null>;
+  }>;
+
+/** The home shows the first cases; the list of cases has them all. */
+const SHOWN = 3;
+
+export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: CaseProps) {
+  const [summaries, turn] = await Promise.all([promise.catch(() => null), turnPromise]);
+  const request = turn.ok ? turn.request : null;
   if (!summaries)
-    return (
+    // Without a request the failed read already stands in the place of the task.
+    return request ? (
       <Boundary
-        action={{ href: '/member', label: copy.membershipStatus.retry }}
         copy={copy.regions.case}
-        locale={await getLocale()}
+        headingLevel={3}
+        kept={copy.home.kept}
+        locale={locale}
+        retry={copy.membershipStatus.retry}
         state="error"
       />
-    );
-  if (summaries.length === 0) return <Boundary copy={copy.regions.case} state="empty" />;
-  const locale = await getLocale();
+    ) : null;
+  if (summaries.length === 0) return null;
+
+  const waiting = new Set(request?.waitingClaimIds);
+  const names = summaries.map(({ title }) => title?.trim() ?? '');
+  const uses = new Map<string, number>();
+  for (const name of names) uses.set(name, (uses.get(name) ?? 0) + 1);
+  const rows = summaries.map((summary, index) => {
+    const labels = copy.caseLabels(summary);
+    const place = summary.occurredAt
+      ? formatPilotDate(summary.occurredAt, locale, '')
+      : formatNumber(index + 1, locale);
+    const isTurn = summary.nextStep === 'member_action' || waiting.has(summary.id);
+    const name = names[index] ?? '';
+    const reference = summary.reference?.trim();
+    // Two cases can have the same name: the reference tells them apart, or else the time.
+    const time = summary.occurredAt && formatPilotDateTime(summary.occurredAt, locale, '');
+    const isNameShared = (uses.get(name) ?? 0) > 1;
+    const mark = name ? reference || (isNameShared && (time || place)) : null;
+    const row = {
+      detail: (
+        <>
+          {isTurn ? `${labels.statusValue} · ${copy.turn}` : labels.statusValue}
+          {mark && ' · '}
+          {/* A number that no longer fits goes to the next line as a whole. */}
+          {mark && <span className="inline-block">{mark}</span>}
+        </>
+      ),
+      href: memberCaseHref(summary.id),
+      linkAs: Link,
+      summary,
+      title: name || reference || `${labels.referenceFallback} · ${place}`,
+    };
+    if (isTurn) return { rank: 0, row };
+    return { rank: isOpenCase(summary) ? 1 : 2, row };
+  });
+  // The member's turn first, then what is open; otherwise the order of the list.
+  const shown = [...rows].sort((a, b) => a.rank - b.rank).slice(0, SHOWN);
   return (
-    <div className="grid min-w-0 gap-4 sm:gap-5">
-      <h2 className="text-lg font-semibold tracking-tight">{copy.regions.case.label}</h2>
-      {summaries.map((summary, index) => {
-        const labels = {
-          ...copy.caseLabels(summary),
-          documentCountValue: formatNumber(summary.documentCount, locale) ?? undefined,
-        };
-        const reference = summary.reference?.trim() || summary.title?.trim();
-        const referenceValue =
-          reference ||
-          `${labels.referenceFallback} · ${
-            summary.occurredAt
-              ? formatPilotDate(summary.occurredAt, locale, copy.membershipStatus.unavailable)
-              : formatNumber(index + 1, locale)
-          }`;
-        const entry = caseEntryLink({
-          id: summary.id,
-          isMemberAction: summary.nextStep === 'member_action',
-          label: copy.caseEntryLabel,
-          referenceValue,
-        });
-        return renderCaseSummary(summary, labels, entry, referenceValue);
-      })}
-    </div>
+    <>
+      <h2 className="type-label">{copy.regions.case.label}</h2>
+      <RowList>
+        {shown.map(({ row }) => renderCaseSummary(row))}
+        {rows.length > SHOWN && (
+          <Row
+            title={copy.home.all_cases}
+            detail={`${copy.home.total}: ${formatNumber(rows.length, locale)}`}
+            href="/member/claims"
+            linkAs={Link}
+          />
+        )}
+      </RowList>
+    </>
   );
 }
 
-export async function PortalActionsRegion({ canDraft, copy, locale, promise }: ActionProps) {
-  const membership = await promise.catch(() => null);
-  if (!membership)
-    return (
-      <Boundary
-        action={{ href: '/member', label: copy.membershipStatus.retry }}
-        copy={copy.regions.actions}
-        locale={locale}
-        state="error"
-      />
-    );
-  const bucket = membership.bucket;
+/** Whether nothing is open. One read that finds something is enough; the other may still run. */
+async function isNothingOpen({ promise, turnPromise }: Pick<CaseProps, 'promise' | 'turnPromise'>) {
+  const cases = promise.then(
+    summaries => summaries !== null && !summaries.some(isOpenCase),
+    () => false
+  );
+  const turn = turnPromise.then(result => result.ok && !result.request);
+  return (await Promise.race([cases, turn])) && (await cases) && (await turn);
+}
+
+/** "Start a case" beside the list. With nothing open it is the main button of the task instead. */
+export async function PortalActionsRegion(props: ActionProps) {
+  const { canDraft, copy, locale, membershipPromise } = props;
+  const [isCalm, membership] = await Promise.all([
+    isNothingOpen(props),
+    membershipPromise.catch(() => null),
+  ]);
+  if (!membership) return null;
   const grantsAccess = membership.grantsNewCaseAccess;
-  const action = copy.actions[membership.coverageEnded ? 'none' : bucket];
-  let path = 'claims/new';
-  if (!grantsAccess) path += '?mode=drafts';
-  if (!grantsAccess && !canDraft) path = 'membership';
-  const href = `/${locale}/member/${path}`;
-  const showMembership = path === 'membership';
-  return (
-    <div className="grid min-w-0 gap-4 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-3 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]">
-      <h2 className="text-lg font-semibold tracking-tight">{copy.regions.actions.label}</h2>
-      <a className={`${PRIMARY_LINK} w-full scroll-my-32 max-sm:min-h-14 sm:w-fit`} href={href}>
-        <span className="min-w-0">
-          {showMembership ? copy.navigation.membership : action.label}
-        </span>
-        <span aria-hidden="true" className="shrink-0 text-lg leading-none">
-          →
-        </span>
-      </a>
-      {action.warning && (
-        <p className="flex items-start gap-2 rounded-xl border border-foreground/60 p-3 text-sm font-medium leading-6 text-foreground/70 forced-colors:border-[CanvasText]">
-          <TriangleAlert aria-hidden="true" className="mt-1 size-4 shrink-0" />
-          {action.warning}
-        </p>
-      )}
-      <dl
-        className="grid gap-3 border-t border-[hsl(var(--border-strong))] pt-5 text-sm forced-colors:border-[CanvasText]"
-        data-testid="member-membership-access"
-      >
-        <div className="min-w-0 space-y-1">
-          <dt className="text-foreground/70">{copy.membershipStatus.statusLabel}</dt>
-          <dd className="font-semibold" data-lifecycle-status={membership.bucket}>
-            {copy.membershipStatus.statuses[membership.bucket]}
-          </dd>
-        </div>
-        <div className="min-w-0 space-y-1">
-          <dt className="text-foreground/70">{copy.membershipStatus.accessLabel}</dt>
-          <dd className="font-semibold" data-access={grantsAccess ? 'allowed' : 'denied'}>
-            {grantsAccess
-              ? copy.membershipStatus.accessAllowed
-              : copy.membershipStatus.accessDenied}
-          </dd>
-        </div>
-        <div className="min-w-0 space-y-1">
-          <dt className="text-foreground/70">{copy.membershipStatus.currentPeriodEndLabel}</dt>
-          <dd className="font-semibold">
-            {formatLastCoveredDay(
-              membership.currentPeriodEnd,
-              locale,
-              copy.membershipStatus.unavailable,
-              membership.currentPeriodStart
-            )}
-          </dd>
-        </div>
-      </dl>
-    </div>
-  );
-}
-
-export async function PortalUpdatesRegion({ copy, locale, promise }: UpdateProps) {
-  const summaries = await promise.catch(() => null);
-  if (!summaries)
-    return (
-      <Boundary
-        action={{ href: '/member', label: copy.membershipStatus.retry }}
-        copy={copy.regions.updates}
-        locale={locale}
-        state="error"
-      />
-    );
-  const items = summaries.flatMap(summary =>
-    summary.occurredAt
-      ? [
-          {
-            dateLabel: formatPilotDate(
-              summary.occurredAt,
-              locale,
-              copy.membershipStatus.unavailable
-            ),
-            dateTime: summary.occurredAt,
-            id: summary.id,
-            status: summary.status,
-            title: summary.reference?.trim() || summary.title?.trim() || copy.referenceFallback,
-          },
-        ]
-      : []
-  );
-  if (items.length === 0) return <Boundary copy={copy.regions.updates} state="empty" />;
-  const { occurred, current_status: currentStatus } = copy.updates_item;
-
-  return (
-    <div className="min-w-0 space-y-5 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-3 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]">
-      <h2 className="text-lg font-semibold tracking-tight">{copy.regions.updates.label}</h2>
-      <ol
-        aria-label={copy.regions.updates.label}
-        className="list-disc space-y-4 marker:text-transparent"
-      >
-        {items.map(item => (
-          <li key={item.id} className="flex min-w-0 items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="mt-2 size-2 shrink-0 rounded-full border border-current bg-current"
-            />
-            <div className="min-w-0 space-y-2">
-              <p className="font-semibold">{item.title}</p>
-              <dl className="space-y-2 text-sm">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <dt className="text-foreground/70">{occurred}</dt>
-                  <dd>
-                    <time dateTime={item.dateTime}>{item.dateLabel}</time>
-                  </dd>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <dt className="text-foreground/70">{currentStatus}</dt>
-                  <dd className={caseSummaryStatusPillClass(item.status)}>
-                    {copy.status(item.status)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-type FrameProps = Readonly<{
-  actionsRegion: ReactNode;
-  caseRegion: ReactNode;
-  copy: MemberPortalCopy;
-  updatesRegion: ReactNode;
-}>;
-
-export function MemberPortalFrame({ actionsRegion, caseRegion, copy, updatesRegion }: FrameProps) {
+  const path = newCasePath(grantsAccess, canDraft);
+  if (isCalm) return null;
+  const label = copy.actions[actionBucket(membership)].label;
   return (
     <section
-      aria-labelledby="member-portal-title"
-      className="min-w-0 space-y-4 p-3 [overflow-wrap:anywhere] sm:space-y-8 sm:p-6 md:p-0"
+      aria-label={copy.regions.actions.label}
+      className={styles.start}
+      data-testid="member-start"
     >
-      <header className="max-w-3xl space-y-1 py-1 sm:space-y-3 sm:py-2">
-        <h1
-          id="member-portal-title"
-          className="text-2xl font-bold leading-[1.35] tracking-tight sm:text-4xl"
-        >
-          {copy.title}
-        </h1>
-        <p className="max-w-2xl text-sm leading-6 text-foreground/70 sm:text-base">
-          {copy.description}
-        </p>
-      </header>
-      <nav
-        aria-label={copy.navigation.label}
-        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 text-sm sm:flex sm:flex-wrap [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-xl [&_a]:border [&_a]:border-foreground/60 [&_a]:px-3 [&_a]:py-2 [&_a]:font-medium [&_a:hover]:underline [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring [&_a]:focus-visible:ring-offset-2 forced-colors:[&_a]:border-[CanvasText] forced-colors:[&_a]:focus-visible:outline"
-      >
-        <Link className="bg-[hsl(var(--primary-soft))] text-foreground" href="/member/claims">
-          {copy.navigation.cases}
-        </Link>
-        <Link href="/member/documents">{copy.navigation.documents}</Link>
-        <Link href="/member/membership">{copy.navigation.membership}</Link>
-        <Link className="md:ms-auto" href="/help-now">
-          <span aria-hidden="true" className="me-2">
-            ↗
-          </span>
-          {copy.navigation.helpNow}
-        </Link>
-      </nav>
-      <aside
-        data-testid="member-portal-disclaimer"
-        className="max-w-3xl text-xs leading-5 text-foreground/70"
-      >
-        {copy.disclaimer}
-      </aside>
-      <div className="grid min-w-0 items-start gap-4 sm:gap-6 md:grid-cols-2">
-        <section aria-label={copy.regions.case.label} className="min-w-0 md:col-span-2">
-          {caseRegion}
-        </section>
-        <section aria-label={copy.regions.actions.label} className="min-w-0">
-          {actionsRegion}
-        </section>
-        <section aria-label={copy.regions.updates.label} className="min-w-0">
-          {updatesRegion}
-        </section>
-      </div>
+      <RowList>
+        <Row
+          // Without access and without drafts it says why no case can start.
+          title={path === 'membership' ? copy.home.open_membership : label}
+          detail={grantsAccess ? copy.home.start_hint : copy.home.draft_hint}
+          href={`/${locale}/member/${path}`}
+        />
+      </RowList>
     </section>
   );
 }

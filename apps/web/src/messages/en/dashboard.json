@@ -25,9 +25,27 @@
       "empty_body": "When you submit your first claim, it will appear here."
     },
     "portal": {
-      "title": "Your cases, clearly.",
-      "description": "Keep your cases, documents and next steps together.",
+      "title": "Your overview",
       "disclaimer": "Guidance only; outcomes are not promised.",
+      "home": {
+        "none": "You have no open cases.",
+        "several": "Open cases",
+        "several_hint": "The list shows the status of each case.",
+        "open_case": "View the case",
+        "open_cases": "View your cases",
+        "start_hint": "Even if a document is missing",
+        "open_membership": "View your membership",
+        "membership_error": "Your membership details could not be loaded.",
+        "help_hint": "First steps after an accident",
+        "greeting": "Welcome, {name}",
+        "greeting_plain": "Welcome",
+        "calm_lead": "If something happens, you can start even if a document is missing.",
+        "draft_hint": "Sending a case needs an active membership.",
+        "help_label": "Need help?",
+        "all_cases": "All cases",
+        "total": "Total",
+        "kept": "Your data has not changed. Please try again shortly."
+      },
       "member_turn": {
         "title": "Your turn",
         "office_deadline": "Office’s requested deadline",
@@ -39,10 +57,7 @@
         "error": "Document requests could not be loaded."
       },
       "navigation": {
-        "label": "Shortcuts",
         "help_now": "Help Now",
-        "cases": "Cases",
-        "documents": "Documents",
         "membership": "Membership"
       },
       "next_steps": {
@@ -50,51 +65,33 @@
         "review_case": "Review your case details and updates",
         "team_review": "Your case is under review",
         "external_response": "Awaiting external response",
-        "court_schedule": "Review court schedule"
-      },
-      "updates_item": {
-        "occurred": "Incident date",
-        "current_status": "Current status"
+        "court_schedule": "Your case is before the court"
       },
       "regions": {
         "case": {
           "label": "Your cases",
           "loading": "Loading your cases…",
-          "empty": "No cases here yet. Use the next step below when you are ready to begin.",
           "error": "Your cases could not be loaded."
         },
         "actions": {
-          "label": "Start something new",
-          "loading": "Loading your next step…",
-          "empty": "No next step available.",
-          "error": "Your next step could not be loaded."
-        },
-        "updates": {
-          "label": "Case dates and status",
-          "loading": "Loading case dates…",
-          "empty": "Case dates will appear here when available.",
-          "error": "Case dates could not be loaded."
+          "label": "Start something new"
         }
       },
       "actions": {
-        "none": "Draft — inactive",
+        "none": "Start a draft",
         "active": "Start a case",
         "trialing": "Start a case",
-        "active_in_grace": "Continue — payment due",
-        "grace_expired": "Draft — grace period ended",
-        "scheduled_cancel": "Start a case — membership ending",
-        "canceled": "Draft — membership canceled"
+        "active_in_grace": "Start a case",
+        "grace_expired": "Start a draft",
+        "scheduled_cancel": "Start a case",
+        "canceled": "Start a draft"
       },
       "membership_status": {
-        "status_label": "Membership status",
-        "access_label": "New-case access",
-        "access_allowed": "Available",
-        "access_denied": "Not available",
-        "current_period_end_label": "Current period ends",
-        "unavailable": "Not available",
+        "period_ends": "Current period ends",
+        "period_ended": "Period ended",
         "retry": "Try again",
         "statuses": {
-          "none": "No active membership",
+          "none": "Not active",
           "active": "Active",
           "trialing": "Trialing",
           "active_in_grace": "Active in grace period",
