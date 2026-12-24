@@ -30,8 +30,19 @@ const badgeVariants = cva(
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
 
+/** A label with such a handler is a target, not only a label. */
+const PRESS = /^on(?:Click|(?:Pointer|Mouse|Key)(?:Down|Up))(?:Capture)?$/u;
+
 function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return (
+    <div
+      data-slot="badge"
+      data-variant={variant ?? 'default'}
+      data-pressable={Object.keys(props).some(name => PRESS.test(name)) ? '' : undefined}
+      className={cn(badgeVariants({ variant }), className)}
+      {...props}
+    />
+  );
 }
 
 export { Badge, badgeVariants };

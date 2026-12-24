@@ -154,25 +154,26 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
   it('releases a refused composed sale’s book lock before the outer transaction finishes', async () => {
     const f = await fixture();
     const { input, evidence } = await ageCandidate(f);
-    const buyerLocked = signal();
-    const releaseBuyer = signal();
+    const planLocked = signal();
+    const releasePlan = signal();
     const saleStarted = signal();
     const saleRefused = signal();
     const finishSale = signal();
-    let buyerPid = 0;
+    let planPid = 0;
     let salePid = 0;
-    const buyer = restricted(f.peer, f.tenantId, async tx => {
+    const planHolder = restricted(f.peer, f.tenantId, async tx => {
       const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
-      buyerPid = pid;
-      await tx`select id from "user" where id = ${f.member.id} for update`;
-      buyerLocked.resolve();
-      await releaseBuyer.promise;
+      planPid = pid;
+      // The sale takes the plan right after the rate book, so it stops here with the book locked.
+      await tx`select id from membership_plans where id = ${f.planId} for update`;
+      planLocked.resolve();
+      await releasePlan.promise;
     });
     const { recordSaleInTx } = await import('../../../payment-port-compose');
     let sale: Promise<void> | undefined;
     let verifier: ReturnType<typeof f.verify> | undefined;
     try {
-      await Promise.race([buyerLocked.promise, buyer]);
+      await Promise.race([planLocked.promise, planHolder]);
       sale = saleScope(f, f.owner, async tx => {
         const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
         salePid = pid;
@@ -184,7 +185,7 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
         await finishSale.promise;
       });
       await Promise.race([saleStarted.promise, sale]);
-      await Promise.race([waitForLockWaiters(f.admin, buyerPid, 1), sale]);
+      await Promise.race([waitForLockWaiters(f.admin, planPid, 1), sale]);
       verifier = f.verify(evidence);
       await Promise.race([
         waitForLockWaiters(f.admin, salePid, 1),
@@ -192,7 +193,7 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
           throw new Error('The verifier bypassed the sale’s shared book lock');
         }),
       ]);
-      releaseBuyer.resolve();
+      releasePlan.resolve();
       await Promise.race([saleRefused.promise, sale]);
       success(
         await Promise.race([
@@ -208,9 +209,9 @@ export function registerRateAgeRaceCases(fixture: AgeFixture) {
       success(await f.sale(input));
       expect(await f.counts(input.operationKey)).toEqual(completed);
     } finally {
-      releaseBuyer.resolve();
+      releasePlan.resolve();
       finishSale.resolve();
-      await Promise.allSettled([buyer, sale, verifier]);
+      await Promise.allSettled([planHolder, sale, verifier]);
     }
   }, 15000);
 }

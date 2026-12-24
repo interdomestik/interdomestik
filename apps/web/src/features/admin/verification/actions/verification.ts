@@ -4,6 +4,7 @@ import { leadSalesClosedFailure } from '@/actions/leads/sales-closed';
 import { defineAction, runAuthenticatedAction } from '@/lib/safe-action';
 import { actionFailure, isActionFailure } from '@/lib/safe-action.failure';
 import { ROLES } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 import { redactVerificationRequestsForRole } from '../server/branch-manager-redaction';
 import { withSessionStaffBranch } from '../server/queries/read-access';
 import {
@@ -71,6 +72,11 @@ export const resubmitCashAttemptAction = defineAction({
 export async function resendActivationInviteAction(input: unknown) {
   return runAuthenticatedAction(async ctx => {
     const data = resendActivationInviteSchema.parse(input);
-    return await resendActivationInviteCore(ctx, data);
+    const result = await resendActivationInviteCore(ctx, data);
+    // An attempt is in the audit log even when the delivery failed; an active member must no
+    // longer be offered the invite. The other refusals change nothing.
+    if (result.success || result.error === 'already_active' || result.error === 'delivery_failed')
+      refresh();
+    return result;
   });
 }
