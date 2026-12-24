@@ -124,7 +124,7 @@ describe('ClaimDetailsPage', () => {
     expect(recordCaseOpenRefused).not.toHaveBeenCalled();
     hoisted.getMemberClaimDetailMock.mockResolvedValueOnce(null as never);
     await expect(open('claim-foreign')).rejects.toThrow();
-    expect(recordCaseOpenRefused).toHaveBeenCalledExactlyOnceWith('claim-foreign');
+    expect(recordCaseOpenRefused).toHaveBeenCalledExactlyOnceWith(authority, 'claim-foreign');
   });
 
   it('reads information requests under the same session authority', async () => {

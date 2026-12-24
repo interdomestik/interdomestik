@@ -32,7 +32,7 @@ const alertsOf = (trigger: string) =>
 async function closeNewSales(expectedRevision: number) {
   const { changePilotSwitch } = await import('@interdomestik/database/pilot-switch');
   const { withTenantAuthority } = await import('@interdomestik/database/tenant-authority-context');
-  const { authority } = sessionOf('admin-mk', MK, 'tenant_admin');
+  const authority = sessionOf('admin-mk', MK, 'tenant_admin');
   const change = { key: 'new_sales', enabled: false, expectedRevision, reason: 'proof' } as const;
   const result = await withTenantAuthority(authority, tx =>
     changePilotSwitch(tx, authority, change)

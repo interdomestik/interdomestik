@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { caseOpen } from './page-case-open.setup';
+import { caseOpen, refusedAuthority } from './page-case-open.setup';
 import { hoisted, renderPage } from './page-test-support';
 
 describe('staff claim page denied roles', () => {
@@ -16,7 +16,10 @@ describe('staff claim page denied roles', () => {
       expect(hoisted.getPublicStatusHistoryCoreMock).not.toHaveBeenCalled();
       expect(hoisted.getStaffAssignmentOptionsMock).not.toHaveBeenCalled();
       expect(hoisted.getAssignedStaffClaimDocumentsMock).not.toHaveBeenCalled();
-      expect(caseOpen.recordCaseOpenRefused).toHaveBeenCalledExactlyOnceWith('claim-1');
+      expect(caseOpen.recordCaseOpenRefused).toHaveBeenCalledExactlyOnceWith(
+        refusedAuthority,
+        'claim-1'
+      );
       expect(caseOpen.recordCaseOpened).not.toHaveBeenCalled();
     }
   );

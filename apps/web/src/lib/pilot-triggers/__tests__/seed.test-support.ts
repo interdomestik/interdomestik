@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import {
   paymentPortTestSession,
   runtimeRole,
@@ -31,12 +30,8 @@ export async function addCase(
       ${row.staffId ?? null}, 'Synthetic case', 'property', 'Synthetic insurer', 'submitted')`;
 }
 
-export function sessionOf(userId: string, tenantId: string, role: string): AuthorizedSession {
-  return {
-    session: { user: { id: userId, tenantId, role } } as AuthorizedSession['session'],
-    authority: paymentPortTestSession(tenantId, userId, role),
-  };
-}
+export const sessionOf = (userId: string, tenantId: string, role: string) =>
+  paymentPortTestSession(tenantId, userId, role);
 
 type Payment = {
   method: 'card' | 'cash';

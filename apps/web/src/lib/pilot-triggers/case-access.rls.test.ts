@@ -17,8 +17,7 @@ import {
   type Admin,
 } from './__tests__/seed.test-support';
 
-const mocks = vi.hoisted(() => ({ authorize: vi.fn(), captureMessage: vi.fn() }));
-vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+const mocks = vi.hoisted(() => ({ captureMessage: vi.fn() }));
 vi.mock('@sentry/nextjs', () => ({
   captureMessage: mocks.captureMessage,
   captureException: vi.fn(),
@@ -51,7 +50,7 @@ async function proveOpeningRecord(admin: Admin) {
   const { recordCaseOpened } = await import('@/lib/case-open-record');
   const { listTenantAuditLog } = await import('@/features/admin/audit-log/server/list-audit-log');
   const { withTenantAuthority } = await import('@interdomestik/database/tenant-authority-context');
-  const staff = sessionOf('staff-mk', MK, 'staff').authority;
+  const staff = sessionOf('staff-mk', MK, 'staff');
   await recordCaseOpened(staff, { claimId: 'case-mk', surface: 'staff' });
   await recordCaseOpened(staff, { claimId: 'case-mk', surface: 'staff' });
   await recordCaseOpened(staff, { claimId: 'case-mk-other', surface: 'staff' });
@@ -71,7 +70,7 @@ async function proveOpeningRecord(admin: Admin) {
 
   // The tenant's own office lead reads it in the audit viewer; another tenant's reads nothing.
   const read = (tenantId: string) =>
-    withTenantAuthority(sessionOf('admin', tenantId, 'tenant_admin').authority, tx =>
+    withTenantAuthority(sessionOf('admin', tenantId, 'tenant_admin'), tx =>
       listTenantAuditLog(tx, { limit: 50, action: 'case.opened' })
     );
   expect((await read(MK)).items.map(item => item.entityId).sort()).toEqual([
@@ -98,9 +97,9 @@ async function proveCaseAccessAlert(admin: Admin) {
   const ingress = mintPaymentPortTestIngress('cron');
 
   // Without cause: the own tenant's case, a case granted to the tenant, and a mistyped address.
-  mocks.authorize.mockResolvedValue(sessionOf('staff-mk', MK, 'staff'));
+  const staff = sessionOf('staff-mk', MK, 'staff');
   for (const id of ['case-mk', 'case-granted', 'case-nowhere', 'not an id']) {
-    await recordCaseOpenRefused(id);
+    await recordCaseOpenRefused(staff, id);
   }
   const quiet = await runCaseAccessAlert(ingress);
   expect(quiet).toMatchObject({ ok: true, failed: [] });
@@ -114,7 +113,7 @@ async function proveCaseAccessAlert(admin: Admin) {
   expect(await auditRows(admin, 'pilot_trigger.case_access_across_tenants')).toEqual([]);
 
   // With cause: another tenant's case, and another tenant's document.
-  await recordCaseOpenRefused('case-ks');
+  await recordCaseOpenRefused(staff, 'case-ks');
   await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
     values ('refused-document', ${MK}, 'staff-mk', 'staff', 'document.not_found', 'claim_document', 'document-ks')`;
   const raised = await runCaseAccessAlert(ingress);

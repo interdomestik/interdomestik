@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { writeAuditEvent } from '@/lib/audit.core';
-import { extractSubject, recordRefusal } from '@/lib/safe-action.refusal';
-import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
+import { opaqueId } from '@/lib/opaque-id';
+import { recordRefusal } from '@/lib/safe-action.refusal';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -40,32 +40,22 @@ export async function recordCaseOpened(
 }
 
 /**
- * Records that the signed-in person asked for a case that is not theirs to see or does not exist.
- * The page answers "not found" either way; a failed record is reported by `recordRefusal`.
+ * Records that a person asked for a case that is not theirs to see or does not exist. The page
+ * answers "not found" either way; a failed record is reported by `recordRefusal`.
  */
-export async function recordCaseOpenRefused(claimId: string): Promise<void> {
-  let authorized: Awaited<ReturnType<typeof authorizeSessionTenant>>;
-  try {
-    authorized = await authorizeSessionTenant();
-  } catch (error) {
-    // Without a tenant there is no audit log to write to.
-    if ((error as { name?: unknown } | null)?.name !== 'MissingTenantError') throw error;
-    return;
-  }
-  if (!authorized) return;
-  const { authority, session } = authorized;
-  const actorId = session.user.id;
+export async function recordCaseOpenRefused(
+  authority: TenantAuthority,
+  claimId: string
+): Promise<void> {
+  const { principal } = readTenantAuthority(authority);
+  if (!principal) throw new Error('A refused case opening needs a person');
   await recordRefusal(
     {
       operation: CASE_OPEN,
       basis: 'role',
       code: 'NOT_FOUND',
-      subject: extractSubject(
-        { type: 'claim', from: 'claimId' },
-        { claimId },
-        { form: false, actorId }
-      ),
+      subject: { type: 'claim', id: opaqueId(claimId) },
     },
-    { authority, actorId, actorRole: session.user.role ?? null }
+    { authority, actorId: principal.userId, actorRole: principal.role }
   );
 }

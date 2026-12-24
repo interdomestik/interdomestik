@@ -29,7 +29,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   const claim = await getMemberClaimDetail(id);
 
   if (!claim) {
-    await recordCaseOpenRefused(id);
+    await recordCaseOpenRefused(authority, id);
     return notFound();
   }
   const informationRequests = await getInformationRequests(memberSession, authority, id).catch(
