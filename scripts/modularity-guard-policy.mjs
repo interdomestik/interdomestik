@@ -124,7 +124,6 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['admin-failed-deliveries.json', 'locale-catalog-integrity-contract'],
   ['admin-audit-log.json', 'locale-catalog-integrity-contract'],
   ['admin-commissions.json', 'admin-office-page-catalogues-contract'],
-  ['admin-dashboard.json', 'admin-office-page-catalogues-contract'],
   ...['agent-members', 'nav', 'sponsors', 'sponsorOptOut', 'sponsorTasks'].map(n => [
     `${n}.json`,
     'acq-3b-sponsor-i18n-contract',
@@ -134,6 +133,7 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['de/accidentJourney.json', 'de-locale-catalog-contract'],
   ['de/admin-common.json', 'de-locale-catalog-contract'],
   ['de/admin-crm.json', 'de-locale-catalog-contract'],
+  ['de/admin-dashboard.json', 'de-locale-catalog-contract'],
   ['de/admin.json', 'de-locale-catalog-contract'],
   ['de/agent-crm.json', 'locale-quality-pass-i18n-contract'],
   ['de/auth.json', PARITY_OWNER],
@@ -201,6 +201,7 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['mk/staff-crm.json', 'locale-quality-pass-i18n-contract'],
   ['sq/admin-common.json', 'locale-quality-pass-i18n-contract'],
   ['sq/admin-crm.json', 'locale-quality-pass-i18n-contract'],
+  ['sq/admin-dashboard.json', 'locale-quality-pass-i18n-contract'],
   ['sq/agent-crm.json', 'locale-quality-pass-i18n-contract'],
   ['sq/auth.json', 'locale-quality-pass-i18n-contract'],
   ['sq/claimCategories.json', 'locale-quality-pass-i18n-contract'],
