@@ -127,7 +127,7 @@ export function MemberAcceptanceForm({
       <Card
         aria-labelledby="acceptance-heading"
         data-testid="acceptance-step-ready"
-        className="border-teal-600/30 [overflow-wrap:anywhere]"
+        className="[overflow-wrap:anywhere]"
       >
         <CardContent className="space-y-5 p-4 sm:p-6">
           <h1

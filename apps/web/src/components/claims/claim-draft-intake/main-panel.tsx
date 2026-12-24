@@ -109,9 +109,9 @@ export function ClaimDraftMainPanel(props: Props) {
                   aria-pressed={selected}
                   data-testid={`claim-draft-category-${category.id}`}
                   onClick={() => flow.selectCategory(category.id)}
-                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-xl border p-3 text-left text-slate-950 sm:p-4 ${selected ? 'border-[#008f91] bg-[#e2f2ef]' : 'border-[#001a33]/20 bg-white'}`}
+                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-xl border p-3 text-left text-slate-950 sm:p-4 ${selected ? 'border-primary bg-primary-soft' : 'border-border bg-white'}`}
                 >
-                  <Icon aria-hidden="true" className="size-5 text-[#006b7b]" />
+                  <Icon aria-hidden="true" className="size-5 text-primary" />
                   <span className="font-bold leading-[1.35]">
                     {tFree(`categories.${category.id}.title`)}
                   </span>

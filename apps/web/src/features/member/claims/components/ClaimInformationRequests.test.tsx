@@ -93,7 +93,7 @@ it('shows a truthful named empty state without inventing a request', () => {
   const region = screen.getByRole('region', { name: copy.title });
   expect(region).toHaveTextContent(copy.empty);
   const empty = screen.getByTestId('information-request-empty');
-  expect(empty.closest('.rounded-xl.border')).toContainElement(empty);
+  expect(empty.closest('[data-slot="card"]')).toContainElement(empty);
   // The read-recovery gate asserts the region text is exactly the empty copy.
   expect(region.textContent?.trim()).toBe(copy.empty);
   expect(region).not.toHaveFocus();

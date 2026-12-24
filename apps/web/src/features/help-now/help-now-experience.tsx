@@ -60,13 +60,13 @@ export function HelpNowExperience({ locale }: HelpNowExperienceProps) {
 
   return (
     <main
-      className="min-h-screen bg-[#f7f4ee] text-slate-950"
+      className="min-h-screen bg-background text-slate-950"
       data-testid="help-now-page-ready"
       data-scope="public-no-account"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-5 sm:py-8">
         <section className="rounded-lg border border-slate-200 bg-white p-5">
-          <p className="text-sm font-semibold uppercase text-emerald-800">{copy.offline}</p>
+          <p className="text-sm font-semibold text-primary">{copy.offline}</p>
           <h1 className="mt-3 text-4xl font-semibold leading-tight text-slate-950">{copy.title}</h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600">{copy.subtitle}</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -87,7 +87,7 @@ export function HelpNowExperience({ locale }: HelpNowExperienceProps) {
                   }}
                   className={`flex min-h-20 items-center gap-4 rounded-lg border px-4 text-left text-lg font-semibold ${
                     isSelected
-                      ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
+                      ? 'border-primary bg-primary-soft text-foreground'
                       : 'border-slate-200 bg-slate-50 text-slate-950'
                   } ${isDisabled ? 'cursor-not-allowed opacity-60' : ''}`}
                 >

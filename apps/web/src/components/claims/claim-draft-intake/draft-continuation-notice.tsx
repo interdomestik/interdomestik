@@ -30,7 +30,7 @@ export function DraftContinuationNotice({
         <button
           type="button"
           onClick={() => void continuation.retry()}
-          className="min-h-11 rounded-xl bg-[#006f72] px-5 font-bold text-white"
+          className="min-h-11 rounded-xl bg-primary px-5 font-bold text-white"
         >
           {copy.retry}
         </button>
