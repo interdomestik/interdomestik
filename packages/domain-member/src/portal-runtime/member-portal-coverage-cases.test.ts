@@ -30,6 +30,7 @@ describe('coverage case table: member portal', () => {
     if (membership.source === 'period') {
       expect(portal).toEqual({
         bucket: 'active',
+        currentPeriodStart: membership.windowStart,
         currentPeriodEnd: membership.windowEnd,
         grantsNewCaseAccess: true,
       });

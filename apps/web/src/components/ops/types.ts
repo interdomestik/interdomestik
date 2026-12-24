@@ -13,6 +13,8 @@ export type OpsTimelineEvent = {
   title: string;
   description?: string;
   date: string;
+  /** A civil day (YYYY-MM-DD) shown instead of the time of `date`, which still orders the event. */
+  day?: string;
   actorName?: string;
   tone?: 'neutral' | 'success' | 'warning' | 'danger';
 };

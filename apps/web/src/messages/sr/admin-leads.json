@@ -42,6 +42,8 @@
       },
       "toasts": {
         "approve_success": "Plaćanje je odobreno.",
+        "membership_last_day": "Poslednji dan pokrića: {date}.",
+        "membership_last_day_unread": "Poslednji dan pokrića nije mogao da se pročita. Pogledajte profil člana.",
         "approve_fulfillment_pending": "Plaćanje je odobreno, ali podešavanje članstva nije završeno i zahteva proveru.",
         "reject_success": "Plaćanje je odbijeno.",
         "needs_info_success": "Zahtev za informacijama je poslat.",

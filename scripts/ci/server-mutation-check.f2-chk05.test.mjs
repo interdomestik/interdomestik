@@ -10,6 +10,8 @@ test('#2386: only the reviewed tenant-bound select, planner and explicit mapped 
   const queue = `${dir}/renewal-notices/queue.ts`;
   const plan = `${dir}/renewal-notices/plan.ts`;
   const calendar = `${dir}/port/calendar.ts`;
+  const noticeDay = `${dir}/renewal-notices/notice-day.ts`;
+  const civilDate = `${dir}/period-eligibility/predicate.ts`;
   const accepted = runCheck('CHK-05', tree(t, source));
   assert.equal(accepted.units, 1);
   assert.deepEqual(ids(accepted), []);
@@ -24,10 +26,20 @@ test('#2386: only the reviewed tenant-bound select, planner and explicit mapped 
     [queue, "from './plan';", "from './other';"],
     [
       plan,
-      'skopjeDate(subscription.currentPeriodEnd as Date)',
+      'lastCoveredDay(subscription.currentPeriodEnd as Date)',
       'String(subscription.currentPeriodEnd)',
     ],
+    [plan, 'isNoticeDue(lastCoveredDay(end)', 'isNoticeDue(skopjeDate(end)'],
+    [plan, 'RENEWAL_NOTICE_READ_DAYS = 34', 'RENEWAL_NOTICE_READ_DAYS = 30'],
+    [plan, "from './notice-day';", "from './other';"],
+    [noticeDay, 'addMonths(last, -1)', 'addMonths(last, -2)'],
+    [noticeDay, 'today <= lastCoveredDay', 'today < lastCoveredDay'],
+    [noticeDay, 'if (!isCivilDate(value))', 'if (!value)'],
+    [noticeDay, "from '../port/calendar';", "from '../sponsors/retention-plan';"],
     [calendar, "timeZone: 'Europe/Skopje'", "timeZone: 'UTC'"],
+    [calendar, 'day.getUTCDate() - 1', 'day.getUTCDate()'],
+    [calendar, 'Math.min(day, lastDay.getUTCDate())', 'day'],
+    [civilDate, "value.startsWith('0000')", 'false'],
   ]) {
     assert.ok(source[file].includes(before), before);
     const modified = tree(t, { ...source, [file]: source[file].replace(before, after) });

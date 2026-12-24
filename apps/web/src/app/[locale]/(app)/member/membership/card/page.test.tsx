@@ -209,9 +209,7 @@ describe('MemberCardPage hotline disclaimer', () => {
     );
     render(await MemberCardPage({ params: Promise.resolve({ locale: 'en' }) }));
     expect(screen.getByText('FAMILY')).toBeInTheDocument();
-    expect(
-      screen.getByText(new Date('2028-02-01T12:00:00Z').toLocaleDateString('en'))
-    ).toBeInTheDocument();
+    expect(screen.getByText('01/31/2028')).toBeInTheDocument();
   });
   it('source 3 redirects an uncovered legacy sponsor to membership', async () => {
     hoisted.resolveMock.mockResolvedValueOnce(new Map([['member-1', { source: 'none' }]]));
