@@ -137,3 +137,21 @@ What it adds to this check:
 A helper planned one feature from the drafts alone, without the code (`A/raw/R3/drill/`; triage in `triage.md`). Of 79 elements of its plan, 47 came from the drafts, 8 were inferred and 24 could not be told; it recorded 31 gaps, of which 2 blocked the plan and 11 risked a defect. Fourteen were of one kind: a rule names a registry, a list or a helper that does not exist yet and did not say what to do meanwhile. Twenty-seven gaps are closed in the drafts, two in part, one at adoption, and one is recorded; none of the fixes is tested.
 
 For this check it adds one cheap measure. Each PR of a new feature notes, in its description, what the implementer had to look up in the code because no rule, contract or catalogue row said it. At the 30-day check those notes are read like the defect records: two notes of one kind are a missing line in a draft.
+
+## 11. WP-06: check time of the last 20 merged PRs, measured 24 December 2026
+
+The 20 pull requests merged last, #2451 to #2473 (20 to 24 December). Source: the check runs GitHub holds for each final head. Time runs from the first check start to the last end among the contexts of `scripts/ci/pr-delivery-contract.json`, taking the latest run of each name; the 90th percentile is by nearest rank. A product PR changes code under `apps/` or `packages/`. The review wait is the end of `delivery-gate` minus that last end.
+
+| Group | PRs | Median (min) | p90 (min) | Range (min) | Target | Met |
+|---|---|---|---|---|---|---|
+| Product | 16 | 24.1 | 26.8 | 20.1 to 88.7 | median 15, p90 20 | no: 0 of 16 within 20 |
+| Product, no waited check run twice | 15 | 23.2 | 26.6 | 20.1 to 26.8 | the same | no |
+| Delivery tooling | 4 | 21.2 | 25.2 | 19.0 to 25.2 | none of its own | - |
+| Documentation or copy | 0 | not measured | not measured | - | 5 | not measured |
+| Review wait | 19 | 0.6 | 1.5 | up to 3.3 | reported apart | - |
+
+- The review wait of #2457 is missing: its `delivery-gate` did not succeed, and it has no Sonar or CodeQL run.
+- The last waited check is the browser chain on 16 heads and `unit` on 4. The `gate-ks-sq` job alone is above 15 minutes on most heads.
+- Admission PRs for the tenant guard: 3 of the 20 (#2452, #2454, #2459), 10 since 1 December; November had 19. All three admitted a guarded-boundary change. The two dependency updates of the sample (#2457, #2461) needed none.
+- Executed tests. The browser lanes side by side (#2106) executed the same 746 gate and 24 smoke tests as before, compared test by test. Tooling-only contract tests (227 files) leave product PRs by the owner's D7.1 and run on tooling changes, on `main` and nightly, so a product head no longer equals the earlier list there, by design. Across these 20 heads the gate lanes ran 433 and then 444 tests in each of `gate-ks-sq` and `gate-mk-contract`, never fewer than the head merged before; names were not compared head by head.
+- The Mac gate is outside this target. In the lead's records it ran on all 20: green run median 56.8 minutes (p90 64.1); all runs per PR median 66.2 (p90 129.7).
