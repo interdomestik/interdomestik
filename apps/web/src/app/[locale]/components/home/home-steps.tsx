@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 
 const STEPS = ['before', 'during', 'after'] as const;
 
-/** Before, during and after the damage. The first one says that flights get guidance only. */
+/** Before, during and after the damage. */
 export function HomeSteps() {
   const t = useTranslations('hero.story.steps');
   return (
@@ -20,11 +20,6 @@ export function HomeSteps() {
             <div className="min-w-0 space-y-1">
               <h3>{t(`${step}.title`)}</h3>
               <p className="type-small">{t(`${step}.text`)}</p>
-              {step === 'before' ? (
-                <p data-testid="home-flight-limit" className="type-small">
-                  {t('before.flights')}
-                </p>
-              ) : null}
             </div>
           </li>
         ))}

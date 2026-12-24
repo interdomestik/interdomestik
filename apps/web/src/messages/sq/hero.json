@@ -95,7 +95,7 @@
       "offer": {
         "kicker": "Vlerësim alternativ · Mendim i dytë",
         "title": "Siguruesi ju bëri një ofertë?",
-        "body": "Dërgoni ofertën dhe fotot. Ju shkruajmë çfarë mungon dhe çfarë t’i kërkoni siguruesit. Falas, edhe nëse nuk jeni anëtar.",
+        "body": "Na shkruani për ofertën. Ju themi çfarë mungon dhe çfarë t’i kërkoni siguruesit. Falas, edhe nëse nuk jeni anëtar.",
         "points": {
           "free": "Shikimi i parë është falas për të gjithë",
           "written": "Ju përgjigjemi me shkrim, gjatë orarit të punës",
@@ -112,10 +112,11 @@
       },
       "after": {
         "title": "Pas aksidentit",
-        "shortcut": "Ndihmë e shpejtë, falas",
+        "shortcut": "Udhëzime falas, hap pas hapi",
         "body": "Siguria vjen e para. Pastaj ju tregojmë çfarë të fotografoni dhe çfarë të ruani.",
         "what": "Çfarë ju ka ndodhur?",
-        "free": "Udhëzimet janë falas, pa llogari."
+        "free": "Udhëzimet janë falas, pa llogari.",
+        "flights": "Për fluturimet e vonuara ose të anuluara ofrojmë vetëm udhëzime falas. Aktualisht nuk hapim raste për to."
       },
       "step": {
         "offer": {
@@ -233,8 +234,7 @@
         "title": "Me ju në çdo fazë",
         "before": {
           "title": "Para dëmit",
-          "text": "Njihni hapat me udhëzimet falas dhe mbani gati dokumentet e veturës dhe të sigurimit. Si anëtar, e dini kujt t’i drejtoheni.",
-          "flights": "Për fluturimet e vonuara ose të anuluara ofrojmë vetëm udhëzime falas. Aktualisht nuk hapim raste për to."
+          "text": "Njihni hapat me udhëzimet falas dhe mbani gati dokumentet e veturës dhe të sigurimit. Si anëtar, e dini kujt t’i drejtoheni."
         },
         "during": {
           "title": "Kur ndodh",

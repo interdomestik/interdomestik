@@ -63,7 +63,7 @@ const withOpenVisitor: typeof withVisitor = (browser, info, run, options) =>
   withOpenSwitches(market(info).tenant, () => withVisitor(browser, info, run, options));
 
 async function openStory(page: Page, info: TestInfo, state: State) {
-  const { copy, locale } = market(info);
+  const { copy, locale, publicEntry } = market(info);
   await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
   const story = page.getByTestId('home-story');
   await expect(story).toHaveAttribute('data-state', state);
@@ -82,9 +82,10 @@ async function openStory(page: Page, info: TestInfo, state: State) {
     copy.services.further.title,
   ]);
   await expect(page.getByTestId('home-services').locator('details[open]')).toHaveCount(0);
-  // The first step carries the limit for flights in both states.
-  const steps = page.getByTestId('home-steps').getByRole('listitem');
-  await expect(steps.first()).toContainText(copy.steps.before.flights);
+  // The limit for flights stands beside the flight choice in both states.
+  await expect(page.locator('#after-accident').getByTestId('home-flight-limit')).toHaveText(
+    publicEntry.after.flights
+  );
   return story;
 }
 

@@ -21,7 +21,7 @@ export function PublicSituationActions({ publicIntakeOpen }: PublicSituationActi
       id={HOME_ANCHORS.choices}
       tabIndex={-1}
       data-testid="public-entry-situations"
-      className="grid scroll-mt-24 grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2 outline-none min-[900px]:grid-cols-2"
+      className="grid scroll-mt-24 grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2 outline-none min-[900px]:grid-cols-4"
     >
       <li>
         <PublicEntryVehicleAction {...situation('vehicle')} />

@@ -91,7 +91,7 @@
       "offer": {
         "kicker": "Alternative assessment · Second opinion",
         "title": "Has the insurer made you an offer?",
-        "body": "Send us the offer and the photos. We write to you what is missing and what to ask the insurer for. Free, even if you are not a member.",
+        "body": "Write to us about the offer. We tell you what is missing and what to ask the insurer for. Free, even if you are not a member.",
         "points": {
           "free": "The first look is free for everyone",
           "written": "We reply in writing, during business hours",
@@ -108,10 +108,11 @@
       },
       "after": {
         "title": "After an accident",
-        "shortcut": "Quick help, free",
+        "shortcut": "Free guidance, step by step",
         "body": "Safety comes first. Then we tell you what to photograph and what to keep.",
         "what": "What happened to you?",
-        "free": "The guidance is free and needs no account."
+        "free": "The guidance is free and needs no account.",
+        "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
       },
       "step": {
         "offer": {
@@ -229,8 +230,7 @@
         "title": "With you at every stage",
         "before": {
           "title": "Before the damage",
-          "text": "Learn the steps with the free guidance and keep your vehicle and insurance documents ready. As a member, you know who to turn to.",
-          "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
+          "text": "Learn the steps with the free guidance and keep your vehicle and insurance documents ready. As a member, you know who to turn to."
         },
         "during": {
           "title": "When it happens",

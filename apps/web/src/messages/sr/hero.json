@@ -95,7 +95,7 @@
       "offer": {
         "kicker": "Alternativna procjena · Drugo mišljenje",
         "title": "Osiguravač vam je dao ponudu?",
-        "body": "Pošaljite ponudu i fotografije. Napisat ćemo vam šta nedostaje i šta da tražite od osiguravača. Besplatno, i ako niste član.",
+        "body": "Pišite nam o ponudi. Reći ćemo vam šta nedostaje i šta da tražite od osiguravača. Besplatno, i ako niste član.",
         "points": {
           "free": "Prvi pregled je besplatan za sve",
           "written": "Odgovaramo pisano, u radno vrijeme",
@@ -112,10 +112,11 @@
       },
       "after": {
         "title": "Poslije nezgode",
-        "shortcut": "Brza pomoć, besplatno",
+        "shortcut": "Besplatne upute, korak po korak",
         "body": "Sigurnost je na prvom mjestu. Zatim vam kažemo šta da fotografišete i šta da sačuvate.",
         "what": "Šta vam se desilo?",
-        "free": "Upute su besplatne i ne traže račun."
+        "free": "Upute su besplatne i ne traže račun.",
+        "flights": "Za odložene ili otkazane letove nudimo samo besplatna uputstva. Trenutno za njih ne otvaramo slučajeve."
       },
       "step": {
         "offer": {
@@ -233,8 +234,7 @@
         "title": "Uz vas u svakoj fazi",
         "before": {
           "title": "Prije štete",
-          "text": "Upoznajte korake uz besplatne upute i držite pri ruci dokumente vozila i osiguranja. Kao član znate kome da se obratite.",
-          "flights": "Za odložene ili otkazane letove nudimo samo besplatna uputstva. Trenutno za njih ne otvaramo slučajeve."
+          "text": "Upoznajte korake uz besplatne upute i držite pri ruci dokumente vozila i osiguranja. Kao član znate kome da se obratite."
         },
         "during": {
           "title": "Kada se desi",

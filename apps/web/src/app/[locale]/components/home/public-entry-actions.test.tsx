@@ -94,4 +94,17 @@ describe('PublicEntryActions', () => {
     takePendingPublicEntryIntent();
     window.removeEventListener('interdomestik:public-intent', listener);
   });
+
+  it.each([true, false])(
+    'states the flight limit beside the flight choice while the intake is open: %s',
+    publicIntakeOpen => {
+      render(<PublicEntryActions publicIntakeOpen={publicIntakeOpen} />);
+
+      const after = screen.getByRole('region', { name: 'Pas aksidentit' });
+      expect(within(after).getByTestId('home-flight-limit')).toHaveTextContent(
+        sqHeroMessages.hero.publicEntry.after.flights
+      );
+      expect(screen.getAllByTestId('home-flight-limit')).toHaveLength(1);
+    }
+  );
 });

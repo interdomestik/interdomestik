@@ -78,7 +78,7 @@ test.describe('Help Now public entry', () => {
         await expect(hero.locator('a[href^="https://wa.me/"]')).toHaveCount(0);
         const retired = hero.locator('[data-testid="public-entry-membership"],a[href*="/pricing"]');
         await expect(retired).toHaveCount(0);
-        // The offer comes first, then the member and the accident side by side or in turn.
+        // The offer comes first, then what follows an accident, then the member.
         await expect(hero.getByRole('heading', { level: 2 })).toHaveCount(3);
         await expect(hero.getByRole('heading', { level: 2 }).first()).toHaveText(/\?$/);
         await expect(hero).not.toContainText(/4\.9|8[.,]500|100\s?%|24\/7|guarantee|garant/i);

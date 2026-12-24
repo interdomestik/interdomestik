@@ -95,7 +95,7 @@
       "offer": {
         "kicker": "Alternative Bewertung · Zweite Meinung",
         "title": "Hat Ihnen der Versicherer ein Angebot gemacht?",
-        "body": "Senden Sie uns das Angebot und die Fotos. Wir schreiben Ihnen, was fehlt und was Sie vom Versicherer verlangen sollten. Kostenlos, auch ohne Mitgliedschaft.",
+        "body": "Schreiben Sie uns wegen des Angebots. Wir sagen Ihnen, was fehlt und was Sie vom Versicherer verlangen sollten. Kostenlos, auch ohne Mitgliedschaft.",
         "points": {
           "free": "Die erste Durchsicht ist für alle kostenlos",
           "written": "Wir antworten schriftlich, während der Geschäftszeiten",
@@ -112,10 +112,11 @@
       },
       "after": {
         "title": "Nach einem Unfall",
-        "shortcut": "Schnelle Hilfe, kostenlos",
+        "shortcut": "Kostenlose Hinweise, Schritt für Schritt",
         "body": "Sicherheit geht vor. Danach sagen wir Ihnen, was Sie fotografieren und aufbewahren sollten.",
         "what": "Was ist Ihnen passiert?",
-        "free": "Die Hinweise sind kostenlos und ohne Konto."
+        "free": "Die Hinweise sind kostenlos und ohne Konto.",
+        "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
       },
       "step": {
         "offer": {
@@ -233,8 +234,7 @@
         "title": "In jeder Phase bei Ihnen",
         "before": {
           "title": "Vor dem Schaden",
-          "text": "Lernen Sie die Schritte mit den kostenlosen Hinweisen kennen und halten Sie Fahrzeug- und Versicherungsunterlagen bereit. Als Mitglied wissen Sie, an wen Sie sich wenden.",
-          "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
+          "text": "Lernen Sie die Schritte mit den kostenlosen Hinweisen kennen und halten Sie Fahrzeug- und Versicherungsunterlagen bereit. Als Mitglied wissen Sie, an wen Sie sich wenden."
         },
         "during": {
           "title": "Wenn es passiert",

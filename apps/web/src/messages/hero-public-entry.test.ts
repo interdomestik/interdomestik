@@ -130,4 +130,26 @@ describe('hero.publicEntry messages', () => {
       expect(texts.join('\n')).not.toMatch(/intake|follow-up|trust|hotline|skelet|скелет/i);
     }
   });
+
+  it('states the reviewed flight limit word for word', () => {
+    expect([sq.hero.publicEntry.after.flights, mk.hero.publicEntry.after.flights]).toEqual([
+      'Për fluturimet e vonuara ose të anuluara ofrojmë vetëm udhëzime falas. Aktualisht nuk hapim raste për to.',
+      'За одложени или откажани летови нудиме само бесплатни упатства. Во моментов не отвораме случаи за нив.',
+    ]);
+  });
+
+  it('asks to be written to, and never to send, while sending is not open', () => {
+    const send = /Dërgoni|Испратете|\bsend\b|Pošaljite|Senden/i;
+    for (const [locale, { hero }] of Object.entries(locales)) {
+      const { offer } = hero.publicEntry;
+      expect(`${offer.body} ${offer.action}`, locale).not.toMatch(send);
+    }
+  });
+
+  it('promises guidance after an accident, not speed like an emergency service', () => {
+    const speed = /shpejt|брза|quick|fast|brza|schnell/i;
+    for (const [locale, { hero }] of Object.entries(locales)) {
+      expect(hero.publicEntry.after.shortcut, locale).not.toMatch(speed);
+    }
+  });
 });

@@ -94,10 +94,14 @@ describe('HeroSection', () => {
       within(hero)
         .getAllByRole('heading', { level: 2 })
         .map(heading => heading.textContent)
-    ).toEqual(['Siguruesi ju bëri një ofertë?', 'Që sot, si anëtar', 'Pas aksidentit']);
+    ).toEqual(['Siguruesi ju bëri një ofertë?', 'Pas aksidentit', 'Që sot, si anëtar']);
     expect(hero).toHaveTextContent('Shikimi i parë është falas për të gjithë');
     expect(hero).toHaveTextContent('Për anëtarët: krahasim i plotë');
     expect(hero).toHaveTextContent('Shumë apo rezultat nuk premtohet.');
+    // One truth about sending: the offer asks to write, because nothing can be sent yet.
+    const offer = within(hero).getByTestId('public-offer');
+    expect(offer).toHaveTextContent('Na shkruani për ofertën.');
+    expect(offer).not.toHaveTextContent('Dërgoni');
     expect(within(hero).getByTestId('public-offer-action')).toHaveAttribute('href', '#contact-us');
     expect(within(hero).getByTestId('public-entry-after-shortcut')).toHaveAttribute(
       'href',

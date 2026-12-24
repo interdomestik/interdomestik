@@ -65,21 +65,6 @@ describe('HomeStory', () => {
     expect(services.querySelectorAll('details[open]')).toHaveLength(0);
   });
 
-  it.each(CASES)('says at the first step that flights open no case: $locale $salesOpen', args => {
-    const { copy } = renderStory(args.locale, args.salesOpen);
-    const [first, ...others] = within(screen.getByTestId('home-steps')).getAllByRole('listitem');
-    const limit = copy.steps.before.flights;
-    expect(first).toHaveTextContent(limit);
-    for (const step of others) expect(step).not.toHaveTextContent(limit);
-  });
-
-  it('states the reviewed flight limit word for word', () => {
-    expect([sq.hero.story.steps.before.flights, mk.hero.story.steps.before.flights]).toEqual([
-      'Për fluturimet e vonuara ose të anuluara ofrojmë vetëm udhëzime falas. Aktualisht nuk hapim raste për to.',
-      'За одложени или откажани летови нудиме само бесплатни упатства. Во моментов не отвораме случаи за нив.',
-    ]);
-  });
-
   it('leads to the membership only while sales are open', () => {
     const { copy, story } = renderStory('sq', true);
     const prices = links(story).filter(([, href]) => href === '/pricing');
