@@ -53,7 +53,14 @@ async function sendMessage({ page, url, report }, path, region) {
   await input.fill(text);
   await measureKeyAction(
     () => panel.getByTestId('send-message-button').click(),
-    () => panel.getByText(text, { exact: true }).waitFor(RESULT_LIMIT),
+    async () => {
+      // The field is emptied only after the server has stored the message; until then the text on
+      // the page is the sender's own copy.
+      await page.waitForFunction(field => field.value === '', await input.elementHandle(), {
+        timeout: RESULT_LIMIT.timeout,
+      });
+      await panel.getByText(text, { exact: true }).waitFor(RESULT_LIMIT);
+    },
     report
   );
 }

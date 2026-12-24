@@ -78,18 +78,36 @@ export async function measureKeyAction(act, settled, report) {
   report('keyAction', performance.now() - from);
 }
 
-/** Counts requests that never end and server time-outs. */
-export function watchRequests(page) {
+/**
+ * Names requests that never end, and counts server time-outs. The browser drops the open requests of
+ * a page that is left, so they are judged at that moment and at the end.
+ */
+export function watchRequests(page, limit) {
   const open = new Map();
-  const seen = { serverTimeouts: 0 };
+  const hung = [];
+  let serverTimeouts = 0;
+  const settle = () => {
+    for (const [request, at] of open) {
+      if (Date.now() - at > limit) {
+        const { pathname } = new URL(request.url());
+        hung.push(`${request.method()} ${request.resourceType()} ${pathname}`);
+      }
+    }
+    open.clear();
+  };
   page.on('request', request => open.set(request, Date.now()));
   page.on('requestfinished', request => open.delete(request));
   page.on('requestfailed', request => open.delete(request));
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) settle();
+  });
   page.on('response', response => {
-    if ([502, 504].includes(response.status())) seen.serverTimeouts += 1;
+    if ([502, 504].includes(response.status())) serverTimeouts += 1;
   });
   return {
-    serverTimeouts: () => seen.serverTimeouts,
-    hung: limit => [...open.values()].filter(at => Date.now() - at > limit).length,
+    finish() {
+      settle();
+      return { hung, serverTimeouts };
+    },
   };
 }

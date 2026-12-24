@@ -40,12 +40,12 @@ async function runSession(browser, session, wave) {
     hasTouch: true,
     locale: session.locale,
   });
-  const outcome = { session: session.id, samples: [], failures: [], hung: 0, serverTimeouts: 0 };
+  const outcome = { session: session.id, samples: [], failures: [], hung: [], serverTimeouts: 0 };
   try {
     const page = await context.newPage();
     await page.addInitScript(observeTimings);
     await applyProfile(page);
-    const requests = watchRequests(page);
+    const requests = watchRequests(page, HUNG_AFTER_MS);
     const url = path => `${session.origin}/${session.locale}${path}`;
     outcome.startedAt = Date.now();
     for (const journey of journeys.filter(entry => takesPart(entry, session))) {
@@ -64,8 +64,7 @@ async function runSession(browser, session, wave) {
       }
     }
     outcome.finishedAt = Date.now();
-    outcome.hung = requests.hung(HUNG_AFTER_MS);
-    outcome.serverTimeouts = requests.serverTimeouts();
+    Object.assign(outcome, requests.finish());
   } finally {
     await context.close();
   }
@@ -88,10 +87,11 @@ try {
 }
 
 const samples = outcomes.flatMap(outcome => outcome.samples);
+const hungRequests = outcomes.flatMap(outcome => outcome.hung);
 const run = {
   rows: summarise(samples, expectedRows(journeys, sessions, waves)),
   failures: outcomes.flatMap(outcome => outcome.failures),
-  hung: outcomes.reduce((sum, outcome) => sum + outcome.hung, 0),
+  hung: hungRequests.length,
   serverTimeouts: outcomes.reduce((sum, outcome) => sum + outcome.serverTimeouts, 0),
   waves: waveSpans,
   sessions: sessions.length,
@@ -107,11 +107,13 @@ const record = {
   limits: LIMITS,
   ...verdict,
   ...run,
+  hungRequests,
   samples,
 };
 if (options.output) writeFileSync(options.output, `${JSON.stringify(record, null, 2)}\n`);
 console.table(run.rows);
 for (const failure of run.failures) console.log(JSON.stringify(failure));
+for (const request of new Set(hungRequests)) console.log(`never ended: ${request}`);
 console.log(`${verdict.class} ${verdict.passed ? 'WITHIN LIMITS' : 'NOT WITHIN LIMITS'}`);
 for (const reason of [...verdict.trialBecause, ...verdict.reasons]) console.log(`- ${reason}`);
 process.exitCode = verdict.passed ? 0 : 1;
