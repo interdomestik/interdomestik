@@ -150,7 +150,7 @@ describe('premium Free Start copy contract', () => {
       expect(copy).toMatch(/document|dokument|документ/i);
       expect(copy).toMatch(/shared|përbashk|zajednič|споделен/i);
       expect(copy).toMatch(/30/);
-      expect(copy).toMatch(/discard|hedh|odbac|отфрл/i);
+      expect(copy).toMatch(/discard|h[ei]dh|odbac|отфрл/i);
       expect(copy).toMatch(/secure|sigurt|bezbed|безбед/i);
       expect(copy).toMatch(/review|rishikon|pregleda|преглед/i);
     }

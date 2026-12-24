@@ -13,22 +13,23 @@ type Props = Readonly<{
 }>;
 
 function confidenceClass(level: ConfidenceLevel) {
-  const base =
-    'inline-flex rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide';
-  if (level === 'high') return `${base} border-[#008f91] bg-[#e2f2ef] text-[#005f62]`;
-  if (level === 'medium') return `${base} border-[#b77a08] bg-[#fff2cf] text-[#704700]`;
-  return `${base} border-[#a63d50] bg-[#fff0f2] text-[#7f2436]`;
+  const base = 'inline-flex rounded-full border px-3 py-1 text-sm font-[640]';
+  if (level === 'high')
+    return `${base} border-[hsl(var(--border-strong))] bg-primary-soft text-primary`;
+  if (level === 'medium')
+    return `${base} border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] text-warning-soft-foreground`;
+  return `${base} border-[hsl(var(--destructive))] bg-[hsl(var(--destructive-soft))] text-[hsl(var(--destructive-soft-foreground))]`;
 }
 
 export function CompletionIntro({ t }: { t: FreeStartCopy }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#007f82]">
+      <div className="flex items-center gap-2 type-small font-[640]">
         <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
         {t('completion.badge')}
       </div>
-      <h3 className="text-2xl font-bold text-[#001a33]">{t('completion.heading')}</h3>
-      <p className="text-sm leading-6 text-[#526274]">{t('completion.body')}</p>
+      <h3 className="!text-[1.375rem]">{t('completion.heading')}</h3>
+      <p className="type-small">{t('completion.body')}</p>
     </div>
   );
 }
@@ -38,25 +39,21 @@ export function CompletionSummary(props: Props) {
   return (
     <div data-testid="free-start-complete-pending-pack" className="space-y-5">
       <CompletionIntro t={props.t} />
-      <div className="rounded-2xl bg-[#eaf1f4] p-5">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#526274]">
-          {props.t('completion.confidence.eyebrow')}
-        </p>
+      <div className="rounded-panel bg-primary-soft p-5">
+        <p className="type-small">{props.t('completion.confidence.eyebrow')}</p>
         <span
           data-testid="free-start-confidence-level"
           className={confidenceClass(props.confidenceLevel)}
         >
           {props.t(`completion.confidence.levels.${props.confidenceLevel}.label`)}
         </span>
-        <p className="mt-2 text-sm leading-6 text-[#33485c]">
+        <p className="mt-2 type-small">
           {props.t(`completion.confidence.levels.${props.confidenceLevel}.body`)}
         </p>
       </div>
-      <div data-testid="free-start-next-step" className="border-l-2 border-[#008f91] pl-4">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#007f82]">
-          {props.t('completion.nextStep.heading')}
-        </p>
-        <p className="mt-2 text-sm leading-6 text-[#33485c]">
+      <div data-testid="free-start-next-step" className="border-t border-border pt-4">
+        <p className="type-small font-[640]">{props.t('completion.nextStep.heading')}</p>
+        <p className="mt-2 type-small">
           {props.t(`completion.nextStep.levels.${props.confidenceLevel}`)}
         </p>
       </div>

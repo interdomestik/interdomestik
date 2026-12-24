@@ -1,3 +1,4 @@
+import { reviewPublicFacts } from '../fixtures/public-facts';
 import {
   E2E_USERS,
   and,
@@ -81,7 +82,7 @@ test.describe('S5 door OTP secure save', () => {
       requestOtpCode({ flow, email: address, seen, mails, openTestId });
     try {
       const start = await open();
-      await gotoApp(start, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+      await gotoApp(start, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
       expect(
         await start.evaluate(() => ({ origin: location.origin, secure: isSecureContext }))
       ).toEqual({ origin: idaOrigin(info), secure: true });
@@ -95,12 +96,13 @@ test.describe('S5 door OTP secure save', () => {
       await flow.getByTestId('browser-recovery-enable').click();
       await expect(flow).toHaveAttribute('data-save-behavior', 'device-recovery');
       await flow.getByTestId('free-start-category-vehicle').click();
-      await flow.getByLabel('What happened?').selectOption('collision');
-      await flow.getByLabel('When did it happen?').fill(S3_JOURNEY_INCIDENT_DATE);
-      await flow.getByLabel('Who are you dealing with?').fill(counterparty);
-      await flow.getByLabel('What do you want to recover?').selectOption('repair');
-      await flow.getByLabel('Brief summary').fill(summary);
-      await flow.getByRole('button', { name: 'Review your summary' }).click();
+      await reviewPublicFacts(flow, {
+        counterparty: counterparty,
+        date: S3_JOURNEY_INCIDENT_DATE,
+        issue: 'collision',
+        outcome: 'repair',
+        summary: summary,
+      });
       await expect
         .poll(() => localCopy(start), { message: 'eligible facts are kept on this browser' })
         .toBe(true);
@@ -227,7 +229,7 @@ test.describe('S5 door OTP secure save', () => {
 
       await test.step('a fresh session returns with a second real code and resumes', async () => {
         const fresh = await open();
-        await gotoApp(fresh, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+        await gotoApp(fresh, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
         await fresh.getByTestId('cookie-consent-accept').click();
         expect(await localCopy(fresh), 'a fresh browser has no local copy').toBe(false);
         const again = fresh.getByTestId('premium-free-start-organizer');
@@ -264,7 +266,7 @@ test.describe('S5 door OTP secure save', () => {
           });
           await expectNoDraftSideEffects(created.ownerId, email);
           expect((await drafts()).map(draft => draft.id)).toEqual([created.draftId]);
-          await gotoApp(fresh, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+          await gotoApp(fresh, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
         });
 
         await openSaveArea(again);

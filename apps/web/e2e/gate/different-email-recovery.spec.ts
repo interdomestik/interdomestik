@@ -46,7 +46,7 @@ async function mountRecovery(
   info: ReturnType<typeof idaTarget>,
   owner: { id: string; email: string }
 ) {
-  await gotoApp(page, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+  await gotoApp(page, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
   const organizer = page.getByTestId('premium-free-start-organizer');
   await expect(organizer).toBeVisible();
   await organizer.getByTestId('free-start-save-entry-manage').click();
@@ -255,7 +255,7 @@ test.describe('IDA-UI03b different-email recovery', () => {
     });
     try {
       const page = await noJs.newPage();
-      await gotoApp(page, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+      await gotoApp(page, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
       await expect(page.getByTestId('different-email-recovery')).toHaveCount(0);
     } finally {
       await noJs.close();

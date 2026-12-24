@@ -8,6 +8,8 @@ import { resolveSafeNextPath } from '@/components/auth/login-next-path';
 import { getSessionSafe } from '@/components/shell/session';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { hasGitHubOAuthCredentials } from '@/lib/auth/social-providers';
+import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
+import { readPublicOffer } from '@/lib/tenant/public-offer';
 import { resolveTenantContextFromRequest } from '@/lib/tenant/tenant-request';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -71,7 +73,8 @@ export default async function LoginPage({ params, searchParams }: Props) {
     // hint that denies a normal login from another tenant. Every other host — country/pilot alias,
     // loopback, unknown, and any rejected neutral candidate — keeps its resolved context.
     const endTenantContextPhase = timing.begin('tenant_context');
-    const neutralHostDecision = resolveNeutralEmailSignInHost(await headers());
+    const requestHeaders = await headers();
+    const neutralHostDecision = resolveNeutralEmailSignInHost(requestHeaders);
     const tenantContext = await resolveTenantContextFromRequest();
     endTenantContextPhase();
     const tenantIdFromContext =
@@ -97,6 +100,9 @@ export default async function LoginPage({ params, searchParams }: Props) {
     // host.
     const resolvedTenantId = tenantIdFromContext;
 
+    // Decides one link only: the form never offers a membership that cannot be bought now.
+    const { salesOpen } = await readPublicOffer(resolvePublicAdmissionTenant(requestHeaders));
+
     const endTranslationsPhase = timing.begin('translations');
     const t = await getTranslations({ locale, namespace: 'auth.login' });
     endTranslationsPhase();
@@ -114,6 +120,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
         <SavedDraftSignInEntry locale={locale} />
         <LoginForm
           githubOAuthEnabled={hasGitHubOAuthCredentials()}
+          salesOpen={salesOpen}
           tenantId={resolvedTenantId ?? undefined}
         />
         <AuthPortalHero copy={portalCopy} />
