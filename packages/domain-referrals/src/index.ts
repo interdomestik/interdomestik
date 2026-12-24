@@ -20,4 +20,6 @@ export type {
   MemberReferralSession,
   MemberReferralSettingsInput,
   MemberReferralStats,
+  SaveMemberReferralSettingsResult,
+  VersionedMemberReferralSettings,
 } from './member-referrals/types';
