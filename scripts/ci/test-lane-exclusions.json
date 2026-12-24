@@ -136,5 +136,11 @@
     "reason": "Browser cases of the private review console, a tool outside the product that was last changed on 2026-07-13. Its own configuration runs them: pnpm run test:browser in tools/review-evidence-console.",
     "owner": "Delivery",
     "removeWhen": "The console changes again, or it is removed."
+  },
+  {
+    "file": "scripts/pilot/admin-users-unread.test.ts",
+    "reason": "A database proof that skips itself unless an operator gives it an owned database on port 55432 and the role records_search_rls; the database lanes own neither.",
+    "owner": "Database",
+    "removeWhen": "The proof moves into packages/domain-users with the restricted fixture of the database lanes."
   }
 ]

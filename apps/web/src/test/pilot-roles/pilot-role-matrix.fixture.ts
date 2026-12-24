@@ -199,7 +199,7 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
       tenantId,
       claimId,
       name: `${CASE_MARKER}.pdf`,
-      filePath: `pii/tenants/${tenantId}/claims/${claimId}/${legacyDocument}.pdf`,
+      filePath: `synthetic/${legacyDocument}.pdf`,
       fileType: 'application/pdf',
       fileSize: 1,
       uploadedBy: employee.id,
@@ -212,7 +212,7 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
       fileName: `${CASE_MARKER}.pdf`,
       mimeType: 'application/pdf',
       fileSize: 1,
-      storagePath: `pii/tenants/${tenantId}/claims/${claimId}/${sharedDocument}.pdf`,
+      storagePath: `synthetic/${sharedDocument}.pdf`,
       uploadedBy: employee.id,
     });
     await owner.insert(db.claimMessages).values([

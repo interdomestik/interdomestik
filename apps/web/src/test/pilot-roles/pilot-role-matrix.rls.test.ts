@@ -27,11 +27,11 @@ vi.mock('@sentry/nextjs', () => ({
 }));
 
 const BOTH = ['legacy', 'shared'];
-const nothing = { claim: false, documents: [], messages: [], usage: null };
-const owner = { claim: true, documents: BOTH, messages: ['public'], usage: 1 };
+type Reads = { claim: boolean; documents: string[]; messages: string[]; usage: number | null };
+const nothing: Reads = { claim: false, documents: [], messages: [], usage: null };
+const owner: Reads = { claim: true, documents: BOTH, messages: ['public'], usage: 1 };
 const f = describePilotRoles(`wp16-${process.env.S8_STAFF_DETAIL_RUN_TOKEN ?? 'unset'}`);
 type ActorKey = keyof typeof f.actors;
-type Reads = typeof nothing | typeof owner;
 
 const EXPECTED: Record<CaseKey, Partial<Record<ActorKey, Partial<Reads>>>> = {
   submitted: {
