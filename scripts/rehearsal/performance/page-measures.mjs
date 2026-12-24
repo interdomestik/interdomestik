@@ -95,12 +95,13 @@ export function watchRequests(page, limit) {
     }
     open.clear();
   };
-  page.on('request', request => open.set(request, Date.now()));
+  page.on('request', request => {
+    // Only a new document drops the old requests; a change of view inside the page does not.
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) settle();
+    open.set(request, Date.now());
+  });
   page.on('requestfinished', request => open.delete(request));
   page.on('requestfailed', request => open.delete(request));
-  page.on('framenavigated', frame => {
-    if (frame === page.mainFrame()) settle();
-  });
   page.on('response', response => {
     if ([502, 504].includes(response.status())) serverTimeouts += 1;
   });
