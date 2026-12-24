@@ -1,6 +1,7 @@
 import {
   buildSafeTelHref,
   buildSafeWhatsappHref,
+  formatSafeContactPhone,
   resolveSafeContactPhone,
 } from './safe-contact-hrefs';
 
@@ -15,16 +16,20 @@ export type SupportContacts = {
   telHref: `tel:${string}`;
   whatsappE164?: string;
   whatsappHref?: `https://${string}`;
+  whatsappDisplay?: string;
+  /** Only where the office has a confirmed Viber account. */
+  viberDisplay?: string;
 };
 
+// Confirmed by the owner on 22 December 2026 for this number only; North Macedonia has none yet.
+const CONFIRMED_VIBER_KS = '+38349900600';
+
+/** The office answers for its country, so a known one decides; the language only fills the gap. */
 function inferMarket(params: SupportContactsInput): 'ks' | 'mk' {
   const tenant = (params.tenantId || '').toLowerCase();
-  const locale = (params.locale || '').toLowerCase();
-
-  if (tenant.includes('mk') || locale === 'mk') {
-    return 'mk';
-  }
-  return 'ks';
+  if (tenant.includes('mk')) return 'mk';
+  if (tenant.includes('ks')) return 'ks';
+  return (params.locale || '').toLowerCase() === 'mk' ? 'mk' : 'ks';
 }
 
 export function getSupportContacts(params: SupportContactsInput): SupportContacts {
@@ -46,5 +51,7 @@ export function getSupportContacts(params: SupportContactsInput): SupportContact
     telHref: buildSafeTelHref(phoneE164),
     whatsappE164,
     whatsappHref: buildSafeWhatsappHref(`https://wa.me/${whatsappE164.replace('+', '')}`),
+    whatsappDisplay: formatSafeContactPhone(whatsappE164),
+    viberDisplay: market === 'ks' ? formatSafeContactPhone(CONFIRMED_VIBER_KS) : undefined,
   };
 }

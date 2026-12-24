@@ -24,7 +24,7 @@ vi.mock('@/i18n/routing', () => ({
 
 describe('PublicEntryActions', () => {
   it('makes all four immediate-help situations real and keeps flight orientation honest', () => {
-    render(<PublicEntryActions whatsappHref="https://wa.me/38349900600" />);
+    render(<PublicEntryActions publicIntakeOpen />);
 
     const situations = screen.getByTestId('public-entry-situations');
     const links = within(situations).getAllByRole('link');
@@ -36,42 +36,42 @@ describe('PublicEntryActions', () => {
       '#flight-guidance',
     ]);
     expect(links.map(link => link.textContent)).toEqual([
-      expect.stringMatching(/aksident me veturë/i),
+      expect.stringMatching(/Aksident me veturë/),
       expect.stringMatching(/Jam lënduar/i),
-      expect.stringMatching(/dëm në pronë/i),
-      expect.stringMatching(/Fluturimi im u vonua ose u anulua/i),
+      expect.stringMatching(/Dëm në pronë/),
+      expect.stringMatching(/Problem me fluturimin/),
     ]);
 
     const flight = screen.getByTestId('public-entry-flight');
-    expect(flight).toHaveTextContent(/Fluturimi im u vonua ose u anulua/i);
+    expect(flight).toHaveTextContent(/Problem me fluturimin/);
     expect(flight).not.toHaveTextContent(/Së shpejti/i);
     expect(flight).toHaveAttribute('href', '#flight-guidance');
   });
 
-  it('offers two clearly named asynchronous WhatsApp paths and safety copy', () => {
-    render(<PublicEntryActions whatsappHref="https://wa.me/38349900600" />);
+  it('reassures a person who has just had an accident beside the four choices', () => {
+    render(<PublicEntryActions publicIntakeOpen />);
 
-    expect(screen.getByRole('link', { name: /mesazh në WhatsApp/i })).toHaveAttribute(
-      'href',
-      'https://wa.me/38349900600'
+    expect(screen.getByTestId('public-entry-reassurance')).toHaveTextContent(
+      'Siguria vjen e para.'
     );
-    expect(screen.getByRole('link', { name: /Jetoni jashtë vendit/i })).toHaveAttribute(
-      'href',
-      'https://wa.me/38349900600'
+    // The link is named by the situation alone.
+    expect(screen.getByRole('link', { name: 'Aksident me veturë' })).toBe(
+      screen.getByTestId('public-entry-vehicle')
     );
-    expect(screen.getByText(/Përgjigjemi gjatë orarit të punës/i)).toBeInTheDocument();
-    expect(screen.getByText(/shërbimet lokale të emergjencës/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pa llogari\. Pa pagesë\./i)).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/24\/7|garant/i);
   });
 
-  it('keeps only the immediate-help and support groups without the retired membership row', () => {
-    render(<PublicEntryActions whatsappHref="https://wa.me/38349900600" />);
+  it('leads to no price page and puts the emergency advice with the choices', () => {
+    render(<PublicEntryActions publicIntakeOpen />);
 
-    expect(screen.getByTestId('public-entry-situations')).toBeInTheDocument();
-    expect(screen.getAllByText(/WhatsApp/i)).toHaveLength(2);
+    const after = screen.getByRole('region', { name: 'Pas aksidentit' });
+    expect(within(after).getByTestId('public-entry-situations')).toBeInTheDocument();
+    expect(within(after).getByTestId('public-entry-emergency')).toHaveTextContent(
+      /shërbimet lokale të emergjencës/i
+    );
+    expect(after).toHaveTextContent('Ju vendosni kur dërgohen të dhënat.');
     expect(screen.queryByTestId('public-entry-membership')).not.toBeInTheDocument();
     expect(document.querySelector('a[href*="/pricing"]')).toBeNull();
+    expect(document.body).not.toHaveTextContent(/24\/7|garant/i);
   });
 
   it('hands off all four situations as one-shot local intents', () => {
@@ -79,7 +79,7 @@ describe('PublicEntryActions', () => {
     const listener = (event: Event) => received.push((event as CustomEvent).detail);
     window.addEventListener('interdomestik:public-intent', listener);
 
-    render(<PublicEntryActions />);
+    render(<PublicEntryActions publicIntakeOpen />);
     fireEvent.click(screen.getByTestId('public-entry-vehicle'));
     fireEvent.click(screen.getByTestId('public-entry-injury'));
     fireEvent.click(screen.getByTestId('public-entry-property'));
@@ -94,4 +94,17 @@ describe('PublicEntryActions', () => {
     takePendingPublicEntryIntent();
     window.removeEventListener('interdomestik:public-intent', listener);
   });
+
+  it.each([true, false])(
+    'states the flight limit beside the flight choice while the intake is open: %s',
+    publicIntakeOpen => {
+      render(<PublicEntryActions publicIntakeOpen={publicIntakeOpen} />);
+
+      const after = screen.getByRole('region', { name: 'Pas aksidentit' });
+      expect(within(after).getByTestId('home-flight-limit')).toHaveTextContent(
+        sqHeroMessages.hero.publicEntry.after.flights
+      );
+      expect(screen.getAllByTestId('home-flight-limit')).toHaveLength(1);
+    }
+  );
 });

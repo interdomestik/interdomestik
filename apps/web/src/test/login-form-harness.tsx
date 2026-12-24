@@ -47,6 +47,8 @@ vi.mock('next-intl', () => ({
         submit: 'Sign In',
         noAccount: "Don't have an account?",
         registerLink: 'Register',
+        closedNote: 'Not open yet',
+        closedLink: 'What it offers',
         error: 'An error occurred',
       },
       common: {

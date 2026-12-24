@@ -34,7 +34,7 @@ export function getActiveStepIndex(step: string): number {
 
 export function getProgressStepClassName(isActive: boolean, isComplete: boolean): string {
   const baseClassName =
-    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold';
+    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold';
 
   if (isActive) {
     return `${baseClassName} border-cyan-300/70 bg-cyan-300/15 text-cyan-100`;
@@ -48,7 +48,7 @@ export function getProgressStepClassName(isActive: boolean, isComplete: boolean)
 }
 
 export function getCategoryCardClassName(isSelected: boolean): string {
-  const baseClassName = 'flex h-full flex-col gap-4 rounded-2xl border p-4 text-left transition';
+  const baseClassName = 'flex h-full flex-col gap-4 rounded-panel border p-4 text-left transition';
 
   if (isSelected) {
     return `${baseClassName} border-cyan-300 bg-cyan-300/10 text-white`;
@@ -58,7 +58,7 @@ export function getCategoryCardClassName(isSelected: boolean): string {
 }
 
 export function getCategoryIconClassName(isSelected: boolean): string {
-  const baseClassName = 'inline-flex h-11 w-11 items-center justify-center rounded-2xl';
+  const baseClassName = 'inline-flex h-11 w-11 items-center justify-center rounded-panel';
 
   if (isSelected) {
     return `${baseClassName} bg-cyan-200 text-slate-950`;
@@ -101,6 +101,14 @@ export function getContinueLabel(
 export function getContinueRouteKey(continueHref: string): ContinueRouteKey {
   if (isPublicMembershipEntryHref(continueHref)) {
     return 'membership';
+  }
+
+  if (continueHref === '/login') {
+    return 'login';
+  }
+
+  if (continueHref === '/help-now') {
+    return 'help';
   }
 
   if (continueHref.startsWith('/member')) {
@@ -160,7 +168,7 @@ export function getConfidenceLevel(
 
 export function getConfidenceClassName(level: ConfidenceLevel): string {
   const baseClassName =
-    'inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em]';
+    'inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold uppercase tracking-[0.2em]';
 
   if (level === 'high') {
     return `${baseClassName} border-emerald-300/40 bg-emerald-300/10 text-emerald-100`;

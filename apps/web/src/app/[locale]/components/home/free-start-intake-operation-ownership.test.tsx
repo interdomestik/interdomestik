@@ -1,3 +1,4 @@
+import { answerFact, reviewFacts } from '@/test/free-start-facts';
 import { resetPublicIntakeBrowser } from '@/test/public-intake-fixture';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,11 +69,9 @@ function describeProblem(summary: string) {
     issueType: 'water_damage',
   };
   for (const [field, value] of Object.entries(facts)) {
-    fireEvent.change(screen.getByLabelText(copy.details[field as keyof typeof copy.details]), {
-      target: { value },
-    });
+    answerFact(String(copy.details[field as keyof typeof copy.details]), value);
   }
-  fireEvent.click(screen.getByRole('button', { name: copy.details.continue }));
+  reviewFacts();
 }
 function finishButton() {
   return screen.getByRole('button', { name: copy.preview.finish });
@@ -105,7 +104,7 @@ describe('intake operation ownership across abandoned and explicit requests', ()
     fireEvent.change(screen.getByLabelText(copy.details.summary), {
       target: { value: 'Corrected property facts.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: copy.details.continue }));
+    reviewFacts();
     expect(finishButton()).toBeEnabled();
     fireEvent.click(finishButton());
     expect(boundary.submit).toHaveBeenCalledTimes(2);

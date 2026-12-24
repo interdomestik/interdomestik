@@ -57,7 +57,11 @@ export function useFreeStartViewModel({ flow, props, t, tCommon }: Args) {
   return {
     categoryLabel: getSelectedCategoryLabel(t, flow.selectedCategory),
     confidenceLevel,
-    contacts: getSupportContacts({ locale: props.locale, tenantId: props.tenantId }),
+    // The same country as the help card; what is saved keeps its own tenant.
+    contacts: getSupportContacts({
+      locale: props.locale,
+      tenantId: props.contactTenantId ?? props.tenantId,
+    }),
     continueLabel: getContinueLabel(
       t,
       props.continueHref,

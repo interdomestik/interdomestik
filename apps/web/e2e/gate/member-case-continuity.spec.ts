@@ -65,7 +65,7 @@ test('returning member hero opens the member portal through native mobile docume
   const memberPath = routes.member(testInfo);
   const primary = page
     .getByTestId('public-entry-hero')
-    .getByRole('link', { name: 'Hap hapësirën time' });
+    .getByRole('link', { name: 'Hapni hapësirën time' });
   await expect(primary).toBeVisible();
   await expect(primary).toHaveAttribute('href', memberPath);
   await expect(primary).not.toHaveAttribute('target');

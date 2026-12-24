@@ -1,3 +1,4 @@
+import { answerFact, factValue } from '@/test/free-start-facts';
 import { createSupportContactsMock } from '@/test/free-start-organizer-harness';
 import {
   createDraftWriterMock,
@@ -75,7 +76,7 @@ function continueActualInjuryJourney() {
 
 function expectInjuryEditor() {
   const issue = screen.getByLabelText(copy.details.issueType);
-  expect(issue.querySelector('option[value="workplace_injury"]')).not.toBeNull();
+  expect(issue.querySelector('[data-answer="workplace_injury"]')).not.toBeNull();
   expect(screen.queryByTestId('free-start-urgent-advice')).toBeNull();
 }
 
@@ -104,13 +105,11 @@ describe('real public journeys consume earlier direct category intent', () => {
       const narrative = await waitForEditor();
       expectInjuryEditor();
       fireEvent.change(narrative, { target: { value: 'Facts about an incident at work.' } });
-      fireEvent.change(screen.getByLabelText(copy.details.issueType), {
-        target: { value: 'workplace_injury' },
-      });
+      answerFact(copy.details.issueType, 'workplace_injury');
       rerender(<FreeStartIntakeShell {...props} />);
       expect(screen.getByLabelText(copy.details.summary)).toBe(narrative);
       expect(narrative).toHaveValue('Facts about an incident at work.');
-      expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('workplace_injury');
+      expect(factValue(copy.details.issueType)).toBe('workplace_injury');
       announce('injury');
       continueActualInjuryJourney();
       await waitForEditor();

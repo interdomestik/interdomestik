@@ -25,8 +25,8 @@ test('KS member previews, saves and submits a case on the door', async ({ openDo
   await intake.getByTestId('claim-draft-category-continue').click();
   await panel.locator('select:has(option[value="collision"])').selectOption('collision');
   await panel.getByLabel('Kur ndodhi?').fill(S3_JOURNEY_INCIDENT_DATE);
-  await panel.getByLabel('Me kë po merresh?').fill('Synthetic insurer');
-  await panel.getByLabel('Çfarë dëshiron të rikuperosh?').selectOption('repair');
+  await panel.getByLabel('Kush është pala tjetër?').fill('Synthetic insurer');
+  await panel.getByLabel('Çfarë dëshironi të arrini?').selectOption('repair');
   await panel.getByLabel('Përmbledhje e shkurtër').fill(summary);
   await panel.getByRole('button', { name: 'Shikoni përmbledhjen', exact: true }).click();
   await expect(intake.getByTestId('claim-draft-dormant-preview')).toContainText(summary);

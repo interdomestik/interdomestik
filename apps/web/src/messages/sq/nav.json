@@ -10,7 +10,7 @@
     "settings": "Cilësimet",
     "profile": "Profili",
     "logout": "Dil",
-    "login": "Hyr",
+    "login": "Hyni",
     "register": "Regjistrohu",
     "pricing": "Çmimet",
     "about": "Rreth Nesh",
@@ -39,7 +39,7 @@
     "staffCrm": "Raportimi CRM",
     "memberPortal": "Portali i Anëtarit",
     "memberRole": "Anëtar",
-    "myAccount": "Llogaria Ime",
+    "myAccount": "Llogaria ime",
     "toggleMenu": "Hap/mbyll menunë",
     "toggleSidebar": "Hap/mbyll shiritin anësor",
     "sponsors": "Sponsorët"

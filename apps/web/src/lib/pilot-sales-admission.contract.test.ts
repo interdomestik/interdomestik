@@ -117,7 +117,7 @@ async function drain(queue: SalePath[], done: Map<string, Run>): Promise<void> {
 describe('new sales admission per sale path', () => {
   it('lists every sale path of the independent inventory', () => {
     const sources = readSources();
-    expect(salePaths).toHaveLength(14);
+    expect(salePaths).toHaveLength(15);
     expect(new Set(salePaths.map(entry => entry.module)).size).toBe(salePaths.length);
     for (const entry of salePaths) {
       expect(sources.has(entry.module), entry.module).toBe(true);
