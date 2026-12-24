@@ -51,7 +51,7 @@ const intakeCallers = [
 describe('paths that stay open while the pilot switches are closed', () => {
   it('lets only the listed public entries ask the public intake switch', () => {
     const asking = [...readSources()]
-      .filter(([, text]) => intakeReader.test(text))
+      .filter(([file, text]) => !file.includes('-test-mocks.') && intakeReader.test(text))
       .map(([file]) => file);
     expect(new Set(asking)).toEqual(new Set(intakeCallers));
   });

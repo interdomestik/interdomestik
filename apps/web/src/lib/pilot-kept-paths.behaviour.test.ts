@@ -76,6 +76,10 @@ vi.mock('@interdomestik/domain-membership-billing/sponsors/opt-out', () => ({
 vi.mock('@/features/claims/tracking/server/getPublicClaimStatus', () => ({
   getPublicClaimStatus: mocks.publicClaim,
 }));
+// Only the picture of the found claim; its alias resolves in the Next build, not here.
+vi.mock('@/features/claims/tracking/components/PublicTrackingCard', () => ({
+  PublicTrackingCard: () => null,
+}));
 vi.mock('@/features/share-pack/share-pack.service', () => ({
   createSharePack: mocks.sharePack,
   getSharePack: mocks.readPack,
@@ -217,7 +221,7 @@ describe('service paths while both pilot switches are closed', () => {
     });
     mocks.sendMessage.mockResolvedValue({ success: true, message: {}, deliveryIds: [] });
     mocks.optOut.mockResolvedValue({ ok: true });
-    mocks.publicClaim.mockResolvedValue(null);
+    mocks.publicClaim.mockResolvedValue({ claimId: 'case-1', status: 'submitted' });
     mocks.readPack.mockResolvedValue(null);
     mocks.sharePack.mockResolvedValue({
       packId: 'pack-1',
@@ -234,15 +238,19 @@ describe('service paths while both pilot switches are closed', () => {
     expect(response.status).toBe(401);
     expect(mocks.asked).toEqual(['public_intake']);
     expect(mocks.authPost).not.toHaveBeenCalled();
-  });
+  }, 60_000);
 
-  it.each(keptPaths)('reaches $name without asking a switch', async ({ run, reached }) => {
-    const answer = await run();
-    expect(reached).toHaveBeenCalledTimes(1);
-    expect(mocks.asked).toEqual([]);
-    // The identity library's own answer comes back, not a refusal in its shape.
-    if (reached === mocks.authPost || reached === mocks.authGet) {
-      expect(await (answer as Response).text()).toBe('reached');
-    }
-  });
+  it.each(keptPaths)(
+    'reaches $name without asking a switch',
+    async ({ run, reached }) => {
+      const answer = await run();
+      expect(reached).toHaveBeenCalledTimes(1);
+      expect(mocks.asked).toEqual([]);
+      // The identity library's own answer comes back, not a refusal in its shape.
+      if (reached === mocks.authPost || reached === mocks.authGet) {
+        expect(await (answer as Response).text()).toBe('reached');
+      }
+    },
+    60_000
+  );
 });

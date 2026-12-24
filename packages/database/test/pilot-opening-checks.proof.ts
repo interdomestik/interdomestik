@@ -97,7 +97,8 @@ test('WP-10 opening queries refuse a binding that is not the approved pilot', as
     assert.deepEqual(await findings(admin, checks, [ids.other, null]), wrongBinding);
     assert.deepEqual(await findings(admin, checks, [ids.other, ids.foreignBranch]), []);
 
-    // The table admits one row; without that guard a second binding is still a finding.
+    // The table admits one row. Without its key and its triggers a second binding is a finding.
+    await admin`ALTER TABLE pilot_role_binding DISABLE TRIGGER ALL`;
     await admin`ALTER TABLE pilot_role_binding DROP CONSTRAINT pilot_role_binding_pkey`;
     await admin`INSERT INTO pilot_role_binding VALUES (true, ${ids.pilot}, ${ids.branch})`;
     assert.deepEqual(await findings(admin, checks, [ids.other, ids.foreignBranch]), [
