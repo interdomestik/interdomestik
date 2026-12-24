@@ -72,6 +72,8 @@ export function checkedReport(text, { base, head }) {
     check.found = report.findings?.[id]?.map(finding => finding?.id);
     if (!['found', 'fixed', 'tamper'].every(key => isList(check[key])))
       throw new InputError(`a scanner report has no complete result of ${id}`);
+    if (check.findingCount !== check.found.length)
+      throw new InputError(`${id}: the report lists other findings than it counted`);
     if (!SHA256.test(check.digest ?? '') || !examinedSomething(check.units))
       throw new InputError(`${id} examined nothing`);
   }

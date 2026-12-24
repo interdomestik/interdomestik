@@ -32,7 +32,12 @@ const reportOf = ({ base, head }, checks = {}) => ({
   bootstrap: false,
   base,
   head,
-  checks: Object.fromEntries(BLOCKING.map(id => [id, { ...clean(), ...checks[id] }])),
+  checks: Object.fromEntries(
+    BLOCKING.map(id => [
+      id,
+      { ...clean(), findingCount: checks[id]?.found?.length ?? 0, ...checks[id] },
+    ])
+  ),
   findings: Object.fromEntries(
     BLOCKING.map(id => [id, (checks[id]?.found ?? []).map(item => ({ id: item }))])
   ),
@@ -121,6 +126,11 @@ test('R-10 negative inputs: an incomplete report is an error, never a pass', () 
     'check absent': broken(r => delete r.checks['CHK-15c']),
     'no digest': broken(r => Object.assign(r.checks['CHK-15c'], { digest: null })),
     'nothing examined': broken(r => Object.assign(r.checks['CHK-15c'], { units: {} })),
+    'fewer findings than counted': broken(r => {
+      r.checks['CHK-15c'].findingCount = 2;
+      r.findings['CHK-15c'] = [{ id: 'x' }];
+    }),
+    'no finding count': broken(r => delete r.checks['CHK-15c'].findingCount),
     'no finding list': broken(r => delete r.findings['CHK-15c']),
   };
   for (const [label, text] of Object.entries(cases))
