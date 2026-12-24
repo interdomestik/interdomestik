@@ -134,8 +134,9 @@ async function runManaged(
     INTERDOMESTIK_LOCAL_E2E: '1',
     PLAYWRIGHT: '1',
   });
-  const ks = await seedPopulation(admin, 'tenant_ks', 3);
-  const mk = await seedPopulation(admin, 'tenant_mk', 3);
+  // One seat of the company's year for each company member that the managed cases submit.
+  const ks = await seedPopulation(admin, 'tenant_ks', 4);
+  const mk = await seedPopulation(admin, 'tenant_mk', 4);
   await verifyInventory(admin, ks);
   await verifyInventory(admin, mk);
   const maintenance = new URL(adminUrl).pathname.slice(1);
