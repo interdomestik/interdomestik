@@ -8,7 +8,13 @@ import {
   recordMobileSheetOpener,
   type PendingSheetOpener,
 } from '@/components/shell/mobile-sheet-focus';
+import { returnFocus } from './focus-after-removal';
 import { OPS_TEST_IDS } from './testids';
+
+/** A row that was removed while its drawer was open counts too: the page title stands in for it. */
+function canReturnTo(opener: HTMLElement | null): opener is HTMLElement {
+  return Boolean(opener && !opener.isConnected) || canRestoreMobileSheetFocus(opener);
+}
 
 interface OpsDrawerProps {
   open: boolean;
@@ -67,7 +73,7 @@ export function OpsDrawer({
   useEffect(() => {
     if (!inline || !open) return;
     return () => {
-      if (canRestoreMobileSheetFocus(opener.current)) opener.current.focus();
+      if (canReturnTo(opener.current)) returnFocus(opener.current);
       opener.current = null;
     };
   }, [inline, open]);
@@ -128,9 +134,9 @@ export function OpsDrawer({
         onCloseAutoFocus={event => {
           const target = opener.current;
           opener.current = null;
-          if (!canRestoreMobileSheetFocus(target)) return;
-          target.focus();
-          if (document.activeElement === target) event.preventDefault();
+          if (!canReturnTo(target)) return;
+          returnFocus(target);
+          if (document.activeElement !== document.body) event.preventDefault();
         }}
       >
         <SheetHeader className="min-w-0 pr-10">

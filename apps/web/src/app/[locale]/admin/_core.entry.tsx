@@ -29,7 +29,8 @@ export default async function AdminLayout({
   const capabilities = await resolveAdminNavigationCapabilities(sessionNonNull);
 
   setRequestLocale(locale);
-  const allMessages = await getMessages();
+  // By name: a not-found page of a deeper segment may have asked for the default locale first.
+  const allMessages = await getMessages({ locale });
   const messages = {
     ...pickMessages(allMessages, BASE_NAMESPACES),
     ...pickMessages(allMessages, ADMIN_NAMESPACES),

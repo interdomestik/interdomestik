@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@interdomestik/ui';
 import { useRef, type ReactNode } from 'react';
+import { returnFocus } from './focus-after-removal';
 
 export function OfficeDecisionDialog({
   open,
@@ -51,9 +52,9 @@ export function OfficeDecisionDialog({
           cancel.current?.focus();
         }}
         onCloseAutoFocus={event => {
-          if (!origin.current?.isConnected) return;
+          if (!origin.current || origin.current === document.body) return;
           event.preventDefault();
-          origin.current.focus();
+          returnFocus(origin.current);
         }}
       >
         <DialogHeader>
