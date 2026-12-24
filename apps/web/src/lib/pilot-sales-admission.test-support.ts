@@ -29,6 +29,7 @@ const rows: readonly string[] = [
   'roster account binding | packages/domain-membership-billing/src/sponsors/provisioning-identity.ts | packages/domain-membership-billing/src/sponsors/provisioning-identity.test.ts | bindEntryIdentity after an insert conflict | refuses closed sales before inserting an account or writing the binding',
   'sponsor approval decision | packages/domain-membership-billing/src/sponsors/decisions.ts | packages/domain-membership-billing/src/sponsors/decisions-audit.test.ts | decision audit | refuses approval while sales are closed before inserting the decision or audit',
   'test card activation | apps/web/src/actions/billing-test.ts | apps/web/src/actions/billing-test.test.ts | billing test admission | returns CLOSED before the upsert or revalidation when the switch is closed',
+  'membership offer of the home and sign-in pages | apps/web/src/lib/tenant/public-offer.ts | apps/web/src/lib/tenant/public-offer.test.ts | public offer | offers no membership while new sales are closed',
   'pricing page checkout | apps/web/src/app/[locale]/(site)/pricing/_core.entry.tsx | apps/web/src/app/[locale]/(site)/pricing/_core.entry.checkout.test.tsx | PricingPage server shell | the parked checkout renders display-only plans and skips Paddle config when blocked by new_sales',
 ];
 

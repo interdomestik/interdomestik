@@ -61,7 +61,7 @@ test.describe('public injury safety journey', () => {
         journey.getByRole('heading', { name: 'Siguria juaj vjen e para.' })
       ).toBeVisible();
       await expect(journey).toContainText('Në Bashkimin Evropian');
-      await expect(journey).not.toContainText('Organizo të dhënat');
+      await expect(journey).not.toContainText('Organizoni të dhënat');
     });
   });
 
@@ -104,13 +104,13 @@ test.describe('public injury safety journey', () => {
       await expect(journey.getByRole('heading', { name: 'Si ndodhi lëndimi?' })).toBeFocused();
       await journey.getByRole('button', { name: 'Aksident në trafik' }).click();
       await journey.getByLabel('Shteti ku ndodhi incidenti').selectOption('IT');
-      await journey.getByRole('button', { name: 'Vazhdo' }).click();
+      await journey.getByRole('button', { name: 'Vazhdoni' }).click();
       await journey.getByLabel('Shteti i vendbanimit të zakonshëm').selectOption('DE');
-      await journey.getByRole('button', { name: 'Vazhdo' }).click();
+      await journey.getByRole('button', { name: 'Vazhdoni' }).click();
       await expect(journey.getByRole('heading', { name: /Ruani faktet/i })).toBeVisible();
       expect(page.url()).toBe(initialUrl);
       expect(egress).toEqual([]);
-      await journey.getByRole('button', { name: /Organizo të dhënat e rastit tim/i }).click();
+      await journey.getByRole('button', { name: /Organizoni të dhënat e rastit tim/i }).click();
       await expect(page.getByTestId('free-start-intake-shell')).toBeVisible();
       await expect(page.getByTestId('free-start-category-injury')).toHaveCount(0);
     });

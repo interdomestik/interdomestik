@@ -1,5 +1,6 @@
 import { ArrowLeft, Waypoints } from 'lucide-react';
 import { INJURY_JOURNEY_HEADING_ID } from './injury-journey-frame';
+import { BACK_ACTION_CLASS, QUESTION_HEADING_CLASS } from './journey-styles';
 
 type InjuryReferralOutcomeProps = Readonly<{
   backLabel: string;
@@ -11,21 +12,17 @@ type InjuryReferralOutcomeProps = Readonly<{
 export function InjuryReferralOutcome(props: InjuryReferralOutcomeProps) {
   return (
     <div className="space-y-5">
-      <Waypoints aria-hidden="true" className="h-9 w-9 text-[#006A70]" />
-      <h2
-        id={INJURY_JOURNEY_HEADING_ID}
-        tabIndex={-1}
-        className="font-serif text-[clamp(2rem,7vw,3.75rem)] font-semibold leading-[1.03]"
-      >
+      <Waypoints aria-hidden="true" className="h-9 w-9 text-primary" />
+      <h2 id={INJURY_JOURNEY_HEADING_ID} tabIndex={-1} className={QUESTION_HEADING_CLASS}>
         {props.title}
       </h2>
-      <p className="border-l-4 border-[#006A70] bg-[#E5F3F0] px-4 py-3 text-base leading-7 text-[#334D5C]">
+      <p className="rounded-panel bg-primary-soft px-4 py-3 text-base leading-7 text-muted-foreground">
         {props.body}
       </p>
       <button
         type="button"
         onClick={event => props.onBack(event.detail === 0)}
-        className="inline-flex min-h-11 items-center gap-2 px-1 font-semibold text-[#005F64] underline decoration-[#65A9A5] underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70]"
+        className={BACK_ACTION_CLASS}
       >
         <ArrowLeft aria-hidden="true" className="h-5 w-5" />
         {props.backLabel}

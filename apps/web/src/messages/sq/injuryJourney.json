@@ -4,7 +4,7 @@
     "intro": "Së pari kontrollojmë sigurinë. Pastaj ju tregojmë çfarë të ruani dhe si të vazhdoni pa dhënë diagnozë ose identitet.",
     "privacy": "Përgjigjet përdoren vetëm për t’ju orientuar në këtë faqe. Nuk ruhen dhe nuk dërgohen.",
     "title": "A jeni tani në rrezik, keni nevojë për ndihmë urgjente, ose nuk jeni të sigurt?",
-    "changeAnswer": "Ndrysho përgjigjen",
+    "changeAnswer": "Ndryshoni përgjigjen",
     "urgency": {
       "yes": "Po",
       "no": "Jo",
@@ -28,7 +28,7 @@
     },
     "referral": {
       "treatmentTitle": "Kjo kërkon vlerësim specialisti.",
-      "treatmentBody": "Ruani dokumentet që tashmë i keni dhe kërkoni këshillë nga një profesionist i përshtatshëm. Interdomestik nuk premton trajtim ose recovery për këtë kategori.",
+      "treatmentBody": "Ruani dokumentet që tashmë i keni dhe kërkoni këshillë nga një profesionist i përshtatshëm. Interdomestik nuk premton trajtim ose kompensim për këtë kategori.",
       "assaultTitle": "Siguria dhe mbështetja e specializuar vijnë të parat.",
       "assaultBody": "Nëse rreziku vazhdon, kontaktoni shërbimet lokale të emergjencës. Kërkoni mbështetje të specializuar lokale para organizimit të një kërkese.",
       "unsureTitle": "Mund të filloni pa e ditur kategorinë.",
@@ -36,7 +36,7 @@
     },
     "countries": {
       "placeholder": "Zgjidhni shtetin",
-      "continue": "Vazhdo",
+      "continue": "Vazhdoni",
       "incidentTitle": "Në cilin shtet ndodhi incidenti?",
       "incidentHint": "Zgjidheni vetë; nuk e përcaktojmë nga gjuha, vendbanimi ose vendndodhja.",
       "incidentLabel": "Shteti ku ndodhi incidenti",
@@ -71,7 +71,7 @@
       "diasporaTitle": "Incidenti ndodhi jashtë vendit ku banoni?",
       "diasporaBody": "Vendi i incidentit dhe vendbanimi mbeten të ndara që konteksti ndërkufitar të jetë i qartë, pa dhënë përfundim ligjor.",
       "handoff": "Tani vazhdoni me organizimin e të dhënave të rastit në Fillimin falas. Asnjë përgjigje nga ky orientim nuk kalon automatikisht; ju vendosni çfarë të dërgoni.",
-      "continue": "Organizo të dhënat e rastit tim"
+      "continue": "Organizoni të dhënat e rastit tim"
     }
   }
 }

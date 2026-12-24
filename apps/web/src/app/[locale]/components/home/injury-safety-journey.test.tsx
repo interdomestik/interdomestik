@@ -19,11 +19,11 @@ function reachEvidence() {
   fireEvent.change(screen.getByLabelText('Shteti ku ndodhi incidenti'), {
     target: { value: 'IT' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
   fireEvent.change(screen.getByLabelText('Shteti i vendbanimit të zakonshëm'), {
     target: { value: 'DE' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
 }
 
 describe('InjurySafetyJourney', () => {
@@ -33,7 +33,7 @@ describe('InjurySafetyJourney', () => {
 
     expect(screen.getByRole('heading', { name: 'Siguria juaj vjen e para.' })).toBeInTheDocument();
     expect(screen.getByText(/Në BE mund të telefononi 112/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Organizo të dhënat/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Organizoni të dhënat/i)).not.toBeInTheDocument();
   });
 
   it('asks for the source rather than diagnosis after a non-urgent answer', () => {
@@ -55,7 +55,7 @@ describe('InjurySafetyJourney', () => {
     fireEvent.change(screen.getByLabelText('Shteti ku ndodhi incidenti'), {
       target: { value: 'IT' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
     expect(screen.getByLabelText('Shteti i vendbanimit të zakonshëm')).toHaveValue('');
   });
 
@@ -70,7 +70,7 @@ describe('InjurySafetyJourney', () => {
     expect(
       screen.getByText(/Tani vazhdoni me organizimin e të dhënave të rastit/i)
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Organizo të dhënat e rastit tim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Organizoni të dhënat e rastit tim' }));
     expect(onContinue).toHaveBeenCalledOnce();
   });
 });

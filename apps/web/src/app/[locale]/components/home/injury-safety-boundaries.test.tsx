@@ -29,7 +29,7 @@ describe('InjurySafetyJourney boundaries', () => {
     fireEvent.click(screen.getByRole('button', { name: source }));
 
     expect(screen.getByRole('heading', { name: outcome })).toBeInTheDocument();
-    expect(screen.queryByText(/Organizo të dhënat/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Organizoni të dhënat/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Shteti ku ndodhi/i)).not.toBeInTheDocument();
   });
 
@@ -48,11 +48,11 @@ describe('InjurySafetyJourney boundaries', () => {
     fireEvent.change(screen.getByLabelText('Shteti ku ndodhi incidenti'), {
       target: { value: 'IT' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
     fireEvent.change(screen.getByLabelText('Shteti i vendbanimit të zakonshëm'), {
       target: { value: 'DE' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
 
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(storageSpy).not.toHaveBeenCalled();

@@ -61,10 +61,12 @@ export function usePublicIntakeArrival({
         ? document.getElementById('anonymous-draft-recovery-heading')
         : headingRef.current;
       if (!canceled && canArrive(latest) && target?.isConnected && !target.closest('[inert]')) {
-        setArrivalScrollMargin(target);
+        // The way back and the progress stand above the question and arrive with it.
+        const start = target.closest<HTMLElement>('[data-arrival]') ?? target;
+        setArrivalScrollMargin(start);
         target.focus({ preventScroll: true });
         // Instant movement also respects reduced motion and cannot outlive a new interaction.
-        target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+        start.scrollIntoView?.({ block: 'start', behavior: 'instant' });
       }
       release();
     });

@@ -8,15 +8,8 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroSection } from './hero-section';
 
-const { getPathname, getSupportContacts, mockState } = vi.hoisted(() => ({
+const { getPathname, mockState } = vi.hoisted(() => ({
   getPathname: vi.fn(({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`),
-  getSupportContacts: vi.fn(() => ({
-    phoneE164: '+38349900600',
-    phoneDisplay: '+383 49 900 600',
-    telHref: 'tel:+38349900600',
-    whatsappE164: '+38349900600',
-    whatsappHref: 'https://wa.me/38349900600' as const,
-  })),
   mockState: { locale: 'sq' as 'sq' | 'en' | 'mk' | 'sr' },
 }));
 
@@ -33,8 +26,6 @@ vi.mock('next-intl', () => ({
     hero: heroMessagesByLocale[mockState.locale],
   })),
 }));
-
-vi.mock('@/lib/support-contacts', () => ({ getSupportContacts }));
 
 vi.mock('@/i18n/routing', () => ({
   getPathname,
@@ -56,8 +47,8 @@ vi.mock('@/i18n/routing', () => ({
 const MEMBER_CASES = [
   {
     locale: 'sq',
-    primaryLabel: 'Hap hapësirën time',
-    secondaryLabel: 'Nis një rast të ri',
+    primaryLabel: 'Hapni hapësirën time',
+    secondaryLabel: 'Nisni një rast të ri',
     primaryHref: '/sq/member',
     secondaryHref: '/sq/member/claims/new',
   },
@@ -90,28 +81,47 @@ describe('HeroSection', () => {
     mockState.locale = 'sq';
   });
 
-  it('renders anonymous Help Now hierarchy', () => {
-    render(<HeroSection locale="sq" tenantId="tenant_ks" />);
+  it('opens with who we are, then the free first look, then what happens after an accident', () => {
+    render(<HeroSection publicIntakeOpen locale="sq" />);
     const hero = screen.getByTestId('public-entry-hero');
-    expect(within(hero).getByText('NDIHMË TANI')).toBeInTheDocument();
     expect(
-      within(hero).getByRole('heading', { level: 1, name: 'Çfarë ju ka ndodhur?' })
+      within(hero).getByRole('heading', {
+        level: 1,
+        name: 'Në krahun tuaj, para dhe pas dëmit.',
+      })
     ).toBeInTheDocument();
+    expect(
+      within(hero)
+        .getAllByRole('heading', { level: 2 })
+        .map(heading => heading.textContent)
+    ).toEqual(['Siguruesi ju bëri një ofertë?', 'Pas aksidentit', 'Që sot, si anëtar']);
+    expect(hero).toHaveTextContent('Shikimi i parë është falas për të gjithë');
+    expect(hero).toHaveTextContent('Për anëtarët: krahasim i plotë');
+    expect(hero).toHaveTextContent('Shumë apo rezultat nuk premtohet.');
+    // One truth about sending: the offer asks to write, because nothing can be sent yet.
+    const offer = within(hero).getByTestId('public-offer');
+    expect(offer).toHaveTextContent('Na shkruani për ofertën.');
+    expect(offer).not.toHaveTextContent('Dërgoni');
+    expect(within(hero).getByTestId('public-offer-action')).toHaveAttribute('href', '#contact-us');
+    expect(within(hero).getByTestId('public-entry-after-shortcut')).toHaveAttribute(
+      'href',
+      '#after-accident'
+    );
     expect(within(hero).getByTestId('public-entry-situations')).toBeInTheDocument();
+    expect(within(hero).queryByTestId('public-help-card')).toBeNull();
     expect(hero.querySelector('a[href*="/pricing"]')).toBeNull();
-    expect(hero.firstElementChild?.children).toHaveLength(2);
-    expect(getSupportContacts).toHaveBeenCalledWith({ locale: 'sq', tenantId: 'tenant_ks' });
+    expect(hero).toHaveTextContent('Ju vendosni kur dërgohen të dhënat.');
     expect(
       within(hero).queryByText(/udhëzime praktike|4\.9|8[.,]500|100\s?%|24\/7/i)
     ).not.toBeInTheDocument();
   });
 
   it('keeps anonymous acquisition actions on the existing client Link contract', () => {
-    render(<HeroSection locale="sq" primaryHref="/help-now" tenantId="tenant_ks" />);
+    render(<HeroSection publicIntakeOpen locale="sq" primaryHref="/help-now" />);
 
     const hero = screen.getByTestId('public-entry-hero');
     const situations = within(hero).getByTestId('public-entry-situations');
-    expect(within(hero).queryByRole('link', { name: /Hap hapësirën time/i })).toBeNull();
+    expect(within(hero).queryByRole('link', { name: /Hapni hapësirën time/i })).toBeNull();
     expect(hero.querySelector('a[href="/member"], a[href="/sq/member"]')).toBeNull();
     expect(situations.querySelector('a[data-client-link="true"]')).not.toBeNull();
   });
@@ -122,10 +132,10 @@ describe('HeroSection', () => {
       mockState.locale = locale;
       render(
         <HeroSection
+          publicIntakeOpen
           locale={locale}
           primaryHref="/member"
           secondaryHref="/member/claims/new"
-          tenantId="tenant_ks"
         />
       );
 
@@ -156,7 +166,7 @@ describe('HeroSection', () => {
 
   it('uses the active locale when the optional locale prop is absent', () => {
     mockState.locale = 'en';
-    render(<HeroSection primaryHref="/member" tenantId="tenant_ks" />);
+    render(<HeroSection publicIntakeOpen primaryHref="/member" />);
 
     const primary = screen.getByRole('link', { name: 'Open my member space' });
     expect(primary).toHaveAttribute('href', '/en/member');
@@ -165,7 +175,7 @@ describe('HeroSection', () => {
 
   it('renders only the primary native anchor without a secondary destination', () => {
     mockState.locale = 'en';
-    render(<HeroSection locale="en" primaryHref="/member" tenantId="tenant_ks" />);
+    render(<HeroSection publicIntakeOpen locale="en" primaryHref="/member" />);
 
     const links = within(screen.getByTestId('public-entry-hero')).getAllByRole('link');
     expect(links).toHaveLength(1);
@@ -175,7 +185,7 @@ describe('HeroSection', () => {
 
   it('falls back to the active routing locale for an unsupported locale prop', () => {
     mockState.locale = 'mk';
-    render(<HeroSection locale="xx" primaryHref="/member" tenantId="tenant_mk" />);
+    render(<HeroSection publicIntakeOpen locale="xx" primaryHref="/member" />);
 
     const primary = screen.getByRole('link', { name: 'Отворете го мојот простор' });
     expect(primary).toHaveAttribute('href', '/mk/member');
