@@ -121,7 +121,7 @@ export function OpsDrawer({
       <SheetContent
         className={
           contentClassName ??
-          'w-full max-w-full sm:max-w-md md:max-w-lg flex min-w-0 flex-col h-dvh [overflow-wrap:anywhere] [&>button]:size-11'
+          'w-full max-w-full sm:max-w-md md:max-w-lg flex min-w-0 flex-col h-dvh [overflow-wrap:anywhere] [&>button]:right-2 [&>button]:top-2 [&>button]:inline-flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center'
         }
         data-testid={testId ?? OPS_TEST_IDS.DRAWER}
         closeLabel={closeLabel}

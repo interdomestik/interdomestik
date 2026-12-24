@@ -14,7 +14,8 @@ import {
   updateMemberReferralRewardStatus,
   type MemberReferralAdminRewardRow,
 } from '@/actions/member-referrals';
-import { toIntlLocaleTag } from '@/lib/utils/intl-locale';
+import { formatClaimAmount, formatEuro } from '@/lib/utils/currency';
+import { formatPilotDate } from '@/lib/utils/date';
 import { formatRewardCents } from './_reward-amount';
 import {
   Button,
@@ -197,21 +198,13 @@ export default function AdminCommissionsPage() {
     });
   }
 
-  const formatAmount = (amount: string, currency = 'EUR') => {
-    return new Intl.NumberFormat(toIntlLocaleTag(locale), { style: 'currency', currency }).format(
-      Number.parseFloat(amount)
-    );
-  };
+  const formatAmount = (amount: string) => formatClaimAmount(amount, 'EUR', locale) ?? '-';
 
   const formatRewardAmount = (reward: MemberReferralAdminRewardRow) =>
     formatRewardCents(reward.rewardCents, reward.currencyCode, locale);
 
-  const formatDate = (value: string | Date | null | undefined) => {
-    if (!value) return '-';
-    return new Intl.DateTimeFormat(toIntlLocaleTag(locale), { dateStyle: 'medium' }).format(
-      typeof value === 'string' ? new Date(value) : value
-    );
-  };
+  const formatDate = (value: string | Date | null | undefined) =>
+    formatPilotDate(value, locale, '-');
 
   const availableReferralStatusOptions = (status: MemberReferralAdminRewardRow['status']) => {
     const nextStatuses = REFERRAL_STATUS_TRANSITIONS[status] ?? [];
@@ -236,7 +229,7 @@ export default function AdminCommissionsPage() {
                 <Clock className="h-4 w-4 text-amber-500" />
                 <span className="text-sm text-muted-foreground">{t('summary.pending')}</span>
               </div>
-              <p className="text-2xl font-bold">€{summary.totalPending.toFixed(2)}</p>
+              <p className="text-2xl font-bold">{formatEuro(summary.totalPending, locale)}</p>
               <p className="text-xs text-muted-foreground">
                 {t('summary.items', { count: summary.pendingCount })}
               </p>
@@ -248,7 +241,7 @@ export default function AdminCommissionsPage() {
                 <Check className="h-4 w-4 text-blue-500" />
                 <span className="text-sm text-muted-foreground">{t('summary.approved')}</span>
               </div>
-              <p className="text-2xl font-bold">€{summary.totalApproved.toFixed(2)}</p>
+              <p className="text-2xl font-bold">{formatEuro(summary.totalApproved, locale)}</p>
               <p className="text-xs text-muted-foreground">
                 {t('summary.items', { count: summary.approvedCount })}
               </p>
@@ -260,7 +253,7 @@ export default function AdminCommissionsPage() {
                 <DollarSign className="h-4 w-4 text-emerald-500" />
                 <span className="text-sm text-muted-foreground">{t('summary.paid')}</span>
               </div>
-              <p className="text-2xl font-bold">€{summary.totalPaid.toFixed(2)}</p>
+              <p className="text-2xl font-bold">{formatEuro(summary.totalPaid, locale)}</p>
               <p className="text-xs text-muted-foreground">
                 {t('summary.items', { count: summary.paidCount })}
               </p>
@@ -273,7 +266,7 @@ export default function AdminCommissionsPage() {
                 <span className="text-sm text-muted-foreground">{t('summary.total_owed')}</span>
               </div>
               <p className="text-2xl font-bold">
-                €{(summary.totalPending + summary.totalApproved).toFixed(2)}
+                {formatEuro(summary.totalPending + summary.totalApproved, locale)}
               </p>
               <p className="text-xs text-muted-foreground">
                 {t('summary.items', {

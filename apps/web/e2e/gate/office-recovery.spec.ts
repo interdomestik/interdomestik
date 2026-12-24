@@ -14,8 +14,8 @@ import mkNav from '../../src/messages/mk/nav.json';
 import sqNav from '../../src/messages/sq/nav.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
-import { openMobileSidebar } from '../gate/test/login-handoff-page';
-import { signInAs } from '../gate/nine-role-actor';
+import { openMobileSidebar } from './test/login-handoff-page';
+import { signInAs } from './nine-role-actor';
 import { gotoApp } from '../utils/navigation';
 import { insertOwnedMemberLead, removeOwnedMemberLead } from '../utils/owned-member-lead';
 import {

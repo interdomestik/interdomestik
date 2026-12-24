@@ -1,4 +1,4 @@
-import { commission } from './_core.entry.test-support';
+import { commission, intl } from './_core.entry.test-support';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -6,6 +6,22 @@ import { describe, expect, it, vi } from 'vitest';
 import AdminCommissionsPage from './_core.entry';
 
 describe('Admin commissions page', () => {
+  it.each([
+    ['sq', '25,00\u00a0€', '20.03.2026'],
+    ['mk', '25,00\u00a0€', '20.03.2026'],
+    ['en', '€25.00', '03/20/2026'],
+  ])('shows amounts and dates in the page language %s', async (locale, amount, date) => {
+    intl.locale = locale;
+    render(<AdminCommissionsPage />);
+    const row = await screen.findByTestId('commission-row-commission-1');
+    expect(row).toHaveTextContent(date);
+    expect(row.textContent).toContain(amount);
+    // The totals above the list: 25 pending, and 35 pending and approved together.
+    const exact = { normalizer: (text: string) => text };
+    expect(screen.getAllByText(amount, exact)).toHaveLength(2);
+    expect(screen.getByText(amount.replace('25', '35'), exact)).toBeInTheDocument();
+  });
+
   it('announces a refused commission read without reporting an empty commission list', async () => {
     const commissionsAdmin = await import('@/actions/commissions.admin');
     vi.mocked(commissionsAdmin.getAllCommissions).mockResolvedValueOnce({

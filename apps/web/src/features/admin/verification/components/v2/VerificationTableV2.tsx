@@ -5,7 +5,7 @@ import { OpsQueryState, OpsTable } from '@/components/ops';
 import { CashVerificationRequestDTO } from '../../server/types';
 import { ProofCell } from './ProofCell';
 import { ResendActivationInviteButton } from './ResendActivationInviteButton';
-import { VerificationActions } from './VerificationActions';
+import { DetailsButton, VerificationActions } from './VerificationActions';
 import { AmountCell, BranchCell, LeadCell } from './VerificationRowCells';
 import { VerificationStatusSpine } from './VerificationStatusSpine';
 import { VerifierCell } from './VerifierCell';
@@ -46,6 +46,7 @@ export function VerificationTableV2({
   }
 
   // History rows offer only the activation resend; queue rows carry the verification decisions.
+  // On a phone the row is a card and is opened by its own button.
   const actionsFor = (req: CashVerificationRequestDTO) => {
     if (!historyMode) {
       return (
@@ -57,8 +58,14 @@ export function VerificationTableV2({
         />
       );
     }
-    if (!req.memberActivationPending) return null;
-    return <ResendActivationInviteButton id={req.id} onResend={onResendInvite} />;
+    return (
+      <>
+        <DetailsButton id={req.id} onViewDetails={onViewDetails} className="md:hidden" />
+        {req.memberActivationPending && (
+          <ResendActivationInviteButton id={req.id} onResend={onResendInvite} />
+        )}
+      </>
+    );
   };
 
   const rows = data.map(req => ({
@@ -66,7 +73,7 @@ export function VerificationTableV2({
     testId: 'cash-verification-row',
     onClick: () => onViewDetails(req.id),
     cells: [
-      <div key={`${req.id}-status`} className="py-3 pl-4">
+      <div key={`${req.id}-status`} className="w-fit md:w-auto md:py-3 md:pl-4">
         <VerificationStatusSpine status={req.status} isResubmission={req.isResubmission} compact />
       </div>,
       <BranchCell key={`${req.id}-branch`} request={req} />,
@@ -94,6 +101,7 @@ export function VerificationTableV2({
       columns={columns}
       rows={rows}
       emptyLabel={t('empty_state')}
+      mobileCards="actions"
       actionsHeader={
         !historyMode || data.some(req => req.memberActivationPending)
           ? t('table.actions')

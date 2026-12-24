@@ -134,6 +134,13 @@ test('phone: drawer actions and commission amounts are not cut', async ({
     await page.setViewportSize({ width: 390, height: 844 });
     const row = await openCashQueue(page, info, lead);
     await hydrated(row.getByTestId('verification-details-button'));
+    // On a phone the payment is a card: every decision is in view, nothing scrolls sideways.
+    await expect(
+      page.getByTestId('ops-table').filter({ visible: true }).locator('table')
+    ).toHaveCount(0);
+    for (const action of ['cash-approve', 'cash-needs-info', 'cash-reject']) {
+      await reachable(page, row.getByTestId(action), `queue ${action} at 390`, 44);
+    }
     await row.getByTestId('verification-details-button').click();
     const drawer = page.getByTestId('ops-drawer');
     for (const action of ['approve', 'reject', 'needs-info']) {
