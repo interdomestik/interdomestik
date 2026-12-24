@@ -21,6 +21,7 @@ import {
 } from './safe-action.recheck';
 import { extractSubject, recordRefusal, type RefusalActor } from './safe-action.refusal';
 import {
+  COUNTED_SUBJECT_TYPES,
   isRefusalCode,
   type ActionBasis,
   type ActionError,
@@ -108,6 +109,12 @@ function failureState(outcome: unknown): 'data' | 'failure' | 'defect' {
   return 'data';
 }
 
+// "Not found" on a case or a document is also the answer for one that is not the caller's, so it is
+// recorded like a refusal (trigger (a) of DIRECTION 6.4). The caller's answer does not change.
+function isUnseenCase({ subject }: Operation, code: string): boolean {
+  return code === 'NOT_FOUND' && COUNTED_SUBJECT_TYPES.some(type => type === subject?.type);
+}
+
 function refusalForAudit(
   op: Operation,
   raw: unknown,
@@ -118,7 +125,7 @@ function refusalForAudit(
 ) {
   const reason = ownValue(outcome, 'reason');
   const refusalCode = isRefusalCode(code) ? code : FAILURE_CODES.find(key => key === code);
-  if (!op.mandatoryRefusal && !isRefusalCode(code)) return null;
+  if (!op.mandatoryRefusal && !isRefusalCode(code) && !isUnseenCase(op, code)) return null;
   const subject =
     actor && op.subject
       ? extractSubject(op.subject, raw, { form: op.form, actorId: actor.actorId, snapshotted })

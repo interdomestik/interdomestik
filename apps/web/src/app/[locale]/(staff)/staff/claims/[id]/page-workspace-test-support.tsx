@@ -1,3 +1,4 @@
+import './page-case-open.setup';
 import { render, screen, within } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';

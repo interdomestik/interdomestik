@@ -95,6 +95,9 @@ vi.mock('@/features/member/claims/components/MemberClaimDetailOpsPage', () => ({
   MemberClaimDetailOpsPage: (props: unknown) => hoisted.memberClaimDetailOpsPageMock(props),
 }));
 
+const recordCaseOpenRefused = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock('@/lib/case-open-record', () => ({ recordCaseOpenRefused }));
+
 import ClaimDetailsPage from './page';
 import { getInformationRequests } from '@interdomestik/domain-claims';
 
@@ -112,6 +115,16 @@ describe('ClaimDetailsPage', () => {
     render(await ClaimDetailsPage({ params: Promise.resolve({ locale: 'en', id: 'claim-1' }) }));
     expect(hoisted.admit).toHaveBeenCalledOnce();
     expect(hoisted.getMemberClaimDetailMock).toHaveBeenCalledExactlyOnceWith('claim-1');
+  });
+
+  it('records a refused opening of a case the member may not see, and only that', async () => {
+    const open = (id: string) =>
+      ClaimDetailsPage({ params: Promise.resolve({ locale: 'en', id }) });
+    await open('claim-1');
+    expect(recordCaseOpenRefused).not.toHaveBeenCalled();
+    hoisted.getMemberClaimDetailMock.mockResolvedValueOnce(null as never);
+    await expect(open('claim-foreign')).rejects.toThrow();
+    expect(recordCaseOpenRefused).toHaveBeenCalledExactlyOnceWith('claim-foreign');
   });
 
   it('reads information requests under the same session authority', async () => {

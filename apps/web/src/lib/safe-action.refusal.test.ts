@@ -212,4 +212,26 @@ describe('the refusal record', () => {
       subject: { type: 'claim', id: 'c-8' },
     });
   });
+
+  it.each([
+    ['claim', 1],
+    ['document', 1],
+    ['member', 0],
+  ] as const)('records "not found" on a %s %i time(s), same answer', async (type, times) => {
+    mocks.values.mockResolvedValue(undefined);
+    const action = defineAction({
+      name: 'claims.read',
+      basis: { kind: 'self' },
+      input: z.strictObject({ id: z.string() }),
+      subject: { type, from: 'id' },
+      handler: () => Promise.resolve(actionFailure('NOT_FOUND')),
+    });
+
+    const answer = { success: false, code: 'NOT_FOUND', error: 'Not found' };
+    await expect(action({ id: 'x-9' })).resolves.toEqual(answer);
+
+    const recorded = mocks.values.mock.calls.map(([row]) => row.metadata);
+    const row = { code: 'NOT_FOUND', basis: 'self', subject: { type, id: 'x-9' } };
+    expect(recorded).toEqual(times ? [row] : []);
+  });
 });

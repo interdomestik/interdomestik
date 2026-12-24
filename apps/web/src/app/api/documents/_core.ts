@@ -5,6 +5,7 @@ import {
 import { appendCaseGrantDocumentAudit } from '@interdomestik/database';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ensureAccessTenantId } from '@interdomestik/shared-auth';
+import { opaqueId } from '@/lib/opaque-id';
 import { isAgent } from '@/lib/roles.core';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import type { TenantStorageFamily } from '@/lib/storage/tenant-prefix';
@@ -60,12 +61,12 @@ export async function logDeniedDocumentAccess(args: {
   tenantId?: string | null;
 }): Promise<void> {
   const concealedAgentDenial = args.access.code === 'NOT_FOUND' && isAgent(args.session.user.role);
-  if (args.access.code !== 'FORBIDDEN' && !concealedAgentDenial) {
-    return;
-  }
+  const forbidden = args.access.code === 'FORBIDDEN' || concealedAgentDenial;
+  // A document of another tenant answers "not found", so that answer is recorded too.
+  if (!forbidden && args.access.code !== 'NOT_FOUND') return;
   const authority = await documentAuditAuthority(args.headers, args.session);
   if (!authority) {
-    console.error('[Audit] document.forbidden not recorded: no session tenant authority');
+    console.error('[Audit] document refusal not recorded: no session tenant authority');
     return;
   }
 
@@ -73,9 +74,9 @@ export async function logDeniedDocumentAccess(args: {
     authority,
     actorId: args.session.user.id,
     actorRole: args.session.user.role || null,
-    action: 'document.forbidden',
+    action: forbidden ? 'document.forbidden' : 'document.not_found',
     entityType: 'claim_document',
-    entityId: args.documentId,
+    entityId: forbidden ? args.documentId : opaqueId(args.documentId),
     metadata: { error: args.access.message },
     headers: args.headers,
   });

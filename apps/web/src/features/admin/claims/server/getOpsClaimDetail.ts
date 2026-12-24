@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { recordCaseOpened, recordCaseOpenRefused } from '@/lib/case-open-record';
 import { authorizeSessionTenant, type AuthorizedSession } from '@/lib/tenant-authority.server';
 import { isExactIdaFrontDoorHost } from '@/lib/tenant/tenant-front-door';
 import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
@@ -83,9 +84,24 @@ function resolveRequestTenant(
   return hostTenantId ?? sessionAccessTenantId;
 }
 
+/** The case for the admin page. The opening, or the refusal, is recorded before it answers. */
 export async function getOpsClaimDetail(
   claimId: string,
-  { documentsAfter, staffAfter, staffSearch }: OpsClaimDetailSearch = {}
+  search: OpsClaimDetailSearch = {}
+): Promise<OpsClaimDetailResult> {
+  const result = await readOpsClaimDetail(claimId, search);
+  if (result.kind === 'ok') {
+    const { authority } = result.authorized;
+    await recordCaseOpened(authority, { claimId: result.data.id, surface: 'admin' });
+  } else {
+    await recordCaseOpenRefused(claimId);
+  }
+  return result;
+}
+
+async function readOpsClaimDetail(
+  claimId: string,
+  { documentsAfter, staffAfter, staffSearch }: OpsClaimDetailSearch
 ): Promise<OpsClaimDetailResult> {
   const requestHeaders = await headers();
   let authorized: AuthorizedSession | null;

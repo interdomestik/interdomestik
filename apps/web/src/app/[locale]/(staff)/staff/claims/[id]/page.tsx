@@ -6,7 +6,6 @@ import { ClaimMessageSummary } from '@/features/claims/communication/claim-messa
 import { BranchManagerStatusHistory } from '@/features/claims/communication/branch-manager-status-history';
 import {
   getInformationRequests,
-  getStaffClaimDetail,
   readNoFeeEvidenceForAssignedStaff,
 } from '@interdomestik/domain-claims';
 import { ClaimInformationRequestForm } from '@/features/staff/claims/components/ClaimInformationRequestForm';
@@ -29,6 +28,7 @@ import {
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
 import { StaffStatusHistory } from '@/features/staff/claims/components/StaffStatusHistory';
 import { deriveClaimSlaPhase } from '@/features/claims/policy';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
@@ -36,7 +36,7 @@ import { StaffCaseHandling } from './staff-case-handling';
 import { StaffCaseMessages } from './staff-case-messages';
 import { loadStaffClaimReads } from './staff-claim-load-reads';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
-import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
+import { openStaffCase } from '@/features/staff/claims/server/open-staff-case';
 import styles from './staff-case-workspace.module.css';
 import {
   prepareStaffClaimRegister,
@@ -52,7 +52,7 @@ interface PageProps {
 /** Reads that depend on the viewer's role and assignment, kept out of the page's main flow. */
 async function loadRoleScopedReads(
   user: { id: string; role?: string | null },
-  authority: NonNullable<Awaited<ReturnType<typeof authorizeStaffClaimPage>>>,
+  authority: TenantAuthority,
   claimId: string,
   claimStaffId: string | null | undefined
 ) {
@@ -82,17 +82,9 @@ export default async function StaffClaimDetailsPage({
   const tCommon = await getTranslations({ locale, namespace: 'common' });
 
   const session = requireSessionOrRedirect(await getSessionSafe('StaffClaimDetailsPage'), locale);
-  if (session.user.role !== 'staff' && session.user.role !== 'branch_manager') {
-    return notFound();
-  }
-
-  // Bind these readers to the authenticated user's authority, including their exact role/branch.
-  const authority = await authorizeStaffClaimPage(session.user);
-  if (!authority) return notFound();
-
-  const detail = await getStaffClaimDetail({ claimId: id, authority });
-
-  if (!detail) return notFound();
+  const opened = await openStaffCase(session.user, id);
+  if (!opened) return notFound();
+  const { authority, detail } = opened;
   const restricted = deniesClaimMessageContent(session.user.role);
   const [statusHistory, assignmentOptions, initialMessagesResult] = await loadStaffClaimReads(
     session,
