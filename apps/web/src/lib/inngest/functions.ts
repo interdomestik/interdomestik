@@ -1,14 +1,13 @@
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import { mintIngressCapability } from '@interdomestik/database/ingress-registrar';
-import {
-  processEmailSequences,
-  processSeasonalCampaigns,
-} from '@interdomestik/domain-communications/cron-service';
+import { RENEWAL_NOTICE_SCHEDULE } from '@interdomestik/domain-membership-billing/renewal-notices/schedule';
 import {
   PersistedClaimAiRetryableError,
   processClaimDocumentWorkflowRunService,
 } from '@/lib/ai/claim-workflows';
 import { processPolicyAnalysisRunService } from '@/app/api/policies/analyze/_services';
+import { OUT_OF_TIME } from '@/lib/cron/scheduled-work';
+import { runMembershipRenewalNoticeSchedule } from '@/lib/membership-renewal-notice-schedule';
 import { runNotificationDeliverySchedule } from '@/lib/notification-delivery-schedule';
 import { NonRetriableError } from 'inngest';
 import { inngest } from './client';
@@ -44,26 +43,6 @@ async function processClaimAiStep(
   }
 }
 
-/**
- * Daily Email Sequences Function
- * Replaces the /api/cron/engagement endpoint with a durable Inngest function.
- * Runs daily at 8:00 AM UTC.
- */
-export const dailyEmailSequences = inngest.createFunction(
-  { id: 'daily-email-sequences' },
-  { cron: '0 8 * * *' }, // Every day at 8:00 AM UTC
-  async ({ step }) => {
-    // Standard email sequences (welcome, onboarding, checkin).
-    // Invoked only through the signed Inngest serve endpoint; each step mints its own capability so a retry gets a fresh one.
-    const emailResult = await step.run('process-email-sequences', async () => {
-      const ingress = mintIngressCapability('inngest');
-      return await processEmailSequences(ingress);
-    });
-
-    return { emailSequences: emailResult };
-  }
-);
-
 export const notificationDeliveries = inngest.createFunction(
   { id: 'notification-deliveries' },
   { cron: '*/5 * * * *' },
@@ -73,22 +52,31 @@ export const notificationDeliveries = inngest.createFunction(
     )
 );
 
-/**
- * Seasonal Campaigns Function
- * Runs on specific dates (configurable) for seasonal messaging.
- * Currently set to run on the 1st of each month.
- */
-export const seasonalCampaigns = inngest.createFunction(
-  { id: 'seasonal-campaigns' },
-  { cron: '0 9 1 * *' }, // 1st of every month at 9:00 AM UTC
-  async ({ step }) => {
-    // Invoked only through the signed Inngest serve endpoint.
-    const result = await step.run('process-seasonal', async () => {
-      const ingress = mintIngressCapability('inngest');
-      return await processSeasonalCampaigns(ingress);
-    });
+const MAX_RENEWAL_PASSES = 10;
 
-    return result;
+/**
+ * The one-month membership notice, once a day. A pass that runs out of time is continued by the
+ * next one. A run with a failed item ends as failed: its causes are already stored per tenant, so
+ * a retry by the platform would only repeat them; the next daily run tries again.
+ */
+export const membershipRenewalNotices = inngest.createFunction(
+  { id: RENEWAL_NOTICE_SCHEDULE.id },
+  { cron: RENEWAL_NOTICE_SCHEDULE.cron },
+  async ({ step }) => {
+    const runPass = async (pass: number, failedBefore: boolean): Promise<{ passes: number }> => {
+      const run = await step.run(`deliver-renewal-notices-${pass}`, () =>
+        runMembershipRenewalNoticeSchedule(mintIngressCapability('inngest'))
+      );
+      const failed =
+        failedBefore ||
+        run.failures.some(({ causes }) => causes.some(cause => cause !== OUT_OF_TIME));
+      if (run.deferred && pass < MAX_RENEWAL_PASSES) return runPass(pass + 1, failed);
+      if (failed || !run.ok) {
+        throw new NonRetriableError('Renewal notices failed; the causes are stored per tenant.');
+      }
+      return { passes: pass };
+    };
+    return runPass(1, false);
   }
 );
 
@@ -129,7 +117,8 @@ export const legalDocumentExtractionRequested = inngest.createFunction(
   }
 );
 
-// The signed receiver serves notification delivery and extraction. Both campaign timers stay dormant.
+// The signed receiver serves notification delivery and extraction. The renewal notice timer stays
+// dormant until WP-15 adds it here (its activation step is in lib/cron/scheduled-work.ts).
 export const inngestFunctions = [
   notificationDeliveries,
   policyExtractionRequested,

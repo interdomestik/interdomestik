@@ -62,9 +62,8 @@ vi.mock('@/lib/reliability/transient-retry', () => ({
 vi.mock('@/app/api/policies/analyze/_services', () => ({
   processPolicyAnalysisRunService: vi.fn(),
 }));
-vi.mock('@interdomestik/domain-communications/cron-service', () => ({
-  processEmailSequences: vi.fn(),
-  processSeasonalCampaigns: vi.fn(),
+vi.mock('@/lib/membership-renewal-notice-schedule', () => ({
+  runMembershipRenewalNoticeSchedule: vi.fn(),
 }));
 vi.mock('@interdomestik/database', () => ({
   authorizeInngestEventTenant: mocks.authorizeInngestEventTenant,

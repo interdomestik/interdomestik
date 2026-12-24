@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mintIngressCapability } from '@interdomestik/database/ingress-registrar';
 import { runNotificationDeliverySchedule } from './notification-delivery-schedule';
 
-const mocks = vi.hoisted(() => ({ tenants: vi.fn(), run: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenants: vi.fn(), run: vi.fn(), record: vi.fn() }));
+vi.mock('@interdomestik/database/scheduled-job-runs', () => ({
+  recordScheduledJobRun: mocks.record,
+}));
 vi.mock('@interdomestik/database', () => ({ listScheduledTenantWork: mocks.tenants }));
 vi.mock('@interdomestik/domain-claims/staff-claims/scope', () => ({
   buildStaffClaimReadScope: vi.fn(),
@@ -18,6 +21,7 @@ const summary = {
   lease_lost: 0,
   lease_short: 0,
   budget_short: 0,
+  failures: [] as { id: string; code: string }[],
 };
 const work = [
   { tenantId: 'a', authority: {} },
@@ -58,6 +62,10 @@ describe('notification delivery schedule', () => {
       tenantId: 'a',
       error: expect.any(Error),
     });
+    expect(mocks.record.mock.calls).toEqual([
+      [work[0].authority, 'notification-deliveries', ['Error']],
+      [work[1].authority, 'notification-deliveries', []],
+    ]);
   });
 
   it(
@@ -97,6 +105,32 @@ describe('notification delivery schedule', () => {
       budgetMs: 240_000,
       providerTimeoutMs: 60_000,
     });
-    expect(result.tenants).toBe(1);
+    expect(result).toMatchObject({ tenants: 1, tenantsDeferred: 1 });
+    expect(mocks.record).toHaveBeenCalledWith(work[0].authority, 'notification-deliveries', [
+      'budget_exhausted',
+    ]);
+  });
+
+  it('stores the cause of every failed item and never reports an unstored outcome as success', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.tenants.mockResolvedValue(work);
+    mocks.run
+      .mockResolvedValueOnce({
+        ...summary,
+        queued: 1,
+        failures: [{ id: 'delivery-1', code: 'provider_failed' }],
+      })
+      .mockResolvedValueOnce(summary);
+    mocks.record
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('database unavailable'));
+
+    const result = await runNotificationDeliverySchedule(mintIngressCapability('inngest'));
+
+    expect(mocks.record).toHaveBeenNthCalledWith(1, work[0].authority, 'notification-deliveries', [
+      'provider_failed',
+    ]);
+    expect(result).toMatchObject({ tenants: 2, tenantFailures: 1 });
   });
 });

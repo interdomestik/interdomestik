@@ -12,7 +12,10 @@ const h = vi.hoisted(() => ({
   captureException: vi.fn(),
   outbox: vi.fn(),
   deps: vi.fn(),
+  record: vi.fn(),
 }));
+
+vi.mock('@interdomestik/database/scheduled-job-runs', () => ({ recordScheduledJobRun: h.record }));
 
 vi.mock('@interdomestik/database', () => ({
   listScheduledTenantWork: async () => [
@@ -203,9 +206,21 @@ describe('sponsor cron core', () => {
     expect(results[0]).toMatchObject({ failedSteps: ['provisioning', 'mail'], failed: true });
     expect(results[0].handovers).toEqual({ processed: 1, failed: 0 });
     expect(results[1]).toMatchObject({ failedSteps: [], failed: false });
+    expect(h.record.mock.calls.map(([, job, causes]) => [job, causes])).toEqual([
+      ['company-memberships', ['provisioning:Error', 'mail:Error']],
+      ['company-memberships', []],
+    ]);
     expect(h.captureException).toHaveBeenCalledWith(provisioningError, {
       tags: { operation: 'sponsor.cron.provisioning' },
     });
+  });
+
+  it('fails a tenant whose outcome could not be stored', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    h.record.mockRejectedValueOnce(new Error('database unavailable'));
+    const results = await run('2027-01-01T10:30:00Z');
+    expect(results[0]).toMatchObject({ failedSteps: ['record'], failed: true });
+    expect(results[1]).toMatchObject({ failedSteps: [], failed: false });
   });
 
   it('stops the producer sequence after a failure and delivers independently claimed mail', async () => {

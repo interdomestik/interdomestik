@@ -1,3 +1,4 @@
+import { failureCause, recordScheduledRun } from '@/lib/cron/record-scheduled-run';
 import { forEachInOrder } from '@/lib/in-order';
 import { listScheduledTenantWork } from '@interdomestik/database';
 import type { IngressCapability } from '@interdomestik/database/ingress';
@@ -26,7 +27,7 @@ import { captureException } from '@sentry/nextjs';
 import { sponsorMailDeps } from './_mail';
 
 export type SponsorCronStep =
-  'provisioning' | 'handovers' | 'cache' | 'producers' | 'retention' | 'mail';
+  'provisioning' | 'handovers' | 'cache' | 'producers' | 'retention' | 'mail' | 'record';
 
 export type SponsorCronTenantResult = {
   tenantId: string;
@@ -65,11 +66,13 @@ async function runTenant(
     failedSteps: [],
     failed: false,
   };
+  const thrown = new Map<SponsorCronStep, string>();
   const step = async (name: SponsorCronStep, run: () => Promise<void>): Promise<void> => {
     try {
       await run();
     } catch (error) {
       result.failedSteps.push(name);
+      thrown.set(name, failureCause(error));
       captureException(error, { tags: { operation: `sponsor.cron.${name}` } });
     }
   };
@@ -127,6 +130,11 @@ async function runTenant(
       result.failedSteps.push('mail');
     }
   });
+  // The outbox and the other rows keep the code of each failed item; the run keeps its steps.
+  const causes = result.failedSteps.map(name => [name, thrown.get(name)].filter(Boolean).join(':'));
+  if (!(await recordScheduledRun(authority, 'company-memberships', causes))) {
+    result.failedSteps.push('record');
+  }
   result.failed = result.failedSteps.length > 0;
   return result;
 }
