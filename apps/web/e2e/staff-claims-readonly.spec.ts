@@ -18,9 +18,15 @@ test.describe('Staff Claims Readonly', () => {
 
     await page.getByTestId('staff-claims-view').first().click();
 
-    await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
-    await expect(page.getByTestId('staff-claim-detail-member')).toBeVisible();
-    await expect(page.getByTestId('staff-claim-detail-agent')).toBeVisible();
+    await expect(
+      page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('staff-claim-detail-member').filter({ visible: true })
+    ).toBeVisible();
+    await expect(
+      page.getByTestId('staff-claim-detail-agent').filter({ visible: true })
+    ).toBeVisible();
 
     await expect(page.getByRole('button', { name: /assign|update|save|change/i })).toHaveCount(0);
 
@@ -29,6 +35,6 @@ test.describe('Staff Claims Readonly', () => {
     await gotoApp(page, routes.staffClaimDetail(otherTenantClaimId, testInfo), testInfo, {
       marker: 'not-found-page',
     });
-    await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await expect(page.getByTestId('not-found-page').filter({ visible: true })).toBeVisible();
   });
 });

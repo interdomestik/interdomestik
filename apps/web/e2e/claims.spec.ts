@@ -43,7 +43,9 @@ test.describe('Claims Flow', () => {
       const intake = visibleIntake(authenticatedPage);
 
       await expect(intake).toBeVisible();
-      await expect(intake.getByTestId('claim-draft-main-panel')).toBeVisible();
+      await expect(
+        intake.getByTestId('claim-draft-main-panel').filter({ visible: true })
+      ).toBeVisible();
       await expect(intake.getByTestId('claim-draft-account-context')).toHaveCount(0);
       await expect(intake.getByTestId('claim-draft-submit-disabled')).toHaveCount(0);
     });
@@ -86,7 +88,9 @@ test.describe('Claims Flow', () => {
     test('should have link to create new claim', async ({ authenticatedPage }, testInfo) => {
       await gotoApp(authenticatedPage, routes.memberClaims(), testInfo);
 
-      const newClaimLink = authenticatedPage.getByTestId('create-claim-button');
+      const newClaimLink = authenticatedPage
+        .getByTestId('create-claim-button')
+        .filter({ visible: true });
       await expect(newClaimLink).toBeVisible();
     });
   });

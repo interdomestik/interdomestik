@@ -61,7 +61,9 @@ test.describe('Staff Claim Management', () => {
 
     // If there are no claims, assert empty and exit.
     if (await page.getByTestId('staff-claims-empty').isVisible()) {
-      await expect(page.getByTestId('staff-claims-empty')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('staff-claims-empty').filter({ visible: true })).toBeVisible({
+        timeout: 15000,
+      });
       return;
     }
 

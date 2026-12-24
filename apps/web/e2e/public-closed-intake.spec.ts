@@ -47,7 +47,9 @@ async function openClosedHome(page: Page, info: TestInfo) {
   await gotoApp(page, routes.home(info), info, { marker: 'public-entry-hero' });
   await expect(page.getByTestId('free-start-intake-shell')).toHaveCount(0);
   for (const situation of SITUATIONS) {
-    await expect(page.getByTestId(`public-entry-${situation}`)).toBeVisible();
+    await expect(
+      page.getByTestId(`public-entry-${situation}`).filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByTestId(`closed-situation-${situation}`)).toBeHidden();
   }
 }

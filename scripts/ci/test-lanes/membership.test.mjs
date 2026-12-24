@@ -85,7 +85,7 @@ test('a set-aside browser spec and a picture baseline need a reason', () => {
     "test('@quarantine x'",
     "test('@legacy x'",
     "test.describe.skip('x'",
-    "process.env.RUN_SEEDED_DATA_TESTS === '1'",
+    "test.skip(!RUN_SEEDED_DATA_TESTS, 'x')",
   ])
     assert.equal(
       laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => source })),

@@ -13,7 +13,9 @@ test.describe('Dashboard Access Verification', () => {
     expect(page.url()).toContain('/member');
 
     // Dashboard markers
-    await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
+    await expect(
+      page.getByTestId('member-dashboard-ready').filter({ visible: true })
+    ).toBeVisible();
     await expect(
       page.getByTestId('member-dashboard-ready').locator('section[aria-label]')
     ).toHaveCount(2);
@@ -29,7 +31,7 @@ test.describe('Dashboard Access Verification', () => {
     await expect(page).toHaveURL(/\/agent$/);
 
     // Dashboard markers
-    await expect(page.getByTestId('dashboard-page-ready')).toBeVisible();
+    await expect(page.getByTestId('dashboard-page-ready').filter({ visible: true })).toBeVisible();
 
     // Check for agent-specific elements using more specific locators
     await expect(page.getByTestId('agent-pulse-active').filter({ visible: true })).toBeVisible();

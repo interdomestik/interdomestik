@@ -36,9 +36,9 @@ async function watchCheckoutRequests(page: Page) {
 }
 
 async function expectClosedPricing(page: Page) {
-  await expect(page.getByTestId('plan-card-standard')).toBeVisible();
-  await expect(page.getByTestId('plan-card-family')).toBeVisible();
-  await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+  await expect(page.getByTestId('plan-card-standard').filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId('pricing-checkout-closed').filter({ visible: true })).toBeVisible();
   await expect(page.getByTestId(/^plan-cta-/)).toHaveCount(0);
   await expect(page.getByTestId('pricing-precheckout-confirmation')).toHaveCount(0);
   await expect(page.getByTestId('precheckout-continue-cta')).toHaveCount(0);

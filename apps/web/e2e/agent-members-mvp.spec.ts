@@ -15,7 +15,7 @@ test.describe('Agent My Members MVP', () => {
       marker: 'agent-members-ready',
     });
 
-    await expect(page.getByTestId('agent-members-list')).toBeVisible();
+    await expect(page.getByTestId('agent-members-list').filter({ visible: true })).toBeVisible();
     await expect(page.getByTestId('agent-member-row').first()).toBeVisible();
     const viewLink = page.getByTestId('agent-member-view-link').first();
     const texts = messagesFor({ en, mk, sq, sr }, testInfo)['agent-members'].members;
@@ -34,6 +34,8 @@ test.describe('Agent My Members MVP', () => {
       });
       await expect(page).toHaveURL(/\/agent\/members\/[^/]+$/);
     }
-    await expect(page.getByTestId('agent-member-detail-ready')).toBeVisible();
+    await expect(
+      page.getByTestId('agent-member-detail-ready').filter({ visible: true })
+    ).toBeVisible();
   });
 });

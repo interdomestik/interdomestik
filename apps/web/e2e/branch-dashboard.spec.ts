@@ -71,7 +71,7 @@ test.describe('Branch Dashboard Navigation Smoke', () => {
     await expect(page).toHaveURL(/\/admin\/branches\/[a-zA-Z0-9-]+/);
 
     // Verify key UI elements render
-    await expect(page.getByTestId('branches-back-link')).toBeVisible();
+    await expect(page.getByTestId('branches-back-link').filter({ visible: true })).toBeVisible();
 
     const heading = page.locator('h1, h2').first();
     await expect(heading).toBeVisible();

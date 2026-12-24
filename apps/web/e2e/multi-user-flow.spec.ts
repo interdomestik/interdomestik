@@ -95,14 +95,18 @@ test.describe('Multi-User Claim Workflow', () => {
       await page.waitForLoadState('domcontentloaded');
 
       // Locale-agnostic: assert the V2 List container renders.
-      await expect(page.getByTestId('admin-claims-v2-ready')).toBeVisible();
+      await expect(
+        page.getByTestId('admin-claims-v2-ready').filter({ visible: true })
+      ).toBeVisible();
     });
 
     test('Admin can see all users', async ({ adminPage: page }, testInfo) => {
       await gotoApp(page, routes.adminUsers(), testInfo);
       await page.waitForLoadState('domcontentloaded');
       // Locale-agnostic: assert users page root renders.
-      await expect(page.getByTestId('admin-users-page')).toBeVisible({ timeout: 10000 });
+      await expect(page.getByTestId('admin-users-page').filter({ visible: true })).toBeVisible({
+        timeout: 10000,
+      });
     });
 
     test('Admin can access any claim details', async ({ adminPage: page }, testInfo) => {

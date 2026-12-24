@@ -63,7 +63,7 @@ async function expectAccessDenied(
         `Expected 404 UI, Next.js fallback, or noindex on forbidden path "${normalizedCurrentPath}"`
       ).toBeTruthy();
     } else {
-      await expect(page.getByTestId('not-found-page')).toBeVisible();
+      await expect(page.getByTestId('not-found-page').filter({ visible: true })).toBeVisible();
     }
   } else {
     // Redirected away — verify we're at the expected destination

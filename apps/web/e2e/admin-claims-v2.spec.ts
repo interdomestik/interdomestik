@@ -133,7 +133,6 @@ test.describe('Admin Claims V2', () => {
   });
 
   test('6. Phase 2.5: View button accessibility and navigation', async ({ adminPage }) => {
-    const cards = adminPage.getByTestId('claim-operational-card');
     if (await listIsEmpty(adminPage)) return;
 
     // Wait for cards to load - asChild makes the Link the actual element

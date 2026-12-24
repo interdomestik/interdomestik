@@ -53,6 +53,7 @@ const STRUCTURED_OWNERS = [
   [/^\.github\/actions\/setup\/action\.yml$/u, 'private-node-cache-contract'],
   [/^\.github\/actions\/ci-audit-verdict\/action\.yml$/u, 'contract-suite-workflow-contract'],
   [/^scripts\/ci\/reviewer-no-tools\.toml$/u, 'reviewer-tool-denial-contract'],
+  [/^apps\/web\/e2e\/quarantine\/baseline\.json$/u, 'e2e-quarantine-budget-contract'],
   [/^scripts\/ci\/db-lanes\/exclusions\.json$/u, 'database-lane-inventory-contract'],
   [/^scripts\/ci\/fixtures\/mk-gate-expected-skips\.json$/u, 'scripts/ci/mk-gate-skip-report.mjs'],
   [/^\.github\/actions\/validation-surface\/action\.yml$/u, 'main-e2e-reuse-workflow-contract'],

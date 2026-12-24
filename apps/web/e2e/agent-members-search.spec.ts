@@ -24,15 +24,17 @@ test.describe('Agent Members Search', () => {
     await searchInput.fill(searchTerm);
 
     await expect(page).toHaveURL(new RegExp(`[?&]q=${escapedSearchTerm}`));
-    await expect(page.getByTestId('agent-members-list')).toBeVisible();
+    await expect(page.getByTestId('agent-members-list').filter({ visible: true })).toBeVisible();
     await expect(page.getByText(seededMember.name)).toBeVisible();
 
     await searchInput.fill('no-such-member');
     await expect(page).toHaveURL(/q=no-such-member/);
-    await expect(page.getByTestId('agent-members-no-results')).toBeVisible();
+    await expect(
+      page.getByTestId('agent-members-no-results').filter({ visible: true })
+    ).toBeVisible();
 
     await searchInput.fill('');
     await expect(page).not.toHaveURL(/q=/);
-    await expect(page.getByTestId('agent-members-list')).toBeVisible();
+    await expect(page.getByTestId('agent-members-list').filter({ visible: true })).toBeVisible();
   });
 });

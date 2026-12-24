@@ -29,7 +29,9 @@ test.describe('Settings Page', () => {
       await authenticatedPage.waitForLoadState('domcontentloaded');
 
       // Check for settings page title
-      await expect(authenticatedPage.locator('h2')).toContainText('Settings');
+      await expect(
+        authenticatedPage.getByRole('heading', { level: 1, name: 'Settings' })
+      ).toBeVisible();
     });
   });
 

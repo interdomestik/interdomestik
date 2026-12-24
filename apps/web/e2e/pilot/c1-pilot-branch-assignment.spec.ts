@@ -29,13 +29,17 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     });
 
     await adminPage.getByTestId('create-branch-button').click();
-    await expect(adminPage.getByTestId('branch-name-input')).toBeVisible({ timeout: 10_000 });
+    await expect(adminPage.getByTestId('branch-name-input').filter({ visible: true })).toBeVisible({
+      timeout: 10_000,
+    });
     await adminPage.getByTestId('branch-name-input').fill(branchName);
     await adminPage.getByTestId('branch-code-input').fill(branchCode);
     await adminPage.getByTestId('branch-submit-button').click();
 
     // Verify branch created
-    await expect(adminPage.getByTestId(`branch-card-${branchCode}`)).toBeVisible({
+    await expect(
+      adminPage.getByTestId(`branch-card-${branchCode}`).filter({ visible: true })
+    ).toBeVisible({
       timeout: 10000,
     });
     await expect(adminPage.getByTestId(`branch-card-${branchCode}`)).toContainText(branchName);
@@ -57,7 +61,9 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     await adminPage.getByTestId('role-select-trigger').click();
 
     // Wait for portal content to be visible.
-    await expect(adminPage.getByTestId('role-select-content')).toBeVisible();
+    await expect(
+      adminPage.getByTestId('role-select-content').filter({ visible: true })
+    ).toBeVisible();
 
     // Click option by testid
     await adminPage.getByTestId('role-option-agent').click();
@@ -68,7 +74,9 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     await adminPage.getByTestId('branch-select-trigger').click();
 
     // Wait for portal content
-    await expect(adminPage.getByTestId('branch-select-content')).toBeVisible();
+    await expect(
+      adminPage.getByTestId('branch-select-content').filter({ visible: true })
+    ).toBeVisible();
 
     await expect
       .poll(

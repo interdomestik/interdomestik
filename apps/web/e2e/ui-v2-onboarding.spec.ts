@@ -64,7 +64,9 @@ test.describe('Member portal intake', () => {
     await panel.locator('textarea').fill('Dormant intake stays preparation-only.');
     await panel.locator('button').last().click();
 
-    await expect(intake.getByTestId('claim-draft-dormant-preview')).toBeVisible();
+    await expect(
+      intake.getByTestId('claim-draft-dormant-preview').filter({ visible: true })
+    ).toBeVisible();
     const submit = intake.getByTestId('claim-draft-submit-disabled');
     await expect(submit).toBeDisabled();
     await expect(submit).toHaveAttribute('aria-describedby', 'claim-draft-submit-explanation');

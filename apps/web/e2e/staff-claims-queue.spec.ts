@@ -21,14 +21,18 @@ test.describe('Staff Claims Queue MVP', () => {
       throw new Error('Expected the seeded staff queue to expose a claim title.');
     }
 
-    await page.getByTestId('staff-claims-search-input').fill(firstTitle);
-    await page.getByTestId('staff-claims-search-submit').click();
+    await page.getByTestId('staff-claims-search-input').filter({ visible: true }).fill(firstTitle);
+    await page.getByTestId('staff-claims-search-submit').filter({ visible: true }).click();
 
     await expect(page).toHaveURL(/\/staff\/claims\?search=/);
     expect(new URL(page.url()).searchParams.get('search')).toBe(firstTitle);
-    await expect(page.getByTestId('staff-claims-search-input')).toHaveValue(firstTitle);
-    await expect(page.getByTestId('staff-claims-row')).toHaveCount(1);
-    await expect(page.getByTestId('staff-claim-title')).toHaveText([firstTitle]);
+    await expect(
+      page.getByTestId('staff-claims-search-input').filter({ visible: true })
+    ).toHaveValue(firstTitle);
+    await expect(page.getByTestId('staff-claims-row').filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByTestId('staff-claim-title').filter({ visible: true })).toHaveText([
+      firstTitle,
+    ]);
 
     const cookieBanner = page.getByTestId('cookie-consent-banner');
     if (await cookieBanner.isVisible().catch(() => false)) {
@@ -38,6 +42,8 @@ test.describe('Staff Claims Queue MVP', () => {
 
     await page.getByTestId('staff-claims-view').first().click();
     await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
-    await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible();
+    await expect(
+      page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
+    ).toBeVisible();
   });
 });
