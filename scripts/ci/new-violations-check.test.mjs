@@ -9,16 +9,17 @@ import { fileURLToPath } from 'node:url';
 import {
   BLOCKING,
   InputError,
-  beyond,
   checkedReport,
   parseArgs,
   refused,
   render,
   run,
 } from './new-violations-check.mjs';
+import { MUTATION_CHECKS, beyond } from './new-violations-mutation.mjs';
 
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
+const ALL = [...BLOCKING, ...MUTATION_CHECKS, 'CHK-26'];
 const clean = () => ({
   new: [],
   fixed: [],
@@ -33,33 +34,36 @@ const reportOf = ({ base, head }, checks = {}) => ({
   base,
   head,
   checks: Object.fromEntries(
-    BLOCKING.map(id => [
-      id,
-      { ...clean(), findingCount: checks[id]?.found?.length ?? 0, ...checks[id] },
-    ])
+    ALL.map(id => [id, { ...clean(), findingCount: checks[id]?.found?.length ?? 0, ...checks[id] }])
   ),
   findings: Object.fromEntries(
-    BLOCKING.map(id => [id, (checks[id]?.found ?? []).map(item => ({ id: item }))])
+    ALL.map(id => [id, (checks[id]?.found ?? []).map(item => ({ id: item }))])
   ),
 });
 
 // A scanner double: `at` overrides checks of the `base` or the `head` run.
 const runWith = (t, at) => {
-  const scanner = revisions => {
+  const scanner = (_kind, revisions) => {
     const name = revisions.head === BASE ? 'base' : 'head';
     return Promise.resolve(JSON.stringify(reportOf(revisions, at[name])));
   };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'new-violations-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return run(['--base', BASE, '--head', HEAD, '--report-dir', dir], scanner);
+  return run(['--base', BASE, '--head', HEAD, '--report-dir', dir], scanner, noRoutes);
 };
+const noRoutes = () => ({ routes: [], exists: () => false });
 const of = (results, id) => results.find(result => result.id === id);
 
-test('blocks exactly the three CHK-15 checks', () => {
-  assert.deepEqual(BLOCKING, ['CHK-15a', 'CHK-15b', 'CHK-15c']);
+test('blocks exactly the two mutation checks and the three CHK-15 checks', async t => {
+  const results = await runWith(t, {});
+  assert.deepEqual(
+    results.map(result => result.id),
+    ['CHK-04', 'CHK-05', 'CHK-15a', 'CHK-15b', 'CHK-15c']
+  );
+  assert.equal(refused(results), false);
 });
 
-for (const id of BLOCKING) {
+for (const id of [...MUTATION_CHECKS, ...BLOCKING]) {
   test(`${id}: an old finding outside the baseline passes, a new one is refused`, async t => {
     const old = { [id]: { found: ['old'] } };
     const same = await runWith(t, { base: old, head: old });
