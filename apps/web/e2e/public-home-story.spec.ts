@@ -180,6 +180,8 @@ test.describe('the rest of the public home follows the switches', () => {
           await expect(entry.getByRole('listitem').first()).toBeVisible();
           await entry.locator('summary').click();
         }
+        // Nothing offers to copy what cannot be copied here.
+        await expect(page.getByTestId('public-help-viber')).toBeHidden();
         // A step that needs JavaScript stays a link to the office.
         await page.getByTestId('public-offer-action').click();
         await expect(page.getByTestId('public-help-card')).toBeInViewport();

@@ -206,6 +206,7 @@ export function HomePageRuntime({
   const intake = publicIntakeOpen ? (
     <FreeStartIntakeShell
       key={`intake-${intakeInstance}`}
+      contactTenantId={contactTenantId}
       continueHref={continueHref}
       draftAccount={draftAccount}
       locale={locale}

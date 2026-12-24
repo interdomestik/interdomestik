@@ -130,6 +130,7 @@ describe('HomePageRuntime', () => {
       });
       expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_al' });
       expect(h.intake).toHaveBeenLastCalledWith({
+        contactTenantId: 'tenant_al',
         continueHref: '/pricing',
         draftAccount: null,
         locale: 'sq',
@@ -218,6 +219,7 @@ describe('HomePageRuntime', () => {
       });
       expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_al' });
       expect(h.intake).toHaveBeenLastCalledWith({
+        contactTenantId: 'tenant_al',
         continueHref: '/pricing',
         draftAccount: null,
         locale: 'sq',
@@ -244,6 +246,7 @@ describe('HomePageRuntime', () => {
       });
       expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_mk' });
       expect(h.intake).toHaveBeenLastCalledWith({
+        contactTenantId: 'tenant_mk',
         continueHref: '/member/claims/new',
         draftAccount: {
           emailVerified: false,

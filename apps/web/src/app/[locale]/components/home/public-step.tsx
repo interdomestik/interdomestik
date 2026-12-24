@@ -126,7 +126,13 @@ export const PublicStepLink = forwardRef<HTMLAnchorElement, PublicStepLinkProps>
 
     return (
       <>
-        <a {...props} ref={link} href={`#${HOME_ANCHORS.contact}`} onClick={show}>
+        <a
+          {...props}
+          ref={link}
+          href={`#${HOME_ANCHORS.contact}`}
+          onClick={show}
+          aria-haspopup={whatsappHref ? 'dialog' : undefined}
+        >
           {children}
         </a>
         {whatsappHref ? (
@@ -142,7 +148,9 @@ export const PublicStepLink = forwardRef<HTMLAnchorElement, PublicStepLinkProps>
                 link.current?.focus();
               }}
             >
-              <DialogTitle className="pr-[40px] leading-snug">{t(`${step}.title`)}</DialogTitle>
+              <DialogTitle className="pr-[calc(3.5rem-20px)] leading-snug">
+                {t(`${step}.title`)}
+              </DialogTitle>
               {step === 'offer' ? <OfferNeeds /> : null}
               <StepMessage step={step} whatsappHref={whatsappHref} onClose={() => setOpen(false)} />
             </DialogContent>

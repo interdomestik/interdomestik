@@ -31,7 +31,8 @@ export function PublicViberCopy({ className, number }: PublicViberCopyProps) {
         type="button"
         data-testid="public-help-viber"
         onClick={copyNumber}
-        className={className}
+        // Copying needs JavaScript; without it the number beside stays readable.
+        className={`${className} [@media(scripting:none)]:!hidden`}
       >
         <span className="min-w-0">{t('viberAction')}</span>
         <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />

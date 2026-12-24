@@ -21,6 +21,8 @@ export type FreeStartIntakeShellProps = Readonly<{
    * grants server access.
    */
   onVerifiedOwner?: (userId: string) => boolean;
+  /** The office a call link names: the admitted country where the host alone cannot say it. */
+  contactTenantId?: string | null;
   tenantId?: string | null;
 }>;
 

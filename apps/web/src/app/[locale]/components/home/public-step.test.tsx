@@ -37,6 +37,7 @@ describe('PublicStepLink', () => {
     render(<PublicStepLink step="offer">open</PublicStepLink>);
     const link = screen.getByRole('link', { name: 'open' });
     expect(link).toHaveAttribute('href', '#contact-us');
+    expect(link).not.toHaveAttribute('aria-haspopup');
     fireEvent.click(link);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -90,6 +91,7 @@ describe('PublicStepLink', () => {
 
   it('closes and returns the focus to its link', async () => {
     const link = renderStep('legal');
+    expect(link).toHaveAttribute('aria-haspopup', 'dialog');
     fireEvent.click(link);
     const dialog = screen.getByRole('dialog');
     fireEvent.click(
