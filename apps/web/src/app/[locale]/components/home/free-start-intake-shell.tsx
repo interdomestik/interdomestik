@@ -110,6 +110,7 @@ export function FreeStartIntakeShell({
         {...props}
         categoryIntent={publicEntryEnabled ? categoryIntent : null}
         initialCategory={mode === 'injuryDetails' ? 'injury' : props.initialCategory}
+        startOpen={!publicEntryEnabled}
       />
     </>
   );

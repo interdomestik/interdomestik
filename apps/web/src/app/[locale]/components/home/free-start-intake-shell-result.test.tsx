@@ -137,7 +137,8 @@ describe('FreeStartIntakeShell result', () => {
     expect(screen.getByTestId('free-start-triage-note')).toHaveTextContent(
       enFreeStartMessages.freeStart.trust.triage.badge
     );
-    expect(screen.getByTestId('free-start-triage-note')).toHaveTextContent('24 business hours');
+    // No response time is confirmed, so the page names none.
+    expect(document.body).not.toHaveTextContent(/24 (business )?hours/i);
     expect(screen.getByTestId('free-start-triage-note')).toHaveTextContent(
       enFreeStartMessages.freeStart.trust.triage.body
     );

@@ -1,71 +1,73 @@
-import { Globe2, MessageCircle, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { MEMBERSHIP_STORY_ID } from '@/lib/public-membership-entry';
+import { ShieldAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { ClosedSituationGuidance } from './closed-situation-guidance';
+import { HOME_ANCHORS } from './home-anchors';
 import { PublicSituationActions } from './public-situation-actions';
 
-export { PublicSituationActions } from './public-situation-actions';
+type PublicEntryActionsProps = Readonly<{ publicIntakeOpen: boolean }>;
 
-type PublicEntryActionsProps = Readonly<{ whatsappHref?: string }>;
+const linkClassName =
+  'inline-flex min-h-11 min-w-11 items-center rounded-md font-[640] text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring forced-colors:focus-visible:outline';
 
-const contactCardClassName =
-  'flex min-h-11 items-start gap-[12px] rounded-[1.0625rem] border border-border bg-background p-[16px] text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:focus-visible:outline';
-const contactIconClassName =
-  'h-[40px] w-[40px] shrink-0 rounded-xl bg-primary-soft p-[10px] text-primary';
-
-export function PublicSupportPanel({ whatsappHref }: PublicEntryActionsProps) {
+function EmergencyNote() {
   const t = useTranslations('hero.publicEntry');
-
   return (
-    <div className="mt-6 grid grid-cols-1 gap-2.5 sm:mt-8 sm:gap-3.5 md:grid-cols-2">
-      {whatsappHref ? (
-        <>
-          <a href={whatsappHref} className={contactCardClassName}>
-            <MessageCircle aria-hidden="true" className={contactIconClassName} />
-            <span className="min-w-0">
-              <strong className="block font-[650] text-primary">{t('whatsappLink')}</strong>
-              <small className="mt-1 block text-sm text-muted-foreground">
-                {t('availability')}
-              </small>
-            </span>
-          </a>
-          <a href={whatsappHref} className={contactCardClassName}>
-            <Globe2 aria-hidden="true" className={contactIconClassName} />
-            <span className="min-w-0">
-              <small className="block text-xs font-[650] uppercase tracking-[0.06em] text-muted-foreground">
-                {t('diasporaEyebrow')}
-              </small>
-              <strong className="mt-1 block font-[650] text-primary">{t('diasporaLink')}</strong>
-            </span>
-          </a>
-        </>
-      ) : null}
-      <p className="flex items-start gap-[12px] rounded-[1.0625rem] border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] p-[16px] text-[0.95rem] leading-6 text-foreground">
-        <ShieldAlert
-          aria-hidden="true"
-          className="mt-0.5 h-[20px] w-[20px] shrink-0 text-warning-soft-foreground"
-        />
-        <span className="min-w-0">{t('emergency')}</span>
-      </p>
-      <div className="flex items-start gap-[12px] rounded-[1.0625rem] border border-[hsl(var(--success-border))] bg-[hsl(var(--success-surface))] p-[16px]">
-        <ShieldCheck
-          aria-hidden="true"
-          className="mt-0.5 h-[20px] w-[20px] shrink-0 text-success-soft-foreground"
-        />
-        <p className="min-w-0">
-          <strong className="block font-[650] text-foreground">{t('privacyTitle')}</strong>
-          <span className="mt-1 block text-[0.95rem] leading-6 text-muted-foreground">
-            {t('privacyBody')}
-          </span>
-        </p>
-      </div>
-    </div>
+    <p
+      data-testid="public-entry-emergency"
+      className="flex items-start gap-[10px] rounded-2xl bg-[hsl(var(--warning-surface))] px-[14px] py-3 text-[0.95rem] forced-colors:border"
+    >
+      <ShieldAlert
+        aria-hidden="true"
+        className="mt-[0.1em] h-[20px] w-[20px] shrink-0 text-warning-soft-foreground"
+      />
+      <span className="min-w-0">{t('emergency')}</span>
+    </p>
   );
 }
 
-export function PublicEntryActions({ whatsappHref }: PublicEntryActionsProps) {
+/** What anybody does right after an accident, then what a member has from today. */
+export function PublicEntryActions({ publicIntakeOpen }: PublicEntryActionsProps) {
+  const t = useTranslations('hero.publicEntry');
   return (
     <>
-      <PublicSituationActions />
-      <PublicSupportPanel whatsappHref={whatsappHref} />
+      <section
+        id={HOME_ANCHORS.afterAccident}
+        aria-labelledby="public-after-title"
+        className="flex min-w-0 scroll-mt-24 flex-col gap-3 rounded-[1.375rem] border border-border p-[16px] sm:p-6"
+      >
+        <h2 id="public-after-title" className="!text-[1.375rem]">
+          {t('after.title')}
+        </h2>
+        <p data-testid="public-entry-reassurance">{t('after.body')}</p>
+        <h3 className="text-[0.95rem] font-[650] text-muted-foreground">{t('after.what')}</h3>
+        <PublicSituationActions publicIntakeOpen={publicIntakeOpen} />
+        <p data-testid="home-flight-limit" className="text-[0.95rem]">
+          {t('after.flights')}
+        </p>
+        <p className="text-[0.95rem] text-muted-foreground">
+          {t('after.free')} {t('privacyBody')}
+        </p>
+        <EmergencyNote />
+      </section>
+      {/* A narrow strip as high as its words: it has little to say and takes no more room. */}
+      <div
+        data-testid="public-entry-today"
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 rounded-[1.375rem] bg-primary-soft p-[16px] sm:px-6"
+      >
+        <div className="min-w-0 flex-[1_1_20rem] space-y-1">
+          <h2 className="!text-[1.375rem]">{t('today.title')}</h2>
+          <p>{t('today.body')}</p>
+        </div>
+        <a href={`#${MEMBERSHIP_STORY_ID}`} className={linkClassName}>
+          {t('today.link')}
+        </a>
+      </div>
+      {publicIntakeOpen ? null : (
+        <div>
+          <ClosedSituationGuidance />
+        </div>
+      )}
     </>
   );
 }

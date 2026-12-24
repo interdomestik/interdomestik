@@ -4,7 +4,9 @@
       "CLOSED": "Die Änderung Ihrer Anmelde-E-Mail-Adresse ist derzeit nicht verfügbar."
     },
     "CLOSED": "Free Start ist derzeit geschlossen.",
-    "claimPack": { "CLOSED": "Die Erstellung von Schadenunterlagen ist derzeit geschlossen." },
+    "claimPack": {
+      "CLOSED": "Die Erstellung von Schadenunterlagen ist derzeit geschlossen."
+    },
     "draft": {
       "CLOSED": "Das Speichern von Änderungen an Free-Start-Entwürfen ist derzeit geschlossen."
     },
@@ -60,13 +62,13 @@
     },
     "steps": {
       "choose": "Fallart wählen",
-      "details": "Geführte Erfassung",
+      "details": "Wichtigste Angaben",
       "preview": "Vorschau des Pakets"
     },
     "choose": {
       "heading": "Beginnen Sie mit dem Problem, das Sie lösen müssen.",
-      "body": "Diese öffentliche Erfassung bleibt bei den Fällen, die bereits zum Startumfang gehören. Wählen Sie zuerst den Bereich, der zu Ihrer Situation passt.",
-      "continue": "Weiter zur geführten Erfassung"
+      "body": "Dieser erste Schritt umfasst nur die Fälle, die wir in dieser Phase bearbeiten können. Wählen Sie zuerst die Kategorie, die zu Ihrer Situation passt.",
+      "continue": "Weiter zu den wichtigsten Angaben"
     },
     "categories": {
       "vehicle": {
@@ -83,18 +85,21 @@
       }
     },
     "details": {
-      "heading": "Beantworten Sie die geführte Erfassung.",
-      "body": "Für das erste Paket benötigen wir nur die Kernfakten: was passiert ist, wann es passiert ist, wer beteiligt ist und was Sie erreichen möchten.",
+      "heading": "Tragen Sie die wichtigsten Angaben ein.",
+      "body": "Wir benötigen nur die wichtigsten Fakten: was passiert ist, wann es passiert ist, wer beteiligt ist und was Sie erreichen möchten.",
       "issueType": "Was ist passiert?",
       "incidentDate": "Wann ist es passiert?",
       "counterparty": "Mit wem haben Sie es zu tun?",
       "counterpartyPlaceholder": "Versicherer, Vermieter, Arbeitgeber, Krankenhaus, Fahrer oder andere Partei",
       "desiredOutcome": "Was möchten Sie erreichen?",
       "summary": "Kurze Zusammenfassung",
-      "summaryPlaceholder": "Fügen Sie die Kernfakten hinzu, die in einer Beschwerde, einer Mitteilung oder einem Nachfassanruf einheitlich wiederholt werden sollen.",
+      "summaryPlaceholder": "Schreiben Sie die wichtigsten Fakten so, wie Sie sie in einer Beschwerde, einer Mitteilung oder einem Telefonat wiederholen würden.",
       "selectPlaceholder": "Eine Option auswählen",
       "back": "Zurück zur Fallart",
-      "continue": "Zusammenfassung prüfen"
+      "continue": "Zusammenfassung prüfen",
+      "progress": "{current} von {total}",
+      "previous": "Vorherige Frage",
+      "next": "Weiter"
     },
     "issues": {
       "vehicle": {
@@ -150,7 +155,7 @@
         "levels": {
           "high": {
             "label": "Hoch",
-            "body": "Ihre Erfassung zeigt einen klaren Weg zur Durchsetzung mit einer bestimmten Gegenpartei und einem konkreten Ergebnis."
+            "body": "Ihre Angaben nennen die Gegenpartei und das gewünschte Ergebnis."
           },
           "medium": {
             "label": "Mittel",
@@ -165,8 +170,8 @@
       "nextStep": {
         "heading": "Empfohlener nächster Schritt",
         "levels": {
-          "high": "Treten Sie Asistenca bei, um innerhalb von 24 Geschäftsstunden eine Prüfung durch das Team zu erhalten.",
-          "medium": "Wechseln Sie zu einem höheren Tarif für eine Prüfung der Dokumente, bevor Sie die erste Beschwerde oder Mitteilung senden.",
+          "high": "Als Mitglied prüft das Team Ihren Fall und Ihre Unterlagen.",
+          "medium": "Prüfen Sie Ihre Unterlagen, bevor Sie die erste Beschwerde oder Mitteilung senden.",
           "low": "Nutzen Sie die Hotline für Weiterleitungsunterstützung und den klarsten nächsten Schritt, bevor Sie eskalieren."
         }
       },
@@ -186,17 +191,25 @@
         "hotline": {
           "low": "Hotline für Hinweise zum nächsten Schritt anrufen",
           "secondary": "Hotline anrufen"
+        },
+        "help": {
+          "high": "Kostenlose Hinweise ansehen",
+          "medium": "Kostenlose Hinweise ansehen"
+        },
+        "login": {
+          "high": "Schon Mitglied? Anmelden",
+          "medium": "Schon Mitglied? Anmelden"
         }
       }
     },
     "support": {
       "badge": "Warum das hilft",
-      "heading": "Halten Sie den ersten Schritt klar und einheitlich.",
-      "body": "Das Paket hält Ihre erste öffentliche Erfassung kurz, wiederholbar und bereit für die nächsten Vertrauensstufen, ohne die Fakten erneut aufzurollen.",
+      "heading": "Halten Sie den ersten Schritt einfach.",
+      "body": "Hier bleiben Ihre Fakten kurz, klar und bereit für die nächsten Schritte.",
       "points": {
-        "lane": "Sie wählen zuerst den richtigen Bereich: Fahrzeug, Eigentum oder Personenschaden.",
-        "facts": "Die Erfassung umfasst nur die Kernfakten, die für ein klares Vorankommen nötig sind.",
-        "handoff": "Dieselben Fakten können ohne Änderung der Weiterleitung in die Mitgliedschaft oder das Nachfassen übergehen."
+        "lane": "Wählen Sie zuerst die Art des Falls: Fahrzeug, Eigentum oder Verletzung.",
+        "facts": "Dieser Schritt erfasst nur die Fakten, die für das weitere Vorgehen nötig sind.",
+        "handoff": "Dieselben Fakten können für die Mitgliedschaft oder für weitere Schritte verwendet werden."
       }
     },
     "trust": {
@@ -240,9 +253,9 @@
         "body": "Im Kostenlosen Start müssen Sie keine Dokumente hochladen. Beginnen Sie mit den nötigsten Fakten und teilen Sie Nachweise später nur, wenn Sie über die Mitgliedschaft oder das Nachfassen über die Hotline eine Prüfung durch das Team wünschen."
       },
       "triage": {
-        "badge": "Zeitrahmen der Prüfung durch das Team",
-        "heading": "Mit der Mitgliedschaft beginnt die Prüffrist.",
-        "body": "Mitglieder von Asistenca erhalten innerhalb von 24 Geschäftsstunden nach Eingang eines vollständigen Fallpakets eine Antwort des Teams. Fehlt etwas, fordern wir es innerhalb desselben Zeitraums an. Der Kostenlose Start bleibt informativ, und die Hotline dient nur der Weiterleitung."
+        "badge": "Prüfung durch das Team",
+        "heading": "Das Team prüft die Fälle der Mitglieder.",
+        "body": "Fehlt etwas, sagen wir es Ihnen. Der Kostenlose Start bleibt informativ, und die Hotline dient nur der Weiterleitung."
       }
     },
     "validation": {
@@ -252,6 +265,14 @@
     "accountDraft": {
       "body": "Unterstützte Fakten werden automatisch in diesem verifizierten Konto gespeichert, auch ohne bezahlte Mitgliedschaft. Das Speichern reicht niemals einen Fall ein.",
       "ready": "Geben Sie Fakten zu Fahrzeug oder Eigentum ein, um sie in diesem Konto zu speichern."
+    },
+    "soFar": {
+      "heading": "Bisher"
+    },
+    "sent": {
+      "nothing": "Ihre Antworten wurden noch nicht gesendet.",
+      "page": "Ihre Notizen sind nur auf dieser Seite.",
+      "device": "Ihre Notizen werden auch in diesem Browser aufbewahrt."
     }
   }
 }

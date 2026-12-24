@@ -1,3 +1,4 @@
+import { expectPublicAnswer } from '../fixtures/public-facts';
 import {
   expect,
   test,
@@ -67,10 +68,12 @@ async function seedKnownDraft(context: BrowserContext, origin: string) {
 }
 
 async function openHome(page: Page, info: TestInfo) {
-  const response = await gotoApp(page, routes.home('en'), info, {
+  // Every visit is a new document; the same address with its fragment alone would load nothing.
+  const visit = await gotoApp(page, routes.freeStart('en'), info, {
     baseURL: recoveryOrigin(),
     marker: 'free-start-intake-shell',
   });
+  const response = visit ?? (await page.reload());
   expect([200, 304]).toContain(response?.status());
   const organizer = page.getByTestId('premium-free-start-organizer');
   await expect(organizer).toBeVisible();
@@ -167,8 +170,8 @@ test.describe('Free Start recovery states', () => {
       await firstOrganizer.getByRole('button', { name: 'Continue with these notes' }).click();
       await expect(firstOrganizer.getByTestId('anonymous-draft-recovery-offer')).toHaveCount(0);
       await expect(firstOrganizer.getByLabel('Brief summary')).toHaveValue(SUMMARY);
-      await expect(firstOrganizer.getByLabel('What happened?')).toHaveValue('parking_damage');
-      await expect(firstOrganizer.getByLabel('What do you want to recover?')).toHaveValue('repair');
+      await expectPublicAnswer(firstOrganizer, 'issueType', 'parking_damage');
+      await expectPublicAnswer(firstOrganizer, 'desiredOutcome', 'repair');
       await expect(firstOrganizer.getByTestId('free-start-recovery-editor')).not.toHaveAttribute(
         'inert'
       );

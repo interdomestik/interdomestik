@@ -27,7 +27,7 @@ type Props = Readonly<{
 }>;
 
 const QUIET_ACTION_CLASS =
-  'min-h-11 rounded-xl border border-[#006f72] bg-white px-4 text-base font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2';
+  'min-h-11 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 text-base font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2';
 
 /**
  * Device storage is a separate optional decision inside the save area.
@@ -48,19 +48,19 @@ export function BrowserRecoveryDisclosure({ decision, onEnable, onSkip }: Props)
       <section
         data-testid="browser-recovery-disabled"
         aria-labelledby="browser-recovery-disabled-heading"
-        className="rounded-2xl border border-[#001a33]/20 bg-white p-4 text-[#173b43]"
+        className="rounded-panel border border-[hsl(var(--border-strong))] bg-card p-4 text-foreground"
       >
         <div role="status" aria-live="polite" aria-atomic="true">
-          <h3 id="browser-recovery-disabled-heading" className="font-bold text-[#001a33]">
+          <h3 id="browser-recovery-disabled-heading" className="font-bold text-foreground">
             {copy.disabledHeading}
           </h3>
-          <p className="mt-1 text-sm leading-6 text-[#526274]">{copy.disabledBody}</p>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{copy.disabledBody}</p>
         </div>
         <button
           type="button"
           data-testid="browser-recovery-enable-later"
           onClick={onEnable}
-          className="mt-3 min-h-11 rounded-xl border border-[#006f72] bg-white px-4 font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2"
+          className="mt-3 min-h-11 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {copy.enableLater}
         </button>
@@ -73,19 +73,22 @@ export function BrowserRecoveryDisclosure({ decision, onEnable, onSkip }: Props)
     <section
       data-testid="browser-recovery-disclosure"
       aria-labelledby="browser-recovery-disclosure-heading"
-      className="rounded-2xl border border-[#001a33]/15 bg-white p-4 text-[#173b43]"
+      className="rounded-panel border border-border bg-card p-4 text-foreground"
     >
-      <h3 id="browser-recovery-disclosure-heading" className="text-sm font-bold text-[#001a33]">
+      <h3 id="browser-recovery-disclosure-heading" className="text-sm font-bold text-foreground">
         <button
           type="button"
           data-testid="browser-recovery-details-open"
           aria-controls="browser-recovery-details"
           aria-expanded={open}
           onClick={() => setOpen(current => !current)}
-          className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left text-sm font-bold text-[#006b7b] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left text-sm font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <Chevron aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-[#8a5a00]" />
+          <ShieldAlert
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0 text-warning-soft-foreground"
+          />
           <span>{copy.heading}</span>
         </button>
       </h3>
@@ -93,13 +96,13 @@ export function BrowserRecoveryDisclosure({ decision, onEnable, onSkip }: Props)
       <div id="browser-recovery-details">
         {open ? (
           <>
-            <p className="mt-2 text-xs font-bold uppercase tracking-[0.16em] text-[#8a5a00]">
+            <p className="mt-2 text-sm font-semibold text-warning-soft-foreground">
               {copy.eyebrow}
             </p>
             <ul className="mt-3 grid gap-3 text-sm leading-6 md:grid-cols-2">
               {[copy.eligible, copy.risk, copy.lifecycle, copy.securePath].map(item => (
                 <li key={item} className="flex items-start gap-2">
-                  <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[#006f72]" />
+                  <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-primary" />
                   <span>{item}</span>
                 </li>
               ))}

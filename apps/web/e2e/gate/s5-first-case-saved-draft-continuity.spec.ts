@@ -1,3 +1,4 @@
+import { reviewPublicFacts } from '../fixtures/public-facts';
 import { E2E_USERS } from '@interdomestik/database';
 import {
   deleteFreeStartDraft,
@@ -49,7 +50,7 @@ test.describe('S5 first-case saved-draft continuity', () => {
     const other = await ownerContext(E2E_USERS.KS_MEMBER_EMPTY);
     try {
       const start = await open();
-      await gotoApp(start, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+      await gotoApp(start, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
       await start.getByTestId('cookie-consent-accept').click();
       const anonymous = await start.request.get(`${idaOrigin(info)}/api/auth/get-session`);
       expect(anonymous.status(), 'session probe answers').toBe(200);
@@ -57,12 +58,13 @@ test.describe('S5 first-case saved-draft continuity', () => {
 
       const flow = start.getByTestId('premium-free-start-organizer');
       await flow.getByTestId('free-start-category-vehicle').click();
-      await flow.getByLabel('What happened?').selectOption('collision');
-      await flow.getByLabel('When did it happen?').fill(S3_JOURNEY_INCIDENT_DATE);
-      await flow.getByLabel('Who are you dealing with?').fill(journey.counterparty);
-      await flow.getByLabel('What do you want to recover?').selectOption('repair');
-      await flow.getByLabel('Brief summary').fill(journey.summary);
-      await flow.getByRole('button', { name: 'Review your summary' }).click();
+      await reviewPublicFacts(flow, {
+        counterparty: journey.counterparty,
+        date: S3_JOURNEY_INCIDENT_DATE,
+        issue: 'collision',
+        outcome: 'repair',
+        summary: journey.summary,
+      });
 
       await test.step('existing member secure-saves the prepared facts', async () => {
         sessions.push(await signIn(start, info, E2E_USERS.KS_MEMBER));

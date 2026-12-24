@@ -1,62 +1,69 @@
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { EVIDENCE_ITEM_IDS } from './constants';
 import type { CategoryId, FreeStartCopy } from './types';
 
-function Panel({ children, testId }: { children: React.ReactNode; testId: string }) {
+type NoteProps = Readonly<{ badge: string; children: ReactNode; heading: string; testId: string }>;
+
+/** Closed by default: the question stays alone in view, and the reading is there for who wants it. */
+function Note({ badge, children, heading, testId }: NoteProps) {
   return (
-    <section data-testid={testId} className="border-t border-[#001a33]/15 pt-5">
-      {children}
-    </section>
+    <details data-testid={testId} className="group border-b border-border">
+      <summary className="flex min-h-[3.125rem] cursor-pointer list-none items-center gap-3 rounded-lg py-2 font-[640] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring forced-colors:focus-visible:outline [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">{badge}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className="h-5 w-5 shrink-0 text-primary transition-transform group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="space-y-1.5 pb-4 text-muted-foreground">
+        <p className="font-[640] text-foreground">{heading}</p>
+        {children}
+      </div>
+    </details>
   );
 }
 
 export function TrustGuidance({
   selectedCategory,
   t,
-}: {
-  selectedCategory: CategoryId | null;
-  t: FreeStartCopy;
-}) {
-  const evidence = selectedCategory ? `trust.evidence.${selectedCategory}` : null;
+}: Readonly<{ selectedCategory: CategoryId | null; t: FreeStartCopy }>) {
+  const evidence = `trust.evidence.${selectedCategory ?? 'placeholder'}`;
 
   return (
-    <div className="space-y-5">
-      <Panel testId="free-start-evidence-guidance">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#007f82]">
-          {t('trust.evidence.badge')}
-        </p>
-        <h4 className="mt-2 text-base font-bold leading-6 text-[#001a33]">
-          {evidence ? t(`${evidence}.heading`) : t('trust.evidence.placeholder.heading')}
-        </h4>
-        <p className="mt-1 text-sm leading-6 text-[#526274]">
-          {evidence ? t(`${evidence}.body`) : t('trust.evidence.placeholder.body')}
-        </p>
-        {evidence ? (
-          <ul className="mt-3 space-y-2">
+    <div className="border-t border-border">
+      <Note
+        testId="free-start-evidence-guidance"
+        badge={t('trust.evidence.badge')}
+        heading={t(`${evidence}.heading`)}
+      >
+        <p>{t(`${evidence}.body`)}</p>
+        {selectedCategory ? (
+          <ul className="space-y-1.5">
             {EVIDENCE_ITEM_IDS.map(item => (
-              <li key={item} className="flex items-start gap-2 text-sm leading-6 text-[#33485c]">
-                <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[#008f91]" />
-                <span>{t(`${evidence}.items.${item}`)}</span>
+              <li key={item} className="flex items-start gap-2">
+                <Check aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-success" />
+                <span className="min-w-0">{t(`${evidence}.items.${item}`)}</span>
               </li>
             ))}
           </ul>
         ) : null}
-      </Panel>
-      <Panel testId="free-start-privacy-note">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#007f82]">
-          {t('trust.privacy.badge')}
-        </p>
-        <h4 className="mt-2 text-base font-bold text-[#001a33]">{t('trust.privacy.heading')}</h4>
-        <p className="mt-1 text-sm leading-6 text-[#526274]">{t('trust.privacy.body')}</p>
-      </Panel>
-      <Panel testId="free-start-triage-note">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#8a5a00]">
-          {t('trust.triage.badge')}
-        </p>
-        <h4 className="mt-2 text-base font-bold text-[#001a33]">{t('trust.triage.heading')}</h4>
-        <p className="mt-1 text-sm leading-6 text-[#526274]">{t('trust.triage.body')}</p>
-      </Panel>
+      </Note>
+      <Note
+        testId="free-start-privacy-note"
+        badge={t('trust.privacy.badge')}
+        heading={t('trust.privacy.heading')}
+      >
+        <p>{t('trust.privacy.body')}</p>
+      </Note>
+      <Note
+        testId="free-start-triage-note"
+        badge={t('trust.triage.badge')}
+        heading={t('trust.triage.heading')}
+      >
+        <p>{t('trust.triage.body')}</p>
+      </Note>
     </div>
   );
 }

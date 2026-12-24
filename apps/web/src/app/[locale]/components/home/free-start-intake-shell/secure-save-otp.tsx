@@ -51,29 +51,29 @@ export function SecureSaveOtp({ locale, onVerified, onVerifiedOwner, tenantId }:
 
   return (
     <div
-      className="mt-5 min-w-0 border-t border-[#001a33]/15 pt-5 [overflow-wrap:anywhere]"
+      className="mt-5 min-w-0 border-t border-border pt-5 [overflow-wrap:anywhere]"
       data-testid="free-start-save-otp"
     >
-      <h4 className="text-lg font-bold text-[#001a33]">{copy.otp.heading}</h4>
-      <p id="free-start-save-email-help" className="mt-2 text-sm leading-6 text-[#526274]">
+      <h4 className="text-lg font-bold text-foreground">{copy.otp.heading}</h4>
+      <p id="free-start-save-email-help" className="mt-2 text-sm leading-6 text-muted-foreground">
         {copy.otp.body}
       </p>
       {otp.status === 'sent' ? (
-        <p className="mt-4 text-sm text-[#173b43]" role="status" aria-live="polite">
+        <p className="mt-4 text-sm text-foreground" role="status" aria-live="polite">
           {copy.otp.sent.replace('{email}', otp.maskedEmail)}
         </p>
       ) : null}
       {error ? (
         <p
           id="free-start-save-error"
-          className="mt-4 text-sm font-semibold text-[#8a2f43]"
+          className="mt-4 text-sm font-semibold text-[hsl(var(--destructive-soft-foreground))]"
           role="alert"
         >
           {error}
         </p>
       ) : null}
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-sm font-semibold text-[#001a33]">
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-sm font-semibold text-foreground">
           {copy.otp.emailLabel}
           <input
             ref={otp.emailRef}
@@ -85,7 +85,7 @@ export function SecureSaveOtp({ locale, onVerified, onVerifiedOwner, tenantId }:
             disabled={otp.destinationLocked}
             value={otp.email}
             onChange={event => otp.setEmail(event.target.value)}
-            className="min-h-11 w-full min-w-0 rounded-xl border border-[#001a33]/25 bg-white px-4 text-base outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           />
         </label>
         <button
@@ -93,14 +93,14 @@ export function SecureSaveOtp({ locale, onVerified, onVerifiedOwner, tenantId }:
           data-testid="free-start-save-send-code"
           disabled={otp.sending || otp.cooldownSeconds > 0}
           onClick={otp.send}
-          className="min-h-11 rounded-xl border border-[#006f72] px-4 text-base font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-[hsl(var(--border-strong))] px-4 text-base font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-60"
         >
           {otp.sending ? copy.otp.sending : copy.otp.send}
         </button>
       </div>
       {otp.destinationLocked ? (
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-sm font-semibold text-[#001a33]">
+          <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-sm font-semibold text-foreground">
             {copy.otp.codeLabel}
             <input
               ref={otp.codeRef}
@@ -111,7 +111,7 @@ export function SecureSaveOtp({ locale, onVerified, onVerifiedOwner, tenantId }:
               aria-invalid={otp.error === 'verify' || undefined}
               value={otp.code}
               onChange={event => otp.setCode(event.target.value)}
-              className="min-h-11 w-full min-w-0 scroll-mb-28 rounded-xl border border-[#001a33]/25 bg-white px-4 text-base tracking-[0.2em] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+              className="min-h-11 w-full min-w-0 scroll-mb-28 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 text-base tracking-[0.2em] outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
             />
           </label>
           <button
@@ -119,7 +119,7 @@ export function SecureSaveOtp({ locale, onVerified, onVerifiedOwner, tenantId }:
             data-testid="free-start-save-verify"
             disabled={otp.verifying}
             onClick={otp.verify}
-            className="min-h-11 rounded-xl bg-[#006f72] px-5 text-base font-bold text-white outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2 disabled:opacity-60"
+            className="min-h-11 rounded-lg bg-primary px-5 text-base font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
           >
             {otp.verifying ? copy.otp.verifying : copy.otp.verify}
           </button>

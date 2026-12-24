@@ -39,7 +39,7 @@ function normalizePath(input: unknown): string {
  */
 function pathHasLocalePrefix(path: string): boolean {
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return /^\/(sq|mk|en|sr|de|hr)(\/|$)/.test(normalized);
+  return /^\/(sq|mk|en|sr|de|hr)([/?#]|$)/.test(normalized);
 }
 
 /**

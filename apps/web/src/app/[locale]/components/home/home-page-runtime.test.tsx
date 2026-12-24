@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   account: vi.fn(),
+  contacts: vi.fn(),
   funnel: vi.fn((_: unknown) => null),
   hero: vi.fn((_: unknown) => null),
   host: vi.fn((): string | null => 'tenant_al'),
@@ -11,6 +12,12 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   session: vi.fn(),
 }));
+// The real contacts, watched: the country they are asked for is the contact authority.
+vi.mock('@/lib/support-contacts', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/support-contacts')>();
+  h.contacts.mockImplementation(actual.getSupportContacts);
+  return { getSupportContacts: h.contacts };
+});
 vi.mock('@/actions/free-start-drafts', () => ({ getFreeStartDraftAccount: h.account }));
 vi.mock('@/lib/auth-client', () => ({ authClient: { useSession: h.session } }));
 vi.mock('next-intl', () => ({
@@ -52,6 +59,7 @@ function renderRuntime(defaultPublicTenantId: string | undefined) {
     locale: 'sq',
     neutralOtpHost: 'front-door.localhost:3000',
     publicIntakeOpen: true,
+    salesOpen: true,
     uiV2Enabled: true,
   } as Parameters<typeof HomePageRuntime>[0];
   return render(<HomePageRuntime {...props} />);
@@ -71,10 +79,12 @@ describe('HomePageRuntime', () => {
     h.session.mockReturnValue({ data: { user: { id: 'user-1', role: 'member' } } });
     render(
       <HomePageRuntime
+        countryTenantId={null}
         defaultPublicTenantId="tenant_ks"
         locale="sq"
         neutralOtpHost="front-door.localhost:3000"
         publicIntakeOpen
+        salesOpen
         uiV2Enabled={false}
       />
     );
@@ -88,16 +98,18 @@ describe('HomePageRuntime', () => {
       h.session.mockReturnValue({ data: null, isPending: pending });
       render(
         <HomePageRuntime
+          countryTenantId={null}
           defaultPublicTenantId="tenant_ks"
           locale="sq"
           neutralOtpHost="front-door.localhost:3000"
           publicIntakeOpen={false}
+          salesOpen
           uiV2Enabled
         />
       );
       expect(h.intake).not.toHaveBeenCalled();
       expect(h.hero).toHaveBeenLastCalledWith(
-        expect.objectContaining({ secondaryHref: undefined })
+        expect.objectContaining({ publicIntakeOpen: false, secondaryHref: undefined })
       );
     }
   );
@@ -113,10 +125,12 @@ describe('HomePageRuntime', () => {
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/help-now',
+        publicIntakeOpen: true,
         secondaryHref: '#free-start-intake',
-        tenantId: 'tenant_al',
       });
+      expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_al' });
       expect(h.intake).toHaveBeenLastCalledWith({
+        contactTenantId: 'tenant_al',
         continueHref: '/pricing',
         draftAccount: null,
         locale: 'sq',
@@ -135,10 +149,12 @@ describe('HomePageRuntime', () => {
     // A fresh element per render keeps React from bailing out on identical props.
     const runtime = () => (
       <HomePageRuntime
+        countryTenantId={null}
         defaultPublicTenantId="tenant_ks"
         locale="sq"
         neutralOtpHost="front-door.localhost:3000"
         publicIntakeOpen
+        salesOpen
         uiV2Enabled
       />
     );
@@ -198,10 +214,12 @@ describe('HomePageRuntime', () => {
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/help-now',
+        publicIntakeOpen: true,
         secondaryHref: '#free-start-intake',
-        tenantId: 'tenant_al',
       });
+      expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_al' });
       expect(h.intake).toHaveBeenLastCalledWith({
+        contactTenantId: 'tenant_al',
         continueHref: '/pricing',
         draftAccount: null,
         locale: 'sq',
@@ -223,10 +241,12 @@ describe('HomePageRuntime', () => {
       expect(h.hero).toHaveBeenLastCalledWith({
         locale: 'sq',
         primaryHref: '/member',
+        publicIntakeOpen: true,
         secondaryHref: '/member/claims/new',
-        tenantId: 'tenant_mk',
       });
+      expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_mk' });
       expect(h.intake).toHaveBeenLastCalledWith({
+        contactTenantId: 'tenant_mk',
         continueHref: '/member/claims/new',
         draftAccount: {
           emailVerified: false,
@@ -252,7 +272,8 @@ describe('HomePageRuntime', () => {
         expect.objectContaining({ neutralOtpTenantId: undefined, tenantId: 'tenant_mk' })
       )
     );
-    expect(h.hero).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
+    expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_mk' });
+    expect(h.contacts).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
     expect(h.funnel).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
   });
 });

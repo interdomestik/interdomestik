@@ -29,4 +29,12 @@ describe('sign-in presentation', () => {
     }
     expect(form).toContainElement(screen.getByRole('link', { name: 'Forgot password?' }));
   });
+
+  it('leaves for the password recovery by a document navigation in the page language', () => {
+    render(<LoginForm />);
+    // A client link would keep this form in the page beside the recovery form.
+    expect(screen.getByRole('link', { name: 'Forgot password?' }).getAttribute('href')).toMatch(
+      /^\/(sq|en|mk|sr|de)\/forgot-password$/
+    );
+  });
 });

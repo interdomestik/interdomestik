@@ -1,5 +1,6 @@
-export const PRIMARY_ACTION_CLASS =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#006b7b] px-5 py-3 text-base font-bold text-white outline-none transition hover:bg-[#005767] focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
+const ACTION =
+  'inline-flex min-h-[3.125rem] items-center justify-center gap-2.5 rounded-lg px-5 py-3 text-base font-[650] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none forced-colors:border forced-colors:focus-visible:outline disabled:cursor-not-allowed disabled:opacity-60';
 
-export const SECONDARY_ACTION_CLASS =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#001a33]/30 bg-white px-4 py-3 text-base font-bold text-[#001a33] outline-none transition hover:border-[#008f91] focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2';
+export const PRIMARY_ACTION_CLASS = `${ACTION} bg-primary text-primary-foreground hover:bg-[hsl(var(--primary-hover))]`;
+
+export const SECONDARY_ACTION_CLASS = `${ACTION} border border-[hsl(var(--border-strong))] bg-card text-primary hover:bg-primary-soft`;

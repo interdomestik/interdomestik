@@ -10,7 +10,7 @@ type FlightJourneyFrameProps = Omit<
 
 export function FlightJourneyFrame(props: FlightJourneyFrameProps) {
   return (
-    <div id="flight-guidance">
+    <div id="flight-guidance" data-wp18-theme="public">
       <PublicJourneyFrame
         {...props}
         headingId={FLIGHT_JOURNEY_HEADING_ID}

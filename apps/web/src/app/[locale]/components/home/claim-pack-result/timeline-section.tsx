@@ -10,13 +10,16 @@ export function TimelineSection({
     <section
       data-testid="claim-pack-timeline"
       aria-labelledby="claim-pack-timeline-heading"
-      className="space-y-6 border-t border-[#001a33]/15 px-5 py-8 sm:px-8 lg:px-10 lg:py-10"
+      className="space-y-5 py-8"
     >
       <div className="space-y-2">
-        <h4 id="claim-pack-timeline-heading" className="text-2xl font-bold text-[#001a33]">
+        <h4
+          id="claim-pack-timeline-heading"
+          className="text-[1.375rem] font-[670] leading-tight tracking-[-0.025em]"
+        >
           {t('timeline.heading')}
         </h4>
-        <p className="text-base leading-7 text-[#405267]">{t('timeline.intro')}</p>
+        <p className="text-muted-foreground">{t('timeline.intro')}</p>
       </div>
       <ol className="space-y-5">
         {timeline.milestones.map((milestone, index) => {
@@ -25,18 +28,18 @@ export function TimelineSection({
             <li key={`${milestone.id}-${index}`} className="grid grid-cols-[2.5rem_1fr] gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#008f91] bg-[#e2f2ef] text-sm font-bold text-[#005f62]"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-sm font-[680] text-primary"
               >
                 {index + 1}
               </span>
-              <div className="space-y-1 border-b border-[#001a33]/15 pb-5">
+              <div className="space-y-1 border-b border-border pb-5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="text-base font-bold text-[#001a33]">{copy.label}</p>
-                  <p className="text-base font-semibold text-[#006f72]">
+                  <p className="font-[640]">{copy.label}</p>
+                  <p className="text-muted-foreground">
                     {getTimelineRange(t, milestone.estimatedRange)}
                   </p>
                 </div>
-                <p className="text-base leading-7 text-[#405267]">{copy.description}</p>
+                <p className="text-muted-foreground">{copy.description}</p>
               </div>
             </li>
           );

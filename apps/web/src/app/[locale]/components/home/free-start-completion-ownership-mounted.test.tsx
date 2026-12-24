@@ -1,3 +1,4 @@
+import { answerFact, reviewFacts } from '@/test/free-start-facts';
 import { StrictMode } from 'react';
 import { dispatchPublicEntryIntent } from './public-entry-intent';
 import { resetPublicIntakeBrowser } from '@/test/public-intake-fixture';
@@ -64,11 +65,9 @@ function fillAndPreview(category: 'vehicle' | 'property', summary: string) {
     issueType: category === 'property' ? 'water_damage' : 'collision',
   };
   for (const [field, value] of Object.entries(fields)) {
-    fireEvent.change(screen.getByLabelText(copy.details[field as keyof typeof copy.details]), {
-      target: { value },
-    });
+    answerFact(String(copy.details[field as keyof typeof copy.details]), value);
   }
-  fireEvent.click(screen.getByRole('button', { name: copy.details.continue }));
+  reviewFacts();
 }
 function finish() {
   fireEvent.click(screen.getByRole('button', { name: copy.preview.finish }));

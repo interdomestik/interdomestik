@@ -1,13 +1,19 @@
 import { Link } from '@/i18n/routing';
-import { contactInfo } from '@/lib/contact';
-import { useTranslations } from 'next-intl';
+import { getSupportContacts } from '@/lib/support-contacts';
+import { useLocale, useTranslations } from 'next-intl';
 
 const linkClassName =
   'inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg px-2.5 py-1 font-[600] text-primary hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring forced-colors:focus-visible:outline';
 
-export function Footer() {
+type FooterProps = Readonly<{
+  /** The country of the host. Without one the language decides, as in the help card. */
+  tenantId?: string | null;
+}>;
+
+export function Footer({ tenantId }: FooterProps) {
   const t = useTranslations('footer');
-  const { phone, telHref, whatsapp } = contactInfo;
+  const help = useTranslations('hero.publicEntry');
+  const { telHref, whatsappHref } = getSupportContacts({ locale: useLocale(), tenantId });
 
   return (
     <footer
@@ -35,17 +41,19 @@ export function Footer() {
             {t('emailUs')}
           </a>
         </li>
-        {phone && (
+        <li>
+          <a data-testid="footer-safety-net-call" href={telHref} className={linkClassName}>
+            {t('contact')}
+          </a>
+        </li>
+        {whatsappHref && (
           <li>
-            <a data-testid="footer-safety-net-call" href={telHref} className={linkClassName}>
-              {t('hotlineLabel')}
-            </a>
-          </li>
-        )}
-        {whatsapp && (
-          <li>
-            <a data-testid="footer-safety-net-whatsapp" href={whatsapp} className={linkClassName}>
-              {t('safetyNet.whatsapp')}
+            <a
+              data-testid="footer-safety-net-whatsapp"
+              href={whatsappHref}
+              className={linkClassName}
+            >
+              {help('whatsappAction')}
             </a>
           </li>
         )}

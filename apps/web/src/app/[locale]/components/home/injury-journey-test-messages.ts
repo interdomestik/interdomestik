@@ -4,7 +4,7 @@ export const injuryJourneyTestMessages = {
     intro: 'Së pari kontrollojmë sigurinë. Pastaj ju tregojmë çfarë të ruani.',
     privacy: 'Përgjigjet nuk ruhen dhe nuk dërgohen.',
     title: 'A jeni tani në rrezik, keni nevojë për ndihmë urgjente, ose nuk jeni të sigurt?',
-    changeAnswer: 'Ndrysho përgjigjen',
+    changeAnswer: 'Ndryshoni përgjigjen',
     urgency: { yes: 'Po', no: 'Jo', unsure: 'Nuk jam i sigurt' },
     urgent: {
       title: 'Siguria juaj vjen e para.',
@@ -24,7 +24,7 @@ export const injuryJourneyTestMessages = {
     },
     referral: {
       treatmentTitle: 'Kjo kërkon vlerësim specialisti.',
-      treatmentBody: 'Interdomestik nuk premton trajtim ose recovery për këtë kategori.',
+      treatmentBody: 'Interdomestik nuk premton trajtim ose kompensim për këtë kategori.',
       assaultTitle: 'Siguria dhe mbështetja e specializuar vijnë të parat.',
       assaultBody: 'Nëse rreziku vazhdon, kontaktoni shërbimet lokale të emergjencës.',
       unsureTitle: 'Mund të filloni pa e ditur kategorinë.',
@@ -32,7 +32,7 @@ export const injuryJourneyTestMessages = {
     },
     countries: {
       placeholder: 'Zgjidhni shtetin',
-      continue: 'Vazhdo',
+      continue: 'Vazhdoni',
       incidentTitle: 'Në cilin shtet ndodhi incidenti?',
       incidentHint: 'Zgjidheni vetë; nuk e përcaktojmë nga gjuha ose vendndodhja.',
       incidentLabel: 'Shteti ku ndodhi incidenti',
@@ -54,7 +54,7 @@ export const injuryJourneyTestMessages = {
       diasporaBody: 'I mbajmë dy vendet të ndara pa dhënë përfundim ligjor.',
       handoff:
         'Tani vazhdoni me organizimin e të dhënave të rastit në Fillimin falas. Ju vendosni çfarë të dërgoni.',
-      continue: 'Organizo të dhënat e rastit tim',
+      continue: 'Organizoni të dhënat e rastit tim',
     },
   },
 } as const;

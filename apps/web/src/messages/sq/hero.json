@@ -65,29 +65,232 @@
       ]
     },
     "publicEntry": {
-      "eyebrow": "NDIHMË TANI",
-      "title": "Çfarë ju ka ndodhur?",
-      "subtitle": "Nuk duhet ta përballoni vetëm. Zgjidhni situatën dhe nisni me hapin e duhur.",
-      "vehicle": "Kam pasur aksident me veturë",
+      "eyebrow": "Anëtarësimi në IDA",
+      "title": "Në krahun tuaj,",
+      "subtitle": "Shërbim asistence për dëme: udhëzime falas për të gjithë, ndihmë me dokumentet për anëtarët.",
+      "vehicle": "Aksident me veturë",
       "injury": "Jam lënduar",
-      "property": "Kam dëm në pronë",
-      "flight": "Fluturimi im u vonua ose u anulua",
-      "soon": "Së shpejti",
-      "whatsappLink": "Nuk jeni të sigurt? Na lini një mesazh në WhatsApp.",
+      "property": "Dëm në pronë",
+      "flight": "Problem me fluturimin",
+      "helpTitle": "Keni një pyetje? Na shkruani.",
+      "helpDiaspora": "Na shkruani edhe nëse jetoni jashtë vendit.",
+      "helpNoCase": "Mesazhi nuk hap rast.",
+      "helpSharedNumber": "I njëjti numër për të dyja:",
+      "whatsappAction": "Hapni WhatsApp",
+      "viberAction": "Kopjoni numrin",
+      "viberCopied": "Numri u kopjua. Hapni Viber dhe ngjiteni te kërkimi.",
+      "viberCopyFailed": "Numri nuk u kopjua. Shkruajeni vetë në Viber.",
       "availability": "Përgjigjemi gjatë orarit të punës.",
-      "diasporaEyebrow": "PËR DIASPORËN",
-      "diasporaLink": "Jetoni jashtë vendit? Na shkruani në WhatsApp.",
       "emergency": "Në rrezik të menjëhershëm, kontaktoni shërbimet lokale të emergjencës.",
-      "privacyTitle": "Pa llogari. Pa pagesë.",
+      "closedBody": "Përmbledhja nuk mund të përgatitet tani në këtë faqe. Asgjë nuk është dërguar dhe nuk është hapur rast.",
+      "closedContact": "Keni pyetje? Kontakti i zyrës është në fund të faqes.",
       "privacyBody": "Ju vendosni kur dërgohen të dhënat.",
-      "membershipPrompt": "Nuk ju duhet ndihmë tani?",
-      "membershipBody": "Me anëtarësimin Interdomestik, e qartësoni situatën, i organizoni të dhënat e rastit dhe vazhdoni përpara pa e përballuar gjithçka vetëm.",
-      "membershipLabel": "Shihni anëtarësimin vjetor",
       "memberEyebrow": "Hapësira e anëtarit",
       "memberTitle": "Vazhdoni nga aty ku e keni lënë.",
       "memberSubtitle": "Hapni hapësirën tuaj për të parë rastet dhe hapin e ardhshëm, ose nisni një rast të ri.",
-      "memberPrimary": "Hap hapësirën time",
-      "memberSecondary": "Nis një rast të ri"
+      "memberPrimary": "Hapni hapësirën time",
+      "memberSecondary": "Nisni një rast të ri",
+      "titleAccent": "para dhe pas dëmit.",
+      "membershipLink": "Çfarë përfshin anëtarësimi?",
+      "offer": {
+        "kicker": "Vlerësim alternativ · Mendim i dytë",
+        "title": "Siguruesi ju bëri një ofertë?",
+        "body": "Na shkruani për ofertën. Ju themi çfarë mungon dhe çfarë t’i kërkoni siguruesit. Falas, edhe nëse nuk jeni anëtar.",
+        "points": {
+          "free": "Shikimi i parë është falas për të gjithë",
+          "written": "Ju përgjigjemi me shkrim, gjatë orarit të punës",
+          "members": "Për anëtarët: krahasim i plotë me preventivin e servisit dhe ndjekje e rastit"
+        },
+        "action": "Kërkoni shikimin falas",
+        "warning": "Mos e pranoni ofertën para se ta dini a është përfshirë gjithçka.",
+        "limit": "Është orientim, jo ekspertizë. Shumë apo rezultat nuk premtohet."
+      },
+      "today": {
+        "title": "Që sot, si anëtar",
+        "body": "E dini kujt t’i drejtoheni: orientim për hapat e parë dhe ndihmë me dokumentet kur ju ndodh diçka.",
+        "link": "Shihni çfarë merrni si anëtar"
+      },
+      "after": {
+        "title": "Pas aksidentit",
+        "shortcut": "Udhëzime falas, hap pas hapi",
+        "body": "Siguria vjen e para. Pastaj ju tregojmë çfarë të fotografoni dhe çfarë të ruani.",
+        "what": "Çfarë ju ka ndodhur?",
+        "free": "Udhëzimet janë falas, pa llogari.",
+        "flights": "Për fluturimet e vonuara ose të anuluara ofrojmë vetëm udhëzime falas. Aktualisht nuk hapim raste për to."
+      },
+      "step": {
+        "offer": {
+          "title": "Shikim falas i ofertës",
+          "needTitle": "Çfarë na duhet",
+          "need": {
+            "offer": "Oferta e siguruesit",
+            "photos": "Fotot e dëmit",
+            "estimate": "Preventivi i servisit, nëse e keni"
+          },
+          "howTitle": "Si merrni përgjigjen",
+          "how": "Ju shkruajmë gjatë orarit të punës: çfarë mungon dhe çfarë t’i kërkoni siguruesit.",
+          "notOpen": "Dërgimi i dokumenteve nga kjo faqe ende nuk është hapur. Na shkruani së pari dhe mos dërgoni dokumente derisa t’ju tregojmë si.",
+          "message": "Përshëndetje. Siguruesi më ka bërë një ofertë dhe dua shikimin e parë falas."
+        },
+        "legal": {
+          "title": "Baza juridike",
+          "message": "Përshëndetje. Po ju shkruaj për bazën juridike: dua të di ku mbështetet kërkesa ime dhe çfarë mungon."
+        },
+        "member": {
+          "title": "Anëtarësia",
+          "message": "Përshëndetje. Dua të di më shumë për anëtarësinë."
+        },
+        "ready": "Mesazhi është gati. Hapeni në WhatsApp, lexojeni dhe dërgojeni vetë.",
+        "noMedical": "Mos shkruani të dhëna mjekësore.",
+        "copy": "Kopjoni mesazhin",
+        "copied": "Mesazhi u kopjua.",
+        "copyFailed": "Mesazhi nuk u kopjua. Shënojeni dhe kopjojeni vetë.",
+        "close": "Mbyll"
+      }
+    },
+    "story": {
+      "services": {
+        "title": "Edhe për këto raste",
+        "lead": "Vlerësimi alternativ, baza juridike dhe tetë shërbime të tjera. Për çdo shërbim me pagesë, kushtet i merrni para se të jepni pëlqimin.",
+        "legal": {
+          "title": "Baza juridike",
+          "body": "Para se të bëni një kërkesë, e kuptoni ku mbështetet ajo.",
+          "points": {
+            "facts": "Cilat fakte dhe dokumente e mbështesin",
+            "missing": "Çfarë mungon ende",
+            "next": "Cili është hapi i radhës"
+          },
+          "limit": "Orientim, jo përfaqësim ligjor. Rezultati nuk premtohet.",
+          "action": "Na pyesni për rastin tuaj"
+        },
+        "assist": {
+          "title": "Asistencë",
+          "items": {
+            "guide": {
+              "name": "Udhëzues procedural",
+              "text": "Hapat nga njoftimi i dëmit deri te dorëzimi i kërkesës, dhe afatet që duhen pasur parasysh."
+            },
+            "injuryDocs": {
+              "name": "Dokumentet e lëndimit",
+              "text": "Ju ndihmojmë t’i radhitni dokumentet mjekësore. Nuk japim diagnozë."
+            },
+            "disability": {
+              "name": "Shkalla e invaliditetit",
+              "text": "Vlerësimin e bën një ekspert i licencuar."
+            },
+            "now": {
+              "name": "Ndihmë tani",
+              "text": "Udhëzime sigurie për vendin e ngjarjes. Nuk është shërbim emergjent."
+            }
+          }
+        },
+        "further": {
+          "title": "Ndërmjetësim dhe hapat e mëtejshëm",
+          "items": {
+            "expert": {
+              "name": "Takim me ekspertin",
+              "text": "Kur duhet vlerësim teknik: me pëlqimin tuaj dhe me kosto të sqaruar paraprakisht."
+            },
+            "terms": {
+              "name": "Kushtet dhe tarifat",
+              "text": "Për çdo shërbim me pagesë, kushtet i merrni para se të jepni pëlqimin."
+            },
+            "court": {
+              "name": "Rruga gjyqësore",
+              "text": "Kur siguruesi refuzon ose nuk përgjigjet, i shqyrtojmë mundësitë me ju para çdo hapi."
+            },
+            "lawyer": {
+              "name": "Dosja te avokati",
+              "text": "Dosja i kalon avokatit vetëm me miratimin tuaj. Ne nuk jemi zyrë avokatie."
+            }
+          }
+        }
+      },
+      "membership": {
+        "title": "Çfarë merrni si anëtar?",
+        "facts": {
+          "orientation": "Orientim për hapat e parë dhe ndihmë me dokumentet",
+          "compare": "Krahasim i plotë i ofertës me preventivin e servisit",
+          "updates": "Njoftim për ecurinë e kërkesës",
+          "together": "Rasti, dokumentet dhe mesazhet në një vend"
+        },
+        "action": "Shikoni anëtarësinë",
+        "closedNote": "Anëtarësimi i ri online ende nuk është hapur.",
+        "askAction": "Na pyesni për anëtarësinë",
+        "memberAction": "Jeni anëtar? Hyni",
+        "card": {
+          "label": "Anëtarësia",
+          "sample": "Shembull",
+          "name": "Emri i anëtarit",
+          "detail": "Karta vlen sa zgjat anëtarësia"
+        }
+      },
+      "free": {
+        "title": "Falas për të gjithë",
+        "text": "Shikimi i parë i ofertës së siguruesit dhe udhëzimet për sigurinë, fotot dhe dokumentet janë falas, edhe pa anëtarësim.",
+        "action": "Hapni udhëzimet falas"
+      },
+      "steps": {
+        "title": "Me ju në çdo fazë",
+        "before": {
+          "title": "Para dëmit",
+          "text": "Njihni hapat me udhëzimet falas dhe mbani gati dokumentet e veturës dhe të sigurimit. Si anëtar, e dini kujt t’i drejtoheni."
+        },
+        "during": {
+          "title": "Kur ndodh",
+          "text": "Së pari siguria. Udhëzimet ju tregojnë çfarë të fotografoni dhe çfarë të shënoni."
+        },
+        "after": {
+          "title": "Pas dëmit",
+          "text": "Si anëtar, hapni rastin, ju themi cilat dokumente mungojnë dhe ju njoftojmë për ecurinë. Kur vjen oferta, e krahasojmë me preventivin e servisit."
+        }
+      },
+      "trust": {
+        "title": "Pse mund të na besoni",
+        "items": {
+          "side": {
+            "title": "Jemi në anën tuaj",
+            "text": "Interdomestik është në anën e atij që ka pësuar dëmin. Siguruesi nuk ka qasje te rasti juaj në platformë."
+          },
+          "costs": {
+            "title": "Kostot i dini paraprakisht",
+            "text": "Nëse duhet avokat ose ka shpenzime shtesë, biem dakord me ju para se të vazhdojmë."
+          },
+          "language": {
+            "title": "Në gjuhën tuaj",
+            "text": "Faqja dhe llogaria e anëtarit janë shqip dhe maqedonisht."
+          },
+          "company": {
+            "title": "E dini me kë keni punë",
+            "text": "Interdomestik DOOEL, Shkup. Jemi shërbim asistence, jo sigurues dhe as zyrë avokatie."
+          }
+        }
+      },
+      "questions": {
+        "title": "Pyetjet që ndoshta i keni",
+        "items": {
+          "nothing": {
+            "title": "Nuk kam pasur dëm. Çfarë bëj sot?",
+            "text": "Lexoni udhëzimet falas dhe mbani gati dokumentet. Për anëtarësinë na shkruani."
+          },
+          "insured": {
+            "title": "Kam sigurim. Pse më duhet anëtarësia?",
+            "text": "Sepse bëjnë punë të ndryshme. Siguruesi e shqyrton kërkesën. Ne ju ndihmojmë ta përgatitni dhe ta ndiqni. Anëtarësia nuk është sigurim dhe nuk e paguan dëmin."
+          },
+          "guarantee": {
+            "title": "A garantoni dëmshpërblim ose shumë më të lartë?",
+            "text": "Jo. Ju tregojmë çfarë përputhet dhe çfarë mungon. Nëse jepet dëmshpërblim dhe sa do të jetë, varet nga rrethanat e çdo rasti."
+          },
+          "lawyer": {
+            "title": "Po nëse duhet avokat?",
+            "text": "Nuk jemi zyrë avokatie. Nëse rasti kërkon avokat, ju njoftojmë dhe biem dakord veçmas për hapat dhe kostot, para se të vazhdojmë."
+          },
+          "year": {
+            "title": "Çfarë ndodh kur mbaron viti?",
+            "text": "Ju njoftojmë një muaj përpara. Ju vendosni nëse do ta rinovoni anëtarësinë."
+          }
+        }
+      }
     }
   }
 }

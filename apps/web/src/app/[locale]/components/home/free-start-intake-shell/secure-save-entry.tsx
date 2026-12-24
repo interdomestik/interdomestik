@@ -57,7 +57,7 @@ export function isSecureSaveEngaged(lifecycle: ReturnType<typeof useDraftLifecyc
 }
 
 const ENTRY_ACTION_CLASS =
-  'min-h-11 rounded-xl border border-[#006f72] bg-white px-4 text-base font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2';
+  'min-h-11 rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 text-base font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2';
 
 /**
  * Only an idle save area collapses to this entry, so a verified-email draft is never summarized
@@ -100,10 +100,10 @@ export function SecureSaveEntry({
     <section
       data-testid="free-start-save-entry"
       aria-labelledby="free-start-save-entry-heading"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#001a33]/15 bg-white px-4 py-3 text-[#173b43]"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-foreground"
     >
       <div className="min-w-0">
-        <p id="free-start-save-entry-heading" className="text-sm font-bold text-[#001a33]">
+        <p id="free-start-save-entry-heading" className="text-sm font-bold text-foreground">
           {saveAvailable ? copy.heading : copy.manage}
         </p>
         {saveAvailable || deviceCopyKept ? (
@@ -112,7 +112,7 @@ export function SecureSaveEntry({
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className="mt-1 text-sm leading-6 text-[#526274]"
+            className="mt-1 text-sm leading-6 text-muted-foreground"
           >
             {status}
           </p>
@@ -159,7 +159,7 @@ export function SaveAreaClose({
       aria-controls={SAVE_AREA_ID}
       aria-expanded
       onClick={onClose}
-      className="min-h-11 rounded-lg px-3 text-base font-bold text-[#006b7b] underline decoration-[#008f91]/40 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+      className="min-h-11 rounded-lg px-3 text-base font-bold text-primary underline decoration-1 underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
       {label}
     </button>

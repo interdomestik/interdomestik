@@ -17,11 +17,11 @@ function reachResult(propertyCountry = 'IT', residenceCountry = 'DE') {
   fireEvent.change(screen.getByLabelText('Shteti ku ndodhet prona'), {
     target: { value: propertyCountry },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
   fireEvent.change(screen.getByLabelText('Shteti i vendbanimit të zakonshëm'), {
     target: { value: residenceCountry },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
 }
 
 describe('PropertySafetyJourney', () => {
@@ -33,7 +33,7 @@ describe('PropertySafetyJourney', () => {
       screen.getByRole('heading', { name: 'Largohuni nga rreziku para se të vazhdoni.' })
     ).toBeInTheDocument();
     expect(screen.getByText(/Nëse ndodheni në BE.*112/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Organizo të dhënat/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Organizoni të dhënat/i)).not.toBeInTheDocument();
   });
 
   it('keeps damage, third-party, role, and both countries as distinct questions', () => {
@@ -57,7 +57,7 @@ describe('PropertySafetyJourney', () => {
     expect(
       screen.getByText(/Tani vazhdoni me organizimin e të dhënave të dëmit/i)
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Organizo të dhënat e dëmit tim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Organizoni të dhënat e dëmit tim' }));
     expect(onContinue).toHaveBeenCalledOnce();
   });
 

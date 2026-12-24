@@ -27,9 +27,9 @@ type Props = Readonly<{
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border-b border-[#001a33]/12 pb-3">
-      <dt className="text-xs font-bold uppercase tracking-[0.14em] text-[#627081]">{label}</dt>
-      <dd className="mt-1 text-base font-semibold leading-6 text-[#001a33]">{value}</dd>
+    <div className="border-b border-border py-3">
+      <dt className="type-small">{label}</dt>
+      <dd className="font-[640]">{value}</dd>
     </div>
   );
 }
@@ -39,7 +39,7 @@ export function PreviewStep(props: Props) {
 
   return (
     <>
-      <dl className="grid gap-4 rounded-2xl border border-[#001a33]/15 bg-white p-5 sm:grid-cols-2">
+      <dl className="grid gap-x-8 border-t border-border sm:grid-cols-2">
         <Fact label={props.t('preview.categoryLabel')} value={props.categoryLabel} />
         <Fact label={props.t('preview.issueLabel')} value={props.issueLabel} />
         <Fact label={props.t('preview.dateLabel')} value={props.draft.incidentDate || missing} />
@@ -50,14 +50,12 @@ export function PreviewStep(props: Props) {
         <Fact label={props.t('preview.outcomeLabel')} value={props.outcomeLabel} />
         <Fact label={props.t('preview.summaryLabel')} value={props.draft.summary || missing} />
       </dl>
-      <div className="rounded-2xl bg-[#e2f2ef] p-5 text-[#173b43]">
-        <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#006b6e]">
-          {props.t('preview.includesHeading')}
-        </p>
+      <div className="rounded-panel bg-primary-soft p-5">
+        <p className="font-[640]">{props.t('preview.includesHeading')}</p>
         <ul className="mt-3 space-y-2">
           {(['summary', 'timeline', 'handoff'] as const).map(item => (
-            <li key={item} className="flex items-start gap-3 text-sm leading-6">
-              <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-[#007f82]" />
+            <li key={item} className="flex items-start gap-3">
+              <Check aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-success" />
               <span>{props.t(`preview.includes.${item}`)}</span>
             </li>
           ))}
@@ -67,7 +65,7 @@ export function PreviewStep(props: Props) {
         <p
           id="free-start-preview-truth"
           data-testid="free-start-preview-truth"
-          className="text-sm leading-6 text-[#33485c]"
+          className="type-small"
         >
           {props.truthBody}
         </p>
@@ -75,7 +73,7 @@ export function PreviewStep(props: Props) {
       {props.step === 'preview' ? (
         <div className="flex flex-wrap justify-between gap-3">
           <button type="button" onClick={props.onBack} className={SECONDARY_ACTION_CLASS}>
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+            <ArrowLeft aria-hidden="true" className="h-5 w-5" />
             {props.t('preview.back')}
           </button>
           <button
@@ -89,10 +87,10 @@ export function PreviewStep(props: Props) {
             className={props.secondaryFinish ? SECONDARY_ACTION_CLASS : PRIMARY_ACTION_CLASS}
           >
             {props.isFinishing ? (
-              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
             ) : null}
             {props.t('preview.finish')}
-            {!props.isFinishing ? <ArrowRight aria-hidden="true" className="h-4 w-4" /> : null}
+            {!props.isFinishing ? <ArrowRight aria-hidden="true" className="h-5 w-5" /> : null}
           </button>
         </div>
       ) : null}

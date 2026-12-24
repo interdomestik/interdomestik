@@ -33,12 +33,15 @@ export function DeleteDraftConfirmation({ draft, onCancel, onConfirm }: Props) {
       onKeyDown={event => event.key === 'Escape' && onCancel()}
       aria-labelledby="free-start-delete-heading"
       aria-describedby="free-start-delete-body"
-      className="static m-0 max-w-none rounded-2xl border-2 border-[#9a4051] bg-[#fff7f8] p-5 text-inherit outline-none focus-visible:ring-3 focus-visible:ring-[#9a4051]"
+      className="static m-0 max-w-none rounded-lg border-2 border-[hsl(var(--destructive))] bg-[hsl(var(--destructive-soft))] p-5 text-inherit outline-none focus-visible:ring-[3px] focus-visible:ring-[hsl(var(--destructive))]"
     >
-      <h5 id="free-start-delete-heading" className="text-lg font-bold text-[#6f2636]">
+      <h5
+        id="free-start-delete-heading"
+        className="text-lg font-bold text-[hsl(var(--destructive-soft-foreground))]"
+      >
         {copy.delete.heading}
       </h5>
-      <p id="free-start-delete-body" className="mt-2 text-sm leading-6 text-[#5c3a42]">
+      <p id="free-start-delete-body" className="mt-2 text-sm leading-6 text-muted-foreground">
         {copy.delete.body.replace('{date}', formatPilotDate(draft.updatedAt, locale, ''))}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
@@ -46,14 +49,14 @@ export function DeleteDraftConfirmation({ draft, onCancel, onConfirm }: Props) {
           type="button"
           data-testid="free-start-delete-confirm"
           onClick={onConfirm}
-          className="min-h-11 rounded-xl bg-[#8a2f43] px-5 text-base font-bold text-white outline-none focus-visible:ring-3 focus-visible:ring-[#8a2f43] focus-visible:ring-offset-2"
+          className="min-h-11 rounded-lg bg-[hsl(var(--destructive))] px-5 text-base font-bold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-[hsl(var(--destructive))] focus-visible:ring-offset-2"
         >
           {copy.delete.confirm}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-11 rounded-xl border border-[#001a33]/25 px-5 text-base font-bold outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+          className="min-h-11 rounded-lg border border-[hsl(var(--border-strong))] px-5 text-base font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           {copy.delete.cancel}
         </button>
