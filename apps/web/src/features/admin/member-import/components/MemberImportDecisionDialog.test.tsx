@@ -131,7 +131,7 @@ describe('the decision dialog', () => {
     await settle(answer, lists());
     const card = await screen.findByTestId('import-review-detail');
     expect(dialog()).not.toBeInTheDocument();
-    expect(within(card).getByRole('heading', { level: 2 })).toHaveFocus();
+    expect(within(card).getByRole('heading', { level: 1 })).toHaveFocus();
     await user.click(screen.getByTestId('import-review-return'));
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
     await user.click(screen.getByRole('radio', { name: reason }));

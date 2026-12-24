@@ -154,6 +154,8 @@ describe('the scoped WP-18 theme', () => {
       const { parent } = declaration;
       if (parent?.type !== 'rule' || !scoped(parent as Rule)) return;
       const { selector } = parent as Rule;
+      // Public pages have their own header and their own rule.
+      if (selector.startsWith("[data-wp18-theme='public']")) return;
       const list = selector.indexOf(':is(');
       const listed = list >= 0 && selector.endsWith(')');
       const targets = listed ? selector.slice(list + ':is('.length, -1).split(', ') : [];

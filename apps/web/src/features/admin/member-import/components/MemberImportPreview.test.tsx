@@ -34,7 +34,8 @@ class BrowserLikeFormData extends RealFormData {
 
 describe('MemberImportPreview', () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    // Not every mock: the setup's window width is one of them, and the result reads it.
+    mocks.preview.mockReset();
     vi.stubGlobal('FormData', BrowserLikeFormData);
   });
   afterEach(() => vi.unstubAllGlobals());

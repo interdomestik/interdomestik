@@ -227,7 +227,7 @@
     },
     "memberImportReview": {
       "title": "Liste prüfen",
-      "backToPortal": "Dashboard",
+      "backToPortal": "Übersicht",
       "intro": "Prüfen Sie eine eingereichte Mitgliederliste und genehmigen Sie sie oder geben Sie sie zur Korrektur zurück. Die Entscheidung ist endgültig.",
       "synthetic": "Nur synthetische Testdaten. Eine Entscheidung aktiviert keine Mitgliedschaft, versendet keine Einladung und löst keine Zahlung aus.",
       "formatCheck": "CSV prüfen · nur lesen",
