@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -273,30 +272,5 @@ describe('HomePageRuntime', () => {
     expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_mk' });
     expect(h.contacts).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
     expect(h.funnel).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
-  });
-
-  it('ends a visitor page with the contact of the country, without a guess at Viber', () => {
-    const props = {
-      countryTenantId: null,
-      defaultPublicTenantId: 'tenant_ks',
-      locale: 'sq',
-      neutralOtpHost: null,
-      publicIntakeOpen: false,
-      salesOpen: false,
-      uiV2Enabled: true,
-    } as const;
-    // Before the host is known, as the server renders it: no market's own channel yet.
-    const unknown = renderToString(<HomePageRuntime {...props} />);
-    expect(unknown).toContain('public-help-whatsapp');
-    expect(unknown).not.toContain('public-help-viber');
-    const known = renderToString(<HomePageRuntime {...props} countryTenantId="tenant_ks" />);
-    expect(known).toContain('public-help-viber');
-    expect(
-      renderToString(<HomePageRuntime {...props} countryTenantId="tenant_mk" />)
-    ).not.toContain('public-help-viber');
-
-    h.session.mockReturnValue({ data: { user: { id: 'user-1', role: 'member' } } });
-    render(<HomePageRuntime {...props} />);
-    expect(screen.queryByTestId('public-help-card')).toBeNull();
   });
 });

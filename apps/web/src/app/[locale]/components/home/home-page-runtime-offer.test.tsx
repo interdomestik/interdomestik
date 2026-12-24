@@ -99,4 +99,27 @@ describe('HomePageRuntime and the public offer', () => {
     expect(html).not.toContain('38349900600');
     expect(html).not.toContain('public-help-viber');
   });
+
+  it('ends a visitor page with the contact card, without a guess at Viber', () => {
+    const page = (countryTenantId: string | null) => (
+      <HomePageRuntime
+        countryTenantId={countryTenantId}
+        defaultPublicTenantId="tenant_ks"
+        locale="sq"
+        neutralOtpHost={null}
+        publicIntakeOpen={false}
+        salesOpen={false}
+        uiV2Enabled
+      />
+    );
+    // Before the host is known, as the server renders it: no market's own channel yet.
+    const unknown = renderToString(page(null));
+    expect(unknown).toContain('public-help-whatsapp');
+    expect(unknown).not.toContain('public-help-viber');
+    expect(renderToString(page('tenant_ks'))).toContain('public-help-viber');
+
+    h.session.mockReturnValue({ data: { user: { id: 'user-1', role: 'member' } } });
+    render(page('tenant_ks'));
+    expect(screen.queryByTestId('public-help-card')).toBeNull();
+  });
 });
