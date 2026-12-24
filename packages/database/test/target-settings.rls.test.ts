@@ -89,7 +89,14 @@ test('the readiness queries read a journal-built database and see a wrong settin
       assert.deepEqual(without.visible, {}, 'no table shows a row without a tenant');
       const unknown = await reads('readiness-unknown-tenant');
       assert.equal(unknown.tenant, 'readiness-unknown-tenant');
-      assert.deepEqual(unknown.visible, {}, 'no table shows a row to an unknown tenant');
+      // Three lists hold no tenant's data: legal text versions, sale channels and sale kinds. Their
+      // policies ask for any tenant setting (0102, 0108), so they are the only rows seen here.
+      const shared = Object.keys(unknown.visible).sort((a, b) => a.localeCompare(b));
+      assert.deepEqual(shared, [
+        'legal_document_versions',
+        'membership_sale_channels',
+        'membership_sale_kinds',
+      ]);
     } finally {
       await runtime.end();
     }
