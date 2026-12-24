@@ -36,14 +36,14 @@ describe('portal error recovery', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const error = new Error('private provider details');
     const view = render(<MemberError error={error} reset={vi.fn()} />);
-    expect(screen.getByRole('link', { name: 'Kthehu në kryefaqe' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Kthehuni në kryefaqe' })).toHaveAttribute(
       'href',
       '/sq/member'
     );
     view.unmount();
     for (const Component of [AgentError, StaffError, AdminError]) {
       const other = render(<Component error={error} reset={vi.fn()} />);
-      expect(screen.getByRole('link', { name: 'Kthehu në kryefaqe' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Kthehuni në kryefaqe' })).toHaveAttribute(
         'href',
         '/sq'
       );
@@ -58,7 +58,7 @@ describe('portal error recovery', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       routing.pathname = pathname;
       render(<MemberError error={new Error('home read failed')} reset={vi.fn()} />);
-      expect(screen.getByRole('link', { name: 'Kthehu në kryefaqe' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Kthehuni në kryefaqe' })).toHaveAttribute(
         'href',
         '/sq'
       );

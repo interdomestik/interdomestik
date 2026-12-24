@@ -21,6 +21,8 @@ export type FreeStartIntakeShellProps = Readonly<{
    * grants server access.
    */
   onVerifiedOwner?: (userId: string) => boolean;
+  /** The office a call link names: the admitted country where the host alone cannot say it. */
+  contactTenantId?: string | null;
   tenantId?: string | null;
 }>;
 
@@ -31,11 +33,15 @@ export type FreeStartIntakeShellProps = Readonly<{
 export type PublicCategoryIntent = Readonly<{ category: CategoryId; sequence: number }>;
 
 export type FreeStartOrganizerProps = FreeStartIntakeShellProps &
-  Readonly<{ categoryIntent?: PublicCategoryIntent | null }>;
+  Readonly<{
+    categoryIntent?: PublicCategoryIntent | null;
+    /** Shows the organizer before a situation is chosen, for a visitor without the public choices. */
+    startOpen?: boolean;
+  }>;
 
 export type StepId = 'category' | 'details' | 'preview' | 'complete';
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
-export type ContinueRouteKey = 'membership' | 'member' | 'portal';
+export type ContinueRouteKey = 'help' | 'login' | 'membership' | 'member' | 'portal';
 export type EvidenceItemId = 'first' | 'second' | 'third';
 
 export type DraftState = {
@@ -161,7 +167,7 @@ export function receiptMatches(value: unknown, expected: DraftQueueContext): boo
 }
 
 export type DraftField = keyof DraftState;
-export type FreeStartCopy = (key: string) => string;
+export type FreeStartCopy = (key: string, values?: Record<string, string | number>) => string;
 export type SupportContacts = ReturnType<typeof getSupportContacts>;
 export type SetDraftField = <K extends DraftField>(field: K, value: DraftState[K]) => void;
 
