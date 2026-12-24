@@ -21,10 +21,12 @@ const h = continuityBoundary();
 const renderPublicHome = () =>
   render(
     <HomePageRuntime
+      countryTenantId={null}
       defaultPublicTenantId="tenant_ks"
       locale="en"
       neutralOtpHost={location.host}
       publicIntakeOpen
+      salesOpen
       uiV2Enabled
     />
   );

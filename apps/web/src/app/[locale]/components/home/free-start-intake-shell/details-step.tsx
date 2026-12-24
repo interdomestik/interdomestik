@@ -28,7 +28,7 @@ export function DetailsStep(props: Props) {
             id="free-start-narrative-heading"
             ref={props.narrativeHeadingRef}
             tabIndex={-1}
-            className="scroll-mt-24 text-base font-semibold text-[#001a33] outline-none"
+            className="scroll-mt-24 text-base font-semibold text-foreground outline-none"
           >
             <label htmlFor="free-start-summary">{props.t('details.summary')}</label>
           </h4>
@@ -37,7 +37,7 @@ export function DetailsStep(props: Props) {
             <a
               href="#free-start-urgent-advice-heading"
               onClick={focusFragmentTarget}
-              className="inline-flex min-h-11 items-center rounded-lg text-base font-semibold text-[#006b7b] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#008f91]"
+              className="inline-flex min-h-11 items-center rounded-lg text-base font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               {props.t('urgentAdvice.heading')}
             </a>
@@ -50,7 +50,7 @@ export function DetailsStep(props: Props) {
           onChange={event => props.setDraftField('summary', event.target.value)}
           placeholder={props.t('details.summaryPlaceholder')}
           rows={5}
-          className="w-full rounded-2xl border border-[#001a33]/25 bg-white px-4 py-3 text-base leading-7 text-[#001a33] outline-none transition placeholder:text-[#6d7a88] focus-visible:border-[#008f91] focus-visible:ring-3 focus-visible:ring-[#008f91]/25"
+          className="w-full rounded-lg border border-[hsl(var(--border-strong))] bg-card px-4 py-3 text-base leading-7 text-foreground outline-none transition placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-ring"
         />
       </div>
       <OrganizerFields {...props} />

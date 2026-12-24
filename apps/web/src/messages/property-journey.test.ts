@@ -30,7 +30,7 @@ describe('propertyJourney messages', () => {
     const sq = JSON.stringify(readMessages('sq'));
     expect(sq).toContain('A ka ende rrezik aktiv');
     expect(sq).toContain('Nëse ndodheni në BE, mund të telefononi falas në 112.');
-    expect(sq).toContain('Organizo të dhënat e dëmit tim');
+    expect(sq).toContain('Organizoni të dhënat e dëmit tim');
   });
 
   it('does not introduce coverage, fault, or outcome promises', () => {
