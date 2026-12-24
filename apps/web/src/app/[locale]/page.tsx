@@ -43,7 +43,7 @@ export default async function HomePage({ params }: Props) {
   const defaultPublicTenantId = resolveDefaultPublicTenantId();
   const neutralOtpHost = resolveNeutralOtpHost();
 
-  const [allMessages] = await Promise.all([getMessages()]);
+  const allMessages = await getMessages({ locale });
   const messages = {
     ...pickMessages(allMessages, BASE_NAMESPACES),
     ...pickMessages(allMessages, HOME_NAMESPACES),
