@@ -3,7 +3,10 @@
 import { expect, it, vi } from 'vitest';
 
 import { mintPaymentPortTestIngress } from '../../../../../packages/database/test/exchange-rates.fixture';
-import { seedSponsorScope } from '../../../../../packages/database/test/sponsor-test-fixture';
+import {
+  seedSponsorScope,
+  START,
+} from '../../../../../packages/database/test/sponsor-test-fixture';
 import {
   addMembership,
   addUser,
@@ -136,9 +139,10 @@ async function proveNeverOpened(admin: Admin) {
 async function proveCompanyCover(admin: Admin) {
   const { runEligibilityCheck } = await import('./index');
   const scope = await seedSponsorScope(admin, 'tenant_al');
-  const [term] =
-    await admin`select term_start from sponsor_terms where tenant_id = 'tenant_al' limit 1`;
-  const during = new Date(new Date(String(term?.term_start)).getTime() + DAY_MS);
+  const entry = scope.sponsor_roster_entries;
+  await admin`update sponsor_roster_entries set conflict_decision = 'accepted', conflict_decided_at = now(),
+    starts_at = ${START} where id = ${entry}`;
+  const during = new Date(new Date(START).getTime() + DAY_MS);
   const report = await runEligibilityCheck(mintPaymentPortTestIngress('cron'), during);
   expect(report.activations.find(row => row.tenantId === 'tenant_al')).toMatchObject({
     active: 1,
@@ -148,7 +152,7 @@ async function proveCompanyCover(admin: Admin) {
   expect(rows.filter(row => row.tenant_id === 'tenant_al')).toMatchObject([
     {
       entity_type: 'sponsor_roster_entry',
-      entity_id: scope.sponsor_roster_entries,
+      entity_id: entry,
       metadata: { kind: 'company', fault: 'company_payment_not_stored' },
     },
   ]);
