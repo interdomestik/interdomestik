@@ -1,6 +1,7 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PaddleClosedError } from '@interdomestik/domain-membership-billing/paddle-closed';
 import { ROLES } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { acknowledgeChargeAction, closeHandoverAction, recordEvidenceAction } from './actions';
 import { loadSponsorTasks } from './tasks.core';
@@ -193,9 +194,10 @@ describe('staff-only sponsor reader and actions', () => {
   });
 
   it.each(entries)(
-    '$name rechecks authorization and calls only the designated domain action',
+    '$name rechecks authorization, calls only the designated domain action and refreshes once',
     async entry => {
       expect(await entry.action(form(entry.input))).toEqual({ ok: true });
+      expect(refresh).toHaveBeenCalledOnce();
       expect(mocks.authorize).toHaveBeenCalledTimes(1);
       if (entry.name === 'evidence')
         expect(entry.domain).toHaveBeenCalledWith(
@@ -219,6 +221,7 @@ describe('staff-only sponsor reader and actions', () => {
       mocks.authorize.mockResolvedValue(null);
       expect(await entry.action(form(entry.input))).toEqual({ ok: false, error: 'forbidden' });
       expect(entry.domain).toHaveBeenCalledTimes(1);
+      expect(refresh).toHaveBeenCalledOnce();
     }
   );
 
@@ -252,6 +255,7 @@ describe('staff-only sponsor reader and actions', () => {
       async error => {
         entry.domain.mockResolvedValue({ ok: false, error });
         expect(await entry.action(form(entry.input))).toEqual({ ok: false, error });
+        expect(refresh).not.toHaveBeenCalled();
       }
     );
     it('contains unexpected failures without exposing details', async () => {
