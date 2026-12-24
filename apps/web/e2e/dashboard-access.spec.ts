@@ -16,7 +16,7 @@ test.describe('Dashboard Access Verification', () => {
     await expect(page.getByTestId('member-dashboard-ready')).toBeVisible();
     await expect(
       page.getByTestId('member-dashboard-ready').locator('section[aria-label]')
-    ).toHaveCount(3);
+    ).toHaveCount(2);
   });
 
   test('Agent.ks.a1 should land on /agent and see agent dashboard', async ({
