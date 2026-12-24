@@ -8,6 +8,8 @@ import type {
   MemberReferralProgramSettings,
   MemberReferralRewardStatus,
   MemberReferralStats,
+  SaveMemberReferralSettingsResult,
+  VersionedMemberReferralSettings,
 } from './member-referrals/types';
 
 export type MemberReferralCardData = {
@@ -23,6 +25,7 @@ export type {
   MemberReferralProgramSettings,
   MemberReferralLink,
   MemberReferralStats,
+  VersionedMemberReferralSettings,
 } from './member-referrals/types';
 
 import { getActionContext } from './member-referrals/context';
@@ -99,7 +102,7 @@ export async function getMemberReferralStats(): Promise<ActionResult<MemberRefer
 }
 
 export async function getMemberReferralProgramSettings(): Promise<
-  ActionResult<MemberReferralProgramSettings>
+  ActionResult<VersionedMemberReferralSettings>
 > {
   const { session, authority, failure } = await getActionContext();
   if (failure?.code === 'acceptance_required')
@@ -118,7 +121,7 @@ export async function getMemberReferralProgramPreview(): Promise<
 
 export async function updateMemberReferralProgramSettings(
   data: unknown
-): Promise<ActionResult<MemberReferralProgramSettings>> {
+): Promise<SaveMemberReferralSettingsResult> {
   const { requestHeaders, session, authority, failure } = await getActionContext();
   if (failure?.code === 'acceptance_required')
     return { success: false as const, error: failure.code };

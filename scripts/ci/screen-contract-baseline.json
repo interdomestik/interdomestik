@@ -708,8 +708,6 @@
         "CHK-09|apps/web/src/app/[locale]/admin/branches/[branchId]/components/branch-stats.tsx|toLocaleString",
         "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|Intl.DateTimeFormat",
         "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|Intl.NumberFormat",
-        "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|Intl.NumberFormat",
-        "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|Intl.NumberFormat",
         "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|toFixed",
         "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|toFixed",
         "CHK-09|apps/web/src/app/[locale]/admin/commissions/_core.entry.tsx|toFixed",
