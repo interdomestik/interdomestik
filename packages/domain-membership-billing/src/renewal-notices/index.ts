@@ -11,7 +11,6 @@ export {
 export {
   isRenewalNoticeDue,
   planMembershipRenewalNotices,
-  RENEWAL_NOTICE_DAYS,
   type PlannedRenewalNotice,
   type RenewalSubscription,
 } from './plan';

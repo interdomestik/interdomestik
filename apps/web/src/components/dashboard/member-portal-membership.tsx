@@ -3,7 +3,7 @@ import { MembershipCard } from '@interdomestik/ui';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
-import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 
 import { actionBucket } from './member-new-case-path';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
@@ -44,7 +44,7 @@ export async function PortalMembershipRegion({ copy, locale, promise }: Props) {
         detail={
           <span data-access={grantsNewCaseAccess ? 'allowed' : 'denied'}>
             {end &&
-              `${end.getTime() < Date.now() ? periodEnded : periodEnds}: ${formatPilotDate(end, locale, '')}`}
+              `${end.getTime() < Date.now() ? periodEnded : periodEnds}: ${formatLastCoveredDay(end, locale, '', membership.currentPeriodStart)}`}
             {warning && <span className="mt-2 block font-semibold">{warning}</span>}
           </span>
         }

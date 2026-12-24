@@ -100,6 +100,7 @@ export const membershipOf = (
   rest: Partial<MemberPortalMembership> = {}
 ): MemberPortalMembership => ({
   bucket,
+  currentPeriodStart: null,
   currentPeriodEnd: new Date('2096-12-30T23:30:00.000Z'),
   grantsNewCaseAccess,
   ...rest,

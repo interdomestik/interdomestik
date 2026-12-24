@@ -4,7 +4,11 @@ import {
   subscriptions,
   user,
 } from '@interdomestik/database/schema';
-import { and, eq } from 'drizzle-orm';
+import {
+  addMembershipYear,
+  skopjeDate,
+} from '@interdomestik/domain-membership-billing/membership-calendar';
+import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -198,6 +202,20 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
           .from(subscriptions)
           .where(eq(subscriptions.tenantId, tenantId))
       ).toEqual([{ userId }]);
+      // The stored cash year stops at a Skopje midnight, and the approval names its last day.
+      const [stored] = await dbAdmin
+        .select({
+          startsAt: subscriptions.currentPeriodStart,
+          lastDay: sql<string>`((${subscriptions.currentPeriodEnd} at time zone 'UTC')
+            at time zone 'Europe/Skopje' - interval '1 day')::date::text`,
+          clock: sql<string>`((${subscriptions.currentPeriodEnd} at time zone 'UTC')
+            at time zone 'Europe/Skopje')::time::text`,
+        })
+        .from(subscriptions)
+        .where(eq(subscriptions.tenantId, tenantId));
+      const lastDay = addMembershipYear(skopjeDate(stored.startsAt!));
+      expect(stored).toMatchObject({ lastDay, clock: '00:00:00' });
+      expect(result).toMatchObject({ data: { lastCoveredDay: lastDay } });
       expect(
         await dbAdmin
           .select({ userId: membershipCards.userId })

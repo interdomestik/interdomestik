@@ -6,8 +6,6 @@ import type {
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { formatPilotDate } from '@/lib/utils/date';
-
 import { MemberPortalFrame } from './member-portal-frame';
 import { PortalMembershipRegion } from './member-portal-membership';
 import { MemberPortalRegionBoundary } from './member-portal-region-boundary';
@@ -56,9 +54,8 @@ describe('Member portal membership', () => {
       'data-access',
       granted ? 'allowed' : 'denied'
     );
-    expect(access()).toHaveTextContent(
-      `Current period ends: ${formatPilotDate(membership.currentPeriodEnd, 'sq', '')}`
-    );
+    // The end falls on 31 December in Skopje, so 30 December is the last covered day.
+    expect(access()).toHaveTextContent('Current period ends: 30.12.2096');
     // Green only for a membership that runs without a reservation.
     const reserved = granted && !['active', 'trialing'].includes(bucket) ? 'attention' : 'valid';
     expect(access().querySelector('[data-tone]')).toHaveAttribute(
@@ -76,7 +73,20 @@ describe('Member portal membership', () => {
     expect(access()).not.toHaveTextContent(/period/iu);
     view.unmount();
     await card(membershipOf('canceled', false, { currentPeriodEnd: new Date('2020-01-02') }));
-    expect(access()).toHaveTextContent('Period ended: 02.01.2020');
+    expect(access()).toHaveTextContent('Period ended: 01.01.2020');
+  });
+
+  it('names the last covered day, and never a day before the cover began', async () => {
+    const currentPeriodEnd = new Date('2026-12-30T23:30:00.000Z');
+    const view = await card(membershipOf('active', true, { currentPeriodEnd }));
+    expect(access()).toHaveTextContent('30.12.2026');
+    expect(access()).not.toHaveTextContent('31.12.2026');
+    view.unmount();
+    const currentPeriodStart = new Date('2026-12-31T08:00:00.000Z');
+    const hours = new Date('2026-12-31T15:00:00.000Z');
+    await card(membershipOf('active', true, { currentPeriodStart, currentPeriodEnd: hours }));
+    expect(access()).toHaveTextContent('31.12.2026');
+    expect(access()).not.toHaveTextContent('30.12.2026');
   });
 
   it('does not call a membership active when its period is over', async () => {

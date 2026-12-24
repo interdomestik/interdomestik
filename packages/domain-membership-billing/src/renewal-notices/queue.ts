@@ -7,14 +7,15 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { gt, inArray, lte } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 
-import { planMembershipRenewalNotices, RENEWAL_NOTICE_DAYS } from './plan';
+import { planMembershipRenewalNotices, RENEWAL_NOTICE_READ_DAYS } from './plan';
 import { renewalNoticeEnabledInTx } from './switch';
 
 export type QueueResult = { disabled: boolean; queued: number };
 
 /**
- * Queues one notice per member period that ends within 30 days. A second run inserts nothing for
- * the same member and period (the tenant-scoped unique period; the conflict targets exactly it). Nothing is queued unless the
+ * Queues one notice per member period, from one calendar month before its last covered day. The
+ * query only narrows the rows; the plan decides. A second run inserts nothing for the same member
+ * and period (the conflict targets the tenant-scoped unique period). Nothing is queued unless the
  * tenant switch is enabled. Tenant context comes only from the authority.
  */
 export async function queueMembershipRenewalNotices(
@@ -28,7 +29,7 @@ export async function queueMembershipRenewalNotices(
   }
   return withTenantAuthority(authority, async tx => {
     if (!(await renewalNoticeEnabledInTx(tx, tenantId))) return { disabled: true, queued: 0 };
-    const horizon = new Date(now.getTime() + RENEWAL_NOTICE_DAYS * 86_400_000);
+    const horizon = new Date(now.getTime() + RENEWAL_NOTICE_READ_DAYS * 86_400_000);
     const rows = await tx
       .select({
         id: subscriptions.id,
