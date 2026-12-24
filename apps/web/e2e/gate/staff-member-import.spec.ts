@@ -60,6 +60,50 @@ if (managedRun) {
       await expect(region(page).getByTestId('staff-import-history-row')).toHaveCount(2);
     });
 
+    // WP-09: "Uploading the same sheet twice writes nothing the second time."
+    test('recognizes the same sheet when it is uploaded again, and writes nothing', async ({
+      openAs,
+      tenant,
+    }) => {
+      const page = await openAs('staff', SCREEN);
+      const before = await committedEffects();
+      await check(page, syntheticSheet(tenant, 0, 6));
+      await expect(region(page).getByTestId('staff-import-result-existing')).toBeVisible();
+      await expect(region(page).getByTestId('staff-import-submit')).toHaveCount(0);
+      expect(await committedEffects()).toEqual(before);
+    });
+
+    // WP-09: "A person who appears in two lists is reported before anything is written."
+    test('reports a person of an earlier list before anything is written', async ({
+      openAs,
+      tenant,
+    }) => {
+      const page = await openAs('staff', SCREEN);
+      const before = await committedEffects();
+      // The first person stands in the recorded list of two; this sheet is another list.
+      await check(page, syntheticSheet(tenant, 0, 2));
+      await expect(region(page).getByTestId('staff-import-result-conflict')).toBeVisible();
+      await expect(region(page).getByTestId('staff-import-submit')).toHaveCount(0);
+      expect(await committedEffects()).toEqual(before);
+    });
+
+    // WP-09: "A faulty row is shown before anything is written."
+    test('shows each faulty row by its line and offers no submission', async ({
+      openAs,
+      tenant,
+    }) => {
+      const page = await openAs('staff', SCREEN);
+      const before = await committedEffects();
+      const sheet = syntheticSheet(tenant, 1, 2, 2);
+      const lines = sheet.buffer.toString('utf8').split('\r\n');
+      lines[1] = lines[1].replace('2040-12-31', '31/12/2040');
+      await check(page, { ...sheet, buffer: Buffer.from(lines.join('\r\n')) });
+      const blocked = region(page).getByTestId('staff-import-blocked');
+      await expect(blocked.getByRole('rowheader')).toHaveText([/ 2$/u, / 4$/u]);
+      await expect(region(page).getByTestId('staff-import-submit')).toHaveCount(0);
+      expect(await committedEffects()).toEqual(before);
+    });
+
     test('recovers a lost acknowledgement by checking the outcome, with no second write', async ({
       openAs,
       tenant,

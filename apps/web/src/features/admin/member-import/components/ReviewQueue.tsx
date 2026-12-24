@@ -57,7 +57,9 @@ function QueueItem({
           <span data-slot="row-title">{text.target(item.label)}</span>
           <span data-slot="row-detail">
             {shared('history.rows')}: {text.number(item.rowCount)} · {shared('history.submitted')}:{' '}
-            <Instant value={item.submittedAt} />
+            <span className="whitespace-nowrap">
+              <Instant value={item.submittedAt} />
+            </span>
           </span>
           <span data-slot="row-detail">
             {item.entityName} · {t('version')}: {item.version}

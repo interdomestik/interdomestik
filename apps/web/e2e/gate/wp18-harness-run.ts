@@ -141,6 +141,9 @@ export const MANAGED_CASES = [
   'staff cannot open the review screen',
   // staff-member-import.spec.ts
   'previews without a write, then records one self-verified submission',
+  'recognizes the same sheet when it is uploaded again, and writes nothing',
+  'reports a person of an earlier list before anything is written',
+  'shows each faulty row by its line and offers no submission',
   'recovers a lost acknowledgement by checking the outcome, with no second write',
   'clears the chosen file itself when another person signs in',
   'forgets one person when another signs in under the open screen',
