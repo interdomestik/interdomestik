@@ -118,7 +118,10 @@ function outcome(root, env, groups, ended) {
   const report = result.stdout + result.stderr;
   assert.equal(result.error, undefined, `the run did not end by itself\n${report}`);
   assert.deepEqual([result.status, result.signal], [1, null], report);
-  assert.doesNotMatch(result.stderr, /^\s+at /mu, 'the runner or a shard threw');
+  const stack = result.stderr
+    .split('\n')
+    .filter(line => /^\s/u.test(line) && line.trimStart().startsWith('at '));
+  assert.deepEqual(stack, [], 'the runner or a shard threw');
   assert.deepEqual(groups().filter(alive), [], 'every started shard has ended');
   return { output: result.stdout, groups: groups(), ends: lines(ended) };
 }
@@ -179,7 +182,7 @@ for (const [when, signal] of [
 test('a process group that holds only a zombie counts as ended', posix, async t => {
   // The parent never reaps: its child leads an own group, exits and stays a zombie.
   const parent = spawn(
-    'perl',
+    '/usr/bin/perl',
     ['-e', '$| = 1; my $p = fork; if (!$p) { setpgrp(0, 0); exit } print "$p\\n"; sleep 30'],
     { stdio: ['ignore', 'pipe', 'inherit'] }
   );
@@ -187,7 +190,7 @@ test('a process group that holds only a zombie counts as ended', posix, async t 
   const [text] = await once(parent.stdout, 'data');
   const group = Number(text);
   const state = () =>
-    execFileSync('ps', ['-o', 'stat=', '-p', String(group)], { encoding: 'utf8' });
+    execFileSync('/bin/ps', ['-o', 'stat=', '-p', String(group)], { encoding: 'utf8' });
   while (!state().trim().startsWith('Z')) await delay(20);
   assert.equal(alive(group), false);
   assert.doesNotThrow(() => killGroup(group));
