@@ -801,6 +801,21 @@
     "gate/office-admin-role-assignment.spec.ts": [
       ["tenant-scoped admin can assign a role from the office directory at 320px"]
     ],
+    "gate/office-commissions.spec.ts": [
+      ["case 5: the list reload fails once as a lost connection"],
+      ["case 5: the list reload fails once as a returned error"],
+      ["case 6: on a phone a change far down does not move the page"]
+    ],
+    "gate/office-dialogs.spec.ts": [
+      ["branch dashboard: agent names stay whole on a phone, in the page language"],
+      ["case 7: refusal and information dialogs stay usable at 320 px and 200% text"],
+      ["phone: drawer actions and commission amounts are not cut"]
+    ],
+    "gate/office-recovery.spec.ts": [
+      ["case 4: a double click resolves a possible duplicate once"],
+      ["case 4: a double click sends a failed message again once"],
+      ["case 9: super admin keeps the chosen tenant when changing language"]
+    ],
     "gate/office-staff-assignment.spec.ts": [
       ["branchless staff returns to the queue when reassignment removes access"],
       ["only staff can submit the mounted office assignment"],
