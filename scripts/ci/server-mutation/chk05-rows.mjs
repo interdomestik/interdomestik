@@ -1,7 +1,7 @@
 // CHK-05: which object literals reach a write. A literal names its columns in the source, so only its
 // spreads need parsed provenance. The same holds for a `.map` callback or a function of the same file
 // that returns nothing but object literals with plain keys and no spread. A spread, a computed key, a
-// returned parameter, an async function, an imported function or a mutated row stays unresolved.
+// returned parameter, an async function, an imported function or a named result stays unresolved.
 import ts from 'typescript';
 
 import { bindingMutations, lexicalBindings, unwrap } from './ast.mjs';
@@ -60,43 +60,33 @@ function functionOf(expression) {
   return isFunctionValue(decl.initializer) ? decl.initializer : null;
 }
 
-function returnsExplicitLiterals(expression) {
+function returnedLiterals(expression) {
   const fn = functionOf(expression);
   if (!fn || fn.asteriskToken || fn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword))
-    return false;
+    return null;
   const returned = returnedExpressions(fn);
-  return returned.length > 0 && returned.every(isExplicitLiteral);
+  return returned.length > 0 && returned.every(isExplicitLiteral) ? returned.map(unwrap) : null;
 }
 
-function isExplicitCall(call, batch) {
+// The literals a call written in the write itself can return, or null. A name bound to the result does
+// not qualify: a loop, a callback or a helper can change the rows between the call and the write.
+// `batch` admits `.map`, whose result is a list of rows.
+export function explicitRowLiterals(expression, batch = false) {
+  const call = unwrap(expression);
+  if (!call || !ts.isCallExpression(call)) return null;
   const callee = call.expression;
-  if (ts.isIdentifier(callee)) return returnsExplicitLiterals(callee);
-  return (
+  if (ts.isIdentifier(callee)) return returnedLiterals(callee);
+  const isMap =
     batch &&
     ts.isPropertyAccessExpression(callee) &&
     callee.name.text === 'map' &&
-    call.arguments.length === 1 &&
-    returnsExplicitLiterals(call.arguments[0])
-  );
-}
-
-// The value comes from a call that can only return literals with plain keys, directly or through an
-// unchanged const. `batch` admits `.map`, whose result is a list of rows.
-export function isExplicitRow(expression, batch = false, depth = 0) {
-  const value = unwrap(expression);
-  if (!value || depth > 8) return false;
-  if (ts.isCallExpression(value)) return isExplicitCall(value, batch);
-  if (!ts.isIdentifier(value) || mutatedBatch(value)) return false;
-  const binding = lookup(value);
-  return (
-    binding?.kind === 'const' &&
-    !binding.key &&
-    isExplicitRow(binding.decl.initializer, batch, depth + 1)
-  );
+    call.arguments.length === 1;
+  return isMap ? returnedLiterals(call.arguments[0]) : null;
 }
 
 // Inspect every literal row. A mutation can change what reaches .values(), even when the
-// initializer was empty or came from a parse. `pinned` turns the rule for literal rows off.
+// initializer was empty or came from a parse. `pinned` turns the rule for calls off, as it is
+// behind every name.
 export function resolveObjects(expression, { batch, pinned = false }, depth = 0) {
   const value = unwrap(expression);
   if (!value || depth > 8) return { unresolved: [{ value: expression }] };
@@ -112,7 +102,7 @@ export function resolveObjects(expression, { batch, pinned = false }, depth = 0)
   }
   if (batch && mutatedBatch(value))
     return { unresolved: [{ value, problem: 'mutable batch provenance' }] };
-  if (!pinned && isExplicitRow(value, batch)) return {};
+  if (!pinned && explicitRowLiterals(value, batch)) return {};
   const binding = ts.isIdentifier(value) && lookup(value);
   const inner = binding?.kind === 'const' && !binding.key && unwrap(binding.decl.initializer);
   if (
@@ -121,6 +111,6 @@ export function resolveObjects(expression, { batch, pinned = false }, depth = 0)
       ts.isArrayLiteralExpression(inner) ||
       ts.isIdentifier(inner))
   )
-    return resolveObjects(inner, { batch, pinned }, depth + 1);
+    return resolveObjects(inner, { batch, pinned: true }, depth + 1);
   return { unresolved: [{ value }] };
 }

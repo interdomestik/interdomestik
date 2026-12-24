@@ -21,7 +21,7 @@ import {
 } from './ast.mjs';
 import { provenanceProblem } from './chk05-provenance.mjs';
 import { isPinnedWrite, renewalNoticeRow } from './chk05-renewal-notice.mjs';
-import { isExplicitRow, resolveObjects } from './chk05-rows.mjs';
+import { explicitRowLiterals, resolveObjects } from './chk05-rows.mjs';
 import { createSchemaResolver, ZOD_SOURCES } from './chk05-schema.mjs';
 import { structuralPath } from './chk05-structural-path.mjs';
 import { createExportResolver, implementationBinding } from './units.mjs';
@@ -148,14 +148,18 @@ function writeBinding(resolver, file, node) {
   return sha256(JSON.stringify([binding, effects.map(effect => mutations.get(effect))]));
 }
 
-function spreadProblems(property, ctx, identitySeen) {
+function spreadProblems(property, ctx, identitySeen, literals) {
   const problems = identitySeen ? [`spread after identity key ${identitySeen}`] : [];
-  const problem = isExplicitRow(property.expression)
-    ? null
-    : provenanceProblem(property.expression, ctx);
+  const problem = literals ? null : provenanceProblem(property.expression, ctx);
   if (problem) problems.push(`spread ${textOf(property.expression).slice(0, 40)}: ${problem}`);
   return problems;
 }
+
+// The first identity key that the literals behind an accepted spread carry.
+const identityKeyOf = (literals, keys) =>
+  literals
+    ?.flatMap(literal => literal.properties.map(p => propertyKey(p.name)))
+    .find(name => keys.has(name));
 
 // The key a property name denotes: `tenantId`, 'tenantId' and ['tenantId'] are the same key.
 function propertyKey(name) {
@@ -179,7 +183,9 @@ function analyseObject(object, ctx, keys) {
       continue;
     }
     order.push(`...${textOf(property.expression)}`);
-    const found = spreadProblems(property, ctx, identitySeen);
+    const literals = explicitRowLiterals(property.expression);
+    const found = spreadProblems(property, ctx, identitySeen, literals);
+    identitySeen ??= identityKeyOf(literals, keys) ?? null;
     problems.push(...found);
     if (found.length) lines.push(lineOf(property));
   }
