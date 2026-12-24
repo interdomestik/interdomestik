@@ -40,7 +40,7 @@ describe('Free Start property entry', () => {
     expect(intake).not.toHaveAttribute('data-initial-category');
     expect(screen.queryByTestId('property-safety-journey')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Organizo të dhënat e dëmit tim' })
+      screen.queryByRole('button', { name: 'Organizoni të dhënat e dëmit tim' })
     ).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { Link } from '@/i18n/routing';
+import { MEMBERSHIP_STORY_HREF } from '@/lib/public-membership-entry';
 import { Card, CardContent, CardDescription, CardHeader, Input, Label } from '@interdomestik/ui';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -27,8 +28,9 @@ export function LoginError({ message }: Readonly<{ message: string | null }>) {
 
 export function LoginPasswordField({
   disabled,
+  locale,
   'data-testid': testId,
-}: Readonly<{ disabled: boolean; 'data-testid': string }>) {
+}: Readonly<{ disabled: boolean; locale: string; 'data-testid': string }>) {
   const t = useTranslations('auth.login');
   const [showPassword, setShowPassword] = useState(false);
   return (
@@ -58,24 +60,33 @@ export function LoginPasswordField({
           {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       </div>
-      <Link href="/forgot-password" className={TEXT_LINK}>
+      {/* A document navigation: a client one keeps this page mounted, hidden, beside the next
+          form, with the same field ids and whatever was typed here. */}
+      <a href={`/${locale}/forgot-password`} className={TEXT_LINK}>
         {t('forgotPassword')}
-      </Link>
+      </a>
     </div>
   );
 }
 
-function LoginMembershipCard({ signupHref }: Readonly<{ signupHref: string }>) {
+type MembershipEntry = Readonly<{
+  /** Without open sales the card tells about the membership instead of leading to a price page. */
+  salesOpen: boolean;
+  signupHref: string;
+}>;
+
+function LoginMembershipCard({ salesOpen, signupHref }: MembershipEntry) {
   const t = useTranslations('auth.login');
   return (
     <Card className={`w-full min-w-0 ${CARD}`}>
       <CardContent className={`grid gap-3 ${loginCardPadding}`}>
         <h2 className="tracking-[-0.035em]">{t('noAccount')}</h2>
+        {salesOpen ? null : <p className="text-muted-foreground">{t('closedNote')}</p>}
         <Link
-          href={signupHref}
+          href={salesOpen ? signupHref : MEMBERSHIP_STORY_HREF}
           className="flex min-h-[47px] w-full items-center justify-center rounded-xl border border-[hsl(var(--border-strong))] bg-card px-4 py-3 text-center font-semibold text-primary hover:bg-[hsl(var(--primary-soft))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
         >
-          {t('registerLink')}
+          {t(salesOpen ? 'registerLink' : 'closedLink')}
         </Link>
       </CardContent>
     </Card>
@@ -94,9 +105,10 @@ function LoginHomeLink() {
 }
 
 export function LoginFrame({
+  salesOpen,
   signupHref,
   children,
-}: Readonly<{ signupHref: string; children: ReactNode }>) {
+}: MembershipEntry & Readonly<{ children: ReactNode }>) {
   const t = useTranslations('auth.login');
   return (
     <div className="grid w-full min-w-0 gap-4 [overflow-wrap:anywhere]">
@@ -109,7 +121,7 @@ export function LoginFrame({
         </CardHeader>
         {children}
       </Card>
-      <LoginMembershipCard signupHref={signupHref} />
+      <LoginMembershipCard salesOpen={salesOpen} signupHref={signupHref} />
       <LoginHomeLink />
     </div>
   );

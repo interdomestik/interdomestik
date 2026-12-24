@@ -1,3 +1,4 @@
+import { reviewPublicFacts } from '../fixtures/public-facts';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { routes } from '../routes';
@@ -28,10 +29,10 @@ async function completePropertyPack(page: Page, info: TestInfo) {
   if (!baseURL) throw new Error(`Expected a base URL for ${info.project.name}`);
   // prettier-ignore
   await page.context().addCookies([{ domain: new URL(baseURL.toString()).hostname, name: 'cookie_consent', path: '/', sameSite: 'Lax', value: 'necessary' }]);
-  await gotoApp(page, routes.home('en'), info, { marker: 'free-start-intake-shell' });
+  await gotoApp(page, routes.freeStart('en'), info, { marker: 'free-start-intake-shell' });
   const organizer = page.getByTestId('premium-free-start-organizer');
   // prettier-ignore
-  await (async () => { await organizer.getByTestId('free-start-category-property').click(); await organizer.getByLabel('What happened?').selectOption('water_damage'); await organizer.getByLabel('When did it happen?').fill('2026-03-01'); await organizer.getByLabel('Who are you dealing with?').fill('Building insurer'); await organizer.getByLabel('What do you want to recover?').selectOption('repair'); await organizer.getByLabel('Brief summary').fill('Water damaged two rooms after a storm.'); await organizer.getByRole('button', { name: 'Review your summary' }).click(); await organizer.getByRole('button', { name: 'Create my summary' }).click(); })();
+  await (async () => { await organizer.getByTestId('free-start-category-property').click(); await reviewPublicFacts(organizer, { counterparty: 'Building insurer', date: '2026-03-01', issue: 'water_damage', outcome: 'repair', summary: 'Water damaged two rooms after a storm.' }); await organizer.getByRole('button', { name: 'Create my summary' }).click(); })();
   await expect(page.getByTestId('claim-pack-result')).toBeVisible({ timeout: 15_000 });
   return organizer;
 }
@@ -82,6 +83,7 @@ test.describe('premium Free Start result', () => {
       const neutralFailures = watchRuntime(page);
       for (const locale of ['sq', 'en', 'sr', 'mk', 'de']) {
         neutralUrl.pathname = routes.home(locale);
+        neutralUrl.hash = 'free-start-intake';
         await page.setViewportSize({ width: 320, height: 844 });
         await gotoOrigin(page, neutralUrl, info, 'free-start-intake-shell');
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
@@ -91,6 +93,7 @@ test.describe('premium Free Start result', () => {
         await expectNoOverflow(page.getByTestId('free-start-secure-save-band'));
       }
       neutralUrl.pathname = routes.home('en');
+      neutralUrl.hash = 'free-start-intake';
       await page.setViewportSize({ width: 390, height: 844 });
       await gotoOrigin(page, neutralUrl, info, 'free-start-intake-shell');
       await page.getByTestId('free-start-save-entry-manage').click();
