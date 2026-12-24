@@ -12,9 +12,7 @@ type PublicEntryFlightActionProps = Readonly<{
 }>;
 
 export function PublicEntryFlightAction({ closedHref, label }: PublicEntryFlightActionProps) {
-  const body = (
-    <PublicSituationCardBody icon={Plane} label={label} tone="bg-[#f0edff] text-[#5541a2]" />
-  );
+  const body = <PublicSituationCardBody icon={Plane} label={label} />;
 
   // The browser, not the router, has to follow this fragment: only then does it show the guidance.
   if (closedHref) {

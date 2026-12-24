@@ -19,7 +19,7 @@ export function PublicEntryInjuryAction({ closedHref, label }: PublicEntryInjury
       onClick={closedHref ? undefined : () => dispatchPublicEntryIntent('injury')}
       className={situationCardClassName}
     >
-      <PublicSituationCardBody icon={HeartPulse} label={label} tone="bg-[#feecf2] text-[#af264a]" />
+      <PublicSituationCardBody icon={HeartPulse} label={label} />
     </a>
   );
 }

@@ -1,14 +1,14 @@
 import { useTranslations } from 'next-intl';
 
-const STEPS = ['first', 'second', 'third'] as const;
+const STEPS = ['before', 'during', 'after'] as const;
 
-/** Three numbered steps. The first one says that flights get guidance only, in both states. */
-export function HomeSteps({ state }: Readonly<{ state: 'closed' | 'open' }>) {
+/** Before, during and after the damage. The first one says that flights get guidance only. */
+export function HomeSteps() {
   const t = useTranslations('hero.story.steps');
   return (
     <section aria-labelledby="home-steps-title" data-testid="home-steps" className="min-w-0">
       <div data-slot="public-section-head">
-        <h2 id="home-steps-title">{t(`${state}.title`)}</h2>
+        <h2 id="home-steps-title">{t('title')}</h2>
       </div>
       {/* The kept list style lets Safari announce a list; the flex items draw no marker. */}
       <ol className="mt-5 grid list-decimal grid-cols-1 gap-5 min-[900px]:grid-cols-3 min-[900px]:gap-8">
@@ -18,11 +18,11 @@ export function HomeSteps({ state }: Readonly<{ state: 'closed' | 'open' }>) {
               {index + 1}
             </span>
             <div className="min-w-0 space-y-1">
-              <h3>{t(`${state}.${step}.title`)}</h3>
-              <p className="type-small">{t(`${state}.${step}.text`)}</p>
-              {step === 'first' ? (
+              <h3>{t(`${step}.title`)}</h3>
+              <p className="type-small">{t(`${step}.text`)}</p>
+              {step === 'before' ? (
                 <p data-testid="home-flight-limit" className="type-small">
-                  {t(`${state}.first.flights`)}
+                  {t('before.flights')}
                 </p>
               ) : null}
             </div>

@@ -1,5 +1,6 @@
 import { ListChecks, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { HOME_ANCHORS } from './home-anchors';
 import type { PublicEntryIntent } from './public-entry-intent';
 
 type ClosedSituation = Readonly<{
@@ -191,7 +192,14 @@ export function ClosedSituationGuidance() {
         <h2 id={headingId}>{t(`hero.publicEntry.${situation}`)}</h2>
         <p className="mt-2 max-w-3xl">{t(content.explanation)}</p>
         <GuidanceBody content={content} />
-        <p className="mt-6 font-[650]">{t('hero.publicEntry.closedContact')}</p>
+        <p className="mt-6">
+          <a
+            href={`#${HOME_ANCHORS.contact}`}
+            className="inline-flex min-h-11 items-center rounded-md font-[650] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            {t('hero.publicEntry.closedContact')}
+          </a>
+        </p>
       </section>
     );
   });

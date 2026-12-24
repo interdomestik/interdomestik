@@ -21,22 +21,18 @@ export function PublicSituationActions({ publicIntakeOpen }: PublicSituationActi
       id={HOME_ANCHORS.choices}
       tabIndex={-1}
       data-testid="public-entry-situations"
-      className="scroll-mt-24 grid grid-cols-1 outline-none md:grid-cols-[3fr_2fr] md:grid-rows-3 md:gap-x-4"
+      className="grid scroll-mt-24 grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2 outline-none min-[900px]:grid-cols-2"
     >
-      <li className="mb-2.5 md:row-span-3 md:mb-0">
-        <PublicEntryVehicleAction
-          {...situation('vehicle')}
-          reassurance={{ body: t('reassuranceBody'), title: t('reassuranceTitle') }}
-        />
+      <li>
+        <PublicEntryVehicleAction {...situation('vehicle')} />
       </li>
-      {/* The three other situations are one card with rules between them, not three boxes. */}
-      <li className="rounded-t-[1.375rem] border border-border">
+      <li>
         <PublicEntryInjuryAction {...situation('injury')} />
       </li>
-      <li className="border-x border-border">
+      <li>
         <PublicEntryPropertyAction {...situation('property')} />
       </li>
-      <li className="rounded-b-[1.375rem] border border-border">
+      <li>
         <PublicEntryFlightAction {...situation('flight')} />
       </li>
     </ul>

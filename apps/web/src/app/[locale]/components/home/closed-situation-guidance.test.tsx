@@ -4,7 +4,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getSupportContacts } from '@/lib/support-contacts';
 import { HeroSection } from './hero-section';
+import { PublicHelpSection } from './public-help-card';
 import { takePendingPublicEntryIntent } from './public-entry-intent';
 
 const LOCALES = ['sq', 'mk', 'en', 'sr', 'de'] as const;
@@ -89,12 +91,7 @@ function reviewedSentences(locale: TestLocale): Record<(typeof SITUATIONS)[numbe
 function renderHome(locale: TestLocale, publicIntakeOpen: boolean) {
   mockState.locale = locale;
   return render(
-    <HeroSection
-      locale={locale}
-      primaryHref="/help-now"
-      publicIntakeOpen={publicIntakeOpen}
-      tenantId={locale === 'mk' ? 'tenant_mk' : 'tenant_ks'}
-    />
+    <HeroSection locale={locale} primaryHref="/help-now" publicIntakeOpen={publicIntakeOpen} />
   );
 }
 
@@ -148,9 +145,20 @@ describe('the four situations while the public intake is closed', () => {
     window.removeEventListener('interdomestik:public-intent', received);
   });
 
-  it('offers a contact without leaving the page', () => {
+  it('leads each situation to the contact card at the end of the page', () => {
     renderHome('sq', false);
-    expect(document.querySelector('a[href="https://wa.me/38349900600"]')).not.toBeNull();
+    render(
+      <PublicHelpSection contacts={getSupportContacts({ locale: 'sq', tenantId: 'tenant_ks' })} />
+    );
+    for (const situation of SITUATIONS) {
+      const link = screen
+        .getByTestId(`closed-situation-${situation}`)
+        .querySelector('a[href="#contact-us"]');
+      expect(link, situation).toHaveTextContent(catalogues.sq.hero.publicEntry.closedContact);
+    }
+    expect(
+      document.querySelector('#contact-us a[href="https://wa.me/38349900600"]')
+    ).not.toBeNull();
   });
 });
 

@@ -65,15 +65,13 @@
       ]
     },
     "publicEntry": {
-      "eyebrow": "SOFORTHILFE",
-      "title": "Was ist Ihnen passiert?",
-      "subtitle": "Wir helfen Ihnen, die Fakten für Ihren Schadensersatzanspruch zusammenzutragen.",
-      "vehicle": "Ich hatte einen Autounfall",
-      "injury": "Ich wurde verletzt",
-      "property": "Mein Eigentum wurde beschädigt",
-      "flight": "Mein Flug wurde verspätet oder annulliert",
-      "reassuranceTitle": "Hatten Sie gerade einen Unfall?",
-      "reassuranceBody": "Sicherheit geht vor. Die Fakten können warten, bis Sie an einem sicheren Ort sind.",
+      "eyebrow": "IDA-Mitgliedschaft",
+      "title": "An Ihrer Seite,",
+      "subtitle": "Ein Assistenzdienst für Schadenfälle: kostenlose Hinweise für alle, Hilfe mit Unterlagen für Mitglieder.",
+      "vehicle": "Autounfall",
+      "injury": "Ich bin verletzt",
+      "property": "Sachschaden",
+      "flight": "Flugproblem",
       "helpTitle": "Nicht sicher? Schreiben Sie uns.",
       "helpDiaspora": "Schreiben Sie uns auch, wenn Sie im Ausland leben.",
       "helpNoCase": "Eine Nachricht eröffnet keinen Fall.",
@@ -85,87 +83,166 @@
       "availability": "Wir antworten während der Geschäftszeiten.",
       "emergency": "Wenn Sie in unmittelbarer Gefahr sind, kontaktieren Sie den örtlichen Notruf.",
       "closedBody": "Die Zusammenfassung kann auf dieser Seite derzeit nicht vorbereitet werden. Es wurde nichts gesendet und kein Fall eröffnet.",
-      "closedContact": "Haben Sie eine Frage? Der Kontakt zum Büro steht direkt darunter.",
-      "privacyTitle": "Kein Konto. Keine Zahlung.",
+      "closedContact": "Haben Sie Fragen? Den Kontakt zum Büro finden Sie unten auf der Seite.",
       "privacyBody": "Sie entscheiden, wann Ihre Informationen gesendet werden.",
-      "membershipPrompt": "Sie brauchen gerade keine Hilfe?",
-      "membershipBody": "Mit der Interdomestik-Mitgliedschaft können Sie Ihre Situation klären, Ihre Fallinformationen ordnen und weitermachen, ohne alles allein durchstehen zu müssen.",
-      "membershipLabel": "Jahresmitgliedschaft ansehen",
       "memberEyebrow": "Mitgliederbereich",
       "memberTitle": "Machen Sie dort weiter, wo Sie aufgehört haben.",
       "memberSubtitle": "Öffnen Sie Ihren Bereich, um Ihre Fälle und den nächsten Schritt zu prüfen, oder starten Sie einen neuen Fall.",
       "memberPrimary": "Meinen Mitgliederbereich öffnen",
-      "memberSecondary": "Neuen Fall starten"
+      "memberSecondary": "Neuen Fall starten",
+      "titleAccent": "vor und nach dem Schaden.",
+      "membershipLink": "Was umfasst die Mitgliedschaft?",
+      "offer": {
+        "kicker": "Alternative Bewertung · Zweite Meinung",
+        "title": "Hat Ihnen der Versicherer ein Angebot gemacht?",
+        "body": "Senden Sie uns das Angebot und die Fotos. Wir schreiben Ihnen, was fehlt und was Sie vom Versicherer verlangen sollten. Kostenlos, auch ohne Mitgliedschaft.",
+        "points": {
+          "free": "Die erste Durchsicht ist für alle kostenlos",
+          "written": "Wir antworten schriftlich, während der Geschäftszeiten",
+          "members": "Für Mitglieder: vollständiger Vergleich mit dem Kostenvoranschlag der Werkstatt und Begleitung des Falls"
+        },
+        "action": "Kostenlose Durchsicht anfragen",
+        "warning": "Nehmen Sie das Angebot nicht an, bevor Sie wissen, ob alles enthalten ist.",
+        "limit": "Dies ist eine Orientierung, kein Gutachten. Weder ein Betrag noch ein Ergebnis wird zugesagt."
+      },
+      "today": {
+        "title": "Ab heute als Mitglied",
+        "body": "Sie wissen, an wen Sie sich wenden: Hinweise für die ersten Schritte und Hilfe mit Unterlagen, wenn etwas passiert.",
+        "link": "Sehen Sie, was Mitglieder erhalten"
+      },
+      "after": {
+        "title": "Nach einem Unfall",
+        "shortcut": "Schnelle Hilfe, kostenlos",
+        "body": "Sicherheit geht vor. Danach sagen wir Ihnen, was Sie fotografieren und aufbewahren sollten.",
+        "what": "Was ist Ihnen passiert?",
+        "free": "Die Hinweise sind kostenlos und ohne Konto."
+      },
+      "step": {
+        "offer": {
+          "title": "Kostenlose Durchsicht des Angebots",
+          "needTitle": "Was wir brauchen",
+          "need": {
+            "offer": "Das Angebot des Versicherers",
+            "photos": "Fotos des Schadens",
+            "estimate": "Der Kostenvoranschlag der Werkstatt, falls vorhanden"
+          },
+          "howTitle": "Wie Sie die Antwort erhalten",
+          "how": "Wir schreiben Ihnen während der Geschäftszeiten: was fehlt und was Sie vom Versicherer verlangen sollten.",
+          "notOpen": "Das Senden von Unterlagen über diese Seite ist noch nicht möglich. Schreiben Sie uns zuerst und senden Sie keine Unterlagen, bevor wir Ihnen sagen, wie.",
+          "message": "Guten Tag. Der Versicherer hat mir ein Angebot gemacht und ich möchte die kostenlose erste Durchsicht."
+        },
+        "legal": {
+          "title": "Rechtsgrundlage",
+          "message": "Guten Tag. Ich schreibe wegen der Rechtsgrundlage: Ich möchte wissen, worauf sich mein Anspruch stützt und was fehlt."
+        },
+        "member": {
+          "title": "Mitgliedschaft",
+          "message": "Guten Tag. Ich möchte mehr über die Mitgliedschaft erfahren."
+        },
+        "ready": "Die Nachricht ist vorbereitet. Öffnen Sie sie in WhatsApp, lesen Sie sie und senden Sie sie selbst.",
+        "noMedical": "Schreiben Sie keine medizinischen Angaben.",
+        "copy": "Nachricht kopieren",
+        "copied": "Die Nachricht wurde kopiert.",
+        "copyFailed": "Die Nachricht wurde nicht kopiert. Markieren und kopieren Sie sie selbst.",
+        "close": "Schließen"
+      }
     },
     "story": {
-      "benefits": {
-        "title": "Für den Versicherer ist es Alltag. Für Sie vielleicht das erste Mal.",
-        "intro": "Sie müssen das nicht allein bewältigen. Als Mitglied haben Sie ein Team, das Ihnen hilft, Ihren Anspruch vorzubereiten und bis zur Antwort zu verfolgen.",
-        "items": {
-          "start": {
-            "title": "Sie wissen, wo Sie anfangen",
-            "text": "Fotos, Angaben der Gegenseite, Belege: Wir sagen Ihnen, was Sie aufbewahren sollten. Kostenlos, für alle."
+      "services": {
+        "title": "Auch für diese Fälle",
+        "lead": "Die alternative Bewertung, die Rechtsgrundlage und acht weitere Leistungen. Bei jeder kostenpflichtigen Leistung erhalten Sie die Bedingungen, bevor Sie zustimmen.",
+        "legal": {
+          "title": "Rechtsgrundlage",
+          "body": "Bevor Sie einen Anspruch stellen, verstehen Sie, worauf er sich stützt.",
+          "points": {
+            "facts": "Welche Fakten und Unterlagen ihn stützen",
+            "missing": "Was noch fehlt",
+            "next": "Was der nächste Schritt ist"
           },
-          "prepare": {
-            "title": "Der Versicherer prüft. Wir bereiten Sie vor.",
-            "text": "Als Mitglied stellen Sie Ihre Unterlagen mit unserer Hilfe zusammen, und wir sagen Ihnen, was fehlt."
-          },
-          "progress": {
-            "title": "Sie wissen, wie der Stand ist",
-            "text": "In Ihrem Mitgliedskonto finden Sie Unterlagen, Nachrichten und das, was von Ihnen erwartet wird, an einem Ort."
-          }
-        }
-      },
-      "steps": {
-        "open": {
-          "title": "Vom Schadenstag bis zur Antwort",
-          "first": {
-            "title": "Zuerst die Sicherheit, dann die Fakten",
-            "text": "Die Hinweise auf dieser Seite sind kostenlos, auch wenn Sie kein Mitglied sind.",
-            "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
-          },
-          "second": {
-            "title": "Eröffnen Sie als Mitglied einen Fall",
-            "text": "Fügen Sie hinzu, was Sie haben. Fehlt ein Dokument, sagen wir Ihnen, welches."
-          },
-          "third": {
-            "title": "Wir verfolgen ihn gemeinsam",
-            "text": "Wir helfen Ihnen, Ihren Anspruch bis zur Antwort zu verfolgen. Die Entscheidungen bleiben bei Ihnen."
+          "limit": "Orientierung, keine rechtliche Vertretung. Ein Ergebnis wird nicht zugesagt.",
+          "action": "Fragen Sie uns zu Ihrem Fall"
+        },
+        "assist": {
+          "title": "Unterstützung",
+          "items": {
+            "guide": {
+              "name": "Verfahrensleitfaden",
+              "text": "Die Schritte von der Schadenmeldung bis zur Einreichung des Anspruchs und die Fristen, die zu beachten sind."
+            },
+            "injuryDocs": {
+              "name": "Unterlagen zur Verletzung",
+              "text": "Wir helfen Ihnen, Ihre medizinischen Unterlagen zu ordnen. Wir stellen keine Diagnose."
+            },
+            "disability": {
+              "name": "Grad der Invalidität",
+              "text": "Die Bewertung nimmt ein zugelassener Sachverständiger vor."
+            },
+            "now": {
+              "name": "Hilfe jetzt",
+              "text": "Sicherheitshinweise für den Unfallort. Dies ist kein Notdienst."
+            }
           }
         },
-        "closed": {
-          "title": "Was Sie heute tun können",
-          "first": {
-            "title": "Wählen Sie, was Ihnen passiert ist",
-            "text": "Unfall, Verletzung, Sachschaden oder Flug.",
-            "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
-          },
-          "second": {
-            "title": "Lesen Sie die kostenlosen Hinweise",
-            "text": "Was Sie für Ihre Sicherheit tun und was Sie aufbewahren sollten, auch wenn Sie kein Mitglied sind. Hier wird kein Fall eröffnet."
-          },
-          "third": {
-            "title": "Schon Mitglied?",
-            "text": "Melden Sie sich in Ihrem Konto an, um einen Fall zu eröffnen oder zu verfolgen."
+        "further": {
+          "title": "Vermittlung und weitere Schritte",
+          "items": {
+            "expert": {
+              "name": "Termin mit einem Sachverständigen",
+              "text": "Wenn eine technische Bewertung nötig ist: mit Ihrer Zustimmung und vorher erklärten Kosten."
+            },
+            "terms": {
+              "name": "Bedingungen und Tarife",
+              "text": "Bei jeder kostenpflichtigen Leistung erhalten Sie die Bedingungen, bevor Sie zustimmen."
+            },
+            "court": {
+              "name": "Gerichtsweg",
+              "text": "Wenn der Versicherer ablehnt oder nicht antwortet, prüfen wir vor jedem Schritt mit Ihnen die Möglichkeiten."
+            },
+            "lawyer": {
+              "name": "Akte beim Anwalt",
+              "text": "Die Akte geht nur mit Ihrer Zustimmung an einen Anwalt. Wir sind keine Anwaltskanzlei."
+            }
           }
         }
       },
       "membership": {
-        "title": "Wenn Ihnen morgen etwas passiert, wissen Sie, an wen Sie sich wenden.",
+        "title": "Was erhalten Sie als Mitglied?",
         "facts": {
-          "orientation": "Orientierung für die ersten Schritte",
-          "documents": "Hilfe mit den Unterlagen zum Fall",
-          "updates": "Informationen zum Stand Ihres Anspruchs",
+          "orientation": "Hinweise für die ersten Schritte und Hilfe mit den Unterlagen",
+          "compare": "Vollständiger Vergleich des Angebots mit dem Kostenvoranschlag der Werkstatt",
+          "updates": "Nachrichten zum Stand Ihres Anspruchs",
           "together": "Fall, Unterlagen und Nachrichten an einem Ort"
         },
         "action": "Mitgliedschaft ansehen",
         "closedNote": "Neue Mitgliedschaften sind online noch nicht möglich.",
+        "askAction": "Fragen Sie uns zur Mitgliedschaft",
         "memberAction": "Schon Mitglied? Anmelden",
         "card": {
           "label": "Mitgliedschaft",
           "sample": "Muster",
           "name": "Name des Mitglieds",
           "detail": "Die Karte gilt, solange die Mitgliedschaft besteht"
+        }
+      },
+      "free": {
+        "title": "Kostenlos für alle",
+        "text": "Die erste Durchsicht des Versicherungsangebots und die Hinweise zu Sicherheit, Fotos und Unterlagen sind kostenlos, auch ohne Mitgliedschaft.",
+        "action": "Kostenlose Hinweise öffnen"
+      },
+      "steps": {
+        "title": "In jeder Phase bei Ihnen",
+        "before": {
+          "title": "Vor dem Schaden",
+          "text": "Lernen Sie die Schritte mit den kostenlosen Hinweisen kennen und halten Sie Fahrzeug- und Versicherungsunterlagen bereit. Als Mitglied wissen Sie, an wen Sie sich wenden.",
+          "flights": "Für verspätete oder annullierte Flüge bieten wir nur kostenlose Hinweise an. Zurzeit eröffnen wir dafür keine Fälle."
+        },
+        "during": {
+          "title": "Wenn es passiert",
+          "text": "Zuerst die Sicherheit. Die Hinweise zeigen, was Sie fotografieren und notieren sollten."
+        },
+        "after": {
+          "title": "Nach dem Schaden",
+          "text": "Als Mitglied eröffnen Sie den Fall, wir sagen Ihnen, welche Unterlagen fehlen, und halten Sie auf dem Laufenden. Wenn das Angebot kommt, vergleichen wir es mit dem Kostenvoranschlag der Werkstatt."
         }
       },
       "trust": {
@@ -192,17 +269,17 @@
       "questions": {
         "title": "Fragen, die Sie vielleicht haben",
         "items": {
+          "nothing": {
+            "title": "Ich habe keinen Schaden. Was kann ich heute tun?",
+            "text": "Lesen Sie die kostenlosen Hinweise und halten Sie Ihre Unterlagen bereit. Zur Mitgliedschaft schreiben Sie uns."
+          },
           "insured": {
             "title": "Ich bin versichert. Wozu brauche ich eine Mitgliedschaft?",
             "text": "Weil es zwei verschiedene Aufgaben sind. Der Versicherer prüft den Anspruch. Wir helfen Ihnen, ihn vorzubereiten und zu verfolgen. Die Mitgliedschaft ist keine Versicherung und zahlt den Schaden nicht."
           },
-          "myself": {
-            "title": "Kann ich das selbst regeln?",
-            "text": "Ja. Die Hinweise hier sind kostenlos, und Sie können sie allein nutzen. Als Mitglied haben Sie zusätzlich ein Team, das Ihnen mit den Unterlagen und beim Verfolgen hilft."
-          },
           "guarantee": {
-            "title": "Garantieren Sie eine Entschädigung?",
-            "text": "Nein. Ob es eine Entschädigung gibt und wie hoch sie ist, hängt von den Umständen des einzelnen Falls ab."
+            "title": "Garantieren Sie eine Entschädigung oder einen höheren Betrag?",
+            "text": "Nein. Wir zeigen Ihnen, was übereinstimmt und was fehlt. Ob und in welcher Höhe entschädigt wird, hängt von den Umständen jedes Falls ab."
           },
           "lawyer": {
             "title": "Und wenn ein Anwalt nötig ist?",
@@ -212,17 +289,6 @@
             "title": "Was passiert, wenn das Jahr zu Ende ist?",
             "text": "Wir informieren Sie einen Monat vorher. Sie entscheiden, ob Sie die Mitgliedschaft verlängern."
           }
-        }
-      },
-      "closing": {
-        "contact": "Schreiben Sie uns",
-        "open": {
-          "title": "Ein Schaden kündigt sich nicht an. Sie können vorbereitet sein.",
-          "action": "Mitgliedschaft ansehen"
-        },
-        "closed": {
-          "title": "Sehen Sie, was zuerst zu tun ist.",
-          "action": "Wählen Sie, was passiert ist"
         }
       }
     }

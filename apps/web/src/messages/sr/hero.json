@@ -65,15 +65,13 @@
       ]
     },
     "publicEntry": {
-      "eyebrow": "POMOĆ SADA",
-      "title": "Šta vam se dogodilo?",
-      "subtitle": "Pomažemo vam da prikupite činjenice za svoj zahtev za naknadu štete.",
-      "vehicle": "Imao/la sam saobraćajnu nezgodu",
-      "injury": "Povređen/a sam",
-      "property": "Imam štetu na imovini",
-      "flight": "Moj let je kasnio ili je otkazan",
-      "reassuranceTitle": "Upravo ste imali nezgodu?",
-      "reassuranceBody": "Bezbednost je na prvom mestu. Činjenice mogu da sačekaju dok ne budete na bezbednom mestu.",
+      "eyebrow": "Članstvo u IDA",
+      "title": "Uz vas,",
+      "subtitle": "Usluga pomoći kod šteta: besplatne upute za sve, pomoć s dokumentima za članove.",
+      "vehicle": "Saobraćajna nezgoda",
+      "injury": "Povreda",
+      "property": "Šteta na imovini",
+      "flight": "Problem s letom",
       "helpTitle": "Niste sigurni? Pišite nam.",
       "helpDiaspora": "Pišite nam i ako živite u inostranstvu.",
       "helpNoCase": "Poruka ne otvara slučaj.",
@@ -85,87 +83,166 @@
       "availability": "Odgovaramo tokom radnog vremena.",
       "emergency": "Ako ste u neposrednoj opasnosti, obratite se lokalnim hitnim službama.",
       "closedBody": "Sažetak se trenutno ne može pripremiti na ovoj stranici. Ništa nije poslato i slučaj nije otvoren.",
-      "closedContact": "Imate pitanje? Kontakt kancelarije je odmah ispod.",
-      "privacyTitle": "Bez naloga. Bez plaćanja.",
+      "closedContact": "Imate pitanje? Kontakt ureda je na dnu stranice.",
       "privacyBody": "Vi odlučujete kada se vaši podaci šalju.",
-      "membershipPrompt": "Pomoć vam sada nije potrebna?",
-      "membershipBody": "Uz Interdomestik članstvo možete razjasniti situaciju, organizovati podatke o slučaju i nastaviti dalje bez toga da sve prolazite sami.",
-      "membershipLabel": "Pogledajte godišnje članstvo",
       "memberEyebrow": "Prostor za članove",
       "memberTitle": "Nastavite tamo gde ste stali.",
       "memberSubtitle": "Otvorite svoj prostor da pregledate slučajeve i sledeći korak ili pokrenite novi slučaj.",
       "memberPrimary": "Otvorite moj prostor",
-      "memberSecondary": "Pokrenite novi slučaj"
+      "memberSecondary": "Pokrenite novi slučaj",
+      "titleAccent": "prije i poslije štete.",
+      "membershipLink": "Šta obuhvata članstvo?",
+      "offer": {
+        "kicker": "Alternativna procjena · Drugo mišljenje",
+        "title": "Osiguravač vam je dao ponudu?",
+        "body": "Pošaljite ponudu i fotografije. Napisat ćemo vam šta nedostaje i šta da tražite od osiguravača. Besplatno, i ako niste član.",
+        "points": {
+          "free": "Prvi pregled je besplatan za sve",
+          "written": "Odgovaramo pisano, u radno vrijeme",
+          "members": "Za članove: potpuno poređenje s predračunom servisa i praćenje slučaja"
+        },
+        "action": "Zatražite besplatan pregled",
+        "warning": "Ne prihvatajte ponudu prije nego saznate da li je sve uključeno.",
+        "limit": "Ovo su smjernice, a ne vještačenje. Ne obećava se ni iznos ni ishod."
+      },
+      "today": {
+        "title": "Od danas, kao član",
+        "body": "Znate kome da se obratite: smjernice za prve korake i pomoć s dokumentima kada vam se nešto desi.",
+        "link": "Pogledajte šta dobijate kao član"
+      },
+      "after": {
+        "title": "Poslije nezgode",
+        "shortcut": "Brza pomoć, besplatno",
+        "body": "Sigurnost je na prvom mjestu. Zatim vam kažemo šta da fotografišete i šta da sačuvate.",
+        "what": "Šta vam se desilo?",
+        "free": "Upute su besplatne i ne traže račun."
+      },
+      "step": {
+        "offer": {
+          "title": "Besplatan pregled ponude",
+          "needTitle": "Šta nam treba",
+          "need": {
+            "offer": "Ponuda osiguravača",
+            "photos": "Fotografije štete",
+            "estimate": "Predračun servisa, ako ga imate"
+          },
+          "howTitle": "Kako dobijate odgovor",
+          "how": "Pišemo vam u radno vrijeme: šta nedostaje i šta da tražite od osiguravača.",
+          "notOpen": "Slanje dokumenata s ove stranice još nije otvoreno. Prvo nam pišite i ne šaljite dokumente dok vam ne kažemo kako.",
+          "message": "Zdravo. Osiguravač mi je dao ponudu i želim besplatan prvi pregled."
+        },
+        "legal": {
+          "title": "Pravni osnov",
+          "message": "Zdravo. Pišem vam o pravnom osnovu: želim znati na čemu se temelji moj zahtjev i šta nedostaje."
+        },
+        "member": {
+          "title": "Članstvo",
+          "message": "Zdravo. Želim saznati više o članstvu."
+        },
+        "ready": "Poruka je spremna. Otvorite je u WhatsAppu, pročitajte je i sami pošaljite.",
+        "noMedical": "Ne pišite medicinske podatke.",
+        "copy": "Kopirajte poruku",
+        "copied": "Poruka je kopirana.",
+        "copyFailed": "Poruka nije kopirana. Označite je i sami kopirajte.",
+        "close": "Zatvori"
+      }
     },
     "story": {
-      "benefits": {
-        "title": "Za osiguravača je to svakodnevni posao. Za vas možda prvi put.",
-        "intro": "Ne morate sami da se nosite s tim. Kao član imate tim koji vam pomaže da pripremite zahtev i da ga pratite do odgovora.",
-        "items": {
-          "start": {
-            "title": "Znate odakle da počnete",
-            "text": "Fotografije, podaci druge strane, računi: kažemo vam šta vredi sačuvati. Besplatno, za sve."
+      "services": {
+        "title": "I za ove slučajeve",
+        "lead": "Alternativna procjena, pravni osnov i još osam usluga. Za svaku uslugu koja se plaća uslove dobijate prije nego date pristanak.",
+        "legal": {
+          "title": "Pravni osnov",
+          "body": "Prije nego podnesete zahtjev, razumijete na čemu se temelji.",
+          "points": {
+            "facts": "Koje ga činjenice i dokumenti potkrepljuju",
+            "missing": "Šta još nedostaje",
+            "next": "Koji je sljedeći korak"
           },
-          "prepare": {
-            "title": "Osiguravač razmatra. Mi vas pripremamo.",
-            "text": "Kao član, dokumenta pripremate uz našu pomoć, a mi vam kažemo šta nedostaje."
-          },
-          "progress": {
-            "title": "Znate dokle se stiglo",
-            "text": "Na svom članskom nalogu na jednom mestu imate dokumenta, poruke i ono što se očekuje od vas."
-          }
-        }
-      },
-      "steps": {
-        "open": {
-          "title": "Od dana štete do odgovora",
-          "first": {
-            "title": "Prvo bezbednost, zatim činjenice",
-            "text": "Uputstva na ovoj stranici su besplatna, čak i ako niste član.",
-            "flights": "Za odložene ili otkazane letove nudimo samo besplatna uputstva. Trenutno za njih ne otvaramo slučajeve."
-          },
-          "second": {
-            "title": "Otvorite slučaj kao član",
-            "text": "Dodajte ono što imate. Ako neki dokument nedostaje, kažemo vam koji."
-          },
-          "third": {
-            "title": "Pratimo ga zajedno",
-            "text": "Pomažemo vam da pratite zahtev do odgovora. Odluke ostaju vaše."
+          "limit": "Smjernice, a ne pravno zastupanje. Ishod se ne obećava.",
+          "action": "Pitajte nas o svom slučaju"
+        },
+        "assist": {
+          "title": "Pomoć",
+          "items": {
+            "guide": {
+              "name": "Proceduralni vodič",
+              "text": "Koraci od prijave štete do predaje zahtjeva i rokovi na koje treba paziti."
+            },
+            "injuryDocs": {
+              "name": "Dokumenti o povredi",
+              "text": "Pomažemo vam da složite medicinske dokumente. Ne postavljamo dijagnozu."
+            },
+            "disability": {
+              "name": "Stepen invaliditeta",
+              "text": "Procjenu radi licencirani vještak."
+            },
+            "now": {
+              "name": "Pomoć odmah",
+              "text": "Sigurnosne upute za mjesto događaja. Ovo nije hitna služba."
+            }
           }
         },
-        "closed": {
-          "title": "Šta možete da uradite danas",
-          "first": {
-            "title": "Izaberite šta vam se dogodilo",
-            "text": "Nezgoda, povreda, šteta na imovini ili let.",
-            "flights": "Za odložene ili otkazane letove nudimo samo besplatna uputstva. Trenutno za njih ne otvaramo slučajeve."
-          },
-          "second": {
-            "title": "Pročitajte besplatna uputstva",
-            "text": "Šta da uradite za svoju bezbednost i šta da sačuvate, čak i ako niste član. Ovde se ne otvara slučaj."
-          },
-          "third": {
-            "title": "Već ste član?",
-            "text": "Prijavite se na svoj nalog da otvorite ili pratite slučaj."
+        "further": {
+          "title": "Posredovanje i daljnji koraci",
+          "items": {
+            "expert": {
+              "name": "Sastanak s vještakom",
+              "text": "Kada treba stručna procjena: uz vaš pristanak i s unaprijed objašnjenim troškom."
+            },
+            "terms": {
+              "name": "Uslovi i tarife",
+              "text": "Za svaku uslugu koja se plaća uslove dobijate prije nego date pristanak."
+            },
+            "court": {
+              "name": "Sudski postupak",
+              "text": "Kada osiguravač odbije ili ne odgovara, s vama razmatramo mogućnosti prije svakog koraka."
+            },
+            "lawyer": {
+              "name": "Predmet kod advokata",
+              "text": "Predmet ide advokatu samo uz vaše odobrenje. Mi nismo advokatska kancelarija."
+            }
           }
         }
       },
       "membership": {
-        "title": "Ako vam se sutra nešto dogodi, znate kome da se obratite.",
+        "title": "Šta dobijate kao član?",
         "facts": {
-          "orientation": "Smernice za prve korake",
-          "documents": "Pomoć sa dokumentima za slučaj",
-          "updates": "Obaveštenja o toku zahteva",
-          "together": "Slučaj, dokumenta i poruke na jednom mestu"
+          "orientation": "Smjernice za prve korake i pomoć s dokumentima",
+          "compare": "Potpuno poređenje ponude s predračunom servisa",
+          "updates": "Obavijesti o toku zahtjeva",
+          "together": "Slučaj, dokumenti i poruke na jednom mjestu"
         },
         "action": "Pogledajte članstvo",
         "closedNote": "Novo članstvo preko interneta još nije otvoreno.",
+        "askAction": "Pitajte nas o članstvu",
         "memberAction": "Već ste član? Prijavite se",
         "card": {
           "label": "Članstvo",
           "sample": "Primer",
           "name": "Ime člana",
           "detail": "Kartica važi dok traje članstvo"
+        }
+      },
+      "free": {
+        "title": "Besplatno za sve",
+        "text": "Prvi pregled ponude osiguravača i upute o sigurnosti, fotografijama i dokumentima su besplatni, i bez članstva.",
+        "action": "Otvorite besplatne upute"
+      },
+      "steps": {
+        "title": "Uz vas u svakoj fazi",
+        "before": {
+          "title": "Prije štete",
+          "text": "Upoznajte korake uz besplatne upute i držite pri ruci dokumente vozila i osiguranja. Kao član znate kome da se obratite.",
+          "flights": "Za odložene ili otkazane letove nudimo samo besplatna uputstva. Trenutno za njih ne otvaramo slučajeve."
+        },
+        "during": {
+          "title": "Kada se desi",
+          "text": "Prvo sigurnost. Upute pokazuju šta da fotografišete i šta da zapišete."
+        },
+        "after": {
+          "title": "Poslije štete",
+          "text": "Kao član otvarate slučaj, kažemo vam koji dokumenti nedostaju i obavještavamo vas o toku. Kada stigne ponuda, poredimo je s predračunom servisa."
         }
       },
       "trust": {
@@ -192,17 +269,17 @@
       "questions": {
         "title": "Pitanja koja možda imate",
         "items": {
+          "nothing": {
+            "title": "Nisam imao štetu. Šta mogu uraditi danas?",
+            "text": "Pročitajte besplatne upute i držite dokumente pri ruci. O članstvu nam pišite."
+          },
           "insured": {
             "title": "Imam osiguranje. Zašto mi treba članstvo?",
             "text": "Zato što su to dva različita posla. Osiguravač razmatra zahtev. Mi vam pomažemo da ga pripremite i pratite. Članstvo nije osiguranje i ne plaća štetu."
           },
-          "myself": {
-            "title": "Mogu li to da rešim sam?",
-            "text": "Da. Uputstva ovde su besplatna i možete ih koristiti sami. Kao član imate i tim koji vam pomaže sa dokumentima i praćenjem."
-          },
           "guarantee": {
-            "title": "Da li garantujete naknadu?",
-            "text": "Ne. Da li će biti naknade i kolika će biti zavisi od okolnosti svakog slučaja."
+            "title": "Garantujete li naknadu ili veći iznos?",
+            "text": "Ne. Pokazujemo vam šta se slaže i šta nedostaje. Da li će biti naknade i kolike zavisi od okolnosti svakog slučaja."
           },
           "lawyer": {
             "title": "A ako je potreban advokat?",
@@ -212,17 +289,6 @@
             "title": "Šta se dešava kada istekne godina?",
             "text": "Obaveštavamo vas mesec dana unapred. Vi odlučujete da li ćete obnoviti članstvo."
           }
-        }
-      },
-      "closing": {
-        "contact": "Pišite nam",
-        "open": {
-          "title": "Šteta se ne najavljuje. Vi možete da budete spremni.",
-          "action": "Pogledajte članstvo"
-        },
-        "closed": {
-          "title": "Pogledajte šta da uradite prvo.",
-          "action": "Izaberite šta se dogodilo"
         }
       }
     }

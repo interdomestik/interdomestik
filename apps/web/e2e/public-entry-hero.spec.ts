@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import mkHero from '../src/messages/mk/hero.json';
+import sqHero from '../src/messages/sq/hero.json';
 import { declineCookies } from './fixtures/cookie-choice';
 import { routes, type Locale } from './routes';
 import { withAnonymousPage } from './utils/anonymous-context';
@@ -24,7 +26,7 @@ async function expectFits(locator: Locator) {
 }
 
 async function expectContrast(hero: Locator) {
-  const ratios = await hero.locator('h1, p, a, span, small').evaluateAll(elements => {
+  const ratios = await hero.locator('h1, h2, h3, p, a, li, span, small').evaluateAll(elements => {
     const rgb = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
     const luminance = (value: string) => {
       const channels = rgb(value).map(channel => {
@@ -69,12 +71,16 @@ test.describe('Help Now public entry', () => {
           'href',
           /#flight-guidance$/
         );
-        // One ordinary help card, and one WhatsApp contact in it.
-        await expect(hero.getByTestId('public-help-card')).toHaveCount(1);
-        await expect(hero.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
+        // One ordinary help card at the end of the page, and one WhatsApp contact in it.
+        const card = page.getByTestId('public-help-card');
+        await expect(card).toHaveCount(1);
+        await expect(card.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
+        await expect(hero.locator('a[href^="https://wa.me/"]')).toHaveCount(0);
         const retired = hero.locator('[data-testid="public-entry-membership"],a[href*="/pricing"]');
         await expect(retired).toHaveCount(0);
-        await expect(hero.locator(':scope > div > div')).toHaveCount(2);
+        // The offer comes first, then the member and the accident side by side or in turn.
+        await expect(hero.getByRole('heading', { level: 2 })).toHaveCount(3);
+        await expect(hero.getByRole('heading', { level: 2 }).first()).toHaveText(/\?$/);
         await expect(hero).not.toContainText(/4\.9|8[.,]500|100\s?%|24\/7|guarantee|garant/i);
         await expectFits(hero);
       }
@@ -88,15 +94,15 @@ test.describe('Help Now public entry', () => {
       const isMk = routes.getLocale(info) === 'mk';
       await page.setViewportSize({ width: 390, height: 844 });
       const hero = await openHero(page, info, isMk ? 'mk' : 'sq');
-      const whatsapp = hero.getByTestId('public-help-whatsapp');
-      const viber = hero.getByTestId('public-help-viber');
+      await expect(hero).toBeVisible();
+      const card = page.getByTestId('public-help-card');
+      const whatsapp = card.getByTestId('public-help-whatsapp');
+      const viber = card.getByTestId('public-help-viber');
       await expect(whatsapp).toHaveAttribute(
         'href',
         isMk ? 'https://wa.me/38970337140' : 'https://wa.me/38349900600'
       );
-      await expect(hero.getByTestId('public-help-card')).toContainText(
-        isMk ? '+389 70 337 140' : '+383 49 900 600'
-      );
+      await expect(card).toContainText(isMk ? '+389 70 337 140' : '+383 49 900 600');
       if (isMk) {
         await expect(viber).toHaveCount(0);
         // The Albanian page of the same country must not borrow the Kosovo account.
@@ -106,7 +112,7 @@ test.describe('Help Now public entry', () => {
         return;
       }
       await expect(viber).toBeVisible();
-      const shownNumber = hero
+      const shownNumber = card
         .getByText('+383 49 900 600', { exact: true })
         .filter({ visible: true });
       await expect(shownNumber).toHaveCount(1);
@@ -118,22 +124,52 @@ test.describe('Help Now public entry', () => {
       const [wideFirst, wideSecond] = [await whatsapp.boundingBox(), await viber.boundingBox()];
       expect(Math.abs(wideFirst!.height - wideSecond!.height)).toBeLessThanOrEqual(1);
       await viber.click();
-      await expect(hero.getByRole('status')).not.toBeEmpty();
-      await expect(hero.getByTestId('public-help-card')).toContainText('+383 49 900 600');
+      await expect(card.getByRole('status')).not.toBeEmpty();
+      await expect(card).toContainText('+383 49 900 600');
     });
   });
 
-  test('shows every choice and the emergency advice on the first phone screen', async ({
+  test('opens with the offer and reaches every choice and the emergency advice in one tap', async ({
     browser,
   }, info) => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 390, height: 844 });
       const hero = await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
       await declineCookies(page);
+      const shortcut = hero.getByTestId('public-entry-after-shortcut');
+      await expect(hero.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+      await expect(shortcut).toBeInViewport({ ratio: 1 });
+      await expect(hero.getByTestId('public-offer-action')).toBeInViewport({ ratio: 1 });
+      await shortcut.click();
       for (const id of ['vehicle', 'injury', 'property', 'flight'] as const) {
         await expect(hero.getByTestId(`public-entry-${id}`)).toBeInViewport({ ratio: 1 });
       }
       await expect(hero.getByTestId('public-entry-emergency')).toBeInViewport({ ratio: 1 });
+    });
+  });
+
+  test('shows what the free look needs and sends nothing', async ({ browser }, info) => {
+    await withAnonymousPage(browser, info, async page => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      const isMk = routes.getLocale(info) === 'mk';
+      const copy = (isMk ? mkHero : sqHero).hero.publicEntry.step.offer;
+      const hero = await openHero(page, info, isMk ? 'mk' : 'sq');
+      await declineCookies(page);
+      const action = hero.getByTestId('public-offer-action');
+      await action.click();
+      const step = page.getByRole('dialog', { name: copy.title });
+      await expect(step.getByTestId('public-step-not-open')).toHaveText(copy.notOpen);
+      await expect(step.locator('input, textarea, form')).toHaveCount(0);
+      await expect(step.getByTestId('public-step-whatsapp')).toHaveAttribute(
+        'href',
+        `https://wa.me/${isMk ? '38970337140' : '38349900600'}?text=${encodeURIComponent(copy.message)}`
+      );
+      await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+      await expectFits(page.locator('html'));
+      await expectFits(step);
+      await page.keyboard.press('Escape');
+      await expect(step).toHaveCount(0);
+      await expect(action).toBeFocused();
     });
   });
 
@@ -175,14 +211,14 @@ test.describe('Help Now public entry', () => {
         const hero = await openHero(page, info, locale);
         await expectFits(page.locator('html'));
         await expectFits(hero);
-        for (const action of await hero.locator('a, button').all()) {
+        for (const action of await hero.locator('a:visible, button:visible').all()) {
           const box = await action.boundingBox();
           expect(box?.height).toBeGreaterThanOrEqual(44);
           expect(box?.width).toBeGreaterThanOrEqual(44);
         }
         await expectContrast(hero);
         const duration = await hero
-          .getByTestId('public-entry-vehicle')
+          .getByTestId('public-offer-action')
           .locator('svg:last-child')
           .evaluate(element => Number.parseFloat(getComputedStyle(element).transitionDuration));
         expect(duration).toBeLessThan(0.001);

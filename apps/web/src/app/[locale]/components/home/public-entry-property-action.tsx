@@ -21,7 +21,7 @@ export function PublicEntryPropertyAction({ closedHref, label }: PublicEntryProp
       onClick={closedHref ? undefined : activation.onClick}
       className={situationCardClassName}
     >
-      <PublicSituationCardBody icon={House} label={label} tone="bg-[#fff2da] text-[#884b03]" />
+      <PublicSituationCardBody icon={House} label={label} />
     </a>
   );
 }

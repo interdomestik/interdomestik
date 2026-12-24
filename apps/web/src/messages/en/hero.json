@@ -61,15 +61,13 @@
       "trustCues": ["Shqip / English support", "Hotline + WhatsApp", "Claim-first scope published"]
     },
     "publicEntry": {
-      "eyebrow": "HELP NOW",
-      "title": "What happened to you?",
-      "subtitle": "We help you gather the facts for your compensation claim.",
-      "vehicle": "I was in a car accident",
-      "injury": "I was injured",
-      "property": "My property was damaged",
-      "flight": "My flight was delayed or canceled",
-      "reassuranceTitle": "Have you just had an accident?",
-      "reassuranceBody": "Safety comes first. The facts can wait until you are in a safe place.",
+      "eyebrow": "IDA membership",
+      "title": "On your side,",
+      "subtitle": "An assistance service for damage cases: free guidance for everyone, help with documents for members.",
+      "vehicle": "Car accident",
+      "injury": "I am injured",
+      "property": "Property damage",
+      "flight": "Flight problem",
       "helpTitle": "Not sure? Write to us.",
       "helpDiaspora": "You can also write to us if you live abroad.",
       "helpNoCase": "A message does not open a case.",
@@ -81,87 +79,166 @@
       "availability": "We reply during business hours.",
       "emergency": "If you are in immediate danger, contact your local emergency services.",
       "closedBody": "The summary cannot be prepared on this page right now. Nothing has been sent and no case has been opened.",
-      "closedContact": "Do you have a question? The office contact is directly below.",
-      "privacyTitle": "No account. No payment.",
+      "closedContact": "Do you have a question? The office contact is at the bottom of the page.",
       "privacyBody": "You decide when your information is sent.",
-      "membershipPrompt": "Do not need help right now?",
-      "membershipBody": "With Interdomestik membership, you can clarify your situation, organize your case information, and move forward without facing everything alone.",
-      "membershipLabel": "View annual membership",
       "memberEyebrow": "Member space",
       "memberTitle": "Continue where you left off.",
       "memberSubtitle": "Open your space to review your cases and next step, or start a new case.",
       "memberPrimary": "Open my member space",
-      "memberSecondary": "Start a new case"
+      "memberSecondary": "Start a new case",
+      "titleAccent": "before and after the damage.",
+      "membershipLink": "What does membership include?",
+      "offer": {
+        "kicker": "Alternative assessment · Second opinion",
+        "title": "Has the insurer made you an offer?",
+        "body": "Send us the offer and the photos. We write to you what is missing and what to ask the insurer for. Free, even if you are not a member.",
+        "points": {
+          "free": "The first look is free for everyone",
+          "written": "We reply in writing, during business hours",
+          "members": "For members: a full comparison with the repair shop’s estimate and follow-up of the case"
+        },
+        "action": "Ask for the free look",
+        "warning": "Do not accept the offer before you know whether everything is included.",
+        "limit": "This is orientation, not an expert report. No amount or result is promised."
+      },
+      "today": {
+        "title": "From today, as a member",
+        "body": "You know who to turn to: guidance for the first steps and help with the documents when something happens to you.",
+        "link": "See what you get as a member"
+      },
+      "after": {
+        "title": "After an accident",
+        "shortcut": "Quick help, free",
+        "body": "Safety comes first. Then we tell you what to photograph and what to keep.",
+        "what": "What happened to you?",
+        "free": "The guidance is free and needs no account."
+      },
+      "step": {
+        "offer": {
+          "title": "Free look at the offer",
+          "needTitle": "What we need",
+          "need": {
+            "offer": "The insurer’s offer",
+            "photos": "Photos of the damage",
+            "estimate": "The repair shop’s estimate, if you have one"
+          },
+          "howTitle": "How you get the answer",
+          "how": "We write to you during business hours: what is missing and what to ask the insurer for.",
+          "notOpen": "Sending documents from this page is not open yet. Write to us first and do not send documents until we tell you how.",
+          "message": "Hello. The insurer has made me an offer and I would like the free first look."
+        },
+        "legal": {
+          "title": "Legal basis",
+          "message": "Hello. I am writing about the legal basis: I would like to know what my claim rests on and what is missing."
+        },
+        "member": {
+          "title": "Membership",
+          "message": "Hello. I would like to know more about membership."
+        },
+        "ready": "The message is ready. Open it in WhatsApp, read it and send it yourself.",
+        "noMedical": "Do not write any medical details.",
+        "copy": "Copy the message",
+        "copied": "The message was copied.",
+        "copyFailed": "The message was not copied. Select it and copy it yourself.",
+        "close": "Close"
+      }
     },
     "story": {
-      "benefits": {
-        "title": "For the insurer, this is everyday work. For you, perhaps the first time.",
-        "intro": "You do not have to face it alone. As a member, you have a team that helps you prepare your claim and follow it until there is an answer.",
-        "items": {
-          "start": {
-            "title": "You know where to start",
-            "text": "Photos, the other party’s details, receipts: we tell you what is worth keeping. Free of charge, for everyone."
+      "services": {
+        "title": "Also for these cases",
+        "lead": "The alternative assessment, the legal basis and eight more services. For every paid service you receive the terms before you agree.",
+        "legal": {
+          "title": "Legal basis",
+          "body": "Before you make a claim, you understand what it rests on.",
+          "points": {
+            "facts": "Which facts and documents support it",
+            "missing": "What is still missing",
+            "next": "What the next step is"
           },
-          "prepare": {
-            "title": "The insurer reviews. We prepare you.",
-            "text": "As a member, you get your documents ready with our help, and we tell you what is missing."
-          },
-          "progress": {
-            "title": "You know where things stand",
-            "text": "In your member account you find the documents, the messages and what is expected from you, all together."
-          }
-        }
-      },
-      "steps": {
-        "open": {
-          "title": "From the day of the damage to the answer",
-          "first": {
-            "title": "Safety first, then the facts",
-            "text": "The guidance on this page is free, even if you are not a member.",
-            "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
-          },
-          "second": {
-            "title": "Open a case as a member",
-            "text": "Add what you have. If a document is missing, we tell you which one."
-          },
-          "third": {
-            "title": "We follow it together",
-            "text": "We help you follow your claim until there is an answer. The decisions remain yours."
+          "limit": "Orientation, not legal representation. No result is promised.",
+          "action": "Ask us about your case"
+        },
+        "assist": {
+          "title": "Assistance",
+          "items": {
+            "guide": {
+              "name": "Procedure guide",
+              "text": "The steps from reporting the damage to filing the claim, and the deadlines to keep in mind."
+            },
+            "injuryDocs": {
+              "name": "Injury documents",
+              "text": "We help you put your medical documents in order. We give no diagnosis."
+            },
+            "disability": {
+              "name": "Degree of disability",
+              "text": "A licensed expert makes the assessment."
+            },
+            "now": {
+              "name": "Help now",
+              "text": "Safety guidance for the scene. This is not an emergency service."
+            }
           }
         },
-        "closed": {
-          "title": "What you can do today",
-          "first": {
-            "title": "Choose what happened to you",
-            "text": "Accident, injury, property damage or flight.",
-            "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
-          },
-          "second": {
-            "title": "Read the free guidance",
-            "text": "What to do for your safety and what to keep, even if you are not a member. No case is opened here."
-          },
-          "third": {
-            "title": "Already a member?",
-            "text": "Sign in to your account to open or follow a case."
+        "further": {
+          "title": "Mediation and further steps",
+          "items": {
+            "expert": {
+              "name": "Meeting with an expert",
+              "text": "When a technical assessment is needed: with your consent and with the cost explained beforehand."
+            },
+            "terms": {
+              "name": "Terms and fees",
+              "text": "For every paid service you receive the terms before you agree."
+            },
+            "court": {
+              "name": "Court proceedings",
+              "text": "When the insurer refuses or does not answer, we go through the options with you before any step."
+            },
+            "lawyer": {
+              "name": "File to a lawyer",
+              "text": "The file goes to a lawyer only with your approval. We are not a law firm."
+            }
           }
         }
       },
       "membership": {
-        "title": "If something happens to you tomorrow, you know who to turn to.",
+        "title": "What do you get as a member?",
         "facts": {
-          "orientation": "Guidance for the first steps",
-          "documents": "Help with the documents of your case",
+          "orientation": "Guidance for the first steps and help with the documents",
+          "compare": "A full comparison of the offer with the repair shop’s estimate",
           "updates": "Updates on how your claim is going",
           "together": "Case, documents and messages in one place"
         },
         "action": "See the membership",
         "closedNote": "New online membership is not open yet.",
+        "askAction": "Ask us about membership",
         "memberAction": "Already a member? Sign in",
         "card": {
           "label": "Membership",
           "sample": "Sample",
           "name": "Member’s name",
           "detail": "The card is valid for as long as the membership lasts"
+        }
+      },
+      "free": {
+        "title": "Free for everyone",
+        "text": "The first look at the insurer’s offer and the guidance on safety, photos and documents are free, also without a membership.",
+        "action": "Open the free guidance"
+      },
+      "steps": {
+        "title": "With you at every stage",
+        "before": {
+          "title": "Before the damage",
+          "text": "Learn the steps with the free guidance and keep your vehicle and insurance documents ready. As a member, you know who to turn to.",
+          "flights": "For delayed or cancelled flights we offer free guidance only. We do not currently open cases for them."
+        },
+        "during": {
+          "title": "When it happens",
+          "text": "Safety first. The guidance shows you what to photograph and what to note down."
+        },
+        "after": {
+          "title": "After the damage",
+          "text": "As a member, you open the case, we tell you which documents are missing and keep you informed. When the offer arrives, we compare it with the repair shop’s estimate."
         }
       },
       "trust": {
@@ -188,17 +265,17 @@
       "questions": {
         "title": "Questions you may have",
         "items": {
+          "nothing": {
+            "title": "I have had no damage. What can I do today?",
+            "text": "Read the free guidance and keep your documents ready. Write to us about membership."
+          },
           "insured": {
             "title": "I have insurance. Why do I need a membership?",
             "text": "Because they do different jobs. The insurer reviews the claim. We help you prepare it and follow it. The membership is not insurance and does not pay for the damage."
           },
-          "myself": {
-            "title": "Can I sort it out myself?",
-            "text": "Yes. The guidance here is free and you can use it on your own. As a member, you also have a team that helps you with the documents and the follow-up."
-          },
           "guarantee": {
-            "title": "Do you guarantee compensation?",
-            "text": "No. Whether there is compensation, and how much, depends on the circumstances of each case."
+            "title": "Do you guarantee compensation or a higher amount?",
+            "text": "No. We show you what matches and what is missing. Whether there is compensation, and how much, depends on the circumstances of each case."
           },
           "lawyer": {
             "title": "What if a lawyer is needed?",
@@ -208,17 +285,6 @@
             "title": "What happens when the year ends?",
             "text": "We let you know one month beforehand. You decide whether to renew the membership."
           }
-        }
-      },
-      "closing": {
-        "contact": "Write to us",
-        "open": {
-          "title": "Damage gives no warning. You can be ready.",
-          "action": "See the membership"
-        },
-        "closed": {
-          "title": "See what to do first.",
-          "action": "Choose what happened"
         }
       }
     }

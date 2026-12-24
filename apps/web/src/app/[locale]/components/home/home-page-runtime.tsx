@@ -6,6 +6,7 @@ import {
   PUBLIC_FREE_START_ANCHOR_HREF,
   isPublicMembershipEntryHref,
 } from '@/lib/public-membership-entry';
+import { getSupportContacts } from '@/lib/support-contacts';
 import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -16,6 +17,8 @@ import { resolveDraftOwner } from './free-start-intake-shell/types';
 import { useAccountDraftPresentation } from './free-start-intake-shell/use-account-draft-presentation';
 import { HeroSection } from './hero-section';
 import { PublicEntrySessionSkeleton } from './public-entry-session-skeleton';
+import { PublicHelpSection } from './public-help-card';
+import { PublicContactsProvider } from './public-step';
 
 type IntakeOwner = Readonly<{ tenantId: string | null; userId: string | null }>;
 
@@ -214,25 +217,36 @@ export function HomePageRuntime({
     />
   ) : null;
 
+  const offices = getSupportContacts({ locale, tenantId: contactTenantId });
+  const contacts =
+    contactTenantId === undefined ? { ...offices, viberDisplay: undefined } : offices;
+  // The steps of the whole page and the card at its end name the same office.
+  const visitorStory =
+    landingSession === null ? (
+      <>
+        {story}
+        <PublicHelpSection contacts={contacts} />
+      </>
+    ) : null;
+
   if (isPending) {
     return (
-      <>
+      <PublicContactsProvider value={contacts}>
         <PublicEntrySessionSkeleton />
         <HeroSection
           locale={locale}
           primaryHref={primaryHref}
           publicIntakeOpen={publicIntakeOpen}
           secondaryHref={secondaryHref}
-          tenantId={contactTenantId}
         />
         {intake}
-        {landingSession === null ? story : null}
-      </>
+        {visitorStory}
+      </PublicContactsProvider>
     );
   }
 
   return (
-    <>
+    <PublicContactsProvider value={contacts}>
       {shouldTrackLanding ? (
         <FunnelLandingTracker tenantId={tenantId} locale={locale} uiV2Enabled={uiV2Enabled} />
       ) : null}
@@ -241,10 +255,9 @@ export function HomePageRuntime({
         primaryHref={primaryHref}
         publicIntakeOpen={publicIntakeOpen}
         secondaryHref={secondaryHref}
-        tenantId={contactTenantId}
       />
       {intake}
-      {landingSession === null ? story : null}
-    </>
+      {visitorStory}
+    </PublicContactsProvider>
   );
 }

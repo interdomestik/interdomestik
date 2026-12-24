@@ -68,16 +68,23 @@ async function openStory(page: Page, info: TestInfo, state: State) {
   const story = page.getByTestId('home-story');
   await expect(story).toHaveAttribute('data-state', state);
   await expect(story.getByRole('heading', { level: 2 })).toHaveText([
-    copy.benefits.title,
-    copy.steps[state].title,
+    copy.services.title,
     copy.membership.title,
+    copy.free.title,
+    copy.steps.title,
     copy.trust.title,
     copy.questions.title,
-    copy.closing[state].title,
   ]);
+  // The legal basis stands before the other services, which stay closed until asked.
+  await expect(page.getByTestId('home-services').getByRole('heading', { level: 3 })).toHaveText([
+    copy.services.legal.title,
+    copy.services.assist.title,
+    copy.services.further.title,
+  ]);
+  await expect(page.getByTestId('home-services').locator('details[open]')).toHaveCount(0);
   // The first step carries the limit for flights in both states.
   const steps = page.getByTestId('home-steps').getByRole('listitem');
-  await expect(steps.first()).toContainText(copy.steps[state].first.flights);
+  await expect(steps.first()).toContainText(copy.steps.before.flights);
   return story;
 }
 
@@ -92,10 +99,7 @@ test.describe('the rest of the public home follows the switches', () => {
     const { copy } = market(info);
     await withOpenVisitor(browser, info, async page => {
       const story = await openStory(page, info, 'open');
-      await expect(story.locator('a[href*="/pricing"]')).toHaveText([
-        copy.membership.action,
-        copy.closing.open.action,
-      ]);
+      await expect(story.locator('a[href*="/pricing"]')).toHaveText([copy.membership.action]);
       await expect(story).not.toContainText(copy.membership.closedNote);
     });
   });
@@ -104,7 +108,7 @@ test.describe('the rest of the public home follows the switches', () => {
     test(`leads to no price page while the ${closed} switch is closed`, async ({
       browser,
     }, info) => {
-      const { copy, locale, tenant } = market(info);
+      const { copy, locale, office, publicEntry, tenant } = market(info);
       const withClosed = closed === 'sales' ? withClosedNewSales : withClosedPublicIntake;
       await withClosed(tenant, async () => {
         await withVisitor(browser, info, async page => {
@@ -114,6 +118,16 @@ test.describe('the rest of the public home follows the switches', () => {
           await expect(
             story.getByRole('link', { name: copy.membership.memberAction })
           ).toHaveAttribute('href', /\/login$/);
+          // Joining is a question to the office, which the visitor sends by hand.
+          await declineCookies(page);
+          await story.getByRole('link', { name: copy.membership.askAction }).click();
+          const step = page.getByTestId('public-step-member');
+          await expect(step.getByTestId('public-step-whatsapp')).toHaveAttribute(
+            'href',
+            `${office}?text=${encodeURIComponent(publicEntry.step.member.message)}`
+          );
+          await page.keyboard.press('Escape');
+          await expect(step).toHaveCount(0);
 
           await gotoApp(page, routes.login(locale), info, { marker: 'auth-ready' });
           await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
@@ -137,10 +151,10 @@ test.describe('the rest of the public home follows the switches', () => {
         await page.keyboard.press('Enter');
         await expect(story.getByText(text)).toBeVisible();
         await page.keyboard.press('Tab');
-        const back = story.getByRole('link', { name: copy.closing.closed.action });
-        await expect(back).toBeFocused();
-        await page.keyboard.press('Enter');
-        await expect(page.getByTestId('public-entry-vehicle')).toBeInViewport({ ratio: 1 });
+        // The next stop after the last question is the office.
+        await expect(page.getByTestId('public-help-whatsapp')).toBeFocused();
+        const free = story.getByRole('link', { name: copy.free.action });
+        await expect(free).toHaveAttribute('href', /\/help-now$/);
       });
     });
   });
@@ -165,6 +179,10 @@ test.describe('the rest of the public home follows the switches', () => {
           await expect(entry.getByRole('listitem').first()).toBeVisible();
           await entry.locator('summary').click();
         }
+        // A step that needs JavaScript stays a link to the office.
+        await page.getByTestId('public-offer-action').click();
+        await expect(page.getByTestId('public-help-card')).toBeInViewport();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         // The country decides the office, in the help card as in the footer; the language does not.
         for (const language of ['sq', 'mk'] as const) {
           await gotoApp(page, routes.home(language), info, { marker: 'public-entry-hero' });

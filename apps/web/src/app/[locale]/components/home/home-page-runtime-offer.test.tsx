@@ -83,7 +83,7 @@ describe('HomePageRuntime and the public offer', () => {
   );
 
   it('names the office of the admitted country from the first server render', () => {
-    renderToString(
+    const html = renderToString(
       <HomePageRuntime
         countryTenantId="tenant_mk"
         defaultPublicTenantId="tenant_ks"
@@ -94,7 +94,9 @@ describe('HomePageRuntime and the public offer', () => {
         uiV2Enabled
       />
     );
-    expect(h.hero).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_mk' }));
-    expect(h.hero).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: undefined }));
+    // The card at the end of the page carries the office; the language does not decide it.
+    expect(html).toContain('href="https://wa.me/38970337140"');
+    expect(html).not.toContain('38349900600');
+    expect(html).not.toContain('public-help-viber');
   });
 });

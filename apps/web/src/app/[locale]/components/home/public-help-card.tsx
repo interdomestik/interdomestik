@@ -57,7 +57,7 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
       tabIndex={-1}
       data-testid="public-help-card"
       aria-labelledby="public-help-title"
-      className="mt-6 grid scroll-mt-24 grid-cols-1 gap-4 outline-none rounded-[1.375rem] bg-primary-soft p-[16px] sm:p-6 md:grid-cols-2 md:items-center md:gap-8 md:p-8"
+      className="grid scroll-mt-24 grid-cols-1 gap-4 outline-none rounded-[1.375rem] bg-primary-soft p-[16px] sm:p-6 md:grid-cols-2 md:items-center md:gap-8 md:p-8"
     >
       <div className="min-w-0">
         <h2 id="public-help-title">{t('helpTitle')}</h2>
@@ -100,5 +100,16 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
         ) : null}
       </ul>
     </section>
+  );
+}
+
+/** The contact stands at the end of the public home, after the services. */
+export function PublicHelpSection({ contacts }: Readonly<{ contacts: PublicHelpContacts }>) {
+  return (
+    <div data-wp18-theme="public" className="bg-card">
+      <div className="mx-auto w-full max-w-[74rem] px-[16px] pb-10 sm:px-6 sm:pb-14">
+        <PublicHelpCard contacts={contacts} />
+      </div>
+    </div>
   );
 }

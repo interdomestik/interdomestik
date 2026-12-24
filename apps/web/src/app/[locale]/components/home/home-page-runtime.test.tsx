@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   account: vi.fn(),
+  contacts: vi.fn(),
   funnel: vi.fn((_: unknown) => null),
   hero: vi.fn((_: unknown) => null),
   host: vi.fn((): string | null => 'tenant_al'),
@@ -11,6 +13,12 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   session: vi.fn(),
 }));
+// The real contacts, watched: the country they are asked for is the contact authority.
+vi.mock('@/lib/support-contacts', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/support-contacts')>();
+  h.contacts.mockImplementation(actual.getSupportContacts);
+  return { getSupportContacts: h.contacts };
+});
 vi.mock('@/actions/free-start-drafts', () => ({ getFreeStartDraftAccount: h.account }));
 vi.mock('@/lib/auth-client', () => ({ authClient: { useSession: h.session } }));
 vi.mock('next-intl', () => ({
@@ -120,8 +128,8 @@ describe('HomePageRuntime', () => {
         primaryHref: '/help-now',
         publicIntakeOpen: true,
         secondaryHref: '#free-start-intake',
-        tenantId: 'tenant_al',
       });
+      expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_al' });
       expect(h.intake).toHaveBeenLastCalledWith({
         continueHref: '/pricing',
         draftAccount: null,
@@ -208,8 +216,8 @@ describe('HomePageRuntime', () => {
         primaryHref: '/help-now',
         publicIntakeOpen: true,
         secondaryHref: '#free-start-intake',
-        tenantId: 'tenant_al',
       });
+      expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_al' });
       expect(h.intake).toHaveBeenLastCalledWith({
         continueHref: '/pricing',
         draftAccount: null,
@@ -234,8 +242,8 @@ describe('HomePageRuntime', () => {
         primaryHref: '/member',
         publicIntakeOpen: true,
         secondaryHref: '/member/claims/new',
-        tenantId: 'tenant_mk',
       });
+      expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_mk' });
       expect(h.intake).toHaveBeenLastCalledWith({
         continueHref: '/member/claims/new',
         draftAccount: {
@@ -262,7 +270,33 @@ describe('HomePageRuntime', () => {
         expect.objectContaining({ neutralOtpTenantId: undefined, tenantId: 'tenant_mk' })
       )
     );
-    expect(h.hero).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
+    expect(h.contacts).toHaveBeenLastCalledWith({ locale: 'sq', tenantId: 'tenant_mk' });
+    expect(h.contacts).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
     expect(h.funnel).not.toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant_ks' }));
+  });
+
+  it('ends a visitor page with the contact of the country, without a guess at Viber', () => {
+    const props = {
+      countryTenantId: null,
+      defaultPublicTenantId: 'tenant_ks',
+      locale: 'sq',
+      neutralOtpHost: null,
+      publicIntakeOpen: false,
+      salesOpen: false,
+      uiV2Enabled: true,
+    } as const;
+    // Before the host is known, as the server renders it: no market's own channel yet.
+    const unknown = renderToString(<HomePageRuntime {...props} />);
+    expect(unknown).toContain('public-help-whatsapp');
+    expect(unknown).not.toContain('public-help-viber');
+    const known = renderToString(<HomePageRuntime {...props} countryTenantId="tenant_ks" />);
+    expect(known).toContain('public-help-viber');
+    expect(
+      renderToString(<HomePageRuntime {...props} countryTenantId="tenant_mk" />)
+    ).not.toContain('public-help-viber');
+
+    h.session.mockReturnValue({ data: { user: { id: 'user-1', role: 'member' } } });
+    render(<HomePageRuntime {...props} />);
+    expect(screen.queryByTestId('public-help-card')).toBeNull();
   });
 });

@@ -12,13 +12,13 @@ const locales = { sq, en, sr, mk, de } as const;
 const requiredKeys = [
   'eyebrow',
   'title',
+  'titleAccent',
   'subtitle',
+  'membershipLink',
   'vehicle',
   'injury',
   'property',
   'flight',
-  'reassuranceTitle',
-  'reassuranceBody',
   'helpTitle',
   'helpDiaspora',
   'helpNoCase',
@@ -31,11 +31,11 @@ const requiredKeys = [
   'emergency',
   'closedBody',
   'closedContact',
-  'privacyTitle',
   'privacyBody',
-  'membershipPrompt',
-  'membershipBody',
-  'membershipLabel',
+  'offer',
+  'today',
+  'after',
+  'step',
   'memberEyebrow',
   'memberTitle',
   'memberSubtitle',
@@ -43,13 +43,25 @@ const requiredKeys = [
   'memberSecondary',
 ] as const;
 
+/** Every sentence of a catalogue branch with its path, so a nested gap cannot hide. */
+function leaves(value: unknown, path = ''): [string, unknown][] {
+  if (typeof value !== 'object' || value === null) return [[path, value]];
+  return Object.entries(value).flatMap(([key, child]) => leaves(child, `${path}.${key}`));
+}
+
 describe('hero.publicEntry messages', () => {
   it.each(Object.entries(locales))('%s has the complete public-entry contract', (_, messages) => {
     const publicEntry = messages.hero.publicEntry;
 
     expect(Object.keys(publicEntry).sort()).toEqual([...requiredKeys].sort());
-    for (const key of requiredKeys) {
-      expect(publicEntry[key].trim()).not.toBe('');
+    const texts = leaves(publicEntry);
+    expect(texts.map(([path]) => path).sort()).toEqual(
+      leaves(sq.hero.publicEntry)
+        .map(([path]) => path)
+        .sort()
+    );
+    for (const [path, text] of texts) {
+      expect(typeof text === 'string' && text.trim() !== '', path).toBe(true);
     }
   });
 
@@ -63,10 +75,10 @@ describe('hero.publicEntry messages', () => {
 
   it('keeps the approved explanation of the service in Albanian and Macedonian', () => {
     expect(sq.hero.publicEntry.subtitle).toBe(
-      'Ju ndihmojmë të mblidhni faktet për kërkesën tuaj për dëmshpërblim.'
+      'Shërbim asistence për dëme: udhëzime falas për të gjithë, ndihmë me dokumentet për anëtarët.'
     );
     expect(mk.hero.publicEntry.subtitle).toBe(
-      'Ви помагаме да ги соберете фактите за Вашето барање за надомест на штета.'
+      'Услуга за помош при штети: бесплатни упатства за сите, помош со документите за членовите.'
     );
   });
 

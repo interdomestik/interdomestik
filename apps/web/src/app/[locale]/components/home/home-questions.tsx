@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-const QUESTIONS = ['insured', 'myself', 'guarantee', 'lawyer', 'year'] as const;
+const QUESTIONS = ['nothing', 'insured', 'guarantee', 'lawyer', 'year'] as const;
 
 /** Native disclosures: they open without JavaScript and by keyboard. */
 export function HomeQuestions() {
