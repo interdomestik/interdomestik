@@ -39,8 +39,18 @@ test('overlap needs one moment at which every session is active', () => {
   assert.equal(commonInterval([]), 0);
 });
 
+const crew = (tenant, role, count) => Array.from({ length: count }, () => ({ tenant, role }));
+const THIRTEEN = [
+  ...[...crew('mk', 'member', 6), ...crew('mk', 'staff', 3)],
+  ...[...crew('ks', 'member', 3), ...crew('ks', 'staff', 1)],
+];
+/** Rows of a run in which every expected sample is present and fast. */
+const measured = sessions =>
+  expectedRows(JOURNEYS, sessions, 10).map(({ count, ...entry }) => ({
+    ...{ ...entry, samples: count, expected: count, p75: 1, limit: 1, passed: true },
+  }));
 const complete = () => ({
-  rows: summarise([1, 1, 1, 1].map(row), expected),
+  rows: measured(THIRTEEN),
   ...{ failures: [], hung: 0, serverTimeouts: 0, sessions: 13, hosted: true, notRun: [] },
   waves: Array.from({ length: 10 }, () => ({ commonMilliseconds: 5 })),
 });
@@ -67,6 +77,29 @@ test('only a complete hosted run is binding, and only a clean run is within the 
   ]) {
     assert.equal(judgeRun({ ...complete(), ...change }).passed, false);
   }
+});
+
+test('thirteen fast sessions that leave out a role or a tenant are a trial', () => {
+  const cases = [
+    [crew('mk', 'staff', 13), ['upload-recovery mk', 'sign-in ks', 'staff-replies ks']],
+    [
+      [...crew('mk', 'member', 7), ...crew('mk', 'staff', 6)],
+      ['sign-in ks', 'member-writes ks'],
+    ],
+    [[...crew('mk', 'member', 7), ...crew('ks', 'staff', 6)], ['staff-searches mk']],
+  ];
+  for (const [sessions, absent] of cases) {
+    const verdict = judgeRun({ ...complete(), rows: measured(sessions) });
+    assert.equal(verdict.class, 'TRIAL');
+    for (const name of absent) assert.ok(verdict.trialBecause.join().includes(name), name);
+  }
+  const oneMeasureLess = complete().rows.slice(1);
+  assert.equal(judgeRun({ ...complete(), rows: oneMeasureLess }).class, 'TRIAL');
+});
+
+test('only a wave in which all sessions overlapped counts as a wave', () => {
+  const waves = complete().waves.with(3, { commonMilliseconds: 0 });
+  assert.equal(judgeRun({ ...complete(), waves }).class, 'TRIAL');
 });
 
 test('every journey of every tenant that takes part must appear with its count', () => {
@@ -101,7 +134,7 @@ test('a staging roster needs the owner and an account for each session', () => {
   const read = (sessions, ownerRun) => readRoster(JSON.stringify(sessions), { ownerRun });
   assert.throws(() => read(roster, false), /owner-run/u);
   assert.equal(read(roster, true).hosted, true);
-  const shared = [roster[0], { ...roster[1], email: roster[0].email }];
+  const shared = [roster[0], { ...roster[1], email: ` ${roster[0].email.toUpperCase()}` }];
   assert.throws(() => read(shared, true), /account of its own/u);
   assert.throws(() => read([session(1), session(2, { origin })], true), /same target/u);
   assert.throws(() => read([], true), /empty/u);

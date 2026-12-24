@@ -13,6 +13,6 @@
 | 3   | The tool prints the table                                      | For each journey and entity: first byte at most 0.8 s, largest paint at most 2.5 s, input at most 0.2 s, key action at most 1.5 s, at the 75th percentile, each with its sample count |        |
 | 4   | The owner reads the logs of the server                         | No function reached its time limit and no request hangs                                                                                                                               |        |
 
-**Evidence to keep:** The result file of the tool with the class BINDING, the server logs of the same time.
+**Evidence to keep:** The result file of the tool with the class BINDING (every journey, both entities, thirteen accounts, ten full waves), the server logs of the same time.
 
 **Stop at once** if a person sees data of someone else, if a message leaves for a real address, or if a step has two results. Then follow the [stop rule](README.md#stop-rule).

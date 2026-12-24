@@ -33,7 +33,8 @@ export function readRoster(text, { ownerRun }) {
   const hosted = kinds.has('staging');
   // R-24: an agent never writes to staging. The owner starts a hosted run and says so.
   if (hosted && !ownerRun) throw new Error('A staging run needs --owner-run, started by the owner');
-  if (hosted && new Set(sessions.map(session => session.email)).size !== sessions.length) {
+  const accounts = new Set(sessions.map(session => session.email.trim().toLowerCase()));
+  if (hosted && accounts.size !== sessions.length) {
     throw new Error('Each staging session needs an account of its own');
   }
   return { sessions, hosted };

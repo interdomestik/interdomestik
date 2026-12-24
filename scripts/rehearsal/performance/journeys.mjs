@@ -158,6 +158,8 @@ export const JOURNEYS = Object.freeze([
   },
 ]);
 
+export const TENANTS = Object.freeze(['mk', 'ks']);
+
 /** Whether a session runs this journey. */
 export const takesPart = (journey, session) =>
   journey.actor === 'everyone' || journey.actor === session.role;
@@ -165,7 +167,7 @@ export const takesPart = (journey, session) =>
 /** Every row the result must hold, with its sample count. */
 export function expectedRows(journeys, sessions, waves) {
   return journeys.flatMap(journey =>
-    ['mk', 'ks'].flatMap(tenant => {
+    TENANTS.flatMap(tenant => {
       const taking = sessions.filter(
         session => session.tenant === tenant && takesPart(journey, session)
       );

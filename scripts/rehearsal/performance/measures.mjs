@@ -1,4 +1,5 @@
 // Performance rehearsal: limits, percentiles and the verdict. Pure: no browser, clock or file access.
+import { JOURNEYS, TENANTS } from './journeys.mjs';
 
 /** Owner's answer of 2026-11-23 (docs/engineering/DIRECTION.md, WP-17), in milliseconds. */
 export const LIMITS = Object.freeze({
@@ -49,6 +50,16 @@ export function commonInterval(spans) {
   return Math.max(0, earliestFinish - latestStart);
 }
 
+/** Journeys that the rows of a run do not cover with every measure, for each tenant. */
+function uncovered(rows) {
+  return JOURNEYS.flatMap(({ name, measures }) =>
+    TENANTS.filter(tenant => {
+      const own = rows.filter(row => row.journey === name && row.tenant === tenant);
+      return !measures.every(measure => own.some(row => row.measure === measure));
+    }).map(tenant => `${name} ${tenant}`)
+  );
+}
+
 /**
  * A run on a local or incomplete setup is a TRIAL: it shows that the tool works and where time goes,
  * and it can never close the gate line. `passed` says whether the limits held in this run.
@@ -67,8 +78,11 @@ export function judgeRun(run) {
   const missing = [];
   if (!hosted) missing.push('not the hosted staging door');
   if (sessions < BINDING_SESSIONS) missing.push(`${sessions} of ${BINDING_SESSIONS} sessions`);
-  if (waves.length < BINDING_WAVES) missing.push(`${waves.length} of ${BINDING_WAVES} waves`);
+  const real = waves.filter(wave => wave.commonMilliseconds > 0).length;
+  if (real < BINDING_WAVES) missing.push(`${real} of ${BINDING_WAVES} waves with all sessions`);
   if (notRun.length > 0) missing.push(`not run: ${notRun.join(', ')}`);
+  const absent = uncovered(rows);
+  if (absent.length > 0) missing.push(`not covered: ${absent.join(', ')}`);
   return {
     class: missing.length === 0 ? 'BINDING' : 'TRIAL',
     trialBecause: missing,
