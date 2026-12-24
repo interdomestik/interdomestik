@@ -9,17 +9,21 @@ import type { BrowserRecoveryDecision } from './browser-recovery-disclosure';
 import { EMPTY_DRAFT } from './constants';
 import { useFreeStartViewModel, useSecureIntentGuard } from './free-start-view-model';
 import { FreeStartMainPanel } from './main-panel';
+import { NoScriptSituationGuidance } from '../closed-situation-guidance';
+import { NothingSentNotice } from './nothing-sent-notice';
 import { OrganizerHeader } from './organizer-header';
 // prettier-ignore
 import { parseSaveEntryCopy } from './secure-save-entry';
 import { PublicSaveOptions } from './public-save-options';
 import { FreeStartSidebar } from './sidebar';
 import { TrustBoundary } from './trust-boundary';
+import { TrustGuidance } from './trust-guidance';
 // prettier-ignore
 import { draftFingerprint, type CategoryId, type FreeStartCopy, type FreeStartOrganizerProps } from './types';
 import { UrgentAdvice } from './urgent-advice';
 import { useAnonymousDraftRecovery } from './use-anonymous-draft-recovery';
 import { useDraftLifecycle } from './use-draft-lifecycle';
+import { useIntakeOpened } from './use-intake-opened';
 import { useOrganizerFlow } from './use-organizer-flow';
 import { usePublicCategoryIntent } from './use-public-category-intent';
 import { usePublicIntakeArrival } from './use-public-intake-arrival';
@@ -92,6 +96,7 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
     if (category === flow.selectedCategory) {
       // Re-choosing the current situation keeps the typed issue; it is not a category change.
       if (flow.step !== 'details') flow.navigate('details');
+      else flow.setQuestion(0);
       return;
     }
     // Injury-origin notes are never eligible for recovery, so they cannot follow the customer
@@ -142,22 +147,36 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
       return await draftLifecycle.startAnother(recovery.clearBeforeReset);
     },
   };
+  const { opened, sectionRef } = useIntakeOpened(
+    Boolean(props.startOpen || flow.selectedCategory || recovery.offer || draftLifecycle.verified)
+  );
   let saveBehavior = 'explicit-only';
   if (draftLifecycle.verified) saveBehavior = 'account-autosave';
   else if (recovery.enabled) saveBehavior = 'device-recovery';
   return (
     <section
+      ref={sectionRef}
       id="free-start-intake"
       data-testid="free-start-intake-shell"
-      className="scroll-mt-24 border-b border-[#001a33]/15 bg-[#f9f6f0] text-[#001a33]"
+      data-wp18-theme="public"
+      className={`${opened ? '' : 'hidden target:block has-[:target]:block '}scroll-mt-24 border-t border-border bg-card [overflow-wrap:anywhere]`}
     >
+      <noscript>
+        <NoScriptSituationGuidance />
+      </noscript>
+      <NothingSentNotice
+        maybeSent={flow.maybeSent}
+        recovery={recovery}
+        t={t}
+        verified={draftLifecycle.verified}
+      />
       <div
         data-testid="premium-free-start-organizer"
         data-save-behavior={saveBehavior}
-        className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:px-6 md:py-16"
+        className="mx-auto w-full max-w-[74rem] space-y-6 px-[16px] pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-9"
       >
         <AnonymousDraftRecoveryBand recovery={recoveryView} />
-        <OrganizerHeader step={flow.step} t={t} />
+        <OrganizerHeader t={t} />
         <AccountDraftStatus lifecycle={draftLifecycle} locale={props.locale} />
         <p
           data-testid="free-start-result-announcement"
@@ -174,13 +193,17 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
             data-testid="free-start-validation-error"
             role="alert"
             tabIndex={-1}
-            className="rounded-xl border border-[#a63d50] bg-[#fff0f2] px-4 py-3 text-base font-semibold text-[#7f2436] outline-none focus-visible:ring-3 focus-visible:ring-[#a63d50]"
+            className="rounded-lg border border-[hsl(var(--destructive))] bg-[hsl(var(--destructive-soft))] px-4 py-3 text-base font-semibold text-[hsl(var(--destructive-soft-foreground))] outline-none focus-visible:ring-[3px] focus-visible:ring-[hsl(var(--destructive))]"
           >
             {flow.validationError}
           </p>
         ) : null}
         {flow.step === 'details' ? (
-          <UrgentAdvice selectedCategory={flow.selectedCategory} t={t} />
+          <UrgentAdvice
+            selectedCategory={flow.selectedCategory}
+            t={t}
+            onSummary={() => flow.setQuestion(0)}
+          />
         ) : null}
         {flow.step === 'complete' && flow.claimPack ? (
           <div data-testid="free-start-complete" data-layout="full-width">
@@ -192,9 +215,10 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
             />
           </div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
-            {/* prettier-ignore */}
-            <div data-testid="free-start-recovery-editor" inert={recoveryPending ? true : undefined} className="rounded-3xl border border-[#001a33]/15 bg-[#fffdf9] p-5 sm:p-7">
+          <div className="grid grid-cols-1 gap-8 min-[900px]:grid-cols-[minmax(0,40rem)_22rem] min-[900px]:justify-between">
+            <div className="min-w-0 space-y-6">
+              {/* prettier-ignore */}
+              <div data-testid="free-start-recovery-editor" inert={recoveryPending ? true : undefined}>
               <FreeStartMainPanel
                 categoryLabel={view.categoryLabel}
                 draft={flow.draft}
@@ -204,6 +228,7 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
                 issueLabel={view.issueLabel}
                 isFinishing={flow.isFinishingIntake}
                 outcomeLabel={view.outcomeLabel}
+                question={flow.question}
                 secondaryFinish={neutralFrontDoor && reviewingAdmitted && !secureActionsBlocked}
                 selectedCategory={flow.selectedCategory}
                 setDraftField={flow.setDraftField}
@@ -216,19 +241,22 @@ export function FreeStartIntakeShell(props: FreeStartOrganizerProps) {
                 onFinish={view.finishIntake}
                 onMoveToDetails={() => { arrival.request(flow.selectedCategory); flow.moveToDetails(t('validation.chooseCategory')); }}
                 onMoveToPreview={() => flow.moveToPreview(view.validationMessage)}
+                onQuestion={question => { flow.setValidationError(null); flow.setQuestion(question); }}
               />
             </div>
-            <aside className="rounded-3xl border border-[#001a33]/15 bg-white p-5 sm:p-6">
-              <FreeStartSidebar
-                confidenceLevel={view.confidenceLevel}
-                contacts={view.contacts}
-                continueHref={props.continueHref}
-                continueLabel={view.continueLabel}
-                selectedCategory={flow.selectedCategory}
-                step={flow.step}
-                t={t}
-              />
-            </aside>
+              <TrustGuidance selectedCategory={flow.selectedCategory} t={t} />
+            </div>
+            <FreeStartSidebar
+              confidenceLevel={view.confidenceLevel}
+              contacts={view.contacts}
+              continueHref={props.continueHref}
+              continueLabel={view.continueLabel}
+              draft={flow.draft}
+              issueLabel={view.issueLabel}
+              outcomeLabel={view.outcomeLabel}
+              step={flow.step}
+              t={t}
+            />
           </div>
         )}
         <TrustBoundary t={trustBoundaryT} concise={neutralFrontDoor && saveAvailable} />
