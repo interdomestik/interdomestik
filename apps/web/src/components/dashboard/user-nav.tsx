@@ -5,6 +5,7 @@ import { Link } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
 import { isAdmin } from '@/lib/roles.core';
+import { cn } from '@/lib/utils';
 import {
   Avatar,
   AvatarFallback,
@@ -35,14 +36,17 @@ type UserNavUser = Readonly<{
 type UserNavProps = Readonly<{
   user?: UserNavUser | null;
   adminAccess?: boolean;
+  menuClassName?: string;
 }>;
 
 function UserNavInner({
   user,
   adminAccessOverride,
+  menuClassName,
 }: Readonly<{
   user: UserNavUser | null | undefined;
   adminAccessOverride?: boolean;
+  menuClassName?: string;
 }>) {
   const locale = useLocale();
   const [mounted, setMounted] = useState(false);
@@ -112,7 +116,11 @@ function UserNavInner({
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56 [&_[role=menuitem]]:min-h-11" align="end" forceMount>
+      <DropdownMenuContent
+        className={cn('w-56 [&_[role=menuitem]]:min-h-11', menuClassName)}
+        align="end"
+        forceMount
+      >
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
             <p className="text-sm font-medium leading-none">{user.name}</p>
@@ -169,9 +177,11 @@ function UserNavFromSession() {
   return <UserNavInner user={(session?.user as UserNavUser | undefined) ?? null} />;
 }
 
-export function UserNav({ user, adminAccess }: UserNavProps) {
+export function UserNav({ user, adminAccess, menuClassName }: UserNavProps) {
   if (user !== undefined) {
-    return <UserNavInner user={user} adminAccessOverride={adminAccess} />;
+    return (
+      <UserNavInner user={user} adminAccessOverride={adminAccess} menuClassName={menuClassName} />
+    );
   }
 
   return <UserNavFromSession />;

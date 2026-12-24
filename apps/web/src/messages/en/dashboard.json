@@ -476,6 +476,14 @@
         "help": "Help",
         "documents": "Docs",
         "more": "More"
+      },
+      "moreSheet": {
+        "close": "Close",
+        "newCase": "Start a case",
+        "newCaseHint": "Even if a document is missing",
+        "membership": "Membership",
+        "membershipHint": "Status and end date",
+        "settingsHint": "Profile, password, notifications"
       }
     },
     "member": {

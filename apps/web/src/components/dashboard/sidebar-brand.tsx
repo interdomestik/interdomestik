@@ -24,9 +24,10 @@ export function SidebarBrand({ role }: SidebarBrandProps) {
         className="group flex w-full items-center gap-3 px-3 font-bold text-xl transition-opacity hover:opacity-90 group-data-[state=collapsed]:justify-center"
       >
         <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-[0_14px_24px_-16px_rgba(37,99,235,0.95)] transition-transform group-hover:scale-105">
-          <Shield className="h-5 w-5" />
+          <Shield aria-hidden="true" className="h-5 w-5" />
         </div>
-        <div className="animate-in fade-in flex flex-col duration-300 group-data-[state=collapsed]:hidden">
+        {/* Collapsed, the text leaves the view but still names the link. */}
+        <div className="animate-in fade-in flex flex-col duration-300 group-data-[state=collapsed]:sr-only">
           <span className="bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text leading-none tracking-tight text-transparent">
             Interdomestik
           </span>
