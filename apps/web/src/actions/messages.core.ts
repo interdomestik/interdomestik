@@ -2,10 +2,13 @@
 
 export type { MessageWithSender } from './messages/types';
 
+import { isAdmin } from '@/lib/roles.core';
+import { revalidatePath } from 'next/cache';
 import { getActionContext } from './messages/context';
 import { getMessagesForClaimCore } from './messages/get';
 import { markMessagesAsReadCore } from './messages/mark-read';
 import { sendMessageCore } from './messages/send';
+import type { MessageWithSender } from './messages/types';
 
 /**
  * Get messages for a claim.
@@ -14,7 +17,7 @@ import { sendMessageCore } from './messages/send';
  */
 export async function getMessagesForClaim(claimId: string): Promise<{
   success: boolean;
-  messages?: import('./messages/types').MessageWithSender[];
+  messages?: MessageWithSender[];
   canAcknowledge?: boolean;
   error?: string;
 }> {
@@ -56,6 +59,8 @@ export async function sendMessage(
 
 /**
  * Mark messages as read.
+ * An administrator's user list counts unread messages, so going back to it must read it again.
+ * The menu loads that list in full ahead of time; `refresh` would keep that copy.
  */
 export async function markMessagesAsRead(
   messageIds: string[]
@@ -63,5 +68,8 @@ export async function markMessagesAsRead(
   const { session, authority, requestHeaders, failure } = await getActionContext();
   if (failure?.code === 'acceptance_required')
     return { success: false as const, error: failure.code };
-  return markMessagesAsReadCore({ session, authority, messageIds, requestHeaders });
+  const result = await markMessagesAsReadCore({ session, authority, messageIds, requestHeaders });
+  if (result.success && isAdmin(session?.user.role))
+    revalidatePath('/[locale]/admin/users', 'page');
+  return result;
 }

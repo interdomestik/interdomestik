@@ -62,11 +62,20 @@ export async function findScopedBuyer(
   return buyer.kind === 'lead' && row.agentId === principal.userId ? row : null;
 }
 
+/**
+ * Locks the buyer's user row, then the subscription rows. An agent change updates the two in this
+ * order, so a sale that took the subscription first would deadlock with it.
+ */
 export async function lockBuyerSubscriptions(
   tx: TenantTransaction,
   tenantId: string,
   userId: string
 ) {
+  await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(withTenant(tenantId, user.tenantId, eq(user.id, userId)))
+    .for('share');
   await tx
     .select({ id: subscriptions.id })
     .from(subscriptions)

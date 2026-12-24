@@ -202,12 +202,13 @@ describe('AgentUsersSections', () => {
             subscription: {
               status: 'active',
               planId: 'standard',
-              currentPeriodEnd: new Date(2027, 10, 8),
+              currentPeriodStart: new Date('2026-11-08T10:00:00Z'),
+              currentPeriodEnd: new Date('2027-11-08T10:00:00Z'),
             },
           },
         ]}
       />
     );
-    expect(screen.getByText('08.11.2027')).toBeInTheDocument();
+    expect(screen.getByText('07.11.2027')).toBeInTheDocument();
   });
 });

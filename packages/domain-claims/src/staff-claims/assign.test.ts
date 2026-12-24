@@ -74,11 +74,30 @@ describe('changeClaimAssignment', () => {
     }
   );
 
-  it('lets staff default to self on a terminal claim and locks claim then target', async () => {
+  it.each(
+    (['resolved', 'rejected'] as const).flatMap(status => [
+      { status, staffId: null, input: {} },
+      { status, staffId: null, input: { staffId: 'assignee' } },
+      { status, staffId: 'actor', input: { staffId: 'actor' } },
+      { status, staffId: 'actor', input: { staffId: 'assignee' } },
+      { status, staffId: 'actor', input: { staffId: null } },
+    ])
+  )('refuses staff on a closed claim as it refuses an admin: %j', async row => {
     const tx = useTransaction({
-      claim: { ...currentClaim, ...claimLifecycleFieldsForStatus('resolved') },
-      target: 'actor',
+      claim: {
+        ...currentClaim,
+        ...claimLifecycleFieldsForStatus(row.status),
+        staffId: row.staffId,
+      },
     });
+    await expect(
+      changeClaimAssignment(authority('staff'), { claimId: 'claim', ...row.input })
+    ).resolves.toEqual({ ok: false, code: 'terminal' });
+    expect(tx.effects).toEqual(['no key update']);
+  });
+
+  it('lets staff default to self and locks claim then target', async () => {
+    const tx = useTransaction({ target: 'actor' });
     const headers = new Headers({
       'x-forwarded-for': '192.0.2.2, 192.0.2.1',
       'user-agent': 'test',

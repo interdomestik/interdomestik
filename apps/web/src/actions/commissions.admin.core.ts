@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { z } from 'zod';
 
 import { logAuditEvent } from '@/lib/audit';
@@ -82,6 +83,7 @@ export async function updateCommissionStatus(
       entityId: commissionId,
       metadata: { newStatus },
     });
+    refresh(); // The audit log shows the new entry.
   }
 
   return result;
@@ -122,6 +124,7 @@ export async function bulkApproveCommissions(
       entityType: 'commission',
       metadata: { count: validation.data.length },
     });
+    refresh(); // The audit log shows the new entry.
   }
 
   return result;

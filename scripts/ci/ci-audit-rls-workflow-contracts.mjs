@@ -104,6 +104,8 @@ test('CI RLS integration requires both integration and coverage guards', () => {
       'src/renewal-notices/renewal-notices.insert.rls.test.ts',
       'src/renewal-notices/renewal-notices.transitions.rls.test.ts',
       'src/renewal-notices/renewal-notices.cutoff.rls.test.ts',
+      'src/renewal-notices/renewal-notices.lastday.rls.test.ts',
+      'src/renewal-notices/renewal-notices.calendar.rls.test.ts',
       'src/renewal-notices/renewal-notices.unresolved.rls.test.ts',
       'src/renewal-notices/renewal-notices.ambiguous.rls.test.ts',
       'src/renewal-notices/renewal-notices.classify.rls.test.ts',

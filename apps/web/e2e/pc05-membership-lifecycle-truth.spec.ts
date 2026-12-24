@@ -5,6 +5,7 @@ import {
   type E2EMembershipLifecycleKey,
 } from '@interdomestik/database';
 import type { TestInfo } from '@playwright/test';
+import { formatLastCoveredDay } from '../src/lib/utils/last-covered-day';
 import { expect, test } from './fixtures/auth.fixture';
 import { signInAs } from './gate/nine-role-actor';
 import { routes } from './routes';
@@ -71,9 +72,14 @@ test.describe('PC05 membership lifecycle reporting truth', () => {
         expected.access
       );
       if (key === 'PAST_DUE_IN_GRACE') {
-        const periodEnd = new Date(E2E_LIFECYCLE_INSTANTS.PAST);
         await expect(membership).toContainText(
-          periodEnd.toLocaleDateString(routes.getLocale(testInfo), { timeZone: 'UTC' })
+          // The stored period begins and ends at this instant, so its first day is named.
+          formatLastCoveredDay(
+            E2E_LIFECYCLE_INSTANTS.PAST,
+            routes.getLocale(testInfo),
+            '',
+            E2E_LIFECYCLE_INSTANTS.PAST
+          )
         );
       }
     });

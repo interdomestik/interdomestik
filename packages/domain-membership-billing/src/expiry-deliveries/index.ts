@@ -19,6 +19,7 @@ import {
   deliveryKey,
   failureState,
   isClaimable,
+  isLeftForNextRun,
   LEASE_MS,
   matchesKey,
   MAX_ATTEMPTS,
@@ -98,7 +99,9 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         }
 
         const mark = locked.clock;
-        if (!isClaimable(row, mark)) return refusal('lease_unavailable');
+        if (!isClaimable(row, mark) || isLeftForNextRun(row, period)) {
+          return refusal('lease_unavailable');
+        }
 
         const attempts = row.attempts + 1;
         if (row.attempts >= MAX_ATTEMPTS || !recipient.ok) {

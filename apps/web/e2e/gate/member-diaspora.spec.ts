@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { chooseCorridor } from './member-diaspora.fixture';
 import { startThrowawayMember, switchLocale } from './member-locale.fixture';
 
 async function expectNoHorizontalOverflow(page: Parameters<typeof gotoApp>[0]) {
@@ -36,8 +37,7 @@ test.describe('Diaspora Feature', () => {
 
     await page.setViewportSize({ width: 320, height: 720 });
     await gotoApp(page, routes.memberDiaspora('en'), testInfo, { marker: 'diaspora-form-ready' });
-    await page.getByLabel('Origin').selectOption('DE');
-    await page.getByLabel('Destination').selectOption('IT');
+    await chooseCorridor(page);
 
     const addTransit = page.getByRole('button', { name: 'Add transit country' });
     await addTransit.focus();
@@ -106,8 +106,7 @@ test.describe('Diaspora Feature', () => {
     if (!originalViewport) throw new Error('Diaspora gate requires a configured viewport.');
     await gotoApp(page, routes.memberDiaspora('en'), testInfo, { marker: 'diaspora-form-ready' });
     await expect(page.getByTestId('diaspora-pack-status')).toHaveCount(0);
-    await page.getByLabel('Origin').selectOption('DE');
-    await page.getByLabel('Destination').selectOption('IT');
+    await chooseCorridor(page);
     const addTransit = page.getByRole('button', { name: 'Add transit country' });
     for (const [position, country] of ['MK', 'AT', 'MK'].entries()) {
       await addTransit.click();

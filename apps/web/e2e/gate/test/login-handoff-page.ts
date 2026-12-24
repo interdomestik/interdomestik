@@ -48,14 +48,21 @@ export async function interactiveLogin(page: Page, locale: string) {
   await expect(password).toHaveAttribute('type', 'password');
 }
 
-/** Opens the mobile sidebar drawer and resolves once its open animation has settled. */
+/** Opens the phone's drawer, or the member's More sheet, and resolves once its open animation has settled. */
 export async function openMobileSidebar(page: Page) {
-  const trigger = page.locator('button[data-sidebar="trigger"]:visible');
+  const header = page.locator('button[data-sidebar="trigger"]:visible');
+  const more = page.getByTestId('role-shell-bottom-nav').getByRole('button');
+  await expect(header.or(more).first()).toBeVisible();
+  // The member's phone has no drawer button; its account menu is in the More sheet of the dock.
+  const trigger = (await header.count()) > 0 ? header : more;
   const drawer = page.locator('[data-sidebar="sidebar"][data-mobile="true"][data-state="open"]');
   await expect(trigger).toHaveCount(1);
+  const banner = page.getByTestId('cookie-consent-banner');
   // An SSR-visible trigger is not handler readiness; re-click only while the drawer is still closed.
   await expect(async () => {
-    if ((await drawer.count()) === 0) await trigger.click();
+    // On a first visit the cookie banner lies over the dock; answer it, as a member would.
+    if (await banner.isVisible()) await page.getByTestId('cookie-consent-decline').click();
+    if ((await drawer.count()) === 0) await trigger.click({ timeout: 1_000 });
     await expect(drawer).toHaveCount(1, { timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
   await expect(drawer).toBeVisible();
@@ -76,6 +83,12 @@ export async function normalLogout(page: Page, locale: string) {
   let footer = page.locator(
     '[data-sidebar="sidebar"] [data-sidebar="footer"] button[data-sidebar="menu-button"]:visible'
   );
+  if ((await footer.count()) === 0) {
+    // The member's computer has its account menu in the header instead of a sidebar.
+    footer = page.locator(
+      '[data-role-shell-header] [data-testid="sidebar-user-menu-button"]:visible'
+    );
+  }
   if ((await footer.count()) === 0) {
     const drawer = await openMobileSidebar(page);
     footer = drawer.locator('[data-sidebar="footer"] button[data-sidebar="menu-button"]:visible');

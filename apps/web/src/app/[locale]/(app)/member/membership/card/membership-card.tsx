@@ -1,4 +1,6 @@
 import { CommercialDisclaimerNotice } from '@/components/commercial/commercial-disclaimer-notice';
+import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { Button } from '@interdomestik/ui';
 import { ChevronLeft, Phone, QrCode, ShieldCheck, Wallet } from 'lucide-react';
 import Link from 'next/link';
@@ -95,17 +97,15 @@ export function MembershipCard({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <InfoTile
-            label={t('member_since')}
-            value={new Date(memberSince).toLocaleDateString(locale)}
-          />
+          <InfoTile label={t('member_since')} value={formatPilotDate(memberSince, locale, 'N/A')} />
           <InfoTile
             label={t('valid_thru')}
-            value={
-              subscription.currentPeriodEnd
-                ? new Date(subscription.currentPeriodEnd).toLocaleDateString(locale)
-                : 'N/A'
-            }
+            value={formatLastCoveredDay(
+              subscription.currentPeriodEnd,
+              locale,
+              'N/A',
+              subscription.currentPeriodStart
+            )}
           />
         </div>
 

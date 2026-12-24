@@ -1,28 +1,20 @@
 import { readFileSync } from 'node:fs';
+import type { CaseSummary } from '@interdomestik/domain-member';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CaseSummaryCard } from './accident-case-summary';
-import { caseKindRegistry } from './case-kind-registry';
+import { caseKindRegistry, renderCaseSummary } from './case-kind-registry';
 import { GenericCaseSummary } from './generic-case-summary';
 
-const summary = {
-  caseKind: 'accident' as const,
+const summary: CaseSummary = {
+  caseKind: 'accident',
   id: 'claim-1',
   reference: null,
-  status: 'submitted' as const,
+  status: 'submitted',
   documentCount: 0,
-  nextStep: 'team_review' as const,
+  nextStep: 'team_review',
   occurredAt: null,
-};
-const labels = {
-  reference: 'Case reference',
-  referenceFallback: 'Reference unavailable',
-  status: 'Status',
-  statusValue: 'Submitted',
-  documentCount: 'Documents',
-  nextStep: 'Next step',
-  nextStepValue: 'Our team reviews your case',
 };
 
 describe('caseKindRegistry', () => {
@@ -31,28 +23,22 @@ describe('caseKindRegistry', () => {
     expect(caseKindRegistry.generic.component).toBe(GenericCaseSummary);
   });
 
-  it('renders semantic facts in source order with explicit zero and localized labels', () => {
-    render(
-      <CaseSummaryCard
-        entry={null}
-        labels={labels}
-        referenceValue="Reference unavailable 1"
-        summary={summary}
-      />
-    );
-    const article = screen.getByRole('article', { name: 'Reference unavailable 1' });
-    expect(article.querySelectorAll('dt')).toHaveLength(3);
-    expect([...article.querySelectorAll('dt')].map(node => node.textContent)).toEqual([
-      'Status',
-      'Next step',
-      'Documents',
-    ]);
-    const values = article.querySelectorAll('dd');
-    expect(values[0]).toHaveTextContent('Submitted');
-    expect(values[1]).toHaveTextContent(labels.nextStepValue);
-    expect(values[2]?.textContent).toBe('0');
-    expect(article).not.toHaveTextContent('team_review');
-    expect(article).not.toHaveTextContent('claim-1');
+  it.each(['accident', 'generic'] as const)('renders %s as one row with one target', caseKind => {
+    const row = {
+      detail: 'Submitted',
+      linkAs: 'a' as const,
+      summary: { ...summary, caseKind },
+      title: 'A',
+    };
+    const view = render(<ul>{renderCaseSummary({ ...row, href: '/case' })}</ul>);
+    const item = screen.getByRole('listitem');
+    expect(item).toHaveTextContent('Submitted');
+    expect(screen.getByRole('link', { name: /^A/u })).toHaveAttribute('href', '/case');
+    expect(item).not.toHaveTextContent('team_review');
+    expect(item).not.toHaveTextContent('claim-1');
+    view.rerender(<ul>{renderCaseSummary({ ...row, href: undefined })}</ul>);
+    expect(screen.getByRole('listitem')).toHaveTextContent('Submitted');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('keeps the unmounted leaf server-safe and boundary-clean', () => {

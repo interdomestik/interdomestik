@@ -13,7 +13,8 @@
         "errors": {
           "target_denied": "This staff member cannot be assigned to this claim.",
           "conflict": "This claim changed in the meantime. Reload the page and try again.",
-          "draft": "A draft claim cannot be assigned until the member submits it."
+          "draft": "A draft claim cannot be assigned until the member submits it.",
+          "closed": "This claim is closed, so its assignment cannot be changed."
         }
       },
       "sections": {

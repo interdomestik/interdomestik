@@ -6,10 +6,12 @@ const BILLING = 'packages/domain-membership-billing/src/';
 const QUEUE = `${BILLING}renewal-notices/queue.ts`;
 const PLAN = `${BILLING}renewal-notices/plan.ts`;
 const CALENDAR = `${BILLING}port/calendar.ts`;
+const NOTICE_DAY = `${BILLING}renewal-notices/notice-day.ts`;
+const CIVIL_DATE = `${BILLING}period-eligibility/predicate.ts`;
 
 // #2386: these syntax pins cover the single transaction, scoped select and exact mapped
-// columns, and the planner and calendar declarations that supply those columns. A changed
-// declaration or import uses the ordinary CHK-05 provenance rule.
+// columns, and the planner, notice-day and calendar declarations that supply those columns. A
+// changed declaration or import uses the ordinary CHK-05 provenance rule.
 export function renewalNoticeRow(node, write, ctx) {
   if (ctx.file !== QUEUE || write.op !== 'insert' || write.table !== 'membershipRenewalNotices')
     return null;
@@ -17,7 +19,7 @@ export function renewalNoticeRow(node, write, ctx) {
   const queue = reviewedDeclaration(
     sf,
     'queueMembershipRenewalNotices',
-    '755caa529267aef0383f5f0ff58720c5a513535b328fbcef3fa3f8bfde6325ad'
+    '69d1a4c07b5da6658110571942ddefafbf77c1663047e4acfece0c17d13bf9de'
   );
   if (!queue || node.getStart() < queue.getStart() || node.end > queue.end) return null;
   const importsMatch = (source, bindings) =>
@@ -44,31 +46,56 @@ export function renewalNoticeRow(node, write, ctx) {
       lte: 'drizzle-orm',
       nanoid: 'nanoid',
       planMembershipRenewalNotices: PLAN,
-      RENEWAL_NOTICE_DAYS: PLAN,
+      RENEWAL_NOTICE_READ_DAYS: PLAN,
       renewalNoticeEnabledInTx: `${BILLING}renewal-notices/switch.ts`,
     })
   )
     return null;
   const planner = ctx.parse(PLAN);
   const calendar = ctx.parse(CALENDAR);
+  const noticeDay = ctx.parse(NOTICE_DAY);
+  const civilDate = ctx.parse(CIVIL_DATE);
   const pins = [
     [
       planner,
       'planMembershipRenewalNotices',
-      '8b385d9b8a7a94b65600cb974153f32ad56c34709e79a904841712be393a5f01',
+      '8a23a619d3716e6763d4b6bd6c86905c5fa90440b69414531c907097479ec98b',
       PLAN,
     ],
     [
       planner,
       'isRenewalNoticeDue',
-      'eb04e0ce535f1a4726809104a683be8666b50ae5547725d11462a9237c93d612',
+      '7a4731793173cbe916eb1ee5d27b86fc231a0452e788bc0dc97c1c5f52947c99',
     ],
-    [planner, 'DAY_MS', 'dd8f4d568325c62d1ba918eebb7f83d0fd6c380bbe639c3e4b1c7b0dc7a7f26b'],
     [
       planner,
-      'RENEWAL_NOTICE_DAYS',
-      'd7acdd8a24f7488b3b615ec4b15f85b1bdf3223e89a6566a3e37be4bbc52a48c',
+      'RENEWAL_NOTICE_READ_DAYS',
+      '92d15d4a2281ac181c0e1d342462011aeb06cfab07ff80f20f227d7f917df100',
       PLAN,
+    ],
+    [
+      noticeDay,
+      'isNoticeDue',
+      '1c78e88b02158dedfa385d598d9e85553fab2b7be20ec54ffb7eac2f3a23473d',
+      NOTICE_DAY,
+    ],
+    [noticeDay, 'noticeDay', 'd5a576f3aeb48420cc476b470fa0cb1ef379e2a392aa000caebabd603d57d923'],
+    [
+      noticeDay,
+      'requireCivilDay',
+      '59ab56166f3db215877da691eea689218c2abd488074abb64d38f95e0571bdf2',
+    ],
+    [
+      calendar,
+      'lastCoveredDay',
+      '060b06e67e064b66b2c5c2af56fae60c4f0c24277ecb3ea974afab8985bc5cfa',
+      CALENDAR,
+    ],
+    [
+      calendar,
+      'addMonths',
+      'f175b3018d1ab14400e902d8b3b7e483eaad012e303e8f9ee79c62616bc12b67',
+      CALENDAR,
     ],
     [
       calendar,
@@ -81,8 +108,24 @@ export function renewalNoticeRow(node, write, ctx) {
       'skopjeCalendar',
       '44cd44e4ebceb1bf8dd8ded06424bb3f8c5f445bf981f179f683f8cac8571690',
     ],
+    [
+      civilDate,
+      'isCivilDate',
+      'a2b1a68c09bda565cde9ebba001b9b41c6ea7ff5c8ef3de8f1c7ce0d40f33107',
+      CIVIL_DATE,
+    ],
   ];
-  if (!planner || !importsMatch(planner, { skopjeDate: CALENDAR })) return null;
+  if (
+    !planner ||
+    !noticeDay ||
+    !importsMatch(planner, {
+      skopjeDate: CALENDAR,
+      lastCoveredDay: CALENDAR,
+      isNoticeDue: NOTICE_DAY,
+    }) ||
+    !importsMatch(noticeDay, { addMonths: CALENDAR, isCivilDate: CIVIL_DATE })
+  )
+    return null;
   for (const [source, name, digest, exportedFrom] of pins) {
     const decl = reviewedDeclaration(source, name, digest);
     if (!decl || (exportedFrom && ctx.resolver.resolve(exportedFrom, name)?.decl !== decl))

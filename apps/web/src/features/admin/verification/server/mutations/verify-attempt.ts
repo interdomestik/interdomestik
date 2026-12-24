@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 import { sendEmail } from '@interdomestik/domain-communications/email';
 import { describePublicReplyFailure } from '@interdomestik/domain-communications/messages/send';
+import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import {
   CashDecisionError,
   decideCash,
@@ -13,6 +14,7 @@ import { resolveVerificationReadScope, withSessionStaffBranch } from '../queries
 import { notifyPaymentVerificationUpdate } from '@/lib/notifications';
 import { paymentCopy } from '@/lib/notifications/payment-notice';
 import { sendMemberActivationInvite } from '@/lib/member-activation-invite';
+import type { ConvertLeadResult } from '@interdomestik/domain-leads/convert';
 import { isMemberEmailConflictError } from '@interdomestik/domain-leads/member-email-conflict';
 import { ProtectedActionContext } from '@/lib/safe-action';
 import { actionFailure } from '@/lib/safe-action.failure';
@@ -134,13 +136,35 @@ export async function verifyCashAttemptCore(
     } catch (err) {
       return { ...txResult, ...pendingFulfillment(txResult.leadId, err) };
     }
+    // Already converted: the clerk may be repeating an approval whose answer was lost.
+    return { ...txResult, ...(await convertedLastDay(authority, txResult.leadId)) };
   }
 
   return txResult;
 }
 
+type ConvertedLastDay = { lastCoveredDay?: string } | { lastCoveredDayRead: 'failed' };
+
+/**
+ * The last covered day for a repeated approval. The approval stands when the read fails; the
+ * answer then says so, because a missing day alone would mean a membership without an end.
+ */
+async function convertedLastDay(
+  authority: ProtectedActionContext['authority'],
+  leadId: string
+): Promise<ConvertedLastDay> {
+  try {
+    const { readConvertedLastCoveredDay } = await import('@interdomestik/domain-leads/convert');
+    const day = await readConvertedLastCoveredDay(authority, { leadId });
+    return day ? { lastCoveredDay: day } : {};
+  } catch (error) {
+    reportServerError('Last covered day not read after an approval', error);
+    return { lastCoveredDayRead: 'failed' };
+  }
+}
+
 async function inviteConvertedMember(
-  conversionResult: { email: string; userId: string; memberNumber: string | null },
+  conversionResult: Pick<ConvertLeadResult, 'email' | 'userId' | 'memberNumber' | 'lastCoveredDay'>,
   tenantId: string
 ) {
   // The member is created unverified and invited to set a password (ACQ-2b2, owner decision B).
@@ -160,6 +184,8 @@ async function inviteConvertedMember(
     status: 'succeeded' as const,
     memberNumber: conversionResult.memberNumber,
     userId: conversionResult.userId,
+    // Named in the confirmation: the cash membership ends after this day.
+    lastCoveredDay: conversionResult.lastCoveredDay,
     invite: invite.sent ? ('sent' as const) : unsent,
   };
 }

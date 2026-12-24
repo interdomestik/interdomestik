@@ -42,6 +42,8 @@
       },
       "toasts": {
         "approve_success": "Pagesa u aprovua.",
+        "membership_last_day": "Dita e fundit e mbulimit: {date}.",
+        "membership_last_day_unread": "Dita e fundit e mbulimit nuk u lexua dot. Shihni profilin e anëtarit.",
         "approve_fulfillment_pending": "Pagesa u aprovua, por konfigurimi i anëtarësisë nuk përfundoi dhe kërkon ndjekje.",
         "reject_success": "Pagesa u refuzua.",
         "needs_info_success": "Kërkesa për info u dërgua.",

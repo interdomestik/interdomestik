@@ -124,7 +124,9 @@ test('member owned cases remain accessible across dashboard, list and mobile acc
   });
   await expect(page.getByTestId('member-claims-table-region')).toBeVisible();
   await expect(page.locator(`a[href="${detailHref}"]`).first()).toBeVisible();
-  const account = page.getByTestId('user-nav');
+  // The phone's account menu is in the More sheet of the dock.
+  await page.getByTestId('role-shell-bottom-nav').getByRole('button').click();
+  const account = page.getByRole('dialog').getByTestId('sidebar-user-menu-button');
   await expect(account).toBeVisible();
   await account.click();
   await expect(page.getByRole('menu')).toBeVisible();

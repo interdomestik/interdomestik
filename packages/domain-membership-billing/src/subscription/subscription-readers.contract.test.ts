@@ -44,6 +44,9 @@ const INVENTORY = {
     // notice; it never decides access or coverage.
     `${BILLING}expiry-deliveries/delivery-queries.ts`,
     `${BILLING}renewal-notices/queue.ts`,
+    // Reads only the end of a converted lead's own membership, to name its last day again when a cash
+    // approval is repeated; it never decides access or coverage.
+    'packages/domain-leads/src/converted-last-day.ts',
     `${WEB}actions/analytics/get-admin.core.ts`,
     'packages/domain-communications/src/cron-service.ts',
     'packages/domain-users/src/admin/update-user-agent.ts',

@@ -2,9 +2,11 @@ import { and, eq, issueTenantMemberNumber } from '@interdomestik/database';
 import {
   createActiveAnnualMembershipFulfillment,
   createAgentAssistedOwnershipAttribution,
+  createCashAnnualMembershipFulfillment,
   resolveCanonicalMembershipPlanState,
   revokeAgentClientReadScope,
 } from '@interdomestik/domain-membership-billing';
+import { lastCoveredDay } from '@interdomestik/domain-membership-billing/membership-calendar';
 import {
   leadPaymentAttempts,
   memberLeads,
@@ -21,6 +23,7 @@ import { nanoid } from 'nanoid';
 import { MemberEmailConflictError } from './member-email-conflict';
 import { assertLeadSalesOpen } from './sales-admission';
 
+export * from './converted-last-day';
 export * from './member-email-conflict';
 
 export interface ConvertLeadResult {
@@ -29,6 +32,8 @@ export interface ConvertLeadResult {
   email: string;
   memberNumber: string | null;
   subscriptionId: string;
+  /** The last covered Skopje day (YYYY-MM-DD) of the stored membership, named at the sale. */
+  lastCoveredDay: string;
 }
 
 type LeadConversionAdmission = { kind: 'verified_cash'; attemptId: string } | { kind: 'check' };
@@ -104,7 +109,12 @@ export async function convertLeadToMember(
     authority,
     planId,
   });
-  const annualMembershipState = createActiveAnnualMembershipFulfillment(
+  // Only a cash sale ends at Skopje midnight; a provider sale keeps its own calculation.
+  const createFulfillment =
+    admission?.kind === 'verified_cash'
+      ? createCashAnnualMembershipFulfillment
+      : createActiveAnnualMembershipFulfillment;
+  const annualMembershipState = createFulfillment(
     canonicalPlanState.planId,
     now,
     canonicalPlanState.planKey
@@ -221,5 +231,10 @@ export async function convertLeadToMember(
       return null;
     }
   );
-  return { ...converted, email, memberNumber: issued?.memberNumber ?? null };
+  return {
+    ...converted,
+    email,
+    memberNumber: issued?.memberNumber ?? null,
+    lastCoveredDay: lastCoveredDay(annualMembershipState.currentPeriodEnd),
+  };
 }

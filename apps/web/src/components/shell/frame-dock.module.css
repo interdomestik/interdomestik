@@ -1,0 +1,136 @@
+/* The phone's dock, on the page and in the sheet; the rules of member-frame.module.css hold here. */
+.dock.dock[data-wp18-theme] {
+  container-type: inline-size;
+  padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom))
+    max(4px, env(safe-area-inset-left));
+  border-color: hsl(var(--border));
+  background: hsl(var(--surface));
+  box-shadow: 0 -3px 14px hsl(var(--foreground) / 0.03);
+  backdrop-filter: none;
+}
+
+/* An entry is never narrower than its label. When five no longer fit, a whole entry wraps. */
+.dock.dock[data-wp18-theme] > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+}
+
+.dock.dock[data-wp18-theme] :is(a, button) {
+  position: relative;
+  min-width: min-content;
+  min-height: 58px;
+  gap: 4px;
+  padding: 5px 3px;
+  border-radius: var(--radius);
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 590;
+  letter-spacing: -0.03em;
+  line-height: 1.14;
+}
+
+.dock.dock[data-wp18-theme] span {
+  width: auto;
+  /* With the padding, a target of at least 44 px. */
+  min-width: 38px;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+/* The mark sits in a pill; the current entry is blue, with a soft pill and a line above it. */
+.dock.dock[data-wp18-theme] svg {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  padding: 4px 16px;
+  border-radius: 16px;
+}
+
+.dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
+  background: none;
+  color: hsl(var(--primary));
+}
+
+.dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) svg {
+  background: hsl(var(--primary-mark));
+}
+
+.dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true'])::before {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 36px;
+  height: 3px;
+  margin-left: -18px;
+  background: hsl(var(--primary));
+  content: '';
+}
+
+/* In the More sheet the marked entry is the one that closes it. */
+.dockInSheet.dock.dock[data-wp18-theme] {
+  flex: none;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+  color: hsl(var(--muted-foreground));
+}
+
+.dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] svg {
+  background: none;
+}
+
+.dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page']::before {
+  content: none;
+}
+
+/* Container lengths follow the reader's text size, which viewport queries do not. */
+@container (max-width: 22rem) {
+  .dock.dock[data-wp18-theme] :is(a, button) {
+    font-size: 0.75rem;
+  }
+
+  /* Five entries stay on one row at 320 px. */
+  .dock.dock[data-wp18-theme] svg {
+    padding-inline: 11px;
+  }
+}
+
+@container (max-width: 15rem) {
+  .dock.dock[data-wp18-theme] :is(a, button) {
+    min-height: 46px;
+    padding: 3px 6px;
+  }
+
+  .dock.dock[data-wp18-theme] svg {
+    display: none;
+  }
+}
+
+/* A tablet held upright and a phone held sideways keep the phone's navigation (role-shell.tsx). */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .dock.dock[data-wp18-theme] {
+    display: block;
+  }
+}
+
+/* Forced colours: see member-frame.module.css. */
+@media (forced-colors: active) {
+  .dock.dock[data-wp18-theme] :is(a, button) {
+    outline: none;
+  }
+
+  .dock.dock[data-wp18-theme] :is(a, button):focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+
+  .dock.dock[data-wp18-theme] :is(a[aria-current='page'], button[data-active='true']) {
+    border: 2px solid Highlight;
+  }
+
+  .dockInSheet.dock.dock[data-wp18-theme] a[aria-current='page'] {
+    border: 0;
+  }
+}

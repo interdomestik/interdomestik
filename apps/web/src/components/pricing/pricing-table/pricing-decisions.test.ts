@@ -22,6 +22,7 @@ describe('sponsor checkout decisions', () => {
     expect(getSponsorCheckoutNotice(sponsorOutlook)).toEqual({
       key: 'coveredUntil',
       date: covering.coverageEnd,
+      start: covering.windowStart,
     });
   });
   it('blocks checkout before a later sponsor start', () => {

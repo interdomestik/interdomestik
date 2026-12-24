@@ -1,6 +1,7 @@
 'use server';
 
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
+import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 
 import {
@@ -13,11 +14,16 @@ function getString(formData: FormData, key: string) {
   return typeof value === 'string' ? value : '';
 }
 
+/** These plain forms show no message: after a refusal the lead is read again to show why. */
+function refreshAfterRefusal(result: { success: boolean }) {
+  if (!result.success) refresh();
+}
+
 export async function scheduleAgentLeadFollowUp(formData: FormData) {
   const requestHeaders = await headers();
   const authorized = await authorizeSessionTenant(requestHeaders);
 
-  await scheduleAgentLeadFollowUpCore({
+  const result = await scheduleAgentLeadFollowUpCore({
     description: getString(formData, 'description') || null,
     leadId: getString(formData, 'leadId'),
     requestHeaders,
@@ -26,13 +32,14 @@ export async function scheduleAgentLeadFollowUp(formData: FormData) {
     authority: authorized?.authority ?? null,
     subject: getString(formData, 'subject') || 'Follow up',
   });
+  refreshAfterRefusal(result);
 }
 
 export async function completeAgentLeadFollowUp(formData: FormData) {
   const requestHeaders = await headers();
   const authorized = await authorizeSessionTenant(requestHeaders);
 
-  await completeAgentLeadFollowUpCore({
+  const result = await completeAgentLeadFollowUpCore({
     activityId: getString(formData, 'activityId'),
     expectedLifecycleVersion: getString(formData, 'expectedLifecycleVersion') || null,
     leadId: getString(formData, 'leadId'),
@@ -41,4 +48,5 @@ export async function completeAgentLeadFollowUp(formData: FormData) {
     authority: authorized?.authority ?? null,
     source: getString(formData, 'source') || null,
   });
+  refreshAfterRefusal(result);
 }

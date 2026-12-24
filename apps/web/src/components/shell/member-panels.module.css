@@ -1,0 +1,54 @@
+/* The WP-18 look of the member's account menus. */
+
+/* The account menus open outside the themed elements. On a low or narrow screen they scroll and
+   wrap, so signing out stays within reach. */
+.menu.menu {
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The person at the top, as in the bar: a round dark mark. */
+.menu.menu [class*='rounded-lg'] {
+  border-radius: 50%;
+}
+
+.menu.menu [class*='rounded-lg'] > span {
+  background: hsl(var(--foreground));
+  color: hsl(var(--surface));
+}
+
+/* Signing out keeps its red, dark enough to read (4.5:1). */
+.menu.menu [role='menuitem'][class*='text-red'] {
+  color: hsl(0 72% 40%);
+}
+
+/* Likewise the keyboard hints, which the shared menu dims further. */
+.menu.menu [role='menuitem'] [class*='opacity-60'] {
+  opacity: 0.8;
+}
+
+/* The page that is open, as in the bar. */
+.menu.menu [role='menuitem'][aria-current='page'] {
+  background: hsl(var(--primary-soft));
+  font-weight: 650;
+}
+
+/* A submenu opens to the side, where the width that is left is no measure. */
+.menu.menu:not([data-side='left'], [data-side='right']) {
+  min-width: min(14rem, var(--radix-dropdown-menu-content-available-width));
+  max-width: var(--radix-dropdown-menu-content-available-width);
+  overflow-wrap: anywhere;
+}
+
+/* Forced colours: see member-frame.module.css. */
+@media (forced-colors: active) {
+  .menu.menu [role='menuitem'] {
+    outline: none;
+  }
+
+  .menu.menu [role='menuitem']:focus {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+}

@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { registerAgentChangeOrderCases } from '../test/__tests__/individual-sales/agent-change-order.test-support';
 import { registerEntitlementOrderCases } from '../test/__tests__/individual-sales/entitlement-order.test-support';
 import {
   registerClosureRaces,
@@ -66,6 +67,7 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
 
     registerCoverageRaces(fixture);
     registerEntitlementOrderCases(fixture);
+    registerAgentChangeOrderCases(fixture);
     registerClosureRaces(fixture);
     it(
       'waits to close until an admitted composed sale commits and denies the next sale',

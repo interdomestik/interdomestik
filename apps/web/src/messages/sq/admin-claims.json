@@ -16,7 +16,8 @@
         "errors": {
           "target_denied": "Ky anëtar i stafit nuk mund të caktohet për këtë rast.",
           "conflict": "Rasti ndryshoi ndërkohë. Rifreskoni faqen dhe provoni përsëri.",
-          "draft": "Një rast në skicë nuk mund të caktohet para se anëtari ta dorëzojë."
+          "draft": "Një rast në skicë nuk mund të caktohet para se anëtari ta dorëzojë.",
+          "closed": "Ky rast është i mbyllur, caktimi i rasteve të mbyllura nuk mund të ndryshohet."
         }
       },
       "sections": {

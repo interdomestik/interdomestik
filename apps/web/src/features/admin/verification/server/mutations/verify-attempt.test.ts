@@ -1,6 +1,7 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { isActionFailure } from '@/lib/safe-action.failure';
 import { paymentCopy } from '@/lib/notifications/payment-notice';
+import { inspect } from 'node:util';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,6 +138,58 @@ describe('verifyCashAttemptCore approval', () => {
     const result = await verifyCashAttemptCore(ctx, approve);
 
     expect(result).toMatchObject({ success: true, message: 'Already approved' });
+  });
+
+  it('names the last covered day again when the answer to an approval was lost', async () => {
+    hoisted.selectRows.mockResolvedValue(row('succeeded', 'converted'));
+    hoisted.convertLeadToMember.mockResolvedValue(null);
+    hoisted.readConvertedLastCoveredDay.mockResolvedValueOnce('2028-08-31');
+
+    await expect(verifyCashAttemptCore(ctx, approve)).resolves.toMatchObject({
+      success: true,
+      lastCoveredDay: '2028-08-31',
+    });
+    expect(hoisted.readConvertedLastCoveredDay).toHaveBeenCalledWith(ctx.authority, {
+      leadId: 'lead-1',
+    });
+  });
+
+  it('names no day, and no failure, when the converted lead has no membership end', async () => {
+    hoisted.selectRows.mockResolvedValue(row('succeeded', 'converted'));
+    hoisted.convertLeadToMember.mockResolvedValue(null);
+    hoisted.readConvertedLastCoveredDay.mockResolvedValueOnce(null);
+
+    const result = await verifyCashAttemptCore(ctx, approve);
+    expect(result).toMatchObject({ success: true, message: 'Already approved' });
+    expect(result).not.toHaveProperty('lastCoveredDay');
+    expect(result).not.toHaveProperty('lastCoveredDayRead');
+  });
+
+  it('keeps the approval and says so when the last covered day cannot be read', async () => {
+    hoisted.selectRows.mockResolvedValue(row('succeeded', 'converted'));
+    hoisted.convertLeadToMember.mockResolvedValue(null);
+    const failure = Object.assign(new Error('params: member@example.test'), { code: '57014' });
+    hoisted.readConvertedLastCoveredDay.mockRejectedValueOnce(failure);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+      const result = await verifyCashAttemptCore(ctx, approve);
+      expect(result).toMatchObject({
+        success: true,
+        message: 'Already approved',
+        lastCoveredDayRead: 'failed',
+      });
+      expect(result).not.toHaveProperty('lastCoveredDay');
+      expect(result).not.toHaveProperty('fulfillment');
+      // Recorded once with its cause, without the parameters of the failed query.
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        'Last covered day not read after an approval',
+        expect.objectContaining({ cause: { name: 'Error', code: '57014' } })
+      );
+      expect(inspect(log.mock.calls)).not.toContain('member@example.test');
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('allows a rejection while closed without converting', async () => {

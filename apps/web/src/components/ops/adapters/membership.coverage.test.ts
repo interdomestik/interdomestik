@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { getMembershipActions, getSponsoredMembershipState } from './membership';
-const row = { id: 'sub', status: 'active', createdAt: null, currentPeriodEnd: null };
+const row = {
+  id: 'sub',
+  status: 'active',
+  createdAt: null,
+  currentPeriodStart: null,
+  currentPeriodEnd: null,
+};
 const t = (key: string): string => key;
 describe('effective membership actions', () => {
   it('source 1 suppresses all Paddle actions even when the underlying row is Paddle', () => {

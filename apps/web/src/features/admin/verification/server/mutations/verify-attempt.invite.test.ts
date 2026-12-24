@@ -76,6 +76,7 @@ describe('verifyCashAttemptCore activation invite', () => {
       userId: 'member-1',
       memberNumber: 'M-1',
       email: 'member@example.test',
+      lastCoveredDay: '2028-08-31',
     });
   });
 
@@ -86,6 +87,7 @@ describe('verifyCashAttemptCore activation invite', () => {
       success: true,
       status: 'succeeded',
       userId: 'member-1',
+      lastCoveredDay: '2028-08-31',
       invite: 'sent',
     });
     expect(hoisted.sendMemberActivationInvite).toHaveBeenCalledWith({
@@ -104,6 +106,7 @@ describe('verifyCashAttemptCore activation invite', () => {
     await expect(verifyCashAttemptCore(ctx, approve)).resolves.toMatchObject({
       success: true,
       status: 'succeeded',
+      lastCoveredDay: '2028-08-31',
       invite: 'pending',
     });
     expect(JSON.stringify(log.mock.calls)).not.toContain('example.test');
@@ -118,7 +121,11 @@ describe('verifyCashAttemptCore activation invite', () => {
     });
     try {
       const result = await verifyCashAttemptCore(ctx, approve);
-      expect(result).toMatchObject({ success: true, invite: 'skipped' });
+      expect(result).toMatchObject({
+        success: true,
+        lastCoveredDay: '2028-08-31',
+        invite: 'skipped',
+      });
       expect(log).not.toHaveBeenCalled();
     } finally {
       log.mockRestore();

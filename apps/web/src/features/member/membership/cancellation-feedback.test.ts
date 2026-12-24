@@ -17,11 +17,12 @@ describe('buildCancellationFeedbackMessage', () => {
         refundStatus: 'eligible',
         refundWindowEndsAt: '2026-03-31T00:00:00.000Z',
       },
-      'sq'
+      'sq',
+      null
     );
 
     expect(message).toContain('actions.cancel_requested');
-    expect(message).toContain('actions.cancel_keeps_access_until:01.03.2027');
+    expect(message).toContain('actions.cancel_keeps_access_until:28.02.2027');
     expect(message).toContain('actions.refund_eligible');
     expect(message).toContain('actions.cooling_off_applies_separately');
   });
@@ -37,7 +38,8 @@ describe('buildCancellationFeedbackMessage', () => {
         refundStatus: 'blocked_by_accepted_escalation',
         refundWindowEndsAt: '2026-03-31T00:00:00.000Z',
       },
-      'sq'
+      'sq',
+      null
     );
 
     expect(message).toContain('actions.accepted_escalation_survives');

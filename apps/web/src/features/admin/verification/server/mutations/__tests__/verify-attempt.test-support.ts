@@ -13,6 +13,7 @@ const hoisted = vi.hoisted(() => ({
   rollback: vi.fn(),
   updates: [] as { table: unknown; values: Record<string, unknown> }[],
   convertLeadToMember: vi.fn(),
+  readConvertedLastCoveredDay: vi.fn(),
   notify: vi.fn(),
   send: vi.fn(),
   schedule: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
 }));
 vi.mock('@interdomestik/domain-leads/convert', () => ({
   convertLeadToMember: hoisted.convertLeadToMember,
+  readConvertedLastCoveredDay: hoisted.readConvertedLastCoveredDay,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: async (_authority: unknown, callback: (tx: unknown) => unknown) => {

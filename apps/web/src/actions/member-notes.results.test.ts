@@ -1,5 +1,6 @@
 import { authorizedSession } from '@/test/safe-action-harness';
 import { ADMIN, NOTE, STAFF } from './member-notes.test-support';
+import { refresh } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The domain commands are replaced by name; the schemas stay real, so the wrapper parses input.
@@ -84,6 +85,26 @@ describe('the declared basis admits staff and admin to every action', () => {
       );
     }
     expect(refusals()).toEqual([]);
+  });
+});
+
+describe('the open route is read again after a saved change', () => {
+  it.each([
+    [
+      'create',
+      () => createMemberNote({ memberId: 'member-1', content: 'x' }),
+      domain.createMemberNote,
+    ],
+    ['edit', () => updateMemberNote({ id: 'note-1', content: 'x' }), domain.updateMemberNote],
+    ['delete', () => deleteMemberNote({ noteId: 'note-1' }), domain.deleteMemberNote],
+    ['pin', () => toggleNotePin({ noteId: 'note-1' }), domain.toggleMemberNotePin],
+  ])('refreshes once after %s, not after a refusal', async (_name, call, command) => {
+    command.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND' });
+    expect(await call()).toMatchObject({ success: false });
+    expect(refresh).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce({ ok: true, data: NOTE, audit: { memberId: 'member-1' } });
+    expect(await call()).toMatchObject({ success: true });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });
 

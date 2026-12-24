@@ -31,6 +31,11 @@ module.exports = {
           DEFAULT: 'hsl(var(--primary))',
           foreground: 'hsl(var(--primary-foreground))',
           soft: 'hsl(var(--primary-soft))',
+          mark: 'hsl(var(--primary-mark))',
+        },
+        brand: {
+          deep: 'hsl(var(--brand-deep))',
+          mint: 'hsl(var(--brand-mint))',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
@@ -88,6 +93,9 @@ module.exports = {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+        // Design standard 1.0: only inside `data-wp18-theme`.
+        panel: 'var(--radius-panel)',
+        sheet: 'var(--radius-sheet)',
       },
       // Fable C2: one family, weights 400 / 500 / 600 only. Existing bold classes render at 600.
       fontWeight: {

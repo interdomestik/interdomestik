@@ -1,3 +1,4 @@
+import { membershipTone, type MembershipTone } from '@/components/dashboard/membership-tone';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { MemberRoleShell } from '@/components/shell/member-role-shell';
@@ -5,6 +6,8 @@ import { toClientShellUser } from '@/components/shell/client-shell-user';
 import { NavigationFeedback } from '@/components/shell/navigation-feedback';
 import { APP_NAMESPACES, pickMessages } from '@/i18n/messages';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
+import { getMemberPortalMembership } from '@interdomestik/domain-member';
+import * as Sentry from '@sentry/nextjs';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
@@ -38,6 +41,16 @@ export default async function DashboardLayout({
     return null;
   }
 
+  // The frame does not wait for the membership; without an answer its tile stays white.
+  const { authority } = admission.authorized;
+  const membership = getMemberPortalMembership({
+    authority,
+    memberId: memberSession.user.id,
+  }).then(membershipTone, (error: unknown): MembershipTone => {
+    Sentry.captureException(error);
+    return 'inactive';
+  });
+
   // Load app-specific messages for client components
   const allMessages = await getMessages();
   const messages = pickMessages(allMessages, APP_NAMESPACES);
@@ -46,7 +59,9 @@ export default async function DashboardLayout({
     <NextIntlClientProvider messages={messages} locale={locale}>
       <NavigationFeedback>
         <div data-testid="dashboard-page-ready">
-          <MemberRoleShell user={shellUser}>{children}</MemberRoleShell>
+          <MemberRoleShell user={shellUser} membership={membership}>
+            {children}
+          </MemberRoleShell>
         </div>
       </NavigationFeedback>
     </NextIntlClientProvider>

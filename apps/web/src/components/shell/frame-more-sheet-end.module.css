@@ -1,0 +1,46 @@
+/* The sheet's last row: the two first languages and signing out. */
+.sheetEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.sheetEnd.sheetEnd button {
+  display: inline-flex;
+  min-width: 48px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-inline: 12px;
+  border-radius: var(--radius);
+  font-weight: 620;
+}
+
+.sheetEnd.sheetEnd fieldset button {
+  /* The outer radius less the inset of 3 px. */
+  border-radius: calc(var(--radius) - 3px);
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+}
+
+.sheetEnd.sheetEnd fieldset button[aria-pressed='true'] {
+  background: hsl(var(--surface));
+  box-shadow: 0 1px 5px hsl(var(--foreground) / 0.14);
+  color: hsl(var(--primary));
+}
+
+.sheetEnd svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+@media (forced-colors: active) {
+  .sheetEnd.sheetEnd fieldset button[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}

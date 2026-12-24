@@ -2,10 +2,25 @@ import * as React from 'react';
 
 import { cn } from '../lib/utils';
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />{' '}
+export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
+  /** Names the scroll area and lets the keyboard reach it. Give it when the table may be wider than its place. */
+  scrollLabel?: string;
+}
+
+const Table = React.forwardRef<HTMLTableElement, TableProps>(
+  ({ className, scrollLabel, ...props }, ref) => (
+    <div
+      className="relative w-full overflow-auto"
+      {...(scrollLabel
+        ? { 'data-slot': 'table-scroll', role: 'region', 'aria-label': scrollLabel, tabIndex: 0 }
+        : {})}
+    >
+      <table
+        ref={ref}
+        data-slot="table"
+        className={cn('w-full caption-bottom text-sm', className)}
+        {...props}
+      />{' '}
       {/* NOSONAR */}
     </div>
   )

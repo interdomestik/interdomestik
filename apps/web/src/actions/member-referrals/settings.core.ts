@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import {
   getMemberReferralProgramSettingsCore as getMemberReferralProgramSettingsDomain,
-  upsertMemberReferralProgramSettingsCore as upsertMemberReferralProgramSettingsDomain,
+  readMemberReferralSettingsForSave,
+  saveMemberReferralSettings,
 } from '@interdomestik/domain-referrals/member-referrals/settings';
 import { requireTenantAdminSession } from '@interdomestik/domain-users/admin/access';
 import type { UserSession } from '@interdomestik/domain-users/types';
@@ -11,22 +12,32 @@ import { revalidatePath } from 'next/cache';
 
 import { logAuditEvent } from '@/lib/audit';
 import { enforceRateLimitForAction } from '@/lib/rate-limit';
+import { isCurrencyCode } from '@/lib/utils/currency';
 
 import type { Session } from './context';
 
+/** The whole form, every time: a missing field would hide a lost change behind a success. */
 const settingsSchema = z
   .object({
-    enabled: z.boolean().optional(),
-    rewardType: z.enum(['fixed', 'percent']).optional(),
-    fixedRewardCents: z.number().int().min(0).nullable().optional(),
-    percentRewardBps: z.number().int().min(0).max(10000).nullable().optional(),
-    settlementMode: z.enum(['credit_only', 'credit_or_payout']).optional(),
-    payoutThresholdCents: z.number().int().min(0).optional(),
-    fraudReviewEnabled: z.boolean().optional(),
-    currencyCode: z.string().trim().min(3).max(3).optional(),
-    qualifyingEventType: z.enum(['first_paid_membership']).optional(),
+    /** The version the form was filled from; '' for a tenant that never saved. */
+    observedVersion: z.string().max(32),
+    enabled: z.boolean(),
+    rewardType: z.enum(['fixed', 'percent']),
+    fixedRewardCents: z.number().int().min(0).nullable(),
+    percentRewardBps: z.number().int().min(0).max(10000).nullable(),
+    settlementMode: z.enum(['credit_only', 'credit_or_payout']),
+    payoutThresholdCents: z.number().int().min(0),
+    fraudReviewEnabled: z.boolean(),
+    currencyCode: z.string().trim().refine(isCurrencyCode),
+    qualifyingEventType: z.enum(['first_paid_membership']),
   })
-  .strict();
+  .strict()
+  // Exactly the amount of the chosen kind, so nothing that was sent is dropped without a word.
+  .refine(({ rewardType, fixedRewardCents, percentRewardBps }) =>
+    rewardType === 'fixed'
+      ? fixedRewardCents !== null && percentRewardBps === null
+      : percentRewardBps !== null && fixedRewardCents === null
+  );
 
 export async function getMemberReferralProgramSettingsCore(params: {
   session: Session | null;
@@ -39,7 +50,7 @@ export async function getMemberReferralProgramSettingsCore(params: {
     return { success: false as const, error: 'Missing tenant context' };
   }
 
-  return getMemberReferralProgramSettingsDomain({ authority: params.authority });
+  return readMemberReferralSettingsForSave({ authority: params.authority });
 }
 
 export async function getMemberReferralProgramPreviewCore(params: {
@@ -83,12 +94,15 @@ export async function updateMemberReferralProgramSettingsCore(params: {
     return { success: false as const, error: 'Too many requests. Please wait a moment.' };
   }
 
-  const result = await upsertMemberReferralProgramSettingsDomain({
+  const { observedVersion, ...settings } = parsed.data;
+  const result = await saveMemberReferralSettings({
     authority: params.authority,
-    settings: parsed.data,
+    observedVersion,
+    settings,
   });
 
-  if (result.success) {
+  // A repeat of a save that already happened changes nothing and leaves no second event.
+  if (result.success && result.changed) {
     revalidatePath('/admin/commissions');
     await logAuditEvent({
       actorId: params.session?.user?.id ?? null,
@@ -97,7 +111,7 @@ export async function updateMemberReferralProgramSettingsCore(params: {
       action: 'referral.settings_updated',
       entityType: 'referral_settings',
       metadata: {
-        keys: Object.keys(parsed.data),
+        keys: Object.keys(settings),
       },
     });
   }

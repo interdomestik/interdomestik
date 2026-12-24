@@ -73,6 +73,7 @@ describe('getMemberPortalMembership', () => {
   it('reads once under the session authority for its tenant and member', async () => {
     await expect(get()).resolves.toEqual({
       bucket: 'none',
+      currentPeriodStart: null,
       currentPeriodEnd: null,
       grantsNewCaseAccess: false,
     });
@@ -101,15 +102,18 @@ describe('getMemberPortalMembership', () => {
       h.find.mockResolvedValueOnce(subscription);
       await expect(get()).resolves.toEqual({
         bucket,
+        currentPeriodStart: null,
         currentPeriodEnd: null,
         grantsNewCaseAccess,
       });
     }
   );
 
-  it('returns the factual current-period end without offer or provider metadata', async () => {
+  it('returns the factual current period without offer or provider metadata', async () => {
+    const currentPeriodStart = new Date('2026-01-01T09:00:00.000Z');
     const currentPeriodEnd = new Date('2026-12-31T23:59:59.000Z');
     h.find.mockResolvedValueOnce({
+      currentPeriodStart,
       currentPeriodEnd,
       planId: 'standard-year',
       providerSubscriptionId: 'sub_private',
@@ -118,6 +122,7 @@ describe('getMemberPortalMembership', () => {
 
     await expect(get()).resolves.toEqual({
       bucket: 'active',
+      currentPeriodStart,
       currentPeriodEnd,
       grantsNewCaseAccess: true,
     });
@@ -133,6 +138,7 @@ describe('getMemberPortalMembership', () => {
     h.find.mockResolvedValueOnce({ status: 'active', currentPeriodEnd });
     await expect(get()).resolves.toEqual({
       bucket: 'active',
+      currentPeriodStart: null,
       currentPeriodEnd,
       grantsNewCaseAccess: false,
       coverageEnded: true,
@@ -140,8 +146,9 @@ describe('getMemberPortalMembership', () => {
   });
 
   it.each([true, false])(
-    'uses sponsor lifecycle and current term end (cancel=%s)',
+    'uses sponsor lifecycle and current term (cancel=%s)',
     async cancelAtPeriodEnd => {
+      const currentPeriodStart = new Date('2026-08-28T07:00:00.000Z');
       const currentPeriodEnd = new Date('2026-12-31');
       h.resolve.mockResolvedValueOnce(
         new Map([
@@ -149,6 +156,7 @@ describe('getMemberPortalMembership', () => {
             'member-1',
             {
               source: 'sponsor',
+              windowStart: currentPeriodStart,
               windowEnd: currentPeriodEnd,
               coverageEnd: new Date('2027-12-31'),
               lifecycle: { status: 'active', cancelAtPeriodEnd, gracePeriodEndsAt: null },
@@ -158,6 +166,7 @@ describe('getMemberPortalMembership', () => {
       );
       await expect(get()).resolves.toEqual({
         bucket: cancelAtPeriodEnd ? 'scheduled_cancel' : 'active',
+        currentPeriodStart,
         currentPeriodEnd,
         grantsNewCaseAccess: true,
       });
@@ -168,6 +177,7 @@ describe('getMemberPortalMembership', () => {
     h.find.mockResolvedValueOnce({ provider: 'group_sponsor', status: 'active' });
     await expect(get()).resolves.toEqual({
       bucket: 'none',
+      currentPeriodStart: null,
       currentPeriodEnd: null,
       grantsNewCaseAccess: false,
     });

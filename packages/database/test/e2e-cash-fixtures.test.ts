@@ -111,9 +111,9 @@ test('the converted lead names its member, membership and card', () => {
     [card.userId, card.subscriptionId, card.status],
     [memberId, subscription.id, 'active']
   );
-  // Conversion starts one annual term at the approval: the end is the same instant a year later.
-  const annualEnd = new Date(E2E_CASH_INSTANTS.DECIDED);
-  annualEnd.setUTCFullYear(annualEnd.getUTCFullYear() + 1);
+  // Approved on 2 December 2025, a cash year covers through 1 December 2026: it ends at the Skopje
+  // midnight after that day (winter time, one hour ahead of UTC).
+  const annualEnd = new Date('2026-12-02T00:00:00+01:00');
   assert.deepEqual(
     [subscription.currentPeriodStart.toISOString(), subscription.currentPeriodEnd.toISOString()],
     [E2E_CASH_INSTANTS.DECIDED, annualEnd.toISOString()]

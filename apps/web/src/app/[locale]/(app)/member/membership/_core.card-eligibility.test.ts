@@ -36,6 +36,7 @@ describe('membership overview card eligibility (same resolution as the card page
       kind: 'membership_proof',
       status: 'active',
       planId: 'family',
+      currentPeriodStart: new Date('2026-01-01T00:00:00.000Z'),
       currentPeriodEnd: windowEnd,
       gracePeriodEndsAt: null,
     });

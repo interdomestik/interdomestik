@@ -1,6 +1,7 @@
 import { SalesClosedError } from '@interdomestik/database/pilot-switch';
+import { MEMBERSHIP_YEAR_EXAMPLES } from '@interdomestik/domain-membership-billing/testing/calendar-examples';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueuedFrom } from '../../../scripts/tests/queued-select-mock';
 import { createTransactionHarness, mocks, tableRefs } from './convert.test-support';
 import { convertLeadToMember } from './convert';
@@ -95,6 +96,41 @@ describe('lead conversion admission', () => {
     expect(harness.updateCalls.at(-1)?.values).toMatchObject({
       status: 'converted',
       convertedUserId: 'usr_seed',
+    });
+  });
+
+  describe('the end of the new membership', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    // An authority lives for a limited time, so it is minted at the time of the sale.
+    const sellAt = (soldAt: string, args: Parameters<typeof convertLeadToMember>[1]) => {
+      vi.setSystemTime(new Date(soldAt));
+      return convertLeadToMember(mintTestTenantAuthority('tenant-1'), args);
+    };
+    const storedEnd = () =>
+      harness.insertRecords.find(row => row.table === tableRefs.subscriptions)?.values
+        .currentPeriodEnd;
+
+    it.each(MEMBERSHIP_YEAR_EXAMPLES)(
+      'stores a cash year in whole Skopje days and returns its last day: $name',
+      async ({ soldAt, end, lastDay }) => {
+        await expect(sellAt(soldAt, verifiedCashArgs)).resolves.toMatchObject({
+          lastCoveredDay: lastDay,
+        });
+        expect(storedEnd()).toEqual(new Date(end));
+      }
+    );
+
+    it('keeps the clock time of a provider sale', async () => {
+      mocks.assertNewSalesOpen.mockResolvedValue(undefined);
+      await expect(
+        sellAt('2027-09-01T09:00:00.000Z', { leadId: lead.id, admission: { kind: 'check' } })
+      ).resolves.toMatchObject({ lastCoveredDay: '2028-08-31' });
+      expect(storedEnd()).toEqual(new Date('2028-09-01T09:00:00.000Z'));
     });
   });
 

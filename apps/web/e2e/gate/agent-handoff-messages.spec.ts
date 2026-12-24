@@ -74,6 +74,14 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
       await memberPanel.getByTestId('message-input').fill(memberText);
       await memberPanel.getByTestId('send-message-button').click();
       await expect(memberPanel).toContainText(memberText);
+      // The panel shows the text before it is stored; staff open the case once it is.
+      await expect
+        .poll(() =>
+          dbAdmin.query.claimMessages.findFirst({
+            where: and(eq(claimMessages.claimId, claimId), eq(claimMessages.content, memberText)),
+          })
+        )
+        .toBeTruthy();
 
       await gotoApp(staffPage, routes.staffClaimDetail(claimId, info), info, {
         marker: 'staff-claim-detail-ready',

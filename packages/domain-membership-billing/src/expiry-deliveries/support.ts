@@ -47,6 +47,17 @@ export function isClaimable(row: ExpiryDeliveryState, mark: number) {
   return due || abandoned;
 }
 
+/**
+ * The person became a member again while the claim waited for the subscription. Nothing is written:
+ * the notice stays due and the next run locks the user in the right order.
+ */
+export function isLeftForNextRun(
+  row: Pick<ExpiryDeliveryState, 'attempts'>,
+  period: { memberReturned?: boolean }
+) {
+  return period.memberReturned === true && row.attempts < MAX_ATTEMPTS;
+}
+
 export function failureState(
   attempts: number,
   now: number,

@@ -20,9 +20,11 @@ import {
   type MemberNoteFailure,
 } from '@interdomestik/domain-activities/member-notes';
 import { ROLES } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 
 export type { MemberNote, NoteType } from '@interdomestik/domain-activities/member-notes';
 
+// Every saved change refreshes the open route: the notes card starts from the server's list.
 // The domain command keeps the member and author checks. This is the office-only outer gate.
 const NOTE_ROLES = [ROLES.staff, ROLES.admin];
 
@@ -83,6 +85,7 @@ export const createMemberNote = defineAction({
     const result = await createNote({ session: ctx.session, authority: ctx.authority, input });
     if (!result.ok) return failureOf(result);
     await recordNoteEvent(ctx, 'member_note.created', result.data.id, result.audit);
+    refresh();
     return result.data;
   },
 });
@@ -97,6 +100,7 @@ export const updateMemberNote = defineAction({
     const result = await updateNote({ session: ctx.session, authority: ctx.authority, input });
     if (!result.ok) return failureOf(result, 'You can only edit your own notes');
     await recordNoteEvent(ctx, 'member_note.updated', result.data.id, result.audit);
+    refresh();
     return result.data;
   },
 });
@@ -111,6 +115,7 @@ export const deleteMemberNote = defineAction({
     const result = await deleteNote({ session: ctx.session, authority: ctx.authority, input });
     if (!result.ok) return failureOf(result, 'You can only delete your own notes');
     await recordNoteEvent(ctx, 'member_note.deleted', input.noteId, result.audit);
+    refresh();
     return undefined;
   },
 });
@@ -125,6 +130,7 @@ export const toggleNotePin = defineAction({
     const result = await togglePin({ session: ctx.session, authority: ctx.authority, input });
     if (!result.ok) return failureOf(result);
     await recordNoteEvent(ctx, 'member_note.pin_toggled', input.noteId, result.audit);
+    refresh();
     return result.data;
   },
 });

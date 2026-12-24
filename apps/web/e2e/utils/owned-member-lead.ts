@@ -50,6 +50,46 @@ export async function insertOwnedMemberLead(
   return { id, email };
 }
 
+const convertedMemberId = (lead: OwnedLead) => `${lead.id}_member`;
+
+/** Makes the lead a paid (cash) member who was invited and has not activated the account yet. */
+export async function convertOwnedMemberLead({ id, email }: OwnedLead): Promise<void> {
+  const [owner] = await db.select().from(memberLeads).where(eq(memberLeads.id, id));
+  const memberId = convertedMemberId({ id, email });
+  const now = new Date();
+  await db.insert(user).values({
+    id: memberId,
+    tenantId: owner.tenantId,
+    branchId: owner.branchId,
+    name: id,
+    email,
+    role: 'member',
+    emailVerified: false,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(leadPaymentAttempts).values({
+    id: `${id}_attempt`,
+    tenantId: owner.tenantId,
+    leadId: id,
+    method: 'cash',
+    status: 'succeeded',
+    amount: 15000,
+  });
+  await db
+    .update(memberLeads)
+    .set({ status: 'converted', convertedUserId: memberId })
+    .where(eq(memberLeads.id, id));
+}
+
+/** The member activates the account elsewhere. */
+export async function activateConvertedMember(lead: OwnedLead): Promise<void> {
+  await db
+    .update(user)
+    .set({ emailVerified: true })
+    .where(eq(user.id, convertedMemberId(lead)));
+}
+
 /**
  * Removes an owned lead and every row the app derived from it: its payment attempts and, when it
  * was converted, the member's card, subscription and user. One transaction, so a failure leaves the

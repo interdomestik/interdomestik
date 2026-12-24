@@ -22,12 +22,16 @@ export function shouldRenderBusinessMembershipLink(args: {
   return args.planId === 'business' && !args.isPilotMode && !args.isSessionPending;
 }
 
-export type SponsorCheckoutNotice = { key: 'coveredUntil' | 'startsOn'; date: Date };
+export type SponsorCheckoutNotice =
+  { key: 'coveredUntil'; date: Date; start: Date } | { key: 'startsOn'; date: Date };
 
 export function getSponsorCheckoutNotice(
   outlook?: SponsorOutlook | null
 ): SponsorCheckoutNotice | null {
-  if (outlook?.covering) return { key: 'coveredUntil', date: outlook.covering.coverageEnd };
+  const covering = outlook?.covering;
+  if (covering) {
+    return { key: 'coveredUntil', date: covering.coverageEnd, start: covering.windowStart };
+  }
   if (outlook?.nextStart) return { key: 'startsOn', date: outlook.nextStart };
   return null;
 }

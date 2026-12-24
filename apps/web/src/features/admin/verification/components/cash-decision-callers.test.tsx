@@ -18,7 +18,7 @@ vi.mock('../actions/verification', () => ({
   resendActivationInviteAction: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { error: actions.error, success: vi.fn() } }));
-vi.mock('next-intl', () => ({ useTranslations: () => actions.t }));
+vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => actions.t }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: actions.refresh }),
   usePathname: () => '/admin/leads',

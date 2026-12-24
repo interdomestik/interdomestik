@@ -66,31 +66,31 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getTranslations: () =>
     Promise.resolve(
-      Object.assign((key: string) => key, {
-        raw: () => {
-          const values = new Proxy({}, { get: (_target, key) => String(key) });
-          return {
-            actions: values,
-            description: 'description',
-            disclaimer: 'disclaimer',
-            membership_status: new Proxy(
-              { statuses: values },
-              { get: (target, key) => (key === 'statuses' ? target.statuses : String(key)) }
-            ),
-            navigation: {
-              cases: 'cases',
-              documents: 'documents',
-              help_now: 'help',
-              label: 'label',
-              membership: 'membership',
-            },
-            next_steps: new Proxy({}, { get: (_target, key) => `portal-next-${String(key)}` }),
-            regions: { actions: values, case: values, updates: values },
-            title: 'portal.title',
-            warnings: new Proxy({}, { get: (_target, key) => `portal-warning-${String(key)}` }),
-          };
-        },
-      })
+      Object.assign(
+        (key: string, values?: { name?: string }) => (values?.name ? `${key}:${values.name}` : key),
+        {
+          raw: () => {
+            const values = new Proxy({}, { get: (_target, key) => String(key) });
+            return {
+              actions: values,
+              disclaimer: 'disclaimer',
+              home: values,
+              membership_status: new Proxy(
+                { statuses: values },
+                { get: (target, key) => (key === 'statuses' ? target.statuses : String(key)) }
+              ),
+              navigation: {
+                help_now: 'help',
+                membership: 'membership',
+              },
+              next_steps: new Proxy({}, { get: (_target, key) => `portal-next-${String(key)}` }),
+              regions: { actions: values, case: values },
+              title: 'portal.title',
+              warnings: new Proxy({}, { get: (_target, key) => `portal-warning-${String(key)}` }),
+            };
+          },
+        }
+      )
     ),
 }));
 vi.mock('@/i18n/routing', () => ({ Link: 'a', usePathname: () => h.pathname }));

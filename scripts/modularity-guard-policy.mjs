@@ -122,6 +122,7 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['admin-branches.json', 'locale-catalog-integrity-contract'],
   ['admin-failed-deliveries.json', 'locale-catalog-integrity-contract'],
   ['admin-audit-log.json', 'locale-catalog-integrity-contract'],
+  ['admin-commissions.json', 'locale-catalog-integrity-contract'],
   ...['agent-members', 'nav', 'sponsors', 'sponsorOptOut', 'sponsorTasks'].map(n => [
     `${n}.json`,
     'acq-3b-sponsor-i18n-contract',
@@ -129,7 +130,6 @@ const LOCALE_CATALOG_OWNERS = new Map([
   // German catalogs without a per-file feature owner, registered by exact locale-scoped name.
   ['de/about.json', 'de-locale-catalog-contract'],
   ['de/accidentJourney.json', 'de-locale-catalog-contract'],
-  ['de/admin-commissions.json', 'de-locale-catalog-contract'],
   ['de/admin-common.json', 'de-locale-catalog-contract'],
   ['de/admin-crm.json', 'de-locale-catalog-contract'],
   ['de/admin-dashboard.json', 'de-locale-catalog-contract'],

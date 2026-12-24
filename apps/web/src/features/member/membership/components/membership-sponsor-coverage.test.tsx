@@ -44,9 +44,10 @@ describe('membership sponsor detail', () => {
     expect(screen.getByTestId('membership-sponsor-coverage')).toHaveTextContent(
       'sponsorCoverage.covered_until'
     );
-    expect(screen.getByTestId('membership-sponsor-coverage')).toHaveTextContent('2028');
-    expect(screen.getByTestId('membership-current-period-end')).toHaveTextContent('2026');
-    expect(screen.getByTestId('membership-current-period-end')).toHaveTextContent('2027');
+    expect(screen.getByTestId('membership-sponsor-coverage')).toHaveTextContent('12/31/2027');
+    expect(screen.getByTestId('membership-current-period-end')).toHaveTextContent(
+      '01/01/2026 – 12/31/2026'
+    );
     expect(screen.getByRole('button', { name: 'sponsorCoverage.leave' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'dunning.update_payment_button' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'actions.cancel' })).toBeNull();

@@ -1,0 +1,139 @@
+/* The computer's top row. The rules of member-frame.module.css hold here too: target sizes in
+   pixels, doubled classes. The change of layout at 900 px is the one in role-shell.tsx. */
+
+.places,
+.onComputer {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .places {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  .places :is(a, button[type='button']) {
+    position: relative;
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .places svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .places :is(a, button):hover {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+
+  /* The current place: blue on soft blue with a blue line. */
+  .places :is(a, button)[aria-current='page'] {
+    background: hsl(var(--primary-soft));
+    color: hsl(var(--primary));
+    font-weight: 660;
+  }
+
+  .places :is(a, button)[aria-current='page']::after {
+    position: absolute;
+    right: 8px;
+    bottom: 0;
+    left: 8px;
+    height: 3px;
+    background: hsl(var(--primary));
+    content: '';
+  }
+
+  .places :is(a, button):focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: -3px;
+  }
+
+  .onComputer {
+    display: block;
+  }
+
+  /* The avatar and the arrow; the name is the button's label and the menu's first line. */
+  .onComputer.onComputer button {
+    height: 44px;
+    gap: 6px;
+    padding: 0 8px 0 4px;
+    border: 0;
+    border-radius: 9999px;
+    background: none;
+    box-shadow: none;
+  }
+
+  .onComputer.onComputer button:is(:hover, [data-state='open']) {
+    background: hsl(var(--primary-soft));
+  }
+
+  /* The button's own ring is a shadow, which the rule above removes. */
+  .onComputer.onComputer button:focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: -1px;
+  }
+
+  .onComputer.onComputer button > div {
+    display: none;
+  }
+
+  .onComputer.onComputer button > span:first-child {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+  }
+
+  .onComputer.onComputer button > span:first-child > span {
+    border-radius: 50%;
+    background: hsl(var(--foreground));
+    color: hsl(var(--surface));
+  }
+
+  .onComputer.onComputer button > svg {
+    transform: rotate(180deg);
+  }
+}
+
+@media (min-width: 1200px) {
+  .onComputer.onComputer button > span:first-child {
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  .places :is(a, button[type='button']) {
+    padding-inline: 14px;
+    font-size: 1rem;
+  }
+
+  .places :is(a, button)[aria-current='page']::after {
+    right: 14px;
+    left: 14px;
+  }
+}
+
+@media (min-width: 900px) and (forced-colors: active) {
+  .places :is(a, button)[aria-current='page'] {
+    border: 2px solid Highlight;
+  }
+}

@@ -22,7 +22,13 @@ export function selectMemberTurn(userId: string, role = 'member', tenantId = 'te
 
 export async function assertPendingMemberTurn(
   admin: postgres.Sql,
-  { claimId, requestId, requestedInformation, explanationForMember, dueAt }: Request,
+  {
+    claimId,
+    requestId,
+    requestedInformation,
+    explanationForMember,
+    dueAt,
+  }: Omit<Request, 'waitingClaimIds'>,
   fixtures: {
     nextOwnClaim: string;
     otherClaim: string;
@@ -39,6 +45,8 @@ export async function assertPendingMemberTurn(
     requestedInformation,
     explanationForMember,
     dueAt,
+    // Both own cases that wait, once each; no case of another member or tenant.
+    waitingClaimIds: [claimId, nextOwnClaim],
   };
   async function insertRequest(claimId: string, tenantId: string, dueAt: string) {
     const id = randomUUID();

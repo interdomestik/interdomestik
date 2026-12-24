@@ -1,4 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { refresh } from 'next/cache';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/audit', () => ({ logAuditEvent: vi.fn() }));
@@ -95,6 +96,7 @@ describe('commissions.admin action wrappers', () => {
       newStatus: 'paid',
     });
     expect(result).toEqual({ success: true });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it('bulkApproveCommissions delegates to core', async () => {
@@ -108,5 +110,14 @@ describe('commissions.admin action wrappers', () => {
       ids: ['c1', 'c2'],
     });
     expect(result).toEqual({ success: true, data: { count: 2 } });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('does not refresh the open route after a refused change', async () => {
+    mocks.updateCommissionStatusCore.mockResolvedValue({ success: false, error: 'refused' });
+    mocks.bulkApproveCommissionsCore.mockResolvedValue({ success: false, error: 'refused' });
+    await actions.updateCommissionStatus('c1', 'paid');
+    await actions.bulkApproveCommissions(['c1']);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

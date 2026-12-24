@@ -51,9 +51,21 @@ export {
   FormMessage,
   useFormField,
 } from './components/form';
+export { FilterBar, type FilterBarProps, type FilterSelect } from './components/filter-bar';
 export { Input, type InputProps } from './components/input';
 export { Label } from './components/label';
+export { MembershipCard, type MembershipCardProps } from './components/membership-card';
+export { PageHead, type PageHeadProps } from './components/page-head';
 export { Progress } from './components/progress';
+export {
+  PublicBenefits,
+  PublicClosing,
+  PublicMembership,
+  PublicTrust,
+  type PublicBenefit,
+  type PublicFact,
+} from './components/public-sections';
+export { Row, RowList, type RowProps } from './components/row';
 export { ScrollArea, ScrollBar } from './components/scroll-area';
 export {
   Select,
@@ -106,6 +118,8 @@ export {
   SidebarTrigger,
   useSidebar,
 } from './components/sidebar';
+export { StateBlock, type StateBlockProps } from './components/state-block';
+export { Status, type StatusProps, type StatusTone } from './components/status';
 export { Skeleton } from './components/skeleton';
 export {
   Table,
@@ -123,4 +137,5 @@ export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './comp
 
 // Utilities
 export { ErrorBoundary } from './components/error-boundary';
+export { type LinkTarget } from './lib/link-target';
 export { cn } from './lib/utils';

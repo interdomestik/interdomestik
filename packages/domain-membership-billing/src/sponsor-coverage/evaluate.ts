@@ -4,7 +4,7 @@
  */
 
 import { isCivilDate } from '../period-eligibility/predicate';
-import { skopjeDate } from '../port/calendar';
+import { skopjeDate, skopjeDayStart } from '../port/calendar';
 // lifecycle-reporting reads coverage in turn; both sides use only functions, at call time.
 import {
   getMembershipAccessBucket,
@@ -189,17 +189,6 @@ function chainEnd(from: EntryInterval, intervals: ReadonlyMap<string, EntryInter
     next = byStart.get(end.getTime());
   }
   return end;
-}
-
-const HOUR_MS = 3_600_000;
-
-/** Skopje is one or two hours ahead of UTC and never changes its clock at midnight. */
-function skopjeDayStart(day: string, offsetDays = 0): Date {
-  const midnight = new Date(`${day}T00:00:00Z`);
-  midnight.setUTCDate(midnight.getUTCDate() + offsetDays);
-  const summer = new Date(midnight.getTime() - 2 * HOUR_MS);
-  const isMidnight = skopjeDate(summer) === midnight.toISOString().slice(0, 10);
-  return isMidnight ? summer : new Date(midnight.getTime() - HOUR_MS);
 }
 
 /** Activated, not ended, today inside both covered days and the legal entity active right now. */

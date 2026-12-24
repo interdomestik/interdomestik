@@ -12,6 +12,7 @@ import {
   ASSIGNMENT_CONFLICT_ERROR,
   ASSIGNMENT_DRAFT_ERROR,
   ASSIGNMENT_TARGET_DENIED_ERROR,
+  ASSIGNMENT_TERMINAL_ERROR,
 } from './ops-assignment-errors';
 
 const assignmentErrors = {
@@ -19,7 +20,7 @@ const assignmentErrors = {
   invalid_input: ASSIGNMENT_TARGET_DENIED_ERROR,
   not_found: 'Claim not found or access denied',
   draft: ASSIGNMENT_DRAFT_ERROR,
-  terminal: 'Cannot perform assign on a terminal claim.',
+  terminal: ASSIGNMENT_TERMINAL_ERROR,
   target_denied: ASSIGNMENT_TARGET_DENIED_ERROR,
   conflict: ASSIGNMENT_CONFLICT_ERROR,
   transaction_failed: 'Assignment failed. Please try again.',

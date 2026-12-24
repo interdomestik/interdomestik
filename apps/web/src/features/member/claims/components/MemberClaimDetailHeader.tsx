@@ -1,6 +1,5 @@
 'use client';
 
-import { caseSummaryStatusPillClass } from '@/components/dashboard/case-summary/accident-case-summary';
 import type { OpsActionConfig } from '@/components/ops/adapters/claims';
 import { Link } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui';
@@ -15,6 +14,7 @@ import {
   DETAIL_OUTLINE_BUTTON,
   DETAIL_QUIET_LINK,
   DETAIL_TERM,
+  detailStatusPillClass,
 } from './member-claim-detail-styles';
 
 export const MEMBER_CLAIM_DETAIL_SECTION_IDS = Object.freeze({
@@ -89,7 +89,7 @@ export function MemberClaimDetailHeader({
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                 <dt className="sr-only">{t('statusLabel')}</dt>
-                <dd className={caseSummaryStatusPillClass(status)} data-testid="ops-status-badge">
+                <dd className={detailStatusPillClass(status)} data-testid="ops-status-badge">
                   {localizedStatusLabel}
                 </dd>
               </div>

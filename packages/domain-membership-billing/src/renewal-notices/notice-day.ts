@@ -1,6 +1,5 @@
 import { isCivilDate } from '../period-eligibility/predicate';
-import { skopjeDate } from '../port/calendar';
-import { addMonths } from '../sponsors/retention-plan';
+import { addMonths, skopjeDate } from '../port/calendar';
 
 /** A YYYY-MM-DD day is compared as text; anything else would compare wrongly, so it is refused. */
 export function requireCivilDay(value: string): string {

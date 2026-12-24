@@ -11,6 +11,8 @@ const h = vi.hoisted(() => ({
     Promise.resolve({ user: { id: 'agent-1', role: 'agent', tenantId: 'tenant-1' } })
   ),
   required: vi.fn(value => value),
+  membership: vi.fn(),
+  capture: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
   }),
@@ -52,6 +54,8 @@ vi.mock('@/components/shell/member-role-shell', () => ({
     return children;
   },
 }));
+vi.mock('@interdomestik/domain-member', () => ({ getMemberPortalMembership: h.membership }));
+vi.mock('@sentry/nextjs', () => ({ captureException: h.capture }));
 vi.mock('@interdomestik/ui', () => ({ Button: h.pass }));
 
 import DashboardLayout from './_core.entry';
@@ -137,10 +141,50 @@ describe('MemberDashboard layout role handling', () => {
     expect(h.shell).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [{ bucket: 'active', grantsNewCaseAccess: true }, 'valid'],
+    [{ bucket: 'trialing', grantsNewCaseAccess: true }, 'valid'],
+    [{ bucket: 'active_in_grace', grantsNewCaseAccess: true }, 'attention'],
+    [{ bucket: 'scheduled_cancel', grantsNewCaseAccess: true }, 'attention'],
+    [{ bucket: 'active', grantsNewCaseAccess: false, coverageEnded: true }, 'inactive'],
+    [{ bucket: 'none', grantsNewCaseAccess: false }, 'inactive'],
+  ])('tells the frame that the membership %o is %s', async (membership, tone) => {
+    h.session.mockResolvedValueOnce({
+      user: { id: 'member-1', role: 'member', tenantId: 'tenant-1' },
+    });
+    h.membership.mockResolvedValueOnce(membership);
+    const tree = await DashboardLayout({
+      children: null,
+      params: Promise.resolve({ locale: 'mk' }),
+    });
+    render(tree as React.ReactElement);
+    expect(h.membership).toHaveBeenLastCalledWith(
+      expect.objectContaining({ memberId: 'member-1' })
+    );
+    await expect(h.shell.mock.lastCall?.[0].membership).resolves.toBe(tone);
+    expect(h.capture).not.toHaveBeenCalled();
+  });
+
+  it('records a failed membership read and keeps the frame without a promise', async () => {
+    const failure = new Error('no database');
+    h.session.mockResolvedValueOnce({
+      user: { id: 'member-1', role: 'member', tenantId: 'tenant-1' },
+    });
+    h.membership.mockRejectedValueOnce(failure);
+    const tree = await DashboardLayout({
+      children: null,
+      params: Promise.resolve({ locale: 'mk' }),
+    });
+    render(tree as React.ReactElement);
+    await expect(h.shell.mock.lastCall?.[0].membership).resolves.toBe('inactive');
+    expect(h.capture).toHaveBeenCalledExactlyOnceWith(failure);
+  });
+
   it.each(['member', 'user'])('renders the unified member shell for %s', async role => {
     h.session.mockResolvedValueOnce({
       user: { id: 'member-1', role, tenantId: 'tenant-1' },
     });
+    h.membership.mockResolvedValueOnce({ bucket: 'active', grantsNewCaseAccess: true });
     const tree = await DashboardLayout({
       children: <div data-testid="member-dashboard-ready">Portal slots</div>,
       params: Promise.resolve({ locale: 'mk' }),

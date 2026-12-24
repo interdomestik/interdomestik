@@ -57,6 +57,7 @@ vi.mock('./member-referrals/settings.core', () => ({
       fraudReviewEnabled: false,
       currencyCode: 'EUR',
       qualifyingEventType: 'first_paid_membership',
+      version: 'v1',
     },
   })),
   getMemberReferralProgramPreviewCore: vi.fn(async () => ({
@@ -76,6 +77,7 @@ vi.mock('./member-referrals/settings.core', () => ({
   })),
   updateMemberReferralProgramSettingsCore: vi.fn(async () => ({
     success: true,
+    changed: true,
     data: {
       tenantId: 'tenant_1',
       enabled: true,
@@ -87,6 +89,7 @@ vi.mock('./member-referrals/settings.core', () => ({
       fraudReviewEnabled: false,
       currencyCode: 'EUR',
       qualifyingEventType: 'first_paid_membership',
+      version: 'v1',
     },
   })),
 }));

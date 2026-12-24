@@ -49,10 +49,7 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
       await expect(page.getByTestId('legacy-banner')).toHaveCount(0);
       await expect(page.getByTestId('legacy-surface-ready')).toHaveCount(0);
       if (item.role === 'member') {
-        const actions = page
-          .getByTestId('member-dashboard-ready')
-          .locator('section[aria-label]')
-          .nth(1);
+        const actions = page.getByTestId('member-dashboard-ready').getByTestId('member-start');
         await expect(actions.getByRole('link').first()).toHaveAttribute(
           'href',
           routes.memberNewClaim(testInfo)
@@ -112,10 +109,7 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
       // prettier-ignore
       await gotoApp(p2, routes.member('en'), testInfo, { marker: 'member-dashboard-ready' });
       await p2.getByTestId('cookie-consent-accept').click();
-      const actions = p2
-        .getByTestId('member-dashboard-ready')
-        .locator('section[aria-label]')
-        .nth(1);
+      const actions = p2.getByTestId('member-dashboard-ready').getByTestId('member-start');
       const entry = actions.getByRole('link').first();
       const u = `${routes.memberNewClaim('en')}?mode=drafts`;
       await expect(entry).toHaveAttribute('href', u);

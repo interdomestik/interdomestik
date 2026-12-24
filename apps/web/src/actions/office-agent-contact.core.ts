@@ -7,6 +7,7 @@ import {
   requestAgentContact,
 } from '@interdomestik/domain-claims/office-agent-contact';
 import { ROLES } from '@interdomestik/shared-auth';
+import { refresh } from 'next/cache';
 import { z } from 'zod';
 
 import { projectAgentContactPage } from './office-agent-contact.projection';
@@ -16,6 +17,7 @@ const agentBasis = { kind: 'role', roles: [ROLES.agent] } as const;
 const caseId = z.string().min(1).max(200);
 const cursor = z.uuid().optional();
 
+// A saved change refreshes the open route: both panels start from the server's list.
 function contactFailure(error: 'not_found' | 'failed') {
   return error === 'not_found'
     ? actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' })
@@ -38,7 +40,9 @@ export const createContactCore = defineAction({
   subject: { type: 'claim', from: 'caseId' },
   async handler(input, { authority }) {
     const result = await requestAgentContact(authority, input);
-    return result.success ? { requestId: result.requestId } : contactFailure(result.error);
+    if (!result.success) return contactFailure(result.error);
+    refresh();
+    return { requestId: result.requestId };
   },
 });
 
@@ -75,6 +79,8 @@ export const recordContactCore = defineAction({
   subject: { type: 'none' },
   async handler(input, { authority }) {
     const result = await recordAgentContactOutcome(authority, input);
-    return result.success ? { requestId: result.requestId } : contactFailure(result.error);
+    if (!result.success) return contactFailure(result.error);
+    refresh();
+    return { requestId: result.requestId };
   },
 });

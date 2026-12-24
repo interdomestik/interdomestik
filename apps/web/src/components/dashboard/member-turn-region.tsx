@@ -1,17 +1,20 @@
 import type { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
+import { Button } from '@interdomestik/ui';
 import { ArrowRight } from 'lucide-react';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
-import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
-import { OUTLINED_LINK, PRIMARY_LINK } from './member-portal-link-styles';
-import styles from './member-document-turn.module.css';
+import { memberCaseHref } from './member-case-href';
+import { headlineClass } from './member-headline';
+import styles from './member-home.module.css';
 
-type PendingRequest = Awaited<ReturnType<typeof getMemberPendingInformationRequest>>;
+export type PendingRequest = NonNullable<
+  Awaited<ReturnType<typeof getMemberPendingInformationRequest>>
+>;
 
-export type MemberTurnResult = Readonly<{ ok: true; request: PendingRequest } | { ok: false }>;
+export type MemberTurnResult = { ok: true; request: PendingRequest | null } | { ok: false };
 
 export type MemberTurnCopy = Readonly<{
   title: string;
@@ -25,62 +28,52 @@ export type MemberTurnCopy = Readonly<{
   error: string;
 }>;
 
-type Props = Readonly<{
-  copy: MemberTurnCopy;
-  locale: AppLocale;
-  promise: Promise<MemberTurnResult>;
-  retry: string;
-}>;
+type Props = Readonly<{ copy: MemberTurnCopy; locale: AppLocale; request: PendingRequest }>;
 
-export async function MemberTurnRegion({ copy, locale, promise, retry }: Props) {
-  const result = await promise;
-  if (!result.ok) {
-    return (
-      <div className="min-w-0 space-y-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-card p-4 [overflow-wrap:anywhere]">
-        <p role="alert">{copy.error}</p>
-        <a className={`${OUTLINED_LINK} w-full sm:w-fit`} href={`/${locale}/member`}>
-          {retry}
-        </a>
-      </div>
-    );
-  }
-  const { request } = result;
-  if (!request) return <span hidden data-testid="member-turn-empty" />;
-
+/** The open document request with the earliest deadline: what, why, until when, and one action. */
+export function MemberTurn({ copy, locale, request }: Props) {
   const officeDeadline = formatPilotDateTime(request.dueAt, locale, '');
   const overdue = Date.parse(request.dueAt) < Date.now();
   // A claim id without an addressable detail URL keeps the request content but gets no link.
-  const caseSegment = toLinkPathSegment(request.claimId, STATIC_CHILD_SEGMENTS.memberClaims);
+  const caseHref = memberCaseHref(request.claimId);
+  // The page of the request shows both texts in full; here the action stays in the first screen.
+  const short = caseHref ? styles.short : '';
   return (
-    <section aria-labelledby="member-turn-title" className={styles.card} data-testid="member-turn">
-      <h2 id="member-turn-title" className={styles.turn}>
-        <span aria-hidden="true" className={styles.dot} />
-        <span className="min-w-0">{copy.title}</span>
+    <section aria-labelledby="member-turn-title" data-testid="member-turn">
+      <p id="member-turn-title" className={styles.eyebrow}>
+        {copy.title}
+      </p>
+      <h2 className={`${headlineClass(request.requestedInformation)} ${short}`}>
+        {request.requestedInformation}
       </h2>
-      <p className={styles.request}>{request.requestedInformation}</p>
-      <p className="whitespace-pre-wrap">{request.explanationForMember}</p>
-      <dl className={styles.officeDeadline}>
-        <dt className="font-semibold">{copy.office_deadline}</dt>
+      <p className={`type-lead ${styles.lead} ${short}`}>{request.explanationForMember}</p>
+      <dl className={styles.due}>
+        <dt className="type-small">{copy.office_deadline}</dt>
         <dd>
-          <time className="text-base font-bold tabular-nums" dateTime={request.dueAt}>
-            {officeDeadline}
-          </time>{' '}
-          ({copy.office_time_zone})
-          {overdue && <p className="mt-2 font-medium">{copy.late_upload}</p>}
+          <time dateTime={request.dueAt}>{officeDeadline}</time>{' '}
+          <span className="type-small">({copy.office_time_zone})</span>
+          {overdue && (
+            <p
+              className={`rounded-lg bg-[hsl(var(--warning-soft))] px-4 py-3 font-semibold text-[hsl(var(--warning-soft-foreground))] ${styles.late}`}
+            >
+              {copy.late_upload}
+            </p>
+          )}
         </dd>
       </dl>
-      {caseSegment !== null && (
-        <Link
-          className={`${PRIMARY_LINK} ${styles.openRequest}`}
-          href={`/member/claims/${caseSegment}#information-request-${encodeURIComponent(request.requestId)}`}
-          prefetch={false}
-        >
-          <span className="min-w-0">{copy.open_request}</span>
-          <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
-        </Link>
+      {caseHref && (
+        <Button asChild size="xl" className={styles.main}>
+          <Link
+            href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
+            prefetch={false}
+          >
+            {copy.open_request}
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
       )}
-      <dl className={styles.insurerDeadline}>
-        <dt className="font-semibold">{copy.insurer_deadline}</dt>
+      <dl className={`type-small ${styles.insurer}`}>
+        <dt>{copy.insurer_deadline}:</dt>
         <dd>{copy.insurer_unconfirmed}</dd>
       </dl>
     </section>

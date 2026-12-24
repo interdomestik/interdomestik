@@ -1,6 +1,5 @@
 import { Suspense } from 'react';
 
-import { MemberPortalRegionBoundary } from '@/components/dashboard/member-portal-region-boundary';
 import { PortalActionsRegion } from '@/components/dashboard/member-portal-runtime';
 
 import { getMemberPortalContext } from '../portal-context';
@@ -12,14 +11,14 @@ export default async function MemberActionsSlot({
   const context = await getMemberPortalContext(locale);
   if (!context.ok) return null;
   return (
-    <Suspense
-      fallback={<MemberPortalRegionBoundary copy={context.copy.regions.actions} state="loading" />}
-    >
+    <Suspense>
       <PortalActionsRegion
-        copy={context.copy}
-        promise={context.membershipTask}
         canDraft={context.canDraft}
+        copy={context.copy}
         locale={context.locale}
+        membershipPromise={context.membershipTask}
+        promise={context.caseTask}
+        turnPromise={context.memberTurnTask}
       />
     </Suspense>
   );

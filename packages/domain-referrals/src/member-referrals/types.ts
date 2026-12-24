@@ -24,17 +24,23 @@ export interface MemberReferralProgramSettings {
   qualifyingEventType: MemberReferralQualifyingEventType;
 }
 
-export interface MemberReferralSettingsInput {
-  enabled?: boolean;
-  rewardType?: MemberReferralRewardType;
-  fixedRewardCents?: number | null;
-  percentRewardBps?: number | null;
-  settlementMode?: MemberReferralSettlementMode;
-  payoutThresholdCents?: number;
-  fraudReviewEnabled?: boolean;
-  currencyCode?: string;
-  qualifyingEventType?: MemberReferralQualifyingEventType;
+/** For the screen that saves: `version` names what was read, '' when no row exists. Never sent to members. */
+export interface VersionedMemberReferralSettings extends MemberReferralProgramSettings {
+  version: string;
 }
+
+export type SaveMemberReferralSettingsResult =
+  | { success: true; changed: boolean; data: VersionedMemberReferralSettings }
+  | {
+      success: false;
+      code: 'CONFLICT';
+      error: string;
+      data: VersionedMemberReferralSettings;
+    }
+  | { success: false; code?: undefined; error: string };
+
+/** Always the whole form: a partial save could not tell a repeat from a lost change. */
+export type MemberReferralSettingsInput = Omit<MemberReferralProgramSettings, 'tenantId'>;
 
 export interface MemberReferralRewardRecord {
   id: string;

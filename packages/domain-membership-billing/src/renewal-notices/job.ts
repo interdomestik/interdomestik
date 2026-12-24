@@ -123,7 +123,7 @@ async function deliverNotice(
 }
 
 /**
- * The 30-day membership renewal notice job for one tenant: queue, then deliver the due and the
+ * The membership renewal notice job for one tenant: queue, then deliver the due and the
  * abandoned notices one by one through the lease worker. Dark: nothing calls it from a scheduler,
  * and nothing is queued or sent unless the tenant switch is enabled (R-11).
  */

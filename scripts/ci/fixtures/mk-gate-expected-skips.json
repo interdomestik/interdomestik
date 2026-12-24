@@ -1292,6 +1292,54 @@
         "Pricing still displays plan information with checkout closed"
       ]
     ],
+    "gate/tenant-cookie-action-refresh.spec.ts": [
+      [
+        "tenant cookie on server actions",
+        "a follow-up completed in another tab disappears after the refusal"
+      ],
+      [
+        "tenant cookie on server actions",
+        "a support request taken by a colleague leaves the open state after the refusal"
+      ],
+      [
+        "tenant cookie on server actions",
+        "one action reads no route again, a wrong cookie is corrected, a page load renews"
+      ],
+      [
+        "tenant cookie on server actions",
+        "the unread badge of the searched user list is gone after reading and going back"
+      ],
+      [
+        "tenant cookie on server actions",
+        "the unread badge of the user list loaded ahead by the menu is gone after reading and going back"
+      ]
+    ],
+    "gate/tenant-cookie-back-navigation.spec.ts": [
+      [
+        "pages reached with Back after a server action",
+        "a branch created on a user page is in the branch list after going back"
+      ],
+      [
+        "pages reached with Back after a server action",
+        "a contact request is kept for staff and stays closed for the agent after going back"
+      ],
+      [
+        "pages reached with Back after a server action",
+        "a note deleted on a staff case stays deleted after going back"
+      ],
+      [
+        "pages reached with Back after a server action",
+        "a saved case detail is kept after going back"
+      ],
+      [
+        "pages reached with Back after a server action",
+        "an acknowledged sponsor charge stays closed after going back"
+      ],
+      [
+        "pages reached with Back after a server action",
+        "an already active member is offered no new invite after going back"
+      ]
+    ],
     "gate/tenant-reader-context.spec.ts": [
       [
         "Tenant reader context (mounted caller continuity)",

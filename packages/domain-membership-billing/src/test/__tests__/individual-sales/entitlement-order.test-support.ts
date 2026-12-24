@@ -11,7 +11,7 @@ import { holdingChange, race, saleScope } from './individual-sale-offer-races.te
 import type { SaleFixture } from './individual-sales.test-support';
 
 /** The real agent change: it updates the user, then the subscription, then the agent link. */
-async function changeAgent(f: SaleFixture) {
+export async function changeAgent(f: SaleFixture) {
   const { updateUserAgentCore } =
     await import('../../../../../domain-users/src/admin/update-user-agent');
   return updateUserAgentCore({
@@ -39,14 +39,14 @@ async function submitLocks(
   return result;
 }
 
-async function activeMember(fixture: () => Promise<SaleFixture>) {
+export async function activeMember(fixture: () => Promise<SaleFixture>) {
   const f = await fixture();
   await f.admin.unsafe(`grant update (agent_id) on subscriptions to "${runtimeRole}"`);
   await f.admin.unsafe(`grant select, update (status) on agent_clients to "${runtimeRole}"`);
   return { f, id: await seedIndividualSubscription(f, 'active') };
 }
 
-const agents = async (f: SaleFixture) =>
+export const agents = async (f: SaleFixture) =>
   (
     await f.admin`select u."agentId" as member, s.agent_id as subscription
       from "user" u join subscriptions s on s.user_id = u.id where u.id = ${f.member.id}`

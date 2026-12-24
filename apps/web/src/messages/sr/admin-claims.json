@@ -13,7 +13,8 @@
         "errors": {
           "target_denied": "Ovaj član osoblja ne može biti dodeljen ovom zahtevu.",
           "conflict": "Zahtev je u međuvremenu izmenjen. Osvežite stranicu i pokušajte ponovo.",
-          "draft": "Nacrt zahteva ne može se dodeliti dok ga član ne podnese."
+          "draft": "Nacrt zahteva ne može se dodeliti dok ga član ne podnese.",
+          "closed": "Ovaj zahtev je zatvoren, pa dodela ne može da se promeni."
         }
       },
       "sections": {

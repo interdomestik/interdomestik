@@ -4,6 +4,7 @@ import test from 'node:test';
 import { eq } from 'drizzle-orm';
 
 import { claims } from '../src/schema';
+import { proveClosedAssignment } from './closed-assignment-rls.proof';
 import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 import { whileClaimWriterHoldsLock, withStatusFixture } from './wp11-claim-status-rls.fixture';
 import {
@@ -222,6 +223,8 @@ test('staff case-changing commands are scoped to the assignee', async suite => {
           assert.deepEqual(await caseWrites(fixture, claimId), { ...before, claim: reassigned });
         }
       );
+
+      await proveClosedAssignment(suite, fixture, commands, office);
 
       for (const command of COMMANDS) {
         await suite.test(

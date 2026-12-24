@@ -28,6 +28,7 @@ describe('Membership Adapter Policies', () => {
       status: 'active',
       provider: 'paddle',
       createdAt: baseDate,
+      currentPeriodStart: null,
       currentPeriodEnd: new Date(baseDate.getTime() + 60 * dayMs),
       ...overrides,
     });
@@ -48,6 +49,7 @@ describe('Membership Adapter Policies', () => {
       it('should return update_payment as primary action', () => {
         const sub = buildSubscription({
           status: 'past_due',
+          currentPeriodStart: null,
           currentPeriodEnd: new Date(baseDate.getTime() + 30 * dayMs),
         });
 
@@ -80,6 +82,7 @@ describe('Membership Adapter Policies', () => {
         },
       ])('$description', ({ daysToRenewal, expectedPrimary }) => {
         const sub = buildSubscription({
+          currentPeriodStart: null,
           currentPeriodEnd: new Date(baseDate.getTime() + daysToRenewal * dayMs),
         });
 
@@ -154,6 +157,7 @@ describe('Membership Adapter Policies', () => {
         id: 'sub-1',
         status: 'active',
         createdAt: new Date('2024-01-01'),
+        currentPeriodStart: null,
         currentPeriodEnd: null,
       };
 
@@ -166,6 +170,7 @@ describe('Membership Adapter Policies', () => {
         id: 'sub-1',
         status: 'canceled',
         createdAt: new Date('2024-01-01'),
+        currentPeriodStart: null,
         currentPeriodEnd: null,
         canceledAt: new Date('2024-02-01'),
       };
@@ -179,6 +184,7 @@ describe('Membership Adapter Policies', () => {
         id: 'sub-1',
         status: 'active',
         createdAt: baseDate,
+        currentPeriodStart: null,
         currentPeriodEnd: new Date(baseDate.getTime() + 30 * dayMs),
       };
 
@@ -193,6 +199,7 @@ describe('Membership Adapter Policies', () => {
         id: 'sub-1',
         status: 'past_due',
         createdAt: baseDate,
+        currentPeriodStart: null,
         currentPeriodEnd: new Date(baseDate.getTime() - 5 * dayMs),
       };
 
@@ -207,6 +214,7 @@ describe('Membership Adapter Policies', () => {
         id: 'sub-1',
         status: 'active',
         createdAt: new Date('2026-03-15T00:00:00.000Z'),
+        currentPeriodStart: null,
         currentPeriodEnd: new Date('2026-04-01T00:00:00.000Z'),
       };
 
@@ -226,6 +234,7 @@ describe('Membership Adapter Policies', () => {
       provider: 'group_sponsor',
       acquisitionSource: 'group_roster_import',
       createdAt: baseDate,
+      currentPeriodStart: null,
       currentPeriodEnd: null,
       ...overrides,
     });
