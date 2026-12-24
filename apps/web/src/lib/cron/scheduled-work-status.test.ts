@@ -10,7 +10,9 @@ vi.mock('@interdomestik/database/scheduled-job-runs', () => ({ readScheduledJobR
 const session = (role: string) =>
   mintTestTenantAuthority('tenant_mk', { purpose: 'session', userId: 'user-1', role });
 
-beforeEach(() => mocks.read.mockReset());
+beforeEach(() => {
+  mocks.read.mockReset();
+});
 
 it('lists every registered job with its schedule and last success', async () => {
   const at = '2027-01-01T08:00:00.000Z';

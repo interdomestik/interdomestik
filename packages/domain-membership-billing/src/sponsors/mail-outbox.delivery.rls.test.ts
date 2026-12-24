@@ -4,7 +4,7 @@ import {
   paymentPortTestScheduledAuthority,
   withPaymentPortDatabase,
 } from '../../../database/test/exchange-rates.fixture';
-import { seedSponsorScope } from '../../../database/test/sponsor-test-fixture';
+import { insert, row, seedSponsorScope, uid } from '../../../database/test/sponsor-test-fixture';
 import type { SponsorMailDeps } from './mail-sender';
 import {
   addEntry,
@@ -25,7 +25,23 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const scope = await seedSponsorScope(admin);
       const term = await addTerm(admin, scope, START, END);
       await admin`delete from sponsor_mail_outbox`;
-      const entry = await addEntry(admin, scope, term, scope.user, 'hash-one');
+      const revision = uid();
+      await insert(admin, 'sponsor_term_revisions', {
+        ...row(scope, 'sponsor_term_revisions', true),
+        id: revision,
+        term_id: term,
+      });
+      await insert(admin, 'sponsor_revision_decisions', {
+        ...row(scope, 'sponsor_revision_decisions', true),
+        revision_id: revision,
+      });
+      const addSeat = async (userId: string, hash: string) => {
+        const id = await addEntry(admin, scope, term, userId, hash);
+        await admin`update sponsor_roster_entries set outcome = 'seated', starts_at = ${START},
+          conflict_decision = 'accepted', conflict_decided_at = ${START} where id = ${id}`;
+        return id;
+      };
+      const entry = await addSeat(scope.user, 'hash-one');
       const { queueRenewalNotices } = await import('./mail-producers');
       const { claimDueMail } = await import('./mail-outbox');
       const { runSponsorMailOutbox } = await import('./mail-sender');
@@ -43,7 +59,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         reportError: vi.fn(),
       } satisfies SponsorMailDeps;
       let clock = new Date('2051-04-29T12:00:00.000Z');
-      const at = (time: Date | number) => {
+      const at = (time: string | number) => {
         clock = new Date(time);
         vi.setSystemTime(clock);
       };
@@ -102,7 +118,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
 
         // Case 4: while one run holds an item, a second one takes the other and never waits for it.
         await admin`delete from sponsor_mail_outbox`;
-        await addEntry(admin, scope, term, scope.staff, 'hash-two');
+        await addSeat(scope.staff, 'hash-two');
         expect(await queueRenewalNotices(authority(), clock)).toBe(2);
         const [held, free] = (await rows()).map(row => String(row.id));
         await peer.begin(async tx => {

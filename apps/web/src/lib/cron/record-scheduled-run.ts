@@ -12,7 +12,10 @@ import type { ScheduledWorkId } from './scheduled-work';
 
 /** The cause of a failed run as a code: the error's name and code, never its message. */
 export function failureCause(error: unknown): string {
-  const { name, code } = describeServerError(error);
+  const { name: described, code } = describeServerError(error);
+  // A built-in error inherits its name, which the shared description does not read.
+  const name =
+    error instanceof Error && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : described;
   return code ? `${name}:${code}` : name;
 }
 
