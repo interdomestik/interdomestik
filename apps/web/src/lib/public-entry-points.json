@@ -427,6 +427,14 @@
       "source": "R2b C1"
     },
     {
+      "id": "page-missing",
+      "kind": "page",
+      "page": "apps/web/src/app/[locale]/(site)/[...missing]/page.tsx",
+      "writes": false,
+      "closedBy": null,
+      "source": "WP-18 design shared parts: localized 404"
+    },
+    {
       "id": "page-nps-token",
       "kind": "page",
       "page": "apps/web/src/app/[locale]/(site)/nps/[token]/page.tsx",
