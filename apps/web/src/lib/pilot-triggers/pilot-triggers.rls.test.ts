@@ -242,7 +242,7 @@ async function proveEligibility(admin: Admin) {
   expect(await auditRows(admin, 'pilot_trigger.activation_without_payment')).toHaveLength(5);
 
   // With sales open this check does not claim to cover trigger (b).
-  await admin`update tenant_settings set value = ${admin.json({ enabled: true, revision: 2 })}
+  await admin`update tenant_settings set value = '{"enabled": true, "revision": 2}'
     where tenant_id = ${MK} and category = 'pilot' and key = 'new_sales'`;
   expect((await runEligibilityCheck(ingress)).salesWhileClosed).toContainEqual({
     tenantId: MK,

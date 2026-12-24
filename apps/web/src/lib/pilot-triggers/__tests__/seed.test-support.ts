@@ -63,7 +63,7 @@ export async function addMembership(
       provider_event_id, provider_event_occurred_at, current_period_start, current_period_end)
     values (${`sub-${name}`}, ${tenantId}, ${memberId}, ${status}, 'standard',
       ${provider?.subscriptionId ?? null}, ${provider?.eventId ?? null},
-      ${provider ? new Date() : null}, now(), now() + make_interval(days => ${endsInDays}))`;
+      ${provider ? new Date().toISOString() : null}, now(), now() + make_interval(days => ${endsInDays}))`;
   if (!payment) return;
   await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone,
       status, consent_notice_version, consent_captured_at, consent_captured_by, capture_channel,
@@ -75,7 +75,7 @@ export async function addMembership(
       paddle_transaction_id, verified_by, verified_at, updated_at)
     values (${`attempt-${name}`}, ${tenantId}, ${`lead-${name}`}, ${payment.method}, 'succeeded', 5000,
       ${payment.transaction ?? null}, ${payment.verifier ?? null},
-      ${payment.verifier ? new Date() : null}, now())`;
+      ${payment.verifier ? new Date().toISOString() : null}, now())`;
   if (!payment.recorder) return;
   await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
     values (${`lead.cash_attempt_created:attempt-${name}`}, ${tenantId}, ${payment.recorder}, 'agent',
@@ -85,7 +85,8 @@ export async function addMembership(
 export async function setNewSales(admin: Admin, tenantId: string, open: boolean, changedAt: Date) {
   await admin`insert into tenant_settings (id, tenant_id, category, key, value, updated_at)
     values (${`new-sales-${tenantId}`}, ${tenantId}, 'pilot', 'new_sales',
-      ${admin.json({ enabled: open, revision: 1 })}, ${changedAt})`;
+      ${JSON.stringify({ enabled: open, revision: 1 })}::text::jsonb,
+      ${changedAt.toISOString()})`;
 }
 
 export type AuditRow = {
