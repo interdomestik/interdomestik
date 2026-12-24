@@ -13,8 +13,9 @@ import {
 } from './fixtures/server-mutation-check/planted-route.mjs';
 
 const CORE = 'packages/domain-x/src/leave.ts';
-const TOKENS = 'packages/domain-x/src/tokens.ts';
+const TOKENS = 'packages/database/src/public-token-tenant.ts';
 const HASH = 'packages/domain-x/src/hash.ts';
+const DATABASE = '../../../../../../packages/database/src/public-token-tenant';
 const token = {
   'packages/domain-x/package.json': '{"exports":{"./leave":"./src/leave.ts"}}',
   [TOKENS]: 'export async function resolveSponsorOptOutTenant(h: string) { return null; }\n',
@@ -23,7 +24,7 @@ const token = {
   'packages/domain-x/src/effect.ts': 'export async function runEffect() {}\n',
   [CORE]: `import { runEffect } from './effect';
 import { hash } from './hash';
-import { resolveSponsorOptOutTenant } from './tokens';
+import { resolveSponsorOptOutTenant } from '../../database/src/public-token-tenant';
 export async function leave(value: string) {
   const digest = hash(value);
   const resolved = await resolveSponsorOptOutTenant(digest);
@@ -45,9 +46,12 @@ export async function POST(request: Request) {
 }
 `,
   [TEST]: testOf(
-    `${status(400)}\n  expect(resolve).toHaveBeenCalledOnce();`,
-    `const resolve = vi.fn();
-vi.mock('../../../../../../packages/domain-x/src/tokens', () => ({ resolveSponsorOptOutTenant: resolve }));`
+    `${status(400)}\n  expect(resolveSponsorOptOutTenant).toHaveBeenCalledOnce();`,
+    `import { resolveSponsorOptOutTenant } from '${DATABASE}';
+vi.mock('${DATABASE}', async load => {
+  const actual = await load();
+  return { ...actual, resolveSponsorOptOutTenant: vi.fn(actual.resolveSponsorOptOutTenant) };
+});`
   ).replace("vi.mock('./_core'", "vi.mock('../../../../../../packages/domain-x/src/effect'"),
 };
 planted('token behind a core', { authentication: 'token' }, token, [
@@ -103,28 +107,35 @@ planted('token behind a core', { authentication: 'token' }, token, [
   [
     'a local look-alike of the authenticator',
     CORE,
-    "import { resolveSponsorOptOutTenant } from './tokens';",
+    "import { resolveSponsorOptOutTenant } from '../../database/src/public-token-tenant';",
     'const resolveSponsorOptOutTenant = async (h: string) => h;',
     /authenticator not called/u,
   ],
   ['a removed denial', CORE, '  if (!resolved) return false;\n', '', /no denial return/u],
   [
+    'a test that replaces the authenticator',
+    TEST,
+    'vi.fn(actual.resolveSponsorOptOutTenant)',
+    'vi.fn()',
+    /replaces the authenticator/u,
+  ],
+  [
     'a 400 without proof that the token was checked',
     TEST,
-    '  expect(resolve).toHaveBeenCalledOnce();\n',
+    '  expect(resolveSponsorOptOutTenant).toHaveBeenCalledOnce();\n',
     '',
     /no 401\/403\/404/u,
   ],
   [
     'a 400 where the token was not checked',
     TEST,
-    'expect(resolve).toHaveBeenCalledOnce()',
-    'expect(resolve).not.toHaveBeenCalled()',
+    'expect(resolveSponsorOptOutTenant).toHaveBeenCalledOnce()',
+    'expect(resolveSponsorOptOutTenant).not.toHaveBeenCalled()',
     /no 401\/403\/404/u,
   ],
 ]);
 
-const PACK = `${D}/pack.ts`;
+const PACK = 'apps/web/src/features/share-pack/share-pack.service.ts';
 planted(
   'token service handed to the core',
   { authentication: 'token' },
@@ -139,7 +150,7 @@ planted(
   return { ok: true };
 }
 `,
-    [ROUTE]: `import { getSharePack, runEffect } from './pack';
+    [ROUTE]: `import { getSharePack, runEffect } from '@/features/share-pack/share-pack.service';
 import { share } from './share';
 const services = { getSharePack, runEffect };
 export async function POST(request: Request) {
@@ -148,14 +159,17 @@ export async function POST(request: Request) {
   return Response.json(result, { status: result.ok ? 200 : 404 });
 }
 `,
-    [TEST]: testOf(status(404)).replace("vi.mock('./_core'", "vi.mock('./pack'"),
+    [TEST]: testOf(status(404)).replace(
+      "vi.mock('./_core'",
+      "vi.mock('@/features/share-pack/share-pack.service'"
+    ),
   },
   [
     [
       'a service that the route does not import',
       ROUTE,
-      "import { getSharePack, runEffect } from './pack';",
-      "import { runEffect } from './pack';\nconst getSharePack = async () => ({});",
+      "import { getSharePack, runEffect } from '@/features/share-pack/share-pack.service';",
+      "import { runEffect } from '@/features/share-pack/share-pack.service';\nconst getSharePack = async () => ({});",
       /authenticator not called/u,
     ],
     [

@@ -72,7 +72,8 @@ export function checkedReport(text, { base, head }, ids = BLOCKING) {
     throw new InputError('a scanner report names other revisions');
   for (const id of ids) {
     const check = report.checks?.[id] ?? {};
-    check.found = report.findings?.[id]?.map(finding => finding?.id);
+    check.findings = report.findings?.[id];
+    check.found = check.findings?.map(finding => finding?.id);
     if (!['found', 'fixed', 'tamper'].every(key => isList(check[key])))
       throw new InputError(`a scanner report has no complete result of ${id}`);
     if (check.findingCount !== check.found.length)

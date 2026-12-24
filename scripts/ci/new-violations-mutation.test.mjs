@@ -42,8 +42,8 @@ const other = (extra = {}) =>
     ...extra,
   });
 
-async function judged(t, head) {
-  const { repo, baseSha, headSha } = scenario(t, BASE, head);
+async function judged(t, head, before = {}) {
+  const { repo, baseSha, headSha } = scenario(t, { ...BASE, ...before }, head);
   const screen = ({ base, head: to }) =>
     JSON.stringify({
       status: 'ok',
@@ -180,3 +180,33 @@ for (const [name, [head, expected]] of Object.entries(REFUSED))
     assert.equal(result.refused, true, result.text);
     assert.match(result.text, expected);
   });
+
+test('mutation checks: a registered route whose guard was never proven may not change', async t => {
+  const unproven = ROUTE.replace(EFFECT, `  await record();\n${EFFECT}`);
+  const worse = unproven.replace('await record();', 'await record(request);');
+  const before = { [`${F}/route.ts`]: unproven };
+  const result = await judged(t, { [`${F}/route.ts`]: worse }, before);
+  assert.equal(result.refused, true, result.text);
+  assert.match(result.text, /registered route changed while its guard is not proven/u);
+  const elsewhere = await judged(t, { [ACTIONS]: `${BASE[ACTIONS]}// note\n` }, before);
+  assert.equal(elsewhere.refused, false, elsewhere.text);
+});
+
+const wrapped = (name, basis) => `'use server';
+import { defineAction } from '@/lib/safe-action';
+export const save = defineAction({ name: ${name}, basis: ${basis}, subject: { type: 'none' }, handler: async () => 1 });
+`;
+test('mutation checks: an old finding may not turn into another problem', async t => {
+  const file = 'apps/web/src/actions/save.ts';
+  const before = { [file]: wrapped('NAME', "{ kind: 'self' }") };
+  const worse = await judged(t, { [file]: wrapped("'save'", "{ kind: 'nobody' }") }, before);
+  assert.equal(worse.refused, true, worse.text);
+  assert.match(worse.text, /CHK-04 new: .*save\.ts#save \(/u);
+});
+
+test('mutation checks: a changed implementation behind an unlisted finding is printed', async t => {
+  const text = BASE[ACTIONS].replace('unlisted() { return 1; }', 'unlisted() { return 2; }');
+  const result = await judged(t, { [ACTIONS]: text });
+  assert.equal(result.refused, false, result.text);
+  assert.match(result.text, /::notice::CHK-04 changed behind an old entry.*old\.ts#unlisted/u);
+});

@@ -7,10 +7,13 @@
 // registry. So the registry is compared too: a head that registers a route, changes what an entry
 // claims, or drops an entry while its route stays is refused, without any exception. How a new machine
 // route gets in is not decided here (RULES.md, R-05 and R-37). A registered route or its denied test
-// may change as long as CHK-26 still proves the guard, the refusal and its test.
+// may change only while CHK-26 proves the whole route: the pinned authenticator runs before the named
+// effect, a refusal stands between them, and the denied test, with the real authenticator, asserts it.
 //
-// Printed but not refused: a changed implementation behind a listed action or a registered route. It
-// adds no entry point; review has to read it.
+// What this does not prove. It stops honest mistakes and cheap ways around the wrapper, not a hostile
+// author. Printed as a notice and left to review: a changed implementation behind an old finding or a
+// registered route. Review reads there the authenticator's own code, the effect that an entry names
+// (is it the first and only one?), other branches of the method, and what the denied test replaces.
 export const MUTATION_CHECKS = Object.freeze(['CHK-04', 'CHK-05']);
 export const REGISTRY = 'apps/web/src/lib/public-entry-points.json';
 const REBOUND = /^CHK-0[45]#(?:inventory|parent)-rebound:/u;
@@ -57,26 +60,42 @@ export function registryOf(text) {
 
 const routeFindings = checks => checks['CHK-26'].found.filter(id => id.includes('#route:'));
 
+// The finding with its problem class, so that an old finding cannot turn into another problem. Names and
+// quoted source inside the message do not count.
+const classOf = message =>
+  String(message)
+    .replace(/expression [^]*? has no provenance/gu, 'expression')
+    .replace(/call [^]*? is not a parse/gu, 'call')
+    .replace(/\b(parameter|unbound) \w+/gu, '$1');
+const problemsOf = check => check.findings.map(({ id, message }) => `${id} (${classOf(message)})`);
+const bindingsOf = check => check.findings.map(({ id, binding }) => JSON.stringify([id, binding]));
+
 function judgeCheck(id, { before, after, change }) {
-  const tamper = beyond(change[id].tamper, before[id].tamper);
+  const introduced = beyond(problemsOf(after[id]), problemsOf(before[id]));
+  const isOld = item => before[id].found.includes(item);
   return {
     id,
-    introduced: beyond(after[id].found, before[id].found),
+    introduced,
     stale: beyond(change[id].fixed, before[id].fixed),
-    tamper: tamper.filter(item => !REBOUND.test(item)),
-    changed: [
-      ...tamper.filter(item => REBOUND.test(item)).map(item => item.replace(REBOUND, '')),
-      // Judged against the base's registry only: a registered route whose code or test changed.
-      ...beyond(change[id].found, after[id].found),
-    ],
+    tamper: beyond(change[id].tamper, before[id].tamper).filter(item => !REBOUND.test(item)),
+    changed: beyond(bindingsOf(after[id]), bindingsOf(before[id]))
+      .map(text => JSON.parse(text)[0])
+      .filter(isOld),
   };
 }
 
 export function judgeMutations(scans, registries) {
   const [mutations, writes] = MUTATION_CHECKS.map(id => judgeCheck(id, scans));
+  const open = routeFindings(scans.after);
+  // Against the base's registry, a registered route whose code or denied test changed is a finding.
+  const routes = beyond(scans.change['CHK-04'].found, scans.after['CHK-04'].found);
+  mutations.changed.push(...routes);
   mutations.introduced.push(
     ...registryProblems(registries.base, registries.head),
-    ...beyond(routeFindings(scans.after), routeFindings(scans.before))
+    ...beyond(open, routeFindings(scans.before)),
+    ...routes
+      .filter(route => open.some(id => id.includes(`@${route}#route:`)))
+      .map(route => `registered route changed while its guard is not proven: ${route}`)
   );
   return [mutations, writes];
 }

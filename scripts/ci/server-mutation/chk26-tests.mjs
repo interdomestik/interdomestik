@@ -169,6 +169,27 @@ const CALLED = new Set([
 const assertsCall = (list, mocks) =>
   list.some(e => mocks.has(e.subject) && !e.negated && !e.rejects && CALLED.has(e.matcher));
 
+// The authenticator is what refuses, so a denied test runs the real one: its module is not mocked, or the
+// mock keeps the rest and at most wraps the original (`vi.fn(actual.name)`) to see that it was called.
+function mocksAuthenticator({ root, sf, testPath, authenticator }) {
+  const { module, imported, declaredIn } = authenticator;
+  let mocked = false;
+  sf.forEachChild(function visit(node) {
+    node.forEachChild(visit);
+    if (!ts.isCallExpression(node) || !['vi.mock', 'vi.doMock'].includes(textOf(node.expression)))
+      return;
+    const [spec, factory] = node.arguments;
+    if (!spec || !ts.isStringLiteral(spec)) return;
+    const replaced = resolvedSpecifier(root, testPath, spec.text);
+    if (replaced !== module && replaced !== declaredIn) return;
+    const texts = mockFactoryTexts(root, testPath, node, { module: replaced, imported });
+    const keepsRest = returnedObject(factory)?.properties.some(ts.isSpreadAssignment);
+    const wraps = text => /^vi\.fn\(\w+\.(\w+)\)$/u.exec(text)?.[1] === imported;
+    if (texts.length ? !texts.every(wraps) : !keepsRest) mocked = true;
+  });
+  return mocked;
+}
+
 // The library is what refuses, so a test that replaces it (itself or in a support file it imports)
 // proves nothing.
 function mocksLibrary({ root, sf, testPath, parse, library }) {
@@ -233,6 +254,8 @@ export function deniedTestProblem({ root, entry, parse, effect, authenticator, l
   const responses = methodResponses(body, local);
   if (entry.authentication === 'closed-410')
     return assertsStatus(list, new Set(['410']), responses) ? null : 'no 410 assertion';
+  if (authenticator && mocksAuthenticator({ root, sf, testPath, authenticator }))
+    return 'denied test replaces the authenticator';
   if (library && mocksLibrary({ root, sf, testPath, parse, library }))
     return 'denied test replaces the library authenticator';
   if (entry.authentication === 'closed-switch') {

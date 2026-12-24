@@ -37,7 +37,7 @@ const reportOf = ({ base, head }, checks = {}) => ({
     ALL.map(id => [id, { ...clean(), findingCount: checks[id]?.found?.length ?? 0, ...checks[id] }])
   ),
   findings: Object.fromEntries(
-    ALL.map(id => [id, (checks[id]?.found ?? []).map(item => ({ id: item }))])
+    ALL.map(id => [id, (checks[id]?.found ?? []).map(item => ({ id: item, message: 'why' }))])
   ),
 });
 
@@ -69,9 +69,11 @@ for (const id of [...MUTATION_CHECKS, ...BLOCKING]) {
     const same = await runWith(t, { base: old, head: old });
     assert.equal(refused(same), false);
     const more = await runWith(t, { base: old, head: { [id]: { found: ['old', 'added'] } } });
-    assert.deepEqual(of(more, id).introduced, ['added']);
+    // A mutation finding is compared together with its problem.
+    const added = MUTATION_CHECKS.includes(id) ? 'added (why)' : 'added';
+    assert.deepEqual(of(more, id).introduced, [added]);
     assert.equal(refused(more), true);
-    assert.ok(render(more).includes(`::error::${id} new: added`));
+    assert.ok(render(more).includes(`::error::${id} new: ${added}`));
   });
 }
 

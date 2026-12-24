@@ -13,16 +13,21 @@ import {
 import { closedSwitchProblem, inlineSecretProblem, libraryResult } from './chk26-closures.mjs';
 import { calleeName, callsIn, strayBefore } from './chk26-inert.mjs';
 
-// Authenticator identifiers per label, inventoried from the code at adoption (WP-02 part 1).
+// The authenticators per label, each pinned to the module that declares it. An import counts only when
+// it resolves to that declaration, through aliases and barrels alike. A new or moved authenticator is a
+// change of this table.
 export const AUTHENTICATORS = Object.freeze({
-  'secret-header': Object.freeze(['authorizeCronRequest']),
-  signature: Object.freeze(['verifyPaddleWebhook']),
-  token: Object.freeze([
-    'getSharePack',
-    'resolveNpsSurveyTokenTenant',
-    'resolveSponsorOptOutTenant',
-  ]),
+  'secret-header': Object.freeze({ authorizeCronRequest: 'apps/web/src/app/api/cron/_auth.ts' }),
+  signature: Object.freeze({
+    verifyPaddleWebhook: 'packages/domain-membership-billing/src/paddle-webhooks/verify.ts',
+  }),
+  token: Object.freeze({
+    getSharePack: 'apps/web/src/features/share-pack/share-pack.service.ts',
+    resolveNpsSurveyTokenTenant: 'packages/database/src/public-token-tenant.ts',
+    resolveSponsorOptOutTenant: 'packages/database/src/public-token-tenant.ts',
+  }),
 });
+
 // The function that implements a route method: declaration, function initializer or a local alias.
 export function methodFunction(target) {
   let decl = target?.decl;
@@ -100,22 +105,27 @@ export function closed410Problem(fn) {
   return used ? 'closed-410 reads a parameter' : null;
 }
 
-// An authenticator is an import: called by its name in this file, or as a member of the services that
-// the route hands to its core, when the route itself imports it (`route`).
-function isAuthenticator(call, names, route = null) {
-  const name = calleeName(call);
-  if (!names.includes(name)) return false;
+// An authenticator is an import that resolves to its pinned declaration: called by its name in this
+// file, or as a member of the services that the route hands to its core, when the route itself imports
+// it (`route`). Returns the pinned name, or null.
+function authenticatorName(call, pins, resolver, route = null) {
   const callee = call.expression;
-  if (!ts.isIdentifier(callee)) return Boolean(route && importsOf(route).has(name));
-  return !lexicalBindings(callee).length && importsOf(callee.getSourceFile()).has(name);
+  const direct = ts.isIdentifier(callee);
+  if (direct ? lexicalBindings(callee).length : !route) return null;
+  const sf = direct ? callee.getSourceFile() : route;
+  const imported = importsOf(sf).get(calleeName(call));
+  const source = imported && resolver.source(sf.fileName, imported.specifier);
+  const hit = source && resolver.resolve(source, imported.imported);
+  const name = hit?.decl?.name?.getText();
+  return name && Object.hasOwn(pins, name) && pins[name] === hit.file ? name : null;
 }
 
 // The function that calls the authenticator: the method itself, or a core function it calls
 // directly (imported from a repository module); the ordering rule is judged in that function.
-function authenticatedFunction({ root, file, fn, names, parse }) {
+function authenticatedFunction({ root, file, fn, pins, parse, resolver }) {
   const route = fn.getSourceFile();
-  const own = callsIn(fn.body).find(call => isAuthenticator(call, names));
-  if (own) return { fn, file, auth: own, via: null };
+  const own = callsIn(fn.body).find(call => authenticatorName(call, pins, resolver));
+  if (own) return { fn, file, auth: own, via: null, name: authenticatorName(own, pins, resolver) };
   const imports = importsOf(route);
   for (const call of callsIn(fn.body)) {
     const imported = ts.isIdentifier(call.expression) && imports.get(call.expression.text);
@@ -123,8 +133,12 @@ function authenticatedFunction({ root, file, fn, names, parse }) {
     const core =
       coreFile &&
       methodFunction({ decl: topLevelDeclarations(parse(coreFile)).get(imported.imported) });
-    const auth = core && callsIn(core.body).find(inner => isAuthenticator(inner, names, route));
-    if (auth) return { fn: core, file: coreFile, auth, via: call };
+    const auth =
+      core && callsIn(core.body).find(inner => authenticatorName(inner, pins, resolver, route));
+    if (auth) {
+      const name = authenticatorName(auth, pins, resolver, route);
+      return { fn: core, file: coreFile, auth, via: call, name };
+    }
   }
   return null;
 }
@@ -150,15 +164,27 @@ export function routeProblem({ root, entry, target, parse, resolver }) {
       closedSwitchProblem(method, { file: target.file, resolver, effect: entry.effect }),
       own
     );
-  const names = AUTHENTICATORS[entry.authentication];
-  const found = authenticatedFunction({ root, file: target.file, fn: method, names, parse });
+  const pins = AUTHENTICATORS[entry.authentication];
+  const found = authenticatedFunction({
+    root,
+    file: target.file,
+    fn: method,
+    pins,
+    parse,
+    resolver,
+  });
   if (!found) {
     const inline =
       entry.authentication === 'secret-header' ? inlineSecretProblem(method, entry.effect) : null;
     return done(inline ?? 'authenticator not called in the method or its direct core', own);
   }
   const effect = effectModule(root, found.file, found.fn, entry.effect) ?? own;
-  const authenticator = effectModule(root, found.file, found.fn, calleeName(found.auth));
+  const called = calleeName(found.auth);
+  const imported =
+    effectModule(root, found.file, found.fn, called) ??
+    effectModule(root, target.file, method, called);
+  // Where the route imports it from, and where it is declared: a denied test may replace neither.
+  const authenticator = { ...imported, declaredIn: pins[found.name] };
   const calls = callsIn(found.fn.body);
   const at = { file: found.file, resolver };
   // Before the authenticator only calls without an effect; with a direct core, the same holds for the
@@ -172,7 +198,7 @@ export function routeProblem({ root, entry, target, parse, resolver }) {
   );
   if (!first) return done(`effect ${entry.effect} not called after the authenticator`, effect);
   if (!denialReturnBetween(found.fn.body, found.auth, first))
-    return done('no denial return between authenticator and effect', effect);
+    return done('no denial return between authenticator and effect', effect, authenticator);
   return done(null, effect, authenticator);
 }
 
@@ -194,14 +220,15 @@ function resultNames(auth) {
     : new Set();
 }
 
-// The condition tests the authenticator's result: it contains the call or a name bound to it.
-function testsResult(condition, auth, names) {
-  let hit = condition === auth;
-  condition.forEachChild(function visit(node) {
-    if (node === auth || (ts.isIdentifier(node) && names.has(node.text))) hit = true;
-    node.forEachChild(visit);
-  });
-  return hit;
+// The condition holds when the authenticator refused: `!call`, `!name`, or that beside other reasons.
+function testsRefusal(condition, auth, names) {
+  const node = unwrap(condition);
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+    return testsRefusal(node.left, auth, names) || testsRefusal(node.right, auth, names);
+  if (!ts.isPrefixUnaryExpression(node) || node.operator !== ts.SyntaxKind.ExclamationToken)
+    return false;
+  const operand = unwrap(node.operand);
+  return operand === auth || (ts.isIdentifier(operand) && names.has(operand.text));
 }
 
 // An `if` on the authenticator's result, with a `return` on its branch, before the first effect.
@@ -212,7 +239,7 @@ function denialReturnBetween(body, auth, effect) {
     if (
       ts.isIfStatement(node) &&
       node.getEnd() <= effect.getStart() &&
-      testsResult(node.expression, auth, names)
+      testsRefusal(node.expression, auth, names)
     ) {
       node.thenStatement.forEachChild(function inner(child) {
         if (ts.isReturnStatement(child)) found = true;
