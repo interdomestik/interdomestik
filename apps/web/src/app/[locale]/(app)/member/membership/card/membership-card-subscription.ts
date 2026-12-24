@@ -8,12 +8,14 @@ import {
   membershipLifecycleGrantsAccess,
 } from '@interdomestik/domain-membership-billing';
 
-export type MemberCardSubscription = MembershipProof;
+/** The proof with the start of its period, so the card never names a day before the cover began. */
+export type MemberCardSubscription = MembershipProof & { readonly currentPeriodStart: Date | null };
 
 export type MemberCardSubscriptionInput =
   | {
       readonly status?: string | null;
       readonly planId?: string | null;
+      readonly currentPeriodStart: Date | null;
       readonly currentPeriodEnd?: Date | null;
       readonly gracePeriodEndsAt?: Date | null;
     }
@@ -34,6 +36,7 @@ export function toMemberCardSubscription(
       kind: 'membership_proof',
       status: 'active',
       planId: subscription.planId,
+      currentPeriodStart: subscription.currentPeriodStart ?? null,
       currentPeriodEnd: subscription.currentPeriodEnd ?? null,
       gracePeriodEndsAt: subscription.gracePeriodEndsAt ?? null,
     };
@@ -48,6 +51,7 @@ export function toMemberCardSubscription(
     kind: 'membership_proof',
     status: 'past_due',
     planId: subscription.planId,
+    currentPeriodStart: subscription.currentPeriodStart ?? null,
     currentPeriodEnd: subscription.currentPeriodEnd ?? null,
     gracePeriodEndsAt,
   };
@@ -71,6 +75,7 @@ export function resolveCardSubscription(
       {
         ...effective.lifecycle,
         planId: effective.planId,
+        currentPeriodStart: effective.windowStart,
         currentPeriodEnd: effective.windowEnd,
       },
       now

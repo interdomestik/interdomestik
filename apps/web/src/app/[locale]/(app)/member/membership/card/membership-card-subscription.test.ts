@@ -4,6 +4,7 @@ import { toMemberCardSubscription } from './membership-card-subscription';
 
 describe('toMemberCardSubscription', () => {
   const now = new Date('2026-06-20T12:00:00.000Z');
+  const currentPeriodStart = new Date('2025-07-20T12:00:00.000Z');
   const currentPeriodEnd = new Date('2026-07-20T12:00:00.000Z');
 
   it('projects an active subscription as membership proof', () => {
@@ -12,6 +13,7 @@ describe('toMemberCardSubscription', () => {
         {
           status: 'active',
           planId: 'standard-year',
+          currentPeriodStart,
           currentPeriodEnd,
           gracePeriodEndsAt: null,
         },
@@ -21,6 +23,7 @@ describe('toMemberCardSubscription', () => {
       kind: 'membership_proof',
       status: 'active',
       planId: 'standard-year',
+      currentPeriodStart,
       currentPeriodEnd,
       gracePeriodEndsAt: null,
     });
@@ -34,6 +37,7 @@ describe('toMemberCardSubscription', () => {
         {
           status: 'past_due',
           planId: 'standard-year',
+          currentPeriodStart,
           currentPeriodEnd,
           gracePeriodEndsAt,
         },
@@ -43,6 +47,7 @@ describe('toMemberCardSubscription', () => {
       kind: 'membership_proof',
       status: 'past_due',
       planId: 'standard-year',
+      currentPeriodStart,
       currentPeriodEnd,
       gracePeriodEndsAt,
     });
@@ -55,13 +60,13 @@ describe('toMemberCardSubscription', () => {
   it('cannot project proof at the active period end or at the past-due grace deadline', () => {
     expect(
       toMemberCardSubscription(
-        { status: 'active', planId: 'standard-year', currentPeriodEnd: now },
+        { status: 'active', planId: 'standard-year', currentPeriodStart, currentPeriodEnd: now },
         now
       )
     ).toBeNull();
     expect(
       toMemberCardSubscription(
-        { status: 'past_due', planId: 'standard-year', gracePeriodEndsAt: now },
+        { status: 'past_due', planId: 'standard-year', currentPeriodStart, gracePeriodEndsAt: now },
         now
       )
     ).toBeNull();
@@ -71,6 +76,7 @@ describe('toMemberCardSubscription', () => {
     const rawSubscription = {
       status: 'active',
       planId: 'standard-year',
+      currentPeriodStart,
       currentPeriodEnd,
       gracePeriodEndsAt: null,
       price: '20.00',
@@ -86,6 +92,7 @@ describe('toMemberCardSubscription', () => {
       kind: 'membership_proof',
       status: 'active',
       planId: 'standard-year',
+      currentPeriodStart,
       currentPeriodEnd,
       gracePeriodEndsAt: null,
     });

@@ -1,3 +1,5 @@
+import { lastCoveredDayOf } from '@/lib/utils/last-covered-day';
+
 import { OpsAction, OpsDocument, OpsTimelineEvent } from '../types';
 import { toOpsBadgeVariant } from './status';
 type TranslateFn = (key: string) => string;
@@ -17,6 +19,7 @@ type SubscriptionLike = {
   provider?: string | null;
   acquisitionSource?: string | null;
   createdAt: Date | null;
+  currentPeriodStart: Date | null;
   currentPeriodEnd: Date | null;
   canceledAt?: Date | null;
   cancelAtPeriodEnd?: boolean | null;
@@ -90,6 +93,7 @@ export function toOpsTimelineEvents(
       title,
       description: t('timeline.period_end_description'),
       date: new Date(sub.currentPeriodEnd).toISOString(),
+      day: lastCoveredDayOf(sub.currentPeriodEnd, sub.currentPeriodStart) ?? undefined,
       tone: isPast ? 'warning' : 'neutral',
     });
   }

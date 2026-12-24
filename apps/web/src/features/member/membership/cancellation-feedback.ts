@@ -1,4 +1,4 @@
-import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import type { CancellationTermsSummary } from '@interdomestik/domain-membership-billing/subscription/types';
 
 type TranslationFn = (key: string, values?: Record<string, string | number>) => string;
@@ -6,14 +6,20 @@ type TranslationFn = (key: string, values?: Record<string, string | number>) => 
 export function buildCancellationFeedbackMessage(
   t: TranslationFn,
   cancellationTerms: CancellationTermsSummary,
-  locale: string
+  locale: string,
+  currentPeriodStart: Date | string | null
 ): string {
   const parts = [t('actions.cancel_requested')];
 
   if (cancellationTerms.currentPeriodEndsAt) {
     parts.push(
       t('actions.cancel_keeps_access_until', {
-        date: formatPilotDate(cancellationTerms.currentPeriodEndsAt, locale, '-'),
+        date: formatLastCoveredDay(
+          cancellationTerms.currentPeriodEndsAt,
+          locale,
+          '-',
+          currentPeriodStart
+        ),
       })
     );
   }
