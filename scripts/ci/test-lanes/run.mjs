@@ -43,14 +43,16 @@ function runBrowser(specs, inverted, extra) {
   const beside = `--grep-invert=${inverted}|${CLOSES_SWITCH}`;
   const listed = playwright(beside, '--list', '--reporter=dot');
   if (listed) return listed;
-  const together = playwright(beside, ...extra);
+  // This pass goes first and keeps its artifacts apart, so that the report of the large pass stays.
   const alone = playwright(
     `--grep=${CLOSES_SWITCH}`,
     `--grep-invert=${inverted}`,
     ...extra,
     '--workers=1',
+    '--output=test-results/artifacts-closes-switch',
     '--pass-with-no-tests'
   );
+  const together = playwright(beside, ...extra);
   return together || alone;
 }
 
