@@ -21,3 +21,16 @@ The gated raw session roles are `member` and `user`. Both current documents
 must be approved in production. Runtime acceptance rows are append-only.
 Actor and access-tenant settings are transaction-local and bound by the
 application to the minted session authority.
+
+A member's documents follow the same admission: the signed URL, the download and
+the inline preview answer `acceptance_required` before any lookup. Before accepting,
+a member can only mark own notifications as read. `account-creation-paths.test.ts`
+lists every place that creates an account, and
+`account-paths-acceptance.rls.test.ts` proves the refusal and the stored acceptance
+for the office, import, company list, agent and lead paths.
+
+## Requests about personal data
+
+The procedure is `docs/runbooks/privacy-rights-requests.md`. Its statements run in
+`privacy-rights-procedure.rls.test.ts`, and its register of tables and buckets is
+compared with the schema in `privacy-personal-data-register.test.ts`.

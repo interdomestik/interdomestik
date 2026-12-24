@@ -24,18 +24,13 @@ export const protectedLoaderIds = [
 ];
 
 export const deferredUnits: readonly string[] = [
-  'app/api/documents/[id]/route.ts#GET',
-  'app/api/documents/[id]/download/route.ts#GET',
-  'app/api/documents/cross-tenant-document-lookup.ts#lookupCrossGrantDoc',
-  'app/api/documents/durable-case-grants.ts#findActorCrossGrantContexts',
-  'app/api/documents/durable-case-grants.ts#hasDurableCaseScopedDocumentGrant',
   'actions/notifications.core.ts#markAsRead',
   'actions/notifications.core.ts#markAllAsRead',
   'actions/notifications.ts#markAsRead',
   'actions/notifications.ts#markAllAsRead',
 ];
 export const deferredReason =
-  'before accepting, a member can still reach, by direct link, the documents the existing access rules already allow them (own claims and case grants), plus their own notification flags';
+  'an own notification flag only: no notification text, document or case is returned before accepting';
 
 export const sessionNames = new Set([
   'authorizeSessionTenant',
