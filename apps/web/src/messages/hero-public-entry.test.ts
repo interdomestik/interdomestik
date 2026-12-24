@@ -43,6 +43,8 @@ const requiredKeys = [
   'memberSecondary',
 ] as const;
 
+const byName = (a: string, b: string) => a.localeCompare(b);
+
 /** Every sentence of a catalogue branch with its path, so a nested gap cannot hide. */
 function leaves(value: unknown, path = ''): [string, unknown][] {
   if (typeof value !== 'object' || value === null) return [[path, value]];
@@ -53,12 +55,12 @@ describe('hero.publicEntry messages', () => {
   it.each(Object.entries(locales))('%s has the complete public-entry contract', (_, messages) => {
     const publicEntry = messages.hero.publicEntry;
 
-    expect(Object.keys(publicEntry).sort()).toEqual([...requiredKeys].sort());
+    expect(Object.keys(publicEntry).sort(byName)).toEqual([...requiredKeys].sort(byName));
     const texts = leaves(publicEntry);
-    expect(texts.map(([path]) => path).sort()).toEqual(
+    expect(texts.map(([path]) => path).sort(byName)).toEqual(
       leaves(sq.hero.publicEntry)
         .map(([path]) => path)
-        .sort()
+        .sort(byName)
     );
     for (const [path, text] of texts) {
       expect(typeof text === 'string' && text.trim() !== '', path).toBe(true);
