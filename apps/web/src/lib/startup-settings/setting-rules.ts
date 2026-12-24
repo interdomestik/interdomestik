@@ -10,6 +10,8 @@ export type SettingReason =
   | 'other project'
   | 'not the transaction pooler'
   | 'same login as the privileged address'
+  | 'other database than the privileged address'
+  | 'not the pilot entity'
   | 'not allowed';
 
 export type SettingProblem = Readonly<{ name: string; reason: SettingReason }>;
@@ -62,11 +64,15 @@ export type DatabaseAddress = Readonly<{
   transactionPooler: boolean;
 }>;
 
+/** The driver sends these query names at login, where they replace what the address shows. */
+const LOGIN_OVERRIDES = ['user', 'database'];
+
 /** What a run-time database address says about itself, without its password. */
 export function databaseAddress(value: string | undefined): DatabaseAddress | null {
   const url = parseUrl(value);
   if (!url || !['postgres:', 'postgresql:'].includes(url.protocol)) return null;
   if (!url.hostname || !url.username || !url.password || url.pathname.length < 2) return null;
+  if (LOGIN_OVERRIDES.some(name => url.searchParams.has(name))) return null;
   const separator = url.username.lastIndexOf('.');
   const suffix = separator < 0 ? '' : url.username.slice(separator + 1);
   const pooled = url.hostname.endsWith('.pooler.supabase.com') && PROJECT_REF.test(suffix);

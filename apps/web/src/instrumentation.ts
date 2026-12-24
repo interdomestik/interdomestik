@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/nextjs';
 
 import { assertPilotDeploymentEnv } from './lib/pilot-deployment-env';
 import { assertRenderingBuildMode } from './lib/rendering-build-mode';
+import type { BuiltSettings } from './lib/startup-settings/hosted-settings';
 import { assertStartupSettings } from './lib/startup-settings/startup-check';
 
 export function register() {
@@ -19,7 +20,10 @@ export function register() {
           NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
           NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
           NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        },
+          NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+          NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET: process.env.NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET,
+          NEXT_PUBLIC_SUPABASE_POLICY_BUCKET: process.env.NEXT_PUBLIC_SUPABASE_POLICY_BUCKET,
+        } satisfies BuiltSettings,
         line => console.info(line)
       );
     }

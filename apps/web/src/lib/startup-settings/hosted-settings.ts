@@ -1,6 +1,8 @@
 import type { HostedAuthEnvironment } from '../auth/deployment-hosts';
 import { hostedAuthHosts } from '../auth/deployment-hosts';
-import { coerceTenantId } from '../tenant/tenant-hosts';
+import { resolveEvidenceBucketName } from '../storage/evidence-bucket';
+import { resolvePolicyBucketName } from '../storage/tenant-prefix';
+import { coerceTenantId, type TenantId } from '../tenant/tenant-hosts';
 import {
   databaseAddress,
   exactHttpsOrigin,
@@ -20,6 +22,9 @@ export const OWN_SECRETS = [
   'OTP_RATE_LIMIT_HMAC_SECRET',
 ] as const;
 
+/** The one entity that the pilot opens for: Interdomestik Skopje (DIRECTION.md, part 8, line 8). */
+export const PILOT_ENTITY: TenantId = 'tenant_mk';
+
 /** Settings that only a test, a seed or a developer machine uses. */
 const REFUSED = /^(?:E2E_\w+|SEED_TARGET_CONFIRM|CRON_BYPASS_SECRET_IN_DEV|DB_RLS_ROLE)$/u;
 
@@ -28,7 +33,19 @@ export const PUBLIC_BUILD_NAMES = [
   'NEXT_PUBLIC_APP_URL',
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'NEXT_PUBLIC_SENTRY_DSN',
 ] as const;
+
+/** Each may be absent, which means the default bucket; the application's own rule reads it. */
+const BUCKETS = {
+  NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET: resolveEvidenceBucketName,
+  NEXT_PUBLIC_SUPABASE_POLICY_BUCKET: resolvePolicyBucketName,
+} as const;
+
+/** The public values that the caller reads literally, so that the compiled ones are compared. */
+export type BuiltSettings = Readonly<
+  Record<(typeof PUBLIC_BUILD_NAMES)[number] | keyof typeof BUCKETS, string | undefined>
+>;
 
 const SIMPLE_RULES: Readonly<Record<string, RegExp>> = {
   RESEND_API_KEY: /^re_\w{8,}$/u,
@@ -111,6 +128,9 @@ function databaseProblems(env: SettingsEnv, projectRef: string | null): SettingP
     if (name === 'DATABASE_URL_RLS' && address.login === privileged?.login) {
       problems.push({ name, reason: 'same login as the privileged address' });
     }
+    if (privileged && address.database !== privileged.database) {
+      problems.push({ name, reason: 'other database than the privileged address' });
+    }
   }
   return problems;
 }
@@ -139,6 +159,27 @@ function projectProblems(
   return problems;
 }
 
+function tenantReason(value: string | undefined): SettingReason | null {
+  const reason = presence(value, coerceTenantId(value) === value);
+  return reason ?? (value === PILOT_ENTITY ? null : 'not the pilot entity');
+}
+
+/** Some code reads the running value and some the compiled one: both must name one valid bucket. */
+function bucketProblems(env: SettingsEnv, built: SettingsEnv): SettingProblem[] {
+  return Object.entries(BUCKETS).flatMap(([name, resolve]): SettingProblem[] => {
+    const values = [env[name], built[name] || env[name]];
+    if (values.some(value => value !== value?.trim())) return [{ name, reason: 'malformed' }];
+    try {
+      const [running, compiled] = values.map(value =>
+        resolve({ NODE_ENV: 'production', [name]: value })
+      );
+      return running === compiled ? [] : [{ name, reason: 'differs from the build' }];
+    } catch {
+      return [{ name, reason: 'malformed' }];
+    }
+  });
+}
+
 /**
  * Checks every setting that a hosted release needs and answers with names and reasons only.
  * `built` holds the public values that the build compiled in.
@@ -162,13 +203,13 @@ export function hostedSettingProblems(
   const projectRef = projectRefOf(effective.NEXT_PUBLIC_SUPABASE_URL);
   problems.push(...databaseProblems(effective, projectRef));
   problems.push(...projectProblems(effective, release, projectRef));
+  problems.push(...bucketProblems(env, built));
   for (const [name, rule] of Object.entries(SIMPLE_RULES)) {
     add(name, presence(effective[name], rule.test(effective[name] ?? '')));
   }
   const limiter = effective.UPSTASH_REDIS_REST_URL;
   add('UPSTASH_REDIS_REST_URL', presence(limiter, exactHttpsOrigin(limiter) !== null));
-  const tenant = effective.DEFAULT_PUBLIC_TENANT_ID;
-  add('DEFAULT_PUBLIC_TENANT_ID', presence(tenant, coerceTenantId(tenant) === tenant));
+  add('DEFAULT_PUBLIC_TENANT_ID', tenantReason(effective.DEFAULT_PUBLIC_TENANT_ID));
   const target = effective.INTERDOMESTIK_DEPLOY_ENV;
   add('INTERDOMESTIK_DEPLOY_ENV', presence(target, target === release));
   for (const name of Object.keys(effective)) {

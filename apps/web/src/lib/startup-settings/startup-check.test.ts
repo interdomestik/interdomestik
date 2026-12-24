@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { hostedAuthHosts } from '../auth/deployment-hosts';
-import { OWN_SECRETS, PUBLIC_BUILD_NAMES, REQUIRED_NAMES } from './hosted-settings';
+import { OWN_SECRETS, REQUIRED_NAMES } from './hosted-settings';
 import type { SettingsEnv } from './setting-rules';
 import { assertStartupSettings, REPORT_PREFIX, startupSettingsReport } from './startup-check';
 import { completeProductionEnv, OTHER_REF } from './startup-settings.fixture';
@@ -57,6 +57,10 @@ describe('production start', () => {
     ['NEXT_PUBLIC_APP_URL', 'https://evil.example.test', 'host not trusted'],
     ['BETTER_AUTH_TRUSTED_ORIGINS', `https://${DOOR},https://x.vercel.app`, 'host not trusted'],
     ['DEFAULT_PUBLIC_TENANT_ID', 'kosovo', 'malformed'],
+    ['DEFAULT_PUBLIC_TENANT_ID', 'tenant_ks', 'not the pilot entity'],
+    ['NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET', 'Invalid Bucket Name', 'malformed'],
+    ['NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET', ' claim-evidence', 'malformed'],
+    ['NEXT_PUBLIC_SUPABASE_POLICY_BUCKET', 'Invalid Bucket Name', 'malformed'],
     ['INTERDOMESTIK_DEPLOY_ENV', 'Production', 'malformed'],
     ['SUPABASE_PRODUCTION_PROJECT_REF', OTHER_REF, 'other project'],
     ['NEXT_PUBLIC_SUPABASE_URL', 'https://db.example.test', 'malformed'],
@@ -65,6 +69,9 @@ describe('production start', () => {
     ['DATABASE_URL', complete.DATABASE_URL?.replace(':6543', ':5432'), 'transaction pooler'],
     ['DATABASE_URL', 'postgresql://postgres:x@127.0.0.1:6543/postgres', 'other project'],
     ['DATABASE_URL', 'not a url', 'malformed'],
+    ['DATABASE_URL_RLS', complete.DATABASE_URL_RLS?.replace(/postgres$/u, 'other'), 'database'],
+    ['DATABASE_URL_RLS', `${complete.DATABASE_URL_RLS}?database=other`, 'malformed'],
+    ['DATABASE_URL_RLS', `${complete.DATABASE_URL_RLS}?user=postgres`, 'malformed'],
     ['UPSTASH_REDIS_REST_URL', 'http://limiter.example.test', 'malformed'],
     ['RESEND_FROM_EMAIL', 'nobody', 'malformed'],
     ['SENTRY_DSN', 'sentry', 'malformed'],
@@ -83,14 +90,26 @@ describe('production start', () => {
     }
   );
 
-  it('uses the compiled public value when the server has none, and refuses a different one', () => {
-    const [name] = PUBLIC_BUILD_NAMES;
-    const without = { ...complete, [name]: undefined };
-    expect(start(without, { [name]: complete[name] }).run).not.toThrow();
-    expect(start(without).run).toThrow(`${name} (missing)`);
-    expect(start(complete, { [name]: 'https://www.example.test' }).run).toThrow(
+  it.each(['NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_SENTRY_DSN'] as const)(
+    'uses the compiled %s when the server has none, and refuses a different one',
+    name => {
+      const without = { ...complete, [name]: undefined };
+      expect(start(without, { [name]: complete[name] }).run).not.toThrow();
+      expect(start(without).run).toThrow(`${name} (missing)`);
+      expect(start(complete, { [name]: 'https://www.example.test' }).run).toThrow(
+        `${name} (differs from the build)`
+      );
+    }
+  );
+
+  it('accepts a named bucket, and refuses a build that writes to another one', () => {
+    const name = 'NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET';
+    expect(start({ ...complete, [name]: 'claim-evidence' }).run).not.toThrow();
+    expect(start(complete, { [name]: 'claim-evidence' }).run).not.toThrow();
+    expect(start(complete, { [name]: 'old-evidence' }).run).toThrow(
       `${name} (differs from the build)`
     );
+    expect(start(complete, { [name]: 'Invalid Bucket Name' }).run).toThrow(`${name} (malformed)`);
   });
 });
 
