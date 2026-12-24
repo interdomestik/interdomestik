@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { groupHasLiveMember } from './contract-test-scratch.mjs';
+import { scanGroupPs } from './contract-test-scratch.mjs';
 import { fixtureRoot, minimalSuite } from './contract-test-shards.test-support.mjs';
 
 const runner = new URL('./contract-test-shards.mjs', import.meta.url).href;
@@ -58,14 +58,16 @@ const driver = `
 `;
 
 // A group holding only zombies has ended. macOS answers its signal with EPERM and Linux accepts
-// it, so the process state decides.
+// it, so the process state decides, from one `ps` snapshot. A failed `ps` counts as alive. Unlike
+// a `/proc` walk, the snapshot is not disturbed by unrelated processes that exit meanwhile.
 const alive = group => {
   try {
     process.kill(-group, 0);
   } catch (error) {
     if (error.code === 'ESRCH') return false;
   }
-  return groupHasLiveMember(group);
+  const { live, incomplete } = scanGroupPs(group);
+  return live || incomplete;
 };
 
 const killGroup = group => {
