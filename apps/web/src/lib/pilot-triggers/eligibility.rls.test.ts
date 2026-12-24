@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { forEachInOrder } from '@/lib/in-order';
 import { expect, it, vi } from 'vitest';
 
 import { mintPaymentPortTestIngress } from '../../../../../packages/database/test/exchange-rates.fixture';
@@ -55,7 +56,7 @@ async function proveEligibility(admin: Admin) {
     { name: 'provider-good', provider: { subscriptionId: 'psub_synthetic', eventId: 'evt_1' } },
     { name: 'ended-unpaid', endsInDays: -1 },
   ];
-  for (const membership of verified) await addMembership(admin, scope, membership);
+  await forEachInOrder(verified, membership => addMembership(admin, scope, membership));
   // The sales were made while sales were open; then the command closed them.
   await setNewSales(admin, MK, true, new Date());
   await closeNewSales(1);
@@ -82,7 +83,7 @@ async function proveEligibility(admin: Admin) {
     { name: 'old-payment', endsInDays: 700, payment: cash },
     { name: 'trial', status: 'trialing', payment: cash },
   ];
-  for (const membership of faulty) await addMembership(admin, scope, membership);
+  await forEachInOrder(faulty, membership => addMembership(admin, scope, membership));
   await admin`update lead_payment_attempts set created_at = now() - interval '3 hours'
     where id <> 'attempt-own-cash'`;
   await admin`update lead_payment_attempts set created_at = now() - interval '1 hour'

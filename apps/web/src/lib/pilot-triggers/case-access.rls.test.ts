@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { forEachInOrder } from '@/lib/in-order';
 import { expect, it, vi } from 'vitest';
 
 import {
@@ -23,6 +24,7 @@ vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
 }));
 
+const byText = (a: string, b: string) => a.localeCompare(b);
 const DAY_MS = 86_400_000;
 const alertsOf = (trigger: string) =>
   mocks.captureMessage.mock.calls.filter(([message]) => message === `pilot_trigger.${trigger}`);
@@ -73,7 +75,7 @@ async function proveOpeningRecord(admin: Admin) {
     withTenantAuthority(sessionOf('admin', tenantId, 'tenant_admin'), tx =>
       listTenantAuditLog(tx, { limit: 50, action: 'case.opened' })
     );
-  expect((await read(MK)).items.map(item => item.entityId).sort()).toEqual([
+  expect((await read(MK)).items.map(item => item.entityId ?? '').sort(byText)).toEqual([
     'case-mk',
     'case-mk',
     'case-mk-other',
@@ -98,9 +100,9 @@ async function proveCaseAccessAlert(admin: Admin) {
 
   // Without cause: the own tenant's case, a case granted to the tenant, and a mistyped address.
   const staff = sessionOf('staff-mk', MK, 'staff');
-  for (const id of ['case-mk', 'case-granted', 'case-nowhere', 'not an id']) {
-    await recordCaseOpenRefused(staff, id);
-  }
+  await forEachInOrder(['case-mk', 'case-granted', 'case-nowhere', 'not an id'], id =>
+    recordCaseOpenRefused(staff, id)
+  );
   const quiet = await runCaseAccessAlert(ingress);
   expect(quiet).toMatchObject({ ok: true, failed: [] });
   expect(quiet.tenants.find(row => row.tenantId === MK)).toEqual({

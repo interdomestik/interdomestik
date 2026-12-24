@@ -17,6 +17,7 @@ import {
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
+const byText = (a: string, b: string) => a.localeCompare(b);
 const checkFile = new URL('../../../docs/release/pilot-period-eligibility.sql', import.meta.url);
 
 test('WP-10 trigger (c) names an imported period without its approved record, and no other', async t => {
@@ -55,7 +56,7 @@ test('WP-10 trigger (c) names an imported period without its approved record, an
           origin, digest, revision, event_kind, predecessor_revision, actor_user_id, occurred_at, reason_code)
         SELECT tenant_id, legal_entity_id, list_id, origin, digest, 2, 'revoked', 1, actor_user_id, now(), 'synthetic'
         FROM membership_prior_paid_list_revisions WHERE revision = 1`;
-      assert.deepEqual((await found()).sort(), [stray, approved.id].sort());
+      assert.deepEqual((await found()).sort(byText), [stray, approved.id].sort(byText));
 
       await withK1Login(admin, url, 'runtime', async runtime => {
         // The application's connection can never report a false pass: it is refused.
