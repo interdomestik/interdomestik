@@ -2,6 +2,7 @@
 // journal, confirms invented payments with documents, loses the server, and restores a separate one
 // from the base backup and the shipped log. It measures the recovery point and the recovery time.
 //   pnpm exec tsx scripts/release-readiness/restore-drill/run.mjs --scenario lost-server --output <file>
+// The default times put the loss late in a shipping interval, near the worst case and not after a fresh one.
 // It proves the procedure and the application's data. It does not prove a provider's backup.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -40,7 +41,7 @@ const { values: options } = parseArgs({
   options: {
     scenario: { type: 'string', default: 'lost-server' },
     output: { type: 'string' },
-    'write-seconds': { type: 'string', default: '40' },
+    'write-seconds': { type: 'string', default: '47' },
     'archive-seconds': { type: 'string', default: '10' },
   },
 });

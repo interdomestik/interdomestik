@@ -91,7 +91,9 @@ select jsonb_build_object(
       or not exists (select from pg_policy p where p.polrelid = r.oid))), '[]'),
   'policiesToReview', coalesce((
     select jsonb_agg(p.tablename || ': ' || p.policyname order by p.tablename, p.policyname) from pg_policies p
-    where p.schemaname = 'public' and p.permissive = 'PERMISSIVE' and (
+    where p.schemaname = 'public' and p.permissive = 'PERMISSIVE'
+      -- Policies for the closed, no-login command owners bind neither the application nor the API roles.
+      and p.roles && array['public', 'anon', 'authenticated', 'interdomestik_runtime_rls']::name[] and (
       (p.cmd <> 'INSERT' and coalesce(p.qual, 'true') !~ 'current_setting\(''app\.'
         and coalesce(p.qual, 'true') <> 'false')
       or (p.cmd in ('INSERT', 'UPDATE', 'ALL') and coalesce(p.with_check, p.qual, 'true') !~ 'current_setting\(''app\.'

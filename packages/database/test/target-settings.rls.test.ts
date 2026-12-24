@@ -15,6 +15,7 @@ type Settings = {
   apiRoles: unknown[];
   counts: Record<string, number | null>;
   definerFunctionsOpenToApi: string[];
+  policiesToReview: string[];
   tablesWithoutRowSecurity: string[];
   tenantDefaults: string[];
   viewsWithOwnerRights: string[];
@@ -52,13 +53,20 @@ test('the readiness queries read a journal-built database and see a wrong settin
       .begin(async tx => {
         await tx.unsafe('create table public.readiness_open_table (tenant_id text default $$x$$)');
         await tx.unsafe(
+          'create table public.readiness_open_policy (tenant_id text); create policy open on public.readiness_open_policy using (true)'
+        );
+        await tx.unsafe(
           'create function public.readiness_owner_rights() returns int language sql security definer as $$ select 1 $$'
         );
         const [row] = await tx.unsafe<{ target_settings: Settings }[]>(query('target-settings'));
         const wrong = row.target_settings;
-        assert.deepEqual(wrong.tablesWithoutRowSecurity, ['readiness_open_table']);
+        assert.deepEqual(wrong.tablesWithoutRowSecurity, [
+          'readiness_open_policy',
+          'readiness_open_table',
+        ]);
         assert.deepEqual(wrong.tenantDefaults, ['readiness_open_table']);
         assert.ok(wrong.definerFunctionsOpenToApi.includes('public.readiness_owner_rights'));
+        assert.ok(wrong.policiesToReview.includes('readiness_open_policy: open'));
         throw rolledBack;
       })
       .catch(error => assert.equal(error, rolledBack));
