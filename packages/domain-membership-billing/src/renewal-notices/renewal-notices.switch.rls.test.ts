@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
+import { lastCoveredDay } from '../port/calendar';
 import {
   DAY,
   jobDeps,
@@ -59,7 +60,10 @@ it(
     expect(provider.mock.calls[0][1].headers).toMatchObject({ 'Idempotency-Key': row.id });
     const body = JSON.parse(String(provider.mock.calls[0][1].body));
     expect(body.to).toEqual(['due-member@example.test']);
-    expect(body.subject).toContain('Anëtarësia juaj Interdomestik mbaron më');
+    // The mail names the last covered day, the one every screen shows.
+    const lastDay = lastCoveredDay(new Date(real + 10 * DAY));
+    expect(body.subject).toContain(`Anëtarësia juaj Interdomestik mbaron më ${lastDay}`);
+    expect(body.html).toContain(lastDay);
 
     // Case 3: a second run after a finished run sends nothing; a second enqueue adds nothing.
     expect(await runMembershipRenewalNotices(authorityA, deps)).toMatchObject({

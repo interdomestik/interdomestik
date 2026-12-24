@@ -1,6 +1,6 @@
 'use client';
 
-import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import { useLocale } from 'next-intl';
 
 import { Clock, User } from 'lucide-react';
@@ -24,6 +24,10 @@ export function OpsTimeline({
   formatTimestamp,
 }: OpsTimelineProps): React.JSX.Element {
   const locale = useLocale();
+  const when = ({ date, day }: OpsTimelineEvent): string => {
+    if (day) return formatPilotDate(day, locale, '-');
+    return formatTimestamp ? formatTimestamp(date) : formatPilotDateTime(date, locale, '-');
+  };
   return (
     <div className="space-y-3" data-testid={OPS_TEST_IDS.TIMELINE.ROOT}>
       <h4 className="font-medium flex items-center gap-2">
@@ -46,11 +50,7 @@ export function OpsTimeline({
                 <p className="text-xs text-muted-foreground mt-0.5">{event.description}</p>
               )}
               <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                <span>
-                  {formatTimestamp
-                    ? formatTimestamp(event.date)
-                    : formatPilotDateTime(event.date, locale, '-')}
-                </span>
+                <span>{when(event)}</span>
                 {event.actorName && (
                   <>
                     <span>•</span>

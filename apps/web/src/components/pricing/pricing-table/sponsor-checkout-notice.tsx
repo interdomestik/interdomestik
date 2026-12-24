@@ -1,6 +1,7 @@
 'use client';
 import { forwardRef } from 'react';
 import { formatPilotDate } from '@/lib/utils/date';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import type { SponsorCheckoutNotice as Notice } from './pricing-decisions';
 
 type Props = {
@@ -11,7 +12,11 @@ type Props = {
 
 export const SponsorCheckoutNotice = forwardRef<HTMLOutputElement, Props>(
   function SponsorCheckoutNotice({ notice, locale, t }, ref) {
-    const date = formatPilotDate(notice.date, locale, '');
+    // A cover names its last covered day; a start is the first covered day itself.
+    const date =
+      notice.key === 'coveredUntil'
+        ? formatLastCoveredDay(notice.date, locale, '', notice.start)
+        : formatPilotDate(notice.date, locale, '');
     return (
       <output
         ref={ref}

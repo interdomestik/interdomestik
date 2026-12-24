@@ -1,7 +1,8 @@
 'use client';
 
-import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
-import { Link, usePathname, useRouter } from '@/i18n/routing';
+import { useLocaleSwitch } from '@/hooks/use-locale-switch';
+import type { AppLocale } from '@/i18n/locales';
+import { Link } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
 import {
@@ -22,49 +23,53 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@interdomestik/ui';
-import { Check, ChevronUp, Globe, Home, LogOut, User } from 'lucide-react';
+import { Check, ChevronUp, Globe, Home, LogOut, Plus, Settings, User } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ClientShellUser } from '@/components/shell/client-shell-user';
 import { getRoleLabel } from '@/lib/roles-i18n';
+import { cn } from '@/lib/utils';
 
-function localeSwitchHref(
-  pathname: string,
-  search: string,
-  retainedQueryKeys: readonly string[]
-): string {
-  if (retainedQueryKeys.length === 0) return pathname;
+const LANGUAGES = [
+  { locale: 'en', flag: '🇬🇧', name: 'English' },
+  { locale: 'sq', flag: '🇦🇱', name: 'Shqip' },
+  { locale: 'mk', flag: '🇲🇰', name: 'Македонски' },
+  { locale: 'sr', flag: '🇷🇸', name: 'Srpski' },
+  { locale: 'de', flag: '🇩🇪', name: 'Deutsch' },
+] as const satisfies readonly { locale: AppLocale; flag: string; name: string }[];
 
-  const retainedKeys = new Set(retainedQueryKeys);
-  const retainedParams = new URLSearchParams();
-  for (const [key, value] of new URLSearchParams(search)) {
-    if (retainedKeys.has(key)) retainedParams.append(key, value);
-  }
+/** The languages named first keep their order; the others follow in theirs. */
+const rank = (first: readonly AppLocale[], locale: AppLocale) =>
+  first.includes(locale) ? first.indexOf(locale) : first.length;
 
-  const query = retainedParams.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
+type MenuAction = Readonly<{ href: string; title: string }>;
 
 function SidebarUserMenuInner({
   user,
   retainedLocaleQueryKeys,
   profileHref,
+  settingsHref,
+  firstLocales = [],
+  menuClassName,
+  line,
+  action,
+  currentPath,
+  theme,
 }: Readonly<{
   user: ClientShellUser | null;
   retainedLocaleQueryKeys: readonly string[];
   profileHref?: string;
+  settingsHref?: string;
+  firstLocales?: readonly AppLocale[];
+  menuClassName?: string;
+  line?: string;
+  action?: MenuAction;
+  currentPath?: string;
+  theme?: string;
 }>) {
-  const pathname = usePathname();
-  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
-  const saveLocale = useSavePreferredLocale();
-
-  const switchLocale = async (nextLocale: 'en' | 'sq' | 'mk' | 'sr' | 'de') => {
-    const href = localeSwitchHref(pathname, window.location.search, retainedLocaleQueryKeys);
-    if ((await saveLocale(nextLocale)) === 'failed') return;
-    router.replace(href, { locale: nextLocale });
-  };
+  const switchLocale = useLocaleSwitch(retainedLocaleQueryKeys);
 
   const handleSignOut = async () => {
     await signOutAndRedirectToLogin({
@@ -95,14 +100,23 @@ function SidebarUserMenuInner({
               <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[state=collapsed]:hidden">
                 <span className="truncate font-semibold">{user.name}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {getRoleLabel(tCommon, (user as { role?: string }).role, tCommon('roles.member'))}
+                  {line ??
+                    getRoleLabel(
+                      tCommon,
+                      (user as { role?: string }).role,
+                      tCommon('roles.member')
+                    )}
                 </span>
               </div>
               <ChevronUp className="ml-auto size-4 text-muted-foreground group-data-[state=collapsed]:hidden" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur [&_[role=menuitem]]:min-h-11"
+            data-wp18-theme={theme}
+            className={cn(
+              'w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur [&_[role=menuitem]]:min-h-11',
+              menuClassName
+            )}
             side="bottom"
             align="end"
             sideOffset={4}
@@ -120,11 +134,35 @@ function SidebarUserMenuInner({
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {action && (
+              <DropdownMenuItem asChild>
+                <Link
+                  href={action.href}
+                  className="cursor-pointer font-semibold"
+                  aria-current={currentPath === action.href ? 'page' : undefined}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {action.title}
+                </Link>
+              </DropdownMenuItem>
+            )}
             {profileHref && (
               <DropdownMenuItem asChild>
                 <Link href={profileHref} className="cursor-pointer">
                   <User className="mr-2 h-4 w-4" />
                   {t('profile')}
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {settingsHref && (
+              <DropdownMenuItem asChild>
+                <Link
+                  href={settingsHref}
+                  className="cursor-pointer"
+                  aria-current={currentPath === settingsHref ? 'page' : undefined}
+                >
+                  <Settings className="mr-2 h-4 w-4" />
+                  {t('settings')}
                 </Link>
               </DropdownMenuItem>
             )}
@@ -134,27 +172,22 @@ function SidebarUserMenuInner({
                 <span>{t('language')}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuSubContent className="[&_[role=menuitem]]:min-h-11">
-                  <DropdownMenuItem onClick={() => switchLocale('en')} className="cursor-pointer">
-                    <span className="mr-2">🇬🇧</span> English
-                    {locale === 'en' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('sq')} className="cursor-pointer">
-                    <span className="mr-2">🇦🇱</span> Shqip
-                    {locale === 'sq' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('mk')} className="cursor-pointer">
-                    <span className="mr-2">🇲🇰</span> Македонски
-                    {locale === 'mk' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('sr')} className="cursor-pointer">
-                    <span className="mr-2">🇷🇸</span> Srpski
-                    {locale === 'sr' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => switchLocale('de')} className="cursor-pointer">
-                    <span className="mr-2">🇩🇪</span> Deutsch
-                    {locale === 'de' && <Check className="ml-auto h-4 w-4" />}
-                  </DropdownMenuItem>
+                <DropdownMenuSubContent
+                  data-wp18-theme={theme}
+                  className={cn('[&_[role=menuitem]]:min-h-11', menuClassName)}
+                >
+                  {[...LANGUAGES]
+                    .sort((a, b) => rank(firstLocales, a.locale) - rank(firstLocales, b.locale))
+                    .map(({ locale: option, flag, name }) => (
+                      <DropdownMenuItem
+                        key={option}
+                        onClick={() => switchLocale(option)}
+                        className="cursor-pointer"
+                      >
+                        <span className="mr-2">{flag}</span> {name}
+                        {locale === option && <Check className="ml-auto h-4 w-4" />}
+                      </DropdownMenuItem>
+                    ))}
                 </DropdownMenuSubContent>
               </DropdownMenuPortal>
             </DropdownMenuSub>
@@ -201,10 +234,30 @@ export function SidebarUserMenu({
   user,
   retainedLocaleQueryKeys = [],
   profileHref,
+  settingsHref,
+  firstLocales,
+  menuClassName,
+  line,
+  action,
+  currentPath,
+  theme,
 }: Readonly<{
   user?: ClientShellUser | null;
   retainedLocaleQueryKeys?: readonly string[];
   profileHref?: string;
+  settingsHref?: string;
+  /** Languages to list first; without it their order stays as it was. */
+  firstLocales?: readonly AppLocale[];
+  /** Sizes both menus for the frame that shows them; without it they stay as they were. */
+  menuClassName?: string;
+  /** Second line under the name instead of the role. */
+  line?: string;
+  /** The person's one action, first in the menu. */
+  action?: MenuAction;
+  /** Marks the entry of the page that is open. */
+  currentPath?: string;
+  /** The frame's look for both menus, which open outside its elements. */
+  theme?: string;
 }>) {
   if (user !== undefined) {
     return (
@@ -212,6 +265,13 @@ export function SidebarUserMenu({
         user={user}
         retainedLocaleQueryKeys={retainedLocaleQueryKeys}
         profileHref={profileHref}
+        settingsHref={settingsHref}
+        firstLocales={firstLocales}
+        menuClassName={menuClassName}
+        line={line}
+        action={action}
+        currentPath={currentPath}
+        theme={theme}
       />
     );
   }

@@ -8,10 +8,11 @@ test('cash approval catalogs have bounded ownership and localized pending-setup 
     const path = `apps/web/src/messages/${locale}/admin-leads.json`;
     assert.equal(structuredArtifactOwner(path), 'cash-approval-fulfillment-i18n-contract');
     const catalog = JSON.parse(fs.readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
-    const toasts = JSON.stringify(catalog).match(/"toasts":\{[^}]*\}/u)?.[0] ?? '';
-    const copy = JSON.parse(toasts.slice('"toasts":'.length));
+    const copy = catalog.admin.leads.toasts;
     const toastKeys = [
       'approve_success',
+      'membership_last_day',
+      'membership_last_day_unread',
       'approve_fulfillment_pending',
       'approve_invite_pending',
       'resend_invite_success',

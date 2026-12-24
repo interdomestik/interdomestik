@@ -4,8 +4,11 @@ import type {
   sponsorTerms,
 } from '@interdomestik/database';
 
+import { addMonths } from '../port/calendar';
 import { type AttemptOutcome, providerSettlement } from '../sponsor-coverage/handover-evidence';
 import { parseTimestamp } from '../sponsor-coverage/resolve';
+
+export { addMonths };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export type RetentionSummary = {
@@ -53,22 +56,6 @@ export type RetentionPlan = {
   eraseHmacIds: string[];
   purgeTerm: boolean;
 };
-
-/** Calendar months in UTC, clamped to the target month's last day; never mutates its input. */
-export function addMonths(date: Date, months: number): Date {
-  if (!Number.isFinite(date.getTime()) || !Number.isInteger(months)) {
-    throw new TypeError('Invalid retention date or month count');
-  }
-  const result = new Date(date);
-  const day = result.getUTCDate();
-  result.setUTCDate(1);
-  result.setUTCMonth(result.getUTCMonth() + months);
-  const lastDay = new Date(result);
-  lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
-  result.setUTCDate(Math.min(day, lastDay.getUTCDate()));
-  if (!Number.isFinite(result.getTime())) throw new Error('Invalid retention date');
-  return result;
-}
 
 export function sponsorRosterRetentionDeadline(termEnd: string): Date {
   return addMonths(parseTimestamp(termEnd), 12);

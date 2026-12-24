@@ -20,6 +20,7 @@ describe('MembershipInfoCard', () => {
   it('renders subscription details', async () => {
     const mockSubscription = {
       planId: 'Premium Plan',
+      currentPeriodStart: null,
       currentPeriodEnd: new Date(),
       cancelAtPeriodEnd: false,
     };
@@ -53,6 +54,7 @@ describe('MembershipInfoCard', () => {
       membershipSource: 'subscription',
       subscription: {
         planId: 'Premium Plan',
+        currentPeriodStart: null,
         currentPeriodEnd: new Date('2026-12-22T00:00:00.000Z'),
         cancelAtPeriodEnd: false,
         gracePeriodEndsAt: new Date('2026-04-23T00:00:00.000Z'),
@@ -84,6 +86,7 @@ describe('MembershipInfoCard', () => {
       membershipSource: 'subscription',
       subscription: {
         planId: 'Premium Plan',
+        currentPeriodStart: null,
         currentPeriodEnd: new Date('2026-12-22T00:00:00.000Z'),
         cancelAtPeriodEnd: true,
         gracePeriodEndsAt: null,
@@ -224,8 +227,8 @@ describe('MembershipInfoCard', () => {
     expect(screen.getByText('source.sponsor')).toBeInTheDocument();
     expect(screen.getByText('sponsor-plan')).toBeInTheDocument();
     expect(screen.getByText('01/01/2026')).toBeInTheDocument();
-    expect(screen.getByText('01/01/2027')).toBeInTheDocument();
-    expect(screen.getByText('01/01/2028')).toBeInTheDocument();
+    expect(screen.getByText('12/31/2026')).toBeInTheDocument();
+    expect(screen.getByText('12/31/2027')).toBeInTheDocument();
     expect(screen.getByTestId('provider-lifecycle')).toHaveTextContent('labels.provider_lifecycle');
     expect(screen.getByTestId('provider-lifecycle')).toHaveTextContent('provider_status.canceled');
     expect(screen.getByTestId('membership-lifecycle-status')).toHaveTextContent('status.active');
