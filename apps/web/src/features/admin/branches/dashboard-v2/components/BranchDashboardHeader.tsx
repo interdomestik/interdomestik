@@ -21,13 +21,21 @@ export function BranchDashboardHeader({ branch, health }: BranchDashboardHeaderP
   const styles = severityStyles(health.severity);
 
   return (
-    <GlassCard className={cn('p-6 border-l-4 flex items-center justify-between', styles.border)}>
+    <GlassCard
+      className={cn(
+        'flex flex-col gap-4 border-l-4 p-6 break-normal md:flex-row md:items-center md:justify-between',
+        styles.border
+      )}
+    >
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold tracking-tight" data-testid="branch-dashboard-title">
             {branch.name}
           </h1>
-          <Badge variant="outline" className="font-mono text-xs opacity-70">
+          <Badge
+            variant="outline"
+            className="shrink-0 whitespace-nowrap font-mono text-xs opacity-70"
+          >
             {branch.code}
           </Badge>
           {!branch.isActive && <Badge variant="secondary">{t('status.inactive')}</Badge>}
@@ -40,7 +48,7 @@ export function BranchDashboardHeader({ branch, health }: BranchDashboardHeaderP
       <div className="flex items-center gap-4">
         <HealthExplanationTooltip severity={health.severity} subject="branch">
           <div className="flex items-center gap-4 cursor-pointer">
-            <div className="flex flex-col items-end">
+            <div className="flex flex-col md:items-end">
               <span className={cn('text-sm font-medium', styles.text)}>{t(health.labelKey)}</span>
               <span className="text-xs text-muted-foreground" data-testid="branch-health-score">
                 {t('health_score', { score: health.score })}
@@ -49,7 +57,7 @@ export function BranchDashboardHeader({ branch, health }: BranchDashboardHeaderP
 
             <div
               className={cn(
-                'flex items-center justify-center w-12 h-12 rounded-full border-4 text-lg font-bold shadow-sm',
+                'flex shrink-0 items-center justify-center w-12 h-12 rounded-full border-4 text-lg font-bold shadow-sm',
                 styles.border,
                 styles.text,
                 'bg-background'

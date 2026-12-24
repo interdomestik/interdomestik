@@ -32,7 +32,7 @@ describe('OpsTable cards on a phone', () => {
 
   it('keeps links out of the opening button when a card is opened by its action', () => {
     const open = vi.fn();
-    const cell = <a href="/proof">Proof</a>;
+    const cell = <a href="https://proof.example.test">Proof</a>;
     const row = { id: 'a', testId: 'row', cells: [cell], onClick: open };
     const action = <button type="button">Details</button>;
     render(

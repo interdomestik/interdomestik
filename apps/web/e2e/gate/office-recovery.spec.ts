@@ -133,14 +133,9 @@ test('case 4: a double click sends a failed message again once', async ({
   });
   try {
     const sent = countActions(page, id);
-    await gotoApp(
-      page,
-      `/${info.project.name.startsWith('mk') ? 'mk' : 'sq'}/admin/failed-deliveries`,
-      info,
-      {
-        marker: 'failed-deliveries-page',
-      }
-    );
+    await gotoApp(page, `/${tenant === 'mk' ? 'mk' : 'sq'}/admin/failed-deliveries`, info, {
+      marker: 'failed-deliveries-page',
+    });
     const row = page
       .getByTestId('failed-delivery-row')
       .filter({ visible: true })
