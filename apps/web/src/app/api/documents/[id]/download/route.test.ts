@@ -1,4 +1,3 @@
-import '@/test/member-acceptance.test-support';
 import {
   readTenantAuthority,
   type TenantAuthority,

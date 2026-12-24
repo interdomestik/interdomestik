@@ -22,9 +22,10 @@ must be approved in production. Runtime acceptance rows are append-only.
 Actor and access-tenant settings are transaction-local and bound by the
 application to the minted session authority.
 
-A member's documents follow the same admission: the signed URL, the download and
-the inline preview answer `acceptance_required` before any lookup. Before accepting,
-a member can only mark own notifications as read. `account-creation-paths.test.ts`
+Before accepting, a member can still open documents of an own case by direct link
+and mark own notifications as read (`deferred_13a2` in the entry list). The change
+that closes the two document routes waits for a review of their tenant-guard pins.
+`account-creation-paths.test.ts`
 lists every place that creates an account, and
 `account-paths-acceptance.rls.test.ts` proves the refusal and the stored acceptance
 for the office, import, company list, agent and lead paths.

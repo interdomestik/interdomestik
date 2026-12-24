@@ -1,4 +1,3 @@
-import '@/test/member-acceptance.test-support';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
