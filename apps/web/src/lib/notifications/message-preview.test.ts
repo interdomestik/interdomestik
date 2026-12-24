@@ -122,6 +122,7 @@ describe('web notification wrapper email/push previews', () => {
       note: 'trusted:paymentVerificationUpdate.content',
       locale: 'mk',
     });
+    expect(mocks.translations).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'mk' }));
     await notifyDocumentRequested('recipient', '', claim, 'REQUEST-SENTINEL', { authority });
     await deliver();
     expect(mocks.template).toHaveBeenCalledWith(

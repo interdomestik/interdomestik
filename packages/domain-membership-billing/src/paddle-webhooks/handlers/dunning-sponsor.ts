@@ -1,12 +1,13 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
+import { reportServerError } from '@interdomestik/domain-communications/server-error';
+import { preferredLocaleForTenant } from '@interdomestik/domain-communications/tenant-locale';
 import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
-import { RetryablePaddleWebhookError } from '../errors';
 import { readSponsorOutlook, type SponsorOutlook } from '../../sponsor-coverage/outlook';
 import { resolveBillingPeriodDate, type SubscriptionEventData } from './dunning-state';
 
@@ -32,9 +33,21 @@ export async function pastDueAccessContinuesInTx(
 }
 
 /**
- * What the past-due mail needs about its reader. It runs before any write, so a failed read must be
- * retryable: any other error closes the receipt, and Paddle's redelivery would count as a duplicate.
+ * The language of a mail never decides a payment event: failing or retrying the event here could lose
+ * it, apply it after a newer one or outlast the delivery window. A failed read is reported and the mail
+ * is written in the tenant's language. Its own transaction keeps the failure away from other reads.
  */
+async function readMailLocale(authority: TenantAuthority, userId: string): Promise<string> {
+  const { tenantId } = readTenantAuthority(authority);
+  try {
+    return await withTenantAuthority(authority, tx => resolveRecipientLocale(tx, tenantId, userId));
+  } catch (error) {
+    reportServerError('Past-due mail language not read; the tenant language is used', error);
+    return preferredLocaleForTenant(tenantId);
+  }
+}
+
+/** What the past-due mail needs about its reader. */
 export async function readPastDueMailContext(args: {
   authority: TenantAuthority;
   userId: string;
@@ -42,15 +55,15 @@ export async function readPastDueMailContext(args: {
   now: Date;
 }): Promise<{ accessContinues: boolean; locale: string }> {
   const { tenantId } = readTenantAuthority(args.authority);
-  const { outlooks, locale } = await withTenantAuthority(args.authority, async tx => ({
-    outlooks: await readSponsorOutlook(tx, tenantId, [args.userId], args.now),
-    locale: await resolveRecipientLocale(tx, tenantId, args.userId),
-  })).catch((cause: unknown) => {
-    throw new RetryablePaddleWebhookError('Past-due mail context could not be read', { cause });
-  });
+  const outlooks = await withTenantAuthority(args.authority, tx =>
+    readSponsorOutlook(tx, tenantId, [args.userId], args.now)
+  );
   const periodEnd = resolveBillingPeriodDate(
     args.sub.currentBillingPeriod?.endsAt,
     args.sub.current_billing_period?.ends_at as string | null | undefined
   );
-  return { accessContinues: sponsorAccessContinues(outlooks.get(args.userId), periodEnd), locale };
+  return {
+    accessContinues: sponsorAccessContinues(outlooks.get(args.userId), periodEnd),
+    locale: await readMailLocale(args.authority, args.userId),
+  };
 }

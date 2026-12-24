@@ -1,6 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { isRetryablePaddleWebhookError } from '../errors';
 import type { SponsorOutlook } from '../../sponsor-coverage/outlook';
 import { readPastDueMailContext, sponsorAccessContinues } from './dunning-sponsor';
 
@@ -61,15 +60,24 @@ describe('readPastDueMailContext', () => {
     await expect(readPastDueMailContext(args)).resolves.toMatchObject({ locale: 'mk' });
   });
 
-  // Only a retryable error keeps the receipt open: any other one makes the event a lost duplicate.
-  it.each(['locale', 'outlook'] as const)(
-    'keeps the event for redelivery when the %s read fails',
-    async read => {
-      const cause = new Error('connection terminated');
-      h[read].mockRejectedValue(cause);
-      const error = await readPastDueMailContext(args).catch((thrown: unknown) => thrown);
-      expect(isRetryablePaddleWebhookError(error)).toBe(true);
-      expect(error).toMatchObject({ cause });
-    }
-  );
+  it('lets the event go on in the tenant language and reports the cause when the language read fails', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.locale.mockRejectedValue(new Error('connection terminated'));
+    await expect(readPastDueMailContext(args)).resolves.toEqual({
+      accessContinues: false,
+      locale: 'mk',
+    });
+    expect(report).toHaveBeenCalledWith(
+      expect.stringContaining('language not read'),
+      expect.any(Error)
+    );
+    report.mockRestore();
+  });
+
+  it('does not read the language after a failed cover read', async () => {
+    h.locale.mockClear();
+    h.outlook.mockRejectedValue(new Error('connection terminated'));
+    await expect(readPastDueMailContext(args)).rejects.toThrow('connection terminated');
+    expect(h.locale).not.toHaveBeenCalled();
+  });
 });
