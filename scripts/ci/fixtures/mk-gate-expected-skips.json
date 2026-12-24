@@ -806,6 +806,11 @@
       ["case 5: the list reload fails once as a returned error"],
       ["case 6: on a phone a change far down does not move the page"]
     ],
+    "gate/office-decisions.spec.ts": [
+      ["case 2: branch manager drawer approval asks first and keeps focus"],
+      ["case 3: an abandoned refusal note is not stored with the approval"],
+      ["case 4: a double click in the queue approves once"]
+    ],
     "gate/office-dialogs.spec.ts": [
       ["branch dashboard: agent names stay whole on a phone, in the page language"],
       ["case 7: refusal and information dialogs stay usable at 320 px and 200% text"],
