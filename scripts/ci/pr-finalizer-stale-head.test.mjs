@@ -217,3 +217,41 @@ printf reached >"$STALE_MARKER"
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+// macOS ships /bin/bash 3.2, so the override must be read without bash 4 syntax.
+test('the skip-polling override is read in any letter case', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'skip-polling-'));
+  try {
+    const harness = path.join(directory, 'harness.sh');
+    fs.writeFileSync(harness, `${finalizerSource()}\nrequire_gh_checks\n`, { mode: 0o600 });
+    // An invalid retry count stops a run that does not skip, before any provider call.
+    const run = (value, actions) =>
+      spawnSync(contractBash('bash'), ['--', harness], {
+        cwd: rootDir,
+        encoding: 'utf8',
+        timeout: 5000,
+        env: harnessEnv({
+          GITHUB_ACTIONS: actions,
+          PR_FINALIZER_SKIP_CHECK_POLLING: value,
+          PR_FINALIZER_MAX_CHECK_RETRIES: '0',
+        }),
+      });
+    for (const value of ['1', 'true', 'TRUE', 'True', 'yes', 'YeS', 'on', 'ON']) {
+      const result = run(value, 'false');
+      assert.equal(result.status, 0, `${value}: ${result.stderr}`);
+      assert.match(result.stdout, /skipping required-check polling/u, value);
+    }
+    for (const value of ['0', 'false', 'FALSE', 'False', 'no', 'nO', 'off', 'OFF']) {
+      const result = run(value, 'true');
+      assert.equal(result.status, 1, `${value}: ${result.stdout}`);
+      assert.match(result.stderr, /invalid PR_FINALIZER_MAX_CHECK_RETRIES value: 0/u, value);
+    }
+    for (const value of ['maybe', 'truex', ' true']) {
+      const result = run(value, 'false');
+      assert.equal(result.status, 1, `${value}: ${result.stdout}`);
+      assert.match(result.stderr, /invalid PR_FINALIZER_SKIP_CHECK_POLLING value/u, value);
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
