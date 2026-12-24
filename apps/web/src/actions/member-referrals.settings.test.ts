@@ -25,8 +25,7 @@ import {
   updateMemberReferralProgramSettingsCore,
 } from './member-referrals/settings.core';
 
-const whole = {
-  observedVersion: 'v1',
+const settings = {
   enabled: true,
   rewardType: 'fixed',
   fixedRewardCents: 750,
@@ -37,6 +36,7 @@ const whole = {
   currencyCode: 'MKD',
   qualifyingEventType: 'first_paid_membership',
 };
+const whole = { ...settings, observedVersion: 'v1' };
 
 describe('member-referrals settings core', () => {
   it('throws Unauthorized when non-admin reads referral settings', async () => {
@@ -106,8 +106,7 @@ describe('member-referrals settings core', () => {
   );
 
   it('refuses a save that does not say which version it was made from', async () => {
-    const { observedVersion: _version, ...withoutVersion } = whole;
-    expect(await save(withoutVersion)).toEqual({ success: false, error: 'Validation failed' });
+    expect(await save(settings)).toEqual({ success: false, error: 'Validation failed' });
   });
 
   it.each([
@@ -139,7 +138,6 @@ describe('member-referrals settings core', () => {
       vi.mocked(logAuditEvent).mockClear();
       vi.mocked(saveMemberReferralSettings).mockResolvedValueOnce(answer as never);
 
-      const { observedVersion: _version, ...settings } = whole;
       const result = await save(whole);
 
       expect(result).toEqual(answer);
