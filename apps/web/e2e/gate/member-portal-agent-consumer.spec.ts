@@ -24,9 +24,8 @@ test.describe('Member and agent portal separation', () => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
     const portal = page.getByTestId('member-dashboard-ready');
-    const regions = portal.locator('section[aria-label]');
-    await expect(regions).toHaveCount(3);
-    await expect(regions.nth(1).getByRole('link')).toHaveAttribute(
+    await expect(portal.locator('section[aria-label]')).toHaveCount(2);
+    await expect(portal.getByTestId('member-start').getByRole('link')).toHaveAttribute(
       'href',
       routes.memberNewClaim(testInfo)
     );
@@ -37,17 +36,11 @@ test.describe('Member and agent portal separation', () => {
       page.getByTestId('member-membership-access').first().locator('[data-access]')
     ).toHaveAttribute('data-access', 'allowed');
     await expect(page.getByTestId('agent-pro-shell')).toHaveCount(0);
-    const navigation = portal.getByRole('navigation');
+    await expect(portal.locator(`a[href="${routes.memberMembership(testInfo)}"]`)).toBeVisible();
+    await expect(portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)).toBeVisible();
+    const navigation = page.getByTestId('role-shell').locator('nav');
     await expect(
-      navigation.locator(`a[href="${routes.memberMembership(testInfo)}"]`)
+      navigation.locator(`a[href="${routes.member(testInfo)}/claims"]:visible`).first()
     ).toBeVisible();
-    await expect(navigation.locator('a').nth(3)).toHaveAttribute(
-      'href',
-      new RegExp(`/${routes.getLocale(testInfo)}/help-now$`)
-    );
-    await expect(navigation.locator('a').nth(0)).toHaveAttribute(
-      'href',
-      new RegExp(`${routes.member(testInfo)}/claims$`)
-    );
   });
 });

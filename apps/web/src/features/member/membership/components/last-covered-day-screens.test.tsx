@@ -36,7 +36,7 @@ import type { SubscriptionRecord } from '@/app/[locale]/(app)/member/membership/
 import { MembershipCard } from '@/app/[locale]/(app)/member/membership/card/membership-card';
 import { MembershipInfoCard } from '@/app/[locale]/admin/users/[id]/_components/membership-info-card';
 import { AgentUsersSections } from '@/components/agent/agent-users-sections';
-import { PortalActionsRegion } from '@/components/dashboard/member-portal-runtime';
+import { PortalMembershipRegion } from '@/components/dashboard/member-portal-membership';
 import { copy } from '@/components/dashboard/member-portal-runtime-test-support';
 import { SponsorCheckoutNotice } from '@/components/pricing/pricing-table/sponsor-checkout-notice';
 import { buildCancellationFeedbackMessage } from '../cancellation-feedback';
@@ -99,8 +99,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
     'the member home',
     1,
     end =>
-      PortalActionsRegion({
-        canDraft: false,
+      PortalMembershipRegion({
         copy,
         locale: LOCALE,
         promise: Promise.resolve({

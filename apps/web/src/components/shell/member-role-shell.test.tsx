@@ -72,19 +72,23 @@ beforeEach(() => {
 });
 
 describe('MemberRoleShell', () => {
-  it('preserves the mobile sidebar trigger, drawer attributes and footer logout helper contract', async () => {
+  it('has no drawer button; More offers every destination and the footer logout helper contract', async () => {
     const user = userEvent.setup();
     const { container } = mount();
-    const triggers = container.querySelectorAll('button[data-sidebar="trigger"]');
-    expect(triggers).toHaveLength(1);
-    expect(triggers[0]).toHaveAccessibleName('toggleSidebar');
-    await user.click(triggers[0]);
+    expect(container.querySelector('button[data-sidebar="trigger"]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'more' }));
     const drawer = await screen.findByRole('dialog');
     expect(drawer).toHaveAttribute('data-sidebar', 'sidebar');
     expect(drawer).toHaveAttribute('data-mobile', 'true');
     expect(drawer).toHaveAttribute('data-state', 'open');
+    const model = buildDashboardNavigationModel({ t: key => key, role: 'member' });
+    expect(
+      within(drawer)
+        .getAllByRole('link')
+        .map(link => link.getAttribute('href') ?? '')
+        .sort((a, b) => a.localeCompare(b))
+    ).toEqual(model.memberItems.map(item => item.href).sort((a, b) => a.localeCompare(b)));
     expect(within(drawer).getByRole('navigation', { name: 'menu' })).toBeInTheDocument();
-    expect(within(drawer).getAllByRole('link')).toHaveLength(7);
     const footer = drawer.querySelector(
       '[data-sidebar="footer"] button[data-sidebar="menu-button"]'
     );
@@ -111,7 +115,10 @@ describe('MemberRoleShell', () => {
     expect(
       screen.getByTestId('member-dashboard-ready').closest('.overflow-x-hidden')
     ).not.toBeNull();
-    expect(await screen.findByTestId('user-nav')).toBeInTheDocument();
+    // The phone's header holds the bell only; the account is in the More sheet.
+    expect(screen.queryByTestId('user-nav')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
     expect(state.useSession).not.toHaveBeenCalled();
     expect(state.canAccessAdmin).not.toHaveBeenCalled();
   });
@@ -121,15 +128,15 @@ describe('MemberRoleShell', () => {
     mount();
     await user.click(screen.getByRole('button', { name: 'more' }));
     const dialog = screen.getByRole('dialog', { name: 'more' });
-    expect(within(dialog).getByRole('link', { name: 'membershipSection' })).toHaveAttribute(
+    expect(within(dialog).getByRole('link', { name: /^membership/ })).toHaveAttribute(
       'href',
       '/member/membership'
     );
-    expect(within(dialog).getByRole('link', { name: 'settings' })).toHaveAttribute(
+    expect(within(dialog).getByRole('link', { name: /^settings/ })).toHaveAttribute(
       'href',
       '/member/settings'
     );
-    expect(within(dialog).getByRole('link', { name: 'newClaim' })).toHaveAttribute(
+    expect(within(dialog).getByRole('link', { name: /^newCase/ })).toHaveAttribute(
       'href',
       '/member/claims/new'
     );
@@ -141,14 +148,11 @@ describe('MemberRoleShell', () => {
     expect(state.signOut).not.toHaveBeenCalled();
   });
 
-  it('retains the header account menu, profile/settings destinations and logout', async () => {
+  it("keeps settings and logout in the computer's header account menu", async () => {
     const user = userEvent.setup();
+    state.mobile = false;
     mount();
-    await user.click(await screen.findByTestId('user-nav'));
-    expect(await screen.findByRole('menuitem', { name: /profile/ })).toHaveAttribute(
-      'href',
-      '/member/settings'
-    );
+    await user.click(within(screen.getByRole('banner')).getByTestId('sidebar-user-menu-button'));
     expect(screen.getByRole('menuitem', { name: /settings/ })).toHaveAttribute(
       'href',
       '/member/settings'
@@ -158,6 +162,7 @@ describe('MemberRoleShell', () => {
     await waitFor(() =>
       expect(state.logout).toHaveBeenCalledWith({ locale: 'sq', signOut: state.signOut })
     );
+    state.mobile = true;
   });
 });
 

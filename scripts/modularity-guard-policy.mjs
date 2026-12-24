@@ -123,7 +123,7 @@ const LOCALE_CATALOG_OWNERS = new Map([
   ['admin-branches.json', 'locale-catalog-integrity-contract'],
   ['admin-failed-deliveries.json', 'locale-catalog-integrity-contract'],
   ['admin-audit-log.json', 'locale-catalog-integrity-contract'],
-  ['admin-commissions.json', 'admin-office-page-catalogues-contract'],
+  ['admin-commissions.json', 'locale-catalog-integrity-contract'],
   ...['agent-members', 'nav', 'sponsors', 'sponsorOptOut', 'sponsorTasks'].map(n => [
     `${n}.json`,
     'acq-3b-sponsor-i18n-contract',
