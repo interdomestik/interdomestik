@@ -85,23 +85,23 @@ export function SecureSaveBand({
 <section
 data-testid="free-start-secure-save-band"
 aria-labelledby="free-start-secure-save-heading"
-className="rounded-3xl border border-[#006f72]/25 bg-[#eaf5f2] p-5 sm:p-6"
+className="rounded-lg border border-[hsl(var(--info-border))] bg-primary-soft p-5 sm:p-6"
 >
 <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
 <div>
-<p className="text-xs font-bold uppercase tracking-[0.16em] text-[#006f72]">
+<p className="text-sm font-semibold text-primary">
 {lifecycle.verified ? t('accountDraft.ready') : copy.eyebrow}
 </p>
 <h3
 ref={headingRef}
 id="free-start-secure-save-heading"
 tabIndex={publicPresentation ? -1 : undefined}
-className="mt-2 text-2xl font-bold text-[#001a33] outline-none"
+className="mt-2 text-2xl font-bold text-foreground outline-none"
 >
 {guestPrompt ? copy.heading : copy.manage.open}
 </h3>
-{guestPrompt ? <p className="mt-2 max-w-3xl text-sm leading-6 text-[#365265]">{copy.body}</p> : null}
-<p className="mt-2 max-w-3xl text-xs leading-5 text-[#526274]">{copy.privacy}</p>
+{guestPrompt ? <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{copy.body}</p> : null}
+<p className="mt-2 max-w-3xl text-sm leading-5 text-muted-foreground">{copy.privacy}</p>
 </div>
 <SecureSavePrimaryActions copy={copy} lifecycle={lifecycle} manageOnly={manageOnly} saveAvailable={saveAvailable} pending={pending} continuationReady={continuationReady} />
 </div>
@@ -113,7 +113,7 @@ aria-live={alert ? undefined : 'polite'}
 aria-atomic="true"
 data-testid="free-start-save-status"
 data-state={lifecycle.state}
-className={`mt-4 text-sm font-semibold outline-none ${alert ? 'text-[#8a2f43]' : 'text-[#173b43]'}`}
+className={`mt-4 text-sm font-semibold outline-none ${alert ? 'text-[hsl(var(--destructive-soft-foreground))]' : 'text-foreground'}`}
 >
 {status}
 </p>

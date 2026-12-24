@@ -1,9 +1,15 @@
 {
   "freeStart": {
-    "differentEmailRecovery": { "CLOSED": "Changing your sign-in email is currently closed." },
+    "differentEmailRecovery": {
+      "CLOSED": "Changing your sign-in email is currently closed."
+    },
     "CLOSED": "Free Start is currently closed.",
-    "claimPack": { "CLOSED": "Claim pack generation is currently closed." },
-    "draft": { "CLOSED": "Saving changes to Free Start drafts is currently closed." },
+    "claimPack": {
+      "CLOSED": "Claim pack generation is currently closed."
+    },
+    "draft": {
+      "CLOSED": "Saving changes to Free Start drafts is currently closed."
+    },
     "eyebrow": "ORGANIZE YOUR CASE",
     "title": "Gather the key facts in one place.",
     "subtitle": "You do not have to keep the whole situation in your head. Add only what you know now.",
@@ -56,12 +62,12 @@
     },
     "steps": {
       "choose": "Choose claim type",
-      "details": "Guided intake",
+      "details": "Key facts",
       "preview": "Pack preview"
     },
     "choose": {
       "heading": "Start with the issue you need to solve.",
-      "body": "This public intake stays on the claims already in launch scope. Pick the lane that matches your situation first.",
+      "body": "This first step covers only the cases we can handle at this stage. First choose the category that matches your situation.",
       "continue": "Continue to guided intake"
     },
     "categories": {
@@ -79,18 +85,21 @@
       }
     },
     "details": {
-      "heading": "Answer the guided intake.",
-      "body": "We only need the core facts for the first pack shell: what happened, when it happened, who is involved, and what you want to recover.",
+      "heading": "Enter the key facts.",
+      "body": "We only need the key facts: what happened, when it happened, who is involved, and what you want to achieve.",
       "issueType": "What happened?",
       "incidentDate": "When did it happen?",
       "counterparty": "Who are you dealing with?",
       "counterpartyPlaceholder": "Insurer, landlord, employer, hospital, driver, or other party",
       "desiredOutcome": "What do you want to recover?",
       "summary": "Brief summary",
-      "summaryPlaceholder": "Add the core facts you would want repeated consistently in a complaint, notice, or follow-up call.",
+      "summaryPlaceholder": "Write the key facts as you would repeat them in a complaint, a notice, or a phone call.",
       "selectPlaceholder": "Select one option",
       "back": "Back to claim type",
-      "continue": "Review your summary"
+      "continue": "Review your summary",
+      "progress": "{current} of {total}",
+      "previous": "Previous question",
+      "next": "Continue"
     },
     "issues": {
       "vehicle": {
@@ -146,7 +155,7 @@
         "levels": {
           "high": {
             "label": "High",
-            "body": "Your intake shows a clear recovery path with a defined counterparty and a concrete outcome."
+            "body": "Your facts name the other party and the outcome you want."
           },
           "medium": {
             "label": "Medium",
@@ -161,8 +170,8 @@
       "nextStep": {
         "heading": "Recommended next step",
         "levels": {
-          "high": "Join Asistenca for a team review within 24 business hours.",
-          "medium": "Upgrade for document review before you send the first complaint or notice.",
+          "high": "As a member, the team reviews your case and documents.",
+          "medium": "Check your documents before you send the first complaint or notice.",
           "low": "Use the hotline for routing support and the clearest next step before you escalate."
         }
       },
@@ -182,17 +191,25 @@
         "hotline": {
           "low": "Call the hotline for next-step guidance",
           "secondary": "Call the hotline"
+        },
+        "help": {
+          "high": "See the free guidance",
+          "medium": "See the free guidance"
+        },
+        "login": {
+          "high": "Already a member? Sign in",
+          "medium": "Already a member? Sign in"
         }
       }
     },
     "support": {
       "badge": "Why this helps",
-      "heading": "Keep the first step clean and consistent.",
-      "body": "The shell is designed to keep your first public intake short, repeatable, and ready for the next trust surfaces without reopening the facts.",
+      "heading": "Keep the first step simple.",
+      "body": "Here your facts stay short, clear, and ready for the next steps.",
       "points": {
-        "lane": "You choose the right commercial lane first: vehicle, property, or injury.",
-        "facts": "The intake captures only the core facts needed to move forward clearly.",
-        "handoff": "The same facts can flow into membership or follow-up without a routing change."
+        "lane": "First choose the type of case: vehicle, property, or injury.",
+        "facts": "This step collects only the facts needed to move forward.",
+        "handoff": "The same facts can be used for membership or for further steps."
       }
     },
     "trust": {
@@ -236,9 +253,9 @@
         "body": "You do not need to upload documents in Free Start. Start with the minimum facts, and share evidence later only if you want a team review through membership or hotline follow-up."
       },
       "triage": {
-        "badge": "Team review timing",
-        "heading": "Membership starts the review clock.",
-        "body": "Asistenca members receive a response from the team within 24 business hours after a complete claim pack arrives. If something is missing, we ask for it within the same window. Free Start stays informational, and the hotline stays routing-only."
+        "badge": "Team review",
+        "heading": "The team reviews members’ cases.",
+        "body": "If something is missing, we tell you. Free Start stays informational, and the hotline stays routing-only."
       }
     },
     "validation": {
@@ -248,6 +265,14 @@
     "accountDraft": {
       "body": "Supported facts save automatically to this verified account, even without paid membership. Saving never submits a claim.",
       "ready": "Enter vehicle or property facts to save them to this account."
+    },
+    "soFar": {
+      "heading": "So far"
+    },
+    "sent": {
+      "nothing": "Your answers have not been sent yet.",
+      "page": "Your notes are only on this page.",
+      "device": "Your notes are also kept in this browser."
     }
   }
 }
