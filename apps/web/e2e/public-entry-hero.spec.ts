@@ -167,6 +167,20 @@ test.describe('Help Now public entry', () => {
       await page.addStyleTag({ content: 'html{font-size:200%!important}' });
       await expectFits(page.locator('html'));
       await expectFits(step);
+      // The title's own lines never run under the close control.
+      const underClose = await step.evaluate(dialog => {
+        const close = dialog.querySelector('[data-slot="dialog-close"]')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(dialog.querySelector('h2')!);
+        return [...range.getClientRects()].some(
+          line =>
+            line.right > close.left &&
+            line.left < close.right &&
+            line.bottom > close.top &&
+            line.top < close.bottom
+        );
+      });
+      expect(underClose).toBe(false);
       await page.keyboard.press('Escape');
       await expect(step).toHaveCount(0);
       await expect(action).toBeFocused();
