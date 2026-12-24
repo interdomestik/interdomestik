@@ -28,7 +28,11 @@ async function requestReset(email: string) {
     { disableTestUser: true }
   );
   const context = await auth.$context;
-  await context.internalAdapter.createUser({ email: KNOWN, name: 'Member' });
+  await context.adapter.create({
+    model: 'user',
+    data: { email: KNOWN, name: 'Member', emailVerified: true },
+    forceAllowId: false,
+  });
   const answer = auth.handler(
     new Request(`${ORIGIN}/api/auth/request-password-reset`, {
       method: 'POST',
