@@ -3,11 +3,9 @@ import {
   renderEngagementDay30Email,
   renderEngagementDay60Email,
   renderEngagementDay90Email,
-  renderNewsletterEmail,
   renderNpsSurveyEmail,
   renderOnboardingEmail,
   renderSeasonalEmail,
-  renderWelcomeEmail,
   type EmailTemplate,
 } from './email-templates';
 import type { EmailResult } from './sign-in-otp-email';
@@ -16,11 +14,6 @@ export function createEngagementEmailSenders(
   sendEmail: (to: string, template: EmailTemplate) => Promise<EmailResult>
 ) {
   return {
-    async sendWelcomeEmail(to: string, name: string): Promise<EmailResult> {
-      if (!to) return { success: false, error: 'Missing recipient email' };
-      return sendEmail(to, renderWelcomeEmail({ name }));
-    },
-
     async sendOnboardingEmail(to: string, name: string): Promise<EmailResult> {
       if (!to) return { success: false, error: 'Missing recipient email' };
       return sendEmail(to, renderOnboardingEmail({ name }));
@@ -44,14 +37,6 @@ export function createEngagementEmailSenders(
     async sendEngagementDay90Email(to: string, name: string): Promise<EmailResult> {
       if (!to) return { success: false, error: 'Missing recipient email' };
       return sendEmail(to, renderEngagementDay90Email({ name }));
-    },
-
-    async sendNewsletterEmail(
-      to: string,
-      props: Parameters<typeof renderNewsletterEmail>[0]
-    ): Promise<EmailResult> {
-      if (!to) return { success: false, error: 'Missing recipient email' };
-      return sendEmail(to, renderNewsletterEmail(props));
     },
 
     async sendSeasonalEmail(
