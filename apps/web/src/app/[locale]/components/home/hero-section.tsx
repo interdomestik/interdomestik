@@ -150,7 +150,7 @@ export function HeroSection({
           secondaryHref={secondaryHref}
         />
       ) : (
-        <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-y-3 px-[16px] pb-10 pt-4 sm:gap-y-5 sm:px-6 sm:pb-14 sm:pt-8">
+        <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-y-3 px-[16px] pb-10 pt-4 [overflow-wrap:anywhere] sm:gap-y-5 sm:px-6 sm:pb-14 sm:pt-8">
           <PublicIntro />
           <PublicOfferCard />
           <PublicEntryActions publicIntakeOpen={publicIntakeOpen} />

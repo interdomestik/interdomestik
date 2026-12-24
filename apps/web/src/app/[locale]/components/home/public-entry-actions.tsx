@@ -32,7 +32,7 @@ export function PublicEntryActions({ publicIntakeOpen }: PublicEntryActionsProps
   return (
     <>
       <div className="grid grid-cols-1 gap-4 min-[900px]:grid-cols-2 min-[900px]:gap-5">
-        <div className="flex min-w-0 flex-col items-start gap-3 rounded-[1.375rem] bg-primary-soft p-[16px] sm:p-6">
+        <div className="flex min-w-0 flex-col items-start gap-3 rounded-[1.375rem] bg-primary-soft p-[16px] sm:p-6 min-[900px]:justify-center">
           <h2 className="!text-[1.375rem]">{t('today.title')}</h2>
           <p>{t('today.body')}</p>
           <a href={`#${MEMBERSHIP_STORY_ID}`} className={linkClassName}>

@@ -61,7 +61,7 @@ export function HomeServices() {
               {items.map(item => (
                 <details key={item} className="group">
                   {/* One height for every row, with or without a second line. */}
-                  <summary className="flex min-h-[4rem] cursor-pointer list-none items-center gap-3 rounded-lg py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline [&::-webkit-details-marker]:hidden">
+                  <summary className="flex !min-h-[4rem] cursor-pointer list-none items-center gap-3 rounded-lg py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 flex-1">
                       <span className="block font-[640] leading-snug">
                         {t(`services.${group}.items.${item}.name`)}

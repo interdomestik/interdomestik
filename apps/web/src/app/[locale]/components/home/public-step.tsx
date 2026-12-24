@@ -135,12 +135,14 @@ export const PublicStepLink = forwardRef<HTMLAnchorElement, PublicStepLinkProps>
               data-wp18-theme="public"
               data-testid={`public-step-${step}`}
               closeLabel={t('close')}
+              // One column that may shrink, and paddings in px: doubled text gets the width.
+              className="grid-cols-[minmax(0,1fr)] !p-[20px] [overflow-wrap:anywhere]"
               onCloseAutoFocus={event => {
                 event.preventDefault();
                 link.current?.focus();
               }}
             >
-              <DialogTitle className="pr-10 leading-snug">{t(`${step}.title`)}</DialogTitle>
+              <DialogTitle className="pr-[40px] leading-snug">{t(`${step}.title`)}</DialogTitle>
               {step === 'offer' ? <OfferNeeds /> : null}
               <StepMessage step={step} whatsappHref={whatsappHref} onClose={() => setOpen(false)} />
             </DialogContent>

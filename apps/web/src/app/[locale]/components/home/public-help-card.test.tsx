@@ -22,7 +22,7 @@ describe('PublicHelpCard', () => {
   it('offers one help card with both confirmed channels and the safety copy', () => {
     render(<PublicHelpCard contacts={KS_CONTACTS} />);
 
-    const help = screen.getByRole('region', { name: 'Nuk jeni të sigurt? Na shkruani.' });
+    const help = screen.getByRole('region', { name: 'Keni një pyetje? Na shkruani.' });
     expect(screen.getAllByTestId('public-help-card')).toEqual([help]);
     expect(within(help).getByRole('link', { name: 'Hapni WhatsApp' })).toHaveAttribute(
       'href',

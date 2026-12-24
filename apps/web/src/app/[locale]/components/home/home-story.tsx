@@ -72,7 +72,7 @@ export function HomeStory({ salesOpen }: Readonly<{ salesOpen: boolean }>) {
       data-wp18-theme="public"
       className="bg-card"
     >
-      <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-10 px-[16px] py-10 sm:px-6 min-[900px]:gap-16 min-[900px]:py-16">
+      <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-10 px-[16px] py-10 [overflow-wrap:anywhere] sm:px-6 min-[900px]:gap-16 min-[900px]:py-16">
         <HomeServices />
         <div className="min-w-0">
           <PublicMembership

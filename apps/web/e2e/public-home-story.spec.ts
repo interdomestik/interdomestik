@@ -207,6 +207,11 @@ test.describe('the rest of the public home follows the switches', () => {
           expect(await noOverflow(page)).toBe(true);
           await page.addStyleTag({ content: 'html{font-size:200%!important}' });
           expect(await noOverflow(page)).toBe(true);
+          // What a chosen situation opens has to fit as well.
+          await declineCookies(page);
+          await page.getByTestId('public-entry-vehicle').click();
+          await expect.poll(() => page.url()).toMatch(/#(?:free-start-intake|vehicle-guidance)$/);
+          expect(await noOverflow(page)).toBe(true);
         },
         { width: 320 }
       );
