@@ -32,7 +32,7 @@ export type Row = Record<string, unknown>;
 /** The rows of the person's closed case, in the order of their references. */
 export function caseRows(person: Person): [string, Row][] {
   const id = (part: string) => `${person.user}-${part}`;
-  const later = new Date(Date.now() + 86_400_000);
+  const later = new Date(Date.now() + 86_400_000).toISOString();
   const ofCase = { tenant_id: tenant, claim_id: person.case };
   const text = `${person.name} wrote this`;
   return [
@@ -78,7 +78,7 @@ export function caseRows(person: Person): [string, Row][] {
 /** What the office knew of the person before the membership. */
 export function contactRows(person: Person): [string, Row][] {
   const id = (part: string) => `${person.user}-${part}`;
-  const now = new Date();
+  const now = new Date().toISOString();
   const [firstName, lastName] = person.name.split(' ');
   const text = `${person.name} wrote this`;
   const crmLead = id('crm');

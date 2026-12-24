@@ -40,8 +40,8 @@ export function procedureBlock(
 
 async function seedPerson(admin: postgres.Sql, person: Person) {
   const id = (part: string) => `${person.user}-${part}`;
-  const now = new Date();
-  const later = new Date(now.getTime() + 86_400_000);
+  const now = new Date().toISOString();
+  const later = new Date(Date.now() + 86_400_000).toISOString();
   const own = { tenant_id: tenant, user_id: person.user };
   const text = `${person.name} wrote this`;
   const card = { subscription_id: id('sub') };
@@ -239,7 +239,6 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         action: 'synthetic.action',
         entity_type: 'user',
         entity_id: person.user,
-        metadata: { ip: '192.0.2.1' },
       },
     ],
   ];
