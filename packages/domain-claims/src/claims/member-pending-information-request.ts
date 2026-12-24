@@ -26,7 +26,7 @@ export async function getMemberPendingInformationRequest(authority: TenantAuthor
     return null;
   }
 
-  const [request] = await withTenantAuthority(authority, tx => {
+  const requests = await withTenantAuthority(authority, tx => {
     // A submitted document makes the next action the office's, even while the request is open.
     const submittedEvidence = tx
       .select({ requestId: claimInformationRequestEvidence.requestId })
@@ -66,9 +66,14 @@ export async function getMemberPendingInformationRequest(authority: TenantAuthor
           )
         )
       )
-      .orderBy(asc(claimInformationRequests.dueAt), asc(claimInformationRequests.id))
-      .limit(1);
+      .orderBy(asc(claimInformationRequests.dueAt), asc(claimInformationRequests.id));
   });
 
-  return request ? { ...request, dueAt: request.dueAt.toISOString() } : null;
+  const [request] = requests;
+  if (!request) return null;
+  return {
+    ...request,
+    dueAt: request.dueAt.toISOString(),
+    waitingClaimIds: [...new Set(requests.map(({ claimId }) => claimId))],
+  };
 }

@@ -122,6 +122,8 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
   const ported = /\/member(?:\/claims(?:\/[^/]+)?|\/membership)?$/u.test(label);
   for (const width of ported ? [320, 360, 375, 390, 430] : [320, 430]) {
     await page.setViewportSize({ width, height: 800 });
+    // The member has no sidebar to wait for: the dock shows that the phone's layout is in place.
+    await expect(page.getByTestId('role-shell-bottom-nav')).toBeVisible();
     await expect.poll(() => renderedWidth(page)).toBe(width);
     await expect
       .poll(() => content.evaluate(overflowingElements), { message: `${label} at ${width}px` })
@@ -160,8 +162,8 @@ test.describe('Member pages reflow inside the role shell', () => {
     const path = routes.member(info);
     await gotoApp(page, path, info, { marker: 'member-dashboard-ready' });
     const home = memberContent(page).getByTestId('member-dashboard-ready');
-    await expect(home.locator('section[aria-label]')).toHaveCount(3);
-    const action = home.locator('section[aria-label]').nth(1).getByRole('link');
+    await expect(home.locator('section[aria-label]')).toHaveCount(2);
+    const action = home.getByTestId('member-start').getByRole('link');
     await expect(action).toBeVisible();
     await expectReflow(page, path, action);
   });
