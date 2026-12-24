@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { NIGHTLY_BROWSER, NIGHTLY_TOOLS, repoRoot, repositoryLanes } from './membership.mjs';
 
@@ -7,7 +8,17 @@ import { NIGHTLY_BROWSER, NIGHTLY_TOOLS, repoRoot, repositoryLanes } from './mem
 const homes = ['tools/review-evidence-console', 'packages/qa', 'apps/web'];
 const homeOf = file => homes.find(home => file.startsWith(`${home}/`)) ?? '.';
 
-function runTools(files) {
+/**
+ * The exit code of a finished child. A child that a signal ended (out of memory, a time limit) or that
+ * never started has no status, and that is a failure too.
+ */
+export function childExit(command, args, options) {
+  const { error, signal, status } = spawnSync(command, args, options);
+  if (error || signal) console.error(`${command} ended by ${signal ?? error.code}`);
+  return status ?? 1;
+}
+
+export function runTools(files, root = repoRoot) {
   const loader = createRequire(join(repoRoot, 'packages/database/package.json')).resolve('tsx');
   const reporter = join(repoRoot, 'scripts/ci/db-lanes/contract-reporter.mjs');
   const args = ['--import', loader, '--test', '--test-concurrency=4'];
@@ -15,12 +26,12 @@ function runTools(files) {
   args.push('--test-reporter=spec', '--test-reporter-destination=stdout');
   args.push(`--test-reporter=${reporter}`, '--test-reporter-destination=stderr');
   const failed = ['.', ...homes].filter(home => {
-    const cwd = join(repoRoot, home);
+    const cwd = join(root, home);
     const selected = files
       .filter(file => homeOf(file) === home)
-      .map(file => relative(cwd, join(repoRoot, file)));
+      .map(file => relative(cwd, join(root, file)));
     if (!selected.length) return false;
-    return spawnSync(process.execPath, [...args, ...selected], { cwd, stdio: 'inherit' }).status;
+    return childExit(process.execPath, [...args, ...selected], { cwd, stdio: 'inherit' }) !== 0;
   });
   return files.length && !failed.length ? 0 : 1;
 }
@@ -31,7 +42,7 @@ const CLOSES_SWITCH = '@closes-switch';
 
 function runBrowser(specs, inverted, extra) {
   const playwright = (...args) =>
-    spawnSync(
+    childExit(
       'pnpm',
       ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', ...specs, ...args].concat(
         '--project=ks-sq',
@@ -39,7 +50,7 @@ function runBrowser(specs, inverted, extra) {
         '--project=pilot-mk'
       ),
       { cwd: repoRoot, stdio: 'inherit' }
-    ).status ?? 1;
+    );
   // A sharded run passes with zero selected tests; the unsharded list fails on an empty selection.
   const beside = `--grep-invert=${inverted}|${CLOSES_SWITCH}`;
   const listed = playwright(beside, '--list', '--reporter=dot');
@@ -57,15 +68,17 @@ function runBrowser(specs, inverted, extra) {
   return together || alone;
 }
 
-const [mode, ...extra] = process.argv.slice(2);
-if (mode === 'regression') {
-  // By hand: every spec of the tenant projects, the gate's included.
-  process.exitCode = runBrowser([], `${SET_ASIDE}|@smoke`, extra);
-} else {
-  const { lanes } = repositoryLanes();
-  if (mode === 'tools') process.exitCode = runTools(lanes.get(NIGHTLY_TOOLS) ?? []);
-  else if (mode === 'browser') {
-    const specs = (lanes.get(NIGHTLY_BROWSER) ?? []).map(file => relative('apps/web', file));
-    process.exitCode = specs.length ? runBrowser(specs, SET_ASIDE, extra) : 1;
-  } else throw new Error('Expected a lane: tools, browser or regression');
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [mode, ...extra] = process.argv.slice(2);
+  if (mode === 'regression') {
+    // By hand: every spec of the tenant projects, the gate's included.
+    process.exitCode = runBrowser([], `${SET_ASIDE}|@smoke`, extra);
+  } else {
+    const { lanes } = repositoryLanes();
+    if (mode === 'tools') process.exitCode = runTools(lanes.get(NIGHTLY_TOOLS) ?? []);
+    else if (mode === 'browser') {
+      const specs = (lanes.get(NIGHTLY_BROWSER) ?? []).map(file => relative('apps/web', file));
+      process.exitCode = specs.length ? runBrowser(specs, SET_ASIDE, extra) : 1;
+    } else throw new Error('Expected a lane: tools, browser or regression');
+  }
 }
