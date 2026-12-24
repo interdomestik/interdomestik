@@ -38,7 +38,7 @@ afterEach(() => {
 describe("the member's top row on the computer", () => {
   it('replaces the sidebar and its button, from the width the stylesheet uses', () => {
     const { container } = mount();
-    expect(state.breakpoint).toBe(900);
+    expect(state.breakpoint).toHaveBeenLastCalledWith(900);
     expect(screen.queryByTestId('role-shell-sidebar')).toBeNull();
     expect(container.querySelector('[data-sidebar="trigger"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
@@ -51,7 +51,7 @@ describe("the member's top row on the computer", () => {
         Work
       </StaffRoleShell>
     );
-    expect(state.breakpoint).toBeUndefined();
+    expect(state.breakpoint).toHaveBeenLastCalledWith(undefined);
     expect(screen.getByTestId('role-shell-sidebar')).toBeInTheDocument();
     expect(screen.queryByTestId('member-top-navigation')).toBeNull();
   });
