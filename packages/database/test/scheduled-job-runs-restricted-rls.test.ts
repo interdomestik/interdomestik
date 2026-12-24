@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { tenantSettings } from '../src/schema';
 import { grantTablePrivileges } from './activity-access-rls.support';
@@ -10,10 +11,25 @@ import {
   KS_TENANT_ID,
   MK_TENANT_ID,
   openS8RestrictedSession,
+  type S8RestrictedSession,
 } from './s8-claim-restricted-rls.fixture';
 
 const JOB = 'membership-renewal-notices';
 const CATEGORY = 'scheduled_job_runs';
+
+type AdminTransaction = Parameters<Parameters<S8RestrictedSession['adminDb']['transaction']>[0]>[0];
+
+/** Waits until another connection of this database waits for a lock this transaction holds. */
+async function untilBlocked(tx: AdminTransaction, attempts = 200): Promise<void> {
+  const [state] = await tx.execute<{ blocked: boolean }>(sql`select exists (
+    select from pg_stat_activity
+    where datname = current_database() and pg_backend_pid() = any (pg_blocking_pids(pid))
+  ) as blocked`);
+  if (state.blocked) return;
+  assert.ok(attempts > 0, 'the second connection should wait for the row');
+  await setTimeout(25);
+  await untilBlocked(tx, attempts - 1);
+}
 
 // R-11: each scheduled job keeps its last success and its last failure with the causes, per tenant,
 // written under the restricted role with exactly the grants of the runtime role on this table.
@@ -54,23 +70,46 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
     assert.equal(first.lastFailureAt, null);
 
     // A failure keeps the last success where it was and stores each cause once.
-    const causes = ['recipient_missing', 'recipient_missing', 'resend_rejected'];
+    const causes = ['recipient_missing', 'recipient_missing', 'Alice:2025550100'];
     await record(scheduled(MK_TENANT_ID), causes);
     const failed = await runOf(MK_TENANT_ID);
     assert.equal(failed?.lastSuccessAt, first.lastSuccessAt);
     assert.ok(failed?.lastFailureAt && failed.lastFailureAt > first.lastRunAt);
     assert.equal(failed.lastRunAt, failed.lastFailureAt);
-    assert.deepEqual(failed.lastFailureCauses, ['recipient_missing', 'resend_rejected']);
+    assert.deepEqual(failed.lastFailureCauses, ['recipient_missing', 'unknown']);
 
     await record(scheduled(MK_TENANT_ID), []);
     const again = await runOf(MK_TENANT_ID);
     assert.ok(again?.lastSuccessAt && again.lastSuccessAt > failed.lastFailureAt);
     assert.equal(again.lastFailureAt, failed.lastFailureAt);
 
+    // A run that waited for a later one never moves the last success back.
+    let waiting: Promise<void> | undefined;
+    const [later] = await adminDb.transaction(async tx => {
+      const mine = and(
+        eq(tenantSettings.tenantId, MK_TENANT_ID),
+        eq(tenantSettings.category, CATEGORY)
+      );
+      await tx.select({ id: tenantSettings.id }).from(tenantSettings).where(mine).for('update');
+      waiting = record(scheduled(MK_TENANT_ID), []);
+      await untilBlocked(tx);
+      return tx
+        .update(tenantSettings)
+        .set({
+          value: sql`${tenantSettings.value} || jsonb_build_object('lastSuccessAt', clock_timestamp())`,
+        })
+        .where(mine)
+        .returning({ value: tenantSettings.value });
+    });
+    await waiting;
+    const final = await runOf(MK_TENANT_ID);
+    const laterAt = Date.parse(String(later.value.lastSuccessAt));
+    assert.ok(final?.lastSuccessAt && Date.parse(final.lastSuccessAt) >= laterAt);
+
     // One row per tenant and job; another tenant neither sees nor changes it.
     assert.equal(await runOf(KS_TENANT_ID), undefined);
-    await record(scheduled(KS_TENANT_ID), ['TypeError']);
-    assert.deepEqual(await runOf(MK_TENANT_ID), again);
+    await record(scheduled(KS_TENANT_ID), ['unexpected_error']);
+    assert.deepEqual(await runOf(MK_TENANT_ID), final);
     assert.equal((await runOf(KS_TENANT_ID))?.lastSuccessAt, null);
     const rows = await adminDb
       .select({ tenantId: tenantSettings.tenantId })
@@ -85,7 +124,7 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
     await assert.rejects(record(admin(MK_TENANT_ID), []), /scheduled work/i);
     await adminDb
       .update(tenantSettings)
-      .set({ value: { lastRunAt: 'yesterday' } })
+      .set({ value: { lastSuccessAt: 'yesterday' } })
       .where(eq(tenantSettings.category, CATEGORY));
     await assert.rejects(read(admin(MK_TENANT_ID)), /Malformed scheduled job run/);
   } finally {

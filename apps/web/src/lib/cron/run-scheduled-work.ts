@@ -4,7 +4,7 @@ import { reportServerError } from '@interdomestik/domain-communications/server-e
 
 import { forEachInOrder } from '../in-order';
 import { failureCause, recordScheduledRun } from './record-scheduled-run';
-import { OUT_OF_TIME, type ScheduledWorkId } from './scheduled-work';
+import { OUT_OF_TIME, OUTCOME_NOT_STORED, type ScheduledWorkId } from './scheduled-work';
 
 /** What one tenant's run did. Every failed item names its cause as a code without personal data. */
 export type TenantRunOutcome = Readonly<{
@@ -23,18 +23,32 @@ export type ScheduledRunResult = Readonly<{
   failures: readonly Readonly<{ tenantId: string; causes: readonly string[] }>[];
 }>;
 
+type Failure = ScheduledRunResult['failures'][number];
+
+type RunOptions = Readonly<{
+  budgetMs?: number;
+  tenantMinimumMs?: number;
+  /** The failures of earlier passes of the same invocation: they still count for their tenant. */
+  carried?: readonly Failure[];
+  /** Another pass follows when time runs out, so unfinished work is not a failure yet. */
+  continues?: boolean;
+}>;
+
 /**
  * Runs one scheduled job for every tenant in turn, inside one time budget, and stores each
- * tenant's outcome. A failing tenant never stops the others.
+ * tenant's outcome. A failing tenant never stops the others. A success is stored only when no
+ * other pass follows, and never for a tenant that failed in an earlier pass.
  */
 export async function runScheduledWork(
   job: ScheduledWorkId,
   ingress: IngressCapability<'cron' | 'inngest'>,
   runTenant: (work: ScheduledTenantWork, budgetMs: number) => Promise<TenantRunOutcome>,
-  { budgetMs = 240_000, tenantMinimumMs = 0 } = {}
+  { budgetMs = 240_000, tenantMinimumMs = 0, carried = [], continues = false }: RunOptions = {}
 ): Promise<ScheduledRunResult> {
   const startedAt = performance.now();
-  const failures: { tenantId: string; causes: readonly string[] }[] = [];
+  const earlier = new Map(carried.map(({ tenantId, causes }) => [tenantId, causes]));
+  const failures = new Map<string, readonly string[]>(earlier);
+  const succeeded: ScheduledTenantWork[] = [];
   let deferred = false;
   let tenants = 0;
 
@@ -49,19 +63,30 @@ export async function runScheduledWork(
     }
   }
 
+  async function store({ tenantId, authority }: ScheduledTenantWork, causes: readonly string[]) {
+    if (await recordScheduledRun(authority, job, causes)) return;
+    failures.set(tenantId, [...causes, OUTCOME_NOT_STORED]);
+  }
+
   await forEachInOrder(await listScheduledTenantWork(ingress), async work => {
     const outcome = await outcomeOf(work);
     if (outcome.disabled) return;
     tenants += 1;
     if (outcome.deferred) deferred = true;
-    const causes = outcome.deferred ? [...outcome.causes, OUT_OF_TIME] : outcome.causes;
-    const stored = await recordScheduledRun(work.authority, job, causes);
-    if (causes.length > 0 || !stored) {
-      failures.push({
-        tenantId: work.tenantId,
-        causes: stored ? causes : [...causes, 'outcome_not_stored'],
-      });
+    const failed = [...new Set([...(earlier.get(work.tenantId) ?? []), ...outcome.causes])];
+    const causes = outcome.deferred ? [...failed, OUT_OF_TIME] : failed;
+    if (causes.length === 0) {
+      succeeded.push(work);
+      return;
     }
+    failures.set(work.tenantId, causes);
+    if (failed.length > 0 || !continues) await store(work, causes);
   });
-  return { ok: failures.length === 0, deferred, tenants, failures };
+  if (!(deferred && continues)) await forEachInOrder(succeeded, work => store(work, []));
+  return {
+    ok: failures.size === 0,
+    deferred,
+    tenants,
+    failures: [...failures].map(([tenantId, causes]) => ({ tenantId, causes })),
+  };
 }

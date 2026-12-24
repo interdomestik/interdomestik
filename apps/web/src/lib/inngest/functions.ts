@@ -6,6 +6,7 @@ import {
   processClaimDocumentWorkflowRunService,
 } from '@/lib/ai/claim-workflows';
 import { processPolicyAnalysisRunService } from '@/app/api/policies/analyze/_services';
+import type { ScheduledRunResult } from '@/lib/cron/run-scheduled-work';
 import { OUT_OF_TIME } from '@/lib/cron/scheduled-work';
 import { runMembershipRenewalNoticeSchedule } from '@/lib/membership-renewal-notice-schedule';
 import { runNotificationDeliverySchedule } from '@/lib/notification-delivery-schedule';
@@ -46,39 +47,56 @@ async function processClaimAiStep(
 export const notificationDeliveries = inngest.createFunction(
   { id: 'notification-deliveries' },
   { cron: '*/5 * * * *' },
-  ({ step }) =>
-    step.run('drain-notification-deliveries', async () =>
+  async ({ step }) => {
+    const summary = await step.run('drain-notification-deliveries', async () =>
       runNotificationDeliverySchedule(mintIngressCapability('inngest'))
-    )
+    );
+    if (summary.outcomesNotStored > 0) {
+      throw new NonRetriableError('The outcome of a notification run could not be stored.');
+    }
+    return summary;
+  }
 );
 
 const MAX_RENEWAL_PASSES = 10;
 
 /**
  * The one-month membership notice, once a day. A pass that runs out of time is continued by the
- * next one. A run with a failed item ends as failed: its causes are already stored per tenant, so
- * a retry by the platform would only repeat them; the next daily run tries again.
+ * next one, which knows the failures so far: the last success of a tenant moves only when all
+ * passes went well. A run with a failure ends as failed; its causes are stored per tenant, so a
+ * retry by the platform would only repeat them, and the next daily run tries again.
  */
 export const membershipRenewalNotices = inngest.createFunction(
   { id: RENEWAL_NOTICE_SCHEDULE.id },
   { cron: RENEWAL_NOTICE_SCHEDULE.cron },
   async ({ step }) => {
-    const runPass = async (pass: number, failedBefore: boolean): Promise<{ passes: number }> => {
+    const runPass = async (
+      pass: number,
+      carried: ScheduledRunResult['failures']
+    ): Promise<{ passes: number }> => {
+      const continues = pass < MAX_RENEWAL_PASSES;
       const run = await step.run(`deliver-renewal-notices-${pass}`, () =>
-        runMembershipRenewalNoticeSchedule(mintIngressCapability('inngest'))
+        runMembershipRenewalNoticeSchedule(mintIngressCapability('inngest'), { carried, continues })
       );
-      const failed =
-        failedBefore ||
-        run.failures.some(({ causes }) => causes.some(cause => cause !== OUT_OF_TIME));
-      if (run.deferred && pass < MAX_RENEWAL_PASSES) return runPass(pass + 1, failed);
-      if (failed || !run.ok) {
+      if (run.deferred && continues) return runPass(pass + 1, realFailures(run.failures));
+      if (!run.ok) {
         throw new NonRetriableError('Renewal notices failed; the causes are stored per tenant.');
       }
       return { passes: pass };
     };
-    return runPass(1, false);
+    return runPass(1, []);
   }
 );
+
+/** Without the tenants that only ran out of time: the next pass continues them. */
+function realFailures(failures: ScheduledRunResult['failures']) {
+  return failures
+    .map(({ tenantId, causes }) => ({
+      tenantId,
+      causes: causes.filter(cause => cause !== OUT_OF_TIME),
+    }))
+    .filter(({ causes }) => causes.length > 0);
+}
 
 export const policyExtractionRequested = inngest.createFunction(
   { id: 'policy-extraction-requested' },

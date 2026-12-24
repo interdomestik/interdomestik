@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 
 import {
   paymentPortTestScheduledAuthority,
+  paymentPortTestSession,
   withPaymentPortDatabase,
 } from '../../../database/test/exchange-rates.fixture';
 import { insert, row, seedSponsorScope, uid } from '../../../database/test/sponsor-test-fixture';
@@ -23,6 +24,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     await withPaymentPortDatabase(async ({ admin, peer }) => {
       await grantSponsorProofAccess(admin);
       const scope = await seedSponsorScope(admin);
+      const other = await seedSponsorScope(admin);
       const term = await addTerm(admin, scope, START, END);
       await admin`delete from sponsor_mail_outbox`;
       const revision = uid();
@@ -42,6 +44,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         return id;
       };
       const entry = await addSeat(scope.user, 'hash-one');
+      const { listRenewalNoticesNeedingAttention } = await import('../renewal-notices');
       const { queueRenewalNotices } = await import('./mail-producers');
       const { claimDueMail } = await import('./mail-outbox');
       const { runSponsorMailOutbox } = await import('./mail-sender');
@@ -115,6 +118,21 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         ]);
         expect(await run()).toEqual({ claimed: 0, outcomes: {} });
         expect(deps.sendMail).toHaveBeenCalledTimes(8);
+        // It stands in the one staff list, for staff of this tenant only.
+        const listed = (role: string, tenant = scope.tenant) =>
+          listRenewalNoticesNeedingAttention(paymentPortTestSession(tenant, 'person-1', role));
+        expect(await listed('staff')).toEqual([
+          expect.objectContaining({
+            source: 'company',
+            kind: 'failed',
+            memberUserId: scope.user,
+            periodEnd: '2051-05-31',
+            attempts: 8,
+            lastErrorCode: 'send_failed',
+          }),
+        ]);
+        expect(await listed('staff', other.tenant)).toEqual([]);
+        await expect(listed('member')).rejects.toThrow('Only staff');
 
         // Case 4: while one run holds an item, a second one takes the other and never waits for it.
         await admin`delete from sponsor_mail_outbox`;

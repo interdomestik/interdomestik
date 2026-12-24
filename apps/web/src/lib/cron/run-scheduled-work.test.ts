@@ -1,7 +1,7 @@
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { recordScheduledRunForAll } from './record-scheduled-run';
+import { failureCause, recordScheduledRunForAll } from './record-scheduled-run';
 import { runScheduledWork, type TenantRunOutcome } from './run-scheduled-work';
 
 const mocks = vi.hoisted(() => ({ tenants: vi.fn(), record: vi.fn() }));
@@ -35,7 +35,7 @@ it('stores one outcome per tenant and goes on after a failed or throwing tenant'
   const result = await runScheduledWork(JOB, ingress, ({ tenantId }) => outcomes[tenantId]());
 
   expect(recorded()).toEqual([
-    ['a', JOB, ['TypeError']],
+    ['a', JOB, ['unexpected_error']],
     ['b', JOB, ['recipient_missing']],
     ['c', JOB, []],
   ]);
@@ -44,7 +44,7 @@ it('stores one outcome per tenant and goes on after a failed or throwing tenant'
     deferred: false,
     tenants: 3,
     failures: [
-      { tenantId: 'a', causes: ['TypeError'] },
+      { tenantId: 'a', causes: ['unexpected_error'] },
       { tenantId: 'b', causes: ['recipient_missing'] },
     ],
   });
@@ -80,9 +80,9 @@ it('leaves the remaining tenants to a following run when the time is used up', a
   });
   expect(run).toHaveBeenCalledExactlyOnceWith(work[0], 1000);
   expect(recorded()).toEqual([
-    ['a', JOB, []],
     ['b', JOB, ['budget_exhausted']],
     ['c', JOB, ['budget_exhausted']],
+    ['a', JOB, []],
   ]);
   expect(result).toMatchObject({ ok: false, deferred: true });
 });
@@ -97,4 +97,45 @@ it('stores a job-wide outcome for every tenant and reports one that is missing',
   await expect(recordScheduledRunForAll(ingress, 'crm-forecast-snapshots', [])).resolves.toBe(
     false
   );
+});
+
+it('stores no success before the last pass and none for a tenant that failed in an earlier one', async () => {
+  const first: Record<string, TenantRunOutcome> = {
+    a: { causes: ['recipient_missing'], deferred: true },
+    b: { causes: [] },
+    c: { causes: [], deferred: true },
+  };
+  const pass = await runScheduledWork(JOB, ingress, w => Promise.resolve(first[w.tenantId]), {
+    continues: true,
+  });
+  expect(recorded()).toEqual([['a', JOB, ['recipient_missing', 'budget_exhausted']]]);
+  expect(pass).toMatchObject({ ok: false, deferred: true });
+
+  mocks.record.mockClear();
+  const last = await runScheduledWork(JOB, ingress, () => Promise.resolve({ causes: [] }), {
+    carried: [{ tenantId: 'a', causes: ['recipient_missing'] }],
+    continues: true,
+  });
+  expect(recorded()).toEqual([
+    ['a', JOB, ['recipient_missing']],
+    ['b', JOB, []],
+    ['c', JOB, []],
+  ]);
+  expect(last).toMatchObject({ ok: false, deferred: false });
+});
+
+it('keeps an earlier failure of a tenant that is switched off meanwhile', async () => {
+  const carried = [{ tenantId: 'a', causes: ['recipient_missing'] }];
+  const off = () => Promise.resolve({ causes: [], disabled: true });
+  const result = await runScheduledWork(JOB, ingress, off, { carried });
+  expect(result).toMatchObject({ ok: false, failures: carried });
+});
+
+it.each([
+  [Object.assign(new Error('private'), { code: '23505' }), 'database_error'],
+  [new Error('query failed', { cause: { code: '57014' } }), 'database_error'],
+  [{ name: 'Alice', code: '2025550100' }, 'unexpected_error'],
+  [new TypeError('private'), 'unexpected_error'],
+])('names a thrown error by a fixed code only (%#)', (error, cause) => {
+  expect(failureCause(error)).toBe(cause);
 });

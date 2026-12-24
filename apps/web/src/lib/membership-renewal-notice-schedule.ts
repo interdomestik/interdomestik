@@ -46,7 +46,8 @@ function causesOf(summary: RenewalRunSummary): string[] {
 
 /** One pass of the renewal notice job over all tenants; the database keys make a repeat harmless. */
 export function runMembershipRenewalNoticeSchedule(
-  ingress: IngressCapability<'inngest'>
+  ingress: IngressCapability<'inngest'>,
+  pass: Pick<NonNullable<Parameters<typeof runScheduledWork>[3]>, 'carried' | 'continues'> = {}
 ): Promise<ScheduledRunResult> {
   return runScheduledWork(
     RENEWAL_NOTICE_SCHEDULE.id,
@@ -65,6 +66,6 @@ export function runMembershipRenewalNoticeSchedule(
         deferred: summary.deferred,
       };
     },
-    { tenantMinimumMs: TIMEOUT_MS + FINISH_RESERVE_MS }
+    { ...pass, tenantMinimumMs: TIMEOUT_MS + FINISH_RESERVE_MS }
   );
 }

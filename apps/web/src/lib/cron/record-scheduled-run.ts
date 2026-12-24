@@ -10,13 +10,10 @@ import {
 import { forEachInOrder } from '../in-order';
 import type { ScheduledWorkId } from './scheduled-work';
 
-/** The cause of a failed run as a code: the error's name and code, never its message. */
-export function failureCause(error: unknown): string {
-  const { name: described, code } = describeServerError(error);
-  // A built-in error inherits its name, which the shared description does not read.
-  const name =
-    error instanceof Error && /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : described;
-  return code ? `${name}:${code}` : name;
+/** The cause of a thrown error, as one of two fixed codes. The error itself is only logged. */
+export function failureCause(error: unknown): 'database_error' | 'unexpected_error' {
+  const { code } = describeServerError(error);
+  return code !== undefined && /^[0-9A-Z]{5}$/.test(code) ? 'database_error' : 'unexpected_error';
 }
 
 /**

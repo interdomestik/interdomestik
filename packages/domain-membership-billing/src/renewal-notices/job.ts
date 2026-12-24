@@ -16,6 +16,7 @@ import { renderMembershipRenewalMail } from '@interdomestik/domain-communication
 import { lt, lte } from 'drizzle-orm';
 
 import { createExpiryDeliveryWorker, type ExpiryDeliveryOptions } from '../expiry-deliveries';
+import { INITIAL_BACKOFF_MS } from '../expiry-deliveries/support';
 import { queueMembershipRenewalNotices } from './queue';
 
 export const RENEWAL_BATCH_LIMIT = 50;
@@ -188,6 +189,11 @@ export async function runMembershipRenewalNotices(
 ): Promise<RenewalRunSummary> {
   const { tenantId } = readTenantAuthority(authority);
   const { limit = RENEWAL_BATCH_LIMIT, budgetMs } = options;
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Invalid page size');
+  // A notice that failed in this run becomes due again after the first delay, behind the cursor.
+  if (budgetMs !== undefined && !(budgetMs < INITIAL_BACKOFF_MS)) {
+    throw new RangeError('The time budget must end before the first retry');
+  }
   const startedAt = performance.now();
   const reserveMs = deps.timeoutMs + deps.finishReserveMs;
   const hasTime = () =>
@@ -208,6 +214,10 @@ export async function runMembershipRenewalNotices(
   summary.queued = queued.queued;
 
   async function deliverFrom(after?: DueNotice): Promise<void> {
+    if (after && !hasTime()) {
+      summary.deferred = true;
+      return;
+    }
     const page = await selectDueNotices(authority, tenantId, limit, after);
     await deliverPage(page, { authority, deps, summary, hasTime });
     if (budgetMs === undefined || summary.deferred || page.length < limit) return;

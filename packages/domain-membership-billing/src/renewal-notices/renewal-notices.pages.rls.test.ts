@@ -26,6 +26,15 @@ it(
     const provider = stubProvider();
     const authority = paymentPortTestScheduledAuthority(tenantA);
 
+    // A page size that selects nothing could never end; a longer run would meet its own retries.
+    for (const options of [
+      { limit: 0, budgetMs: 1000 },
+      { limit: 2, budgetMs: 15 * 60_000 },
+    ]) {
+      await expect(runMembershipRenewalNotices(authority, jobDeps(), options)).rejects.toThrow(
+        RangeError
+      );
+    }
     expect(
       await runMembershipRenewalNotices(authority, jobDeps(), { limit: 2, budgetMs: 1 })
     ).toMatchObject({ queued: 5, sent: 0, deferred: true });

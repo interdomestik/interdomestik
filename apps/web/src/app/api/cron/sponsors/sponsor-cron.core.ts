@@ -66,13 +66,13 @@ async function runTenant(
     failedSteps: [],
     failed: false,
   };
-  const thrown = new Map<SponsorCronStep, string>();
+  const thrown: string[] = [];
   const step = async (name: SponsorCronStep, run: () => Promise<void>): Promise<void> => {
     try {
       await run();
     } catch (error) {
       result.failedSteps.push(name);
-      thrown.set(name, failureCause(error));
+      thrown.push(failureCause(error));
       captureException(error, { tags: { operation: `sponsor.cron.${name}` } });
     }
   };
@@ -131,7 +131,7 @@ async function runTenant(
     }
   });
   // The outbox and the other rows keep the code of each failed item; the run keeps its steps.
-  const causes = result.failedSteps.map(name => [name, thrown.get(name)].filter(Boolean).join(':'));
+  const causes = [...result.failedSteps, ...thrown];
   if (!(await recordScheduledRun(authority, 'company-memberships', causes))) {
     result.failedSteps.push('record');
   }

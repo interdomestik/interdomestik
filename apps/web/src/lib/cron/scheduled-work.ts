@@ -70,3 +70,6 @@ export type ScheduledWorkId = keyof typeof scheduledWork;
 
 /** The cause stored for work that is left over for the next run; it is not a failed item. */
 export const OUT_OF_TIME = 'budget_exhausted';
+
+/** The outcome of a run could not be stored: the run must end as failed for its scheduler. */
+export const OUTCOME_NOT_STORED = 'outcome_not_stored';

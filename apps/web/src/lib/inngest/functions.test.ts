@@ -209,54 +209,8 @@ describe('AI run Inngest handlers tenant binding', () => {
   );
 });
 
-type ScheduledHandler = (args: {
-  step: { run: (name: string, callback: () => unknown) => unknown };
-}) => Promise<unknown>;
-
 describe('scheduled Inngest handlers', () => {
-  const renew = (membershipRenewalNotices as unknown as { handler: ScheduledHandler }).handler;
-  const schedule = mocks.runMembershipRenewalNoticeSchedule;
-  const done = { ok: true, deferred: false, tenants: 1, failures: [] };
-  const outOfTime = {
-    ok: false,
-    deferred: true,
-    tenants: 1,
-    failures: [{ tenantId: 'tenant_mk', causes: ['budget_exhausted'] }],
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    schedule.mockReset();
-    mocks.mintIngressCapability.mockImplementation(() => Object.freeze({ minted: true }));
-  });
-
-  it('continues a renewal pass that ran out of time, each with a fresh capability', async () => {
-    schedule.mockResolvedValueOnce(outOfTime).mockResolvedValueOnce(done);
-
-    await expect(renew({ step })).resolves.toEqual({ passes: 2 });
-
-    expect(step.run.mock.calls.map(([name]) => name)).toEqual([
-      'deliver-renewal-notices-1',
-      'deliver-renewal-notices-2',
-    ]);
-    expect(mocks.mintIngressCapability.mock.calls).toEqual([['inngest'], ['inngest']]);
-    expect(schedule.mock.calls[0][0]).not.toBe(schedule.mock.calls[1][0]);
-  });
-
-  it('ends as failed after a failed item, also when a later pass succeeds', async () => {
-    const failures = [{ tenantId: 'tenant_mk', causes: ['recipient_missing', 'budget_exhausted'] }];
-    schedule.mockResolvedValueOnce({ ...outOfTime, failures }).mockResolvedValueOnce(done);
-
-    await expect(renew({ step })).rejects.toBeInstanceOf(NonRetriableError);
-    expect(schedule).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops after ten passes and does not call the unfinished work a success', async () => {
-    schedule.mockResolvedValue(outOfTime);
-
-    await expect(renew({ step })).rejects.toBeInstanceOf(NonRetriableError);
-    expect(schedule).toHaveBeenCalledTimes(10);
-  });
+  beforeEach(() => vi.clearAllMocks());
 
   it('serves the notification timer and extraction while the renewal timer stays dormant', async () => {
     expect(inngestFunctions).toEqual([
@@ -276,7 +230,7 @@ describe('scheduled Inngest handlers', () => {
       step,
       attempt: 0,
     });
-    expect(schedule).not.toHaveBeenCalled();
+    expect(mocks.runMembershipRenewalNoticeSchedule).not.toHaveBeenCalled();
   });
 
   it('declares every timer with the same schedule in the registry of scheduled work', () => {

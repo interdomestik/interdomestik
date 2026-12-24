@@ -66,7 +66,7 @@ describe('notification delivery schedule', () => {
       error: expect.any(Error),
     });
     expect(mocks.record.mock.calls).toEqual([
-      [work[0].authority, 'notification-deliveries', ['Error']],
+      [work[0].authority, 'notification-deliveries', ['unexpected_error']],
       [work[1].authority, 'notification-deliveries', []],
     ]);
   });
@@ -134,6 +134,15 @@ describe('notification delivery schedule', () => {
     expect(mocks.record).toHaveBeenNthCalledWith(1, work[0].authority, 'notification-deliveries', [
       'provider_failed',
     ]);
-    expect(result).toMatchObject({ tenants: 2, tenantFailures: 1 });
+    expect(result).toMatchObject({ tenants: 2, tenantFailures: 1, outcomesNotStored: 1 });
+  });
+
+  it('names a failed tenant whose cause could not be stored either', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.tenants.mockResolvedValue(work.slice(0, 1));
+    mocks.run.mockRejectedValue(new Error('delivery failed'));
+    mocks.record.mockRejectedValue(new Error('database unavailable'));
+    const result = await runNotificationDeliverySchedule(mintIngressCapability('inngest'));
+    expect(result).toMatchObject({ tenantFailures: 1, outcomesNotStored: 1 });
   });
 });

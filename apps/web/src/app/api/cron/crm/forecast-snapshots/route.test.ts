@@ -80,6 +80,7 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: 'Unauthorized' });
     expect(hoisted.runCrmForecastSnapshotSchedulerCore).not.toHaveBeenCalled();
+    expect(hoisted.record).not.toHaveBeenCalled();
   });
 
   it('returns the stable aggregate result when authorized', async () => {
@@ -139,7 +140,7 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
       error: 'bad date',
     });
     expect(hoisted.record).toHaveBeenCalledExactlyOnceWith(INGRESS, 'crm-forecast-snapshots', [
-      'Error',
+      'unexpected_error',
     ]);
 
     errorSpy.mockRestore();

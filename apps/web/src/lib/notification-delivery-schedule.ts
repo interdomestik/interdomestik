@@ -22,6 +22,7 @@ export async function runNotificationDeliverySchedule(
     tenants: 0,
     tenantFailures: 0,
     tenantsDeferred: 0,
+    outcomesNotStored: 0,
     sent: 0,
     skipped: 0,
     queued: 0,
@@ -31,14 +32,16 @@ export async function runNotificationDeliverySchedule(
     budgetShort: 0,
   };
   const store = async (authority: TenantAuthority, causes: readonly string[]) => {
-    // An outcome that could not be stored must not look like a success.
-    if (!(await recordScheduledRun(authority, JOB, causes))) summary.tenantFailures++;
+    if (await recordScheduledRun(authority, JOB, causes)) return true;
+    summary.outcomesNotStored++;
+    return false;
   };
   await forEachInOrder(ordered, async ({ tenantId, authority }) => {
     const budgetMs = 240_000 - (performance.now() - startedAt);
     if (budgetMs < 90_000) {
       summary.tenantsDeferred++;
-      return store(authority, [OUT_OF_TIME]);
+      if (!(await store(authority, [OUT_OF_TIME]))) summary.tenantFailures++;
+      return;
     }
     let causes: string[];
     try {
@@ -63,11 +66,11 @@ export async function runNotificationDeliverySchedule(
         error: new Error('Notification tenant run failed', { cause: code }),
       });
       summary.tenantFailures++;
-      // One failed tenant counts once, also when its outcome cannot be stored.
-      await recordScheduledRun(authority, JOB, [failureCause(error)]);
+      await store(authority, [failureCause(error)]);
       return;
     }
-    await store(authority, causes);
+    // An outcome that could not be stored must not look like a success.
+    if (!(await store(authority, causes))) summary.tenantFailures++;
   });
   return summary;
 }

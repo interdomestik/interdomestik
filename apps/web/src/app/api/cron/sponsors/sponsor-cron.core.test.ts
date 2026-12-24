@@ -210,7 +210,7 @@ describe('sponsor cron core', () => {
     expect(results[0].handovers).toEqual({ processed: 1, failed: 0 });
     expect(results[1]).toMatchObject({ failedSteps: [], failed: false });
     expect(h.record.mock.calls.map(([, job, causes]) => [job, causes])).toEqual([
-      ['company-memberships', ['provisioning:Error', 'mail:Error']],
+      ['company-memberships', ['provisioning', 'mail', 'unexpected_error', 'unexpected_error']],
       ['company-memberships', []],
     ]);
     expect(h.captureException).toHaveBeenCalledWith(provisioningError, {
