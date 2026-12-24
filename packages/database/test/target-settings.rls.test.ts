@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import postgres from 'postgres';
+
+import { openDisposableClient } from '../src/disposable-client';
 
 const ROLE_MODULE: string = '../../../scripts/e2e-runtime-role.mjs';
 type RoleModule = { provisionE2eRuntimeRole: (input: { adminUrl: string }) => Promise<string> };
@@ -16,20 +17,22 @@ type Settings = {
   counts: Record<string, number | null>;
   definerFunctionsOpenToApi: string[];
   policiesToReview: string[];
+  project: string | null;
   tablesWithoutRowSecurity: string[];
   tenantDefaults: string[];
   viewsWithOwnerRights: string[];
 };
-type Reads = { login: string; tables: number; tenant: string | null; visible: object };
+type Reads = {
+  login: string;
+  project: string | null;
+  tables: number;
+  tenant: string | null;
+  visible: object;
+};
 
-test('the readiness queries read a journal-built database and see a wrong setting', async t => {
-  const adminUrl = process.env.DATABASE_URL;
-  if (!adminUrl) {
-    assert.notEqual(process.env.REQUIRE_RLS_INTEGRATION, '1', 'DATABASE_URL is required');
-    t.skip('DATABASE_URL is required');
-    return;
-  }
-  const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
+/** Every client is guarded (R-13): a target that is not disposable is refused before a connection. */
+async function proveReadiness(adminUrl: string) {
+  const admin = openDisposableClient(adminUrl, { applicationName: 'readiness_admin' });
   try {
     const read = async () =>
       admin.begin('read only', async tx => {
@@ -47,8 +50,29 @@ test('the readiness queries read a journal-built database and see a wrong settin
     assert.deepEqual(clean.tenantDefaults, []);
     assert.deepEqual(clean.viewsWithOwnerRights, []);
 
-    // A wrong setting shows, inside a transaction that is rolled back.
+    // The mark of the project is read by both queries; it is set and rolled back here.
+    const PROJECT = 'abcdefghijklmnopqrst';
     const rolledBack = new Error('rolled back');
+    await admin
+      .begin(async tx => {
+        const [{ name }] = await tx<
+          { name: string }[]
+        >`select quote_ident(current_database()) as name`;
+        const marked = async (mark: string) => {
+          await tx.unsafe(`comment on database ${name} is '${mark}'`);
+          const [settings] = await tx.unsafe<{ target_settings: Settings }[]>(
+            query('target-settings')
+          );
+          const [reads] = await tx.unsafe<{ tenant_reads: Reads }[]>(query('tenant-reads'));
+          return [settings.target_settings.project, reads.tenant_reads.project];
+        };
+        assert.deepEqual(await marked(`interdomestik project ${PROJECT}`), [PROJECT, PROJECT]);
+        assert.deepEqual(await marked('another text'), [null, null]);
+        throw rolledBack;
+      })
+      .catch(error => assert.equal(error, rolledBack));
+
+    // A wrong setting shows, inside a transaction that is rolled back.
     await admin
       .begin(async tx => {
         await tx.unsafe('create table public.readiness_open_table (tenant_id text default $$x$$)');
@@ -72,7 +96,9 @@ test('the readiness queries read a journal-built database and see a wrong settin
       .catch(error => assert.equal(error, rolledBack));
 
     const { provisionE2eRuntimeRole } = (await import(ROLE_MODULE)) as RoleModule;
-    const runtime = postgres(await provisionE2eRuntimeRole({ adminUrl }), { max: 1 });
+    const runtime = openDisposableClient(await provisionE2eRuntimeRole({ adminUrl }), {
+      applicationName: 'readiness_runtime',
+    });
     try {
       const reads = async (tenant?: string) =>
         runtime.begin('read only', async tx => {
@@ -103,4 +129,19 @@ test('the readiness queries read a journal-built database and see a wrong settin
   } finally {
     await admin.end();
   }
+}
+
+test('the readiness queries read a journal-built database and see a wrong setting', async t => {
+  const adminUrl = process.env.DATABASE_URL;
+  if (!adminUrl) {
+    assert.notEqual(process.env.REQUIRE_RLS_INTEGRATION, '1', 'DATABASE_URL is required');
+    t.skip('DATABASE_URL is required');
+    return;
+  }
+  await proveReadiness(adminUrl);
+});
+
+test('a database that is not disposable is refused before a client exists', async () => {
+  const hosted = 'postgresql://postgres:fixture@db.example.test:5432/postgres';
+  await assert.rejects(proveReadiness(hosted), /Seed target refused/u);
 });
