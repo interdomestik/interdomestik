@@ -122,10 +122,20 @@ A caller **without a session** reaches, per `A/raw/R2b/entry/public-entry-invent
 
 ## Proxy: identical tenant cookie on homepage actions (WP-10, owner 2026-11-24 "Yes, approve")
 
+Since 2026-12-23 (R-37) this holds for server actions on every route, not only the homepage.
+
 `apps/web/src/lib/proxy-logic.ts` does not re-issue the `tenantId` cookie for a server-action POST (`next-action`, no
-`x-nextjs-data`) to exactly `/<locale>` whose incoming cookie already equals the host-resolved tenant, so Next does not
-revalidate the dynamic homepage after a Free Start or claim-pack action. Every other request writes the cookie as before,
-and every hardening header is set in every case (`proxy-secure.ts:97-112`). Regression matrix: `proxy-front-door.test.ts`.
+`x-nextjs-data`) on any route whose incoming cookie already equals the host-resolved tenant, so Next does not read the
+whole route again after every action. Every other request writes the cookie as before, and every hardening header is set in
+every case (`proxy-secure.ts:97-112`). Regression matrix: `proxy-front-door.test.ts` and `proxy-action-cookie.test.ts`.
+
+**What an action must do itself.** Next reads the route again only when the action calls `revalidatePath` or `refresh`, or
+the caller calls `router.refresh`. Without one of them the open page keeps its data, and so does a page reached with the
+browser's Back button. An action that changes data a page shows must therefore refresh explicitly, and so must a refused
+plain form that shows no message. Prefer `refresh` in the action: it also works when the page is left before the answer.
+`refresh` keeps pages that a link loaded in full ahead of time (`prefetch`, today the Members and Agents links of the admin
+menu); a change shown there needs `revalidatePath`. The audit log is a page too: an action that only writes an entry must refresh. Browser proof:
+`e2e/gate/tenant-cookie-action-refresh.spec.ts` and `e2e/gate/tenant-cookie-back-navigation.spec.ts`.
 
 **What the skip omits.** It keeps the host-resolved tenant, the session authority and every configured hardening
 header. It omits only `Set-Cookie` (and Next's `x-middleware-set-cookie`) for `tenantId`, so that response does not renew
@@ -134,17 +144,11 @@ the cookie: a matching cookie keeps its current expiry instead of a fresh 30 day
 request that reaches the cookie write sets it again, for example a page GET on the tenant host; responses that never
 write a tenant cookie (the country-host cutover redirect, `proxy-logic.ts:14-18`) do not. The owner approved this omission.
 
-**Named limit (lead, 2026-11-24, within the owner's approval).** Next 16.4.5 normalizes `/<locale>.rsc` before the proxy
-runs: the adapter rewrites `request.url` and `nextUrl` to the pathname `/<locale>` and passes no original URL or marker
-(`node_modules/next/dist/server/web/adapter.js:113`; matcher `build/analysis/get-page-static-info.js:364`). The pathname
-the proxy sees is the same; the query string can differ, because the adapter also strips `.rsc` from query values. The
-proxy therefore cannot tell `/<locale>.rsc` from `/<locale>`, and the same omission applies to it, under the same
-condition (the incoming cookie already equals the host tenant). The matrix asserts this case through the installed
-adapter. Pages Router data requests (`/_next/data/<build>/<locale>.json`) also reach the proxy as `/<locale>`, but the
-Next router marks them with `x-nextjs-data` before the adapter (`server/lib/router-utils/resolve-routes.js:272`), and a
-marked request writes the cookie; an unmarked one would fall under this same named limit. Every request whose
-proxy-seen pathname is not exactly `/<locale>` writes the cookie: `.json`, segment prefetch, `/index.*`,
-`/_next/data/…` forms that keep their prefix, `/<locale>/.rsc` and `/<locale>/<page>.rsc`.
+**Named limit.** Next 16.4.5 normalizes transport paths such as `/<locale>.rsc` before the proxy runs and passes no marker
+(`node_modules/next/dist/server/web/adapter.js:113`), so the omission applies to them under the same condition. Pages
+Router data requests (`/_next/data/…json`) carry `x-nextjs-data`, set by the Next router before the adapter
+(`server/lib/router-utils/resolve-routes.js:272`), and still write the cookie. The matrix asserts both through the
+installed adapter.
 
 ## Tests to run
 

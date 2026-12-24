@@ -1,4 +1,5 @@
 import { authorizedSession, STAFF_A } from '@/test/safe-action-harness';
+import { refresh } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -101,6 +102,19 @@ describe('Office-to-agent contact actions', () => {
       data: { requests: [row], nextCursor: null },
     });
     expect(mocks.listAgent).toHaveBeenCalledExactlyOnceWith(granted.authority, {});
+  });
+
+  it.each([
+    ['request', staff, mocks.create, () => requestAgentContact(officeInput)],
+    ['outcome', agent, mocks.record, () => recordAgentContactOutcome(outcome)],
+  ])('refreshes the route after a saved %s, and only then', async (_name, who, command, run) => {
+    mocks.authorize.mockResolvedValue(authorizedSession(who));
+    command.mockResolvedValueOnce({ success: false, error: 'not_found' });
+    expect(await run()).toMatchObject({ success: false });
+    expect(refresh).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce({ success: true, requestId });
+    expect(await run()).toMatchObject({ success: true });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it('passes only the submitted fields to the owning command and returns no note', async () => {

@@ -31,7 +31,7 @@
   "actions/admin-rbac.core.ts#createBranch": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/admin-rbac.core.ts:76",
-    "proof": "752e375dfbf2"
+    "proof": "e00fcff4bd48"
   },
   "actions/admin-rbac.core.ts#deleteBranch": {
     "disposition": "not_member_reachable",
@@ -66,7 +66,7 @@
   "actions/admin-rbac.ts#createBranch": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/admin-rbac.core.ts:76",
-    "proof": "752e375dfbf2"
+    "proof": "e00fcff4bd48"
   },
   "actions/admin-rbac.ts#deleteBranch": {
     "disposition": "not_member_reachable",
@@ -110,8 +110,8 @@
   },
   "actions/admin-settings/set-pilot-switch.ts#setPilotSwitch": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/admin-settings/set-pilot-switch.ts:10",
-    "proof": "dcad08a1eb0b"
+    "evidence": "apps/web/src/actions/admin-settings/set-pilot-switch.ts:11",
+    "proof": "5760d38a72ba"
   },
   "actions/admin-users.core.ts#getAgents": {
     "disposition": "checked",
@@ -168,12 +168,12 @@
   "actions/agent-crm-follow-up.ts#completeAgentLeadFollowUp": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/agent-crm-follow-up.core.ts:49",
-    "proof": "14a2dd227ab2"
+    "proof": "ca1559679b19"
   },
   "actions/agent-crm-follow-up.ts#scheduleAgentLeadFollowUp": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/agent-crm-follow-up.core.ts:49",
-    "proof": "bd2bb6713ec9"
+    "proof": "11ab2ed45e4e"
   },
   "actions/agent-dashboard.core.ts#getAgentDashboardData": {
     "disposition": "not_member_reachable",
@@ -334,7 +334,7 @@
   "actions/commissions.admin.core.ts#bulkApproveCommissions": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-membership-billing/src/commissions/admin/access.ts:13",
-    "proof": "42c5404212b8"
+    "proof": "ae289207958c"
   },
   "actions/commissions.admin.core.ts#getAllCommissions": {
     "disposition": "not_member_reachable",
@@ -349,12 +349,12 @@
   "actions/commissions.admin.core.ts#updateCommissionStatus": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-membership-billing/src/commissions/admin/access.ts:19",
-    "proof": "0d9262b8cf4f"
+    "proof": "c4126c1079ec"
   },
   "actions/commissions.admin.ts#bulkApproveCommissions": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-membership-billing/src/commissions/admin/access.ts:13",
-    "proof": "42c5404212b8"
+    "proof": "ae289207958c"
   },
   "actions/commissions.admin.ts#getAllCommissions": {
     "disposition": "not_member_reachable",
@@ -369,7 +369,7 @@
   "actions/commissions.admin.ts#updateCommissionStatus": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-membership-billing/src/commissions/admin/access.ts:19",
-    "proof": "0d9262b8cf4f"
+    "proof": "c4126c1079ec"
   },
   "actions/commissions.core.ts#getMyCommissionSummary": {
     "disposition": "not_member_reachable",
@@ -537,12 +537,12 @@
   "actions/member-notes.ts#createMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "947d3d59785c"
+    "proof": "2c6c1d6e6217"
   },
   "actions/member-notes.ts#deleteMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "b714f0f5fc04"
+    "proof": "d2b2c33343f4"
   },
   "actions/member-notes.ts#getMemberNotes": {
     "disposition": "not_member_reachable",
@@ -552,12 +552,12 @@
   "actions/member-notes.ts#toggleNotePin": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "bc6e6fa7523a"
+    "proof": "833afd8fbfb4"
   },
   "actions/member-notes.ts#updateMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
-    "proof": "4f465fc684bb"
+    "proof": "0ac1edd6158a"
   },
   "actions/member-referrals.core.ts#getMemberReferralCardData": {
     "disposition": "checked",
@@ -739,23 +739,23 @@
   },
   "actions/office-agent-contact.ts#loadAgentContactRequests": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:56",
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:60",
     "proof": "3cea83c0a67d"
   },
   "actions/office-agent-contact.ts#loadOfficeAgentContactRequests": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:45",
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:49",
     "proof": "4a8408f426c5"
   },
   "actions/office-agent-contact.ts#recordAgentContactOutcome": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:67",
-    "proof": "17b51300b741"
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:71",
+    "proof": "c14ada96165c"
   },
   "actions/office-agent-contact.ts#requestAgentContact": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:34",
-    "proof": "a5d2187ee1a5"
+    "evidence": "apps/web/src/actions/office-agent-contact.core.ts:36",
+    "proof": "fea742d534ce"
   },
   "actions/office-registration.ts#approveOfficeRegistrationAction": {
     "disposition": "not_member_reachable",
@@ -815,7 +815,7 @@
   "actions/staff-claims.core.ts#assignClaim": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/staff-claims/assign.core.ts:11",
-    "proof": "8c76366bb465"
+    "proof": "d018f6bdbee2"
   },
   "actions/staff-claims.core.ts#saveClaimEscalationAgreement": {
     "disposition": "not_member_reachable",
@@ -1725,7 +1725,7 @@
   },
   "features/admin/claims/actions/ops-actions.ts#assignOwner": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/features/admin/claims/actions/ops-assignment-action.ts:57",
+    "evidence": "apps/web/src/features/admin/claims/actions/ops-assignment-action.ts:58",
     "proof": "d1a1818d9aab"
   },
   "features/admin/claims/actions/ops-actions.ts#markSlaAcknowledged": {
@@ -1740,7 +1740,7 @@
   },
   "features/admin/claims/actions/ops-actions.ts#unassignOwner": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/features/admin/claims/actions/ops-assignment-action.ts:65",
+    "evidence": "apps/web/src/features/admin/claims/actions/ops-assignment-action.ts:66",
     "proof": "817b6af27526"
   },
   "features/admin/claims/actions/ops-actions.ts#updateStatus": {
@@ -1766,11 +1766,11 @@
   "features/admin/verification/actions/verification.ts#resendActivationInviteAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/admin/verification/server/mutations/resend-activation-invite.ts:37",
-    "proof": "a7f5a411901b"
+    "proof": "0cdd4b2a8cc0"
   },
   "features/admin/verification/actions/verification.ts#resubmitCashAttemptAction": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/features/admin/verification/actions/verification.ts:54",
+    "evidence": "apps/web/src/features/admin/verification/actions/verification.ts:55",
     "proof": "722cd0ee3643"
   },
   "features/admin/verification/actions/verification.ts#verifyCashAttemptAction": {
@@ -1824,17 +1824,17 @@
   "features/sponsor-tasks/actions.ts#acknowledgeChargeAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/sponsor-tasks/access.core.ts:32",
-    "proof": "266eee96a2b3"
+    "proof": "3750504e4a9e"
   },
   "features/sponsor-tasks/actions.ts#closeHandoverAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/sponsor-tasks/access.core.ts:32",
-    "proof": "17bbbca782cf"
+    "proof": "0569e7eff896"
   },
   "features/sponsor-tasks/actions.ts#recordEvidenceAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/sponsor-tasks/access.core.ts:32",
-    "proof": "19e9e12b3eb8"
+    "proof": "f77ba94abb99"
   },
   "features/sponsors/actions.ts#sponsorAction": {
     "disposition": "not_member_reachable",

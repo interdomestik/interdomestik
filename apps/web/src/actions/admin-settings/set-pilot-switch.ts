@@ -5,6 +5,7 @@ import { changePilotSwitch, PILOT_SWITCH_KEYS } from '@interdomestik/database/pi
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ROLES } from '@interdomestik/shared-auth';
 import { getTranslations } from 'next-intl/server';
+import { refresh } from 'next/cache';
 import { z } from 'zod';
 
 export const setPilotSwitch = defineAction({
@@ -23,6 +24,7 @@ export const setPilotSwitch = defineAction({
       changePilotSwitch(tx, authority, input)
     );
     if (result.ok) {
+      refresh();
       return result.switch;
     }
     if (result.code === 'FORBIDDEN') {
