@@ -114,8 +114,8 @@
       "authentication": "secret-header",
       "effect": "runCrmForecastSnapshotSchedulerCore",
       "deniedTest": {
-        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/route.test.ts",
-        "title": "returns 401 and performs no scheduler work when unauthorized"
+        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/route.denied.test.ts",
+        "title": "refuses a wrong bearer before any scheduler work"
       },
       "writes": true,
       "closedBy": null,
@@ -129,8 +129,8 @@
       "authentication": "secret-header",
       "effect": "runCrmForecastSnapshotBackfillCore",
       "deniedTest": {
-        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/backfill/route.test.ts",
-        "title": "returns 401 and performs no backfill work when unauthorized"
+        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/backfill/route.denied.test.ts",
+        "title": "refuses a wrong bearer before any backfill work"
       },
       "writes": true,
       "closedBy": null,
