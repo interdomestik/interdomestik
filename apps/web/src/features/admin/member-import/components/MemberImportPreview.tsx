@@ -161,7 +161,8 @@ export function MemberImportPreview(): React.JSX.Element {
           help={t('fileHelp')}
           fileName={fileName}
           ref={field}
-          error={!pending && missing ? t('noFile') : undefined}
+          // A file that is chosen now answers the message.
+          error={!pending && missing && !fileName ? t('noFile') : undefined}
           errorTestId="member-import-no-file"
           disabled={pending}
           onChange={event => setFileName(event.target.files?.[0]?.name ?? null)}

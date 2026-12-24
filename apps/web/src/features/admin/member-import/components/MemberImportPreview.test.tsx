@@ -59,6 +59,10 @@ describe('MemberImportPreview', () => {
     expect(input).toBeInvalid();
     expect(input).toHaveAccessibleDescription(`${NS}.page.noFile ${NS}.page.fileHelp`);
     expect(mocks.preview).not.toHaveBeenCalled();
+
+    await user.upload(input, csv());
+    expect(screen.queryByTestId('member-import-no-file')).not.toBeInTheDocument();
+    expect(input).toBeValid();
   });
 
   it('shows pending until the action completes, then announces the valid result and focuses it', async () => {
