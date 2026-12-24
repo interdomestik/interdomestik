@@ -51,14 +51,11 @@ export async function confirmAll(client, payments) {
   return added;
 }
 
-export async function readLedger(client) {
-  const rows = await client`
-    select reference, amount_minor from restore_drill.payment order by reference`;
-  return {
-    references: rows.map(row => row.reference),
-    totalMinor: rows.reduce((sum, row) => sum + row.amount_minor, 0),
-  };
-}
+/** Every payment with every field that a receipt proves. */
+export const readLedger = client => client`
+  select reference, amount_minor as "amountMinor", document_key as "documentKey",
+    document_sha256 as "documentSha256"
+  from restore_drill.payment order by reference`;
 
 /** The second scenario: a wrong statement by an operator, committed and shipped. */
 export async function operatorError(client) {

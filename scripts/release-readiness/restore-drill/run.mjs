@@ -31,6 +31,7 @@ import {
   compareDocuments,
   comparePayments,
   compareTables,
+  differingPayments,
   judgeDrill,
   OBJECTIVES,
 } from './measure.mjs';
@@ -141,15 +142,14 @@ async function drill() {
   restoredRuntime.port = new URL(restored).port;
   const access = await using(restoredRuntime.href, client => tenantAccess(client, 'tenant_mk'));
   const recovered = await using(restored, readLedger);
-  const payments = comparePayments(witness, recovered.references, lostFrom);
+  const payments = comparePayments(witness, recovered, lostFrom);
   const lost = witness.filter(payment => payments.lost.includes(payment.reference));
   const replay = await using(restored, async client => {
     const first = await confirmAll(client, lost);
     const usableAt = Date.now();
     const second = await confirmAll(client, witness);
-    const { totalMinor } = await readLedger(client);
-    const expected = witness.reduce((sum, payment) => sum + payment.amountMinor, 0);
-    return { first, second, totalMatches: totalMinor === expected, usableAt };
+    const different = differingPayments(witness, await readLedger(client));
+    return { first, second, different, usableAt };
   });
   const after = await using(restored, tableDigests);
   const { usableAt, ...replayed } = replay;
@@ -188,8 +188,8 @@ try {
   console.log(text);
   failed = !verdict.passed;
 } finally {
-  cluster.remove();
   rmSync(work, { recursive: true, force: true });
+  cluster.remove();
 }
 console.log(failed ? 'RESTORE-DRILL FAILED' : 'RESTORE-DRILL PASSED');
 process.exitCode = failed ? 1 : 0;

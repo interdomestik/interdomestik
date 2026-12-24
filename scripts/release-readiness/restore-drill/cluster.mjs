@@ -1,15 +1,17 @@
-// Restore drill: the disposable PostgreSQL containers and volumes of one run. Every name carries the
-// run id; only things this run created are ever stopped or removed.
+// Restore drill: the disposable PostgreSQL containers and volumes of one run. Each gets the run's own
+// random label when it is created; only what carries that label is ever used, stopped or removed.
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 
 const IMAGE =
   'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7';
 const DATA = '/var/lib/postgresql/data';
+const OWNER = 'restore-drill.owner';
 const PORT = /^127\.0\.0\.1:(\d{1,5})$/mu;
 
 export const DATABASE = 'restore_drill';
 
-function docker(args, env = {}) {
+function runDocker(args, env = {}) {
   return execFileSync('docker', args, {
     encoding: 'utf8',
     env: { ...process.env, ...env },
@@ -18,23 +20,27 @@ function docker(args, env = {}) {
   }).trim();
 }
 
-export function createDrillCluster(runId, password) {
+export function createDrillCluster(runId, password, docker = runDocker) {
   const volume = name => `restore-drill-${runId}-${name}`;
-  const volumes = new Set();
-  const containers = new Set();
+  const mark = randomBytes(16).toString('hex');
+  const label = ['--label', `${OWNER}=${mark}`];
+  /** Container ids by their short name: an id never means a container of somebody else. */
+  const ids = new Map();
   const secret = { POSTGRES_PASSWORD: password };
 
   function addVolume(name) {
-    docker(['volume', 'create', volume(name)]);
-    volumes.add(volume(name));
+    docker(['volume', 'create', ...label, volume(name)]);
+    // Creating a volume that exists hands out the old one, without this run's label.
+    const format = `{{index .Labels "${OWNER}"}}`;
+    if (docker(['volume', 'inspect', '--format', format, volume(name)]) !== mark) {
+      throw new Error(`The volume ${volume(name)} was not created by this run`);
+    }
   }
 
   function start(name, mounts, settings) {
-    const container = volume(name);
-    containers.add(container);
-    docker(
+    const id = docker(
       [
-        ...['run', '-d', '--name', container, '--memory=2g', '-p', '127.0.0.1::5432'],
+        ...['run', '-d', '--name', volume(name), ...label, '--memory=2g', '-p', '127.0.0.1::5432'],
         ...['-e', 'POSTGRES_PASSWORD', '-e', `POSTGRES_DB=${DATABASE}`],
         ...mounts.flatMap(([source, target]) => ['-v', `${volume(source)}:${target}`]),
         IMAGE,
@@ -42,7 +48,8 @@ export function createDrillCluster(runId, password) {
       ],
       secret
     );
-    const port = PORT.exec(docker(['port', container, '5432/tcp']))?.[1];
+    ids.set(name, id);
+    const port = PORT.exec(docker(['port', id, '5432/tcp']))?.[1];
     if (!port) throw new Error(`${name} has no loopback port`);
     return `postgresql://postgres:${password}@127.0.0.1:${port}/${DATABASE}`;
   }
@@ -50,8 +57,27 @@ export function createDrillCluster(runId, password) {
   /** Runs one shell line in a throwaway container that mounts volumes of this run. */
   function prepare(mounts, line) {
     const flags = mounts.flatMap(([source, target]) => ['-v', `${volume(source)}:${target}`]);
-    docker(['run', '--rm', '--user', 'root', '--entrypoint', 'sh', ...flags, IMAGE, '-c', line]);
+    docker([
+      ...['run', '--rm', ...label, '--user', 'root', '--entrypoint', 'sh'],
+      ...[...flags, IMAGE, '-c', line],
+    ]);
   }
+
+  function removeEach(names, command) {
+    return names.filter(name => {
+      try {
+        docker([...command, name]);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+  }
+
+  const owned = command =>
+    docker([...command, '--filter', `label=${OWNER}=${mark}`])
+      .split('\n')
+      .filter(Boolean);
 
   return {
     startPrimary(archiveSeconds) {
@@ -73,17 +99,15 @@ export function createDrillCluster(runId, password) {
     },
     baseBackup() {
       docker([
-        ...['exec', '-u', 'postgres', volume('primary')],
+        ...['exec', '-u', 'postgres', ids.get('primary')],
         ...['pg_basebackup', '-D', '/backup/base', '-X', 'none', '-c', 'fast'],
       ]);
     },
     /** The incident: the server stops at once and its disk is gone. */
     losePrimary() {
-      docker(['kill', volume('primary')]);
-      docker(['rm', volume('primary')]);
-      containers.delete(volume('primary'));
+      docker(['kill', ids.get('primary')]);
+      docker(['rm', ids.get('primary')]);
       docker(['volume', 'rm', volume('data')]);
-      volumes.delete(volume('data'));
     },
     /** Rebuilds a separate server from the backup and the shipped log alone. */
     startRestored(targetTime) {
@@ -109,9 +133,13 @@ export function createDrillCluster(runId, password) {
         ['restore_command=cp /archive/%f %p', ...target]
       );
     },
+    /** Asks the engine what carries this run's label, so a half-finished start is found too. */
     remove() {
-      for (const container of containers) docker(['rm', '-f', container]);
-      for (const name of volumes) docker(['volume', 'rm', '-f', name]);
+      const left = [
+        ...removeEach(owned(['ps', '-aq', '--no-trunc']), ['rm', '-f']),
+        ...removeEach(owned(['volume', 'ls', '-q']), ['volume', 'rm']),
+      ];
+      if (left.length > 0) throw new Error(`The drill could not remove: ${left.join(', ')}`);
     },
   };
 }
