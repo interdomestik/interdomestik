@@ -165,7 +165,10 @@ describe('Admin commission referral settings form', () => {
 
     await waitFor(() => expect(getAllCommissions).toHaveBeenCalledTimes(2));
     expect(amount).toHaveValue(820);
-    await act(async () => finishReload(answer));
+    await act(() => {
+      finishReload(answer);
+      return Promise.resolve();
+    });
     await waitFor(() => expect(screen.queryByText('loading')).not.toBeInTheDocument());
     expect(getMemberReferralProgramSettings).toHaveBeenCalledOnce();
     expect(screen.getByLabelText('settings.fixed_reward')).toBe(amount);
@@ -204,7 +207,10 @@ describe('Admin commission referral settings form', () => {
     );
     const amount = await screen.findByLabelText('settings.fixed_reward');
     fireEvent.change(amount, { target: { value: '820' } });
-    await act(async () => finishOlder(answer));
+    await act(() => {
+      finishOlder(answer);
+      return Promise.resolve();
+    });
     expect(screen.getByLabelText('settings.fixed_reward')).toHaveValue(820);
   });
 

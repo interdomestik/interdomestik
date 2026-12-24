@@ -200,7 +200,10 @@ describe('Admin commission referral settings and rewards', () => {
     expect(await screen.findByText('loading')).toBeInTheDocument();
     expect(reward).toBeVisible();
     expect(status).toBeDisabled();
-    await act(async () => finish({ success: false, error: 'Unauthorized' }));
+    await act(() => {
+      finish({ success: false, error: 'Unauthorized' });
+      return Promise.resolve();
+    });
     await waitFor(() => expect(reward).not.toBeInTheDocument());
     expect(screen.getByText('The list could not be loaded.')).toBeInTheDocument();
   });
