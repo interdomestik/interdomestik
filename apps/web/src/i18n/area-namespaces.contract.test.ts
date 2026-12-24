@@ -1,9 +1,12 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SRC, clientUses, listFiles } from './area-namespaces.test-support';
 import * as i18n from './messages';
+
+// Only the default locale is needed here; the real module also builds Next.js navigation.
+vi.mock('./routing', () => ({ routing: { defaultLocale: 'sq' } }));
 
 /**
  * A client component can only translate what its area hands to NextIntlClientProvider. A missing
