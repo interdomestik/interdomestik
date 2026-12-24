@@ -31,6 +31,8 @@ export type RenewalNoticeJobDeps = {
   /** Formats a calendar date for the member's locale (the shared date helper of the caller). */
   formatDate: (date: Date, locale: RecipientLocale) => string;
   renewUrl: (locale: RecipientLocale) => string;
+  /** Receives the error behind a step that the summary names only by its code. */
+  reportError?: (error: unknown) => void;
 };
 
 export type RenewalRunSummary = {
@@ -46,20 +48,36 @@ export type RenewalRunSummary = {
    */
   held: number;
   failed: number;
+  /** The time budget ended before every due notice was tried: another run must continue. */
+  deferred: boolean;
   /** Each failed step with its stored cause; also stored on the notice row. */
   failures: { noticeId: string; code: string }[];
 };
 
-/** The due and the abandoned notices, oldest first. */
-function selectDueNotices(authority: TenantAuthority, tenantId: string, limit: number) {
+type DueNotice = { id: string; periodEnd: string; nextAttemptAt: string };
+
+/** One page of the due and the abandoned notices, oldest first, after the last one tried. */
+function selectDueNotices(
+  authority: TenantAuthority,
+  tenantId: string,
+  limit: number,
+  after?: DueNotice
+): Promise<DueNotice[]> {
   // Due and abandoned are judged by the database clock, the one that stamps the rows.
   return withTenantAuthority(authority, tx =>
     tx
-      .select({ id: notices.id, periodEnd: notices.periodEnd })
+      .select({
+        id: notices.id,
+        periodEnd: notices.periodEnd,
+        nextAttemptAt: notices.nextAttemptAt,
+      })
       .from(notices)
       .where(
         and(
           eq(notices.tenantId, tenantId),
+          after
+            ? sql`(${notices.nextAttemptAt}, ${notices.id}) > (${after.nextAttemptAt}::timestamptz, ${after.id})`
+            : undefined,
           or(
             and(eq(notices.state, 'queued'), lte(notices.nextAttemptAt, sql`now()`)),
             // An authorized, unfinished notice has an unknown provider outcome: it waits for
@@ -122,39 +140,23 @@ async function deliverNotice(
   }
 }
 
-/**
- * The membership renewal notice job for one tenant: queue, then deliver the due and the
- * abandoned notices one by one through the lease worker. Dark: nothing calls it from a scheduler,
- * and nothing is queued or sent unless the tenant switch is enabled (R-11).
- */
-export async function runMembershipRenewalNotices(
-  authority: TenantAuthority,
-  deps: RenewalNoticeJobDeps,
-  options: { limit?: number } = {}
-): Promise<RenewalRunSummary> {
-  const { tenantId } = readTenantAuthority(authority);
-  const clock = deps.now ?? Date.now;
-  const now = new Date(clock());
-  const summary: RenewalRunSummary = {
-    disabled: false,
-    queued: 0,
-    sent: 0,
-    skipped: 0,
-    held: 0,
-    failed: 0,
-    failures: [],
-  };
-  const queued = await queueMembershipRenewalNotices(authority, now);
-  if (queued.disabled) return { ...summary, disabled: true };
-  summary.queued = queued.queued;
+type Delivery = {
+  authority: TenantAuthority;
+  deps: RenewalNoticeJobDeps;
+  summary: RenewalRunSummary;
+  /** True while one more notice can be claimed, sent and finished within the budget. */
+  hasTime: () => boolean;
+};
 
-  const due = await selectDueNotices(authority, tenantId, options.limit ?? RENEWAL_BATCH_LIMIT);
+async function deliverPage(page: readonly DueNotice[], delivery: Delivery) {
+  const { authority, deps, summary, hasTime } = delivery;
   // `date` columns default to mode 'string': periodEnd is already a YYYY-MM-DD string.
-  const endDates = new Map<string, string>(due.map(row => [row.id, row.periodEnd]));
+  const endDates = new Map<string, string>(page.map(row => [row.id, row.periodEnd]));
   const worker = createExpiryDeliveryWorker({
     transport: deps.transport,
     timeoutMs: deps.timeoutMs,
     finishReserveMs: deps.finishReserveMs,
+    reportError: deps.reportError,
     render: (noticeId, recipient) => {
       const end = endDates.get(noticeId);
       if (!end) throw new Error('renewal_notice_end_missing');
@@ -166,7 +168,51 @@ export async function runMembershipRenewalNotices(
       });
     },
   });
+  await inSequence(page, ({ id }) => {
+    if (hasTime()) return deliverNotice(worker, authority, id, summary);
+    summary.deferred = true;
+    return Promise.resolve();
+  });
+}
 
-  await inSequence(due, ({ id }) => deliverNotice(worker, authority, id, summary));
+/**
+ * The membership renewal notice job for one tenant: queue, then deliver the due and the
+ * abandoned notices one by one through the lease worker. Nothing is queued or sent unless the
+ * tenant switch is enabled (R-11). Without a `budgetMs` it tries one page of `limit` notices; with
+ * one it goes on, page after page, until every due notice was tried once or the time is used up.
+ */
+export async function runMembershipRenewalNotices(
+  authority: TenantAuthority,
+  deps: RenewalNoticeJobDeps,
+  options: { limit?: number; budgetMs?: number } = {}
+): Promise<RenewalRunSummary> {
+  const { tenantId } = readTenantAuthority(authority);
+  const { limit = RENEWAL_BATCH_LIMIT, budgetMs } = options;
+  const startedAt = performance.now();
+  const reserveMs = deps.timeoutMs + deps.finishReserveMs;
+  const hasTime = () =>
+    budgetMs === undefined || performance.now() - startedAt + reserveMs <= budgetMs;
+  const now = new Date((deps.now ?? Date.now)());
+  const summary: RenewalRunSummary = {
+    disabled: false,
+    queued: 0,
+    sent: 0,
+    skipped: 0,
+    held: 0,
+    failed: 0,
+    deferred: false,
+    failures: [],
+  };
+  const queued = await queueMembershipRenewalNotices(authority, now);
+  if (queued.disabled) return { ...summary, disabled: true };
+  summary.queued = queued.queued;
+
+  async function deliverFrom(after?: DueNotice): Promise<void> {
+    const page = await selectDueNotices(authority, tenantId, limit, after);
+    await deliverPage(page, { authority, deps, summary, hasTime });
+    if (budgetMs === undefined || summary.deferred || page.length < limit) return;
+    return deliverFrom(page.at(-1));
+  }
+  await deliverFrom();
   return summary;
 }

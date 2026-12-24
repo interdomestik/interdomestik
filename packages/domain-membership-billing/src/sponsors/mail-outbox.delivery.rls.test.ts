@@ -1,0 +1,118 @@
+import { expect, it, vi } from 'vitest';
+
+import {
+  paymentPortTestScheduledAuthority,
+  withPaymentPortDatabase,
+} from '../../../database/test/exchange-rates.fixture';
+import { seedSponsorScope } from '../../../database/test/sponsor-test-fixture';
+import type { SponsorMailDeps } from './mail-sender';
+import {
+  addEntry,
+  addTerm,
+  grantSponsorProofAccess,
+} from './__tests__/sponsor-privacy.test-support';
+
+const START = '2051-01-01T00:00:00.000Z';
+// The Skopje day before this end is 31 May 2051, so the notice is due from 30 April.
+const END = '2051-05-31T22:00:00.000Z';
+const MINUTE = 60_000;
+
+it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
+  'delivers the company notice once after a lost claim, fails it at the limit, repeats nothing and splits two runs',
+  async () => {
+    await withPaymentPortDatabase(async ({ admin, peer }) => {
+      await grantSponsorProofAccess(admin);
+      const scope = await seedSponsorScope(admin);
+      const term = await addTerm(admin, scope, START, END);
+      await admin`delete from sponsor_mail_outbox`;
+      const entry = await addEntry(admin, scope, term, scope.user, 'hash-one');
+      const { queueRenewalNotices } = await import('./mail-producers');
+      const { claimDueMail } = await import('./mail-outbox');
+      const { runSponsorMailOutbox } = await import('./mail-sender');
+      const authority = paymentPortTestScheduledAuthority(scope.tenant);
+      const deps = {
+        locale: 'en',
+        secret: 'synthetic-fixture-secret',
+        appUrl: 'https://example.test',
+        supportEmail: 'support@example.test',
+        formatDate: (date: Date) => date.toISOString().slice(0, 10),
+        hasCredential: () => Promise.resolve(false),
+        sendMail: vi.fn(() => Promise.resolve({ ok: true })),
+        sendActivation: vi.fn(() => Promise.resolve({ ok: true })),
+        reportError: vi.fn(),
+      } satisfies SponsorMailDeps;
+      let clock = new Date('2051-04-29T12:00:00.000Z');
+      const at = (time: Date | number) => {
+        clock = new Date(time);
+        vi.setSystemTime(clock);
+      };
+      const run = () => runSponsorMailOutbox(authority, deps, { now: clock, limit: 10 });
+      const rows = () => admin`select id, roster_entry_id, kind, state, attempts, last_error_code
+        from sponsor_mail_outbox order by roster_entry_id, id`;
+
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        // One calendar month before the last covered day, not 30 days; a second enqueue adds nothing.
+        at('2051-04-29T12:00:00.000Z');
+        expect(await queueRenewalNotices(authority, clock)).toBe(0);
+        at('2051-04-30T12:00:00.000Z');
+        expect(await queueRenewalNotices(authority, clock)).toBe(1);
+        expect(await queueRenewalNotices(authority, clock)).toBe(0);
+
+        // Case 1: the run stops after its claim. Only an expired lease gives the notice back.
+        expect(await claimDueMail(authority, clock, 10)).toHaveLength(1);
+        at(clock.getTime() + 9 * MINUTE);
+        expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+        at(clock.getTime() + 2 * MINUTE);
+        expect(await run()).toEqual({ claimed: 1, outcomes: { sent: 1 } });
+        expect(deps.sendMail).toHaveBeenCalledExactlyOnceWith(
+          `${scope.user}@example.test`,
+          expect.objectContaining({ kind: 'renewal_notice' }),
+          expect.any(Function)
+        );
+        expect(await rows()).toMatchObject([
+          { roster_entry_id: entry, kind: 'renewal_notice', state: 'sent', attempts: 2 },
+        ]);
+
+        // Case 3: a second run and a second enqueue after the finished run.
+        at(clock.getTime() + 60 * MINUTE);
+        expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+        expect(await queueRenewalNotices(authority, clock)).toBe(0);
+        expect(deps.sendMail).toHaveBeenCalledOnce();
+
+        // Case 2: a refused send is stored, retried later and failed at the eighth attempt.
+        await admin`delete from sponsor_mail_outbox`;
+        expect(await queueRenewalNotices(authority, clock)).toBe(1);
+        deps.sendMail.mockClear().mockResolvedValue({ ok: false });
+        for (const attempts of [1, 2, 3, 4, 5, 6, 7]) {
+          expect(await run()).toEqual({ claimed: 1, outcomes: { queued: 1 } });
+          expect(await rows()).toMatchObject([
+            { state: 'queued', attempts, last_error_code: 'send_failed' },
+          ]);
+          expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+          await admin`update sponsor_mail_outbox set next_attempt_at = ${clock.toISOString()}`;
+        }
+        expect(await run()).toEqual({ claimed: 1, outcomes: { failed: 1 } });
+        expect(await rows()).toMatchObject([
+          { state: 'failed', attempts: 8, last_error_code: 'send_failed' },
+        ]);
+        expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+        expect(deps.sendMail).toHaveBeenCalledTimes(8);
+
+        // Case 4: while one run holds an item, a second one takes the other and never waits for it.
+        await admin`delete from sponsor_mail_outbox`;
+        await addEntry(admin, scope, term, scope.staff, 'hash-two');
+        expect(await queueRenewalNotices(authority, clock)).toBe(2);
+        const [held, free] = (await rows()).map(row => String(row.id));
+        await peer.begin(async tx => {
+          await tx`select id from sponsor_mail_outbox where id = ${held} for update`;
+          expect(await claimDueMail(authority, clock, 10)).toEqual([free]);
+        });
+        expect(await claimDueMail(authority, clock, 10)).toEqual([held]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  },
+  180_000
+);
