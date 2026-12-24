@@ -2,12 +2,8 @@ import { db, withTenantContext } from '@interdomestik/database';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  getMemberReferralProgramSettingsCore,
-  upsertMemberReferralProgramSettingsCore,
-} from './settings';
-
-const insertValues = vi.fn();
+// The guarded save runs on PostgreSQL: packages/database/test/member-referral-settings-version.rls.test.ts
+import { getMemberReferralProgramSettingsCore } from './settings';
 
 vi.mock('@interdomestik/database', () => {
   const db = {
@@ -16,13 +12,6 @@ vi.mock('@interdomestik/database', () => {
         findFirst: vi.fn(),
       },
     },
-    insert: vi.fn(() => ({
-      values: insertValues.mockImplementation(() => ({
-        onConflictDoUpdate: vi.fn(() => ({
-          returning: vi.fn(),
-        })),
-      })),
-    })),
   };
   return {
     db,
@@ -116,108 +105,5 @@ describe('member referral settings', () => {
         qualifyingEventType: 'first_paid_membership',
       });
     }
-  });
-
-  it('upserts a configurable fixed reward settings row', async () => {
-    (db.insert as any).mockReturnValue({
-      values: vi.fn(() => ({
-        onConflictDoUpdate: vi.fn(() => ({
-          returning: vi.fn().mockResolvedValue([
-            {
-              tenantId: 'tenant-1',
-              enabled: true,
-              rewardType: 'fixed',
-              fixedRewardCents: 750,
-              percentRewardBps: null,
-              settlementMode: 'credit_or_payout',
-              payoutThresholdCents: 10000,
-              fraudReviewEnabled: true,
-              currencyCode: 'EUR',
-              qualifyingEventType: 'first_paid_membership',
-            },
-          ]),
-        })),
-      })),
-    });
-
-    const result = await upsertMemberReferralProgramSettingsCore({
-      authority,
-      settings: {
-        enabled: true,
-        rewardType: 'fixed',
-        fixedRewardCents: 750,
-        settlementMode: 'credit_or_payout',
-        payoutThresholdCents: 10000,
-        fraudReviewEnabled: true,
-        currencyCode: 'EUR',
-      },
-    });
-
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data).toMatchObject({
-        tenantId: 'tenant-1',
-        enabled: true,
-        rewardType: 'fixed',
-        fixedRewardCents: 750,
-        settlementMode: 'credit_or_payout',
-        payoutThresholdCents: 10000,
-        fraudReviewEnabled: true,
-        currencyCode: 'EUR',
-      });
-    }
-    expect(db.insert).toHaveBeenCalled();
-    expect(withTenantContext).toHaveBeenCalledWith(authority, expect.any(Function));
-  });
-
-  it('upserts configurable percent reward settings', async () => {
-    (db.query.memberReferralSettings.findFirst as any).mockResolvedValue(null);
-    (db.insert as any).mockReturnValue({
-      values: insertValues.mockImplementation(() => ({
-        onConflictDoUpdate: vi.fn(() => ({
-          returning: vi.fn().mockResolvedValue([
-            {
-              tenantId: 'tenant-1',
-              enabled: true,
-              rewardType: 'percent',
-              fixedRewardCents: null,
-              percentRewardBps: 500,
-              settlementMode: 'credit_only',
-              payoutThresholdCents: 0,
-              fraudReviewEnabled: false,
-              currencyCode: 'EUR',
-              qualifyingEventType: 'first_paid_membership',
-            },
-          ]),
-        })),
-      })),
-    });
-
-    const result = await upsertMemberReferralProgramSettingsCore({
-      authority,
-      settings: {
-        enabled: true,
-        rewardType: 'percent',
-        percentRewardBps: 500,
-      },
-    });
-
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data).toMatchObject({
-        tenantId: 'tenant-1',
-        enabled: true,
-        rewardType: 'percent',
-        fixedRewardCents: null,
-        percentRewardBps: 500,
-      });
-    }
-    expect(insertValues).toHaveBeenCalledWith(
-      expect.objectContaining({
-        rewardType: 'percent',
-        fixedRewardCents: null,
-        percentRewardBps: 500,
-      })
-    );
   });
 });
