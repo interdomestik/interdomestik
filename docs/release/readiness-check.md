@@ -43,3 +43,5 @@ The drill needs Docker and about two minutes. It builds its own disposable datab
 ## Speed and concurrent sessions
 
 `scripts/rehearsal/performance` belongs to page [J19](../pilot/rehearsal/J19-load-speed.md). A local run is always a `TRIAL`: it cannot close the gate. The script refuses every target except a local server and, started by the owner with `--owner-run`, the staging door.
+
+All sessions of one run share the measuring machine. Watch its processor: a machine that is busy with thirteen slowed browsers measures itself. Compare with one wave of a single session per role, and split the roster over several machines when the two differ. A result from a busy machine is no evidence about the site, neither good nor bad.
