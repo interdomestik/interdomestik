@@ -57,14 +57,17 @@ export async function addMembership(
 ) {
   const { tenantId, agentId, branchId } = scope;
   const memberId = `member-${name}`;
+  const subscriptionId = `sub-${name}`;
   await addUser(admin, memberId, tenantId, 'member');
   await admin`insert into subscriptions (id, tenant_id, user_id, status, plan_id, provider_subscription_id,
       provider_event_id, provider_event_occurred_at, current_period_start, current_period_end)
-    values (${`sub-${name}`}, ${tenantId}, ${memberId}, ${status}, 'standard',
+    values (${subscriptionId}, ${tenantId}, ${memberId}, ${status}, 'standard',
       ${provider?.subscriptionId ?? null}, ${provider?.eventId ?? null},
       ${provider ? new Date().toISOString() : null}, now(), now() + make_interval(days => ${endsInDays}))`;
   if (!payment) return;
   const leadId = `lead-${name}`;
+  const attemptId = `attempt-${name}`;
+  const makerId = `lead.cash_attempt_created:${attemptId}`;
   await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone,
       status, consent_notice_version, consent_captured_at, consent_captured_by, capture_channel,
       converted_user_id, updated_at)
@@ -73,18 +76,18 @@ export async function addMembership(
       'agent_assisted', ${memberId}, now())`;
   await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
       paddle_transaction_id, verified_by, verified_at, updated_at)
-    values (${`attempt-${name}`}, ${tenantId}, ${leadId}, ${payment.method}, 'succeeded', 5000,
+    values (${attemptId}, ${tenantId}, ${leadId}, ${payment.method}, 'succeeded', 5000,
       ${payment.transaction ?? null}, ${payment.verifier ?? null},
       ${payment.verifier ? new Date().toISOString() : null}, now())`;
   if (!payment.recorder) return;
   await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
-    values (${`lead.cash_attempt_created:attempt-${name}`}, ${tenantId}, ${payment.recorder}, 'agent',
-      'lead.cash_attempt_created', 'payment_attempt', ${`attempt-${name}`})`;
+    values (${makerId}, ${tenantId}, ${payment.recorder}, 'agent',
+      'lead.cash_attempt_created', 'payment_attempt', ${attemptId})`;
 }
 
 export async function setNewSales(admin: Admin, tenantId: string, open: boolean, changedAt: Date) {
   await admin`insert into tenant_settings (id, tenant_id, category, key, value, updated_at)
-    values (${`new-sales-${tenantId}`}, ${tenantId}, 'pilot', 'new_sales',
+    values (${'new-sales-' + tenantId}, ${tenantId}, 'pilot', 'new_sales',
       ${JSON.stringify({ enabled: open, revision: 1 })}::text::jsonb,
       ${changedAt.toISOString()})`;
 }
