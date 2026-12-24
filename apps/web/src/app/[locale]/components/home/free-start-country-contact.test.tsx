@@ -1,7 +1,6 @@
 import { completeFreeStartIntake } from '@/test/free-start-organizer-harness';
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A staging host: the server admits its country, the browser cannot name it from the host.
