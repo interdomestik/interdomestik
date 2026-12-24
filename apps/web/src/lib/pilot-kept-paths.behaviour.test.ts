@@ -76,7 +76,9 @@ vi.mock('@interdomestik/domain-membership-billing/sponsors/opt-out', () => ({
 vi.mock('@/features/claims/tracking/server/getPublicClaimStatus', () => ({
   getPublicClaimStatus: mocks.publicClaim,
 }));
-// Only the picture of the found claim; its alias resolves in the Next build, not here.
+// Only the words and the picture of the found claim; they resolve in the Next build, not here.
+vi.mock('next-intl', () => ({ NextIntlClientProvider: () => null }));
+vi.mock('@/i18n/messages', () => ({ loadMessagesForNamespaces: () => Promise.resolve({}) }));
 vi.mock('@/features/claims/tracking/components/PublicTrackingCard', () => ({
   PublicTrackingCard: () => null,
 }));
