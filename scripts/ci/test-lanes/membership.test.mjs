@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  assignLanes,
+  laneOf,
+  NIGHTLY_BROWSER,
+  NIGHTLY_TOOLS,
+  readExclusions,
+  readSelections,
+  repositoryLanes,
+  trackedTestFiles,
+  repoRoot,
+} from './membership.mjs';
+
+const entry = (file, change = {}) => ({
+  file,
+  reason: 'needs an operator',
+  owner: 'Web E2E',
+  removeWhen: 'a lane can supply it',
+  ...change,
+});
+const none = new Map();
+const selections = (change = {}) => ({
+  read: () => '',
+  security: new Set(['apps/web/e2e/security/headers.spec.ts']),
+  nightly: new Set(['apps/web/e2e/golden/strict.spec.ts']),
+  releaseGate: new Set(['scripts/release-gate/run.test.ts']),
+  contracts: new Set(['scripts/ci/a.test.mjs']),
+  guards: 'node --test apps/web/e2e/door-7b/guard.test.mjs\n',
+  ...change,
+});
+
+test('every tracked test file has a lane or stands on the list with its reason', () => {
+  const { exclusions, lanes } = repositoryLanes();
+  const files = trackedTestFiles(repoRoot);
+  const assigned = [...lanes.values()].flat();
+  assert.equal(new Set(assigned).size, assigned.length);
+  assert.equal(assigned.length + exclusions.size, files.length);
+  for (const lane of [NIGHTLY_BROWSER, NIGHTLY_TOOLS, 'pr/browser-gate', 'pr/unit-coverage'])
+    assert.ok(lanes.get(lane)?.length, `${lane} is empty`);
+});
+
+test('each kind of test file is found in the lane that runs it', () => {
+  const lanes = {
+    'apps/web/e2e/gate/x.spec.ts': 'pr/browser-gate',
+    'apps/web/e2e/security/headers.spec.ts': 'pr/browser-gate',
+    'apps/web/e2e/security/other.spec.ts': NIGHTLY_BROWSER,
+    'apps/web/e2e/golden/strict.spec.ts': 'nightly/browser-strict',
+    'apps/web/e2e/new.spec.ts': NIGHTLY_BROWSER,
+    'apps/web/e2e/door-7b/guard.test.mjs': 'pr/browser-guards',
+    'apps/web/src/a.test.tsx': 'pr/unit-coverage',
+    'packages/domain-x/src/a.test.ts': 'pr/unit-coverage',
+    'packages/database/test/a.test.ts': 'database-lanes',
+    'scripts/ci/a.test.mjs': 'pr/contracts',
+    'scripts/release-gate/run.test.ts': 'pr/release-gate',
+    'scripts/release-gate/forgotten.test.ts': NIGHTLY_TOOLS,
+    'scripts/tool.test.mjs': NIGHTLY_TOOLS,
+    'scripts/tests/node-guard.test.sh': 'nightly/helpers',
+    'apps/web/e2e/fixtures/a.vitest.ts': 'nightly/helpers',
+  };
+  for (const [file, lane] of Object.entries(lanes)) assert.equal(laneOf(file, selections()), lane);
+  assert.equal(
+    laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => "test('@smoke opens'" })),
+    'pr/browser-smoke'
+  );
+});
+
+test('a file that no runner would pick up is refused until it is listed', () => {
+  for (const file of [
+    'apps/web/src/a.spec.ts', // Vitest reads only .test files there.
+    'apps/web/e2e/door-7b/a.evidence.ts',
+    'packages/ui/src/a.test.ts',
+    'scripts/tests/a.test.sh',
+  ]) {
+    assert.throws(() => assignLanes([file], selections(), none), /in no lane/u, file);
+    const listed = readExclusions(JSON.stringify([entry(file)]));
+    assert.equal(assignLanes([file], selections(), listed).size, 0);
+  }
+});
+
+test('a set-aside browser spec and a picture baseline need a reason', () => {
+  for (const tag of ['@quarantine', '@legacy'])
+    assert.equal(
+      laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => `test('${tag} x'` })),
+      undefined
+    );
+  assert.equal(laneOf('apps/web/e2e/visual/x.visual.spec.ts', selections()), undefined);
+});
+
+test('a list entry must name an existing file that no pull request lane runs', () => {
+  const gate = 'apps/web/e2e/gate/x.spec.ts';
+  const listed = readExclusions(JSON.stringify([entry(gate)]));
+  assert.throws(() => assignLanes([gate], selections(), listed), /already runs in pr/u);
+  assert.throws(() => assignLanes([], selections(), listed), /not a tracked test/u);
+});
+
+test('a missing, empty, unparseable or incomplete list is refused', () => {
+  for (const source of ['', '{', '[]', '{}', 'null']) assert.throws(() => readExclusions(source));
+  for (const key of ['file', 'reason', 'owner', 'removeWhen'])
+    assert.throws(
+      () => readExclusions(JSON.stringify([entry('a.test.ts', { [key]: ' ' })])),
+      /incomplete/u
+    );
+  assert.throws(
+    () => readExclusions(JSON.stringify([entry('a.test.ts'), entry('a.test.ts')])),
+    /duplicate/u
+  );
+});
+
+test('the selections come from the workflows, and a root without them is refused', () => {
+  const current = readSelections();
+  assert.ok(current.security.size >= 3);
+  assert.ok(current.nightly.has('apps/web/e2e/golden/subscription-entry.spec.ts'));
+  assert.throws(() => readSelections(import.meta.dirname));
+});

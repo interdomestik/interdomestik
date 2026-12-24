@@ -1,0 +1,52 @@
+name: Test Lanes
+# Advisory (WP-16, R-10): every test file runs in a lane or stands on the list with its reason.
+on:
+  pull_request:
+    branches: ['**']
+    paths:
+      - '**/*.test.*'
+      - '**/*.spec.*'
+      - '**/*.evidence.ts'
+      - 'package.json'
+      - 'apps/web/playwright.config.ts'
+      - 'scripts/run-e2e-lane.mjs'
+      - 'scripts/e2e-strict-guards.sh'
+      - 'scripts/ci/test-lane-exclusions.json'
+      - 'scripts/ci/test-lanes/**'
+      - '.github/workflows/**'
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch: {}
+concurrency:
+  group: test-lanes-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+permissions: { contents: read }
+
+jobs:
+  membership:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - name: Every test file has a lane or a reason
+        run: node --test scripts/ci/test-lanes/*.test.mjs
+
+  tools:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # By commit and with history: several of these tests read git.
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with: { ref: '${{ github.sha }}', fetch-depth: 0, persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - name: Repository tool tests
+        run: node scripts/ci/test-lanes/run.mjs tools
+      - name: Node guard
+        if: ${{ !cancelled() }}
+        run: bash scripts/tests/node-guard.test.sh
+      - name: Browser helper units
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @interdomestik/web exec vitest run --config vitest.e2e.config.ts
