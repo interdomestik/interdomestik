@@ -194,7 +194,8 @@ test('mutation checks: a registered route whose guard was never proven may not c
 
 const wrapped = (name, basis) => `'use server';
 import { defineAction } from '@/lib/safe-action';
-export const save = defineAction({ name: ${name}, basis: ${basis}, subject: { type: 'none' }, handler: async () => 1 });
+import { z } from 'zod';
+export const save = defineAction({ name: ${name}, basis: ${basis}, input: z.strictObject({ id: z.string() }), subject: { type: 'none' }, handler: async () => 1 });
 `;
 test('mutation checks: an old finding may not turn into another problem', async t => {
   const file = 'apps/web/src/actions/save.ts';
