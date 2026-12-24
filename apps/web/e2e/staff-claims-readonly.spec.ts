@@ -24,7 +24,8 @@ test.describe('Staff Claims Readonly', () => {
 
     await expect(page.getByRole('button', { name: /assign|update|save|change/i })).toHaveCount(0);
 
-    const otherTenantClaimId = goldenId('mk_track_claim_001');
+    const other = testInfo.project.name.includes('mk') ? 'ks' : 'mk';
+    const otherTenantClaimId = goldenId(`${other}_track_claim_001`);
     await gotoApp(page, routes.staffClaimDetail(otherTenantClaimId, testInfo), testInfo, {
       marker: 'not-found-page',
     });

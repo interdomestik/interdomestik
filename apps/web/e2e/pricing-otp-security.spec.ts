@@ -220,7 +220,11 @@ test.describe('Closed pricing and the door OTP boundary', () => {
   }, info) => {
     const tenantOrigin = new URL(String(info.project.use.baseURL)).origin;
     const idaOrigin = getIdaOrigin();
-    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    // The project's forwarded tenant host would turn every door request into a tenant request.
+    const context = await browser.newContext({
+      extraHTTPHeaders: {},
+      storageState: { cookies: [], origins: [] },
+    });
     try {
       const email = 'not-an-account@example.test';
       const cases = [

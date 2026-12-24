@@ -47,59 +47,10 @@ test.describe('Security & Isolation Smoke Tests', () => {
   // Test 2: Role Isolation
   // Requirement: Agent cannot access Admin Dashboard
   test('Role Privilege Enforcement (Agent -> Admin)', async ({ agentPage }, testInfo) => {
-    // Agent attempts to visit Admin Dashboard
-    const response = await gotoApp(agentPage, routes.admin(testInfo), testInfo, { marker: 'body' });
-
-    const adminSidebar = agentPage.locator('[data-testid="admin-sidebar"]');
-    const notFound = agentPage.locator('[data-testid="not-found-page"]');
-
-    const outcome = await Promise.any([
-      agentPage
-        .waitForURL(/\/(agent|login)(\/|$)/, { timeout: 8_000, waitUntil: 'domcontentloaded' })
-        .then(() => 'redirect'),
-      notFound.waitFor({ state: 'visible', timeout: 8_000 }).then(() => 'not-found'),
-      adminSidebar.waitFor({ state: 'visible', timeout: 8_000 }).then(() => 'admin'),
-    ]).catch(() => 'unknown');
-
-    // Hardening: If outcome is unknown, check if we hit the Next.js internal fallback 404
-    // (which doesn't have our data-testid but IS a valid security denial)
-    if (outcome === 'unknown') {
-      const html = await agentPage.content();
-      const isNextFallback =
-        html.includes('NEXT_HTTP_ERROR_FALLBACK;404') ||
-        html.includes('This page could not be found');
-      if (isNextFallback) {
-        // This is a valid 404 isolation.
-        return;
-      }
-    }
-
-    expect(outcome, 'Expected redirect or 404, but admin UI was reachable.').not.toBe('admin');
-    expect(outcome, 'Expected redirect or 404, but no stable state was detected.').not.toBe(
-      'unknown'
-    );
-
-    if (outcome === 'redirect') {
-      const finalUrl = agentPage.url();
-      expect(finalUrl).not.toContain('/admin');
-    } else {
-      const isCustomNotFound = await notFound.isVisible();
-      if (isCustomNotFound) {
-        await expect(notFound).toBeVisible();
-      } else {
-        const html = await agentPage.content();
-        const isNextFallback = html.includes('NEXT_HTTP_ERROR_FALLBACK;404');
-        expect(isNextFallback, 'Expected Custom 404 or Next.js Fallback 404').toBeTruthy();
-      }
-
-      await expect(adminSidebar).not.toBeVisible();
-      if (response) {
-        expect(
-          response.status(),
-          `Expected 404 on forbidden admin access, got ${response.status()}`
-        ).toBe(404);
-      }
-    }
+    // The answer streams, so its status is sent before the refusal: the page itself is the proof.
+    await gotoApp(agentPage, routes.admin(testInfo), testInfo, { marker: 'not-found-page' });
+    await expect(agentPage.getByTestId('admin-sidebar')).toHaveCount(0);
+    await expect(agentPage.getByTestId('admin-page-ready')).toHaveCount(0);
   });
 
   // Test 3: Public Token Isolation

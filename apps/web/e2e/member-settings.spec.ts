@@ -13,6 +13,8 @@ test.describe('Settings Page', () => {
 
   test.describe('Navigation', () => {
     test('should redirect to login when not authenticated', async ({ page }, testInfo) => {
+      // The tenant projects start signed in.
+      await page.context().clearCookies();
       await gotoApp(page, routes.memberSettings('en'), testInfo, { marker: 'auth-ready' });
 
       // Should be redirected to login

@@ -20,7 +20,7 @@ test.describe('Agent Members Search', () => {
       marker: 'agent-members-list',
     });
 
-    const searchInput = page.getByTestId('agent-members-search-input');
+    const searchInput = page.getByTestId('agent-members-search-input').filter({ visible: true });
     await searchInput.fill(searchTerm);
 
     await expect(page).toHaveURL(new RegExp(`[?&]q=${escapedSearchTerm}`));

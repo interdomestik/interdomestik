@@ -18,8 +18,12 @@ const TOKENS = {
 test.describe('Claim Tracking KS', () => {
   test('Public tracking link shows status without login', async ({ page }, testInfo) => {
     // 1. Visit public link (no login required)
-    await gotoApp(page, `/track/${TOKENS.PUBLIC_DEMO}?lang=sq`, testInfo);
-    await page.waitForLoadState('domcontentloaded');
+    // The link that members share has no locale in its path.
+    const origin = new URL(String(testInfo.project.use.baseURL)).origin;
+    await gotoApp(page, `/track/${TOKENS.PUBLIC_DEMO}?lang=sq`, testInfo, {
+      baseURL: origin,
+      marker: 'public-tracking-card',
+    });
 
     // 2. Assert Public Card renders
     const publicCard = page.getByTestId('public-tracking-card');

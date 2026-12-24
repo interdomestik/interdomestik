@@ -4,11 +4,19 @@
  * Verifies new columns, filtering, and assignment logic.
  */
 
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
-// Stabilization needed for v2 features
+/** Waits until the streamed list shows cards or its empty state, and says which one it is. */
+async function listIsEmpty(page: Page): Promise<boolean> {
+  const cards = page.getByTestId('claim-operational-card').filter({ visible: true });
+  const empty = page.getByTestId('ops-table-empty').filter({ visible: true });
+  await expect(cards.first().or(empty.first())).toBeVisible({ timeout: 15000 });
+  return (await cards.count()) === 0;
+}
+
 test.describe('Admin Claims V2', () => {
   test.beforeEach(async ({ adminPage }, testInfo) => {
     // Diagnostics: Console & Network (with noise filtering)
@@ -35,7 +43,9 @@ test.describe('Admin Claims V2', () => {
   test('1. UI: Table has new columns and filters', async ({ adminPage }) => {
     // Verify Filters UI
     // Verify Filters UI with longer timeout for slow loads
-    await expect(adminPage.getByTestId('admin-claims-v2-ready')).toBeVisible({ timeout: 30000 });
+    await expect(
+      adminPage.getByTestId('admin-claims-v2-ready').filter({ visible: true })
+    ).toBeVisible({ timeout: 30000 });
 
     // Verify list renders (cards) or shows the empty state.
     const cards = adminPage.getByTestId('claim-operational-card');
@@ -60,13 +70,13 @@ test.describe('Admin Claims V2', () => {
     // Some builds treat "active" as the default view and may not encode it in the URL.
     // Prove wiring by switching to a different tab, then back, and asserting URL changes.
 
-    const draftStatus = adminPage.getByTestId('claims-tab-draft').first();
+    const draftStatus = adminPage.getByTestId('claims-tab-draft').filter({ visible: true });
     await draftStatus.scrollIntoViewIfNeeded();
     await adminPage.evaluate(() => window.scrollBy(0, -100)); // Clear sticky header
     await draftStatus.click({ force: true });
     await expect(adminPage).toHaveURL(/status=draft/, { timeout: 15000 });
 
-    const activeStatus = adminPage.getByTestId('claims-tab-active').first();
+    const activeStatus = adminPage.getByTestId('claims-tab-active').filter({ visible: true });
     await activeStatus.scrollIntoViewIfNeeded();
     await adminPage.evaluate(() => window.scrollBy(0, -100)); // Clear sticky header
     await activeStatus.click({ force: true });
@@ -83,10 +93,7 @@ test.describe('Admin Claims V2', () => {
   test('4. Phase 2.5: OperationalCard structure exists', async ({ adminPage }) => {
     // If there are no operational claims for this tenant, assert empty state and exit.
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     await expect(cards.first()).toBeVisible({ timeout: 15000 });
 
@@ -108,10 +115,7 @@ test.describe('Admin Claims V2', () => {
 
   test('5. Phase 2.5: Directive is above ClaimIdentity (DOM order)', async ({ adminPage }) => {
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     const card = cards.first();
     await expect(card).toBeVisible({ timeout: 15000 });
@@ -130,10 +134,7 @@ test.describe('Admin Claims V2', () => {
 
   test('6. Phase 2.5: View button accessibility and navigation', async ({ adminPage }) => {
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     // Wait for cards to load - asChild makes the Link the actual element
     // The Button with data-testid wraps not nests the Link
@@ -181,10 +182,7 @@ test.describe('Admin Claims V2', () => {
   test('8. Phase 2.6.1: Two-part directive DOM structure', async ({ adminPage }) => {
     // Wait for at least one card to be visible
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     await expect(cards.first()).toBeVisible({ timeout: 15000 });
 

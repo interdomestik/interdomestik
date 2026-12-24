@@ -49,8 +49,8 @@ test.describe('Post-E2 Public Entry Coverage', () => {
       await page.locator('a[href*="forgot-password"]').click();
       await page.waitForURL(new RegExp(`${routes.forgotPassword(testInfo)}$`));
 
-      await page.locator('input[name="email"], input[type="email"]').fill(resetEmail);
-      await page.locator('button[type="submit"]').click();
+      await page.locator('input[name="email"]').filter({ visible: true }).fill(resetEmail);
+      await page.locator('button[type="submit"]').filter({ visible: true }).click();
 
       await expect(page.getByTestId('forgot-password-success')).toBeVisible();
       await expect(page.getByTestId('forgot-password-success-title')).toBeVisible();

@@ -142,5 +142,59 @@
     "reason": "A database proof that skips itself unless an operator gives it an owned database on port 55432 and the role records_search_rls; the database lanes own neither.",
     "owner": "Database",
     "removeWhen": "The proof moves into packages/domain-users with the restricted fixture of the database lanes."
+  },
+  {
+    "file": "apps/web/e2e/member-number.spec.ts",
+    "reason": "Set aside with @quarantine: it registers over the public address of a country, which the closed pilot refuses (401, wrong tenant context). Run on 2026-12-24: red for that reason.",
+    "owner": "Web E2E",
+    "removeWhen": "Registration on the one door has a browser case that reads the issued member number."
+  },
+  {
+    "file": "apps/web/e2e/quarantine/regressions.spec.ts",
+    "reason": "Set aside with @quarantine: three old cash cases. The nightly run covers the flows in golden/cash-ops.regressions and golden/admin-verification-flow.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/quarantine/ui-overlays.spec.ts",
+    "reason": "Set aside with @quarantine: a look at overlays that skips itself when no branch is shown.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/visual/claims-dashboard.visual.spec.ts",
+    "reason": "Set aside with @quarantine, and its picture baseline shows a dashboard that no longer exists.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/visual/crm-reporting.visual.spec.ts",
+    "reason": "Compares pictures that are recorded on one machine; a hosted runner draws text differently. Run by hand with pnpm --filter @interdomestik/web run e2e:crm:visual.",
+    "owner": "Web E2E",
+    "removeWhen": "Picture baselines are recorded on the hosted runner."
+  },
+  {
+    "file": "apps/web/e2e/dashboard-stats.spec.ts",
+    "reason": "Its whole block is skipped: it reads the figures of a member home that was replaced (#1675, #2474).",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/full-seed.spec.ts",
+    "reason": "Its whole block is skipped: it signs in with addresses that the seed no longer has. The nine-role specs of the gate hold the same rules.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/seeded-data.spec.ts",
+    "reason": "Runs only with RUN_SEEDED_DATA_TESTS=1 and names cases of a seed that no longer exists. gate/seed-contract holds the present seed.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/messaging.spec.ts",
+    "reason": "Runs only with RUN_SEEDED_DATA_TESTS=1, which no workflow sets. gate/member-case-messages and gate/nine-role-message-access hold the present messaging.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
   }
 ]

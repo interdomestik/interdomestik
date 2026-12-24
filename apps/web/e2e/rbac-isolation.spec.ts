@@ -1,14 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type TestInfo } from '@playwright/test';
 import path from 'path';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
-// Helper to get auth state path
-const authState = (role: string) => path.join(__dirname, '.auth/ks', `${role}.json`);
+// The sign-in of the project's own tenant.
+type StateRole = 'staff' | 'branch_manager' | 'agent';
+const signedInAs = (role: StateRole) => ({
+  storageState: async (
+    {}: object,
+    use: (state: string) => Promise<void>,
+    info: TestInfo
+  ): Promise<void> => {
+    const tenant = info.project.name.includes('mk') ? 'mk' : 'ks';
+    await use(path.join(__dirname, '.auth', tenant, `${role}.json`));
+  },
+});
 
 test.describe('RBAC Isolation Invariants', () => {
   test.describe('Staff Context (Tenant-Wide)', () => {
-    test.use({ storageState: authState('staff') });
+    test.use(signedInAs('staff'));
 
     test('Staff can see claims from multiple branches', async ({ page }, testInfo) => {
       // 1. Navigate to Claims List
@@ -31,7 +41,7 @@ test.describe('RBAC Isolation Invariants', () => {
   });
 
   test.describe('Branch Manager Context (Scoped)', () => {
-    test.use({ storageState: authState('branch_manager') });
+    test.use(signedInAs('branch_manager'));
 
     test('Branch Manager cannot see claims from another branch', async ({ page }, testInfo) => {
       // 1. Log Session (Non-blocking assertion)
@@ -67,7 +77,7 @@ test.describe('RBAC Isolation Invariants', () => {
   });
 
   test.describe('Agent Context (Owner Scoped)', () => {
-    test.use({ storageState: authState('agent') });
+    test.use(signedInAs('agent'));
 
     test('Agent opens the workspace from the member claim entry', async ({ page }, testInfo) => {
       await gotoApp(page, routes.memberNewClaim(testInfo), testInfo, { marker: 'agent-pro-shell' });

@@ -66,25 +66,13 @@ test.describe('Multi-User Claim Workflow', () => {
       expect(page.url()).toContain('/staff');
     });
 
-    test('Staff is redirected from admin claims to dashboard', async ({
-      staffPage: page,
-    }, testInfo) => {
+    test('Staff is refused the admin claims list', async ({ staffPage: page }, testInfo) => {
       await gotoApp(page, `${routes.adminClaims()}?view=list`, testInfo, {
-        marker: 'admin-claims-v2-ready',
+        marker: 'not-found-page',
       });
-      await page.waitForLoadState('domcontentloaded');
 
       // Staff is denied from admin claims routes (defense-in-depth).
-      // Can be 404 OR redirect to home/dashboard depending on layout guards.
-      await expect(async () => {
-        const url = page.url();
-        const isRedirected = !url.includes('/admin');
-        const isNotFound = await page
-          .getByTestId('not-found-page')
-          .isVisible()
-          .catch(() => false);
-        expect(isRedirected || isNotFound).toBeTruthy();
-      }).toPass();
+      await expect(page.getByTestId('admin-claims-v2-ready')).toHaveCount(0);
     });
 
     test('Staff can view claims via staff workspace', async ({ staffPage: page }, testInfo) => {
@@ -194,6 +182,7 @@ test.describe('Cross-Role Data Isolation', () => {
     expect(page.url()).toContain('/staff');
   });
 
+  // The tenant projects start signed in; these requests carry no session.
   function getRootURLFromBaseURL(baseURL: string | undefined): string {
     if (baseURL) return new URL(baseURL).origin;
     return (
@@ -204,7 +193,8 @@ test.describe('Cross-Role Data Isolation', () => {
     );
   }
 
-  test('Unauthenticated user cannot access protected routes', async ({ request }, testInfo) => {
+  test('Unauthenticated user cannot access protected routes', async ({ playwright }, testInfo) => {
+    const request = await playwright.request.newContext({ storageState: undefined });
     const rootURL = getRootURLFromBaseURL(testInfo.project.use.baseURL?.toString());
     const memberUrl = `${rootURL}${routes.member()}`;
 
@@ -213,14 +203,15 @@ test.describe('Cross-Role Data Isolation', () => {
     expect(res.status(), `Expected 307 redirect for ${memberUrl}`).toBe(307);
 
     const headers = res.headers();
-    expect(headers['x-auth-guard']).toBe('middleware');
+    expect(headers['x-auth-guard']).toBe('middleware-redirect');
 
     const location = headers.location;
     expect(location, 'Expected Location header on redirect').toBeTruthy();
     expect(location).toContain(`${routes.login()}`);
   });
 
-  test('Unauthenticated user cannot access admin routes', async ({ request }, testInfo) => {
+  test('Unauthenticated user cannot access admin routes', async ({ playwright }, testInfo) => {
+    const request = await playwright.request.newContext({ storageState: undefined });
     const rootURL = getRootURLFromBaseURL(testInfo.project.use.baseURL?.toString());
     const adminUrl = `${rootURL}${routes.admin()}`;
 
@@ -228,14 +219,15 @@ test.describe('Cross-Role Data Isolation', () => {
     expect(res.status(), `Expected 307 redirect for ${adminUrl}`).toBe(307);
 
     const headers = res.headers();
-    expect(headers['x-auth-guard']).toBe('middleware');
+    expect(headers['x-auth-guard']).toBe('middleware-redirect');
 
     const location = headers.location;
     expect(location, 'Expected Location header on redirect').toBeTruthy();
     expect(location).toContain(`${routes.login()}`);
   });
 
-  test('Unauthenticated user cannot access staff routes', async ({ request }, testInfo) => {
+  test('Unauthenticated user cannot access staff routes', async ({ playwright }, testInfo) => {
+    const request = await playwright.request.newContext({ storageState: undefined });
     const rootURL = getRootURLFromBaseURL(testInfo.project.use.baseURL?.toString());
     const staffUrl = `${rootURL}${routes.staffClaims()}`;
 
@@ -243,7 +235,7 @@ test.describe('Cross-Role Data Isolation', () => {
     expect(res.status(), `Expected 307 redirect for ${staffUrl}`).toBe(307);
 
     const headers = res.headers();
-    expect(headers['x-auth-guard']).toBe('middleware');
+    expect(headers['x-auth-guard']).toBe('middleware-redirect');
 
     const location = headers.location;
     expect(location, 'Expected Location header on redirect').toBeTruthy();

@@ -81,10 +81,16 @@ test('a file that no runner would pick up is refused until it is listed', () => 
 });
 
 test('a set-aside browser spec and a picture baseline need a reason', () => {
-  for (const tag of ['@quarantine', '@legacy'])
+  for (const source of [
+    "test('@quarantine x'",
+    "test('@legacy x'",
+    "test.describe.skip('x'",
+    "process.env.RUN_SEEDED_DATA_TESTS === '1'",
+  ])
     assert.equal(
-      laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => `test('${tag} x'` })),
-      undefined
+      laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => source })),
+      undefined,
+      source
     );
   assert.equal(laneOf('apps/web/e2e/visual/x.visual.spec.ts', selections()), undefined);
 });

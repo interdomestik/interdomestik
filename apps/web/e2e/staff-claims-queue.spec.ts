@@ -10,8 +10,8 @@ test.describe('Staff Claims Queue MVP', () => {
       marker: 'staff-page-ready',
     });
 
-    await expect(page.getByTestId('staff-claims-filters')).toBeVisible();
-    await expect(page.getByTestId('staff-claims-queue')).toBeVisible();
+    await expect(page.getByTestId('staff-claims-filters').filter({ visible: true })).toBeVisible();
+    await expect(page.getByTestId('staff-claims-queue').filter({ visible: true })).toBeVisible();
     await expect(page.getByTestId('staff-claims-row').first()).toBeVisible();
     await expect(page.getByTestId('staff-claims-view').first()).toBeVisible();
 

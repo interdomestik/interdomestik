@@ -8,36 +8,25 @@ test.describe('Sidebar Toggle', () => {
     isMobile,
   }, testInfo) => {
     test.skip(isMobile, 'Sidebar toggle is desktop-only in responsive layout.');
-    // Navigate to dashboard
-    await gotoApp(page, routes.member(), testInfo);
+    await gotoApp(page, routes.admin(testInfo), testInfo, { marker: 'admin-page-ready' });
 
-    // Check initial state (should be expanded due to defaultOpen={true})
-    // data-state="expanded" is on the wrapper. data-collapsible="icon" is also on the wrapper.
-    // The wrapper is the outer div in Sidebar component (shell.tsx returns div with data-state).
-    // Let's rely on data-state attribute.
-    const sidebar = page.locator('div[data-state="expanded"][data-collapsible="icon"]');
-    await expect(sidebar).toBeVisible();
+    const sidebar = page.locator('div[data-collapsible="icon"]').filter({ visible: true });
+    const trigger = page.locator('button[data-sidebar="trigger"]').filter({ visible: true });
+    const before = await sidebar.getAttribute('data-state');
+    expect(['expanded', 'collapsed']).toContain(before);
+    const toggled = before === 'expanded' ? 'collapsed' : 'expanded';
 
-    // Verify width is larger than icon width (approx checking)
-    // Or just rely on data-state "expanded" vs "collapsed".
-    // The component logic says: state: open ? 'expanded' : 'collapsed'.
-
-    // Find trigger button
-    // It has data-sidebar="trigger" based on controls.tsx
-    const trigger = page.locator('button[data-sidebar="trigger"]');
-    await expect(trigger).toBeVisible();
-
-    // Click to collapse
+    const width = async () => (await sidebar.locator('> div').first().boundingBox())?.width ?? 0;
+    const startWidth = await width();
     await trigger.click();
+    await expect(sidebar).toHaveAttribute('data-state', toggled);
+    // The state is only a label unless the rail also changes its width.
+    await expect
+      .poll(async () => Math.sign((await width()) - startWidth))
+      .toBe(toggled === 'expanded' ? 1 : -1);
 
-    // Check if state changed to collapsed
-    const collapsedSidebar = page.locator('div[data-state="collapsed"][data-collapsible="icon"]');
-    await expect(collapsedSidebar).toBeVisible();
-
-    // Click to expand
     await trigger.click();
-
-    // Check if state changed back to expanded
-    await expect(sidebar).toBeVisible();
+    await expect(sidebar).toHaveAttribute('data-state', before!);
+    await expect.poll(width).toBe(startWidth);
   });
 });

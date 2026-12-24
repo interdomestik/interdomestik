@@ -18,7 +18,8 @@ const WORKFLOWS = '.github/workflows';
 const PROJECT = /^(?:apps\/web|packages\/(?:domain-[^/]+|shared-auth))\/src\/.+\.test\.tsx?$/u;
 const PACKAGE_DATABASE_TEST = /^packages\/[^/]+\/test\/.+\.test\.ts$/u;
 const BROWSER_SPEC = /^apps\/web\/e2e\/.+\.spec\.ts$/u;
-const SET_ASIDE = /@(?:quarantine|legacy)\b/u;
+// A tag, a skipped top-level block or an opt-in variable that no workflow sets.
+const SET_ASIDE = /@(?:quarantine|legacy)\b|^test\.describe\.skip\(|RUN_SEEDED_DATA_TESTS/mu;
 const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
 
