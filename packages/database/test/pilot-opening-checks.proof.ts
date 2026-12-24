@@ -3,14 +3,23 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import type postgres from 'postgres';
+
 import { runSequentially } from './in-order';
-import { ids, roleCommand, seedK1, withK1Login } from './k1-role-writer.fixture';
+import { ids, otherBound, roleCommand, seedK1, withK1Login } from './k1-role-writer.fixture';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const checksFile = new URL('../../../docs/release/pilot-opening-checks.sql', import.meta.url);
 const byText = (a: string, b: string) => a.localeCompare(b);
 const outsideTheFive = ['super_admin', 'admin', 'global_support', 'auditor', 'promoter', 'user'];
+
+/** The findings for the approved pilot tenant and branch, whatever the database itself says. */
+const findings = async (
+  admin: postgres.Sql,
+  checks: string,
+  pilot: [string | null, string | null] = [ids.pilot, ids.branch]
+) => (await admin.unsafe(checks, pilot)).map(row => `${row.check} ${row.user_id}`).sort(byText);
 
 test('WP-10 opening queries, and only the five pilot roles once the binding is armed', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
@@ -20,8 +29,7 @@ test('WP-10 opening queries, and only the five pilot roles once the binding is a
   await withScratchDatabase('k1_opening', async (admin, _, url) => {
     await migrateJournal(admin, migrations);
     await seedK1(admin);
-    const failed = async () =>
-      (await admin.unsafe(checks)).map(row => `${row.check} ${row.user_id}`).sort(byText);
+    const failed = () => findings(admin, checks);
 
     assert.deepEqual(await failed(), ['pilot_roles_not_armed null']);
 
@@ -35,7 +43,7 @@ test('WP-10 opening queries, and only the five pilot roles once the binding is a
     );
     await withK1Login(admin, url, 'runtime', async runtime => {
       // The application's connection can never report a false pass: it is refused.
-      await assert.rejects(runtime.unsafe(checks), { code: '42501' });
+      await assert.rejects(runtime.unsafe(checks, [ids.pilot, ids.branch]), { code: '42501' });
     });
     await admin`UPDATE "user" SET tenant_classification_pending = false WHERE id IN ${admin(pending)}`;
 
@@ -67,5 +75,34 @@ test('WP-10 opening queries, and only the five pilot roles once the binding is a
       assert.equal(await roleCommand(command), true);
     });
     assert.deepEqual(await failed(), []);
+  });
+});
+
+test('WP-10 opening queries refuse a binding that is not the approved pilot', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  const checks = await readFile(checksFile, 'utf8');
+
+  await withScratchDatabase('k1_wrong_pilot', async admin => {
+    await migrateJournal(admin, migrations);
+    // The other tenant holds the five roles and the binding; the approved pilot keeps the rest.
+    await seedK1(admin, otherBound);
+    await admin`INSERT INTO pilot_role_binding VALUES (true, ${ids.other}, ${ids.foreignBranch})`;
+    const wrongRoles = [ids.foreign, ids.operator].map(id => `role_outside_the_five ${id}`);
+    const wrongBinding = ['binding_of_another_pilot null', 'pilot_roles_not_armed null'];
+    assert.deepEqual(await findings(admin, checks), [...wrongBinding, ...wrongRoles].sort(byText));
+
+    // The right tenant with another branch, and a parameter that was left empty.
+    assert.deepEqual(await findings(admin, checks, [ids.other, ids.branch]), wrongBinding);
+    assert.deepEqual(await findings(admin, checks, [ids.other, null]), wrongBinding);
+    assert.deepEqual(await findings(admin, checks, [ids.other, ids.foreignBranch]), []);
+
+    // The table admits one row; without that guard a second binding is still a finding.
+    await admin`ALTER TABLE pilot_role_binding DROP CONSTRAINT pilot_role_binding_pkey`;
+    await admin`INSERT INTO pilot_role_binding VALUES (true, ${ids.pilot}, ${ids.branch})`;
+    assert.deepEqual(await findings(admin, checks, [ids.other, ids.foreignBranch]), [
+      'binding_of_another_pilot null',
+      'more_than_one_binding null',
+    ]);
   });
 });
