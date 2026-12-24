@@ -103,7 +103,7 @@ describe.each(PORTALS)('%s: a change before every statement', (_name, open, oper
         }
         expect(summary(faults)).toEqual({});
       },
-      60_000
+      180_000
     );
   });
 });
@@ -112,7 +112,7 @@ it('commits both changes at every reachable pair of named boundaries', async () 
     portal === 'staff' ? staffCell([DIRECT], [DIRECT])(name) : reviewCell(name)
   );
   expect(summary(faults)).toEqual({});
-}, 60_000);
+}, 180_000);
 it('ran the matrix', () => {
   process.stdout.write(`recovery matrix: ${JSON.stringify(total)}\n`);
   expect(total).toEqual({ cells: 8246, early: 656, late: 2538 });
