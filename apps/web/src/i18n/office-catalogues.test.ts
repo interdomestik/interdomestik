@@ -1,4 +1,6 @@
-import { checkOfficeCatalogues, keysUnder } from './office-catalogues.test-support';
+import { describe, expect, it } from 'vitest';
+import { LOCALES } from './locales';
+import { keysUnder, missingOfficeTranslations } from './office-catalogues.test-support';
 
 const officeCatalogueKeys = {
   'agent-claims.json': [
@@ -237,4 +239,8 @@ const officeCatalogueKeys = {
   ],
 };
 
-checkOfficeCatalogues('office page catalogues', officeCatalogueKeys);
+describe('office page catalogues', () => {
+  it.each(LOCALES)('contains every required office translation in %s', locale => {
+    expect(missingOfficeTranslations(locale, officeCatalogueKeys)).toEqual([]);
+  });
+});

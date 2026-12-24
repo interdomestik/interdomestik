@@ -1,7 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { LOCALES } from './locales';
 
 export function keysUnder(prefix: string, ...keys: string[]) {
   return keys.map(key => `${prefix}.${key}`);
@@ -10,23 +8,26 @@ export function keysUnder(prefix: string, ...keys: string[]) {
 // Read raw JSON so a missing translation cannot pass via the default locale.
 const MESSAGES = path.resolve(__dirname, '../messages');
 
-export function checkOfficeCatalogues(
-  scope: string,
+function readPath(source: unknown, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], source);
+}
+
+// Every key that has no non-blank text in this locale; a missing catalogue file is listed too.
+export function missingOfficeTranslations(
+  locale: string,
   officeCatalogueKeys: Record<string, readonly string[]>
 ) {
-  describe(scope, () => {
-    it.each(LOCALES)('contains every required office translation in %s', locale => {
-      for (const [file, keys] of Object.entries(officeCatalogueKeys)) {
-        const catalogue = path.join(MESSAGES, locale, file);
-        expect(existsSync(catalogue), `${locale}/${file}`).toBe(true);
-        const loaded: unknown = JSON.parse(readFileSync(catalogue, 'utf8'));
-        for (const key of keys) {
-          expect(loaded, `${locale}/${file}: ${key}`).toHaveProperty(
-            key,
-            expect.stringMatching(/\S/)
-          );
-        }
-      }
-    });
+  return Object.entries(officeCatalogueKeys).flatMap(([file, keys]) => {
+    const catalogue = path.join(MESSAGES, locale, file);
+    if (!existsSync(catalogue)) return [`${locale}/${file}`];
+    const loaded: unknown = JSON.parse(readFileSync(catalogue, 'utf8'));
+    return keys
+      .filter(key => {
+        const value = readPath(loaded, key);
+        return typeof value !== 'string' || !/\S/.test(value);
+      })
+      .map(key => `${locale}/${file}: ${key}`);
   });
 }
