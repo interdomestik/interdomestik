@@ -11,10 +11,7 @@ describe('ordered past-due effect recovery', () => {
     'refreshes coverage on delivery replay (access continues: %s)',
     async covered => {
       seed('active', T1, 'evt_old');
-      vi.spyOn(sponsorCoverage, 'readPastDueMailContext').mockResolvedValue({
-        accessContinues: !covered,
-        locale: 'sq',
-      });
+      vi.spyOn(sponsorCoverage, 'readPastDueAccessContinues').mockResolvedValue(!covered);
       const coverage = vi
         .spyOn(sponsorCoverage, 'pastDueAccessContinuesInTx')
         .mockResolvedValue(!covered);
@@ -42,16 +39,6 @@ describe('ordered past-due effect recovery', () => {
       expect(hoisted.store.row?.dunningAttemptCount).toBe(1);
     }
   );
-
-  it("freezes the payment deadline in the reader's date format in both copies", async () => {
-    seed('active', T1, 'evt_old');
-    const formatDate = vi.fn((_date: Date, locale: string) => `${locale} day`);
-    await handleSubscriptionPastDue(pastDue(T2, 'evt_due'), { ...deps, formatDate });
-    const facts = vi.mocked(deps.preparePastDueEmail).mock.calls.map(([, params]) => params);
-    expect(facts).toHaveLength(2);
-    for (const params of facts)
-      expect(params).toMatchObject({ locale: 'mk', gracePeriodEndDate: 'mk day' });
-  });
 
   it('recovers effects when execution fails after the ordered state commits', async () => {
     seed('active', T1, 'evt_older');

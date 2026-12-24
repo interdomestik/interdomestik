@@ -179,7 +179,7 @@ vi.mock('@interdomestik/database/schema', () => ({
   engagementEmailSends: hoisted.engagementEmailSends,
 }));
 vi.mock('./dunning-sponsor', () => ({
-  readPastDueMailContext: () => Promise.resolve({ accessContinues: false, locale: 'mk' }),
+  readPastDueAccessContinues: () => Promise.resolve(false),
   pastDueAccessContinuesInTx: () => Promise.resolve(false),
 }));
 vi.mock('../../subscription', () => ({
@@ -216,7 +216,7 @@ export function seed(status: string, markerAt: string, markerEventId: string) {
 
 export const deps: Required<Pick<PaddleWebhookDeps, 'sendPaymentFailedEmail'>> &
   Required<PaddleWebhookAuditDeps> &
-  Required<Omit<PastDueEmailDeps, 'formatDate'>> = {
+  Required<PastDueEmailDeps> = {
   logAuditEvent: vi.fn(),
   preparePastDueEmail: vi.fn(),
   sendPreparedPastDueEmail: vi.fn(),

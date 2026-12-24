@@ -1,10 +1,10 @@
 import type { subscriptions } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { preferredLocaleForTenant } from '@interdomestik/domain-communications/tenant-locale';
 import { PaddleEventOrderingError, RetryablePaddleWebhookError } from '../errors';
 import type { PastDueEmailDeps } from '../types';
 import type { PastDueUserRecord } from './dunning-context';
 import { type PastDueEffectInput, deliverPastDueEffects } from './dunning-effects';
-import { graceEndText } from './dunning-state';
 import { persistOrderedPastDueSubscription, type LockedDunningState } from './dunning-order';
 import type { PaddleSubscriptionEventOrder } from './subscription-event-order';
 
@@ -17,7 +17,6 @@ export async function handleOrderedPastDue(args: {
   planName: string;
   /** Initial copy only; delivery rechecks coverage before selecting the event-frozen variant. */
   accessContinues?: boolean;
-  locale: string;
   deps: PastDueEmailDeps;
   buildState: (row: LockedDunningState) => {
     values: Partial<typeof subscriptions.$inferInsert>;
@@ -41,11 +40,12 @@ export async function handleOrderedPastDue(args: {
             throw new RetryablePaddleWebhookError('Past-due email preparation unavailable');
           }
           const facts = {
-            locale: args.locale,
+            // The tenant's language, not the stored one: this path takes no further database read.
+            locale: preferredLocaleForTenant(args.user.tenantId),
             memberName: args.user.name || 'Member',
             planName: args.planName,
             gracePeriodDays: 14,
-            gracePeriodEndDate: graceEndText(args.deps, state.gracePeriodEnd, args.locale),
+            gracePeriodEndDate: state.gracePeriodEnd.toLocaleDateString(),
           };
           coverageCopy = {
             covered: args.deps.preparePastDueEmail(args.user.email, {
