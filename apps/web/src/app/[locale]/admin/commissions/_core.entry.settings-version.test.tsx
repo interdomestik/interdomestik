@@ -72,6 +72,7 @@ describe('Admin commission settings version and currency', () => {
     render(<AdminCommissionsPage />);
     expect(await screen.findByText('Commission Management')).toBeInTheDocument();
     await waitFor(() => expect(list).toHaveBeenCalled());
+    expect(await screen.findByText(/Reward reward-1\S* • 7\.50 A1!/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save referral settings' })).toBeInTheDocument();
   });
 });
