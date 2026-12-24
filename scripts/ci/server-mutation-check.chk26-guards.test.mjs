@@ -1,9 +1,13 @@
 // CHK-26: the guards of machine routes beyond an imported authenticator call. Every accepted form has
 // planted gaps beside it that stay findings.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
 import {
   ROUTE,
   TEST,
   planted,
+  problems,
   status,
   testOf,
 } from './fixtures/server-mutation-check/planted-route.mjs';
@@ -155,56 +159,64 @@ export async function POST(req: Request) {
 );
 
 const LIB = 'apps/web/src/lib/jobs.ts';
-planted(
-  'library',
-  { authentication: 'library' },
-  {
-    [LIB]: "import { runEffect } from './work';\nexport const jobs = [() => runEffect()];\n",
-    'apps/web/src/lib/work.ts': 'export async function runEffect() {}\n',
-    [ROUTE]: `import { jobs } from '@/lib/jobs';
+const LIBRARY_FILES = {
+  [LIB]: "import { runEffect } from './work';\nexport const jobs = [() => runEffect()];\n",
+  'apps/web/src/lib/work.ts': 'export async function runEffect() {}\n',
+  [ROUTE]: `import { jobs } from '@/lib/jobs';
 import { InngestCommHandler } from 'inngest';
 function serve(options: object) { return { handle: new InngestCommHandler(options).createHandler() }; }
 const handler = serve({ functions: jobs });
 export async function POST(request: Request) { return handler.handle(request); }
 `,
-    [TEST]: testOf(status(401)).replace("vi.mock('./_core'", "vi.mock('@/lib/work'"),
-  },
+  [TEST]: testOf(status(401)).replace("vi.mock('./_core'", "vi.mock('@/lib/work'"),
+};
+planted('library', { authentication: 'library' }, LIBRARY_FILES, [
   [
-    [
-      'a look-alike from another module',
-      ROUTE,
-      "from 'inngest'",
-      "from './fake'",
-      /no library authenticator/u,
-    ],
-    [
-      'a local look-alike',
-      ROUTE,
-      'new InngestCommHandler(options).createHandler()',
-      '(r: Request) => r',
-      /no library authenticator/u,
-    ],
-    [
-      'a method that skips the library',
-      ROUTE,
-      'return handler.handle(request);',
-      'return new Response();',
-      /no library authenticator/u,
-    ],
-    [
-      'an effect that is not behind the library',
-      LIB,
-      "import { runEffect } from './work';",
-      'const runEffect = () => null;',
-      /effect import not resolvable/u,
-    ],
-    [
-      'a test that replaces the library',
-      TEST,
-      "vi.mock('@/lib/work'",
-      "vi.mock('inngest', () => ({}));\nvi.mock('@/lib/work'",
-      /replaces the library/u,
-    ],
-    ['a test of a success', TEST, 'toBe(401)', 'toBe(200)', /no 401\/403\/404/u],
-  ]
-);
+    'a look-alike from another module',
+    ROUTE,
+    "from 'inngest'",
+    "from './fake'",
+    /no library authenticator/u,
+  ],
+  [
+    'a local look-alike',
+    ROUTE,
+    'new InngestCommHandler(options).createHandler()',
+    '(r: Request) => r',
+    /no library authenticator/u,
+  ],
+  [
+    'a method that skips the library',
+    ROUTE,
+    'return handler.handle(request);',
+    'return new Response();',
+    /no library authenticator/u,
+  ],
+  [
+    'an effect that is not behind the library',
+    LIB,
+    "import { runEffect } from './work';",
+    'const runEffect = () => null;',
+    /effect import not resolvable/u,
+  ],
+  [
+    'a test that replaces the library',
+    TEST,
+    "vi.mock('@/lib/work'",
+    "vi.mock('inngest', () => ({}));\nvi.mock('@/lib/work'",
+    /replaces the library/u,
+  ],
+  ['a test of a success', TEST, 'toBe(401)', 'toBe(200)', /no 401\/403\/404/u],
+]);
+
+test('CHK-26 library: passes through a dispatch function of the same file', t => {
+  const route = LIBRARY_FILES[ROUTE].replace(
+    'export async function POST(request: Request) { return handler.handle(request); }',
+    'const dispatch = (request: Request) => handler.handle(request);\nexport async function POST(request: Request) { return dispatch(request); }'
+  );
+  assert.notEqual(route, LIBRARY_FILES[ROUTE]);
+  assert.deepEqual(
+    problems(t, { authentication: 'library' }, { ...LIBRARY_FILES, [ROUTE]: route }),
+    []
+  );
+});

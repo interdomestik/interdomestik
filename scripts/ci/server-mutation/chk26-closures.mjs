@@ -145,7 +145,14 @@ function factoryCall(target, fn) {
   if (decl && ts.isVariableDeclaration(decl) && !ts.isIdentifier(decl.name))
     return asCall(unwrap(decl.initializer));
   const decls = fn ? topLevelDeclarations(fn.getSourceFile()) : new Map();
-  for (const call of fn ? callsIn(fn.body) : []) {
+  const own = fn ? callsIn(fn.body) : [];
+  // One step into a function of the same file, such as `const dispatch = request => handler.POST(request)`.
+  const local = own.flatMap(call => {
+    const decl = ts.isIdentifier(call.expression) && decls.get(call.expression.text);
+    const body = decl && (ts.isVariableDeclaration(decl) ? unwrap(decl.initializer) : decl);
+    return body && ts.isFunctionLike(body) ? callsIn(body) : [];
+  });
+  for (const call of [...own, ...local]) {
     const receiver = ts.isPropertyAccessExpression(call.expression) && call.expression.expression;
     const bound = receiver && ts.isIdentifier(receiver) && decls.get(receiver.text);
     const init = bound && ts.isVariableDeclaration(bound) && asCall(unwrap(bound.initializer));
