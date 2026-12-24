@@ -1,0 +1,240 @@
+/* The member home: the task on white, the rest in a soft blue column beside it (design standard 1.0,
+   pattern "Home"). Buttons, rows, card and states are shared parts; only the arrangement is here.
+   --gutter, --side and --frame-header come from the signed-in frame. */
+.home {
+  --home-gutter: var(--gutter, min(1.25rem, 6vw));
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem var(--home-gutter) 2rem;
+}
+
+/* The blocks of the case region stand in the page's own arrangement. */
+.caseRegion {
+  display: contents;
+}
+
+/* Read first, shown last. */
+.disclaimer {
+  order: 9;
+  max-width: 46ch;
+  margin-top: 1.75rem;
+}
+
+.task {
+  min-width: 0;
+}
+
+.eyebrow.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: hsl(var(--primary));
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.eyebrow::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 5px hsl(var(--primary-mark));
+  content: '';
+}
+
+.headline.headline {
+  margin-block: 1rem 0.875rem;
+  text-wrap: balance;
+  white-space: pre-wrap;
+}
+
+/* A request of several lines is read, not shown. Its page has the full text: here a very long one
+   ends early, so that the deadline and the button stay in the first screen. */
+.short.headlineText,
+.short.lead {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.short.lead {
+  -webkit-line-clamp: 4;
+}
+
+.headlineText.headlineText {
+  max-width: 46ch;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.lead {
+  text-wrap: pretty;
+  white-space: pre-wrap;
+}
+
+.due {
+  margin-top: 1.5rem;
+}
+
+.due time {
+  font-size: min(clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem), 12vw);
+  font-weight: 640;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+
+.due dd span {
+  display: inline-block;
+}
+
+.late {
+  max-width: 46ch;
+  margin-top: 0.75rem;
+}
+
+.main {
+  width: 100%;
+  gap: 0.625rem;
+  margin-top: 1.375rem;
+  padding-inline: 1.75rem;
+}
+
+.insurer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.375rem;
+  margin-top: 1rem;
+}
+
+.insurer dd {
+  color: hsl(var(--foreground));
+  font-weight: 650;
+}
+
+.card {
+  margin-top: 2rem;
+}
+
+.cases:not(:empty),
+.help {
+  margin-top: 1.75rem;
+}
+
+/* The start row continues the list of cases. */
+.cases:not(:empty) + .start,
+.caseRegion:has(.cases:not(:empty)) + .start {
+  border-top: 1px solid hsl(var(--border));
+}
+
+.caseRegion:has(.cases:empty) + .start {
+  margin-top: 1rem;
+}
+
+.placeholder {
+  height: 8.625rem;
+}
+
+@container (min-width: 36rem) {
+  .main {
+    width: auto;
+  }
+}
+
+/* Room for both: the task in the middle of the first screen, the side column in full height. */
+@container (min-width: 54rem) {
+  .layout {
+    --home-gutter: var(--gutter, max(2.5rem, calc((100vw - 81rem) / 2)));
+    --home-height: calc(100svh - var(--frame-header, 4.75rem));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side, clamp(20rem, 31vw, 29rem));
+    grid-template-rows: auto auto auto 1fr;
+    min-height: var(--home-height);
+    padding: 0;
+  }
+
+  .layout::before {
+    grid-area: 1 / 2 / -1 / 3;
+    background: var(--side-ground, hsl(214.3 77.8% 96.5%));
+    content: '';
+  }
+
+  .task,
+  .disclaimer {
+    grid-area: 1 / 1 / -1 / 2;
+    margin: 0;
+    padding-inline: var(--home-gutter) clamp(2rem, 4vw, 4rem);
+  }
+
+  .task {
+    display: grid;
+    align-content: center;
+    align-self: start;
+    min-height: var(--home-height);
+    padding-block: 2.5rem 5rem;
+  }
+
+  .disclaimer {
+    align-self: end;
+    padding-bottom: 1.75rem;
+  }
+
+  .due {
+    margin-top: 2rem;
+  }
+
+  .main {
+    margin-top: 1.75rem;
+  }
+
+  .card,
+  .cases,
+  .start,
+  .help {
+    grid-column: 2;
+    min-width: 0;
+    margin-inline: clamp(1.75rem, 3vw, 3rem) max(2rem, var(--home-gutter));
+  }
+
+  .card {
+    grid-row: 1;
+    margin-top: 2.5rem;
+  }
+
+  .cases {
+    grid-row: 2;
+  }
+
+  .start {
+    grid-row: 3;
+  }
+
+  .help {
+    grid-row: 4;
+    margin-bottom: 2.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .layout::before {
+    border-left: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .eyebrow::before {
+    border: 1px solid CanvasText;
+  }
+}

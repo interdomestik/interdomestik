@@ -9,8 +9,14 @@ import {
   useSidebar,
 } from '@interdomestik/ui';
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import type { FrameMenu } from './frame-menu';
+import styles from './member-frame.module.css';
 import { recordMobileSheetOpener, type PendingSheetOpener } from './mobile-sheet-focus';
-import { RoleShellMobileNavigation, type RoleShellLabels } from './role-shell-mobile-navigation';
+import {
+  RoleShellMobileNavigation,
+  withTheme,
+  type RoleShellLabels,
+} from './role-shell-mobile-navigation';
 import { ShellNavigation, type ShellNavigationItem } from './shell-navigation';
 
 type RoleShellProps = Readonly<{
@@ -23,11 +29,24 @@ type RoleShellProps = Readonly<{
   context: ReactNode;
   tools?: ReactNode;
   account: ReactNode;
-  sidebarAccount: ReactNode;
+  /** The account control of the sidebar and the phone's list; not used with `topNavigation`. */
+  sidebarAccount?: ReactNode;
   mobileNavigation?: 'bottom' | 'drawer';
   /** Portal marker for the desktop sidebar; existing portal and security specs locate it by test id. */
   sidebarTestId?: string;
+  /** The scoped WP-18 look, with the brand in the header. Without it the frame stays as it was. */
+  theme?: FrameMenu['audience'];
+  /** The office's denser sizes, for pages that take the theme. */
+  density?: FrameMenu['density'];
+  /** The phone's More sheet instead of the list and the side drawer. */
+  moreSheet?: ReactNode;
+  /** The computer's destinations in the header; there is then no sidebar and no button for it. */
+  topNavigation?: ReactNode;
 }>;
+
+const ICON_WIDTH = { '--sidebar-width-icon': '4rem' } as CSSProperties;
+/** With the top row the phone's navigation reaches up to here, as in member-frame.module.css. */
+const TOP_NAVIGATION_FROM = 900;
 
 function RoleShellHeaderTrigger({
   mode,
@@ -89,7 +108,8 @@ function RoleShellDesktopSidebar({
 
 /** Presentation only: callers supply admitted destinations, context and account controls. */
 export function RoleShell(props: RoleShellProps): ReactNode {
-  const { children, context, tools, account, mobileNavigation = 'bottom', labels } = props;
+  const { children, context, tools, account, mobileNavigation = 'bottom', labels, theme } = props;
+  const { moreSheet, topNavigation } = props;
   const [mobilePanel, setMobilePanel] = useState<'more' | 'sidebar'>('more');
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
   const mobileNavigationControl = (
@@ -103,6 +123,8 @@ export function RoleShell(props: RoleShellProps): ReactNode {
       panel={mobilePanel}
       pendingOpener={pendingOpener}
       onMoreOpen={() => setMobilePanel('more')}
+      theme={theme}
+      moreSheet={moreSheet}
     />
   );
 
@@ -111,33 +133,58 @@ export function RoleShell(props: RoleShellProps): ReactNode {
       defaultOpen={false}
       className="min-w-0"
       data-testid="role-shell"
-      style={{ '--sidebar-width-icon': '4rem' } as CSSProperties}
+      style={ICON_WIDTH}
+      mobileBreakpoint={topNavigation ? TOP_NAVIGATION_FROM : undefined}
     >
-      <RoleShellDesktopSidebar {...props} />
-      <div className="bg-mesh flex min-h-svh min-w-0 flex-1 flex-col">
+      {!topNavigation && <RoleShellDesktopSidebar {...props} />}
+      <div
+        className={withTheme(
+          'bg-mesh flex min-h-svh min-w-0 flex-1 flex-col',
+          theme && `relative ${styles.frame}`
+        )}
+      >
+        {theme && <div aria-hidden="true" data-wp18-theme={theme} className={styles.ground} />}
         <header
           data-role-shell-header=""
-          className="sticky top-0 z-30 flex min-h-16 min-w-0 flex-wrap items-center gap-2 border-b bg-background/95 py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xl"
+          data-wp18-theme={theme}
+          className={withTheme(
+            'sticky top-0 z-30 flex min-h-16 min-w-0 flex-wrap items-center gap-2 border-b bg-background/95 py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xl',
+            theme && styles.header
+          )}
         >
-          <RoleShellHeaderTrigger
-            mode={mobileNavigation}
-            labels={labels}
-            pendingOpener={pendingOpener}
-            onOpen={() => setMobilePanel('sidebar')}
-          />
+          {!topNavigation && (
+            <RoleShellHeaderTrigger
+              mode={mobileNavigation}
+              labels={labels}
+              pendingOpener={pendingOpener}
+              onOpen={() => setMobilePanel('sidebar')}
+            />
+          )}
           {mobileNavigation === 'drawer' && mobileNavigationControl}
-          <div className="min-w-0 flex-1 break-words">{context}</div>
-          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 md:w-auto [&_button]:min-h-11 [&_button]:min-w-11">
+          {theme && props.brand}
+          {topNavigation}
+          {/* The themed header names the place by its marked entry; the label stays for screen readers. */}
+          <div className={theme ? 'sr-only' : 'min-w-0 flex-1 break-words'}>{context}</div>
+          {/* A themed header is one line; without a theme the controls keep their own row on a phone. */}
+          <div
+            className={
+              theme
+                ? 'flex min-w-0 max-w-full flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11'
+                : 'flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 md:w-auto [&_button]:min-h-11 [&_button]:min-w-11'
+            }
+          >
             {tools}
             {account}
           </div>
         </header>
         <main
-          className={
+          data-density={props.density}
+          className={withTheme(
             mobileNavigation === 'bottom'
               ? 'min-w-0 flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-8 md:pt-6'
-              : 'min-w-0 flex-1 md:p-8 md:pt-6'
-          }
+              : 'min-w-0 flex-1 md:p-8 md:pt-6',
+            theme && styles.main
+          )}
         >
           {children}
         </main>

@@ -40,6 +40,8 @@ export const SidebarProvider = React.forwardRef<
     defaultOpen?: boolean;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
+    /** First width that is no longer a phone; the stylesheet of the caller must agree. */
+    mobileBreakpoint?: number;
   }
 >(
   (
@@ -47,6 +49,7 @@ export const SidebarProvider = React.forwardRef<
       defaultOpen = true,
       open: openProp,
       onOpenChange: setOpenProp,
+      mobileBreakpoint,
       className,
       style,
       children,
@@ -54,7 +57,7 @@ export const SidebarProvider = React.forwardRef<
     },
     ref
   ) => {
-    const isMobile = useIsMobile();
+    const isMobile = useIsMobile(mobileBreakpoint);
     const [openMobile, setOpenMobile] = React.useState(false);
 
     const [_open, _setOpen] = React.useState(defaultOpen);

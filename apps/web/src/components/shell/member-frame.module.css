@@ -1,0 +1,216 @@
+/* The WP-18 look of the signed-in frame. Every rule needs the theme attribute, which only the
+   member role sets, so the frame of the other roles never matches. Target sizes are in pixels:
+   with 200 % text the label grows, not the empty space around it. A doubled class outranks the
+   theme's own control rules whichever stylesheet loads first. */
+
+.ground[data-wp18-theme] {
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--background));
+}
+
+main.main {
+  /* Above the ground without a stacking context of its own. */
+  position: relative;
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+}
+
+/* Keyboard focus stops clear of the sticky header and the dock. */
+.main :where(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block: 5rem 8rem;
+}
+
+.frame {
+  --gutter: min(1.25rem, 6vw);
+  --side: clamp(20rem, 31vw, 29rem);
+  --frame-header: calc(4rem + env(safe-area-inset-top));
+}
+
+.header.header[data-wp18-theme] {
+  /* On a phone it scrolls away with the page, as in the prototype. */
+  position: relative;
+  min-height: var(--frame-header);
+  container-type: inline-size;
+  flex-wrap: nowrap;
+  padding: max(8px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 8px
+    max(var(--gutter), env(safe-area-inset-left));
+  background: hsl(var(--surface));
+  backdrop-filter: none;
+}
+
+.header.header[data-wp18-theme] button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  /* Nothing covers the header, so its controls need no distance when they take the focus. */
+  scroll-margin-block: 0;
+}
+
+.header.header[data-wp18-theme] button[aria-haspopup] {
+  border-radius: 9999px;
+}
+
+.brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+  border-radius: 0.5rem;
+  color: hsl(var(--foreground));
+  font-size: 1.1875rem;
+  font-weight: 730;
+  letter-spacing: -0.045em;
+}
+
+.audience {
+  flex: none;
+  margin-right: auto;
+  padding-left: 10px;
+  border-left: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+
+.brand:has(+ .audience) {
+  margin-right: 4px;
+}
+
+.brand svg {
+  width: 1.875rem;
+  height: 1.875rem;
+  flex: none;
+  color: hsl(var(--primary));
+}
+
+.languages {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: hsl(var(--muted));
+}
+
+/* A start page in two columns: the page paints both, to the edges and the foot. */
+main.main:has([data-frame-page='split']) {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+  background: hsl(var(--surface));
+}
+
+main.main:has([data-frame-page='split']) > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.brand:focus-visible,
+.languages button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (max-width: 360px) {
+  .frame {
+    --gutter: min(1rem, 5vw);
+  }
+
+  .brand {
+    font-size: 1.0625rem;
+  }
+}
+
+/* A tablet held upright and a phone held sideways keep the phone's navigation (role-shell.tsx). */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  main.main {
+    padding-top: 0;
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 900px) {
+  .frame {
+    --gutter: max(2.5rem, calc((100vw - 81rem) / 2));
+    --frame-header: calc(4.75rem + env(safe-area-inset-top));
+  }
+
+  main.main {
+    padding-right: max(var(--gutter), env(safe-area-inset-right));
+    padding-left: max(var(--gutter), env(safe-area-inset-left));
+  }
+
+  /* With enlarged text the header that stays on top takes two rows. */
+  .main :where(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: 10rem;
+  }
+
+  .header.header[data-wp18-theme] {
+    position: sticky;
+    flex-wrap: wrap;
+    padding-block: env(safe-area-inset-top) 0;
+  }
+
+  main.main:has([data-frame-page='split']) {
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: 0;
+    padding-left: env(safe-area-inset-left);
+  }
+
+  .frame:has(main [data-frame-page='split']) > .header.header[data-wp18-theme] {
+    border-color: transparent;
+    background: linear-gradient(to left, #eff5fd var(--side), hsl(var(--surface)) var(--side));
+  }
+
+  .brand {
+    margin-right: 1.5rem;
+  }
+}
+
+/* Five places, the bell and the account stay on one row. */
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .header.header[data-wp18-theme] {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+
+  .brand {
+    margin-right: 0.25rem;
+  }
+}
+
+/* Enlarged text on a phone: the name stays whole and the bell beside it; the mark does not grow. */
+@container (max-width: 12rem) {
+  .header.header[data-wp18-theme] .brand {
+    gap: 6px;
+    font-size: 0.98rem;
+  }
+
+  .header.header[data-wp18-theme] .brand svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* A header that stayed would cover much of a phone held sideways, or all of it when enlarged. */
+@media (min-width: 900px) and (max-height: 30rem) {
+  .header.header[data-wp18-theme] {
+    position: relative;
+  }
+}
+
+/* Forced colours drop shadows and backgrounds, and show the invisible outline that shared controls
+   always carry. Only the control in focus keeps one. */
+@media (forced-colors: active) {
+  .header.header[data-wp18-theme] :is(a, button) {
+    outline: none;
+  }
+
+  .header.header[data-wp18-theme] :is(a, button):focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+}

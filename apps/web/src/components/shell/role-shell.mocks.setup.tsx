@@ -5,12 +5,22 @@ import { vi } from 'vitest';
 export const state = {
   pathname: '/member',
   query: '',
+  mobile: true,
+  locale: 'sq',
+  replace: vi.fn(),
+  // A spy, never a property write: the tenant guard reads `state.query` only while nothing writes `state`.
+  breakpoint: vi.fn(),
   signOut: vi.fn(),
   logout: vi.fn(),
   useSession: vi.fn(),
   canAccessAdmin: vi.fn(),
 };
-vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: () => true }));
+vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({
+  useIsMobile: (breakpoint?: number) => {
+    state.breakpoint(breakpoint);
+    return state.mobile;
+  },
+}));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(state.query),
 }));
@@ -21,10 +31,10 @@ vi.mock('@/i18n/routing', () => ({
     ...props
   }: ComponentProps<'a'> & { prefetch?: boolean }) => <a {...props}>{children}</a>,
   usePathname: () => state.pathname,
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: state.replace }),
 }));
 vi.mock('next-intl', () => ({
-  useLocale: () => 'sq',
+  useLocale: () => state.locale,
   useTranslations: () => (key: string) => key,
 }));
 vi.mock('@/actions/admin-access', () => ({ canAccessAdmin: state.canAccessAdmin }));

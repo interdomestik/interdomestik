@@ -3,7 +3,6 @@ import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-ste
 import { beforeEach, describe, expect, it } from 'vitest';
 import ActionsSlot from './@actions/page';
 import CaseSlot from './@case/page';
-import UpdatesSlot from './@updates/page';
 import PortalLayout from './layout';
 import { getMemberPortalContext } from './portal-context';
 
@@ -15,17 +14,15 @@ describe('member portal across requests', () => {
     h.requests = new Map();
     h.accepted = false;
     const params = Promise.resolve({ locale: 'sq' });
-    const [caseRegion, actions, updates] = await Promise.all([
+    const [caseRegion, actions] = await Promise.all([
       CaseSlot({ params }),
       ActionsSlot({ params }),
-      UpdatesSlot({ params }),
     ]);
-    expect([caseRegion, actions, updates]).toEqual([null, null, null]);
+    expect([caseRegion, actions]).toEqual([null, null]);
     const layout = await PortalLayout({
       params,
       case: caseRegion,
       actions,
-      updates,
       children: null,
     });
     expect(layout.type).toBe(MemberAcceptanceStep);
