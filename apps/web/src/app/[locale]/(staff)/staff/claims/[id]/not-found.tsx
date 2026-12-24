@@ -1,6 +1,9 @@
 import { getSessionSafe } from '@/components/shell/session';
+import { StateScreen } from '@/components/state-screen';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
 import { Link } from '@/i18n/routing';
+import { Button } from '@interdomestik/ui';
+import { SearchX } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 /**
@@ -36,24 +39,22 @@ export default async function StaffClaimNotFound(): Promise<React.JSX.Element> {
     claimsQueueAdmitsSession(),
   ]);
   return (
-    <section
-      data-testid="not-found-page"
-      data-not-found-scope="locale-not-found"
-      aria-label={t('title')}
-      className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-6 py-16 text-center"
+    <StateScreen
+      kind="empty"
+      icon={<SearchX />}
+      title={t('title')}
+      description={t('description')}
+      as="section"
+      testId="not-found-page"
+      notFoundScope="locale-not-found"
     >
-      <p className="text-sm font-semibold tracking-widest text-primary">Interdomestik · 404</p>
-      <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-      <p className="max-w-md text-muted-foreground">{t('description')}</p>
       {queueOpens ? (
-        <Link
-          href="/staff/claims"
-          locale={locale}
-          className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          {tClaims('claims_queue')}
-        </Link>
+        <Button asChild>
+          <Link href="/staff/claims" locale={locale}>
+            {tClaims('claims_queue')}
+          </Link>
+        </Button>
       ) : null}
-    </section>
+    </StateScreen>
   );
 }

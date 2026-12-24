@@ -1,4 +1,7 @@
+import { StateScreen } from '@/components/state-screen';
 import { Link } from '@/i18n/routing';
+import { Button } from '@interdomestik/ui';
+import { SearchX } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 /**
@@ -15,22 +18,20 @@ export default async function MemberClaimNotFound(): Promise<React.JSX.Element> 
     getTranslations('claims.detail.continuity'),
   ]);
   return (
-    <section
-      data-testid="not-found-page"
-      data-not-found-scope="locale-not-found"
-      aria-label={t('title')}
-      className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-6 py-16 text-center"
+    <StateScreen
+      kind="empty"
+      icon={<SearchX />}
+      title={t('title')}
+      description={t('description')}
+      as="section"
+      testId="not-found-page"
+      notFoundScope="locale-not-found"
     >
-      <p className="text-sm font-semibold tracking-widest text-primary">Interdomestik · 404</p>
-      <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-      <p className="max-w-md text-muted-foreground">{t('description')}</p>
-      <Link
-        href="/member/claims"
-        locale={locale}
-        className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-      >
-        {tContinuity('backToCases')}
-      </Link>
-    </section>
+      <Button asChild>
+        <Link href="/member/claims" locale={locale}>
+          {tContinuity('backToCases')}
+        </Link>
+      </Button>
+    </StateScreen>
   );
 }

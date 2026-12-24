@@ -157,7 +157,7 @@
   color: hsl(var(--destructive-soft-foreground));
 }
 
-[data-wp18-theme] [data-slot='state-block'] > :is(h2, h3) {
+[data-wp18-theme] [data-slot='state-block'] > :is(h1, h2, h3) {
   font-size: min(1.5rem, 10vw);
   letter-spacing: -0.035em;
 }
