@@ -66,6 +66,12 @@ describe('LoginPage neutral single entry', () => {
     }
   );
 
+  it.each([true, false])('tells the form whether new sales are open: %s', async salesOpen => {
+    hoisted.publicOfferMock.mockResolvedValueOnce({ intakeOpen: true, salesOpen });
+    render(await renderLoginPage(LoginPage, {}));
+    expect(hoisted.loginFormMock).toHaveBeenCalledWith(expect.objectContaining({ salesOpen }));
+  });
+
   it('does not reference a tenant directory or chooser in the login entry source', () => {
     const source = readFileSync(ENTRY_SOURCE_PATH, 'utf8');
     const forbiddenReferences = [

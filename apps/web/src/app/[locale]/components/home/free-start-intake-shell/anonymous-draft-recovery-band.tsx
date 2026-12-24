@@ -57,14 +57,14 @@ export function AnonymousDraftRecoveryBand({ recovery }: Props) { // NOSONAR
       data-testid={hasOffer ? 'anonymous-draft-recovery-offer' : 'anonymous-draft-recovery-status'}
       aria-labelledby="anonymous-draft-recovery-heading"
       aria-busy={recovery.pending}
-      className={`break-words rounded-2xl border border-[#006f72]/25 bg-[#eef8f5] text-[#173b43] ${hasOffer ? '-mx-4 p-2 sm:mx-0 sm:p-3' : 'p-4'}`}
+      className={`break-words rounded-panel border border-[hsl(var(--info-border))] bg-primary-soft text-foreground ${hasOffer ? '-mx-4 p-2 sm:mx-0 sm:p-3' : 'p-4'}`}
     >
       {recoverable && !retained ? (
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#006f72]">
+        <p className="text-sm font-semibold text-primary">
           {copy.eyebrow}
         </p>
       ) : null}
-      <h3 id="anonymous-draft-recovery-heading" tabIndex={-1} className="mt-1 scroll-mt-24 text-lg font-bold text-[#001a33] outline-none">
+      <h3 id="anonymous-draft-recovery-heading" tabIndex={-1} className="mt-1 scroll-mt-24 text-lg font-bold text-foreground outline-none">
         {heading}
       </h3>
       {recoverable ? (
@@ -78,7 +78,7 @@ export function AnonymousDraftRecoveryBand({ recovery }: Props) { // NOSONAR
               <p className="leading-5">{disclosure.securePath}</p>
             </div>
           ) : null}
-          <p className="mt-1 text-xs leading-5 text-[#526274]">{copy.privateDevice}</p>
+          <p className="mt-1 text-sm leading-5 text-muted-foreground">{copy.privateDevice}</p>
         </>
       ) : null}
       <p
@@ -95,7 +95,7 @@ export function AnonymousDraftRecoveryBand({ recovery }: Props) { // NOSONAR
             type="button"
             disabled={recovery.pending}
             onClick={recovery.resume}
-            className="min-h-12 min-w-0 whitespace-normal rounded-xl bg-[#006f72] px-3 text-base font-bold text-white outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] focus-visible:ring-offset-2 sm:px-4"
+            className="min-h-12 min-w-0 whitespace-normal rounded-lg bg-primary px-3 text-base font-bold text-white outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-4"
           >
             {copy.continue}
           </button>
@@ -105,7 +105,7 @@ export function AnonymousDraftRecoveryBand({ recovery }: Props) { // NOSONAR
             type="button"
             disabled={recovery.pending}
             onClick={recovery.discard}
-            className={`min-h-12 rounded-xl border border-[#006f72] bg-white font-bold text-[#006f72] outline-none focus-visible:ring-3 focus-visible:ring-[#008f91] ${hasOffer ? 'min-w-0 whitespace-normal px-3 text-base sm:px-4' : 'px-4'}`}
+            className={`min-h-12 rounded-lg border border-[hsl(var(--border-strong))] bg-card font-bold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring ${hasOffer ? 'min-w-0 whitespace-normal px-3 text-base sm:px-4' : 'px-4'}`}
           >
             {fresh ? secureCopy.startAnother : copy.discard}
           </button>

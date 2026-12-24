@@ -1,5 +1,6 @@
 import { ShieldAlert } from 'lucide-react';
 import { INJURY_JOURNEY_HEADING_ID } from './injury-journey-frame';
+import { BACK_ACTION_CLASS, QUESTION_HEADING_CLASS } from './journey-styles';
 
 type InjurySafetyOutcomeProps = Readonly<{
   backLabel: string;
@@ -12,22 +13,18 @@ type InjurySafetyOutcomeProps = Readonly<{
 export function InjurySafetyOutcome(props: InjurySafetyOutcomeProps) {
   return (
     <div className="space-y-5">
-      <ShieldAlert aria-hidden="true" className="h-9 w-9 text-[#8A5500]" />
-      <h2
-        id={INJURY_JOURNEY_HEADING_ID}
-        tabIndex={-1}
-        className="font-serif text-[clamp(2rem,7vw,3.75rem)] font-semibold leading-[1.03]"
-      >
+      <ShieldAlert aria-hidden="true" className="h-9 w-9 text-warning-soft-foreground" />
+      <h2 id={INJURY_JOURNEY_HEADING_ID} tabIndex={-1} className={QUESTION_HEADING_CLASS}>
         {props.title}
       </h2>
-      <p className="text-base leading-7 text-[#334D5C]">{props.body}</p>
-      <p className="border-l-4 border-[#8A5500] bg-[#FFF4D6] px-4 py-3 text-base font-semibold leading-7">
+      <p className="text-base leading-7 text-muted-foreground">{props.body}</p>
+      <p className="rounded-panel border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] px-4 py-3 text-base font-semibold leading-7">
         {props.emergency}
       </p>
       <button
         type="button"
         onClick={event => props.onBack(event.detail === 0)}
-        className="min-h-11 px-1 font-semibold text-[#005F64] underline decoration-[#65A9A5] underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A70]"
+        className={BACK_ACTION_CLASS}
       >
         {props.backLabel}
       </button>

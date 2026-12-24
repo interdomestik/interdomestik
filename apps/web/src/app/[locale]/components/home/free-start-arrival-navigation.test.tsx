@@ -30,7 +30,7 @@ function Facts() {
   return (
     <>
       <header data-testid="public-header" />
-      <UrgentAdvice selectedCategory="vehicle" t={translate} />
+      <UrgentAdvice selectedCategory="vehicle" t={translate} onSummary={() => undefined} />
       <DetailsStep
         draft={EMPTY_DRAFT}
         issueIds={[]}
