@@ -15,6 +15,8 @@ export type { MembershipLifecycleBucket } from '@interdomestik/domain-membership
 
 export type MemberPortalMembership = {
   bucket: MembershipLifecycleBucket;
+  /** With the end: the screen never names a last covered day before the cover began. */
+  currentPeriodStart: Date | null;
   currentPeriodEnd: Date | null;
   grantsNewCaseAccess: boolean;
   coverageEnded?: true;
@@ -41,6 +43,7 @@ export async function getMemberPortalMembership(params: {
 
     return {
       bucket,
+      currentPeriodStart: window?.windowStart ?? subscription?.currentPeriodStart ?? null,
       currentPeriodEnd: window?.windowEnd ?? subscription?.currentPeriodEnd ?? null,
       grantsNewCaseAccess: membershipLifecycleGrantsAccess(accessBucket),
       ...(bucket !== accessBucket ? { coverageEnded: true as const } : {}),

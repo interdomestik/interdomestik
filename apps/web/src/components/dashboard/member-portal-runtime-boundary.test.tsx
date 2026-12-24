@@ -3,8 +3,6 @@ import type { MembershipLifecycleBucket } from '@interdomestik/domain-member';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { formatPilotDate } from '@/lib/utils/date';
-
 import { MemberPortalRegionBoundary } from './member-portal-region-boundary';
 import {
   MemberPortalFrame,
@@ -20,7 +18,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('next-intl/server', () => ({ getLocale: vi.fn(() => Promise.resolve('en')) }));
 
 // prettier-ignore
-const action = (bucket: MembershipLifecycleBucket, canDraft: boolean, currentPeriodEnd: Date | null = new Date('2026-12-30T23:30:00.000Z')) => PortalActionsRegion({ canDraft, copy, locale: 'sq', promise: Promise.resolve({ bucket, currentPeriodEnd, grantsNewCaseAccess: ['active', 'trialing', 'active_in_grace', 'scheduled_cancel'].includes(bucket) }) });
+const action = (bucket: MembershipLifecycleBucket, canDraft: boolean, currentPeriodEnd: Date | null = new Date('2026-12-30T23:30:00.000Z')) => PortalActionsRegion({ canDraft, copy, locale: 'sq', promise: Promise.resolve({ bucket, currentPeriodStart: null, currentPeriodEnd, grantsNewCaseAccess: ['active', 'trialing', 'active_in_grace', 'scheduled_cancel'].includes(bucket) }) });
 
 describe('Member portal', () => {
   it('maps lifecycle actions', async () => {
@@ -40,9 +38,8 @@ describe('Member portal', () => {
       expect(
         screen.getByTestId('member-membership-access').querySelector('[data-access]')
       ).toHaveAttribute('data-access', inactive ? 'denied' : 'allowed');
-      expect(screen.getByTestId('member-membership-access')).toHaveTextContent(
-        formatPilotDate('2026-12-30T23:30:00.000Z', 'sq', copy.membershipStatus.unavailable)
-      );
+      // The end falls on 31 December in Skopje, so 30 December is the last covered day.
+      expect(screen.getByTestId('member-membership-access')).toHaveTextContent('30.12.2026');
       if (bucket.includes('grace') || bucket === 'scheduled_cancel') {
         expect(screen.getByText(`Warning ${bucket}`)).toBeVisible();
       }
@@ -93,6 +90,7 @@ describe('Member portal', () => {
         locale: 'sq',
         promise: Promise.resolve({
           bucket: 'active',
+          currentPeriodStart: null,
           currentPeriodEnd: new Date('2026-12-30T23:30:00.000Z'),
           coverageEnded: true,
           grantsNewCaseAccess: false,

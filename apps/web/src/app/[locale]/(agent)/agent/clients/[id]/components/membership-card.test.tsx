@@ -29,7 +29,7 @@ describe('agent membership card', () => {
       if (covered) {
         expect(screen.getByText('effective-plan')).toBeInTheDocument();
         expect(screen.getByText('01.01.2026')).toBeInTheDocument();
-        expect(screen.getByText('01.01.2027')).toBeInTheDocument();
+        expect(screen.getByText('31.12.2026')).toBeInTheDocument();
       } else {
         expect(screen.getByText('labels.not_set')).toBeInTheDocument();
       }
