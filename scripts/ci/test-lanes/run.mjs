@@ -25,18 +25,44 @@ async function runTools(files) {
   if (errors.length) process.exitCode = 1;
 }
 
-function runBrowser(files, extra) {
-  const specs = files.map(file => relative('apps/web', file));
-  const args = ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', ...specs];
-  args.push('--project=ks-sq', '--project=mk-mk');
-  const playwright = more =>
-    spawnSync('pnpm', [...args, ...more], { cwd: repoRoot, stdio: 'inherit' }).status ?? 1;
+const SET_ASIDE = '@quarantine|@legacy';
+// A spec with this tag closes a switch of the whole tenant, so it never runs beside another spec.
+const CLOSES_SWITCH = '@closes-switch';
+
+function runBrowser(specs, inverted, extra) {
+  const playwright = (...args) =>
+    spawnSync(
+      'pnpm',
+      ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', ...specs, ...args].concat(
+        '--project=ks-sq',
+        '--project=mk-mk'
+      ),
+      { cwd: repoRoot, stdio: 'inherit' }
+    ).status ?? 1;
   // A sharded run passes with zero selected tests; the unsharded list fails on an empty selection.
-  process.exitCode = playwright(['--list', '--reporter=dot']) || playwright(extra);
+  const beside = `--grep-invert=${inverted}|${CLOSES_SWITCH}`;
+  const listed = playwright(beside, '--list', '--reporter=dot');
+  if (listed) return listed;
+  const together = playwright(beside, ...extra);
+  const alone = playwright(
+    `--grep=${CLOSES_SWITCH}`,
+    `--grep-invert=${inverted}`,
+    ...extra,
+    '--workers=1',
+    '--pass-with-no-tests'
+  );
+  return together || alone;
 }
 
 const [mode, ...extra] = process.argv.slice(2);
-const { lanes } = repositoryLanes();
-if (mode === 'tools') await runTools(lanes.get(NIGHTLY_TOOLS) ?? []);
-else if (mode === 'browser') runBrowser(lanes.get(NIGHTLY_BROWSER) ?? [], extra);
-else throw new Error('Expected a lane: tools or browser');
+if (mode === 'regression') {
+  // By hand: every spec of the tenant projects, the gate's included.
+  process.exitCode = runBrowser([], `${SET_ASIDE}|@smoke`, extra);
+} else {
+  const { lanes } = repositoryLanes();
+  if (mode === 'tools') await runTools(lanes.get(NIGHTLY_TOOLS) ?? []);
+  else if (mode === 'browser') {
+    const specs = (lanes.get(NIGHTLY_BROWSER) ?? []).map(file => relative('apps/web', file));
+    process.exitCode = specs.length ? runBrowser(specs, SET_ASIDE, extra) : 1;
+  } else throw new Error('Expected a lane: tools, browser or regression');
+}
