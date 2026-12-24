@@ -90,8 +90,8 @@ test('every de catalog file has an explicit owner-registry entry', () => {
   }
   // Toolkit and entity disclosure now have shared five-locale feature ownership; admin-settings
   // moved to the five-locale WP-10 pilot-switch owner; staff correspondence has an exact entry
-  // for each locale.
-  assert.equal(LOCALE_CATALOG_OWNER_KEYS.filter(entry => entry.startsWith('de/')).length, 46);
+  // for each locale; admin-commissions moved to the five-locale integrity owner.
+  assert.equal(LOCALE_CATALOG_OWNER_KEYS.filter(entry => entry.startsWith('de/')).length, 45);
 });
 
 test('unknown de catalogs and unknown locales stay unowned', () => {
