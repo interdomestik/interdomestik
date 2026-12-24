@@ -4,7 +4,19 @@ This package owns reusable UI components, design tokens, and Tailwind styling. C
 
 `@interdomestik/ui/tailwind-preset` provides the shared Tailwind config for app builds. Resolve it through the package export so the config file stays an internal implementation detail. The preset must generate the same CSS for the same content and app configuration.
 
-`src/styles/wp18-theme.css` is a scoped theme for the WP-18 screens. One attribute on the page root turns it on: `data-wp18-theme="staff"` for staff screens, `data-wp18-theme="review"` for the reviewer's, `data-wp18-theme="public"` for the public pages with a larger headline. It changes token values and control sizes inside that element only; every other screen keeps the foundation. Its Onest font files and their licence are in `apps/web/src/app/fonts`; without them the theme keeps the product font.
+## Design standard 1.0
+
+`docs/design/STANDARD.md` is the rule and `docs/design/prototype/R5.4.html` the picture. It is on inside an element with `data-wp18-theme="<audience>"` (`public`, `sign-in`, `member`, `staff`, `review`, ...). The value names the audience; there is no colour per role, and only `public` differs, by a larger headline. `data-density="work"` on the same element or inside it sets the denser office sizes. Every page without the attribute keeps the foundation look.
+
+`src/styles/wp18.css` imports the scoped files in their order.
+
+- `src/styles/wp18-theme.css`: tokens and base type. Tailwind names inside the scope: `rounded-lg` (controls), `rounded-panel`, `rounded-sheet`, `bg-primary-soft`, `bg-primary-mark`, `bg-brand-deep`, `bg-brand-mint`. Type classes: `type-display`, `type-display-long`, `type-lead`, `type-small`, `type-label`.
+- `src/styles/wp18-components.css`: the scoped form of `Button`, `Card`, `Badge`, `Tabs`, `Table`, `Alert`, `Dialog`, `Sheet`, `Select`, `Skeleton`. Button variants in the scope: `default` filled, `secondary` quiet, `outline` line, `destructive` danger, size `xl` the main action. `loadingLabel` gives the localized waiting text at a constant width. A `Table` that may be wider than its place takes `scrollLabel`: the scroll area then has a name and a tab stop.
+- `src/styles/wp18-parts.css`, `wp18-rows.css`, `wp18-filters.css` and `wp18-public.css`: `Status`, `PageHead`, `StateBlock`, `RowList` and `Row`, `FilterBar`, `MembershipCard`, `PublicBenefits`, `PublicMembership`, `PublicTrust`, `PublicClosing`. They have a look only inside the scope.
+
+Parts take finished, localized text; the package has no catalogue. Links take `linkAs`, the app's localized `Link`. `PageHead` with a `titleId` can take the focus from a script. `DialogContent`, `SheetContent` and `SelectContent` render in a portal outside the page's scope, so pass `data-wp18-theme` to them; the overlay follows.
+
+The Onest files and their licence are in `apps/web/src/app/fonts`, loaded once by the root layout.
 
 The package owns no tables and makes no tenant or authorization decisions.
 
