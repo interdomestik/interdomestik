@@ -16,6 +16,10 @@ import { sql } from 'drizzle-orm';
 
 import { GROUP_SPONSOR_PROVIDER } from '../sponsor-coverage/evaluate';
 import { effectiveCoverageMembers } from '../sponsor-coverage/resolve';
+import {
+  getMembershipAccessBucket,
+  membershipLifecycleGrantsAccess,
+} from '../subscription/lifecycle-reporting';
 import { judgeSubscription, type ActivationFault, type PaymentFact } from './judge-activation';
 
 export type UnverifiedActivation = Readonly<{
@@ -87,7 +91,14 @@ export async function readUnverifiedActivations(
 ): Promise<ActivationReport> {
   const { tenantId } = readTenantAuthority(authority);
   return withTenantAuthority(authority, async tx => {
-    const members = await effectiveCoverageMembers(tx, tenantId, now);
+    // The coverage set also holds a subscription row that no longer gives access.
+    const members = (await effectiveCoverageMembers(tx, tenantId, now)).filter(
+      ({ membership }) =>
+        membership.source !== 'subscription' ||
+        membershipLifecycleGrantsAccess(
+          getMembershipAccessBucket({ subscription: membership.subscription, now })
+        )
+    );
     const payments = await readPayments(
       tx,
       tenantId,
