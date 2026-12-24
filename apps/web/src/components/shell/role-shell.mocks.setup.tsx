@@ -8,7 +8,8 @@ export const state = {
   mobile: true,
   locale: 'sq',
   replace: vi.fn(),
-  breakpoint: undefined as number | undefined,
+  // A spy, never a property write: the tenant guard reads `state.query` only while nothing writes `state`.
+  breakpoint: vi.fn(),
   signOut: vi.fn(),
   logout: vi.fn(),
   useSession: vi.fn(),
@@ -16,7 +17,7 @@ export const state = {
 };
 vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({
   useIsMobile: (breakpoint?: number) => {
-    state.breakpoint = breakpoint;
+    state.breakpoint(breakpoint);
     return state.mobile;
   },
 }));
