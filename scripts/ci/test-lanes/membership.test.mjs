@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   assignLanes,
@@ -112,4 +114,15 @@ test('the selections come from the workflows, and a root without them is refused
   assert.ok(current.security.size >= 3);
   assert.ok(current.nightly.has('apps/web/e2e/golden/subscription-entry.spec.ts'));
   assert.throws(() => readSelections(import.meta.dirname));
+});
+
+test('a browser spec that closes a tenant switch asks for a pass of its own', () => {
+  const closing = trackedTestFiles(repoRoot)
+    .filter(file => /^apps\/web\/e2e\/.+\.spec\.ts$/u.test(file))
+    .map(file => [file, readFileSync(join(repoRoot, file), 'utf8')])
+    .filter(([, source]) => /\bwithClosed(?:PublicIntake|NewSales)\b/u.test(source));
+  assert.ok(closing.length, 'no spec closes a switch: remove the extra pass');
+  // The gate runs its specs one at a time.
+  for (const [file, source] of closing)
+    assert.ok(file.includes('/e2e/gate/') || source.includes("tag: '@closes-switch'"), file);
 });

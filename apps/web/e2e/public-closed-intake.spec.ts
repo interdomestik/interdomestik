@@ -73,7 +73,7 @@ async function expectGuidance(page: Page, info: TestInfo, chosen: (typeof SITUAT
   await expect(page.locator('a[href^="https://wa.me/"]').first()).toBeVisible();
 }
 
-test.describe('public home while the public intake is closed', () => {
+test.describe('public home while the public intake is closed', { tag: '@closes-switch' }, () => {
   test('gives all four choices a visible and truthful outcome', async ({ browser }, info) => {
     await withClosedPublicIntake(market(info).tenant, async () => {
       const options = { javaScriptEnabled: true, viewport: { width: 390, height: 844 } };
