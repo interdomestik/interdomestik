@@ -1,0 +1,187 @@
+// Restore drill on disposable containers (DIRECTION.md, part 8, line 4). It builds a database from the
+// journal, confirms invented payments with documents, loses the server, and restores a separate one
+// from the base backup and the shipped log. It measures the recovery point and the recovery time.
+//   pnpm exec tsx scripts/release-readiness/restore-drill/run.mjs --scenario lost-server --output <file>
+// It proves the procedure and the application's data. It does not prove a provider's backup.
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { withDisposableClient } from '../../../packages/database/src/disposable-client.ts';
+import { provisionE2eRuntimeRole } from '../../e2e-runtime-role.mjs';
+import { createDrillCluster } from './cluster.mjs';
+import {
+  confirmAll,
+  confirmPayment,
+  createLedger,
+  operatorError,
+  readLedger,
+  tableDigests,
+  tenantAccess,
+  untilReady,
+} from './database.mjs';
+import { createDocumentStore, createEscrow } from './documents.mjs';
+import {
+  compareDocuments,
+  comparePayments,
+  compareTables,
+  judgeDrill,
+  OBJECTIVES,
+} from './measure.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const SCENARIOS = ['lost-server', 'operator-error'];
+const { values: options } = parseArgs({
+  options: {
+    scenario: { type: 'string', default: 'lost-server' },
+    output: { type: 'string' },
+    'write-seconds': { type: 'string', default: '40' },
+    'archive-seconds': { type: 'string', default: '10' },
+  },
+});
+const writeSeconds = Number(options['write-seconds']);
+const archiveSeconds = Number(options['archive-seconds']);
+if (
+  !SCENARIOS.includes(options.scenario) ||
+  ![writeSeconds, archiveSeconds].every(value => Number.isInteger(value) && value > 0)
+) {
+  throw new Error('Usage: run.mjs [--scenario lost-server|operator-error] [--output <file>]');
+}
+
+const runId = randomBytes(4).toString('hex');
+const work = mkdtempSync(path.join(tmpdir(), `restore-drill-${runId}-`));
+const cluster = createDrillCluster(runId, randomBytes(24).toString('hex'));
+const documents = createDocumentStore(work);
+const escrow = createEscrow(work);
+const using = (url, max, task) =>
+  withDisposableClient(url, { applicationName: 'restore_drill', max }, task);
+const step = text => console.log(`[restore-drill] ${text}`);
+
+function build(url) {
+  const env = {
+    ...process.env,
+    CI: '1',
+    DATABASE_URL: url,
+    DATABASE_URL_RLS: url,
+    E2E_DATABASE_URL: url,
+    E2E_DATABASE_URL_RLS: url,
+  };
+  for (const command of ['db:migrate', 'seed:e2e']) {
+    execFileSync('pnpm', [command], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  }
+}
+
+function invent(index) {
+  const reference = `DRILL-${runId}-${String(index).padStart(5, '0')}`;
+  const documentKey = `${reference}.bin`;
+  return {
+    reference,
+    amountMinor: 100 + index,
+    documentKey,
+    documentSha256: documents.store(documentKey),
+  };
+}
+
+/** Confirms payments one by one; the witness holds only what the database acknowledged. */
+async function confirmPayments(client) {
+  const witness = [];
+  const end = Date.now() + writeSeconds * 1000;
+  let copied = false;
+  while (Date.now() < end) {
+    const payment = invent(witness.length + 1);
+    await confirmPayment(client, payment);
+    witness.push({ ...payment, acknowledgedAt: Date.now() });
+    if (!copied && Date.now() > end - writeSeconds * 500) {
+      documents.copy();
+      copied = true;
+    }
+    await pause(200);
+  }
+  return witness;
+}
+
+async function drill() {
+  const primary = cluster.startPrimary(archiveSeconds);
+  await untilReady(task => using(primary, 1, task));
+  step('build the database from the journal and the synthetic seed');
+  build(primary);
+  const runtime = await provisionE2eRuntimeRole({ adminUrl: primary });
+  await using(primary, 1, createLedger);
+  const before = await using(primary, 1, tableDigests);
+  cluster.baseBackup();
+  step(`base backup done; confirm payments for ${writeSeconds} s`);
+  const witness = await using(primary, 1, confirmPayments);
+  const lostFrom = Date.now();
+  const targetTime =
+    options.scenario === 'operator-error' ? await using(primary, 1, operatorError) : undefined;
+  if (!targetTime) cluster.losePrimary();
+  documents.lose();
+  const incidentAt = Date.now();
+  step(`incident (${options.scenario}); restore into a separate server`);
+
+  const restored = cluster.startRestored(targetTime);
+  await untilReady(task => using(restored, 1, task));
+  const databaseAt = Date.now();
+  const copied = documents.restore();
+  const configuration = escrow.restore();
+  const restoredRuntime = new URL(runtime);
+  restoredRuntime.port = new URL(restored).port;
+  const access = await using(restoredRuntime.href, 1, client => tenantAccess(client, 'tenant_mk'));
+  const recovered = await using(restored, 1, readLedger);
+  const payments = comparePayments(witness, recovered.references, lostFrom);
+  const lost = witness.filter(payment => payments.lost.includes(payment.reference));
+  const replay = await using(restored, 1, async client => {
+    const first = await confirmAll(client, lost);
+    const usableAt = Date.now();
+    const second = await confirmAll(client, witness);
+    const { totalMinor } = await readLedger(client);
+    const expected = witness.reduce((sum, payment) => sum + payment.amountMinor, 0);
+    return { first, second, totalMatches: totalMinor === expected, usableAt };
+  });
+  const after = await using(restored, 1, tableDigests);
+  const { usableAt, ...replayed } = replay;
+  return {
+    payments,
+    tables: compareTables(before, after),
+    documents: compareDocuments(witness, copied, lostFrom),
+    replay: replayed,
+    configuration,
+    access,
+    databaseSeconds: (databaseAt - incidentAt) / 1000,
+    recoverySeconds: (usableAt - incidentAt) / 1000,
+    incidentAt: new Date(incidentAt).toISOString(),
+    recoveryTarget: targetTime ?? 'the newest shipped log',
+  };
+}
+
+let failed = true;
+try {
+  const result = await drill();
+  const verdict = judgeDrill(result);
+  const head = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+  const record = {
+    kind: 'restore-drill',
+    version: 1,
+    head: head.trim(),
+    scenario: options.scenario,
+    scope: 'disposable containers with synthetic data; no provider backup was tested',
+    archiveSeconds,
+    objectives: OBJECTIVES,
+    ...result,
+    ...verdict,
+  };
+  const text = `${JSON.stringify(record, null, 2)}\n`;
+  if (options.output) writeFileSync(options.output, text, { flag: 'wx' });
+  console.log(text);
+  failed = !verdict.passed;
+} finally {
+  cluster.remove();
+  rmSync(work, { recursive: true, force: true });
+}
+console.log(failed ? 'RESTORE-DRILL FAILED' : 'RESTORE-DRILL PASSED');
+process.exitCode = failed ? 1 : 0;

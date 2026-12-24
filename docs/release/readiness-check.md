@@ -1,0 +1,45 @@
+# Readiness check of a target
+
+It shows from the target's own answers whether one environment, staging or production, meets part 8 of [DIRECTION](../engineering/DIRECTION.md) and the [database baseline](../engineering/DB-BASELINE.md). It changes nothing. The check itself opens no connection: a person with access collects three answers, and the script judges the files.
+
+## 1. Collect
+
+| Answer                      | How                                                                                                             | File            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------- |
+| Database settings           | Run `scripts/release-readiness/target-settings.sql` as the owner role, for example in the provider's SQL editor | `settings.json` |
+| What the tenant login sees  | Log in as `interdomestik_runtime_rls` itself and run `scripts/release-readiness/tenant-reads.sql`               | `reads.json`    |
+| Settings of the application | Copy the line that begins with `[startup-settings]` from the log of the running version                         | `start.txt`     |
+
+Save each result cell unchanged, outside the repository. The answers hold names, counts and public identities. They hold no password, address or personal data.
+
+## 2. Judge
+
+Use a checkout of the exact released commit, because the check compares the applied migrations with it.
+
+```sh
+node scripts/release-readiness/check-target.mjs --target production --pilot-tenant tenant_mk --project PROJECT_REF \
+  --settings settings.json --tenant-reads reads.json --start-report start.txt --opening
+```
+
+Each control is `PASS`, `FAIL` or `REVIEW`. The last line and the exit code say `PASS` only when nothing failed and nothing waits for a review. A `REVIEW` line needs a named person: the list of accounts, and each policy that does not name the tenant setting.
+
+## 3. What no query shows
+
+The owner checks these in the provider's pages ([baseline, part 10](../engineering/DB-BASELINE.md)): Data API off, sign-up of the provider off, encrypted connections enforced, pooler sizes, backups with point-in-time recovery and their retention, compute size. The certificate check of the application's own connections (DB-21) is not covered here either.
+
+## Start of a release
+
+A production release prints the settings line and stops when a required value is missing, malformed, shared between two secrets, or belongs to another host or project. It names the setting and the reason, never the value. Staging prints the same line and starts. The rules are in `apps/web/src/lib/startup-settings`.
+
+## Restore drill
+
+```sh
+pnpm exec tsx scripts/release-readiness/restore-drill/run.mjs --scenario lost-server --output drill.json
+pnpm exec tsx scripts/release-readiness/restore-drill/run.mjs --scenario operator-error --output drill-error.json
+```
+
+The drill needs Docker and about two minutes. It builds its own disposable database with synthetic data, confirms payments with documents, loses the server or undoes a wrong statement, restores a separate server, and measures the recovery point and the recovery time against the approved objectives. It proves the procedure. The provider's backup, the stored files of the real project and its keys need the drill of page [J17](../pilot/rehearsal/J17-restore.md) on the isolated recovery project.
+
+## Speed and concurrent sessions
+
+`scripts/rehearsal/performance` belongs to page [J19](../pilot/rehearsal/J19-load-speed.md). A local run is always a `TRIAL`: it cannot close the gate. The script refuses every target except a local server and, started by the owner with `--owner-run`, the staging door.

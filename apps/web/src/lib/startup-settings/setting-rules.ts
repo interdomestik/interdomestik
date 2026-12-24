@@ -1,0 +1,80 @@
+export type SettingReason =
+  | 'missing'
+  | 'malformed'
+  | 'too short'
+  | 'placeholder'
+  | 'same value as another secret'
+  | 'host not trusted'
+  | 'differs from the other origin'
+  | 'differs from the build'
+  | 'other project'
+  | 'not the transaction pooler'
+  | 'same login as the privileged address'
+  | 'not allowed';
+
+export type SettingProblem = Readonly<{ name: string; reason: SettingReason }>;
+export type SettingsEnv = Readonly<Record<string, string | undefined>>;
+
+const MIN_SECRET_BYTES = 32;
+const MIN_DISTINCT_CHARACTERS = 8;
+const PLACEHOLDER = /change[-_ ]?me|placeholder|your[-_]|^(?:dev|test|example|secret)[-_]/iu;
+const PROJECT_REF = /^[a-z]{20}$/u;
+const TRANSACTION_POOLER_PORT = '6543';
+
+/** The reason a secret is refused, or null. A value is never part of the answer. */
+export function secretReason(value: string | undefined): SettingReason | null {
+  if (!value?.trim()) return 'missing';
+  if (value !== value.trim()) return 'malformed';
+  if (new TextEncoder().encode(value).length < MIN_SECRET_BYTES) return 'too short';
+  if (PLACEHOLDER.test(value) || new Set(value).size < MIN_DISTINCT_CHARACTERS) {
+    return 'placeholder';
+  }
+  return null;
+}
+
+export function parseUrl(value: string | undefined): URL | null {
+  try {
+    return value && value === value.trim() ? new URL(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An https origin alone: no path, credentials, port, query or fragment. */
+export function exactHttpsOrigin(value: string | undefined): URL | null {
+  const url = parseUrl(value);
+  if (url?.protocol !== 'https:' || url.port || url.username || url.password) return null;
+  return value === url.origin || value === `${url.origin}/` ? url : null;
+}
+
+/** The hosted project a public project URL names. */
+export function projectRefOf(value: string | undefined): string | null {
+  const url = exactHttpsOrigin(value);
+  if (!url?.hostname.endsWith('.supabase.co')) return null;
+  const ref = url.hostname.slice(0, -'.supabase.co'.length);
+  return PROJECT_REF.test(ref) ? ref : null;
+}
+
+export type DatabaseAddress = Readonly<{
+  login: string;
+  projectRef: string | null;
+  database: string;
+  transactionPooler: boolean;
+}>;
+
+/** What a run-time database address says about itself, without its password. */
+export function databaseAddress(value: string | undefined): DatabaseAddress | null {
+  const url = parseUrl(value);
+  if (!url || !['postgres:', 'postgresql:'].includes(url.protocol)) return null;
+  if (!url.hostname || !url.username || !url.password || url.pathname.length < 2) return null;
+  const separator = url.username.lastIndexOf('.');
+  const suffix = separator < 0 ? '' : url.username.slice(separator + 1);
+  const pooled = url.hostname.endsWith('.pooler.supabase.com') && PROJECT_REF.test(suffix);
+  const direct = /^db\.([a-z]{20})\.supabase\.co$/u.exec(url.hostname)?.[1] ?? null;
+  return {
+    login: pooled ? url.username.slice(0, separator) : url.username,
+    projectRef: pooled ? suffix : direct,
+    database: url.pathname.slice(1),
+    transactionPooler: url.port === TRANSACTION_POOLER_PORT,
+  };
+}

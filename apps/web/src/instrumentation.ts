@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/nextjs';
 
 import { assertPilotDeploymentEnv } from './lib/pilot-deployment-env';
 import { assertRenderingBuildMode } from './lib/rendering-build-mode';
+import { assertStartupSettings } from './lib/startup-settings/startup-check';
 
 export function register() {
   try {
@@ -10,6 +11,18 @@ export function register() {
       process.env.INTERDOMESTIK_BUILT_CSP_NONCE_MODE,
       process.env.CSP_NONCE_MODE
     );
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+      // The literal reads are the values that the build compiled in.
+      assertStartupSettings(
+        process.env,
+        {
+          NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+          NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        },
+        line => console.info(line)
+      );
+    }
   } catch (error) {
     let message = 'Invalid startup configuration.';
     if (error instanceof Error) {
