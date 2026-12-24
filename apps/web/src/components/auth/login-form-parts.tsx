@@ -28,8 +28,9 @@ export function LoginError({ message }: Readonly<{ message: string | null }>) {
 
 export function LoginPasswordField({
   disabled,
+  locale,
   'data-testid': testId,
-}: Readonly<{ disabled: boolean; 'data-testid': string }>) {
+}: Readonly<{ disabled: boolean; locale: string; 'data-testid': string }>) {
   const t = useTranslations('auth.login');
   const [showPassword, setShowPassword] = useState(false);
   return (
@@ -59,9 +60,11 @@ export function LoginPasswordField({
           {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       </div>
-      <Link href="/forgot-password" className={TEXT_LINK}>
+      {/* A document navigation: a client one keeps this page mounted, hidden, beside the next
+          form, with the same field ids and whatever was typed here. */}
+      <a href={`/${locale}/forgot-password`} className={TEXT_LINK}>
         {t('forgotPassword')}
-      </Link>
+      </a>
     </div>
   );
 }
