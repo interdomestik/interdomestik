@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { MEMBERSHIP_YEAR_EXAMPLES } from '@interdomestik/domain-membership-billing/testing/calendar-examples';
 
@@ -28,8 +27,8 @@ function readDates() {
 const self = fileURLToPath(import.meta.url);
 
 export function readDatesOnHostIn(zone: string): ReturnType<typeof readDates> {
-  const tsx = pathToFileURL(createRequire(self).resolve('tsx')).href;
-  const output = execFileSync(process.execPath, ['--import', tsx, self], {
+  const output = execFileSync(process.execPath, ['--import', 'tsx', self], {
+    cwd: dirname(self),
     encoding: 'utf8',
     env: { ...process.env, TZ: zone, NODE_OPTIONS: '' },
   });
