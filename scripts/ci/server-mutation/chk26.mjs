@@ -146,6 +146,7 @@ export const CHK26 = {
     'chk26-auth.mjs',
     'chk26-closures.mjs',
     'chk26-inert.mjs',
+    'chk26-mocks.mjs',
     'chk26-routes.mjs',
     'chk26-tests.mjs',
   ],

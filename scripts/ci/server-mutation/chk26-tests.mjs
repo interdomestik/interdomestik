@@ -2,7 +2,14 @@
 // exported method, asserts the denial status, and asserts zero calls on the mock of that effect.
 import ts from 'typescript';
 
-import { importsOf, isTestFile, resolveModule, textOf, unwrap } from './ast.mjs';
+import { importsOf, resolveModule, textOf } from './ast.mjs';
+import {
+  mocksAuthenticator,
+  mocksLibrary,
+  moduleMocks,
+  resolvedSpecifier,
+  returnedObject,
+} from './chk26-mocks.mjs';
 
 const LANE_RE = /^apps\/web\/src\/.*\.test\.tsx?$/u; // apps/web vitest include: src/**/*.test.{ts,tsx}
 const DENIAL_STATUSES = new Set(['401', '403', '404']);
@@ -41,19 +48,6 @@ function suitesPlain(test) {
   }
   return true;
 }
-
-function returnedObject(factory) {
-  const fn = unwrap(factory);
-  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return null;
-  const body = unwrap(fn.body);
-  if (ts.isObjectLiteralExpression(body)) return body;
-  const ret = ts.isBlock(fn.body) && fn.body.statements.findLast(ts.isReturnStatement);
-  const value = ret && unwrap(ret.expression);
-  return value && ts.isObjectLiteralExpression(value) ? value : null;
-}
-
-const resolvedSpecifier = (root, testPath, specifier) =>
-  resolveModule(root, testPath, specifier) ?? specifier;
 
 // Texts the factory of one `vi.mock(...)` call gives the effect's export, if it mocks its module.
 function mockFactoryTexts(root, testPath, node, effect) {
@@ -169,51 +163,6 @@ const CALLED = new Set([
 const assertsCall = (list, mocks) =>
   list.some(e => mocks.has(e.subject) && !e.negated && !e.rejects && CALLED.has(e.matcher));
 
-// The authenticator is what refuses, so a denied test runs the real one: its module is not mocked, or the
-// mock keeps the rest and at most wraps the original (`vi.fn(actual.name)`) to see that it was called.
-function mocksAuthenticator({ root, sf, testPath, authenticator }) {
-  const { module, imported, declaredIn } = authenticator;
-  let mocked = false;
-  sf.forEachChild(function visit(node) {
-    node.forEachChild(visit);
-    if (!ts.isCallExpression(node) || !['vi.mock', 'vi.doMock'].includes(textOf(node.expression)))
-      return;
-    const [spec, factory] = node.arguments;
-    if (!spec || !ts.isStringLiteral(spec)) return;
-    const replaced = resolvedSpecifier(root, testPath, spec.text);
-    if (replaced !== module && replaced !== declaredIn) return;
-    const texts = mockFactoryTexts(root, testPath, node, { module: replaced, imported });
-    const keepsRest = returnedObject(factory)?.properties.some(ts.isSpreadAssignment);
-    const wraps = text => /^vi\.fn\(\w+\.(\w+)\)$/u.exec(text)?.[1] === imported;
-    if (texts.length ? !texts.every(wraps) : !keepsRest) mocked = true;
-  });
-  return mocked;
-}
-
-// The library is what refuses, so a test that replaces it (itself or in a support file it imports)
-// proves nothing.
-function mocksLibrary({ root, sf, testPath, parse, library }) {
-  const supports = [...sf.statements]
-    .filter(ts.isImportDeclaration)
-    .map(statement => resolveModule(root, testPath, statement.moduleSpecifier.text))
-    .filter(file => file && isTestFile(file));
-  return [sf, ...supports.map(parse)].some(source => {
-    let mocked = false;
-    source.forEachChild(function visit(node) {
-      if (
-        ts.isCallExpression(node) &&
-        ['vi.mock', 'vi.doMock'].includes(textOf(node.expression)) &&
-        node.arguments[0] &&
-        ts.isStringLiteral(node.arguments[0]) &&
-        node.arguments[0].text === library
-      )
-        mocked = true;
-      node.forEachChild(visit);
-    });
-    return mocked;
-  });
-}
-
 const assertsZeroCalls = (list, mocks) =>
   list.some(
     e =>
@@ -254,9 +203,10 @@ export function deniedTestProblem({ root, entry, parse, effect, authenticator, l
   const responses = methodResponses(body, local);
   if (entry.authentication === 'closed-410')
     return assertsStatus(list, new Set(['410']), responses) ? null : 'no 410 assertion';
-  if (authenticator && mocksAuthenticator({ root, sf, testPath, authenticator }))
+  const mocks = moduleMocks({ root, sf, testPath, parse });
+  if (authenticator && mocksAuthenticator({ root, authenticator, mocks }))
     return 'denied test replaces the authenticator';
-  if (library && mocksLibrary({ root, sf, testPath, parse, library }))
+  if (library && mocksLibrary({ library, mocks }))
     return 'denied test replaces the library authenticator';
   if (entry.authentication === 'closed-switch') {
     if (!assertsStatus(list, new Set(['503']), responses)) return 'no 503 assertion';

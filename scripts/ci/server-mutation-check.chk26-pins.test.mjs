@@ -77,15 +77,49 @@ for (const [name, change] of [
   ['an ignored result', [DENIAL, 'if (closed) {']],
   ['a condition turned round', [DENIAL, 'if (ingress) {']],
   ['a refusal with a way out', [DENIAL, 'if (!ingress && !dry) {']],
+  ['a refusal that only sometimes returns', [DENIAL, 'if (!ingress) {\n    if (!dry)']],
+  [
+    'a return inside a callback',
+    [DENIAL, 'if (!ingress) {\n    later(() => {\n      return;\n    });\n  }\n  if (closed) {'],
+  ],
+  ['a part of the result', ['const ingress =', 'const { ingress } =']],
 ])
   test(`CHK-26 pins: refuses ${name}`, t =>
     assert.deepEqual(problems(t, change), ['no denial return between authenticator and effect']));
 
-test('CHK-26 pins: refuses a denied test that replaces the authenticator', t => {
-  const same = [IMPORT, IMPORT];
-  const factory = "vi.mock('../../_auth', () => ({ authorizeCronRequest: vi.fn() }));\n";
-  for (const mock of [factory, "vi.mock('../../_auth');\n"])
-    assert.deepEqual(problems(t, same, {}, `${TEST}${mock}`), [
-      'denied test replaces the authenticator',
-    ]);
+const SAME = [IMPORT, IMPORT];
+const REPLACED = ['denied test replaces the authenticator'];
+const wrap = value => `vi.mock('../../_auth', async load => {
+  const actual = await load();
+  return { ...actual, authorizeCronRequest: ${value} };
+});
+`;
+test('CHK-26 pins: accepts a mock that keeps the real authenticator', t => {
+  const kept = "vi.mock('../../_auth', async load => ({ ...(await load()), other: vi.fn() }));\n";
+  for (const mock of [kept, wrap('vi.fn(actual.authorizeCronRequest)')])
+    assert.deepEqual(problems(t, SAME, {}, TEST + mock), []);
+});
+
+for (const [name, mock] of [
+  ['a plain factory', "vi.mock('../../_auth', () => ({ authorizeCronRequest: vi.fn() }));\n"],
+  ['no factory', "vi.mock('../../_auth');\n"],
+  ['a factory that is a name', "vi.mock('../../_auth', factory);\n"],
+  ['a spread of something else', "vi.mock('../../_auth', async load => ({ ...mocks }));\n"],
+  ['a later spread', "vi.mock('../../_auth', async load => ({ ...(await load()), ...mocks }));\n"],
+  [
+    'a computed key',
+    "vi.mock('../../_auth', async load => ({ ...(await load()), [name]: vi.fn() }));\n",
+  ],
+  ['another function in its place', wrap('vi.fn(actual.other)')],
+  ['a module that is not named literally', "vi.mock(import('../../_auth'), () => ({}));\n"],
+])
+  test(`CHK-26 pins: refuses a denied test with ${name}`, t =>
+    assert.deepEqual(problems(t, SAME, {}, TEST + mock), REPLACED));
+
+test('CHK-26 pins: refuses a replacement in an imported support file', t => {
+  const support = {
+    [`${F}/route.test-support.ts`]:
+      "import { vi } from 'vitest';\nvi.mock('../../_auth', () => ({ authorizeCronRequest: vi.fn() }));\n",
+  };
+  assert.deepEqual(problems(t, SAME, support, `import './route.test-support';\n${TEST}`), REPLACED);
 });

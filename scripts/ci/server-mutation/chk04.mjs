@@ -124,6 +124,7 @@ export const CHK04 = {
     'schema-syntax.mjs',
     'chk04-forwarder.mjs',
     'chk05-schema.mjs',
+    'chk26-mocks.mjs',
     'chk26-tests.mjs',
   ],
   needsRegistry: true,

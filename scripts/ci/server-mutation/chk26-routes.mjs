@@ -202,51 +202,46 @@ export function routeProblem({ root, entry, target, parse, resolver }) {
   return done(null, effect, authenticator);
 }
 
-function bindingNames(name) {
-  if (ts.isIdentifier(name)) return [name.text];
-  return (name.elements ?? []).flatMap(element =>
-    ts.isOmittedExpression(element) ? [] : bindingNames(element.name)
-  );
-}
-
-// Names bound to the authenticator's result: `const ingress = await authorize(...)` or a pattern.
-function resultNames(auth) {
+// The name bound to the authenticator's whole result: `const ingress = await authorize(...)`. A part
+// taken out of the result does not say whether it refused.
+function resultName(auth) {
   let node = auth;
   while (ts.isAwaitExpression(node.parent) || ts.isParenthesizedExpression(node.parent))
     node = node.parent;
   const decl = node.parent;
-  return ts.isVariableDeclaration(decl) && decl.initializer === node
-    ? new Set(bindingNames(decl.name))
-    : new Set();
+  return ts.isVariableDeclaration(decl) && decl.initializer === node && ts.isIdentifier(decl.name)
+    ? decl.name.text
+    : null;
 }
 
 // The condition holds when the authenticator refused: `!call`, `!name`, or that beside other reasons.
-function testsRefusal(condition, auth, names) {
+function testsRefusal(condition, auth, name) {
   const node = unwrap(condition);
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
-    return testsRefusal(node.left, auth, names) || testsRefusal(node.right, auth, names);
+    return testsRefusal(node.left, auth, name) || testsRefusal(node.right, auth, name);
   if (!ts.isPrefixUnaryExpression(node) || node.operator !== ts.SyntaxKind.ExclamationToken)
     return false;
   const operand = unwrap(node.operand);
-  return operand === auth || (ts.isIdentifier(operand) && names.has(operand.text));
+  return operand === auth || (ts.isIdentifier(operand) && operand.text === name);
 }
 
-// An `if` on the authenticator's result, with a `return` on its branch, before the first effect.
+const endsMethod = statement => {
+  const last = ts.isBlock(statement) ? statement.statements.at(-1) : statement;
+  return Boolean(last) && (ts.isReturnStatement(last) || ts.isThrowStatement(last));
+};
+
+// An `if` on the authenticator's refusal, before the first effect, whose branch always ends the method.
 function denialReturnBetween(body, auth, effect) {
-  const names = resultNames(auth);
+  const name = resultName(auth);
   let found = false;
   body.forEachChild(function visit(node) {
     if (
       ts.isIfStatement(node) &&
       node.getEnd() <= effect.getStart() &&
-      testsRefusal(node.expression, auth, names)
-    ) {
-      node.thenStatement.forEachChild(function inner(child) {
-        if (ts.isReturnStatement(child)) found = true;
-        child.forEachChild(inner);
-      });
-      if (ts.isReturnStatement(node.thenStatement)) found = true;
-    }
+      testsRefusal(node.expression, auth, name) &&
+      endsMethod(node.thenStatement)
+    )
+      found = true;
     node.forEachChild(visit);
   });
   return found;
