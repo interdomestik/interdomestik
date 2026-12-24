@@ -71,12 +71,13 @@ function withLocale(pathname: string, localeInput: RouteLocaleInput): string {
 export const routes = {
   getLocale,
   home: (l?: RouteLocaleInput) => withLocale('/', l || 'en'),
+  /** The public home with its intake in view, as a link to the intake opens it. */
+  freeStart: (l?: RouteLocaleInput) => `${withLocale('/', l || 'en')}#free-start-intake`,
   stats: (l?: RouteLocaleInput) => withLocale('/stats', l || 'en'),
   partners: (l?: RouteLocaleInput) => withLocale('/partners', l || 'en'),
   pricing: (l?: RouteLocaleInput) => withLocale('/pricing', l || 'en'),
   helpNow: (l?: RouteLocaleInput) => withLocale('/help-now', l || 'en'),
-  businessMembership: (l?: RouteLocaleInput) =>
-    withLocale('/business-membership', l || 'en'),
+  businessMembership: (l?: RouteLocaleInput) => withLocale('/business-membership', l || 'en'),
   publicMembershipEntry: (l?: RouteLocaleInput) => withLocale('/pricing', l || 'en'),
   login: (l?: RouteLocaleInput) => withLocale('/login', l || 'en'),
   forgotPassword: (l?: RouteLocaleInput) => withLocale('/forgot-password', l || 'en'),
@@ -93,8 +94,7 @@ export const routes = {
     withLocale(`/member/claims/${encodeURIComponent(claimId)}`, l || 'en'),
   staff: (l?: RouteLocaleInput) => withLocale('/staff/claims', l || 'en'),
   staffClaims: (l?: RouteLocaleInput) => withLocale('/staff/claims', l || 'en'),
-  staffSupportHandoffs: (l?: RouteLocaleInput) =>
-    withLocale('/staff/support-handoffs', l || 'en'),
+  staffSupportHandoffs: (l?: RouteLocaleInput) => withLocale('/staff/support-handoffs', l || 'en'),
   staffClaimDetail: (claimId: string, l?: RouteLocaleInput) =>
     withLocale(`/staff/claims/${encodeURIComponent(claimId)}`, l || 'en'),
   admin: (l?: RouteLocaleInput) => withLocale('/admin/overview', l || 'en'),
@@ -116,8 +116,6 @@ export const routes = {
   agentClients: (l?: RouteLocaleInput) => withLocale('/agent/clients', l || 'en'),
   agentCommissions: (l?: RouteLocaleInput) => withLocale('/agent/commissions', l || 'en'),
   agentWorkspace: (l?: RouteLocaleInput) => withLocale('/agent/workspace', l || 'en'),
-  agentWorkspaceLeads: (l?: RouteLocaleInput) =>
-    withLocale('/agent/workspace/leads', l || 'en'),
-  agentWorkspaceClaims: (l?: RouteLocaleInput) =>
-    withLocale('/agent/workspace/claims', l || 'en'),
+  agentWorkspaceLeads: (l?: RouteLocaleInput) => withLocale('/agent/workspace/leads', l || 'en'),
+  agentWorkspaceClaims: (l?: RouteLocaleInput) => withLocale('/agent/workspace/claims', l || 'en'),
 } as const;

@@ -1,3 +1,4 @@
+import { answerFact, reviewFacts } from '@/test/free-start-facts';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,12 +155,12 @@ describe('premium Free Start organizer', () => {
 
     render(<FreeStartIntakeShell continueHref="/pricing" locale="en" tenantId="tenant_public" />);
     await user.click(screen.getByTestId('free-start-category-property'));
-    await user.selectOptions(screen.getByLabelText(copy.details.issueType), 'water_damage');
+    answerFact(copy.details.issueType, 'water_damage');
     await user.type(screen.getByLabelText(copy.details.incidentDate), '2026-03-01');
     await user.type(screen.getByLabelText(copy.details.counterparty), 'Building insurer');
-    await user.selectOptions(screen.getByLabelText(copy.details.desiredOutcome), 'repair');
+    answerFact(copy.details.desiredOutcome, 'repair');
     await user.type(screen.getByLabelText(copy.details.summary), 'Storm damage to two rooms.');
-    await user.click(screen.getByRole('button', { name: copy.details.continue }));
+    reviewFacts();
     await user.click(screen.getByRole('button', { name: copy.preview.finish }));
 
     expect(await screen.findByTestId('claim-pack-result')).toHaveTextContent(

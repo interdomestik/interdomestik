@@ -1,5 +1,5 @@
-import { ShieldCheck } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
+import { SentNotice } from './sent-notice';
 
 export type PublicJourneyLiveMode = 'off' | 'polite' | 'assertive';
 
@@ -19,27 +19,24 @@ export function PublicJourneyFrame(props: PublicJourneyFrameProps) {
     <section
       id="free-start-intake"
       data-testid={props.testId}
-      className="border-b border-[#B8C7C7] bg-[#F7F5F0] text-[#001A33]"
+      data-wp18-theme="public"
+      className="scroll-mt-24 border-t border-border bg-card [overflow-wrap:anywhere]"
     >
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
-        <div className="space-y-5">
-          <p className="flex items-center gap-3 text-base font-bold uppercase tracking-[0.14em] text-[#006A70]">
-            <span aria-hidden="true" className="h-px w-10 bg-[#008C8C]" />
-            {props.eyebrow}
-          </p>
-          <p className="max-w-md text-base leading-7 text-[#334D5C]">{props.intro}</p>
-          <div className="flex gap-3 border-t border-[#B8C7C7] pt-5 text-[#334D5C]">
-            <ShieldCheck aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 text-[#006A70]" />
-            <p className="text-base leading-7">{props.privacy}</p>
+      <SentNotice detail={props.privacy} />
+      <div className="mx-auto w-full max-w-[74rem] px-[16px] pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-9">
+        <div className="max-w-[40rem] space-y-6">
+          <div className="space-y-1 text-muted-foreground">
+            <p className="font-[640] text-foreground">{props.eyebrow}</p>
+            <p>{props.intro}</p>
           </div>
-        </div>
-        <div
-          ref={props.contentRef}
-          aria-live={props.liveMode}
-          aria-atomic="true"
-          aria-labelledby={props.headingId}
-        >
-          {props.children}
+          <div
+            ref={props.contentRef}
+            aria-live={props.liveMode}
+            aria-atomic="true"
+            aria-labelledby={props.headingId}
+          >
+            {props.children}
+          </div>
         </div>
       </div>
     </section>

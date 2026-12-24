@@ -1,3 +1,4 @@
+import { answerFact, factValue } from '@/test/free-start-facts';
 import { createSupportContactsMock } from '@/test/free-start-organizer-harness';
 import { createDraftWriterMock, createIdentityMock } from '@/test/public-intake-fixture';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -53,10 +54,8 @@ function fillFacts(issue: string) {
   fireEvent.change(screen.getByLabelText(copy.details.counterparty), {
     target: { value: 'Example insurer' },
   });
-  fireEvent.change(screen.getByLabelText(copy.details.desiredOutcome), {
-    target: { value: 'repair' },
-  });
-  fireEvent.change(screen.getByLabelText(copy.details.issueType), { target: { value: issue } });
+  answerFact(copy.details.desiredOutcome, 'repair');
+  answerFact(copy.details.issueType, issue);
   return narrative;
 }
 
@@ -72,7 +71,7 @@ function expectCommonFacts() {
   );
   expect(screen.getByLabelText(copy.details.incidentDate)).toHaveValue('2026-10-03');
   expect(screen.getByLabelText(copy.details.counterparty)).toHaveValue('Example insurer');
-  expect(screen.getByLabelText(copy.details.desiredOutcome)).toHaveValue('repair');
+  expect(factValue(copy.details.desiredOutcome)).toBe('repair');
 }
 
 function seedPropertyNotes() {
@@ -182,7 +181,7 @@ describe('mounted problem-first intake with the real organizer', () => {
     expect(screen.getByLabelText(copy.details.summary)).toBe(narrative);
     expect(narrative).toHaveFocus();
     expectCommonFacts();
-    expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('collision');
+    expect(factValue(copy.details.issueType)).toBe('collision');
     expectNoTransmission();
   });
 
@@ -192,13 +191,11 @@ describe('mounted problem-first intake with the real organizer', () => {
     fillFacts('collision');
     announceSituation('property');
     expectCommonFacts();
-    expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('');
-    fireEvent.change(screen.getByLabelText(copy.details.issueType), {
-      target: { value: 'water_damage' },
-    });
+    expect(factValue(copy.details.issueType)).toBe('');
+    answerFact(copy.details.issueType, 'water_damage');
     announceSituation('property');
     expectCommonFacts();
-    expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('water_damage');
+    expect(factValue(copy.details.issueType)).toBe('water_damage');
     expectNoTransmission();
   });
 
@@ -209,7 +206,7 @@ describe('mounted problem-first intake with the real organizer', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.selectedSituation.change }));
     fireEvent.click(screen.getByTestId('free-start-category-property'));
     expectCommonFacts();
-    expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('water_damage');
+    expect(factValue(copy.details.issueType)).toBe('water_damage');
     expectNoTransmission();
   });
 
@@ -226,7 +223,7 @@ describe('mounted problem-first intake with the real organizer', () => {
       expect(screen.getByLabelText(copy.details.summary)).toHaveValue('');
       expect(screen.getByLabelText(copy.details.incidentDate)).toHaveValue('');
       expect(screen.getByLabelText(copy.details.counterparty)).toHaveValue('');
-      expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('');
+      expect(factValue(copy.details.issueType)).toBe('');
       expectNoTransmission();
     }
   );
@@ -267,7 +264,7 @@ describe('mounted problem-first intake with the real organizer', () => {
       await waitFor(() =>
         expect(screen.getByLabelText(copy.details.summary)).toHaveValue('Water damaged the garage.')
       );
-      expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('water_damage');
+      expect(factValue(copy.details.issueType)).toBe('water_damage');
       expect(boundaries.writer).not.toHaveBeenCalled();
       expect(boundaries.identity).not.toHaveBeenCalled();
     }
@@ -283,7 +280,7 @@ describe('mounted problem-first intake with the real organizer', () => {
     const narrative = screen.getByLabelText(copy.details.summary);
     rerender(<FreeStartIntakeShell {...{ ...shellProps }} initialCategory="vehicle" />);
     expect(screen.getByLabelText(copy.details.summary)).toBe(narrative);
-    expect(screen.getByLabelText(copy.details.issueType)).toHaveValue('water_damage');
+    expect(factValue(copy.details.issueType)).toBe('water_damage');
     expect(boundaries.writer).not.toHaveBeenCalled();
     expect(boundaries.identity).not.toHaveBeenCalled();
   });
