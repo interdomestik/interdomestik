@@ -1,5 +1,4 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
-import { recordCaseOpenRefused } from '@/lib/case-open-record';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { notFound } from 'next/navigation';
 import { getMemberClaimDetail } from '@/features/claims/tracking/server/getMemberClaimDetail';
@@ -29,7 +28,6 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   const claim = await getMemberClaimDetail(id);
 
   if (!claim) {
-    await recordCaseOpenRefused(authority, id);
     return notFound();
   }
   const informationRequests = await getInformationRequests(memberSession, authority, id).catch(

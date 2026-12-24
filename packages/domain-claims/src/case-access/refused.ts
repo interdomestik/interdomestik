@@ -36,8 +36,6 @@ export type RefusedAccess = Readonly<{
 }>;
 export type VisibleSubjects = Readonly<Record<CaseSubject, ReadonlySet<string>>>;
 
-export const REFUSED_DOCUMENT_ACTIONS = ['document.forbidden', 'document.not_found'];
-
 type Cursor = Readonly<{ at: string; id: string }>;
 
 /** One page, newest first. The time is compared as text of full precision, never as a JS date. */
@@ -65,7 +63,7 @@ function readRefusalPage(
       .where(
         and(
           eq(auditLog.tenantId, tenantId),
-          inArray(auditLog.action, ['action.refused', ...REFUSED_DOCUMENT_ACTIONS]),
+          inArray(auditLog.action, ['action.refused', 'document.forbidden']),
           gte(auditLog.createdAt, from),
           lt(auditLog.createdAt, to),
           after
@@ -146,26 +144,27 @@ export async function readVisibleSubjects(
   asked: Readonly<Record<CaseSubject, readonly string[]>>
 ): Promise<VisibleSubjects> {
   const visible = { claim: new Set<string>(), document: new Set<string>() };
-  await withTenantAuthority(authority, async tx => {
-    // The row policy of the authority's tenant decides what is visible, a granted case included.
-    await forEachInOrder(inParts(asked.claim), async ids => {
-      // db-access-guard: tenant-scoped -- reason: existence of ids under the row policy of one tenant; ids only
-      const rows = await tx.select({ id: claims.id }).from(claims).where(inArray(claims.id, ids));
-      for (const { id } of rows) visible.claim.add(id);
-    });
-    await forEachInOrder(inParts(asked.document), async ids => {
-      // db-access-guard: tenant-scoped -- reason: existence of ids under the row policy of one tenant; ids only
-      const evidence = await tx
+  // The row policy of the authority's tenant decides what is visible, a granted case included.
+  await forEachInOrder(inParts(asked.claim), async ids => {
+    // db-access-guard: tenant-scoped -- reason: existence of ids under the row policy of one tenant; ids only
+    const rows = await withTenantAuthority(authority, tx =>
+      tx.select({ id: claims.id }).from(claims).where(inArray(claims.id, ids))
+    );
+    for (const { id } of rows) visible.claim.add(id);
+  });
+  await forEachInOrder(inParts(asked.document), async ids => {
+    // db-access-guard: tenant-scoped -- reason: existence of ids under the row policy of one tenant; ids only
+    const evidence = await withTenantAuthority(authority, tx =>
+      tx
         .select({ id: claimDocuments.id })
         .from(claimDocuments)
-        .where(inArray(claimDocuments.id, ids));
-      // db-access-guard: tenant-scoped -- reason: existence of ids under the row policy of one tenant; ids only
-      const other = await tx
-        .select({ id: documents.id })
-        .from(documents)
-        .where(inArray(documents.id, ids));
-      for (const { id } of [...evidence, ...other]) visible.document.add(id);
-    });
+        .where(inArray(claimDocuments.id, ids))
+    );
+    // db-access-guard: tenant-scoped -- reason: existence of ids under the row policy of one tenant; ids only
+    const other = await withTenantAuthority(authority, tx =>
+      tx.select({ id: documents.id }).from(documents).where(inArray(documents.id, ids))
+    );
+    for (const { id } of [...evidence, ...other]) visible.document.add(id);
   });
   return visible;
 }

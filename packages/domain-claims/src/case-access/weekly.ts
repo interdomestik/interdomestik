@@ -6,7 +6,7 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { gte, inArray, lt, or, sql } from 'drizzle-orm';
 
-import { REFUSED_DOCUMENT_ACTIONS, type AccessWindow } from './refused';
+import type { AccessWindow } from './refused';
 
 export type PersonAccess = {
   actorId: string | null;
@@ -49,7 +49,7 @@ export async function readCaseAccessReview(
           gte(auditLog.createdAt, from),
           lt(auditLog.createdAt, to),
           or(
-            inArray(auditLog.action, ['case.opened', ...REFUSED_DOCUMENT_ACTIONS]),
+            inArray(auditLog.action, ['case.opened', 'document.forbidden']),
             and(
               eq(auditLog.action, 'action.refused'),
               sql`${auditLog.metadata} #>> '{subject,type}' in ('claim', 'document', 'share_pack')`

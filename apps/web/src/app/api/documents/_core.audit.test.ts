@@ -126,22 +126,6 @@ describe('document access audit authority', () => {
   });
 
   it.each([
-    ['doc-of-another-tenant', 'doc-of-another-tenant'],
-    ['free text', 'unknown'],
-  ])('records a request answered "not found" (%s)', async (documentId, entityId) => {
-    await logDeniedDocumentAccess({
-      access: { ok: false, code: 'NOT_FOUND', message: 'Document not found' } as never,
-      documentId,
-      headers,
-      logAuditEvent: mocks.logAuditEvent,
-      session,
-    });
-    expect(mocks.logAuditEvent).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ authority, action: 'document.not_found', entityId })
-    );
-  });
-
-  it.each([
     ['no session', async () => null],
     ['another user', async () => ({ session: { user: { id: 'user-2' } }, authority })],
     [

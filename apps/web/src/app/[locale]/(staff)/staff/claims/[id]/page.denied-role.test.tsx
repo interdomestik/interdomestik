@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { caseOpen, refusedAuthority } from './page-case-open.setup';
+import { caseOpen, refusedAuthority } from './page-case-open.test-support';
 import { hoisted, renderPage } from './page-test-support';
 
 describe('staff claim page denied roles', () => {

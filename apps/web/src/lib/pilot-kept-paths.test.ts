@@ -30,6 +30,8 @@ const intakeCallers = [
   'packages/database/src/free-start-drafts.ts',
   'packages/database/src/free-start-drafts/intake.ts',
   'packages/database/src/pilot-switch.ts',
+  // The daily check of suspension trigger (b) reads the sales switch; it admits and refuses nothing.
+  'packages/domain-membership-billing/src/pilot-triggers/closed-sales.ts',
 ];
 
 describe('paths that stay open while the pilot switches are closed', () => {

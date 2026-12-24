@@ -115,7 +115,7 @@ async function proveCaseAccessAlert(admin: Admin) {
   // With cause: another tenant's case, and another tenant's document.
   await recordCaseOpenRefused(staff, 'case-ks');
   await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
-    values ('refused-document', ${MK}, 'staff-mk', 'staff', 'document.not_found', 'claim_document', 'document-ks')`;
+    values ('refused-document', ${MK}, 'staff-mk', 'staff', 'document.forbidden', 'claim_document', 'document-ks')`;
   const raised = await runCaseAccessAlert(ingress);
   expect(raised.tenants.filter(row => row.crossTenant > 0)).toEqual([
     { tenantId: MK, refused: 6, crossTenant: 2, raised: 2 },

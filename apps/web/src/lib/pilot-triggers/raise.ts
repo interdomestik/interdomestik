@@ -1,5 +1,5 @@
 import { forEachInOrder } from '@/lib/in-order';
-import { auditLog, type TenantTransaction } from '@interdomestik/database';
+import { auditLog } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -34,22 +34,11 @@ export function fixedAuditId(parts: readonly string[]): string {
 
 const ROWS_PER_QUERY = 1_000;
 
-/** One tenant transaction for each part of a long list: a statement holds a limited number of values. */
-async function inParts<T>(
-  authority: TenantAuthority,
-  items: readonly T[],
-  query: (tx: TenantTransaction, part: T[]) => Promise<{ id: string }[]>
-): Promise<{ id: string }[]> {
-  const found: { id: string }[] = [];
-  const starts = Array.from(
-    { length: Math.ceil(items.length / ROWS_PER_QUERY) },
-    (_, i) => i * ROWS_PER_QUERY
+/** A statement holds a limited number of values, so a long list goes in parts. */
+function inParts<T>(items: readonly T[]): T[][] {
+  return Array.from({ length: Math.ceil(items.length / ROWS_PER_QUERY) }, (_, i) =>
+    items.slice(i * ROWS_PER_QUERY, (i + 1) * ROWS_PER_QUERY)
   );
-  await forEachInOrder(starts, async start => {
-    const part = items.slice(start, start + ROWS_PER_QUERY);
-    found.push(...(await withTenantAuthority(authority, tx => query(tx, part))));
-  });
-  return found;
 }
 
 /**
@@ -72,15 +61,16 @@ export async function raisePilotTrigger(
       return [id, { ...finding, id, tenantId, action, metadata: { ...metadata } }];
     })
   );
-  const ids = [...rows.keys()];
-  const known = await inParts(authority, ids, (tx, part) =>
-    tx
-      .select({ id: auditLog.id })
-      .from(auditLog)
-      .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, part)))
-  );
   const total = rows.size;
-  for (const { id } of known) rows.delete(id);
+  await forEachInOrder(inParts([...rows.keys()]), async ids => {
+    const known = await withTenantAuthority(authority, tx =>
+      tx
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, ids)))
+    );
+    for (const { id } of known) rows.delete(id);
+  });
   if (everyRun || rows.size > 0) {
     Sentry.captureMessage(`pilot_trigger.${trigger}`, {
       level: 'error',
@@ -89,12 +79,10 @@ export async function raisePilotTrigger(
       fingerprint: ['pilot-trigger', trigger, tenantId],
     });
   }
-  await inParts(authority, [...rows.values()], (tx, part) =>
-    tx
-      .insert(auditLog)
-      .values(part)
-      .onConflictDoNothing({ target: auditLog.id })
-      .returning({ id: auditLog.id })
-  );
+  await forEachInOrder(inParts([...rows.values()]), async part => {
+    await withTenantAuthority(authority, tx =>
+      tx.insert(auditLog).values(part).onConflictDoNothing({ target: auditLog.id })
+    );
+  });
   return rows.size;
 }
