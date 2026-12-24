@@ -4,8 +4,8 @@
 export const PROFILE = Object.freeze({
   viewport: { width: 390, height: 844 },
   cpuSlowdown: 4,
+  networkName: '4G',
   network: {
-    name: '4G',
     offline: false,
     latency: 170,
     downloadThroughput: (9_000 * 1_024) / 8,
@@ -33,9 +33,8 @@ export function observeTimings() {
 
 export async function applyProfile(page) {
   const session = await page.context().newCDPSession(page);
-  const { name: _name, ...conditions } = PROFILE.network;
   await session.send('Network.enable');
-  await session.send('Network.emulateNetworkConditions', conditions);
+  await session.send('Network.emulateNetworkConditions', PROFILE.network);
   await session.send('Emulation.setCPUThrottlingRate', { rate: PROFILE.cpuSlowdown });
 }
 
