@@ -1,16 +1,18 @@
+import { vi } from 'vitest';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import {
   paymentPortTestSession,
   runtimeRole,
+  withPaymentPortDatabase,
   type PaymentPortDatabase,
 } from '../../../../../../packages/database/test/exchange-rates.fixture';
 
-type Admin = PaymentPortDatabase['admin'];
+export type Admin = PaymentPortDatabase['admin'];
 export const MK = 'tenant_mk';
 export const KS = 'tenant_ks';
 
 /** Exactly the runtime grants of the application: the provisioner of the migrations applies them. */
-export async function grantTriggerAccess(admin: Admin) {
+async function grantTriggerAccess(admin: Admin) {
   await admin`select public.interdomestik_apply_runtime_grants(${runtimeRole}::name)`;
 }
 
@@ -101,4 +103,23 @@ export type AuditRow = {
 export function auditRows(admin: Admin, action: string) {
   return admin<AuditRow[]>`select id, tenant_id, actor_id, action, entity_type, entity_id, metadata
     from audit_log where action = ${action} order by tenant_id, entity_id`;
+}
+
+/** Runs the proof on a scratch database, as the restricted runtime login, one connection. */
+export async function withTriggerDatabase(prove: (admin: Admin) => Promise<void>) {
+  const adminUrl = process.env.E2E_DATABASE_URL;
+  if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the pilot trigger proof');
+  vi.stubEnv('DATABASE_URL', adminUrl);
+  try {
+    await withPaymentPortDatabase(
+      async ({ admin }) => {
+        await grantTriggerAccess(admin);
+        await prove(admin);
+      },
+      undefined,
+      1
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
 }

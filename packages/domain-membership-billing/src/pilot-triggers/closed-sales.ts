@@ -1,17 +1,11 @@
-import {
-  and,
-  eq,
-  leadPaymentAttempts,
-  membershipSales,
-  tenantSettings,
-} from '@interdomestik/database';
-import { PILOT_SWITCH_CATEGORY, readPilotSwitch } from '@interdomestik/database/pilot-switch';
+import { and, auditLog, eq, leadPaymentAttempts, membershipSales } from '@interdomestik/database';
+import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
 import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { gt, isNull } from 'drizzle-orm';
+import { gt, isNull, sql } from 'drizzle-orm';
 
 export type SaleWhileClosed = Readonly<{
   source: 'membership_sale' | 'lead_payment_attempt';
@@ -28,24 +22,29 @@ const CLOSING_GRACE_MS = 60_000;
 
 /**
  * Suspension trigger (b) while new sales are closed: any sale or payment attempt recorded since the
- * closing. A tenant without the setting never opened sales, so every one of its sales counts.
+ * closing. A tenant without a recorded closing never opened sales by the command, so every sale counts.
  */
 export async function readSalesWhileClosed(authority: TenantAuthority): Promise<ClosedSalesReport> {
   const { tenantId } = readTenantAuthority(authority);
   return withTenantAuthority(authority, async tx => {
     const { state } = await readPilotSwitch(tx, tenantId, 'new_sales');
     if (state === 'open') return { state: 'not_covered_sales_open' };
-    const [setting] = await tx
-      .select({ changedAt: tenantSettings.updatedAt })
-      .from(tenantSettings)
+    // The moment of the real closing. The setting's own time moves with every later save.
+    const [closing] = await tx
+      .select({ at: auditLog.createdAt })
+      .from(auditLog)
       .where(
         and(
-          eq(tenantSettings.tenantId, tenantId),
-          eq(tenantSettings.category, PILOT_SWITCH_CATEGORY),
-          eq(tenantSettings.key, 'new_sales')
+          eq(auditLog.tenantId, tenantId),
+          eq(auditLog.action, 'pilot_switch.changed'),
+          sql`${auditLog.metadata} ->> 'key' = 'new_sales'`,
+          sql`${auditLog.metadata} ->> 'from' = 'open'`,
+          sql`${auditLog.metadata} ->> 'to' = 'closed'`
         )
-      );
-    const since = new Date(setting ? setting.changedAt.getTime() + CLOSING_GRACE_MS : 0);
+      )
+      .orderBy(sql`${auditLog.createdAt} desc nulls last`)
+      .limit(1);
+    const since = new Date(closing?.at ? closing.at.getTime() + CLOSING_GRACE_MS : 0);
     const sales = await tx
       .select({ sourceId: membershipSales.id })
       .from(membershipSales)

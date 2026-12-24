@@ -5,20 +5,16 @@ import { expect, it, vi } from 'vitest';
 import {
   mintPaymentPortTestIngress,
   runtimeRole,
-  withPaymentPortDatabase,
-  type PaymentPortDatabase,
 } from '../../../../../packages/database/test/exchange-rates.fixture';
-import { seedSponsorScope } from '../../../../../packages/database/test/sponsor-test-fixture';
 import {
   addCase,
-  addMembership,
   addUser,
   auditRows,
-  grantTriggerAccess,
   KS,
   MK,
   sessionOf,
-  setNewSales,
+  withTriggerDatabase,
+  type Admin,
 } from './__tests__/seed.test-support';
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), captureMessage: vi.fn() }));
@@ -28,7 +24,6 @@ vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
 }));
 
-type Admin = PaymentPortDatabase['admin'];
 const DAY_MS = 86_400_000;
 const alertsOf = (trigger: string) =>
   mocks.captureMessage.mock.calls.filter(([message]) => message === `pilot_trigger.${trigger}`);
@@ -41,6 +36,7 @@ async function seedCases(admin: Admin) {
   await addCase(admin, { id: 'case-mk', tenantId: MK, memberId: 'owner-mk', staffId: 'staff-mk' });
   await addCase(admin, { id: 'case-mk-other', tenantId: MK, memberId: 'owner-mk' });
   await addCase(admin, { id: 'case-ks', tenantId: KS, memberId: 'owner-ks' });
+  await addCase(admin, { id: 'case-ks-second', tenantId: KS, memberId: 'owner-ks' });
   await addCase(admin, {
     id: 'case-granted',
     tenantId: KS,
@@ -176,124 +172,67 @@ async function proveCaseAccessAlert(admin: Admin) {
   });
 }
 
-async function proveEligibility(admin: Admin) {
-  const { runEligibilityCheck } = await import('./index');
-  const ingress = mintPaymentPortTestIngress('cron');
-  await admin`insert into branches (id, tenant_id, name, slug) values ('branch-mk', ${MK}, 'Synthetic', 'branch-mk')`;
-  await addUser(admin, 'agent-mk', MK, 'agent');
-  await addUser(admin, 'verifier-mk', MK, 'branch_manager');
-  const scope = { tenantId: MK, agentId: 'agent-mk', branchId: 'branch-mk' };
-  const cash = { method: 'cash', recorder: 'agent-mk', verifier: 'verifier-mk' } as const;
-  const verified = [
-    { name: 'cash-good', payment: cash },
-    { name: 'card-good', payment: { method: 'card' as const, transaction: 'txn_synthetic' } },
-    { name: 'provider-good', provider: { subscriptionId: 'psub_synthetic', eventId: 'evt_1' } },
-    { name: 'ended-unpaid', endsInDays: -1 },
-  ];
-  for (const membership of verified) await addMembership(admin, scope, membership);
-  await setNewSales(admin, MK, false, new Date());
+// Noise must not switch the alert off: more refusals than one run reads are judged as far as they
+// were read, and the overflow raises an alert of its own.
+async function proveRefusalLimits(admin: Admin) {
+  const { listScheduledTenantWork } = await import('@interdomestik/database');
+  const { alertCrossTenantAccess } = await import('./case-access');
+  const tenants = await listScheduledTenantWork(mintPaymentPortTestIngress('cron'));
+  // Later than every refusal before, half of it in one and the same microsecond.
+  const from = new Date(Date.now() + 2 * DAY_MS);
+  const window = { from, to: new Date(from.getTime() + DAY_MS) };
+  const refuse = (first: number, last: number, target: string | null) => admin`
+    insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, metadata, created_at)
+    select 'noise-' || n, ${MK}, 'staff-mk', 'staff', 'action.refused', 'server_action', 'case.open',
+      jsonb_build_object('code', 'NOT_FOUND', 'subject',
+        jsonb_build_object('type', 'claim', 'id', coalesce(${target}::text, 'nowhere-' || n))),
+      ${from.toISOString()}::timestamp + (n / 5) * interval '1 microsecond'
+    from generate_series(${first}::int, ${last}::int) as n`;
+  await refuse(100, 100, 'case-ks');
+  await refuse(101, 111, null);
 
-  // Without cause: verified payments, a membership that has ended, and sales before the closing.
-  const quiet = await runEligibilityCheck(ingress);
-  expect(quiet).toMatchObject({ ok: true, failed: [] });
-  expect(quiet.activations.find(row => row.tenantId === MK)).toEqual({
+  // Twelve refusals in pages of five: every one is read, the oldest too.
+  mocks.captureMessage.mockClear();
+  const paged = await alertCrossTenantAccess(tenants, window, { page: 5, ceiling: 12 });
+  expect(paged).toMatchObject({ ok: true, overLimit: [] });
+  expect(paged.tenants.find(row => row.tenantId === MK)).toEqual({
     tenantId: MK,
-    active: 3,
-    unverified: 0,
-    imported: 'not_readable',
+    refused: 12,
+    crossTenant: 1,
+    raised: 1,
   });
-  expect(quiet.salesWhileClosed).toContainEqual({ tenantId: MK, found: 0 });
-  expect(mocks.captureMessage).not.toHaveBeenCalled();
 
-  // With cause: one membership for each fault, and a payment attempt after the closing.
-  const faulty = [
-    { name: 'no-payment' },
-    { name: 'own-cash', payment: { ...cash, verifier: 'agent-mk' } },
-    { name: 'no-recorder', payment: { method: 'cash' as const, verifier: 'verifier-mk' } },
-    { name: 'old-payment', endsInDays: 700, payment: cash },
-    { name: 'trial', status: 'trialing', payment: cash },
-  ];
-  for (const membership of faulty) await addMembership(admin, scope, membership);
-  await admin`update lead_payment_attempts set created_at = now() + interval '5 minutes'
-    where id = 'attempt-own-cash'`;
-  const raised = await runEligibilityCheck(ingress);
-  expect(raised.activations.find(row => row.tenantId === MK)).toMatchObject({
-    active: 8,
-    unverified: 5,
-  });
-  const rows = await auditRows(admin, 'pilot_trigger.activation_without_payment');
-  expect(rows.map(row => [row.tenant_id, row.entity_id, row.metadata.fault])).toEqual([
-    [MK, 'sub-no-payment', 'no_payment'],
-    [MK, 'sub-no-recorder', 'recorder_unknown'],
-    [MK, 'sub-old-payment', 'payment_of_another_period'],
-    [MK, 'sub-own-cash', 'recorder_verified_own_cash'],
-    [MK, 'sub-trial', 'trial'],
-  ]);
-  expect(raised.salesWhileClosed).toContainEqual({ tenantId: MK, found: 1 });
-  expect(await auditRows(admin, 'pilot_trigger.sale_while_closed')).toMatchObject([
-    { tenant_id: MK, entity_type: 'lead_payment_attempt', entity_id: 'attempt-own-cash' },
-  ]);
-  expect(alertsOf('activation_without_payment')).toHaveLength(1);
-  expect(alertsOf('sale_while_closed')).toHaveLength(1);
-
-  // The next day the alert repeats and the rows do not.
-  await runEligibilityCheck(ingress);
-  expect(alertsOf('activation_without_payment')).toHaveLength(2);
-  expect(await auditRows(admin, 'pilot_trigger.activation_without_payment')).toHaveLength(5);
-
-  // With sales open this check does not claim to cover trigger (b).
-  await admin`update tenant_settings set value = '{"enabled": true, "revision": 2}'
-    where tenant_id = ${MK} and category = 'pilot' and key = 'new_sales'`;
-  expect((await runEligibilityCheck(ingress)).salesWhileClosed).toContainEqual({
+  // One more than the ceiling, and a new crossing among the newest.
+  await refuse(112, 113, 'case-ks-second');
+  mocks.captureMessage.mockClear();
+  const over = await alertCrossTenantAccess(tenants, window, { page: 5, ceiling: 12 });
+  expect(over).toMatchObject({ ok: false, failed: [], overLimit: [MK] });
+  // Two tries on one case by one person on one day are one finding.
+  expect(over.tenants.find(row => row.tenantId === MK)).toEqual({
     tenantId: MK,
-    found: 'not_covered_sales_open',
+    refused: 12,
+    crossTenant: 2,
+    raised: 1,
   });
-}
-
-async function proveCompanyCover(admin: Admin) {
-  const { runEligibilityCheck } = await import('./index');
-  const scope = await seedSponsorScope(admin, 'tenant_al');
-  const [term] =
-    await admin`select term_start from sponsor_terms where tenant_id = 'tenant_al' limit 1`;
-  const during = new Date(new Date(String(term?.term_start)).getTime() + DAY_MS);
-  const report = await runEligibilityCheck(mintPaymentPortTestIngress('cron'), during);
-  expect(report.activations.find(row => row.tenantId === 'tenant_al')).toMatchObject({
-    active: 1,
-    unverified: 1,
-  });
-  const rows = await auditRows(admin, 'pilot_trigger.activation_without_payment');
-  expect(rows.filter(row => row.tenant_id === 'tenant_al')).toMatchObject([
-    {
-      entity_type: 'sponsor_roster_entry',
-      entity_id: scope.sponsor_roster_entries,
-      metadata: { kind: 'company', fault: 'company_payment_not_stored' },
-    },
+  expect(alertsOf('case_refusals_over_limit')).toEqual([
+    [
+      expect.any(String),
+      expect.objectContaining({ tags: expect.objectContaining({ tenantId: MK }) }),
+    ],
+  ]);
+  expect(await auditRows(admin, 'pilot_trigger.case_refusals_over_limit')).toMatchObject([
+    { tenant_id: MK, actor_id: null, entity_type: 'tenant', entity_id: MK },
   ]);
 }
 
 it(
-  'fires each suspension trigger on a seeded case and stays quiet without cause, under the runtime role',
+  'records openings and fires trigger (a) on a crossing only, under the runtime role',
   { skip: process.env.REQUIRE_RLS_INTEGRATION !== '1', timeout: 120_000 },
-  async () => {
-    const adminUrl = process.env.E2E_DATABASE_URL;
-    if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the pilot trigger proof');
-    vi.stubEnv('DATABASE_URL', adminUrl);
-    try {
-      await withPaymentPortDatabase(
-        async ({ admin }) => {
-          await grantTriggerAccess(admin);
-          await seedCases(admin);
-          await proveOpeningRecord(admin);
-          await proveCaseAccessAlert(admin);
-          mocks.captureMessage.mockClear();
-          await proveEligibility(admin);
-          await proveCompanyCover(admin);
-        },
-        undefined,
-        1
-      );
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  }
+  () =>
+    withTriggerDatabase(async admin => {
+      await seedCases(admin);
+      await proveOpeningRecord(admin);
+      await proveCaseAccessAlert(admin);
+      await proveRefusalLimits(admin);
+    })
 );

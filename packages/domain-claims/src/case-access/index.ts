@@ -3,6 +3,7 @@ export {
   readRefusedAccess,
   readVisibleSubjects,
   type AccessWindow,
+  type RefusalLimits,
   type RefusedAccess,
   type TenantAccess,
 } from './refused';

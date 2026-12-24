@@ -66,7 +66,7 @@ export async function runCaseAccessWeeklyReview(
   });
   const failed = [...new Set([...alert.failed, ...failedTenants(runs)])];
   return {
-    ok: failed.length === 0,
+    ok: failed.length === 0 && alert.overLimit.length === 0,
     week: monday,
     tenants: runs.flatMap(run =>
       run.ok
@@ -83,5 +83,6 @@ export async function runCaseAccessWeeklyReview(
         : []
     ),
     failed,
+    overLimit: alert.overLimit,
   };
 }

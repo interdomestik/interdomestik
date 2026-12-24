@@ -1,4 +1,5 @@
-import { auditLog } from '@interdomestik/database';
+import { forEachInOrder } from '@/lib/in-order';
+import { auditLog, type TenantTransaction } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -8,9 +9,12 @@ import * as Sentry from '@sentry/nextjs';
 import { and, eq, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 
-/** The three suspension triggers of DIRECTION 6.4. */
+/** The three suspension triggers of DIRECTION 6.4, and the alert that (a) could not see it all. */
 export type PilotTrigger =
-  'case_access_across_tenants' | 'sale_while_closed' | 'activation_without_payment';
+  | 'case_access_across_tenants'
+  | 'case_refusals_over_limit'
+  | 'sale_while_closed'
+  | 'activation_without_payment';
 
 export type TriggerFinding = Readonly<{
   /** What makes this finding one and the same in every run. */
@@ -26,6 +30,26 @@ export type TriggerFinding = Readonly<{
 /** A fixed id, so a repeated run finds or meets the row it wrote before. */
 export function fixedAuditId(parts: readonly string[]): string {
   return `pilot_${createHash('sha256').update(JSON.stringify(parts)).digest('hex')}`;
+}
+
+const ROWS_PER_QUERY = 1_000;
+
+/** One tenant transaction for each part of a long list: a statement holds a limited number of values. */
+async function inParts<T>(
+  authority: TenantAuthority,
+  items: readonly T[],
+  query: (tx: TenantTransaction, part: T[]) => Promise<{ id: string }[]>
+): Promise<{ id: string }[]> {
+  const found: { id: string }[] = [];
+  const starts = Array.from(
+    { length: Math.ceil(items.length / ROWS_PER_QUERY) },
+    (_, i) => i * ROWS_PER_QUERY
+  );
+  await forEachInOrder(starts, async start => {
+    const part = items.slice(start, start + ROWS_PER_QUERY);
+    found.push(...(await withTenantAuthority(authority, tx => query(tx, part))));
+  });
+  return found;
 }
 
 /**
@@ -48,11 +72,12 @@ export async function raisePilotTrigger(
       return [id, { ...finding, id, tenantId, action, metadata: { ...metadata } }];
     })
   );
-  const known = await withTenantAuthority(authority, tx =>
+  const ids = [...rows.keys()];
+  const known = await inParts(authority, ids, (tx, part) =>
     tx
       .select({ id: auditLog.id })
       .from(auditLog)
-      .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, [...rows.keys()])))
+      .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, part)))
   );
   const total = rows.size;
   for (const { id } of known) rows.delete(id);
@@ -64,13 +89,12 @@ export async function raisePilotTrigger(
       fingerprint: ['pilot-trigger', trigger, tenantId],
     });
   }
-  if (rows.size > 0) {
-    await withTenantAuthority(authority, tx =>
-      tx
-        .insert(auditLog)
-        .values([...rows.values()])
-        .onConflictDoNothing({ target: auditLog.id })
-    );
-  }
+  await inParts(authority, [...rows.values()], (tx, part) =>
+    tx
+      .insert(auditLog)
+      .values(part)
+      .onConflictDoNothing({ target: auditLog.id })
+      .returning({ id: auditLog.id })
+  );
   return rows.size;
 }

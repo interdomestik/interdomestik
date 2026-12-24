@@ -4,6 +4,7 @@ import { findCrossTenantAttempts, type RefusedAccess, type TenantAccess } from '
 
 const attempt = (subjectId: string, change: Partial<RefusedAccess> = {}): RefusedAccess => ({
   refusalId: `refusal-${subjectId}`,
+  day: '2026-12-24',
   actorId: 'person',
   actorRole: 'staff',
   subject: 'claim',
