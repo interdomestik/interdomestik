@@ -54,6 +54,11 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     await adminPage.waitForSelector('text=Roles');
     await adminPage.waitForLoadState('networkidle');
 
+    // An agent belongs to one branch: the role in the seeded branch ends before the new one starts.
+    const rolesTable = adminPage.getByTestId('user-roles-table');
+    await rolesTable.getByRole('button', { name: 'Remove' }).click();
+    await expect(rolesTable.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+
     // --- DETERMINISTIC RADIX INTERACTION PATTERN ---
 
     // 1. Role Selection
@@ -109,9 +114,9 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     await adminPage.getByRole('button', { name: /Grant role/i }).click();
 
     // Verify assignment in the table using the specific testid
-    const rolesTable = adminPage.getByTestId('user-roles-table');
-    await expect(rolesTable).toContainText(/\bagent/i, { timeout: 10000 });
-    await expect(rolesTable).toContainText(branchName);
+    await expect(
+      rolesTable.getByRole('row').filter({ hasText: branchName }).getByRole('cell').first()
+    ).toHaveText('Agent', { timeout: 10000 });
     console.log(`[Test] Agent assigned to branch successfully.`);
 
     // --- PART 2: AGENT VERIFICATION ---
