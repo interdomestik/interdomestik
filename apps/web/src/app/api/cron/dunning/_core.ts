@@ -9,6 +9,7 @@ import { readSponsorOutlook } from '@interdomestik/domain-membership-billing/spo
 import { and, eq, gt } from 'drizzle-orm';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { forEachInOrder } from '@/lib/in-order';
+import { formatPilotDate } from '@/lib/utils/date';
 
 export type DunningCronStats = {
   checked: number;
@@ -211,7 +212,7 @@ function sendDunningEmail(params: {
     locale: params.locale,
     memberName: userName || 'Member',
     planName: sub.planId || 'Membership',
-    gracePeriodEndDate: sub.gracePeriodEndsAt.toLocaleDateString(),
+    gracePeriodEndDate: formatPilotDate(sub.gracePeriodEndsAt, params.locale, ''),
     daysRemaining,
   };
 

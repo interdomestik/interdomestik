@@ -179,7 +179,7 @@ vi.mock('@interdomestik/database/schema', () => ({
   engagementEmailSends: hoisted.engagementEmailSends,
 }));
 vi.mock('./dunning-sponsor', () => ({
-  readPastDueMailContext: () => Promise.resolve({ accessContinues: false, locale: 'mk' }),
+  readPastDueAccessContinues: () => Promise.resolve(false),
   pastDueAccessContinuesInTx: () => Promise.resolve(false),
 }));
 vi.mock('../../subscription', () => ({

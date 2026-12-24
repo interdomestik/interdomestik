@@ -39,7 +39,9 @@ async function waitForActivationLink(
   const body = await json<{ Text: string }>(
     await fetch(api(`message/${encodeURIComponent(found!.ID)}`))
   );
-  const link = new RegExp(`^${mail.cta}: (\\S+)$`, 'mu').exec(body.Text)?.[1];
+  const label = `${mail.cta}: `;
+  const line = body.Text.split(/\r?\n/u).find(text => text.startsWith(label));
+  const link = line?.slice(label.length).trim();
   expect(link, 'the email carries one set-password link').toBeTruthy();
   return new URL(link!);
 }

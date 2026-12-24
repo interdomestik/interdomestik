@@ -104,6 +104,7 @@ export async function notifyPaymentVerificationUpdate(
       authority,
       recipientId,
       event: 'payment_verification_update',
+      locale,
       email: (to, { copy }) =>
         sendPaymentVerificationEmail(to, {
           ...props,
