@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 import { sendEmail } from '@interdomestik/domain-communications/email';
 import { describePublicReplyFailure } from '@interdomestik/domain-communications/messages/send';
+import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import {
   CashDecisionError,
   decideCash,
@@ -142,18 +143,23 @@ export async function verifyCashAttemptCore(
   return txResult;
 }
 
-/** The last covered day for a repeated approval. A failed read only leaves the day out. */
+type ConvertedLastDay = { lastCoveredDay?: string } | { lastCoveredDayRead: 'failed' };
+
+/**
+ * The last covered day for a repeated approval. The approval stands when the read fails; the
+ * answer then says so, because a missing day alone would mean a membership without an end.
+ */
 async function convertedLastDay(
   authority: ProtectedActionContext['authority'],
   leadId: string
-): Promise<{ lastCoveredDay?: string }> {
+): Promise<ConvertedLastDay> {
   try {
     const { readConvertedLastCoveredDay } = await import('@interdomestik/domain-leads/convert');
     const day = await readConvertedLastCoveredDay(authority, { leadId });
     return day ? { lastCoveredDay: day } : {};
   } catch (error) {
-    console.error('Last covered day not read', { leadId, reason: (error as Error | null)?.name });
-    return {};
+    reportServerError('Last covered day not read after an approval', error);
+    return { lastCoveredDayRead: 'failed' };
   }
 }
 

@@ -96,6 +96,24 @@ it.each([
     });
   }
 );
+it('confirms a repeated approval without a day when the membership has no end', async () => {
+  mocks.submit.mockResolvedValue({ success: true, data: { status: 'succeeded' } });
+  expect(await hook()('id', version, 'approve')).toBe(true);
+  expect(mocks.success).toHaveBeenCalledExactlyOnceWith('toasts.approve_success');
+  expect(mocks.warning).not.toHaveBeenCalled();
+});
+it('confirms the approval and says that the last covered day could not be read', async () => {
+  mocks.submit.mockResolvedValue({
+    success: true,
+    data: { status: 'succeeded', lastCoveredDayRead: 'failed' },
+  });
+  expect(await hook()('id', version, 'approve')).toBe(true);
+  expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('toasts.approve_success', {
+    description: 'toasts.membership_last_day_unread',
+  });
+  expect(mocks.success).not.toHaveBeenCalled();
+  expect(mocks.refresh).toHaveBeenCalledOnce();
+});
 it('shows the translated closed failure without reporting success', async () => {
   mocks.submit.mockResolvedValue({ success: false, code: 'CLOSED', error: 'localized' });
   expect(await hook()('id', version, 'approve')).toBe(false);

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { createClientUuidV4 } from '@/lib/client-request-id';
 import { formatPilotDate } from '@/lib/utils/date';
 import { verifyCashAttemptAction } from '../actions/verification';
-import { membershipLastDay, verificationToastKey } from './approval-toast';
+import { lastDayReadFailed, membershipLastDay, verificationToastKey } from './approval-toast';
 
 type Decision = 'approve' | 'reject' | 'needs_info';
 type Intent = {
@@ -25,6 +25,9 @@ function showDecisionToast(decision: Decision, result: object, t: Translate, loc
   const key = verificationToastKey(decision, result);
   const show =
     decision === 'approve' && key !== 'toasts.approve_success' ? toast.warning : toast.success;
+  if (decision === 'approve' && lastDayReadFailed(result)) {
+    return toast.warning(t(key), { description: t('toasts.membership_last_day_unread') });
+  }
   const lastDay = decision === 'approve' ? membershipLastDay(result) : null;
   if (!lastDay) return show(t(key));
   // The sale is confirmed together with the day the new membership ends.

@@ -19,6 +19,11 @@ export function membershipLastDay(result: object): string | null {
     : null;
 }
 
+/** The approval stands, but the last covered day of its membership could not be read. */
+export function lastDayReadFailed(result: object): boolean {
+  return 'lastCoveredDayRead' in result && result.lastCoveredDayRead === 'failed';
+}
+
 const RESEND_ERROR_TOASTS: Record<string, string> = {
   already_active: 'toasts.resend_invite_already_active',
   cooldown: 'toasts.resend_invite_cooldown',
