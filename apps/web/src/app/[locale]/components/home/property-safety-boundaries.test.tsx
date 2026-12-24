@@ -43,11 +43,11 @@ describe('PropertySafetyJourney boundaries', () => {
     fireEvent.change(screen.getByLabelText('Shteti ku ndodhet prona'), {
       target: { value: 'IT' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
     fireEvent.change(screen.getByLabelText('Shteti i vendbanimit të zakonshëm'), {
       target: { value: 'DE' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Vazhdo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vazhdoni' }));
 
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(storageSpy).not.toHaveBeenCalled();

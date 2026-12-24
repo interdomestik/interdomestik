@@ -13,7 +13,7 @@ const localeMatrix = [
 ] as const;
 
 async function openOrganizer(page: Page, info: TestInfo, locale: Locale) {
-  await gotoApp(page, routes.home(locale), info, { marker: 'free-start-intake-shell' });
+  await gotoApp(page, routes.freeStart(locale), info, { marker: 'free-start-intake-shell' });
   const organizer = page.getByTestId('premium-free-start-organizer');
   await expect(organizer).toBeVisible();
   return organizer;
@@ -58,6 +58,7 @@ test.describe('premium Free Start organizer', () => {
       await expect(organizer.getByText('Po vazhdoni për:')).toBeVisible();
       await expect(organizer.getByTestId('free-start-category-property')).toHaveCount(0);
       await expect(organizer.getByLabel('Përmbledhje e shkurtër')).toBeVisible();
+      await organizer.getByTestId('free-start-next-question').click();
       await expect(organizer.getByLabel('Çfarë ndodhi?')).toBeVisible();
       await expect(advice).toHaveAttribute('data-category', 'property');
     });

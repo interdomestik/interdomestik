@@ -181,8 +181,8 @@ export async function submitExactDraft(
   await intake.getByTestId('claim-draft-category-continue').click();
   await panel.locator(`select:has(option[value="${facts.issue}"])`).selectOption(facts.issue);
   await panel.getByLabel('Kur ndodhi?').fill(facts.date);
-  await panel.getByLabel('Me kë po merresh?').fill(journey.counterparty);
-  await panel.getByLabel('Çfarë dëshiron të rikuperosh?').selectOption('written_response');
+  await panel.getByLabel('Kush është pala tjetër?').fill(journey.counterparty);
+  await panel.getByLabel('Çfarë dëshironi të arrini?').selectOption('written_response');
   await panel.getByLabel('Përmbledhje e shkurtër').fill(journey.summary);
   await panel.getByRole('button', { name: 'Shikoni përmbledhjen', exact: true }).click();
   await expect(intake.getByTestId('claim-draft-dormant-preview')).toBeVisible();

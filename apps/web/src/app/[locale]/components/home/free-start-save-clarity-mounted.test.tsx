@@ -27,8 +27,9 @@ describe('save options entry', () => {
     expect(screen.queryByTestId('free-start-save-open')).toBeNull();
     expect(screen.queryByTestId('free-start-manage-open')).toBeNull();
     expect(screen.queryByTestId('browser-recovery-disclosure')).toBeNull();
-    // The review step keeps the single primary action.
-    expect(screen.getByRole('button', { name: en.details.continue })).toBeInTheDocument();
+    // The question in view keeps the single primary action; the review follows the last question.
+    expect(screen.getByRole('button', { name: en.details.next })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: en.details.continue })).toBeNull();
     // The permanent service limit stays visible, but the long temporary-result and storage
     // explanation is not repeated while facts are entered.
     const boundary = screen.getByTestId('free-start-trust-boundary');

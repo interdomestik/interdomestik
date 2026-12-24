@@ -6,6 +6,7 @@
  * import the system under test: the suite imports this module first so these registrations are in
  * place before the runtime graph initializes. Every scenario assertion stays in the suite.
  */
+import { answerFact, reviewFacts } from '@/test/free-start-facts';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { expect, vi } from 'vitest';
@@ -220,11 +221,9 @@ export async function prepareVehicleReport(): Promise<void> {
   );
   for (const field of DETAIL_FIELDS) {
     const label = freeStartCopy.details[field as keyof typeof freeStartCopy.details];
-    fireEvent.change(screen.getByLabelText(label), {
-      target: { value: VEHICLE_FACTS[field as keyof typeof VEHICLE_FACTS] },
-    });
+    answerFact(label, VEHICLE_FACTS[field as keyof typeof VEHICLE_FACTS]);
   }
-  fireEvent.click(screen.getByRole('button', { name: freeStartCopy.details.continue }));
+  reviewFacts();
   await screen.findByText(VEHICLE_FACTS.summary);
 }
 

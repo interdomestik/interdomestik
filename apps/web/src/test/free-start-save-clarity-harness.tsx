@@ -1,3 +1,4 @@
+import { answerFact, reviewFacts as askForReview } from '@/test/free-start-facts';
 import { createSupportContactsMock } from '@/test/free-start-organizer-harness';
 import { createIdentityMock, resetPublicIntakeBrowser } from '@/test/public-intake-fixture';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
@@ -76,16 +77,14 @@ function enterFacts(category: 'injury' | 'property' | 'vehicle') {
   };
   const issue = issueByCategory[category];
   const text = copy().details;
-  fireEvent.change(screen.getByLabelText(text.issueType), { target: { value: issue } });
+  answerFact(text.issueType, issue);
   fireEvent.change(screen.getByLabelText(text.incidentDate), {
     target: { value: VEHICLE.incidentDate },
   });
   fireEvent.change(screen.getByLabelText(text.counterparty), {
     target: { value: VEHICLE.counterparty },
   });
-  fireEvent.change(screen.getByLabelText(text.desiredOutcome), {
-    target: { value: VEHICLE.desiredOutcome },
-  });
+  answerFact(text.desiredOutcome, VEHICLE.desiredOutcome);
   fireEvent.change(screen.getByLabelText(text.summary), { target: { value: VEHICLE.summary } });
 }
 
@@ -94,7 +93,7 @@ export async function reviewFacts(category: 'injury' | 'property' | 'vehicle') {
     expect(screen.getByTestId('free-start-recovery-editor')).not.toHaveAttribute('inert')
   );
   enterFacts(category);
-  fireEvent.click(screen.getByRole('button', { name: copy().details.continue }));
+  askForReview();
   await screen.findByText(VEHICLE.summary);
 }
 
