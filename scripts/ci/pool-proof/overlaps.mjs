@@ -16,6 +16,10 @@ export const overlaps = Object.freeze({
     'member-email-identity-rls',
     2,
   ],
+  'packages/database/test/member-referral-settings-version.rls.test.ts': [
+    'member-referral-settings-version.rls',
+    2,
+  ],
   'packages/database/test/office-agent-contact-requests-overlap.rls.test.ts': [
     'office-agent-contact-requests-rls',
     2,
