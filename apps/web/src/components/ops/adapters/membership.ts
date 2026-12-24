@@ -19,7 +19,7 @@ type SubscriptionLike = {
   provider?: string | null;
   acquisitionSource?: string | null;
   createdAt: Date | null;
-  currentPeriodStart?: Date | null;
+  currentPeriodStart: Date | null;
   currentPeriodEnd: Date | null;
   canceledAt?: Date | null;
   cancelAtPeriodEnd?: boolean | null;

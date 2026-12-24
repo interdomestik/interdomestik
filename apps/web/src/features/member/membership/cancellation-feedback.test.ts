@@ -17,7 +17,8 @@ describe('buildCancellationFeedbackMessage', () => {
         refundStatus: 'eligible',
         refundWindowEndsAt: '2026-03-31T00:00:00.000Z',
       },
-      'sq'
+      'sq',
+      null
     );
 
     expect(message).toContain('actions.cancel_requested');
@@ -37,7 +38,8 @@ describe('buildCancellationFeedbackMessage', () => {
         refundStatus: 'blocked_by_accepted_escalation',
         refundWindowEndsAt: '2026-03-31T00:00:00.000Z',
       },
-      'sq'
+      'sq',
+      null
     );
 
     expect(message).toContain('actions.accepted_escalation_survives');

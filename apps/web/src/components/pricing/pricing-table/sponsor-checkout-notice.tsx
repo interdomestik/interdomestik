@@ -13,8 +13,10 @@ type Props = {
 export const SponsorCheckoutNotice = forwardRef<HTMLOutputElement, Props>(
   function SponsorCheckoutNotice({ notice, locale, t }, ref) {
     // A cover names its last covered day; a start is the first covered day itself.
-    const format = notice.key === 'coveredUntil' ? formatLastCoveredDay : formatPilotDate;
-    const date = format(notice.date, locale, '');
+    const date =
+      notice.key === 'coveredUntil'
+        ? formatLastCoveredDay(notice.date, locale, '', notice.start)
+        : formatPilotDate(notice.date, locale, '');
     return (
       <output
         ref={ref}

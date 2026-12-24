@@ -20,6 +20,7 @@ describe('MembershipInfoCard', () => {
   it('renders subscription details', async () => {
     const mockSubscription = {
       planId: 'Premium Plan',
+      currentPeriodStart: null,
       currentPeriodEnd: new Date(),
       cancelAtPeriodEnd: false,
     };
@@ -53,6 +54,7 @@ describe('MembershipInfoCard', () => {
       membershipSource: 'subscription',
       subscription: {
         planId: 'Premium Plan',
+        currentPeriodStart: null,
         currentPeriodEnd: new Date('2026-12-22T00:00:00.000Z'),
         cancelAtPeriodEnd: false,
         gracePeriodEndsAt: new Date('2026-04-23T00:00:00.000Z'),
@@ -84,6 +86,7 @@ describe('MembershipInfoCard', () => {
       membershipSource: 'subscription',
       subscription: {
         planId: 'Premium Plan',
+        currentPeriodStart: null,
         currentPeriodEnd: new Date('2026-12-22T00:00:00.000Z'),
         cancelAtPeriodEnd: true,
         gracePeriodEndsAt: null,

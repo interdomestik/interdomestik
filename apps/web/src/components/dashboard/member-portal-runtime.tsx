@@ -153,7 +153,8 @@ export async function PortalActionsRegion({ canDraft, copy, locale, promise }: A
             {formatLastCoveredDay(
               membership.currentPeriodEnd,
               locale,
-              copy.membershipStatus.unavailable
+              copy.membershipStatus.unavailable,
+              membership.currentPeriodStart
             )}
           </dd>
         </div>

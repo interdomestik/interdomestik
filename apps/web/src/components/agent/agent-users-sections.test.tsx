@@ -202,6 +202,7 @@ describe('AgentUsersSections', () => {
             subscription: {
               status: 'active',
               planId: 'standard',
+              currentPeriodStart: new Date('2026-11-08T10:00:00Z'),
               currentPeriodEnd: new Date('2027-11-08T10:00:00Z'),
             },
           },

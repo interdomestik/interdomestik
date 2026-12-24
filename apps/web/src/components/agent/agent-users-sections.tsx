@@ -47,6 +47,7 @@ type User = {
   subscription?: {
     status: string;
     planId: string | null;
+    currentPeriodStart: Date | null;
     currentPeriodEnd: Date | null;
   } | null;
 };
@@ -186,7 +187,12 @@ export function AgentUsersSections({
                   </TableCell>
                   <TableCell className="text-sm font-medium">
                     {member.subscription?.currentPeriodEnd ? (
-                      formatLastCoveredDay(member.subscription.currentPeriodEnd, locale, '-')
+                      formatLastCoveredDay(
+                        member.subscription.currentPeriodEnd,
+                        locale,
+                        '-',
+                        member.subscription.currentPeriodStart
+                      )
                     ) : (
                       <span className="opacity-30">-</span>
                     )}

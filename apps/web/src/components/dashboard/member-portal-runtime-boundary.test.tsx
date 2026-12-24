@@ -18,7 +18,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('next-intl/server', () => ({ getLocale: vi.fn(() => Promise.resolve('en')) }));
 
 // prettier-ignore
-const action = (bucket: MembershipLifecycleBucket, canDraft: boolean, currentPeriodEnd: Date | null = new Date('2026-12-30T23:30:00.000Z')) => PortalActionsRegion({ canDraft, copy, locale: 'sq', promise: Promise.resolve({ bucket, currentPeriodEnd, grantsNewCaseAccess: ['active', 'trialing', 'active_in_grace', 'scheduled_cancel'].includes(bucket) }) });
+const action = (bucket: MembershipLifecycleBucket, canDraft: boolean, currentPeriodEnd: Date | null = new Date('2026-12-30T23:30:00.000Z')) => PortalActionsRegion({ canDraft, copy, locale: 'sq', promise: Promise.resolve({ bucket, currentPeriodStart: null, currentPeriodEnd, grantsNewCaseAccess: ['active', 'trialing', 'active_in_grace', 'scheduled_cancel'].includes(bucket) }) });
 
 describe('Member portal', () => {
   it('maps lifecycle actions', async () => {
@@ -90,6 +90,7 @@ describe('Member portal', () => {
         locale: 'sq',
         promise: Promise.resolve({
           bucket: 'active',
+          currentPeriodStart: null,
           currentPeriodEnd: new Date('2026-12-30T23:30:00.000Z'),
           coverageEnded: true,
           grantsNewCaseAccess: false,

@@ -17,15 +17,15 @@ describe('the last covered day on screens', () => {
       vi.stubEnv('TZ', zone);
       expect(new Date('2027-01-01T00:00:00Z').getTimezoneOffset()).toBe(offset);
       const [year, month, day] = lastDay.split('-');
-      expect(lastCoveredDayOf(new Date(end))).toBe(lastDay);
-      expect(formatLastCoveredDay(new Date(end), 'sq', '—')).toBe(`${day}.${month}.${year}`);
-      expect(formatLastCoveredDay(end, 'en', '—')).toBe(`${month}/${day}/${year}`);
+      expect(lastCoveredDayOf(new Date(end), null)).toBe(lastDay);
+      expect(formatLastCoveredDay(new Date(end), 'sq', '—', null)).toBe(`${day}.${month}.${year}`);
+      expect(formatLastCoveredDay(end, 'en', '—', null)).toBe(`${month}/${day}/${year}`);
     });
   });
 
   it('reads a timestamp without an offset as UTC, like the other date helpers', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles');
-    expect(formatLastCoveredDay('2027-08-31T22:00:00', 'mk', '—')).toBe('31.08.2027');
+    expect(formatLastCoveredDay('2027-08-31T22:00:00', 'mk', '—', null)).toBe('31.08.2027');
   });
 
   it('names the only day of a cover without a whole day, never the day before its start', () => {
@@ -37,7 +37,7 @@ describe('the last covered day on screens', () => {
   });
 
   it.each([null, undefined, '', 'invalid'])('returns the fallback for %s', value => {
-    expect(lastCoveredDayOf(value)).toBeNull();
-    expect(formatLastCoveredDay(value, 'sq', '—')).toBe('—');
+    expect(lastCoveredDayOf(value, null)).toBeNull();
+    expect(formatLastCoveredDay(value, 'sq', '—', null)).toBe('—');
   });
 });

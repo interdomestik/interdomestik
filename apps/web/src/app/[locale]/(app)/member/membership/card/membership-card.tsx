@@ -100,7 +100,12 @@ export function MembershipCard({
           <InfoTile label={t('member_since')} value={formatPilotDate(memberSince, locale, 'N/A')} />
           <InfoTile
             label={t('valid_thru')}
-            value={formatLastCoveredDay(subscription.currentPeriodEnd, locale, 'N/A')}
+            value={formatLastCoveredDay(
+              subscription.currentPeriodEnd,
+              locale,
+              'N/A',
+              subscription.currentPeriodStart
+            )}
           />
         </div>
 

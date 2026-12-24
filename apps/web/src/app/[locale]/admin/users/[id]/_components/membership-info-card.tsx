@@ -29,7 +29,7 @@ export async function MembershipInfoCard({
   providerStatus?: string | null;
   subscription: {
     planId: string;
-    currentPeriodStart?: Date | null;
+    currentPeriodStart: Date | null;
     currentPeriodEnd: Date | null;
     cancelAtPeriodEnd: boolean;
     gracePeriodEndsAt?: Date | null;
@@ -184,7 +184,7 @@ export async function MembershipInfoCard({
 function getLifecycleDetail(args: {
   locale: string;
   status: string;
-  periodStart?: Date | null;
+  periodStart: Date | null;
   periodEnd: Date | null;
   gracePeriodEndsAt: Date | null;
   fallback: string;

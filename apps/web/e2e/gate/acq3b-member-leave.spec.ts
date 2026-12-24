@@ -41,7 +41,7 @@ test.describe('ACQ-3b member membership and leave', () => {
             marker: 'membership-page-ready',
           });
           await expect(visible(page.getByTestId('membership-current-period-end'))).toHaveText(
-            formatLastCoveredDay(f.paidEnd, locale, '')
+            formatLastCoveredDay(f.paidEnd, locale, '', f.start)
           );
           await expect(visible(page.getByTestId('membership-sponsor-coverage'))).toHaveCount(0);
           await gotoApp(page, routePath(info, `/${locale}/pricing`), info, {
@@ -65,11 +65,11 @@ test.describe('ACQ-3b member membership and leave', () => {
           ).toHaveText([f.entityName, f.governingLaw]);
           await expect(visible(page.getByTestId('membership-sponsor-coverage'))).toHaveText(
             copy(locale, 'membership', 'sponsorCoverage.covered_until', {
-              date: formatLastCoveredDay(f.end, locale, ''),
+              date: formatLastCoveredDay(f.end, locale, '', f.start),
             })
           );
           await expect(visible(page.getByTestId('membership-current-period-end'))).toHaveText(
-            `${formatPilotDate(f.start, locale, '')} – ${formatLastCoveredDay(f.end, locale, '')}`
+            `${formatPilotDate(f.start, locale, '')} – ${formatLastCoveredDay(f.end, locale, '', f.start)}`
           );
           writeBrowserProof(process.env.F1_BROWSER_DIR, 'completed', 'sponsor');
           // Product currently lacks the requested leave-company-programme test ID.

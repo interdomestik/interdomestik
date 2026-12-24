@@ -87,6 +87,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
           kind: 'membership_proof',
           status: 'active',
           planId: 'standard',
+          currentPeriodStart: START,
           currentPeriodEnd: end,
           gracePeriodEndsAt: null,
         }}
@@ -104,6 +105,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
         locale: LOCALE,
         promise: Promise.resolve({
           bucket: 'active',
+          currentPeriodStart: START,
           currentPeriodEnd: end,
           grantsNewCaseAccess: true,
         }),
@@ -124,7 +126,12 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
             image: null,
             agentId: null,
             createdAt: START,
-            subscription: { status: 'active', planId: 'standard', currentPeriodEnd: end },
+            subscription: {
+              status: 'active',
+              planId: 'standard',
+              currentPeriodStart: START,
+              currentPeriodEnd: end,
+            },
           },
         ]}
       />
@@ -179,7 +186,11 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
     'the company notice on the price page',
     1,
     end => (
-      <SponsorCheckoutNotice notice={{ key: 'coveredUntil', date: end }} locale={LOCALE} t={t} />
+      <SponsorCheckoutNotice
+        notice={{ key: 'coveredUntil', date: end, start: START }}
+        locale={LOCALE}
+        t={t}
+      />
     ),
   ],
   [
@@ -197,7 +208,8 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
             refundStatus: 'outside_window',
             refundWindowEndsAt: null,
           },
-          LOCALE
+          LOCALE,
+          START
         )}
       </p>
     ),
@@ -220,14 +232,15 @@ describe('every screen names the same last covered day', () => {
     });
   });
 
-  // The screens that also show the first day.
-  it.each(
-    screens.filter(([name]) => /^the (member page|agent view of one|admin view)/u.test(name))
-  )('%s: a cover of some hours never ends before it starts', async (_screen, _times, build) => {
-    const { container } = render(await build(new Date('2026-09-01T15:00:00.000Z')));
-    expect(container.textContent).toContain('01.09.2026');
-    expect(container.textContent).not.toContain('31.08.2026');
-  });
+  it.each(screens)(
+    '%s: a cover of some hours names its only day',
+    async (_screen, times, build) => {
+      const { container } = render(await build(new Date('2026-09-01T15:00:00.000Z')));
+      const text = container.textContent ?? '';
+      expect(text.split('01.09.2026').length - 1).toBeGreaterThanOrEqual(times);
+      expect(text).not.toContain('31.08.2026');
+    }
+  );
 
   it('keeps the first day of a cover that has not started', () => {
     const date = new Date('2027-08-31T22:00:00.000Z');

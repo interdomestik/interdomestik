@@ -73,7 +73,13 @@ test.describe('PC05 membership lifecycle reporting truth', () => {
       );
       if (key === 'PAST_DUE_IN_GRACE') {
         await expect(membership).toContainText(
-          formatLastCoveredDay(E2E_LIFECYCLE_INSTANTS.PAST, routes.getLocale(testInfo), '')
+          // The stored period begins and ends at this instant, so its first day is named.
+          formatLastCoveredDay(
+            E2E_LIFECYCLE_INSTANTS.PAST,
+            routes.getLocale(testInfo),
+            '',
+            E2E_LIFECYCLE_INSTANTS.PAST
+          )
         );
       }
     });
