@@ -1,3 +1,4 @@
+import { PublicFrame } from '@/app/[locale]/components/public-frame';
 import { BASE_NAMESPACES, SITE_NAMESPACES, pickMessages } from '@/i18n/messages';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -18,7 +19,7 @@ export default async function SiteLayout({ children, params }: Props) {
 
   return (
     <NextIntlClientProvider messages={messages} locale={locale}>
-      {children}
+      <PublicFrame locale={locale}>{children}</PublicFrame>
     </NextIntlClientProvider>
   );
 }

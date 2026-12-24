@@ -27,7 +27,17 @@ function useHasHydrated(): boolean {
   return useSyncExternalStore(subscribeNoop, getHasHydratedSnapshot, getHasHydratedServerSnapshot);
 }
 
-export function Header() {
+/** The same page in another language. It runs only after the reader opened the list. */
+function currentPathWithoutLocale(): string {
+  return globalThis.location.pathname.replace(/^\/[a-z]{2}(?=\/|$)/u, '') || '/';
+}
+
+type HeaderProps = Readonly<{
+  /** A change of the language keeps the page; the home starts again at the top. */
+  keepsPage?: boolean;
+}>;
+
+export function Header({ keepsPage = false }: HeaderProps = {}) {
   const locale = useLocale();
   const router = useRouter();
   const t = useTranslations('nav');
@@ -43,6 +53,7 @@ export function Header() {
       ? null
       : ((session as { user?: { role?: string } } | null)?.user?.role ?? null);
   const canonicalRoute = getCanonicalRouteForRole(settledRole, locale);
+  const localeHref = localeOpen && keepsPage ? currentPathWithoutLocale() : '/';
   const authHref = canonicalRoute ?? `/${locale}/login`;
   const authLabel = canonicalRoute ? t('myAccount') : t('login');
 
@@ -93,7 +104,7 @@ export function Header() {
               {publicLocales.map(option => (
                 <Link
                   key={option}
-                  href="/"
+                  href={localeHref}
                   locale={option}
                   data-testid="public-locale-option"
                   onClick={() => setLocaleOpen(false)}
@@ -118,7 +129,7 @@ export function Header() {
                       localeTrigger.current?.focus();
                       return;
                     }
-                    router.push('/', { locale: option });
+                    router.push(localeHref, { locale: option });
                   }}
                   onKeyDown={event => {
                     if (event.key !== 'Escape') return;

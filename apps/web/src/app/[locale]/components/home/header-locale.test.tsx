@@ -33,14 +33,14 @@ vi.mock('@/lib/auth-client', () => ({
 vi.mock('@/actions/preferred-locale', () => ({ updatePreferredLocale: mocks.saveLocale }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
-function chooseMacedonian() {
+function chooseMacedonian(header = <Header />) {
   render(
     <NextIntlClientProvider
       locale="de"
       messages={{ ...deCommonMessages, ...deNavMessages }}
       timeZone="UTC"
     >
-      <Header />
+      {header}
     </NextIntlClientProvider>
   );
   const trigger = screen.getByTestId('public-locale-trigger');
@@ -78,4 +78,17 @@ it('shows a localized error and stays on the current locale when saving fails', 
   expect(mocks.push).not.toHaveBeenCalled();
   expect(mocks.syncLocaleCookie).not.toHaveBeenCalled();
   expect(trigger).toHaveFocus();
+});
+
+it('keeps the page of the reader outside the home', async () => {
+  globalThis.history.replaceState(null, '', '/de/legal/privacy');
+  try {
+    mocks.saveLocale.mockResolvedValueOnce({ success: true });
+    chooseMacedonian(<Header keepsPage />);
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledExactlyOnceWith('/legal/privacy', { locale: 'mk' })
+    );
+  } finally {
+    globalThis.history.replaceState(null, '', '/');
+  }
 });
