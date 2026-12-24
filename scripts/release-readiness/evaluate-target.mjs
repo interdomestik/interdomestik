@@ -7,6 +7,7 @@ const RUNTIME_LIMITS = [
   'lock_timeout=5s',
   'idle_in_transaction_session_timeout=15s',
 ];
+const API_ROLES = ['anon', 'authenticated', 'service_role'];
 const BUCKETS = ['claim-evidence false 52428800', 'policies false 15000000'];
 
 const list = value => (Array.isArray(value) ? value : null);
@@ -32,12 +33,25 @@ function mustEqual(control, title, actual, expected) {
   );
 }
 
+/** The database says which project it is, by the mark that its owner set (readiness-check.md). */
+const project = (document, expected) =>
+  mustEqual(
+    'DB-31',
+    'The answer comes from the expected project',
+    document.project,
+    expected.projectRef
+  );
+
 function apiRoles(document) {
   const title = 'The provider API roles hold nothing in the public schema';
   const roles = list(document.apiRoles);
   if (!roles) return finding('DB-02', title, 'fail', 'not in the document');
-  const holding = roles.filter(role => role.schemaUsage || role.relations > 0);
-  const detail = holding.map(role => `${role.role}: ${role.relations} tables or views`);
+  const unread = API_ROLES.filter(name => !roles.some(({ role }) => role === name));
+  const holding = roles.filter(role => role.schemaUsage !== false || role.relations !== 0);
+  const detail = holding.map(
+    role => `${role.role}: ${role.relations ?? 'unknown'} tables or views`
+  );
+  if (unread.length > 0) return finding('DB-02', title, 'fail', `not read: ${show(unread)}`);
   return finding('DB-02', title, holding.length === 0 ? 'pass' : 'fail', show(detail));
 }
 
@@ -64,7 +78,7 @@ function runtimeRole(document) {
   ];
 }
 
-/** `expected` = { pilotTenant, migrations, newestMigration, opening }. */
+/** `expected` = { projectRef, pilotTenant, migrations, newestMigration, opening }. */
 export function evaluateSettings(document, expected) {
   if (document?.kind !== 'target-settings' || document.version !== 1) {
     return [finding('-', 'The document is a target-settings result', 'fail', 'another document')];
@@ -72,6 +86,7 @@ export function evaluateSettings(document, expected) {
   const counts = document.counts ?? {};
   const tenants = list(document.activeTenants) ?? [];
   const findings = [
+    project(document, expected),
     finding(
       '-',
       'The reader sees every row',
@@ -148,13 +163,22 @@ export function evaluateSettings(document, expected) {
   return findings;
 }
 
-export function evaluateTenantReads(document) {
+/** `expected` = { projectRef }. */
+export function evaluateTenantReads(document, expected) {
   if (document?.kind !== 'tenant-reads' || document.version !== 1) {
     return [finding('-', 'The document is a tenant-reads result', 'fail', 'another document')];
   }
-  const visible = Object.entries(document.visible ?? {});
+  // Unread rows are not zero rows: the count is known only when the document holds it.
+  const counted =
+    document.visible !== null &&
+    typeof document.visible === 'object' &&
+    !Array.isArray(document.visible);
+  const visible = counted ? Object.entries(document.visible) : [];
+  const complete = counted && Number.isInteger(document.tables) && document.tables > 0;
+  const rows = counted ? show(visible.map(([name, count]) => `${name} ${count}`)) : 'not read';
   const direct = document.login === RUNTIME_LOGIN && document.actsAs === RUNTIME_LOGIN;
   return [
+    project(document, expected),
     finding(
       'DB-06',
       'The tenant login itself was used',
@@ -170,8 +194,8 @@ export function evaluateTenantReads(document) {
     finding(
       'DB-10',
       'Without a tenant no table shows a row',
-      document.tables > 0 && visible.length === 0 ? 'pass' : 'fail',
-      `${document.tables ?? 0} tables read, visible: ${show(visible.map(([name, rows]) => `${name} ${rows}`))}`
+      complete && visible.length === 0 ? 'pass' : 'fail',
+      `${document.tables ?? 0} tables read, visible: ${rows}`
     ),
   ];
 }

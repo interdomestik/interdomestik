@@ -15,6 +15,9 @@ counted as (
 select jsonb_build_object(
   'kind', 'tenant-reads',
   'version', 1,
+  'project', (
+    select substring(shobj_description(d.oid, 'pg_database') from '^interdomestik project ([a-z]{20})$')
+    from pg_database d where d.datname = current_database()),
   'login', session_user,
   'actsAs', current_user,
   'tenant', nullif(current_setting('app.current_tenant_id', true), ''),

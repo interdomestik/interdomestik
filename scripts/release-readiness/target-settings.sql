@@ -1,4 +1,5 @@
 -- Release readiness: the settings of one database, as one JSON document (docs/engineering/DB-BASELINE.md, Q1 to Q9).
+-- The project is the mark that the owner set once in this database (docs/release/readiness-check.md, part 1).
 -- One SELECT. It changes nothing and returns no row content, no address and no password.
 -- Run it as the owner role of the target, for example in the provider's SQL editor, and save the one result cell as a file:
 --   node scripts/release-readiness/check-target.mjs --settings <file>
@@ -41,6 +42,9 @@ measured as (
 select jsonb_build_object(
   'kind', 'target-settings',
   'version', 1,
+  'project', (
+    select substring(shobj_description(d.oid, 'pg_database') from '^interdomestik project ([a-z]{20})$')
+    from pg_database d where d.datname = current_database()),
   'readAt', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
   'reader', jsonb_build_object(
     'seesEveryRow', (select rolsuper or rolbypassrls from pg_roles where rolname = current_user)

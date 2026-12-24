@@ -20,7 +20,8 @@ const USAGE = `Usage: node scripts/release-readiness/check-target.mjs --target p
   --settings <file>       answer of target-settings.sql
   --tenant-reads <file>   answer of tenant-reads.sql
   --start-report <file>   the [startup-settings] line of the application log
-Add --opening for the last check before invitations: all three answers are then required.`;
+Only all three answers together can end in PASS; an answer that is not given asks for a review.
+Add --opening for the last check before invitations: an answer that is not given then fails.`;
 
 export function expectedMigrations(root = ROOT) {
   const { entries } = JSON.parse(readFileSync(path.join(root, JOURNAL), 'utf8'));
@@ -45,7 +46,9 @@ export function parseAnswer(text) {
 
 export function checkTarget(options, read = file => readFileSync(file, 'utf8')) {
   const door = DOORS[options.target];
-  if (!door || !options['pilot-tenant'] || !options.project) throw new Error(USAGE);
+  if (!door || !options['pilot-tenant'] || !/^[a-z]{20}$/u.test(options.project ?? '')) {
+    throw new Error(USAGE);
+  }
   const expected = {
     ...expectedMigrations(),
     release: options.target,
@@ -59,19 +62,19 @@ export function checkTarget(options, read = file => readFileSync(file, 'utf8')) 
     'tenant-reads': evaluateTenantReads,
     'start-report': evaluateStartReport,
   };
+  if (!Object.keys(checks).some(name => options[name])) throw new Error(USAGE);
   const findings = [];
   for (const [name, evaluate] of Object.entries(checks)) {
     if (options[name]) findings.push(...evaluate(parseAnswer(read(options[name])), expected));
-    else if (expected.opening) {
+    else {
       findings.push({
         control: '-',
         title: `The answer ${name}`,
-        status: 'fail',
+        status: expected.opening ? 'fail' : 'review',
         detail: 'not given',
       });
     }
   }
-  if (findings.length === 0) throw new Error(USAGE);
   return { target: options.target, verdict: verdictOf(findings), findings };
 }
 

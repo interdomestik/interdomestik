@@ -22,9 +22,12 @@ const expected = {
 const settings = () => ({
   kind: 'target-settings',
   version: 1,
+  project: PROJECT,
   reader: { seesEveryRow: true },
   server: { server_version_num: '170012', ssl: 'on', max_connections: '60' },
-  apiRoles: [{ role: 'anon', schemaUsage: false, relations: 0, functions: 0 }],
+  apiRoles: ['anon', 'authenticated', 'service_role'].map(role => ({
+    ...{ role, schemaUsage: false, relations: 0, functions: 0 },
+  })),
   defaultGrants: [],
   definerFunctionsOpenToApi: [],
   runtimeRole: {
@@ -49,7 +52,8 @@ const settings = () => ({
   },
 });
 const reads = () => ({
-  ...{ kind: 'tenant-reads', version: 1, tenant: null, tables: 90, visible: {} },
+  ...{ kind: 'tenant-reads', version: 1, project: PROJECT },
+  ...{ tenant: null, tables: 90, visible: {} },
   ...{ login: 'interdomestik_runtime_rls', actsAs: 'interdomestik_runtime_rls' },
 });
 const report = () => ({
@@ -63,11 +67,16 @@ const failing = findings =>
 test('a target that meets the baseline passes, and the last check asks for a person', () => {
   assert.equal(verdictOf(evaluateSettings(settings(), expected)), 'PASS');
   assert.equal(verdictOf(evaluateSettings(settings(), { ...expected, opening: true })), 'REVIEW');
-  assert.equal(verdictOf(evaluateTenantReads(reads())), 'PASS');
+  assert.equal(verdictOf(evaluateTenantReads(reads(), expected)), 'PASS');
   assert.equal(verdictOf(evaluateStartReport(report(), expected)), 'PASS');
 });
 
 const wrongSettings = [
+  ['another project', d => (d.project = 'zyxwvutsrqponmlkjihg'), /expected project/u],
+  ['an unmarked database', d => (d.project = null), /expected project/u],
+  ['no API role read', d => (d.apiRoles = []), /API roles hold nothing/u],
+  ['one API role not read', d => d.apiRoles.pop(), /API roles hold nothing/u],
+  ['uncounted API rights', d => delete d.apiRoles[0].relations, /API roles hold nothing/u],
   ['API rights', d => (d.apiRoles[0].relations = 60), /API roles hold nothing/u],
   ['schema usage', d => (d.apiRoles[0].schemaUsage = true), /API roles hold nothing/u],
   [
@@ -122,21 +131,35 @@ test('missing parts, another document and an empty answer never pass', () => {
   }
   for (const other of [null, {}, [], { kind: 'target-settings', version: 2 }]) {
     assert.equal(verdictOf(evaluateSettings(other, expected)), 'FAIL');
-    assert.equal(verdictOf(evaluateTenantReads(other)), 'FAIL');
+    assert.equal(verdictOf(evaluateTenantReads(other, expected)), 'FAIL');
     assert.equal(verdictOf(evaluateStartReport(other, expected)), 'FAIL');
   }
   assert.equal(verdictOf([]), 'FAIL');
 });
 
-test('tenant reads fail on a visible row, another login, a set tenant and zero tables', () => {
+test('tenant reads without a part never pass, and unread rows are not zero rows', () => {
+  for (const part of Object.keys(reads())) {
+    const document = reads();
+    delete document[part];
+    assert.equal(verdictOf(evaluateTenantReads(document, expected)), 'FAIL', part);
+  }
+  for (const visible of [null, [], '', 0]) {
+    assert.equal(verdictOf(evaluateTenantReads({ ...reads(), visible }, expected)), 'FAIL');
+  }
+});
+
+test('tenant reads fail on a row, login, tenant, project or number of tables that is wrong', () => {
   for (const change of [
     { visible: { claim: 3 } },
     { login: 'postgres' },
     { actsAs: 'postgres' },
     { tenant: 'tenant_mk' },
     { tables: 0 },
+    { tables: '90' },
+    { project: 'zyxwvutsrqponmlkjihg' },
+    { project: null },
   ]) {
-    assert.equal(verdictOf(evaluateTenantReads({ ...reads(), ...change })), 'FAIL');
+    assert.equal(verdictOf(evaluateTenantReads({ ...reads(), ...change }, expected)), 'FAIL');
   }
 });
 
@@ -167,12 +190,19 @@ test('the command compares with this checkout and wants every answer before the 
   const document = settings();
   Object.assign(document.counts, journal);
   const options = { target: 'production', 'pilot-tenant': 'tenant_mk', project: PROJECT };
-  const read = () => JSON.stringify(document);
-  assert.equal(checkTarget({ ...options, settings: 'x' }, read).verdict, 'PASS');
-  const early = checkTarget({ ...options, settings: 'x', opening: true }, read);
+  const answers = { settings: document, reads: reads(), start: report() };
+  const read = file => JSON.stringify(answers[file]);
+  const all = { settings: 'settings', 'tenant-reads': 'reads', 'start-report': 'start' };
+  assert.equal(checkTarget({ ...options, ...all }, read).verdict, 'PASS');
+  const other = { ...options, ...all, project: 'zyxwvutsrqponmlkjihg' };
+  assert.equal(failing(checkTarget(other, read).findings).length, 3);
+  // A part of the answers is a look on the way, never a pass.
+  assert.equal(checkTarget({ ...options, settings: 'settings' }, read).verdict, 'REVIEW');
+  const early = checkTarget({ ...options, settings: 'settings', opening: true }, read);
   assert.deepEqual(failing(early.findings), ['The answer tenant-reads', 'The answer start-report']);
   assert.throws(() => checkTarget(options, read), /Usage/u);
-  assert.throws(() => checkTarget({ ...options, target: 'other', settings: 'x' }, read), /Usage/u);
+  assert.throws(() => checkTarget({ ...options, target: 'other', ...all }, read), /Usage/u);
+  assert.throws(() => checkTarget({ ...options, project: 'B', ...all }, read), /Usage/u);
 });
 
 test('each query is one SELECT without a statement that writes', () => {
