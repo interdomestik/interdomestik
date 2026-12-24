@@ -29,7 +29,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const { queueRenewalNotices } = await import('./mail-producers');
       const { claimDueMail } = await import('./mail-outbox');
       const { runSponsorMailOutbox } = await import('./mail-sender');
-      const authority = paymentPortTestScheduledAuthority(scope.tenant);
+      // Minted at the test clock for every use: an authority expires.
+      const authority = () => paymentPortTestScheduledAuthority(scope.tenant);
       const deps = {
         locale: 'en',
         secret: 'synthetic-fixture-secret',
@@ -46,7 +47,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         clock = new Date(time);
         vi.setSystemTime(clock);
       };
-      const run = () => runSponsorMailOutbox(authority, deps, { now: clock, limit: 10 });
+      const run = () => runSponsorMailOutbox(authority(), deps, { now: clock, limit: 10 });
       const rows = () => admin`select id, roster_entry_id, kind, state, attempts, last_error_code
         from sponsor_mail_outbox order by roster_entry_id, id`;
 
@@ -54,13 +55,13 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       try {
         // One calendar month before the last covered day, not 30 days; a second enqueue adds nothing.
         at('2051-04-29T12:00:00.000Z');
-        expect(await queueRenewalNotices(authority, clock)).toBe(0);
+        expect(await queueRenewalNotices(authority(), clock)).toBe(0);
         at('2051-04-30T12:00:00.000Z');
-        expect(await queueRenewalNotices(authority, clock)).toBe(1);
-        expect(await queueRenewalNotices(authority, clock)).toBe(0);
+        expect(await queueRenewalNotices(authority(), clock)).toBe(1);
+        expect(await queueRenewalNotices(authority(), clock)).toBe(0);
 
         // Case 1: the run stops after its claim. Only an expired lease gives the notice back.
-        expect(await claimDueMail(authority, clock, 10)).toHaveLength(1);
+        expect(await claimDueMail(authority(), clock, 10)).toHaveLength(1);
         at(clock.getTime() + 9 * MINUTE);
         expect(await run()).toEqual({ claimed: 0, outcomes: {} });
         at(clock.getTime() + 2 * MINUTE);
@@ -77,12 +78,12 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         // Case 3: a second run and a second enqueue after the finished run.
         at(clock.getTime() + 60 * MINUTE);
         expect(await run()).toEqual({ claimed: 0, outcomes: {} });
-        expect(await queueRenewalNotices(authority, clock)).toBe(0);
+        expect(await queueRenewalNotices(authority(), clock)).toBe(0);
         expect(deps.sendMail).toHaveBeenCalledOnce();
 
         // Case 2: a refused send is stored, retried later and failed at the eighth attempt.
         await admin`delete from sponsor_mail_outbox`;
-        expect(await queueRenewalNotices(authority, clock)).toBe(1);
+        expect(await queueRenewalNotices(authority(), clock)).toBe(1);
         deps.sendMail.mockClear().mockResolvedValue({ ok: false });
         for (const attempts of [1, 2, 3, 4, 5, 6, 7]) {
           expect(await run()).toEqual({ claimed: 1, outcomes: { queued: 1 } });
@@ -102,13 +103,13 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         // Case 4: while one run holds an item, a second one takes the other and never waits for it.
         await admin`delete from sponsor_mail_outbox`;
         await addEntry(admin, scope, term, scope.staff, 'hash-two');
-        expect(await queueRenewalNotices(authority, clock)).toBe(2);
+        expect(await queueRenewalNotices(authority(), clock)).toBe(2);
         const [held, free] = (await rows()).map(row => String(row.id));
         await peer.begin(async tx => {
           await tx`select id from sponsor_mail_outbox where id = ${held} for update`;
-          expect(await claimDueMail(authority, clock, 10)).toEqual([free]);
+          expect(await claimDueMail(authority(), clock, 10)).toEqual([free]);
         });
-        expect(await claimDueMail(authority, clock, 10)).toEqual([held]);
+        expect(await claimDueMail(authority(), clock, 10)).toEqual([held]);
       } finally {
         vi.useRealTimers();
       }
