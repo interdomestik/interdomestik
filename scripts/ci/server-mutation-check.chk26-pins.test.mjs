@@ -82,6 +82,15 @@ for (const [name, change] of [
     'a return inside a callback',
     [DENIAL, 'if (!ingress) {\n    later(() => {\n      return;\n    });\n  }\n  if (closed) {'],
   ],
+  ['a refusal inside another condition', [DENIAL, 'if (live) if (!ingress) {']],
+  [
+    'a refusal inside a block of its own condition',
+    [DENIAL, 'if (live) {\n    if (!ingress) return refusal();\n  }\n  if (closed) {'],
+  ],
+  [
+    'a refusal inside a callback',
+    [DENIAL, 'later(() => {\n    if (!ingress) return refusal();\n  });\n  if (closed) {'],
+  ],
   ['a part of the result', ['const ingress =', 'const { ingress } =']],
 ])
   test(`CHK-26 pins: refuses ${name}`, t =>
@@ -100,7 +109,23 @@ test('CHK-26 pins: accepts a mock that keeps the real authenticator', t => {
     assert.deepEqual(problems(t, SAME, {}, TEST + mock), []);
 });
 
+const own = "import { authorizeCronRequest as admit } from '../../_auth';\n";
 for (const [name, mock] of [
+  [
+    'more in the factory than load and return',
+    wrap('vi.fn(actual.authorizeCronRequest)').replace(
+      '  return',
+      '  actual.authorizeCronRequest = () => null;\n  return'
+    ),
+  ],
+  [
+    'a result given to the wrapped function',
+    `${wrap('vi.fn(actual.authorizeCronRequest)')}${own}vi.mocked(admit).mockReturnValueOnce(null);\n`,
+  ],
+  [
+    'a result given through a spy',
+    "import * as guard from '../../_auth';\nvi.spyOn(guard, 'authorizeCronRequest').mockReturnValue(null);\n",
+  ],
   ['a plain factory', "vi.mock('../../_auth', () => ({ authorizeCronRequest: vi.fn() }));\n"],
   ['no factory', "vi.mock('../../_auth');\n"],
   ['a factory that is a name', "vi.mock('../../_auth', factory);\n"],

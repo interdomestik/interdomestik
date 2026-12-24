@@ -13,7 +13,8 @@
 // What this does not prove. It stops honest mistakes and cheap ways around the wrapper, not a hostile
 // author. Printed as a notice and left to review: a changed implementation behind an old finding or a
 // registered route. Review reads there the authenticator's own code, the effect that an entry names
-// (is it the first and only one?), other branches of the method, and what the denied test replaces.
+// (is it the first and only one?), other branches of the method, what the denied test replaces below the
+// authenticator, and the name under which a barrel hands the authenticator on.
 export const MUTATION_CHECKS = Object.freeze(['CHK-04', 'CHK-05']);
 export const REGISTRY = 'apps/web/src/lib/public-entry-points.json';
 const REBOUND = /^CHK-0[45]#(?:inventory|parent)-rebound:/u;

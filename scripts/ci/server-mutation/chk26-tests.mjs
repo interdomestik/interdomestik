@@ -6,9 +6,9 @@ import { importsOf, resolveModule, textOf } from './ast.mjs';
 import {
   mocksAuthenticator,
   mocksLibrary,
-  moduleMocks,
   resolvedSpecifier,
   returnedObject,
+  testSources,
 } from './chk26-mocks.mjs';
 
 const LANE_RE = /^apps\/web\/src\/.*\.test\.tsx?$/u; // apps/web vitest include: src/**/*.test.{ts,tsx}
@@ -203,10 +203,10 @@ export function deniedTestProblem({ root, entry, parse, effect, authenticator, l
   const responses = methodResponses(body, local);
   if (entry.authentication === 'closed-410')
     return assertsStatus(list, new Set(['410']), responses) ? null : 'no 410 assertion';
-  const mocks = moduleMocks({ root, sf, testPath, parse });
-  if (authenticator && mocksAuthenticator({ root, authenticator, mocks }))
+  const sources = testSources({ root, sf, testPath, parse });
+  if (authenticator && mocksAuthenticator({ root, authenticator, sources }))
     return 'denied test replaces the authenticator';
-  if (library && mocksLibrary({ library, mocks }))
+  if (library && mocksLibrary({ library, sources }))
     return 'denied test replaces the library authenticator';
   if (entry.authentication === 'closed-switch') {
     if (!assertsStatus(list, new Set(['503']), responses)) return 'no 503 assertion';

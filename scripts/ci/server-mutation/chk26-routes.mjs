@@ -230,7 +230,20 @@ const endsMethod = statement => {
   return Boolean(last) && (ts.isReturnStatement(last) || ts.isThrowStatement(last));
 };
 
-// An `if` on the authenticator's refusal, before the first effect, whose branch always ends the method.
+function functionAround(node) {
+  let current = node.parent;
+  while (current && !ts.isFunctionLike(current)) current = current.parent;
+  return current;
+}
+
+// The block that holds the statement holds the effect as well, so no path to the effect goes around it.
+const dominates = (statement, effect) =>
+  ts.isBlock(statement.parent) &&
+  statement.parent.getStart() <= effect.getStart() &&
+  effect.getEnd() <= statement.parent.getEnd();
+
+// An `if` on the authenticator's refusal, before the first effect and in the function that calls the
+// authenticator, whose branch always ends that function.
 function denialReturnBetween(body, auth, effect) {
   const name = resultName(auth);
   let found = false;
@@ -238,6 +251,8 @@ function denialReturnBetween(body, auth, effect) {
     if (
       ts.isIfStatement(node) &&
       node.getEnd() <= effect.getStart() &&
+      dominates(node, effect) &&
+      functionAround(node) === functionAround(auth) &&
       testsRefusal(node.expression, auth, name) &&
       endsMethod(node.thenStatement)
     )
