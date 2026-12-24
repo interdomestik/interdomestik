@@ -1,7 +1,4 @@
-import {
-  readScheduledJobRuns,
-  type ScheduledJobRunState,
-} from '@interdomestik/database/scheduled-job-runs';
+import { readScheduledJobRuns, type ScheduledJobRunState } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,

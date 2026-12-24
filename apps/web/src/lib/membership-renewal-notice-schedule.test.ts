@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   queue: vi.fn(),
   transports: vi.fn(),
 }));
-vi.mock('@interdomestik/database', () => ({ listScheduledTenantWork: mocks.tenants }));
-vi.mock('@interdomestik/database/scheduled-job-runs', () => ({
+vi.mock('@interdomestik/database', () => ({
+  listScheduledTenantWork: mocks.tenants,
   recordScheduledJobRun: mocks.record,
 }));
 vi.mock('@interdomestik/domain-communications/email', () => ({

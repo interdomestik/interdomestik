@@ -15,9 +15,8 @@ const h = vi.hoisted(() => ({
   record: vi.fn(),
 }));
 
-vi.mock('@interdomestik/database/scheduled-job-runs', () => ({ recordScheduledJobRun: h.record }));
-
 vi.mock('@interdomestik/database', () => ({
+  recordScheduledJobRun: h.record,
   listScheduledTenantWork: async () => [
     { tenantId: 'tenant_ks', authority: mintTestTenantAuthority('tenant_ks') },
     { tenantId: 'tenant_mk', authority: mintTestTenantAuthority('tenant_mk') },

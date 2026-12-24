@@ -1,6 +1,5 @@
-import { listScheduledTenantWork } from '@interdomestik/database';
+import { listScheduledTenantWork, recordScheduledJobRun } from '@interdomestik/database';
 import type { IngressCapability } from '@interdomestik/database/ingress';
-import { recordScheduledJobRun } from '@interdomestik/database/scheduled-job-runs';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import {
   describeServerError,

@@ -3,10 +3,10 @@ import { mintIngressCapability } from '@interdomestik/database/ingress-registrar
 import { runNotificationDeliverySchedule } from './notification-delivery-schedule';
 
 const mocks = vi.hoisted(() => ({ tenants: vi.fn(), run: vi.fn(), record: vi.fn() }));
-vi.mock('@interdomestik/database/scheduled-job-runs', () => ({
+vi.mock('@interdomestik/database', () => ({
+  listScheduledTenantWork: mocks.tenants,
   recordScheduledJobRun: mocks.record,
 }));
-vi.mock('@interdomestik/database', () => ({ listScheduledTenantWork: mocks.tenants }));
 vi.mock('@interdomestik/domain-claims/staff-claims/scope', () => ({
   buildStaffClaimReadScope: vi.fn(),
 }));

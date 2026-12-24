@@ -5,8 +5,8 @@ import { recordScheduledRunForAll } from './record-scheduled-run';
 import { runScheduledWork, type TenantRunOutcome } from './run-scheduled-work';
 
 const mocks = vi.hoisted(() => ({ tenants: vi.fn(), record: vi.fn() }));
-vi.mock('@interdomestik/database', () => ({ listScheduledTenantWork: mocks.tenants }));
-vi.mock('@interdomestik/database/scheduled-job-runs', () => ({
+vi.mock('@interdomestik/database', () => ({
+  listScheduledTenantWork: mocks.tenants,
   recordScheduledJobRun: mocks.record,
 }));
 

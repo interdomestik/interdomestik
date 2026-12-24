@@ -107,7 +107,7 @@ Under test runners, `./testing/tenant-authority` can mint a synthetic session au
 
 The `./free-start-drafts` subpath exports `withPrincipalTenantContext` for actor-scoped operations. It opens one transaction from a registered session authority and sets the actor ID, role, and branch from that authority for the lifetime of the transaction. The actor writer stays inside the wrapper.
 
-`@interdomestik/database/scheduled-job-runs` exposes `recordScheduledJobRun` (scheduled work only, for its own tenant) and `readScheduledJobRuns`. The last run, last success and last failure with its cause codes are one `tenant_settings` row per tenant and job, category `scheduled_job_runs`, stamped by the database clock. `test/scheduled-job-runs-restricted-rls.test.ts` proves it under the restricted role.
+`src/scheduled-job-runs.ts` (exported from the package root) has `recordScheduledJobRun` (scheduled work only, for its own tenant) and `readScheduledJobRuns`. The last run, last success and last failure with its cause codes are one `tenant_settings` row per tenant and job, category `scheduled_job_runs`, stamped by the database clock. `test/scheduled-job-runs-restricted-rls.test.ts` proves it under the restricted role.
 
 `@interdomestik/database/pilot-switch` exposes `readPilotSwitch`, `assertNewSalesOpen` and the `changePilotSwitch` command for the `tenant_settings` category `pilot`. The switch reader uses the caller's tenant transaction. The writer derives the access tenant and acting principal from the supplied authority and records the change in the same transaction.
 

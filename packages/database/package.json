@@ -29,7 +29,6 @@
     "./tenant-directory": "./src/tenant-directory.ts",
     "./tenant-authority-context": "./src/tenant-authority-context.ts",
     "./pilot-switch": "./src/pilot-switch.ts",
-    "./scheduled-job-runs": "./src/scheduled-job-runs.ts",
     "./seed-target-classification": "./src/seed-target-classification.ts"
   },
   "scripts": {
