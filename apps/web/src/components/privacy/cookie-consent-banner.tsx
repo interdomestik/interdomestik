@@ -29,11 +29,15 @@ const LOOK = {
   product: {
     box: `${BOX} rounded-xl bg-background/95 backdrop-blur sm:left-auto sm:max-w-xl`,
     actions: 'mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end',
+    text: 'text-sm text-muted-foreground',
+    details: 'text-xs text-muted-foreground',
   },
   // Equal buttons side by side, or one below the other when a label needs the width.
   wp18: {
-    box: `${BOX} rounded-2xl bg-card [overflow-wrap:anywhere] sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]`,
+    box: `${BOX} rounded-panel bg-card [overflow-wrap:anywhere] sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]`,
     actions: 'mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2',
+    text: 'type-small',
+    details: 'type-small',
   },
 };
 
@@ -94,8 +98,8 @@ function ConsentBox() {
       aria-live="polite"
     >
       <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
-      <p className="mt-2 text-sm text-muted-foreground">{t('description')}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{t('details')}</p>
+      <p className={`mt-2 ${look.text}`}>{t('description')}</p>
+      <p className={`mt-1 ${look.details}`}>{t('details')}</p>
       <div className={look.actions}>
         <Button
           variant="outline"

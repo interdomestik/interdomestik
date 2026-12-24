@@ -4,6 +4,7 @@ import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import { Link, useRouter } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
+import { Button } from '@interdomestik/ui';
 import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, useSyncExternalStore } from 'react';
@@ -133,13 +134,14 @@ export function Header() {
             </div>
           ) : null}
           {/* Use document navigation at the auth boundary to avoid the stalled client transition. */}
-          <a
-            href={authHref}
-            data-testid="public-auth-action"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-primary px-2 text-center text-[0.9rem] font-[650] !leading-tight text-primary-foreground transition-colors hover:bg-[hsl(var(--primary-hover))] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline min-[380px]:px-3 min-[380px]:text-base sm:px-6"
+          <Button
+            asChild
+            className="min-h-11 min-w-11 px-2 focus-visible:ring-[3px] forced-colors:focus-visible:outline min-[380px]:px-3 sm:px-6"
           >
-            <span className="min-w-0">{authLabel}</span>
-          </a>
+            <a href={authHref} data-testid="public-auth-action">
+              <span className="min-w-0">{authLabel}</span>
+            </a>
+          </Button>
         </div>
       </div>
     </header>
