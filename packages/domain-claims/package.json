@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./claim-pack": "./src/claim-pack/index.ts",
+    "./case-access": "./src/case-access/index.ts",
     "./claims/types": "./src/claims/types.ts",
     "./claims/documents": "./src/claims/documents.ts",
     "./claims/ai-workflows": "./src/claims/ai-workflows.ts",
