@@ -1,5 +1,5 @@
 import type * as Database from '@interdomestik/database';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 type Owner = typeof Database.dbAdmin;
 export type CaseKey = 'submitted' | 'draft';
@@ -252,9 +252,12 @@ export async function seedPilotRoles(owner: Owner, db: typeof Database, f: Pilot
   await seedCases(owner, db, f, now);
 }
 
+/**
+ * Children first. The home tenant and its legal entity stay behind: the entity opened an exchange
+ * rate book, which is append-only. Their names are unique to the run, on a disposable database.
+ */
 export async function removePilotRoles(owner: Owner, db: typeof Database, f: PilotRoles) {
   const tenants = [f.home, f.foreign];
-  // Children first; every table below holds only rows of these two synthetic tenants.
   for (const table of [
     db.serviceUsage,
     db.claimMessages,
@@ -266,12 +269,11 @@ export async function removePilotRoles(owner: Owner, db: typeof Database, f: Pil
     db.sponsorTerms,
     db.sponsors,
     db.membershipPlans,
-    db.legalEntities,
     db.memberLeads,
     db.user,
     db.branches,
   ]) {
     await owner.delete(table).where(inArray(table.tenantId, tenants));
   }
-  await owner.delete(db.tenants).where(inArray(db.tenants.id, tenants));
+  await owner.delete(db.tenants).where(eq(db.tenants.id, f.foreign));
 }

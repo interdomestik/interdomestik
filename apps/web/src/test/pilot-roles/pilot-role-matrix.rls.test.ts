@@ -130,7 +130,7 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
     database = await import('@interdomestik/database');
     await seedPilotRoles(database.dbAdmin, database, f);
     read = await openReaders();
-  });
+  }, 120_000);
 
   afterAll(async () => {
     if (database) await removePilotRoles(database.dbAdmin, database, f);
