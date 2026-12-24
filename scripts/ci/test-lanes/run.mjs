@@ -35,7 +35,8 @@ function runBrowser(specs, inverted, extra) {
       'pnpm',
       ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', ...specs, ...args].concat(
         '--project=ks-sq',
-        '--project=mk-mk'
+        '--project=mk-mk',
+        '--project=pilot-mk'
       ),
       { cwd: repoRoot, stdio: 'inherit' }
     ).status ?? 1;

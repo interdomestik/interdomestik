@@ -18,9 +18,7 @@ When protected RLS credit is unavailable, the legacy Node proofs that need Postg
 
 `conditional/pg17-staging-fresh` records the two PG17.12 staging qualification suites. They run on relevant pull requests to main and on the nightly main schedule in the standalone disposable workflow. The existing required audit and the PG advisory runner keep their own selectors.
 
-## Follow-up (WP-16.2)
-
-Add an E2E lane-membership check that compares tracked browser specs with per-file results from actual workflow lanes and flags any missing spec without a reasoned exclusion.
+Browser specs and the tests of repository tools are covered by `scripts/ci/test-lanes`.
 
 ## Restricted pool evidence
 

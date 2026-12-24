@@ -102,7 +102,7 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
 
     // Verify assignment in the table using the specific testid
     const rolesTable = adminPage.getByTestId('user-roles-table');
-    await expect(rolesTable).toContainText('agent', { timeout: 10000 });
+    await expect(rolesTable).toContainText(/\bagent/i, { timeout: 10000 });
     await expect(rolesTable).toContainText(branchName);
     console.log(`[Test] Agent assigned to branch successfully.`);
 

@@ -1,6 +1,11 @@
 import type { TestInfo } from '@playwright/test';
 
-const DEFAULT_MK_HOST = 'mk.127.0.0.1.nip.io:3000';
+// The configuration names the port of this run in NEXT_PUBLIC_APP_URL.
+const port = new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://127.0.0.1:3000').port;
+const DEFAULT_MK_HOST = `mk.127.0.0.1.nip.io:${port}`;
+
+/** The Macedonian actor's host, whatever tenant the project itself belongs to. */
+export const MK_ACTOR_HOST = process.env.C2_ACTOR_HOST ?? process.env.MK_HOST ?? DEFAULT_MK_HOST;
 
 export function resolveActorHost(testInfo: TestInfo): string {
   if (process.env.C2_ACTOR_HOST) {
