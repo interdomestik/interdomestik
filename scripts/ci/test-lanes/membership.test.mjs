@@ -99,8 +99,8 @@ test('a set-aside browser spec and a picture baseline need a reason', () => {
 
 test('a gate spec whose cases all wait for a setting that no workflow gives needs a reason', () => {
   for (const [file, source] of [
-    ['gate/x.spec.ts', "test.skip(!process.env.PILOT_DB_MUTATION_TESTS, 'x')"],
-    ['gate/x.spec.ts', "test.skip(process.env.WP12_1_M5_CUTOVER !== '1')"],
+    ['gate/x.spec.ts', "test.skip(!PILOT_DB_MUTATION_TESTS, 'x')"],
+    ['gate/x.spec.ts', "test.skip(WP12_1_M5_CUTOVER !== '1')"],
     ['security/headers.spec.ts', "test.skip(CSP_NONCE_MODE !== 'report', 'x')"],
   ])
     assert.equal(

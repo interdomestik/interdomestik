@@ -44,8 +44,12 @@ export function runTools(files, root = repoRoot) {
 const SET_ASIDE = '@quarantine|@legacy';
 // A spec with this tag closes a switch of the whole tenant, so it never runs beside another spec.
 const CLOSES_SWITCH = '@closes-switch';
+// The c1 specs work in the pilot tenant on its own host; the c2 specs choose their own actor and host.
+// Playwright matches a pattern against "project file title".
+const OTHER_TENANT = String.raw`(ks-sq|mk-mk) \S*pilot/c1-|pilot-mk \S*pilot/c2-`;
 
-function runBrowser(specs, inverted, extra) {
+function runBrowser(specs, setAside, extra) {
+  const inverted = `${setAside}|${OTHER_TENANT}`;
   const playwright = (...args) =>
     childExit(
       'pnpm',

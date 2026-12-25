@@ -47,8 +47,6 @@ const GATE_SECURITY_MATCH = [
 ];
 const PILOT_MATRIX_MATCH_GUARD = '/pilot/';
 const RUNNING_PILOT_MATRIX = process.argv.some(arg => arg.includes(PILOT_MATRIX_MATCH_GUARD));
-// These specs work in the pilot tenant on its own host; the c2 specs choose their own actor and host.
-const PILOT_TENANT_SPECS = /pilot\/c1-.*\.spec\.ts/;
 const GATE_MK_PILOT_MATCH = [
   'pilot/c2-02-cross-tenant-artifact-isolation.spec.ts',
   'pilot/c2-03-cross-tenant-write-isolation.spec.ts',
@@ -362,8 +360,11 @@ export default defineConfig({
         },
         storageState: KS_MEMBER_STATE,
       },
-      // MK's own tests, picture baselines and the pilot tenant's specs run in other projects.
-      testIgnore: [/(setup\.state|claim-resolver-isolation|visual)\.spec\.ts/, PILOT_TENANT_SPECS],
+      testIgnore: [
+        /setup\.state\.spec\.ts/,
+        /claim-resolver-isolation\.spec\.ts/,
+        /visual\/.*\.spec\.ts/,
+      ], // Ignore MK tests and opt-in visual baselines
     },
     {
       name: 'mk-mk',
@@ -377,7 +378,7 @@ export default defineConfig({
         storageState: MK_MEMBER_STATE,
       },
       // Mirror the ks-sq lane: run the normal E2E suite against the MK tenant + mk locale.
-      testIgnore: [/setup\.state\.spec\.ts/, /visual\/.*\.spec\.ts/, PILOT_TENANT_SPECS],
+      testIgnore: [/setup\.state\.spec\.ts/, /visual\/.*\.spec\.ts/],
     },
     {
       name: 'pilot-mk',
@@ -388,7 +389,7 @@ export default defineConfig({
           'x-forwarded-host': PILOT_HOST,
         },
       },
-      testMatch: PILOT_TENANT_SPECS,
+      testMatch: ['pilot/**/*.spec.ts'],
     },
 
     // ═══════════════════════════════════════════════════════════════════════════
