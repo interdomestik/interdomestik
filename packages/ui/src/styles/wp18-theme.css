@@ -1,73 +1,14 @@
-/* Design standard 1.0 (docs/design/STANDARD.md): tokens and base type. It is on only inside an
-   element with `data-wp18-theme`, so older screens keep the foundation. The value names the
-   audience; only "public" changes anything (a larger headline). There is no colour per role.
-   Tokens keep the foundation's names: shared components need no variant.
-   Contrast is covered by apps/web/src/test/wp18-theme.test.ts. */
+/* Design standard 1.0 (docs/design/STANDARD.md): base type and controls inside an element with
+   `data-wp18-theme`. The tokens hold for the whole application and stand in tokens.css. The value
+   names the audience; only "public" changes anything (a larger headline). */
 [data-wp18-theme] {
   color-scheme: light;
-
-  --background: 214.3 63.6% 97.8%;
-  --surface: 0 0% 100%;
-  --surface-strong: 216.9 30.2% 91.6%;
-  --foreground: 217.2 61% 16.1%;
-  --muted: 216.9 30.2% 91.6%;
-  --muted-foreground: 213.1 25.9% 37.1%;
-  --card: 0 0% 100%;
-  --card-foreground: 217.2 61% 16.1%;
-  --border: 212.5 46.2% 89.8%;
-  /* Darker than the prototype's control edges, which stay below 3:1. */
-  --border-strong: 212.3 22% 53.7%;
-  --input: 212.3 22% 53.7%;
-
-  --primary: 212.9 94% 39.2%;
-  --primary-hover: 212.8 93.5% 36.1%;
-  --primary-foreground: 0 0% 100%;
-  --primary-soft: 213 100% 96.1%;
-  /* The current place and "your turn". */
-  --primary-mark: 216 100% 93.1%;
-  --ring: 212.9 94% 39.2%;
-
-  /* The quiet button, menus and hover grounds are soft blue. */
-  --secondary: 213 100% 96.1%;
-  --secondary-hover: 216 100% 93.1%;
-  --secondary-foreground: 212.9 94% 39.2%;
-  --accent: 213 100% 96.1%;
-  --accent-foreground: 217.2 61% 16.1%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 217.2 61% 16.1%;
-
-  /* Public accident card and closing action only. */
-  --brand-deep: 212 75.8% 19.4%;
-  --brand-mint: 156.9 76.5% 80%;
-
-  /* Each tone: card surface and edge, then the tag pair. */
-  --info-border: 212.7 89.2% 85.5%;
-  --info-soft: 213 100% 96.1%;
-  --info-soft-foreground: 212.8 93.5% 36.1%;
-  --warning-surface: 41.1 100% 96.3%;
-  --warning-border: 41.6 75% 70.2%;
-  --warning-soft: 43.4 100% 88.6%;
-  --warning-soft-foreground: 34.1 100% 22.7%;
-  --success-surface: 156 62.5% 96.9%;
-  --success-border: 161.4 35.6% 76.9%;
-  --success-soft: 157.5 52.2% 91%;
-  --success-soft-foreground: 162.5 83.2% 21%;
-
-  /* Controls, panels, sheets. No other corner; pills and marks are round. */
-  --radius: 0.875rem;
-  --radius-panel: 1.25rem;
-  --radius-sheet: 1.75rem;
-
-  --font-sans: Onest, system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-sans);
-
   color: hsl(var(--foreground));
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.5;
 }
 
-/* The foundation sets a separate display font on headings; the prototype has one family. */
 [data-wp18-theme] :is(h1, h2, h3, h4) {
   font-family: inherit;
 }
