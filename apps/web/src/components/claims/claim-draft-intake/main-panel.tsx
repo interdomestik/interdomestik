@@ -109,7 +109,7 @@ export function ClaimDraftMainPanel(props: Props) {
                   aria-pressed={selected}
                   data-testid={`claim-draft-category-${category.id}`}
                   onClick={() => flow.selectCategory(category.id)}
-                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-xl border p-3 text-left text-slate-950 sm:p-4 ${selected ? 'border-primary bg-primary-soft' : 'border-input bg-white'}`}
+                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-lg border p-3 text-left text-slate-950 sm:p-4 ${selected ? 'border-primary bg-primary-soft' : 'border-input bg-white'}`}
                 >
                   <Icon aria-hidden="true" className="size-5 text-primary" />
                   <span className="font-bold leading-[1.35]">
