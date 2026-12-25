@@ -7,8 +7,9 @@ import { readSources } from './pilot-sales-admission.test-support';
 // WP-10 line 7: sign-in, activation by link, password reset, claims, messages, the expiry notice,
 // the roster opt-out link, the tracking link and a share pack ask neither pilot switch, so closing
 // them cannot stop service. pilot-kept-paths.behaviour.test.ts runs those paths with both switches
-// closed. This list only shows a new file that asks the public-intake switch, directly or through
-// the public offer. The sales switch has its own closed list (pilot-sales-admission.contract.test.ts).
+// closed: that is the proof. This scan is a tripwire for honest mistakes: it shows a new file that
+// asks the public-intake switch, directly or through the public offer. The sales switch has its own
+// closed list (pilot-sales-admission.contract.test.ts).
 const intakeReaders = [
   'authorizeOpenPublicIntake',
   'isPublicCheckoutOpen',
@@ -31,6 +32,9 @@ const readerExports = {
   'apps/web/src/lib/tenant/public-offer.ts': ['PublicOffer', 'readPublicOffer'],
 };
 
+// A list, not a set: a value beside a type of the same name is one export more.
+const sorted = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b));
+
 /** Every name a module exports, from its syntax; a form without a name of its own is spelled out. */
 function exportedNames(file: string, text: string): string[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -42,10 +46,10 @@ function exportedNames(file: string, text: string): string[] {
         ? clause.elements.map(element => element.name.text)
         : [statement.getText()];
     }
-    const exported =
-      ts.canHaveModifiers(statement) &&
-      ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword);
-    if (!exported) return [];
+    const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+    const marked = (kind: ts.SyntaxKind) => modifiers?.some(modifier => modifier.kind === kind);
+    if (!marked(ts.SyntaxKind.ExportKeyword)) return [];
+    if (marked(ts.SyntaxKind.DefaultKeyword)) return ['default'];
     if (ts.isVariableStatement(statement)) {
       return statement.declarationList.declarations.map(({ name }) => name.getText());
     }
@@ -90,12 +94,13 @@ describe('paths that stay open while the pilot switches are closed', () => {
 
   it.each(Object.entries(readerExports))('knows every export of %s', (file, names) => {
     const text = readSources().get(file) ?? '';
-    expect(new Set(exportedNames(file, text))).toEqual(new Set(names));
+    expect(sorted(exportedNames(file, text))).toEqual(sorted(names));
   });
 
   it('sees an export in each form', () => {
     const forms = `export const alias = readPublicOffer; export { a as b, c };
-      export default a; export * from './x'; export async function d() {} const hidden = 1;`;
+      export default a; export * from './x'; export async function d() {} const hidden = 1;
+      export default async function e() {} export type F = 1; export const F = 1;`;
     expect(exportedNames('forms.ts', forms)).toEqual([
       'alias',
       'b',
@@ -103,6 +108,9 @@ describe('paths that stay open while the pilot switches are closed', () => {
       'default',
       "export * from './x';",
       'd',
+      'default',
+      'F',
+      'F',
     ]);
   });
 });
