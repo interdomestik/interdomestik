@@ -39,7 +39,7 @@ function engine({ failPort = false } = {}) {
       if (!volumes.has(name)) volumes.set(name, label(args));
       return name;
     },
-    'volume inspect': args => volumes.get(args.at(-1)),
+    'volume inspect': args => volumes.get(args.at(-1)).split('=')[1] ?? '',
     'volume ls': args => pick(args, volumes).join('\n'),
     'volume rm': args => volumes.delete(args.at(-1)) && '',
   };
