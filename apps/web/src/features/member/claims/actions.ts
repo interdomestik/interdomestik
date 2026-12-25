@@ -1,10 +1,7 @@
 'use server';
 
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
-import {
-  ClaimDocumentUploadConflictError,
-  ClaimUploadExpiredError,
-} from '@/features/claims/upload/server/claim-document-upload-conflict';
+import { claimUploadRefusal } from '@/features/claims/upload/server/claim-document-upload-conflict';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { resolveMemberActorRoleOnSession } from '@/app/[locale]/(app)/member/actor-role-on-session';
 import {
@@ -168,17 +165,9 @@ async function resolveConfirmUploadContext(): Promise<ConfirmUploadContext> {
 }
 
 function confirmUploadFailure(err: unknown): ConfirmUploadResult {
-  if (err instanceof ClaimDocumentUploadConflictError) {
-    return {
-      success: false,
-      error: 'Upload changed. Reload the case and check its documents.',
-      status: 409,
-    };
-  }
-  if (
-    err instanceof InformationRequestUploadConflictError ||
-    err instanceof ClaimUploadExpiredError
-  ) {
+  const refusal = claimUploadRefusal(err);
+  if (refusal) return refusal;
+  if (err instanceof InformationRequestUploadConflictError) {
     return { success: false, error: err.message, status: 409 };
   }
   console.error('confirmUpload error:', err);

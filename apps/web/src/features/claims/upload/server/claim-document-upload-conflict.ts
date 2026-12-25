@@ -19,3 +19,18 @@ export class ClaimUploadExpiredError extends Error {
     this.name = 'ClaimUploadExpiredError';
   }
 }
+
+/** What both upload actions answer when the locked decision was a refusal; null for a failure. */
+export function claimUploadRefusal(error: unknown) {
+  if (error instanceof ClaimUploadExpiredError) {
+    return { success: false, error: error.message, status: 409 } as const;
+  }
+  if (error instanceof ClaimDocumentUploadConflictError) {
+    return {
+      success: false,
+      error: 'Upload changed. Reload the case and check its documents.',
+      status: 409,
+    } as const;
+  }
+  return null;
+}

@@ -6,6 +6,7 @@ import {
   persistClaimDocumentAndQueueWorkflows,
   validateConfirmedClaimUpload,
 } from './shared-upload';
+import { buildEvidenceStoragePath } from './storage-path';
 
 const m = vi.hoisted(() => ({ prefix: vi.fn(), list: vi.fn() }));
 vi.mock('@/lib/storage/object-prefix', () => ({ readTenantObjectPrefix: m.prefix }));
@@ -18,6 +19,7 @@ const fake = getReplayFixture();
 const pdf = new TextEncoder().encode('%PDF-1.7');
 const expired = 'evidence_upload_expired';
 const start = new Date('2026-12-24T10:00:00.000Z');
+const justInTime = new Date('2026-12-24T10:14:59.000Z');
 const afterTheExpiry = new Date('2026-12-24T10:15:00.001Z');
 
 const sessionAuthority = () =>
@@ -37,7 +39,14 @@ function upload(fileId: string) {
     category: 'evidence' as const,
     bucket: 'claim-evidence',
     resolvedBucket: 'claim-evidence',
-    storagePath: `pii/tenants/tenant-1/claims/claim-1/${fileId}.pdf`,
+    storagePath: buildEvidenceStoragePath({
+      bucket: 'claim-evidence',
+      claimId: 'claim-1',
+      fileId,
+      fileName: 'file.pdf',
+      shape: 'assigned',
+      tenantId: 'tenant-1',
+    }),
     logPrefix: '[test]',
   };
   const confirmation = { ...doc, uploadIntentToken: createClaimUploadIntentToken(doc) };
@@ -87,6 +96,7 @@ it('stores one document when a held confirmation ends after the retry was told "
         release = resolve;
       })
   );
+  vi.setSystemTime(justInTime);
   const held = confirm();
   await vi.waitFor(() => expect(m.prefix).toHaveBeenCalledOnce());
 

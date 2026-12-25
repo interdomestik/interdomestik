@@ -49,7 +49,8 @@ const fake = vi.hoisted(() => {
         resolve(
           rowsOf(name)
             .filter(row => matches(row, predicate))
-            .map(row => ({ ...row }))
+            // Every row could be asked for the time of the database.
+            .map(row => ({ ...row, now: Date.now() }))
         );
       });
     const returningInserted = (name: string, values: Row) =>
@@ -72,8 +73,7 @@ const fake = vi.hoisted(() => {
         deferInsert(name, values).then(resolve, reject),
     });
     return {
-      // Settings return a row nobody reads; the only other statement asks for the time.
-      execute: () => Promise.resolve([{ now_ms: Date.now() }]),
+      execute: () => Promise.resolve([]),
       select: () => {
         let source = '';
         let predicate: Predicate | undefined;

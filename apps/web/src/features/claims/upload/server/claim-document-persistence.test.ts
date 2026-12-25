@@ -18,13 +18,13 @@ vi.mock('@/lib/ai/claim-workflows', () => ({
 
 vi.mock('@interdomestik/database', () => {
   const tenantTx = () => ({
-    execute: () => Promise.resolve([{ now_ms: Date.now() }]),
+    execute: () => Promise.resolve([]),
     insert: hoisted.insert,
     select: () => ({
       from: () => ({
         where: () => ({
           limit: hoisted.selectLimit,
-          for: async () => [{ tenantId: 'tenant-1', userId: 'member-1' }],
+          for: async () => [{ tenantId: 'tenant-1', userId: 'member-1', now: Date.now() }],
         }),
       }),
     }),

@@ -156,7 +156,7 @@ beforeEach(() => {
   );
   hoisted.withTenantContext.mockImplementation(async (_context, callback) =>
     callback({
-      execute: () => Promise.resolve([{ now_ms: Date.now() }]),
+      execute: () => Promise.resolve([]),
       insert: hoisted.insert,
       select: () => ({
         from: (table: unknown) => ({
@@ -173,7 +173,9 @@ beforeEach(() => {
       }),
     })
   );
-  hoisted.metadataClaimRows.mockResolvedValue([{ tenantId: 'tenant-1', userId: 'member-1' }]);
+  hoisted.metadataClaimRows.mockImplementation(() =>
+    Promise.resolve([{ tenantId: 'tenant-1', userId: 'member-1', now: Date.now() }])
+  );
   hoisted.metadataDocumentRows.mockResolvedValue([]);
   hoisted.metadataRequestLinks.mockResolvedValue([]);
   hoisted.metadataConsentRows.mockResolvedValue([]);

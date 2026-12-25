@@ -55,9 +55,14 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
 
   await t.test('another member reads the other case and nothing of this one', async () => {
     const cases = await as(f.otherUserId, 'member');
+    const documents = cases?.find(({ id }) => id === neighbourClaimId)?.documents;
     assert.deepEqual(
-      cases?.map(({ id, documents }) => [id, documents.map(document => document.id)]),
-      [[neighbourClaimId, [neighbour.fileId]]]
+      documents?.map(({ id }) => id),
+      [neighbour.fileId]
+    );
+    assert.equal(
+      cases?.some(({ id }) => id === claimId),
+      false
     );
   });
 

@@ -2,6 +2,7 @@ import {
   and,
   claimDocumentAiExtractionConsents,
   claimDocuments,
+  claims,
   eq,
   isNull,
   type TenantTransaction,
@@ -85,13 +86,18 @@ async function matchesOriginalConsent(
   );
 }
 
-/** The time of the database at this statement, so of every server alike. */
-async function databaseTime(tx: TenantTransaction): Promise<number> {
-  const [row] = await tx.execute<{ now_ms: number }>(
-    sql`select (extract(epoch from clock_timestamp()) * 1000)::float8 as now_ms`
-  );
-  if (!Number.isFinite(row?.now_ms)) throw new Error('The database gave no time');
-  return row.now_ms;
+/** The time of the database, read after the caller has locked this claim; so of every server alike. */
+async function timeUnderLock(
+  tx: TenantTransaction,
+  { tenantId, claimId }: EvidenceScope
+): Promise<number> {
+  const [row] = await tx
+    .select({ now: sql<number>`(extract(epoch from clock_timestamp()) * 1000)::float8` })
+    .from(claims)
+    .where(and(eq(claims.id, claimId), eq(claims.tenantId, tenantId)))
+    .for('update');
+  if (!Number.isFinite(row?.now)) throw new Error('The database gave no time');
+  return row.now;
 }
 
 /**
@@ -121,7 +127,7 @@ export async function confirmClaimEvidence(
   const { fileId, originalName, storagePath, mimeType, fileSize, bucket, category } =
     verifiedUpload;
 
-  const expired = expiresAt !== undefined && (await databaseTime(tx)) > expiresAt;
+  const expired = expiresAt !== undefined && (await timeUnderLock(tx, verifiedScope)) > expiresAt;
 
   if (!replayOnly && !expired) {
     // db-access-guard: tenant-scoped -- reason: tenant, claim and uploader are from the locked scope.
