@@ -55,9 +55,10 @@ function themeBlock(theme: string): string {
 }
 
 function readToken(name: string, theme = ':root'): [number, number, number] {
-  const match = new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%;`).exec(
-    themeBlock(theme)
-  );
+  const block = themeBlock(theme);
+  const at = block.indexOf(`--${name}:`);
+  const value = at < 0 ? '' : block.slice(at + name.length + 3, block.indexOf(';', at)).trim();
+  const match = /^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$/u.exec(value);
   if (!match) throw new Error(`--${name} is missing or not an HSL channel triple`);
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
