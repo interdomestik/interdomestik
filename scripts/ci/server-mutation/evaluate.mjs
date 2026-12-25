@@ -165,7 +165,10 @@ export function evaluateCheck(check, ctx, base, head, shas, trustedBindings, inv
     fixed,
     tamper,
     reportOnly: result.reportOnly ?? [],
-    findings: result.findings,
+    // The implementation behind each finding, listed or not, so that two scans can tell it changed.
+    findings: integrity
+      ? result.findings.map((finding, i) => ({ ...finding, binding: result.bindings[i] }))
+      : result.findings,
   };
 }
 

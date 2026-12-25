@@ -1,6 +1,7 @@
 import { extractRequestMetadata } from '@/lib/audit.core';
 import { auth } from '@/lib/auth';
 import { withUnavailableSignIn } from '@/lib/auth/member-sign-in-fence';
+import { withResetMailAfterAnswer } from '@/lib/auth/reset-mail-timing';
 import { lookupUserTenantByEmail } from '@/lib/auth/tenant-lookup';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
@@ -239,6 +240,8 @@ export async function POST(req: Request) {
     } catch {
       // Ignore audit failures
     }
+    // The public request alone: its answer must not tell whether the address has an account.
+    return withResetMailAfterAnswer(dispatch);
   }
 
   return dispatch();

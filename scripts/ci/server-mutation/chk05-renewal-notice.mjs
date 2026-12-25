@@ -9,12 +9,15 @@ const CALENDAR = `${BILLING}port/calendar.ts`;
 const NOTICE_DAY = `${BILLING}renewal-notices/notice-day.ts`;
 const CIVIL_DATE = `${BILLING}period-eligibility/predicate.ts`;
 
+// The reviewed write stays on its pins: the general rule for literal rows does not apply to it.
+export const isPinnedWrite = (write, ctx) =>
+  ctx.file === QUEUE && write.op === 'insert' && write.table === 'membershipRenewalNotices';
+
 // #2386: these syntax pins cover the single transaction, scoped select and exact mapped
 // columns, and the planner, notice-day and calendar declarations that supply those columns. A
 // changed declaration or import uses the ordinary CHK-05 provenance rule.
 export function renewalNoticeRow(node, write, ctx) {
-  if (ctx.file !== QUEUE || write.op !== 'insert' || write.table !== 'membershipRenewalNotices')
-    return null;
+  if (!isPinnedWrite(write, ctx)) return null;
   const sf = node.getSourceFile();
   const queue = reviewedDeclaration(
     sf,
