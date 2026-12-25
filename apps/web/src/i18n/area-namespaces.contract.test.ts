@@ -59,14 +59,23 @@ function has(messages: unknown, key: string): boolean {
 const files = listFiles(SRC);
 const routes = files.filter(file => file.startsWith('app/') && ROUTE_FILE.test(file));
 
+async function catalogue(namespaces: readonly i18n.MessageNamespace[]) {
+  return i18n.pickMessages(await i18n.loadAllMessages('en', { strict: true }), namespaces);
+}
+
+/**
+ * The hooks of a module with its own provider may also run outside it (the component around the
+ * provider), so in an area walk its own list counts for that module too.
+ */
 async function missing(entries: readonly string[], namespaces: readonly i18n.MessageNamespace[]) {
-  const all = await i18n.loadAllMessages('en', { strict: true });
-  const handed = i18n.pickMessages(all, namespaces);
-  const uses = clientUses(entries, new Set(Object.keys(OWN_PROVIDERS)));
-  return uses
-    .filter(use => !has(handed, use.key))
-    .map(use => `${use.key}  <- ${use.file}`)
-    .sort((a, b) => a.localeCompare(b));
+  const handed = await catalogue(namespaces);
+  const result: string[] = [];
+  for (const use of clientUses(entries, new Set(Object.keys(OWN_PROVIDERS)))) {
+    const own = OWN_PROVIDERS[use.file];
+    if (has(handed, use.key) || (own && has(await catalogue(own), use.key))) continue;
+    result.push(`${use.key}  <- ${use.file}`);
+  }
+  return [...new Set(result)].sort((a, b) => a.localeCompare(b));
 }
 
 describe('client message namespaces per area', () => {
@@ -88,7 +97,15 @@ describe('client message namespaces per area', () => {
     expect(await missing(own, lists.flat())).toEqual([]);
   });
 
+  // The module's own hooks are judged by the area walk above; this judges what it renders.
   it.each(Object.entries(OWN_PROVIDERS))('%s hands down what it renders', async (file, list) => {
-    expect(await missing([file], list)).toEqual([]);
+    const below = (await missing([file], list)).filter(line => !line.endsWith(`<- ${file}`));
+    expect(below).toEqual([]);
+  });
+
+  it('keeps every catalogue file under a namespace key', async () => {
+    const all = await i18n.loadAllMessages('en', { strict: true });
+    const loose = Object.entries(all).filter(([, value]) => typeof value !== 'object');
+    expect(loose.map(([key]) => key)).toEqual([]);
   });
 });
