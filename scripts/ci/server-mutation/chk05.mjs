@@ -179,6 +179,10 @@ function analyseObject(object, ctx, keys) {
       const key = property.name?.getText() ?? '?';
       order.push(key);
       const name = propertyKey(property.name);
+      if (property.name && ts.isComputedPropertyName(property.name) && name === '?') {
+        problems.push('computed key');
+        lines.push(lineOf(property));
+      }
       if (keys.has(name) && !identitySeen) identitySeen = name;
       continue;
     }

@@ -165,5 +165,8 @@ export function isInert(call, at) {
   return isImportOf(callee, 'createHash', CRYPTO) || isInertFunction(call, at);
 }
 
+// Work that runs before `limit` is called: the calls ahead of it and those inside its own arguments.
 export const strayBefore = (calls, limit, at) =>
-  calls.find(call => call.getEnd() <= limit.getStart() && !isInert(call, { ...at, depth: 0 }));
+  calls.find(
+    call => call !== limit && call.getEnd() <= limit.getEnd() && !isInert(call, { ...at, depth: 0 })
+  );

@@ -46,6 +46,22 @@ export function closedSwitchProblem(fn, { file, resolver, effect }) {
     : `effect ${effect} not called in the method`;
 }
 
+// The method is one return of a response with a literal 4xx status, and does nothing else.
+export function onlyRefuses(fn, at) {
+  const response = fn && ts.isBlock(fn.body) ? returnedCall(fn.body) : unwrap(fn?.body);
+  if (!response || !(ts.isCallExpression(response) || ts.isNewExpression(response))) return false;
+  const init = unwrap(response.arguments?.[1]);
+  const status =
+    init &&
+    ts.isObjectLiteralExpression(init) &&
+    init.properties.find(p => ts.isPropertyAssignment(p) && p.name.getText() === 'status');
+  return (
+    Boolean(status) &&
+    /^4\d\d$/u.test(textOf(status.initializer)) &&
+    [response, ...callsIn(response)].every(call => isInert(call, { ...at, depth: 0 }))
+  );
+}
+
 const isNotFound = node => {
   const call = returnedCall(node);
   return Boolean(call) && isImportOf(call.expression, 'notFound', new Set(['next/navigation']));

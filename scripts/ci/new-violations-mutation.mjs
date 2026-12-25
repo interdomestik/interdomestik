@@ -15,6 +15,8 @@
 // registered route. Review reads there the authenticator's own code, the effect that an entry names
 // (is it the first and only one?), other branches of the method, what the denied test replaces below the
 // authenticator, and the name under which a barrel hands the authenticator on.
+import { ONLY_REFUSES } from './server-mutation/chk04.mjs';
+
 export const MUTATION_CHECKS = Object.freeze(['CHK-04', 'CHK-05']);
 export const REGISTRY = 'apps/web/src/lib/public-entry-points.json';
 const REBOUND = /^CHK-0[45]#(?:inventory|parent)-rebound:/u;
@@ -72,8 +74,12 @@ const problemsOf = check => check.findings.map(({ id, message }) => `${id} (${cl
 const bindingsOf = check => check.findings.map(({ id, binding }) => JSON.stringify([id, binding]));
 
 function judgeCheck(id, { before, after, change }) {
-  const introduced = beyond(problemsOf(after[id]), problemsOf(before[id]));
   const isOld = item => before[id].found.includes(item);
+  // An old route method that now only refuses is a repair on the way, not another problem.
+  const closed = after[id].findings
+    .filter(finding => finding.message === ONLY_REFUSES && isOld(finding.id))
+    .map(finding => `${finding.id} (${ONLY_REFUSES})`);
+  const introduced = beyond(problemsOf(after[id]), [...problemsOf(before[id]), ...closed]);
   return {
     id,
     introduced,

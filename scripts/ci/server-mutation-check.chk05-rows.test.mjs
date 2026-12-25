@@ -41,6 +41,9 @@ const REFUSED = {
   'a function that returns request data on one path': `function row(v: any) { if (v.x) return v; return { id: 1 }; }\n${insert('row(body)')}`,
   'a function that returns nothing': `function row(v: any) {}\n${insert('row(body)')}`,
   'a computed key': insert('ids.map(([k, v]) => ({ [k]: v }))'),
+  'a computed key in a direct literal': inF(
+    'await db.update(things).set({ [body.field]: body.value });'
+  ),
   'a prototype': insert('ids.map(v => ({ __proto__: v }))'),
   'an accessor': insert('ids.map(v => ({ get id() { return v; } }))'),
   'Object.assign in the callback': insert('ids.map(v => Object.assign({ id: 1 }, v))'),

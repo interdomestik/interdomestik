@@ -120,15 +120,27 @@ export const refused = results =>
 export function scan(kind, { base, head }, repo, file) {
   const scanner = SCANNERS[kind];
   const argv = [scanner, '--repo', repo, '--base', base, '--head', head, '--report', file];
+  // Only this run may supply the report: an earlier one under the same name goes first.
+  fs.rmSync(file, { force: true });
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, argv, { stdio: 'ignore' });
     child.on('error', reject);
-    // Exit 1 is a scan that completed with findings; the report itself is checked by the caller.
+    // Exit 1 is a scan that completed with findings, or a scanner that never started. The report tells
+    // them apart: it has to be there and to name the same exit.
     child.on('close', code => {
-      if (code === 0 || code === 1) resolve(fs.readFileSync(file, 'utf8'));
+      if ((code === 0 || code === 1) && reportedExit(file) === code)
+        resolve(fs.readFileSync(file, 'utf8'));
       else reject(new InputError(`${scanner} exit ${code}: ${readErrors(file)}`));
     });
   });
+}
+
+function reportedExit(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')).exit;
+  } catch {
+    return null;
+  }
 }
 
 function readErrors(file) {

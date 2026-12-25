@@ -63,6 +63,13 @@ planted('token behind a core', { authentication: 'token' }, token, [
     /call before the authenticator: hash/u,
   ],
   [
+    'work inside the arguments of the authenticator',
+    CORE,
+    'resolveSponsorOptOutTenant(digest)',
+    'resolveSponsorOptOutTenant(await record(digest))',
+    /call before the authenticator: record/u,
+  ],
+  [
     'an async helper before the token',
     HASH,
     '(v: string) =>',

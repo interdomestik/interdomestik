@@ -1,6 +1,8 @@
 // The mutation part of the new-violations check on small git repositories: the real mutation scanner
 // judges a base and a head. The screen scanner is replaced by a clean report.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
 import { byCodeUnit } from './server-mutation/ast.mjs';
@@ -167,6 +169,10 @@ const REFUSED = {
     { [ACTIONS]: action(['listed', 'unlisted', 'third']), [BASELINE]: json(regrown) },
     /CHK-04 new: .*old\.ts#third/u,
   ],
+  'an action in a file that only sounds like test support': [
+    { 'apps/web/src/actions/latest-support-ticket.ts': action(['ticket']) },
+    /CHK-04 new: .*latest-support-ticket\.ts#ticket/u,
+  ],
   'a repaired action that stays on the list': [
     { [ACTIONS]: action(['unlisted']) },
     /CHK-04 repaired, remove its baseline line/u,
@@ -210,4 +216,31 @@ test('mutation checks: a changed implementation behind an unlisted finding is pr
   const result = await judged(t, { [ACTIONS]: text });
   assert.equal(result.refused, false, result.text);
   assert.match(result.text, /::notice::CHK-04 changed behind an old entry.*old\.ts#unlisted/u);
+});
+
+test('mutation checks: a method that only refused may not start to work, but may close', async t => {
+  const file = 'apps/web/src/app/api/closed/route.ts';
+  const refuse =
+    'function no(): Response {\n  return new Response(null, { status: 405 });\n}\nexport const PUT = no;\n';
+  const live =
+    "import { save } from './save';\nexport async function PUT() {\n  return save();\n}\n";
+  const opened = await judged(t, { [file]: live }, { [file]: refuse });
+  assert.equal(opened.refused, true, opened.text);
+  assert.match(opened.text, /CHK-04 new: .*closed\/route\.ts#PUT/u);
+  const closed = await judged(t, { [file]: refuse }, { [file]: live });
+  assert.equal(closed.refused, false, closed.text);
+});
+
+test('an earlier report never stands in for a scanner that did not start', async t => {
+  const file = path.join(tempDir(t), 'report.json');
+  fs.writeFileSync(file, JSON.stringify({ exit: 1, status: 'ok', errors: [] }));
+  const cwd = process.cwd();
+  process.chdir(tempDir(t));
+  try {
+    // From an empty folder the scanner module does not load and node ends with 1.
+    const revisions = { base: 'a'.repeat(40), head: 'b'.repeat(40) };
+    await assert.rejects(scan('mutation', revisions, '.', file), /no report/u);
+  } finally {
+    process.chdir(cwd);
+  }
 });
