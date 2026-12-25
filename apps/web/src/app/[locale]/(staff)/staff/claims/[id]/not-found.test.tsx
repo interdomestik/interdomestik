@@ -49,9 +49,13 @@ vi.mock('@/lib/tenant-authority.server', async () => {
     },
   };
 });
+vi.mock('next/root-params', () => ({ locale: () => Promise.resolve(state.locale) }));
+// Only a named language is answered: an unnamed call here fixes the default language for the page.
 vi.mock('next-intl/server', () => ({
-  getLocale: () => Promise.resolve(state.locale),
-  getTranslations: (namespace: string) => Promise.resolve(state.translators[namespace]),
+  getTranslations: ({ locale, namespace }: { locale: string; namespace: string }) =>
+    locale === state.locale
+      ? Promise.resolve(state.translators[namespace])
+      : Promise.reject(new Error('the language of the address is not named')),
 }));
 // Mirrors the locale-aware Link (localePrefix 'always'): the target carries the locale it was given.
 vi.mock('@/i18n/routing', () => ({

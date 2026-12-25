@@ -1,8 +1,9 @@
 import { StateScreen } from '@/components/state-screen';
+import { routeLocale } from '@/i18n/route-locale';
 import { Link } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui';
 import { SearchX } from 'lucide-react';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 
 /**
  * Missing or inaccessible member case (the page's existing notFound()). It renders inside the
@@ -12,10 +13,10 @@ import { getLocale, getTranslations } from 'next-intl/server';
  * directly (no fixed id), so fallbacks React keeps alive side by side never share a DOM id.
  */
 export default async function MemberClaimNotFound(): Promise<React.JSX.Element> {
-  const locale = await getLocale();
+  const locale = await routeLocale();
   const [t, tContinuity] = await Promise.all([
-    getTranslations('common.notFound'),
-    getTranslations('claims.detail.continuity'),
+    getTranslations({ locale, namespace: 'common.notFound' }),
+    getTranslations({ locale, namespace: 'claims.detail.continuity' }),
   ]);
   return (
     <StateScreen
