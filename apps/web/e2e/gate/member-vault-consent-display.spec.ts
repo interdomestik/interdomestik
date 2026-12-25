@@ -45,6 +45,9 @@ test.describe('Vault consent', () => {
       const f = v.locator('a,button,input,select,textarea');
       await E(f).toHaveCount(0); await p.keyboard.press('Tab'); await E(f).toHaveCount(0);
       await p.setViewportSize({ width: 320, height: 740 }); await E(v).toBeVisible();
+      // Measure a frame drawn at the new width; right after the resize the layout can be the old one.
+      await E.poll(() => p.evaluate(() => new Promise<number>(r =>
+        requestAnimationFrame(() => requestAnimationFrame(() => r(window.innerWidth)))))).toBe(320);
       E(await v.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
     });
   });
