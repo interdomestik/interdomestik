@@ -180,6 +180,7 @@ describe('member acceptance chokepoints', () => {
         source: 'member_help',
         sourceClaimId: '',
         subject: 'Offer',
+        writtenAs: 'member-1',
       })
     ).resolves.toMatchObject({ success: false, code: 'acceptance_required' });
     expect(effects.handoffBranch).not.toHaveBeenCalled();

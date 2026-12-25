@@ -3,10 +3,12 @@
 import { createClient } from '@interdomestik/database/client';
 import { useMemo } from 'react';
 
-import type { SignedStorageUploader } from './use-signed-upload-retry';
+type SignedStorageTarget = Readonly<{ bucket: string; path: string; token: string }>;
 
 /** Sends a file to its signed storage target; never overwrites a stored object. */
-export function useSignedStorageUploader(storageUnavailable: string): SignedStorageUploader {
+export function useSignedStorageUploader(
+  storageUnavailable: string
+): (target: SignedStorageTarget, file: File, contentType: string) => Promise<void> {
   const supabase = useMemo(() => {
     try {
       return createClient();

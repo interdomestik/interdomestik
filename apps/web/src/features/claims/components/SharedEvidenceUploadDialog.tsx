@@ -21,6 +21,7 @@ import { Loader2, Upload } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useSignedStorageUploader } from '@/lib/storage/use-signed-storage-uploader';
 import { toast } from 'sonner';
 import {
   EVIDENCE_FILE_ACCEPT,
@@ -34,7 +35,6 @@ import type {
   EvidenceCategory,
   SharedEvidenceUploadDialogProps,
 } from './shared-evidence-upload-types';
-import { useSignedStorageUploader } from './use-signed-storage-uploader';
 import {
   type SignedUploadDraft,
   useSignedUploadRetry,

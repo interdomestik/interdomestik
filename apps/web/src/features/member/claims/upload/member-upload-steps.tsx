@@ -1,6 +1,5 @@
 'use client';
 
-import { useSignedStorageUploader } from '@/features/claims/components/use-signed-storage-uploader';
 import { useSignedUploadRetry } from '@/features/claims/components/use-signed-upload-retry';
 import { resolveEvidenceFormat } from '@/features/claims/upload/evidence-file-policy';
 import { evidenceUploadErrorMessage } from '@/features/claims/upload/evidence-upload-error';
@@ -12,6 +11,7 @@ import {
 import { MemberNextStep } from '@/features/member/claims/components/member-next-step';
 import { sessionHasEnded } from '@/features/member/session-ended';
 import { Link, useRouter } from '@/i18n/routing';
+import { useSignedStorageUploader } from '@/lib/storage/use-signed-storage-uploader';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button, PageHead } from '@interdomestik/ui';
 import { ArrowLeft } from 'lucide-react';
