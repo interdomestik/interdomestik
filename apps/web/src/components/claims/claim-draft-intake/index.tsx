@@ -120,7 +120,7 @@ aria-label={t('wizard.handoff.title')}
 <dd>{t('wizard.handoff.incidentLocationValue')}</dd>
 </div>
 </dl>
-<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-primary/30 bg-primary-soft p-3 font-semibold text-foreground">
+<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-primary/30 bg-primary-soft p-3 font-semibold text-foreground">
 <input
 type="checkbox"
 data-testid="claim-wizard-country-confirmation"

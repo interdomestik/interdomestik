@@ -1,8 +1,8 @@
-import { buttonVariants } from '@interdomestik/ui';
+import { buttonVariants, cn } from '@interdomestik/ui';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, hslToRgb, luminance } from './contrast-ratio';
+import { contrastRatio, hslToRgb, luminance, type Hsl } from './contrast-ratio';
 
 // Read the shared stylesheets so changes to token values affect the contrast assertions.
 const read = (file: string) =>
@@ -171,5 +171,89 @@ describe('classes that override the tokens', () => {
     ['features/help-now/help-now-experience.tsx', 'rounded-lg border border-input bg-white'],
   ])('draws the control edge of %s with the 3:1 token', (file, classes) => {
     expect(source(file)).toContain(classes);
+  });
+});
+
+// The closing band of the services page: white text over a gradient, on the white page.
+describe('services closing band', () => {
+  const file = path.resolve(__dirname, '../app/[locale]/(site)/services/_sections.tsx');
+  const band = readFileSync(file, 'utf8').split('{/* Final CTA */}')[1];
+  const WHITE: Hsl = [0, 0, 100];
+  type Rgb = [number, number, number];
+
+  const over = (top: Rgb, alpha: number, ground: Rgb) =>
+    top.map((channel, i) => channel * alpha + ground[i] * (1 - alpha)) as Rgb;
+  const ratio = (one: Rgb, other: Rgb) => {
+    const [low, high] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const white = (alpha: number, ground: Rgb) => over(hslToRgb(WHITE), alpha, ground);
+  const alphaOf = (classes: string, pattern: RegExp) => {
+    const match = pattern.exec(classes);
+    expect(match, `${pattern} in ${classes}`).not.toBeNull();
+    return Number(match?.[1] ?? 100) / 100;
+  };
+
+  // Both ends; a straight gradient has no lighter point between them.
+  const grounds = ['from', 'to'].map(stop => {
+    const match = new RegExp(
+      `\\b${stop}-(?:\\[hsl\\(var\\(--([\\w-]+)\\)\\)\\]|([a-z-]+))(?:/(\\d+))?(?=[\\s"])`
+    ).exec(band);
+    const fill = hslToRgb(readToken(match?.[1] ?? match?.[2] ?? 'missing'));
+    return over(fill, Number(match?.[3] ?? 100) / 100, hslToRgb(WHITE));
+  });
+  const lowest = (measure: (ground: Rgb) => number) => Math.min(...grounds.map(measure));
+  const button = cn(
+    buttonVariants({
+      variant: 'outline',
+      size: 'xl',
+      className: /variant="outline"\s+className="([^"]+)"/u.exec(band)?.[1],
+    })
+  );
+
+  it('keeps the subtitle at 4.5:1', () => {
+    const alpha = alphaOf(band, /<p className="[^"]*\btext-white\/(\d+)/u);
+    expect(lowest(ground => ratio(white(alpha, ground), ground))).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it('keeps the WhatsApp label at 4.5:1 at rest, focused, hovered and pressed', () => {
+    expect(button.split(' ')).toEqual(expect.arrayContaining(['text-white', 'bg-transparent']));
+    // Focus and press add no fill; hover does, and stays while the pointer presses.
+    expect(button).not.toMatch(/(?:focus|focus-visible|active):(?:bg|text)-/u);
+    const hover = alphaOf(button, /(?<![\w-])hover:bg-white\/(\d+)/u);
+    for (const alpha of [0, hover]) {
+      expect(
+        lowest(ground => ratio(white(1, ground), white(alpha, ground)))
+      ).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+
+  it('draws the WhatsApp edge at 3:1 against the band and the hover fill', () => {
+    const edge = alphaOf(button, /(?<![\w:-])border-white\/(\d+)/u);
+    const hover = alphaOf(button, /(?<![\w-])hover:bg-white\/(\d+)/u);
+    // At rest against the band; hovered, the edge lies on the fill and is seen against both sides.
+    expect(lowest(ground => ratio(white(edge, ground), ground))).toBeGreaterThanOrEqual(NON_TEXT);
+    expect(
+      lowest(ground => ratio(white(edge, white(hover, ground)), white(hover, ground)))
+    ).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});
+
+describe('control radius', () => {
+  it('maps rounded-lg to the 14 px token', () => {
+    expect(themeBlock(':root')).toContain('--radius: 0.875rem;');
+    expect(read('../tailwind.config.js')).toContain("lg: 'var(--radius)'");
+  });
+
+  it.each([
+    ['claim-draft-intake/main-panel.tsx', 'data-testid={`claim-draft-category-'],
+    ['claim-draft-intake/draft-continuation-notice.tsx', '<button'],
+    ['claim-draft-intake/index.tsx', '<label'],
+  ])('gives the control in %s the token', (file, marker) => {
+    const code = readFileSync(path.resolve(__dirname, '../components/claims', file), 'utf8');
+    const classes = /className=(?:"|\{`)([^"`]*?)(?:"|\$\{)/u.exec(
+      code.slice(code.indexOf(marker))
+    )?.[1];
+    expect(classes?.split(' ').filter(name => name.startsWith('rounded'))).toEqual(['rounded-lg']);
   });
 });

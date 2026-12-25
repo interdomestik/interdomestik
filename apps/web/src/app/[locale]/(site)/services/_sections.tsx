@@ -251,7 +251,7 @@ export function ServicesPageSections(props: ServicesPageSectionsProps) {
       </section>
 
       {/* Final CTA */}
-      <section className="py-20 bg-gradient-to-br from-primary to-primary/80 text-white">
+      <section className="py-20 bg-gradient-to-br from-primary to-[hsl(var(--primary-hover))] text-white">
         <div className="container mx-auto px-4 text-center">
           <h2 className="text-3xl md:text-4xl font-display font-black mb-4">{t('cta.title')}</h2>
           <p className="text-xl text-white/80 mb-10 max-w-2xl mx-auto">{t('cta.subtitle')}</p>
@@ -270,7 +270,7 @@ export function ServicesPageSections(props: ServicesPageSectionsProps) {
                 <Button
                   size="xl"
                   variant="outline"
-                  className="h-14 px-10 border-white/30 bg-transparent text-white hover:bg-white/10 font-bold"
+                  className="h-14 px-10 border-white/70 bg-transparent text-white hover:bg-white/10 font-bold"
                 >
                   <MessageCircle className="mr-2 h-5 w-5" />
                   WhatsApp
