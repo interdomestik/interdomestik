@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({ admit: vi.fn(), resolveTenant: vi.fn() }));
 vi.mock('@/lib/tenant/public-admission-tenant', () => ({
   resolvePublicAdmissionTenant: m.resolveTenant,
 }));
+vi.mock('@/lib/public-contact-country', () => ({ readPublicContactCountry: async () => null }));
 vi.mock('@/lib/tenant/public-intake-admission', () => ({ authorizeOpenPublicIntake: m.admit }));
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
