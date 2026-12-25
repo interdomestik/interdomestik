@@ -50,7 +50,7 @@ function bareUse(node: ts.Identifier): { key: string | null } {
 
 // next-intl is imported only by these names, unrenamed; anything else is a finding.
 const INTL = /^(next-intl|use-intl(\/.*)?)$/;
-const PLAIN_IMPORTS = [
+const PLAIN_IMPORTS = new Set([
   'AbstractIntlMessages',
   'IntlErrorCode',
   'NextIntlClientProvider',
@@ -59,9 +59,9 @@ const PLAIN_IMPORTS = [
   'useLocale',
   'useNow',
   'useTranslations',
-];
+]);
 /** Components the walk judges by their JSX element, so they may appear in no other way. */
-const ELEMENTS = ['NextIntlClientProvider', ...Object.keys(KEY_PROPS)];
+const ELEMENTS = new Set(['NextIntlClientProvider', ...Object.keys(KEY_PROPS)]);
 
 /** A module specifier of next-intl written in any way but a plain or type-only import. */
 function oddSpecifier(node: ts.StringLiteralLike): boolean {
@@ -73,7 +73,7 @@ function oddSpecifier(node: ts.StringLiteralLike): boolean {
   const named = clause?.namedBindings;
   if (!clause || clause.name || !named || !ts.isNamedImports(named)) return true;
   return named.elements.some(
-    element => element.propertyName !== undefined || !PLAIN_IMPORTS.includes(element.name.text)
+    element => element.propertyName !== undefined || !PLAIN_IMPORTS.has(element.name.text)
   );
 }
 
@@ -115,7 +115,7 @@ type Found = {
 function isRefused(node: ts.Node): boolean {
   if (ts.isStringLiteralLike(node)) return oddSpecifier(node);
   if (!ts.isIdentifier(node)) return false;
-  const watched = node.text === 'useTranslations' || ELEMENTS.includes(node.text);
+  const watched = node.text === 'useTranslations' || ELEMENTS.has(node.text);
   return watched && !isPlain(node);
 }
 
