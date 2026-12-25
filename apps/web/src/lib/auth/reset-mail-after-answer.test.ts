@@ -18,6 +18,7 @@ vi.mock('@interdomestik/domain-communications/email', () => ({
 }));
 
 import { authProviders } from './providers';
+import { withResetMailAfterAnswer } from './reset-mail-timing';
 
 const ORIGIN = 'http://ida.localhost:3000';
 const KNOWN = 'member@example.test';
@@ -33,13 +34,12 @@ async function requestReset(email: string) {
     data: { email: KNOWN, name: 'Member', emailVerified: true },
     forceAllowId: false,
   });
-  const answer = auth.handler(
-    new Request(`${ORIGIN}/api/auth/request-password-reset`, {
-      method: 'POST',
-      headers: { origin: ORIGIN, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, redirectTo: '/sq/reset-password' }),
-    })
-  );
+  const request = new Request(`${ORIGIN}/api/auth/request-password-reset`, {
+    method: 'POST',
+    headers: { origin: ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, redirectTo: '/sq/reset-password' }),
+  });
+  const answer = withResetMailAfterAnswer(() => auth.handler(request));
   const waited = new Promise<'still waiting'>(resolve =>
     setTimeout(resolve, 2_000, 'still waiting')
   );
