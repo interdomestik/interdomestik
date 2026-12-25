@@ -7,8 +7,9 @@ import { readSources } from './pilot-sales-admission.test-support';
 // WP-10 line 7: sign-in, activation by link, password reset, claims, messages, the expiry notice,
 // the roster opt-out link, the tracking link and a share pack ask neither pilot switch, so closing
 // them cannot stop service. pilot-kept-paths.behaviour.test.ts runs those paths with both switches
-// closed: that is the proof. This scan is a tripwire for honest mistakes. It only shows a new file that asks the public-intake switch, directly or through
-// the public offer. The sales switch has its own closed list (pilot-sales-admission.contract.test.ts).
+// closed: that is the proof. This scan is a tripwire for honest mistakes: it shows a new file that
+// asks the public-intake switch, directly or through the public offer. The sales switch has its own
+// closed list (pilot-sales-admission.contract.test.ts).
 const intakeReaders = [
   'authorizeOpenPublicIntake',
   'isPublicCheckoutOpen',
