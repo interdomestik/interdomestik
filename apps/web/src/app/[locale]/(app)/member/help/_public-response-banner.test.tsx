@@ -1,4 +1,4 @@
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   admit: vi.fn(),
-  dateTime: vi.fn(() => 'May 4, 2026, 1:00 PM'),
   getMemberLatestPublicResponse: vi.fn(),
   routerRefresh: vi.fn(),
 }));
@@ -58,9 +57,6 @@ vi.mock('./_member-reply-form', () => ({
 }));
 
 vi.mock('next-intl/server', () => ({
-  getFormatter: vi.fn(async () => ({
-    dateTime: mocks.dateTime,
-  })),
   getTranslations: vi.fn(async () => (key: string, values?: Record<string, unknown>) => {
     if (key === 'publicResponse.title') {
       return 'Staff update';
@@ -138,11 +134,9 @@ describe('PublicResponseBanner', () => {
       memberId: 'member-1',
       authority,
     });
-    expect(getTranslations).toHaveBeenCalledWith({ locale: 'en', namespace: 'help' });
-    expect(getFormatter).toHaveBeenCalledWith({ locale: 'en' });
-    expect(mocks.dateTime).toHaveBeenCalledWith(new Date('2026-05-04T11:00:00.000Z'), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+    expect(getTranslations).toHaveBeenCalledWith({
+      locale: 'en',
+      namespace: 'claims.memberCase.office',
     });
     expect(screen.getByTestId('member-support-handoff-public-response')).toHaveTextContent(
       'Staff update'
@@ -151,7 +145,7 @@ describe('PublicResponseBanner', () => {
       'We are reviewing your request. We will update you soon.'
     );
     expect(screen.getByTestId('member-support-handoff-public-response-updated')).toHaveTextContent(
-      'Updated May 4, 2026, 1:00 PM'
+      'Updated 05/04/2026 13:00'
     );
     expect(screen.getByTestId('mock-public-response-acknowledgement')).toHaveAttribute(
       'data-version',
@@ -187,15 +181,13 @@ describe('PublicResponseBanner', () => {
       })
     );
 
-    expect(getTranslations).toHaveBeenCalledWith({ locale: 'sq', namespace: 'help' });
-    expect(getFormatter).toHaveBeenCalledWith({ locale: 'sq' });
-    expect(mocks.dateTime).toHaveBeenCalledWith(new Date('2026-05-04T12:00:00.000Z'), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+    expect(getTranslations).toHaveBeenCalledWith({
+      locale: 'sq',
+      namespace: 'claims.memberCase.office',
     });
     expect(screen.getByTestId('mock-public-response-acknowledgement')).toHaveAttribute(
       'data-acknowledged-at-label',
-      'Acknowledged May 4, 2026, 1:00 PM'
+      'Acknowledged 04.05.2026 14:00'
     );
     expect(screen.getByTestId('mock-member-reply-form')).toHaveAttribute('data-version', '2');
   });

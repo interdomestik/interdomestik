@@ -35,7 +35,6 @@ export {
   sendEngagementDay90Email,
   sendMemberWelcomeEmail,
   sendNewMessageEmail,
-  sendNewsletterEmail,
   sendNpsSurveyEmail,
   sendOnboardingEmail,
   sendPasswordResetEmail,
@@ -44,7 +43,6 @@ export {
   sendPaymentReminderEmail,
   sendSeasonalEmail,
   sendStatusChangedEmail,
-  sendWelcomeEmail,
 } from './email';
 
 export type { EmailTemplate, TemplateOptions } from './email/templates';
@@ -64,7 +62,6 @@ export {
   renderEngagementDay90Email,
   renderMemberWelcomeEmail,
   renderNewMessageEmail,
-  renderNewsletterEmail,
   renderNpsSurveyEmail,
   renderOnboardingEmail,
   renderPasswordResetEmail,
@@ -73,9 +70,4 @@ export {
   renderPaymentReminderEmail,
   renderSeasonalEmail,
   renderStatusChangedEmail,
-  renderWelcomeEmail,
 } from './email/templates';
-
-export { forEachBatchedUsers, processBatchedUserCampaign } from './campaign-execution';
-
-export { processEmailSequences } from './cron-service';

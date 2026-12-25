@@ -1,14 +1,14 @@
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import { mintIngressCapability } from '@interdomestik/database/ingress-registrar';
-import {
-  processEmailSequences,
-  processSeasonalCampaigns,
-} from '@interdomestik/domain-communications/cron-service';
+import { RENEWAL_NOTICE_SCHEDULE } from '@interdomestik/domain-membership-billing/renewal-notices/schedule';
 import {
   PersistedClaimAiRetryableError,
   processClaimDocumentWorkflowRunService,
 } from '@/lib/ai/claim-workflows';
 import { processPolicyAnalysisRunService } from '@/app/api/policies/analyze/_services';
+import type { ScheduledRunResult } from '@/lib/cron/run-scheduled-work';
+import { OUT_OF_TIME } from '@/lib/cron/scheduled-work';
+import { runMembershipRenewalNoticeSchedule } from '@/lib/membership-renewal-notice-schedule';
 import { runNotificationDeliverySchedule } from '@/lib/notification-delivery-schedule';
 import { NonRetriableError } from 'inngest';
 import { inngest } from './client';
@@ -44,53 +44,59 @@ async function processClaimAiStep(
   }
 }
 
-/**
- * Daily Email Sequences Function
- * Replaces the /api/cron/engagement endpoint with a durable Inngest function.
- * Runs daily at 8:00 AM UTC.
- */
-export const dailyEmailSequences = inngest.createFunction(
-  { id: 'daily-email-sequences' },
-  { cron: '0 8 * * *' }, // Every day at 8:00 AM UTC
-  async ({ step }) => {
-    // Standard email sequences (welcome, onboarding, checkin).
-    // Invoked only through the signed Inngest serve endpoint; each step mints its own capability so a retry gets a fresh one.
-    const emailResult = await step.run('process-email-sequences', async () => {
-      const ingress = mintIngressCapability('inngest');
-      return await processEmailSequences(ingress);
-    });
-
-    return { emailSequences: emailResult };
-  }
-);
-
 export const notificationDeliveries = inngest.createFunction(
   { id: 'notification-deliveries' },
   { cron: '*/5 * * * *' },
-  ({ step }) =>
-    step.run('drain-notification-deliveries', async () =>
-      runNotificationDeliverySchedule(mintIngressCapability('inngest'))
-    )
-);
-
-/**
- * Seasonal Campaigns Function
- * Runs on specific dates (configurable) for seasonal messaging.
- * Currently set to run on the 1st of each month.
- */
-export const seasonalCampaigns = inngest.createFunction(
-  { id: 'seasonal-campaigns' },
-  { cron: '0 9 1 * *' }, // 1st of every month at 9:00 AM UTC
   async ({ step }) => {
-    // Invoked only through the signed Inngest serve endpoint.
-    const result = await step.run('process-seasonal', async () => {
-      const ingress = mintIngressCapability('inngest');
-      return await processSeasonalCampaigns(ingress);
-    });
-
-    return result;
+    const summary = await step.run('drain-notification-deliveries', async () =>
+      runNotificationDeliverySchedule(mintIngressCapability('inngest'))
+    );
+    if (summary.outcomesNotStored > 0) {
+      throw new NonRetriableError('The outcome of a notification run could not be stored.');
+    }
+    return summary;
   }
 );
+
+const MAX_RENEWAL_PASSES = 10;
+
+/**
+ * The one-month membership notice, once a day. A pass that runs out of time is continued by the
+ * next one, which knows the failures so far: the last success of a tenant moves only when all
+ * passes went well. A run with a failure ends as failed; its causes are stored per tenant, so a
+ * retry by the platform would only repeat them, and the next daily run tries again.
+ */
+export const membershipRenewalNotices = inngest.createFunction(
+  { id: RENEWAL_NOTICE_SCHEDULE.id },
+  { cron: RENEWAL_NOTICE_SCHEDULE.cron },
+  async ({ step }) => {
+    const runPass = async (
+      pass: number,
+      carried: ScheduledRunResult['failures']
+    ): Promise<{ passes: number }> => {
+      const continues = pass < MAX_RENEWAL_PASSES;
+      const run = await step.run(`deliver-renewal-notices-${pass}`, () =>
+        runMembershipRenewalNoticeSchedule(mintIngressCapability('inngest'), { carried, continues })
+      );
+      if (run.deferred && continues) return runPass(pass + 1, realFailures(run.failures));
+      if (!run.ok) {
+        throw new NonRetriableError('Renewal notices failed; the causes are stored per tenant.');
+      }
+      return { passes: pass };
+    };
+    return runPass(1, []);
+  }
+);
+
+/** Without the tenants that only ran out of time: the next pass continues them. */
+function realFailures(failures: ScheduledRunResult['failures']) {
+  return failures
+    .map(({ tenantId, causes }) => ({
+      tenantId,
+      causes: causes.filter(cause => cause !== OUT_OF_TIME),
+    }))
+    .filter(({ causes }) => causes.length > 0);
+}
 
 export const policyExtractionRequested = inngest.createFunction(
   { id: 'policy-extraction-requested' },
@@ -129,7 +135,8 @@ export const legalDocumentExtractionRequested = inngest.createFunction(
   }
 );
 
-// The signed receiver serves notification delivery and extraction. Both campaign timers stay dormant.
+// The signed receiver serves notification delivery and extraction. The renewal notice timer stays
+// dormant until WP-15 adds it here (its activation step is in lib/cron/scheduled-work.ts).
 export const inngestFunctions = [
   notificationDeliveries,
   policyExtractionRequested,

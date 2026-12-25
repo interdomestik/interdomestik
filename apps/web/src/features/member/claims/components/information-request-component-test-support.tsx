@@ -5,9 +5,6 @@ const mocks = vi.hoisted(() => ({
   acknowledge: vi.fn(),
   fulfil: vi.fn(),
   refresh: vi.fn(),
-  uploadSuccess: undefined as
-    | ((evidence: { documentId: string; documentName: string; submittedAt: string }) => void)
-    | undefined,
 }));
 
 vi.mock('@/actions/staff-claims/information-request', () => ({
@@ -15,27 +12,15 @@ vi.mock('@/actions/staff-claims/information-request', () => ({
   fulfilClaimInformationRequest: mocks.fulfil,
 }));
 
-vi.mock('@/features/member/claims/components/ClaimEvidenceUploadDialog', () => ({
-  ClaimEvidenceUploadDialog: ({
-    onUploadSuccess,
-    trigger,
-  }: {
-    onUploadSuccess?: (evidence: {
-      documentId: string;
-      documentName: string;
-      submittedAt: string;
-    }) => void;
-    trigger: React.ReactNode;
-  }) => {
-    mocks.uploadSuccess = onUploadSuccess;
-    return trigger;
-  },
-}));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
 vi.mock('@/i18n/routing', () => ({
+  Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href?.toString()} {...props}>
+      {children}
+    </a>
+  ),
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
 export const { ClaimInformationRequests } = await import('./ClaimInformationRequests');

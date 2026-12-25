@@ -161,7 +161,7 @@
     "claimsPro": {
       "actions": {
         "uploadEvidence": "Otpremi dokaz",
-        "sendMessage": "Pošalji poruku"
+        "sendMessage": "Pišite kancelariji"
       }
     },
     "edit": {
@@ -224,27 +224,27 @@
         }
       },
       "continuity": {
-        "backToCases": "Nazad na vaše slučajeve",
-        "backToWorkspace": "Nazad u prostor za članove",
+        "backToCases": "Slučajevi",
+        "backToWorkspace": "Početna",
         "caseLabel": "Slučaj",
         "sectionNavigation": "Odeljci slučaja",
-        "progress": "Napredak",
-        "evidence": "Dokazi",
-        "history": "Hronologija",
-        "messages": "Poruke",
+        "progress": "Stanje slučaja",
+        "evidence": "Dokumenti slučaja",
+        "history": "Šta se dogodilo",
+        "messages": "Poruke sa kancelarijom",
         "referenceLabel": "Referenca",
         "statusLabel": "Stanje"
       },
-      "caseDetails": "Detalji Slučaja",
+      "caseDetails": "Šta ste nam rekli",
       "description": "Opis",
       "claimAmount": "Traženi Iznos",
       "category": "Kategorija",
-      "evidence": "Priloženi Dokazi",
+      "evidence": "Dokumenti slučaja",
       "documentsEmpty": "Još nema otpremljenih dokumenata",
-      "viewDocument": "Otvori",
+      "viewDocument": "Pogledajte",
       "progress": {
-        "title": "Pregled napretka",
-        "currentState": "Trenutno stanje",
+        "title": "Stanje slučaja",
+        "currentState": "Sada",
         "latestUpdate": "Poslednje ažuriranje",
         "nextAction": "Očekivani sledeći korak"
       },
@@ -268,7 +268,7 @@
     },
     "informationRequests": {
       "memberTimeZone": "Vreme u Skoplju",
-      "title": "Tražene informacije",
+      "title": "Zahtevi kancelarije",
       "reference": "Referenca zahteva",
       "dueAt": "Zabeleženi rok",
       "owner": "Odgovorni tim",
@@ -299,14 +299,14 @@
       "fulfilmentConflict": "Zahtev ili povezani dokument se promenio. Osvežite i pregledajte ponovo.",
       "fulfilmentError": "Zahtev nije mogao biti označen kao ispunjen. Pokušajte ponovo.",
       "incomplete": "Informacije su nedostajale kada je ovaj zahtev kreiran.",
-      "loadError": "Zahtevi za informacije nisu mogli da se učitaju. Ostali detalji predmeta ostaju dostupni.",
+      "loadError": "Zahtevi kancelarije se nisu otvorili. Ostatak slučaja se vidi kao i obično.",
       "retryRead": "Pokušajte ponovo",
       "loadingRequests": "Učitavaju se zahtevi za informacije…",
-      "empty": "Nema zahteva za informacije za ovaj predmet.",
+      "empty": "Kancelarija nije tražila dokumente za ovaj slučaj.",
       "upload": "Otpremi traženi dokaz",
       "evidenceList": "Dokazi poslati za ovaj zahtev",
       "receiptSubmittedAt": "Dostavljeno",
-      "download": "Preuzmi",
+      "download": "Preuzmite",
       "downloadPreparing": "Priprema se bezbedno preuzimanje...",
       "downloadSuccess": "Preuzimanje je počelo. Ako se ne otvori, ponovo izaberite Preuzmi za novu privatnu vezu.",
       "downloadError": "Dokument nije mogao da se preuzme. Pokušajte ponovo.",
@@ -320,6 +320,185 @@
         "awaiting_evidence": "Čeka se dokaz",
         "submitted": "Dokaz je poslat",
         "acknowledged": "Dokaz je potvrđen"
+      }
+    },
+    "memberCase": {
+      "next": {
+        "label": "Sledeći korak",
+        "who": "Ko je na potezu",
+        "what": "Šta sledi",
+        "until": "Do kada"
+      },
+      "who": {
+        "you": "Vi",
+        "office": "Kancelarija",
+        "unknown": "Sada ne znamo"
+      },
+      "turn": {
+        "you": "Vaš red",
+        "office": "Red je na kancelariji",
+        "other": "Čekamo drugu stranu",
+        "closed": "Zatvoren",
+        "unknown": "Nije pročitano"
+      },
+      "request": {
+        "deadline": "rok koji je tražila kancelarija",
+        "late": "Rok je prošao. Dokument još možete da pošaljete.",
+        "officeReviews": "Pregleda dokument koji ste poslali.",
+        "officeHours": "U radno vreme. Datum nije određen.",
+        "unread": "Nismo mogli da pročitamo zahteve kancelarije. Možda postoji zahtev za vas.",
+        "unreadUntil": "Otvorite stranicu ponovo za kratko vreme.",
+        "from": "Zahtev kancelarije",
+        "until": "Do",
+        "closed": "Zatvoreno",
+        "sent": "Dokumenti koje ste poslali",
+        "seen": "Kancelarija je videla ovaj dokument.",
+        "closedWith": "Kancelarija je zatvorila zahtev ovim dokumentom.",
+        "addAnother": "Dodajte još jedan dokument"
+      },
+      "case": {
+        "addDocument": "Dodajte dokument",
+        "askOffice": "Pitajte kancelariju"
+      },
+      "documents": {
+        "subtitle": "Dokumenti vaših slučajeva.",
+        "openCase": "Pogledajte slučaj",
+        "caseFallback": "Slučaj",
+        "received": "Primljeno",
+        "none": "Ovaj slučaj još nema dokumenta.",
+        "noCase": "Još nemate slučaj.",
+        "noCaseHint": "Dokumenti se vide ovde kada budete imali slučaj.",
+        "startCase": "Započnite slučaj",
+        "nothingAsked": "Kancelarija sada ne čeka dokument od vas.",
+        "view": "Pogledajte"
+      },
+      "upload": {
+        "back": "Slučaj",
+        "title": "Dodajte dokument",
+        "step1": "Korak 1 od 2",
+        "step2": "Korak 2 od 2",
+        "chooseWhat": "Izaberite datoteku, pa je proverite.",
+        "noDeadline": "Bez roka sa naše strane. Nastavite kada želite.",
+        "kind": "Kakav je dokument?",
+        "kindEvidence": "Dokument ili fotografija o šteti",
+        "kindLegal": "Pravni dokument",
+        "file": "Datoteka",
+        "choose": "Izaberite datoteku",
+        "chooseOther": "Izaberite drugu datoteku",
+        "chosen": "Izabrana datoteka",
+        "fileMissing": "Izaberite datoteku pre nego što nastavite.",
+        "check": "Proverite pre slanja",
+        "noFileYet": "Još ga nemate? Pišite kancelariji",
+        "unsent": "Nije poslato",
+        "unsentHint": "Kancelarija ga još nije primila. Ne zatvarajte ovu stranicu pre slanja.",
+        "checkWhat": "Kada pošaljete, kancelarija ga dobija i pregleda.",
+        "case": "Slučaj",
+        "document": "Dokument",
+        "recipient": "Ko ga dobija",
+        "office": "Kancelarija Interdomestik",
+        "send": "Pošaljite dokument",
+        "sending": "Šalje se…",
+        "retry": "Pokušajte ponovo",
+        "cancel": "Otkažite, ne šaljite",
+        "toDocuments": "Pogledajte dokumente slučaja",
+        "signIn": "Prijavite se ponovo",
+        "notSent": "Nije poslato. Datoteka i vaš izbor su još ovde.",
+        "unknown": "Veza je prekinuta i ne znamo da li je dokument stigao. Pokušajte ponovo: neće se upisati dva puta.",
+        "refused": "Dokument nije prihvaćen. Proverite dokumente slučaja ili pišite kancelariji.",
+        "signedOut": "Nije poslato jer više niste prijavljeni. Prijavite se u novoj kartici, pa pokušajte ponovo ovde. Datoteka ostaje.",
+        "opening": "Dokument je primljen. Otvara se potvrda…",
+        "openReceived": "Otvorite potvrdu",
+        "requestGone": "Ovaj zahtev kancelarije više nije otvoren. Dokument možete da dodate u slučaj."
+      },
+      "received": {
+        "title": "Dokument je primljen",
+        "what": "Pregleda dokument. Svaku promenu vidite u slučaju.",
+        "reference": "Broj slučaja",
+        "at": "Primljeno",
+        "noTime": "Vreme nije zabeleženo.",
+        "openCase": "Nazad na slučaj",
+        "readError": "Potvrda se nije otvorila",
+        "readErrorHint": "To ne znači da je dokument izgubljen. Pokušajte ponovo za kratko vreme, ne šaljite ga dva puta.",
+        "retry": "Pokušajte ponovo",
+        "retrying": "Otvara se…",
+        "pageTitle": "Vaš dokument"
+      },
+      "help": {
+        "title": "Pomoć",
+        "description": "Pišite kancelariji o svom slučaju. Kancelarija vam odgovara.",
+        "subject": "O čemu se radi?",
+        "message": "Vaša poruka",
+        "claim": "Slučaj",
+        "noClaim": "Bez veze sa slučajem",
+        "contact": "Kako da vam odgovorimo?",
+        "contacts": {
+          "staff_reply": "Ovde na stranici",
+          "phone": "Telefonom",
+          "email": "E-poštom",
+          "whatsapp": "Na WhatsApp-u"
+        },
+        "submit": "Pošaljite poruku",
+        "sending": "Šalje se…",
+        "retry": "Pokušajte ponovo",
+        "tooShort": "Napišite malo više, najmanje 10 slova.",
+        "refused": "Poruka nije prihvaćena. Vaš tekst je još ovde. Pokušajte ponovo ili nas pozovite.",
+        "signedOut": "Nije poslato jer više niste prijavljeni. Prijavite se u novoj kartici, pa pokušajte ponovo ovde. Tekst ostaje.",
+        "signIn": "Prijavite se ponovo",
+        "unknown": "Veza je prekinuta i ne znamo da li je poruka stigla. Vaš tekst je još ovde.",
+        "check": "Proverite da li je stigla",
+        "checking": "Proverava se…",
+        "notArrived": "Poruka nije stigla. Vaš tekst je još ovde, pošaljite je ponovo.",
+        "received": "Poruka je primljena",
+        "receivedAt": "Primljeno",
+        "answered": "Kancelarija je odgovorila",
+        "officeReads": "Čita poruku i odgovara vam.",
+        "another": "Napišite drugu poruku",
+        "unreadHint": "To ne znači da je poruka izgubljena. Pokušajte ponovo za kratko vreme, ne šaljite je dva puta.",
+        "aboutCase": "O slučaju",
+        "contactsTitle": "Ili nas kontaktirajte",
+        "contactsHint": "Odgovaramo u radno vreme. Poruka na telefonu ne otvara slučaj.",
+        "call": "Pozovite nas",
+        "guides": "Može da vam pomogne"
+      },
+      "membership": {
+        "title": "Članstvo",
+        "until": "Poslednji pokriveni dan",
+        "ended": "Završeno",
+        "notice": "Ako želite da nastavite, pišite nam pre poslednjeg dana.",
+        "noRenewal": "Ne obnavlja se samo.",
+        "askOffice": "Pitajte kancelariju za produženje"
+      },
+      "office": {
+        "publicResponse": {
+          "title": "Odgovor kancelarije",
+          "updatedAt": "Poslato {date}",
+          "acknowledge": "Pročitao/la sam",
+          "acknowledging": "Čuva se…",
+          "acknowledgedAt": "Pročitano {date}",
+          "acknowledgementError": "Nije sačuvano. Pokušajte ponovo.",
+          "acknowledgementStale": "Kancelarija je upravo izmenila odgovor. Pročitajte ga još jednom."
+        },
+        "memberReply": {
+          "label": "Odgovorite kancelariji",
+          "placeholder": "Napišite da li vam je pomoglo ili šta vam još treba.",
+          "submit": "Pošaljite odgovor",
+          "submitting": "Šalje se…",
+          "sent": "Odgovor je poslat",
+          "error": "Nismo mogli da pošaljemo vaš odgovor. Pokušajte ponovo.",
+          "stale": "Ovo ažuriranje podrške se promenilo. Pregledajte najnovije ažuriranje pre odgovora.",
+          "alreadyReplied": "Već ste odgovorili na ovo ažuriranje.",
+          "required": "Odgovor je obavezan.",
+          "tooLong": "Odgovor mora imati 1.000 znakova ili manje."
+        },
+        "advisory": {
+          "claimSpecific": "Kancelarija već ima vašu poruku za ovaj slučaj. Možete da napišete još jednu.",
+          "genericActive": "{count, plural, one {Kancelarija ima # vašu otvorenu poruku.} few {Kancelarija ima # vaše otvorene poruke.} other {Kancelarija ima # vaših otvorenih poruka.}} Možete da napišete još jednu.",
+          "claimSpecificMeta": "Stanje: {status} · Poslato {date}",
+          "status": {
+            "accepted": "prihvaćen",
+            "open": "otvoren"
+          }
+        }
       }
     }
   }

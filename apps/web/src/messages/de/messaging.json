@@ -15,7 +15,7 @@
     "yesterday": "Gestern",
     "empty": {
       "title": "Noch keine Nachrichten",
-      "description": "Beginnen Sie das Gespräch hier, damit die Kommunikation zum Schadensfall an einem Ort bleibt."
+      "description": "Hier können Sie dem Büro schreiben."
     },
     "quickReplies": {
       "greeting": "Hallo, wie kann ich Ihnen helfen?",
@@ -24,12 +24,12 @@
       "closing": "Vielen Dank für Ihre Nachricht."
     },
     "member": {
-      "refresh": "Nachrichten aktualisieren",
+      "refresh": "Aktualisieren",
       "loading": "Nachrichten werden geladen…",
       "loadError": "Nachrichten konnten nicht geladen werden. Versuchen Sie es erneut, um nach Aktualisierungen zu suchen.",
       "readError": "Nachrichten werden angezeigt, aber ihr Lesestatus konnte nicht gespeichert werden. Versuchen Sie es erneut, um ihn zu aktualisieren.",
       "sendError": "Ihre Nachricht konnte nicht gesendet werden. Ihr Entwurf ist hier gespeichert; versuchen Sie es erneut.",
-      "label": "Nachricht an Ihr Fallteam",
+      "label": "Nachricht an das Büro",
       "hint": "Bis zu 2.000 Zeichen. Zum Senden Strg+Enter oder ⌘+Enter drücken.",
       "send": "Nachricht senden",
       "read": "Gelesen"

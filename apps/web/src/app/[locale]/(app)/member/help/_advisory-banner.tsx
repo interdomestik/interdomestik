@@ -32,7 +32,7 @@ export async function AdvisoryBanner({ selectedClaim }: Readonly<AdvisoryBannerP
     return null;
   }
 
-  const t = await getTranslations('help');
+  const t = await getTranslations('claims.memberCase.office');
   const format = await getFormatter();
 
   if (advisory.claimMatch) {
@@ -43,13 +43,16 @@ export async function AdvisoryBanner({ selectedClaim }: Readonly<AdvisoryBannerP
 
     return (
       <div
-        className="mb-4 flex gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-950"
+        className="mb-4 flex gap-3 rounded-[var(--radius-panel)] border border-[hsl(var(--warning-border))] bg-[hsl(var(--warning-surface))] px-3 py-3 text-base"
         data-testid="member-support-handoff-advisory-claim"
       >
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+        <AlertCircle
+          className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning-soft-foreground))]"
+          aria-hidden="true"
+        />
         <div className="space-y-1">
           <div className="font-medium">{t('advisory.claimSpecific')}</div>
-          <div className="text-xs text-amber-800">
+          <div className="text-[0.9375rem] text-muted-foreground">
             {t('advisory.claimSpecificMeta', {
               date: submittedAt,
               status: t(`advisory.status.${advisory.claimMatch.status}`),
@@ -62,10 +65,10 @@ export async function AdvisoryBanner({ selectedClaim }: Readonly<AdvisoryBannerP
 
   return (
     <div
-      className="mb-4 flex gap-3 rounded-md border border-blue-200 bg-blue-50 px-3 py-3 text-sm text-blue-950"
+      className="mb-4 flex gap-3 rounded-[var(--radius-panel)] border border-[hsl(var(--info-border))] bg-[hsl(var(--primary-soft))] px-3 py-3 text-base"
       data-testid="member-support-handoff-advisory-generic"
     >
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       <div className="font-medium">
         {t('advisory.genericActive', { count: advisory.activeCount })}
       </div>

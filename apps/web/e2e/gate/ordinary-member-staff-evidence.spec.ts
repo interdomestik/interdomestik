@@ -11,6 +11,7 @@ import {
 import { hasConfiguredSupabaseStorage } from '@/lib/storage/storage-credentials';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
+import { chooseMemberFile, sendMemberFile, uploadStep } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
 import { withInformationRequestFixture } from './information-request.fixture';
 import {
@@ -46,20 +47,19 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
       });
       const evidence = member.page.getByTestId('ops-documents-panel').filter({ visible: true });
       await expect(evidence).toHaveCount(1);
-      const upload = evidence.getByRole('button', { name: 'Ngarko dëshmi', exact: true });
+      const upload = evidence.getByRole('link', { name: 'Shtoni dokumentin', exact: true });
       await expect(upload).toHaveCount(1);
       await upload.click();
-      const dialog = member.page.getByRole('dialog').filter({ visible: true });
-      await expect(dialog).toHaveCount(1);
-      // Dismissal is an actual interaction; it must preserve the empty evidence list and focus.
-      await dialog.press('Escape');
-      await expect(dialog).toHaveCount(0);
-      await expect(upload).toBeFocused();
+      // Leaving without a file is an actual interaction; it must preserve the empty evidence list.
+      await uploadStep(member.page, 'choose')
+        .getByRole('link', { name: 'Rasti', exact: true })
+        .click();
+      await expect(upload).toBeVisible();
       expect(await db.select().from(claimDocuments).where(documentScope)).toEqual([]);
       await upload.click();
       const fileName = 'ordinary-evidence.pdf';
       const originalBytes = Buffer.from('%PDF-1.4\nordinary synthetic evidence\n%%EOF');
-      await dialog.getByLabel('Skedari').setInputFiles({
+      await chooseMemberFile(member.page, {
         name: fileName,
         mimeType: 'application/pdf',
         buffer: originalBytes,
@@ -71,9 +71,9 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
             Boolean(request.headers()['next-action']) &&
             Boolean(request.postData()?.includes('"aiExtractionConsentGranted":false'))
         ),
-        dialog.getByRole('button', { name: 'Ngarko dëshmi', exact: true }).click(),
+        sendMemberFile(member.page, fileName),
       ]);
-      await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+      await member.page.getByRole('link', { name: 'Kthehuni te rasti' }).click();
       await expect(evidence.getByTestId('ops-document-row')).toHaveCount(1);
       await expect(evidence).toContainText(fileName);
       const [document] = await db.select().from(claimDocuments).where(documentScope);
@@ -135,7 +135,7 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
       await expect(panel).toHaveCount(1);
       await expect(panel.getByTestId('ops-document-row')).toHaveCount(1);
       await expect(panel).toContainText(fileName);
-      const link = panel.getByRole('link', { name: 'Shkarko', exact: true });
+      const link = panel.getByRole('link', { name: 'Shkarkoni', exact: true });
       await expect(link).toHaveCount(1);
       await expect(link).toHaveAttribute('href', `/api/documents/${document.id}/download`);
       const downloadEvent = staffPage.waitForEvent('download');

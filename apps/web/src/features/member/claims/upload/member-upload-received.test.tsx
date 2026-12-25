@@ -1,0 +1,54 @@
+import { render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { describe, expect, it, vi } from 'vitest';
+vi.unmock('next-intl');
+import mk from '@/messages/mk/claims.json';
+import sq from '@/messages/sq/claims.json';
+
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href?.toString()} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+import { MemberUploadReceived } from './member-upload-received';
+
+function received(
+  locale: 'sq' | 'mk',
+  overrides: Partial<Parameters<typeof MemberUploadReceived>[0]> = {}
+) {
+  render(
+    <NextIntlClientProvider locale={locale} messages={locale === 'sq' ? sq : mk}>
+      <MemberUploadReceived
+        caseHref="/member/claims/claim-1"
+        caseTitle="Dëm në parking"
+        documentName="preventivi.pdf"
+        locale={locale}
+        receivedAt="2026-12-24T10:20:00.000Z"
+        reference="KS-2026-000123"
+        {...overrides}
+      />
+    </NextIntlClientProvider>
+  );
+}
+
+describe('MemberUploadReceived', () => {
+  it.each(['sq', 'mk'] as const)('shows reference, document and stored time in %s', locale => {
+    received(locale);
+    expect(screen.getByTestId('member-upload-reference')).toHaveTextContent('KS-2026-000123');
+    expect(screen.getByTestId('member-upload-document')).toHaveTextContent('preventivi.pdf');
+    expect(screen.getByTestId('member-upload-received-at')).toHaveTextContent('24.12.2026 11:20');
+    const copy = (locale === 'sq' ? sq : mk).claims.memberCase;
+    expect(screen.getByText(copy.turn.office)).toBeInTheDocument();
+  });
+
+  it('invents neither a time nor a reference', () => {
+    received('sq', { receivedAt: null, reference: null });
+    expect(screen.getByTestId('member-upload-received-at')).toHaveTextContent(
+      sq.claims.memberCase.received.noTime
+    );
+    expect(screen.queryByTestId('member-upload-reference')).not.toBeInTheDocument();
+  });
+});

@@ -27,73 +27,75 @@
         "no_pii_notice": "Dies ist eine sichere, eingeschränkte Ansicht. Für alle Details melden Sie sich bitte an."
       },
       "sla": {
-        "title": "SLA-Status",
-        "running": "Die Reaktionsfrist läuft.",
-        "incomplete": "Wir warten auf Ihre Informationen, bevor die SLA-Frist beginnt.",
+        "title": "Worauf wir warten",
+        "running": "Das Büro arbeitet am Fall.",
+        "incomplete": "Wir warten auf Ihre Angaben.",
         "verification": "Ihr Fall wird verifiziert. Wenn wir etwas von Ihnen brauchen, erscheint es als konkrete Informationsanfrage auf dieser Seite."
       },
       "assurance": {
-        "title": "Zusicherung zur Bearbeitung",
-        "stateLabel": "SLA-Status",
-        "latestUpdateLabel": "Letzte öffentliche Aktualisierung",
+        "title": "So läuft der Fall",
+        "stateLabel": "Wo der Fall steht",
+        "latestUpdateLabel": "Letzte Aktualisierung",
         "supportLabel": "Brauchen Sie Hilfe?",
-        "supportCta": "Support kontaktieren",
+        "supportCta": "Dem Büro schreiben",
         "state": {
           "member_action_required": "Wartet auf Ihre Aktion",
           "verification_in_progress": "Verifizierung des Falls",
-          "active_handling": "Reaktionsfrist aktiv",
-          "completed": "Endergebnis veröffentlicht",
-          "outside_operational_sla": "Keine aktive Reaktionsfrist"
+          "active_handling": "Das Büro arbeitet am Fall",
+          "completed": "Der Fall hat ein Endergebnis",
+          "outside_operational_sla": "Das Büro hat kein Datum festgelegt"
         },
         "body": {
-          "member_action_required": "Wir brauchen Ihre Informationen, bevor die Reaktionsfrist weiterlaufen kann. Laden Sie die angeforderten Nachweise hoch oder kontaktieren Sie den Support, wenn Sie nicht weiterkommen.",
+          "member_action_required": "Wir brauchen Ihre Angaben, damit der Fall weitergeht. Wenn Sie Hilfe brauchen, schreiben Sie dem Büro.",
           "verification_in_progress": "Ihr Fall wird verifiziert. Prüfen Sie die Details und Aktualisierungen auf dieser Seite und sehen Sie sich konkrete Informationsanfragen mit Aufgaben für Sie an. Kontaktieren Sie den Support, wenn Sie Hilfe brauchen.",
-          "active_handling": "Ihr Schadensfall befindet sich in aktiver Bearbeitung. Die Reaktionsfrist ist aktiv, und öffentliche Aktualisierungen erscheinen hier, während das Team den Fall voranbringt.",
-          "completed": "Für diesen Schadensfall liegt ein Endergebnis vor. Sehen Sie in der Zeitachse nach, was passiert ist, oder kontaktieren Sie den Support, wenn Sie Hilfe beim Ergebnis brauchen.",
-          "outside_operational_sla": "Für diese Phase gibt es keine aktive betriebliche Reaktionsfrist. Die Zeitachse zeigt weiterhin öffentliche Aktualisierungen, die geteilt werden dürfen."
+          "active_handling": "Das Büro bearbeitet Ihren Fall. Jede Änderung sehen Sie auf dieser Seite.",
+          "completed": "Weiter unten sehen Sie, was geschehen ist. Bei Fragen schreiben Sie dem Büro.",
+          "outside_operational_sla": "Für diesen Schritt gibt es keine Antwortfrist. Jede Änderung sehen Sie auf dieser Seite."
         }
       }
     },
     "case_companion": {
-      "title": "Fallbegleiter",
-      "ownerLabel": "Zuständig",
-      "statusLabel": "Aktueller nächster Schritt",
-      "expectationLabel": "Zeitpunkt",
+      "title": "Nächster Schritt",
+      "ownerLabel": "Wer ist am Zug",
+      "statusLabel": "Was passiert",
+      "expectationLabel": "Bis wann",
       "dateUnavailableLabel": "Datum nicht verfügbar.",
       "owner": {
         "member": "Sie",
-        "interdomestik": "Fallteam von Interdomestik",
-        "insurer": "Externe Partei",
-        "court": "Gericht"
+        "interdomestik": "Das Büro",
+        "insurer": "Die andere Seite",
+        "court": "Das Gericht",
+        "none": "Niemand. Der Fall ist abgeschlossen."
       },
       "status_sentence": {
-        "draft": "Ihr Schadensfall ist noch nicht eingereicht.",
-        "submitted": "Das Fallteam prüft den eingereichten Schadensfall.",
-        "submitted_to_airline": "Das Fallpaket liegt bei der externen Partei.",
-        "verification": "Das Fallteam führt die Verifizierung für diesen Fall durch.",
-        "evaluation": "Das Fallteam prüft die sicheren Falldetails.",
-        "negotiation": "Die Antwort der externen Partei wird weiterverfolgt.",
-        "court": "Die nächste Aktualisierung hängt vom Zeitplan des Gerichts ab.",
-        "resolved": "Für diesen Fall liegt ein Endergebnis vor.",
-        "rejected": "Dieser Fall kann im aktuellen Umfang nicht fortgesetzt werden.",
+        "draft": "Ihr Fall ist noch nicht gesendet.",
+        "submitted": "Es prüft den Fall, den Sie gesendet haben.",
+        "submitted_to_airline": "Der Fall liegt bei der anderen Seite. Wir warten auf ihre Antwort.",
+        "verification": "Es prüft die Angaben zum Fall.",
+        "evaluation": "Es bearbeitet den Fall.",
+        "negotiation": "Wir warten auf die Antwort der anderen Seite.",
+        "court": "Der nächste Schritt hängt vom Gericht ab.",
+        "resolved": "Der Fall hat ein Endergebnis.",
+        "rejected": "Der Fall ist geschlossen und wird nicht fortgesetzt.",
         "redacted": "Dieser Fall ist in einer geschützten, eingeschränkten Ansicht verfügbar."
       },
       "action": {
-        "submit_claim": "Reichen Sie den Schadensfall ein, wenn Ihre Informationen bereit sind.",
+        "submit_claim": "Senden Sie den Fall, wenn Ihre Angaben bereit sind.",
         "upload_evidence": "Laden Sie die angeforderten Nachweise hoch, sobald sie verfügbar sind.",
-        "review_case_details": "Prüfen Sie Ihre Falldetails und die letzten Aktualisierungen auf dieser Seite.",
-        "no_action": "Im Moment ist von Ihnen nichts zu tun.",
-        "complete": "Prüfen Sie die letzte Aktualisierung und kontaktieren Sie den Support, wenn etwas nicht stimmt."
+        "review_case_details": "Wenn das Büro etwas von Ihnen braucht, steht die Anfrage auf dieser Seite.",
+        "no_action": "Im Moment müssen Sie nichts tun.",
+        "complete": "Bei Fragen zum Ergebnis schreiben Sie dem Büro."
       },
       "awaiting_date": {
-        "member_action_required": "Datum wartet auf Ihre Aktion.",
-        "case_team_review": "Datum wartet auf die Prüfung durch das Fallteam.",
-        "external_party": "Datum wartet auf die Antwort der externen Partei.",
-        "court_schedule": "Datum wartet auf den Zeitplan des Gerichts.",
-        "outcome_recorded": "Endergebnis erfasst; kein Datum für einen nächsten Schritt erforderlich.",
-        "not_recorded": "Noch kein Datum für den nächsten Schritt erfasst.",
+        "member_action_required": "Keine Frist von uns. Machen Sie weiter, wann Sie möchten.",
+        "case_team_review": "Während der Bürozeiten. Es ist kein Datum festgelegt.",
+        "external_party": "Das hängt von der anderen Seite ab. Es ist kein Datum festgelegt.",
+        "court_schedule": "Das Datum bestimmt das Gericht.",
+        "outcome_recorded": "Der Fall ist abgeschlossen.",
+        "not_recorded": "Es ist kein Datum festgelegt.",
         "erased_subject": "Datum ausgeblendet, da die Daten der betroffenen Person gelöscht wurden."
-      }
+      },
+      "finishedLabel": "Aktualisiert am"
     },
     "vault_consent": {
       "title": "Einwilligung zur KI-Dokumentenauswertung",
