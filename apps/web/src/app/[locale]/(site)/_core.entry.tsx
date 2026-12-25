@@ -10,7 +10,7 @@ type Props = {
 export default async function SiteLayout({ children, params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const allMessages = await getMessages();
+  const allMessages = await getMessages({ locale });
   const messages = {
     ...pickMessages(allMessages, BASE_NAMESPACES),
     ...pickMessages(allMessages, SITE_NAMESPACES),
