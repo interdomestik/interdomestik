@@ -1,4 +1,9 @@
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
+import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
 import { sendNotification } from '@interdomestik/domain-communications/notifications';
 import { sendEmail, sendNewMessageEmail, sendPaymentVerificationEmail } from '@/lib/email';
 import {
@@ -89,14 +94,25 @@ export async function notifyPaymentVerificationUpdate(
       authority,
     }
   );
-  if (result.success)
+  if (result.success) {
+    // Read before scheduling: nothing may run between the last recipient check and the send.
+    const { tenantId } = readTenantAuthority(authority);
+    const locale = await withTenantAuthority(authority, tx =>
+      resolveRecipientLocale(tx, tenantId, recipientId)
+    );
     schedulePreviewDelivery({
       authority,
       recipientId,
       event: 'payment_verification_update',
+      locale,
       email: (to, { copy }) =>
-        sendPaymentVerificationEmail(to, copy ? { ...props, note: copy.content } : props),
+        sendPaymentVerificationEmail(to, {
+          ...props,
+          ...(copy && { note: copy.content }),
+          locale,
+        }),
     });
+  }
   return result;
 }
 

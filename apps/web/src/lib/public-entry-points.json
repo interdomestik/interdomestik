@@ -114,8 +114,8 @@
       "authentication": "secret-header",
       "effect": "runCrmForecastSnapshotSchedulerCore",
       "deniedTest": {
-        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/route.test.ts",
-        "title": "returns 401 and performs no scheduler work when unauthorized"
+        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/route.denied.test.ts",
+        "title": "refuses a wrong bearer before any scheduler work"
       },
       "writes": true,
       "closedBy": null,
@@ -129,8 +129,8 @@
       "authentication": "secret-header",
       "effect": "runCrmForecastSnapshotBackfillCore",
       "deniedTest": {
-        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/backfill/route.test.ts",
-        "title": "returns 401 and performs no backfill work when unauthorized"
+        "path": "apps/web/src/app/api/cron/crm/forecast-snapshots/backfill/route.denied.test.ts",
+        "title": "refuses a wrong bearer before any backfill work"
       },
       "writes": true,
       "closedBy": null,
@@ -141,11 +141,11 @@
       "kind": "route",
       "module": "apps/web/src/app/api/webhooks/paddle/route.ts",
       "method": "POST",
-      "authentication": "signature",
-      "effect": "insertWebhookEvent",
+      "authentication": "closed-switch",
+      "effect": "handlePaddleWebhookCore",
       "deniedTest": {
         "path": "apps/web/src/app/api/webhooks/paddle/route.test.ts",
-        "title": "returns 401 and stores no event when the signature is invalid"
+        "title": "refuses a signed delivery with 503 while Paddle is closed"
       },
       "writes": true,
       "closedBy": null,
@@ -156,11 +156,11 @@
       "kind": "route",
       "module": "apps/web/src/app/api/webhooks/paddle/[entity]/route.ts",
       "method": "POST",
-      "authentication": "signature",
-      "effect": "insertWebhookEvent",
+      "authentication": "closed-switch",
+      "effect": "handlePaddleWebhookEntityCore",
       "deniedTest": {
         "path": "apps/web/src/app/api/webhooks/paddle/[entity]/route.test.ts",
-        "title": "returns 401 and stores no event when the signature is invalid"
+        "title": "refuses a signed delivery with 503 while Paddle is closed"
       },
       "writes": true,
       "closedBy": null,
@@ -174,8 +174,8 @@
       "authentication": "token",
       "effect": "withTenantAuthority",
       "deniedTest": {
-        "path": "apps/web/src/app/api/public/nps/route.test.ts",
-        "title": "returns 404 without any tenant context, update or insert when the token resolves to no tenant"
+        "path": "apps/web/src/app/api/public/nps/route.denied.test.ts",
+        "title": "refuses a submission with an unknown token before any tenant work"
       },
       "writes": true,
       "closedBy": null,
@@ -189,8 +189,8 @@
       "authentication": "token",
       "effect": "withTenantAuthority",
       "deniedTest": {
-        "path": "apps/web/src/app/api/public/nps/route.test.ts",
-        "title": "returns 404 without a tenant context when the token resolves to no tenant"
+        "path": "apps/web/src/app/api/public/nps/route.denied.test.ts",
+        "title": "refuses a status read with an unknown token before any tenant work"
       },
       "writes": false,
       "closedBy": null,
@@ -204,8 +204,8 @@
       "authentication": "token",
       "effect": "withTenantAuthority",
       "deniedTest": {
-        "path": "apps/web/src/app/api/public/sponsor-opt-out/route.test.ts",
-        "title": "gives unknown, expired and revoked tokens the same response as malformed tokens"
+        "path": "apps/web/src/app/api/public/sponsor-opt-out/route.denied.test.ts",
+        "title": "refuses an unknown token before any tenant work"
       },
       "writes": true,
       "closedBy": null,
@@ -217,10 +217,10 @@
       "module": "apps/web/src/app/api/share-pack/route.ts",
       "method": "GET",
       "authentication": "token",
-      "effect": "getSharePack",
+      "effect": "logAuditEvent",
       "deniedTest": {
-        "path": "apps/web/src/app/api/share-pack/route.test.ts",
-        "title": "returns 404 and logs no access for an unknown share token"
+        "path": "apps/web/src/app/api/share-pack/route.denied.test.ts",
+        "title": "refuses a token signed with another secret before any pack read or access log"
       },
       "writes": true,
       "closedBy": null,
@@ -232,7 +232,7 @@
       "module": "apps/web/src/app/api/inngest/route.ts",
       "method": "GET",
       "authentication": "library",
-      "effect": "serve",
+      "effect": "mintIngressCapability",
       "deniedTest": {
         "path": "apps/web/src/app/api/inngest/route.test.ts",
         "title": "refuses unsigned GET without side effects"
@@ -247,7 +247,7 @@
       "module": "apps/web/src/app/api/inngest/route.ts",
       "method": "POST",
       "authentication": "library",
-      "effect": "serve",
+      "effect": "mintIngressCapability",
       "deniedTest": {
         "path": "apps/web/src/app/api/inngest/route.test.ts",
         "title": "refuses unsigned POST without side effects"
@@ -262,7 +262,7 @@
       "module": "apps/web/src/app/api/inngest/route.ts",
       "method": "PUT",
       "authentication": "library",
-      "effect": "serve",
+      "effect": "mintIngressCapability",
       "deniedTest": {
         "path": "apps/web/src/app/api/inngest/route.test.ts",
         "title": "refuses unsigned PUT without side effects"
@@ -277,10 +277,10 @@
       "module": "apps/web/src/app/api/auth/[...all]/route.ts",
       "method": "GET",
       "authentication": "library",
-      "effect": "toNextJsHandler",
+      "effect": "runMemberNumberSessionHook",
       "deniedTest": {
-        "path": "apps/web/src/app/api/auth/[...all]/route.test.ts",
-        "title": "returns 401 from the identity library without a valid credential"
+        "path": "apps/web/src/app/api/auth/[...all]/route.denied.test.ts",
+        "title": "GET: the identity library refuses a forged session cookie"
       },
       "writes": true,
       "closedBy": null,
@@ -292,10 +292,10 @@
       "module": "apps/web/src/app/api/auth/[...all]/route.ts",
       "method": "POST",
       "authentication": "library",
-      "effect": "toNextJsHandler",
+      "effect": "runMemberNumberSessionHook",
       "deniedTest": {
-        "path": "apps/web/src/app/api/auth/[...all]/route.test.ts",
-        "title": "returns 401 from the identity library without a valid credential"
+        "path": "apps/web/src/app/api/auth/[...all]/route.denied.test.ts",
+        "title": "POST: the identity library refuses a wrong password and opens no session"
       },
       "writes": true,
       "closedBy": null,
@@ -529,6 +529,26 @@
       "writes": true,
       "closedBy": null,
       "source": "R2b A6"
+    },
+    {
+      "id": "auth-reset-completion-hook",
+      "kind": "auth-mechanism",
+      "module": "apps/web/src/lib/auth/reset-completion.ts",
+      "export": "resetCompletionPlugin",
+      "configKey": "emailAndPassword",
+      "writes": true,
+      "closedBy": null,
+      "source": "ACQ-2c reset revocation hook; WP-10 line 9"
+    },
+    {
+      "id": "auth-member-sign-in-fence",
+      "kind": "auth-mechanism",
+      "module": "apps/web/src/lib/auth/providers.ts",
+      "export": "buildAuthProviders",
+      "plugin": "apps/web/src/lib/auth/member-sign-in-fence#memberFencePlugin",
+      "writes": true,
+      "closedBy": null,
+      "source": "WP-18 member sign-in fence (#2455); WP-10 line 9"
     }
   ]
 }
