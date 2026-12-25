@@ -7,6 +7,11 @@ import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 
 type Fixture = NonNullable<Awaited<ReturnType<typeof openEvidenceConfirmationFixture>>>;
 
+/** One step after the other: the app has a single connection here. */
+function inOrder<T>(items: readonly T[], step: (item: T) => Promise<void>): Promise<void> {
+  return items.reduce((before, item) => before.then(() => step(item)), Promise.resolve());
+}
+
 /** The member's documents page reads through this one function, here under the restricted role. */
 export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Promise<void> {
   const { getMemberCaseDocuments } =
@@ -32,8 +37,8 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
   const neighbour = f.input(neighbourClaimId, { actorId: f.otherUserId });
   assert.equal(await f.confirm(neighbour), true);
 
-  for (const role of ['member', 'user']) {
-    await t.test(`a ${role} reads exactly the own cases`, async () => {
+  await inOrder(['member', 'user'], role =>
+    t.test(`a ${role} reads exactly the own cases`, async () => {
       const cases = await as(f.memberId, role);
       const [document, ...others] = cases?.find(({ id }) => id === claimId)?.documents ?? [];
       assert.equal(others.length, 0);
@@ -45,8 +50,8 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
         cases?.some(({ id }) => id === neighbourClaimId),
         false
       );
-    });
-  }
+    })
+  );
 
   await t.test('another member reads the other case and nothing of this one', async () => {
     const cases = await as(f.otherUserId, 'member');
@@ -66,7 +71,7 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
   });
 
   // The owner's own id every time: only what the session is allows or refuses the read.
-  for (const role of [
+  const refused = [
     'staff',
     'agent',
     'admin',
@@ -74,11 +79,12 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
     'super_admin',
     'branch_manager',
     null,
-  ]) {
-    await t.test(`refuses the role ${role} under the owner's id`, async () => {
+  ];
+  await inOrder(refused, role =>
+    t.test(`refuses the role ${role} under the owner's id`, async () => {
       assert.equal(await as(f.memberId, role), null);
-    });
-  }
+    })
+  );
   await t.test('refuses an authority that is not a session', async () => {
     assert.equal(await as(f.memberId, 'member', { purpose: 'test' }), null);
   });

@@ -40,7 +40,7 @@ describe('member upload, step 1', () => {
     );
   });
 
-  it('refuses an unsupported file before anything is sent', async () => {
+  it('refuses an unsupported file before anything is sent', () => {
     page();
     fireEvent.change(fileField(), {
       target: { files: [new File(['x'], 'program.exe', { type: 'application/x-msdownload' })] },
@@ -64,7 +64,10 @@ describe('member upload, step 2', () => {
     await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(screen.queryByText(copy.opening)).not.toBeInTheDocument();
-    await act(async () => confirmed({ success: true }));
+    await act(() => {
+      confirmed({ success: true });
+      return Promise.resolve();
+    });
 
     expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(
       '/member/claims/claim-1/upload/received/document-1'

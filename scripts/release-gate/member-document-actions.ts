@@ -102,26 +102,29 @@ async function proveView(page, row, upload) {
   return `document=${id} status=200 type=${type} bytes=${kept.body.length}`;
 }
 
+async function attempt(action, uploadName, prove) {
+  try {
+    return { evidence: `${action.toLowerCase()} proven ${await prove()}`, signatures: [] };
+  } catch (error) {
+    const [message] = String(error.message || error).split('\n');
+    return {
+      evidence: `${action.toLowerCase()} failed`,
+      signatures: [`P1.2_${action}_FAILED file=${uploadName} message=${message}`],
+    };
+  }
+}
+
 /** Both ways to a stored document are proven on their own: one that works never hides the other. */
 async function proveMemberDocumentActions(page, uploadPath) {
   const upload = { name: path.basename(uploadPath), bytes: fs.readFileSync(uploadPath) };
-  const evidence = [];
-  const signatures = [];
   const row = page.locator(DOCUMENT_ROW_SELECTOR).filter({ hasText: upload.name });
   await row.waitFor({ state: 'visible', timeout: TIMEOUTS.marker });
-  for (const [action, prove] of [
-    ['DOWNLOAD', () => proveDownload(page, row, upload)],
-    ['VIEW', () => proveView(page, row, upload)],
-  ]) {
-    try {
-      evidence.push(`${action.toLowerCase()} proven ${await prove()}`);
-    } catch (error) {
-      const [message] = String(error.message || error).split('\n');
-      evidence.push(`${action.toLowerCase()} failed`);
-      signatures.push(`P1.2_${action}_FAILED file=${upload.name} message=${message}`);
-    }
-  }
-  return { evidence, signatures };
+  const download = await attempt('DOWNLOAD', upload.name, () => proveDownload(page, row, upload));
+  const view = await attempt('VIEW', upload.name, () => proveView(page, row, upload));
+  return {
+    evidence: [download.evidence, view.evidence],
+    signatures: [...download.signatures, ...view.signatures],
+  };
 }
 
 module.exports = { DOCUMENT_ROW_SELECTOR, proveMemberDocumentActions };

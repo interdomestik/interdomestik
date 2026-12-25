@@ -62,6 +62,9 @@ export function MemberUploadChoose({
     onChange({ ...choice, file: selected });
   };
 
+  const describedBy = [`${id}-chosen`, `${id}-help`];
+  if (error) describedBy.push(`${id}-error`);
+
   return (
     <form
       className="contents"
@@ -102,7 +105,7 @@ export function MemberUploadChoose({
           type="file"
           accept={EVIDENCE_FILE_ACCEPT}
           aria-labelledby={`${id}-label`}
-          aria-describedby={`${id}-chosen ${id}-help${error ? ` ${id}-error` : ''}`}
+          aria-describedby={describedBy.join(' ')}
           aria-invalid={error ? true : undefined}
           onChange={pick}
         />

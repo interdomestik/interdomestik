@@ -572,7 +572,8 @@ trailer
       throw new Error('UPLOAD_PAGE_NOT_OPEN');
     }
     await page.setInputFiles(SELECTORS.fileInput, uploadPath);
-    for (const id of ['to-check', 'send']) await page.getByTestId(`member-upload-${id}`).click();
+    await page.getByTestId('member-upload-to-check').click();
+    await page.getByTestId('member-upload-send').click();
     // The step before sending shows the file name too: only the page of the confirmation counts.
     await page
       .locator(SELECTORS.memberUploadReceived)

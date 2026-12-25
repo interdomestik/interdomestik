@@ -39,6 +39,12 @@ export type MemberUploadRequestState =
   | { kind: 'closed'; dueAt?: string }
   | { kind: 'unread'; requestId?: string };
 
+/** The request that this upload answers, also when it could not be read. */
+function requestIdOf(request: MemberUploadRequestState): string | undefined {
+  if (request.kind === 'open') return request.request.requestId;
+  return request.kind === 'unread' ? request.requestId : undefined;
+}
+
 type Props = Readonly<{
   caseHref: string;
   caseTitle: string;
@@ -77,15 +83,11 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   const [receivedHref, setReceivedHref] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
 
-  let requestId: string | undefined;
-  if (request.kind === 'open') requestId = request.request.requestId;
-  if (request.kind === 'unread') requestId = request.requestId;
-
   const upload = useSignedUploadRetry({
     claimId,
     confirmUpload,
     generateUploadUrl,
-    informationRequestId: requestId,
+    informationRequestId: requestIdOf(request),
     locale,
     recoveryHref: caseHref,
     uploadToStorage: useSignedStorageUploader(tDetail('storage')),
@@ -166,7 +168,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   if (receivedHref) {
     return (
       <div className={styles.page}>
-        <p role="status">{t('opening')}</p>
+        <output className="block">{t('opening')}</output>
         <Button asChild size="xl">
           <Link href={receivedHref}>{t('openReceived')}</Link>
         </Button>

@@ -27,9 +27,14 @@ export function SupportHandoffReceipt({
       className={styles.receipt}
       data-testid="member-support-handoff-created"
     >
-      <div className={styles.receiptHead} role="status">
-        <h2 id="member-help-received">{t('help.received')}</h2>
-        <Status tone={tone}>{t(label)}</Status>
+      {/* A heading may not stand inside <output>, so each of the two parts announces itself. */}
+      <div className={styles.receiptHead}>
+        <h2 id="member-help-received">
+          <output>{t('help.received')}</output>
+        </h2>
+        <output className="flex">
+          <Status tone={tone}>{t(label)}</Status>
+        </output>
       </div>
       {receipt.answered || receipt.closed ? null : (
         <MemberNextStep

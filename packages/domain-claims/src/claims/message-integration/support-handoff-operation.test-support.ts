@@ -1,5 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -59,11 +59,8 @@ export function registerSupportHandoffOperationCases(): void {
     afterEach(async () => {
       audit.mockClear();
       const { dbAdmin, supportHandoffs } = fixture.database;
-      for (const operationId of drafts.splice(0)) {
-        await dbAdmin
-          .delete(supportHandoffs)
-          .where(eq(supportHandoffs.id, `support_handoff_${operationId}`));
-      }
+      const written = drafts.splice(0).map(operationId => `support_handoff_${operationId}`);
+      await dbAdmin.delete(supportHandoffs).where(inArray(supportHandoffs.id, written));
     });
 
     it('stores one row for one id, sent again or sent twice at once', async () => {
