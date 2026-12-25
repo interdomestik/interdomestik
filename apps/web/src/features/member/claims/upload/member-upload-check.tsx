@@ -15,6 +15,7 @@ type CheckFailure = Exclude<UploadFailure, { kind: 'badFile' }>;
 export function MemberUploadCheck({
   caseHref,
   caseTitle,
+  checking,
   choice,
   failure,
   mayBeSaved,
@@ -23,6 +24,8 @@ export function MemberUploadCheck({
 }: Readonly<{
   caseHref: string;
   caseTitle: string;
+  /** The answer is missing and is being looked for: nothing is claimed about the document. */
+  checking: boolean;
   choice: UploadChoice & { file: File };
   failure: CheckFailure | null;
   /** After a lost answer the document may be with the office: "not sent" would be untrue. */
@@ -31,6 +34,7 @@ export function MemberUploadCheck({
   onSend: () => void;
 }>) {
   const t = useTranslations('claims.memberCase.upload');
+  const tHelp = useTranslations('claims.memberCase.help');
   const facts = [
     [t('case'), caseTitle],
     [t('document'), t(choice.category === 'legal' ? 'kindLegal' : 'kindEvidence')],
@@ -50,7 +54,7 @@ export function MemberUploadCheck({
         </dl>
       </Card>
 
-      {mayBeSaved ? null : (
+      {mayBeSaved || sending ? null : (
         <div>
           <Status tone="attention">{t('unsent')}</Status>
           <p className="type-small mt-1">{t('unsentHint')}</p>
@@ -65,7 +69,7 @@ export function MemberUploadCheck({
           size="xl"
           data-testid="member-upload-send"
           loading={sending}
-          loadingLabel={t('sending')}
+          loadingLabel={checking ? tHelp('checking') : t('sending')}
           onClick={onSend}
         >
           {t(failure ? 'retry' : 'send')}

@@ -1,6 +1,7 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { memberCaseHref } from '@/components/dashboard/member-case-href';
 import { getMemberClaimDetail } from '@/features/claims/tracking/server/getMemberClaimDetail';
+import { resolveMemberCaseTurn } from '@/features/member/claims/components/member-case-turn';
 import {
   MemberUploadSteps,
   type MemberUploadRequestState,
@@ -25,14 +26,17 @@ function requestState(
   requestId: string | undefined,
   requests: readonly PublicInformationRequest[] | null
 ): MemberUploadRequestState {
-  if (!requestId) return { kind: 'none' };
+  // A failed read is never "no deadline", whether or not the link names a request.
   if (!requests) return { kind: 'unread', requestId };
+  const turn = resolveMemberCaseTurn(requests);
+  const dueAt = turn.kind === 'member' ? turn.request.dueAt : undefined;
+  if (!requestId) return { kind: 'none', dueAt };
   const request = requests.find(item => item.requestId === requestId && item.status === 'open');
-  if (!request) return { kind: 'closed' };
-  const { requestedInformation, explanationForMember, dueAt } = request;
+  if (!request) return { kind: 'closed', dueAt };
+  const { requestedInformation, explanationForMember } = request;
   return {
     kind: 'open',
-    request: { requestId, requestedInformation, explanationForMember, dueAt },
+    request: { requestId, requestedInformation, explanationForMember, dueAt: request.dueAt },
   };
 }
 

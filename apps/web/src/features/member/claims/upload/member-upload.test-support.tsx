@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   ended: vi.fn(),
   generate: vi.fn(),
+  refresh: vi.fn(),
   replace: vi.fn(),
   storage: vi.fn(),
 }));
@@ -28,7 +29,7 @@ vi.mock('@/i18n/routing', () => ({
       {children}
     </a>
   ),
-  useRouter: () => ({ replace: mocks.replace }),
+  useRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace }),
 }));
 
 const { MemberUploadSteps } = await import('./member-upload-steps');

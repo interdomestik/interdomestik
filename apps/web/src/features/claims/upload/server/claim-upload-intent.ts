@@ -20,8 +20,9 @@ type ClaimUploadIntentPayload = {
   v: 1;
 };
 
-export type ConfirmedUploadValidationResult =
-  { success: true; replayed?: true } | { success: false; error: string; status: 409 | 500 };
+type Refused = { success: false; error: string; status: 409 | 500 };
+
+export type ConfirmedUploadValidationResult = { success: true; replayed?: true } | Refused;
 
 type IntentFields = {
   actorId: string;
@@ -36,7 +37,7 @@ type IntentFields = {
   tenantId: string;
 };
 
-function intentFailure(): ConfirmedUploadValidationResult {
+function intentFailure(): Refused {
   return {
     success: false,
     error: 'Upload confirmation expired. Please retry upload.',
@@ -93,9 +94,13 @@ export function createClaimUploadIntentToken(params: IntentFields): string {
   return `${encodedPayload}.${signature}`;
 }
 
+/**
+ * Whether the token was issued for exactly these fields. An expired one is reported apart: it opens
+ * nothing new, but it still names the upload that may have been stored in time.
+ */
 export function verifyClaimUploadIntentToken(
   params: IntentFields & { intentToken: string }
-): ConfirmedUploadValidationResult {
+): { success: true; expired: boolean } | Refused {
   const { intentToken, ...expected } = params;
   const tokenParts = intentToken.split('.');
   if (tokenParts.length !== 2) return intentFailure();
@@ -114,7 +119,6 @@ export function verifyClaimUploadIntentToken(
 
   if (
     payload.v !== 1 ||
-    payload.expiresAt < Date.now() ||
     payload.actorId !== expected.actorId ||
     payload.bucket !== expected.bucket ||
     payload.claimId !== expected.claimId ||
@@ -130,7 +134,8 @@ export function verifyClaimUploadIntentToken(
     return intentFailure();
   }
 
-  return { success: true };
+  // Anything but a time that is still ahead counts as expired.
+  return { success: true, expired: !(payload.expiresAt >= Date.now()) };
 }
 
 type InboundIntentBinding = {

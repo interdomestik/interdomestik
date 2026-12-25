@@ -1,0 +1,77 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import claims from '@/messages/sq/claims.json';
+import { button, copy, mocks, page, toCheck } from './member-upload.test-support';
+
+const memberCase = claims.claims.memberCase;
+const lost = new TypeError('Failed to fetch');
+
+describe('member upload while the outcome is open', () => {
+  it('says that it is being checked, never "not sent", from the lost answer on', async () => {
+    let session: (ended: boolean) => void = () => undefined;
+    mocks.confirm.mockRejectedValueOnce(lost);
+    mocks.ended.mockReturnValueOnce(new Promise(resolve => (session = resolve)));
+    page();
+    const user = await toCheck();
+    await user.click(button(copy.send));
+    await waitFor(() => expect(mocks.ended).toHaveBeenCalledOnce());
+    expect(button(memberCase.help.checking)).toBeInTheDocument();
+    expect(screen.queryByText(copy.unsent)).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.unsentHint)).not.toBeInTheDocument();
+    await act(async () => {
+      session(false);
+      await Promise.resolve();
+    });
+    expect(await screen.findByTestId('member-upload-unknown')).toBeVisible();
+    expect(screen.queryByText(copy.unsent)).not.toBeInTheDocument();
+  });
+
+  it('claims nothing while the document is on its way', async () => {
+    mocks.confirm.mockReturnValue(new Promise(() => undefined));
+    page();
+    const user = await toCheck();
+    expect(screen.getByText(copy.unsent)).toBeInTheDocument();
+    await user.click(button(copy.send));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
+    expect(screen.queryByText(copy.unsent)).not.toBeInTheDocument();
+  });
+
+  it('begins a new upload once the server has found nothing of the expired one', async () => {
+    mocks.confirm
+      .mockRejectedValueOnce(lost)
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_expired', status: 409 });
+    page();
+    const user = await toCheck();
+    await user.click(button(copy.send));
+    await screen.findByTestId('member-upload-unknown');
+    await user.click(button(copy.retry));
+    expect(await screen.findByTestId('member-upload-notSent')).toHaveTextContent(copy.notSent);
+    expect(screen.queryByText(copy.refused)).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-upload-facts')).toHaveTextContent('preventivi.pdf');
+    await user.click(button(copy.retry));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('member upload when the requests of the office are not read', () => {
+  it.each([undefined, 'request-1'])('says so and reads again (request %s)', async requestId => {
+    page({ kind: 'unread', requestId });
+    const until = screen.getByTestId('member-upload-until');
+    expect(until).toHaveTextContent(memberCase.request.unread);
+    expect(until).not.toHaveTextContent(copy.noDeadline);
+    await userEvent.click(button(memberCase.received.retry));
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each(['none', 'closed'] as const)(
+    'names the date the office waits for when the link has no open request (%s)',
+    kind => {
+      page({ kind, dueAt: '2096-12-29T11:00:00.000Z' });
+      const until = screen.getByTestId('member-upload-until');
+      expect(until).toHaveTextContent('29.12.2096 12:00');
+      expect(until).not.toHaveTextContent(copy.noDeadline);
+    }
+  );
+});

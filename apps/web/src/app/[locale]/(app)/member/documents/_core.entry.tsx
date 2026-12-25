@@ -1,4 +1,5 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
+import { getMemberDocuments } from '@/features/claims/tracking/server/getMemberDocuments';
 import {
   OfficeDeadline,
   RequestedDocument,
@@ -7,17 +8,13 @@ import { MemberNextStep } from '@/features/member/claims/components/member-next-
 import { Link } from '@/i18n/routing';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { isAgent } from '@/lib/roles.core';
-import { claimDocuments, claims, desc, eq } from '@interdomestik/database';
-import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { Button, PageHead, StateBlock } from '@interdomestik/ui';
 import * as Sentry from '@sentry/nextjs';
-import { and } from 'drizzle-orm';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
-import { MemberCaseDocuments, type MemberDocumentItem } from './_member-case-documents';
+import { MemberCaseDocuments } from './_member-case-documents';
 import styles from './member-documents.module.css';
 
 type PendingRead =
@@ -31,7 +28,6 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
   const { authority, session } = admission.authorized;
   if (isAgent(session.user.role)) notFound();
-  const { tenantId } = readTenantAuthority(authority);
 
   const [t, tDocs, tNav] = await Promise.all([
     getTranslations('claims.memberCase'),
@@ -39,37 +35,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
     getTranslations('dashboard.member_assistance.bottomNav'),
   ]);
 
-  const userClaims = await withTenantAuthority(authority, tx =>
-    tx
-      .select({
-        id: claims.id,
-        title: claims.title,
-      })
-      .from(claims)
-      .where(and(eq(claims.userId, session.user.id), eq(claims.tenantId, tenantId)))
-      .orderBy(desc(claims.createdAt))
-  );
-
-  const documents = await withTenantAuthority(authority, tx =>
-    tx
-      .select({
-        id: claimDocuments.id,
-        name: claimDocuments.name,
-        claimId: claimDocuments.claimId,
-        createdAt: claimDocuments.createdAt,
-        uploadedBy: claimDocuments.uploadedBy,
-      })
-      .from(claimDocuments)
-      .leftJoin(claims, eq(claimDocuments.claimId, claims.id))
-      .where(
-        and(
-          eq(claims.userId, session.user.id),
-          eq(claims.tenantId, tenantId),
-          eq(claimDocuments.tenantId, tenantId)
-        )
-      )
-      .orderBy(desc(claimDocuments.createdAt))
-  );
+  const cases = await getMemberDocuments(authority);
   // A failed read of the requests never hides the documents and never reads as "nothing asked".
   const pending = await getMemberPendingInformationRequest(authority).then<
     PendingRead,
@@ -82,17 +48,6 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
     }
   );
 
-  const documentsByClaim = new Map<string, MemberDocumentItem[]>();
-  for (const document of documents) {
-    const list = documentsByClaim.get(document.claimId) ?? [];
-    list.push({
-      id: document.id,
-      name: document.name,
-      storedAt: document.createdAt?.toISOString() ?? null,
-      sentByMember: document.uploadedBy === session.user.id,
-    });
-    documentsByClaim.set(document.claimId, list);
-  }
   const request = pending.ok ? pending.request : null;
 
   return (
@@ -109,7 +64,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
         title={tDocs('title')}
       />
 
-      {userClaims.length === 0 ? (
+      {cases.length === 0 ? (
         <div data-testid="member-documents-empty-state">
           <StateBlock
             kind="empty"
@@ -125,12 +80,12 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
       ) : (
         <>
           <DocumentsTurn pending={pending} t={t} />
-          {userClaims.map(claim => (
+          {cases.map(claim => (
             <MemberCaseDocuments
               key={claim.id}
               claimId={claim.id}
               title={claim.title}
-              documents={documentsByClaim.get(claim.id) ?? []}
+              documents={claim.documents}
               requestId={request?.claimId === claim.id ? request.requestId : undefined}
             />
           ))}

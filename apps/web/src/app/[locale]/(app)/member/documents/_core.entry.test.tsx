@@ -84,7 +84,7 @@ describe('member documents page inventory', () => {
     mocks.pending.mockResolvedValue(null);
     const chain = {
       from: () => chain,
-      leftJoin: () => chain,
+      innerJoin: () => chain,
       where: () => chain,
       orderBy: mocks.query,
     };

@@ -105,6 +105,21 @@ describe('member upload page', () => {
     expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
+  it('never calls a failed read "no request", also without one in the link', async () => {
+    mocks.requests.mockRejectedValue(new Error('database unavailable'));
+    await page();
+    expect(shownRequest()).toEqual({ kind: 'unread', requestId: undefined });
+  });
+
+  it('keeps the date the office waits for when the link does not name the request', async () => {
+    const waiting = { ...request, requestId: 'request-2', progress: 'awaiting_evidence' };
+    mocks.requests.mockResolvedValue([waiting]);
+    await page();
+    expect(shownRequest()).toEqual({ kind: 'none', dueAt: request.dueAt });
+    await page('claim-1', 'request-1');
+    expect(shownRequest()).toEqual({ kind: 'closed', dueAt: request.dueAt });
+  });
+
   it('needs no request', async () => {
     await page();
     expect(shownRequest()).toEqual({ kind: 'none' });

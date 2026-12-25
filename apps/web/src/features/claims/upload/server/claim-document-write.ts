@@ -90,6 +90,7 @@ export async function persistClaimDocumentMetadata(
       claimId,
       surface: memberSurface ? 'member' : 'admin',
       informationRequestId,
+      replayOnly,
     });
     if (!verifiedScope) {
       throw informationRequestId === undefined

@@ -1,5 +1,6 @@
 'use client';
 
+import type { MemberDocumentCase } from '@/features/claims/tracking/server/getMemberDocuments';
 import { MemberEvidenceDownloadButton } from '@/features/member/claims/components/member-evidence-download-button';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { Link } from '@/i18n/routing';
@@ -11,14 +12,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import styles from './member-documents.module.css';
 
-export type MemberDocumentItem = Readonly<{
-  id: string;
-  name: string;
-  /** The stored time; null where none is stored. */
-  storedAt: string | null;
-  /** True only for a document this member sent. */
-  sentByMember: boolean;
-}>;
+type MemberDocumentItem = MemberDocumentCase['documents'][number];
 
 /** One case of the member with its documents and the way to add one. */
 export function MemberCaseDocuments({

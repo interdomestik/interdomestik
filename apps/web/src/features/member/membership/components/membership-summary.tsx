@@ -2,6 +2,7 @@
 
 import type { SubscriptionRecord } from '@/app/[locale]/(app)/member/membership/_core';
 import { Link } from '@/i18n/routing';
+import { formatPilotDate } from '@/lib/utils/date';
 import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { membershipStatusKey } from '@/lib/utils/membership-status';
 import { Button, MembershipCard, PageHead } from '@interdomestik/ui';
@@ -14,21 +15,27 @@ type Summary = Pick<
   | 'coverageStatus'
   | 'currentPeriodEnd'
   | 'currentPeriodStart'
+  | 'gracePeriodEndsAt'
+  | 'grantsAccess'
   | 'provider'
   | 'sponsorCoverage'
   | 'status'
 >;
 
-type State = Readonly<{ tone: 'valid' | 'attention' | 'inactive'; ended: boolean }>;
+type State = Readonly<{
+  tone: 'valid' | 'attention' | 'inactive';
+  ended: boolean;
+  /** The stored end of the grace period while it still keeps the membership open. */
+  graceUntil: Date | null;
+}>;
 
-/** Green only for a membership that runs now; a period that is over is never shown as running. */
+/** Whether it runs is the domain's answer (`grantsAccess`); here it only gets its colour and date. */
 function membershipState(membership: Summary): State {
   const end = membership.currentPeriodEnd ? new Date(membership.currentPeriodEnd).getTime() : null;
   const ended = end !== null && end <= Date.now();
-  const status = membership.coverageStatus ?? membership.status;
-  if (ended) return { ended, tone: 'inactive' };
-  if (status === 'active' || status === 'trialing') return { ended, tone: 'valid' };
-  return { ended, tone: status === 'past_due' ? 'attention' : 'inactive' };
+  if (!membership.grantsAccess) return { ended, tone: 'inactive', graceUntil: null };
+  if (membership.status !== 'past_due') return { ended, tone: 'valid', graceUntil: null };
+  return { ended: false, tone: 'attention', graceUntil: membership.gracePeriodEndsAt };
 }
 
 /**
@@ -43,6 +50,7 @@ function endsByItself({ cancelAtPeriodEnd, provider, sponsorCoverage }: Summary)
 export function MembershipSummary({ membership }: Readonly<{ membership: Summary | undefined }>) {
   const t = useTranslations('claims.memberCase.membership');
   const tNav = useTranslations('dashboard.member_assistance.bottomNav');
+  const tDunning = useTranslations('membership.dunning');
   const tPage = useTranslations('membership.page');
   const tStatus = useTranslations('common.membershipStatus');
   const locale = useLocale();
@@ -58,14 +66,14 @@ export function MembershipSummary({ membership }: Readonly<{ membership: Summary
   );
   if (!membership) return head;
 
-  const { ended, tone } = membershipState(membership);
-  const day = formatLastCoveredDay(
-    membership.currentPeriodEnd,
-    locale,
-    '',
-    membership.currentPeriodStart
-  );
+  const { ended, tone, graceUntil } = membershipState(membership);
+  const day = graceUntil
+    ? formatPilotDate(graceUntil, locale, '')
+    : formatLastCoveredDay(membership.currentPeriodEnd, locale, '', membership.currentPeriodStart);
+  let dayLabel = t(ended ? 'ended' : 'until');
+  if (graceUntil) dayLabel = tDunning('grace_deadline_future_label');
   const status = membership.coverageStatus ?? membership.status;
+  const expired = tone === 'inactive' && (ended || status === 'past_due');
   const runs = tone !== 'inactive' && day !== '';
   return (
     <div className="grid min-w-0 gap-4">
@@ -73,11 +81,11 @@ export function MembershipSummary({ membership }: Readonly<{ membership: Summary
       <MembershipCard
         tone={tone}
         label={t('title')}
-        title={tStatus(membershipStatusKey(ended && tone === 'inactive' ? 'expired' : status))}
+        title={tStatus(membershipStatusKey(expired ? 'expired' : status))}
         detail={
           day ? (
             <span data-testid="membership-last-covered-day">
-              {t(ended ? 'ended' : 'until')}: {day}
+              {dayLabel}: {day}
             </span>
           ) : undefined
         }

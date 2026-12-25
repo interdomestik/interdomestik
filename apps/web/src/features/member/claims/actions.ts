@@ -2,6 +2,7 @@
 
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
 
+import { hasPersistedClaimDocument } from '@/features/claims/upload/server/claim-document-replay';
 import { ClaimDocumentUploadConflictError } from '@/features/claims/upload/server/claim-document-upload-conflict';
 
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
@@ -213,19 +214,26 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
     return { success: false, error: 'Claim not found', status: 404 };
   }
 
-  if (
-    informationRequestId &&
-    !(await findOwnedMemberInformationRequest({
-      claimId,
-      informationRequestId,
-      authority,
-      userId: session.user.id,
-    }))
-  ) {
-    return { success: false, error: 'Information request not found', status: 404 };
-  }
-
   try {
+    if (
+      informationRequestId &&
+      !(await findOwnedMemberInformationRequest({
+        claimId,
+        informationRequestId,
+        authority,
+        userId: session.user.id,
+      })) &&
+      // The office may have closed the request with this very document: then it is a repeat.
+      !(await hasPersistedClaimDocument({
+        authority,
+        tenantId,
+        claimId,
+        actorId: session.user.id,
+        fileId,
+      }))
+    ) {
+      return { success: false, error: 'Information request not found', status: 404 };
+    }
     if (await isClaimUploadPaused(authority, tenantId, claimId, 'self-supply')) {
       return { success: false, error: 'Forbidden', status: 403 };
     }

@@ -52,6 +52,7 @@ const SELECTORS = {
   roleSelectContent: '[data-testid="role-select-content"]',
   grantRoleButtonName: /grant role/i,
   removeRoleButtonName: /remove/i,
+  memberUploadReceived: '[data-testid="member-upload-received"]',
   memberDocumentsReady: '[data-testid="member-documents-page-ready"]',
   memberDocumentsEmptyState: '[data-testid="member-documents-empty-state"]',
   memberDocumentsCreateClaim: '[data-testid="member-documents-create-claim"]',

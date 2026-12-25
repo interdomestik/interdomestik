@@ -16,7 +16,7 @@ import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button, PageHead } from '@interdomestik/ui';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { MemberUploadCheck } from './member-upload-check';
 import { MemberUploadChoose, type UploadChoice } from './member-upload-choose';
@@ -29,12 +29,15 @@ export type MemberUploadRequest = Pick<
   'requestId' | 'requestedInformation' | 'explanationForMember' | 'dueAt'
 >;
 
-/** `closed` and `unread` belong to a link that names a request. */
+/**
+ * `closed` belongs to a link that names a request. `unread`: the office's requests could not be read.
+ * `dueAt` is the earliest date for which the office waits in this case, for a link without its request.
+ */
 export type MemberUploadRequestState =
-  | { kind: 'none' }
+  | { kind: 'none'; dueAt?: string }
   | { kind: 'open'; request: MemberUploadRequest }
-  | { kind: 'closed' }
-  | { kind: 'unread'; requestId: string };
+  | { kind: 'closed'; dueAt?: string }
+  | { kind: 'unread'; requestId?: string };
 
 type Props = Readonly<{
   caseHref: string;
@@ -68,6 +71,8 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   const [failure, setFailure] = useState<UploadFailure | null>(null);
   // Set by a lost confirmation and kept: from then on the document may be with the office.
   const [mayBeSaved, setMayBeSaved] = useState(false);
+  // From the lost answer until it is known why, and while a lost confirmation is asked for again.
+  const [checking, setChecking] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [receivedHref, setReceivedHref] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -104,6 +109,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
     const attempt = upload.acquire();
     if (!attempt) return;
     setFailure(null);
+    setChecking(mayBeSaved);
     try {
       // AI reading of documents is outside the pilot: this form never asks and never allows it.
       const documentId = await upload.uploadSigned({ ...choice, consentGranted: false, file });
@@ -113,11 +119,13 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
     } catch (error) {
       console.error('Member upload failed', error);
       const found = classifyUploadFailure(error, upload.getPending()?.stage);
-      const unanswered = found.kind === 'notSent' || found.kind === 'unknown';
+      if (found.kind === 'unknown') setMayBeSaved(true);
+      const unanswered = found.kind === 'unknown' || (found.kind === 'notSent' && !found.answered);
+      setChecking(unanswered);
       const sessionEnded = unanswered && (await sessionHasEnded());
       const next = settleUploadFailure(found, { mayBeSaved, sessionEnded });
       setFailure(next);
-      if (next.kind === 'unknown') setMayBeSaved(true);
+      if (next.kind === 'notSent' && next.answered) setMayBeSaved(false);
       if (next.kind === 'badFile') {
         setMayBeSaved(false);
         const limit = (resolveEvidenceFormat(file.name, file.type)?.maxBytes ?? 10 * MB) / MB;
@@ -126,6 +134,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
         show('choose');
       }
     } finally {
+      setChecking(false);
       upload.release(attempt);
     }
   };
@@ -141,38 +150,39 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
     );
   }
 
-  const checking = step === 'check' && choice.file !== null;
+  const reviewing = step === 'check' && choice.file !== null;
   // From the moment an attempt has begun, its file and answers belong together.
   const pinned = upload.uploading || upload.pending !== null;
 
   return (
     <div ref={page} className={styles.page} data-testid={`member-upload-${step}`}>
-      {checking && !pinned ? (
+      {reviewing && !pinned ? (
         <button type="button" data-slot="page-head-back" onClick={() => show('choose')}>
           <ArrowLeft aria-hidden="true" />
           {t('title')}
         </button>
       ) : null}
       <PageHead
-        back={checking ? undefined : { href: caseHref, label: t('back') }}
-        description={checking ? undefined : caseTitle}
+        back={reviewing ? undefined : { href: caseHref, label: t('back') }}
+        description={reviewing ? undefined : caseTitle}
         linkAs={Link}
-        title={t(checking ? 'check' : 'title')}
+        title={t(reviewing ? 'check' : 'title')}
         titleId="member-upload-title"
       />
-      <p className="type-label">{t(checking ? 'step2' : 'step1')}</p>
-      {request.kind === 'closed' && !checking ? (
+      <p className="type-label">{t(reviewing ? 'step2' : 'step1')}</p>
+      {request.kind === 'closed' && !reviewing ? (
         <p className={styles.notice} data-testid="member-upload-request-gone">
           {t('requestGone')}
         </p>
       ) : null}
-      <UploadNextStep checking={checking} request={request} />
-      {checking && choice.file ? (
+      <UploadNextStep checking={reviewing} pinned={pinned} request={request} />
+      {reviewing && choice.file ? (
         <MemberUploadCheck
           caseHref={caseHref}
           caseTitle={caseTitle}
           choice={{ ...choice, file: choice.file }}
           failure={failure?.kind === 'badFile' ? null : failure}
+          checking={checking}
           mayBeSaved={mayBeSaved}
           sending={upload.uploading}
           onSend={() => void send()}
@@ -203,13 +213,15 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
 
 function UploadNextStep({
   checking,
+  pinned,
   request,
-}: Readonly<{ checking: boolean; request: MemberUploadRequestState }>) {
+}: Readonly<{ checking: boolean; pinned: boolean; request: MemberUploadRequestState }>) {
   const t = useTranslations('claims.memberCase');
   const open = request.kind === 'open' ? request.request : null;
   let until: React.ReactNode = t('upload.noDeadline');
   if (open) until = <OfficeDeadline dueAt={open.dueAt} />;
-  else if (request.kind === 'unread') until = t('request.unread');
+  else if (request.kind === 'unread') until = <RequestsUnread retry={!pinned} />;
+  else if (request.dueAt) until = <OfficeDeadline dueAt={request.dueAt} />;
   return (
     <MemberNextStep
       label={t('next.label')}
@@ -232,5 +244,31 @@ function UploadNextStep({
         { term: t('next.until'), value: until, testId: 'member-upload-until' },
       ]}
     />
+  );
+}
+
+/** A failed read says so and can be repeated; the chosen file stays. */
+function RequestsUnread({ retry }: Readonly<{ retry: boolean }>) {
+  const t = useTranslations('claims.memberCase');
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  return (
+    <>
+      <span className="block">{t('request.unread')}</span>
+      {retry ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          data-testid="member-upload-requests-retry"
+          loading={pending}
+          loadingLabel={t('received.retrying')}
+          onClick={() => startTransition(() => router.refresh())}
+        >
+          {t('received.retry')}
+        </Button>
+      ) : null}
+    </>
   );
 }

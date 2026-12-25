@@ -3,9 +3,11 @@ import {
   and,
   claimDocumentAiExtractionConsents,
   claimDocuments,
+  claimInformationRequests,
   db,
   documentExtractions,
   eq,
+  sql,
 } from '@interdomestik/database';
 import type { Page, Route } from '@playwright/test';
 
@@ -109,7 +111,8 @@ test.describe('Member sends a document', () => {
   }, info) => {
     test.setTimeout(120_000);
     await withUploadCase(countryOf(info), async fixture => {
-      const path = `${routes.memberClaimDetail(fixture.claimId, info)}/upload`;
+      const detail = routes.memberClaimDetail(fixture.claimId, info);
+      const path = `${detail}/upload?request=${fixture.requestId}`;
       await gotoApp(page, path, info, { marker: 'member-upload-page-ready' });
       await chooseMemberFile(page, estimate);
 
@@ -132,9 +135,26 @@ test.describe('Member sends a document', () => {
       await uploadStep(page, 'check').getByTestId('member-upload-send').click();
       await expect(seen(page, 'member-upload-unknown')).toBeVisible();
       expect(lost).toBe(1);
-      expect(await stored(fixture)).toHaveLength(1);
+      const [document, ...others] = await stored(fixture);
+      expect(others).toEqual([]);
 
-      // 3. The same attempt again: one document, and now its confirmation.
+      // 3. The office closes its request with that document while the member still does not know.
+      await db
+        .update(claimInformationRequests)
+        .set({
+          status: 'fulfilled',
+          fulfilledAt: new Date(),
+          fulfilledByStaffId: sql`${claimInformationRequests.responsibleStaffId}`,
+          fulfilledDocumentId: document.id,
+        })
+        .where(
+          and(
+            eq(claimInformationRequests.tenantId, fixture.tenantId),
+            eq(claimInformationRequests.id, fixture.requestId)
+          )
+        );
+
+      // 4. The same attempt again: one document, and now its confirmation.
       await sendMemberFile(page, estimate.name);
       expect(await stored(fixture)).toHaveLength(1);
       await page.unroute('**/*');

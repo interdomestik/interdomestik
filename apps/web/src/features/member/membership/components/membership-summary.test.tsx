@@ -25,6 +25,9 @@ const running: Membership = {
   currentPeriodStart: new Date('2026-01-31T23:00:00.000Z'),
   // The stored end is exclusive: midnight in Skopje after the last covered day.
   currentPeriodEnd: new Date('2027-01-31T23:00:00.000Z'),
+  gracePeriodEndsAt: null,
+  // The answer of the domain's access rule, given by the page's read (_core.ts).
+  grantsAccess: true,
   provider: 'cash',
   sponsorCoverage: undefined,
   status: 'active',
@@ -75,6 +78,7 @@ describe('MembershipSummary', () => {
     const card = summary({
       currentPeriodStart: new Date('2025-11-30T23:00:00.000Z'),
       currentPeriodEnd: new Date('2026-11-30T23:00:00.000Z'),
+      grantsAccess: false,
     });
     expect(card).toHaveAttribute('data-tone', 'inactive');
     expect(card).not.toHaveTextContent(common.common.membershipStatus.active);
@@ -83,10 +87,35 @@ describe('MembershipSummary', () => {
   });
 
   it.each([
-    ['past_due', 'attention'],
-    ['paused', 'inactive'],
-  ] as const)('shows %s as %s', (status, tone) => {
-    expect(summary({ status })).toHaveAttribute('data-tone', tone);
+    ['past_due', true, 'attention'],
+    ['paused', false, 'inactive'],
+  ] as const)('shows %s (access: %s) as %s', (status, grantsAccess, tone) => {
+    expect(summary({ status, grantsAccess })).toHaveAttribute('data-tone', tone);
+  });
+
+  const yesterday = {
+    status: 'past_due' as const,
+    provider: 'paddle',
+    currentPeriodStart: new Date('2025-12-22T23:00:00.000Z'),
+    currentPeriodEnd: new Date('2026-12-22T23:00:00.000Z'),
+  };
+
+  it('shows a membership in its grace period as open, with the end of that period', () => {
+    const card = summary({ ...yesterday, gracePeriodEndsAt: new Date('2026-12-31T10:00:00.000Z') });
+    expect(card).toHaveAttribute('data-tone', 'attention');
+    expect(card).toHaveTextContent(common.common.membershipStatus.past_due);
+    expect(card).not.toHaveTextContent(common.common.membershipStatus.expired);
+    expect(screen.getByTestId('membership-last-covered-day')).toHaveTextContent(
+      `${membershipCopy.membership.dunning.grace_deadline_future_label}: 31.12.2026`
+    );
+  });
+
+  it('shows it as expired once the domain gives no access any more', () => {
+    const over = { gracePeriodEndsAt: new Date('2026-12-24T09:00:00.000Z'), grantsAccess: false };
+    const card = summary({ ...yesterday, ...over });
+    expect(card).toHaveAttribute('data-tone', 'inactive');
+    expect(card).toHaveTextContent(common.common.membershipStatus.expired);
+    expect(card).toHaveTextContent(`${copy.ended}: 22.12.2026`);
   });
 
   it('promises nothing without a stored end or without a membership', () => {

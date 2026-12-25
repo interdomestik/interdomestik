@@ -13,6 +13,7 @@ const {
   normalizeRoutePath,
   sleep,
 } = require('./shared.ts');
+const { proveMemberDocumentActions } = require('./member-document-actions.ts');
 const { seedCookieConsentState } = require('./scenario-visits.ts');
 const { collectStaffClaimDetailUrls } = require('./staff-claim-driver.ts');
 const { gotoWithSessionRetry, loginWithRunContext } = require('./session-navigation.ts');
@@ -570,13 +571,17 @@ trailer
     }
     await page.setInputFiles(SELECTORS.fileInput, uploadPath);
     for (const id of ['to-check', 'send']) await page.getByTestId(`member-upload-${id}`).click();
-    await page.waitForTimeout(1200);
+    // The step before sending shows the file name too: only the page of the confirmation counts.
+    await page
+      .locator(SELECTORS.memberUploadReceived)
+      .waitFor({ state: 'visible', timeout: TIMEOUTS.upload });
     const listedAfterSubmit = await waitForUploadedFileVisible(page, {
       timeoutMs: TIMEOUTS.upload,
       reloadBetweenAttempts: false,
     });
     evidenceP11.push(`upload file listed after submit=${listedAfterSubmit}`);
 
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: TIMEOUTS.nav });
     persistenceAfterRefresh = await waitForUploadedFileVisible(page, {
       timeoutMs: TIMEOUTS.upload,
       reloadBetweenAttempts: true,
@@ -649,54 +654,12 @@ trailer
     }
 
     try {
-      const fileLabel = reloginPage.getByText(uploadName).first();
-      await fileLabel.waitFor({ state: 'visible', timeout: TIMEOUTS.marker });
-      const fileRow = fileLabel
-        .locator('xpath=ancestor::div[contains(@class, "flex items-center justify-between")]')
-        .first();
-
-      await fileRow.getByRole('button', { name: SELECTORS.downloadButtonName }).first().click();
-      const has200DownloadResponse = await reloginPage
-        .waitForResponse(
-          response =>
-            response.url().includes('/api/documents/') &&
-            response.url().includes('/download') &&
-            response.status() === 200,
-          { timeout: TIMEOUTS.download }
-        )
-        .then(() => true)
-        .catch(() => false);
+      const actions = await proveMemberDocumentActions(reloginPage, uploadName);
       evidenceP12.push(
-        `download response 200 observed=${has200DownloadResponse}`,
+        ...actions.evidence,
         `download response statuses: ${documentsDownloadStatuses.length ? documentsDownloadStatuses.join(' | ') : 'none captured'}`
       );
-
-      let inlineOpened = false;
-      const popupPromise = reloginPage
-        .waitForEvent('popup', { timeout: TIMEOUTS.download })
-        .then(async popup => {
-          await popup
-            .waitForLoadState('domcontentloaded', { timeout: TIMEOUTS.download })
-            .catch(() => {});
-          const notFound = await popup
-            .getByTestId(MARKERS.notFound)
-            .isVisible({ timeout: TIMEOUTS.quickMarker })
-            .catch(() => false);
-          inlineOpened = !notFound;
-          await popup.close().catch(() => {});
-        })
-        .catch(() => {});
-      await fileRow
-        .getByRole('button', { name: SELECTORS.inlineViewButtonName })
-        .first()
-        .click()
-        .catch(() => {});
-      await popupPromise;
-      evidenceP12.push(`inline/open action succeeded=${inlineOpened}`);
-
-      if (!has200DownloadResponse && !inlineOpened) {
-        signaturesP12.push(`P1.2_DOWNLOAD_FAILED file=${uploadName}`);
-      }
+      signaturesP12.push(...actions.signatures);
     } catch (downloadError) {
       signaturesP12.push(
         `P1.2_EXCEPTION message=${String(downloadError.message || downloadError)}`

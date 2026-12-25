@@ -33,6 +33,11 @@ describe('classifyUploadFailure', () => {
     expect(classifyUploadFailure(refusal, undefined)).toEqual({ kind: 'refused' });
   });
 
+  it('knows that nothing is stored when the server says so for the expired upload', () => {
+    const expired = new SignedUploadRetryError('evidence_upload_expired', 409);
+    expect(classifyUploadFailure(expired, undefined)).toEqual({ kind: 'notSent', answered: true });
+  });
+
   it('keeps the end of the session apart from a refusal', () => {
     const signedOut = new SignedUploadRetryError('UNAUTHORIZED', 401);
     expect(classifyUploadFailure(signedOut, 'storage')).toEqual({ kind: 'signedOut' });
