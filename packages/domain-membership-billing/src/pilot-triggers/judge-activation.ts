@@ -42,9 +42,12 @@ function cashFault({ recorderId, verifierId }: PaymentFact): ActivationFault | n
   return recorderId === verifierId ? 'recorder_verified_own_cash' : null;
 }
 
-/** One payment or sale covers one year. The extra month leaves room before the activation. */
+/**
+ * One payment or sale covers one year, and none covers a period that ended before it. The extra
+ * month leaves room before the activation.
+ */
 const coversPeriod = (at: Date, periodEnd: Date | null) =>
-  periodEnd !== null && periodEnd <= addMonths(at, 13);
+  periodEnd !== null && at < periodEnd && periodEnd <= addMonths(at, 13);
 
 /** A sale that is not recorded is a fault too: without its amount no payment can be compared. */
 function amountFault(

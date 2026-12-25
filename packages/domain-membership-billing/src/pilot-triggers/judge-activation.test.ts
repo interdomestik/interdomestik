@@ -61,6 +61,10 @@ describe('the eligibility test of an active subscription', () => {
     ['sale_amount_unknown', {}, []],
     // The sale of an earlier year does not say what this year costs.
     ['sale_amount_unknown', {}, [{ ...sale, soldAt: new Date('2025-10-01T10:00:00Z') }]],
+    // Nor does a sale of the next year, from the moment on which this period ends.
+    ['sale_amount_unknown', {}, [{ ...sale, soldAt: new Date('2027-12-02T10:00:00Z') }]],
+    ['sale_amount_unknown', {}, [{ ...sale, soldAt: new Date('2027-11-30T23:00:00Z') }]],
+    ['payment_of_another_period', { settledAt: new Date('2027-12-02T10:00:00Z') }, [sale]],
   ])('names %s when the payment does not match the sale', (fault, change, sales) => {
     expect(judgeSubscription(row, [{ ...cash, ...change }], sales)).toBe(fault);
     expect(judgeSubscription(row, [{ ...card, ...change }], sales)).toBe(fault);
@@ -69,5 +73,10 @@ describe('the eligibility test of an active subscription', () => {
   it('accepts the exact amount beside the sale of an earlier year', () => {
     const earlier = { ...sale, priceMinor: 5_000n, soldAt: new Date('2025-10-01T10:00:00Z') };
     expect(judgeSubscription(row, [cash], [earlier, sale])).toBeNull();
+  });
+
+  it('accepts the exact amount beside the sale of the next year', () => {
+    const next = { ...sale, priceMinor: 12_000n, soldAt: new Date('2027-12-02T10:00:00Z') };
+    expect(judgeSubscription(row, [cash], [sale, next])).toBeNull();
   });
 });
