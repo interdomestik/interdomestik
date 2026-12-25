@@ -57,7 +57,7 @@ export async function BranchDashboardV2Page({
       {/* Back navigation */}
       <div className="flex items-center gap-4" data-testid="branches-back-link">
         <Button asChild variant="ghost" size="sm">
-          <Link href="/admin/branches">
+          <Link href="/admin/branches" locale={locale}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t('back_to_branches')}
           </Link>
