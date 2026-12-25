@@ -99,6 +99,7 @@
     "commissions": {
       "title": "Provisionen",
       "summary": "Provisionsübersicht",
+      "summaryReadFailed": "Die Provisionsübersicht konnte nicht geladen werden.",
       "pending": "Ausstehend",
       "approved": "Genehmigt",
       "paid": "Ausgezahlt",
@@ -349,7 +350,7 @@
       "create": {
         "trigger": "Neuer Lead",
         "title": "Neuer Lead",
-        "description": "Erfassen Sie eine Person oder ein Unternehmen, die bzw. das um Kontakt zur Mitgliedschaft gebeten hat.",
+        "description": "Erfassen Sie die Daten der Person, die wegen einer Mitgliedschaft kontaktiert werden möchte, für sich selbst oder für ihr Unternehmen. Hier speichern Sie nur die Kontaktdaten.",
         "kind": {
           "label": "Lead-Typ",
           "individual": "Privatperson",
@@ -360,9 +361,9 @@
           "lastName": "Nachname",
           "email": "E-Mail",
           "phone": "Telefon",
-          "notes": "Notizen",
+          "notes": "Notizen (optional)",
           "companyName": "Name des Unternehmens",
-          "teamSize": "Teamgröße",
+          "teamSize": "Teamgröße (optional)",
           "teamSizePlaceholder": "Teamgröße auswählen"
         },
         "notice": {
@@ -371,12 +372,13 @@
           "company": "Dieser Lead ist die Kontaktperson des Unternehmens und umfasst nur deren eigene Angaben. Jede beschäftigte Person entscheidet selbst, ob sie beitritt.",
           "attestation": "Ich habe der Person diesen Hinweis gezeigt oder vorgelesen, und sie hat um Kontakt zur Mitgliedschaft gebeten."
         },
-        "submit": "Lead anlegen",
-        "submitting": "Wird angelegt…",
-        "success": "Lead angelegt",
+        "submit": "Kontakt speichern",
+        "submitting": "Kontakt wird gespeichert…",
+        "success": "Kontakt gespeichert.",
         "errors": {
           "duplicate": "Ein Lead mit dieser E-Mail-Adresse existiert bereits. Er muss geprüft werden, bevor ein neuer angelegt wird.",
-          "generic": "Der Lead konnte nicht angelegt werden. Versuchen Sie es erneut."
+          "generic": "Der Kontakt wurde nicht gespeichert. Prüfen Sie die Angaben.",
+          "unconfirmed": "Wir konnten das Speichern des Kontakts nicht bestätigen. Prüfen Sie die Kontaktliste."
         }
       },
       "back_to_members": "Zurück zu den Mitgliedern",
