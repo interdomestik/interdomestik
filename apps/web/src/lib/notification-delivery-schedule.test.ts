@@ -2,8 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mintIngressCapability } from '@interdomestik/database/ingress-registrar';
 import { runNotificationDeliverySchedule } from './notification-delivery-schedule';
 
-const mocks = vi.hoisted(() => ({ tenants: vi.fn(), run: vi.fn() }));
-vi.mock('@interdomestik/database', () => ({ listScheduledTenantWork: mocks.tenants }));
+const mocks = vi.hoisted(() => ({ tenants: vi.fn(), run: vi.fn(), record: vi.fn() }));
+vi.mock('@interdomestik/database', () => ({
+  listScheduledTenantWork: mocks.tenants,
+  recordScheduledJobRun: (_tx: object, ...run: unknown[]) => mocks.record(...run),
+}));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
+}));
 vi.mock('@interdomestik/domain-claims/staff-claims/scope', () => ({
   buildStaffClaimReadScope: vi.fn(),
 }));
@@ -18,6 +24,8 @@ const summary = {
   lease_lost: 0,
   lease_short: 0,
   budget_short: 0,
+  drained: true,
+  failures: [] as { id: string; code: string }[],
 };
 const work = [
   { tenantId: 'a', authority: {} },
@@ -58,6 +66,10 @@ describe('notification delivery schedule', () => {
       tenantId: 'a',
       error: expect.any(Error),
     });
+    expect(mocks.record.mock.calls).toEqual([
+      [work[0].authority, 'notification-deliveries', ['unexpected_error']],
+      [work[1].authority, 'notification-deliveries', []],
+    ]);
   });
 
   it(
@@ -97,6 +109,51 @@ describe('notification delivery schedule', () => {
       budgetMs: 240_000,
       providerTimeoutMs: 60_000,
     });
-    expect(result.tenants).toBe(1);
+    expect(result).toMatchObject({ tenants: 1, tenantsDeferred: 1 });
+    expect(mocks.record).toHaveBeenCalledWith(work[0].authority, 'notification-deliveries', [
+      'budget_exhausted',
+    ]);
+  });
+
+  it('stores the cause of every failed item and never reports an unstored outcome as success', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.tenants.mockResolvedValue(work);
+    mocks.run
+      .mockResolvedValueOnce({
+        ...summary,
+        queued: 1,
+        failures: [{ id: 'delivery-1', code: 'provider_failed' }],
+      })
+      .mockResolvedValueOnce(summary);
+    mocks.record
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('database unavailable'));
+
+    const result = await runNotificationDeliverySchedule(mintIngressCapability('inngest'));
+
+    expect(mocks.record).toHaveBeenNthCalledWith(1, work[0].authority, 'notification-deliveries', [
+      'provider_failed',
+    ]);
+    expect(result).toMatchObject({ tenants: 2, tenantFailures: 1, outcomesNotStored: 1 });
+  });
+
+  it('stores a cause when the time ended between two deliveries', async () => {
+    mocks.tenants.mockResolvedValue(work.slice(0, 1));
+    mocks.run.mockResolvedValue({ ...summary, sent: 3, drained: false });
+    const result = await runNotificationDeliverySchedule(mintIngressCapability('inngest'));
+    expect(mocks.record).toHaveBeenCalledWith(work[0].authority, 'notification-deliveries', [
+      'budget_exhausted',
+    ]);
+    expect(result).toMatchObject({ sent: 3, budgetShort: 0, leaseShort: 0 });
+  });
+
+  it('names a failed tenant whose cause could not be stored either', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.tenants.mockResolvedValue(work.slice(0, 1));
+    mocks.run.mockRejectedValue(new Error('delivery failed'));
+    mocks.record.mockRejectedValue(new Error('database unavailable'));
+    const result = await runNotificationDeliverySchedule(mintIngressCapability('inngest'));
+    expect(result).toMatchObject({ tenantFailures: 1, outcomesNotStored: 1 });
   });
 });

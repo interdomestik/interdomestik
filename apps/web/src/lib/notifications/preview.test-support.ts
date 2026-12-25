@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   verificationEmail: vi.fn(),
   email: vi.fn(),
   template: vi.fn(),
+  locale: vi.fn(),
 }));
 vi.mock('./recipient-role', () => ({ getNotificationRecipientRole: mocks.role }));
 vi.mock('@interdomestik/domain-communications/notifications', () => ({
@@ -38,7 +39,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
 }));
 vi.mock('@interdomestik/domain-communications/recipient-locale', () => ({
-  resolveRecipientLocale: () => Promise.resolve('mk'),
+  resolveRecipientLocale: mocks.locale,
 }));
 vi.mock('next/server', () => ({ after: mocks.after }));
 vi.mock('next-intl/server', () => ({ getTranslations: mocks.translations }));
@@ -63,6 +64,7 @@ export const subscription = { endpoint: 'https://push.example.test', p256dh: 'ke
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.role.mockResolvedValue('member');
+  mocks.locale.mockResolvedValue('mk');
   mocks.persist.mockResolvedValue({ success: true });
   mocks.translations.mockResolvedValue((key: string) => `trusted:${key}`);
   mocks.emailTarget.mockResolvedValue('verified@example.test');
