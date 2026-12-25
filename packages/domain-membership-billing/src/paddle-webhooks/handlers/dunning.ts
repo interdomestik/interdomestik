@@ -4,6 +4,7 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import { preferredLocaleForTenant } from '@interdomestik/domain-communications/tenant-locale';
 import { resolveCanonicalMembershipPlanState } from '../../annual-membership';
 
 import { RetryablePaddleWebhookError } from '../errors';
@@ -263,6 +264,8 @@ async function sendInitialPaymentFailedEmail(args: {
     const planName = args.sub.items?.[0]?.price?.description || 'Membership';
     const delivery = await args.deps.sendPaymentFailedEmail(args.userRecord.email, {
       accessContinues: args.accessContinues,
+      // The tenant's language, not the stored one: this path takes no further database read.
+      locale: preferredLocaleForTenant(args.userRecord.tenantId),
       memberName: args.userRecord.name || 'Member',
       planName,
       gracePeriodDays: DUNNING_GRACE_PERIOD_DAYS,
