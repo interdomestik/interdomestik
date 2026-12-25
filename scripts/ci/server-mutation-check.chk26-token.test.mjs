@@ -160,8 +160,8 @@ export async function POST(request: Request) {
 }
 `,
     [TEST]: testOf(status(404)).replace(
-      "vi.mock('./_core'",
-      "vi.mock('@/features/share-pack/share-pack.service'"
+      "vi.mock('./_core', () => ({ runEffect: effect }));",
+      "vi.mock('@/features/share-pack/share-pack.service', async load => ({ ...(await load()), runEffect: effect }));"
     ),
   },
   [
