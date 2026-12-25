@@ -1481,7 +1481,7 @@
   "app/api/cron/crm/forecast-snapshots/route.ts#GET": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/app/api/cron/_auth.ts:20",
-    "proof": "82c1c54068b4"
+    "proof": "67c3d80f5d9d"
   },
   "app/api/cron/dunning/route.ts#GET": {
     "disposition": "exempt",

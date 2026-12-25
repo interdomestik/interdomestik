@@ -242,13 +242,11 @@ export async function sendSignInOtpEmail(
 }
 
 export const {
-  sendWelcomeEmail,
   sendOnboardingEmail,
   sendCheckinEmail,
   sendEngagementDay30Email,
   sendEngagementDay60Email,
   sendEngagementDay90Email,
-  sendNewsletterEmail,
   sendSeasonalEmail,
   sendNpsSurveyEmail,
 } = createEngagementEmailSenders(sendEmail);

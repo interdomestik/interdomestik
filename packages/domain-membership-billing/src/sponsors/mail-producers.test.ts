@@ -37,8 +37,9 @@ function subscription(overrides: Partial<SubscriptionRow> = {}): SubscriptionRow
 }
 
 describe('daily renewal plan', () => {
-  it('uses the open lower and closed 30-day upper boundaries and stable keys', () => {
-    expect(planRenewalNotices([entry()], day(0))).toEqual([]);
+  it('is due from one calendar month before the last covered day through that day, with a stable key', () => {
+    // The cover stops at the start of 31 January (UTC), so 30 January is the last covered day.
+    expect(planRenewalNotices([entry()], new Date('2026-12-29T12:00:00Z'))).toEqual([]);
     const expected = [
       {
         rosterEntryId: 'e1',
@@ -46,9 +47,16 @@ describe('daily renewal plan', () => {
         idempotencyKey: 'sponsor-entry:e1:renewal_notice:30d',
       },
     ];
-    expect(planRenewalNotices([entry()], day(1))).toEqual(expected);
+    expect(planRenewalNotices([entry()], new Date('2026-12-30T12:00:00Z'))).toEqual(expected);
     expect(planRenewalNotices([entry()], day(30))).toEqual(expected);
     expect(planRenewalNotices([entry()], day(31))).toEqual([]);
+  });
+
+  it('counts a calendar month, not 30 days', () => {
+    // 31 March is the last covered day: the notice day is the last day of February.
+    const spring = entry({ termEnd: new Date('2027-03-31T22:00:00Z') });
+    expect(planRenewalNotices([spring], new Date('2027-02-27T12:00:00Z'))).toEqual([]);
+    expect(planRenewalNotices([spring], new Date('2027-02-28T12:00:00Z'))).toHaveLength(1);
   });
 
   it('honors termination and excludes revoked, rejected, undecided, review and ineffective entries', () => {
