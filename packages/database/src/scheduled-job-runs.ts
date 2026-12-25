@@ -43,13 +43,19 @@ export type ScheduledJobRunState = Readonly<{
   lastFailureCauses: readonly string[];
 }>;
 
+function storedCauses(causes: readonly string[]): string[] {
+  const codes = causes.map(cause => (KNOWN_CAUSES.has(cause) ? cause : 'unknown'));
+  return [...new Set(codes)].slice(0, MAX_CAUSES);
+}
+
 /**
  * Records one finished run of a job for one tenant, at the database clock. No cause means that
  * every item of the run succeeded; only such a run moves the last success. Only scheduled work may
  * write it, for its own tenant, inside the transaction the caller opened with this authority.
  *
- * The time of a repeated write is taken after the row lock, and a stored time never goes back: a
- * run that waited for another one cannot replace its later time.
+ * The time of a repeated write is taken after the row lock, and a stored time never goes back, also
+ * when the clock does: the later time stays and the causes are still replaced. A write that changes
+ * no row throws, so a refused outcome is never taken for a stored one.
  */
 export async function recordScheduledJobRun(
   tx: TenantTransaction,
@@ -61,14 +67,10 @@ export async function recordScheduledJobRun(
   if (purpose !== 'scheduled-work' || principal !== null || tenantId !== accessTenantId) {
     throw new Error('Only scheduled work records a scheduled run');
   }
-  const codes = causes.map(cause => (KNOWN_CAUSES.has(cause) ? cause : 'unknown'));
-  const failure = JSON.stringify([...new Set(codes)].slice(0, MAX_CAUSES));
-  const run =
-    causes.length === 0
-      ? sql`jsonb_build_object('lastSuccessAt', clock_timestamp())`
-      : sql`jsonb_build_object('lastFailureAt', clock_timestamp(), 'lastFailureCauses', ${failure}::jsonb)`;
   const time = causes.length === 0 ? sql`'lastSuccessAt'` : sql`'lastFailureAt'`;
-  await tx
+  const outcome = causes.length === 0 ? {} : { lastFailureCauses: storedCauses(causes) };
+  const run = sql`${JSON.stringify(outcome)}::jsonb || jsonb_build_object(${time}, clock_timestamp())`;
+  const [saved] = await tx
     .insert(tenantSettings)
     .values({
       id: randomUUID(),
@@ -79,9 +81,14 @@ export async function recordScheduledJobRun(
     })
     .onConflictDoUpdate({
       target: [tenantSettings.tenantId, tenantSettings.category, tenantSettings.key],
-      set: { value: sql`${tenantSettings.value} || ${run}`, updatedAt: new Date() },
-      setWhere: sql`coalesce((${tenantSettings.value} ->> ${time})::timestamptz <= clock_timestamp(), true)`,
-    });
+      set: {
+        value: sql`${tenantSettings.value} || ${JSON.stringify(outcome)}::jsonb || jsonb_build_object(
+          ${time}, greatest((${tenantSettings.value} ->> ${time})::timestamptz, clock_timestamp()))`,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ id: tenantSettings.id });
+  if (!saved) throw new Error('The outcome of a scheduled run was not stored');
 }
 
 const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);

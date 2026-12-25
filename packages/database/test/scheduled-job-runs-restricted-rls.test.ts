@@ -120,6 +120,39 @@ test('stores the last runs of a scheduled job for its own tenant only', async t 
       [KS_TENANT_ID, MK_TENANT_ID]
     );
 
+    // The clock was corrected back behind the last failure: the new cause is stored all the same,
+    // and the time does not go back.
+    const kosovo = and(
+      eq(tenantSettings.tenantId, KS_TENANT_ID),
+      eq(tenantSettings.category, CATEGORY)
+    );
+    await adminDb
+      .update(tenantSettings)
+      .set({
+        value: sql`${tenantSettings.value} || jsonb_build_object('lastFailureAt', clock_timestamp() + interval '1 minute')`,
+      })
+      .where(kosovo);
+    const ahead = await runOf(KS_TENANT_ID);
+    await record(scheduled(KS_TENANT_ID), ['recipient_missing']);
+    const corrected = await runOf(KS_TENANT_ID);
+    assert.deepEqual(corrected?.lastFailureCauses, ['recipient_missing']);
+    assert.equal(corrected.lastFailureAt, ahead?.lastFailureAt);
+
+    // A write that changes no row is a failed write.
+    await adminDb.execute(
+      sql`create function public.test_skip_job_run() returns trigger language plpgsql as 'begin return null; end'`
+    );
+    try {
+      await adminDb.execute(
+        sql`create trigger test_skip_job_run before update on public.tenant_settings
+          for each row execute function public.test_skip_job_run()`
+      );
+      await assert.rejects(record(scheduled(KS_TENANT_ID), ['mail']), /was not stored/);
+    } finally {
+      await adminDb.execute(sql`drop function public.test_skip_job_run() cascade`);
+    }
+    assert.deepEqual(await runOf(KS_TENANT_ID), corrected);
+
     // Only scheduled work writes; an unreadable row is an error, never "no run".
     await assert.rejects(record(admin(MK_TENANT_ID), []), /scheduled work/i);
     await adminDb
