@@ -1,4 +1,4 @@
-import { supportHandoffs } from '@interdomestik/database';
+import { supportHandoffs, type TenantTransaction } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -32,6 +32,29 @@ const CONFLICT = {
   error: 'Another message was sent under this id',
 };
 
+/** What the earlier sending under this id means for this one; null when nothing of the member is there. */
+async function settleStored(
+  tx: Pick<TenantTransaction, 'select'>,
+  message: {
+    contactPreference: SupportHandoffContactPreference;
+    handoffId: string;
+    memberId: string;
+    message: string;
+    requestedClaimId: string | null;
+    subject: string;
+    tenantId: string;
+  }
+) {
+  const stored = await getOwnStoredHandoff(tx, message);
+  if (!stored) return null;
+  const same =
+    stored.claimId === message.requestedClaimId &&
+    stored.contactPreference === message.contactPreference &&
+    stored.message === message.message &&
+    stored.subject === message.subject;
+  return same ? { success: true as const, replayed: true as const } : CONFLICT;
+}
+
 /**
  * Stores one message for one id. A repeat of the same message finds the stored row and writes
  * nothing; the same id with another text, case, member or tenant is refused.
@@ -51,18 +74,9 @@ export async function persistMemberSupportHandoff(params: {
 }) {
   const { tenantId } = readTenantAuthority(params.authority);
   return withTenantAuthority(params.authority, async tx => {
-    const settleStored = async () => {
-      const stored = await getOwnStoredHandoff(tx, { ...params, tenantId });
-      if (!stored) return null;
-      const same =
-        stored.claimId === params.requestedClaimId &&
-        stored.contactPreference === params.contactPreference &&
-        stored.message === params.message &&
-        stored.subject === params.subject;
-      return same ? { success: true as const, replayed: true as const } : CONFLICT;
-    };
+    const message = { ...params, tenantId };
     // Before every other check: what is stored stays stored, also when the case has changed since.
-    const earlier = await settleStored();
+    const earlier = await settleStored(tx, message);
     if (earlier) return earlier;
 
     const claimContext = params.requestedClaimId
@@ -124,7 +138,7 @@ export async function persistMemberSupportHandoff(params: {
       .onConflictDoNothing({ target: supportHandoffs.id })
       .returning({ id: supportHandoffs.id });
     // The same id was stored between the look and the write, or it belongs to somebody else.
-    if (inserted.length === 0) return (await settleStored()) ?? CONFLICT;
+    if (inserted.length === 0) return (await settleStored(tx, message)) ?? CONFLICT;
 
     return {
       success: true as const,
