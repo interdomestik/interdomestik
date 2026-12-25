@@ -156,7 +156,7 @@ beforeEach(() => {
   );
   hoisted.withTenantContext.mockImplementation(async (_context, callback) =>
     callback({
-      execute: () => Promise.resolve([]),
+      execute: () => Promise.resolve([{ now_ms: Date.now() }]),
       insert: hoisted.insert,
       select: () => ({
         from: (table: unknown) => ({

@@ -121,7 +121,7 @@ function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string
   const callee = call.expression;
   const name = readerName(target) ?? (ts.isIdentifier(callee) ? callee.text : callee.getText());
   if (isActionWrapper(target)) {
-    if (!definesAdmittedAction(inventory, call)) {
+    if (!definesAdmittedAction(inventory, call.parent)) {
       fail(`defineAction needs an inline handler that begins with its admission in ${file}`);
     }
     return true;

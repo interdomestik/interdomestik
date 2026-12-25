@@ -67,7 +67,7 @@ export class ClaimDocumentTenantAuthorityError extends Error {
  * Every answer about an upload is given here, under the lock of its claim: a late confirmation and
  * a retry after the expiry come one after the other, and the second sees what the first has done.
  */
-export async function decideClaimDocument(
+async function decideClaimDocument(
   tx: TenantTransaction,
   params: PersistClaimDocumentParams,
   replayOnly: boolean

@@ -66,7 +66,7 @@ function documentsPage(fault = {}) {
       fulfill: given => Promise.resolve((shown = given)),
       abort: () => Promise.resolve(),
     });
-    return { url: () => opened };
+    return { url: () => opened, status: answer.status, headers: answer.headers };
   };
   const context = {
     route: (matches, run) => Promise.resolve(routes.add({ matches, run })),

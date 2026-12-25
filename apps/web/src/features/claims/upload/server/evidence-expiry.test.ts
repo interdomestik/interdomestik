@@ -20,14 +20,11 @@ const expired = 'evidence_upload_expired';
 const start = new Date('2026-12-24T10:00:00.000Z');
 const afterTheExpiry = new Date('2026-12-24T10:15:00.001Z');
 
+const sessionAuthority = () =>
+  mintTestTenantAuthority('tenant-1', { userId: 'member-1', role: 'member', purpose: 'session' });
+
 function upload(fileId: string) {
-  const authority = mintTestTenantAuthority('tenant-1', {
-    userId: 'member-1',
-    role: 'member',
-    purpose: 'session',
-  });
   const doc = {
-    authority,
     actorId: 'member-1',
     actorRole: 'member',
     userId: 'member-1',
@@ -46,11 +43,13 @@ function upload(fileId: string) {
   const confirmation = { ...doc, uploadIntentToken: createClaimUploadIntentToken(doc) };
   /** The two steps of a confirmation as both upload actions take them. */
   return async () => {
-    const checked = await validateConfirmedClaimUpload({ ...doc, confirmation });
+    // Every request has the authority of its own session.
+    const request = { ...doc, authority: sessionAuthority() };
+    const checked = await validateConfirmedClaimUpload({ ...request, confirmation });
     if (!checked.success) return checked.error;
     if (checked.replayed) return 'replayed';
     const { uploadExpiresAt } = checked;
-    await persistClaimDocumentAndQueueWorkflows({ ...doc, uploadExpiresAt });
+    await persistClaimDocumentAndQueueWorkflows({ ...request, uploadExpiresAt });
     return 'stored';
   };
 }
