@@ -16,7 +16,7 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const JOURNAL = 'packages/database/drizzle/meta/_journal.json';
 const REPORT_PREFIX = '[startup-settings]';
-const RELEASES = ['production', 'staging'];
+const RELEASES = new Set(['production', 'staging']);
 const USAGE = `Usage: node scripts/release-readiness/check-target.mjs --target production|staging --pilot-tenant <id> --project <ref>
   --settings <file>       answer of target-settings.sql
   --tenant-reads <file>   answer of tenant-reads.sql
@@ -47,7 +47,7 @@ export function parseAnswer(text) {
 
 export function checkTarget(options, read = file => readFileSync(file, 'utf8')) {
   if (
-    !RELEASES.includes(options.target) ||
+    !RELEASES.has(options.target) ||
     !options['pilot-tenant'] ||
     !/^[a-z]{20}$/u.test(options.project ?? '')
   ) {
