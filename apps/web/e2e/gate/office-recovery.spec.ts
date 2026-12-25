@@ -22,8 +22,7 @@ import {
   countActions,
   doubleClickThroughExit,
   expectNoErrorToast,
-  FOCUS_ON_THE_WAY,
-  restingFocus,
+  focusOnHeading,
   hydrated,
   note,
   tenantOf,
@@ -93,9 +92,8 @@ test('case 4: a double click resolves a possible duplicate once', async ({
         )
       );
     expect(resolutions).toHaveLength(1);
-    const focus = await restingFocus(adminPage);
+    const focus = await focusOnHeading(adminPage, 'focus after the duplicate row is gone');
     note(`case4 duplicates ${tenant} extraClicks=${extra} focus=${focus}`);
-    expect.soft(focus, 'focus after the duplicate row is gone').not.toMatch(FOCUS_ON_THE_WAY);
   } finally {
     if (referralId) {
       await db.delete(auditLog).where(inArray(auditLog.entityId, [referralId, existing.id]));
@@ -168,9 +166,8 @@ test('case 4: a double click sends a failed message again once', async ({
       .from(auditLog)
       .where(eq(auditLog.entityId, id));
     expect(audits.filter(a => a.action === 'notification.delivery_redriven')).toHaveLength(1);
-    const focus = await restingFocus(page);
+    const focus = await focusOnHeading(page, 'focus after the failed-message row is gone');
     note(`case4 failed-message ${tenant} extraClicks=${extra} focus=${focus}`);
-    expect.soft(focus, 'focus after the failed-message row is gone').not.toMatch(FOCUS_ON_THE_WAY);
   } finally {
     await db.delete(auditLog).where(eq(auditLog.entityId, id));
     await db.delete(notificationDeliveries).where(eq(notificationDeliveries.id, id));

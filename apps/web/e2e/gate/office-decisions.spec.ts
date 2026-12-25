@@ -7,8 +7,7 @@ import {
   countActions,
   doubleClickThroughExit,
   expectNoErrorToast,
-  FOCUS_ON_THE_WAY,
-  restingFocus,
+  focusOnHeading,
   hydrated,
   note,
   openCashQueue,
@@ -56,9 +55,8 @@ test('case 2: branch manager drawer approval asks first and keeps focus', async 
     await expect(row).toHaveCount(0);
     await expectNoErrorToast(page);
     expect(sent()).toBe(1);
-    const focus = await restingFocus(page);
+    const focus = await focusOnHeading(page, 'focus after the drawer approval');
     note(`case2+4 drawer ${tenantOf(info)} extraClicks=${extra} focus=${focus}`);
-    expect.soft(focus, 'focus after the drawer approval').not.toMatch(FOCUS_ON_THE_WAY);
   } finally {
     await removeOwnedMemberLead(lead);
   }
@@ -108,9 +106,8 @@ test('case 4: a double click in the queue approves once', async ({ adminPage: pa
     await expectNoErrorToast(page);
     expect(sent()).toBe(1);
     expect((await cashState(lead)).status).toBe('succeeded');
-    const focus = await restingFocus(page);
+    const focus = await focusOnHeading(page, 'focus after the queue row is gone');
     note(`case4 queue ${tenantOf(info)} extraClicks=${extra} focus=${focus}`);
-    expect.soft(focus, 'focus after the queue row is gone').not.toMatch(FOCUS_ON_THE_WAY);
   } finally {
     await removeOwnedMemberLead(lead);
   }
