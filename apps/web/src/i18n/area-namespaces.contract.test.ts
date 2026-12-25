@@ -95,6 +95,8 @@ function has(messages: unknown, key: string): boolean {
 }
 
 const files = listFiles(SRC);
+// Parsed once while the file loads: reading every module takes longer than one test may.
+const modules = files.map(file => [file, readModule(file)] as const);
 const routes = files.filter(file => file.startsWith('app/') && ROUTE_FILE.test(file));
 
 async function catalogue(namespaces: readonly i18n.MessageNamespace[]) {
@@ -128,7 +130,7 @@ function isFilled(value: unknown): boolean {
 
 describe('client message namespaces per area', () => {
   it('knows every client provider, one in each listed module', () => {
-    const counts = files.map(file => [file, readModule(file).providers] as const);
+    const counts = modules.map(([file, module]) => [file, module.providers] as const);
     const listed = [...AREA_PROVIDERS, ...Object.keys(OWN_PROVIDERS)];
     expect(Object.fromEntries(counts.filter(([, count]) => count > 0))).toEqual(
       Object.fromEntries(listed.map(file => [file, 1]))
@@ -136,7 +138,7 @@ describe('client message namespaces per area', () => {
   });
 
   it('meets next-intl only in the plain forms it can check', () => {
-    const found = files.flatMap(file => readModule(file).findings);
+    const found = modules.flatMap(([, module]) => module.findings);
     const form = (finding: string) => finding.replace(/:\d+ /, ' ');
     expect(found.filter(finding => !LISTED_FORMS.includes(form(finding)))).toEqual([]);
     expect(found.map(form)).toEqual(expect.arrayContaining(LISTED_FORMS));
