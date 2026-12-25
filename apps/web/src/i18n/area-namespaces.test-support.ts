@@ -26,29 +26,21 @@ type Module = Readonly<{
 
 const relative = (file: string) => path.relative(SRC, file).split(path.sep).join('/');
 
-// Test files and fixtures render providers of their own; they are not part of any area.
-const TEST_ONLY = /[.-](test|test-support|fixtures?|d)\.tsx?$|\/tests\//;
+// Test code renders providers of its own and is not part of any area. Only its name says so, never
+// its content: what a module imports, or for what, cannot take a live file out of the contract.
+const TEST_DIRECTORY = /^test\/|\/(tests|__tests__|__fixtures__)\//;
+const TEST_HELPER = 'test-(support|mocks|helpers|utils|env|bootstrap|setup)';
+const TEST_NAME = new RegExp(
+  `[.-](test|spec|${TEST_HELPER}|mocks?|mocks\\.setup|fixtures?|d)\\.tsx?$`
+);
 
 export function listFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return listFiles(full);
-    if (!/\.tsx?$/.test(entry.name) || TEST_ONLY.test(relative(full))) return [];
-    // A module that imports vitest at run time cannot ship, whatever it is called; a comment about
-    // it or a type from it says nothing.
-    const { statements } = ts.createSourceFile(
-      full,
-      readFileSync(full, 'utf8'),
-      ts.ScriptTarget.Latest
-    );
-    const testing = statements.some(
-      node =>
-        ts.isImportDeclaration(node) &&
-        ts.isStringLiteral(node.moduleSpecifier) &&
-        node.moduleSpecifier.text === 'vitest' &&
-        !isTypeOnly(node)
-    );
-    return testing ? [] : [relative(full)];
+    const file = relative(full);
+    if (!/\.tsx?$/.test(file) || TEST_DIRECTORY.test(file) || TEST_NAME.test(file)) return [];
+    return [file];
   });
 }
 
