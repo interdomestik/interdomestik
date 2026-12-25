@@ -114,6 +114,7 @@ function claim(
   const slaPhase = deriveClaimSlaPhase(status);
   return {
     id,
+    reference: 'KS-2026-000002',
     title: 'Verification Claim',
     status,
     slaPhase,
@@ -157,6 +158,7 @@ function renderAssurance(
       <MemberClaimDetailOpsPage
         currentUser={memberUser}
         claim={detail}
+        requests={requests}
         informationRequests={
           <ClaimInformationRequests audience="member" claimId={detail.id} requests={requests} />
         }
@@ -239,8 +241,8 @@ describe('real member case workspace composition', () => {
     const progress = requiredNode('#member-claim-detail-progress');
     const help = screen.getByTestId('member-claim-help-summary');
     expectDocumentOrder([
+      screen.getByTestId('member-claim-case-companion-next-step'),
       within(progress).getByTestId('member-claim-progress-summary'),
-      within(progress).getByTestId('member-claim-case-companion-next-step'),
       help,
       requiredNode('#member-claim-detail-messaging'),
       screen.getByTestId('member-claim-recovery-decision'),

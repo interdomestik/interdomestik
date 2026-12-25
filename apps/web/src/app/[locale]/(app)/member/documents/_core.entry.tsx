@@ -1,37 +1,43 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
+import {
+  OfficeDeadline,
+  RequestedDocument,
+} from '@/features/member/claims/components/member-case-turn-box';
+import { MemberNextStep } from '@/features/member/claims/components/member-next-step';
+import { Link } from '@/i18n/routing';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { isAgent } from '@/lib/roles.core';
-import { DocumentList } from '@/components/documents/document-list';
-import { ClaimEvidenceUploadDialog } from '@/features/member/claims/components/ClaimEvidenceUploadDialog';
-import { Link } from '@/i18n/routing';
-import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { claimDocuments, claims, desc, eq } from '@interdomestik/database';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import { Badge } from '@interdomestik/ui/components/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
-import { Button } from '@interdomestik/ui/components/button';
-import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
-import { and } from 'drizzle-orm';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
+import { Button, PageHead, StateBlock } from '@interdomestik/ui';
+import * as Sentry from '@sentry/nextjs';
+import { and } from 'drizzle-orm';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 
-type DocumentRow = {
-  id: string;
-  name: string;
-  fileSize: number;
-  fileType: string;
-  claimId: string;
-};
+import { MemberCaseDocuments, type MemberDocumentItem } from './_member-case-documents';
+import styles from './member-documents.module.css';
+
+type PendingRead =
+  | { ok: true; request: Awaited<ReturnType<typeof getMemberPendingInformationRequest>> }
+  | { ok: false };
 
 export default async function DocumentsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const admission = await requireAdmittedMember();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
   const { authority, session } = admission.authorized;
   if (isAgent(session.user.role)) notFound();
   const { tenantId } = readTenantAuthority(authority);
 
-  const tDocs = await getTranslations('documents');
+  const [t, tDocs, tNav] = await Promise.all([
+    getTranslations('claims.memberCase'),
+    getTranslations('documents'),
+    getTranslations('dashboard.member_assistance.bottomNav'),
+  ]);
 
   const userClaims = await withTenantAuthority(authority, tx =>
     tx
@@ -49,9 +55,9 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
       .select({
         id: claimDocuments.id,
         name: claimDocuments.name,
-        fileSize: claimDocuments.fileSize,
-        fileType: claimDocuments.fileType,
         claimId: claimDocuments.claimId,
+        createdAt: claimDocuments.createdAt,
+        uploadedBy: claimDocuments.uploadedBy,
       })
       .from(claimDocuments)
       .leftJoin(claims, eq(claimDocuments.claimId, claims.id))
@@ -64,90 +70,104 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
       )
       .orderBy(desc(claimDocuments.createdAt))
   );
+  // A failed read of the requests never hides the documents and never reads as "nothing asked".
+  const pending = await getMemberPendingInformationRequest(authority).then<
+    PendingRead,
+    PendingRead
+  >(
+    request => ({ ok: true, request }),
+    (error: unknown) => {
+      Sentry.captureException(error);
+      return { ok: false };
+    }
+  );
 
-  const documentsByClaim = documents.reduce<Record<string, DocumentRow[]>>((acc, doc) => {
-    if (!acc[doc.claimId]) acc[doc.claimId] = [];
-    acc[doc.claimId].push(doc);
-    return acc;
-  }, {});
+  const documentsByClaim = new Map<string, MemberDocumentItem[]>();
+  for (const document of documents) {
+    const list = documentsByClaim.get(document.claimId) ?? [];
+    list.push({
+      id: document.id,
+      name: document.name,
+      storedAt: document.createdAt?.toISOString() ?? null,
+      sentByMember: document.uploadedBy === session.user.id,
+    });
+    documentsByClaim.set(document.claimId, list);
+  }
+  const request = pending.ok ? pending.request : null;
 
   return (
     <div
-      className="min-w-0 space-y-6 [overflow-wrap:anywhere]"
+      className={styles.page}
       data-testid="member-documents-page-ready"
+      data-wp18-theme="member"
+      data-density="calm"
     >
-      <div className="px-4 md:px-0">
-        <h2 className="text-2xl font-bold tracking-tight">{tDocs('title')}</h2>
-        <p className="text-muted-foreground">{tDocs('subtitle')}</p>
-      </div>
+      <PageHead
+        back={{ href: '/member', label: tNav('home') }}
+        description={t('documents.subtitle')}
+        linkAs={Link}
+        title={tDocs('title')}
+      />
 
       {userClaims.length === 0 ? (
-        <Card className="mx-4 md:mx-0" data-testid="member-documents-empty-state">
-          <CardContent className="py-10 text-center space-y-4">
-            <p className="text-muted-foreground">{tDocs('empty')}</p>
-            <Button
-              asChild
-              size="sm"
-              className="h-auto min-h-9 max-w-full whitespace-normal"
-              data-testid="member-documents-create-claim"
-            >
-              <Link href="/member/claims/new">{tDocs('createClaim')}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4 px-4 md:px-0">
-          {userClaims.map(claim => {
-            const docs = documentsByClaim[claim.id] ?? [];
-            const caseSegment = toLinkPathSegment(claim.id, STATIC_CHILD_SEGMENTS.memberClaims);
-            return (
-              <Card key={claim.id} data-testid={`member-documents-claim-${claim.id}`}>
-                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <CardTitle className="break-words text-base [overflow-wrap:anywhere]">
-                      {claim.title || tDocs('claimFallback')}
-                    </CardTitle>
-                    <Badge variant="outline">{tDocs('filesCount', { count: docs.length })}</Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ClaimEvidenceUploadDialog
-                      claimId={claim.id}
-                      trigger={
-                        <Button
-                          variant="outline"
-                          className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
-                          size="sm"
-                          data-testid={`member-documents-upload-${claim.id}`}
-                        >
-                          {tDocs('uploadEvidence')}
-                        </Button>
-                      }
-                    />
-                    {caseSegment ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
-                      >
-                        <Link href={`/member/claims/${caseSegment}`}>{tDocs('viewClaim')}</Link>
-                      </Button>
-                    ) : null}
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {docs.length > 0 ? (
-                    <DocumentList documents={docs} />
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{tDocs('emptyList')}</p>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div data-testid="member-documents-empty-state">
+          <StateBlock
+            kind="empty"
+            title={t('documents.noCase')}
+            description={t('documents.noCaseHint')}
+            action={
+              <Button asChild size="xl" data-testid="member-documents-create-claim">
+                <Link href="/member/claims/new">{t('documents.startCase')}</Link>
+              </Button>
+            }
+          />
         </div>
+      ) : (
+        <>
+          <DocumentsTurn pending={pending} t={t} />
+          {userClaims.map(claim => (
+            <MemberCaseDocuments
+              key={claim.id}
+              claimId={claim.id}
+              title={claim.title}
+              documents={documentsByClaim.get(claim.id) ?? []}
+              requestId={request?.claimId === claim.id ? request.requestId : undefined}
+            />
+          ))}
+        </>
       )}
     </div>
+  );
+}
+
+function DocumentsTurn({
+  pending,
+  t,
+}: Readonly<{ pending: PendingRead; t: (key: string) => string }>) {
+  if (pending.ok && !pending.request) {
+    return (
+      <p className="type-small" data-testid="member-documents-nothing-asked">
+        {t('documents.nothingAsked')}
+      </p>
+    );
+  }
+  const request = pending.ok ? pending.request : null;
+  return (
+    <MemberNextStep
+      label={t('next.label')}
+      testId={request ? 'member-documents-turn' : 'member-documents-turn-unread'}
+      facts={[
+        { term: t('next.who'), value: t(request ? 'who.you' : 'who.unknown') },
+        {
+          term: t('next.what'),
+          value: request ? <RequestedDocument request={request} /> : t('request.unread'),
+        },
+        {
+          term: t('next.until'),
+          value: request ? <OfficeDeadline dueAt={request.dueAt} /> : t('request.unreadUntil'),
+        },
+      ]}
+    />
   );
 }
 

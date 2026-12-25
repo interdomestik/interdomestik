@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { notFound } from 'next/navigation';
@@ -31,7 +32,10 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
     return notFound();
   }
   const informationRequests = await getInformationRequests(memberSession, authority, id).catch(
-    () => null
+    (error: unknown) => {
+      Sentry.captureException(error);
+      return null;
+    }
   );
 
   // Serialize dates for Client Component
@@ -67,6 +71,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       informationRequests={
         <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
       }
+      requests={informationRequests}
       claim={serializedClaim}
       currentUser={{
         id: memberSession.user.id,

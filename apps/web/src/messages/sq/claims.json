@@ -161,7 +161,7 @@
     "claimsPro": {
       "actions": {
         "uploadEvidence": "Ngarko dëshmi",
-        "sendMessage": "Dërgo mesazh"
+        "sendMessage": "Shkruajini zyrës"
       }
     },
     "edit": {
@@ -224,27 +224,27 @@
         }
       },
       "continuity": {
-        "backToCases": "Kthehu te rastet tuaja",
-        "backToWorkspace": "Kthehu te hapësira e anëtarit",
+        "backToCases": "Rastet",
+        "backToWorkspace": "Ballina",
         "caseLabel": "Rasti",
         "sectionNavigation": "Seksionet e rastit",
-        "progress": "Ecuria",
-        "evidence": "Dëshmitë",
-        "history": "Kronologjia",
-        "messages": "Mesazhet",
+        "progress": "Gjendja e rastit",
+        "evidence": "Dokumentet e rastit",
+        "history": "Çfarë ka ndodhur",
+        "messages": "Mesazhet me zyrën",
         "referenceLabel": "Referenca",
         "statusLabel": "Statusi"
       },
-      "caseDetails": "Detajet e Rastit",
+      "caseDetails": "Çfarë na treguat",
       "description": "Përshkrimi",
       "claimAmount": "Shuma e Kërkesës për Dëmshpërblim",
       "category": "Kategoria",
-      "evidence": "Dëshmi të bashkëngjitura",
+      "evidence": "Dokumentet e rastit",
       "documentsEmpty": "Ende nuk ka dokumente të ngarkuara",
-      "viewDocument": "Shiko",
+      "viewDocument": "Shikoni",
       "progress": {
-        "title": "Përmbledhje e progresit",
-        "currentState": "Gjendja aktuale",
+        "title": "Gjendja e rastit",
+        "currentState": "Tani",
         "latestUpdate": "Përditësimi i fundit",
         "nextAction": "Hapi i pritshëm vijues"
       },
@@ -268,7 +268,7 @@
     },
     "informationRequests": {
       "memberTimeZone": "Ora e Shkupit",
-      "title": "Informacion i kërkuar",
+      "title": "Kërkesat e zyrës",
       "reference": "Referenca e kërkesës",
       "dueAt": "Afati i regjistruar",
       "owner": "Ekipi përgjegjës",
@@ -299,14 +299,14 @@
       "fulfilmentConflict": "Kërkesa ose dokumenti i lidhur ndryshoi. Rifresko dhe shqyrtoje përsëri.",
       "fulfilmentError": "Kërkesa nuk mund të shënohej si e përmbushur. Provo përsëri.",
       "incomplete": "Informacioni mungonte kur u krijua kjo kërkesë.",
-      "loadError": "Kërkesat për informacion nuk mund të ngarkoheshin. Detajet e tjera të rastit mbeten të disponueshme.",
-      "retryRead": "Provo përsëri",
+      "loadError": "Kërkesat e zyrës nuk u hapën. Pjesa tjetër e rastit shihet si zakonisht.",
+      "retryRead": "Provoni përsëri",
       "loadingRequests": "Po ngarkohen kërkesat për informacion…",
-      "empty": "Nuk ka kërkesa për informacion për këtë rast.",
+      "empty": "Zyra nuk ka kërkuar dokumente për këtë rast.",
       "upload": "Ngarko provën e kërkuar",
       "evidenceList": "Provat e dorëzuara për këtë kërkesë",
       "receiptSubmittedAt": "Dorëzuar më",
-      "download": "Shkarko",
+      "download": "Shkarkoni",
       "downloadPreparing": "Po përgatitet shkarkimi i sigurt...",
       "downloadSuccess": "Shkarkimi filloi. Nëse nuk hapet, zgjidhni përsëri Shkarko për një lidhje të re private.",
       "downloadError": "Dokumenti nuk mund të shkarkohej. Provoni përsëri.",
@@ -320,6 +320,188 @@
         "awaiting_evidence": "Në pritje të provës",
         "submitted": "Prova u dorëzua",
         "acknowledged": "Prova u konfirmua"
+      }
+    },
+    "memberCase": {
+      "next": {
+        "label": "Hapi i radhës",
+        "who": "Kush vepron",
+        "what": "Çfarë ndodh",
+        "until": "Deri kur"
+      },
+      "who": {
+        "you": "Ju",
+        "office": "Zyra",
+        "unknown": "Nuk e dimë tani"
+      },
+      "turn": {
+        "you": "Radha juaj",
+        "office": "Radha e zyrës",
+        "other": "Presim një palë tjetër",
+        "closed": "I mbyllur",
+        "unknown": "Nuk u lexua"
+      },
+      "request": {
+        "deadline": "afati i kërkuar nga zyra",
+        "late": "Afati kaloi. Mund ta dërgoni ende dokumentin.",
+        "officeReviews": "Shqyrton dokumentin që dërguat.",
+        "officeHours": "Gjatë orarit të punës. Nuk ka datë të caktuar.",
+        "unread": "Nuk i lexuam dot kërkesat e zyrës. Mund të ketë një kërkesë për ju.",
+        "unreadUntil": "Hapeni faqen përsëri pas pak.",
+        "from": "Kërkesa e zyrës",
+        "until": "Deri më",
+        "closed": "E mbyllur",
+        "sent": "Dokumentet që dërguat",
+        "seen": "Zyra e ka parë këtë dokument.",
+        "closedWith": "Zyra e mbylli kërkesën me këtë dokument.",
+        "addAnother": "Shtoni edhe një dokument"
+      },
+      "case": {
+        "addDocument": "Shtoni dokumentin",
+        "askOffice": "Pyetni zyrën"
+      },
+      "documents": {
+        "subtitle": "Dokumentet e rasteve tuaja.",
+        "openCase": "Shikoni rastin",
+        "caseFallback": "Rast",
+        "received": "U mor",
+        "none": "Ky rast ende nuk ka dokumente.",
+        "noCase": "Nuk keni ende asnjë rast.",
+        "noCaseHint": "Dokumentet shfaqen këtu kur të keni një rast.",
+        "startCase": "Nisni një rast",
+        "nothingAsked": "Zyra nuk pret dokument nga ju tani.",
+        "view": "Shikoni"
+      },
+      "upload": {
+        "back": "Rasti",
+        "title": "Shtoni dokumentin",
+        "step1": "Hapi 1 nga 2",
+        "step2": "Hapi 2 nga 2",
+        "chooseWhat": "Zgjidhni skedarin, pastaj e kontrolloni.",
+        "noDeadline": "Pa afat nga ne. Vazhdoni kur të doni.",
+        "kind": "Çfarë dokumenti është?",
+        "kindEvidence": "Dokument ose foto për dëmin",
+        "kindLegal": "Dokument ligjor",
+        "file": "Skedari",
+        "choose": "Zgjidhni skedarin",
+        "chooseOther": "Zgjidhni skedar tjetër",
+        "chosen": "Skedari i zgjedhur",
+        "fileMissing": "Zgjidhni skedarin para se të vazhdoni.",
+        "check": "Kontrolloni para dërgimit",
+        "noFileYet": "Nuk e keni ende? Shkruajini zyrës",
+        "unsent": "E padërguar",
+        "unsentHint": "Zyra ende nuk e ka marrë. Mos e mbyllni këtë faqe para dërgimit.",
+        "checkWhat": "Kur ta dërgoni, zyra e merr dhe e shqyrton.",
+        "case": "Rasti",
+        "document": "Dokumenti",
+        "recipient": "Kush e merr",
+        "office": "Zyra e Interdomestik",
+        "ai": "Leximi me inteligjencë artificiale",
+        "aiYes": "Po, e lejoj",
+        "aiNo": "Jo",
+        "send": "Dërgoni dokumentin",
+        "sending": "Po dërgohet…",
+        "retry": "Provoni përsëri",
+        "cancel": "Anuloni, mos dërgoni",
+        "toDocuments": "Shikoni dokumentet e rastit",
+        "signIn": "Hyni përsëri",
+        "notSent": "Nuk u dërgua. Skedari dhe zgjedhjet tuaja janë ende këtu.",
+        "unknown": "Lidhja u ndërpre dhe nuk e dimë nëse dokumenti mbërriti. Provoni përsëri: nuk regjistrohet dy herë.",
+        "refused": "Dokumenti nuk u pranua. Kontrolloni dokumentet e rastit ose shkruajini zyrës.",
+        "signedOut": "Nuk u dërgua, sepse nuk jeni më i lidhur. Hyni në skedën e re, pastaj provoni përsëri këtu. Skedari mbetet.",
+        "opening": "Dokumenti u mor. Po hapet konfirmimi…",
+        "openReceived": "Hapni konfirmimin",
+        "requestGone": "Kjo kërkesë e zyrës nuk është më e hapur. Dokumentin mund ta shtoni te rasti."
+      },
+      "received": {
+        "title": "Dokumenti u mor",
+        "what": "Shqyrton dokumentin. Çdo ndryshim e shihni te rasti.",
+        "reference": "Referenca e rastit",
+        "at": "Pranuar më",
+        "noTime": "Ora nuk është regjistruar.",
+        "openCase": "Kthehuni te rasti",
+        "readError": "Konfirmimi nuk u hap",
+        "readErrorHint": "Kjo nuk do të thotë se dokumenti humbi. Provoni përsëri pas pak, mos e dërgoni dy herë.",
+        "retry": "Provoni përsëri",
+        "retrying": "Po hapet…",
+        "pageTitle": "Dokumenti juaj"
+      },
+      "help": {
+        "title": "Ndihmë",
+        "description": "Shkruajini zyrës për rastin tuaj. Zyra ju përgjigjet.",
+        "subject": "Për çfarë bëhet fjalë?",
+        "message": "Mesazhi juaj",
+        "claim": "Rasti",
+        "noClaim": "Pa lidhje me një rast",
+        "contact": "Si t’ju përgjigjemi?",
+        "contacts": {
+          "staff_reply": "Këtu në faqe",
+          "phone": "Me telefon",
+          "email": "Me email",
+          "whatsapp": "Në WhatsApp"
+        },
+        "submit": "Dërgoni mesazhin",
+        "sending": "Po dërgohet…",
+        "retry": "Provoni përsëri",
+        "tooShort": "Shkruani pak më shumë, të paktën 10 shkronja.",
+        "refused": "Mesazhi nuk u pranua. Teksti juaj është ende këtu. Provoni përsëri ose na telefononi.",
+        "signedOut": "Nuk u dërgua, sepse nuk jeni më i lidhur. Hyni në skedën e re, pastaj provoni përsëri këtu. Teksti mbetet.",
+        "signIn": "Hyni përsëri",
+        "unknown": "Lidhja u ndërpre dhe nuk e dimë nëse mesazhi mbërriti. Teksti juaj është ende këtu.",
+        "check": "Shikoni nëse mbërriti",
+        "checking": "Po kontrollohet…",
+        "notArrived": "Mesazhi nuk mbërriti. Teksti juaj është ende këtu, dërgojeni përsëri.",
+        "received": "Mesazhi u mor",
+        "receivedAt": "Pranuar më",
+        "answered": "Zyra u përgjigj",
+        "officeReads": "Lexon mesazhin dhe ju përgjigjet.",
+        "another": "Shkruani mesazh tjetër",
+        "unreadHint": "Kjo nuk do të thotë se mesazhi humbi. Provoni përsëri pas pak, mos e dërgoni dy herë.",
+        "aboutCase": "Për rastin",
+        "contactsTitle": "Ose na kontaktoni",
+        "contactsHint": "Përgjigjemi gjatë orarit të punës. Mesazhi në telefon nuk hap rast.",
+        "call": "Na telefononi",
+        "guides": "Mund t’ju ndihmojnë"
+      },
+      "membership": {
+        "title": "Anëtarësia",
+        "until": "Dita e fundit e mbuluar",
+        "ended": "Ka përfunduar më",
+        "notice": "Ju njoftojmë një muaj para se të mbarojë.",
+        "noRenewal": "Nuk rinovohet vetë.",
+        "askOffice": "Pyetni zyrën për vazhdimin"
+      },
+      "office": {
+        "publicResponse": {
+          "title": "Përgjigjja e zyrës",
+          "updatedAt": "Dërguar më {date}",
+          "acknowledge": "E lexova",
+          "acknowledging": "Po ruhet…",
+          "acknowledgedAt": "Lexuar më {date}",
+          "acknowledgementError": "Nuk u ruajt. Provoni përsëri.",
+          "acknowledgementStale": "Zyra sapo e ndryshoi përgjigjen. Lexojeni edhe një herë."
+        },
+        "memberReply": {
+          "label": "Përgjigjuni zyrës",
+          "placeholder": "Shkruani nëse ju ndihmoi ose çfarë ju duhet ende.",
+          "submit": "Dërgoni përgjigjen",
+          "submitting": "Po dërgohet…",
+          "sent": "Përgjigjja u dërgua",
+          "error": "Nuk mundëm ta dërgojmë përgjigjen tuaj. Provoni përsëri.",
+          "stale": "Ky përditësim i mbështetjes ndryshoi. Ju lutemi rishikoni përditësimin më të fundit para se të përgjigjeni.",
+          "alreadyReplied": "Ju tashmë iu përgjigjët këtij përditësimi.",
+          "required": "Përgjigjja është e detyrueshme.",
+          "tooLong": "Përgjigjja duhet të ketë 1.000 karaktere ose më pak."
+        },
+        "advisory": {
+          "claimSpecific": "Zyra ka tashmë një mesazh tuajin për këtë rast. Mund të shkruani edhe një tjetër.",
+          "genericActive": "{count, plural, one {Zyra ka # mesazh tuajin të hapur.} other {Zyra ka # mesazhe tuajat të hapura.}} Mund të shkruani edhe një tjetër.",
+          "claimSpecificMeta": "Statusi: {status} · Dërguar më {date}",
+          "status": {
+            "accepted": "e pranuar",
+            "open": "e hapur"
+          }
+        }
       }
     }
   }

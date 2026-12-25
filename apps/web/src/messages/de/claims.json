@@ -161,7 +161,7 @@
     "claimsPro": {
       "actions": {
         "uploadEvidence": "Nachweise hochladen",
-        "sendMessage": "Nachricht senden"
+        "sendMessage": "Dem Büro schreiben"
       }
     },
     "edit": {
@@ -224,27 +224,27 @@
         }
       },
       "continuity": {
-        "backToCases": "Zurück zu Ihren Fällen",
-        "backToWorkspace": "Zurück zum Mitgliederbereich",
+        "backToCases": "Fälle",
+        "backToWorkspace": "Start",
         "caseLabel": "Fall",
         "sectionNavigation": "Abschnitte des Falls",
-        "progress": "Fortschritt",
-        "evidence": "Nachweise",
-        "history": "Verlauf",
-        "messages": "Nachrichten",
+        "progress": "Stand des Falls",
+        "evidence": "Dokumente des Falls",
+        "history": "Was geschehen ist",
+        "messages": "Nachrichten mit dem Büro",
         "referenceLabel": "Referenz",
         "statusLabel": "Bearbeitungsstand"
       },
-      "caseDetails": "Falldetails",
+      "caseDetails": "Ihre Angaben",
       "description": "Beschreibung",
       "claimAmount": "Forderungsbetrag",
       "category": "Kategorie",
-      "evidence": "Beigefügte Nachweise",
+      "evidence": "Dokumente des Falls",
       "documentsEmpty": "Noch keine Dokumente hochgeladen",
       "viewDocument": "Ansehen",
       "progress": {
-        "title": "Fortschrittsübersicht",
-        "currentState": "Aktueller Stand",
+        "title": "Stand des Falls",
+        "currentState": "Jetzt",
         "latestUpdate": "Letzte Aktualisierung",
         "nextAction": "Erwartete nächste Aktion"
       },
@@ -268,7 +268,7 @@
     },
     "informationRequests": {
       "memberTimeZone": "Ortszeit in Skopje",
-      "title": "Angeforderte Informationen",
+      "title": "Anfragen des Büros",
       "reference": "Referenz der Anfrage",
       "dueAt": "Erfasstes Fälligkeitsdatum",
       "owner": "Zuständiges Team",
@@ -299,10 +299,10 @@
       "fulfilmentConflict": "Die Anfrage oder der verknüpfte Upload hat sich geändert. Aktualisieren Sie und prüfen Sie erneut.",
       "fulfilmentError": "Die Anfrage konnte nicht als erfüllt markiert werden. Versuchen Sie es erneut.",
       "incomplete": "Beim Erstellen dieser Anfrage fehlten Informationen.",
-      "loadError": "Informationsanfragen konnten nicht geladen werden. Andere Falldetails bleiben verfügbar.",
+      "loadError": "Die Anfragen des Büros ließen sich nicht öffnen. Der übrige Fall ist wie gewohnt sichtbar.",
       "retryRead": "Erneut versuchen",
       "loadingRequests": "Informationsanfragen werden geladen…",
-      "empty": "Für diesen Fall gibt es keine Informationsanfragen.",
+      "empty": "Das Büro hat für diesen Fall keine Dokumente angefordert.",
       "upload": "Angeforderte Nachweise hochladen",
       "evidenceList": "Für diese Anfrage eingereichte Nachweise",
       "receiptSubmittedAt": "Eingereicht am",
@@ -320,6 +320,188 @@
         "awaiting_evidence": "Nachweise ausstehend",
         "submitted": "Nachweise eingereicht",
         "acknowledged": "Nachweise bestätigt"
+      }
+    },
+    "memberCase": {
+      "next": {
+        "label": "Nächster Schritt",
+        "who": "Wer ist am Zug",
+        "what": "Was passiert",
+        "until": "Bis wann"
+      },
+      "who": {
+        "you": "Sie",
+        "office": "Das Büro",
+        "unknown": "Im Moment nicht bekannt"
+      },
+      "turn": {
+        "you": "Sie sind dran",
+        "office": "Das Büro ist dran",
+        "other": "Wir warten auf andere",
+        "closed": "Abgeschlossen",
+        "unknown": "Nicht gelesen"
+      },
+      "request": {
+        "deadline": "vom Büro gewünschte Frist",
+        "late": "Die Frist ist vorbei. Sie können das Dokument noch senden.",
+        "officeReviews": "Es prüft das Dokument, das Sie gesendet haben.",
+        "officeHours": "Während der Bürozeiten. Es ist kein Datum festgelegt.",
+        "unread": "Die Anfragen des Büros konnten nicht gelesen werden. Vielleicht gibt es eine Anfrage an Sie.",
+        "unreadUntil": "Öffnen Sie die Seite in Kürze erneut.",
+        "from": "Anfrage des Büros",
+        "until": "Bis",
+        "closed": "Abgeschlossen",
+        "sent": "Gesendete Dokumente",
+        "seen": "Das Büro hat dieses Dokument gesehen.",
+        "closedWith": "Das Büro hat die Anfrage mit diesem Dokument abgeschlossen.",
+        "addAnother": "Weiteres Dokument hinzufügen"
+      },
+      "case": {
+        "addDocument": "Dokument hinzufügen",
+        "askOffice": "Das Büro fragen"
+      },
+      "documents": {
+        "subtitle": "Die Dokumente Ihrer Fälle.",
+        "openCase": "Fall ansehen",
+        "caseFallback": "Fall",
+        "received": "Erhalten",
+        "none": "Zu diesem Fall gibt es noch keine Dokumente.",
+        "noCase": "Sie haben noch keinen Fall.",
+        "noCaseHint": "Dokumente erscheinen hier, sobald Sie einen Fall haben.",
+        "startCase": "Fall beginnen",
+        "nothingAsked": "Das Büro wartet gerade nicht auf ein Dokument von Ihnen.",
+        "view": "Ansehen"
+      },
+      "upload": {
+        "back": "Fall",
+        "title": "Dokument hinzufügen",
+        "step1": "Schritt 1 von 2",
+        "step2": "Schritt 2 von 2",
+        "chooseWhat": "Wählen Sie die Datei und prüfen Sie sie dann.",
+        "noDeadline": "Keine Frist von uns. Machen Sie weiter, wann Sie möchten.",
+        "kind": "Was für ein Dokument ist es?",
+        "kindEvidence": "Dokument oder Foto zum Schaden",
+        "kindLegal": "Rechtliches Dokument",
+        "file": "Datei",
+        "choose": "Datei wählen",
+        "chooseOther": "Andere Datei wählen",
+        "chosen": "Gewählte Datei",
+        "fileMissing": "Wählen Sie eine Datei, bevor Sie weitermachen.",
+        "check": "Vor dem Senden prüfen",
+        "noFileYet": "Noch nicht zur Hand? Schreiben Sie dem Büro",
+        "unsent": "Nicht gesendet",
+        "unsentHint": "Das Büro hat es noch nicht erhalten. Schließen Sie diese Seite nicht vor dem Senden.",
+        "checkWhat": "Nach dem Senden erhält und prüft das Büro das Dokument.",
+        "case": "Fall",
+        "document": "Dokument",
+        "recipient": "Wer es erhält",
+        "office": "Das Büro von Interdomestik",
+        "ai": "Lesen mit künstlicher Intelligenz",
+        "aiYes": "Ja, ich erlaube es",
+        "aiNo": "Nein",
+        "send": "Dokument senden",
+        "sending": "Wird gesendet …",
+        "retry": "Erneut versuchen",
+        "cancel": "Abbrechen, nicht senden",
+        "toDocuments": "Dokumente des Falls ansehen",
+        "signIn": "Erneut anmelden",
+        "notSent": "Nicht gesendet. Die Datei und Ihre Angaben sind noch hier.",
+        "unknown": "Die Verbindung brach ab. Wir wissen nicht, ob das Dokument angekommen ist. Versuchen Sie es erneut: Es wird nicht doppelt gespeichert.",
+        "refused": "Das Dokument wurde nicht angenommen. Prüfen Sie die Dokumente des Falls oder schreiben Sie dem Büro.",
+        "signedOut": "Nicht gesendet, weil Sie nicht mehr angemeldet sind. Melden Sie sich im neuen Tab an und versuchen Sie es hier erneut. Die Datei bleibt.",
+        "opening": "Das Dokument ist angekommen. Die Bestätigung wird geöffnet …",
+        "openReceived": "Bestätigung öffnen",
+        "requestGone": "Diese Anfrage des Büros ist nicht mehr offen. Sie können das Dokument dem Fall hinzufügen."
+      },
+      "received": {
+        "title": "Das Dokument ist angekommen",
+        "what": "Es prüft das Dokument. Jede Änderung sehen Sie im Fall.",
+        "reference": "Fallnummer",
+        "at": "Erhalten am",
+        "noTime": "Die Uhrzeit ist nicht gespeichert.",
+        "openCase": "Zurück zum Fall",
+        "readError": "Die Bestätigung ließ sich nicht öffnen",
+        "readErrorHint": "Das heißt nicht, dass das Dokument verloren ist. Versuchen Sie es gleich noch einmal und senden Sie es nicht doppelt.",
+        "retry": "Erneut versuchen",
+        "retrying": "Wird geöffnet …",
+        "pageTitle": "Ihr Dokument"
+      },
+      "help": {
+        "title": "Hilfe",
+        "description": "Schreiben Sie dem Büro zu Ihrem Fall. Das Büro antwortet Ihnen.",
+        "subject": "Worum geht es?",
+        "message": "Ihre Nachricht",
+        "claim": "Fall",
+        "noClaim": "Ohne Bezug zu einem Fall",
+        "contact": "Wie sollen wir antworten?",
+        "contacts": {
+          "staff_reply": "Hier auf der Seite",
+          "phone": "Per Telefon",
+          "email": "Per E-Mail",
+          "whatsapp": "Per WhatsApp"
+        },
+        "submit": "Nachricht senden",
+        "sending": "Wird gesendet …",
+        "retry": "Erneut versuchen",
+        "tooShort": "Schreiben Sie etwas mehr, mindestens 10 Zeichen.",
+        "refused": "Die Nachricht wurde nicht angenommen. Ihr Text ist noch hier. Versuchen Sie es erneut oder rufen Sie uns an.",
+        "signedOut": "Nicht gesendet, weil Sie nicht mehr angemeldet sind. Melden Sie sich im neuen Tab an und versuchen Sie es hier erneut. Der Text bleibt.",
+        "signIn": "Erneut anmelden",
+        "unknown": "Die Verbindung brach ab. Wir wissen nicht, ob die Nachricht angekommen ist. Ihr Text ist noch hier.",
+        "check": "Prüfen, ob sie ankam",
+        "checking": "Wird geprüft …",
+        "notArrived": "Die Nachricht ist nicht angekommen. Ihr Text ist noch hier, senden Sie sie erneut.",
+        "received": "Die Nachricht ist angekommen",
+        "receivedAt": "Erhalten am",
+        "answered": "Das Büro hat geantwortet",
+        "officeReads": "Es liest die Nachricht und antwortet Ihnen.",
+        "another": "Weitere Nachricht schreiben",
+        "unreadHint": "Das heißt nicht, dass die Nachricht verloren ist. Versuchen Sie es gleich noch einmal und senden Sie sie nicht doppelt.",
+        "aboutCase": "Zum Fall",
+        "contactsTitle": "Oder kontaktieren Sie uns",
+        "contactsHint": "Wir antworten während der Bürozeiten. Eine Nachricht am Telefon eröffnet keinen Fall.",
+        "call": "Rufen Sie uns an",
+        "guides": "Das kann helfen"
+      },
+      "membership": {
+        "title": "Mitgliedschaft",
+        "until": "Letzter Tag der Mitgliedschaft",
+        "ended": "Beendet am",
+        "notice": "Wir informieren Sie einen Monat vor dem Ende.",
+        "noRenewal": "Sie verlängert sich nicht von selbst.",
+        "askOffice": "Das Büro zur Verlängerung fragen"
+      },
+      "office": {
+        "publicResponse": {
+          "title": "Antwort des Büros",
+          "updatedAt": "Gesendet am {date}",
+          "acknowledge": "Gelesen",
+          "acknowledging": "Wird gespeichert …",
+          "acknowledgedAt": "Gelesen am {date}",
+          "acknowledgementError": "Nicht gespeichert. Versuchen Sie es erneut.",
+          "acknowledgementStale": "Das Büro hat die Antwort gerade geändert. Lesen Sie sie noch einmal."
+        },
+        "memberReply": {
+          "label": "Dem Büro antworten",
+          "placeholder": "Schreiben Sie, ob es geholfen hat oder was Sie noch brauchen.",
+          "submit": "Antwort senden",
+          "submitting": "Wird gesendet …",
+          "sent": "Antwort gesendet",
+          "error": "Wir konnten Ihre Antwort nicht senden. Versuchen Sie es erneut.",
+          "stale": "Diese Support-Aktualisierung hat sich geändert. Bitte prüfen Sie die neueste Aktualisierung, bevor Sie antworten.",
+          "alreadyReplied": "Sie haben auf diese Aktualisierung bereits geantwortet.",
+          "required": "Eine Antwort ist erforderlich.",
+          "tooLong": "Die Antwort darf höchstens 1.000 Zeichen lang sein."
+        },
+        "advisory": {
+          "claimSpecific": "Das Büro hat bereits eine Nachricht von Ihnen zu diesem Fall. Sie können noch eine schreiben.",
+          "genericActive": "{count, plural, one {Das Büro hat # offene Nachricht von Ihnen.} other {Das Büro hat # offene Nachrichten von Ihnen.}} Sie können noch eine schreiben.",
+          "claimSpecificMeta": "Status: {status} · Gesendet am {date}",
+          "status": {
+            "accepted": "angenommen",
+            "open": "offen"
+          }
+        }
       }
     }
   }

@@ -27,6 +27,8 @@ export interface ClaimProgressSummaryDto {
 
 export interface ClaimTrackingDetailDto {
   id: string;
+  /** The case number the office uses, as stored; null for a case without one. */
+  reference: string | null;
   publicId?: string; // For public link if exists
   title: string;
   status: ClaimStatus;

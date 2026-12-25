@@ -62,7 +62,7 @@ test.describe('Vault consent', () => {
         const c = C[l].claims, x = c.detail.continuity, U = c.detail.evidenceUpload, L = [x.progress, x.messages, x.evidence, x.history], h = routes.member(l);
         await p.emulateMedia({ reducedMotion: 'no-preference' }); await gotoApp(p, routes.memberClaimDetail(u.claimId, l), n, { marker: M });
 
-        const b = p.getByRole('link', { name: x.backToWorkspace, exact: true }), k = b.locator('xpath=ancestor::div[contains(@class,"bg-card")][1]'), r = k.locator('xpath=..'), nav = r.getByRole('navigation', { name: x.sectionNavigation, exact: true }), a = nav.getByRole('link'), q = S.map(s => `#member-claim-detail-${s}`).join(','), N = r.locator(`header:has(a[href="${h}"]),nav[aria-label="${x.sectionNavigation}"],${q}`);
+        const b = p.getByTestId('member-claim-head').filter({ visible: true }).getByRole('link', { name: x.backToWorkspace, exact: true }), k = b.locator('xpath=ancestor::div[@data-testid="member-claim-head"][1]'), r = k.locator('xpath=..'), nav = r.getByRole('navigation', { name: x.sectionNavigation, exact: true }), a = nav.getByRole('link'), q = S.map(s => `#member-claim-detail-${s}`).join(','), N = r.locator(`header:has(a[href="${h}"]),nav[aria-label="${x.sectionNavigation}"],${q}`);
         await E(b).toBeVisible(); await E(b).toHaveAttribute('href', h);
         const fit = async () => E(await N.evaluateAll(items => { const d = document.documentElement, w = d.clientWidth; return d.scrollWidth <= w + 1 && items.length === 6 && items.every(e => { const box = e.getBoundingClientRect(); return e.getClientRects().length > 0 && box.left >= -1 && box.right <= w + 1; }); })).toBe(true);
         await E(a).toHaveCount(S.length);
@@ -96,7 +96,7 @@ test.describe('Vault consent', () => {
         const z = p.locator('html'), o = await z.getAttribute('class');
         try {
           await z.evaluate(e => e.classList.add('dark')); await E(z).toHaveClass(/\bdark\b/);
-          for (const z of [k, b, nav]) await E(z).toBeVisible(); await E(k).toHaveClass(/\bbg-card\b/);
+          for (const z of [k, b, nav]) await E(z).toBeVisible();
           await p.emulateMedia({ reducedMotion: 'reduce' });
           await p.setViewportSize({ width: 1440, height: 900 }); await verifyUpload(uploads.last());
           await p.evaluate(() => { const p = Element.prototype, o = p.scrollIntoView; Reflect.set(p, '_memberScroll', o); p.scrollIntoView = function (v) { document.body.dataset.b = typeof v === 'object' ? v?.behavior : undefined; o.call(this, v); }; });

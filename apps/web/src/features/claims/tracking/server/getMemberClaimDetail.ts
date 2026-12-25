@@ -192,6 +192,7 @@ export async function getMemberClaimDetail(
         });
         const dto: ClaimTrackingDetailDto = {
           id: claim.id,
+          reference: claim.claimNumber?.trim() || null,
           title: claim.title,
           status: claimStatus,
           slaPhase,
