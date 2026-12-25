@@ -21,7 +21,7 @@ export function VerifierCell({ request, viewerRole }: Readonly<VerifierCellProps
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground cursor-help max-w-[150px] truncate">
+              <div className="flex items-center gap-1 text-xs text-muted-foreground cursor-help truncate md:max-w-[150px]">
                 <MessageSquare className="w-3 h-3 flex-shrink-0" />
                 <span>{request.verificationNote}</span>
               </div>

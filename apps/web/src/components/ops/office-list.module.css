@@ -1,0 +1,19 @@
+/* The plain box of the loading, empty and failed states and of the office dialogs. */
+.panel {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+  overflow-wrap: anywhere;
+}
+
+.targets
+  :is(a, button, input:not([type='hidden'], [type='radio'], [type='checkbox']), select, summary) {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

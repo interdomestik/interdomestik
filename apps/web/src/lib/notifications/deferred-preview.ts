@@ -14,6 +14,8 @@ type Preview = NonNullable<Awaited<ReturnType<typeof resolveRecipientPreview>>>;
 export function schedulePreviewDelivery(
   args: PreviewRecipient & {
     event: string;
+    /** The language of the mail, so that replacement copy inside it matches. */
+    locale?: string;
     email: (to: string, preview: Preview) => Promise<unknown>;
     push?: { claimId: string; senderName: string; message: string };
   }
@@ -28,7 +30,8 @@ export function schedulePreviewDelivery(
           const preview = await resolveRecipientPreview(
             args.authority,
             args.recipientId,
-            args.event
+            args.event,
+            args.locale
           );
           if (preview) await args.email(to, preview);
         },

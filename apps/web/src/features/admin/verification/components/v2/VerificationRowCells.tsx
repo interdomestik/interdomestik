@@ -20,7 +20,7 @@ export function BranchCell({ request }: VerificationRowCellsProps) {
         {request.branchCode}
       </Badge>
       <span
-        className="text-xs text-muted-foreground truncate max-w-[140px]"
+        className="text-xs text-muted-foreground truncate md:max-w-[140px]"
         title={request.branchName}
       >
         {request.branchName}
