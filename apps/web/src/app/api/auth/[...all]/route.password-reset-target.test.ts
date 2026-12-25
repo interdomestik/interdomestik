@@ -106,9 +106,9 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
 
   it('puts the answer before the mail for the public reset request and for nothing else', async () => {
     const seen: boolean[] = [];
-    hoisted.handlerPOST.mockImplementation(async () => {
+    hoisted.handlerPOST.mockImplementation(() => {
       seen.push(resetMailWaitsForAnswer());
-      return new Response('ok');
+      return Promise.resolve(new Response('ok'));
     });
     await POST(productionRequest('/sq/reset-password'));
     await POST(
