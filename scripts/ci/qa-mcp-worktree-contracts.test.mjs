@@ -51,9 +51,21 @@ async function createClient() {
       request.resolve(response);
     }
   });
+  // The launcher refuses a changed checkout by ending; say so at once instead of waiting it out.
+  let ended = null;
+  child.on('exit', code => {
+    ended = new Error(`QA MCP server ended (code=${code}); its reason stands above`);
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(ended);
+    }
+    pending.clear();
+  });
+  child.stdin.on('error', () => {}); // A write to an ended server; the exit handler reports it.
   function request(method, params = {}) {
     const id = nextId++;
     return new Promise((resolve, reject) => {
+      if (ended) return reject(ended);
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error(`MCP response timeout for ${method}`));
