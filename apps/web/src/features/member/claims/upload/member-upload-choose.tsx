@@ -16,7 +16,6 @@ import styles from './member-upload.module.css';
 
 export type UploadChoice = Readonly<{
   category: EvidenceCategory;
-  consentGranted: boolean;
   file: File | null;
 }>;
 
@@ -40,7 +39,6 @@ export function MemberUploadChoose({
 }>) {
   const t = useTranslations('claims.memberCase.upload');
   const tFile = useTranslations('evidence.fileUpload');
-  const tDetail = useTranslations('claims.detail.evidenceUpload');
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -57,12 +55,11 @@ export function MemberUploadChoose({
     if (!check.success) {
       const limit = 'limitMB' in check ? check.limitMB : 10;
       setProblem(evidenceUploadErrorMessage(check.error, tFile, limit));
-      onChange({ ...choice, consentGranted: false, file: null });
+      onChange({ ...choice, file: null });
       return;
     }
     setProblem(null);
-    // The consent was given for the file before.
-    onChange({ ...choice, consentGranted: false, file: selected });
+    onChange({ ...choice, file: selected });
   };
 
   return (
@@ -130,15 +127,6 @@ export function MemberUploadChoose({
           </p>
         ) : null}
       </Card>
-
-      <label className={styles.kind}>
-        <input
-          type="checkbox"
-          checked={choice.consentGranted}
-          onChange={event => onChange({ ...choice, consentGranted: event.target.checked })}
-        />
-        <span>{tDetail('aiConsent')}</span>
-      </label>
 
       <Button type="submit" size="xl" data-testid="member-upload-to-check">
         {t('check')}

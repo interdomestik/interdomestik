@@ -1,11 +1,10 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import claims from '@/messages/sq/claims.json';
 import { button, copy, fileField, mocks, open, page, pdf } from './member-upload.test-support';
 
-const consent = () => screen.getByLabelText(claims.claims.detail.evidenceUpload.aiConsent);
 const confirmed = () => mocks.confirm.mock.calls[0][0];
+const NO_CONSENT = { aiExtractionConsentGranted: false, aiExtractionConsentLocale: 'sq' };
 
 async function sendChosen(user: ReturnType<typeof userEvent.setup>) {
   await user.click(button(copy.check));
@@ -13,50 +12,35 @@ async function sendChosen(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
 }
 
+// AI reading of documents is outside the pilot (DIRECTION.md): the form asks no consent for it.
 describe('what the member decides about a document', () => {
-  it('is off until the member allows it, and is sent as shown in the check', async () => {
+  it('asks no consent, shows none in the check and sends the refusal', async () => {
     page();
     const user = userEvent.setup();
     await user.upload(fileField(), pdf());
-    expect(consent()).not.toBeChecked();
-    await user.click(consent());
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await user.click(screen.getByLabelText(copy.kindLegal));
     await user.click(button(copy.check));
     const facts = screen.getByTestId('member-upload-facts');
-    expect(facts).toHaveTextContent(copy.aiYes);
     expect(facts).toHaveTextContent(copy.kindLegal);
+    expect(facts).not.toHaveTextContent(/inteligjenc/i);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     await user.click(button(copy.send));
     await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
-    expect(confirmed()).toMatchObject({
-      aiExtractionConsentGranted: true,
-      aiExtractionConsentLocale: 'sq',
-      category: 'legal',
-    });
+    expect(confirmed()).toMatchObject({ ...NO_CONSENT, category: 'legal' });
   });
 
-  it('does not carry a consent over to another file', async () => {
+  it('keeps file and kind on the way back from the check', async () => {
     page();
     const user = userEvent.setup();
     await user.upload(fileField(), pdf());
-    await user.click(consent());
-    await user.upload(fileField(), new File(['two'], 'two.pdf', { type: 'application/pdf' }));
-    expect(consent()).not.toBeChecked();
-    await sendChosen(user);
-    expect(confirmed()).toMatchObject({
-      aiExtractionConsentGranted: false,
-      originalName: 'two.pdf',
-    });
-  });
-
-  it('keeps file, kind and consent on the way back from the check', async () => {
-    page();
-    const user = userEvent.setup();
-    await user.upload(fileField(), pdf());
-    await user.click(consent());
+    await user.click(screen.getByLabelText(copy.kindLegal));
     await user.click(button(copy.check));
     await user.click(button(copy.title));
     expect(screen.getByTestId('member-upload-chosen')).toHaveTextContent('preventivi.pdf');
-    expect(consent()).toBeChecked();
+    expect(screen.getByLabelText(copy.kindLegal)).toBeChecked();
+    await sendChosen(user);
+    expect(confirmed()).toMatchObject({ ...NO_CONSENT, category: 'legal' });
   });
 });
 

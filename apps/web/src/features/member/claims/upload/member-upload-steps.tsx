@@ -44,7 +44,7 @@ type Props = Readonly<{
 }>;
 
 const MB = 1024 * 1024;
-const NOTHING: UploadChoice = { category: 'evidence', consentGranted: false, file: null };
+const NOTHING: UploadChoice = { category: 'evidence', file: null };
 
 /** Asks before the browser throws away a chosen file that the office does not have. */
 function useUnsentGuard(unsent: boolean) {
@@ -105,7 +105,8 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
     if (!attempt) return;
     setFailure(null);
     try {
-      const documentId = await upload.uploadSigned({ ...choice, file });
+      // AI reading of documents is outside the pilot: this form never asks and never allows it.
+      const documentId = await upload.uploadSigned({ ...choice, consentGranted: false, file });
       const href = memberUploadReceivedHref(claimId, documentId) ?? caseHref;
       setReceivedHref(href);
       router.replace(href);
@@ -121,7 +122,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
         setMayBeSaved(false);
         const limit = (resolveEvidenceFormat(file.name, file.type)?.maxBytes ?? 10 * MB) / MB;
         setRefusal(evidenceUploadErrorMessage(next.error, tFile, limit));
-        setChoice(current => ({ ...current, consentGranted: false, file: null }));
+        setChoice(current => ({ ...current, file: null }));
         show('choose');
       }
     } finally {

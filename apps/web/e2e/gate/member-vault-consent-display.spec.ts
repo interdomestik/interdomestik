@@ -108,8 +108,6 @@ test.describe('Vault consent', () => {
       const ls = P(n.project.name) ? (['mk', 'sr'] as const) : (['sq', 'en'] as const);
       await p.route('**/api/claims/evidence-upload', route => route.abort());
       for (const l of ls) {
-        const c = C[l].claims,
-          U = c.detail.evidenceUpload;
         await p.setViewportSize({ width: 320, height: 740 });
         await p.emulateMedia({ reducedMotion: 'reduce' });
         await gotoApp(p, `${routes.member(l)}/documents`, n, {
@@ -129,7 +127,8 @@ test.describe('Vault consent', () => {
             C[l].claims.memberCase.upload.title
           );
           await E(d.getByLabel(C[l].claims.memberCase.upload.file, { exact: true })).toBeAttached();
-          await E(d.getByLabel(U.aiConsent, { exact: true })).not.toBeChecked();
+          // AI reading is outside the pilot: the new form asks no consent for it.
+          await E(d.getByRole('checkbox')).toHaveCount(0);
           await E(d.getByTestId('member-upload-to-check')).toBeVisible();
           E(
             await d.evaluate(e => {

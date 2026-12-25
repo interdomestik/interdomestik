@@ -35,7 +35,6 @@ export function MemberUploadCheck({
     [t('case'), caseTitle],
     [t('document'), t(choice.category === 'legal' ? 'kindLegal' : 'kindEvidence')],
     [t('file'), choice.file.name],
-    [t('ai'), t(choice.consentGranted ? 'aiYes' : 'aiNo')],
     [t('recipient'), t('office')],
   ];
   return (

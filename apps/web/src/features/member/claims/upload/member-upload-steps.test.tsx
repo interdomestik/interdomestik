@@ -57,7 +57,7 @@ describe('member upload, step 2', () => {
     page(open);
     const user = await toCheck();
     const facts = screen.getByTestId('member-upload-facts');
-    for (const text of ['Dëm në parking', copy.kindEvidence, 'preventivi.pdf', copy.aiNo])
+    for (const text of ['Dëm në parking', copy.kindEvidence, 'preventivi.pdf'])
       expect(facts).toHaveTextContent(text);
 
     await user.click(button(copy.send));

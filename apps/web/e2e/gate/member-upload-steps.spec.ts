@@ -1,4 +1,12 @@
-import { and, claimDocuments, db, eq } from '@interdomestik/database';
+import {
+  aiRuns,
+  and,
+  claimDocumentAiExtractionConsents,
+  claimDocuments,
+  db,
+  documentExtractions,
+  eq,
+} from '@interdomestik/database';
 import type { Page, Route } from '@playwright/test';
 
 import { formatPilotDateTime } from '../../src/lib/utils/date';
@@ -74,6 +82,13 @@ test.describe('Member sends a document', () => {
       await expectMemberFileReceived(page, estimate.name);
       const [document, ...others] = await stored(fixture);
       expect(others).toEqual([]);
+      // No AI reading in the pilot: no consent is recorded and no extraction starts.
+      for (const [table, column] of [
+        [claimDocumentAiExtractionConsents, claimDocumentAiExtractionConsents.documentId],
+        [aiRuns, aiRuns.documentId],
+        [documentExtractions, documentExtractions.documentId],
+      ] as const)
+        expect(await db.select().from(table).where(eq(column, document.id))).toEqual([]);
       await expect(seen(page, 'member-upload-reference')).toHaveText(fixture.claimNumber);
       const at = seen(page, 'member-upload-received-at').locator('time');
       await expect(at).toHaveAttribute('datetime', document.createdAt!.toISOString());
