@@ -145,8 +145,6 @@ export async function listRenewalNoticesNeedingAttention(
     const member = await readMemberNotices(tx, tenantId, size);
     return [...member, ...(await readCompanyNotices(tx, tenantId, size))];
   });
-  return rows
-    .toSorted((a, b) => b.createdAt - a.createdAt)
-    .slice(0, size)
-    .map(({ notice }) => notice);
+  rows.sort((a, b) => b.createdAt - a.createdAt);
+  return rows.slice(0, size).map(({ notice }) => notice);
 }
