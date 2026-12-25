@@ -174,7 +174,7 @@ export async function getMemberClaimDetail(
               }
             : null
         );
-        const documents = mapMemberClaimDocuments(claim.documents);
+        const documents = mapMemberClaimDocuments(claim.documents, userId);
 
         const recoveryDecision = toMemberSafeRecoveryDecision(
           buildRecoveryDecisionSnapshot({

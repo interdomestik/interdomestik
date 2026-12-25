@@ -51,10 +51,12 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
         }
       : null,
     recoveryDecision: claim.recoveryDecision ?? null,
-    documents: claim.documents.map(d => ({
-      ...d,
-      createdAt: d.createdAt.toISOString(),
-    })),
+    documents: claim.documents.map(
+      ({ storedAt: _storedAt, sentByViewer: _sentByViewer, ...d }) => ({
+        ...d,
+        createdAt: d.createdAt.toISOString(),
+      })
+    ),
     timeline: claim.timeline.map(e => ({
       ...e,
       date: e.date.toISOString(),

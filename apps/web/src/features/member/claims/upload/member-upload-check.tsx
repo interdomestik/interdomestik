@@ -1,0 +1,110 @@
+'use client';
+
+import { Link } from '@/i18n/routing';
+import { Button, Card, Status } from '@interdomestik/ui';
+import { Send } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+
+import type { UploadChoice } from './member-upload-choose';
+import styles from './member-upload.module.css';
+import type { UploadFailure } from './upload-outcome';
+
+type CheckFailure = Exclude<UploadFailure, { kind: 'badFile' }>;
+
+/** Step 2: everything that will be sent, then one button. A failure stands beside that button. */
+export function MemberUploadCheck({
+  caseHref,
+  caseTitle,
+  choice,
+  failure,
+  sending,
+  onSend,
+}: Readonly<{
+  caseHref: string;
+  caseTitle: string;
+  choice: UploadChoice & { file: File };
+  failure: CheckFailure | null;
+  sending: boolean;
+  onSend: () => void;
+}>) {
+  const t = useTranslations('claims.memberCase.upload');
+  // After a lost answer the document may be with the office: "not sent" would be untrue.
+  const mayBeSaved = failure?.kind === 'unknown';
+  const facts = [
+    [t('case'), caseTitle],
+    [t('document'), t(choice.category === 'legal' ? 'kindLegal' : 'kindEvidence')],
+    [t('file'), choice.file.name],
+    [t('ai'), t(choice.consentGranted ? 'aiYes' : 'aiNo')],
+    [t('recipient'), t('office')],
+  ];
+  return (
+    <>
+      <Card>
+        <dl className={styles.facts} data-testid="member-upload-facts">
+          {facts.map(([term, value]) => (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      {mayBeSaved ? null : (
+        <div>
+          <Status tone="attention">{t('unsent')}</Status>
+          <p className="type-small mt-1">{t('unsentHint')}</p>
+        </div>
+      )}
+
+      {failure ? <FailureNotice caseHref={caseHref} failure={failure} /> : null}
+
+      {failure?.kind === 'refused' ? null : (
+        <Button
+          type="button"
+          size="xl"
+          data-testid="member-upload-send"
+          loading={sending}
+          loadingLabel={t('sending')}
+          onClick={onSend}
+        >
+          {t(failure ? 'retry' : 'send')}
+          <Send aria-hidden="true" />
+        </Button>
+      )}
+      {mayBeSaved || sending ? null : (
+        <Button asChild size="xl" variant="outline">
+          <Link href={caseHref}>{t('cancel')}</Link>
+        </Button>
+      )}
+    </>
+  );
+}
+
+function FailureNotice({
+  caseHref,
+  failure,
+}: Readonly<{ caseHref: string; failure: CheckFailure }>) {
+  const t = useTranslations('claims.memberCase.upload');
+  const locale = useLocale();
+  return (
+    <div
+      className={styles.notice}
+      data-testid={`member-upload-${failure.kind}`}
+      data-tone={failure.kind === 'unknown' ? 'attention' : 'failed'}
+      role="alert"
+    >
+      <p>{t(failure.kind)}</p>
+      {failure.kind === 'signedOut' ? (
+        <a className={styles.link} href={`/${locale}/login`} rel="noopener" target="_blank">
+          {t('signIn')}
+        </a>
+      ) : null}
+      {failure.kind === 'refused' || failure.kind === 'unknown' ? (
+        <Link className={styles.link} href={`${caseHref}#member-claim-detail-evidence`}>
+          {t('toDocuments')}
+        </Link>
+      ) : null}
+    </div>
+  );
+}

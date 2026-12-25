@@ -1055,6 +1055,14 @@
     "disposition": "checked",
     "via": "requireMemberAcceptancePage"
   },
+  "app/[locale]/(app)/member/claims/[id]/upload/page.tsx#default": {
+    "disposition": "checked",
+    "via": "requireMemberAcceptancePage"
+  },
+  "app/[locale]/(app)/member/claims/[id]/upload/received/[documentId]/page.tsx#default": {
+    "disposition": "checked",
+    "via": "requireMemberAcceptancePage"
+  },
   "app/[locale]/(app)/member/claims/_core.entry.tsx#default": {
     "disposition": "checked",
     "via": "requireMemberAcceptancePage"

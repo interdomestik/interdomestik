@@ -1,25 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   MEMBER_CLAIM_DETAIL_SECTION_IDS,
   MemberClaimDetailHeader,
 } from './MemberClaimDetailHeader';
-
-const hoisted = vi.hoisted(() => ({
-  claimEvidenceUploadDialogMock: vi.fn(
-    ({ claimId, trigger }: { claimId: string; trigger: React.ReactNode }) => (
-      <div data-testid="claim-evidence-upload-dialog" data-claim-id={claimId}>
-        {trigger}
-      </div>
-    )
-  ),
-}));
-
-vi.mock('./ClaimEvidenceUploadDialog', () => ({
-  ClaimEvidenceUploadDialog: (props: unknown) =>
-    hoisted.claimEvidenceUploadDialogMock(props as never),
-}));
 
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -49,10 +34,6 @@ vi.mock('next-intl', () => ({
 }));
 
 describe('MemberClaimDetailHeader', () => {
-  beforeEach(() => {
-    hoisted.claimEvidenceUploadDialogMock.mockClear();
-  });
-
   it('keeps case identity, actions, and section destinations together', async () => {
     const user = userEvent.setup();
     const onMessage = vi.fn();
@@ -108,7 +89,7 @@ describe('MemberClaimDetailHeader', () => {
     );
     expect(screen.getByTestId('member-claim-turn')).toHaveTextContent('Your turn');
     expect(screen.getByTestId('member-claim-turn')).toHaveAttribute('data-tone', 'turn');
-    const upload = screen.getByRole('button', { name: 'Upload evidence' });
+    const upload = screen.getByRole('link', { name: 'addDocument' });
     const message = screen.getByRole('button', { name: 'Send message' });
     expect(upload).toHaveClass('min-h-11');
     expect(message).toHaveClass('min-h-11');
@@ -139,13 +120,8 @@ describe('MemberClaimDetailHeader', () => {
     });
     expect(Object.isFrozen(MEMBER_CLAIM_DETAIL_SECTION_IDS)).toBe(true);
 
-    expect(screen.getByTestId('claim-evidence-upload-dialog')).toHaveAttribute(
-      'data-claim-id',
-      claimId
-    );
-    expect(hoisted.claimEvidenceUploadDialogMock).toHaveBeenCalledWith(
-      expect.objectContaining({ claimId, informationRequestId: 'request-1' })
-    );
+    // The way to the upload keeps the case and the request that the document answers.
+    expect(upload).toHaveAttribute('href', `/member/claims/${claimId}/upload?request=request-1`);
     expect(screen.getByTestId('member-claim-upload-icon')).toHaveAttribute('aria-hidden', 'true');
 
     const messageButton = screen.getByRole('button', { name: 'Send message' });
@@ -168,6 +144,6 @@ describe('MemberClaimDetailHeader', () => {
     );
     expect(screen.queryByText('Reference')).not.toBeInTheDocument();
     expect(screen.queryByText('internal-id')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('claim-evidence-upload-dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'addDocument' })).not.toBeInTheDocument();
   });
 });

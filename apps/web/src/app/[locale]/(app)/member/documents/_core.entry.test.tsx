@@ -19,19 +19,6 @@ vi.mock('@/lib/privacy/require-member-acceptance', () => ({ requireAdmittedMembe
 vi.mock('@/components/privacy/member-acceptance-step', () => ({
   MemberAcceptanceStep: () => null,
 }));
-vi.mock('@/features/member/claims/components/ClaimEvidenceUploadDialog', () => ({
-  ClaimEvidenceUploadDialog: ({
-    informationRequestId,
-    trigger,
-  }: {
-    informationRequestId?: string;
-    trigger: ReactNode;
-  }) => (
-    <div data-testid="upload" data-request={informationRequestId ?? ''}>
-      {trigger}
-    </div>
-  ),
-}));
 vi.mock('@/features/member/claims/components/member-evidence-download-button', () => ({
   MemberEvidenceDownloadButton: () => null,
 }));
@@ -73,7 +60,8 @@ const document = (overrides = {}) => ({
 const caseLinks = (group: HTMLElement) =>
   within(group)
     .queryAllByRole('link')
-    .filter(link => link.getAttribute('href')?.startsWith('/member/'));
+    .filter(link => link.getAttribute('href')?.startsWith('/member/'))
+    .filter(link => !link.dataset.testid?.startsWith('member-documents-upload-'));
 
 function admit(role: 'member' | 'agent') {
   const user = { id: 'owner', role, tenantId: 'tenant-1' };
@@ -224,7 +212,10 @@ describe('member documents page inventory', () => {
     const turn = screen.getByTestId('member-documents-turn');
     expect(turn).toHaveTextContent('Repair estimate');
     expect(turn.querySelector('time')).toHaveAttribute('datetime', '2096-12-29T11:00:00.000Z');
-    expect(screen.getByTestId('upload')).toHaveAttribute('data-request', 'request-1');
+    expect(screen.getByTestId('member-documents-upload-claim-1')).toHaveAttribute(
+      'href',
+      '/member/claims/claim-1/upload?request=request-1'
+    );
     expect(mocks.pending).toHaveBeenCalledOnce();
   });
 

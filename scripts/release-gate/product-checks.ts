@@ -553,23 +553,23 @@ trailer
     }
 
     const uploadButton = uploadButtons.first();
-    let uploadDialogOpened = false;
+    let uploadPageOpened = false;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await uploadButton.scrollIntoViewIfNeeded().catch(() => {});
       await uploadButton.click({ timeout: TIMEOUTS.action }).catch(() => {});
-      uploadDialogOpened = await page
+      uploadPageOpened = await page
         .locator(SELECTORS.fileInput)
         .isVisible({ timeout: TIMEOUTS.action })
         .catch(() => false);
-      if (uploadDialogOpened) break;
+      if (uploadPageOpened) break;
       await sleep(400);
     }
-    evidenceP11.push(`upload dialog opened=${uploadDialogOpened}`);
-    if (!uploadDialogOpened) {
-      throw new Error('UPLOAD_DIALOG_NOT_OPEN');
+    evidenceP11.push(`upload page opened=${uploadPageOpened}`);
+    if (!uploadPageOpened) {
+      throw new Error('UPLOAD_PAGE_NOT_OPEN');
     }
     await page.setInputFiles(SELECTORS.fileInput, uploadPath);
-    await page.getByRole('button', { name: SELECTORS.uploadButtonName }).click();
+    for (const id of ['to-check', 'send']) await page.getByTestId(`member-upload-${id}`).click();
     await page.waitForTimeout(1200);
     const listedAfterSubmit = await waitForUploadedFileVisible(page, {
       timeoutMs: TIMEOUTS.upload,

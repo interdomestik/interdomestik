@@ -1,11 +1,10 @@
 'use client';
 
-import { ClaimEvidenceUploadDialog } from '@/features/member/claims/components/ClaimEvidenceUploadDialog';
 import {
   EvidenceAcknowledgementButton,
   RequestFulfilmentButton,
 } from '@/features/member/claims/components/information-request-staff-actions';
-import { MemberEvidenceDownloadButton } from '@/features/member/claims/components/member-evidence-download-button';
+import { MemberInformationRequestCard } from '@/features/member/claims/components/member-information-request-card';
 import { InformationRequestReadRecovery } from '@/features/member/claims/components/information-request-read-recovery';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
@@ -31,29 +30,6 @@ function getRequestNextAction(request: PublicInformationRequest): {
     case 'acknowledged':
       return { actor: 'assignedStaff', action: 'reviewRequest' };
   }
-}
-
-function appendRequestEvidence(
-  requests: PublicInformationRequest[] | null,
-  requestId: string,
-  evidence: PublicInformationRequest['evidence'][number]
-): PublicInformationRequest[] | null {
-  if (!requests) return null;
-
-  return requests.map(request => {
-    if (
-      request.requestId !== requestId ||
-      request.evidence.some(existing => existing.documentId === evidence.documentId)
-    ) {
-      return request;
-    }
-
-    return {
-      ...request,
-      evidence: [...request.evidence, evidence],
-      progress: 'submitted',
-    };
-  });
 }
 
 function markRequestFulfilled(
@@ -95,7 +71,7 @@ export function ClaimInformationRequests({
   useEffect(() => {
     if (recentFulfilledId) fulfilledStatusRef.current?.focus();
   }, [recentFulfilledId]);
-  // The staff view keeps its existing UTC display. The member view matches the pilot dashboard.
+  // The staff view keeps its existing UTC display.
   const deadlineFormatter = new Intl.DateTimeFormat(resolveDateLocale(locale), {
     timeZone: 'UTC',
     year: 'numeric',
@@ -128,17 +104,21 @@ export function ClaimInformationRequests({
         </output>
       ) : null}
       {displayRequests.map(request => {
+        if (audience === 'member') {
+          return (
+            <MemberInformationRequestCard
+              key={request.requestId}
+              claimId={claimId}
+              request={request}
+            />
+          );
+        }
         const next = getRequestNextAction(request);
-        const dueAtLabel =
-          audience === 'member'
-            ? formatPilotDateTime(request.dueAt, locale, '')
-            : `${deadlineFormatter.format(new Date(request.dueAt))} UTC`;
+        const dueAtLabel = `${deadlineFormatter.format(new Date(request.dueAt))} UTC`;
         return (
           <Card
             key={request.requestId}
-            id={audience === 'member' ? `information-request-${request.requestId}` : undefined}
-            tabIndex={audience === 'member' ? -1 : undefined}
-            className={audience === 'member' ? `${styles.card} scroll-mt-24` : styles.card}
+            className={styles.card}
             data-testid="claim-information-request"
           >
             <CardHeader>
@@ -156,7 +136,6 @@ export function ClaimInformationRequests({
                   <dt className="text-muted-foreground">{t('dueAt')}</dt>
                   <dd>
                     <time dateTime={request.dueAt}>{dueAtLabel}</time>
-                    {audience === 'member' && ` (${t('memberTimeZone')})`}
                   </dd>
                 </div>
                 <div>
@@ -202,25 +181,6 @@ export function ClaimInformationRequests({
                   {t(`progress.${request.progress}`)}
                 </p>
               ) : null}
-              {audience === 'member' && request.status === 'open' ? (
-                <ClaimEvidenceUploadDialog
-                  claimId={claimId}
-                  informationRequestId={request.requestId}
-                  onUploadSuccess={evidence => {
-                    setDisplayRequests(current =>
-                      appendRequestEvidence(current, request.requestId, {
-                        ...evidence,
-                        acknowledgedAt: null,
-                      })
-                    );
-                  }}
-                  trigger={
-                    <Button type="button" className="h-auto min-h-10 max-w-full whitespace-normal">
-                      {t('upload')}
-                    </Button>
-                  }
-                />
-              ) : null}
               {request.evidence.length ? (
                 <ul className={styles.receipts} aria-label={t('evidenceList')}>
                   {request.evidence.map(evidence => (
@@ -230,32 +190,19 @@ export function ClaimInformationRequests({
                         submittedAtLabel={formatPilotDateTime(evidence.submittedAt, locale, '')}
                       />
                       <div className="flex max-w-full flex-wrap items-center gap-2">
-                        {audience === 'member' ? (
-                          <MemberEvidenceDownloadButton
-                            documentId={evidence.documentId}
-                            documentName={evidence.documentName}
-                          />
-                        ) : (
-                          <Button asChild size="sm" variant="outline">
-                            <Link href={`/api/documents/${evidence.documentId}/download`}>
-                              {t('download')}
-                            </Link>
-                          </Button>
-                        )}
-                        {audience === 'staff' &&
-                        canAcknowledge &&
-                        request.status === 'open' &&
-                        !evidence.acknowledgedAt ? (
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/api/documents/${evidence.documentId}/download`}>
+                            {t('download')}
+                          </Link>
+                        </Button>
+                        {canAcknowledge && request.status === 'open' && !evidence.acknowledgedAt ? (
                           <EvidenceAcknowledgementButton
                             claimId={claimId}
                             documentId={evidence.documentId}
                             requestId={request.requestId}
                           />
                         ) : null}
-                        {audience === 'staff' &&
-                        canAcknowledge &&
-                        request.status === 'open' &&
-                        evidence.acknowledgedAt ? (
+                        {canAcknowledge && request.status === 'open' && evidence.acknowledgedAt ? (
                           <RequestFulfilmentButton
                             claimId={claimId}
                             documentId={evidence.documentId}

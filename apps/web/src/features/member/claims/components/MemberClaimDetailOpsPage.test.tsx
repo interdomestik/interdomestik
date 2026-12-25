@@ -8,16 +8,12 @@ type MessagingMockProps = {
   claimId: string;
   currentUser: { role: string };
 };
-type UploadMockProps = { claimId: string; trigger: React.ReactNode };
 
 // prettier-ignore
 const hoisted = vi.hoisted(() => ({
   messagingPanelMock: vi.fn(({ allowInternal, claimId, currentUser }: MessagingMockProps) => (
     <div data-testid="member-claim-messaging" data-allow-internal={String(Boolean(allowInternal))}
       data-claim-id={claimId} data-role={currentUser.role} />
-  )),
-  claimEvidenceUploadDialogMock: vi.fn(({ claimId, trigger }: UploadMockProps) => (
-    <div data-testid="claim-evidence-upload-dialog" data-claim-id={claimId}>{trigger}</div>
   )),
   caseCompanionNextStepCardMock: vi.fn(() => <div data-testid="member-claim-case-companion-next-step" />),
   translations: Object.fromEntries([
@@ -36,10 +32,6 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('./member-case-messages', () => ({
   MemberCaseMessages: (props: unknown) => hoisted.messagingPanelMock(props as never),
-}));
-vi.mock('./ClaimEvidenceUploadDialog', () => ({
-  ClaimEvidenceUploadDialog: (props: unknown) =>
-    hoisted.claimEvidenceUploadDialogMock(props as never),
 }));
 vi.mock('./CaseCompanionNextStepCard', () => ({
   CaseCompanionNextStepCard: () => hoisted.caseCompanionNextStepCardMock(),
@@ -230,9 +222,9 @@ describe('MemberClaimDetailOpsPage', () => {
     expect(timeline[0].compareDocumentPosition(timeline[1])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByTestId('member-claim-trust-sla-support-link')).toHaveAttribute('href', supportHref);
     expect(screen.getAllByTestId('ops-document-row')).toHaveLength(1);
-    const uploads = screen.getAllByTestId('claim-evidence-upload-dialog');
-    expect(uploads).toHaveLength(2);
-    uploads.forEach(upload => expect(upload).toHaveAttribute('data-claim-id', claimId));
+    const uploads = screen.getAllByRole('link', { name: 'claims.memberCase.case.addDocument' });
+    expect(uploads.map(link => link.getAttribute('href'))).toEqual(
+      Array(2).fill(`/member/claims/${encodeURIComponent(claimId)}/upload`));
     expect(hoisted.messagingPanelMock).toHaveBeenCalledWith(expect.objectContaining({
       claimId, currentUser: expect.objectContaining({ role: 'member' }),
     }));
@@ -245,7 +237,7 @@ describe('MemberClaimDetailOpsPage', () => {
       expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Send message' })).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('claim-evidence-upload-dialog')).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'claims.memberCase.case.addDocument' })).toHaveLength(1);
   });
 
   it('translates claim timeline status keys without using the claims namespace', () => {

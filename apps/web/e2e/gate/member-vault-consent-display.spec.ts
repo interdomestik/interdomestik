@@ -1,11 +1,7 @@
 import en from '../../src/messages/en/claims.json';
-import enCommon from '../../src/messages/en/common.json';
 import mk from '../../src/messages/mk/claims.json';
-import mkCommon from '../../src/messages/mk/common.json';
 import sq from '../../src/messages/sq/claims.json';
-import sqCommon from '../../src/messages/sq/common.json';
 import sr from '../../src/messages/sr/claims.json';
-import srCommon from '../../src/messages/sr/common.json';
 import t from '../../src/messages/mk/claims-tracking.json';
 import { expect as E, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
@@ -19,7 +15,6 @@ const S = ['progress', 'messaging', 'evidence', 'history'] as const;
 // prettier-ignore
 const V = [[320, 740, ''], [390, 844, ''], [768, 1024, ''], [1440, 900, ''], [320, 740, '200%']] as const;
 const C = { en, mk, sq, sr } as const;
-const K = { en: enCommon, mk: mkCommon, sq: sqCommon, sr: srCommon } as const;
 const VC = t['claims-tracking'].vault_consent;
 const M = 'member-claim-detail-messaging';
 const A = 'member-vault-consent';
@@ -59,7 +54,7 @@ test.describe('Vault consent', () => {
       const ls = P(n.project.name) ? (['mk', 'sr'] as const) : (['sq', 'en'] as const);
       await p.route('**/api/claims/evidence-upload', route => route.abort());
       for (const l of ls) {
-        const c = C[l].claims, x = c.detail.continuity, U = c.detail.evidenceUpload, L = [x.progress, x.messages, x.evidence, x.history], h = routes.member(l);
+        const c = C[l].claims, x = c.detail.continuity, L = [x.progress, x.messages, x.evidence, x.history], h = routes.member(l);
         await p.emulateMedia({ reducedMotion: 'no-preference' }); await gotoApp(p, routes.memberClaimDetail(u.claimId, l), n, { marker: M });
 
         const b = p.getByTestId('member-claim-head').filter({ visible: true }).getByRole('link', { name: x.backToWorkspace, exact: true }), k = b.locator('xpath=ancestor::div[@data-testid="member-claim-head"][1]'), r = k.locator('xpath=..'), nav = r.getByRole('navigation', { name: x.sectionNavigation, exact: true }), a = nav.getByRole('link'), q = S.map(s => `#member-claim-detail-${s}`).join(','), N = r.locator(`header:has(a[href="${h}"]),nav[aria-label="${x.sectionNavigation}"],${q}`);
@@ -78,18 +73,12 @@ test.describe('Vault consent', () => {
         for (const [width, height, f] of V) { await p.setViewportSize({ width, height }); await p.evaluate(value => (document.documentElement.style.fontSize = value), f); await fit(); }
         await p.evaluate(() => (document.documentElement.style.fontSize = ''));
 
-        const uploads = r.getByRole('button', { name: c.claimsPro.actions.uploadEvidence, exact: true });
+        // Both ways to the upload lead to the page of this case; that page is proven below.
+        const uploads = r.getByRole('link', { name: C[l].claims.memberCase.case.addDocument, exact: true });
         await E(uploads).toHaveCount(2);
         const verifyUpload = async (trigger: typeof uploads) => {
-          await trigger.focus(); await E(trigger).toBeFocused(); await p.keyboard.press('Enter');
-          const d = p.locator('[role="dialog"]:visible').filter({ has: p.getByRole('heading', { name: c.claimsPro.actions.uploadEvidence, exact: true }) }).last();
-          await E(d).toBeVisible(); await E(d).toContainText(U.description);
-          await E(d.getByText(U.typeLabel, { exact: true })).toBeVisible();
-          await E(d.getByLabel(U.file, { exact: true })).toBeVisible();
-          await E(d.getByLabel(U.aiConsent, { exact: true })).not.toBeChecked();
-          await E(d.getByRole('button', { name: K[l].common.cancel, exact: true })).toBeVisible();
-          E(await d.evaluate(e => { const b = e.getBoundingClientRect(), w = document.documentElement.clientWidth; return e.scrollWidth <= e.clientWidth + 1 && b.left >= -1 && b.right <= w + 1; })).toBe(true);
-          await p.keyboard.press('Escape'); await E(trigger).toBeFocused();
+          await trigger.focus(); await E(trigger).toBeFocused();
+          await E(trigger).toHaveAttribute('href', `${h}/claims/${u.claimId}/upload`);
         };
         await p.setViewportSize({ width: 320, height: 740 }); await verifyUpload(uploads.first());
 
@@ -135,20 +124,13 @@ test.describe('Vault consent', () => {
         try {
           await html.evaluate(e => e.classList.add('dark'));
           await trigger.press('Enter');
-          const d = p
-            .locator('[role="dialog"]:visible')
-            .filter({
-              has: p.getByRole('heading', {
-                name: c.claimsPro.actions.uploadEvidence,
-                exact: true,
-              }),
-            })
-            .last();
-          await E(d).toContainText(U.description);
-          await E(d.getByText(U.typeLabel, { exact: true })).toBeVisible();
-          await E(d.getByLabel(U.file, { exact: true })).toBeVisible();
+          const d = p.getByTestId('member-upload-choose').filter({ visible: true });
+          await E(d.getByRole('heading', { level: 1 })).toHaveText(
+            C[l].claims.memberCase.upload.title
+          );
+          await E(d.getByLabel(C[l].claims.memberCase.upload.file, { exact: true })).toBeAttached();
           await E(d.getByLabel(U.aiConsent, { exact: true })).not.toBeChecked();
-          await E(d.getByRole('button', { name: K[l].common.cancel, exact: true })).toBeVisible();
+          await E(d.getByTestId('member-upload-to-check')).toBeVisible();
           E(
             await d.evaluate(e => {
               const b = e.getBoundingClientRect(),
@@ -156,8 +138,6 @@ test.describe('Vault consent', () => {
               return e.scrollWidth <= e.clientWidth + 1 && b.left >= -1 && b.right <= w + 1;
             })
           ).toBe(true);
-          await p.keyboard.press('Escape');
-          await E(trigger).toBeFocused();
         } finally {
           await html.evaluate(
             (e, v) => (v === null ? e.removeAttribute('class') : e.setAttribute('class', v)),

@@ -68,7 +68,6 @@ const SELECTORS = {
   claimStatusOption: '[role="option"]',
   claimUpdateButtonName: /update claim/i,
   uploadDialogName: /upload evidence/i,
-  uploadButtonName: /^upload$/i,
   downloadButtonName: /download/i,
   inlineViewButtonName: /view/i,
   notFoundFallbackTemplate: 'template[data-dgst*="404"]',

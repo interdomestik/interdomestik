@@ -1,6 +1,5 @@
 'use client';
 
-import { createClient } from '@interdomestik/database/client';
 import {
   Button,
   Dialog,
@@ -20,7 +19,7 @@ import {
 } from '@interdomestik/ui';
 import { Loader2, Upload } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
@@ -35,8 +34,8 @@ import type {
   EvidenceCategory,
   SharedEvidenceUploadDialogProps,
 } from './shared-evidence-upload-types';
+import { useSignedStorageUploader } from './use-signed-storage-uploader';
 import {
-  type SignedStorageUploader,
   type SignedUploadDraft,
   useSignedUploadRetry,
   SignedUploadIdentityChangedError,
@@ -64,30 +63,7 @@ export function SharedEvidenceUploadDialog({
   const [aiExtractionConsentGranted, setAiExtractionConsentGranted] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const supabase = useMemo(() => {
-    try {
-      return createClient();
-    } catch (error) {
-      console.error('Failed to init Supabase client', error);
-      return null;
-    }
-  }, []);
-
-  const uploadToStorage: SignedStorageUploader = async (target, uploadFile, contentType) => {
-    if (!supabase) {
-      throw new Error(messages.storageUnavailable);
-    }
-    const { error: uploadError } = await supabase.storage
-      .from(target.bucket)
-      .uploadToSignedUrl(target.path, target.token, uploadFile, {
-        contentType,
-        upsert: false,
-        cacheControl: '3600',
-      });
-    if (uploadError) {
-      throw uploadError;
-    }
-  };
+  const uploadToStorage = useSignedStorageUploader(messages.storageUnavailable);
 
   const signedUpload = useSignedUploadRetry({
     claimId,

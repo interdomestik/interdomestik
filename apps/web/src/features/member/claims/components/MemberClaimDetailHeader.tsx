@@ -2,11 +2,11 @@
 
 import type { OpsActionConfig } from '@/components/ops/adapters/claims';
 import { Link } from '@/i18n/routing';
+import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { Button, Card, Row, RowList, Status, type StatusTone } from '@interdomestik/ui';
 import { ArrowLeft, FileText, History, MessageCircle, TrendingUp, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ClaimEvidenceUploadDialog } from './ClaimEvidenceUploadDialog';
 import styles from './member-claim-detail.module.css';
 import { DETAIL_BUTTON } from './member-claim-detail-styles';
 
@@ -47,6 +47,7 @@ export function MemberClaimDetailHeader({
   secondaryActions,
 }: Readonly<MemberClaimDetailHeaderProps>) {
   const t = useTranslations('claims.detail.continuity');
+  const tCase = useTranslations('claims.memberCase.case');
   // Section links follow the task-first page reading order.
   const sectionLinks = [
     { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.progress, label: t('progress'), icon: <TrendingUp /> },
@@ -97,23 +98,17 @@ export function MemberClaimDetailHeader({
 
       <div className={styles.actions}>
         {uploadAction && uploadAction.visible !== false ? (
-          <ClaimEvidenceUploadDialog
+          <MemberUploadLink
+            className={DETAIL_BUTTON}
             claimId={claimId}
-            informationRequestId={requestId}
-            trigger={
-              <Button
-                className={DETAIL_BUTTON}
-                data-testid={uploadAction.testId}
-                disabled={uploadAction.disabled}
-                size="xl"
-                title={uploadAction.disabledReason}
-                variant={requestId ? 'default' : 'secondary'}
-              >
-                {uploadAction.label}
-                <Upload aria-hidden="true" data-testid="member-claim-upload-icon" />
-              </Button>
-            }
-          />
+            requestId={requestId}
+            size="xl"
+            testId="member-claim-upload"
+            variant={requestId ? 'default' : 'secondary'}
+          >
+            {tCase('addDocument')}
+            <Upload aria-hidden="true" data-testid="member-claim-upload-icon" />
+          </MemberUploadLink>
         ) : null}
         {secondaryActions
           .filter(action => action.visible !== false)

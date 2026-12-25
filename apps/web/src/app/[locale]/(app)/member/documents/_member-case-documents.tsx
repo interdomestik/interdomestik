@@ -1,7 +1,7 @@
 'use client';
 
-import { ClaimEvidenceUploadDialog } from '@/features/member/claims/components/ClaimEvidenceUploadDialog';
 import { MemberEvidenceDownloadButton } from '@/features/member/claims/components/member-evidence-download-button';
+import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { Link } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
@@ -60,21 +60,17 @@ export function MemberCaseDocuments({
           <p className={styles.none}>{t('documents.none')}</p>
         )}
       </Card>
-      <ClaimEvidenceUploadDialog
+      <MemberUploadLink
+        className={styles.add}
         claimId={claimId}
-        informationRequestId={requestId}
-        trigger={
-          <Button
-            className={styles.add}
-            data-testid={`member-documents-upload-${claimId}`}
-            size="xl"
-            variant={requestId ? 'default' : 'secondary'}
-          >
-            {t('case.addDocument')}
-            <Upload aria-hidden="true" />
-          </Button>
-        }
-      />
+        requestId={requestId}
+        size="xl"
+        testId={`member-documents-upload-${claimId}`}
+        variant={requestId ? 'default' : 'secondary'}
+      >
+        {t('case.addDocument')}
+        <Upload aria-hidden="true" />
+      </MemberUploadLink>
     </section>
   );
 }
