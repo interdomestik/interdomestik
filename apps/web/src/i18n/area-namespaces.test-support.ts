@@ -11,13 +11,14 @@ type Module = Readonly<{ client: boolean; action: boolean; imports: string[]; ke
 
 const relative = (file: string) => path.relative(SRC, file).split(path.sep).join('/');
 
+// Test files and fixtures render providers of their own; they are not part of any area.
+const TEST_ONLY = /[.-](test|test-support|fixtures?|d)\.tsx?$|\/tests\//;
+
 export function listFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return listFiles(full);
-    return /\.tsx?$/.test(entry.name) && !/\.(test|test-support|d)\./.test(entry.name)
-      ? [relative(full)]
-      : [];
+    return /\.tsx?$/.test(entry.name) && !TEST_ONLY.test(relative(full)) ? [relative(full)] : [];
   });
 }
 
@@ -88,14 +89,14 @@ function readModule(file: string): Module {
     ts.forEachChild(node, visit);
   };
   visit(source);
-  const module: Module = {
+  const parsed: Module = {
     client: directive === 'use client',
     action: directive === 'use server',
     imports: specifiers.flatMap(specifier => resolveImport(file, specifier) ?? []),
     keys: translatorKeys(source),
   };
-  cache.set(file, module);
-  return module;
+  cache.set(file, parsed);
+  return parsed;
 }
 
 /**
@@ -107,15 +108,15 @@ export function clientUses(entries: readonly string[], stops: ReadonlySet<string
   const uses: ClientUse[] = [];
   const seen = new Set<string>();
   const walk = (file: string, below: boolean) => {
-    const module = readModule(file);
-    if (module.action) return;
-    const client = below || module.client;
+    const node = readModule(file);
+    if (node.action) return;
+    const client = below || node.client;
     const visit = `${client} ${file}`;
     if (seen.has(visit)) return;
     seen.add(visit);
-    if (client) uses.push(...module.keys.map(key => ({ file, key })));
+    if (client) uses.push(...node.keys.map(key => ({ file, key })));
     if (!stops.has(file) || entries.includes(file))
-      module.imports.forEach(next => walk(next, client));
+      node.imports.forEach(next => walk(next, client));
   };
   entries.forEach(entry => walk(entry, false));
   return uses;
