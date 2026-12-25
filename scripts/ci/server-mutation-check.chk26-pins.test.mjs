@@ -181,3 +181,65 @@ test('CHK-26 pins: accepts helpers that leave the authenticator alone, and impor
   const text = `import './test-support-mocks';\nimport rows from './rows.json';\n${TEST}`;
   assert.deepEqual(problems(t, SAME, files, text), []);
 });
+
+const MOCKS = helper('deep/mocks.ts', '../../../_auth');
+for (const [name, files, extra] of [
+  [
+    'that a helper imports',
+    {
+      [`${F}/a.ts`]:
+        "import { vi } from 'vitest';\nimport { set } from './deep/mocks';\nset(vi);\n",
+    },
+  ],
+  [
+    'that a helper re-exports',
+    {
+      [`${F}/a.ts`]: "export const rows = [];\nexport * from './b';\n",
+      [`${F}/b.ts`]: "export { set } from './deep/mocks';\n",
+    },
+  ],
+  [
+    'that a helper loads for its effect',
+    { [`${F}/a.ts`]: "import './deep/mocks';\nexport const rows = [];\n" },
+  ],
+  [
+    'of helpers that import each other',
+    { [`${F}/a.ts`]: "import './b';\nimport './deep/mocks';\n", [`${F}/b.ts`]: "import './a';\n" },
+  ],
+  [
+    'in a workspace module that its package does not export',
+    { [`${F}/a.ts`]: 'export {};\n' },
+    "vi.mock('@interdomestik/gone/src/tenant', () => ({}));\n",
+  ],
+  ['in a helper named as .js', { [`${F}/a.ts`]: "import './deep/mocks.js';\n" }],
+  [
+    'under a .js name',
+    { [`${F}/a.ts`]: 'export {};\n' },
+    "vi.mock('../../_auth.js', () => ({}));\n",
+  ],
+])
+  test(`CHK-26 pins: refuses a replacement ${name}`, t =>
+    assert.deepEqual(
+      problems(t, SAME, { ...MOCKS, ...files }, `import './a';\n${TEST}${extra ?? ''}`),
+      REPLACED
+    ));
+
+for (const specifier of ['./gone', '@/gone', '@interdomestik/gone', './other'])
+  test(`CHK-26 pins: refuses a denied test whose import ${specifier} is not found`, t => {
+    const files = { ...helper('mocks.ts', './rows'), [`${F}/other.mts`]: 'export {};\n' };
+    assert.deepEqual(problems(t, SAME, files, `import '${specifier}';\n${TEST}`), [
+      `denied test or its helper imports a file that is not found: ${specifier}`,
+    ]);
+  });
+
+test('CHK-26 pins: does not follow what a production module imports', t => {
+  const files = { [`${F}/core.ts`]: "import { x } from './gone';\nexport const y = x;\n" };
+  assert.deepEqual(problems(t, SAME, files, `import { y } from './core';\n${TEST}`), []);
+});
+
+for (const file of ['mocks.mts', 'mocks.cts', 'mocks.mjs', 'mocks.cjs'])
+  test(`CHK-26 pins: reads an imported helper named ${file}`, t =>
+    assert.deepEqual(
+      problems(t, SAME, helper(file, '../../_auth'), `import './${file}';\n${TEST}`),
+      REPLACED
+    ));

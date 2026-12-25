@@ -70,6 +70,30 @@ test('CHK-26: simple-register passes as closed-410; any statement before the ret
   ]);
 });
 
+test('CHK-26: a closed-410 answer comes from the real response class', t => {
+  const files = fixtureCase('simple-register');
+  const S = 'apps/web/src/app/api/simple-register/route.ts';
+  const own = files[S].replace(
+    /import \{ NextRequest, NextResponse \} from 'next\/server';/u,
+    "import { NextResponse } from './own';"
+  );
+  assert.notEqual(own, files[S]);
+  const entry = {
+    ...forecastEntry(),
+    module: S,
+    method: 'POST',
+    authentication: 'closed-410',
+    deniedTest: {
+      path: S.replace('.ts', '.test.ts'),
+      title: 'returns gone because the endpoint is retired',
+    },
+  };
+  assert.deepEqual(routeProblems(tree(t, files), [entry]), []);
+  assert.deepEqual(routeProblems(tree(t, { ...files, [S]: own }), [entry]), [
+    'closed-410 return is not a literal 410 response',
+  ]);
+});
+
 test('CHK-26: a removed authenticator fails even with its old test', t => {
   const route = ROUTE.replace(
     /const ingress = authorizeCronRequest\(\{[\s\S]*?\n {2}\}\n/u,

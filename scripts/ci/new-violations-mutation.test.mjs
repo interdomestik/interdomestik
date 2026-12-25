@@ -232,9 +232,17 @@ test('mutation checks: a method that only refused may not start to work, but may
 });
 
 const CLOSED = 'apps/web/src/app/api/closed/route.ts';
-const answers = options => ({
-  [CLOSED]: `const defaults: ResponseInit = { status: 200 };\nexport function PUT() {\n  return new Response('OK', ${options});\n}\n`,
+const PRELUDE = `import { NextResponse } from 'next/server';
+const defaults: ResponseInit = { status: 200 };
+const both: [string, ResponseInit] = ['OK', { status: 200 }];
+function reply(_body: string, _options: ResponseInit) {
+  return new Response('OK');
+}
+`;
+const returns = value => ({
+  [CLOSED]: `${PRELUDE}export function PUT() {\n  return ${value};\n}\n`,
 });
+const answers = options => returns(`new Response('OK', ${options})`);
 for (const [name, options] of [
   ['a spread behind the status', '{ status: 405, ...defaults }'],
   ['a second status', "{ status: 405, 'status': 200 }"],
@@ -248,9 +256,25 @@ for (const [name, options] of [
     assert.match(result.text, /CHK-04 new: .*closed\/route\.ts#PUT/u);
   });
 
+for (const [name, value] of [
+  ['a helper that ignores its options', "reply('OK', { status: 405 })"],
+  ['spread arguments', 'new Response(...both, { status: 405 })'],
+  ['spread arguments of a JSON answer', 'NextResponse.json(...both, { status: 405 })'],
+])
+  test(`mutation checks: a refusing method may not answer through ${name}`, async t => {
+    const result = await judged(t, returns(value), answers('{ status: 405 }'));
+    assert.equal(result.refused, true, result.text);
+    assert.match(result.text, /CHK-04 new: .*closed\/route\.ts#PUT/u);
+  });
+
 test('mutation checks: a method that still only refuses may change how it says so', async t => {
-  for (const options of ['{ status: 503 }', '{ ...defaults, status: 404 }']) {
-    const result = await judged(t, answers(options), answers('{ status: 405 }'));
+  const json = ['Response', 'NextResponse'].map(name => `${name}.json({}, { status: 404 })`);
+  const forms = [
+    ...json.map(returns),
+    ...['{ status: 503 }', '{ ...defaults, status: 404 }'].map(answers),
+  ];
+  for (const form of forms) {
+    const result = await judged(t, form, answers('{ status: 405 }'));
     assert.equal(result.refused, false, result.text);
   }
 });

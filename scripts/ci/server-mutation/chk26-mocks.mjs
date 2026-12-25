@@ -2,7 +2,7 @@
 // authenticator or of the library ends the proof, whether the test or a support file it imports sets it.
 import ts from 'typescript';
 
-import { SOURCE_RE, importsOf, resolveModule, textOf, unwrap } from './ast.mjs';
+import { SOURCE_RE, importsOf, isTestFile, resolveModule, textOf, unwrap } from './ast.mjs';
 
 export function returnedObject(factory) {
   const fn = unwrap(factory);
@@ -14,19 +14,45 @@ export function returnedObject(factory) {
   return value && ts.isObjectLiteralExpression(value) ? value : null;
 }
 
+// The test runner also finds a TypeScript file under its JavaScript name: `./x.js` for `x.ts`.
+const fileOf = (root, from, specifier) =>
+  resolveModule(root, from, specifier) ??
+  resolveModule(root, from, specifier.replace(/\.[mc]?jsx?$/u, ''));
 export const resolvedSpecifier = (root, testPath, specifier) =>
-  resolveModule(root, testPath, specifier) ?? specifier;
+  fileOf(root, testPath, specifier) ?? specifier;
 
-// The denied test and every source file it imports itself. A helper can have any name, so the name does
-// not decide; code that sets no mock adds nothing to the search.
-export const testSources = ({ root, sf, testPath, parse }) => [
-  { file: testPath, source: sf },
-  ...sf.statements
-    .filter(ts.isImportDeclaration)
-    .map(statement => resolveModule(root, testPath, statement.moduleSpecifier.text))
-    .filter(file => file && SOURCE_RE.test(file))
-    .map(file => ({ file, source: parse(file) })),
-];
+// A specifier that has to lead to a file of this repository: relative, `@/` or a workspace package.
+const isLocal = specifier => /^(?:\.|@\/|@interdomestik\/)/u.test(specifier);
+
+// The modules a file hands the reader on to. A test helper, known by its name or its use of vitest, is
+// followed through every import. Any other module counts as production: only what it re-exports or loads
+// for its effect alone is followed, not what it uses itself. A type import runs nothing.
+function onward(file, source) {
+  const isHelper = isTestFile(file) || /\b(?:vi|vitest)\b/u.test(source.text);
+  return source.statements
+    .filter(
+      node =>
+        (ts.isExportDeclaration(node) && node.moduleSpecifier && !node.isTypeOnly) ||
+        (ts.isImportDeclaration(node) &&
+          (node.importClause ? isHelper && !node.importClause.isTypeOnly : true))
+    )
+    .map(node => node.moduleSpecifier.text);
+}
+
+// The denied test and the modules it reaches, read once each; `missing` is a local import without a file.
+export function testSources({ root, sf, testPath, parse }) {
+  const sources = [{ file: testPath, source: sf }];
+  const seen = new Set([testPath]);
+  for (const { file, source } of sources)
+    for (const specifier of onward(file, source)) {
+      const next = fileOf(root, file, specifier);
+      if (!next && isLocal(specifier)) return { sources, missing: specifier };
+      if (!next || seen.has(next) || !SOURCE_RE.test(next)) continue;
+      seen.add(next);
+      sources.push({ file: next, source: parse(next) });
+    }
+  return { sources, missing: null };
+}
 
 function callsOf(source, accept) {
   const out = [];
@@ -112,7 +138,8 @@ function keepsOriginal(factory, name) {
 }
 
 // The authenticator is what refuses, so a denied test runs the real one. A mock of its module that is
-// not understood, a mock of a module that is not named literally, or a result given to the function
+// not understood, a mock of a module that is not named literally, a workspace module that its
+// package does not export (the test runner finds it all the same), or a result given to the function
 // itself counts as a replacement.
 export function mocksAuthenticator({ root, authenticator, sources }) {
   const { imported, module, declaredIn } = authenticator;
@@ -120,6 +147,7 @@ export function mocksAuthenticator({ root, authenticator, sources }) {
     const specifier = specifierOf(call);
     if (specifier === null) return true;
     const target = resolvedSpecifier(root, file, specifier);
+    if (target === specifier && specifier.startsWith('@interdomestik/')) return true;
     if (target !== module && target !== declaredIn) return false;
     return !(call.arguments[1] && keepsOriginal(call.arguments[1], imported));
   });

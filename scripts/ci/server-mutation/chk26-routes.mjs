@@ -11,7 +11,7 @@ import {
   unwrap,
 } from './ast.mjs';
 import { closedSwitchProblem, inlineSecretProblem, libraryResult } from './chk26-closures.mjs';
-import { calleeName, callsIn, plainStatus, strayBefore } from './chk26-inert.mjs';
+import { calleeName, callsIn, responseStatus, strayBefore } from './chk26-inert.mjs';
 
 // The authenticators per label, each pinned to the module that declares it. An import counts only when
 // it resolves to that declaration, through aliases and barrels alike. A new or moved authenticator is a
@@ -68,8 +68,6 @@ function isLiteralValue(node) {
   return false;
 }
 
-const isStatus410 = node => isLiteralValue(node) && plainStatus(node) === 410;
-
 // closed-410: exactly one statement, `return NextResponse.json(<lit>, { status: 410 })` or
 // `return new Response(<lit>, { status: 410 })`, and no parameter is read.
 export function closed410Problem(fn) {
@@ -77,15 +75,8 @@ export function closed410Problem(fn) {
   if (statements?.length !== 1 || !ts.isReturnStatement(statements[0]))
     return 'closed-410 body is not exactly one return';
   const value = unwrap(statements[0].expression);
-  const isJson = ts.isCallExpression(value) && textOf(value.expression) === 'NextResponse.json';
-  const isResponse = ts.isNewExpression(value) && textOf(value.expression) === 'Response';
   const args = value?.arguments ?? [];
-  if (
-    !(isJson || isResponse) ||
-    args.length !== 2 ||
-    !isLiteralValue(args[0]) ||
-    !isStatus410(args[1])
-  )
+  if (args.length !== 2 || !args.every(isLiteralValue) || responseStatus(value) !== 410)
     return 'closed-410 return is not a literal 410 response';
   const params = new Set(
     fn.parameters.flatMap(p => (ts.isIdentifier(p.name) ? [p.name.text] : ['<pattern>']))

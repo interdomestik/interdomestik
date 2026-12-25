@@ -16,7 +16,7 @@ import {
   constInitializer,
   isImportOf,
   isInert,
-  plainStatus,
+  responseStatus,
 } from './chk26-inert.mjs';
 
 const onlyStatement = node => {
@@ -58,7 +58,7 @@ export function onlyRefuses(fn, at) {
   const response = fn && ts.isBlock(fn.body) ? returnedCall(fn.body) : unwrap(fn?.body);
   if (!response || !(ts.isCallExpression(response) || ts.isNewExpression(response))) return false;
   return (
-    plainStatus(response.arguments?.[1]) >= 400 &&
+    responseStatus(response) >= 400 &&
     [response, ...callsIn(response)].every(call => isInert(call, { ...at, depth: 0 }))
   );
 }

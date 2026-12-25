@@ -37,7 +37,7 @@ export function callsIn(node) {
 
 // The status that a response's options plainly name, or null. It has to be written once, as a number,
 // and nothing behind it may replace it: no spread, no computed key, no second status.
-export function plainStatus(options) {
+function plainStatus(options) {
   const init = unwrap(options);
   if (!init || !ts.isObjectLiteralExpression(init)) return null;
   const at = init.properties.findIndex(p => p.name?.text === 'status');
@@ -58,6 +58,26 @@ const isGlobal = (node, name) =>
 export function isImportOf(node, name, specifiers) {
   const imported = ts.isIdentifier(node) && unshadowedImport(node);
   return Boolean(imported) && imported.imported === name && specifiers.has(imported.specifier);
+}
+
+const NEXT = new Set(['next/server']);
+const isResponseJson = callee => {
+  const object = ts.isPropertyAccessExpression(callee) && unwrap(callee.expression);
+  return (
+    Boolean(object) &&
+    callee.name.text === 'json' &&
+    (isGlobal(object, 'Response') || isImportOf(object, 'NextResponse', NEXT))
+  );
+};
+
+// The plain status of `new Response(..)`, `Response.json(..)` or `NextResponse.json(..)`, or null. Any
+// other function may ignore its options, and a spread argument moves them.
+export function responseStatus(node) {
+  const builds =
+    (ts.isNewExpression(node) && isGlobal(node.expression, 'Response')) ||
+    (ts.isCallExpression(node) && isResponseJson(node.expression));
+  const args = node.arguments ?? [];
+  return builds && !args.some(ts.isSpreadElement) ? plainStatus(args[1]) : null;
 }
 
 const bindingOf = node => {
@@ -101,11 +121,7 @@ function isInertMember(call, at) {
   const { name, expression } = call.expression;
   const object = unwrap(expression);
   const method = name.text;
-  if (
-    method === 'json' &&
-    (isGlobal(object, 'Response') || isImportOf(object, 'NextResponse', NEXT))
-  )
-    return true;
+  if (isResponseJson(call.expression)) return true;
   if (method === 'json' || method === 'text') {
     const decl = bindingOf(object);
     return Boolean(decl && ts.isParameter(decl));
@@ -133,7 +149,6 @@ function isInertMember(call, at) {
   }
   return false;
 }
-const NEXT = new Set(['next/server']);
 
 function isInertFunction(call, at) {
   const callee = call.expression;
