@@ -137,6 +137,17 @@ describe('Footer', () => {
     }
   );
 
+  it.each(['sq', 'mk'] as const)('names no office in %s until the country is known', locale => {
+    hoisted.currentLocale = locale;
+    render(<Footer countryPending />);
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
+      '/legal/privacy',
+      '/legal/terms',
+      '/legal/cookies',
+      'mailto:info@interdomestik.com',
+    ]);
+  });
+
   it('never shows the number of Kosovo on a page of North Macedonia', () => {
     renderFooter('sq', 'tenant_mk');
     expect(screen.getByTestId('footer-safety-net-call')).toHaveAttribute(

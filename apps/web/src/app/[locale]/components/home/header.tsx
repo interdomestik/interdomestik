@@ -4,6 +4,7 @@ import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import { Link, useRouter } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
+import { localeSwitchHref } from '@/lib/locale-switch-href';
 import { Button } from '@interdomestik/ui';
 import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -27,9 +28,19 @@ function useHasHydrated(): boolean {
   return useSyncExternalStore(subscribeNoop, getHasHydratedSnapshot, getHasHydratedServerSnapshot);
 }
 
+const CAMPAIGN_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+
+/** The query that a public page reads itself; as in the portals, everything else is dropped. */
+const RETAINED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  '/business-membership': ['default_booking_tenant_id', ...CAMPAIGN_KEYS],
+  '/pricing': ['plan', 'entry', ...CAMPAIGN_KEYS],
+};
+
 /** The same page in another language. It runs only after the reader opened the list. */
-function currentPathWithoutLocale(): string {
-  return globalThis.location.pathname.replace(/^\/[a-z]{2}(?=\/|$)/u, '') || '/';
+function currentPageWithoutLocale(): string {
+  const { pathname, search } = globalThis.location;
+  const page = pathname.replace(/^\/[a-z]{2}(?=\/|$)/u, '') || '/';
+  return localeSwitchHref(page, search, RETAINED_QUERY_KEYS[page] ?? []);
 }
 
 type HeaderProps = Readonly<{
@@ -53,7 +64,7 @@ export function Header({ keepsPage = false }: HeaderProps = {}) {
       ? null
       : ((session as { user?: { role?: string } } | null)?.user?.role ?? null);
   const canonicalRoute = getCanonicalRouteForRole(settledRole, locale);
-  const localeHref = localeOpen && keepsPage ? currentPathWithoutLocale() : '/';
+  const localeHref = localeOpen && keepsPage ? currentPageWithoutLocale() : '/';
   const authHref = canonicalRoute ?? `/${locale}/login`;
   const authLabel = canonicalRoute ? t('myAccount') : t('login');
 

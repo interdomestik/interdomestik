@@ -1,16 +1,20 @@
 import { getMessages } from 'next-intl/server';
 import { NextIntlClientProvider } from 'next-intl';
-import { headers } from 'next/headers';
 import { Suspense, type ReactNode } from 'react';
 import { pickMessages } from '@/i18n/messages';
-import { resolvePublicAdmission } from '@/lib/tenant/public-admission-tenant';
+import { readPublicContactCountry } from '@/lib/public-contact-country';
 import { Footer } from './home/footer';
 import { Header } from './home/header';
 
 /** The contacts of the country of the host, as on the home. */
 async function CountryFooter() {
-  const admission = resolvePublicAdmission(await headers());
-  return <Footer tenantId={admission?.kind === 'country' ? admission.tenantId : null} />;
+  return <Footer tenantId={await readPublicContactCountry()} />;
+}
+
+/** Exactly what the header says: its own texts and the two answers to a language that was not saved. */
+function pickHeaderMessages(messages: Awaited<ReturnType<typeof getMessages>>) {
+  const { localeSaveError, localeSwitchUnsaved } = messages.common;
+  return { ...pickMessages(messages, ['nav']), common: { localeSaveError, localeSwitchUnsaved } };
 }
 
 /** The header and footer of the public home around every other public page. */
@@ -18,7 +22,7 @@ export async function PublicFrame({
   children,
   locale,
 }: Readonly<{ children: ReactNode; locale: string }>) {
-  const messages = pickMessages(await getMessages({ locale }), ['nav']);
+  const messages = pickHeaderMessages(await getMessages({ locale }));
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <NextIntlClientProvider messages={messages} locale={locale}>
@@ -29,7 +33,7 @@ export async function PublicFrame({
         {children}
       </div>
       {/* The page stays prerendered: only the contacts wait for the host of the request. */}
-      <Suspense fallback={<Footer />}>
+      <Suspense fallback={<Footer countryPending />}>
         <CountryFooter />
       </Suspense>
     </div>

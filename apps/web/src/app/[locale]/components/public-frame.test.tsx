@@ -15,7 +15,11 @@ vi.mock('@/lib/tenant/public-admission-tenant', () => ({
 }));
 vi.mock('next/headers', () => ({ headers: async () => state.headers }));
 vi.mock('next-intl/server', () => ({
-  getMessages: async () => ({ nav: { login: 'Најава' }, pricing: { title: 'not for the header' } }),
+  getMessages: async () => ({
+    nav: { login: 'Најава' },
+    pricing: { title: 'not for the header' },
+    common: { localeSaveError: 'failed', localeSwitchUnsaved: 'unsaved', other: 'not for it' },
+  }),
 }));
 vi.mock('next-intl/navigation', () => ({ createNavigation: () => ({}) }));
 vi.mock('next-intl/routing', () => ({ defineRouting: (config: unknown) => config }));
@@ -29,7 +33,7 @@ vi.mock('next-intl', () => ({
     messages: Record<string, unknown>;
     locale: string;
   }) => (
-    <div data-testid="provider" data-locale={locale} data-namespaces={Object.keys(messages).join()}>
+    <div data-testid="provider" data-locale={locale} data-messages={JSON.stringify(messages)}>
       {children}
     </div>
   ),
@@ -80,7 +84,10 @@ describe('PublicFrame', () => {
     );
     const provider = screen.getByTestId('provider');
     expect(provider).toHaveAttribute('data-locale', 'mk');
-    expect(provider).toHaveAttribute('data-namespaces', 'nav');
+    expect(JSON.parse(provider.dataset.messages!)).toEqual({
+      nav: { login: 'Најава' },
+      common: { localeSaveError: 'failed', localeSwitchUnsaved: 'unsaved' },
+    });
   });
 
   it.each([
@@ -92,7 +99,7 @@ describe('PublicFrame', () => {
     const frame = (await PublicFrame({ children: null, locale: 'sq' })) as Element;
     render(await countryFooter(frame));
     expect(screen.getByRole('contentinfo')).toHaveAttribute('data-tenant', tenant);
-    // Until the host is known, the language decides.
-    expect(footerSlot(frame).fallback.props.tenantId).toBeUndefined();
+    // Until the host is known, no office is named.
+    expect(footerSlot(frame).fallback.props).toEqual({ countryPending: true });
   });
 });
