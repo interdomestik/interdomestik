@@ -54,7 +54,9 @@ test.describe('Admin Claims V2', () => {
   });
 
   test('2. Filters: Assignment Toggle works', async ({ adminPage }) => {
-    const unassigned = adminPage.getByTestId('assigned-filter-unassigned').first();
+    const unassigned = adminPage
+      .getByTestId('assigned-filter-unassigned')
+      .filter({ visible: true });
     await unassigned.scrollIntoViewIfNeeded();
     await adminPage.evaluate(() => window.scrollBy(0, -100)); // Clear sticky header
     await unassigned.click({ force: true });
