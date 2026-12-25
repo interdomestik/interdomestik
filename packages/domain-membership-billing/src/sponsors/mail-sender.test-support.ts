@@ -79,6 +79,7 @@ export function deps(): SponsorMailDeps {
 }
 export function mail(overrides: Partial<PreparedMail> = {}): PreparedMail {
   return {
+    locale: 'en',
     kind: 'sponsor_notice',
     entryId: 'e1',
     recipient: 'current@example.test',
