@@ -11,10 +11,13 @@ vi.mock('next/navigation', () => ({
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;404');
   },
 }));
+vi.mock('next/root-params', () => ({ locale: () => Promise.resolve('mk') }));
 vi.mock('next-intl/server', () => ({
-  getLocale: () => Promise.resolve('mk'),
-  getTranslations: (namespace: 'common.notFound') =>
-    Promise.resolve(createTranslator({ locale: 'mk', messages: mkCommon, namespace })),
+  setRequestLocale: () => undefined,
+  getTranslations: ({ locale, namespace }: { locale: string; namespace: 'common.notFound' }) =>
+    locale === 'mk'
+      ? Promise.resolve(createTranslator({ locale, messages: mkCommon, namespace }))
+      : Promise.reject(new Error('the language of the address is not named')),
 }));
 
 describe('an unknown address under a language', () => {

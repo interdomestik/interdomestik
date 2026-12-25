@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
 vi.mock('next/root-params', () => ({ locale: () => Promise.resolve(state.locale) }));
 // Only a named language is answered: an unnamed call here fixes the default language for the page.
 vi.mock('next-intl/server', () => ({
+  setRequestLocale: () => undefined,
   getTranslations: ({ locale, namespace }: { locale: string; namespace: string }) =>
     locale === state.locale
       ? Promise.resolve(state.translators[namespace])
