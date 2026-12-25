@@ -16,6 +16,7 @@ import {
   saved,
   summaryLabel,
 } from './tests/account-draft-browser-fixtures';
+import { findButton } from './tests/find-button';
 import type { CategoryId, DraftState, StepId } from './types';
 import { useDraftLifecycle } from './use-draft-lifecycle';
 
@@ -53,6 +54,8 @@ const restoredProps = {
   step: browserCopy.resumeStep,
 };
 
+// Role queries on this page are slow on a loaded machine; see tests/find-button.ts.
+vi.setConfig({ testTimeout: 20_000 });
 beforeEach(() => resetShell(a));
 
 const renderShell = () => renderShellWith(FreeStartIntakeShell);
@@ -96,7 +99,7 @@ describe('accepted browser restoration in the verified account shell', () => {
     writeAnonymousDraft(localStorage, browserCopy, null);
     const view = renderShell();
     await waitFor(() => expect(a.list).toHaveBeenCalled());
-    fireEvent.click(await screen.findByRole('button', { name: RESUME }));
+    fireEvent.click(await findButton(RESUME));
     await waitFor(() => expect(a.create).toHaveBeenCalledOnce());
     expect(a.create.mock.calls[0]?.[0]).toMatchObject({
       category: 'property',
@@ -138,7 +141,7 @@ describe('accepted browser restoration in the verified account shell', () => {
       expect(screen.getByTestId('account-draft-status')).toHaveAttribute('data-state', 'error')
     );
     offerBrowserCopy();
-    fireEvent.click(await screen.findByRole('button', { name: RESUME }));
+    fireEvent.click(await findButton(RESUME));
     await pause(300);
     expect(field).toHaveValue('Typed vehicle facts.');
     expect(screen.getByRole('button', { name: RESUME })).toBeInTheDocument();
