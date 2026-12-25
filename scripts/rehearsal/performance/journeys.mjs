@@ -117,7 +117,7 @@ async function recoverUpload({ page, session, url, report }) {
     async () => {
       status = await page.evaluate(sendEvidence, request);
     },
-    async () => {
+    () => {
       if (status !== 200) throw new Error(`The second upload answered ${status}`);
     },
     report

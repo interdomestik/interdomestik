@@ -82,6 +82,35 @@ describe('production start', () => {
     if (value && value.length > 12) expect(run).not.toThrow(value);
   });
 
+  it.each([
+    ['a@b.co', true],
+    ['a@b.c.d', true],
+    ['a@b..c', true],
+    ['a@..c', true],
+    ['a@.b.c', true],
+    ['a@b.c.', true],
+    ['Name <a@b.co>', true],
+    ['<<a@b.co>', false],
+    ['<a@b.co>', false],
+    ['a@b', false],
+    ['a@bc.', false],
+    ['a@.bc', false],
+    ['a@.', false],
+    ['@b.co', false],
+    ['a@@b.co', false],
+    ['a@b c.de', false],
+    ['a@b.co ', false],
+    ['Name <a@b>', false],
+    ['Name <a@b.co> x', false],
+    [`a@${'b.'.repeat(5000)}@`, false],
+  ])('reads the sender address %j as valid: %s', (value, valid) => {
+    const { problems } = startupSettingsReport(
+      { ...complete, RESEND_FROM_EMAIL: value },
+      'production'
+    );
+    expect(problems.some(problem => problem.name === 'RESEND_FROM_EMAIL')).toBe(!valid);
+  });
+
   it.each(['E2E_PASSWORD', 'SEED_TARGET_CONFIRM', 'CRON_BYPASS_SECRET_IN_DEV', 'DB_RLS_ROLE'])(
     'refuses the test or developer setting %s',
     name => {

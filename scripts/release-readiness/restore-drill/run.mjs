@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { openGuardedClient } from '../../e2e-runtime-role.mjs';
-import { clearDrill, createDrillCluster } from './cluster.mjs';
+import { clearDrill, createDrillCluster, installed } from './cluster.mjs';
 import {
   confirmAll,
   confirmPayment,
@@ -38,6 +38,12 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const SCENARIOS = ['lost-server', 'operator-error'];
+const PNPM = installed(
+  path.join(path.dirname(process.execPath), 'pnpm'),
+  '/opt/homebrew/bin/pnpm',
+  '/usr/local/bin/pnpm',
+  '/usr/bin/pnpm'
+);
 const { values: options } = parseArgs({
   options: {
     scenario: { type: 'string', default: 'lost-server' },
@@ -81,7 +87,7 @@ function build(url) {
     E2E_DATABASE_URL_RLS: url,
   };
   for (const command of ['db:migrate', 'seed:e2e']) {
-    execFileSync('pnpm', [command], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'inherit'] });
+    execFileSync(PNPM, [command], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'inherit'] });
   }
 }
 
@@ -101,16 +107,20 @@ async function confirmPayments(client) {
   const witness = [];
   const end = Date.now() + writeSeconds * 1000;
   let copied = false;
-  while (Date.now() < end) {
-    const payment = invent(witness.length + 1);
-    await confirmPayment(client, payment);
-    witness.push({ ...payment, acknowledgedAt: Date.now() });
-    if (!copied && Date.now() > end - writeSeconds * 500) {
-      documents.copy();
-      copied = true;
+  async function confirmNext() {
+    if (Date.now() < end) {
+      const payment = invent(witness.length + 1);
+      await confirmPayment(client, payment);
+      witness.push({ ...payment, acknowledgedAt: Date.now() });
+      if (!copied && Date.now() > end - writeSeconds * 500) {
+        documents.copy();
+        copied = true;
+      }
+      await pause(200);
+      await confirmNext();
     }
-    await pause(200);
   }
+  await confirmNext();
   return witness;
 }
 

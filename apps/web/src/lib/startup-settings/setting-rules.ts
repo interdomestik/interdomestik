@@ -36,7 +36,7 @@ export function secretReason(value: string | undefined): SettingReason | null {
 
 export function parseUrl(value: string | undefined): URL | null {
   try {
-    return value && value === value.trim() ? new URL(value) : null;
+    return value?.trim() && value === value.trim() ? new URL(value) : null;
   } catch {
     return null;
   }

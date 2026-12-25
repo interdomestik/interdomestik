@@ -2,7 +2,7 @@
 // random label when it is created; only what carries that label is ever used, stopped or removed.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 
 const IMAGE =
   'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7';
@@ -12,8 +12,12 @@ const PORT = /^127\.0\.0\.1:(\d{1,5})$/mu;
 
 export const DATABASE = 'restore_drill';
 
+/** A tool is run from a fixed place, never looked up in PATH; the first place answers if none has it. */
+export const installed = (...places) => places.find(place => existsSync(place)) ?? places[0];
+const DOCKER = installed('/usr/bin/docker', '/usr/local/bin/docker', '/opt/homebrew/bin/docker');
+
 function runDocker(args, env = {}) {
-  return execFileSync('docker', args, {
+  return execFileSync(DOCKER, args, {
     encoding: 'utf8',
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -6,16 +6,22 @@ import { provisionE2eRuntimeRole } from '../../e2e-runtime-role.mjs';
 const START_LIMIT_MS = 120_000;
 
 export async function untilReady(open, started = Date.now()) {
-  for (;;) {
-    try {
-      const [row] = await open(client => client`select pg_is_in_recovery() as recovering`);
-      if (!row.recovering) return;
-    } catch (error) {
-      if (Date.now() - started > START_LIMIT_MS) throw error;
-    }
-    if (Date.now() - started > START_LIMIT_MS) throw new Error('The server did not become ready');
-    await pause(500);
+  try {
+    const [row] = await open(client => client`select pg_is_in_recovery() as recovering`);
+    if (!row.recovering) return;
+  } catch (error) {
+    if (Date.now() - started > START_LIMIT_MS) throw error;
   }
+  if (Date.now() - started > START_LIMIT_MS) throw new Error('The server did not become ready');
+  await pause(500);
+  await untilReady(open, started);
+}
+
+/** Runs the task on one item after the other: the next starts only when the one before is done. */
+async function inTurn(items, task, index = 0) {
+  if (index >= items.length) return;
+  await task(items[index]);
+  await inTurn(items, task, index + 1);
 }
 
 /** The restricted login that tenant queries use; the restored server must bring it back. */
@@ -47,7 +53,9 @@ export async function confirmPayment(client, payment) {
 
 export async function confirmAll(client, payments) {
   let added = 0;
-  for (const payment of payments) added += await confirmPayment(client, payment);
+  await inTurn(payments, async payment => {
+    added += await confirmPayment(client, payment);
+  });
   return added;
 }
 
@@ -57,19 +65,24 @@ export const readLedger = client => client`
     document_sha256 as "documentSha256"
   from restore_drill.payment order by reference`;
 
+/** Asks until the log segment is archived, at most `attempts` times. */
+async function untilShipped(client, segment, attempts) {
+  if (attempts === 0) throw new Error('The log with the wrong statement was not shipped');
+  const [{ shipped }] = await client`
+    select coalesce(last_archived_wal >= ${segment}, false) as shipped from pg_stat_archiver`;
+  if (shipped) return;
+  await pause(500);
+  await untilShipped(client, segment, attempts - 1);
+}
+
 /** The second scenario: a wrong statement by an operator, committed and shipped. */
 export async function operatorError(client) {
   const [{ before }] = await client`select clock_timestamp()::text as before`;
   await pause(1_000);
   await client`delete from restore_drill.payment`;
   const [{ segment }] = await client`select pg_walfile_name(pg_switch_wal()) as segment`;
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    const [{ shipped }] = await client`
-      select coalesce(last_archived_wal >= ${segment}, false) as shipped from pg_stat_archiver`;
-    if (shipped) return before;
-    await pause(500);
-  }
-  throw new Error('The log with the wrong statement was not shipped');
+  await untilShipped(client, segment, 120);
+  return before;
 }
 
 /** Row count and content digest of every application table and of the migration ledger. */
@@ -79,13 +92,13 @@ export async function tableDigests(client) {
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname in ('public', 'drizzle') and c.relkind = 'r' order by 1, 2`;
   const digests = {};
-  for (const { schema, name } of tables) {
+  await inTurn(tables, async ({ schema, name }) => {
     const [row] = await client`
       select count(*)::int as rows,
         md5(coalesce(string_agg(md5(t::text), '' order by md5(t::text)), '')) as digest
       from ${client(schema)}.${client(name)} t`;
     digests[`${schema}.${name}`] = { rows: row.rows, digest: row.digest };
-  }
+  });
   return digests;
 }
 

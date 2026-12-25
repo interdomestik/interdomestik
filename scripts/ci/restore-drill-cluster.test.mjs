@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { clearDrill, createDrillCluster } from '../release-readiness/restore-drill/cluster.mjs';
+import {
+  confirmAll,
+  operatorError,
+  tableDigests,
+  untilReady,
+} from '../release-readiness/restore-drill/database.mjs';
 
 /** A container engine in memory: names are unique, a volume that exists is handed out again. */
 function engine({ failPort = false } = {}) {
@@ -128,4 +134,74 @@ test('files that cannot be removed do not leave the containers behind, and each 
     [busy]
   );
   assert.deepEqual(removed, ['work']);
+});
+
+/** A database client in memory that notes when a statement starts and ends. */
+function recorder(answer) {
+  const events = [];
+  const client = async (strings, ...values) => {
+    if (!Array.isArray(strings?.raw)) return strings;
+    const text = strings.join('?').trim().replaceAll(/\s+/gu, ' ');
+    events.push(['start', text, values]);
+    await new Promise(done => setImmediate(done));
+    events.push(['end', text, values]);
+    return answer(text, values);
+  };
+  const oneAtATime = () => events.every(([kind], index) => kind === (index % 2 ? 'end' : 'start'));
+  const started = () => events.filter(([kind]) => kind === 'start');
+  return { client, events, oneAtATime, started };
+}
+
+test('payments are entered one after the other, and a failed one stops the rest', async () => {
+  const payments = ['A', 'B', 'C'].map(reference => ({ reference }));
+  const db = recorder((text, [reference]) => (reference === 'B' ? [] : [{ reference }]));
+  assert.equal(await confirmAll(db.client, payments), 2);
+  assert.equal(db.oneAtATime(), true);
+  assert.deepEqual(
+    db.started().map(([, , values]) => values[0]),
+    ['A', 'B', 'C']
+  );
+  const failing = recorder((text, [reference]) => {
+    if (reference === 'B') throw new Error('refused');
+    return [{ reference }];
+  });
+  await assert.rejects(confirmAll(failing.client, payments), /refused/u);
+  assert.equal(failing.started().length, 2);
+});
+
+test('the tables are read one after the other, in the order of the list', async () => {
+  const tables = ['b', 'a'].map(name => ({ schema: 'public', name }));
+  const db = recorder(text => (text.includes('pg_class') ? tables : [{ rows: 1, digest: 'x' }]));
+  assert.deepEqual(Object.keys(await tableDigests(db.client)), ['public.b', 'public.a']);
+  assert.equal(db.oneAtATime(), true);
+  assert.equal(db.started().length, 3);
+});
+
+test('the wrong statement is committed before the archive is asked, one question at a time', async () => {
+  let asked = 0;
+  const db = recorder(text => {
+    if (text.includes('pg_stat_archiver')) return [{ shipped: (asked += 1) === 2 }];
+    return [{ before: 'before', segment: 'segment' }];
+  });
+  assert.equal(await operatorError(db.client), 'before');
+  assert.equal(db.oneAtATime(), true);
+  assert.deepEqual(
+    db.started().map(([, text]) => /clock|delete|switch|archiver/u.exec(text)?.[0]),
+    ['clock', 'delete', 'switch', 'archiver', 'archiver']
+  );
+});
+
+test('the server is asked again only after its last answer, until it is out of recovery', async () => {
+  const db = recorder(() => [{ recovering: db.started().length < 3 }]);
+  await untilReady(task => task(db.client));
+  assert.equal(db.oneAtATime(), true);
+  assert.equal(db.started().length, 3);
+  const late = Date.now() - 121_000;
+  const down = new Error('connection refused');
+  const refuse = () => Promise.reject(down);
+  await assert.rejects(untilReady(refuse, late), down);
+  await assert.rejects(
+    untilReady(() => Promise.resolve([{ recovering: true }]), late),
+    /did not become ready/u
+  );
 });

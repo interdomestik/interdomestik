@@ -49,7 +49,9 @@ export type BuiltSettings = Readonly<
 
 const SIMPLE_RULES: Readonly<Record<string, RegExp>> = {
   RESEND_API_KEY: /^re_\w{8,}$/u,
-  RESEND_FROM_EMAIL: /^(?:[^<>]+<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/u,
+  // The domain is split at its first dot after the first character, so no input is tried twice.
+  RESEND_FROM_EMAIL:
+    /^(?:[^<>]+<[^\s<>@]+@[^\s<>@][^\s<>@.]*\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@][^\s<>@.]*\.[^\s<>@]+)$/u,
   SENTRY_DSN: /^https:\/\/\w+@[\w.-]+\/\d+$/u,
   NEXT_PUBLIC_SENTRY_DSN: /^https:\/\/\w+@[\w.-]+\/\d+$/u,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: /^[\w.-]{20,}$/u,
@@ -201,9 +203,11 @@ export function hostedSettingProblems(
     if (reason) problems.push({ name, reason });
   };
   const projectRef = projectRefOf(effective.NEXT_PUBLIC_SUPABASE_URL);
-  problems.push(...databaseProblems(effective, projectRef));
-  problems.push(...projectProblems(effective, release, projectRef));
-  problems.push(...bucketProblems(env, built));
+  problems.push(
+    ...databaseProblems(effective, projectRef),
+    ...projectProblems(effective, release, projectRef),
+    ...bucketProblems(env, built)
+  );
   for (const [name, rule] of Object.entries(SIMPLE_RULES)) {
     add(name, presence(effective[name], rule.test(effective[name] ?? '')));
   }

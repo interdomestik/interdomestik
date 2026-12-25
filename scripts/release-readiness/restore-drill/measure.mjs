@@ -56,7 +56,7 @@ export function compareTables(before, after) {
   return {
     tables: Object.keys(before).length,
     rows: Object.values(before).reduce((sum, table) => sum + table.rows, 0),
-    different: different.sort((left, right) => left.localeCompare(right)),
+    different: different.toSorted((left, right) => left.localeCompare(right)),
   };
 }
 

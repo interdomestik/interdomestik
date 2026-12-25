@@ -75,13 +75,19 @@ const { chromium } = fromWeb('@playwright/test');
 const browser = await chromium.launch();
 const outcomes = [];
 const waveSpans = [];
-try {
-  for (let wave = 1; wave <= waves; wave += 1) {
+/** The sessions of one wave run together; the next wave starts only when all of them are done. */
+async function runWaves(wave) {
+  if (wave <= waves) {
     const finished = await Promise.all(sessions.map(session => runSession(browser, session, wave)));
     outcomes.push(...finished);
     waveSpans.push({ wave, commonMilliseconds: commonInterval(finished) });
     console.log(`[rehearsal] wave ${wave} of ${waves} finished`);
+    await runWaves(wave + 1);
   }
+}
+
+try {
+  await runWaves(1);
 } finally {
   await browser.close();
 }
