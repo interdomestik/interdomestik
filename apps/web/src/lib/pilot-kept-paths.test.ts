@@ -1,4 +1,5 @@
 // @vitest-environment node
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { readSources } from './pilot-sales-admission.test-support';
@@ -18,11 +19,40 @@ const intakeReaders = [
   'readPublicOffer',
 ];
 const intakeReader = new RegExp(String.raw`\b(?:${intakeReaders.join('|')})\b`, 'u');
-// A function exported here answers from the switch, so its name belongs in the list above.
-const readerModules = [
-  'apps/web/src/lib/tenant/public-intake-admission.ts',
-  'apps/web/src/lib/tenant/public-offer.ts',
-];
+// The exact exports of the two modules that answer from the switch for a public page. Another
+// export, also an alias, must be added here and to the readers above, so no caller escapes the list.
+// A re-export elsewhere names the reader and is found by the list itself.
+const readerExports = {
+  'apps/web/src/lib/tenant/public-intake-admission.ts': [
+    'authorizeOpenPublicIntake',
+    'isPublicCheckoutOpen',
+    'isPublicIntakeOpenForTenant',
+  ],
+  'apps/web/src/lib/tenant/public-offer.ts': ['PublicOffer', 'readPublicOffer'],
+};
+
+/** Every name a module exports, from its syntax; a form without a name of its own is spelled out. */
+function exportedNames(file: string, text: string): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  return source.statements.flatMap(statement => {
+    if (ts.isExportAssignment(statement)) return ['default'];
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      return clause && ts.isNamedExports(clause)
+        ? clause.elements.map(element => element.name.text)
+        : [statement.getText()];
+    }
+    const exported =
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword);
+    if (!exported) return [];
+    if (ts.isVariableStatement(statement)) {
+      return statement.declarationList.declarations.map(({ name }) => name.getText());
+    }
+    const { name } = statement as ts.DeclarationStatement;
+    return [name ? name.getText() : statement.getText()];
+  });
+}
 
 const intakeCallers = [
   'apps/web/src/actions/admin-settings/pilot-switches.core.ts',
@@ -56,12 +86,21 @@ describe('paths that stay open while the pilot switches are closed', () => {
     expect(new Set(asking)).toEqual(new Set(intakeCallers));
   });
 
-  it('knows every function that answers from the switch for a public page', () => {
-    const sources = readSources();
-    const exported = readerModules.flatMap(file => [
-      ...(sources.get(file) ?? '').matchAll(/export (?:async )?function (\w+)/gu),
+  it.each(Object.entries(readerExports))('knows every export of %s', (file, names) => {
+    const text = readSources().get(file) ?? '';
+    expect(new Set(exportedNames(file, text))).toEqual(new Set(names));
+  });
+
+  it('sees an export in each form', () => {
+    const forms = `export const alias = readPublicOffer; export { a as b, c };
+      export default a; export * from './x'; export async function d() {} const hidden = 1;`;
+    expect(exportedNames('forms.ts', forms)).toEqual([
+      'alias',
+      'b',
+      'c',
+      'default',
+      "export * from './x';",
+      'd',
     ]);
-    expect(exported.length).toBeGreaterThan(0);
-    expect(intakeReaders).toEqual(expect.arrayContaining(exported.map(([, name]) => name)));
   });
 });

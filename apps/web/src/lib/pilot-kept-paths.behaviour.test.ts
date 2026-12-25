@@ -88,6 +88,7 @@ vi.mock('@/features/share-pack/share-pack.service', () => ({
   logAuditEvent: vi.fn(),
 }));
 
+import { NextIntlClientProvider } from 'next-intl';
 import { sameOriginWriteHeaders } from '@/test/session-write.test-support';
 
 const origin = 'https://ida.interdomestik.com';
@@ -108,16 +109,34 @@ const signedInAs = (role: string) =>
   });
 const authRoute = () => import('@/app/api/auth/[...all]/route');
 
-type KeptPath = { name: string; run: () => Promise<unknown>; reached: ReturnType<typeof vi.fn> };
+type KeptPath = {
+  name: string;
+  run: () => Promise<unknown>;
+  reached: ReturnType<typeof vi.fn>;
+  /** The full answer of a path that worked, never a refusal after the work was reached. */
+  works: (answer: unknown) => Promise<void> | void;
+};
+const answersReached = async (answer: unknown) => {
+  // The identity library's own answer comes back, not a refusal in its shape.
+  expect((answer as Response).status).toBe(200);
+  expect(await (answer as Response).text()).toBe('reached');
+};
+const answers = (body: Record<string, unknown>) => async (answer: unknown) => {
+  expect((answer as Response).status).toBe(200);
+  expect(await (answer as Response).json()).toMatchObject(body);
+};
+const succeeds = (answer: unknown) => expect(answer).toMatchObject({ success: true });
 const keptPaths: KeptPath[] = [
   {
     name: 'password sign-in',
     reached: mocks.authPost,
+    works: answersReached,
     run: async () => (await authRoute()).POST(authPost('sign-in/email', credentials)),
   },
   {
     name: 'the request of a reset or activation link',
     reached: mocks.authPost,
+    works: answersReached,
     run: async () =>
       (await authRoute()).POST(
         authPost('request-password-reset', {
@@ -129,6 +148,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'the opened reset or activation link',
     reached: mocks.authGet,
+    works: answersReached,
     run: async () =>
       (await authRoute()).GET(
         new Request(`${origin}/api/auth/reset-password/synthetic-token`, { headers: { host } })
@@ -137,6 +157,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'the new password of a reset or activation',
     reached: mocks.authPost,
+    works: answersReached,
     run: async () =>
       (await authRoute()).POST(
         authPost('reset-password', { token: 'synthetic-token', newPassword: credentials.password })
@@ -145,6 +166,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'a claim of a member',
     reached: mocks.submitClaim,
+    works: succeeds,
     run: async () => {
       signedInAs('member');
       const { submitClaim } = await import('@/actions/claims.core');
@@ -154,6 +176,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'a reply of staff',
     reached: mocks.sendMessage,
+    works: succeeds,
     run: async () => {
       signedInAs('staff');
       return (await import('@/actions/messages.core')).sendMessage('case-1', 'Synthetic reply');
@@ -162,6 +185,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'the roster opt-out link',
     reached: mocks.optOut,
+    works: answers({ ok: true }),
     run: async () =>
       (await import('@/app/api/public/sponsor-opt-out/route')).POST(
         new Request(`${origin}/api/public/sponsor-opt-out`, {
@@ -173,6 +197,8 @@ const keptPaths: KeptPath[] = [
   {
     name: 'the tracking link of a claim',
     reached: mocks.publicClaim,
+    // An invalid link gives a plain block instead of the page with the claim.
+    works: page => expect((page as { type: unknown }).type).toBe(NextIntlClientProvider),
     run: async () =>
       (await import('@/app/track/[token]/page')).default({
         params: Promise.resolve({ token: 'synthetic-token' }),
@@ -182,6 +208,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'a new share pack',
     reached: mocks.sharePack,
+    works: answers({ packId: 'pack-1', token: 'synthetic-token' }),
     run: async () => {
       signedInAs('member');
       return (await import('@/app/api/share-pack/route')).POST(
@@ -196,6 +223,7 @@ const keptPaths: KeptPath[] = [
   {
     name: 'an opened share pack',
     reached: mocks.readPack,
+    works: answers({ packId: 'pack-1', documents: [{ id: 'document-1' }] }),
     run: async () =>
       (await import('@/app/api/share-pack/route')).GET(
         new Request(`${origin}/api/share-pack?token=synthetic-token`)
@@ -224,7 +252,12 @@ describe('service paths while both pilot switches are closed', () => {
     mocks.sendMessage.mockResolvedValue({ success: true, message: {}, deliveryIds: [] });
     mocks.optOut.mockResolvedValue({ ok: true });
     mocks.publicClaim.mockResolvedValue({ claimId: 'case-1', status: 'submitted' });
-    mocks.readPack.mockResolvedValue(null);
+    mocks.readPack.mockResolvedValue({
+      pack: { id: 'pack-1', expiresAt: new Date('2037-01-01T00:00:00Z') },
+      docs: [{ id: 'document-1' }],
+      tenantId: 'tenant_ks',
+      authority: {},
+    });
     mocks.sharePack.mockResolvedValue({
       packId: 'pack-1',
       token: 'synthetic-token',
@@ -244,14 +277,11 @@ describe('service paths while both pilot switches are closed', () => {
 
   it.each(keptPaths)(
     'reaches $name without asking a switch',
-    async ({ run, reached }) => {
+    async ({ run, reached, works }) => {
       const answer = await run();
       expect(reached).toHaveBeenCalledTimes(1);
       expect(mocks.asked).toEqual([]);
-      // The identity library's own answer comes back, not a refusal in its shape.
-      if (reached === mocks.authPost || reached === mocks.authGet) {
-        expect(await (answer as Response).text()).toBe('reached');
-      }
+      await works(answer);
     },
     60_000
   );
