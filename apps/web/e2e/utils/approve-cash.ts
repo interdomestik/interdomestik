@@ -22,7 +22,9 @@ export async function approveCash(admin: Page, baseURL: string, email: string): 
       { timeout: 20_000, message: `cash-approve for ${email} was never hydrated` }
     )
     .toBe(true);
-  // One click only. Requests are recorded from before it, and the click and the dispatch check
+  await approve.click({ timeout: 10_000 });
+  const confirm = admin.getByRole('dialog').getByTestId('verification-action-submit');
+  // One confirmation only. Requests are recorded from before it, and the click and the dispatch check
   // both settle before any failure. A lost click fails here, not as a null conversion poll.
   let approvalSent = false;
   const recordApproval = (request: PlaywrightRequest) => {
@@ -39,7 +41,7 @@ export async function approveCash(admin: Page, baseURL: string, email: string): 
   let clickError: unknown;
   let dispatchError: unknown;
   try {
-    clickError = await approve.click({ timeout: 10_000 }).then(() => null, settledError);
+    clickError = await confirm.click({ timeout: 10_000 }).then(() => null, settledError);
     // A click can fail after its input reached the page, so the dispatch check runs either way.
     dispatchError = await expect
       .poll(() => approvalSent, {

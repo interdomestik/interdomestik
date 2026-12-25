@@ -44,7 +44,8 @@ export interface OpsTableProps {
   actionsHeader?: ReactNode;
   rowTestId?: string;
   containerClassName?: string;
-  mobileCards?: boolean;
+  /** `actions`: a card is opened by a button of its own, so its cells may hold links. */
+  mobileCards?: boolean | 'actions';
   scrollLabel?: string;
 }
 
@@ -74,10 +75,26 @@ export function OpsTable({
     .filter(Boolean)
     .join(' ');
 
-  if (mobileCards && isMobile && !loading && !error && rows.length > 0) {
+  if (mobileCards && isMobile && !loading && !error) {
+    if (rows.length === 0) {
+      return (
+        <div className={containerClasses} data-testid={OPS_TEST_IDS.TABLE.ROOT}>
+          <OpsEmptyState
+            title={emptyLabel}
+            subtitle={emptySubtitle}
+            testId={OPS_TEST_IDS.TABLE.EMPTY}
+          />
+        </div>
+      );
+    }
     return (
       <div className="min-w-0" data-testid={OPS_TEST_IDS.TABLE.ROOT}>
-        <OpsTableCards columns={columns} rows={rows} rowTestId={rowTestId} />
+        <OpsTableCards
+          columns={columns}
+          rows={rows}
+          rowTestId={rowTestId}
+          openByAction={mobileCards === 'actions'}
+        />
       </div>
     );
   }

@@ -76,7 +76,7 @@ test('E2E quarantine budget is wired into contract checks and PR verification', 
   assert.equal(packageJson.scripts['check:e2e-contracts'], composite);
   assert.match(packageJson.scripts['pr:verify'], /pnpm check:e2e-contracts/u);
   assert.equal(baseline.version, 1);
-  assert.equal(baseline.tags.quarantine.count, 6);
+  assert.equal(baseline.tags.quarantine.count, 5);
   assert.equal(baseline.tags.legacy.count, 2);
 });
 
