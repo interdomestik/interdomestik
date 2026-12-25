@@ -5,7 +5,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 
 import { deliverAlert } from './deliver';
@@ -45,8 +45,8 @@ function inParts<T>(items: readonly T[]): T[][] {
 /**
  * Raises one trigger for one tenant and returns the number of findings that this run added. At
  * least once is the promise: the alert is delivered and confirmed first and the rows follow, so a
- * crash in between repeats the alert and never loses it. Without a confirmation nothing is written
- * and the run fails. With `everyRun` the alert repeats as long as the finding exists. It carries no
+ * crash in between, or a second run at the same moment, repeats the alert and never loses it.
+ * Without a confirmation nothing is written and the run fails. With `everyRun` the alert repeats as long as the finding exists. It carries no
  * person and no case.
  */
 export async function raisePilotTrigger(
@@ -65,34 +65,34 @@ export async function raisePilotTrigger(
     })
   );
   const total = rows.size;
-  return withTenantAuthority(authority, async tx => {
-    // Two runs at once take turns, so the second one meets the rows of the first.
-    const lockKey = `pilot-trigger:${trigger}:${tenantId}`;
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
-    await forEachInOrder(inParts([...rows.keys()]), async ids => {
-      const known = await tx
+  await forEachInOrder(inParts([...rows.keys()]), async ids => {
+    const known = await withTenantAuthority(authority, tx =>
+      tx
         .select({ id: auditLog.id })
         .from(auditLog)
-        .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, ids)));
-      for (const { id } of known) rows.delete(id);
+        .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, ids)))
+    );
+    for (const { id } of known) rows.delete(id);
+  });
+  if (everyRun || rows.size > 0) {
+    await deliverAlert(action, {
+      level: 'error',
+      tags: { pilot_trigger: trigger, tenantId },
+      extra: { findings: total, newFindings: rows.size },
+      fingerprint: ['pilot-trigger', trigger, tenantId],
     });
-    if (everyRun || rows.size > 0) {
-      await deliverAlert(action, {
-        level: 'error',
-        tags: { pilot_trigger: trigger, tenantId },
-        extra: { findings: total, newFindings: rows.size },
-        fingerprint: ['pilot-trigger', trigger, tenantId],
-      });
-    }
-    let added = 0;
-    await forEachInOrder(inParts([...rows.values()]), async part => {
-      const written = await tx
+  }
+  let added = 0;
+  await forEachInOrder(inParts([...rows.values()]), async part => {
+    // The fixed id decides which of two runs at once added the row: only that run gets it back.
+    const written = await withTenantAuthority(authority, tx =>
+      tx
         .insert(auditLog)
         .values(part)
         .onConflictDoNothing({ target: auditLog.id })
-        .returning({ id: auditLog.id });
-      added += written.length;
-    });
-    return added;
+        .returning({ id: auditLog.id })
+    );
+    added += written.length;
   });
+  return added;
 }
