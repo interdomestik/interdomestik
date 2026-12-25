@@ -197,7 +197,7 @@ describe('services closing band', () => {
   // Both ends; a straight gradient has no lighter point between them.
   const grounds = ['from', 'to'].map(stop => {
     const match = new RegExp(
-      `\\b${stop}-(?:\\[hsl\\(var\\(--([\\w-]+)\\)\\)\\]|([a-z-]+))(?:/(\\d+))?(?=[\\s"])`
+      `(?<![\\w-])${stop}-(?:\\[hsl\\(var\\(--([\\w-]+)\\)\\)\\]|([a-z-]+))(?:/(\\d+))?(?=[\\s"])`
     ).exec(band);
     const fill = hslToRgb(readToken(match?.[1] ?? match?.[2] ?? 'missing'));
     return over(fill, Number(match?.[3] ?? 100) / 100, hslToRgb(WHITE));
