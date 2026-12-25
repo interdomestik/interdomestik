@@ -115,7 +115,7 @@ test('real CLI requires the exact NPS denial in both the trusted and candidate t
   const route = 'apps/web/src/app/api/public/nps/route.ts';
   const registry = loadRegistry(REPO_ROOT);
   const entries = registry.entries.filter(entry => entry.module === route);
-  const path = 'apps/web/src/app/api/public/nps/route.test.ts';
+  const path = 'apps/web/src/app/api/public/nps/route.denied.test.ts';
   const denial = entries.find(entry => entry.method === 'POST').deniedTest;
   assert.equal(denial.path, path);
   const source = readFileSync(join(REPO_ROOT, path), 'utf8');

@@ -2,6 +2,7 @@
 
 import { Button } from '@interdomestik/ui';
 import '@interdomestik/ui/globals.css';
+import './fonts/onest.css';
 import { useLogger } from 'next-axiom';
 import { useEffect, useSyncExternalStore } from 'react';
 import { errorLocale, getPortalErrorCopy } from '@/components/portal-error-copy';

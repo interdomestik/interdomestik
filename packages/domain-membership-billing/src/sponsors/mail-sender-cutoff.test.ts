@@ -22,6 +22,7 @@ describe('dispatch-time roster mail cutoff', () => {
     if (columns?.effectiveEnd) return [origin];
     if (columns?.email) return [{ email: 'current@example.test' }];
     if (columns?.subscription) return [];
+    if (columns?.locale) return [];
     return undefined;
   };
 
