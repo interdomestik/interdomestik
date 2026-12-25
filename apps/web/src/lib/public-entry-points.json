@@ -546,7 +546,7 @@
       "module": "apps/web/src/lib/auth/providers.ts",
       "export": "buildAuthProviders",
       "plugin": "apps/web/src/lib/auth/member-sign-in-fence#memberFencePlugin",
-      "writes": false,
+      "writes": true,
       "closedBy": null,
       "source": "WP-18 member sign-in fence (#2455); WP-10 line 9"
     }
