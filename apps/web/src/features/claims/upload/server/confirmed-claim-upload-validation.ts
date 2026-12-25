@@ -33,14 +33,59 @@ export type ClaimUploadConfirmationInput = Pick<
   uploadIntentToken: string;
 };
 
-export async function validateConfirmedClaimUpload(params: {
+type ConfirmedUploadParams = {
   authority: TenantAuthority;
   actorId: string;
   bucket: string;
   confirmation: ClaimUploadConfirmationInput;
   logPrefix: string;
   tenantId: string;
-}): Promise<ConfirmedUploadValidationResult> {
+};
+
+/** The answer for an id that has a document or whose time is over; null when this is a first confirmation. */
+async function answerForEarlierUpload(
+  { actorId, authority, bucket, confirmation, logPrefix, tenantId }: ConfirmedUploadParams,
+  { memberSurface, uploadExpiresAt }: { memberSurface: boolean; uploadExpiresAt: number }
+): Promise<ConfirmedUploadValidationResult | null> {
+  const { claimId, fileId } = confirmation;
+  const mayBeStored = await hasPersistedClaimDocument({
+    authority,
+    tenantId,
+    claimId,
+    actorId,
+    fileId,
+  });
+  // The time here only says when to ask. Whether the id is closed is decided under the lock.
+  if (!mayBeStored && uploadExpiresAt >= Date.now()) return null;
+  const outcome = await settleClaimDocument({
+    authority,
+    tenantId,
+    claimId,
+    fileId,
+    fileSize: confirmation.fileSize,
+    mimeType: confirmation.mimeType,
+    originalName: confirmation.originalName ?? '',
+    resolvedBucket: bucket,
+    storagePath: confirmation.storagePath,
+    category: confirmation.category ?? 'evidence',
+    logPrefix,
+    userId: actorId,
+    actorRole: memberSurface
+      ? 'member'
+      : (readTenantAuthority(authority).principal?.role ?? undefined),
+    informationRequestId: confirmation.informationRequestId,
+    aiExtractionConsent: memberSurface ? buildMemberAiExtractionConsent(confirmation) : undefined,
+    uploadExpiresAt,
+  });
+  if (outcome === 'replayed') return { success: true, replayed: true };
+  if (outcome === 'expired') return { success: false, error: EXPIRED_UPLOAD_ERROR, status: 409 };
+  if (mayBeStored) throw new ClaimDocumentUploadConflictError();
+  return null;
+}
+
+export async function validateConfirmedClaimUpload(
+  params: ConfirmedUploadParams
+): Promise<ConfirmedUploadValidationResult> {
   const { actorId, bucket, confirmation, logPrefix, tenantId } = params;
   const { principal, tenantId: authorityTenantId } = readTenantAuthority(params.authority);
   if (principal?.role === 'agent') {
@@ -112,37 +157,8 @@ export async function validateConfirmedClaimUpload(params: {
   }
 
   const uploadExpiresAt = intentResult.expiresAt;
-  const mayBeStored = await hasPersistedClaimDocument({
-    authority: params.authority,
-    tenantId,
-    claimId,
-    actorId,
-    fileId,
-  });
-  // The time here only says when to ask. Whether the id is closed is decided under the lock.
-  if (mayBeStored || uploadExpiresAt < Date.now()) {
-    const outcome = await settleClaimDocument({
-      authority: params.authority,
-      tenantId,
-      claimId,
-      fileId,
-      fileSize,
-      mimeType,
-      originalName: confirmation.originalName ?? '',
-      resolvedBucket: bucket,
-      storagePath,
-      category: confirmation.category ?? 'evidence',
-      logPrefix,
-      userId: actorId,
-      actorRole: memberSurface ? 'member' : (principal.role ?? undefined),
-      informationRequestId,
-      aiExtractionConsent: memberSurface ? buildMemberAiExtractionConsent(confirmation) : undefined,
-      uploadExpiresAt,
-    });
-    if (outcome === 'replayed') return { success: true, replayed: true };
-    if (outcome === 'expired') return { success: false, error: EXPIRED_UPLOAD_ERROR, status: 409 };
-    if (mayBeStored) throw new ClaimDocumentUploadConflictError();
-  }
+  const earlier = await answerForEarlierUpload(params, { memberSurface, uploadExpiresAt });
+  if (earlier) return earlier;
 
   const stored = await validateStoredObject({
     bucket,

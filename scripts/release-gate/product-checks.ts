@@ -391,7 +391,9 @@ async function runP11AndP12(browser, runCtx, deps) {
 
   const now = Date.now();
   const uploadName = `gate-upload-${now}.pdf`;
-  const uploadPath = path.join(os.tmpdir(), uploadName);
+  // A folder of its own: nobody else can have put a file or a link at this path.
+  const uploadFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-upload-'));
+  const uploadPath = path.join(uploadFolder, uploadName);
   // The name inside makes the bytes of this upload unlike those of any other run.
   const uploadPdf = `%PDF-1.4
 %${uploadName}
@@ -692,7 +694,7 @@ trailer
       await closeBrowserContextWithTimeout(reloginContext);
     }
     await closeBrowserContextWithTimeout(context);
-    fs.rmSync(uploadPath, { force: true });
+    fs.rmSync(uploadFolder, { recursive: true, force: true });
   }
 
   return [

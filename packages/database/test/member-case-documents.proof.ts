@@ -16,7 +16,7 @@ function inOrder<T>(items: readonly T[], step: (item: T) => Promise<void>): Prom
 export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Promise<void> {
   const { getMemberCaseDocuments } =
     await import('../../domain-documents/src/member-case-documents');
-  const as = (
+  const readAs = (
     userId: string,
     role: string | null,
     options: { tenantId?: string; accessTenantId?: string; purpose?: 'session' | 'test' } = {}
@@ -39,7 +39,7 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
 
   await inOrder(['member', 'user'], role =>
     t.test(`a ${role} reads exactly the own cases`, async () => {
-      const cases = await as(f.memberId, role);
+      const cases = await readAs(f.memberId, role);
       const [document, ...others] = cases?.find(({ id }) => id === claimId)?.documents ?? [];
       assert.equal(others.length, 0);
       assert.equal(document?.id, own.fileId);
@@ -54,7 +54,7 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
   );
 
   await t.test('another member reads the other case and nothing of this one', async () => {
-    const cases = await as(f.otherUserId, 'member');
+    const cases = await readAs(f.otherUserId, 'member');
     const documents = cases?.find(({ id }) => id === neighbourClaimId)?.documents;
     assert.deepEqual(
       documents?.map(({ id }) => id),
@@ -67,8 +67,8 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
   });
 
   await t.test('another tenant reads nothing of this one', async () => {
-    assert.deepEqual(await as(f.memberId, 'member', { tenantId: MK_TENANT_ID }), []);
-    const cases = await as(f.mkUserId, 'member', { tenantId: MK_TENANT_ID });
+    assert.deepEqual(await readAs(f.memberId, 'member', { tenantId: MK_TENANT_ID }), []);
+    const cases = await readAs(f.mkUserId, 'member', { tenantId: MK_TENANT_ID });
     assert.equal(
       cases?.some(({ id }) => id === claimId || id === neighbourClaimId),
       false
@@ -87,13 +87,13 @@ export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Prom
   ];
   await inOrder(refused, role =>
     t.test(`refuses the role ${role} under the owner's id`, async () => {
-      assert.equal(await as(f.memberId, role), null);
+      assert.equal(await readAs(f.memberId, role), null);
     })
   );
   await t.test('refuses an authority that is not a session', async () => {
-    assert.equal(await as(f.memberId, 'member', { purpose: 'test' }), null);
+    assert.equal(await readAs(f.memberId, 'member', { purpose: 'test' }), null);
   });
   await t.test('refuses a session that reaches into another tenant', async () => {
-    assert.equal(await as(f.memberId, 'member', { accessTenantId: MK_TENANT_ID }), null);
+    assert.equal(await readAs(f.memberId, 'member', { accessTenantId: MK_TENANT_ID }), null);
   });
 }
