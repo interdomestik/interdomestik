@@ -59,19 +59,7 @@ const removed = (role: string, branchId: string | null) => ({
   metadata: { role, branchId },
 });
 
-function proof(name: string, run: (fixture: RoleAuditFixture) => Promise<void>) {
-  it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
-    name,
-    async context => {
-      const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
-      if (missing) return context.skip(missing);
-      await withRoleAuditFixture(run);
-    },
-    45_000
-  );
-}
-
-proof('removes a role that stands on the account without an assignment row', async fixture => {
+async function removesAccountRole(fixture: RoleAuditFixture) {
   const { person, remove, state } = scenario(fixture);
 
   await person(['staff', null]);
@@ -105,9 +93,9 @@ proof('removes a role that stands on the account without an assignment row', asy
   expect((await state()).rows).toEqual([['staff', null]]);
   expect(await remove({ role: 'staff' })).toEqual({ success: true });
   expect(await state()).toMatchObject({ account: ['member', null], rows: [] });
-});
+}
 
-proof('refuses every other removal without a write or an audit entry', async fixture => {
+async function refusesEveryOtherRemoval(fixture: RoleAuditFixture) {
   const { owner } = fixture;
   const { person, remove, state } = scenario(fixture);
   const refused = async (
@@ -153,13 +141,15 @@ proof('refuses every other removal without a write or an audit entry', async fix
   const before = await state();
   for (const actorRole of ['branch_manager', 'staff', 'agent', 'member']) {
     for (const actorBranch of ['branch-a', 'branch-b']) {
-      await expect(remove(inBranch, actorRole, actorBranch)).rejects.toThrow();
+      await expect(remove(inBranch, actorRole, actorBranch)).rejects.toThrow(
+        'Permission denied: roles.manage'
+      );
     }
   }
   expect(await state()).toEqual(before);
-});
+}
 
-proof('decides on the locked account when two removals meet', async fixture => {
+async function decidesOnLockedAccount(fixture: RoleAuditFixture) {
   const { owner } = fixture;
   const { person, remove, state } = scenario(fixture);
 
@@ -188,4 +178,19 @@ proof('decides on the locked account when two removals meet', async fixture => {
   });
   expect(await waiting).toEqual(MISSING);
   expect(await state()).toEqual({ account: ['member', null], rows: [], events: [] });
-});
+}
+
+// One case: the fixture loads the role writers once for its single database.
+it.runIf(process.env.REQUIRE_RLS_INTEGRATION === '1')(
+  'removes a role that stands on the account without a grant row, and nothing else',
+  async context => {
+    const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+    if (missing) return context.skip(missing);
+    await withRoleAuditFixture(async fixture => {
+      await removesAccountRole(fixture);
+      await refusesEveryOtherRemoval(fixture);
+      await decidesOnLockedAccount(fixture);
+    });
+  },
+  45_000
+);
