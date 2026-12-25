@@ -22,6 +22,14 @@ describe('renderMembershipRenewalMail', () => {
     expect(mail.text).not.toMatch(/(?:^|>)[^<>]*<[^>]+>/);
   });
 
+  it('is written in Macedonian for a mk member', () => {
+    const mail = renderMembershipRenewalMail({ ...INPUT, locale: 'mk' });
+    const english = renderMembershipRenewalMail({ ...INPUT, locale: 'en' });
+    expect(mail.subject).toMatch(/[Ѐ-ӿ]/);
+    expect(mail.subject).not.toBe(english.subject);
+    expect(mail.text).not.toContain('does not renew automatically');
+  });
+
   it('keeps Serbian in Latin script, like the other sponsor copy', () => {
     expect(renderMembershipRenewalMail({ ...INPUT, locale: 'sr' }).text).not.toMatch(/[Ѐ-ӿ]/);
   });
