@@ -59,7 +59,7 @@ export function TestimonialsSection() {
             <span className="text-2xl md:text-3xl lg:text-4xl block mb-3 text-slate-800 font-bold">
               {t('mainHeading1')}
             </span>
-            <span className="text-5xl md:text-6xl lg:text-7xl block leading-[0.85] tracking-[-0.05em] text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
+            <span className="text-5xl md:text-6xl lg:text-7xl block leading-[0.85] tracking-[-0.05em] text-transparent bg-clip-text bg-gradient-to-r from-primary to-foreground">
               {t('mainHeading2')}
             </span>
           </h2>

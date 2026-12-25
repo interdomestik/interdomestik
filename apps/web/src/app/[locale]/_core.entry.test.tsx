@@ -157,6 +157,16 @@ describe('RootLayout font wiring', () => {
       './onest-latin-ext.woff2',
       './onest-cyrillic.woff2',
     ]);
+    // Text and headings share these faces: both show fallback text while a subset loads.
+    expect(TOKENS).toContain('--font-display: var(--font-sans);');
+    const faces = ONEST.match(/@font-face\s*\{[^}]*\}/gu) ?? [];
+    expect(faces).toHaveLength(sources.length);
+    for (const face of faces) {
+      expect([...face.matchAll(/font-display:\s*([^;]+);/gu)].map(match => match[1])).toEqual([
+        'swap',
+      ]);
+      expect(face).toContain('font-weight: 100 900;');
+    }
     expect(hoisted.headersMock).not.toHaveBeenCalled();
   });
 
