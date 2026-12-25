@@ -24,7 +24,7 @@ function scenario({ owner, revoke }: RoleAuditFixture) {
         where id = 'target-a'`;
       for (const [index, [role, branchId]] of rows.entries()) {
         await owner`insert into public.user_roles (id, tenant_id, user_id, role, branch_id)
-          values (${`row-${index}`}, 'tenant-a', 'target-a', ${role}, ${branchId})`;
+          values (${'row-' + index}, 'tenant-a', 'target-a', ${role}, ${branchId})`;
       }
     },
     remove(request: Request, actorRole = 'tenant_admin', actorBranch: string | null = null) {

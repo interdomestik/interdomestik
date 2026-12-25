@@ -189,7 +189,7 @@ describe('revokeUserRoleCore', () => {
   ])('without an assignment row, $stands in $branchId writes $writes', async expected => {
     const deleteWhere = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([]) });
     const updateWhere = vi.fn();
-    mocks.withTenantContext.mockImplementationOnce(async (_context, fn) =>
+    mocks.withTenantContext.mockImplementationOnce((_context, fn) =>
       fn(
         revokeTransaction(expected.stands, deleteWhere, updateWhere, {
           branchId: expected.branchId,
