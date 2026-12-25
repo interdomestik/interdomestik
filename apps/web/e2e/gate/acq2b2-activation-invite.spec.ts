@@ -76,6 +76,7 @@ test.describe('ACQ-2b2 member activation invite', () => {
         .filter({ has: adminPage.getByText(owned.email, { exact: true }) })
         .getByTestId('cash-approve')
         .click();
+      await adminPage.getByRole('dialog').getByTestId('verification-action-submit').click();
       await expect.poll(() => convertedMemberId(owned.id)).not.toBeNull();
       memberId = await convertedMemberId(owned.id);
       // Until the member sets a password, the history row offers to resend the invite.
