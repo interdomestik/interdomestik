@@ -3,7 +3,7 @@ import { assertEvidenceTenantAuthority } from './persisted-evidence';
 import { evidenceSignatureMatches, type EvidenceFormat } from '../evidence-file-policy';
 import { readTenantObjectPrefix, readTenantObjectTail } from '@/lib/storage/object-prefix';
 import { usesDeterministicE2EStorage } from '@/lib/storage/service-role';
-import type { ConfirmedUploadValidationResult } from './claim-upload-intent';
+import type { EvidenceCheckResult } from './claim-upload-intent';
 
 export async function validateEvidenceContent(params: {
   authority: TenantAuthority;
@@ -11,7 +11,7 @@ export async function validateEvidenceContent(params: {
   storagePath: string;
   tenantId: string;
   format: EvidenceFormat;
-}): Promise<ConfirmedUploadValidationResult> {
+}): Promise<EvidenceCheckResult> {
   const target = {
     bucket: params.bucket,
     path: params.storagePath,

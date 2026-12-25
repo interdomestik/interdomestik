@@ -28,7 +28,7 @@ it.each([
   render(
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <ClaimInformationRequests
-        audience="member"
+        audience="staff"
         claimId="claim-1"
         requests={[
           {
@@ -53,7 +53,7 @@ it.each([
   );
   expect(screen.getAllByText(acknowledgedEvidence.documentName)).toHaveLength(2);
   expect(screen.queryByTestId('information-request-progress')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: copy.upload })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: copy.upload })).not.toBeInTheDocument();
 });
 
 it('keeps another open request actionable after one request is fulfilled', () => {
@@ -76,15 +76,11 @@ it('keeps another open request actionable after one request is fulfilled', () =>
       />
     </NextIntlClientProvider>
   );
-  expect(
-    screen.getAllByTestId('information-request-next-action').map(item => item.textContent)
-  ).toEqual([
-    en.claims.informationRequests.nextAction.none,
-    en.claims.informationRequests.nextAction.uploadEvidence,
-  ]);
-  expect(
-    screen.getAllByRole('button', { name: en.claims.informationRequests.upload })
-  ).toHaveLength(1);
+  const copy = en.claims.memberCase;
+  expect(screen.getAllByTestId('information-request-status').map(item => item.textContent)).toEqual(
+    [copy.request.closed, copy.turn.you]
+  );
+  expect(screen.getAllByRole('link', { name: copy.case.addDocument })).toHaveLength(1);
 });
 
 it('requires an explicit exact-upload review confirmation and preserves retry on failure', async () => {

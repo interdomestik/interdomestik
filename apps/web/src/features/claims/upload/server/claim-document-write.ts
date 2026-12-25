@@ -15,7 +15,10 @@ import {
   type EvidenceUploadConsent,
   type VerifiedEvidenceUpload,
 } from '@interdomestik/domain-documents/claim-evidence';
-import { ClaimDocumentUploadConflictError } from './claim-document-upload-conflict';
+import {
+  ClaimDocumentUploadConflictError,
+  ClaimUploadExpiredError,
+} from './claim-document-upload-conflict';
 import { isMemberUploadRole } from './member-upload-role';
 
 export { ClaimDocumentUploadConflictError } from './claim-document-upload-conflict';
@@ -33,7 +36,11 @@ export type PersistClaimDocumentParams = Omit<VerifiedEvidenceUpload, 'bucket'> 
   tenantId: string;
   userId: string;
   informationRequestId?: string;
+  /** The end of the signed permission for this id; after it nothing new is stored under the id. */
+  uploadExpiresAt?: number;
 };
+
+type ClaimDocumentOutcome = 'created' | 'replayed' | 'expired' | 'open';
 
 export class InformationRequestUploadConflictError extends Error {
   constructor() {
@@ -56,11 +63,64 @@ export class ClaimDocumentTenantAuthorityError extends Error {
   }
 }
 
-export async function persistClaimDocumentMetadata(
+/**
+ * Every answer about an upload is given here, under the lock of its claim: a late confirmation and
+ * a retry after the expiry come one after the other, and the second sees what the first has done.
+ */
+async function decideClaimDocument(
+  tx: TenantTransaction,
   params: PersistClaimDocumentParams,
-  replayOnly = false
-): Promise<boolean> {
+  replayOnly: boolean
+): Promise<ClaimDocumentOutcome> {
   const { authority, claimId, fileId, informationRequestId } = params;
+  const memberSurface = isMemberUploadRole(readTenantAuthority(authority).principal?.role);
+  const verifiedScope = await lockClaimForEvidence(tx, {
+    authority,
+    claimId,
+    surface: memberSurface ? 'member' : 'admin',
+    informationRequestId,
+    replayOnly,
+  });
+  if (!verifiedScope) {
+    throw informationRequestId === undefined
+      ? new ClaimDocumentUploadConflictError()
+      : new InformationRequestUploadConflictError();
+  }
+
+  const outcome = await confirmClaimEvidence(tx, {
+    verifiedScope,
+    verifiedUpload: {
+      fileId,
+      originalName: params.originalName,
+      storagePath: params.storagePath,
+      mimeType: params.mimeType,
+      fileSize: params.fileSize,
+      bucket: params.resolvedBucket,
+      category: params.category,
+    },
+    consent: memberSurface ? params.aiExtractionConsent : undefined,
+    expiresAt: params.uploadExpiresAt,
+    replayOnly,
+  });
+
+  if (outcome === 'created') {
+    await linkInformationRequestEvidence(tx, verifiedScope, fileId);
+  }
+  if (
+    outcome === 'conflict' ||
+    (outcome === 'replayed' &&
+      !(await matchesInformationRequestEvidence(tx, verifiedScope, fileId)))
+  ) {
+    throw new ClaimDocumentUploadConflictError();
+  }
+  return outcome;
+}
+
+async function writeClaimDocument(
+  params: PersistClaimDocumentParams,
+  replayOnly: boolean
+): Promise<ClaimDocumentOutcome> {
+  const { authority, informationRequestId } = params;
   const { tenantId, principal } = readTenantAuthority(authority);
   if (tenantId !== params.tenantId) throw new ClaimDocumentTenantAuthorityError();
   const role = principal?.role;
@@ -84,47 +144,24 @@ export async function persistClaimDocumentMetadata(
     throw new ClaimDocumentUploadConflictError();
   }
 
-  const write = async (tx: TenantTransaction) => {
-    const verifiedScope = await lockClaimForEvidence(tx, {
-      authority,
-      claimId,
-      surface: memberSurface ? 'member' : 'admin',
-      informationRequestId,
-    });
-    if (!verifiedScope) {
-      throw informationRequestId === undefined
-        ? new ClaimDocumentUploadConflictError()
-        : new InformationRequestUploadConflictError();
-    }
-
-    const outcome = await confirmClaimEvidence(tx, {
-      verifiedScope,
-      verifiedUpload: {
-        fileId,
-        originalName: params.originalName,
-        storagePath: params.storagePath,
-        mimeType: params.mimeType,
-        fileSize: params.fileSize,
-        bucket: params.resolvedBucket,
-        category: params.category,
-      },
-      consent: memberSurface ? params.aiExtractionConsent : undefined,
-      replayOnly,
-    });
-
-    if (outcome === 'created') {
-      await linkInformationRequestEvidence(tx, verifiedScope, fileId);
-      return true;
-    }
-    if (
-      outcome === 'replayed' &&
-      (await matchesInformationRequestEvidence(tx, verifiedScope, fileId))
-    ) {
-      return false;
-    }
-    throw new ClaimDocumentUploadConflictError();
-  };
+  const decide = (tx: TenantTransaction) => decideClaimDocument(tx, params, replayOnly);
   return memberSurface && !replayOnly
-    ? withPrincipalTenantContext(authority, write)
-    : withTenantAuthority(authority, write);
+    ? withPrincipalTenantContext(authority, decide)
+    : withTenantAuthority(authority, decide);
+}
+
+/** Stores the document, or finds it stored already (false). A closed id is refused. */
+export async function persistClaimDocumentMetadata(
+  params: PersistClaimDocumentParams
+): Promise<boolean> {
+  const outcome = await writeClaimDocument(params, false);
+  if (outcome === 'expired') throw new ClaimUploadExpiredError();
+  return outcome === 'created';
+}
+
+/** What has become of this upload; stores nothing. */
+export function settleClaimDocument(
+  params: PersistClaimDocumentParams
+): Promise<ClaimDocumentOutcome> {
+  return writeClaimDocument(params, true);
 }

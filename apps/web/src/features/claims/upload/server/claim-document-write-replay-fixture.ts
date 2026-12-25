@@ -49,7 +49,8 @@ const fake = vi.hoisted(() => {
         resolve(
           rowsOf(name)
             .filter(row => matches(row, predicate))
-            .map(row => ({ ...row }))
+            // Every row could be asked for the time of the database.
+            .map(row => ({ ...row, now: Date.now() }))
         );
       });
     const returningInserted = (name: string, values: Row) =>

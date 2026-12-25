@@ -151,7 +151,9 @@ describe('information request read recovery', () => {
       expect(region).toHaveAttribute('tabindex', '-1');
       expect(retry).not.toBeInTheDocument();
       expect(screen.queryAllByTestId('claim-information-request')).toHaveLength(requests.length);
-      expect(region).toHaveTextContent(outcome === 'empty' ? copy.empty : request.requestId);
+      expect(region).toHaveTextContent(
+        outcome === 'empty' ? copy.empty : request.requestedInformation
+      );
       expect(screen.getByRole('textbox', { name: 'Draft message' })).toHaveValue('kept draft');
       expect(mocks.refresh).toHaveBeenCalledOnce();
       expectNoStaffWrites();
