@@ -110,6 +110,8 @@ WP-10 public intake resolves the tenant from request headers using the release-s
 
 The web build scripts check the release environment before Next inlines public settings. The Next production build phase verifies that the supplied manifest matches the refused public names resolved from the build environment. The Node server checks the manifest and runtime environment in `instrumentation.ts` at startup. Production refusal messages list variable names.
 
+A hosted release also prints one `[startup-settings]` line at start (`lib/startup-settings/`): names, reasons and public identities, never a secret value. A production release stops when a required setting is missing, malformed, shared by two secrets, on an untrusted host or of another project, when the two database addresses name different databases, or when the public tenant is not the pilot entity. Staging prints the same line and starts.
+
 The tenant comes from the session's authority, resolved per request (`apps/web/src/lib/tenant-authority.server.ts:27-47`) and carried into `withTenantAuthority`. An exported action that _takes_ an authority argument is safe by construction: a client cannot produce a registered token (`A/modules/tenancy.md:170`). The proxy is not a tenant source and never sees `/api` (`apps/web/src/proxy.ts:8-10`), so route handlers get no proxy-set header and no proxy security header (SEC-07).
 
 ## Where a new entry point goes (added after the drill of R3)
