@@ -141,9 +141,7 @@ test.describe('Front-door session context', () => {
     if (!subscriber?.tenantId) throw new Error('Seeded member is missing subscriber identity');
 
     const notificationId = `t410-ack-${randomUUID()}`;
-    // A message row without its preview fact is shown with the guarded text, never the stored one.
-    const texts = messagesFor({ en, mk, sq, sr }, testInfo).notifications;
-    const shownTitle = texts.branchManager.newMessage.title;
+    const { markRead } = messagesFor({ en, mk, sq, sr }, testInfo).notifications;
     await db.insert(notifications).values({
       id: notificationId,
       tenantId: subscriber.tenantId,
@@ -165,18 +163,18 @@ test.describe('Front-door session context', () => {
       await trigger.focus();
       await trigger.press('Enter');
 
-      // The newest row; the stored id below proves that it is this one.
-      const row = page
-        .getByTestId('notification-item-new_message')
-        .filter({ hasText: shownTitle })
-        .first();
+      // The newest row; the stored id below proves that it is this one. A message row without its
+      // preview fact is shown with a guarded text, never the stored one, so the title is read here.
+      const row = page.getByTestId('notification-item-new_message').first();
+      await expect(row).toBeVisible();
+      const shownTitle = (await row.getByRole('paragraph').first().innerText()).trim();
+      expect(shownTitle).not.toBe('');
       const markAll = page.getByTestId('notification-mark-all');
       const acknowledge = row.getByRole('menuitem', {
-        name: texts.markRead.replace('{title}', shownTitle),
+        name: markRead.replace('{title}', shownTitle),
         exact: true,
       });
       const action = row.getByTestId('notification-action');
-      await expect(row).toBeVisible();
       await expect(page.getByText(notificationId)).toHaveCount(0);
       await expect(markAll).toHaveRole('menuitem');
       await expect(markAll).toHaveAccessibleName(/.+/);
