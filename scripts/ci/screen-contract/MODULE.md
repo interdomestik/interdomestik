@@ -15,6 +15,11 @@ Created on 2026-11-23 for the WP-05 flip (PR-A, the flip-ready scanner). R-19 as
   - `scripts/ci/screen-contract-consent-registry.json` (frozen and empty while CHK-22 enforces);
   - `scripts/ci/screen-contract-rebuilt-screens.json`.
 
+## What blocks (2026-12-24)
+
+- CHK-09, CHK-22 and A11Y are in `fail` mode: the `audit` job refuses every difference from the baseline.
+- CHK-15a, CHK-15b and CHK-15c stay in `report` mode, because main has 51 findings that the baseline does not list. `scripts/ci/new-violations-check.mjs`, run by the same audit step, refuses each raw finding that a pull request adds to its base, each repaired finding whose baseline line stays, and each new baseline tamper finding. An exception row in the head admits nothing there; an old import in a moved file counts as new.
+
 ## Invariants
 
 - **The fixed configuration (owner, decision B, 2026-11-23).** Module resolution (`resolution.mjs`, `specifiers.mjs`) models one build configuration, today's, as far as the inputs listed here go; a listed input with another value is refused with exit 2 and the sentence "a change to it needs a scanner PR first (WP-05 flip, D-1 fixed configuration)". Inputs outside this list are named residuals (below). It pins:
