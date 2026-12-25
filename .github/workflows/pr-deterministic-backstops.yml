@@ -32,7 +32,9 @@ jobs:
           policy-json: ${{ toJSON(steps.gate_policy.outputs) }}
       - name: Report quick draft lane
         if: steps.certification.outputs.run_broad != 'true'
-        run: echo "Deterministic backstops skipped (${{ steps.certification.outputs.certification_reason }})."
+        env:
+          CERTIFICATION_REASON: ${{ steps.certification.outputs.certification_reason }}
+        run: echo "Deterministic backstops skipped (${CERTIFICATION_REASON})."
 
   dependency-review:
     name: Dependency Review

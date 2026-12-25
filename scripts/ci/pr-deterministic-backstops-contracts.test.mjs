@@ -19,6 +19,13 @@ test('PR deterministic backstops run free scanner gates without AI review depend
   assert.deepEqual(workflow.on.pull_request.branches, ['**']);
   assert.equal(workflow.permissions.contents, 'read');
 
+  // An expression inside shell text stops Semgrep from parsing the line; pass it through env.
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    for (const step of job.steps ?? []) {
+      assert.doesNotMatch(step.run ?? '', /\$\{\{/u, `${name}: ${step.name}`);
+    }
+  }
+
   const dependencyReview = workflow.jobs['dependency-review'];
   assert.equal(dependencyReview.permissions['pull-requests'], 'read');
   assert.equal(
