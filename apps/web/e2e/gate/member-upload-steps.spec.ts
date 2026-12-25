@@ -193,6 +193,12 @@ test.describe('Member sends a document', () => {
         ])
           await expect(page.locator('body')).not.toContainText(text);
       }
+      // The list of the own documents, read under the restricted role, has nothing of that case.
+      await gotoApp(page, `/${routes.getLocale(info)}/member/documents`, info, {
+        marker: 'member-documents-page-ready',
+      });
+      await expect(seen(page, 'member-documents-page-ready')).not.toContainText('foreign.pdf');
+      await expect(page.getByTestId(`member-documents-claim-${fixture.claimId}`)).toHaveCount(0);
     });
   });
 });

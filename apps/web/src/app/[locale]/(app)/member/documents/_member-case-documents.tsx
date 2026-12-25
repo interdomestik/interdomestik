@@ -1,18 +1,18 @@
 'use client';
 
-import type { MemberDocumentCase } from '@/features/claims/tracking/server/getMemberDocuments';
 import { MemberEvidenceDownloadButton } from '@/features/member/claims/components/member-evidence-download-button';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { Link } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
+import type { MemberCaseDocuments as CaseDocuments } from '@interdomestik/domain-member';
 import { Button, Card, Status } from '@interdomestik/ui';
 import { FileText, Upload } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import styles from './member-documents.module.css';
 
-type MemberDocumentItem = MemberDocumentCase['documents'][number];
+type MemberDocumentItem = CaseDocuments['documents'][number];
 
 /** One case of the member with its documents and the way to add one. */
 export function MemberCaseDocuments({

@@ -5,9 +5,8 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { and, desc, eq } from 'drizzle-orm';
-import 'server-only';
 
-export type MemberDocumentCase = Readonly<{
+export type MemberCaseDocuments = Readonly<{
   id: string;
   title: string | null;
   documents: readonly Readonly<{
@@ -24,12 +23,13 @@ export type MemberDocumentCase = Readonly<{
  * The member's own cases with their documents, the newest first. Member and tenant come from the
  * session's authority only; a failed read throws.
  */
-export async function getMemberDocuments(
+export async function getMemberCaseDocuments(
   authority: TenantAuthority
-): Promise<MemberDocumentCase[]> {
+): Promise<MemberCaseDocuments[]> {
   const { tenantId, principal } = readTenantAuthority(authority);
   if (!principal) throw new Error('Member documents need the authority of a session');
   const own = and(eq(claims.userId, principal.userId), eq(claims.tenantId, tenantId));
+  // db-access-guard: tenant-scoped -- reason: explicit tenant and member predicates inside the RLS context
   const [cases, documents] = await withTenantAuthority(
     authority,
     async tx =>

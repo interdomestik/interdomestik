@@ -4,19 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ admit: vi.fn(), authorize: vi.fn(), read: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
-vi.mock('@/lib/privacy/require-member-acceptance', () => ({
-  // The real guard is proven in member-acceptance-chokepoints.test.ts.
-  memberGuarded:
-    (handler: (authorized: unknown, ...args: unknown[]) => unknown) =>
-    async (...args: unknown[]) => {
-      const admission = await mocks.admit();
-      return admission.ok ? handler(admission.authorized, ...args) : admission.answer;
-    },
-}));
+// The real admission is proven in member-acceptance-chokepoints.test.ts.
+vi.mock('@/lib/privacy/require-member-acceptance', () => ({ requireAdmittedMember: mocks.admit }));
 vi.mock('@interdomestik/domain-claims/support-handoffs/receipt', () => ({
   getMemberSupportHandoffReceiptOfDraft: mocks.read,
 }));
 
+import { actionFailure } from '@/lib/safe-action';
 import { getMemberSupportHandoffOfDraft } from './receipt';
 
 const authority = mintTestTenantAuthority('tenant-ks', { userId: 'member-1', role: 'member' });
@@ -61,7 +55,7 @@ describe('getMemberSupportHandoffOfDraft', () => {
     });
     mocks.admit.mockResolvedValueOnce({
       ok: false,
-      answer: { success: false, error: 'acceptance_required', code: 'acceptance_required' },
+      failure: actionFailure('acceptance_required'),
     });
     await expect(getMemberSupportHandoffOfDraft(draft)).resolves.toMatchObject({
       success: false,

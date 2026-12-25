@@ -1,5 +1,4 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
-import { getMemberDocuments } from '@/features/claims/tracking/server/getMemberDocuments';
 import {
   OfficeDeadline,
   RequestedDocument,
@@ -9,6 +8,7 @@ import { Link } from '@/i18n/routing';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { isAgent } from '@/lib/roles.core';
 import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
+import { getMemberCaseDocuments } from '@interdomestik/domain-member';
 import { Button, PageHead, StateBlock } from '@interdomestik/ui';
 import * as Sentry from '@sentry/nextjs';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -35,7 +35,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
     getTranslations('dashboard.member_assistance.bottomNav'),
   ]);
 
-  const cases = await getMemberDocuments(authority);
+  const cases = await getMemberCaseDocuments(authority);
   // A failed read of the requests never hides the documents and never reads as "nothing asked".
   const pending = await getMemberPendingInformationRequest(authority).then<
     PendingRead,

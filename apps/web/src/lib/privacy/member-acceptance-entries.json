@@ -940,7 +940,7 @@
   },
   "actions/support-handoffs/receipt.ts#getMemberSupportHandoffOfDraft": {
     "disposition": "checked",
-    "via": "memberGuarded"
+    "via": "requireAdmittedMember"
   },
   "actions/support-handoffs/reply.ts#submitSupportHandoffMemberReply": {
     "disposition": "checked",

@@ -2,13 +2,13 @@
 
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
 
-import { hasPersistedClaimDocument } from '@/features/claims/upload/server/claim-document-replay';
 import { ClaimDocumentUploadConflictError } from '@/features/claims/upload/server/claim-document-upload-conflict';
 
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { resolveMemberActorRoleOnSession } from '@/app/[locale]/(app)/member/actor-role-on-session';
 import {
   createSignedUploadUrl,
+  hasPersistedClaimDocument,
   InformationRequestUploadConflictError,
   persistClaimDocumentAndQueueWorkflows,
   revalidatePathForAllLocales,
