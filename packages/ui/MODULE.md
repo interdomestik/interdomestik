@@ -14,7 +14,7 @@ This package owns reusable UI components, design tokens, and Tailwind styling. C
 - `src/styles/wp18-components.css`: the scoped form of `Button`, `Card`, `Badge`, `Tabs`, `Table`, `Alert`, `Dialog`, `Sheet`, `Select`, `Skeleton`. Button variants in the scope: `default` filled, `secondary` quiet, `outline` line, `destructive` danger, size `xl` the main action. `loadingLabel` gives the localized waiting text at a constant width. A `Table` that may be wider than its place takes `scrollLabel`: the scroll area then has a name and a tab stop.
 - `src/styles/wp18-parts.css`, `wp18-rows.css`, `wp18-filters.css` and `wp18-public.css`: `Status`, `PageHead`, `StateBlock`, `RowList` and `Row`, `FilterBar`, `MembershipCard`, `PublicBenefits`, `PublicMembership`, `PublicTrust`, `PublicClosing`. They have a look only inside the scope.
 
-Parts take finished, localized text; the package has no catalogue. Links take `linkAs`, the app's localized `Link`. `PageHead` with a `titleId` can take the focus from a script. `DialogContent`, `SheetContent` and `SelectContent` render in a portal outside the page's scope, so pass `data-wp18-theme` to them; the overlay follows.
+Parts take finished, localized text; the package has no catalogue. Links take `linkAs`, the app's localized `Link`. `PageHead` with a `titleId` can take the focus from a script. `StateBlock` takes `headingLevel` 2 (default) or 3 inside a page, and 1 only where the block is the whole page (error, not found, offline), so a page keeps one first heading. `DialogContent`, `SheetContent` and `SelectContent` render in a portal outside the page's scope, so pass `data-wp18-theme` to them; the overlay follows.
 
 The Onest files and their licence are in `apps/web/src/app/fonts`, loaded once by the root layout.
 
