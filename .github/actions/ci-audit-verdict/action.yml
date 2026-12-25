@@ -67,8 +67,8 @@ runs:
           and (.checks["CHK-22"] | .enforcing == true and .retired != true and .mode.head == "fail"
             and .files > 0 and (.digest | test("^[0-9a-f]{64}$")))
         ' "$report" > /dev/null
-        # New violations of CHK-15a/b/c. Only the pull request that adds this script has a
-        # base without it; a missing script on both sides fails the step.
+        # New violations of CHK-04, CHK-05 and CHK-15a/b/c. Only the pull request that adds this
+        # script has a base without it; a missing script on both sides fails the step.
         new_check=scripts/ci/new-violations-check.mjs
         [[ -f "$new_check" ]] || new_check="$merge_repo/$new_check"
         env -i PATH="$PATH" HOME="$scanner_home" CI=true TZ=UTC \

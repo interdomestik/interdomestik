@@ -89,13 +89,17 @@ it('refuses unsigned GET without side effects', async () => {
   const response = await GET(request('GET'));
   expect(response.status).toBe(401);
   await expectNoIntrospection(response);
+  expect(effects.mintIngressCapability).not.toHaveBeenCalled();
   expectNoEffects();
 });
 
 it('refuses unsigned POST without side effects', async () => {
   for (const execution of ['extraction', 'notifications'] as const) {
-    await expectNoIntrospection(await POST(request('POST', { execution })));
+    const response = await POST(request('POST', { execution }));
+    expect(response.status).toBe(401);
+    await expectNoIntrospection(response);
   }
+  expect(effects.mintIngressCapability).not.toHaveBeenCalled();
   expectNoEffects();
 });
 
@@ -103,6 +107,7 @@ it('refuses unsigned PUT without side effects', async () => {
   const response = await PUT(request('PUT', { syncKind: 'in_band' }));
   expect(response.status).toBe(401);
   await expectNoIntrospection(response);
+  expect(effects.mintIngressCapability).not.toHaveBeenCalled();
   expectNoEffects();
 });
 

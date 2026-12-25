@@ -18,7 +18,7 @@ Created on 2026-11-23 for the WP-05 flip (PR-A, the flip-ready scanner). R-19 as
 ## What blocks (2026-12-24)
 
 - CHK-09, CHK-22 and A11Y are in `fail` mode: the `audit` job refuses every difference from the baseline.
-- CHK-15a, CHK-15b and CHK-15c stay in `report` mode, because main has 51 findings that the baseline does not list. `scripts/ci/new-violations-check.mjs`, run by the same audit step, refuses each raw finding that a pull request adds to its base, each repaired finding whose baseline line stays, and each new baseline tamper finding. An exception row in the head admits nothing there; an old import in a moved file counts as new.
+- CHK-15a, CHK-15b and CHK-15c stay in `report` mode, because main has 51 findings that the baseline does not list. `scripts/ci/new-violations-check.mjs`, run by the same audit step, refuses each raw finding that a pull request adds to its base, each repaired finding whose baseline line stays, and each new baseline tamper finding. An exception row in the head admits nothing there; an old import in a moved file counts as new. The same command does this for CHK-04 and CHK-05 of the server mutation scanner, and refuses a machine route that a head registers itself (`scripts/ci/new-violations-mutation.mjs`).
 
 ## Invariants
 

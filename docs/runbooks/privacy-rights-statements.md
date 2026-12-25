@@ -1,0 +1,527 @@
+# Privacy rights: the statements
+
+These are the statements of the [privacy rights procedure](privacy-rights-requests.md). Run them only from a step of that procedure. The rehearsal test runs exactly this text on a scratch database, so a change here is a change of the procedure.
+
+Who runs them: the database operator, in one `psql` session as the database owner. Use the version of this file that belongs to the deployed build. Nothing is stored until the operator types `commit`. The first block stops a login that row security would show only a part of the rows.
+
+## 1. Open and name the person
+
+Replace the four values. An export needs only this block and block 3.
+
+```sql
+-- block: open
+begin;
+set local lock_timeout = '5s';
+do $$
+begin
+  if not (select rolsuper or rolbypassrls from pg_roles where rolname = current_user) then
+    raise exception 'STOP: this login does not see every row';
+  end if;
+end;
+$$;
+select set_config('privacy.request_id', '<REQUEST_ID>', true),
+  set_config('privacy.tenant_id', '<TENANT_ID>', true),
+  set_config('privacy.user_id', '<USER_ID>', true),
+  set_config('privacy.email', '<EMAIL>', true);
+
+create temp table privacy_subject on commit drop as
+select u.id as user_id, u.tenant_id, lower(btrim(u.email)) as email, btrim(u.name) as name, u.role
+from public."user" u
+where u.tenant_id = current_setting('privacy.tenant_id')
+  and u.id = current_setting('privacy.user_id')
+  and lower(btrim(u.email)) = lower(btrim(current_setting('privacy.email')));
+
+do $$
+begin
+  if btrim(current_setting('privacy.request_id')) = '' then
+    raise exception 'STOP: the request has no number';
+  end if;
+  if (select count(*) from privacy_subject) <> 1 then
+    raise exception 'STOP: tenant, account and e-mail do not name one person';
+  end if;
+  if exists (select from privacy_subject where role not in ('member', 'user')) then
+    raise exception 'STOP: a staff or agent account needs its own decision of the DPO';
+  end if;
+end;
+$$;
+
+create temp table privacy_lead on commit drop as
+select l.id, l.tenant_id, l.first_name, l.last_name, l.phone
+from public.member_leads l join privacy_subject p on p.tenant_id = l.tenant_id
+where l.converted_user_id = p.user_id or lower(btrim(l.email)) = p.email;
+
+create temp table privacy_crm_lead on commit drop as
+select l.id, l.tenant_id, l.full_name, l.phone
+from public.crm_leads l join privacy_subject p on p.tenant_id = l.tenant_id
+where lower(btrim(l.email)) = p.email;
+
+create temp table privacy_case on commit drop as
+select c.id, c.tenant_id, c.claim_number, c.case_lifecycle_state, c.recovery_lifecycle_state,
+  coalesce(c.case_lifecycle_state in ('resolved', 'rejected'), false) as is_closed
+from public.claim c join privacy_subject p on p.tenant_id = c.tenant_id and p.user_id = c."userId";
+
+select user_id, tenant_id, role from privacy_subject;
+select id, claim_number, case_lifecycle_state, recovery_lifecycle_state, is_closed
+from privacy_case order by id;
+```
+
+## 2. List the files
+
+Each line is one object of a private bucket. `claims` means the evidence bucket, `policies` the policy bucket. This list is for the copy. It also holds files of cases that are kept, so never delete by it; block `files-to-delete` gives the list for an erasure.
+
+```sql
+-- block: files
+select split_part(f.path, '/', 4) as family, f.path, f.case_id
+from (
+  select d.file_path as path, d.claim_id as case_id
+  from public.claim_documents d join privacy_case c on (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+  union
+  select d.storage_path, case when d.entity_type = 'claim' then d.entity_id end
+  from public.documents d join privacy_subject p on p.tenant_id = d.tenant_id
+  where (d.entity_type = 'member' and d.entity_id = p.user_id)
+    or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_case))
+    or (d.entity_type = 'policy' and d.entity_id in
+      (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
+  union
+  select o.file_url, null
+  from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
+) f
+order by f.path;
+```
+
+## 3. Export
+
+One line for each part. Passwords, tokens, keys and the identity of staff, agents and other persons are left out. End with `rollback;`, because an export changes nothing.
+
+```sql
+-- block: export
+select part, records from (
+  select 1 as n, 'account' as part, jsonb_agg(jsonb_build_object('name', u.name, 'email', u.email,
+    'emailVerified', u."emailVerified", 'residenceCountry', u.residence_country, 'memberNumber', u.member_number,
+    'marketingOptIn', u.marketing_opt_in, 'consentAt', u.consent_at, 'referralCode', u.referral_code,
+    'createdAt', u."createdAt")) as records
+  from public."user" u join privacy_subject p on p.user_id = u.id
+  union all
+  select 2, 'sign_in_methods', jsonb_agg(jsonb_build_object('provider', a."providerId", 'createdAt', a."createdAt"))
+  from public.account a join privacy_subject p on p.user_id = a."userId"
+  union all
+  select 3, 'sessions', jsonb_agg(jsonb_build_object('ipAddress', s."ipAddress", 'userAgent', s."userAgent",
+    'createdAt', s."createdAt", 'expiresAt', s."expiresAt"))
+  from public.session s join privacy_subject p on p.user_id = s."userId"
+  union all
+  select 4, 'legal_acceptances', jsonb_agg(jsonb_build_object('document', a.document_kind, 'version', a.document_version,
+    'language', a.locale, 'acceptedAt', a.accepted_at))
+  from public.legal_acceptances a join privacy_subject p on (p.tenant_id, p.user_id) = (a.tenant_id, a.subject_user_id)
+  union all
+  select 5, 'subscriptions', jsonb_agg(to_jsonb(s) - array['agent_id', 'referred_by_agent_id', 'referred_by_member_id'])
+  from public.subscriptions s join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id)
+  union all
+  select 6, 'membership_periods', jsonb_agg(to_jsonb(m))
+  from public.membership_periods m join privacy_subject p on (p.tenant_id, p.user_id) = (m.tenant_id, m.member_user_id)
+  union all
+  select 7, 'membership_cards', jsonb_agg(to_jsonb(m) - array['qr_code_token'])
+  from public.membership_cards m join privacy_subject p on (p.tenant_id, p.user_id) = (m.tenant_id, m.user_id)
+  union all
+  select 8, 'membership_sales', jsonb_agg(to_jsonb(m) - array['agent_id', 'sold_by', 'voided_by', 'request_hash', 'operation_key'])
+  from public.membership_sales m join privacy_subject p on p.tenant_id = m.tenant_id
+  where m.member_user_id = p.user_id or m.lead_id in (select id from privacy_lead)
+  union all
+  select 9, 'membership_payments', jsonb_agg(to_jsonb(y) - array['issuer_id'])
+  from public.membership_payments y join public.membership_sales m on (m.tenant_id, m.id) = (y.tenant_id, y.sale_id)
+    join privacy_subject p on p.tenant_id = m.tenant_id
+  where m.member_user_id = p.user_id or m.lead_id in (select id from privacy_lead)
+  union all
+  select 10, 'invoices', jsonb_agg(to_jsonb(b) - array['metadata', 'webhook_event_id'])
+  from public.billing_invoices b join public.subscriptions s on (s.tenant_id, s.id) = (b.tenant_id, b.subscription_id)
+    join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id)
+  union all
+  select 11, 'renewal_notices', jsonb_agg(jsonb_build_object('periodEnd', r.period_end, 'state', r.state, 'endedAt', r.terminal_at))
+  from public.membership_renewal_notices r join privacy_subject p on (p.tenant_id, p.user_id) = (r.tenant_id, r.member_user_id)
+  union all
+  select 12, 'imported_membership', jsonb_agg(jsonb_build_object('origin', r.origin, 'evidence', r.evidence_class,
+    'paidThrough', r.source_paid_through, 'verifiedAt', r.member_verified_at))
+  from public.membership_import_rows r join privacy_subject p on (p.tenant_id, p.user_id) = (r.tenant_id, r.member_user_id)
+  union all
+  select 13, 'office_registration', jsonb_agg(jsonb_build_object('name', o.member_name, 'email', o.member_email, 'state', o.state))
+  from public.office_registrations o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.member_user_id)
+  union all
+  select 14, 'company_list', jsonb_agg(jsonb_build_object('firstName', r.first_name, 'lastName', r.last_name,
+    'email', r.email_normalized, 'addedAt', r.added_at, 'optedOutAt', r.opted_out_at, 'leftCompanyAt', r.left_company_at))
+  from public.sponsor_roster_entries r join privacy_subject p on p.tenant_id = r.tenant_id
+  where r.user_id = p.user_id or lower(btrim(r.email_normalized)) = p.email
+  union all
+  select 15, 'first_contact', jsonb_agg(to_jsonb(l) - array['agent_id', 'consent_captured_by', 'notes'])
+  from public.member_leads l where l.id in (select id from privacy_lead)
+  union all
+  select 16, 'sales_contact', jsonb_agg(to_jsonb(l) - array['agent_id', 'notes', 'score'])
+  from public.crm_leads l where l.id in (select id from privacy_crm_lead)
+  union all
+  select 17, 'downloads', jsonb_agg(to_jsonb(d))
+  from public.lead_downloads d join privacy_subject p on p.tenant_id = d.tenant_id and lower(btrim(d.email)) = p.email
+  union all
+  select 18, 'family_members', jsonb_agg(jsonb_build_object('name', f.name, 'relationship', f.relationship))
+  from public.membership_family_members f join public.subscriptions s on (s.tenant_id, s.id) = (f.tenant_id, f.subscription_id)
+    join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id)
+  union all
+  select 19, 'notification_settings', jsonb_agg(to_jsonb(n))
+  from public.user_notification_preferences n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 20, 'language', jsonb_agg(jsonb_build_object('locale', n.locale))
+  from public.user_locale_preferences n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 21, 'push_devices', jsonb_agg(jsonb_build_object('userAgent', n.user_agent, 'createdAt', n.created_at))
+  from public.push_subscriptions n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 22, 'notifications', jsonb_agg(to_jsonb(n))
+  from public.notifications n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 23, 'survey_answers', jsonb_agg(jsonb_build_object('score', n.score, 'comment', n.comment, 'createdAt', n.created_at))
+  from public.nps_survey_responses n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 24, 'service_emails', jsonb_agg(jsonb_build_object('kind', n.template_key, 'status', n.status, 'sentAt', n.sent_at))
+  from public.engagement_email_sends n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 25, 'campaign_emails', jsonb_agg(jsonb_build_object('campaign', n.campaign_id, 'sentAt', n.sent_at))
+  from public.email_campaign_logs n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
+  union all
+  select 26, 'deliveries', jsonb_agg(jsonb_build_object('kind', n.kind, 'channel', n.channel, 'state', n.state, 'sentAt', n.sent_at))
+  from public.notification_deliveries n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.recipient_user_id)
+  union all
+  select 27, 'saved_drafts', jsonb_agg(to_jsonb(d))
+  from public.free_start_drafts d join privacy_subject p on (p.tenant_id, p.user_id) = (d.tenant_id, d.owner_user_id)
+  union all
+  select 28, 'cases', jsonb_agg(to_jsonb(c) - array['agent_id', 'staffId', 'assignedById'])
+  from public.claim c where c.id in (select id from privacy_case)
+  union all
+  select 29, 'case_facts', jsonb_agg(to_jsonb(c) - array['updated_by_staff_id'])
+  from public.claim_case_fields c where c.claim_id in (select id from privacy_case)
+  union all
+  select 30, 'case_messages', jsonb_agg(jsonb_build_object('case', m.claim_id, 'content', m.content, 'createdAt', m.created_at,
+    'from', case when m.sender_id = p.user_id then 'member' else 'office' end))
+  from public.claim_messages m join privacy_subject p on p.tenant_id = m.tenant_id
+  where m.claim_id in (select id from privacy_case) and m.is_internal is not true
+  union all
+  select 31, 'case_history', jsonb_agg(jsonb_build_object('case', h.claim_id, 'from', h.from_status, 'to', h.to_status, 'at', h.created_at))
+  from public.claim_stage_history h where h.claim_id in (select id from privacy_case) and h.is_public
+  union all
+  select 32, 'case_documents', jsonb_agg(jsonb_build_object('case', d.claim_id, 'name', d.name, 'type', d.file_type, 'size', d.file_size,
+    'path', d.file_path))
+  from public.claim_documents d where d.claim_id in (select id from privacy_case)
+  union all
+  select 33, 'case_requests', jsonb_agg(jsonb_build_object('case', r.claim_id, 'requested', r.requested_information,
+    'explanation', r.explanation_for_member, 'dueAt', r.due_at))
+  from public.claim_information_requests r where r.claim_id in (select id from privacy_case)
+  union all
+  select 34, 'case_authorities', jsonb_agg(jsonb_build_object('case', a.claim_id, 'kind', a.kind, 'scope', a.scope, 'purpose', a.purpose,
+    'grantedAt', a.granted_at, 'expiresAt', a.expires_at, 'revokedAt', a.revoked_at))
+  from public.claim_authorities a where a.claim_id in (select id from privacy_case)
+  union all
+  select 35, 'case_correspondence', jsonb_agg(jsonb_build_object('case', c.claim_id, 'direction', c.direction,
+    'organisation', c.party_organisation, 'channel', c.channel, 'at', c.occurred_at, 'body', c.body))
+  from public.claim_correspondence c where c.claim_id in (select id from privacy_case)
+  union all
+  select 36, 'case_agreements', jsonb_agg(to_jsonb(g) - array['signed_by_user_id', 'accepted_by_id', 'success_fee_resolved_by_id', 'decision_reason'])
+  from public.claim_escalation_agreements g where g.claim_id in (select id from privacy_case)
+  union all
+  select 37, 'document_reading_consents', jsonb_agg(to_jsonb(k) - array['actor_id'])
+  from public.claim_document_ai_extraction_consents k join privacy_subject p on (p.tenant_id, p.user_id) = (k.tenant_id, k.subject_id)
+  union all
+  select 38, 'policies', jsonb_agg(to_jsonb(o))
+  from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
+  union all
+  select 39, 'help_requests', jsonb_agg(jsonb_build_object('subject', h.subject, 'message', h.message, 'status', h.status,
+    'answer', h.public_response, 'reply', h.member_reply, 'createdAt', h.created_at))
+  from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+  union all
+  select 40, 'contact_requests', jsonb_agg(jsonb_build_object('outcome', h.outcome, 'createdAt', h.created_at))
+  from public.office_agent_contact_requests h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+  union all
+  select 41, 'service_requests', jsonb_agg(jsonb_build_object('service', h.service_code, 'status', h.status, 'requestedAt', h.requested_at))
+  from public.service_requests h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.user_id)
+  union all
+  select 42, 'services_used', jsonb_agg(jsonb_build_object('service', h.service_code, 'usedAt', h.used_at))
+  from public.service_usage h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.user_id)
+  union all
+  select 43, 'partner_discounts', jsonb_agg(jsonb_build_object('partner', h.partner_name, 'usedAt', h.used_at))
+  from public.partner_discount_usage h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.user_id)
+  union all
+  select 44, 'referrals', jsonb_agg(jsonb_build_object('role', case when h.referrer_id = p.user_id then 'referrer' else 'referred' end,
+    'status', h.status, 'createdAt', h.created_at))
+  from public.referrals h join privacy_subject p on p.tenant_id = h.tenant_id and p.user_id in (h.referrer_id, h.referred_id)
+  union all
+  select 45, 'referral_rewards', jsonb_agg(jsonb_build_object('status', h.status, 'cents', h.reward_cents, 'currency', h.currency_code))
+  from public.member_referral_rewards h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.referrer_member_id)
+  union all
+  select 46, 'document_views', jsonb_agg(jsonb_build_object('access', h.access_type, 'at', h.accessed_at, 'ipAddress', h.ip_address))
+  from public.document_access_log h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.accessed_by)
+  union all
+  select 47, 'own_actions', jsonb_agg(jsonb_build_object('action', h.action, 'at', h.created_at))
+  from public.audit_log h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.actor_id)
+  union all
+  select 48, 'notes_for_review', jsonb_agg(jsonb_build_object('type', h.type, 'content', h.content, 'createdAt', h.created_at))
+  from public.member_notes h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+  union all
+  select 49, 'activities_for_review', jsonb_agg(jsonb_build_object('type', h.type, 'subject', h.subject, 'description', h.description))
+  from public.member_activities h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+  union all
+  select 50, 'documents', jsonb_agg(jsonb_build_object('name', h.file_name, 'type', h.mime_type, 'size', h.file_size, 'path', h.storage_path))
+  from public.documents h join privacy_subject p on p.tenant_id = h.tenant_id
+  where h.deleted_at is null and ((h.entity_type = 'member' and h.entity_id = p.user_id)
+    or (h.entity_type = 'claim' and h.entity_id in (select id from privacy_case)))
+  union all
+  select 51, 'first_payments', jsonb_agg(jsonb_build_object('method', h.method, 'status', h.status, 'amount', h.amount, 'currency', h.currency))
+  from public.lead_payment_attempts h where h.lead_id in (select id from privacy_lead)
+  union all
+  select 52, 'help_reasons_for_review', jsonb_agg(jsonb_build_object('closed', h.close_reason, 'reassigned', h.reassign_reason))
+  from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+  where coalesce(h.close_reason, h.reassign_reason) is not null
+  union all
+  select 53, 'contact_notes_for_review', jsonb_agg(note)
+  from (
+    select l.notes as note from public.member_leads l where l.id in (select id from privacy_lead)
+    union all select l.notes from public.crm_leads l where l.id in (select id from privacy_crm_lead)
+    union all select a.verification_note from public.lead_payment_attempts a where a.lead_id in (select id from privacy_lead)
+  ) notes where note is not null
+) export
+where records is not null
+order by n;
+```
+
+## 4. Checks that stop an erasure
+
+The block first locks the account, its cases, memberships and help requests. Until the end of the session nobody can add one for this person; the person's own screens wait or fail, so do not leave the session open. `privacy.case_ids` holds the closed cases that the DPO approved for erasure, separated by commas. It stays empty when the cases are kept.
+
+```sql
+-- block: stop
+select set_config('privacy.case_ids', '<CASE_IDS>', true);
+
+create temp table privacy_approved_case on commit drop as
+select btrim(value) as id
+from unnest(string_to_array(current_setting('privacy.case_ids'), ',')) value
+where btrim(value) <> '';
+
+do $$
+begin
+  perform from public."user" u join privacy_subject p on p.user_id = u.id for update of u;
+  perform from public.claim c join privacy_subject p on (p.tenant_id, p.user_id) = (c.tenant_id, c."userId") for update of c;
+  perform from public.subscriptions s join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id) for update of s;
+  perform from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id) for update of h;
+
+  if exists (select from privacy_subject p where public.member_sign_in_closed(p.user_id)) then
+    raise exception 'STOP: the office registered this person; the database refuses to change the e-mail behind the sign-in block';
+  end if;
+  if exists (select from public.claim c join privacy_subject p on (p.tenant_id, p.user_id) = (c.tenant_id, c."userId")
+    where not exists (select from privacy_case k where k.id = c.id and k.case_lifecycle_state is not distinct from c.case_lifecycle_state)) then
+    raise exception 'STOP: a case of the person changed; start again with block 1';
+  end if;
+  if exists (select from privacy_approved_case a where not exists
+    (select from privacy_case c where c.id = a.id and c.is_closed)) then
+    raise exception 'STOP: an approved case is not a closed case of this person';
+  end if;
+  if exists (select from privacy_case where not is_closed) then
+    raise exception 'STOP: the person has an open case';
+  end if;
+  if exists (select from public.subscriptions s join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id)
+    where s.status in ('active', 'trialing', 'past_due', 'paused')) then
+    raise exception 'STOP: the membership has not ended';
+  end if;
+  if exists (select from public.membership_periods m join privacy_subject p on (p.tenant_id, p.user_id) = (m.tenant_id, m.member_user_id)
+    where m.ends_before > (now() at time zone 'Europe/Skopje')::date) then
+    raise exception 'STOP: a membership period still runs or lies ahead';
+  end if;
+  if exists (select from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+    where h.closed_at is null) then
+    raise exception 'STOP: a help request is still open';
+  end if;
+  if exists (select from public.ai_runs r join privacy_subject p on (p.tenant_id, p.user_id) = (r.tenant_id, r.requested_by)) then
+    raise exception 'STOP: automatic document reading has stored data; it is not part of this procedure';
+  end if;
+end;
+$$;
+```
+
+Now list the files that go. Save this list in the request record. It leaves out every file of a case that is kept, and every file that a kept correspondence record or authority cites.
+
+```sql
+-- block: files-to-delete
+select split_part(f.path, '/', 4) as family, f.path, f.case_id
+from (
+  select d.file_path as path, d.claim_id as case_id
+  from public.claim_documents d join privacy_subject p on p.tenant_id = d.tenant_id
+  where d.claim_id in (select id from privacy_approved_case)
+    and not exists (select from public.claim_correspondence_documents x
+      where (x.tenant_id, x.claim_id, x.claim_document_id) = (d.tenant_id, d.claim_id, d.id))
+    and not exists (select from public.claim_correspondence_received_documents x
+      where (x.tenant_id, x.claim_id, x.claim_document_id) = (d.tenant_id, d.claim_id, d.id))
+    and not exists (select from public.claim_authorities x
+      where (x.tenant_id, x.claim_id, x.evidence_document_id) = (d.tenant_id, d.claim_id, d.id))
+  union
+  select d.storage_path, case when d.entity_type = 'claim' then d.entity_id end
+  from public.documents d join privacy_subject p on p.tenant_id = d.tenant_id
+  where (d.entity_type = 'member' and d.entity_id = p.user_id)
+    or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_approved_case))
+    or (d.entity_type = 'policy' and d.entity_id in
+      (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
+  union
+  select o.file_url, null
+  from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
+) f
+order by f.path;
+```
+
+## 5. Erase the account
+
+```sql
+-- block: erase-account
+delete from public.session s using privacy_subject p where s."userId" = p.user_id;
+delete from public.account a using privacy_subject p where a."userId" = p.user_id;
+delete from public.verification v using privacy_subject p
+where lower(v.identifier) in ('sign-in-otp-' || p.email, 'email-verification-otp-' || p.email, 'forget-password-otp-' || p.email)
+  or starts_with(v.identifier, 'change-email-otp-' || p.user_id || ':') or starts_with(v.identifier, 'ida-ui03b:' || p.user_id || ':')
+  or v.value = p.user_id or strpos(v.value, '"userId":"' || p.user_id || '"') > 0;
+delete from public.push_subscriptions t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.user_notification_preferences t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.user_locale_preferences t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.notification_preview_restrictions r using public.notifications t, privacy_subject p
+where r.notification_id = t.id and (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.notifications t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.nps_survey_responses t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.nps_survey_tokens t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.engagement_email_sends t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.email_campaign_logs t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.automation_logs t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.free_start_drafts t using privacy_subject p where (t.tenant_id, t.owner_user_id) = (p.tenant_id, p.user_id);
+delete from public.member_notes t using privacy_subject p where (t.tenant_id, t.member_id) = (p.tenant_id, p.user_id);
+delete from public.member_activities t using privacy_subject p where (t.tenant_id, t.member_id) = (p.tenant_id, p.user_id);
+delete from public.agent_clients t using privacy_subject p where (t.tenant_id, t.member_id) = (p.tenant_id, p.user_id);
+delete from public.partner_discount_usage t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.membership_cards t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.membership_family_members t using public.subscriptions s, privacy_subject p
+where (t.tenant_id, t.subscription_id) = (s.tenant_id, s.id) and (s.tenant_id, s.user_id) = (p.tenant_id, p.user_id);
+delete from public.policies t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+delete from public.lead_downloads t using privacy_subject p where t.tenant_id = p.tenant_id and lower(btrim(t.email)) = p.email;
+
+update public.documents t set file_name = '[erased]', description = null, deleted_at = coalesce(t.deleted_at, now())
+from privacy_subject p where t.tenant_id = p.tenant_id and t.entity_type = 'member' and t.entity_id = p.user_id;
+update public.document_access_log t set ip_address = null, user_agent = null
+from privacy_subject p where (t.tenant_id, t.accessed_by) = (p.tenant_id, p.user_id);
+update public.support_handoffs t set subject = '[erased]', message = '[erased]',
+  public_response = case when t.public_response is null then null else '[erased]' end,
+  member_reply = case when t.member_reply is null then null else '[erased]' end,
+  close_reason = null, reassign_reason = null
+from privacy_subject p where (t.tenant_id, t.member_id) = (p.tenant_id, p.user_id);
+update public.service_requests t set notes = null
+from privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+update public.notification_deliveries t set last_error_detail = null
+from privacy_subject p where (t.tenant_id, t.recipient_user_id) = (p.tenant_id, p.user_id) and t.last_error_detail is not null;
+update public.subscriptions t set referral_code = null, utm_source = null, utm_medium = null, utm_campaign = null, utm_content = null
+from privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
+update public.crm_activities t set summary = '[erased]', description = null where t.lead_id in (select id from privacy_crm_lead);
+update public.crm_deal_stage_history t set reason = null
+where t.deal_id in (select d.id from public.crm_deals d where d.lead_id in (select id from privacy_crm_lead));
+update public.crm_lead_ownership_history t set reason = '[erased]' where t.lead_id in (select id from privacy_crm_lead);
+update public.crm_leads t set full_name = null, company_name = null, phone = null, email = null, notes = null
+where t.id in (select id from privacy_crm_lead);
+update public.lead_payment_attempts t set verification_note = null where t.lead_id in (select id from privacy_lead);
+update public.member_leads t set first_name = '[erased]', last_name = '[erased]', phone = '[erased]', notes = null,
+  company_name = case when t.lead_kind = 'company' then t.company_name end,
+  email = 'erased+' || t.id || '@erased.invalid'
+where t.id in (select id from privacy_lead);
+update public.sponsor_roster_entries t set first_name = null, last_name = null, email_normalized = null, optout_token_hash = null,
+  email_hmac = case when t.opted_out_at is null then null else t.email_hmac end
+from privacy_subject p where t.tenant_id = p.tenant_id and (t.user_id = p.user_id or lower(btrim(t.email_normalized)) = p.email);
+update public.office_registrations t set member_name = '[erased]', member_email = 'erased+' || t.id || '@erased.invalid'
+from privacy_subject p where (t.tenant_id, t.member_user_id) = (p.tenant_id, p.user_id);
+update public."user" t set name = '[erased]', email = 'erased+' || t.id || '@erased.invalid', "emailVerified" = false,
+  image = null, residence_country = null, referral_code = null, marketing_opt_in = false, "updatedAt" = now()
+from privacy_subject p where t.id = p.user_id;
+```
+
+## 6. Erase the approved closed cases
+
+Without approved cases this block changes nothing. When a document name goes, the database itself marks the valuation or consent that rests on this document as revoked and writes an audit entry.
+
+```sql
+-- block: erase-cases
+update public.claim t set title = '[erased]', description = null, "companyName" = '[erased]'
+where t.id in (select id from privacy_approved_case);
+update public.claim_messages t set content = '[erased]' where t.claim_id in (select id from privacy_approved_case);
+update public.claim_threads t set subject = '[erased]', external_reference = null, insurer_claim_no = null, policy_no = null
+where t.claim_id in (select id from privacy_approved_case);
+update public.claim_stage_history t set note = null where t.claim_id in (select id from privacy_approved_case);
+update public.claim_case_fields t set insurance_proof_reference = null, outside_handling_party = null
+where t.claim_id in (select id from privacy_approved_case);
+update public.claim_information_requests t set requested_information = '[erased]', explanation_for_member = '[erased]'
+where t.claim_id in (select id from privacy_approved_case);
+update public.claim_escalation_agreements t set decision_reason = null where t.claim_id in (select id from privacy_approved_case);
+update public.claim_recovery_no_fee_evidence t set reason = null where t.claim_id in (select id from privacy_approved_case);
+update public.claim_documents t set name = '[erased]' where t.claim_id in (select id from privacy_approved_case);
+update public.documents t set file_name = '[erased]', description = null, deleted_at = coalesce(t.deleted_at, now())
+where t.entity_type = 'claim' and t.entity_id in (select id from privacy_approved_case);
+delete from public.claim_tracking_tokens t where t.claim_id in (select id from privacy_approved_case);
+update public.share_packs t set revoked_at = coalesce(t.revoked_at, now())
+where t.entity_type = 'claim' and t.entity_id in (select id from privacy_approved_case);
+update public.case_scoped_access_grants t set revoked_at = coalesce(t.revoked_at, now())
+where t.case_id in (select id from privacy_approved_case);
+```
+
+## 7. Record the act
+
+```sql
+-- block: record
+insert into public.domain_event_keys (id, tenant_id, subject_type, subject_id, erased_at)
+select gen_random_uuid()::text, p.tenant_id, 'user', p.user_id, now() from privacy_subject p
+on conflict (tenant_id, subject_type, subject_id) do update set erased_at = coalesce(public.domain_event_keys.erased_at, now());
+update public.event_pii_keys t set key_ciphertext = '[destroyed]', destroyed_at = coalesce(t.destroyed_at, now())
+from public.event_pii_references r, privacy_subject p
+where (r.tenant_id, r.id) = (t.tenant_id, t.reference_id) and r.tenant_id = p.tenant_id and r.subject_id = p.user_id;
+insert into public.audit_log (id, tenant_id, action, entity_type, entity_id, metadata)
+select gen_random_uuid()::text, p.tenant_id, 'privacy.erasure_executed', 'user', p.user_id,
+  jsonb_build_object('requestId', current_setting('privacy.request_id'),
+    'cases', (select count(*) from privacy_approved_case), 'method', 'written procedure')
+from privacy_subject p;
+```
+
+## 8. Search the whole database for what is left
+
+The search reads every table, also one that this file does not know. Compare each line with the list of kept data in the procedure. A line that is not on that list means `rollback;` and a report to the DPO.
+
+```sql
+-- block: search
+create temp table privacy_leftover (table_name text, column_name text, found bigint) on commit drop;
+do $$
+declare
+  target record;
+  hits bigint;
+  needles text[];
+begin
+  -- Whole words only: ana@example.mk is not found inside diana@example.mk.
+  select array_agg(distinct '(^|[^[:alnum:]])' || regexp_replace(needle, '([][().*+?^${}|\\-])', '\\\1', 'g') || '($|[^[:alnum:]])')
+    into needles from (
+    select lower(email) as needle from privacy_subject
+    union all select lower(name) from privacy_subject
+    union all select lower(btrim(phone)) from privacy_lead
+    union all select lower(btrim(phone)) from privacy_crm_lead
+    union all select lower(btrim(full_name)) from privacy_crm_lead
+    union all select lower(btrim(first_name || ' ' || last_name)) from privacy_lead
+  ) words where length(needle) > 4;
+  for target in
+    select c.table_name, c.column_name from information_schema.columns c
+    join information_schema.tables t using (table_schema, table_name)
+    where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
+      and (c.data_type in ('text', 'character varying', 'json', 'jsonb') or c.data_type = 'ARRAY')
+    order by 1, 2
+  loop
+    execute format('select count(*) from public.%I t where exists
+      (select from unnest($1) needle where lower(t.%I::text) ~ needle)', target.table_name, target.column_name)
+      into hits using needles;
+    if hits > 0 then
+      insert into privacy_leftover values (target.table_name, target.column_name, hits);
+    end if;
+  end loop;
+end;
+$$;
+select table_name, column_name, found from privacy_leftover order by 1, 2;
+```
+
+When every line is explained, a second person reads the result, and the operator types `commit;`.
