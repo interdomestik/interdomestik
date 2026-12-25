@@ -58,7 +58,8 @@ export async function runNotificationDeliverySchedule(
       summary.leaseShort += result.lease_short;
       summary.budgetShort += result.budget_short;
       causes = result.failures.map(failure => failure.code);
-      if (result.budget_short + result.lease_short > 0) causes.push(OUT_OF_TIME);
+      // What is still due must not look like a finished run.
+      if (!result.drained) causes.push(OUT_OF_TIME);
     } catch (error) {
       const code = error instanceof Error ? error.name : 'UnknownError';
       console.error('[Notification deliveries] Tenant run failed', {

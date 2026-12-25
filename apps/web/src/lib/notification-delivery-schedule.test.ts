@@ -24,6 +24,7 @@ const summary = {
   lease_lost: 0,
   lease_short: 0,
   budget_short: 0,
+  drained: true,
   failures: [] as { id: string; code: string }[],
 };
 const work = [
@@ -135,6 +136,16 @@ describe('notification delivery schedule', () => {
       'provider_failed',
     ]);
     expect(result).toMatchObject({ tenants: 2, tenantFailures: 1, outcomesNotStored: 1 });
+  });
+
+  it('stores a cause when the time ended between two deliveries', async () => {
+    mocks.tenants.mockResolvedValue(work.slice(0, 1));
+    mocks.run.mockResolvedValue({ ...summary, sent: 3, drained: false });
+    const result = await runNotificationDeliverySchedule(mintIngressCapability('inngest'));
+    expect(mocks.record).toHaveBeenCalledWith(work[0].authority, 'notification-deliveries', [
+      'budget_exhausted',
+    ]);
+    expect(result).toMatchObject({ sent: 3, budgetShort: 0, leaseShort: 0 });
   });
 
   it('names a failed tenant whose cause could not be stored either', async () => {
