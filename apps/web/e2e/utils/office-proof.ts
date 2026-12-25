@@ -142,6 +142,19 @@ export function focusedElement(page: Page): Promise<string> {
   });
 }
 
+/** On its way out of a closing drawer the focus passes the drawer and the body. */
+export const FOCUS_ON_THE_WAY = /^(BODY|NONE|DIV\[ops-drawer\])/;
+
+/** Where the focus comes to rest. A focus that stays lost is returned as it is, for the test to refuse. */
+export async function restingFocus(page: Page): Promise<string> {
+  let focus = '';
+  await expect
+    .poll(async () => (focus = await focusedElement(page)))
+    .not.toMatch(FOCUS_ON_THE_WAY)
+    .catch(() => undefined);
+  return focus;
+}
+
 export function note(message: string): void {
   console.log(`OFFICE ${message}`);
 }
