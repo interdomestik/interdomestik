@@ -90,6 +90,25 @@ test('saves the locale only when the session authority covers its own profile', 
       .from(userLocalePreferences)
       .where(eq(userLocalePreferences.userId, absent));
     assert.deepEqual(ghostRows, []);
+
+    // The dunning run and the staff member who refuses a cash payment read the value of another
+    // user. MK saved 'de' above; under another tenant the row policy hides it and the default answers.
+    const [{ resolveRecipientLocale }, { withTenantAuthority }] = await Promise.all([
+      import('../../domain-communications/src/recipient-locale'),
+      import('../src/tenant-authority-context'),
+    ]);
+    const staff = { userId: raceUser, role: 'staff', branchId: null, agentId: null };
+    for (const scope of [
+      { purpose: 'scheduled-work', principal: null },
+      { purpose: 'session', principal: staff },
+    ] as const) {
+      const read = (tenantId: string) =>
+        withTenantAuthority(mintTenantAuthority({ tenantId, ...scope }), tx =>
+          resolveRecipientLocale(tx, MK_TENANT_ID, mk.userId)
+        );
+      assert.equal(await read(MK_TENANT_ID), 'de');
+      assert.equal(await read(KS_TENANT_ID), 'mk');
+    }
   } finally {
     try {
       await adminDb

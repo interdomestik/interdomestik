@@ -11,3 +11,8 @@ export function formatRewardCents(cents: number, currency: string, locale: strin
     `${formatNumber(amount, locale, TWO_DIGITS) ?? ''} ${currency}`.trim()
   );
 }
+
+/** Basis points as a percentage: 500 is 5 %. */
+export function formatRewardPercent(basisPoints: number, locale: string): string {
+  return formatNumber(basisPoints / 10_000, locale, { style: 'percent', ...TWO_DIGITS }) ?? '';
+}
