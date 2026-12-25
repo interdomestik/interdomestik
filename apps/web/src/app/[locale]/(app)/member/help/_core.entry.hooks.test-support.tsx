@@ -4,6 +4,7 @@ import { beforeEach, vi } from 'vitest';
 export function installCoreHooks(): void {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.receipt.mockResolvedValue(null);
     mocks.admit.mockResolvedValue({
       ok: true,
       authorized: {

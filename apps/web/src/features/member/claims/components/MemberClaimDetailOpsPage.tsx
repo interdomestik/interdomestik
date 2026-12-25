@@ -2,7 +2,6 @@
 
 import { MemberCaseMessages } from './member-case-messages';
 import { localizeMemberRecoveryPublicNote } from './member-recovery-public-note';
-import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 import {
   getClaimActions,
   OpsActionConfig,
@@ -23,7 +22,9 @@ import { MemberClaimTimeline } from './member-claim-timeline';
 import { LifeBuoy } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
-import { CaseCompanionNextStepCard } from './CaseCompanionNextStepCard';
+import { memberCaseTurnStatus, resolveMemberCaseTurn } from './member-case-turn';
+import { MemberCaseTurnBox } from './member-case-turn-box';
+import styles from './member-claim-detail.module.css';
 import { MemberClaimEvidenceSection } from './MemberClaimEvidenceSection';
 import { MemberClaimProgressSummary } from './MemberClaimProgressSummary';
 import { MemberRecoveryDecisionCard } from './MemberRecoveryDecisionCard';
@@ -32,9 +33,13 @@ import {
   MemberClaimDetailHeader,
 } from './MemberClaimDetailHeader';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
+import type { PublicInformationRequest } from '@interdomestik/domain-claims';
+import { Button } from '@interdomestik/ui';
 
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
+  /** The office's requests as read for this page; null when the read failed. */
+  requests?: readonly PublicInformationRequest[] | null;
   claim: MemberClaimDetailOpsClaim;
   currentUser: {
     id: string;
@@ -48,10 +53,12 @@ export function MemberClaimDetailOpsPage({
   claim,
   currentUser,
   informationRequests,
+  requests = [],
 }: Readonly<MemberClaimDetailOpsPageProps>) {
   const messagingSectionRef = useRef<HTMLElement | null>(null);
   const locale = useLocale();
   const t = useTranslations('claims');
+  const tTurn = useTranslations('claims.memberCase.turn');
   const tTrackingSla = useTranslations('claims-tracking.tracking.sla');
   const tAssurance = useTranslations('claims-tracking.tracking.assurance');
   const tClaimStatus = useTranslations('claims.status');
@@ -103,6 +110,8 @@ export function MemberClaimDetailOpsPage({
     locale,
     String(claim.progressSummary.latestUpdateAt)
   );
+  const turn = resolveMemberCaseTurn(requests);
+  const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
   const hasMemberSlaStatus = claim.slaPhase === 'incomplete' || claim.slaPhase === 'running';
   // Status alone cannot establish an outstanding member duty, so the verification status must not
   // reuse the "waiting for your information" phase copy reserved for confirmed member tasks.
@@ -112,17 +121,25 @@ export function MemberClaimDetailOpsPage({
       : claim.slaPhase;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8" data-testid="member-claim-detail-page">
+    <div
+      className={styles.page}
+      data-testid="member-claim-detail-page"
+      data-wp18-theme="member"
+      data-density="calm"
+    >
       <MemberClaimDetailHeader
         claimId={claim.id}
         localizedStatusLabel={localizedStatusLabel}
+        reference={claim.reference}
+        turn={{ label: tTurn(turnStatus.label), tone: turnStatus.tone }}
+        nextStep={<MemberCaseTurnBox nextStep={claim.caseCompanionNextStep} turn={turn} />}
+        requestId={turn.kind === 'member' ? turn.request.requestId : undefined}
         secondaryActions={secondaryActions}
-        status={claim.status}
         title={claim.title}
         uploadAction={uploadAction}
       />
 
-      {/* Task-first: public progress, the case companion step and any authoritative request. */}
+      {/* Task-first: public progress, then any authoritative request. */}
       <section
         id={MEMBER_CLAIM_DETAIL_SECTION_IDS.progress}
         aria-label={tContinuity('progress')}
@@ -132,15 +149,13 @@ export function MemberClaimDetailOpsPage({
           latestUpdateDate={latestUpdateDate}
           progressSummary={claim.progressSummary}
         />
-
-        <CaseCompanionNextStepCard nextStep={claim.caseCompanionNextStep} />
         {informationRequests}
       </section>
 
       {/* Help and handling summary stay visible before secondary case content. */}
-      <div className="grid min-w-0 gap-6" data-testid="member-claim-help-summary">
+      <div className={`${DETAIL_CARD} grid gap-5`} data-testid="member-claim-help-summary">
         {hasMemberSlaStatus ? (
-          <div className={`${DETAIL_CARD} space-y-2`} data-testid="member-claim-sla-status">
+          <div className="space-y-2" data-testid="member-claim-sla-status">
             <h2 className={DETAIL_HEADING}>{tTrackingSla('title')}</h2>
             <p
               className="text-sm font-medium leading-6"
@@ -151,7 +166,10 @@ export function MemberClaimDetailOpsPage({
           </div>
         ) : null}
 
-        <div className={`${DETAIL_CARD} space-y-5`} data-testid="member-claim-trust-sla-panel">
+        <div
+          className={`space-y-5 ${hasMemberSlaStatus ? DETAIL_DIVIDER : ''}`}
+          data-testid="member-claim-trust-sla-panel"
+        >
           <h2 className={DETAIL_HEADING}>
             {translateAssurance(claim.memberTrustSummary.titleKey)}
           </h2>
@@ -174,14 +192,15 @@ export function MemberClaimDetailOpsPage({
           </p>
           <div className={`${DETAIL_DIVIDER} flex min-w-0 flex-wrap items-center gap-3`}>
             <p className={DETAIL_TERM}>{tAssurance('supportLabel')}</p>
-            <Link
-              className={OUTLINED_LINK}
-              data-testid="member-claim-trust-sla-support-link"
-              href={claim.memberTrustSummary.supportHref}
-            >
-              <LifeBuoy aria-hidden="true" className="size-4 shrink-0" />
-              <span className="min-w-0">{tAssurance('supportCta')}</span>
-            </Link>
+            <Button asChild variant="outline">
+              <Link
+                data-testid="member-claim-trust-sla-support-link"
+                href={claim.memberTrustSummary.supportHref}
+              >
+                <LifeBuoy aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0">{tAssurance('supportCta')}</span>
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -197,43 +216,41 @@ export function MemberClaimDetailOpsPage({
         <MemberCaseMessages claimId={claim.id} currentUser={currentUser} />
       </section>
 
-      {/* Evidence, details and the public timeline: reference content after the member tasks. */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          {claim.recoveryDecision ? (
-            <MemberRecoveryDecisionCard
-              decision={claim.recoveryDecision}
-              supportHref={claim.memberTrustSummary.supportHref}
-            />
-          ) : null}
+      {/* Reference content after the member tasks; the history stands beside it on a computer. */}
+      <div className="min-w-0 space-y-6">
+        {claim.recoveryDecision ? (
+          <MemberRecoveryDecisionCard
+            decision={claim.recoveryDecision}
+            supportHref={claim.memberTrustSummary.supportHref}
+          />
+        ) : null}
 
-          {claim.matterAllowance ? (
-            <MemberClaimMatterAllowanceCard allowance={claim.matterAllowance} />
-          ) : null}
+        {claim.matterAllowance ? (
+          <MemberClaimMatterAllowanceCard allowance={claim.matterAllowance} />
+        ) : null}
 
-          <MemberClaimFactsCard claim={claim} />
+        {claim.description || claim.amount ? <MemberClaimFactsCard claim={claim} /> : null}
 
-          <section
-            id={MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence}
-            aria-label={tContinuity('evidence')}
-            className="min-w-0 scroll-mt-24"
-          >
-            <MemberClaimEvidenceSection
-              claimId={claim.id}
-              documents={claim.documents}
-              vaultConsentDisplay={claim.vaultConsentDisplay}
-            />
-          </section>
-        </div>
-
-        <aside
-          id={MEMBER_CLAIM_DETAIL_SECTION_IDS.history}
-          aria-label={tContinuity('history')}
-          className="min-w-0 scroll-mt-24 lg:col-span-1"
+        <section
+          id={MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence}
+          aria-label={tContinuity('evidence')}
+          className="min-w-0 scroll-mt-24"
         >
-          <MemberClaimTimeline events={opsEvents} />
-        </aside>
+          <MemberClaimEvidenceSection
+            claimId={claim.id}
+            documents={claim.documents}
+            vaultConsentDisplay={claim.vaultConsentDisplay}
+          />
+        </section>
       </div>
+
+      <aside
+        id={MEMBER_CLAIM_DETAIL_SECTION_IDS.history}
+        aria-label={tContinuity('history')}
+        className={`min-w-0 scroll-mt-24 ${styles.history}`}
+      >
+        <MemberClaimTimeline events={opsEvents} />
+      </aside>
     </div>
   );
 }

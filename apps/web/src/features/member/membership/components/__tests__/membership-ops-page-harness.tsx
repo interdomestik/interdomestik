@@ -135,6 +135,11 @@ vi.doMock('@interdomestik/ui', () => ({
   CardTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
 }));
 
+// The head of the page is covered by membership-summary.test.tsx.
+vi.doMock('../membership-summary', () => ({
+  MembershipSummary: () => <h1 id="member-membership-title">page.title</h1>,
+}));
+
 vi.doMock('@/app/[locale]/(app)/member/membership/leave-sponsorship.core', () => ({
   leaveCompanyProgramme: vi.fn(),
 }));

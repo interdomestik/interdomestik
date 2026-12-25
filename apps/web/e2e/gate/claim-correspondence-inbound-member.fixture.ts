@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { and, dbAdmin, E2E_PASSWORD, E2E_USER_IDS, eq, sql, user } from '@interdomestik/database';
 import { claimInboundPilotCases } from '@interdomestik/database/schema';
 import type { Browser, Page, TestInfo } from '@playwright/test';
-import mkClaims from '../../src/messages/mk/claims.json';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
 import {
   assertStoredDoorDocument,
@@ -12,6 +11,7 @@ import {
 import { expect, requestFromDoor } from '../fixtures/one-door.fixture';
 import { pdf } from '../fixtures/one-door-upload.fixture';
 import { path as routePath } from '../fixtures/routes';
+import { uploadMemberFile } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
 import {
   documentPaths,
@@ -102,16 +102,12 @@ export async function proveMemberUploadDuringRollback(
   });
   expect(response.status).toBe(200);
 
-  const title = mkClaims.claims.claimsPro.actions.uploadEvidence;
   await gotoApp(member, `/${locale}/member/documents`, info, {
     baseURL: origin,
     marker: 'member-documents-page-ready',
   });
   await member.getByTestId(`member-documents-upload-${claim.id}`).click();
-  const dialog = member.getByRole('dialog', { name: title });
-  await dialog.getByLabel(mkClaims.claims.detail.evidenceUpload.file).setInputFiles(inboundPdf);
-  await dialog.getByRole('button', { name: title, exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await uploadMemberFile(member, inboundPdf);
   const [document, ...rest] = await doorDocuments(claim.id);
   expect(rest).toHaveLength(0);
   expect(document).toMatchObject({ name: fileName, uploadedBy: E2E_USER_IDS.MK_MEMBER });

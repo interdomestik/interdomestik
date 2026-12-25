@@ -1,0 +1,204 @@
+import {
+  aiRuns,
+  and,
+  claimDocumentAiExtractionConsents,
+  claimDocuments,
+  claimInformationRequests,
+  db,
+  documentExtractions,
+  eq,
+  sql,
+} from '@interdomestik/database';
+import type { Page, Route } from '@playwright/test';
+
+import { formatPilotDateTime } from '../../src/lib/utils/date';
+import mk from '../../src/messages/mk/claims.json';
+import sq from '../../src/messages/sq/claims.json';
+import { expect, test } from '../fixtures/auth.fixture';
+import { routes } from '../routes';
+import {
+  chooseMemberFile,
+  expectMemberFileReceived,
+  sendMemberFile,
+  uploadStep,
+} from '../utils/member-upload';
+import { gotoApp } from '../utils/navigation';
+import { countryOf, withUploadCase, type UploadCase } from './member-upload-steps.fixture';
+
+const estimate = {
+  name: 'estimate.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.4\nsynthetic estimate\n%%EOF'),
+};
+const stored = (fixture: UploadCase) =>
+  db
+    .select()
+    .from(claimDocuments)
+    .where(
+      and(
+        eq(claimDocuments.tenantId, fixture.tenantId),
+        eq(claimDocuments.claimId, fixture.claimId)
+      )
+    );
+const seen = (page: Page, id: string) => page.getByTestId(id).filter({ visible: true });
+
+/** The confirmation is the only server action that carries the signed upload intent back. */
+const isConfirmation = (route: Route) =>
+  route.request().method() === 'POST' &&
+  Boolean(route.request().headers()['next-action']) &&
+  Boolean(route.request().postData()?.includes('"uploadIntentToken"'));
+
+test.describe('Member sends a document', () => {
+  test('answers the office request in two steps and reads the stored confirmation', async ({
+    authenticatedPage: page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const locale = routes.getLocale(info);
+    const copy = (locale === 'mk' ? mk : sq).claims.memberCase;
+    await withUploadCase(countryOf(info), async fixture => {
+      await gotoApp(page, routes.memberClaimDetail(fixture.claimId, info), info, {
+        marker: 'member-claim-detail-page',
+      });
+      // Who acts now, with the date that the office stored.
+      await expect(seen(page, 'member-claim-turn')).toHaveText(copy.turn.you);
+      await expect(seen(page, 'member-claim-reference')).toHaveText(fixture.claimNumber);
+      await expect(seen(page, 'member-case-turn-what')).toContainText('Repair estimate');
+      const deadline = seen(page, 'member-case-turn-until').locator('time');
+      await expect(deadline).toHaveAttribute('datetime', fixture.dueAt.toISOString());
+      await expect(deadline).toHaveText(formatPilotDateTime(fixture.dueAt, locale, ''));
+
+      await seen(page, 'member-claim-head')
+        .getByRole('link', { name: copy.case.addDocument })
+        .click();
+      await expect(page).toHaveURL(url => url.searchParams.get('request') === fixture.requestId);
+      await chooseMemberFile(page, estimate);
+      expect(await stored(fixture)).toEqual([]);
+
+      // Two presses in one task: the second one must not send again.
+      await uploadStep(page, 'check')
+        .getByTestId('member-upload-send')
+        .evaluate((button: HTMLButtonElement) => {
+          button.click();
+          button.click();
+        });
+      await expectMemberFileReceived(page, estimate.name);
+      const [document, ...others] = await stored(fixture);
+      expect(others).toEqual([]);
+      // No AI reading in the pilot: no consent is recorded and no extraction starts.
+      for (const [table, column] of [
+        [claimDocumentAiExtractionConsents, claimDocumentAiExtractionConsents.documentId],
+        [aiRuns, aiRuns.documentId],
+        [documentExtractions, documentExtractions.documentId],
+      ] as const)
+        expect(await db.select().from(table).where(eq(column, document.id))).toEqual([]);
+      await expect(seen(page, 'member-upload-reference')).toHaveText(fixture.claimNumber);
+      const at = seen(page, 'member-upload-received-at').locator('time');
+      await expect(at).toHaveAttribute('datetime', document.createdAt!.toISOString());
+
+      // The confirmation is read from the server, so it stays after a reload.
+      await page.reload();
+      await expectMemberFileReceived(page, estimate.name);
+      await seen(page, 'member-upload-received')
+        .getByRole('link', { name: copy.received.openCase })
+        .click();
+      await expect(seen(page, 'member-claim-turn')).toHaveText(copy.turn.office);
+      await expect(seen(page, 'member-case-turn-until').locator('time')).toHaveCount(0);
+    });
+  });
+
+  test('keeps the document through a break and saves it once after a lost answer', async ({
+    authenticatedPage: page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await withUploadCase(countryOf(info), async fixture => {
+      const detail = routes.memberClaimDetail(fixture.claimId, info);
+      const path = `${detail}/upload?request=${fixture.requestId}`;
+      await gotoApp(page, path, info, { marker: 'member-upload-page-ready' });
+      await chooseMemberFile(page, estimate);
+
+      // 1. The connection is gone before anything leaves the device.
+      await page.context().setOffline(true);
+      await uploadStep(page, 'check').getByTestId('member-upload-send').click();
+      await expect(seen(page, 'member-upload-notSent')).toBeVisible();
+      await expect(seen(page, 'member-upload-facts')).toContainText(estimate.name);
+      expect(await stored(fixture)).toEqual([]);
+      await page.context().setOffline(false);
+
+      // 2. The server saves the document, but its answer never arrives.
+      let lost = 0;
+      await page.route('**/*', async route => {
+        if (lost > 0 || !isConfirmation(route)) return route.fallback();
+        lost += 1;
+        await route.fetch();
+        return route.abort('connectionreset');
+      });
+      await uploadStep(page, 'check').getByTestId('member-upload-send').click();
+      await expect(seen(page, 'member-upload-unknown')).toBeVisible();
+      expect(lost).toBe(1);
+      const [document, ...others] = await stored(fixture);
+      expect(others).toEqual([]);
+
+      // 3. The office closes its request with that document while the member still does not know.
+      await db
+        .update(claimInformationRequests)
+        .set({
+          status: 'fulfilled',
+          fulfilledAt: new Date(),
+          fulfilledByStaffId: sql`${claimInformationRequests.responsibleStaffId}`,
+          fulfilledDocumentId: document.id,
+        })
+        .where(
+          and(
+            eq(claimInformationRequests.tenantId, fixture.tenantId),
+            eq(claimInformationRequests.id, fixture.requestId)
+          )
+        );
+
+      // 4. The same attempt again: one document, and now its confirmation.
+      await sendMemberFile(page, estimate.name);
+      expect(await stored(fixture)).toHaveLength(1);
+      await page.unroute('**/*');
+    });
+  });
+
+  test('is closed to a member of the other country', async ({ authenticatedPage: page }, info) => {
+    const other = countryOf(info) === 'mk' ? 'ks' : 'mk';
+    await withUploadCase(other, async fixture => {
+      const documentId = `foreign-${fixture.claimId}`;
+      await db.insert(claimDocuments).values({
+        id: documentId,
+        tenantId: fixture.tenantId,
+        accessTenantId: fixture.tenantId,
+        claimId: fixture.claimId,
+        name: 'foreign.pdf',
+        filePath: `pii/tenants/${fixture.tenantId}/claims/${fixture.claimId}/foreign.pdf`,
+        fileType: 'application/pdf',
+        fileSize: 10,
+        uploadedBy: fixture.memberId,
+      });
+      const detail = routes.memberClaimDetail(fixture.claimId, info);
+      for (const path of [
+        detail,
+        `${detail}/upload`,
+        `${detail}/upload?request=${fixture.requestId}`,
+        `${detail}/upload/received/${documentId}`,
+      ]) {
+        await gotoApp(page, path, info, { marker: 'not-found-page' });
+        await expect(page.getByTestId('not-found-page').filter({ visible: true })).toBeVisible();
+        for (const text of [
+          'Upload steps case',
+          'Repair estimate',
+          'foreign.pdf',
+          fixture.claimNumber,
+        ])
+          await expect(page.locator('body')).not.toContainText(text);
+      }
+      // The list of the own documents, read under the restricted role, has nothing of that case.
+      await gotoApp(page, `/${routes.getLocale(info)}/member/documents`, info, {
+        marker: 'member-documents-page-ready',
+      });
+      await expect(seen(page, 'member-documents-page-ready')).not.toContainText('foreign.pdf');
+      await expect(page.getByTestId(`member-documents-claim-${fixture.claimId}`)).toHaveCount(0);
+    });
+  });
+});

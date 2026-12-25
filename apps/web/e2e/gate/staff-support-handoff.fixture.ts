@@ -122,7 +122,7 @@ export async function submitMemberHelpHandoff(args: {
   await supportForm.getByTestId('member-support-handoff-message').fill(args.message);
   await supportForm.getByTestId('member-support-handoff-submit').click();
 
-  await expect(args.memberPage).toHaveURL(/\/member\/help\?support=created$/, {
+  await expect(args.memberPage).toHaveURL(/\/member\/help\?support=created&handoffId=[^&]+$/, {
     timeout: 15000,
   });
 }
