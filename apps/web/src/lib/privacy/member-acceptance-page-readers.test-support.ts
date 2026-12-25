@@ -11,6 +11,11 @@ import {
 } from './member-acceptance-inventory.test-support';
 
 import {
+  definesAdmittedAction,
+  isAdmittedActionHandler,
+  safeActionModule,
+} from './member-acceptance-action-handler.test-support';
+import {
   admittedTransactionCallback,
   isAdmittedAuthority,
   isAdmittedTransaction,
@@ -93,11 +98,15 @@ function takesTransaction(
   );
 }
 
+function isActionWrapper(target: Declaration) {
+  return target.file === safeActionModule && readerName(target) === 'defineAction';
+}
+
 function isPageReader(inventory: Inventory, target: Declaration) {
   const name = readerName(target);
   if (name === 'readTenantLocaleMetadata' && target.file.startsWith('packages/database/'))
     return true;
-  if (name === 'withTenantAuthority') return true;
+  if (name === 'withTenantAuthority' || isActionWrapper(target)) return true;
   return (
     callableDeclaration(target.decl)?.parameters.some(
       param =>
@@ -111,13 +120,21 @@ function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string
   const { file, call, target } = use;
   const callee = call.expression;
   const name = readerName(target) ?? (ts.isIdentifier(callee) ? callee.text : callee.getText());
+  if (isActionWrapper(target)) {
+    if (!definesAdmittedAction(inventory, call)) {
+      fail(`defineAction needs an inline handler that begins with its admission in ${file}`);
+    }
+    return true;
+  }
   if (name === 'readTenantLocaleMetadata' && target.file.startsWith('packages/database/')) {
     if (!usesAdmittedTenant(inventory, call)) {
       fail(`protected reader ${name} lacks a tenant from admission in ${file}`);
     }
     inventory.assertReaderContext(
       call,
-      (fn, use) => use !== call && admittedTransactionCallback(inventory, fn)
+      (fn, use) =>
+        isAdmittedActionHandler(inventory, fn) ||
+        (use !== call && admittedTransactionCallback(inventory, fn))
     );
     return true;
   }
@@ -130,8 +147,9 @@ function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string
   inventory.assertReaderContext(
     call,
     (fn, use) =>
-      (transactionReader || isProjection || use !== call) &&
-      admittedTransactionCallback(inventory, fn)
+      isAdmittedActionHandler(inventory, fn) ||
+      ((transactionReader || isProjection || use !== call) &&
+        admittedTransactionCallback(inventory, fn))
   );
 
   for (const [index, param] of params.entries()) {

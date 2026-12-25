@@ -2,6 +2,7 @@ import ts from 'typescript';
 import { walkReferences } from './member-acceptance-ast.test-support';
 import { takesAuthority, verifyReaderCalls } from './member-acceptance-page-readers.test-support';
 import { lineOf, shortHash } from '../../../../../scripts/ci/server-mutation/ast.mjs';
+import { definesAdmittedAction } from './member-acceptance-action-handler.test-support';
 import { cashResubmission } from './member-acceptance-entry-scope.test-support';
 import {
   deferredReason,
@@ -88,6 +89,15 @@ function validateChecked(inventory: Inventory, unit: SourceUnit, via: string | u
 
   if (!via) fail(unit, 'checked entry needs a guard or chokepoint');
   if (via === 'requireAdmittedMember') {
+    // An action built by a call runs the code of its wrapper: only the admitted defineAction form.
+    const built = ts.isVariableDeclaration(unit.decl) ? unit.decl.initializer : undefined;
+    if (
+      unit.category === 'action' &&
+      built &&
+      ts.isCallExpression(built) &&
+      !definesAdmittedAction(inventory, built)
+    )
+      fail(unit, 'expected defineAction with an inline handler that begins with its admission');
     assertNoOtherSource(inventory, unit, [unit]);
     validateLoader(inventory, unit, unit);
     verifyReaderCalls(inventory, unit, message => fail(unit, message));
