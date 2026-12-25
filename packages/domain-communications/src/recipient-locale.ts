@@ -10,10 +10,10 @@ import { ROLES, type SessionWithTenant } from '@interdomestik/shared-auth';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { isNonSendingEmail } from './non-sending-email';
+import { recipientLocales, type RecipientLocale } from './recipient-locales';
 import { preferredLocaleForTenant } from './tenant-locale';
 
-export const recipientLocales = ['sq', 'en', 'sr', 'mk', 'de'] as const;
-type RecipientLocale = (typeof recipientLocales)[number];
+export { recipientLocales };
 
 declare const VERIFIED_RECIPIENT: unique symbol;
 // The handle is process-local and valid within one short lease on the same database.

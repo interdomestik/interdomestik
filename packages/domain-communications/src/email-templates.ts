@@ -16,6 +16,7 @@ export {
   renderPaymentFailedEmail,
   renderPaymentFinalWarningEmail,
   renderPaymentReminderEmail,
+  renderPaymentVerificationEmail,
   renderSeasonalEmail,
   renderStatusChangedEmail,
   renderWelcomeEmail,

@@ -84,6 +84,25 @@ export function countActions(page: Page, marker: string): () => number {
   return () => sent;
 }
 
+type FocusRecord = { focusBeforeStrayClick?: Element | null };
+
+/**
+ * The dialog can close between the look at the button and the click. That click lands on the page
+ * and takes the focus with it, as it does for a person. Remember what had the focus until then.
+ */
+async function rememberFocusBeforeStrayClick(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.addEventListener(
+      'pointerdown',
+      event => {
+        if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
+        (window as FocusRecord).focusBeforeStrayClick = document.activeElement;
+      },
+      { capture: true }
+    );
+  });
+}
+
 /** A real double click, then more real clicks for as long as the button is still on screen. */
 export async function doubleClickThroughExit(page: Page, button: Locator): Promise<number> {
   await expect(button).toBeEnabled();
@@ -93,6 +112,7 @@ export async function doubleClickThroughExit(page: Page, button: Locator): Promi
   if (!box) throw new Error('confirm button has no box');
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
+  await rememberFocusBeforeStrayClick(page);
   await page.mouse.dblclick(x, y);
   const clickWhileShown = async (extra: number): Promise<number> => {
     if (extra >= 200 || (await button.count()) === 0) return extra;
@@ -106,9 +126,15 @@ export async function expectNoErrorToast(page: Page): Promise<void> {
   await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0);
 }
 
+/**
+ * What the page gave the focus to. After a stray click of `doubleClickThroughExit` that is the
+ * element focused before it, if it is still on the page: a focus lost with its row stays lost.
+ */
 export function focusedElement(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const node = document.activeElement as HTMLElement | null;
+    const before = (window as FocusRecord).focusBeforeStrayClick;
+    const strayed = document.activeElement === document.body && before?.isConnected;
+    const node = (strayed ? before : document.activeElement) as HTMLElement | null;
     if (!node) return 'NONE';
     const id = node.dataset.testid ? `[${node.dataset.testid}]` : '';
     const text = (node.getAttribute('aria-label') ?? node.innerText ?? '').trim().slice(0, 60);

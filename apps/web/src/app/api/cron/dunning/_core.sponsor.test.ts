@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   tenant: vi.fn(),
   skipped: vi.fn(),
   insert: vi.fn(),
+  locale: vi.fn(),
 }));
 vi.mock('@interdomestik/database', async original => ({
   ...(await original<typeof import('@interdomestik/database')>()),
@@ -43,6 +44,7 @@ const tx = {
   },
   update: h.update,
   insert: () => ({ values: h.insert }),
+  select: () => ({ from: () => ({ where: h.locale }) }),
 };
 
 function subscription(day: 7 | 13) {
@@ -72,6 +74,7 @@ describe('dunning sponsor outlook at delivery', () => {
     h.insert.mockReturnValue({ onConflictDoNothing: vi.fn().mockResolvedValue(undefined) });
     h.update.mockReturnValue({ set: () => ({ where: h.where }) });
     h.outlook.mockResolvedValue(new Map());
+    h.locale.mockResolvedValue([{ locale: 'mk' }]);
   });
 
   afterEach(() => vi.useRealTimers());
@@ -118,9 +121,11 @@ describe('dunning sponsor outlook at delivery', () => {
       'member@example.test',
       expect.objectContaining({
         accessContinues: expected,
+        locale: 'mk',
         memberName: 'Member',
         planName: 'individual-plan',
         daysRemaining: 14 - day,
+        gracePeriodEndDate: day === 7 ? '15.11.2026' : '09.11.2026',
       })
     );
     expect(h.outlook).toHaveBeenLastCalledWith(tx, 'tenant-1', ['member-1'], now);

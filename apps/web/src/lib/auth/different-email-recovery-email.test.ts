@@ -15,6 +15,15 @@ describe('IDA-UI03b content-free recovery email', () => {
     }
   );
 
+  it.each([
+    ['current', 'Потврдете ја оригиналната е-пошта'],
+    ['replacement', 'Потврдете ја новата е-пошта'],
+  ] as const)('writes the %s code mail in Macedonian', (stage, subject) => {
+    const mail = renderRecoveryEmail('mk', stage, '123456');
+    expect(mail.subject).toBe(subject);
+    expect(mail.text).not.toMatch(/Use this code/);
+  });
+
   it('awaits the shared mail primitive with content-free telemetry and the automated catcher opt-in', async () => {
     const send = vi.fn().mockResolvedValue({ success: true, id: 'provider-id' });
     await expect(

@@ -21,7 +21,8 @@ const renderers = [
 describe('dunning template variants', () => {
   it.each(renderers)('preserves the ordinary variant when the flag is absent or false', render => {
     expect(render({ ...params, accessContinues: false })).toEqual(render(params));
-    expect(render(params).text).toMatch(/Access expires|ACCESS EXPIRES/);
+    expect(render(params).text).toContain('your membership access ends');
+    expect(render(params).text).not.toMatch(/24\/7|hotline/i);
   });
 
   it.each(renderers)('keeps payment facts and removes every loss-of-access claim', render => {
@@ -100,6 +101,24 @@ describe('dunning template variants', () => {
       }
     }
   );
+
+  it.each([
+    ['sq', 'Pagesa dështoi', 'Rikujtimi i fundit', 'qasja juaj si anëtar përfundon'],
+    ['mk', 'Плаќањето не успеа', 'Последен потсетник', 'вашиот членски пристап престанува'],
+    ['sr', 'Plaćanje nije uspelo', 'Poslednji podsetnik', 'vaš članski pristup prestaje'],
+    ['de', 'Zahlung fehlgeschlagen', 'Letzte Erinnerung', 'endet Ihr Mitgliederzugang'],
+  ])('tells a member without cover in %s that access ends', (locale, failed, final, ends) => {
+    const input = { ...params, locale };
+    expect(renderPaymentFailedEmail(input).subject).toContain(failed);
+    expect(renderPaymentFinalWarningEmail(input).subject).toContain(final);
+    expect(renderPaymentReminderEmail(input).subject).not.toContain('Payment');
+    for (const render of renderers) {
+      const mail = render(input);
+      expect(mail.text).toContain(ends);
+      expect(mail.html).toContain(`<html lang="${locale}">`);
+      expect(mail.text).not.toMatch(/Payment|your membership|Update/);
+    }
+  });
 
   it('uses the existing English default for an unsupported locale', () => {
     expect(renderPaymentFailedEmail({ ...params, accessContinues: true, locale: 'xx' })).toEqual(
