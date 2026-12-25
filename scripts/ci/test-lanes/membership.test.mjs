@@ -33,6 +33,7 @@ const selections = ({ browser = {}, ...change } = {}) => ({
   helpers: new Set([`${E2E}/fixtures/a.vitest.ts`]),
   guards: new Set([`${E2E}/door-7b/guard.test.mjs`]),
   browser: {
+    signIn: new Set([`${E2E}/setup.state.spec.ts`]),
     oneDoor: new Set([`${E2E}/gate/door.spec.ts`]),
     gate: new Set([`${E2E}/gate/x.spec.ts`, `${E2E}/gate/door.spec.ts`]),
     smoke: new Set([`${E2E}/smoke.spec.ts`]),
@@ -55,6 +56,7 @@ test('every tracked test file has a lane or stands on the list with its reason',
 
 test('each kind of test file is found in the lane that runs it', () => {
   const lanes = {
+    'apps/web/e2e/setup.state.spec.ts': 'pr/browser-sign-in',
     'apps/web/e2e/gate/x.spec.ts': 'pr/browser-gate',
     'apps/web/e2e/gate/door.spec.ts': 'nightly/browser-one-door',
     'apps/web/e2e/smoke.spec.ts': 'pr/browser-smoke',
@@ -111,7 +113,13 @@ test('a browser spec that Playwright selects for no lane needs a reason', () => 
   for (const file of ['apps/web/e2e/x.spec.ts', 'apps/web/e2e/visual/x.visual.spec.ts'])
     assert.equal(laneOf(file, selections({ read })), undefined, file);
   // As it stands: every case of these is set aside or skipped, though each file is a spec.
-  for (const name of ['TEMPLATE.strict', 'dashboard-stats', 'full-seed', 'seeded-data', 'messaging'])
+  for (const name of [
+    'TEMPLATE.strict',
+    'dashboard-stats',
+    'full-seed',
+    'seeded-data',
+    'messaging',
+  ])
     assert.equal(laneOf(`${E2E}/${name}.spec.ts`, repository.selections), undefined, name);
 });
 

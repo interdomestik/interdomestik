@@ -220,5 +220,95 @@
     "reason": "Selected by the browser gate, but its cases skip themselves unless the server is built with CSP_NONCE_MODE=report; the gate builds without it.",
     "owner": "Web E2E",
     "removeWhen": "A lane builds the server in the report mode."
+  },
+  {
+    "file": "apps/web/src/features/admin/lead-duplicates/server/lead-duplicates.integration.test.ts",
+    "reason": "The coverage run selects it, but its case skips itself without CRM003_DUPLICATE_DB_PROOF=1 and two database addresses, which no workflow gives.",
+    "owner": "Database",
+    "removeWhen": "The database lanes give the proof its two addresses."
+  },
+  {
+    "file": "apps/web/src/lib/auth/better-auth-authority.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_BETTER_AUTH_AUTHORITY_CONTRACT=1, which no workflow gives: they write users and sessions through a database client of their own.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind that client to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/better-auth-email-otp.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_BETTER_AUTH_OTP_CONTRACT=1, which no workflow gives: they write users and sessions through a database client of their own.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind that client to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/different-email-recovery-reset.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_DIFFERENT_EMAIL_RECOVERY_CONTRACT=1, which no workflow gives: they write through a recovery client of their own beside the client of the product.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind both clients to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/different-email-recovery-session.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_DIFFERENT_EMAIL_RECOVERY_CONTRACT=1, which no workflow gives: they write through a recovery client of their own beside the client of the product.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind both clients to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/different-email-recovery-store.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_DIFFERENT_EMAIL_RECOVERY_CONTRACT=1, which no workflow gives: they write through a recovery client of their own beside the client of the product.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind both clients to their disposable database."
+  },
+  {
+    "file": "packages/database/test/admin-connection-preflight.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-execution-boundary.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-execution-faults.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-execution-kernel.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-ledger-inspection.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-ledger-lock-order.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/pg/migration-runtime-role-fixture.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/pg/office-posture-pg16.test.ts",
+    "reason": "Needs a PostgreSQL 16 cluster of its own and refuses the 17.12 service of the database lanes. It is run by hand for each candidate of the office posture.",
+    "owner": "Database",
+    "removeWhen": "A lane provides a disposable PostgreSQL 16 cluster."
+  },
+  {
+    "file": "packages/domain-membership-billing/test/exchange-rates-upgrade.test.ts",
+    "reason": "Needs an old checkout and a database of its own. The release candidate workflow runs it through scripts/ci/rc-wp07-legacy-upgrade.sh; no pull request or nightly lane does.",
+    "owner": "Database",
+    "removeWhen": "A nightly lane prepares the old checkout, or the WP-07 upgrade proof is retired."
   }
 ]

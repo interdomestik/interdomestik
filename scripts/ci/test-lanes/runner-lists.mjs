@@ -36,7 +36,7 @@ export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
   try {
     const { status, stdout, stderr } = spawnSync(
       'pnpm',
-      ['exec', 'playwright', 'test', ...args, '--list', '--reporter=json'],
+      ['exec', 'playwright', 'test', ...args, '--no-deps', '--list', '--reporter=json'],
       {
         cwd: join(root, project),
         encoding: 'utf8',

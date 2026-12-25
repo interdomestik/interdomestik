@@ -41,7 +41,8 @@ test('Playwright itself names the specs of a tag, and only those with a case tha
   });
   process.env.TEST_LANES_OPT_IN = '1';
   t.after(() => delete process.env.TEST_LANES_OPT_IN);
-  const listed = (...args) => [...listBrowserSpecs(root, args, {}, 'web')].sort();
+  const listed = (...args) =>
+    [...listBrowserSpecs(root, args, {}, 'web')].sort((a, b) => a.localeCompare(b));
   assert.deepEqual(listed('--grep', '@smoke'), ['web/e2e/smoke.spec.ts']);
   assert.deepEqual(listed(`--grep-invert=${SET_ASIDE}`), [
     'web/e2e/comment.spec.ts',
@@ -62,8 +63,7 @@ test('Vitest itself names the source tests: a file outside the include gets no c
   const project = 'packages/domain-x';
   const root = projectOf(t, 'packages/domain-claims', {
     [`${project}/package.json`]: JSON.stringify(manifest),
-    [`${project}/vitest.config.mjs`]:
-      "export default { test: { include: ['src/**/*.test.ts'] } };",
+    [`${project}/vitest.config.mjs`]: "export default { test: { include: ['src/**/*.test.ts'] } };",
     [`${project}/src/demo.test.ts`]: body,
     [`${project}/src/demo.test.tsx`]: body,
   });

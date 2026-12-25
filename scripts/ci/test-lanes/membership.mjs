@@ -27,9 +27,7 @@ const BROWSER_SPEC = /^apps\/web\/e2e\/.+\.spec\.ts$/u;
 // Playwright cannot see these: the case itself asks for a setting that no browser workflow gives.
 const OPT_IN = /PILOT_DB_MUTATION_TESTS|WP12_1_M5_(?:PRECHECK|CUTOVER)/u;
 // The database lanes leave this file to the coverage run, where its cases need no database.
-const COVERAGE_RUNS = new Set([
-  'packages/domain-claims/src/support-handoffs/queue.detail.test.ts',
-]);
+const COVERAGE_RUNS = new Set(['packages/domain-claims/src/support-handoffs/queue.detail.test.ts']);
 const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
 
@@ -93,6 +91,11 @@ const PLAYWRIGHT_WORD = /^(?:e2e\/[\w./-]+\.spec\.ts|--(?:project|workers)=[\w-]
 
 // The arguments of the lanes in run-e2e-lane.mjs, with the text that defines each there.
 const LANE_DEFINITIONS = {
+  // The gate prepares its sign-ins with these arguments first.
+  signIn: {
+    text: "const setupArgs = ['e2e/setup.state.spec.ts', '--project=setup-ks', '--project=setup-mk'];",
+    args: ['e2e/setup.state.spec.ts', '--project=setup-ks', '--project=setup-mk'],
+  },
   smoke: {
     text: "'pr-smoke': { gatekeeper: true, playwrightArgs: ['--grep', '@smoke', '--project=ks-sq', '--project=mk-mk', '--workers=1'], },",
     args: ['--grep', '@smoke', '--project=ks-sq', '--project=mk-mk'],
@@ -178,6 +181,7 @@ export function readSelections(root = repoRoot, files = trackedTestFiles(root)) 
         .map(line => line.slice('node --test '.length))
     ),
     browser: {
+      signIn: specs(LANE_DEFINITIONS.signIn),
       oneDoor: union([specs(LANE_DEFINITIONS.frontDoor), specs(LANE_DEFINITIONS.smokeIda)]),
       gate: specs({ args: ['e2e/gate', 'e2e/security', '--project=gate-ks-sq'] }),
       smoke: specs(LANE_DEFINITIONS.smoke),
@@ -190,6 +194,7 @@ export function readSelections(root = repoRoot, files = trackedTestFiles(root)) 
 }
 
 function browserLane(file, { browser, read }) {
+  if (browser.signIn.has(file)) return 'pr/browser-sign-in';
   // Their cases skip themselves on every tenant host, so only this lane counts for them.
   if (browser.oneDoor.has(file)) return 'nightly/browser-one-door';
   if (OPT_IN.test(read(file))) return undefined;

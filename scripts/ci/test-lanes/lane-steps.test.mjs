@@ -11,7 +11,8 @@ const read = file => readFileSync(join(repoRoot, file), 'utf8');
 const changed = (name, change) => file => {
   if (file !== `.github/workflows/${name}`) return read(file);
   const workflow = yaml.load(read(file));
-  change(workflow);
+  const [part, key, value] = change(workflow);
+  part[key] = value;
   return yaml.dump(workflow);
 };
 const stepOf = (workflow, { job, name }) =>
@@ -23,24 +24,28 @@ test('the workflows as they stand prove the command of every lane', () => {
   assert.ok(releaseGate.length > 20);
   assert.ok(strict.flat().includes('e2e/golden/subscription-entry.spec.ts'));
   for (const { file } of Object.values(LANE_STEPS))
-    assert.doesNotThrow(() => laneCommands(changed(file, () => {})), file);
+    assert.doesNotThrow(
+      () => laneCommands(changed(file, workflow => [workflow, 'name', 'Unchanged'])),
+      file
+    );
 });
 
 for (const [lane, step] of Object.entries(LANE_STEPS))
   test(`no credit for the lane ${lane} when its step may not run`, () => {
+    const { run } = stepOf(yaml.load(read(`.github/workflows/${step.file}`)), step);
     const changes = {
-      'step switched off': w => (stepOf(w, step).if = false),
-      'unknown condition': w => (stepOf(w, step).if = "github.actor == 'nobody'"),
-      'red counts as green': w => (stepOf(w, step)['continue-on-error'] = true),
-      'another shell': w => (stepOf(w, step).shell = 'true {0}'),
-      'another folder': w => (stepOf(w, step)['working-directory'] = 'docs'),
-      'command only in a comment': w => (stepOf(w, step).run = `# ${stepOf(w, step).run}`),
-      'end before the command': w => (stepOf(w, step).run = `exit 0\n${stepOf(w, step).run}`),
-      'job switched off': w => (w.jobs[step.job].if = false),
-      'unknown prerequisite': w => (w.jobs[step.job].needs = ['other']),
-      'step gone': w => (stepOf(w, step).name = 'other'),
-      'event gone': w => delete w.on[step.event],
-      'other matrix': w => (w.jobs[step.job].strategy = { matrix: { shardIndex: [2] } }),
+      'step switched off': w => [stepOf(w, step), 'if', false],
+      'unknown condition': w => [stepOf(w, step), 'if', "github.actor == 'nobody'"],
+      'red counts as green': w => [stepOf(w, step), 'continue-on-error', true],
+      'another shell': w => [stepOf(w, step), 'shell', 'true {0}'],
+      'another folder': w => [stepOf(w, step), 'working-directory', 'docs'],
+      'command only in a comment': w => [stepOf(w, step), 'run', `# ${run}`],
+      'end before the command': w => [stepOf(w, step), 'run', `exit 0\n${run}`],
+      'step gone': w => [stepOf(w, step), 'name', 'other'],
+      'job switched off': w => [w.jobs[step.job], 'if', false],
+      'unknown prerequisite': w => [w.jobs[step.job], 'needs', ['other']],
+      'other matrix': w => [w.jobs[step.job], 'strategy', { matrix: { shardIndex: [2] } }],
+      'event gone': w => [w, 'on', { workflow_dispatch: {} }],
     };
     for (const [what, change] of Object.entries(changes))
       assert.throws(() => laneCommands(changed(step.file, change)), Error, what);
@@ -53,7 +58,7 @@ test('a prerequisite job that is switched off takes the credit of its lane', () 
     ['database-lanes.yml', 'advisory-validation-surface'],
   ])
     assert.throws(
-      () => laneCommands(changed(file, workflow => (workflow.jobs[job].if = false))),
+      () => laneCommands(changed(file, workflow => [workflow.jobs[job], 'if', false])),
       new RegExp(`condition of job ${job}`, 'u')
     );
 });
@@ -67,7 +72,11 @@ test('a script behind a lane that no longer does its work takes the credit', () 
     ['scripts/run-e2e-lane.mjs', "'--grep', '@smoke'", "'--grep', '@other'"],
     ['scripts/run-e2e-lane.mjs', "'e2e/smoke/ida-dashboard-smoke.spec.ts'", "'--list'"],
     ['scripts/run-e2e-lane.mjs', "'e2e/gate/front-door-session-context.spec.ts'", "'--list'"],
-    ['.github/workflows/e2e-nightly.yml', 'exec playwright test e2e/golden/sub', 'exec playwright test --list e2e/golden/sub'],
+    [
+      '.github/workflows/e2e-nightly.yml',
+      'exec playwright test e2e/golden/sub',
+      'exec playwright test --list e2e/golden/sub',
+    ],
   ]) {
     assert.ok(read(name).includes(from), from);
     const altered = file => (file === name ? read(file).replaceAll(from, to) : read(file));
