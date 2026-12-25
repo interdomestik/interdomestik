@@ -60,6 +60,17 @@ function hasActivationCredential(
   return deps.hasCredential(userId);
 }
 
+function readMailLocale(
+  tx: TenantTransaction,
+  tenantId: string,
+  userId: string | null,
+  userExists: boolean,
+  deps: SponsorMailDeps
+): Promise<SponsorMailDeps['locale']> {
+  if (!userId || !userExists) return Promise.resolve(deps.locale);
+  return resolveRecipientLocale(tx, tenantId, userId);
+}
+
 function assertMailOrigin(
   entryId: MailRow['rosterEntryId'],
   target: Awaited<ReturnType<typeof readEntryTarget>>
@@ -126,8 +137,7 @@ export async function prepareMail(
     },
     now
   );
-  const locale =
-    account && userId ? await resolveRecipientLocale(tx, tenantId, userId) : deps.locale;
+  const locale = await readMailLocale(tx, tenantId, userId, !!account, deps);
   return {
     locale,
     kind: row.kind,

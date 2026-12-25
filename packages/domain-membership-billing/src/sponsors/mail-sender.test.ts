@@ -185,6 +185,28 @@ describe('mail delivery', () => {
   );
 });
 
+it("writes to an address without an account in the tenant's language", async () => {
+  const row = { id: 'm1', kind: 'opt_out_confirmation', rosterEntryId: 'e1', attempts: 1 };
+  const entryTarget = {
+    entry: { id: 'e1', userId: null, emailNormalized: 'invited@example.test' },
+    effectiveEnd: now.toISOString(),
+    termEnd: now.toISOString(),
+  };
+  // Claim, row, entry, provisioning facts (none), then the completion read.
+  fake.rows.push([{ id: 'm1' }], [row], [entryTarget], [], [row]);
+  // Neither the fixed language of the fake adapter nor the default of tenant-1.
+  const d = { ...deps(), locale: 'mk' as const };
+  expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 1 })).toEqual({
+    claimed: 1,
+    outcomes: { sent: 1 },
+  });
+  expect(d.sendMail).toHaveBeenCalledExactlyOnceWith(
+    'invited@example.test',
+    expect.objectContaining({ locale: 'mk' }),
+    expect.any(Function)
+  );
+});
+
 it.each(['sponsor_notice', 'activation'] as const)(
   'settles %s suppression without retry or failure audit',
   async kind => {
