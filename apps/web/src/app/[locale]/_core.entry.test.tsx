@@ -162,9 +162,9 @@ describe('RootLayout font wiring', () => {
     const faces = ONEST.match(/@font-face\s*\{[^}]*\}/gu) ?? [];
     expect(faces).toHaveLength(sources.length);
     for (const face of faces) {
-      expect([...face.matchAll(/font-display:\s*([^;]+);/gu)].map(match => match[1])).toEqual([
-        'swap',
-      ]);
+      expect(
+        [...face.matchAll(/font-display:([^;]+);/gu)].map(match => match[1].trimStart())
+      ).toEqual(['swap']);
       expect(face).toContain('font-weight: 100 900;');
     }
     expect(hoisted.headersMock).not.toHaveBeenCalled();

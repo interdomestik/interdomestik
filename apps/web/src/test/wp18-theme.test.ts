@@ -50,7 +50,8 @@ describe('the scoped WP-18 theme', () => {
       '--card-green',
       '--card-green-deep',
     ]);
-    expect(GLOBALS).not.toMatch(/^\s*--[a-z]/mu);
+    const lines = GLOBALS.split(/[\n\r\u2028\u2029]/u);
+    expect(lines.filter(line => /^--[a-z]/u.test(line.trimStart()))).toEqual([]);
     const names = tokens(TOKENS, ':root');
     for (const name of ['primary', 'background', 'foreground', 'success-surface', 'brand-deep']) {
       expect(names.has(name), name).toBe(true);
