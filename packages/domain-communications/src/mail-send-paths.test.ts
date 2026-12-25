@@ -67,7 +67,6 @@ const UNSENT = [
   'sendClaimSubmittedEmail',
   'sendStatusChangedEmail',
   'sendMemberWelcomeEmail',
-  'sendNewsletterEmail',
   'notifyNewMessage',
   'notifyDocumentRequested',
   'notifyTriageComplete',
@@ -75,21 +74,14 @@ const UNSENT = [
   'notifyClaimAssigned',
 ];
 
-// English campaign mail. Every timer that reaches it is dormant; see the schedule test below.
+// English campaign mail, reached only from the cores behind the closed (410) cron routes.
 const DORMANT_CAMPAIGNS: Record<string, string[]> = {
-  sendWelcomeEmail: [`${comms}/cron-service.ts`],
-  sendOnboardingEmail: [
-    'apps/web/src/app/api/cron/engagement/_core.ts',
-    `${comms}/cron-service.ts`,
-  ],
-  sendCheckinEmail: ['apps/web/src/app/api/cron/engagement/_core.ts', `${comms}/cron-service.ts`],
+  sendOnboardingEmail: ['apps/web/src/app/api/cron/engagement/_core.ts'],
+  sendCheckinEmail: ['apps/web/src/app/api/cron/engagement/_core.ts'],
   sendEngagementDay30Email: ['apps/web/src/app/api/cron/engagement/_core.ts'],
   sendEngagementDay60Email: ['apps/web/src/app/api/cron/engagement/_core.ts'],
   sendEngagementDay90Email: ['apps/web/src/app/api/cron/engagement/_core.ts'],
-  sendSeasonalEmail: [
-    'apps/web/src/app/api/cron/engagement/_seasonal.ts',
-    `${comms}/strategies/seasonal.ts`,
-  ],
+  sendSeasonalEmail: ['apps/web/src/app/api/cron/engagement/_seasonal.ts'],
   sendNpsSurveyEmail: ['apps/web/src/app/api/cron/nps/_core.ts'],
 };
 
@@ -122,8 +114,17 @@ describe('mail send paths', () => {
     expect(outside).toEqual([]);
   });
 
-  it.each(Object.entries(DORMANT_CAMPAIGNS))('%s is reached only by dormant timers', (name, by) => {
-    expect(callers(name)).toEqual([...by].sort((a, b) => a.localeCompare(b)));
+  it.each(Object.entries(DORMANT_CAMPAIGNS))(
+    '%s is reached only behind a closed route',
+    (name, by) => {
+      expect(callers(name)).toEqual([...by].sort((a, b) => a.localeCompare(b)));
+    }
+  );
+
+  it('promises no round-the-clock help and prints no telephone number in campaign mail', () => {
+    const text = files.get(`${comms}/email/templates/engagement.ts`);
+    expect(text).toBeDefined();
+    expect(text).not.toMatch(/24\s*\/\s*7|\b24\s?h|hotline|\+?\d{3}[\s-]?\d{2}[\s-]?\d{3}/i);
   });
 
   it('declares no platform schedule for the campaign routes', () => {

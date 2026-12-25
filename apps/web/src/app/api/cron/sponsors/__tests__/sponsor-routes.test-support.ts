@@ -35,6 +35,9 @@ export async function grantSponsorRuntimeAccess(admin: Admin) {
   await admin.unsafe(`grant update on sponsor_roster_entries to ${runtimeRole}`);
   await admin.unsafe(`grant insert, update, delete on sponsor_mail_outbox to ${runtimeRole}`);
   await admin.unsafe(`grant insert on audit_log to ${runtimeRole}`);
+  await admin.unsafe(
+    `grant insert, update (value, updated_at) on tenant_settings to ${runtimeRole}`
+  );
 }
 
 export async function assertRestrictedConnection(admin: Admin, scope: Scope) {

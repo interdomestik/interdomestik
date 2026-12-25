@@ -11,14 +11,14 @@ export const CRM_REPORTING_CHART_STAGE_VELOCITY_MARKER = `${CRM_REPORTING_CHART_
 export const CRM_REPORTING_CHART_AXIS_LABEL_MAX_LENGTH = 20;
 
 export const CRM_REPORTING_CHART_COLORS = {
-  average: 'hsl(var(--secondary))',
+  average: 'hsl(var(--muted-500))',
   entered: 'hsl(var(--primary))',
-  exited: 'hsl(var(--secondary))',
+  exited: 'hsl(var(--muted-500))',
   grid: 'hsl(var(--border))',
   lost: 'hsl(var(--destructive))',
   median: 'hsl(var(--primary))',
   tick: 'hsl(var(--muted-foreground))',
-  total: 'hsl(var(--secondary))',
+  total: 'hsl(var(--muted-500))',
   weighted: 'hsl(var(--primary))',
   won: 'hsl(var(--success))',
 } as const;

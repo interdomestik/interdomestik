@@ -93,7 +93,7 @@ module.exports = {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
-        // Design standard 1.0: only inside `data-wp18-theme`.
+        // Design standard 1.0: panels and cards, then sheets.
         panel: 'var(--radius-panel)',
         sheet: 'var(--radius-sheet)',
       },

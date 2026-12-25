@@ -10,7 +10,7 @@ describe('segment exports viewport', () => {
       maximumScale: 5,
       viewportFit: 'cover',
       colorScheme: 'light',
-      themeColor: '#fafafa',
+      themeColor: '#f6f9fd',
     });
   });
 });
