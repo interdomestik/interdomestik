@@ -5,6 +5,11 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
 import { sendNotification } from '@interdomestik/domain-communications/notifications';
+import { reportServerError } from '@interdomestik/domain-communications/server-error';
+import {
+  preferredLocaleForTenant,
+  type TenantLocale,
+} from '@interdomestik/domain-communications/tenant-locale';
 import { sendEmail, sendNewMessageEmail, sendPaymentVerificationEmail } from '@/lib/email';
 import {
   buildEmailTemplate,
@@ -13,6 +18,19 @@ import {
 } from '@interdomestik/domain-communications/email/templates';
 import { resolveRecipientPreview } from './recipient-preview';
 import { schedulePreviewDelivery } from './deferred-preview';
+
+/** The stored language, or the tenant's when it cannot be read: the inbox notice is already out. */
+async function mailLocale(authority: TenantAuthority, recipientId: string): Promise<TenantLocale> {
+  const { tenantId } = readTenantAuthority(authority);
+  try {
+    return await withTenantAuthority(authority, tx =>
+      resolveRecipientLocale(tx, tenantId, recipientId)
+    );
+  } catch (error) {
+    reportServerError('Failed to read the mail language, using the tenant language', error);
+    return preferredLocaleForTenant(tenantId);
+  }
+}
 
 type Options = { authority: TenantAuthority };
 type Claim = { id: string; title: string };
@@ -96,10 +114,7 @@ export async function notifyPaymentVerificationUpdate(
   );
   if (result.success) {
     // Read before scheduling: nothing may run between the last recipient check and the send.
-    const { tenantId } = readTenantAuthority(authority);
-    const locale = await withTenantAuthority(authority, tx =>
-      resolveRecipientLocale(tx, tenantId, recipientId)
-    );
+    const locale = await mailLocale(authority, recipientId);
     schedulePreviewDelivery({
       authority,
       recipientId,

@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   captureException: vi.fn(),
   outbox: vi.fn(),
   deps: vi.fn(),
+  record: vi.fn(),
 }));
 
 vi.mock('@interdomestik/database', () => ({
@@ -19,6 +20,10 @@ vi.mock('@interdomestik/database', () => ({
     { tenantId: 'tenant_ks', authority: mintTestTenantAuthority('tenant_ks') },
     { tenantId: 'tenant_mk', authority: mintTestTenantAuthority('tenant_mk') },
   ],
+}));
+vi.mock('@/lib/cron/record-scheduled-run', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/cron/record-scheduled-run')>()),
+  recordScheduledRun: h.record,
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsors/sponsor-jobs', () => ({
   runSponsorProvisioning: h.provisioning,
@@ -61,6 +66,7 @@ describe('sponsor cron core', () => {
     h.handovers.mockResolvedValue({ processed: 1, failed: 0 });
     h.outbox.mockResolvedValue({ claimed: 3, outcomes: {} });
     h.deps.mockReturnValue({});
+    h.record.mockResolvedValue(true);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -203,9 +209,20 @@ describe('sponsor cron core', () => {
     expect(results[0]).toMatchObject({ failedSteps: ['provisioning', 'mail'], failed: true });
     expect(results[0].handovers).toEqual({ processed: 1, failed: 0 });
     expect(results[1]).toMatchObject({ failedSteps: [], failed: false });
+    expect(h.record.mock.calls.map(([, job, causes]) => [job, causes])).toEqual([
+      ['company-memberships', ['provisioning', 'mail', 'unexpected_error', 'unexpected_error']],
+      ['company-memberships', []],
+    ]);
     expect(h.captureException).toHaveBeenCalledWith(provisioningError, {
       tags: { operation: 'sponsor.cron.provisioning' },
     });
+  });
+
+  it('fails a tenant whose outcome could not be stored', async () => {
+    h.record.mockResolvedValueOnce(false);
+    const results = await run('2027-01-01T10:30:00Z');
+    expect(results[0]).toMatchObject({ failedSteps: ['record'], failed: true });
+    expect(results[1]).toMatchObject({ failedSteps: [], failed: false });
   });
 
   it('stops the producer sequence after a failure and delivers independently claimed mail', async () => {
