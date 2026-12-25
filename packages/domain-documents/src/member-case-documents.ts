@@ -4,6 +4,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { isMemberUploadRole } from '@interdomestik/domain-claims/claims/member-upload-role';
 import { and, desc, eq } from 'drizzle-orm';
 
 export type MemberCaseDocuments = Readonly<{
@@ -21,13 +22,21 @@ export type MemberCaseDocuments = Readonly<{
 
 /**
  * The member's own cases with their documents, the newest first. Member and tenant come from the
- * session's authority only; a failed read throws.
+ * session's authority only. Null: this authority is not a member's own session, which is something
+ * else than a member without a case. A failed read throws.
  */
 export async function getMemberCaseDocuments(
   authority: TenantAuthority
-): Promise<MemberCaseDocuments[]> {
-  const { tenantId, principal } = readTenantAuthority(authority);
-  if (!principal) throw new Error('Member documents need the authority of a session');
+): Promise<MemberCaseDocuments[] | null> {
+  const { tenantId, accessTenantId, purpose, principal } = readTenantAuthority(authority);
+  if (
+    purpose !== 'session' ||
+    tenantId !== accessTenantId ||
+    !principal ||
+    !isMemberUploadRole(principal.role)
+  ) {
+    return null;
+  }
   const own = and(eq(claims.userId, principal.userId), eq(claims.tenantId, tenantId));
   // db-access-guard: tenant-scoped -- reason: explicit tenant and member predicates inside the RLS context
   const [cases, documents] = await withTenantAuthority(

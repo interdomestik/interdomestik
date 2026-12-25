@@ -71,7 +71,10 @@ it('confirms then replays without reading, deleting, or persisting the object ag
     logPrefix: '[test]',
     confirmation,
   };
-  expect(await validateConfirmedClaimUpload(args)).toEqual({ success: true });
+  expect(await validateConfirmedClaimUpload(args)).toEqual({
+    success: true,
+    uploadExpiresAt: expect.any(Number),
+  });
   expect(await persistClaimDocumentMetadata(doc)).toBe(true);
   m.prefix.mockRejectedValue(new Error('Storage no longer reachable'));
   expect(await validateConfirmedClaimUpload(args)).toMatchObject({ success: true, replayed: true });

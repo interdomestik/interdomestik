@@ -63,7 +63,7 @@ const caseLinks = (group: HTMLElement) =>
     .filter(link => link.getAttribute('href')?.startsWith('/member/'))
     .filter(link => !link.dataset.testid?.startsWith('member-documents-upload-'));
 
-function admit(role: 'member' | 'agent') {
+function admit(role: 'member' | 'agent' | 'staff' | 'admin') {
   const user = { id: 'owner', role, tenantId: 'tenant-1' };
   mocks.admit.mockResolvedValueOnce({
     ok: true,
@@ -108,6 +108,13 @@ describe('member documents page inventory', () => {
     });
     expect(mocks.select).toHaveBeenCalledTimes(2);
     expect(mocks.query).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['staff', 'admin'] as const)('refuses %s before any query', async role => {
+    admit(role);
+    const params = Promise.resolve({ locale: 'sq' });
+    await expect(DocumentsPage({ params })).rejects.toThrow('Not found');
+    expect(mocks.select).not.toHaveBeenCalled();
   });
 
   it('links each document group to its owning case by the case id', async () => {

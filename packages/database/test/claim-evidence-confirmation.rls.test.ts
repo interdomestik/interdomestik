@@ -8,6 +8,8 @@ import {
   openEvidenceConfirmationFixture,
   type ProvisionerTx,
 } from './claim-evidence-confirmation.fixture';
+import { proveEvidenceExpiry } from './claim-evidence-expiry.proof';
+import { proveMemberCaseDocuments } from './member-case-documents.proof';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 
@@ -265,5 +267,12 @@ test('WP-19 evidence confirmation locks the authorized claim and request under r
         aiRuns: 0,
       });
     }
+  );
+
+  await t.test('an upload is decided once around its expiry', scope =>
+    proveEvidenceExpiry(scope, f)
+  );
+  await t.test("only a member's own session reads the member's documents", scope =>
+    proveMemberCaseDocuments(scope, f)
   );
 });

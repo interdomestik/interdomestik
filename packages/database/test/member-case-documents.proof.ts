@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import type { TestContext } from 'node:test';
+
+import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
+import type { openEvidenceConfirmationFixture } from './claim-evidence-confirmation.fixture';
+import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
+
+type Fixture = NonNullable<Awaited<ReturnType<typeof openEvidenceConfirmationFixture>>>;
+
+/** The member's documents page reads through this one function, here under the restricted role. */
+export async function proveMemberCaseDocuments(t: TestContext, f: Fixture): Promise<void> {
+  const { getMemberCaseDocuments } =
+    await import('../../domain-documents/src/member-case-documents');
+  const as = (
+    userId: string,
+    role: string | null,
+    options: { tenantId?: string; accessTenantId?: string; purpose?: 'session' | 'test' } = {}
+  ) =>
+    getMemberCaseDocuments(
+      mintTestTenantAuthority(options.tenantId ?? KS_TENANT_ID, {
+        userId,
+        role,
+        accessTenantId: options.accessTenantId,
+        purpose: options.purpose ?? 'session',
+      })
+    );
+
+  const claimId = await f.makeClaim();
+  const own = f.input(claimId);
+  assert.equal(await f.confirm(own), true);
+  const neighbourClaimId = await f.makeClaim({ userId: f.otherUserId });
+  const neighbour = f.input(neighbourClaimId, { actorId: f.otherUserId });
+  assert.equal(await f.confirm(neighbour), true);
+
+  for (const role of ['member', 'user']) {
+    await t.test(`a ${role} reads exactly the own cases`, async () => {
+      const cases = await as(f.memberId, role);
+      const [document, ...others] = cases?.find(({ id }) => id === claimId)?.documents ?? [];
+      assert.equal(others.length, 0);
+      assert.equal(document?.id, own.fileId);
+      assert.equal(document?.name, own.originalName);
+      assert.equal(document?.sentByMember, true);
+      assert.ok(document?.storedAt);
+      assert.equal(
+        cases?.some(({ id }) => id === neighbourClaimId),
+        false
+      );
+    });
+  }
+
+  await t.test('another member reads the other case and nothing of this one', async () => {
+    const cases = await as(f.otherUserId, 'member');
+    assert.deepEqual(
+      cases?.map(({ id, documents }) => [id, documents.map(document => document.id)]),
+      [[neighbourClaimId, [neighbour.fileId]]]
+    );
+  });
+
+  await t.test('another tenant reads nothing of this one', async () => {
+    assert.deepEqual(await as(f.memberId, 'member', { tenantId: MK_TENANT_ID }), []);
+    const cases = await as(f.mkUserId, 'member', { tenantId: MK_TENANT_ID });
+    assert.equal(
+      cases?.some(({ id }) => id === claimId || id === neighbourClaimId),
+      false
+    );
+  });
+
+  // The owner's own id every time: only what the session is allows or refuses the read.
+  for (const role of [
+    'staff',
+    'agent',
+    'admin',
+    'tenant_admin',
+    'super_admin',
+    'branch_manager',
+    null,
+  ]) {
+    await t.test(`refuses the role ${role} under the owner's id`, async () => {
+      assert.equal(await as(f.memberId, role), null);
+    });
+  }
+  await t.test('refuses an authority that is not a session', async () => {
+    assert.equal(await as(f.memberId, 'member', { purpose: 'test' }), null);
+  });
+  await t.test('refuses a session that reaches into another tenant', async () => {
+    assert.equal(await as(f.memberId, 'member', { accessTenantId: MK_TENANT_ID }), null);
+  });
+}

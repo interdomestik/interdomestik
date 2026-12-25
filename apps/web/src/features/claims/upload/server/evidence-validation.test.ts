@@ -160,7 +160,7 @@ describe('confirmation content and size validation', () => {
   it('accepts verified metadata and signature', async () => {
     expect(
       await validateConfirmedClaimUpload({ ...context, confirmation: confirmation() })
-    ).toEqual({ success: true });
+    ).toEqual({ success: true, uploadExpiresAt: expect.any(Number) });
     expect(m.prefix).toHaveBeenCalledWith(
       expect.objectContaining({
         family: 'claims',
@@ -257,7 +257,10 @@ it.each([
       error: null,
     });
     const args = { ...context, confirmation: confirmation(ext, mime) };
-    expect(await validateConfirmedClaimUpload(args)).toEqual({ success: true });
+    expect(await validateConfirmedClaimUpload(args)).toEqual({
+      success: true,
+      uploadExpiresAt: expect.any(Number),
+    });
     expect(m.tail).toHaveBeenCalledWith(
       expect.objectContaining({ family: 'claims', tenantId: 'tenant-1' })
     );

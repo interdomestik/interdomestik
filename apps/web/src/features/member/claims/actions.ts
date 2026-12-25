@@ -1,9 +1,10 @@
 'use server';
 
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
-
-import { ClaimDocumentUploadConflictError } from '@/features/claims/upload/server/claim-document-upload-conflict';
-
+import {
+  ClaimDocumentUploadConflictError,
+  ClaimUploadExpiredError,
+} from '@/features/claims/upload/server/claim-document-upload-conflict';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { resolveMemberActorRoleOnSession } from '@/app/[locale]/(app)/member/actor-role-on-session';
 import {
@@ -174,7 +175,10 @@ function confirmUploadFailure(err: unknown): ConfirmUploadResult {
       status: 409,
     };
   }
-  if (err instanceof InformationRequestUploadConflictError) {
+  if (
+    err instanceof InformationRequestUploadConflictError ||
+    err instanceof ClaimUploadExpiredError
+  ) {
     return { success: false, error: err.message, status: 409 };
   }
   console.error('confirmUpload error:', err);
@@ -194,9 +198,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
     informationRequestId,
   } = params;
   const uploadContext = await resolveConfirmUploadContext();
-  if (!uploadContext.success) {
-    return uploadContext;
-  }
+  if (!uploadContext.success) return uploadContext;
   const { actorRole, session, authority, tenantId, resolvedBucket } = uploadContext;
 
   if (informationRequestId && !informationRequestIdSchema.safeParse(informationRequestId).success) {
@@ -210,9 +212,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
     userId: session.user.id,
   });
 
-  if (!claim) {
-    return { success: false, error: 'Claim not found', status: 404 };
-  }
+  if (!claim) return { success: false, error: 'Claim not found', status: 404 };
 
   try {
     if (
@@ -275,6 +275,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
       originalName,
       resolvedBucket,
       storagePath,
+      uploadExpiresAt: validatedUpload.uploadExpiresAt,
       authority,
       tenantId,
       userId: session.user.id,

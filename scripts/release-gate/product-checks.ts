@@ -392,7 +392,9 @@ async function runP11AndP12(browser, runCtx, deps) {
   const now = Date.now();
   const uploadName = `gate-upload-${now}.pdf`;
   const uploadPath = path.join(os.tmpdir(), uploadName);
+  // The name inside makes the bytes of this upload unlike those of any other run.
   const uploadPdf = `%PDF-1.4
+%${uploadName}
 1 0 obj
 << /Type /Catalog /Pages 2 0 R >>
 endobj
@@ -654,7 +656,7 @@ trailer
     }
 
     try {
-      const actions = await proveMemberDocumentActions(reloginPage, uploadName);
+      const actions = await proveMemberDocumentActions(reloginPage, uploadPath);
       evidenceP12.push(
         ...actions.evidence,
         `download response statuses: ${documentsDownloadStatuses.length ? documentsDownloadStatuses.join(' | ') : 'none captured'}`

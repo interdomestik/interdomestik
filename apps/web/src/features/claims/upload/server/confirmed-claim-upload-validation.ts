@@ -7,7 +7,8 @@ import { EXPIRED_UPLOAD_ERROR } from '../evidence-upload-error';
 import { validateEvidenceContent } from './validate-evidence-content';
 import { validateStoredObject } from './stored-object-validation';
 import { hasPersistedClaimDocument } from './claim-document-replay';
-import { persistClaimDocumentMetadata } from './claim-document-write';
+import { ClaimDocumentUploadConflictError } from './claim-document-upload-conflict';
+import { settleClaimDocument } from './claim-document-write';
 import { isMemberUploadRole } from './member-upload-role';
 import { buildMemberAiExtractionConsent, type ConfirmUploadParams } from './upload-consent';
 import {
@@ -110,41 +111,38 @@ export async function validateConfirmedClaimUpload(params: {
     return { success: false, error: 'Information request not found', status: 409 };
   }
 
-  if (
-    await hasPersistedClaimDocument({
+  const uploadExpiresAt = intentResult.expiresAt;
+  const mayBeStored = await hasPersistedClaimDocument({
+    authority: params.authority,
+    tenantId,
+    claimId,
+    actorId,
+    fileId,
+  });
+  // The time here only says when to ask. Whether the id is closed is decided under the lock.
+  if (mayBeStored || uploadExpiresAt < Date.now()) {
+    const outcome = await settleClaimDocument({
       authority: params.authority,
       tenantId,
       claimId,
-      actorId,
       fileId,
-    })
-  ) {
-    await persistClaimDocumentMetadata(
-      {
-        authority: params.authority,
-        tenantId,
-        claimId,
-        fileId,
-        fileSize,
-        mimeType,
-        originalName: confirmation.originalName ?? '',
-        resolvedBucket: bucket,
-        storagePath,
-        category: confirmation.category ?? 'evidence',
-        logPrefix,
-        userId: actorId,
-        actorRole: memberSurface ? 'member' : (principal.role ?? undefined),
-        informationRequestId,
-        aiExtractionConsent: memberSurface
-          ? buildMemberAiExtractionConsent(confirmation)
-          : undefined,
-      },
-      true
-    );
-    return { success: true, replayed: true };
+      fileSize,
+      mimeType,
+      originalName: confirmation.originalName ?? '',
+      resolvedBucket: bucket,
+      storagePath,
+      category: confirmation.category ?? 'evidence',
+      logPrefix,
+      userId: actorId,
+      actorRole: memberSurface ? 'member' : (principal.role ?? undefined),
+      informationRequestId,
+      aiExtractionConsent: memberSurface ? buildMemberAiExtractionConsent(confirmation) : undefined,
+      uploadExpiresAt,
+    });
+    if (outcome === 'replayed') return { success: true, replayed: true };
+    if (outcome === 'expired') return { success: false, error: EXPIRED_UPLOAD_ERROR, status: 409 };
+    if (mayBeStored) throw new ClaimDocumentUploadConflictError();
   }
-  // Only what was stored in time is confirmed after the expiry; nothing new is stored then.
-  if (intentResult.expired) return { success: false, error: EXPIRED_UPLOAD_ERROR, status: 409 };
 
   const stored = await validateStoredObject({
     bucket,
@@ -155,11 +153,12 @@ export async function validateConfirmedClaimUpload(params: {
     tenantId,
   });
   if (!stored.success) return stored;
-  return validateEvidenceContent({
+  const content = await validateEvidenceContent({
     authority: params.authority,
     bucket,
     storagePath,
     tenantId,
     format: validation.format,
   });
+  return content.success ? { success: true, uploadExpiresAt } : content;
 }

@@ -5,7 +5,10 @@ import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-
 import { parameterFreeFailure } from '@/actions/staff-claims/register-failure';
 import * as Sentry from '@sentry/nextjs';
 
-import { ClaimDocumentUploadConflictError } from '@/features/claims/upload/server/claim-document-upload-conflict';
+import {
+  ClaimDocumentUploadConflictError,
+  ClaimUploadExpiredError,
+} from '@/features/claims/upload/server/claim-document-upload-conflict';
 import { deniesClaimDocumentContent } from '@/app/api/documents/branch-manager-document-boundary';
 
 import { findAccessibleAdminUploadClaim } from '@/features/claims/upload/server/access';
@@ -230,6 +233,7 @@ export async function confirmAdminUpload(
       originalName,
       resolvedBucket,
       storagePath,
+      uploadExpiresAt: validatedUpload.uploadExpiresAt,
       authority,
       tenantId,
       userId: session.user.id,
@@ -245,6 +249,9 @@ export async function confirmAdminUpload(
         error: 'Upload changed. Reload the case and check its documents.',
         status: 409,
       };
+    }
+    if (error instanceof ClaimUploadExpiredError) {
+      return { success: false, error: error.message, status: 409 };
     }
     console.error('[admin/claims] confirmAdminUpload error', error);
     return { success: false, error: 'Failed to save document metadata', status: 500 };

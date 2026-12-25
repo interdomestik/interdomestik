@@ -7,7 +7,7 @@ export { InformationRequestUploadConflictError, type UploadCategory } from './cl
 
 /** The legacy entry points delegate here. Evidence extraction is dormant for confirmations. */
 export async function persistClaimDocumentAndQueueWorkflows(
-  params: PersistClaimDocumentParams
+  params: PersistClaimDocumentParams & { uploadExpiresAt: number }
 ): Promise<void> {
   await persistClaimDocumentMetadata(params);
 }

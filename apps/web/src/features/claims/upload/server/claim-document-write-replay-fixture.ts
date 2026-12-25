@@ -72,7 +72,8 @@ const fake = vi.hoisted(() => {
         deferInsert(name, values).then(resolve, reject),
     });
     return {
-      execute: () => Promise.resolve([]),
+      // Settings return a row nobody reads; the only other statement asks for the time.
+      execute: () => Promise.resolve([{ now_ms: Date.now() }]),
       select: () => {
         let source = '';
         let predicate: Predicate | undefined;

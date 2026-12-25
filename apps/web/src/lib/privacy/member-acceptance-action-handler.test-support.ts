@@ -7,25 +7,34 @@ type Inventory = ReturnType<typeof loadInventory>;
 type Handler = ts.MethodDeclaration | ts.FunctionExpression | ts.ArrowFunction;
 export const safeActionModule = `${web}lib/safe-action.ts`;
 
-/** `export const name = defineAction(...)` on module level, imported from '@/lib/safe-action'. */
-function isExportedDefinition(inventory: Inventory, call: ts.CallExpression) {
-  const decl = constDeclaration(call.parent);
+/**
+ * The statement is `export const name = defineAction(definition);` on module level: the value of
+ * the one declaration is the call itself, and the called name is imported from '@/lib/safe-action'.
+ */
+function exportedDefinition(inventory: Inventory, declared: ts.Node | undefined) {
+  const decl = constDeclaration(declared);
+  const call = decl?.initializer;
   const statement = decl?.parent.parent;
   if (
-    decl?.initializer !== call ||
+    !decl ||
+    !ts.isIdentifier(decl.name) ||
+    !call ||
+    !ts.isCallExpression(call) ||
+    !ts.isIdentifier(call.expression) ||
     !statement ||
     !ts.isVariableStatement(statement) ||
     !ts.isSourceFile(statement.parent) ||
-    !statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    statement.declarationList.declarations.length !== 1 ||
+    statement.modifiers?.map(modifier => modifier.kind).join() !== `${ts.SyntaxKind.ExportKeyword}`
   )
-    return false;
+    return undefined;
   const specifier = importBinding(inventory.symbolAt(call.expression))?.specifier;
-  return (
-    specifier !== undefined &&
+  return specifier !== undefined &&
     ts.isStringLiteralLike(specifier) &&
     specifier.text === '@/lib/safe-action' &&
     inventory.callsExport(call, safeActionModule, 'defineAction')
-  );
+    ? call
+    : undefined;
 }
 
 /** The one inline handler of a definition whose every property can be read from the source. */
@@ -43,9 +52,34 @@ function inlineHandler(call: ts.CallExpression): Handler | undefined {
     : undefined;
 }
 
-/** The wrapper's own context carries a session that did not pass the admission. */
+/** `{ a, b: c }`: names taken from one object, and nothing else. */
+function isPlainObjectPattern(name: ts.BindingName) {
+  return (
+    ts.isObjectBindingPattern(name) &&
+    name.elements.every(
+      element =>
+        ts.isIdentifier(element.name) &&
+        (!element.propertyName || ts.isIdentifier(element.propertyName)) &&
+        !element.dotDotDotToken &&
+        !element.initializer
+    )
+  );
+}
+
+/**
+ * The handler takes nothing, or its input as one plain object pattern. The wrapper hands over a
+ * second value, a context whose session did not pass the admission; this form cannot name it.
+ */
 function takesOnlyInput(fn: Handler) {
-  return fn.parameters.length <= 1 && !descendants(fn).some(node => hasName(node, 'arguments'));
+  const [input, ...others] = fn.parameters;
+  const plain =
+    !input ||
+    (others.length === 0 &&
+      isPlainObjectPattern(input.name) &&
+      !input.dotDotDotToken &&
+      !input.initializer &&
+      !input.questionToken);
+  return plain && !descendants(fn).some(node => hasName(node, 'arguments'));
 }
 
 function onlyStatement(statement: ts.Statement) {
@@ -93,14 +127,11 @@ function admitsFirst(inventory: Inventory, fn: Handler) {
   );
 }
 
-export function definesAdmittedAction(inventory: Inventory, call: ts.CallExpression) {
-  const fn = inlineHandler(call);
-  return (
-    fn !== undefined &&
-    isExportedDefinition(inventory, call) &&
-    takesOnlyInput(fn) &&
-    admitsFirst(inventory, fn)
-  );
+/** Whether this declaration is written in the one admitted form of an action built by a call. */
+export function definesAdmittedAction(inventory: Inventory, declared: ts.Node | undefined) {
+  const call = exportedDefinition(inventory, declared);
+  const fn = call && inlineHandler(call);
+  return fn !== undefined && takesOnlyInput(fn) && admitsFirst(inventory, fn);
 }
 
 /** Whether this function is the handler of such an action, and so runs only behind its admission. */
@@ -111,6 +142,6 @@ export function isAdmittedActionHandler(inventory: Inventory, fn: ts.SignatureDe
     call !== undefined &&
     ts.isCallExpression(call) &&
     inlineHandler(call) === fn &&
-    definesAdmittedAction(inventory, call)
+    definesAdmittedAction(inventory, call.parent)
   );
 }

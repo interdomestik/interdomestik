@@ -35,6 +35,14 @@ function changed(part: string, by: string) {
   return good.replace(part, () => by);
 }
 
+/** The good form with its call enclosed in something, or made by another function. */
+function enclosed(before: string, after: string, wrapper = 'defineAction') {
+  return changed('= defineAction({', `= ${before}${wrapper}({`).replace(
+    /\}\);\s*$/u,
+    `})${after};`
+  );
+}
+
 function check(source: string) {
   write(
     fixtureReader,
@@ -95,6 +103,21 @@ describe('defineAction with an admitted handler', () => {
       'the session of the wrapper',
       changed(signature, 'async handler({ id }: { id: string }, ctx: Context)'),
     ],
+    [
+      'the session of the wrapper by a rest parameter',
+      changed(signature, 'async handler(...[{ id }, ctx]: [{ id: string }, Context])'),
+    ],
+    ['an input in an array', changed(signature, 'async handler([id]: [string])')],
+    [
+      'an input with a default',
+      changed(signature, 'async handler({ id }: { id: string } = previousRequest)'),
+    ],
+    [
+      'a default inside the input',
+      changed(signature, 'async handler({ id = previousRequest.id }: Input)'),
+    ],
+    ['the rest of the input', changed(signature, 'async handler({ id, ...rest }: Input)')],
+    ['the input as a whole', changed(signature, 'async handler(input: Input)')],
     ['the session of the wrapper by arguments', changed(read, `work(arguments[1]); ${read}`)],
     ['a second handler', changed("name: 'fixture.readOwn',", 'handler: work,')],
     ['a spread definition', changed("name: 'fixture.readOwn',", '...definition,')],
@@ -115,6 +138,21 @@ describe('defineAction with an admitted handler', () => {
       ),
     ],
     ['a wrapped action', changed('= defineAction({', '= wrap(defineAction)({')],
+    ...[
+      ['parentheses', '(', ')'],
+      ['satisfies', '', ' satisfies Action'],
+      ['as', '', ' as Action'],
+      ['a comma', '(work(), ', ')'],
+      ['a conditional', 'flag ? work : ', ''],
+      ['another call', 'wrap(', ')'],
+    ].flatMap(([label, before, after]) => [
+      [`the action in ${label}`, enclosed(before, after)],
+      [`another wrapper in ${label}`, enclosed(before, after, 'buildOther')],
+    ]),
+    [
+      'a second declaration beside it',
+      changed('export const readOwn', 'export const other = work, readOwn'),
+    ],
     [
       'an admission of the same name',
       changed(guardImport, "import { requireAdmittedMember } from '@/lib/other-guard';"),
