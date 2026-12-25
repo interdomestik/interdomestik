@@ -208,7 +208,8 @@ export function evaluateStartReport(document, expected) {
   const problems = list(document.problems)?.map(({ name, reason }) => `${name} (${reason})`);
   const door = `https://${expected.signInHosts[0]}`;
   const doorTitle = 'The application serves the one door';
-  const hosts = values => list(values)?.toSorted().join(', ');
+  // As a list, never as joined text: one entry that holds several names is another list.
+  const hosts = values => JSON.stringify(list(values)?.toSorted());
   return [
     mustEqual(
       'Part 8, line 8',

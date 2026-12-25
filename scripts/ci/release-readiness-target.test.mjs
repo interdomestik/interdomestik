@@ -225,6 +225,7 @@ for (const [target, env] of Object.entries(started)) {
       [...signInHosts, 'www.interdomestik.com'],
       [...signInHosts, signInHosts[0]],
       [signInHosts.join(', ')].concat('x'),
+      ...(signInHosts.length > 1 ? [[signInHosts.toSorted().join(', ')]] : []),
     ];
     for (const hosts of wrong) {
       const { findings } = judge(JSON.stringify({ ...printed, signInHosts: hosts }));
