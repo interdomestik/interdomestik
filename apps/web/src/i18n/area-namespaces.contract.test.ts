@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { SRC, clientUses, listFiles, readModule } from './area-namespaces.test-support';
+import { SRC, clientUses, listModules, readModule } from './area-namespaces.test-support';
 import * as i18n from './messages';
 
 // Only the default locale is needed here; the real module also builds Next.js navigation.
@@ -94,10 +94,11 @@ function has(messages: unknown, key: string): boolean {
   return true;
 }
 
-const files = listFiles(SRC);
 // Parsed once while the file loads: reading every module takes longer than one test may.
-const modules = files.map(file => [file, readModule(file)] as const);
-const routes = files.filter(file => file.startsWith('app/') && ROUTE_FILE.test(file));
+const modules = listModules();
+const routes = modules
+  .map(([file]) => file)
+  .filter(file => file.startsWith('app/') && ROUTE_FILE.test(file));
 
 async function catalogue(namespaces: readonly i18n.MessageNamespace[]) {
   return i18n.pickMessages(await i18n.loadAllMessages('en', { strict: true }), namespaces);

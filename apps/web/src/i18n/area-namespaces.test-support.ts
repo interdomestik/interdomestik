@@ -26,15 +26,15 @@ type Module = Readonly<{
 
 const relative = (file: string) => path.relative(SRC, file).split(path.sep).join('/');
 
-// Test code renders providers of its own and is not part of any area. Only its name says so, never
-// its content: what a module imports, or for what, cannot take a live file out of the contract.
+// Test code renders providers of its own and is not part of any area. Its name says so, never its
+// content; `listModules` takes back what a live module imports.
 const TEST_DIRECTORY = /^test\/|\/(tests|__tests__|__fixtures__)\//;
 const TEST_HELPER = 'test-(support|mocks|helpers|utils|env|bootstrap|setup)';
 const TEST_NAME = new RegExp(
   `[.-](test|spec|${TEST_HELPER}|mocks?|mocks\\.setup|fixtures?|d)\\.tsx?$`
 );
 
-export function listFiles(dir: string): string[] {
+function listFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return listFiles(full);
@@ -100,6 +100,17 @@ function readModule(file: string): Module {
   };
   cache.set(file, parsed);
   return parsed;
+}
+
+/**
+ * Every module of the app: the files not named as test code, and whatever those import. So a live
+ * module stays in the contract even when its name reads like a test.
+ */
+export function listModules(): (readonly [file: string, module: Module])[] {
+  const files = new Set(listFiles(SRC));
+  // A set also visits what is added while it is walked.
+  for (const file of files) for (const next of readModule(file).imports) files.add(next);
+  return [...files].map(file => [file, readModule(file)] as const);
 }
 
 /** Namespaces of each module that asks for keys the walk cannot read. */
