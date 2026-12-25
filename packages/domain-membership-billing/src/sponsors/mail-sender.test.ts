@@ -50,7 +50,7 @@ describe('mail delivery', () => {
     expect(sponsorMailInput(mail(), d)).toMatchObject({
       entityName: 'Controller',
       startDate: now.toISOString(),
-      optOutUrl: `https://tenant.example/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
+      optOutUrl: `https://tenant.example/en/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
       loginUrl: 'https://tenant.example/en/login',
     });
     expect(await deliverSponsorMail(mail(), d)).toEqual({ state: 'sent' });
@@ -61,7 +61,7 @@ describe('mail delivery', () => {
         entityName: 'Controller',
         companyName: 'Company',
         startDate: now.toISOString(),
-        optOutUrl: `https://tenant.example/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
+        optOutUrl: `https://tenant.example/en/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
         loginUrl: 'https://tenant.example/en/login',
       }),
       expect.any(Function)
@@ -96,6 +96,38 @@ describe('mail delivery', () => {
       }),
       expect.any(Function)
     );
+  });
+
+  // Activation is absent: it is the password-reset mail of the auth helper, not built here.
+  it.each(
+    (['mk', 'sq'] as const).flatMap(locale =>
+      (
+        [
+          ['sponsor_notice', ['login', 'sponsor/opt-out/TOKEN']],
+          ['handover_pending', []],
+          ['handover_confirmed', []],
+          ['renewal_notice', []],
+          ['membership_end_offer', ['pricing']],
+          ['opt_out_confirmation', []],
+          ['foreign_account', []],
+          ['not_eligible', []],
+        ] as const
+      ).map(([kind, pages]) => ({ locale, kind, pages }))
+    )
+  )("links the $kind mail to pages in the recipient's language: $locale", async row => {
+    const d = deps();
+    expect(await deliverSponsorMail(mail({ kind: row.kind, locale: row.locale }), d)).toEqual({
+      state: 'sent',
+    });
+    const [, input] = vi.mocked(d.sendMail).mock.calls[0] ?? [];
+    const links = Object.entries(input ?? {}).flatMap(([name, value]) =>
+      name.endsWith('Url') ? [String(value)] : []
+    );
+    const token = optOutToken(d.secret, 'e1');
+    const expected = row.pages.map(
+      page => `https://tenant.example/${row.locale}/${page.replace('TOKEN', token)}`
+    );
+    expect(links.sort((a, b) => a.localeCompare(b))).toEqual(expected);
   });
 
   it('uses only the auth activation helper and finishes after one success', async () => {
@@ -205,6 +237,37 @@ it("writes to an address without an account in the tenant's language", async () 
     expect.objectContaining({ locale: 'mk' }),
     expect.any(Function)
   );
+});
+
+it('skips a revoked renewal without reading a language, even when that read would fail', async () => {
+  const row = { id: 'm1', kind: 'renewal_notice', rosterEntryId: 'e1', attempts: 1 };
+  const entryTarget = {
+    entry: { id: 'e1', userId: 'u1', revokedAt: now.toISOString() },
+    effectiveEnd: now.toISOString(),
+    termEnd: now.toISOString(),
+  };
+  // Claim, row, entry, account, coverage, then the completion read.
+  fake.rows.push([{ id: 'm1' }], [row], [entryTarget], [{ email: 'current@example.test' }], []);
+  fake.rows.push([row]);
+  const languageRead = vi.fn();
+  fake.answerSelect = columns => {
+    if (columns && 'locale' in columns) {
+      languageRead();
+      throw new Error('language_unavailable');
+    }
+    return undefined;
+  };
+  const d = deps();
+  expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 1 })).toEqual({
+    claimed: 1,
+    outcomes: { skipped: 1 },
+  });
+  expect(fake.writes).toContainEqual(
+    expect.objectContaining({ state: 'skipped', lastErrorCode: 'entry_revoked' })
+  );
+  expect(languageRead).not.toHaveBeenCalled();
+  expect(d.reportError).not.toHaveBeenCalled();
+  expect(d.sendMail).not.toHaveBeenCalled();
 });
 
 it.each(['sponsor_notice', 'activation'] as const)(

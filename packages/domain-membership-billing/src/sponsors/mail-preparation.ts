@@ -65,9 +65,11 @@ function readMailLocale(
   tenantId: string,
   userId: string | null,
   userExists: boolean,
+  check: SponsorMailCheck,
   deps: SponsorMailDeps
 ): Promise<SponsorMailDeps['locale']> {
-  if (!userId || !userExists) return Promise.resolve(deps.locale);
+  // A skipped delivery writes nothing, so a failing language read must not undo the skip.
+  if (!check.send || !userId || !userExists) return Promise.resolve(deps.locale);
   return resolveRecipientLocale(tx, tenantId, userId);
 }
 
@@ -137,7 +139,7 @@ export async function prepareMail(
     },
     now
   );
-  const locale = await readMailLocale(tx, tenantId, userId, !!account, deps);
+  const locale = await readMailLocale(tx, tenantId, userId, !!account, check, deps);
   return {
     locale,
     kind: row.kind,

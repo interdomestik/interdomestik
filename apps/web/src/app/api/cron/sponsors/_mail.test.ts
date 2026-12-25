@@ -34,7 +34,7 @@ const input = {
   entityName: 'Controller',
   startDate: '1 January 2027',
   termEnd: '1 January 2028',
-  optOutUrl: 'https://tenant.example/sponsor/opt-out/token',
+  optOutUrl: 'https://tenant.example/en/sponsor/opt-out/token',
   loginUrl: 'https://tenant.example/en/login',
 } satisfies Parameters<NonNullable<ReturnType<typeof sponsorMailDeps>>['sendMail']>[1];
 
