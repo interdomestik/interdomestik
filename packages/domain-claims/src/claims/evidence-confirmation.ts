@@ -61,11 +61,14 @@ export async function lockClaimForEvidence(
     claimId,
     surface,
     informationRequestId = null,
+    replayOnly = false,
   }: {
     authority: TenantAuthority;
     claimId: string;
     surface: Surface;
     informationRequestId?: string | null;
+    /** Only looks for what is stored already: the office may have closed the request since. */
+    replayOnly?: boolean;
   }
 ): Promise<LockedClaimEvidenceScope | null> {
   const { tenantId, accessTenantId, principal, purpose } = readTenantAuthority(authority);
@@ -115,7 +118,7 @@ export async function lockClaimForEvidence(
           eq(claimInformationRequests.id, informationRequestId),
           eq(claimInformationRequests.tenantId, tenantId),
           eq(claimInformationRequests.claimId, claimId),
-          eq(claimInformationRequests.status, 'open')
+          replayOnly ? undefined : eq(claimInformationRequests.status, 'open')
         )
       )
       .for('update');
