@@ -13,13 +13,14 @@ vi.mock('@/lib/tenant/public-admission-tenant', () => ({
       'door.example': { kind: 'door', tenantId: 'tenant_ks' },
     })[headers.get('host') ?? ''] ?? null,
 }));
-vi.mock('next/headers', () => ({ headers: async () => state.headers }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(state.headers) }));
 vi.mock('next-intl/server', () => ({
-  getMessages: async () => ({
-    nav: { login: 'Најава' },
-    pricing: { title: 'not for the header' },
-    common: { localeSaveError: 'failed', localeSwitchUnsaved: 'unsaved', other: 'not for it' },
-  }),
+  getMessages: () =>
+    Promise.resolve({
+      nav: { login: 'Најава' },
+      pricing: { title: 'not for the header' },
+      common: { localeSaveError: 'failed', localeSwitchUnsaved: 'unsaved', other: 'not for it' },
+    }),
 }));
 vi.mock('next-intl/navigation', () => ({ createNavigation: () => ({}) }));
 vi.mock('next-intl/routing', () => ({ defineRouting: (config: unknown) => config }));

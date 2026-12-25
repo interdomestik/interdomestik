@@ -12,9 +12,9 @@ vi.mock('next/navigation', () => ({
   },
 }));
 vi.mock('next-intl/server', () => ({
-  getLocale: async () => 'mk',
-  getTranslations: async (namespace: 'common.notFound') =>
-    createTranslator({ locale: 'mk', messages: mkCommon, namespace }),
+  getLocale: () => Promise.resolve('mk'),
+  getTranslations: (namespace: 'common.notFound') =>
+    Promise.resolve(createTranslator({ locale: 'mk', messages: mkCommon, namespace })),
 }));
 
 describe('an unknown address under a language', () => {

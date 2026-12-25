@@ -8,10 +8,12 @@ import { PublicFrame } from './public-frame';
 
 const state = vi.hoisted(() => ({ host: '', locale: 'sq' }));
 // The real table of hosts and the real contacts; only the request and the texts are made up.
-vi.mock('next/headers', () => ({ headers: async () => new Headers({ host: state.host }) }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ host: state.host })),
+}));
 vi.mock('next-intl/server', () => ({
-  getMessages: async () => ({ nav: {}, common: {} }),
-  getTranslations: async () => (key: string) => key,
+  getMessages: () => Promise.resolve({ nav: {}, common: {} }),
+  getTranslations: () => Promise.resolve((key: string) => key),
 }));
 vi.mock('next-intl', () => ({
   NextIntlClientProvider: ({ children }: { children: ReactNode }) => children,
@@ -21,7 +23,7 @@ vi.mock('next-intl', () => ({
 vi.mock('@/i18n/routing', () => ({ Link: () => null }));
 vi.mock('./home/header', () => ({ Header: () => null }));
 vi.mock('@/lib/tenant/public-intake-admission', () => ({
-  authorizeOpenPublicIntake: async () => null,
+  authorizeOpenPublicIntake: () => Promise.resolve(null),
 }));
 vi.mock('@/components/pricing/business-lead-form', () => ({ BusinessLeadForm: () => null }));
 
