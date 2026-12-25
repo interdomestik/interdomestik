@@ -1,5 +1,5 @@
 import { resolvePublicAdmission } from '@/lib/tenant/public-admission-tenant';
-import { resolveTenantFromHost, type TenantId } from '@/lib/tenant/tenant-hosts';
+import type { TenantId } from '@/lib/tenant/tenant-hosts';
 import { headers } from 'next/headers';
 
 /**
@@ -8,8 +8,6 @@ import { headers } from 'next/headers';
  * language decides. It names a contact only and grants nothing.
  */
 export async function readPublicContactCountry(): Promise<TenantId | null> {
-  const requestHeaders = await headers();
-  const admission = resolvePublicAdmission(requestHeaders);
-  if (admission) return admission.kind === 'country' ? admission.tenantId : null;
-  return resolveTenantFromHost(requestHeaders.get('host') ?? '');
+  const admission = resolvePublicAdmission(await headers());
+  return admission?.kind === 'country' ? admission.tenantId : null;
 }

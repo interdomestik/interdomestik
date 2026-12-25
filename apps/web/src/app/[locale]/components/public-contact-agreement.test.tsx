@@ -59,8 +59,6 @@ describe('the footer and the page name the same office', () => {
     ['mk.127.0.0.1.nip.io:3000', 'mk', MACEDONIA],
     ['ks.127.0.0.1.nip.io:3000', 'sq', KOSOVO],
     ['ks.127.0.0.1.nip.io:3000', 'mk', KOSOVO],
-    // An older address of a country that takes no new members still belongs to its office.
-    ['mk.interdomestik.com', 'sq', MACEDONIA],
     // The shared door and an unknown host have no country: the language decides.
     ['ida.localhost:3000', 'sq', KOSOVO],
     ['ida.localhost:3000', 'mk', MACEDONIA],
