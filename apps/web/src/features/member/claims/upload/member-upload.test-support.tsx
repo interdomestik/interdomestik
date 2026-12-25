@@ -46,7 +46,9 @@ export const open: MemberUploadRequestState = {
   },
 };
 
-export function element(request: MemberUploadRequestState = { kind: 'none' }) {
+const noRequest: MemberUploadRequestState = { kind: 'none' };
+
+export function element(request: MemberUploadRequestState = noRequest) {
   return (
     <NextIntlClientProvider locale="sq" messages={{ ...claims, ...evidence }}>
       <MemberUploadSteps

@@ -38,7 +38,7 @@ export function registerSupportHandoffOperationCases(): void {
         { logAuditEvent: audit }
       );
     };
-    const stored = async (operationId: string) => {
+    const stored = (operationId: string) => {
       const { dbAdmin, supportHandoffs } = fixture.database;
       return dbAdmin
         .select()

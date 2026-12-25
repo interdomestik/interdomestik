@@ -183,7 +183,7 @@ test.describe('Member sends a document', () => {
         `${detail}/upload?request=${fixture.requestId}`,
         `${detail}/upload/received/${documentId}`,
       ]) {
-        await page.goto(path);
+        await gotoApp(page, path, info, { marker: 'not-found-page' });
         await expect(page.getByTestId('not-found-page').filter({ visible: true })).toBeVisible();
         for (const text of [
           'Upload steps case',

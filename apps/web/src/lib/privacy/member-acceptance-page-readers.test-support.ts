@@ -116,7 +116,7 @@ function isPageReader(inventory: Inventory, target: Declaration) {
   );
 }
 
-function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string) => never) {
+function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string) => never): void {
   const { file, call, target } = use;
   const callee = call.expression;
   const name = readerName(target) ?? (ts.isIdentifier(callee) ? callee.text : callee.getText());
@@ -124,7 +124,7 @@ function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string
     if (!definesAdmittedAction(inventory, call.parent)) {
       fail(`defineAction needs an inline handler that begins with its admission in ${file}`);
     }
-    return true;
+    return;
   }
   if (name === 'readTenantLocaleMetadata' && target.file.startsWith('packages/database/')) {
     if (!usesAdmittedTenant(inventory, call)) {
@@ -136,7 +136,7 @@ function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string
         isAdmittedActionHandler(inventory, fn) ||
         (use !== call && admittedTransactionCallback(inventory, fn))
     );
-    return true;
+    return;
   }
   const params = callableDeclaration(target.decl)?.parameters ?? [];
   const transactionReader =
@@ -155,7 +155,6 @@ function checkCall(inventory: Inventory, use: ReaderCall, fail: (message: string
   for (const [index, param] of params.entries()) {
     checkArgument(inventory, use, name, param, index, fail);
   }
-  return true;
 }
 
 function checkArgument(
@@ -189,9 +188,9 @@ export function verifyReaderCalls(
   ref: Declaration,
   fail: (message: string) => never
 ) {
-  return inventory
-    .readerCalls(ref, target => isPageReader(inventory, target))
-    .map(use => checkCall(inventory, use, fail));
+  const uses = inventory.readerCalls(ref, target => isPageReader(inventory, target));
+  for (const use of uses) checkCall(inventory, use, fail);
+  return uses;
 }
 
 function staffClaimAuthority(inventory: Inventory, call: ts.CallExpression) {
