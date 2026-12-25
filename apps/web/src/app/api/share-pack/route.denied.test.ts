@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import jwt from 'jsonwebtoken';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -22,7 +23,7 @@ vi.mock('@/features/share-pack/share-pack.service', async load => ({
   logAuditEvent: mocks.logAuditEvent,
 }));
 
-const secret = 'synthetic-share-pack-secret';
+const secret = randomUUID();
 const pack = { packId: 'pack-1', tenantId: 'tenant-1' };
 const read = (token: string) =>
   new Request(`http://localhost:3000/api/share-pack?token=${encodeURIComponent(token)}`);
@@ -41,7 +42,7 @@ beforeEach(() => {
 });
 
 it('refuses a token signed with another secret before any pack read or access log', async () => {
-  const response = await GET(read(jwt.sign(pack, 'another-secret', { expiresIn: '1h' })));
+  const response = await GET(read(jwt.sign(pack, randomUUID(), { expiresIn: '1h' })));
   expect(response.status).toBe(404);
   expect(await response.json()).toEqual({ error: 'Pack not found, expired, or revoked' });
   expect(mocks.resolvePack).not.toHaveBeenCalled();
