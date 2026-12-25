@@ -167,9 +167,8 @@ async function decidesOnLockedAccount(fixture: RoleAuditFixture) {
     await expect
       .poll(
         async () => {
-          // Outside the open transaction, which would keep its first activity snapshot.
-          const blocked = await owner`select 1 from pg_stat_activity
-            where datname = current_database() and wait_event_type = 'Lock'`;
+          const blocked = await first`select 1 from pg_locks
+            where not granted and transactionid = pg_current_xact_id()::xid`;
           return blocked.length;
         },
         { timeout: 10_000 }
