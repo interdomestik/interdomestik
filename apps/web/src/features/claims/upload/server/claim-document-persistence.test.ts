@@ -18,7 +18,7 @@ vi.mock('@/lib/ai/claim-workflows', () => ({
 
 vi.mock('@interdomestik/database', () => {
   const tenantTx = () => ({
-    execute: () => Promise.resolve([]),
+    execute: () => Promise.resolve([{ now_ms: Date.now() }]),
     insert: hoisted.insert,
     select: () => ({
       from: () => ({
@@ -98,6 +98,7 @@ function baseParams() {
     resolvedBucket: 'claim-evidence',
     storagePath: 'pii/tenants/tenant-1/claims/claim-1/doc-1.pdf',
     tenantId: 'tenant-1',
+    uploadExpiresAt: Date.now() + 60_000,
     userId: 'member-1',
   };
 }

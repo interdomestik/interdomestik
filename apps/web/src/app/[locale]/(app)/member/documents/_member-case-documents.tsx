@@ -5,7 +5,7 @@ import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-
 import { Link } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
-import type { MemberCaseDocuments as CaseDocuments } from '@interdomestik/domain-member';
+import type { MemberCaseDocuments as CaseDocuments } from '@interdomestik/domain-documents/member-case-documents';
 import { Button, Card, Status } from '@interdomestik/ui';
 import { FileText, Upload } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
