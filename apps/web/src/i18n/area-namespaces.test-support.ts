@@ -34,8 +34,9 @@ export function listFiles(dir: string): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return listFiles(full);
     if (!/\.tsx?$/.test(entry.name) || TEST_ONLY.test(relative(full))) return [];
-    // A module that imports vitest cannot ship, whatever it is called.
-    return /from 'vitest'/.test(readFileSync(full, 'utf8')) ? [] : [relative(full)];
+    // A module that imports vitest cannot ship, whatever it is called; a comment about it can.
+    const { importedFiles } = ts.preProcessFile(readFileSync(full, 'utf8'));
+    return importedFiles.some(({ fileName }) => fileName === 'vitest') ? [] : [relative(full)];
   });
 }
 

@@ -115,6 +115,8 @@ type Found = {
 function isRefused(node: ts.Node): boolean {
   if (ts.isStringLiteralLike(node)) return oddSpecifier(node);
   if (!ts.isIdentifier(node)) return false;
+  // An escape in a name hides it from every comparison below.
+  if (node.getText().includes('\\')) return true;
   const watched = node.text === 'useTranslations' || ELEMENTS.has(node.text);
   return watched && !isPlain(node);
 }

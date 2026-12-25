@@ -103,8 +103,13 @@ async function catalogue(namespaces: readonly i18n.MessageNamespace[]) {
   return i18n.pickMessages(await i18n.loadAllMessages('en', { strict: true }), namespaces);
 }
 
-// Namespaces are the keys inside the catalogue files: a file name need not be one of them.
-const NAMESPACES = Object.keys(await i18n.loadAllMessages('en', { strict: true }));
+// A key may begin with a namespace, or by mistake with the file name of one: both are looked up.
+const NAMESPACES = [
+  ...new Set([
+    ...Object.keys(await i18n.loadAllMessages('en', { strict: true })),
+    ...i18n.MESSAGE_NAMESPACES,
+  ]),
+];
 
 /**
  * The hooks of a module with its own provider may also run outside it (the component around the
