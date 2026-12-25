@@ -464,7 +464,7 @@
         "title": "Membership",
         "until": "Last covered day",
         "ended": "Ended on",
-        "notice": "We notify you one month before it ends.",
+        "notice": "If you would like to continue, write to us before the last day.",
         "noRenewal": "It does not renew by itself.",
         "askOffice": "Ask the office about continuing"
       },
