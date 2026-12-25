@@ -9,7 +9,7 @@ export type UploadFailure =
   /** The office has nothing; the same attempt may be repeated. */
   | { kind: 'notSent' }
   /** The confirmation was asked for and its answer is missing: it may have been saved. */
-  | { kind: 'unknown' }
+  | { kind: 'unknown'; signedOut?: true }
   /** The server looked at the file and refused it; another file is needed. */
   | { kind: 'badFile'; error: Error }
   | { kind: 'signedOut' }
@@ -32,4 +32,19 @@ export function classifyUploadFailure(
     }
   }
   return { kind: stage === 'confirm' ? 'unknown' : 'notSent' };
+}
+
+/**
+ * Joins what this attempt says with what was open before it: a document that may already be with
+ * the office is never reported as "not sent" because a later attempt found no session.
+ */
+export function settleUploadFailure(
+  failure: UploadFailure,
+  { mayBeSaved, sessionEnded }: Readonly<{ mayBeSaved: boolean; sessionEnded: boolean }>
+): UploadFailure {
+  const signedOut = failure.kind === 'signedOut' || sessionEnded;
+  if (failure.kind === 'unknown' || (mayBeSaved && failure.kind === 'signedOut')) {
+    return signedOut ? { kind: 'unknown', signedOut } : failure;
+  }
+  return failure.kind === 'notSent' && signedOut ? { kind: 'signedOut' } : failure;
 }

@@ -78,6 +78,20 @@ describe('member help support handoff form', () => {
     expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
+  it('tells the form the newest message, and never "none" when that is not known', async () => {
+    mocks.receipt.mockResolvedValueOnce(receipt);
+    await renderPage();
+    expect(mocks.form).toHaveBeenLastCalledWith(
+      expect.objectContaining({ latestHandoffId: 'handoff-1', memberId: 'member-1' })
+    );
+    mocks.receipt.mockRejectedValueOnce(new Error('database unavailable'));
+    await renderPage();
+    expect(mocks.form.mock.lastCall?.[0].latestHandoffId).toBeUndefined();
+    // The named message is not there: nothing was asked about the newest one.
+    await renderPage({ support: 'created', handoffId: 'of-somebody-else' });
+    expect(mocks.form.mock.lastCall?.[0].latestHandoffId).toBeUndefined();
+  });
+
   it('preselects and displays a valid claim from the claimId search param', async () => {
     await renderPage({ claimId: 'claim-1' });
 

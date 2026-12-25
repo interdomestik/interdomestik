@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
     eq: vi.fn((left, right) => ({ left, op: 'eq', right })),
     admit: vi.fn(),
     capture: vi.fn(),
+    form: vi.fn(),
     receipt: vi.fn(),
     advisoryBanner: vi.fn(),
     publicResponseBanner: vi.fn(),
@@ -89,6 +90,15 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));
+vi.mock('./_support-handoff-form', async original => {
+  const { MemberSupportHandoffForm } = await original<typeof import('./_support-handoff-form')>();
+  return {
+    MemberSupportHandoffForm: (props: React.ComponentProps<typeof MemberSupportHandoffForm>) => {
+      mocks.form(props);
+      return <MemberSupportHandoffForm {...props} />;
+    },
+  };
+});
 vi.mock('./_advisory-banner', () => ({
   AdvisoryBanner: (props: { selectedClaim: { id: string } | null }) => {
     mocks.advisoryBanner(props);

@@ -13,6 +13,8 @@ const messageInput = z.strictObject({
   source: z.enum(['member_help', 'member_claim_detail']),
   sourceClaimId: z.string().max(160),
   subject: z.string().max(120),
+  /** The member the page was opened for: only compared with the session, never written. */
+  writtenAs: z.string().max(160),
 });
 
 export type MemberSupportHandoffInput = z.input<typeof messageInput>;
@@ -27,7 +29,9 @@ function createHandoffAction({ authority, session }: AuthorizedSession) {
     basis: { kind: 'self' },
     subject: { type: 'self' },
     input: messageInput,
-    async handler(input, { requestHeaders }) {
+    async handler({ writtenAs, ...input }, { requestHeaders }) {
+      // Another member signed in after the page was opened: the text is not theirs to send.
+      if (writtenAs !== session.user.id) return actionFailure('FORBIDDEN');
       const result = await createMemberSupportHandoffCore({
         authority,
         input,

@@ -17,6 +17,7 @@ export function MemberUploadCheck({
   caseTitle,
   choice,
   failure,
+  mayBeSaved,
   sending,
   onSend,
 }: Readonly<{
@@ -24,12 +25,12 @@ export function MemberUploadCheck({
   caseTitle: string;
   choice: UploadChoice & { file: File };
   failure: CheckFailure | null;
+  /** After a lost answer the document may be with the office: "not sent" would be untrue. */
+  mayBeSaved: boolean;
   sending: boolean;
   onSend: () => void;
 }>) {
   const t = useTranslations('claims.memberCase.upload');
-  // After a lost answer the document may be with the office: "not sent" would be untrue.
-  const mayBeSaved = failure?.kind === 'unknown';
   const facts = [
     [t('case'), caseTitle],
     [t('document'), t(choice.category === 'legal' ? 'kindLegal' : 'kindEvidence')],
@@ -95,7 +96,7 @@ function FailureNotice({
       role="alert"
     >
       <p>{t(failure.kind)}</p>
-      {failure.kind === 'signedOut' ? (
+      {failure.kind === 'signedOut' || (failure.kind === 'unknown' && failure.signedOut) ? (
         <a className={styles.link} href={`/${locale}/login`} rel="noopener" target="_blank">
           {t('signIn')}
         </a>

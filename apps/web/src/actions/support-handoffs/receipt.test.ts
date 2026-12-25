@@ -34,7 +34,7 @@ describe('getLatestMemberSupportHandoff', () => {
     mocks.read.mockResolvedValue(null);
     await expect(getLatestMemberSupportHandoff()).resolves.toEqual({
       success: true,
-      data: { receipt: null },
+      data: { readFor: 'member-1', receipt: null },
     });
     expect(mocks.read).toHaveBeenCalledExactlyOnceWith(authority);
   });

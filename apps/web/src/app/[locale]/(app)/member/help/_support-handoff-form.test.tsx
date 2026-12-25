@@ -31,12 +31,14 @@ const stored = {
 };
 const receivedHref = '/member/help?support=created&handoffId=handoff-new';
 
-function form(latestHandoffId: string | null = 'handoff-old', claimId: string | null = null) {
+function form(before: string | null = 'handoff-old', claimId: string | null = null, known = true) {
   render(
     <NextIntlClientProvider locale="mk" messages={memberCase}>
       <MemberSupportHandoffForm
         claimOptions={claims}
-        latestHandoffId={latestHandoffId}
+        latestHandoffId={known ? before : undefined}
+        memberId="member-1"
+        openedAt="2026-12-24T10:00:00.000Z"
         selectedClaimId={claimId}
         sourceClaimId={claimId}
       />
@@ -122,6 +124,7 @@ describe('MemberSupportHandoffForm', () => {
       source: 'member_claim_detail',
       sourceClaimId: 'claim-1',
       subject: 'Offer  sensor',
+      writtenAs: 'member-1',
     });
   });
 
@@ -141,7 +144,10 @@ describe('MemberSupportHandoffForm', () => {
     beforeEach(() => mocks.create.mockRejectedValueOnce(new TypeError('Failed to fetch')));
 
     it('offers no second sending before the office was asked, and finds the message', async () => {
-      mocks.latest.mockResolvedValue({ success: true, data: { receipt: stored } });
+      mocks.latest.mockResolvedValue({
+        success: true,
+        data: { readFor: 'member-1', receipt: stored },
+      });
       form();
       const user = await write();
       expect(await screen.findByTestId('member-support-handoff-unknown')).toHaveTextContent(
@@ -159,7 +165,7 @@ describe('MemberSupportHandoffForm', () => {
       ['an older message with the same words', { ...stored, handoffId: 'handoff-old' }],
       ['another message', { ...stored, message: 'Something else entirely' }],
     ])('lets the member send again when the office has %s', async (_name, receipt) => {
-      mocks.latest.mockResolvedValue({ success: true, data: { receipt } });
+      mocks.latest.mockResolvedValue({ success: true, data: { readFor: 'member-1', receipt } });
       form();
       const user = await write();
       await user.click(await screen.findByTestId('member-support-handoff-check'));
@@ -170,6 +176,54 @@ describe('MemberSupportHandoffForm', () => {
       await user.click(screen.getByRole('button', { name: copy.retry }));
       await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
     });
+
+    it.each([
+      ['2026-12-20T09:00:00.000Z', 'notArrived'],
+      ['2026-12-24T10:20:00.000Z', 'received'],
+    ])('knows the message by its stored time %s when the page knew none', async (at, outcome) => {
+      const receipt = { ...stored, createdAt: at };
+      mocks.latest.mockResolvedValue({ success: true, data: { readFor: 'member-1', receipt } });
+      form(null, null, false);
+      const user = await write();
+      await user.click(await screen.findByTestId('member-support-handoff-check'));
+      if (outcome === 'received') {
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(receivedHref));
+      } else {
+        expect(await screen.findByTestId('member-support-handoff-notArrived')).toBeVisible();
+        expect(mocks.replace).not.toHaveBeenCalled();
+      }
+    });
+
+    it('takes nothing from the messages of another account', async () => {
+      mocks.latest.mockResolvedValue({
+        success: true,
+        data: { readFor: 'member-2', receipt: null },
+      });
+      form();
+      const user = await write();
+      await user.click(await screen.findByTestId('member-support-handoff-check'));
+      await waitFor(() => expect(mocks.latest).toHaveBeenCalledOnce());
+      expect(await screen.findByTestId('member-support-handoff-check')).toBeEnabled();
+      expect(screen.getByTestId('member-support-handoff-unknown')).toBeVisible();
+      expect(screen.queryByTestId('member-support-handoff-submit')).not.toBeInTheDocument();
+    });
+
+    it.each(['an answer', 'no answer'])(
+      'offers the sign-in and no second sending when the check has no session (%s)',
+      async kind => {
+        if (kind === 'an answer') {
+          mocks.latest.mockResolvedValue({ success: false, error: 'x', code: 'UNAUTHORIZED' });
+        } else mocks.latest.mockRejectedValue(new TypeError('Failed to fetch'));
+        form();
+        const user = await write();
+        await screen.findByTestId('member-support-handoff-check');
+        mocks.ended.mockResolvedValue(true);
+        await user.click(field('check'));
+        expect(await screen.findByRole('link', { name: copy.signIn })).toBeVisible();
+        expect(screen.getByRole('alert')).toHaveTextContent(copy.unknown);
+        expect(screen.queryByTestId('member-support-handoff-submit')).not.toBeInTheDocument();
+      }
+    );
 
     it('names the end of the session when that is why no answer came', async () => {
       mocks.ended.mockResolvedValue(true);

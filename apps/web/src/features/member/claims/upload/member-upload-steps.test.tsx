@@ -117,6 +117,33 @@ describe('member upload, step 2', () => {
     expect(mocks.confirm.mock.calls[1]).toEqual(mocks.confirm.mock.calls[0]);
   });
 
+  it.each([
+    ['UNAUTHORIZED', 401, 'unknown'],
+    ['Claim not found', 404, 'refused'],
+  ])(
+    'never says "not sent" after a lost answer, also when %s follows',
+    async (error, status, kind) => {
+      mocks.confirm
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({ success: false, error, status });
+      page();
+      const user = await toCheck();
+      await user.click(button(copy.send));
+      await screen.findByTestId('member-upload-unknown');
+      await user.click(button(copy.retry));
+      await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+      const notice = await screen.findByTestId(`member-upload-${kind}`);
+      expect(notice).not.toHaveTextContent(copy.signedOut);
+      expect(screen.queryByText(copy.unsent)).not.toBeInTheDocument();
+      if (status === 401) {
+        expect(await screen.findByRole('link', { name: copy.signIn })).toBeVisible();
+        await user.click(button(copy.retry));
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+        expect(mocks.generate).toHaveBeenCalledOnce();
+      }
+    }
+  );
+
   it('shows a refusal without offering the same attempt again', async () => {
     mocks.generate.mockResolvedValue({ success: false, error: 'Claim not found', status: 404 });
     page();

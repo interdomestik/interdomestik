@@ -5,13 +5,12 @@ import {
   type MemberSupportHandoffInput,
 } from '@/actions/support-handoffs/create';
 import { getLatestMemberSupportHandoff } from '@/actions/support-handoffs/receipt';
+import { sessionHasEnded } from '@/features/member/session-ended';
 import { useRouter } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui';
 import { Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-
-import { sessionHasEnded } from '@/features/member/session-ended';
 
 import styles from './member-help.module.css';
 import { SupportHandoffFields, type MemberClaimChoice } from './_support-handoff-fields';
@@ -25,6 +24,8 @@ type Problem =
   | 'signedOut'
   /** The answer is missing: the message may be with the office. */
   | 'unknown'
+  /** Still missing, and the office cannot be asked without a session. */
+  | 'unknownSignedOut'
   /** The office was asked again and does not have it. */
   | 'notArrived';
 
@@ -35,7 +36,7 @@ const sameText = (sent: Text, stored: Text) =>
   sent.subject.trim().replace(/\s+/g, ' ') === stored.subject &&
   sent.message.trim() === stored.message;
 
-function readForm(form: HTMLFormElement): MemberSupportHandoffInput {
+function readForm(form: HTMLFormElement, writtenAs: string): MemberSupportHandoffInput {
   const data = new FormData(form);
   const text = (name: string) => {
     const value = data.get(name);
@@ -48,6 +49,7 @@ function readForm(form: HTMLFormElement): MemberSupportHandoffInput {
     source: text('sourceClaimId') ? 'member_claim_detail' : 'member_help',
     sourceClaimId: text('sourceClaimId'),
     subject: text('subject'),
+    writtenAs,
   };
 }
 
@@ -61,12 +63,18 @@ function problemOf(code: string | undefined): Problem {
 export function MemberSupportHandoffForm({
   claimOptions,
   latestHandoffId,
+  memberId,
+  openedAt,
   selectedClaimId = null,
   sourceClaimId = null,
 }: Readonly<{
   claimOptions: readonly MemberClaimChoice[];
-  /** The newest message the office had when the page was read. */
-  latestHandoffId: string | null;
+  /** The newest message the office had when the page was read; undefined when that is not known. */
+  latestHandoffId: string | null | undefined;
+  /** The member the page was opened for. */
+  memberId: string;
+  /** The server's time at which the page was read. */
+  openedAt: string;
   selectedClaimId?: string | null;
   sourceClaimId?: string | null;
 }>) {
@@ -90,8 +98,10 @@ export function MemberSupportHandoffForm({
       setProblem(await work());
     } catch (error) {
       console.error('Message to the office: no answer', error);
-      // Without a session the request never reaches the office.
-      setProblem((await sessionHasEnded()) ? 'signedOut' : 'unknown');
+      const signedOut = await sessionHasEnded();
+      // Without a session a message never reaches the office, but the one asked about still may be there.
+      const ended = kind === 'sending' ? 'signedOut' : 'unknownSignedOut';
+      setProblem(signedOut ? ended : 'unknown');
     } finally {
       inFlight.current = false;
       setWorking(null);
@@ -103,7 +113,7 @@ export function MemberSupportHandoffForm({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const input = readForm(event.currentTarget);
+    const input = readForm(event.currentTarget, memberId);
     if (input.message.trim().length < MIN_MESSAGE) {
       setProblem('tooShort');
       event.currentTarget.querySelector('textarea')?.focus();
@@ -118,24 +128,33 @@ export function MemberSupportHandoffForm({
     });
   };
 
+  /** Without a known message from before, only the stored time tells an older one apart. */
+  const isNewer = (stored: { handoffId: string; createdAt: string }) =>
+    latestHandoffId === undefined
+      ? Date.parse(stored.createdAt) >= Date.parse(openedAt)
+      : stored.handoffId !== latestHandoffId;
+
   const check = () =>
     void run('checking', async () => {
       const result = await getLatestMemberSupportHandoff();
       // Without an answer about the message nothing new is known.
-      if (!result.success || !result.data) return 'unknown';
+      if (!result.success) return result.code === 'UNAUTHORIZED' ? 'unknownSignedOut' : 'unknown';
+      // The messages of another account say nothing about this one.
+      if (result.data?.readFor !== memberId) return 'unknown';
       const stored = result.data.receipt;
       const arrived =
         stored !== null &&
-        stored.handoffId !== latestHandoffId &&
+        isNewer(stored) &&
         form.current !== null &&
-        sameText(readForm(form.current), stored);
+        sameText(readForm(form.current, memberId), stored);
       if (!arrived) return 'notArrived';
       open(stored.handoffId);
       return null;
     });
 
   // While it is not known whether the message arrived, sending again could send it twice.
-  const unknown = problem === 'unknown';
+  const unknown = problem === 'unknown' || problem === 'unknownSignedOut';
+  const notice = unknown ? 'unknown' : problem;
   return (
     <form
       ref={form}
@@ -151,15 +170,15 @@ export function MemberSupportHandoffForm({
         readOnly={unknown || working !== null}
         selectedClaimId={selectedClaimId}
       />
-      {problem && problem !== 'tooShort' ? (
+      {notice && notice !== 'tooShort' ? (
         <div
           className={styles.notice}
-          data-testid={`member-support-handoff-${problem}`}
+          data-testid={`member-support-handoff-${notice}`}
           data-tone={unknown ? 'attention' : 'failed'}
           role="alert"
         >
-          <p>{t(problem)}</p>
-          {problem === 'signedOut' ? (
+          <p>{t(notice)}</p>
+          {problem === 'signedOut' || problem === 'unknownSignedOut' ? (
             <a className={styles.link} href={`/${locale}/login`} rel="noopener" target="_blank">
               {t('signIn')}
             </a>

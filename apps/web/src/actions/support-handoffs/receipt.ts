@@ -6,14 +6,16 @@ import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { getMemberSupportHandoffReceipt } from '@interdomestik/domain-claims/support-handoffs/receipt';
 import { z } from 'zod';
 
-function latestHandoffAction({ authority }: AuthorizedSession) {
+function latestHandoffAction({ authority, session }: AuthorizedSession) {
   return defineAction({
     name: 'supportHandoffs.readLatestOwn',
     basis: { kind: 'self' },
     subject: { type: 'self' },
     input: z.strictObject({}),
     async handler() {
-      return { receipt: await getMemberSupportHandoffReceipt(authority) };
+      const receipt = await getMemberSupportHandoffReceipt(authority);
+      // Whose messages were read: after a change of the account the answer is about someone else.
+      return { readFor: session.user.id, receipt };
     },
   });
 }

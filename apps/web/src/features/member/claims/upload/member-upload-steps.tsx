@@ -22,7 +22,7 @@ import { MemberUploadCheck } from './member-upload-check';
 import { MemberUploadChoose, type UploadChoice } from './member-upload-choose';
 import { memberUploadReceivedHref } from './member-upload-href';
 import styles from './member-upload.module.css';
-import { classifyUploadFailure, type UploadFailure } from './upload-outcome';
+import { classifyUploadFailure, settleUploadFailure, type UploadFailure } from './upload-outcome';
 
 export type MemberUploadRequest = Pick<
   PublicInformationRequest,
@@ -66,6 +66,8 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   const [step, setStep] = useState<'choose' | 'check'>('choose');
   const [choice, setChoice] = useState<UploadChoice>(NOTHING);
   const [failure, setFailure] = useState<UploadFailure | null>(null);
+  // Set by a lost confirmation and kept: from then on the document may be with the office.
+  const [mayBeSaved, setMayBeSaved] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [receivedHref, setReceivedHref] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -109,10 +111,14 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
       router.replace(href);
     } catch (error) {
       console.error('Member upload failed', error);
-      let next = classifyUploadFailure(error, upload.getPending()?.stage);
-      if (next.kind === 'notSent' && (await sessionHasEnded())) next = { kind: 'signedOut' };
+      const found = classifyUploadFailure(error, upload.getPending()?.stage);
+      const unanswered = found.kind === 'notSent' || found.kind === 'unknown';
+      const sessionEnded = unanswered && (await sessionHasEnded());
+      const next = settleUploadFailure(found, { mayBeSaved, sessionEnded });
       setFailure(next);
+      if (next.kind === 'unknown') setMayBeSaved(true);
       if (next.kind === 'badFile') {
+        setMayBeSaved(false);
         const limit = (resolveEvidenceFormat(file.name, file.type)?.maxBytes ?? 10 * MB) / MB;
         setRefusal(evidenceUploadErrorMessage(next.error, tFile, limit));
         setChoice(current => ({ ...current, consentGranted: false, file: null }));
@@ -166,6 +172,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
           caseTitle={caseTitle}
           choice={{ ...choice, file: choice.file }}
           failure={failure?.kind === 'badFile' ? null : failure}
+          mayBeSaved={mayBeSaved}
           sending={upload.uploading}
           onSend={() => void send()}
         />

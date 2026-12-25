@@ -19,14 +19,15 @@ import { createMemberSupportHandoff, type MemberSupportHandoffInput } from './cr
 
 const authority = mintTestTenantAuthority('tenant-ks', { userId: 'member-1', role: 'member' });
 const session = { user: { id: 'member-1', role: 'member', tenantId: 'tenant-ks' } };
-const input: MemberSupportHandoffInput = {
+const message = {
   claimId: '',
   contactPreference: 'staff_reply',
   message: 'Is the sensor missing?',
   source: 'member_help',
   sourceClaimId: '',
   subject: 'Offer',
-};
+} as const;
+const input: MemberSupportHandoffInput = { ...message, writtenAs: 'member-1' };
 
 describe('createMemberSupportHandoff', () => {
   beforeEach(() => {
@@ -43,7 +44,7 @@ describe('createMemberSupportHandoff', () => {
       data: { id: 'handoff-1' },
     });
     expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ authority, input, session })
+      expect.objectContaining({ authority, input: message, session })
     );
   });
 
@@ -76,6 +77,13 @@ describe('createMemberSupportHandoff', () => {
       success: false,
       code: 'INTERNAL_SERVER_ERROR',
     });
+  });
+
+  it('writes nothing for a text of another account', async () => {
+    await expect(
+      createMemberSupportHandoff({ ...input, writtenAs: 'member-2' })
+    ).resolves.toMatchObject({ success: false, code: 'FORBIDDEN' });
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it('writes nothing without a session', async () => {
