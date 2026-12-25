@@ -1,5 +1,12 @@
 {
   "common": {
+    "officeList": {
+      "empty": "Die Liste ist leer.",
+      "filteredEmpty": "Für diese Filter wurden keine Ergebnisse gefunden.",
+      "readFailed": "Die Liste konnte nicht geladen werden.",
+      "staleAfterReadFailure": "Die angezeigten Einträge stammen vom letzten erfolgreichen Laden und sind möglicherweise veraltet.",
+      "retry": "Erneut versuchen"
+    },
     "claimStatusErrors": {
       "forbidden": "Sie haben keine Berechtigung, diesen Fall zu ändern.",
       "notFound": "Der Fall wurde nicht gefunden oder der Zugriff wurde verweigert.",

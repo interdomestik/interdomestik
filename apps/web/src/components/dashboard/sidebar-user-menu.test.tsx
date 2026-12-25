@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { updatePreferredLocale } from '@/actions/preferred-locale';
+import { AdminSidebarAccount } from '@/components/admin/admin-sidebar-account';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
 import { SidebarUserMenu } from './sidebar-user-menu';
@@ -142,6 +143,29 @@ describe('SidebarUserMenu', () => {
 
     await waitFor(() =>
       expect(replaceMock).toHaveBeenCalledWith('/member/diaspora', { locale: 'en' })
+    );
+  });
+
+  it('keeps the selected tenant when switching language from the admin account menu', async () => {
+    pathnameMock = '/admin/users';
+    window.history.replaceState({}, '', '/?tenantId=example&role=agent&search=ignored');
+    render(
+      <AdminSidebarAccount
+        user={{
+          name: 'Test Admin',
+          email: 'admin@example.test',
+          role: 'tenant_admin',
+          capabilities: { canAccessUsers: true, canReadAnalytics: true },
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /English/i }));
+
+    await waitFor(() =>
+      expect(replaceMock).toHaveBeenCalledExactlyOnceWith('/admin/users?tenantId=example', {
+        locale: 'en',
+      })
     );
   });
 
