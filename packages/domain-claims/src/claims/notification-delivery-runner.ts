@@ -195,13 +195,17 @@ async function run(
     lease_lost: 0,
     lease_short: 0,
     budget_short: 0,
+    drained: false,
     failures: [],
   };
   while (end - now() >= timing.claimMs) {
     const claim = await withTenantAuthority(authority, tx =>
       claimNotificationDelivery(tx, tenantId, ids)
     );
-    if (!claim) break;
+    if (!claim) {
+      summary.drained = true;
+      break;
+    }
     if (claim.status === 'failed') {
       summary.failed++;
       summary.failures.push({ id: claim.id, code: 'lease_expired' });

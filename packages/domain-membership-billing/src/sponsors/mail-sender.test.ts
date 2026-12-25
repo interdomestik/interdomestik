@@ -50,6 +50,8 @@ describe('mail delivery', () => {
     expect(sponsorMailInput(mail(), d)).toMatchObject({
       entityName: 'Controller',
       startDate: now.toISOString(),
+      // The cover stops at the start of 1 January, so the mail names 31 December.
+      termEnd: '2027-12-31T12:00:00.000Z',
       optOutUrl: `https://tenant.example/en/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
       loginUrl: 'https://tenant.example/en/login',
     });
@@ -66,6 +68,14 @@ describe('mail delivery', () => {
       }),
       expect.any(Function)
     );
+  });
+
+  it('names the last covered day in the notice before the end', () => {
+    const notice = mail({ kind: 'renewal_notice', end: new Date('2028-03-31T22:00:00Z') });
+    expect(sponsorMailInput(notice, deps())).toMatchObject({
+      kind: 'renewal_notice',
+      termEnd: '2028-03-31T12:00:00.000Z',
+    });
   });
 
   it.each([

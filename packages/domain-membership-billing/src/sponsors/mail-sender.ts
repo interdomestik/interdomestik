@@ -5,6 +5,7 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { joinUrl } from '@interdomestik/domain-communications/email/templates';
 
+import { lastCoveredDay } from '../port/calendar';
 import type { SponsorMailInput } from './mail-input';
 import {
   claimDueMail,
@@ -46,6 +47,11 @@ function trimTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
+/** The last covered day, as every screen names it: the stored end is the instant after it. */
+function endDate(end: Date, deps: SponsorMailDeps): string {
+  return deps.formatDate(new Date(`${lastCoveredDay(end)}T12:00:00.000Z`));
+}
+
 export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): SponsorMailInput {
   const common = {
     locale: deps.locale,
@@ -64,7 +70,7 @@ export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): Spo
         kind: mail.kind,
         entityName: mail.entityName,
         startDate: deps.formatDate(mail.start),
-        termEnd: deps.formatDate(mail.end),
+        termEnd: endDate(mail.end, deps),
         loginUrl: pageUrl('login'),
         optOutUrl: pageUrl(`sponsor/opt-out/${optOutToken(deps.secret, mail.entryId)}`),
       };
@@ -73,7 +79,7 @@ export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): Spo
       return { ...common, kind: mail.kind, startDate: deps.formatDate(mail.start) };
     case 'renewal_notice':
       if (!mail.end) throw new Error('mail_facts_missing');
-      return { ...common, kind: mail.kind, termEnd: deps.formatDate(mail.end) };
+      return { ...common, kind: mail.kind, termEnd: endDate(mail.end, deps) };
     case 'membership_end_offer':
       return { ...common, kind: mail.kind, offerUrl: pageUrl('pricing') };
     case 'activation':

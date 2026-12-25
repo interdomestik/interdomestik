@@ -3,7 +3,6 @@ import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
-  authorizeCronRequest: vi.fn(),
   enforceRateLimit: vi.fn(),
   getCrmForecastSnapshotSchedulerStatus: vi.fn(),
   logCrmForecastSnapshotSchedulerResult: vi.fn(),
@@ -12,10 +11,6 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@/lib/rate-limit', () => ({
   enforceRateLimit: hoisted.enforceRateLimit,
-}));
-
-vi.mock('../../_auth', () => ({
-  authorizeCronRequest: hoisted.authorizeCronRequest,
 }));
 
 vi.mock('./_core', async importOriginal => {
@@ -50,7 +45,7 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.enforceRateLimit.mockResolvedValue(null);
-    hoisted.authorizeCronRequest.mockReturnValue(INGRESS);
+    vi.stubEnv('CRON_SECRET', 'synthetic-cron');
     hoisted.getCrmForecastSnapshotSchedulerStatus.mockReturnValue(200);
     hoisted.runCrmForecastSnapshotSchedulerCore.mockResolvedValue(result);
   });
@@ -66,8 +61,6 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
   });
 
   it('returns 401 and performs no scheduler work when unauthorized', async () => {
-    hoisted.authorizeCronRequest.mockReturnValue(null);
-
     const req = new NextRequest('http://localhost:3000/api/cron/crm/forecast-snapshots');
     const res = await GET(req);
 

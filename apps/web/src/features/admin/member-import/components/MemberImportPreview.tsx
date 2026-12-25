@@ -31,7 +31,7 @@ async function check(previous: ViewState, formData: FormData): Promise<ViewState
     return { seq, outcome: { kind: 'result', preview } };
   }
   try {
-    const result = await previewMemberImportFormat(formData);
+    const result = await previewMemberImportFormat(undefined, formData);
     if (result.success && result.data) {
       return { seq, outcome: { kind: 'result', preview: result.data.preview } };
     }

@@ -1,3 +1,4 @@
+import { mailSupportAddress } from '@/lib/mail-support-address';
 import { sendMemberActivationInvite } from '@/lib/member-activation-invite';
 import {
   coerceTenantId,
@@ -12,7 +13,6 @@ import { readSponsorRosterSecret } from '@interdomestik/domain-membership-billin
 import { sponsorCredentialCheck } from '@interdomestik/domain-membership-billing/sponsors/sponsor-jobs';
 import { captureException } from '@sentry/nextjs';
 
-const DEFAULT_SUPPORT_EMAIL = 'support@interdomestik.com';
 // Every pilot tenant is in Central European time; term dates are shown as calendar dates there.
 const DISPLAY_TIME_ZONE = 'Europe/Belgrade';
 
@@ -37,7 +37,7 @@ export function sponsorMailDeps(
         timeZone: DISPLAY_TIME_ZONE,
       }).format(date),
     appUrl: resolveTenantAppOrigin(tenant),
-    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || DEFAULT_SUPPORT_EMAIL,
+    supportEmail: mailSupportAddress(),
     hasCredential: sponsorCredentialCheck(authority),
     reportError: (error, stage) =>
       captureException(error, { tags: { operation: `sponsor.mail.${stage}` } }),

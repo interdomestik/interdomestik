@@ -51,6 +51,18 @@ describe('delivery send boundary', () => {
     expect(h.sendEmail.mock.calls[1][3]).toMatchObject({ timeoutMs: 8_000 });
   });
 
+  it('says that the queue is not drained when the time ends between two deliveries', async () => {
+    const h = setup(delivery({ id: 'early' }), delivery({ id: 'later' }));
+    mocks.prepare.mockImplementationOnce(() => {
+      h.setClock(start + 6_000);
+      return { channel: 'email', locale: 'en' };
+    });
+    const both = ['early', 'later'];
+    expect(await h.kick(both)).toMatchObject({ sent: 1, budget_short: 0, drained: false });
+    expect(await h.kick(both)).toMatchObject({ sent: 1, drained: true });
+    expect(h.sendEmail).toHaveBeenCalledTimes(2);
+  });
+
   it.each([1_000, 10_001])(
     'skips a row that expires before the transport write after %d ms spent preparing',
     async delay => {
