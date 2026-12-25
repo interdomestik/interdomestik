@@ -94,7 +94,7 @@ className="mx-auto min-w-0 max-w-5xl space-y-4 [overflow-wrap:anywhere] sm:space
 <h2 className="text-xl font-bold leading-[1.35] tracking-tight text-foreground sm:text-3xl">{copy.heading}</h2>
 <p className="text-base text-muted-foreground dark:text-muted-100 sm:text-lg">{copy.supporting}</p>
 </header>
-{flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-2xl border border-[#006f72]/30 bg-[#eaf5f2] p-3 text-sm font-semibold leading-6 text-[#173b43]">
+{flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-2xl border border-primary/30 bg-primary-soft p-3 text-sm font-semibold leading-6 text-foreground">
 {copy.truth}
 </div> : null}
 {initialCategory === 'travel' && <p data-testid="claim-draft-travel">{copy.unsupported}</p>}
@@ -104,30 +104,30 @@ data-testid="claim-wizard-handoff"
 className="rounded-2xl border border-slate-200 bg-white p-4"
 aria-label={t('wizard.handoff.title')}
 >
-<h3 className="font-bold text-[#001a33]">{t('wizard.handoff.title')}</h3>
-<p id="claim-wizard-handoff-context" className="mt-1 text-sm text-[#526274]">{t('wizard.handoff.countryContext')}</p>
+<h3 className="font-bold text-foreground">{t('wizard.handoff.title')}</h3>
+<p id="claim-wizard-handoff-context" className="mt-1 text-sm text-muted-foreground">{t('wizard.handoff.countryContext')}</p>
 <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
 <div>
-<dt className="text-[#526274]">{t('wizard.handoff.sourceLabel')}</dt>
+<dt className="text-muted-foreground">{t('wizard.handoff.sourceLabel')}</dt>
 <dd>{t('wizard.handoff.sourceValue')}</dd>
 </div>
 <div>
-<dt className="text-[#526274]">{t('wizard.handoff.countryLabel')}</dt>
+<dt className="text-muted-foreground">{t('wizard.handoff.countryLabel')}</dt>
 <dd>{handoffCountryLabel}</dd>
 </div>
 <div>
-<dt className="text-[#526274]">{t('wizard.handoff.incidentLocationLabel')}</dt>
+<dt className="text-muted-foreground">{t('wizard.handoff.incidentLocationLabel')}</dt>
 <dd>{t('wizard.handoff.incidentLocationValue')}</dd>
 </div>
 </dl>
-<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-[#006f72]/30 bg-[#eaf5f2] p-3 font-semibold text-[#173b43]">
+<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-primary/30 bg-primary-soft p-3 font-semibold text-foreground">
 <input
 type="checkbox"
 data-testid="claim-wizard-country-confirmation"
 checked={handoffCountryConfirmed}
 onChange={event => setConfirmedHandoffCountry(event.target.checked ? handoff.country : null)}
 aria-describedby="claim-wizard-handoff-context"
-className="mt-1 h-5 w-5 shrink-0 accent-[#006f72]"
+className="mt-1 h-5 w-5 shrink-0 accent-primary"
 />
 <span>{t('wizard.handoff.confirmCountry', { country: handoffCountryLabel ?? handoff.country })}</span>
 </label>

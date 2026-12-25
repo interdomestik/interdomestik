@@ -33,7 +33,8 @@ export function AgentHealthPanel({ agents }: AgentHealthPanelProps) {
         <Badge variant="outline">{agents.length}</Badge>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left">
+        {/* Words stay whole and the region scrolls, rather than one letter per line on a phone. */}
+        <table className="w-full text-sm text-left [overflow-wrap:normal]">
           <thead className="text-xs text-muted-foreground bg-muted/30 uppercase">
             <tr>
               <th className="px-4 py-3 font-medium">{t('agent')}</th>

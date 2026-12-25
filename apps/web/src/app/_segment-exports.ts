@@ -18,6 +18,6 @@ export async function generateViewport(): Promise<Viewport> {
     // Edge-to-edge with safe-area padding and browser chrome that matches the page background.
     viewportFit: 'cover',
     colorScheme: 'light',
-    themeColor: '#fafafa',
+    themeColor: '#f6f9fd',
   };
 }

@@ -177,7 +177,7 @@ export function DormantPreview(props: Props) {
         ))}
       </dl>
       {showTruth ? (
-        <div className="rounded-2xl border border-[#006f72]/30 bg-[#eaf5f2] p-4 font-semibold leading-6 text-[#173b43]">
+        <div className="rounded-2xl border border-primary/30 bg-primary-soft p-4 font-semibold leading-6 text-foreground">
           {copy.truth}
         </div>
       ) : null}

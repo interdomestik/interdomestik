@@ -43,14 +43,15 @@ function routeFindings(ctx, entry, units) {
     candidate => candidate.file === entry.module && candidate.method === entry.method
   );
   if (!unit?.target) return ['route method does not exist'];
-  const { problem, effect } = routeProblem({
+  const { problem, ...proof } = routeProblem({
     root: ctx.root,
     entry,
     target: unit.target,
     parse: ctx.parse,
+    resolver: units.resolver,
   });
-  const testProblem = deniedTestProblem({ root: ctx.root, entry, parse: ctx.parse, effect });
-  return [problem, testProblem].filter(Boolean);
+  const testProblem = deniedTestProblem({ root: ctx.root, entry, parse: ctx.parse, ...proof });
+  return [problem || null, testProblem].filter(Boolean);
 }
 
 function claimFindings(registry, add) {
@@ -143,6 +144,9 @@ export const CHK26 = {
     'schema-syntax.mjs',
     'chk26.mjs',
     'chk26-auth.mjs',
+    'chk26-closures.mjs',
+    'chk26-inert.mjs',
+    'chk26-mocks.mjs',
     'chk26-routes.mjs',
     'chk26-tests.mjs',
   ],

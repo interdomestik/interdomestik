@@ -532,7 +532,7 @@
   "actions/member-import/preview.ts#previewMemberImportFormat": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/member-import/preview.ts:12",
-    "proof": "83e048019ddf"
+    "proof": "3c4f61a99475"
   },
   "actions/member-notes.ts#createMemberNote": {
     "disposition": "not_member_reachable",
@@ -1481,7 +1481,7 @@
   "app/api/cron/crm/forecast-snapshots/route.ts#GET": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/app/api/cron/_auth.ts:20",
-    "proof": "82c1c54068b4"
+    "proof": "67c3d80f5d9d"
   },
   "app/api/cron/dunning/route.ts#GET": {
     "disposition": "exempt",

@@ -1,14 +1,14 @@
-import { buttonVariants } from '@interdomestik/ui';
-import { readFileSync } from 'node:fs';
+import { buttonVariants, cn } from '@interdomestik/ui';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, hslToRgb, luminance } from './contrast-ratio';
+import { contrastRatio, hslToRgb, luminance, type Hsl } from './contrast-ratio';
 
-// Read the shared stylesheet so changes to foundation token values affect the contrast assertions.
-const CSS = readFileSync(
-  path.resolve(__dirname, '../../../../packages/ui/src/globals.css'),
-  'utf8'
-);
+// Read the shared stylesheets so changes to token values affect the contrast assertions.
+const read = (file: string) =>
+  readFileSync(path.resolve(__dirname, '../../../../packages/ui/src', file), 'utf8');
+const CSS = read('globals.css');
+const TOKENS = read('styles/tokens.css');
 
 const PRIMARY_TEXT = 7;
 const TEXT = 4.5;
@@ -25,6 +25,11 @@ const PAIRS: readonly Pair[] = [
   { fg: 'muted-foreground', bg: 'primary-soft', min: TEXT },
   { fg: 'muted-foreground', bg: 'muted', min: TEXT },
   { fg: 'sidebar-foreground', bg: 'sidebar-background', min: TEXT },
+  { fg: 'sidebar-foreground', bg: 'sidebar-accent', min: TEXT },
+  // The line button and the second series of the charts.
+  { fg: 'primary', bg: 'surface', min: TEXT },
+  { fg: 'primary', bg: 'primary-soft', min: TEXT },
+  { fg: 'muted-500', bg: 'card', min: NON_TEXT },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT },
   { fg: 'warning-foreground', bg: 'warning', min: TEXT },
   { fg: 'info-foreground', bg: 'info', min: TEXT },
@@ -34,7 +39,6 @@ const PAIRS: readonly Pair[] = [
   { fg: 'info-soft-foreground', bg: 'info-soft', min: TEXT },
   { fg: 'border-strong', bg: 'surface', min: NON_TEXT },
   { fg: 'input', bg: 'surface', min: NON_TEXT },
-  { fg: 'primary', bg: 'surface', min: NON_TEXT },
 ];
 
 const FILLED_BUTTONS = [
@@ -45,15 +49,16 @@ const FILLED_BUTTONS = [
 ] as const;
 
 function themeBlock(theme: string): string {
-  const open = CSS.indexOf(`${theme} {`);
+  const open = TOKENS.indexOf(`${theme} {`);
   expect(open).toBeGreaterThan(-1);
-  return CSS.slice(open, CSS.indexOf('\n  }', open));
+  return TOKENS.slice(open, TOKENS.indexOf('\n}', open));
 }
 
 function readToken(name: string, theme = ':root'): [number, number, number] {
-  const match = new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%;`).exec(
-    themeBlock(theme)
-  );
+  const block = themeBlock(theme);
+  const at = block.indexOf(`--${name}:`);
+  const value = at < 0 ? '' : block.slice(at + name.length + 3, block.indexOf(';', at)).trim();
+  const match = /^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$/u.exec(value);
   if (!match) throw new Error(`--${name} is missing or not an HSL channel triple`);
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
@@ -111,20 +116,145 @@ describe('foundation token contrast', () => {
     expect(() => readToken('muted')).not.toThrow();
   });
 
-  it('keeps neutrals near-achromatic (saturation <= 8 %)', () => {
-    for (const name of [
-      'foreground',
-      'background',
-      'muted-foreground',
-      'border',
-      'border-strong',
-    ]) {
-      expect(readToken(name)[1]).toBeLessThanOrEqual(8);
+  it('keeps every step of the text scale readable where older screens use it as text', () => {
+    for (const step of ['muted-500', 'muted-700', 'muted-900']) {
+      for (const ground of ['background', 'surface', 'muted', 'primary-soft']) {
+        expect(contrast(step, ground), `${step} on ${ground}`).toBeGreaterThanOrEqual(TEXT);
+      }
     }
   });
 
   it('computes a known ratio, so a broken formula cannot pass silently', () => {
     expect(luminance(hslToRgb([0, 0, 100]))).toBeCloseTo(1, 5);
     expect(luminance(hslToRgb([0, 0, 0]))).toBeCloseTo(0, 5);
+  });
+});
+
+// A class on a control or a title can undo what the tokens guarantee.
+describe('classes that override the tokens', () => {
+  const SRC = path.resolve(__dirname, '..');
+  const source = (file: string) => readFileSync(path.join(SRC, file), 'utf8');
+  const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
+    file => file.endsWith('.tsx') && !file.endsWith('.test.tsx')
+  );
+
+  it('gives a white label on a line or ghost button its own ground', () => {
+    // The two variants bring a ground of their own: white at rest, or soft blue on hover.
+    const GROUND = { outline: /(?<![\w:-])bg-/u, ghost: /(?<![\w-])hover:bg-/u } as const;
+    let checked = 0;
+    const lost = files.filter(file =>
+      source(file)
+        .split('<Button')
+        .slice(1)
+        .some(part => {
+          const tag = part.split('<', 1)[0];
+          const variant = /variant="(outline|ghost)"/u.exec(tag)?.[1] as keyof typeof GROUND;
+          if (!variant || !/(?<![\w:-])text-white(?![\w/-])/u.test(tag)) return false;
+          checked += 1;
+          return !GROUND[variant].test(tag);
+        })
+    );
+    expect(checked).toBeGreaterThan(0);
+    expect(lost).toEqual([]);
+  });
+
+  it('never fades a clipped title into the soft secondary ground', () => {
+    const faded = files.filter(file =>
+      source(file)
+        .split('\n')
+        .some(line => /text-transparent.*\b(?:from|via|to)-secondary(?![\w-])/u.test(line))
+    );
+    expect(faded).toEqual([]);
+  });
+
+  it.each([
+    ['components/claims/claim-draft-intake/main-panel.tsx', "'border-input bg-white'"],
+    ['features/help-now/help-now-experience.tsx', 'rounded-lg border border-input bg-white'],
+  ])('draws the control edge of %s with the 3:1 token', (file, classes) => {
+    expect(source(file)).toContain(classes);
+  });
+});
+
+// The closing band of the services page: white text over a gradient, on the white page.
+describe('services closing band', () => {
+  const file = path.resolve(__dirname, '../app/[locale]/(site)/services/_sections.tsx');
+  const band = readFileSync(file, 'utf8').split('{/* Final CTA */}')[1];
+  const WHITE: Hsl = [0, 0, 100];
+  type Rgb = [number, number, number];
+
+  const over = (top: Rgb, alpha: number, ground: Rgb) =>
+    top.map((channel, i) => channel * alpha + ground[i] * (1 - alpha)) as Rgb;
+  const ratio = (one: Rgb, other: Rgb) => {
+    const [low, high] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const white = (alpha: number, ground: Rgb) => over(hslToRgb(WHITE), alpha, ground);
+  const alphaOf = (classes: string, pattern: RegExp) => {
+    const match = pattern.exec(classes);
+    expect(match, `${pattern} in ${classes}`).not.toBeNull();
+    return Number(match?.[1] ?? 100) / 100;
+  };
+
+  // Both ends; a straight gradient has no lighter point between them.
+  const grounds = ['from', 'to'].map(stop => {
+    const match = new RegExp(
+      `(?<![\\w-])${stop}-(?:\\[hsl\\(var\\(--([\\w-]+)\\)\\)\\]|([a-z-]+))(?:/(\\d+))?(?=[\\s"])`
+    ).exec(band);
+    const fill = hslToRgb(readToken(match?.[1] ?? match?.[2] ?? 'missing'));
+    return over(fill, Number(match?.[3] ?? 100) / 100, hslToRgb(WHITE));
+  });
+  const lowest = (measure: (ground: Rgb) => number) => Math.min(...grounds.map(measure));
+  const button = cn(
+    buttonVariants({
+      variant: 'outline',
+      size: 'xl',
+      className: /variant="outline"\s+className="([^"]+)"/u.exec(band)?.[1],
+    })
+  );
+
+  it('keeps the subtitle at 4.5:1', () => {
+    const alpha = alphaOf(band, /<p className="[^"]*\btext-white\/(\d+)/u);
+    expect(lowest(ground => ratio(white(alpha, ground), ground))).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it('keeps the WhatsApp label at 4.5:1 at rest, focused, hovered and pressed', () => {
+    expect(button.split(' ')).toEqual(expect.arrayContaining(['text-white', 'bg-transparent']));
+    // Focus and press add no fill; hover does, and stays while the pointer presses.
+    expect(button).not.toMatch(/(?:focus|focus-visible|active):(?:bg|text)-/u);
+    const hover = alphaOf(button, /(?<![\w-])hover:bg-white\/(\d+)/u);
+    for (const alpha of [0, hover]) {
+      expect(
+        lowest(ground => ratio(white(1, ground), white(alpha, ground)))
+      ).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+
+  it('draws the WhatsApp edge at 3:1 against the band and the hover fill', () => {
+    const edge = alphaOf(button, /(?<![\w:-])border-white\/(\d+)/u);
+    const hover = alphaOf(button, /(?<![\w-])hover:bg-white\/(\d+)/u);
+    // At rest against the band; hovered, the edge lies on the fill and is seen against both sides.
+    expect(lowest(ground => ratio(white(edge, ground), ground))).toBeGreaterThanOrEqual(NON_TEXT);
+    expect(
+      lowest(ground => ratio(white(edge, white(hover, ground)), white(hover, ground)))
+    ).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});
+
+describe('control radius', () => {
+  it('maps rounded-lg to the 14 px token', () => {
+    expect(themeBlock(':root')).toContain('--radius: 0.875rem;');
+    expect(read('../tailwind.config.js')).toContain("lg: 'var(--radius)'");
+  });
+
+  it.each([
+    ['claim-draft-intake/main-panel.tsx', 'data-testid={`claim-draft-category-'],
+    ['claim-draft-intake/draft-continuation-notice.tsx', '<button'],
+    ['claim-draft-intake/index.tsx', '<label'],
+  ])('gives the control in %s the token', (file, marker) => {
+    const code = readFileSync(path.resolve(__dirname, '../components/claims', file), 'utf8');
+    const classes = /className=(?:"|\{`)([^"`]*?)(?:"|\$\{)/u.exec(
+      code.slice(code.indexOf(marker))
+    )?.[1];
+    expect(classes?.split(' ').filter(name => name.startsWith('rounded'))).toEqual(['rounded-lg']);
   });
 });

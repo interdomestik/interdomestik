@@ -58,6 +58,8 @@ export type ExpiryDeliveryOptions = Readonly<{
     periodId: string,
     recipient: VerifiedRecipient
   ) => Parameters<typeof sendEmailOutcome>[2];
+  /** Receives the error behind `expiry_operational_failure` and `render_failed`; must not throw. */
+  reportError?: (error: unknown) => void;
   /** Elapsed-time source in milliseconds; must never step backwards. Defaults to `performance.now`. */
   monotonic?: () => number;
 }>;
