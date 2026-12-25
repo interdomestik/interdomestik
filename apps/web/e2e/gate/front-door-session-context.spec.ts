@@ -3,8 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { db, E2E_PASSWORD, E2E_USERS, eq, notifications, user } from '@interdomestik/database';
 import { expect, test, type TestInfo } from '@playwright/test';
 
+import en from '../../src/messages/en/notifications.json';
+import mk from '../../src/messages/mk/notifications.json';
+import sq from '../../src/messages/sq/notifications.json';
+import sr from '../../src/messages/sr/notifications.json';
 import { routes } from '../routes';
 import { registerNeutralCredentialEntryCases } from './front-door-neutral-entry.cases';
+import { messagesFor } from '../utils/locale-messages';
 import { gotoApp } from '../utils/navigation';
 
 type FrontDoorTenant = 'tenant_ks' | 'tenant_mk';
@@ -136,13 +141,15 @@ test.describe('Front-door session context', () => {
     if (!subscriber?.tenantId) throw new Error('Seeded member is missing subscriber identity');
 
     const notificationId = `t410-ack-${randomUUID()}`;
-    const title = `Acknowledgement ${notificationId}`;
+    // A message row without its preview fact is shown with the guarded text, never the stored one.
+    const texts = messagesFor({ en, mk, sq, sr }, testInfo).notifications;
+    const shownTitle = texts.branchManager.newMessage.title;
     await db.insert(notifications).values({
       id: notificationId,
       tenantId: subscriber.tenantId,
       userId: subscriber.id,
       type: 'new_message',
-      title,
+      title: `Acknowledgement ${notificationId}`,
       content: 'A bounded notification acknowledgement browser fixture.',
       actionUrl: routes.memberClaims(testInfo),
       isRead: false,
@@ -158,11 +165,19 @@ test.describe('Front-door session context', () => {
       await trigger.focus();
       await trigger.press('Enter');
 
-      const row = page.getByTestId('notification-item-new_message').filter({ hasText: title });
+      // The newest row; the stored id below proves that it is this one.
+      const row = page
+        .getByTestId('notification-item-new_message')
+        .filter({ hasText: shownTitle })
+        .first();
       const markAll = page.getByTestId('notification-mark-all');
-      const acknowledge = row.getByRole('menuitem', { name: new RegExp(title) });
+      const acknowledge = row.getByRole('menuitem', {
+        name: texts.markRead.replace('{title}', shownTitle),
+        exact: true,
+      });
       const action = row.getByTestId('notification-action');
       await expect(row).toBeVisible();
+      await expect(page.getByText(notificationId)).toHaveCount(0);
       await expect(markAll).toHaveRole('menuitem');
       await expect(markAll).toHaveAccessibleName(/.+/);
       await expect(action).toHaveRole('menuitem');
