@@ -47,6 +47,7 @@ vi.mock('drizzle-orm', () => ({
   eq: hoisted.eq,
   gte: hoisted.gte,
   lte: hoisted.lte,
+  sql: vi.fn(),
 }));
 
 import {

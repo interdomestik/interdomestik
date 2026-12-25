@@ -93,7 +93,10 @@ describe('web notification wrapper email/push previews', () => {
       authority,
     });
     await deliver();
-    expect(mocks.verificationEmail).toHaveBeenCalledWith('verified@example.test', verification);
+    expect(mocks.verificationEmail).toHaveBeenCalledWith('verified@example.test', {
+      ...verification,
+      locale: 'mk',
+    });
     await notifyDocumentRequested(
       'recipient',
       'untrusted@example.test',
@@ -117,7 +120,9 @@ describe('web notification wrapper email/push previews', () => {
     expect(mocks.verificationEmail).toHaveBeenCalledWith('verified@example.test', {
       ...verification,
       note: 'trusted:paymentVerificationUpdate.content',
+      locale: 'mk',
     });
+    expect(mocks.translations).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'mk' }));
     await notifyDocumentRequested('recipient', '', claim, 'REQUEST-SENTINEL', { authority });
     await deliver();
     expect(mocks.template).toHaveBeenCalledWith(
