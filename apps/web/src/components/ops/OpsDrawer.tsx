@@ -8,7 +8,13 @@ import {
   recordMobileSheetOpener,
   type PendingSheetOpener,
 } from '@/components/shell/mobile-sheet-focus';
+import { returnFocus } from './focus-after-removal';
 import { OPS_TEST_IDS } from './testids';
+
+/** A row that was removed while its drawer was open counts too: the page title stands in for it. */
+function canReturnTo(opener: HTMLElement | null): opener is HTMLElement {
+  return Boolean(opener && !opener.isConnected) || canRestoreMobileSheetFocus(opener);
+}
 
 interface OpsDrawerProps {
   open: boolean;
@@ -67,7 +73,7 @@ export function OpsDrawer({
   useEffect(() => {
     if (!inline || !open) return;
     return () => {
-      if (canRestoreMobileSheetFocus(opener.current)) opener.current.focus();
+      if (canReturnTo(opener.current)) returnFocus(opener.current);
       opener.current = null;
     };
   }, [inline, open]);
@@ -115,7 +121,7 @@ export function OpsDrawer({
       <SheetContent
         className={
           contentClassName ??
-          'w-full max-w-full sm:max-w-md md:max-w-lg flex min-w-0 flex-col h-dvh [overflow-wrap:anywhere] [&>button]:size-11'
+          'w-full max-w-full sm:max-w-md md:max-w-lg flex min-w-0 flex-col h-dvh [overflow-wrap:anywhere] [&>button]:right-2 [&>button]:top-2 [&>button]:inline-flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center'
         }
         data-testid={testId ?? OPS_TEST_IDS.DRAWER}
         closeLabel={closeLabel}
@@ -128,9 +134,9 @@ export function OpsDrawer({
         onCloseAutoFocus={event => {
           const target = opener.current;
           opener.current = null;
-          if (!canRestoreMobileSheetFocus(target)) return;
-          target.focus();
-          if (document.activeElement === target) event.preventDefault();
+          if (!canReturnTo(target)) return;
+          returnFocus(target);
+          if (document.activeElement !== document.body) event.preventDefault();
         }}
       >
         <SheetHeader className="min-w-0 pr-10">

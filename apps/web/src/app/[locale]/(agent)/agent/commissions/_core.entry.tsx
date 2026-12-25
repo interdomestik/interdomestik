@@ -2,6 +2,7 @@ import { getActionContext } from '@/actions/commissions/context';
 import { CommissionSummaryCard } from '@/components/agent/commission-summary-card';
 import { CommissionsList } from '@/components/agent/commissions-list';
 import { ReferralLinkCard } from '@/components/agent/referral-link-card';
+import { OpsQueryState } from '@/components/ops/OpsQueryState';
 import { getMyCommissionsCore } from '@interdomestik/domain-membership-billing/commissions/get-my';
 import { getMyCommissionSummaryCore } from '@interdomestik/domain-membership-billing/commissions/summary';
 import { getAgentReferralLinkCore } from '@interdomestik/domain-referrals/referrals/get-agent-link';
@@ -22,24 +23,8 @@ export default async function AgentCommissionsPage({
     getAgentReferralLinkCore({ session, authority }),
   ]);
 
-  const commissions = commissionsResult.success ? (commissionsResult.data ?? []) : [];
-  const summary = summaryResult.success
-    ? (summaryResult.data ?? {
-        totalPending: 0,
-        totalApproved: 0,
-        totalPaid: 0,
-        pendingCount: 0,
-        approvedCount: 0,
-        paidCount: 0,
-      })
-    : {
-        totalPending: 0,
-        totalApproved: 0,
-        totalPaid: 0,
-        pendingCount: 0,
-        approvedCount: 0,
-        paidCount: 0,
-      };
+  const commissions = commissionsResult.success ? commissionsResult.data : undefined;
+  const summary = summaryResult.success ? summaryResult.data : undefined;
 
   return (
     <div className="space-y-6">
@@ -49,8 +34,12 @@ export default async function AgentCommissionsPage({
       </div>
 
       <ReferralLinkCard referralLinkResult={referralLinkResult} />
-      <CommissionSummaryCard summary={summary} />
-      <CommissionsList commissions={commissions} />
+      <OpsQueryState appearance="office" error={!summary} errorTitle={t('summaryReadFailed')}>
+        {summary && <CommissionSummaryCard summary={summary} />}
+      </OpsQueryState>
+      <OpsQueryState appearance="office" error={!commissions} errorLabel={t('recentCommissions')}>
+        {commissions && <CommissionsList commissions={commissions} />}
+      </OpsQueryState>
     </div>
   );
 }

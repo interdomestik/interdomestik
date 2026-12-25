@@ -14,7 +14,8 @@ export default async function VerificationOpsCenterPage({
   locale,
 }: Readonly<Props>): Promise<React.JSX.Element> {
   const t = await getTranslations({ locale, namespace: 'admin.leads' });
-  const { view, query, leads, viewerRole } = await loadVerificationPageData(searchParams);
+  const { view, query, leads, viewerRole, readFailed } =
+    await loadVerificationPageData(searchParams);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500" data-testid="verification-ops-page">
@@ -25,6 +26,7 @@ export default async function VerificationOpsCenterPage({
           initialData={leads}
           initialParams={{ view, query }}
           viewerRole={viewerRole}
+          readFailed={readFailed}
         />
       </GlassCard>
     </div>

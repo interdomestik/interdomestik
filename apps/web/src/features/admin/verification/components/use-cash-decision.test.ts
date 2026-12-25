@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { verifyCashSchema } from '../server/schemas';
-import { useCashDecision } from './use-cash-decision';
+import { resetCashDecisionsForTest, useCashDecision } from './use-cash-decision';
 
 const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
@@ -20,6 +20,7 @@ const t = (key: string, values?: Record<string, string>) =>
 const hook = () => renderHook(() => useCashDecision(t, mocks.refresh)).result.current;
 beforeEach(() => {
   vi.resetAllMocks();
+  resetCashDecisionsForTest();
 });
 
 it('submits a valid needs-info key on HTTP tenant origins without randomUUID', async ({
@@ -36,13 +37,14 @@ it('submits a valid needs-info key on HTTP tenant origins without randomUUID', a
   expect(intent.key).toBeDefined();
 });
 
-it('retries the exact uncertain intent even when the displayed version changed', async () => {
+it('retries the exact uncertain intent for the version that was reviewed', async () => {
   const submit = hook();
   mocks.submit
     .mockRejectedValueOnce(new Error('lost'))
     .mockResolvedValueOnce({ success: true, data: { replay: true, status: 'pending' } });
   expect(await submit('id', version, 'needs_info', ' exact ')).toBe(false);
-  expect(await submit('id', edited, 'needs_info', ' exact ')).toBe(true);
+  expect(mocks.error).toHaveBeenCalledExactlyOnceWith('toasts.unconfirmed');
+  expect(await submit('id', version, 'needs_info', ' exact ')).toBe(true);
   const [a, b] = mocks.submit.mock.calls;
   expect(a[0]).toEqual({
     attemptId: 'id',
@@ -53,6 +55,42 @@ it('retries the exact uncertain intent even when the displayed version changed',
   });
   expect(b).toEqual(a);
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
+});
+it('sends the same note about a newer version as a new request, never as the old one', async () => {
+  const submit = hook();
+  mocks.submit
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockResolvedValueOnce({ success: true, data: { status: 'needs_info' } });
+  await submit('id', version, 'needs_info', 'same note');
+  expect(await submit('id', edited, 'needs_info', 'same note')).toBe(true);
+  const [[first], [second]] = mocks.submit.mock.calls;
+  expect(second).toMatchObject({ observedVersion: edited, note: 'same note' });
+  expect(second.key).toMatch(/^[a-f0-9-]{36}$/);
+  expect(second.key).not.toBe(first.key);
+});
+it('knows an unanswered request from every surface, so another note sends nothing', async () => {
+  const [queue, drawer] = [hook(), hook()];
+  mocks.submit.mockRejectedValueOnce(new Error('lost'));
+  await queue('id', version, 'needs_info', 'from the queue');
+  expect(await drawer('id', version, 'needs_info', 'from the drawer')).toBe(false);
+  expect(mocks.submit).toHaveBeenCalledOnce();
+  expect(mocks.refresh).toHaveBeenCalledOnce();
+  expect(mocks.error).toHaveBeenLastCalledWith('toasts.error');
+
+  // Back to the first note on the unchanged version: the same request, so it cannot count twice.
+  mocks.submit.mockResolvedValue({ success: true, data: { replay: true, status: 'needs_info' } });
+  expect(await drawer('id', version, 'needs_info', 'from the queue')).toBe(true);
+  expect(mocks.submit.mock.calls[1]).toEqual(mocks.submit.mock.calls[0]);
+});
+it('refuses a second request for one payment while the first is on its way', async () => {
+  const [queue, drawer] = [hook(), hook()];
+  let finish!: (answer: unknown) => void;
+  mocks.submit.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+  const first = queue('id', version, 'approve');
+  expect(await drawer('id', version, 'reject', 'x')).toBe(false);
+  finish({ success: true, data: {} });
+  expect(await first).toBe(true);
+  expect(mocks.submit).toHaveBeenCalledOnce();
 });
 it('requires a refresh for an edited uncertain request and after a definite conflict', async () => {
   const submit = hook();

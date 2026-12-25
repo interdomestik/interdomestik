@@ -41,27 +41,28 @@
         "all_branches": "Të Gjitha Degët"
       },
       "toasts": {
-        "approve_success": "Pagesa u aprovua.",
+        "approve_success": "Pagesa u miratua.",
         "membership_last_day": "Dita e fundit e mbulimit: {date}.",
         "membership_last_day_unread": "Dita e fundit e mbulimit nuk u lexua dot. Shihni profilin e anëtarit.",
-        "approve_fulfillment_pending": "Pagesa u aprovua, por konfigurimi i anëtarësisë nuk përfundoi dhe kërkon ndjekje.",
+        "approve_fulfillment_pending": "Pagesa u miratua, por konfigurimi i anëtarësisë nuk përfundoi dhe kërkon ndjekje.",
         "reject_success": "Pagesa u refuzua.",
-        "needs_info_success": "Kërkesa për info u dërgua.",
+        "needs_info_success": "Kërkesa për informacion u dërgua.",
         "note_required": "Shënimi është i detyrueshëm.",
         "error": "Ndodhi një gabim gjatë verifikimit.",
         "approve_invite_pending": "Pagesa u miratua dhe anëtarësia u krijua, por emaili i aktivizimit nuk u dërgua. Ridërgojeni nga Historiku.",
         "resend_invite_success": "Emaili i aktivizimit u dërgua sërish.",
         "resend_invite_cooldown": "Sapo u dërgua një email aktivizimi. Prisni një minutë para se të dërgoni një tjetër.",
         "resend_invite_failed": "Emaili i aktivizimit nuk u dërgua. Provoni më vonë.",
-        "resend_invite_already_active": "Ky anëtar e ka aktivizuar tashmë llogarinë."
+        "resend_invite_already_active": "Ky anëtar e ka aktivizuar tashmë llogarinë.",
+        "unconfirmed": "Nuk morëm përgjigje. Vendimi mund të jetë ruajtur. Mund ta dërgoni përsëri; nuk regjistrohet dy herë."
       },
       "actions": {
-        "approve": "Aprovo",
-        "reject": "Refuzo",
+        "approve": "Miratoni",
+        "reject": "Refuzoni",
         "view_proof": "Shiko Provën",
-        "needs_info": "Kërko Info",
-        "cancel": "Anulo",
-        "submit": "Dërgo",
+        "needs_info": "Kërkoni informacion",
+        "cancel": "Anuloni",
+        "submit": "Dërgoni",
         "details": "Detajet",
         "resend_invite": "Ridërgo emailin e aktivizimit"
       },
@@ -80,13 +81,16 @@
         "note": "Shënim"
       },
       "dialogs": {
-        "needs_info_title": "Kërko Informacion Shtesë",
-        "needs_info_description": "Shto një shënim që përshkruan çfarë mungon para se ta dërgosh këtë kërkesë.",
-        "reject_description": "Shto një shënim që shpjegon pse po refuzohet ky verifikim pagese."
+        "needs_info_title": "Kërkoni informacion shtesë",
+        "needs_info_description": "Kërkohet një shënim që shpjegon çfarë informacioni mungon.",
+        "approve_consequence": "Miratimi regjistron verifikimin e pagesës dhe nis përgatitjen e anëtarësimit.",
+        "reject_consequence": "Refuzimi regjistron arsyen. Pagesa mbetet e pamiratuar.",
+        "needs_info_consequence": "Kërkesa ruan shënimin për agjentin dhe e lë pagesën në pritje të informacionit.",
+        "reject_description": "Kërkohet një shënim që shpjegon arsyen e refuzimit të pagesës."
       },
       "placeholders": {
         "search": "Kërko (Emri, Email, ID)...",
-        "needs_info_note": "Përshkruaj çfarë informacioni mungon..."
+        "needs_info_note": "Përshkruani çfarë informacioni mungon…"
       },
       "empty_state": "Nuk ka kërkesa për verifikim të pagesave me para në dorë.",
       "search_placeholder": "Kërko (Emri, Email, Dega)...",
@@ -118,8 +122,10 @@
         "state": "Shqyrtimi",
         "state_pending": "Në pritje",
         "lead_missing": "Kontakti ekzistues nuk është i disponueshëm",
-        "keep_existing": "Mbaje kontaktin ekzistues",
-        "dismiss": "Hidhe poshtë",
+        "keep_consequence": "Shqyrtimi mbyllet duke mbajtur kontaktin ekzistues. Kontaktet nuk bashkohen. Ky vendim është përfundimtar.",
+        "dismiss_consequence": "Shqyrtimi mbyllet si i hedhur poshtë. Kontakti ekzistues mbetet siç është. Ky vendim është përfundimtar.",
+        "keep_existing": "Mbani kontaktin ekzistues",
+        "dismiss": "Hidhni poshtë",
         "outcome_kept_existing": "Kontakti ekzistues u mbajt",
         "outcome_dismissed": "U hodh poshtë",
         "resolved_by": "nga {name}",
@@ -130,7 +136,8 @@
         "resolved_tab": "Të zgjidhura",
         "resolved_empty": "Ende nuk ka dublikata të zgjidhura.",
         "load_error": "Shqyrtimi i dublikatave nuk u ngarkua.",
-        "retry": "Provo përsëri"
+        "retry": "Provo përsëri",
+        "toast_unconfirmed": "Nuk morëm përgjigje. Vendimi mund të jetë ruajtur. Kontrolloni listën."
       },
       "events": {
         "created": "Pagesa u regjistrua",

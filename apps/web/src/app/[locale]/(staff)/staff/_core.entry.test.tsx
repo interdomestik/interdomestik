@@ -50,11 +50,24 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.getSession.mockResolvedValue(state.session);
   state.requireSession.mockReturnValue(state.session);
+  state.admitPortal.mockResolvedValue(undefined);
   state.authorizeTenant.mockResolvedValue({ authority: 'existing-authority' });
   state.requireAdmin.mockResolvedValue(undefined);
 });
 
 describe('StaffLayout shared shell composition', () => {
+  it('never mounts staff chrome for a denied portal entry', async () => {
+    const session = { user: { ...state.session.user, role: 'agent' } };
+    state.requireSession.mockReturnValue(session);
+    state.admitPortal.mockRejectedValueOnce(new Error('not-found'));
+    await expect(
+      StaffLayout({ params: Promise.resolve({ locale: 'mk' }), children: 'Queue' })
+    ).rejects.toThrow('not-found');
+    expect(state.admitPortal).toHaveBeenCalledWith(session, ['staff', 'branch_manager']);
+    expect(state.authorizeTenant).not.toHaveBeenCalled();
+    expect(state.shell).not.toHaveBeenCalled();
+  });
+
   it.each(['staff', 'branch_manager'])(
     'keeps existing %s admission and client-safe props',
     async role => {

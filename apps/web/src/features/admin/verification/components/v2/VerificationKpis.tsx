@@ -58,13 +58,13 @@ export function VerificationKpis({
           <Card key={kpi.label} className="bg-card/50 backdrop-blur-sm border-white/5">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <div className="flex flex-col">
-                  <span className="text-xs text-muted-foreground uppercase tracking-wider">
+                <div className="flex min-w-0 flex-col">
+                  <span className="break-normal text-xs text-muted-foreground md:uppercase md:tracking-wider">
                     {kpi.label}
                   </span>
                   <span className="text-2xl font-bold tabular-nums">{kpi.value}</span>
                 </div>
-                <div className={`p-2 rounded-lg ${kpi.bgColor}`}>
+                <div className={`hidden rounded-lg p-2 md:block ${kpi.bgColor}`}>
                   <Icon className={`w-5 h-5 ${kpi.color}`} />
                 </div>
               </div>

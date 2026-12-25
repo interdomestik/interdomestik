@@ -11,6 +11,7 @@
       "retry": "Provo përsëri",
       "end_of_list": "Nuk ka më mesazhe të dështuara.",
       "first_page": "Kthehu te faqja e parë",
+      "redrive_consequence": "Mesazhi futet në radhë për t’u dërguar sërish.",
       "send_again": "Dërgo përsëri",
       "sending": "Duke dërguar...",
       "redrive_sent": "U vu në radhë për dërgim të ri.",
@@ -34,7 +35,8 @@
       "channels": {
         "email": "Postë elektronike",
         "push": "Njoftim push"
-      }
+      },
+      "redrive_unconfirmed": "Nuk morëm përgjigje. Mesazhi mund të jetë futur në radhë. Kontrolloni listën."
     }
   }
 }

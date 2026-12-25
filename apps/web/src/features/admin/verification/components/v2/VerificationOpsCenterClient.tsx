@@ -16,18 +16,21 @@ import { VerificationDetailsDrawer } from '../VerificationDetailsDrawer';
 import { VerificationFiltersBar } from './VerificationFiltersBar';
 import { VerificationKpis } from './VerificationKpis';
 import { VerificationTableV2 } from './VerificationTableV2';
+import { AmountCell } from './VerificationRowCells';
 import { resendInviteToastKey } from '../approval-toast';
 
 interface VerificationOpsCenterClientProps {
   initialData: CashVerificationRequestDTO[];
   initialParams: { view: 'queue' | 'history'; query: string };
   viewerRole?: string | null;
+  readFailed?: boolean;
 }
 
 export function VerificationOpsCenterClient({
   initialData,
   initialParams,
   viewerRole,
+  readFailed,
 }: VerificationOpsCenterClientProps) {
   const t = useTranslations('admin.leads');
   const router = useRouter();
@@ -86,9 +89,12 @@ export function VerificationOpsCenterClient({
 
   // Action Dialog State
   const [actionDialogOpen, setActionDialogOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pendingDecision, setPendingDecision] = useState<'reject' | 'needs_info' | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<CashVerificationRequestDTO | null>(null);
+  const [pendingDecision, setPendingDecision] = useState<
+    'approve' | 'reject' | 'needs_info' | null
+  >(null);
   const [note, setNote] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleViewChange = (view: 'queue' | 'history') => {
     // Only a real outstanding filter navigation blocks another one: a queued
@@ -111,40 +117,43 @@ export function VerificationOpsCenterClient({
     return { pending, needsInfo, resubmitted, approved };
   }, [requests]);
 
-  const [selectedVersion, setSelectedVersion] = useState<string>();
   const submitDecision = useCashDecision(t, () => {
     setActionDialogOpen(false);
     router.refresh();
   });
-  const handleVerify = async (
-    attemptId: string,
-    decision: 'approve' | 'reject' | 'needs_info',
-    note?: string
-  ) => {
-    const version =
-      decision === 'approve'
-        ? requests.find(row => row.id === attemptId)?.observedVersion
-        : selectedVersion;
-    if (!(await submitDecision(attemptId, version, decision, note))) return;
-    trackOpsEvent({ surface: 'verification', action: decision, entityId: attemptId });
-    if (selectedAttemptId === attemptId) handleCloseDetails();
-  };
-
-  const initiateAction = (id: string, decision: 'reject' | 'needs_info') => {
-    setSelectedVersion(requests.find(row => row.id === id)?.observedVersion);
-    setSelectedId(id);
+  const initiateAction = (id: string, decision: 'approve' | 'reject' | 'needs_info') => {
+    const request = requests.find(row => row.id === id);
+    if (!request) return;
+    setSelectedRequest(request);
     setPendingDecision(decision);
     setNote('');
     setActionDialogOpen(true);
   };
 
   const submitAction = async () => {
-    if (!selectedId || !pendingDecision) return;
-    if (!note.trim()) {
+    if (!selectedRequest || !pendingDecision || isSubmitting) return;
+    const requiresNote = pendingDecision !== 'approve';
+    if (requiresNote && !note.trim()) {
       toast.error(t('toasts.note_required'));
       return;
     }
-    await handleVerify(selectedId, pendingDecision, note);
+    setIsSubmitting(true);
+    try {
+      const { id, observedVersion } = selectedRequest;
+      if (
+        !(await submitDecision(
+          id,
+          observedVersion,
+          pendingDecision,
+          requiresNote ? note : undefined
+        ))
+      )
+        return;
+      trackOpsEvent({ surface: 'verification', action: pendingDecision, entityId: id });
+      if (selectedAttemptId === id) handleCloseDetails();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleResendInvite = async (attemptId: string) => {
@@ -168,7 +177,7 @@ export function VerificationOpsCenterClient({
   return (
     <div className="space-y-6">
       {/* KPIs */}
-      {initialParams.view === 'queue' && (
+      {initialParams.view === 'queue' && !readFailed && (
         <VerificationKpis
           pending={kpis.pending}
           needsInfo={kpis.needsInfo}
@@ -193,7 +202,8 @@ export function VerificationOpsCenterClient({
         data={requests}
         historyMode={initialParams.view === 'history'}
         onViewDetails={handleSelect}
-        onVerify={id => handleVerify(id, 'approve')}
+        readFailed={readFailed}
+        onVerify={id => initiateAction(id, 'approve')}
         onAction={initiateAction}
         onResendInvite={handleResendInvite}
       />
@@ -206,6 +216,17 @@ export function VerificationOpsCenterClient({
         note={note}
         onNoteChange={setNote}
         onSubmit={submitAction}
+        isSubmitting={isSubmitting}
+        attempt={
+          selectedRequest && (
+            <p className="flex flex-wrap items-baseline justify-between gap-2">
+              <span>
+                {selectedRequest.firstName} {selectedRequest.lastName}
+              </span>
+              <AmountCell request={selectedRequest} />
+            </p>
+          )
+        }
       />
 
       {/* Details Drawer */}

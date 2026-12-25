@@ -150,6 +150,7 @@
     "commissions": {
       "title": "Provizije",
       "summary": "Pregled provizija",
+      "summaryReadFailed": "Pregled provizija nije mogao da se učita.",
       "pending": "Na čekanju",
       "approved": "Odobreno",
       "paid": "Isplaćeno",
@@ -349,7 +350,7 @@
       "create": {
         "trigger": "Novi lid",
         "title": "Novi lid",
-        "description": "Evidentirajte osobu ili kompaniju koja je tražila da bude kontaktirana u vezi sa članstvom.",
+        "description": "Unesite podatke osobe koja je tražila da je kontaktirate u vezi sa članstvom, za sebe ili za svoju kompaniju. Ovaj korak samo čuva podatke za kontakt.",
         "kind": {
           "label": "Vrsta lida",
           "individual": "Fizičko lice",
@@ -360,10 +361,10 @@
           "lastName": "Prezime",
           "email": "Imejl",
           "phone": "Telefon",
-          "notes": "Beleške",
+          "notes": "Napomene (opciono)",
           "companyName": "Naziv kompanije",
-          "teamSize": "Broj zaposlenih",
-          "teamSizePlaceholder": "Izaberite broj zaposlenih"
+          "teamSize": "Veličina tima (opciono)",
+          "teamSizePlaceholder": "Izaberite veličinu tima"
         },
         "notice": {
           "title": "Kako koristimo ove podatke",
@@ -371,12 +372,13 @@
           "company": "Ovaj lid je kontakt osoba kompanije i obuhvata samo njene podatke. Svaki zaposleni sam odlučuje da li će se učlaniti.",
           "attestation": "Pokazao/la sam ili pročitao/la ovo obaveštenje osobi i ona je tražila da bude kontaktirana u vezi sa članstvom."
         },
-        "submit": "Kreiraj lid",
-        "submitting": "Kreiranje…",
-        "success": "Lid je kreiran",
+        "submit": "Sačuvajte kontakt",
+        "submitting": "Čuvanje kontakta…",
+        "success": "Kontakt je sačuvan.",
         "errors": {
           "duplicate": "Lid sa ovim imejlom već postoji. Potrebna je provera pre nego što se kreira novi.",
-          "generic": "Lid nije mogao da se kreira. Pokušajte ponovo."
+          "generic": "Kontakt nije sačuvan. Proverite podatke.",
+          "unconfirmed": "Nismo mogli da potvrdimo da je kontakt sačuvan. Proverite listu kontakata."
         }
       },
       "back_to_members": "Nazad na članove",

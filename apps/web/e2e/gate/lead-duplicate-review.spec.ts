@@ -55,6 +55,7 @@ test.describe('Lead duplicate review (IDA-CRM-003)', () => {
       await gotoApp(adminPage, reviewUrl, testInfo, { marker: 'lead-duplicates-page' });
       await expect(row()).toBeVisible();
       await row().getByTestId(`duplicate-keep-${referralId}`).click();
+      await adminPage.getByRole('dialog').getByTestId('duplicate-confirm-decision').click();
       // The refreshed pending queue no longer holds the resolved referral, also after a reload.
       await expect(row()).toHaveCount(0);
       await adminPage.reload();

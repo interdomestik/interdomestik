@@ -8,10 +8,12 @@ export function OpsTableCards({
   columns,
   rows,
   rowTestId,
+  openByAction = false,
 }: Readonly<{
   columns: readonly OpsTableColumn[];
   rows: readonly OpsTableRow[];
   rowTestId?: string;
+  openByAction?: boolean;
 }>) {
   return (
     <div className="grid min-w-0 gap-3">
@@ -26,8 +28,12 @@ export function OpsTableCards({
         ));
         const testId = row.testId ?? rowTestId ?? OPS_TEST_IDS.TABLE.ROW;
         return (
-          <div key={row.id} className="min-w-0 rounded-lg border bg-card">
-            {row.onClick ? (
+          <div
+            key={row.id}
+            data-testid={openByAction ? testId : undefined}
+            className="min-w-0 rounded-lg border bg-card"
+          >
+            {row.onClick && !openByAction ? (
               <button
                 type="button"
                 data-testid={testId}
@@ -41,7 +47,10 @@ export function OpsTableCards({
                 {content}
               </button>
             ) : (
-              <div data-testid={testId} className="grid min-w-0 gap-3 p-4 [overflow-wrap:anywhere]">
+              <div
+                data-testid={openByAction ? undefined : testId}
+                className="grid min-w-0 gap-3 p-4 [overflow-wrap:anywhere]"
+              >
                 {content}
               </div>
             )}
