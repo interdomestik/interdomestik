@@ -38,3 +38,29 @@ test('the tool lane fails when its test runner is killed, and on red or empty in
   for (const files of [[], [red], [green, red], [empty], [killer]])
     assert.notEqual(runTools(files, root), 0, files.join(' '));
 });
+
+test('a .mjs test and its subject share one module, and a .ts test still runs', t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'test-lanes-loader-'));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  writeFileSync(join(root, 'state.mjs'), 'export const state = { read: 0 };\n');
+  const file = (name, body) => {
+    writeFileSync(join(root, name), body);
+    return name;
+  };
+  const shared = file(
+    'shared.test.mjs',
+    `import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import { state } from './state.mjs';
+test('one instance', () => {
+  if (createRequire(import.meta.url)('./state.mjs').state !== state) throw new Error('two');
+});
+`
+  );
+  const typed = body =>
+    `import { test } from 'node:test';\nenum E { A }\ntest('typed', () => { ${body} });\n`;
+  const green = file('green.test.ts', typed('if (E.A !== 0) throw new Error();'));
+  const red = file('red.test.ts', typed("throw new Error('red');"));
+  assert.equal(runTools([shared, green], root), 0);
+  assert.notEqual(runTools([shared, red], root), 0);
+});

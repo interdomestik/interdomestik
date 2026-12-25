@@ -21,24 +21,40 @@ export function childExit(command, args, options) {
 export function runTools(files, root = repoRoot) {
   const loader = createRequire(join(repoRoot, 'packages/database/package.json')).resolve('tsx');
   const reporter = join(repoRoot, 'scripts/ci/db-lanes/contract-reporter.mjs');
-  const args = ['--import', loader, '--test', '--test-concurrency=4'];
+  const args = ['--test', '--test-concurrency=4'];
   // The second reporter names each file with its executed cases, a file with none included.
   args.push('--test-reporter=spec', '--test-reporter-destination=stdout');
   args.push(`--test-reporter=${reporter}`, '--test-reporter-destination=stderr');
   // Started from a test, a runner would report to that test instead of running.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const failed = ['.', ...homes].filter(home => {
+  const run = (home, node, selected) => {
+    if (!selected.length) return true;
     const cwd = join(root, home);
-    const selected = files
-      .filter(file => homeOf(file) === home)
-      .map(file => relative(cwd, join(root, file)));
-    if (!selected.length) return false;
+    const paths = selected.map(file => relative(cwd, join(root, file)));
     return (
-      childExit(process.execPath, [...args, ...selected], { cwd, env, stdio: 'inherit' }) !== 0
+      childExit(process.execPath, [...node, ...args, ...paths], { cwd, env, stdio: 'inherit' }) ===
+      0
     );
+  };
+  // Only TypeScript needs the loader. It gives a module that is both imported and required two
+  // instances, so a .mjs test that shares state with its subject is red under it.
+  const passed = ['.', ...homes].flatMap(home => {
+    const own = files.filter(file => homeOf(file) === home);
+    return [
+      run(
+        home,
+        [],
+        own.filter(file => !file.endsWith('.ts'))
+      ),
+      run(
+        home,
+        ['--import', loader],
+        own.filter(file => file.endsWith('.ts'))
+      ),
+    ];
   });
-  return files.length && !failed.length ? 0 : 1;
+  return files.length && passed.every(Boolean) ? 0 : 1;
 }
 
 const SET_ASIDE = '@quarantine|@legacy';
