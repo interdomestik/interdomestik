@@ -14,6 +14,7 @@ import {
   repoRoot,
 } from './membership.mjs';
 
+const repository = repositoryLanes();
 const entry = (file, change = {}) => ({
   file,
   reason: 'needs an operator',
@@ -22,18 +23,28 @@ const entry = (file, change = {}) => ({
   ...change,
 });
 const none = new Map();
-const selections = (change = {}) => ({
+const E2E = 'apps/web/e2e';
+const selections = ({ browser = {}, ...change } = {}) => ({
   read: () => '',
-  security: new Set(['apps/web/e2e/security/headers.spec.ts']),
-  nightly: new Set(['apps/web/e2e/golden/strict.spec.ts']),
-  releaseGate: new Set(['scripts/release-gate/run.test.ts']),
   contracts: new Set(['scripts/ci/a.test.mjs']),
-  guards: 'node --test apps/web/e2e/door-7b/guard.test.mjs\n',
+  releaseGate: new Set(['scripts/release-gate/run.test.ts']),
+  coverage: new Set(['apps/web/src/a.test.tsx', 'packages/domain-x/src/a.test.ts']),
+  database: new Map(),
+  helpers: new Set([`${E2E}/fixtures/a.vitest.ts`]),
+  guards: new Set([`${E2E}/door-7b/guard.test.mjs`]),
+  browser: {
+    oneDoor: new Set([`${E2E}/gate/door.spec.ts`]),
+    gate: new Set([`${E2E}/gate/x.spec.ts`, `${E2E}/gate/door.spec.ts`]),
+    smoke: new Set([`${E2E}/smoke.spec.ts`]),
+    strict: new Set([`${E2E}/golden/strict.spec.ts`]),
+    nightly: new Set([`${E2E}/new.spec.ts`, `${E2E}/smoke.spec.ts`]),
+    ...browser,
+  },
   ...change,
 });
 
 test('every tracked test file has a lane or stands on the list with its reason', () => {
-  const { exclusions, lanes } = repositoryLanes();
+  const { exclusions, lanes } = repository;
   const files = trackedTestFiles(repoRoot);
   const assigned = [...lanes.values()].flat();
   assert.equal(new Set(assigned).size, assigned.length);
@@ -45,17 +56,14 @@ test('every tracked test file has a lane or stands on the list with its reason',
 test('each kind of test file is found in the lane that runs it', () => {
   const lanes = {
     'apps/web/e2e/gate/x.spec.ts': 'pr/browser-gate',
-    'apps/web/e2e/security/headers.spec.ts': 'pr/browser-gate',
-    'apps/web/e2e/security/other.spec.ts': NIGHTLY_BROWSER,
+    'apps/web/e2e/gate/door.spec.ts': 'nightly/browser-one-door',
+    'apps/web/e2e/smoke.spec.ts': 'pr/browser-smoke',
     'apps/web/e2e/golden/strict.spec.ts': 'nightly/browser-strict',
     'apps/web/e2e/new.spec.ts': NIGHTLY_BROWSER,
-    'apps/web/e2e/gate/front-door-session-context.spec.ts': 'nightly/browser-one-door',
-    'apps/web/e2e/smoke/ida-dashboard-smoke.spec.ts': 'nightly/browser-one-door',
     'apps/web/e2e/door-7b/guard.test.mjs': 'pr/browser-guards',
     'apps/web/src/a.test.tsx': 'pr/unit-coverage',
     'packages/domain-x/src/a.test.ts': 'pr/unit-coverage',
-    'packages/database/test/a.test.ts': 'database-lanes',
-    'scripts/ci/a.test.mjs': 'pr/contracts',
+    'scripts/ci/a.test.mjs': 'contracts',
     'scripts/release-gate/run.test.ts': 'pr/release-gate',
     'scripts/release-gate/forgotten.test.ts': NIGHTLY_TOOLS,
     'scripts/tool.test.mjs': NIGHTLY_TOOLS,
@@ -63,10 +71,26 @@ test('each kind of test file is found in the lane that runs it', () => {
     'apps/web/e2e/fixtures/a.vitest.ts': 'nightly/helpers',
   };
   for (const [file, lane] of Object.entries(lanes)) assert.equal(laneOf(file, selections()), lane);
-  assert.equal(
-    laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => "test('@smoke opens'" })),
-    'pr/browser-smoke'
-  );
+});
+
+test('a database test counts only where the database lanes themselves run it', () => {
+  const file = 'packages/database/test/pg/a.test.ts';
+  const lane = row => laneOf(file, selections({ database: new Map([[file, { file, ...row }]]) }));
+  assert.equal(lane({ lanes: ['advisory/node-pg'] }), 'database-lanes');
+  assert.equal(lane({ lanes: [], exclusion: { reason: 'needs PostgreSQL 16' } }), undefined);
+  assert.equal(laneOf(file, selections()), undefined);
+  // The review's own example, in the repository as it stands.
+  const { database } = repository.selections;
+  const refused = [...database.values()].filter(row => row.exclusion).map(row => row.file);
+  assert.ok(refused.includes('packages/database/test/pg/office-posture-pg16.test.ts'));
+  for (const name of refused)
+    assert.notEqual(laneOf(name, repository.selections), 'database-lanes', name);
+});
+
+test('a source test that skips itself without its database gets no coverage credit', () => {
+  const file = 'apps/web/src/a.test.tsx';
+  const row = { file, lanes: [], exclusion: { reason: 'opt-in' } };
+  assert.equal(laneOf(file, selections({ database: new Map([[file, row]]) })), undefined);
 });
 
 test('a file that no runner would pick up is refused until it is listed', () => {
@@ -82,29 +106,23 @@ test('a file that no runner would pick up is refused until it is listed', () => 
   }
 });
 
-test('a set-aside browser spec and a picture baseline need a reason', () => {
-  for (const source of [
-    "test('@quarantine x'",
-    "test('@legacy x'",
-    "test.describe.skip('x'",
-    "test.skip(!RUN_SEEDED_DATA_TESTS, 'x')",
-  ])
-    assert.equal(
-      laneOf('apps/web/e2e/x.spec.ts', selections({ read: () => source })),
-      undefined,
-      source
-    );
-  assert.equal(laneOf('apps/web/e2e/visual/x.visual.spec.ts', selections()), undefined);
+test('a browser spec that Playwright selects for no lane needs a reason', () => {
+  const read = () => '// Not part of @smoke';
+  for (const file of ['apps/web/e2e/x.spec.ts', 'apps/web/e2e/visual/x.visual.spec.ts'])
+    assert.equal(laneOf(file, selections({ read })), undefined, file);
+  // As it stands: every case of these is set aside or skipped, though each file is a spec.
+  for (const name of ['TEMPLATE.strict', 'dashboard-stats', 'full-seed', 'seeded-data', 'messaging'])
+    assert.equal(laneOf(`${E2E}/${name}.spec.ts`, repository.selections), undefined, name);
 });
 
 test('a gate spec whose cases all wait for a setting that no workflow gives needs a reason', () => {
-  for (const [file, source] of [
-    ['gate/x.spec.ts', "test.skip(!PILOT_DB_MUTATION_TESTS, 'x')"],
-    ['gate/x.spec.ts', "test.skip(WP12_1_M5_CUTOVER !== '1')"],
-    ['security/headers.spec.ts', "test.skip(CSP_NONCE_MODE !== 'report', 'x')"],
+  for (const source of [
+    "test.skip(!PILOT_DB_MUTATION_TESTS, 'x')",
+    "test.skip(WP12_1_M5_CUTOVER !== '1')",
+    "test.skip(WP12_1_M5_PRECHECK !== '1')",
   ])
     assert.equal(
-      laneOf(`apps/web/e2e/${file}`, selections({ read: () => source })),
+      laneOf(`${E2E}/gate/x.spec.ts`, selections({ read: () => source })),
       undefined,
       source
     );
@@ -130,11 +148,8 @@ test('a missing, empty, unparseable or incomplete list is refused', () => {
   );
 });
 
-test('the selections come from the workflows, and a root without them is refused', () => {
-  const current = readSelections();
-  assert.ok(current.security.size >= 3);
-  assert.ok(current.nightly.has('apps/web/e2e/golden/subscription-entry.spec.ts'));
-  assert.throws(() => readSelections(import.meta.dirname));
+test('a root without the workflows is refused', () => {
+  assert.throws(() => readSelections(import.meta.dirname, []));
 });
 
 test('a browser spec that closes a tenant switch asks for a pass of its own', () => {

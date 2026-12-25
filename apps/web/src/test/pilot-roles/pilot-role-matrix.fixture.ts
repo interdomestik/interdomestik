@@ -2,7 +2,7 @@ import type * as Database from '@interdomestik/database';
 import { eq, inArray } from 'drizzle-orm';
 
 type Owner = typeof Database.dbAdmin;
-export type CaseKey = 'submitted' | 'draft' | 'foreign';
+export type CaseKey = 'submitted' | 'draft' | 'neighbour' | 'foreign';
 export type Actor = Readonly<{
   id: string;
   tenantId: string;
@@ -16,8 +16,8 @@ export const CASE_MARKER = 'WP16-EMPLOYEE-CASE-CONTENT';
 /**
  * One company with its billing contact and one employee. The employee owns a submitted case and a
  * draft; both are assigned to the same staff member, so only the draft rule separates them. The
- * foreign tenant has a case of its own: its roles read that one, so a refusal of them in the home
- * tenant is a refusal and not an actor that can read nothing anywhere.
+ * company's contact, with the office of the other branch, and the foreign tenant each have a case of
+ * their own: they read that one, so their refusal elsewhere is not an actor that reads nothing at all.
  */
 export function describePilotRoles(prefix: string) {
   const home = `${prefix}-home`;
@@ -64,6 +64,7 @@ export function describePilotRoles(prefix: string) {
     cases: {
       submitted: caseIds('submitted'),
       draft: caseIds('draft'),
+      neighbour: caseIds('neighbour'),
       foreign: caseIds('foreign'),
     },
     sponsor: {
@@ -172,7 +173,8 @@ async function seedCompany(owner: Owner, db: typeof Database, f: PilotRoles, now
 }
 
 async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: Date) {
-  const { agent, employee, foreignAgent, foreignMember, foreignStaff, staff } = f.actors;
+  const { agent, companyContact, employee, staff, staffOtherBranch } = f.actors;
+  const { foreignAgent, foreignMember, foreignStaff } = f.actors;
   await owner.insert(db.subscriptions).values({
     id: f.subscriptionId,
     tenantId: f.home,
@@ -184,9 +186,14 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
     currentPeriodEnd: new Date(now.getTime() + 330 * DAY),
   });
   const home = { member: employee, staff, agent };
-  const foreign = { member: foreignMember, staff: foreignStaff, agent: foreignAgent };
-  for (const key of ['submitted', 'draft', 'foreign'] as const) {
-    const people = key === 'foreign' ? foreign : home;
+  const peopleOf = {
+    submitted: home,
+    draft: home,
+    neighbour: { member: companyContact, staff: staffOtherBranch, agent },
+    foreign: { member: foreignMember, staff: foreignStaff, agent: foreignAgent },
+  };
+  for (const key of ['submitted', 'draft', 'neighbour', 'foreign'] as const) {
+    const people = peopleOf[key];
     const { tenantId, branchId } = people.staff;
     const { claimId, legacyDocument, sharedDocument, publicMessage, internalMessage } =
       f.cases[key];

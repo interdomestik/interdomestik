@@ -132,7 +132,7 @@ function hasUnconditionalCoverageSuite(file, source) {
   return Boolean(mock && registeredCases(statements, imports, mock.expression) > 0);
 }
 
-function readInvocations(coverage, scripts) {
+export function readInvocations(coverage, scripts) {
   if (coverage.run !== 'pnpm coverage:gate' || scripts['coverage:gate'] !== gateCommand) return [];
   const [cleanup, ...commands] = (scripts['test:coverage'] ?? '').split(' && ');
   if (cleanup !== cleanupCommand) return [];
@@ -191,7 +191,7 @@ export function listVitestFiles(root, project, candidates, options) {
   return new Set(listing.map(({ file }) => relative(root, file)));
 }
 
-function* projectCoverageTargets(root, project, candidates, manifest, invocations) {
+export function* projectCoverageTargets(root, project, candidates, manifest, invocations) {
   for (const { filter, runner, vitestOptions } of invocations) {
     if (!matchesGlob(manifest.name, filter)) continue;
     if (runner === 'test:unit' && manifest.scripts?.['test:unit'] !== 'vitest run') {

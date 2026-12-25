@@ -32,7 +32,13 @@ async function withTrackingLink(run: (token: string) => Promise<void>, minutesLe
   }
 }
 
-test.describe('Claim Tracking KS', () => {
+test.describe('Claim Tracking KS without login', () => {
+  // The projects bring a member's sign-in; a page that asks for one must not pass here.
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test.beforeEach(async ({ context }) => {
+    expect(await context.cookies()).toEqual([]);
+  });
+
   test('Public tracking link shows status without login', async ({ page }, testInfo) => {
     await withTrackingLink(async token => {
       // The link that members share has no locale in its path.
@@ -65,7 +71,9 @@ test.describe('Claim Tracking KS', () => {
       await expect(page.getByTestId('public-tracking-card')).toHaveCount(0);
     }, -1);
   });
+});
 
+test.describe('Claim Tracking KS', () => {
   test('Authenticated member can view their claims list', async ({
     authenticatedPage: page,
   }, testInfo) => {

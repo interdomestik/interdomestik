@@ -42,8 +42,10 @@ test.describe('Dashboard Access Verification', () => {
     authenticatedPage: page,
   }, testInfo) => {
     // Attempt to navigate to agent portal as a regular member
-    // The answer streams, so its status is sent before the refusal: the page itself is the proof.
-    await gotoApp(page, routes.agent(), testInfo, { marker: 'not-found-page' });
+    // The answer streams, so its status (200) can be sent before the refusal: the page is the proof.
+    // A server error is no refusal, whatever page it shows.
+    const response = await gotoApp(page, routes.agent(), testInfo, { marker: 'not-found-page' });
+    expect([200, 404]).toContain(response?.status());
     await expect(page.getByTestId('agent-page-ready')).toHaveCount(0);
     await expect(page.getByTestId('agent-members-list')).toHaveCount(0);
   });

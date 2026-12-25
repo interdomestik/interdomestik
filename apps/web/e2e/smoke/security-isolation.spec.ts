@@ -47,8 +47,12 @@ test.describe('Security & Isolation Smoke Tests', () => {
   // Test 2: Role Isolation
   // Requirement: Agent cannot access Admin Dashboard
   test('Role Privilege Enforcement (Agent -> Admin)', async ({ agentPage }, testInfo) => {
-    // The answer streams, so its status is sent before the refusal: the page itself is the proof.
-    await gotoApp(agentPage, routes.admin(testInfo), testInfo, { marker: 'not-found-page' });
+    // The answer streams, so its status (200) can be sent before the refusal: the page is the proof.
+    // A server error is no refusal, whatever page it shows.
+    const response = await gotoApp(agentPage, routes.admin(testInfo), testInfo, {
+      marker: 'not-found-page',
+    });
+    expect([200, 404]).toContain(response?.status());
     await expect(agentPage.getByTestId('admin-sidebar')).toHaveCount(0);
     await expect(agentPage.getByTestId('admin-page-ready')).toHaveCount(0);
   });

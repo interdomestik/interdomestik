@@ -3,8 +3,17 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { listContractTestFiles, RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
+import { contractTestPlan, RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
+import {
+  listVitestFiles,
+  projectCoverageTargets,
+  readInvocations,
+  vitestProjects,
+} from '../db-lanes/coverage-lane.mjs';
+import { repositoryInventory } from '../db-lanes/inventory.mjs';
 import { selectsKsGate } from '../db-lanes/playwright-gate.mjs';
+import { LANE_STEPS, laneCommand } from './lane-steps.mjs';
+import { listBrowserSpecs, NIGHTLY_PROJECTS, OTHER_TENANT, SET_ASIDE } from './runner-lists.mjs';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 export const EXCLUSIONS = 'scripts/ci/test-lane-exclusions.json';
@@ -13,21 +22,14 @@ export const NIGHTLY_TOOLS = 'nightly/repository-tools';
 
 const TEST_FILE = /\.(?:test|spec|evidence|witness|vitest)\.[cm]?[jt]sx?$|\.test\.sh$/u;
 const NODE_GUARD = 'scripts/tests/node-guard.test.sh';
-const BROWSER_HELPER = /^apps\/web\/e2e\/.+\.vitest\.ts$/u;
-const WORKFLOWS = '.github/workflows';
-const PROJECT = /^(?:apps\/web|packages\/(?:domain-[^/]+|shared-auth))\/src\/.+\.test\.tsx?$/u;
-const PACKAGE_DATABASE_TEST = /^packages\/[^/]+\/test\/.+\.test\.ts$/u;
+const SOURCE_TEST = /^(?:apps|packages)\/[^/]+\/src\//u;
 const BROWSER_SPEC = /^apps\/web\/e2e\/.+\.spec\.ts$/u;
-// Their cases skip themselves on every tenant host; only the lane of the one door (ida.*) runs them.
-const ONE_DOOR = new Map([
-  ['apps/web/e2e/gate/front-door-session-context.spec.ts', 'front-door'],
-  ['apps/web/e2e/smoke/ida-dashboard-smoke.spec.ts', 'smoke-ida'],
+// Playwright cannot see these: the case itself asks for a setting that no browser workflow gives.
+const OPT_IN = /PILOT_DB_MUTATION_TESTS|WP12_1_M5_(?:PRECHECK|CUTOVER)/u;
+// The database lanes leave this file to the coverage run, where its cases need no database.
+const COVERAGE_RUNS = new Set([
+  'packages/domain-claims/src/support-handoffs/queue.detail.test.ts',
 ]);
-// Settings that a whole spec waits for and that no browser workflow gives.
-const OPT_IN =
-  /RUN_SEEDED_DATA_TESTS|PILOT_DB_MUTATION_TESTS|WP12_1_M5_(?:PRECHECK|CUTOVER)|CSP_NONCE_MODE !== 'report'/u;
-// A tag or a skipped top-level block.
-const SET_ASIDE = /@(?:quarantine|legacy)\b|^test\.describe\.skip\(/mu;
 const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
 
@@ -61,106 +63,162 @@ export function readExclusions(source) {
   return byFile;
 }
 
-/** Every `run` text of a workflow's steps, or an error when the workflow has none. */
-function runTexts(read, name) {
-  const jobs = Object.values(yaml.load(read(`${WORKFLOWS}/${name}`))?.jobs ?? {});
-  const texts = jobs.flatMap(job => job.steps ?? []).flatMap(step => (step.run ? [step.run] : []));
-  if (!texts.length) throw new Error(`${name} runs nothing`);
-  return texts;
-}
+// The one command that each step may hold. The others are read below.
+const COMMANDS = {
+  releaseGate: 'pnpm test:release-gate',
+  contracts: 'pnpm test:ci:contracts:parallel',
+  databaseContracts: 'node --test scripts/ci/db-lanes/*.test.mjs',
+  databasePg: 'source scripts/ci/db-lanes/advisory-steps.sh pg',
+  databaseUnit: 'source scripts/ci/db-lanes/advisory-steps.sh unit',
+  guards: 'pnpm --filter @interdomestik/web run e2e:guards',
+  gate: 'node scripts/run-e2e-lane.mjs "$E2E_LANE"',
+  smoke: 'node scripts/run-e2e-lane.mjs pr-smoke',
+  browser:
+    'node scripts/ci/test-lanes/run.mjs browser --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}',
+  oneDoor: [
+    'failed=0',
+    'pnpm --filter @interdomestik/web run test:smoke || failed=1',
+    'node scripts/run-e2e-lane.mjs front-door || failed=1',
+    'node scripts/run-e2e-lane.mjs smoke-ida || failed=1',
+    'exit "$failed"',
+  ].join('\n'),
+  laneContracts: 'node --test scripts/ci/test-lanes/*.test.mjs',
+  tools: 'node scripts/ci/test-lanes/run.mjs tools',
+  nodeGuard: `bash ${NODE_GUARD}`,
+  helpers: 'pnpm --filter @interdomestik/web exec vitest run --config vitest.e2e.config.ts',
+};
+const PLAYWRIGHT = 'pnpm --filter @interdomestik/web exec playwright test ';
+// Anything else, such as --list, could end the command without a case.
+const PLAYWRIGHT_WORD = /^(?:e2e\/[\w./-]+\.spec\.ts|--(?:project|workers)=[\w-]+)$/u;
 
-function requireCommand(read, workflow, command) {
-  if (!runTexts(read, workflow).some(text => text.includes(command)))
-    throw new Error(`${workflow} no longer runs: ${command}`);
-}
-
-const listed = (values, what) => {
-  if (!values.length) throw new Error(`empty selection: ${what}`);
-  return new Set(values);
+// The arguments of the lanes in run-e2e-lane.mjs, with the text that defines each there.
+const LANE_DEFINITIONS = {
+  smoke: {
+    text: "'pr-smoke': { gatekeeper: true, playwrightArgs: ['--grep', '@smoke', '--project=ks-sq', '--project=mk-mk', '--workers=1'], },",
+    args: ['--grep', '@smoke', '--project=ks-sq', '--project=mk-mk'],
+  },
+  frontDoor: {
+    text: "'front-door': { env: { PW_FRONT_DOOR: '1' }, playwrightArgs: [ 'e2e/gate/front-door-session-context.spec.ts', '--project=front-door-ida-ks', '--project=front-door-ida-mk', ...strictWorkers, ], },",
+    args: [
+      'e2e/gate/front-door-session-context.spec.ts',
+      '--project=front-door-ida-ks',
+      '--project=front-door-ida-mk',
+    ],
+    env: { PW_FRONT_DOOR: '1' },
+  },
+  smokeIda: {
+    text: "'smoke-ida': { gatekeeper: true, playwrightArgs: ['e2e/smoke/ida-dashboard-smoke.spec.ts', smokeIda, ...strictWorkers], },",
+    args: ['e2e/smoke/ida-dashboard-smoke.spec.ts', '--project=smoke-ida'],
+  },
 };
 
-/** What the workflows select today, read from the files that they run. */
-export function readSelections(root = repoRoot) {
-  const read = file => readFileSync(join(root, file), 'utf8');
-  if (!selectsKsGate(yaml.load(read(`${WORKFLOWS}/e2e-pr.yml`)), read('scripts/run-e2e-lane.mjs')))
-    throw new Error('cannot prove that e2e-pr.yml runs the browser gate');
-  requireCommand(read, 'e2e-pr.yml', 'run-e2e-lane.mjs pr-smoke');
-  requireCommand(read, 'e2e-pr.yml', 'e2e:guards');
-  requireCommand(read, 'ci.yml', 'pnpm coverage:gate');
-  requireCommand(read, 'ci.yml', 'pnpm test:release-gate');
-  requireCommand(read, 'contracts-nightly.yml', 'pnpm test:ci:contracts:parallel');
-  requireCommand(read, 'database-lanes.yml', 'node --test scripts/ci/db-lanes/*.test.mjs');
-  requireCommand(read, 'test-lanes.yml', 'node --test scripts/ci/test-lanes/*.test.mjs');
-  requireCommand(read, 'test-lanes.yml', 'node scripts/ci/test-lanes/run.mjs tools');
-  requireCommand(read, 'test-lanes.yml', `bash ${NODE_GUARD}`);
-  requireCommand(read, 'test-lanes.yml', 'vitest run --config vitest.e2e.config.ts');
-  requireCommand(read, 'e2e-nightly.yml', 'node scripts/ci/test-lanes/run.mjs browser');
-  const laneRunner = read('scripts/run-e2e-lane.mjs');
-  for (const [file, lane] of ONE_DOOR) {
-    requireCommand(read, 'e2e-nightly.yml', `node scripts/run-e2e-lane.mjs ${lane}`);
-    if (!laneRunner.includes(`'${file.replace('apps/web/', '')}'`))
-      throw new Error(`run-e2e-lane.mjs no longer names ${file}`);
-  }
-
-  const config = read('apps/web/playwright.config.ts');
-  const security = /const GATE_SECURITY_MATCH = \[([^\]]*)\];/u.exec(config)?.[1] ?? '';
-  const nightly = runTexts(read, 'e2e-nightly.yml').filter(text =>
-    text.includes('playwright test')
+/** The commands of all lanes; an error when a workflow or a script leaves doubt about one. */
+export function laneCommands(read) {
+  const commands = Object.fromEntries(
+    Object.keys(LANE_STEPS).map(lane => [lane, laneCommand(read, lane)])
   );
+  for (const [lane, command] of Object.entries(COMMANDS))
+    if (commands[lane] !== command) throw new Error(`the lane ${lane} no longer runs: ${command}`);
+
+  const { scripts } = JSON.parse(read('package.json'));
+  const web = JSON.parse(read('apps/web/package.json')).scripts;
+  const runner = read('scripts/run-e2e-lane.mjs');
+  if (scripts['test:ci:contracts:parallel'] !== 'node scripts/ci/contract-test-shards.mjs parallel')
+    throw new Error('test:ci:contracts:parallel is not the contract runner');
+  if (web['e2e:guards'] !== 'cd ../.. && bash scripts/e2e-strict-guards.sh')
+    throw new Error('e2e:guards is not the guard script');
+  if (!selectsKsGate(yaml.load(read('.github/workflows/e2e-pr.yml')), runner))
+    throw new Error('cannot prove that e2e-pr.yml runs the browser gate');
+  const definitions = Object.values(LANE_DEFINITIONS).map(({ text }) => text);
+  for (const text of ["const smokeIda = '--project=smoke-ida';", ...definitions])
+    if (!runner.replace(/\s+/gu, ' ').includes(text))
+      throw new Error(`run-e2e-lane.mjs no longer defines ${text}`);
+
+  const [strictShell, ...lines] = commands.strict.split('\n');
+  const strict = lines.map(line =>
+    line.startsWith(PLAYWRIGHT) ? line.slice(PLAYWRIGHT.length).split(' ') : ['']
+  );
+  if (
+    strictShell !== 'set -euo pipefail' ||
+    !strict.length ||
+    !strict.flat().every(word => PLAYWRIGHT_WORD.test(word))
+  )
+    throw new Error('the strict browser step holds another command than playwright test');
+  const invocations = readInvocations({ run: commands.coverage }, scripts);
+  if (!invocations.length) throw new Error('cannot read what the coverage gate runs');
+  const [release, option, ...releaseGate] = scripts['test:release-gate'].split(' ');
+  if (release !== 'tsx' || option !== '--test' || !releaseGate.every(file => TEST_FILE.test(file)))
+    throw new Error('cannot read what the release gate runs');
+  return { invocations, releaseGate, strict };
+}
+
+const union = sets => new Set(sets.flatMap(set => [...set]));
+
+/** What each lane runs today, answered by its own runner or inventory. */
+export function readSelections(root = repoRoot, files = trackedTestFiles(root)) {
+  const read = file => readFileSync(join(root, file), 'utf8');
+  const { invocations, releaseGate, strict } = laneCommands(read);
+  const specs = ({ args, env }) => listBrowserSpecs(root, args, env);
+  const sources = vitestProjects(files.filter(file => SOURCE_TEST.test(file)));
+  const coverage = [...sources].flatMap(([project, candidates]) => {
+    const manifest = JSON.parse(read(`${project}/package.json`));
+    return [...projectCoverageTargets(root, project, candidates, manifest, invocations)];
+  });
   return {
     read,
-    security: listed(
-      Array.from(security.matchAll(/'(security\/[^']+)'/gu), match => `apps/web/e2e/${match[1]}`),
-      'browser security specs'
+    contracts: new Set(Object.values(contractTestPlan(root).shards).flat()),
+    releaseGate: new Set(releaseGate),
+    coverage: new Set(coverage),
+    database: new Map(repositoryInventory(root).map(row => [row.file, row])),
+    helpers: listVitestFiles(root, 'apps/web', [], ['--config', 'vitest.e2e.config.ts']),
+    guards: new Set(
+      read('scripts/e2e-strict-guards.sh')
+        .split('\n')
+        .filter(line => line.startsWith('node --test '))
+        .map(line => line.slice('node --test '.length))
     ),
-    nightly: listed(
-      nightly.flatMap(text =>
-        Array.from(text.matchAll(/\be2e\/[\w./-]+\.spec\.ts/gu), match => `apps/web/${match[0]}`)
-      ),
-      'nightly browser specs'
-    ),
-    releaseGate: listed(
-      JSON.parse(read('package.json'))
-        .scripts['test:release-gate'].split(' ')
-        .filter(word => TEST_FILE.test(word)),
-      'release gate tests'
-    ),
-    contracts: listed(
-      listContractTestFiles(root).filter(file => !RETIRED_LEGACY_FILES.includes(file)),
-      'contract tests'
-    ),
-    guards: read('scripts/e2e-strict-guards.sh'),
+    browser: {
+      oneDoor: union([specs(LANE_DEFINITIONS.frontDoor), specs(LANE_DEFINITIONS.smokeIda)]),
+      gate: specs({ args: ['e2e/gate', 'e2e/security', '--project=gate-ks-sq'] }),
+      smoke: specs(LANE_DEFINITIONS.smoke),
+      strict: union(strict.map(args => specs({ args }))),
+      nightly: specs({
+        args: [...NIGHTLY_PROJECTS, `--grep-invert=${SET_ASIDE}|${OTHER_TENANT}`],
+      }),
+    },
   };
 }
 
-function browserLane(file, selections) {
-  if (file === 'apps/web/e2e/setup.state.spec.ts') return 'pr/browser-sign-in';
-  if (ONE_DOOR.has(file)) return 'nightly/browser-one-door';
-  if (OPT_IN.test(selections.read(file))) return undefined;
-  if (file.startsWith('apps/web/e2e/gate/') || selections.security.has(file))
-    return 'pr/browser-gate';
-  if (/@smoke\b/u.test(selections.read(file))) return 'pr/browser-smoke';
-  if (selections.nightly.has(file)) return 'nightly/browser-strict';
-  // The tenant projects ignore the picture baselines, and set-aside cases run nowhere.
-  if (file.startsWith('apps/web/e2e/visual/') || SET_ASIDE.test(selections.read(file)))
-    return undefined;
-  return NIGHTLY_BROWSER;
+function browserLane(file, { browser, read }) {
+  // Their cases skip themselves on every tenant host, so only this lane counts for them.
+  if (browser.oneDoor.has(file)) return 'nightly/browser-one-door';
+  if (OPT_IN.test(read(file))) return undefined;
+  if (browser.gate.has(file)) return 'pr/browser-gate';
+  if (browser.smoke.has(file)) return 'pr/browser-smoke';
+  if (browser.strict.has(file)) return 'nightly/browser-strict';
+  return browser.nightly.has(file) ? NIGHTLY_BROWSER : undefined;
+}
+
+function sourceLane(file, { coverage, database }) {
+  const row = database.get(file);
+  // The database lanes keep their own list of files that they do not run.
+  if (row?.exclusion && !COVERAGE_RUNS.has(file)) return undefined;
+  if (row?.lanes.length) return 'database-lanes';
+  return coverage.has(file) ? 'pr/unit-coverage' : undefined;
 }
 
 /** The first lane that runs a test file, or undefined when none does. */
 export function laneOf(file, selections) {
-  if (selections.contracts.has(file)) return 'pr/contracts';
+  if (selections.contracts.has(file)) return 'contracts';
   if (selections.releaseGate.has(file)) return 'pr/release-gate';
-  if (PROJECT.test(file)) return 'pr/unit-coverage';
-  // The database lanes keep their own inventory, which refuses a file without a lane.
-  if (PACKAGE_DATABASE_TEST.test(file)) return 'database-lanes';
   if (/^scripts\/ci\/db-lanes\/[^/]+\.test\.mjs$/u.test(file)) return 'database-lanes/contracts';
   if (/^scripts\/ci\/test-lanes\/[^/]+\.test\.mjs$/u.test(file)) return 'test-lanes/contracts';
   if (BROWSER_SPEC.test(file)) return browserLane(file, selections);
-  if (selections.guards.includes(`node --test ${file}\n`)) return 'pr/browser-guards';
-  if (file === NODE_GUARD || BROWSER_HELPER.test(file)) return 'nightly/helpers';
+  if (selections.guards.has(file)) return 'pr/browser-guards';
+  if (file === NODE_GUARD || selections.helpers.has(file)) return 'nightly/helpers';
+  // The runner hands these files over one by one.
   if (TOOL_TEST.test(file) && !RETIRED_LEGACY_FILES.includes(file)) return NIGHTLY_TOOLS;
-  return undefined;
+  return sourceLane(file, selections);
 }
 
 export function assignLanes(files, selections, exclusions) {
@@ -183,9 +241,10 @@ export function assignLanes(files, selections, exclusions) {
 }
 
 export function repositoryLanes(root = repoRoot) {
-  const selections = readSelections(root);
+  const files = trackedTestFiles(root);
+  const selections = readSelections(root, files);
   const exclusions = readExclusions(selections.read(EXCLUSIONS));
-  return { exclusions, lanes: assignLanes(trackedTestFiles(root), selections, exclusions) };
+  return { exclusions, lanes: assignLanes(files, selections, exclusions), selections };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

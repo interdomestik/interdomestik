@@ -151,13 +151,13 @@
   },
   {
     "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-    "reason": "Set aside with @quarantine: three old cash cases. The nightly run covers the flows in golden/cash-ops.regressions and golden/admin-verification-flow.",
+    "reason": "Set aside with @quarantine: two old cases, a lead with a cash payment and the cash queue. The nightly run covers the flows in golden/cash-ops.regressions and golden/admin-verification-flow.",
     "owner": "Web E2E",
     "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
   },
   {
     "file": "apps/web/e2e/quarantine/ui-overlays.spec.ts",
-    "reason": "Set aside with @quarantine: a look at overlays that skips itself when no branch is shown.",
+    "reason": "Set aside with @quarantine, and its one case is switched off with test.fixme: the branch menu was unreliable in the browser run.",
     "owner": "Web E2E",
     "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
   },

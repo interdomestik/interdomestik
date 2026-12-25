@@ -27,36 +27,86 @@ vi.mock('@sentry/nextjs', () => ({
 }));
 
 const BOTH = ['legacy', 'shared'];
-type Reads = { claim: boolean; documents: string[]; messages: string[]; usage: number | null };
-const nothing: Reads = { claim: false, documents: [], messages: [], usage: null };
-const owner: Reads = { claim: true, documents: BOTH, messages: ['public'], usage: 1 };
+type Reads = {
+  /** The case details that open the case. */
+  claim: ('member' | 'staff' | 'office')[];
+  /** The documents that open. */
+  documents: string[];
+  /** The documents that the case details name themselves, apart from the download. */
+  listed: string[];
+  /** Only a number of documents, as the office detail shows it to a branch manager. */
+  counted: number | null;
+  messages: string[];
+  usage: number | null;
+};
+const nothing: Reads = {
+  claim: [],
+  documents: [],
+  listed: [],
+  counted: null,
+  messages: [],
+  usage: null,
+};
+const owner: Reads = {
+  ...nothing,
+  claim: ['member'],
+  documents: BOTH,
+  listed: ['legacy'],
+  messages: ['public'],
+};
+const caseStaff: Reads = {
+  ...nothing,
+  claim: ['staff'],
+  documents: BOTH,
+  messages: ['public', 'internal'],
+};
+// Answer 27 c: a branch manager reads the case facts of the own branch, never its content.
+const manager: Reads = { ...nothing, claim: ['staff', 'office'], counted: 1 };
+// No office administration screen shows the allowance.
+const admin: Reads = { ...caseStaff, claim: ['office'], listed: ['legacy'] };
 const f = describePilotRoles(`wp16-${process.env.S8_STAFF_DETAIL_RUN_TOKEN ?? 'unset'}`);
 type ActorKey = keyof typeof f.actors;
 
 const EXPECTED: Record<CaseKey, Partial<Record<ActorKey, Partial<Reads>>>> = {
   submitted: {
-    employee: owner,
-    staff: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: 1 },
-    // Answer 27 c: a branch manager reads the case facts of the own branch, never its content.
-    branchManager: { claim: true, documents: [], messages: [], usage: 1 },
-    // No office administration screen shows the allowance.
-    admin: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
+    employee: { ...owner, usage: 1 },
+    staff: { ...caseStaff, usage: 1 },
+    branchManager: { ...manager, usage: 1 },
+    admin,
   },
   draft: {
-    employee: owner,
+    employee: { ...owner, usage: 1 },
     // Whether a branch manager sees the facts of a draft is not decided (answer 27 b names staff),
     // so only the content rule is held here. The decided line for staff is the default: nothing.
-    branchManager: { documents: [], messages: [], usage: null },
-    admin: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
+    branchManager: { documents: [], listed: [], messages: [], usage: null },
+    admin,
+  },
+  // The company's contact and the office of the other branch read this one.
+  neighbour: {
+    companyContact: owner,
+    staffOtherBranch: caseStaff,
+    branchManagerOther: manager,
+    admin,
   },
   // The same roles in the other tenant read their own case; the home roles read nothing of it.
   foreign: {
-    foreignMember: { ...owner, usage: null },
-    foreignStaff: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
-    foreignManager: { claim: true, documents: [], messages: [], usage: null },
-    foreignAdmin: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
+    foreignMember: owner,
+    foreignStaff: caseStaff,
+    foreignManager: manager,
+    foreignAdmin: admin,
   },
 };
+
+/** The exact refusal of each reader. An outage or a missing sign-in is no refusal of the rule. */
+function refusalOf({ role, tenantId }: Actor, key: CaseKey) {
+  // These two roles are refused before the case is looked up.
+  if (role === 'agent') return { document: 'NOT_FOUND', messages: 'Access denied' };
+  if (role === 'branch_manager') return { document: 'FORBIDDEN', messages: 'Access denied' };
+  // Another tenant does not even learn that the case exists.
+  if (tenantId !== (key === 'foreign' ? f.foreign : f.home))
+    return { document: 'NOT_FOUND', messages: 'Claim not found' };
+  return { document: 'FORBIDDEN', messages: 'Access denied' };
+}
 
 async function openReaders() {
   const { db } = await import('@interdomestik/database');
@@ -94,6 +144,7 @@ async function openReaders() {
     const staff = await getStaffClaimDetail({ authority, claimId });
     const office = await readOpsClaimDetailData({ authority, claimId });
     const documents: string[] = [];
+    const refusedDocuments: string[] = [];
     for (const [name, documentId] of [
       ['legacy', ids.legacyDocument],
       ['shared', ids.sharedDocument],
@@ -106,19 +157,28 @@ async function openReaders() {
         deps: { db, storage: {} as never },
       });
       if (access.ok) documents.push(name);
+      else refusedDocuments.push(access.code);
     }
     const messages = await getClaimMessages(claimId);
-    // A failed read or a missing sign-in is not a refusal.
-    expect([undefined, 'Access denied', 'Claim not found']).toContain(messages.error);
     const names = new Map([
       [ids.publicMessage, 'public'],
       [ids.internalMessage, 'internal'],
+      [ids.legacyDocument, 'legacy'],
+      [ids.sharedDocument, 'shared'],
     ]);
+    const nameOf = ({ id }: { id: string }) => names.get(id) ?? id;
+    const files = office?.documents;
+    const opened = { member, staff, office };
     return {
-      claim: Boolean(member || staff || office),
+      claim: (['member', 'staff', 'office'] as const).filter(detail => opened[detail]),
       documents,
-      messages: (messages.data ?? []).map(message => names.get(message.id) ?? message.id),
+      listed: [...(member?.documents ?? []), ...(files?.kind === 'page' ? files.items : [])].map(
+        nameOf
+      ),
+      counted: files?.kind === 'summary' ? files.count : null,
+      messages: (messages.data ?? []).map(nameOf),
       usage: (member?.matterAllowance ?? staff?.matterAllowance)?.consumedCount ?? null,
+      refused: { documents: refusedDocuments, messages: messages.error ?? null },
     };
   };
 }
@@ -144,10 +204,17 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
     vi.unstubAllEnvs();
   });
 
-  describe.each(['submitted', 'draft', 'foreign'] as const)('%s case', key => {
+  describe.each(['submitted', 'draft', 'neighbour', 'foreign'] as const)('%s case', key => {
     it.each(Object.keys(f.actors) as ActorKey[])('%s', async name => {
-      const expected = { ...(EXPECTED[key][name] ?? nothing) };
-      expect(await read(f.actors[name], key)).toMatchObject(expected);
+      const expected = EXPECTED[key][name] ?? nothing;
+      const refusal = refusalOf(f.actors[name], key);
+      expect(await read(f.actors[name], key)).toMatchObject({
+        ...expected,
+        refused: {
+          documents: expected.documents?.length ? [] : [refusal.document, refusal.document],
+          messages: expected.messages?.length ? null : refusal.messages,
+        },
+      });
     });
   });
 

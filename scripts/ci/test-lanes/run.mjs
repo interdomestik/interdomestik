@@ -3,6 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { NIGHTLY_BROWSER, NIGHTLY_TOOLS, repoRoot, repositoryLanes } from './membership.mjs';
+import { CLOSES_SWITCH, NIGHTLY_PROJECTS, OTHER_TENANT, SET_ASIDE } from './runner-lists.mjs';
 
 // A tool's tests read their package, so they run from its directory; the others from the root.
 const homes = ['tools/review-evidence-console', 'packages/qa', 'apps/web'];
@@ -57,22 +58,13 @@ export function runTools(files, root = repoRoot) {
   return files.length && passed.every(Boolean) ? 0 : 1;
 }
 
-const SET_ASIDE = '@quarantine|@legacy';
-// A spec with this tag closes a switch of the whole tenant, so it never runs beside another spec.
-const CLOSES_SWITCH = '@closes-switch';
-// The c1 specs work in the pilot tenant on its own host; the c2 specs choose their own actor and host.
-// Playwright matches a pattern against "project file title".
-const OTHER_TENANT = String.raw`(ks-sq|mk-mk) \S*pilot/c1-|pilot-mk \S*pilot/c2-`;
-
 function runBrowser(specs, setAside, extra) {
   const inverted = `${setAside}|${OTHER_TENANT}`;
   const playwright = (...args) =>
     childExit(
       'pnpm',
       ['--filter', '@interdomestik/web', 'exec', 'playwright', 'test', ...specs, ...args].concat(
-        '--project=ks-sq',
-        '--project=mk-mk',
-        '--project=pilot-mk'
+        NIGHTLY_PROJECTS
       ),
       { cwd: repoRoot, stdio: 'inherit' }
     );
