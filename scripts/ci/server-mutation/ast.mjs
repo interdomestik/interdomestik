@@ -31,7 +31,7 @@ export const sha256 = text => createHash('sha256').update(text).digest('hex');
 export const shortHash = text => sha256(text).slice(0, 12);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);
 // TypeScript and JavaScript sources alike: a server action can be written in either.
-const SOURCE_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
+export const SOURCE_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
 export const isAppRoute = rel =>
   /^apps\/web\/src\/app\/(?:.*\/)?route\.(?:ts|tsx|js|jsx)$/u.test(rel);
 
@@ -119,10 +119,21 @@ export function scanRoots(root) {
   return roots;
 }
 
-// Tests and test support; e2e route handlers under app/ are production code and stay scanned.
-const TEST_RE =
-  /(\.test\.|\.spec\.|test-support|test-helpers|\.fixtures?\.|\/test\/|\/tests\/|\/__tests__\/|\/testing\/|\/fixtures\/)/u;
-export const isTestFile = rel => !isAppRoute(rel) && TEST_RE.test(rel);
+// Tests and test support; e2e route handlers under app/ are production code and stay scanned. A folder
+// has to have the exact name. In a file name one part between dots has to be `test`, `spec` or
+// `fixture(s)`, or end in the whole words `test-support` or `test-helpers`: `latest-support` is code.
+const TEST_FOLDER_RE = /\/(?:test|tests|__tests__|testing|fixtures|test-support|test-helpers)\//u;
+const TEST_PART_RE = /^(?:test|spec|fixtures?|(?:.*-)?test-(?:support|helpers))$/u;
+export const isTestFile = rel => {
+  if (isAppRoute(rel)) return false;
+  const parts = rel.slice(rel.lastIndexOf('/') + 1).split('.');
+  const [stem, ...marks] = parts.slice(0, -1);
+  return (
+    TEST_FOLDER_RE.test(rel) ||
+    marks.some(part => TEST_PART_RE.test(part)) ||
+    /^(?:.*-)?test-(?:support|helpers)$/u.test(stem)
+  );
+};
 
 function scriptKind(rel) {
   if (rel.endsWith('.tsx')) return ts.ScriptKind.TSX;
