@@ -1,8 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Activity } from 'react';
 import { describe, expect, it } from 'vitest';
 import claims from '@/messages/sq/claims.json';
-import { button, copy, mocks, page, toCheck } from './member-upload.test-support';
+import { button, copy, element, mocks, page, toCheck } from './member-upload.test-support';
 
 const memberCase = claims.claims.memberCase;
 const lost = new TypeError('Failed to fetch');
@@ -52,6 +53,44 @@ describe('member upload while the outcome is open', () => {
     await user.click(button(copy.retry));
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
     expect(mocks.generate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('member upload after the confirmation', () => {
+  it('begins with the next document when the router shows the page again', async () => {
+    const shown = (mode: 'hidden' | 'visible') => <Activity mode={mode}>{element()}</Activity>;
+    const { rerender } = render(shown('visible'));
+    const user = await toCheck();
+    await user.click(button(copy.send));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    expect(screen.getByText(copy.opening)).toBeInTheDocument();
+    rerender(shown('hidden'));
+    rerender(shown('visible'));
+    expect(await screen.findByTestId('member-upload-choose')).toBeVisible();
+    expect(screen.getByTestId('member-upload-chosen')).toBeEmptyDOMElement();
+    await toCheck();
+    await user.click(button(copy.send));
+    await waitFor(() => expect(mocks.generate).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('member upload whose page was left', () => {
+  it('leads nobody away from another page and opens the confirmation on the return', async () => {
+    let confirmed: (value: { success: true }) => void = () => undefined;
+    mocks.confirm.mockReturnValue(new Promise(resolve => (confirmed = resolve)));
+    const shown = (mode: 'hidden' | 'visible') => <Activity mode={mode}>{element()}</Activity>;
+    const { rerender } = render(shown('visible'));
+    const user = await toCheck();
+    await user.click(button(copy.send));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
+    rerender(shown('hidden'));
+    await act(async () => {
+      confirmed({ success: true });
+      await Promise.resolve();
+    });
+    expect(mocks.replace).not.toHaveBeenCalled();
+    rerender(shown('visible'));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
   });
 });
 

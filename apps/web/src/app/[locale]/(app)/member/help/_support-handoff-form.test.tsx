@@ -1,5 +1,6 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Activity } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   copy,
@@ -53,6 +54,37 @@ describe('MemberSupportHandoffForm', () => {
     expect(mocks.create).toHaveBeenCalledOnce();
     expect(field('message')).toHaveAttribute('readonly');
     expect(field('claim')).toBeDisabled();
+  });
+
+  it('begins a new draft when the router shows the sent page again', async () => {
+    const kept = (mode: 'hidden' | 'visible') => <Activity mode={mode}>{element()}</Activity>;
+    const { rerender } = render(kept('visible'));
+    await write();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    rerender(kept('hidden'));
+    rerender(kept('visible'));
+    await waitFor(() => expect(field('message')).toHaveValue(''));
+    expect(field('submit')).toBeEnabled();
+    expect(mocks.replace).toHaveBeenCalledOnce();
+    await write();
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+    expect(draftOf(1).operationId).not.toBe(draftOf(0).operationId);
+  });
+
+  it('opens the confirmation on the return when the answer came to a page that was left', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mocks.create.mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+    const kept = (mode: 'hidden' | 'visible') => <Activity mode={mode}>{element()}</Activity>;
+    const { rerender } = render(kept('visible'));
+    await write();
+    rerender(kept('hidden'));
+    await act(async () => {
+      answer({ success: true, data: { id: 'handoff-new' } });
+      await Promise.resolve();
+    });
+    expect(mocks.replace).not.toHaveBeenCalled();
+    rerender(kept('visible'));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(receivedHref));
   });
 
   it('drops the draft of one account when the page becomes the page of another', async () => {

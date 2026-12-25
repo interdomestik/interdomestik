@@ -16,7 +16,7 @@ import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button, PageHead } from '@interdomestik/ui';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
 
 import { MemberUploadCheck } from './member-upload-check';
 import { MemberUploadChoose, type UploadChoice } from './member-upload-choose';
@@ -91,6 +91,30 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
     uploadToStorage: useSignedStorageUploader(tDetail('storage')),
   });
   useUnsentGuard(choice.file !== null && receivedHref === null);
+  const shown = useRef(false);
+  const opened = useRef(false);
+  const openReceived = (href: string) => {
+    opened.current = true;
+    router.replace(href);
+  };
+  const onShow = useEffectEvent(() => {
+    // The router keeps a page that was left and shows it again as it was. An answer that came
+    // meanwhile is opened now; after that the page begins with the next document.
+    if (receivedHref === null) return;
+    if (!opened.current) return openReceived(receivedHref);
+    opened.current = false;
+    setReceivedHref(null);
+    setMayBeSaved(false);
+    setChoice(NOTHING);
+    setStep('choose');
+  });
+  useEffect(() => {
+    shown.current = true;
+    onShow();
+    return () => {
+      shown.current = false;
+    };
+  }, []);
 
   const show = (next: 'choose' | 'check') => {
     setStep(next);
@@ -115,7 +139,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
       const documentId = await upload.uploadSigned({ ...choice, consentGranted: false, file });
       const href = memberUploadReceivedHref(claimId, documentId) ?? caseHref;
       setReceivedHref(href);
-      router.replace(href);
+      if (shown.current) openReceived(href);
     } catch (error) {
       console.error('Member upload failed', error);
       const found = classifyUploadFailure(error, upload.getPending()?.stage);
@@ -219,9 +243,9 @@ function UploadNextStep({
   const t = useTranslations('claims.memberCase');
   const open = request.kind === 'open' ? request.request : null;
   let until: React.ReactNode = t('upload.noDeadline');
-  if (open) until = <OfficeDeadline dueAt={open.dueAt} />;
+  const dueAt = request.kind === 'none' || request.kind === 'closed' ? request.dueAt : open?.dueAt;
+  if (dueAt) until = <OfficeDeadline dueAt={dueAt} />;
   else if (request.kind === 'unread') until = <RequestsUnread retry={!pinned} />;
-  else if (request.dueAt) until = <OfficeDeadline dueAt={request.dueAt} />;
   return (
     <MemberNextStep
       label={t('next.label')}

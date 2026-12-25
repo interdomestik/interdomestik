@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { createMemberSupportHandoffCore } from '../../support-handoffs/create';
 import type { getMemberSupportHandoffReceiptOfDraft } from '../../support-handoffs/receipt';
-import { fixture, homeTenantId, ids, otherTenantId, session } from './tenant-context.test-support';
+import { fixture, homeTenantId, ids, otherTenantId } from './tenant-context.test-support';
 
 /** One draft is one stored message, on the restricted LOGIN of the tenant-context suite. */
 export function registerSupportHandoffOperationCases(): void {
@@ -33,7 +33,7 @@ export function registerSupportHandoffOperationCases(): void {
             subject: 'Offer',
             ...change,
           },
-          session: session(userId, 'member', tenantId, ids.otherBranch),
+          session: { user: { id: userId, role: 'member', tenantId, branchId: ids.otherBranch } },
         },
         { logAuditEvent: audit }
       );

@@ -46,8 +46,8 @@ export const open: MemberUploadRequestState = {
   },
 };
 
-export function page(request: MemberUploadRequestState = { kind: 'none' }) {
-  return render(
+export function element(request: MemberUploadRequestState = { kind: 'none' }) {
+  return (
     <NextIntlClientProvider locale="sq" messages={{ ...claims, ...evidence }}>
       <MemberUploadSteps
         caseHref="/member/claims/claim-1"
@@ -58,6 +58,7 @@ export function page(request: MemberUploadRequestState = { kind: 'none' }) {
     </NextIntlClientProvider>
   );
 }
+export const page = (request?: MemberUploadRequestState) => render(element(request));
 export const fileField = () => screen.getByLabelText(copy.file, { exact: true });
 export const button = (name: string) => screen.getByRole('button', { name });
 

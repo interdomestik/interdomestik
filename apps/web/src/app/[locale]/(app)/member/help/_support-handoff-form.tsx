@@ -11,7 +11,7 @@ import { createClientUuidV4 } from '@/lib/client-request-id';
 import { Button } from '@interdomestik/ui';
 import { Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 
 import styles from './member-help.module.css';
 import { SupportHandoffFields, type MemberClaimChoice } from './_support-handoff-fields';
@@ -79,32 +79,54 @@ function problemOf(code: string | undefined, unsettled: boolean): Problem {
  */
 export function MemberSupportHandoffForm(props: FormProps) {
   const { memberId, selectedClaimId = null, sourceClaimId = null } = props;
-  return <Draft key={JSON.stringify([memberId, selectedClaimId, sourceClaimId])} {...props} />;
+  const [draft, setDraft] = useState(0);
+  return (
+    <Draft
+      key={JSON.stringify([memberId, selectedClaimId, sourceClaimId, draft])}
+      {...props}
+      onDone={() => setDraft(draft + 1)}
+    />
+  );
 }
 
 /** One draft with one id. The text stays in the fields until the server has confirmed it. */
 function Draft({
   claimOptions,
   memberId,
+  onDone,
   selectedClaimId = null,
   sourceClaimId = null,
-}: FormProps) {
+}: FormProps & Readonly<{ onDone: () => void }>) {
   const t = useTranslations('claims.memberCase.help');
   const locale = useLocale();
   const router = useRouter();
   const [operationId] = useState(createClientUuidV4);
-  const mounted = useRef(false);
+  const shown = useRef(false);
+  /** The stored message, and whether this page has led to its confirmation. */
+  const stored = useRef<{ id: string; opened: boolean } | null>(null);
   const inFlight = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [working, setWorking] = useState<'sending' | 'checking' | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   // Set by a lost answer: from then on only this very message may be sent again.
   const [unsettled, setUnsettled] = useState<MemberSupportHandoffInput | null>(null);
+  const openStored = () => {
+    if (!stored.current) return;
+    stored.current.opened = true;
+    const id = encodeURIComponent(stored.current.id);
+    router.replace(`/member/help?support=created&handoffId=${id}`);
+  };
+  const onShow = useEffectEvent(() => {
+    // The router keeps a page that was left and shows it again as it was: a sent draft is over.
+    if (stored.current?.opened) onDone();
+    else openStored();
+  });
   useEffect(() => {
-    mounted.current = true;
+    shown.current = true;
     setHydrated(true);
+    onShow();
     return () => {
-      mounted.current = false;
+      shown.current = false;
     };
   }, []);
 
@@ -126,11 +148,12 @@ function Draft({
       // The message may be stored, with or without a session now.
       outcome = { problem: (await sessionHasEnded()) ? 'unknownSignedOut' : 'unknown' };
     }
-    // The draft was dropped meanwhile: its answer belongs to nobody on this page.
-    if (!mounted.current) return;
     if ('opens' in outcome) {
-      // The form stays closed until the page of the confirmation has replaced it.
-      router.replace(`/member/help?support=created&handoffId=${encodeURIComponent(outcome.opens)}`);
+      // The form stays closed until the page of the confirmation has replaced it. Nobody is led
+      // there from another page: a draft that is not shown opens it when the member comes back,
+      // and a dropped one never does.
+      stored.current = { id: outcome.opens, opened: false };
+      if (shown.current) openStored();
       return;
     }
     if (isUnknown(outcome.problem)) setUnsettled(input);
