@@ -1,6 +1,7 @@
 // Phase 2.8: Ops Center Page Component (RSC)
 import { withoutParameters } from '@/actions/staff-claims/register-failure';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
 import { GlassCard } from '@/components/ui/glass-card';
 import { auth } from '@/lib/auth';
 import { getTranslations } from 'next-intl/server';
@@ -71,6 +72,21 @@ async function renderOpsCenter({ searchParams }: OpsCenterPageProps) {
 
   // Fetch ops center data (KPIs + prioritized)
   const data = await getOpsCenterData(context, filters);
+  if (data.kind === 'refused') notFound();
+
+  if (data.kind === 'error') {
+    const tCommon = await getTranslations('common');
+    return (
+      <div className="space-y-4" data-testid="ops-center-page">
+        <AdminPageHeader title={t('ops_center.title')} />
+        <ReadFailedRetry
+          message={t('read_failed')}
+          retryLabel={tCommon('tryAgain')}
+          testId="ops-center-read-failed"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-0 animate-in fade-in duration-500" data-testid="ops-center-page">

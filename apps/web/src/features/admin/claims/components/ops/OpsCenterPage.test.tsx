@@ -12,6 +12,12 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: state.getSession } } }));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
+// The real `notFound()` and its rethrow; only the address of the page is given.
+vi.mock('next/navigation', async importOriginal => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => '/mk/admin/claims',
+  useSearchParams: () => new URLSearchParams('view=ops&lifecycle=intake&page=2'),
+}));
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: string) => Promise.resolve((key: string) => `${namespace}.${key}`),
 }));
@@ -36,6 +42,7 @@ vi.mock('./OpsDashboard', () => ({
 const NOT_FOUND = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' };
 const SUMMARY = { countOpen: 0, countNeedsAction: 0 };
 const EMPTY_QUEUE: OpsCenterResponse = {
+  kind: 'ok',
   kpis: {
     slaBreach: 0,
     unassigned: 0,
@@ -46,7 +53,7 @@ const EMPTY_QUEUE: OpsCenterResponse = {
     needsAction: 0,
   },
   prioritized: [],
-  stats: { intake: 0, verification: 0, processing: 0, negotiation: 0, legal: 0, completed: 0 },
+  stats: { kind: 'error', error: 'read_failed' },
   assignees: [],
   unassignedSummary: SUMMARY,
   meSummary: SUMMARY,
@@ -95,7 +102,27 @@ describe('OpsCenterPage', () => {
     expect(state.getOpsCenterData).not.toHaveBeenCalled();
   });
 
-  it('shows the queue after a successful read', async () => {
+  it('answers a refusal by the loader as not found, not as a failed read', async () => {
+    state.getOpsCenterData.mockResolvedValue({ kind: 'refused' });
+
+    await expect(renderPage()).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it('shows a failed read with a retry of the same address, never an empty queue', async () => {
+    state.getOpsCenterData.mockResolvedValue({ kind: 'error', error: 'read_failed' });
+    await renderPage();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('admin.claims_page.read_failed');
+    expect(screen.getByRole('link', { name: 'common.tryAgain' })).toHaveAttribute(
+      'href',
+      '/mk/admin/claims?view=ops&lifecycle=intake&page=2'
+    );
+    expect(screen.getByTestId('ops-center-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('kpi-header')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ops-dashboard')).not.toBeInTheDocument();
+  });
+
+  it('keeps a true empty queue distinct from a failed read', async () => {
     state.getOpsCenterData.mockResolvedValue(EMPTY_QUEUE);
     await renderPage();
 

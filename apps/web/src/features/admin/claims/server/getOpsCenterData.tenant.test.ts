@@ -7,6 +7,7 @@ import {
   type Compiled,
 } from '@/test/recording-tenant-transaction';
 import { mapClaimsToOperationalRows } from '../mappers';
+import type { OpsCenterResponse } from '../types';
 import type { ClaimsVisibilityContext } from './claimVisibility';
 import { computeKPIsFromPool } from './computeKPIs';
 import { getOpsCenterData } from './getOpsCenterData';
@@ -86,6 +87,11 @@ function createPoolRow(id: string, claimNumber: string): OpsCenterPoolRow {
   };
 }
 
+function okData(response: OpsCenterResponse) {
+  if (response.kind !== 'ok') throw new Error(`Expected ops data, got ${response.kind}`);
+  return response;
+}
+
 describe('getOpsCenterData tenant transaction', () => {
   beforeEach(() => {
     hoisted.withTenantContext.mockReset();
@@ -104,17 +110,15 @@ describe('getOpsCenterData tenant transaction', () => {
 
     expect(hoisted.withTenantContext).not.toHaveBeenCalled();
     expect(hoisted.captureException).not.toHaveBeenCalled();
-    expect(result.prioritized).toEqual([]);
-    expect(result.stats).toStrictEqual(ZERO_STATS);
-    expect(result.kpis.totalOpen).toBe(0);
-    expect(result.hasMore).toBe(false);
+    // A refusal carries no data and is neither an empty queue nor a failed read.
+    expect(result).toStrictEqual({ kind: 'refused' });
   });
 
   it('reads pool then stats in two sequential non-overlapping transactions with the actor context', async () => {
     const { tx, executed } = createRecordingTx([[], [STATS_ROW]]);
     const tracker = runInTx(tx);
 
-    const result = await getOpsCenterData(createContext());
+    const result = okData(await getOpsCenterData(createContext()));
 
     expect(hoisted.withTenantContext).toHaveBeenCalledTimes(2);
     for (const call of hoisted.withTenantContext.mock.calls) {
@@ -128,7 +132,10 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(executed[0]?.params.at(-1)).toBe(201);
     expect(flat(executed[1]?.sql ?? '')).toMatch(/^select count\(CASE WHEN /);
     expectAccessTenantPredicate(executed[1], 'tenant-mk');
-    expect(result.stats).toStrictEqual({ ...ZERO_STATS, intake: 2, completed: 1 });
+    expect(result.stats).toStrictEqual({
+      kind: 'ok',
+      stats: { ...ZERO_STATS, intake: 2, completed: 1 },
+    });
     expect(result.prioritized).toEqual([]);
     expect(hoisted.captureException).not.toHaveBeenCalled();
     expect(hoisted.globalDbReads).toEqual([]);
@@ -173,20 +180,20 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(hoisted.globalDbReads).toEqual([]);
   });
 
-  it('keeps a valid pool and KPIs with zero stats when only the stats read fails', async () => {
+  it('keeps a valid pool and KPIs and marks the stats as failed when only the stats read fails', async () => {
     const statsFailure = new Error('stats aggregate timed out');
     const poolRow = createPoolRow('claim-ops-1', 'CLM-OPS-0001');
     const { tx, executed } = createRecordingTx([[poolRow], statsFailure]);
     const tracker = runInTx(tx);
 
-    const result = await getOpsCenterData(createContext());
+    const result = okData(await getOpsCenterData(createContext()));
 
     const expectedPool = mapClaimsToOperationalRows([poolRow]);
     expect(result.prioritized.map(row => row.id)).toEqual(['claim-ops-1']);
     expect(result.prioritized[0]?.code).toBe('CLM-OPS-0001');
     expect(result.kpis).toStrictEqual(computeKPIsFromPool(expectedPool, 'admin-1'));
     expect(result.kpis.totalOpen).toBeGreaterThan(0);
-    expect(result.stats).toStrictEqual(ZERO_STATS);
+    expect(result.stats).toStrictEqual({ kind: 'error', error: 'read_failed' });
     expect(result.hasMore).toBe(false);
 
     // Only the stats failure is reported, by the stats wrapper, not the loader.
@@ -208,7 +215,7 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(hoisted.globalDbReads).toEqual([]);
   });
 
-  it('reports and returns the fallback when the pool read fails, without a stats transaction', async () => {
+  it('reports and returns a failed read when the pool read fails, without a stats transaction', async () => {
     const failure = new Error('permission denied for table claim');
     const { tx, executed } = createRecordingTx([failure]);
     const tracker = runInTx(tx);
@@ -223,11 +230,10 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(hoisted.captureException).toHaveBeenCalledWith(failure, {
       extra: { tenantId: 'tenant-mk', action: 'getOpsCenterData', filters },
     });
-    expect(result.stats).toStrictEqual(ZERO_STATS);
-    expect(result.prioritized).toEqual([]);
+    expect(result).toStrictEqual({ kind: 'error', error: 'read_failed' });
   });
 
-  it('returns the fallback when the tenant transaction cannot be opened', async () => {
+  it('returns a failed read when the tenant transaction cannot be opened', async () => {
     const failure = new Error('connection refused');
     hoisted.withTenantContext.mockRejectedValue(failure);
 
@@ -235,7 +241,6 @@ describe('getOpsCenterData tenant transaction', () => {
 
     expect(hoisted.withTenantContext).toHaveBeenCalledTimes(1);
     expect(hoisted.captureException).toHaveBeenCalledTimes(1);
-    expect(result.hasMore).toBe(false);
-    expect(result.stats).toStrictEqual(ZERO_STATS);
+    expect(result).toStrictEqual({ kind: 'error', error: 'read_failed' });
   });
 });

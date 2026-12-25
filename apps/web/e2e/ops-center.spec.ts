@@ -21,6 +21,7 @@ test.describe('Ops Center Dashboard (Phase 2.7) ', () => {
     // Use .first() to handle occasional hydration twin-nodes in mobile-chrome
     const opsPage = page.getByTestId('ops-center-page').first();
     await expect(opsPage).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('ops-center-read-failed')).toHaveCount(0);
   });
 
   test('1. KPI Header is visible', async ({ page }) => {
