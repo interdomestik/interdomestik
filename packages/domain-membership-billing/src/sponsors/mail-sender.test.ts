@@ -52,7 +52,7 @@ describe('mail delivery', () => {
       startDate: now.toISOString(),
       // The cover stops at the start of 1 January, so the mail names 31 December.
       termEnd: '2027-12-31T12:00:00.000Z',
-      optOutUrl: `https://tenant.example/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
+      optOutUrl: `https://tenant.example/en/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
       loginUrl: 'https://tenant.example/en/login',
     });
     expect(await deliverSponsorMail(mail(), d)).toEqual({ state: 'sent' });
@@ -63,7 +63,7 @@ describe('mail delivery', () => {
         entityName: 'Controller',
         companyName: 'Company',
         startDate: now.toISOString(),
-        optOutUrl: `https://tenant.example/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
+        optOutUrl: `https://tenant.example/en/sponsor/opt-out/${optOutToken(d.secret, 'e1')}`,
         loginUrl: 'https://tenant.example/en/login',
       }),
       expect.any(Function)
@@ -121,11 +121,17 @@ describe('mail delivery', () => {
     expect(await deliverSponsorMail(mail(), d)).toEqual({ state: 'error', code: 'send_exception' });
   });
 
-  it.each(['intent', 'entry', 'missing_user'])(
+  it.each([
+    ['intent', 'mk', 'mk'],
+    // No stored language: the language of tenant-1, not the fixed one of the fake adapter.
+    ['entry', null, 'sq'],
+    ['missing_user', null, null],
+  ])(
     'resolves %s targets, commits before send and processes sequentially',
-    async target => {
+    async (target, storedLocale, locale) => {
       const isIntent = target === 'intent';
       const exists = target !== 'missing_user';
+      const localeRows = storedLocale ? [{ locale: storedLocale }] : [];
       const row = {
         id: 'm1',
         kind: isIntent ? 'membership_end_offer' : 'opt_out_confirmation',
@@ -146,6 +152,7 @@ describe('mail delivery', () => {
         exists ? [{ email: 'current@example.test' }] : [],
         ...(exists ? [[]] : []),
         ...(isIntent ? [[{ id: 'i1' }]] : []),
+        ...(exists ? [localeRows] : []),
         [row],
         []
       );
@@ -163,7 +170,7 @@ describe('mail delivery', () => {
       if (exists)
         expect(d.sendMail).toHaveBeenCalledWith(
           'current@example.test',
-          expect.objectContaining({ kind: row.kind }),
+          expect.objectContaining({ kind: row.kind, locale }),
           expect.any(Function)
         );
       expect(

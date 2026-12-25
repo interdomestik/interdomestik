@@ -3,6 +3,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { joinUrl } from '@interdomestik/domain-communications/email/templates';
 
 import { lastCoveredDay } from '../port/calendar';
 import type { SponsorMailInput } from './mail-input';
@@ -19,12 +20,15 @@ import { optOutToken } from './roster-crypto';
 
 export type { PreparedMail } from './mail-preparation';
 
+type RecipientLocale = SponsorMailInput['locale'];
 type SendResult = { ok: boolean; code?: string };
 type DispatchBlock = 'aged_mail' | 'lease_lost';
 export type SponsorMailDeps = {
   secret: string;
-  locale: 'sq' | 'en' | 'mk' | 'sr' | 'de';
-  formatDate(date: Date): string;
+  /** The tenant's language, for a recipient without an account. */
+  locale: RecipientLocale;
+  /** Writes a date in the given language, or in the tenant's when none is given. */
+  formatDate(date: Date, locale?: RecipientLocale): string;
   appUrl: string;
   supportEmail: string;
   hasCredential(userId: string): Promise<boolean>;
@@ -56,6 +60,8 @@ export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): Spo
     companyName: mail.companyName,
   };
   const base = trimTrailingSlashes(deps.appUrl);
+  // Every page lives under a language; an address without it is a 404.
+  const pageUrl = (path: string): string => joinUrl(base, `/${deps.locale}/${path}`);
   switch (mail.kind) {
     case 'sponsor_notice':
       if (!mail.entryId || !mail.start || !mail.end) throw new Error('mail_facts_missing');
@@ -65,8 +71,8 @@ export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): Spo
         entityName: mail.entityName,
         startDate: deps.formatDate(mail.start),
         termEnd: endDate(mail.end, deps),
-        loginUrl: `${base}/${deps.locale}/login`,
-        optOutUrl: `${base}/sponsor/opt-out/${optOutToken(deps.secret, mail.entryId)}`,
+        loginUrl: pageUrl('login'),
+        optOutUrl: pageUrl(`sponsor/opt-out/${optOutToken(deps.secret, mail.entryId)}`),
       };
     case 'handover_confirmed':
       if (!mail.start) throw new Error('mail_facts_missing');
@@ -75,12 +81,18 @@ export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): Spo
       if (!mail.end) throw new Error('mail_facts_missing');
       return { ...common, kind: mail.kind, termEnd: endDate(mail.end, deps) };
     case 'membership_end_offer':
-      return { ...common, kind: mail.kind, offerUrl: `${base}/${deps.locale}/pricing` };
+      return { ...common, kind: mail.kind, offerUrl: pageUrl('pricing') };
     case 'activation':
       throw new Error('activation_requires_auth_helper');
     default:
       return { ...common, kind: mail.kind };
   }
+}
+
+/** The texts, dates and links of one mail follow the language of its recipient. */
+function inRecipientLanguage(mail: PreparedMail, deps: SponsorMailDeps): SponsorMailDeps {
+  const { locale } = mail;
+  return { ...deps, locale, formatDate: date => deps.formatDate(date, locale) };
 }
 
 /** Called after the read transaction commits. No provider response text is persisted. */
@@ -103,7 +115,8 @@ export async function deliverSponsorMail(
     return 'lease_lost';
   };
   try {
-    const input = mail.kind === 'activation' ? null : sponsorMailInput(mail, deps);
+    const input =
+      mail.kind === 'activation' ? null : sponsorMailInput(mail, inRecipientLanguage(mail, deps));
     // Payload preparation can itself cross the deadline.
     const blocked = dispatchBlock();
     if (blocked === 'lease_lost') return blocked;
