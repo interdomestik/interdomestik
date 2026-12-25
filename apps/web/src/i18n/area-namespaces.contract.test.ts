@@ -1,8 +1,15 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { SRC, clientUses, listFiles } from './area-namespaces.test-support';
+import {
+  SRC,
+  clientUses,
+  hiddenNames,
+  isOpen,
+  listFiles,
+  providerCount,
+} from './area-namespaces.test-support';
 import * as i18n from './messages';
 
 // Only the default locale is needed here; the real module also builds Next.js navigation.
@@ -35,6 +42,41 @@ const OWN_PROVIDERS: Record<string, readonly i18n.MessageNamespace[]> = {
   'app/track/[token]/page.tsx': ['claims-tracking'],
   'app/[locale]/(auth)/login/saved-draft-sign-in.tsx': ['freeStart'],
   'components/claims/claim-draft-intake/index.tsx': ['freeStart'],
+};
+
+// Modules whose translator has no namespace and keys the walk cannot read, with what they use.
+const DYNAMIC_KEYS: Record<string, readonly i18n.MessageNamespace[]> = {
+  'app/[locale]/components/home/closed-situation-guidance.tsx': [
+    'accidentJourney',
+    'flightJourney',
+    'freeStart',
+    'hero',
+    'injuryJourney',
+    'propertyJourney',
+  ],
+  // Its title key is read at each caller, from the `titleKey` attribute.
+  'components/ui/localized-page-skeleton.tsx': ['common'],
+};
+
+const LOCALES = ['de', 'en', 'mk', 'sq', 'sr'];
+
+// The top keys of a catalogue file: its own name, except for these.
+const TOP_KEYS: Record<string, readonly string[]> = {
+  admin: [],
+  'admin-audit-log': ['admin'],
+  'admin-branches': ['admin'],
+  'admin-claims': ['admin', 'admin_claims'],
+  'admin-commissions': ['admin'],
+  'admin-common': ['admin'],
+  'admin-dashboard': ['admin'],
+  'admin-failed-deliveries': ['admin'],
+  'admin-leads': ['admin'],
+  'admin-settings': ['admin'],
+  'admin-users': ['admin'],
+  'agent-commissions': ['agent'],
+  freeStartResult: ['freeStart'],
+  freeStartResultEvidence: ['freeStart'],
+  'membership-success': ['membership'],
 };
 
 // Files that render a provider fed by the area lists above.
@@ -70,7 +112,8 @@ async function catalogue(namespaces: readonly i18n.MessageNamespace[]) {
 async function missing(entries: readonly string[], namespaces: readonly i18n.MessageNamespace[]) {
   const handed = await catalogue(namespaces);
   const result: string[] = [];
-  for (const use of clientUses(entries, new Set(Object.keys(OWN_PROVIDERS)))) {
+  const stops = new Set(Object.keys(OWN_PROVIDERS));
+  for (const use of clientUses(entries, stops, DYNAMIC_KEYS, i18n.MESSAGE_NAMESPACES)) {
     const own = OWN_PROVIDERS[use.file];
     if (has(handed, use.key) || (own && has(await catalogue(own), use.key))) continue;
     result.push(`${use.key}  <- ${use.file}`);
@@ -79,13 +122,20 @@ async function missing(entries: readonly string[], namespaces: readonly i18n.Mes
 }
 
 describe('client message namespaces per area', () => {
-  it('knows every module that renders a client provider', () => {
-    const providers = files.filter(file =>
-      /<NextIntlClientProvider[\s>]/.test(readFileSync(path.join(SRC, file), 'utf8'))
+  it('knows every client provider, one in each listed module', () => {
+    const counts = files.map(file => [file, providerCount(file)] as const);
+    const listed = [...AREA_PROVIDERS, ...Object.keys(OWN_PROVIDERS)];
+    expect(Object.fromEntries(counts.filter(([, count]) => count > 0))).toEqual(
+      Object.fromEntries(listed.map(file => [file, 1]))
     );
-    expect(providers.sort((a, b) => a.localeCompare(b))).toEqual(
-      [...AREA_PROVIDERS, ...Object.keys(OWN_PROVIDERS)].sort((a, b) => a.localeCompare(b))
-    );
+  });
+
+  it('sees every translator and provider under its own name', () => {
+    expect(files.flatMap(hiddenNames)).toEqual([]);
+  });
+
+  it('lists only modules whose keys it cannot read', () => {
+    expect(Object.keys(DYNAMIC_KEYS).filter(file => !isOpen(file))).toEqual([]);
   });
 
   it.each(AREAS)('%s is handed every namespace its client parts use', async (area, lists) => {
@@ -103,9 +153,23 @@ describe('client message namespaces per area', () => {
     expect(below).toEqual([]);
   });
 
-  it('keeps every catalogue file under a namespace key', async () => {
-    const all = await i18n.loadAllMessages('en', { strict: true });
-    const loose = Object.entries(all).filter(([, value]) => typeof value !== 'object');
-    expect(loose.map(([key]) => key)).toEqual([]);
+  it.each(LOCALES)('%s keeps every catalogue file under its namespace key', locale => {
+    const dir = path.join(SRC, 'messages', locale);
+    const names = readdirSync(dir)
+      .filter(file => file.endsWith('.json'))
+      .map(file => file.slice(0, -'.json'.length));
+    expect(names.sort((a, b) => a.localeCompare(b))).toEqual(
+      [...i18n.MESSAGE_NAMESPACES].sort((a, b) => a.localeCompare(b))
+    );
+    const wrong = names.filter(name => {
+      const content = JSON.parse(readFileSync(path.join(dir, `${name}.json`), 'utf8')) as object;
+      const tops = Object.entries(content);
+      const keys = tops.map(([key]) => key).sort((a, b) => a.localeCompare(b));
+      return (
+        tops.some(([, value]) => typeof value !== 'object') ||
+        keys.join() !== (TOP_KEYS[name] ?? [name]).join()
+      );
+    });
+    expect(wrong).toEqual([]);
   });
 });
