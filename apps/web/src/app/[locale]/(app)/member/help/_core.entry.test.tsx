@@ -1,5 +1,5 @@
 import { installCoreHooks } from './_core.entry.hooks.test-support';
-import { mocks, renderPage } from './_core.entry.test-support';
+import { helpAuthority, mocks, renderPage } from './_core.entry.test-support';
 import { screen } from '@testing-library/react';
 
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,6 @@ describe('member help support handoff form', () => {
     expect(screen.getByTestId('member-support-handoff-subject')).toHaveAttribute('name', 'subject');
     expect(screen.getByTestId('member-support-handoff-message')).toHaveAttribute('name', 'message');
     expect(screen.getByTestId('member-support-handoff-claim')).toHaveTextContent('CLM-1');
-    expect(document.querySelector('input[name="source"]')).toHaveValue('member_help');
     expect(screen.queryByDisplayValue('tenant-1')).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('member-1')).not.toBeInTheDocument();
   });
@@ -37,10 +36,46 @@ describe('member help support handoff form', () => {
     expect(mocks.publicResponseBanner).not.toHaveBeenCalled();
   });
 
-  it('shows the created acknowledgement after server action redirect', async () => {
-    await renderPage({ support: 'created' });
+  const receipt = {
+    handoffId: 'handoff-1',
+    subject: 'Offer',
+    message: 'Is the sensor missing?',
+    createdAt: '2026-12-24T10:20:00.000Z',
+    answered: false,
+  };
 
-    expect(screen.getByTestId('member-support-handoff-created')).toBeVisible();
+  it('confirms a message only from what the server has stored', async () => {
+    mocks.receipt.mockResolvedValueOnce(receipt);
+    await renderPage({ support: 'created', handoffId: 'handoff-1' });
+
+    const created = screen.getByTestId('member-support-handoff-created');
+    expect(created).toHaveTextContent('Is the sensor missing?');
+    expect(created).toHaveTextContent('claims.memberCase.turn.office');
+    expect(screen.getByTestId('member-support-handoff-created-at')).toHaveAttribute(
+      'datetime',
+      receipt.createdAt
+    );
+    expect(mocks.receipt).toHaveBeenCalledExactlyOnceWith(helpAuthority, 'handoff-1');
+    expect(screen.queryByTestId('member-support-handoff-form')).not.toBeInTheDocument();
+  });
+
+  it.each<Record<string, string>>([
+    { support: 'created' },
+    { support: 'created', handoffId: 'of-somebody-else' },
+  ])('does not believe the address alone: %o', async query => {
+    mocks.receipt.mockResolvedValueOnce(query.handoffId ? null : receipt);
+    await renderPage(query);
+    expect(screen.queryByTestId('member-support-handoff-created')).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-support-handoff-form')).toBeVisible();
+  });
+
+  it('tells a failed read of the confirmation from a message that did not arrive', async () => {
+    const failure = new Error('database unavailable');
+    mocks.receipt.mockRejectedValueOnce(failure);
+    await renderPage({ support: 'created', handoffId: 'handoff-1' });
+    expect(screen.getByTestId('member-support-handoff-unread')).toBeVisible();
+    expect(screen.queryByTestId('member-support-handoff-form')).not.toBeInTheDocument();
+    expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
   it('preselects and displays a valid claim from the claimId search param', async () => {
@@ -48,9 +83,6 @@ describe('member help support handoff form', () => {
 
     expect(screen.getByTestId('member-support-handoff-claim-context')).toBeVisible();
     expect(screen.getByTestId('member-support-handoff-claim-title')).toHaveTextContent('CLM-1');
-    expect(screen.getByTestId('member-support-handoff-claim-status')).toHaveTextContent(
-      'request.claimContextStatus'
-    );
     expect(screen.getByTestId('member-support-handoff-claim')).toHaveValue('claim-1');
   });
 

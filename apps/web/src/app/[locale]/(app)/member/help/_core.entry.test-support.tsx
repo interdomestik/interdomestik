@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => {
     desc: vi.fn(column => ({ column, op: 'desc' })),
     eq: vi.fn((left, right) => ({ left, op: 'eq', right })),
     admit: vi.fn(),
+    capture: vi.fn(),
+    receipt: vi.fn(),
     advisoryBanner: vi.fn(),
     publicResponseBanner: vi.fn(),
     redirect: vi.fn((href: string) => {
@@ -48,6 +50,7 @@ vi.mock('@/i18n/routing', () => ({
       {children}
     </a>
   ),
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock('@interdomestik/database', () => {
   const db = {
@@ -75,31 +78,16 @@ vi.mock('@interdomestik/database', () => {
 vi.mock('@interdomestik/database/tenant-security', () => ({
   withTenant: mocks.withTenant,
 }));
-vi.mock('@interdomestik/ui/components/button', () => ({
-  Button: ({
-    asChild,
-    children,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    asChild?: boolean;
-  }) => (asChild ? <>{children}</> : <button {...props}>{children}</button>),
+vi.mock('@/actions/support-handoffs/receipt', () => ({
+  getLatestMemberSupportHandoff: vi.fn(),
 }));
-vi.mock('@interdomestik/ui/components/card', () => ({
-  Card: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <section {...props}>{children}</section>
-  ),
-  CardContent: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <div {...props}>{children}</div>
-  ),
-  CardDescription: ({ children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) => (
-    <p {...props}>{children}</p>
-  ),
-  CardHeader: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-    <header {...props}>{children}</header>
-  ),
-  CardTitle: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-    <h2 {...props}>{children}</h2>
-  ),
+vi.mock('@interdomestik/domain-claims/support-handoffs/receipt', () => ({
+  getMemberSupportHandoffReceipt: mocks.receipt,
+}));
+vi.mock('@sentry/nextjs', () => ({ captureException: mocks.capture }));
+vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
+  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
 }));
 vi.mock('./_advisory-banner', () => ({
   AdvisoryBanner: (props: { selectedClaim: { id: string } | null }) => {
@@ -127,11 +115,6 @@ vi.mock('./_public-response-banner', () => ({
       />
     );
   },
-}));
-vi.mock('lucide-react', () => ({
-  Mail: () => <span aria-hidden="true" />,
-  MessageSquare: () => <span aria-hidden="true" />,
-  Phone: () => <span aria-hidden="true" />,
 }));
 vi.mock('next-intl/server', () => ({
   getTranslations: vi.fn(() => Promise.resolve((key: string) => key)),

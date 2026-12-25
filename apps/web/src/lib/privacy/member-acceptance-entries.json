@@ -920,7 +920,7 @@
   },
   "actions/support-handoffs/create.ts#createMemberSupportHandoff": {
     "disposition": "checked",
-    "via": "actions/support-handoffs/context.core.ts#getActionContext"
+    "via": "memberGuarded"
   },
   "actions/support-handoffs/detail.ts#getSupportHandoffDetail": {
     "disposition": "checked",
@@ -937,6 +937,10 @@
   "actions/support-handoffs/lifecycle.ts#reassignSupportHandoff": {
     "disposition": "checked",
     "via": "actions/support-handoffs/context.core.ts#getActionContext"
+  },
+  "actions/support-handoffs/receipt.ts#getLatestMemberSupportHandoff": {
+    "disposition": "checked",
+    "via": "memberGuarded"
   },
   "actions/support-handoffs/reply.ts#submitSupportHandoffMemberReply": {
     "disposition": "checked",

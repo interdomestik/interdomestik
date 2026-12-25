@@ -1,146 +1,195 @@
 'use client';
 
-import { createMemberSupportHandoff } from '@/actions/support-handoffs/create';
-import { Button } from '@interdomestik/ui/components/button';
-import { useEffect, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import {
+  createMemberSupportHandoff,
+  type MemberSupportHandoffInput,
+} from '@/actions/support-handoffs/create';
+import { getLatestMemberSupportHandoff } from '@/actions/support-handoffs/receipt';
+import { useRouter } from '@/i18n/routing';
+import { Button } from '@interdomestik/ui';
+import { Send } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-type MemberClaimOption = {
-  id: string;
-  claimNumber: string | null;
-  status: string | null;
-  title: string | null;
-};
+import { sessionHasEnded } from '@/features/member/session-ended';
 
-type MemberSupportHandoffFormLabels = {
-  claim: string;
-  contactPreference: string;
-  contactPreferenceEmail: string;
-  contactPreferencePhone: string;
-  contactPreferenceStaffReply: string;
-  contactPreferenceWhatsApp: string;
-  message: string;
-  noClaim: string;
-  subject: string;
-  submit: string;
-};
+import styles from './member-help.module.css';
+import { SupportHandoffFields, type MemberClaimChoice } from './_support-handoff-fields';
 
-type MemberSupportHandoffFormProps = {
-  claimOptions: MemberClaimOption[];
-  labels: MemberSupportHandoffFormLabels;
-  locale: string;
-  selectedClaimId?: string | null;
-  sourceClaimId?: string | null;
-};
+const MIN_MESSAGE = 10;
 
-function SubmitButton({ isHydrated, label }: { isHydrated: boolean; label: string }) {
-  const { pending } = useFormStatus();
+type Problem =
+  | 'tooShort'
+  /** The server answered no. */
+  | 'refused'
+  | 'signedOut'
+  /** The answer is missing: the message may be with the office. */
+  | 'unknown'
+  /** The office was asked again and does not have it. */
+  | 'notArrived';
 
-  return (
-    <Button
-      type="submit"
-      className="h-auto min-h-10 max-w-full whitespace-normal"
-      disabled={!isHydrated || pending}
-      data-testid="member-support-handoff-submit"
-    >
-      {label}
-    </Button>
-  );
+type Text = Pick<MemberSupportHandoffInput, 'subject' | 'message'>;
+
+// The server stores the subject and the message in this form (create-input.ts).
+const sameText = (sent: Text, stored: Text) =>
+  sent.subject.trim().replace(/\s+/g, ' ') === stored.subject &&
+  sent.message.trim() === stored.message;
+
+function readForm(form: HTMLFormElement): MemberSupportHandoffInput {
+  const data = new FormData(form);
+  const text = (name: string) => {
+    const value = data.get(name);
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    claimId: text('claimId'),
+    contactPreference: text('contactPreference') as MemberSupportHandoffInput['contactPreference'],
+    message: text('message'),
+    source: text('sourceClaimId') ? 'member_claim_detail' : 'member_help',
+    sourceClaimId: text('sourceClaimId'),
+    subject: text('subject'),
+  };
 }
 
+/** A fault of the server says nothing about what it had saved before; only an answer refuses. */
+function problemOf(code: string | undefined): Problem {
+  if (code === 'UNAUTHORIZED') return 'signedOut';
+  return code === 'INTERNAL_SERVER_ERROR' || code === 'SERVICE_UNAVAILABLE' ? 'unknown' : 'refused';
+}
+
+/** Writes to the office. The text stays in the fields until the server has confirmed it. */
 export function MemberSupportHandoffForm({
   claimOptions,
-  labels,
-  locale,
+  latestHandoffId,
   selectedClaimId = null,
   sourceClaimId = null,
-}: MemberSupportHandoffFormProps) {
-  const [isHydrated, setIsHydrated] = useState(false);
+}: Readonly<{
+  claimOptions: readonly MemberClaimChoice[];
+  /** The newest message the office had when the page was read. */
+  latestHandoffId: string | null;
+  selectedClaimId?: string | null;
+  sourceClaimId?: string | null;
+}>) {
+  const t = useTranslations('claims.memberCase.help');
+  const locale = useLocale();
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const inFlight = useRef(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [working, setWorking] = useState<'sending' | 'checking' | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  useEffect(() => setHydrated(true), []);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
+  /** One call at a time, decided before React draws the waiting button. */
+  const run = async (kind: 'sending' | 'checking', work: () => Promise<Problem | null>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setWorking(kind);
+    setProblem(current => (kind === 'checking' ? current : null));
+    try {
+      setProblem(await work());
+    } catch (error) {
+      console.error('Message to the office: no answer', error);
+      // Without a session the request never reaches the office.
+      setProblem((await sessionHasEnded()) ? 'signedOut' : 'unknown');
+    } finally {
+      inFlight.current = false;
+      setWorking(null);
+    }
+  };
 
+  const open = (handoffId: string) =>
+    router.replace(`/member/help?support=created&handoffId=${encodeURIComponent(handoffId)}`);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const input = readForm(event.currentTarget);
+    if (input.message.trim().length < MIN_MESSAGE) {
+      setProblem('tooShort');
+      event.currentTarget.querySelector('textarea')?.focus();
+      return;
+    }
+    void run('sending', async () => {
+      const result = await createMemberSupportHandoff(input);
+      if (!result.success) return problemOf(result.code);
+      if (!result.data) return 'unknown';
+      open(result.data.id);
+      return null;
+    });
+  };
+
+  const check = () =>
+    void run('checking', async () => {
+      const result = await getLatestMemberSupportHandoff();
+      // Without an answer about the message nothing new is known.
+      if (!result.success || !result.data) return 'unknown';
+      const stored = result.data.receipt;
+      const arrived =
+        stored !== null &&
+        stored.handoffId !== latestHandoffId &&
+        form.current !== null &&
+        sameText(readForm(form.current), stored);
+      if (!arrived) return 'notArrived';
+      open(stored.handoffId);
+      return null;
+    });
+
+  // While it is not known whether the message arrived, sending again could send it twice.
+  const unknown = problem === 'unknown';
   return (
     <form
-      action={createMemberSupportHandoff}
-      className="space-y-4"
-      data-hydrated={isHydrated ? 'true' : 'false'}
+      ref={form}
+      className={styles.form}
+      data-hydrated={hydrated ? 'true' : 'false'}
       data-testid="member-support-handoff-form"
+      onSubmit={submit}
     >
-      <input type="hidden" name="locale" value={locale} />
-      <input
-        type="hidden"
-        name="source"
-        value={sourceClaimId ? 'member_claim_detail' : 'member_help'}
-      />
       {sourceClaimId ? <input type="hidden" name="sourceClaimId" value={sourceClaimId} /> : null}
-      <div className="min-w-0 space-y-2">
-        <label htmlFor="support-subject" className="text-sm font-medium">
-          {labels.subject}
-        </label>
-        <input
-          id="support-subject"
-          name="subject"
-          className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
-          maxLength={120}
-          required
-          data-testid="member-support-handoff-subject"
-        />
-      </div>
-      <div className="min-w-0 space-y-2">
-        <label htmlFor="support-message" className="text-sm font-medium">
-          {labels.message}
-        </label>
-        <textarea
-          id="support-message"
-          name="message"
-          className="min-h-[120px] w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
-          maxLength={2000}
-          required
-          data-testid="member-support-handoff-message"
-        />
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-        <div className="min-w-0 space-y-2">
-          <label htmlFor="support-contact-preference" className="text-sm font-medium">
-            {labels.contactPreference}
-          </label>
-          <select
-            id="support-contact-preference"
-            name="contactPreference"
-            className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            defaultValue="staff_reply"
-            data-testid="member-support-handoff-contact-preference"
-          >
-            <option value="staff_reply">{labels.contactPreferenceStaffReply}</option>
-            <option value="phone">{labels.contactPreferencePhone}</option>
-            <option value="email">{labels.contactPreferenceEmail}</option>
-            <option value="whatsapp">{labels.contactPreferenceWhatsApp}</option>
-          </select>
+      <SupportHandoffFields
+        claimOptions={claimOptions}
+        messageError={problem === 'tooShort' ? t('tooShort') : null}
+        readOnly={unknown || working !== null}
+        selectedClaimId={selectedClaimId}
+      />
+      {problem && problem !== 'tooShort' ? (
+        <div
+          className={styles.notice}
+          data-testid={`member-support-handoff-${problem}`}
+          data-tone={unknown ? 'attention' : 'failed'}
+          role="alert"
+        >
+          <p>{t(problem)}</p>
+          {problem === 'signedOut' ? (
+            <a className={styles.link} href={`/${locale}/login`} rel="noopener" target="_blank">
+              {t('signIn')}
+            </a>
+          ) : null}
         </div>
-        <div className="min-w-0 space-y-2">
-          <label htmlFor="support-claim" className="text-sm font-medium">
-            {labels.claim}
-          </label>
-          <select
-            id="support-claim"
-            name="claimId"
-            className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            defaultValue={selectedClaimId ?? ''}
-            data-testid="member-support-handoff-claim"
-          >
-            <option value="">{labels.noClaim}</option>
-            {claimOptions.map(claim => (
-              <option key={claim.id} value={claim.id}>
-                {claim.claimNumber || claim.title || claim.id}
-                {claim.status ? ` (${claim.status})` : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <SubmitButton isHydrated={isHydrated} label={labels.submit} />
+      ) : null}
+      {unknown ? (
+        <Button
+          type="button"
+          size="xl"
+          data-testid="member-support-handoff-check"
+          loading={working === 'checking'}
+          loadingLabel={t('checking')}
+          onClick={check}
+        >
+          {t('check')}
+        </Button>
+      ) : (
+        <Button
+          type="submit"
+          size="xl"
+          data-testid="member-support-handoff-submit"
+          disabled={!hydrated}
+          loading={working === 'sending'}
+          loadingLabel={t('sending')}
+        >
+          {t(problem && problem !== 'tooShort' ? 'retry' : 'submit')}
+          <Send aria-hidden="true" />
+        </Button>
+      )}
     </form>
   );
 }

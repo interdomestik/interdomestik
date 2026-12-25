@@ -1,52 +1,51 @@
 'use server';
 
-import { DEFAULT_LOCALE, LOCALES, type AppLocale } from '@/i18n/locales';
-import { redirect } from '@/i18n/routing';
-import { getActionContext } from './context';
+import { memberGuarded } from '@/lib/privacy/require-member-acceptance';
+import { actionFailure, defineAction } from '@/lib/safe-action';
+import type { AuthorizedSession } from '@/lib/tenant-authority.server';
+import { z } from 'zod';
 import { createMemberSupportHandoffCore } from './create.core';
 
-function formDataToInput(formData: FormData) {
-  const input: Record<string, unknown> = {};
-  for (const [key, value] of formData.entries()) {
-    input[key] = typeof value === 'string' ? value : '';
-  }
-  return input;
-}
+const messageInput = z.strictObject({
+  claimId: z.string().max(160),
+  contactPreference: z.enum(['staff_reply', 'phone', 'email', 'whatsapp']),
+  message: z.string().max(2_000),
+  source: z.enum(['member_help', 'member_claim_detail']),
+  sourceClaimId: z.string().max(160),
+  subject: z.string().max(120),
+});
 
-function getSupportedLocale(value: unknown): AppLocale {
-  return typeof value === 'string' && LOCALES.includes(value as AppLocale)
-    ? (value as AppLocale)
-    : DEFAULT_LOCALE;
-}
+export type MemberSupportHandoffInput = z.input<typeof messageInput>;
 
-async function executeCreateMemberSupportHandoff(formData: FormData) {
-  const { session, authority, requestHeaders, failure } = await getActionContext();
-  const input = formDataToInput(formData);
-  const locale = getSupportedLocale(input.locale);
-  delete input.locale;
-  if (failure?.code === 'acceptance_required') {
-    return { locale, result: { success: false as const, error: failure.code } };
-  }
-
-  const result = await createMemberSupportHandoffCore({
-    authority,
-    input,
-    requestHeaders,
-    session,
+/**
+ * Answers with the result instead of leaving the page, so that the text stays with the member after
+ * a refusal or a lost answer. The owner's command checks role, case and branch.
+ */
+function createHandoffAction({ authority, session }: AuthorizedSession) {
+  return defineAction({
+    name: 'supportHandoffs.createOwn',
+    basis: { kind: 'self' },
+    subject: { type: 'self' },
+    input: messageInput,
+    async handler(input, { requestHeaders }) {
+      const result = await createMemberSupportHandoffCore({
+        authority,
+        input,
+        requestHeaders,
+        session,
+      });
+      if (result.success) return result.data;
+      return result.error === 'Unauthorized'
+        ? actionFailure('FORBIDDEN')
+        : actionFailure('VALIDATION_ERROR', result.error);
+    },
   });
-
-  return { locale, result };
 }
 
-export async function createMemberSupportHandoff(formData: FormData) {
-  const { locale, result } = await executeCreateMemberSupportHandoff(formData);
+const guardedCreate = memberGuarded(async (authorized, input: MemberSupportHandoffInput) =>
+  createHandoffAction(authorized)(input)
+);
 
-  if (!result.success) {
-    redirect({
-      href: `/member/help?support=error&code=${encodeURIComponent(result.error)}`,
-      locale,
-    });
-  }
-
-  redirect({ href: '/member/help?support=created', locale });
+export async function createMemberSupportHandoff(...args: Parameters<typeof guardedCreate>) {
+  return guardedCreate(...args);
 }

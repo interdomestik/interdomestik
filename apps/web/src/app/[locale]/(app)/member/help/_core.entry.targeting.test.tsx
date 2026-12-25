@@ -23,7 +23,6 @@ describe('member help support handoff form', () => {
     await renderPage({ claimId: 'claim-1', source: 'member_claim_detail' });
 
     expect(screen.getByTestId('member-support-handoff-claim')).toHaveValue('claim-1');
-    expect(document.querySelector('input[name="source"]')).toHaveValue('member_claim_detail');
     expect(document.querySelector('input[name="sourceClaimId"]')).toHaveValue('claim-1');
   });
 
@@ -60,7 +59,6 @@ describe('member help support handoff form', () => {
 
     expect(screen.queryByTestId('member-support-handoff-claim-context')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-support-handoff-claim')).toHaveValue('');
-    expect(document.querySelector('input[name="source"]')).toHaveValue('member_help');
     expect(document.querySelector('input[name="sourceClaimId"]')).not.toBeInTheDocument();
   });
 
