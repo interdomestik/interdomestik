@@ -636,42 +636,6 @@
     "removeWhen": "An isolated CI fixture supplies the preflight roles and lifecycle assertions."
   },
   {
-    "file": "packages/database/test/migration-callback-boundary.test.ts",
-    "reason": "The private plan authority test fails at line 39: canonical corpus validation returns false before the authority assertions because the 110-entry drizzle root at e4edd6609 exceeds the 101-entry cap (MIGRATION_CORPUS_ROOT_REJECTED).",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
-    "file": "packages/database/test/migration-callback-plan.test.ts",
-    "reason": "The frozen callback-plan summary test fails at line 20: canonical corpus verification returns false before plan construction because the 110-entry drizzle root at e4edd6609 exceeds the 101-entry cap (MIGRATION_CORPUS_ROOT_REJECTED).",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
-    "file": "packages/database/test/migration-callback-validation.test.ts",
-    "reason": "The builder ownership and deep-freeze test fails at line 88 with MIGRATION_CALLBACK_PLAN_REJECTED. The builder's journal-length check at migration-callback-plan-builder.ts:75 expects 96 entries and receives 109 at e4edd6609.",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
-    "file": "packages/database/test/migration-corpus-boundary.test.ts",
-    "reason": "The physical line ceiling assertion fails at line 120: migration-corpus-validator.ts has 151 lines and the test allows 149 (151 > 149).",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
-    "file": "packages/database/test/migration-corpus-journal.test.ts",
-    "reason": "The journal schema, order and timestamp test fails at line 38: the journal has 109 entries at e4edd6609 and the test expects 96 (109 !== 96).",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
-    "file": "packages/database/test/migration-corpus.test.ts",
-    "reason": "The canonical corpus summary test fails at line 26: the validator returns ok: false (MIGRATION_CORPUS_ROOT_REJECTED) because the 110-entry drizzle root at e4edd6609 exceeds the 101-entry cap.",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
     "file": "packages/database/test/migration-execution-boundary.test.ts",
     "reason": "The migration execution harness starts a private container and changes its catalog to exercise ownership boundaries.",
     "owner": "Database migrations",
@@ -690,12 +654,6 @@
     "removeWhen": "An isolated CI fixture supports the kernel's migration ledger and role setup."
   },
   {
-    "file": "packages/database/test/migration-ledger-inspection-faults.test.ts",
-    "reason": "The forged-plan and pre-abort test fails in its setup at line 14: authenticCorpus() asserts successful validation before SQL and receives MIGRATION_CORPUS_ROOT_REJECTED because the 110-entry drizzle root at e4edd6609 exceeds the 101-entry cap.",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
-  },
-  {
     "file": "packages/database/test/migration-ledger-inspection.test.ts",
     "reason": "The ledger inspection harness starts a private container and drops and rebuilds its migration ledger.",
     "owner": "Database migrations",
@@ -706,12 +664,6 @@
     "reason": "The lock-order harness starts a private container and coordinates multiple connections against its own ledger.",
     "owner": "Database migrations",
     "removeWhen": "An isolated CI fixture supports the competing ledger connections and cleanup."
-  },
-  {
-    "file": "packages/database/test/migration-runtime-role-fixture-boundary.test.ts",
-    "reason": "The runtime import boundary test fails at line 90: migration-corpus-validator.ts has 151 lines and the test allows 150.",
-    "owner": "Database migrations",
-    "removeWhen": "the kernel-activation PR re-pins the corpus and runs all 8 against the live corpus before first use"
   },
   {
     "file": "packages/database/test/pg/migration-runtime-role-fixture.test.ts",
@@ -772,6 +724,12 @@
     "reason": "Tenant-guard Path-C qualification suite run by test:ci:contracts. It reads migration SQL and schema sources as fixture text and opens no database connection.",
     "owner": "Tenant guard",
     "removeWhen": "The database-lane inventory distinguishes fixture SQL text from database access."
+  },
+  {
+    "file": "scripts/ci/test-lanes/runner-lists.test.mjs",
+    "reason": "This test asks Playwright and Vitest for the files of two scratch projects. It opens no database; the test-lanes workflow runs it.",
+    "owner": "Delivery",
+    "removeWhen": "The database-lane inventory distinguishes environment names from database access."
   },
   {
     "file": "scripts/docker-workflow.test.mjs",
