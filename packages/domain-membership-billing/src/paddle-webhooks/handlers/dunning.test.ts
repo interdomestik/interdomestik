@@ -1,4 +1,5 @@
 import { hoisted } from './dunning.test-support';
+import { renderPaymentFailedEmail } from '@interdomestik/domain-communications/email-templates';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RetryablePaddleWebhookError } from '../errors';
@@ -151,11 +152,27 @@ describe('handleSubscriptionPastDue', () => {
     expect(sendPaymentFailedEmail).toHaveBeenCalledWith(
       'test@example.com',
       expect.objectContaining({
+        locale: 'sq',
         memberName: 'Member',
         planName: 'Asistenca',
         gracePeriodDays: 14,
       })
     );
+  });
+
+  it('writes the past-due mail of a member of the Macedonian tenant in Macedonian', async () => {
+    const sendPaymentFailedEmail = vi.fn();
+    hoisted.db.query.subscriptions.findFirst.mockResolvedValueOnce(null);
+    mockUserOwner(hoisted, 'tenant_mk');
+    hoisted.db.query.user.findFirst.mockResolvedValue({
+      id: 'user_123',
+      email: 'test@example.com',
+      name: 'Member',
+      tenantId: 'tenant_mk',
+    });
+    await handleSubscriptionPastDue(createPastDueSubscriptionEvent(), { sendPaymentFailedEmail });
+    const mail = renderPaymentFailedEmail(sendPaymentFailedEmail.mock.calls[0]?.[1]);
+    expect(mail.subject).toContain('Плаќањето не успеа');
   });
 
   it('does not resend the payment failed email after the first dunning attempt', async () => {

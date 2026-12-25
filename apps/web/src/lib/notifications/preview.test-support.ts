@@ -31,6 +31,15 @@ vi.mock('@interdomestik/domain-communications/email/templates', () => ({
 vi.mock('@interdomestik/domain-communications/messages/send', () => ({
   describePublicReplyFailure: () => ({ name: 'Error' }),
 }));
+vi.mock('@interdomestik/database/tenant-authority', () => ({
+  readTenantAuthority: () => ({ tenantId: 'tenant' }),
+}));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: (_authority: unknown, action: (tx: object) => unknown) => action({}),
+}));
+vi.mock('@interdomestik/domain-communications/recipient-locale', () => ({
+  resolveRecipientLocale: () => Promise.resolve('mk'),
+}));
 vi.mock('next/server', () => ({ after: mocks.after }));
 vi.mock('next-intl/server', () => ({ getTranslations: mocks.translations }));
 vi.mock('./delivery-targets', () => ({
