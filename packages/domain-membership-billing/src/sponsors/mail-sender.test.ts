@@ -127,7 +127,8 @@ describe('mail delivery', () => {
     const expected = row.pages.map(
       page => `https://tenant.example/${row.locale}/${page.replace('TOKEN', token)}`
     );
-    expect(links.sort((a, b) => a.localeCompare(b))).toEqual(expected);
+    links.sort((a, b) => a.localeCompare(b));
+    expect(links).toEqual(expected);
   });
 
   it('uses only the auth activation helper and finishes after one success', async () => {
@@ -247,8 +248,14 @@ it('skips a revoked renewal without reading a language, even when that read woul
     termEnd: now.toISOString(),
   };
   // Claim, row, entry, account, coverage, then the completion read.
-  fake.rows.push([{ id: 'm1' }], [row], [entryTarget], [{ email: 'current@example.test' }], []);
-  fake.rows.push([row]);
+  fake.rows.push(
+    [{ id: 'm1' }],
+    [row],
+    [entryTarget],
+    [{ email: 'current@example.test' }],
+    [],
+    [row]
+  );
   const languageRead = vi.fn();
   fake.answerSelect = columns => {
     if (columns && 'locale' in columns) {
