@@ -62,7 +62,7 @@ export function checkTarget(options, read = file => readFileSync(file, 'utf8')) 
     'tenant-reads': evaluateTenantReads,
     'start-report': evaluateStartReport,
   };
-  if (!Object.keys(checks).some(name => options[name])) throw new Error(USAGE);
+  if (!expected.opening && !Object.keys(checks).some(name => options[name])) throw new Error(USAGE);
   const findings = [];
   for (const [name, evaluate] of Object.entries(checks)) {
     if (options[name]) findings.push(...evaluate(parseAnswer(read(options[name])), expected));

@@ -2,6 +2,7 @@
 // random label when it is created; only what carries that label is ever used, stopped or removed.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { rmSync } from 'node:fs';
 
 const IMAGE =
   'docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7';
@@ -142,4 +143,20 @@ export function createDrillCluster(runId, password, docker = runDocker) {
       if (left.length > 0) throw new Error(`The drill could not remove: ${left.join(', ')}`);
     },
   };
+}
+
+/** Removes the containers first, then the files. One failure never skips the other; all are returned. */
+export function clearDrill(cluster, work, removeFiles = rmSync) {
+  const errors = [];
+  for (const step of [
+    () => cluster.remove(),
+    () => removeFiles(work, { recursive: true, force: true }),
+  ]) {
+    try {
+      step();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  return errors;
 }

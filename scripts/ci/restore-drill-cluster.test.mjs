@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createDrillCluster } from '../release-readiness/restore-drill/cluster.mjs';
+import { clearDrill, createDrillCluster } from '../release-readiness/restore-drill/cluster.mjs';
 
 /** A container engine in memory: names are unique, a volume that exists is handed out again. */
 function engine({ failPort = false } = {}) {
@@ -102,4 +102,30 @@ test('one thing that cannot be removed does not leave the others behind', () => 
   assert.throws(() => cluster.remove(), /restore-drill-r1-data/u);
   assert.deepEqual([...host.volumes.keys()], ['restore-drill-r1-data']);
   assert.equal(host.containers.size, 0);
+});
+
+test('files that cannot be removed do not leave the containers behind, and each error is told', () => {
+  const host = engine();
+  const cluster = createDrillCluster('r1', 'fixture', host.docker);
+  cluster.startPrimary(10);
+  const denied = new Error('EACCES: permission denied');
+  const refuse = () => {
+    throw denied;
+  };
+  assert.deepEqual(clearDrill(cluster, 'work', refuse), [denied]);
+  assert.deepEqual([host.containers.size, host.volumes.size], [0, 0]);
+
+  const busy = new Error('The drill could not remove: a volume');
+  const stuck = {
+    remove() {
+      throw busy;
+    },
+  };
+  assert.deepEqual(clearDrill(stuck, 'work', refuse), [busy, denied]);
+  const removed = [];
+  assert.deepEqual(
+    clearDrill(stuck, 'work', path => removed.push(path)),
+    [busy]
+  );
+  assert.deepEqual(removed, ['work']);
 });

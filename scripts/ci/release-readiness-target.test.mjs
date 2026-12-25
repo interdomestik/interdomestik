@@ -200,6 +200,9 @@ test('the command compares with this checkout and wants every answer before the 
   assert.equal(checkTarget({ ...options, settings: 'settings' }, read).verdict, 'REVIEW');
   const early = checkTarget({ ...options, settings: 'settings', opening: true }, read);
   assert.deepEqual(failing(early.findings), ['The answer tenant-reads', 'The answer start-report']);
+  const none = checkTarget({ ...options, opening: true }, read);
+  assert.equal(none.verdict, 'FAIL');
+  assert.equal(failing(none.findings).length, 3);
   assert.throws(() => checkTarget(options, read), /Usage/u);
   assert.throws(() => checkTarget({ ...options, target: 'other', ...all }, read), /Usage/u);
   assert.throws(() => checkTarget({ ...options, project: 'B', ...all }, read), /Usage/u);

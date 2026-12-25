@@ -6,7 +6,7 @@
 // It proves the procedure and the application's data. It does not prove a provider's backup.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { openGuardedClient } from '../../e2e-runtime-role.mjs';
-import { createDrillCluster } from './cluster.mjs';
+import { clearDrill, createDrillCluster } from './cluster.mjs';
 import {
   confirmAll,
   confirmPayment,
@@ -168,6 +168,7 @@ async function drill() {
 }
 
 let failed = true;
+const errors = [];
 try {
   const result = await drill();
   const verdict = judgeDrill(result);
@@ -187,9 +188,11 @@ try {
   if (options.output) writeFileSync(options.output, text, { flag: 'wx' });
   console.log(text);
   failed = !verdict.passed;
-} finally {
-  rmSync(work, { recursive: true, force: true });
-  cluster.remove();
+} catch (error) {
+  errors.push(error);
 }
+errors.push(...clearDrill(cluster, work));
+for (const error of errors) console.error(error);
+if (errors.length > 0) failed = true;
 console.log(failed ? 'RESTORE-DRILL FAILED' : 'RESTORE-DRILL PASSED');
 process.exitCode = failed ? 1 : 0;
