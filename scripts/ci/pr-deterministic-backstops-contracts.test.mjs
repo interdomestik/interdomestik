@@ -54,7 +54,7 @@ test('PR deterministic backstops run free scanner gates without AI review depend
     ],
     '3.14'
   );
-  assert.equal(installSemgrep.run, 'python -m pip install semgrep==1.171.0');
+  assert.equal(installSemgrep.run, 'python -m pip install semgrep==1.190.0');
   assert.doesNotMatch(installSemgrep.run, /--upgrade\s+semgrep/u);
   assert.doesNotMatch(installSemgrep.run, /pip install semgrep(?:\s|$)/u);
   assert.match(semgrepRun.run, /--baseline-commit "\$\{BASE_SHA\}"/u);
