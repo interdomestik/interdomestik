@@ -2,7 +2,14 @@
 // exported method, asserts the denial status, and asserts zero calls on the mock of that effect.
 import ts from 'typescript';
 
-import { importsOf, resolveModule, textOf, unwrap } from './ast.mjs';
+import { importsOf, resolveModule, textOf } from './ast.mjs';
+import {
+  mocksAuthenticator,
+  mocksLibrary,
+  resolvedSpecifier,
+  returnedObject,
+  testSources,
+} from './chk26-mocks.mjs';
 
 const LANE_RE = /^apps\/web\/src\/.*\.test\.tsx?$/u; // apps/web vitest include: src/**/*.test.{ts,tsx}
 const DENIAL_STATUSES = new Set(['401', '403', '404']);
@@ -41,19 +48,6 @@ function suitesPlain(test) {
   }
   return true;
 }
-
-function returnedObject(factory) {
-  const fn = unwrap(factory);
-  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return null;
-  const body = unwrap(fn.body);
-  if (ts.isObjectLiteralExpression(body)) return body;
-  const ret = ts.isBlock(fn.body) && fn.body.statements.findLast(ts.isReturnStatement);
-  const value = ret && unwrap(ret.expression);
-  return value && ts.isObjectLiteralExpression(value) ? value : null;
-}
-
-const resolvedSpecifier = (root, testPath, specifier) =>
-  resolveModule(root, testPath, specifier) ?? specifier;
 
 // Texts the factory of one `vi.mock(...)` call gives the effect's export, if it mocks its module.
 function mockFactoryTexts(root, testPath, node, effect) {
@@ -94,11 +88,15 @@ function expectations(body) {
       let receiver = node.expression.expression;
       const negated = ts.isPropertyAccessExpression(receiver) && receiver.name.text === 'not';
       if (negated) receiver = receiver.expression;
+      const rejects = ts.isPropertyAccessExpression(receiver) && receiver.name.text === 'rejects';
+      if (rejects) receiver = receiver.expression;
       if (ts.isCallExpression(receiver) && textOf(receiver.expression) === 'expect')
         out.push({
           subject: textOf(receiver.arguments[0] ?? receiver),
           matcher: node.expression.name.text,
+          node: receiver.arguments[0],
           negated,
+          rejects,
           args: node.arguments.map(textOf),
         });
     }
@@ -113,6 +111,7 @@ const assertsStatus = (list, allowed, subjects) =>
   list.some(
     e =>
       !e.negated &&
+      !e.rejects &&
       ['toBe', 'toEqual', 'toStrictEqual'].includes(e.matcher) &&
       allowed.has(e.args[0] ?? '') &&
       subjects(e.subject)
@@ -140,6 +139,30 @@ function methodResponses(body, local) {
   return subject => names.has(subject) || inline.has(subject);
 }
 
+// Next's `notFound()` and its siblings refuse by throwing: the method's own call rejects with it.
+const REFUSAL_ERRORS = new Set(
+  [...DENIAL_STATUSES].map(status => `'NEXT_HTTP_ERROR_FALLBACK;${status}'`)
+);
+const rejectsWithRefusal = (list, local) =>
+  list.some(
+    e =>
+      e.rejects &&
+      !e.negated &&
+      e.matcher === 'toThrow' &&
+      REFUSAL_ERRORS.has(e.args[0]) &&
+      ts.isCallExpression(e.node) &&
+      textOf(e.node.expression) === local
+  );
+
+const CALLED = new Set([
+  'toHaveBeenCalled',
+  'toHaveBeenCalledOnce',
+  'toHaveBeenCalledWith',
+  'toHaveBeenCalledExactlyOnceWith',
+]);
+const assertsCall = (list, mocks) =>
+  list.some(e => mocks.has(e.subject) && !e.negated && !e.rejects && CALLED.has(e.matcher));
+
 const assertsZeroCalls = (list, mocks) =>
   list.some(
     e =>
@@ -148,23 +171,28 @@ const assertsZeroCalls = (list, mocks) =>
         (!e.negated && e.matcher === 'toHaveBeenCalledTimes' && e.args[0] === '0'))
   );
 
-// Problem text, or null when the denied test proves the denial for this method and effect.
-export function deniedTestProblem({ root, entry, parse, effect }) {
+// The body of the denied test and its local name of the method, or the problem that stops the proof.
+function deniedTestBody({ root, entry, parse }) {
   const { path: testPath, title } = entry.deniedTest;
-  if (!LANE_RE.test(testPath)) return 'denied test is not in a CI test lane';
+  if (!LANE_RE.test(testPath)) return { problem: 'denied test is not in a CI test lane' };
   const sf = parse(testPath);
-  if (!sf) return 'denied test file does not exist';
+  if (!sf) return { problem: 'denied test file does not exist' };
   const test = findTest(sf, title);
-  if (!test) return 'denied test title not found (or skipped)';
-  if (!suitesPlain(test)) return 'denied test sits in a skipped or filtered suite';
+  if (!test) return { problem: 'denied test title not found (or skipped)' };
+  if (!suitesPlain(test)) return { problem: 'denied test sits in a skipped or filtered suite' };
   const body = test.arguments[1];
-  if (!body) return 'denied test has no body';
+  if (!body) return { problem: 'denied test has no body' };
   const local = [...importsOf(sf)].find(
     ([, imported]) =>
       imported.imported === entry.method &&
       resolveModule(root, testPath, imported.specifier) === entry.module
   )?.[0];
-  if (!local) return 'denied test does not import that method from the route module';
+  if (!local) return { problem: 'denied test does not import that method from the route module' };
+  if (!callsName(body, local)) return { problem: 'denied test does not call that method' };
+  return { problem: null, testPath, sf, body, local };
+}
+
+function callsName(body, local) {
   let calls = false;
   body.forEachChild(function visit(node) {
     if (
@@ -175,13 +203,51 @@ export function deniedTestProblem({ root, entry, parse, effect }) {
       calls = true;
     node.forEachChild(visit);
   });
-  if (!calls) return 'denied test does not call that method';
+  return calls;
+}
+
+// Problem text, or null when the status assertions show the refusal of a route that is not closed by 410.
+function refusalProblem({ root, sf, testPath, entry, authenticator, list, local, responses }) {
+  if (entry.authentication === 'closed-switch')
+    return assertsStatus(list, new Set(['503']), responses) ? null : 'no 503 assertion';
+  if (assertsStatus(list, DENIAL_STATUSES, responses) || rejectsWithRefusal(list, local))
+    return null;
+  // A public token route may answer 400 alike for unknown and malformed tokens. That proves the
+  // denial only when the test also shows that the token reached the authenticator.
+  const reached =
+    entry.authentication === 'token' &&
+    authenticator &&
+    assertsCall(list, effectMockTexts(root, sf, testPath, authenticator));
+  if (!reached || !assertsStatus(list, new Set(['400']), responses))
+    return "no 401/403/404 status assertion on that method's response";
+  return null;
+}
+
+// Problem text, or null when the denied test proves the denial for this method and effect.
+export function deniedTestProblem({ root, entry, parse, effect, authenticator, library }) {
+  const { problem, testPath, sf, body, local } = deniedTestBody({ root, entry, parse });
+  if (problem) return problem;
   const list = expectations(body);
   const responses = methodResponses(body, local);
   if (entry.authentication === 'closed-410')
     return assertsStatus(list, new Set(['410']), responses) ? null : 'no 410 assertion';
-  if (!assertsStatus(list, DENIAL_STATUSES, responses))
-    return "no 401/403/404 status assertion on that method's response";
+  const { sources, missing } = testSources({ root, sf, testPath, parse });
+  if (missing) return `denied test or its helper imports a file that is not found: ${missing}`;
+  if (authenticator && mocksAuthenticator({ root, authenticator, sources }))
+    return 'denied test replaces the authenticator';
+  if (library && mocksLibrary({ library, sources }))
+    return 'denied test replaces the library authenticator';
+  const refusal = refusalProblem({
+    root,
+    sf,
+    testPath,
+    entry,
+    authenticator,
+    list,
+    local,
+    responses,
+  });
+  if (refusal) return refusal;
   if (!effect) return 'effect import not resolvable';
   return assertsZeroCalls(list, effectMockTexts(root, sf, testPath, effect))
     ? null
