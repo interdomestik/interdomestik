@@ -178,10 +178,9 @@ function factoryCall(target, fn) {
   return null;
 }
 
-// The effect runs behind the library, so the route does not import it. It is looked for in the modules
-// that the factory's arguments come from, then in the modules those import, and has to be one export.
-function effectBehind(call, file, effect, resolver) {
-  let files = new Set();
+// The files of the modules that the factory's arguments are imported from.
+function argumentFiles(call, file, resolver) {
+  const files = new Set();
   const imports = importsOf(call.getSourceFile());
   for (const argument of call.arguments)
     (function visit(node) {
@@ -191,19 +190,32 @@ function effectBehind(call, file, effect, resolver) {
       if (hit?.file) files.add(hit.file);
       node.forEachChild(visit);
     })(argument);
+  return files;
+}
+
+// One hop over the imports of `files`: the exports named `effect`, and the modules to look in next.
+function importHop(files, effect, resolver) {
+  const hits = new Map();
+  const next = new Set();
+  for (const from of files)
+    for (const [local, imported] of resolver.table(from)?.imports ?? []) {
+      const source = resolver.source(from, imported.specifier);
+      if (local === effect)
+        hits.set(`${source ?? imported.specifier}#${imported.imported}`, {
+          module: source ?? imported.specifier,
+          imported: imported.imported,
+        });
+      if (source) next.add(source);
+    }
+  return { hits, next };
+}
+
+// The effect runs behind the library, so the route does not import it. It is looked for in the modules
+// that the factory's arguments come from, then in the modules those import, and has to be one export.
+function effectBehind(call, file, effect, resolver) {
+  let files = argumentFiles(call, file, resolver);
   for (let hop = 0; hop < 2 && files.size; hop += 1) {
-    const hits = new Map();
-    const next = new Set();
-    for (const from of files)
-      for (const [local, imported] of resolver.table(from)?.imports ?? []) {
-        const source = resolver.source(from, imported.specifier);
-        if (local === effect)
-          hits.set(`${source ?? imported.specifier}#${imported.imported}`, {
-            module: source ?? imported.specifier,
-            imported: imported.imported,
-          });
-        if (source) next.add(source);
-      }
+    const { hits, next } = importHop(files, effect, resolver);
     if (hits.size) return hits.size === 1 ? [...hits.values()][0] : null;
     files = next;
   }

@@ -171,23 +171,28 @@ const assertsZeroCalls = (list, mocks) =>
         (!e.negated && e.matcher === 'toHaveBeenCalledTimes' && e.args[0] === '0'))
   );
 
-// Problem text, or null when the denied test proves the denial for this method and effect.
-export function deniedTestProblem({ root, entry, parse, effect, authenticator, library }) {
+// The body of the denied test and its local name of the method, or the problem that stops the proof.
+function deniedTestBody({ root, entry, parse }) {
   const { path: testPath, title } = entry.deniedTest;
-  if (!LANE_RE.test(testPath)) return 'denied test is not in a CI test lane';
+  if (!LANE_RE.test(testPath)) return { problem: 'denied test is not in a CI test lane' };
   const sf = parse(testPath);
-  if (!sf) return 'denied test file does not exist';
+  if (!sf) return { problem: 'denied test file does not exist' };
   const test = findTest(sf, title);
-  if (!test) return 'denied test title not found (or skipped)';
-  if (!suitesPlain(test)) return 'denied test sits in a skipped or filtered suite';
+  if (!test) return { problem: 'denied test title not found (or skipped)' };
+  if (!suitesPlain(test)) return { problem: 'denied test sits in a skipped or filtered suite' };
   const body = test.arguments[1];
-  if (!body) return 'denied test has no body';
+  if (!body) return { problem: 'denied test has no body' };
   const local = [...importsOf(sf)].find(
     ([, imported]) =>
       imported.imported === entry.method &&
       resolveModule(root, testPath, imported.specifier) === entry.module
   )?.[0];
-  if (!local) return 'denied test does not import that method from the route module';
+  if (!local) return { problem: 'denied test does not import that method from the route module' };
+  if (!callsName(body, local)) return { problem: 'denied test does not call that method' };
+  return { problem: null, testPath, sf, body, local };
+}
+
+function callsName(body, local) {
   let calls = false;
   body.forEachChild(function visit(node) {
     if (
@@ -198,7 +203,30 @@ export function deniedTestProblem({ root, entry, parse, effect, authenticator, l
       calls = true;
     node.forEachChild(visit);
   });
-  if (!calls) return 'denied test does not call that method';
+  return calls;
+}
+
+// Problem text, or null when the status assertions show the refusal of a route that is not closed by 410.
+function refusalProblem({ root, sf, testPath, entry, authenticator, list, local, responses }) {
+  if (entry.authentication === 'closed-switch')
+    return assertsStatus(list, new Set(['503']), responses) ? null : 'no 503 assertion';
+  if (assertsStatus(list, DENIAL_STATUSES, responses) || rejectsWithRefusal(list, local))
+    return null;
+  // A public token route may answer 400 alike for unknown and malformed tokens. That proves the
+  // denial only when the test also shows that the token reached the authenticator.
+  const reached =
+    entry.authentication === 'token' &&
+    authenticator &&
+    assertsCall(list, effectMockTexts(root, sf, testPath, authenticator));
+  if (!reached || !assertsStatus(list, new Set(['400']), responses))
+    return "no 401/403/404 status assertion on that method's response";
+  return null;
+}
+
+// Problem text, or null when the denied test proves the denial for this method and effect.
+export function deniedTestProblem({ root, entry, parse, effect, authenticator, library }) {
+  const { problem, testPath, sf, body, local } = deniedTestBody({ root, entry, parse });
+  if (problem) return problem;
   const list = expectations(body);
   const responses = methodResponses(body, local);
   if (entry.authentication === 'closed-410')
@@ -209,18 +237,17 @@ export function deniedTestProblem({ root, entry, parse, effect, authenticator, l
     return 'denied test replaces the authenticator';
   if (library && mocksLibrary({ library, sources }))
     return 'denied test replaces the library authenticator';
-  if (entry.authentication === 'closed-switch') {
-    if (!assertsStatus(list, new Set(['503']), responses)) return 'no 503 assertion';
-  } else if (!assertsStatus(list, DENIAL_STATUSES, responses) && !rejectsWithRefusal(list, local)) {
-    // A public token route may answer 400 alike for unknown and malformed tokens. That proves the
-    // denial only when the test also shows that the token reached the authenticator.
-    const reached =
-      entry.authentication === 'token' &&
-      authenticator &&
-      assertsCall(list, effectMockTexts(root, sf, testPath, authenticator));
-    if (!reached || !assertsStatus(list, new Set(['400']), responses))
-      return "no 401/403/404 status assertion on that method's response";
-  }
+  const refusal = refusalProblem({
+    root,
+    sf,
+    testPath,
+    entry,
+    authenticator,
+    list,
+    local,
+    responses,
+  });
+  if (refusal) return refusal;
   if (!effect) return 'effect import not resolvable';
   return assertsZeroCalls(list, effectMockTexts(root, sf, testPath, effect))
     ? null

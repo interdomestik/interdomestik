@@ -21,8 +21,8 @@ const ACTIONS = 'apps/web/src/actions/old.ts';
 const WRITE = 'packages/domain-x/src/write.ts';
 const PAGE_ENTRY = pageEntry('page-home', 'apps/web/src/app/page.tsx');
 const registry = (...entries) => json(registryOf([PAGE_ENTRY, ...entries]));
-const action = name =>
-  `'use server';\n${name.map(n => `export async function ${n}() { return 1; }\n`).join('')}`;
+const exported = n => `export async function ${n}() { return 1; }\n`;
+const action = name => `'use server';\n${name.map(exported).join('')}`;
 const write = value =>
   `import { db, things } from './db';\nexport async function f(body: any) { await db.insert(things).values(${value}); }\n`;
 const listed = (id, items) => ({ [id]: { exhausted: undefined, items } });

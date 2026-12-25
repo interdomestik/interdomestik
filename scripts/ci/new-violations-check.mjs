@@ -105,10 +105,8 @@ export function render(results) {
     for (const item of introduced) error(`new: ${item}`);
     for (const item of stale) error(`repaired, remove its baseline line: ${item}`);
     for (const item of tamper) error(`baseline: ${item}`);
-    for (const item of changed)
-      lines.push(
-        `::notice::${escapeData(`${id} changed behind an old entry, review it: ${item}`)}`
-      );
+    const notice = text => lines.push(`::notice::${escapeData(text)}`);
+    for (const item of changed) notice(`${id} changed behind an old entry, review it: ${item}`);
     lines.push(`${id}: new ${introduced.length}, stale ${stale.length}, baseline ${tamper.length}`);
   }
   return lines;
