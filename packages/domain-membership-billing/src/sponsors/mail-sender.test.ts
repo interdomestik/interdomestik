@@ -83,6 +83,21 @@ describe('mail delivery', () => {
     );
   });
 
+  it("writes texts, dates and links in the recipient's language, not the tenant's", async () => {
+    const d = deps();
+    d.formatDate = (date, locale) => `${locale} ${date.getUTCFullYear()}`;
+    expect(await deliverSponsorMail(mail({ locale: 'mk' }), d)).toEqual({ state: 'sent' });
+    expect(d.sendMail).toHaveBeenCalledExactlyOnceWith(
+      'current@example.test',
+      expect.objectContaining({
+        locale: 'mk',
+        startDate: 'mk 2027',
+        loginUrl: 'https://tenant.example/mk/login',
+      }),
+      expect.any(Function)
+    );
+  });
+
   it('uses only the auth activation helper and finishes after one success', async () => {
     const d = deps();
     expect(await deliverSponsorMail(mail({ kind: 'activation' }), d)).toEqual({ state: 'sent' });
@@ -111,11 +126,17 @@ describe('mail delivery', () => {
     expect(await deliverSponsorMail(mail(), d)).toEqual({ state: 'error', code: 'send_exception' });
   });
 
-  it.each(['intent', 'entry', 'missing_user'])(
+  it.each([
+    ['intent', 'mk', 'mk'],
+    // No stored language: the language of tenant-1, not the fixed one of the fake adapter.
+    ['entry', null, 'sq'],
+    ['missing_user', null, null],
+  ])(
     'resolves %s targets, commits before send and processes sequentially',
-    async target => {
+    async (target, storedLocale, locale) => {
       const isIntent = target === 'intent';
       const exists = target !== 'missing_user';
+      const localeRows = storedLocale ? [{ locale: storedLocale }] : [];
       const row = {
         id: 'm1',
         kind: isIntent ? 'membership_end_offer' : 'opt_out_confirmation',
@@ -136,6 +157,7 @@ describe('mail delivery', () => {
         exists ? [{ email: 'current@example.test' }] : [],
         ...(exists ? [[]] : []),
         ...(isIntent ? [[{ id: 'i1' }]] : []),
+        ...(exists ? [localeRows] : []),
         [row],
         []
       );
@@ -153,7 +175,7 @@ describe('mail delivery', () => {
       if (exists)
         expect(d.sendMail).toHaveBeenCalledWith(
           'current@example.test',
-          expect.objectContaining({ kind: row.kind }),
+          expect.objectContaining({ kind: row.kind, locale }),
           expect.any(Function)
         );
       expect(

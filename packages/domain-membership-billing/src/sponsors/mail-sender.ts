@@ -18,12 +18,15 @@ import { optOutToken } from './roster-crypto';
 
 export type { PreparedMail } from './mail-preparation';
 
+type RecipientLocale = SponsorMailInput['locale'];
 type SendResult = { ok: boolean; code?: string };
 type DispatchBlock = 'aged_mail' | 'lease_lost';
 export type SponsorMailDeps = {
   secret: string;
-  locale: 'sq' | 'en' | 'mk' | 'sr' | 'de';
-  formatDate(date: Date): string;
+  /** The tenant's language, for a recipient without an account. */
+  locale: RecipientLocale;
+  /** Writes a date in the given language, or in the tenant's when none is given. */
+  formatDate(date: Date, locale?: RecipientLocale): string;
   appUrl: string;
   supportEmail: string;
   hasCredential(userId: string): Promise<boolean>;
@@ -77,6 +80,12 @@ export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): Spo
   }
 }
 
+/** The texts, dates and links of one mail follow the language of its recipient. */
+function inRecipientLanguage(mail: PreparedMail, deps: SponsorMailDeps): SponsorMailDeps {
+  const { locale } = mail;
+  return { ...deps, locale, formatDate: date => deps.formatDate(date, locale) };
+}
+
 /** Called after the read transaction commits. No provider response text is persisted. */
 export async function deliverSponsorMail(
   mail: PreparedMail,
@@ -97,7 +106,8 @@ export async function deliverSponsorMail(
     return 'lease_lost';
   };
   try {
-    const input = mail.kind === 'activation' ? null : sponsorMailInput(mail, deps);
+    const input =
+      mail.kind === 'activation' ? null : sponsorMailInput(mail, inRecipientLanguage(mail, deps));
     // Payload preparation can itself cross the deadline.
     const blocked = dispatchBlock();
     if (blocked === 'lease_lost') return blocked;

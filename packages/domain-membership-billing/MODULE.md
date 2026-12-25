@@ -58,7 +58,7 @@ A period names no plan and no subscription. So it has no matter allowance and no
 
 `runSponsorMailOutbox` reads the originating term under the delivery lease on each attempt. Roster-linked deliveries at or after 12 UTC calendar months from that term's scheduled end are recorded as skipped with reason `aged_mail` and a terminal time. The ordinary mail adapter checks the current lease expiry and age cutoff at each provider handoff, including fallback. An expired lease returns `lease_lost` for recovery by the next claim. Missing or inconsistent source facts use the outbox retry or terminal failure path.
 
-`src/sponsors/mail-preparation.ts` reads and checks the facts for a claimed delivery in its tenant transaction. `src/sponsors/mark-left-company.ts` owns the staff roster marker, exposed through `./sponsors/opt-out`.
+`src/sponsors/mail-preparation.ts` reads and checks the facts for a claimed delivery in its tenant transaction, including the recipient's stored language (`resolveRecipientLocale`; the tenant's language when none is stored or there is no account). The mail's text, dates and links use it. `src/sponsors/mark-left-company.ts` owns the staff roster marker, exposed through `./sponsors/opt-out`.
 
 The billing `test:rls` lane runs the sponsor opt-out and held-delivery proofs through `src/sponsors/sponsor-privacy.rls.test.ts` using the same scratch database and restricted login.
 

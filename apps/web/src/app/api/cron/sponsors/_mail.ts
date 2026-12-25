@@ -28,11 +28,14 @@ export function sponsorMailDeps(
   const tenant = coerceTenantId(tenantId);
   if (!tenant) return null;
   const locale = preferredLocaleForTenant(tenant);
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: DISPLAY_TIME_ZONE });
   return {
     secret: readSponsorRosterSecret(),
     locale,
-    formatDate: date => dates.format(date),
+    formatDate: (date, recipientLocale = locale) =>
+      new Intl.DateTimeFormat(recipientLocale, {
+        dateStyle: 'long',
+        timeZone: DISPLAY_TIME_ZONE,
+      }).format(date),
     appUrl: resolveTenantAppOrigin(tenant),
     supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || DEFAULT_SUPPORT_EMAIL,
     hasCredential: sponsorCredentialCheck(authority),

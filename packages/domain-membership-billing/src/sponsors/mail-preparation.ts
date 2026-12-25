@@ -5,6 +5,7 @@ import {
   type TenantTransaction,
   user,
 } from '@interdomestik/database';
+import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
 import { type CoverageEntry, deriveEntryIntervals, entryEnd } from '../sponsor-coverage/evaluate';
 import { parseTimestamp, readPersonCoverage } from '../sponsor-coverage/resolve';
 import { checkSponsorMail, type SponsorMailCheck } from './mail-checks';
@@ -15,6 +16,8 @@ import { sponsorRosterRetentionDeadline } from './retention-plan';
 import type { SponsorMailDeps } from './mail-sender';
 
 export type PreparedMail = {
+  /** The recipient's stored language, or the tenant's when none is stored. */
+  locale: SponsorMailDeps['locale'];
   kind: MailRow['kind'];
   entryId: string | null;
   recipient: string | null;
@@ -123,7 +126,10 @@ export async function prepareMail(
     },
     now
   );
+  const locale =
+    account && userId ? await resolveRecipientLocale(tx, tenantId, userId) : deps.locale;
   return {
+    locale,
     kind: row.kind,
     entryId: row.rosterEntryId,
     recipient,

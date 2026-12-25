@@ -68,6 +68,13 @@ describe('sponsor mail adapter', () => {
     expect(h.activate).not.toHaveBeenCalled();
   });
 
+  it("writes dates in the recipient's language and falls back to the tenant's", () => {
+    const deps = sponsorMailDeps('tenant_ks', authority);
+    const date = new Date('2027-01-01T12:00:00.000Z');
+    expect(deps?.formatDate(date)).toContain('January');
+    expect(deps?.formatDate(date, 'mk')).toContain('јануари');
+  });
+
   it('returns only the stable error code when email delivery fails', async () => {
     h.sendEmail.mockResolvedValue({ success: false, error: 'private provider response' });
     const deps = sponsorMailDeps('tenant_ks', authority);
