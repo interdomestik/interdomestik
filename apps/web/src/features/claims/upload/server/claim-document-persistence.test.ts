@@ -24,7 +24,8 @@ vi.mock('@interdomestik/database', () => {
       from: () => ({
         where: () => ({
           limit: hoisted.selectLimit,
-          for: async () => [{ tenantId: 'tenant-1', userId: 'member-1', now: Date.now() }],
+          for: () =>
+            Promise.resolve([{ tenantId: 'tenant-1', userId: 'member-1', now: Date.now() }]),
         }),
       }),
     }),
