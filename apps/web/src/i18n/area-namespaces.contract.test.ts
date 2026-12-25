@@ -168,9 +168,8 @@ describe('client message namespaces per area', () => {
     const names = readdirSync(dir)
       .filter(file => file.endsWith('.json'))
       .map(file => file.slice(0, -'.json'.length));
-    expect(names.sort((a, b) => a.localeCompare(b))).toEqual(
-      [...i18n.MESSAGE_NAMESPACES].sort((a, b) => a.localeCompare(b))
-    );
+    names.sort((a, b) => a.localeCompare(b));
+    expect(names).toEqual([...i18n.MESSAGE_NAMESPACES].sort((a, b) => a.localeCompare(b)));
     const wrong = names.filter(name => {
       const content = JSON.parse(readFileSync(path.join(dir, `${name}.json`), 'utf8')) as object;
       const tops = Object.entries(content);
