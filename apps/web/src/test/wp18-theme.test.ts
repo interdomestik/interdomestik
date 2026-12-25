@@ -8,7 +8,7 @@ import { contrastRatio, type Hsl } from './contrast-ratio';
 
 const UI = path.resolve(__dirname, '../../../../packages/ui');
 const read = (file: string) => readFileSync(path.join(UI, 'src', file), 'utf8');
-const THEME = read('styles/wp18-theme.css');
+const TOKENS = read('styles/tokens.css');
 const GLOBALS = read('globals.css');
 const IMPORT = "@import './styles/wp18.css';\n";
 const FILES = [...read('styles/wp18.css').matchAll(/@import '\.\/(wp18-[a-z]+\.css)';/gu)].map(
@@ -42,7 +42,23 @@ describe('the scoped WP-18 theme', () => {
     without = await build(GLOBALS.replaceAll(IMPORT, ''));
   }, 30_000);
 
-  it('leaves the generated CSS of every other screen as it was', () => {
+  it('defines the colours, corners and fonts once, for every page', () => {
+    // Outside the token file only the membership card names its two greens.
+    const local = new Set<string>();
+    postcss.parse(DESIGN).walkDecls(/^--/u, ({ prop }) => void local.add(prop));
+    expect([...local].sort((a, b) => a.localeCompare(b))).toEqual([
+      '--card-green',
+      '--card-green-deep',
+    ]);
+    const lines = GLOBALS.split(/[\n\r\u2028\u2029]/u);
+    expect(lines.filter(line => /^--[a-z]/u.test(line.trimStart()))).toEqual([]);
+    const names = tokens(TOKENS, ':root');
+    for (const name of ['primary', 'background', 'foreground', 'success-surface', 'brand-deep']) {
+      expect(names.has(name), name).toBe(true);
+    }
+  });
+
+  it('changes the form of parts only inside the scope', () => {
     const rest = withTheme.clone();
     let removed = 0;
     rest.walkRules(rule => {
@@ -113,7 +129,8 @@ describe('the scoped WP-18 theme', () => {
     );
     expect([...named]).toEqual(['public']);
     const values = new Map<string, string[]>();
-    postcss.parse(DESIGN).walkDecls(/^--(?:radius|font|primary$)/u, declaration => {
+    postcss.parse(TOKENS).walkDecls(/^--(?:radius|font|primary$)/u, declaration => {
+      if ((declaration.parent as Rule).selector !== ':root') return;
       values.set(declaration.prop, [...(values.get(declaration.prop) ?? []), declaration.value]);
     });
     expect(Object.fromEntries(values)).toEqual({
@@ -201,8 +218,7 @@ function tokens(css: string, selector: string): Map<string, Hsl> {
   });
   return found;
 }
-const root = tokens(GLOBALS.replace(/@import[^;]*;|@tailwind[^;]*;/gu, ''), ':root');
-const base = new Map([...root, ...tokens(THEME, '[data-wp18-theme]')]);
+const root = tokens(TOKENS, ':root');
 const pick = (theme: Map<string, Hsl>, name: string): Hsl => {
   const value = theme.get(name);
   if (!value) throw new Error(`--${name} is not an HSL triple`);
@@ -210,7 +226,7 @@ const pick = (theme: Map<string, Hsl>, name: string): Hsl => {
 };
 
 describe('contrast of the scoped theme', () => {
-  const theme = base;
+  const theme = root;
   it.each(PAIRS)('%s on %s is at least %d:1', (fg, bg, least) => {
     expect(contrastRatio(pick(theme, fg), pick(theme, bg))).toBeGreaterThanOrEqual(least);
   });
@@ -226,13 +242,6 @@ describe('contrast of the scoped theme', () => {
       pick(card, 'card-green-deep'),
     ]) {
       expect(contrastRatio(WHITE, ground)).toBeGreaterThanOrEqual(TEXT);
-    }
-  });
-
-  it('keeps the title readable on the unchanged shell background', () => {
-    const shell = pick(root, 'background');
-    for (const fg of ['foreground', 'muted-foreground']) {
-      expect(contrastRatio(pick(theme, fg), shell)).toBeGreaterThanOrEqual(TEXT);
     }
   });
 });

@@ -1,5 +1,5 @@
-/* Onest for the scoped WP-18 theme only. A browser loads a subset when text inside the theme
-   needs it, so other screens never request these files. Licence: OFL-ONEST.md. */
+/* Onest, the one font of design standard 1.0. A browser loads only the subsets that the text of a
+   page needs. Licence: OFL-ONEST.md. */
 @font-face {
   font-family: Onest;
   src: url('./onest-latin.woff2') format('woff2');
