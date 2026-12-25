@@ -38,14 +38,8 @@ import { useTranslations } from 'next-intl';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { type Branch, formatBranchName, roleBranchLabel } from './admin-role-branch';
 import { AdminRoleBranchFields } from './admin-role-branch-fields';
-
-type Branch = {
-  id: string;
-  name: string;
-  code: string | null;
-  isActive?: boolean;
-};
 
 type UserRoleRow = {
   id: string;
@@ -62,11 +56,6 @@ const DEFAULT_ROLE_OPTIONS = [
   ROLE_PROMOTER,
 ];
 const TENANT_WIDE_BRANCH = '__tenant__';
-
-function formatBranchName(b: Branch | { name: string; code?: string | null }) {
-  const codeSuffix = b.code ? ` (${b.code})` : '';
-  return `${b.name}${codeSuffix}`;
-}
 
 export function AdminUserRolesPanel({
   userId,
@@ -349,16 +338,15 @@ export function AdminUserRolesPanel({
               { key: 'branch', header: t('table.branch') },
             ]}
             rows={roles.map(r => {
-              // Remove acts on this branch, so a branch that is closed or not loaded is never "tenant-wide".
-              const branch = branches.find(b => b.id === r.branchId);
-              const branchLabel = branch ? formatBranchName(branch) : r.branchId;
               return {
                 id: r.id,
                 cells: [
                   <span key="role" className="font-medium">
                     {getRoleLabel(tCommon, r.role, r.role)}
                   </span>,
-                  <span key="branch">{branchLabel ?? t('tenant_wide')}</span>,
+                  <span key="branch">
+                    {roleBranchLabel(branches, r.branchId, t('tenant_wide'))}
+                  </span>,
                 ],
                 actions: (
                   <Button
