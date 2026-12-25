@@ -21,6 +21,7 @@ import { ResolveDuplicateActions } from './ResolveDuplicateActions';
 
 const keep = () => screen.getByTestId('duplicate-keep-ref-1');
 const dismiss = () => screen.getByTestId('duplicate-dismiss-ref-1');
+const confirm = () => fireEvent.click(screen.getByTestId('duplicate-confirm-decision'));
 
 describe('ResolveDuplicateActions', () => {
   beforeEach(() => {
@@ -32,6 +33,9 @@ describe('ResolveDuplicateActions', () => {
     render(<ResolveDuplicateActions referralId="ref-1" />);
 
     fireEvent.click(dismiss());
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('dismiss_consequence');
+    expect(hoisted.resolveLeadDuplicateAction).not.toHaveBeenCalled();
+    confirm();
 
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
     expect(hoisted.resolveLeadDuplicateAction).toHaveBeenCalledWith({
@@ -50,6 +54,8 @@ describe('ResolveDuplicateActions', () => {
     render(<ResolveDuplicateActions referralId="ref-1" />);
 
     fireEvent.click(keep());
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('keep_consequence');
+    confirm();
 
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
     expect(hoisted.toastError).toHaveBeenCalledWith('toast_already_resolved');
@@ -62,26 +68,32 @@ describe('ResolveDuplicateActions', () => {
     render(<ResolveDuplicateActions referralId="ref-1" />);
 
     fireEvent.click(keep());
+    confirm();
     await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('toast_error'));
     expect(hoisted.refresh).not.toHaveBeenCalled();
     await waitFor(() => expect(keep()).not.toBeDisabled());
 
     fireEvent.click(keep());
+    confirm();
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
     expect(hoisted.resolveLeadDuplicateAction).toHaveBeenCalledTimes(2);
   });
 
-  it('treats a rejected action (transport failure) as a recoverable error', async () => {
+  it('says after a lost answer that the outcome is unknown, reloads and allows a retry', async () => {
     hoisted.resolveLeadDuplicateAction
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValueOnce({ success: true, data: {} });
     render(<ResolveDuplicateActions referralId="ref-1" />);
 
     fireEvent.click(dismiss());
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('toast_error'));
+    confirm();
+    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('toast_unconfirmed'));
+    expect(hoisted.toastError).not.toHaveBeenCalledWith('toast_error');
+    expect(hoisted.refresh).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(dismiss()).not.toBeDisabled());
 
     fireEvent.click(dismiss());
-    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
+    confirm();
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(2));
   });
 });

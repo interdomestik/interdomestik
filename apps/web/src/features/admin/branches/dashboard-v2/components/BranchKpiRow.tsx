@@ -84,8 +84,8 @@ function KpiCard({
         warning && !alert && 'bg-amber-500/5 border-amber-500/20'
       )}
     >
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="break-normal text-xs font-medium text-muted-foreground md:uppercase md:tracking-wider">
           {label}
         </span>
         <span
@@ -100,7 +100,7 @@ function KpiCard({
       </div>
       <div
         className={cn(
-          'p-2 rounded-lg bg-muted/50',
+          'hidden rounded-lg bg-muted/50 p-2 md:block',
           alert && 'bg-red-500/10 text-red-500',
           warning && 'bg-amber-500/10 text-amber-500'
         )}

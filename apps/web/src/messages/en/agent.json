@@ -99,6 +99,7 @@
     "commissions": {
       "title": "Commissions",
       "summary": "Commission Summary",
+      "summaryReadFailed": "The commission summary could not be loaded.",
       "pending": "Pending",
       "approved": "Approved",
       "paid": "Paid",
@@ -349,7 +350,7 @@
       "create": {
         "trigger": "New lead",
         "title": "New lead",
-        "description": "Record a person or company who asked to be contacted about membership.",
+        "description": "Enter the details of the person who asked to be contacted about membership, for themselves or for their company. This step saves the contact details only.",
         "kind": {
           "label": "Lead type",
           "individual": "Individual",
@@ -360,9 +361,9 @@
           "lastName": "Last name",
           "email": "Email",
           "phone": "Phone",
-          "notes": "Notes",
+          "notes": "Notes (optional)",
           "companyName": "Company name",
-          "teamSize": "Team size",
+          "teamSize": "Team size (optional)",
           "teamSizePlaceholder": "Select team size"
         },
         "notice": {
@@ -371,12 +372,13 @@
           "company": "This lead is the company's contact person and covers only their own details. Each employee decides for themselves whether to join.",
           "attestation": "I showed or read this notice to the person, and they asked to be contacted about membership."
         },
-        "submit": "Create lead",
-        "submitting": "Creating…",
-        "success": "Lead created",
+        "submit": "Save contact",
+        "submitting": "Saving contact…",
+        "success": "Contact saved.",
         "errors": {
           "duplicate": "A lead with this email already exists. It needs review before a new one is created.",
-          "generic": "The lead could not be created. Try again."
+          "generic": "The contact was not saved. Check the details.",
+          "unconfirmed": "We could not confirm that the contact was saved. Check the leads list."
         }
       },
       "back_to_members": "Back to members",
