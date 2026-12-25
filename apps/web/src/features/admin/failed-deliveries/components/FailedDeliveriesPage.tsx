@@ -111,7 +111,19 @@ export async function FailedDeliveriesPage({
                 <span className={styles.cellLabel}>{t('columns.attempts')}</span>
                 {item.attempts}
               </div>
-              <RedriveDeliveryButton id={item.id} />
+              <RedriveDeliveryButton
+                id={item.id}
+                messageContext={
+                  <div className="space-y-1 text-sm">
+                    <p>
+                      {t('columns.claim')} {item.claimId}
+                    </p>
+                    <p>
+                      {t(`kinds.${item.kind}`)} · {t(`channels.${item.channel}`)}
+                    </p>
+                  </div>
+                }
+              />
             </li>
           );
         })}
