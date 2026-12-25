@@ -25,13 +25,18 @@ export function runTools(files, root = repoRoot) {
   // The second reporter names each file with its executed cases, a file with none included.
   args.push('--test-reporter=spec', '--test-reporter-destination=stdout');
   args.push(`--test-reporter=${reporter}`, '--test-reporter-destination=stderr');
+  // Started from a test, a runner would report to that test instead of running.
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
   const failed = ['.', ...homes].filter(home => {
     const cwd = join(root, home);
     const selected = files
       .filter(file => homeOf(file) === home)
       .map(file => relative(cwd, join(root, file)));
     if (!selected.length) return false;
-    return childExit(process.execPath, [...args, ...selected], { cwd, stdio: 'inherit' }) !== 0;
+    return (
+      childExit(process.execPath, [...args, ...selected], { cwd, env, stdio: 'inherit' }) !== 0
+    );
   });
   return files.length && !failed.length ? 0 : 1;
 }

@@ -34,12 +34,6 @@ test('the tool lane fails when its test runner is killed, and on red or empty in
     'killer.test.mjs',
     "test('kills its runner', () => { process.kill(process.ppid, 'SIGKILL'); });"
   );
-  // A runner that is itself a test's child would report to this process instead of running.
-  const context = process.env.NODE_TEST_CONTEXT;
-  delete process.env.NODE_TEST_CONTEXT;
-  t.after(() => {
-    if (context !== undefined) process.env.NODE_TEST_CONTEXT = context;
-  });
   assert.equal(runTools([green], root), 0);
   for (const files of [[], [red], [green, red], [empty], [killer]])
     assert.notEqual(runTools(files, root), 0, files.join(' '));

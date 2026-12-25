@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T21:29:03.469Z",
+  "updatedAt": "2026-12-25T03:54:16.648Z",
   "sha": "eb34422e1b03d8ae6495c12107a9536fe4edbd97",
   "policy": "Freeze @quarantine and @legacy marker inventory. Any marker addition, removal, or relocation must update this baseline in the same reviewed PR.",
   "tags": {

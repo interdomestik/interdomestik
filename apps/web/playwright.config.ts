@@ -362,12 +362,8 @@ export default defineConfig({
         },
         storageState: KS_MEMBER_STATE,
       },
-      testIgnore: [
-        /setup\.state\.spec\.ts/,
-        /claim-resolver-isolation\.spec\.ts/,
-        /visual\/.*\.spec\.ts/,
-        PILOT_TENANT_SPECS,
-      ], // Ignore MK tests, opt-in visual baselines and the pilot tenant's own specs
+      // MK's own tests, picture baselines and the pilot tenant's specs run in other projects.
+      testIgnore: [/(setup\.state|claim-resolver-isolation|visual)\.spec\.ts/, PILOT_TENANT_SPECS],
     },
     {
       name: 'mk-mk',
