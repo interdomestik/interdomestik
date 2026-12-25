@@ -49,7 +49,7 @@ export function CTASection() {
               <Button
                 size="xl"
                 variant="outline"
-                className="w-full sm:w-auto h-16 px-10 text-lg font-bold border-white/20 text-white hover:bg-white/10 backdrop-blur-sm transition-all"
+                className="w-full sm:w-auto h-16 px-10 text-lg font-bold border-white/20 bg-transparent text-white hover:bg-white/10 backdrop-blur-sm transition-all"
               >
                 <Phone className="mr-2 h-5 w-5" />
                 {phone}

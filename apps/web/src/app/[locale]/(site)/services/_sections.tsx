@@ -270,7 +270,7 @@ export function ServicesPageSections(props: ServicesPageSectionsProps) {
                 <Button
                   size="xl"
                   variant="outline"
-                  className="h-14 px-10 border-white/30 text-white hover:bg-white/10 font-bold"
+                  className="h-14 px-10 border-white/30 bg-transparent text-white hover:bg-white/10 font-bold"
                 >
                   <MessageCircle className="mr-2 h-5 w-5" />
                   WhatsApp

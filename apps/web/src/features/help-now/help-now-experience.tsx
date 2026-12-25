@@ -100,7 +100,7 @@ export function HelpNowExperience({ locale }: HelpNowExperienceProps) {
           <label className="mt-5 block max-w-sm text-sm font-semibold text-slate-800">
             <span>{copy.countryLabel}</span>
             <select
-              className="mt-2 h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
+              className="mt-2 h-[3.125rem] w-full rounded-lg border border-input bg-white px-3 text-base"
               value={country}
               onChange={event => {
                 setCountry(event.currentTarget.value as HelpNowCountry);

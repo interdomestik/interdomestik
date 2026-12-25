@@ -1,5 +1,5 @@
 import { buttonVariants } from '@interdomestik/ui';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, hslToRgb, luminance } from './contrast-ratio';
@@ -126,5 +126,50 @@ describe('foundation token contrast', () => {
   it('computes a known ratio, so a broken formula cannot pass silently', () => {
     expect(luminance(hslToRgb([0, 0, 100]))).toBeCloseTo(1, 5);
     expect(luminance(hslToRgb([0, 0, 0]))).toBeCloseTo(0, 5);
+  });
+});
+
+// A class on a control or a title can undo what the tokens guarantee.
+describe('classes that override the tokens', () => {
+  const SRC = path.resolve(__dirname, '..');
+  const source = (file: string) => readFileSync(path.join(SRC, file), 'utf8');
+  const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
+    file => file.endsWith('.tsx') && !file.endsWith('.test.tsx')
+  );
+
+  it('gives a white label on a line or ghost button its own ground', () => {
+    // The two variants bring a ground of their own: white at rest, or soft blue on hover.
+    const GROUND = { outline: /(?<![\w:-])bg-/u, ghost: /(?<![\w-])hover:bg-/u } as const;
+    let checked = 0;
+    const lost = files.filter(file =>
+      source(file)
+        .split('<Button')
+        .slice(1)
+        .some(part => {
+          const tag = part.split('<', 1)[0];
+          const variant = /variant="(outline|ghost)"/u.exec(tag)?.[1] as keyof typeof GROUND;
+          if (!variant || !/(?<![\w:-])text-white(?![\w/-])/u.test(tag)) return false;
+          checked += 1;
+          return !GROUND[variant].test(tag);
+        })
+    );
+    expect(checked).toBeGreaterThan(0);
+    expect(lost).toEqual([]);
+  });
+
+  it('never fades a clipped title into the soft secondary ground', () => {
+    const faded = files.filter(file =>
+      source(file)
+        .split('\n')
+        .some(line => /text-transparent.*\b(?:from|via|to)-secondary(?![\w-])/u.test(line))
+    );
+    expect(faded).toEqual([]);
+  });
+
+  it.each([
+    ['components/claims/claim-draft-intake/main-panel.tsx', "'border-input bg-white'"],
+    ['features/help-now/help-now-experience.tsx', 'rounded-lg border border-input bg-white'],
+  ])('draws the control edge of %s with the 3:1 token', (file, classes) => {
+    expect(source(file)).toContain(classes);
   });
 });
