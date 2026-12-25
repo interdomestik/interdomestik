@@ -23,6 +23,7 @@ const message = {
   claimId: '',
   contactPreference: 'staff_reply',
   message: 'Is the sensor missing?',
+  operationId: '0b8f2f8e-2f43-4c55-9a53-0a3c5a6d7e81',
   source: 'member_help',
   sourceClaimId: '',
   subject: 'Offer',
@@ -63,8 +64,9 @@ describe('createMemberSupportHandoff', () => {
   it.each([
     ['Unauthorized', 'FORBIDDEN'],
     ['Claim not found or access denied', 'VALIDATION_ERROR'],
+    ['Another message was sent under this id', 'CONFLICT'],
   ])('answers the refusal "%s" as %s', async (error, code) => {
-    mocks.create.mockResolvedValue({ success: false, error });
+    mocks.create.mockResolvedValue({ success: false, error, code });
     await expect(createMemberSupportHandoff(input)).resolves.toMatchObject({
       success: false,
       code,
@@ -83,6 +85,14 @@ describe('createMemberSupportHandoff', () => {
     await expect(
       createMemberSupportHandoff({ ...input, writtenAs: 'member-2' })
     ).resolves.toMatchObject({ success: false, code: 'FORBIDDEN' });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, '', 'handoff-1'])('refuses the operation id %o', async operationId => {
+    const forged = { ...input, operationId } as MemberSupportHandoffInput;
+    await expect(createMemberSupportHandoff(forged)).resolves.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
     expect(mocks.create).not.toHaveBeenCalled();
   });
 

@@ -80,7 +80,7 @@ vi.mock('@interdomestik/database/tenant-security', () => ({
   withTenant: mocks.withTenant,
 }));
 vi.mock('@/actions/support-handoffs/receipt', () => ({
-  getLatestMemberSupportHandoff: vi.fn(),
+  getMemberSupportHandoffOfDraft: vi.fn(),
 }));
 vi.mock('@interdomestik/domain-claims/support-handoffs/receipt', () => ({
   getMemberSupportHandoffReceipt: mocks.receipt,

@@ -177,6 +177,7 @@ describe('member acceptance chokepoints', () => {
         claimId: '',
         contactPreference: 'staff_reply',
         message: 'A question about the offer',
+        operationId: '0b8f2f8e-2f43-4c55-9a53-0a3c5a6d7e81',
         source: 'member_help',
         sourceClaimId: '',
         subject: 'Offer',

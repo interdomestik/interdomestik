@@ -7,6 +7,12 @@ import { useTranslations } from 'next-intl';
 
 import styles from './member-help.module.css';
 
+function receiptState({ answered, closed }: MemberSupportHandoffReceipt) {
+  if (closed) return { label: 'turn.closed', tone: 'done' } as const;
+  if (answered) return { label: 'help.answered', tone: 'turn' } as const;
+  return { label: 'turn.office', tone: 'waiting' } as const;
+}
+
 /** "Received, the office's turn": only for a message that the server has stored. */
 export function SupportHandoffReceipt({
   caseHref,
@@ -14,6 +20,7 @@ export function SupportHandoffReceipt({
   receipt,
 }: Readonly<{ caseHref?: string; locale: string; receipt: MemberSupportHandoffReceipt }>) {
   const t = useTranslations('claims.memberCase');
+  const { label, tone } = receiptState(receipt);
   return (
     <section
       aria-labelledby="member-help-received"
@@ -22,11 +29,9 @@ export function SupportHandoffReceipt({
     >
       <div className={styles.receiptHead} role="status">
         <h2 id="member-help-received">{t('help.received')}</h2>
-        <Status tone={receipt.answered ? 'turn' : 'waiting'}>
-          {t(receipt.answered ? 'help.answered' : 'turn.office')}
-        </Status>
+        <Status tone={tone}>{t(label)}</Status>
       </div>
-      {receipt.answered ? null : (
+      {receipt.answered || receipt.closed ? null : (
         <MemberNextStep
           label={t('next.label')}
           facts={[

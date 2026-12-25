@@ -42,6 +42,7 @@ describe('member help support handoff form', () => {
     message: 'Is the sensor missing?',
     createdAt: '2026-12-24T10:20:00.000Z',
     answered: false,
+    closed: false,
   };
 
   it('confirms a message only from what the server has stored', async () => {
@@ -63,7 +64,8 @@ describe('member help support handoff form', () => {
     { support: 'created' },
     { support: 'created', handoffId: 'of-somebody-else' },
   ])('does not believe the address alone: %o', async query => {
-    mocks.receipt.mockResolvedValueOnce(query.handoffId ? null : receipt);
+    // The page asks for the named message only; without a name there is nothing to ask.
+    mocks.receipt.mockImplementation((_authority, id) => Promise.resolve(id ? null : receipt));
     await renderPage(query);
     expect(screen.queryByTestId('member-support-handoff-created')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-support-handoff-form')).toBeVisible();
@@ -78,18 +80,18 @@ describe('member help support handoff form', () => {
     expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
-  it('tells the form the newest message, and never "none" when that is not known', async () => {
-    mocks.receipt.mockResolvedValueOnce(receipt);
+  it('reads no message for the form and tells it only whose page this is', async () => {
     await renderPage();
-    expect(mocks.form).toHaveBeenLastCalledWith(
-      expect.objectContaining({ latestHandoffId: 'handoff-1', memberId: 'member-1' })
-    );
-    mocks.receipt.mockRejectedValueOnce(new Error('database unavailable'));
-    await renderPage();
-    expect(mocks.form.mock.lastCall?.[0].latestHandoffId).toBeUndefined();
-    // The named message is not there: nothing was asked about the newest one.
-    await renderPage({ support: 'created', handoffId: 'of-somebody-else' });
-    expect(mocks.form.mock.lastCall?.[0].latestHandoffId).toBeUndefined();
+    expect(mocks.receipt).not.toHaveBeenCalled();
+    expect(mocks.form.mock.lastCall?.[0]).toMatchObject({ memberId: 'member-1' });
+  });
+
+  it('confirms a closed message as closed, not as the turn of the office', async () => {
+    mocks.receipt.mockResolvedValueOnce({ ...receipt, closed: true });
+    await renderPage({ support: 'created', handoffId: 'handoff-1' });
+    const created = screen.getByTestId('member-support-handoff-created');
+    expect(created).toHaveTextContent('claims.memberCase.turn.closed');
+    expect(created).not.toHaveTextContent('claims.memberCase.turn.office');
   });
 
   it('preselects and displays a valid claim from the claimId search param', async () => {

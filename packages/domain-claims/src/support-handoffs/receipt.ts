@@ -1,14 +1,13 @@
-import { and, desc, eq, supportHandoffs } from '@interdomestik/database';
+import { and, eq, supportHandoffs } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { inArray } from 'drizzle-orm';
 
 import { isMemberUploadRole } from '../claims/member-upload-role';
-import { ACTIVE_HANDOFF_STATUSES } from './types';
+import { supportHandoffIdOf } from './operation-id';
 
 export type MemberSupportHandoffReceipt = {
   handoffId: string;
@@ -18,15 +17,18 @@ export type MemberSupportHandoffReceipt = {
   createdAt: string;
   /** Whether the office has answered it. */
   answered: boolean;
+  /** Whether the office has closed it. */
+  closed: boolean;
 };
 
 /**
- * The member's own open message to the office as it is stored: the named one, or the latest.
- * The member and the tenant come from the session's authority only; null means that there is none.
+ * The member's own message to the office as it is stored under this id, also after it was closed.
+ * The member and the tenant come from the session's authority only; null means that nothing of this
+ * member is stored under the id.
  */
 export async function getMemberSupportHandoffReceipt(
   authority: TenantAuthority,
-  handoffId?: string
+  handoffId: string
 ): Promise<MemberSupportHandoffReceipt | null> {
   const { tenantId, accessTenantId, purpose, principal } = readTenantAuthority(authority);
   if (
@@ -46,23 +48,32 @@ export async function getMemberSupportHandoffReceipt(
         message: supportHandoffs.message,
         createdAt: supportHandoffs.createdAt,
         publicResponseAt: supportHandoffs.publicResponseAt,
+        status: supportHandoffs.status,
       })
       .from(supportHandoffs)
       .where(
         withTenant(
           tenantId,
           supportHandoffs.tenantId,
-          and(
-            eq(supportHandoffs.memberId, principal.userId),
-            inArray(supportHandoffs.status, ACTIVE_HANDOFF_STATUSES),
-            handoffId === undefined ? undefined : eq(supportHandoffs.id, handoffId)
-          )
+          and(eq(supportHandoffs.memberId, principal.userId), eq(supportHandoffs.id, handoffId))
         )
       )
-      .orderBy(desc(supportHandoffs.createdAt), desc(supportHandoffs.id))
       .limit(1)
   );
   if (!row) return null;
-  const { publicResponseAt, createdAt, ...receipt } = row;
-  return { ...receipt, createdAt: createdAt.toISOString(), answered: publicResponseAt !== null };
+  const { publicResponseAt, createdAt, status, ...receipt } = row;
+  return {
+    ...receipt,
+    createdAt: createdAt.toISOString(),
+    answered: publicResponseAt !== null,
+    closed: status === 'closed',
+  };
+}
+
+/** The message of one draft, asked for by the id of the draft and by nothing else. */
+export function getMemberSupportHandoffReceiptOfDraft(
+  authority: TenantAuthority,
+  operationId: string
+): Promise<MemberSupportHandoffReceipt | null> {
+  return getMemberSupportHandoffReceipt(authority, supportHandoffIdOf(operationId));
 }

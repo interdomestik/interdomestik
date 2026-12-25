@@ -47,7 +47,8 @@
   background: hsl(var(--surface));
 }
 
-.control:read-only:not(select) {
+.control:read-only:not(select),
+.control:disabled {
   background: hsl(var(--muted));
 }
 

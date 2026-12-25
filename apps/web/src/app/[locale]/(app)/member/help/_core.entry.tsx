@@ -59,21 +59,17 @@ export default async function HelpPage({ params, searchParams }: Props) {
   // The address may say "created"; only a stored message is confirmed.
   const createdId = getSingleParam(query.support) === 'created' ? requestedHandoffId : undefined;
   // A failed read is never "nothing arrived".
-  const openedAt = new Date().toISOString();
-  const read = await getMemberSupportHandoffReceipt(authority, createdId).then<
-    ReceiptRead,
-    ReceiptRead
-  >(
-    receipt => ({ ok: true, receipt }),
-    (error: unknown) => {
-      Sentry.captureException(error);
-      return { ok: false };
-    }
-  );
-  const created = createdId && read.ok ? read.receipt : null;
-  const unread = Boolean(createdId) && !read.ok;
-  // Known only when the newest message itself was asked for and the read succeeded.
-  const latestHandoffId = read.ok && !createdId ? (read.receipt?.handoffId ?? null) : undefined;
+  const read: ReceiptRead = createdId
+    ? await getMemberSupportHandoffReceipt(authority, createdId).then<ReceiptRead, ReceiptRead>(
+        receipt => ({ ok: true, receipt }),
+        (error: unknown) => {
+          Sentry.captureException(error);
+          return { ok: false };
+        }
+      )
+    : { ok: true, receipt: null };
+  const created = read.ok ? read.receipt : null;
+  const unread = !read.ok;
 
   const [t, tGuides, tHelp, tNav] = await Promise.all([
     getTranslations({ locale, namespace: 'claims.memberCase' }),
@@ -114,9 +110,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
             <AdvisoryBanner selectedClaim={selectedClaim} />
             <MemberSupportHandoffForm
               claimOptions={claimOptions}
-              latestHandoffId={latestHandoffId}
               memberId={session.user.id}
-              openedAt={openedAt}
               selectedClaimId={selectedClaim?.id ?? null}
               sourceClaimId={sourceClaimId}
             />

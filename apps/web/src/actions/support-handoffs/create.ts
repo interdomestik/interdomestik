@@ -10,6 +10,8 @@ const messageInput = z.strictObject({
   claimId: z.string().max(160),
   contactPreference: z.enum(['staff_reply', 'phone', 'email', 'whatsapp']),
   message: z.string().max(2_000),
+  /** The id of the draft: however often it is sent, one message is stored. */
+  operationId: z.uuid(),
   source: z.enum(['member_help', 'member_claim_detail']),
   sourceClaimId: z.string().max(160),
   subject: z.string().max(120),
@@ -39,6 +41,7 @@ function createHandoffAction({ authority, session }: AuthorizedSession) {
         session,
       });
       if (result.success) return result.data;
+      if (result.code === 'CONFLICT') return actionFailure('CONFLICT');
       return result.error === 'Unauthorized'
         ? actionFailure('FORBIDDEN')
         : actionFailure('VALIDATION_ERROR', result.error);

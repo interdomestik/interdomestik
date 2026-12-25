@@ -1,4 +1,10 @@
-import { authority, memberSession, mocks, ownedClaimContext } from './create.test-support';
+import {
+  authority,
+  memberSession,
+  mocks,
+  operationId,
+  ownedClaimContext,
+} from './create.test-support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemberSupportHandoffCore } from './create';
 
@@ -6,11 +12,14 @@ describe('createMemberSupportHandoffCore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.db.select.mockReturnValue(mocks.selectChain);
-    mocks.selectChain.from.mockReturnValue(mocks.selectChain);
+    mocks.selectChain.from.mockImplementation(table =>
+      table === mocks.supportHandoffs ? mocks.storedChain : mocks.selectChain
+    );
     mocks.selectChain.where.mockReturnValue(mocks.selectChain);
     mocks.selectChain.orderBy.mockReturnValue(mocks.selectChain);
     mocks.selectChain.limit.mockResolvedValue([]);
-    mocks.insertValues.mockResolvedValue(undefined);
+    mocks.stored.mockResolvedValue([]);
+    mocks.returning.mockResolvedValue([{ id: 'stored' }]);
   });
 
   it('rejects caller-supplied ownership and lifecycle fields before persistence', async () => {
@@ -19,6 +28,7 @@ describe('createMemberSupportHandoffCore', () => {
       input: {
         branchId: 'branch-client',
         message: 'Please call me about this claim.',
+        operationId,
         subject: 'Need help',
       },
       session: memberSession(),
@@ -37,6 +47,7 @@ describe('createMemberSupportHandoffCore', () => {
           input: {
             [field]: 'outside-authority',
             message: 'Please call me about this claim.',
+            operationId,
             subject: 'Need help',
           },
           session: memberSession(),
@@ -55,7 +66,7 @@ describe('createMemberSupportHandoffCore', () => {
   it('refuses without a session authority before any data access', async () => {
     const result = await createMemberSupportHandoffCore({
       authority: null,
-      input: { message: 'Please call me about this claim.', subject: 'Need help' },
+      input: { message: 'Please call me about this claim.', operationId, subject: 'Need help' },
       session: memberSession(),
     });
 
@@ -67,7 +78,7 @@ describe('createMemberSupportHandoffCore', () => {
   it('refuses non-member roles before any data access', async () => {
     const result = await createMemberSupportHandoffCore({
       authority,
-      input: { message: 'Please call me about this claim.', subject: 'Need help' },
+      input: { message: 'Please call me about this claim.', operationId, subject: 'Need help' },
       session: memberSession({ role: 'staff' }),
     });
 
@@ -84,6 +95,7 @@ describe('createMemberSupportHandoffCore', () => {
         input: {
           claimId: 'claim-foreign',
           message: 'Please review this claim with me.',
+          operationId,
           subject: 'Claim support',
         },
         session: memberSession(),
@@ -109,6 +121,7 @@ describe('createMemberSupportHandoffCore', () => {
       authority,
       input: {
         message: 'Please route this support request to staff.',
+        operationId,
         subject: 'Routing support',
       },
       session: memberSession({ branchId: null }),
@@ -170,6 +183,7 @@ describe('createMemberSupportHandoffCore', () => {
         authority,
         input: {
           message: 'Please help me understand the next support step.',
+          operationId,
           subject: 'Source tracking',
           ...sourceInput,
         },
@@ -205,6 +219,7 @@ describe('createMemberSupportHandoffCore', () => {
           claimId: 'claim-1',
           contactPreference: 'phone',
           message: 'Please help me understand the next step in this case.',
+          operationId,
           subject: ' Need staff support ',
         },
         session: memberSession({ branchId: 'branch-session' }),
@@ -213,7 +228,7 @@ describe('createMemberSupportHandoffCore', () => {
     );
 
     expect(result).toEqual({
-      data: { id: 'support_handoff_handoff-uuid' },
+      data: { id: `support_handoff_${operationId}` },
       success: true,
     });
     expect(mocks.withTenantContext.mock.calls[0][0]).toBe(authority);
@@ -222,7 +237,7 @@ describe('createMemberSupportHandoffCore', () => {
         branchId: 'branch-claim',
         claimId: 'claim-1',
         contactPreference: 'phone',
-        id: 'support_handoff_handoff-uuid',
+        id: `support_handoff_${operationId}`,
         memberId: 'member-1',
         source: 'member_help',
         status: 'open',
@@ -236,7 +251,7 @@ describe('createMemberSupportHandoffCore', () => {
       expect.objectContaining({
         action: 'support_handoff.created',
         actorId: 'member-1',
-        entityId: 'support_handoff_handoff-uuid',
+        entityId: `support_handoff_${operationId}`,
         metadata: expect.objectContaining({
           source: 'member_help',
         }),

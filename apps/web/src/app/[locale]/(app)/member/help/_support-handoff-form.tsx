@@ -4,9 +4,10 @@ import {
   createMemberSupportHandoff,
   type MemberSupportHandoffInput,
 } from '@/actions/support-handoffs/create';
-import { getLatestMemberSupportHandoff } from '@/actions/support-handoffs/receipt';
+import { getMemberSupportHandoffOfDraft } from '@/actions/support-handoffs/receipt';
 import { sessionHasEnded } from '@/features/member/session-ended';
 import { useRouter } from '@/i18n/routing';
+import { createClientUuidV4 } from '@/lib/client-request-id';
 import { Button } from '@interdomestik/ui';
 import { Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -26,17 +27,23 @@ type Problem =
   | 'unknown'
   /** Still missing, and the office cannot be asked without a session. */
   | 'unknownSignedOut'
-  /** The office was asked again and does not have it. */
+  /** The office was asked by the id of the draft and has nothing stored for it. */
   | 'notArrived';
 
-type Text = Pick<MemberSupportHandoffInput, 'subject' | 'message'>;
+type Outcome = { opens: string } | { problem: Problem };
 
-// The server stores the subject and the message in this form (create-input.ts).
-const sameText = (sent: Text, stored: Text) =>
-  sent.subject.trim().replace(/\s+/g, ' ') === stored.subject &&
-  sent.message.trim() === stored.message;
+type FormProps = Readonly<{
+  claimOptions: readonly MemberClaimChoice[];
+  /** The member the page was opened for. */
+  memberId: string;
+  selectedClaimId?: string | null;
+  sourceClaimId?: string | null;
+}>;
 
-function readForm(form: HTMLFormElement, writtenAs: string): MemberSupportHandoffInput {
+function readForm(
+  form: HTMLFormElement,
+  draft: Pick<MemberSupportHandoffInput, 'operationId' | 'writtenAs'>
+): MemberSupportHandoffInput {
   const data = new FormData(form);
   const text = (name: string) => {
     const value = data.get(name);
@@ -49,115 +56,130 @@ function readForm(form: HTMLFormElement, writtenAs: string): MemberSupportHandof
     source: text('sourceClaimId') ? 'member_claim_detail' : 'member_help',
     sourceClaimId: text('sourceClaimId'),
     subject: text('subject'),
-    writtenAs,
+    ...draft,
   };
 }
 
-/** A fault of the server says nothing about what it had saved before; only an answer refuses. */
-function problemOf(code: string | undefined): Problem {
-  if (code === 'UNAUTHORIZED') return 'signedOut';
-  return code === 'INTERNAL_SERVER_ERROR' || code === 'SERVICE_UNAVAILABLE' ? 'unknown' : 'refused';
+const isUnknown = (problem: Problem | null) =>
+  problem === 'unknown' || problem === 'unknownSignedOut';
+
+/**
+ * What a refusing answer proves. A fault of the server says nothing about what it had saved. After
+ * a lost answer a missing session or another account says nothing about the earlier sending either.
+ */
+function problemOf(code: string | undefined, unsettled: boolean): Problem {
+  if (code === 'UNAUTHORIZED') return unsettled ? 'unknownSignedOut' : 'signedOut';
+  if (code === 'INTERNAL_SERVER_ERROR' || code === 'SERVICE_UNAVAILABLE') return 'unknown';
+  return unsettled && code !== 'VALIDATION_ERROR' ? 'unknown' : 'refused';
 }
 
-/** Writes to the office. The text stays in the fields until the server has confirmed it. */
-export function MemberSupportHandoffForm({
+/**
+ * Writes to the office. A draft belongs to the account and the case under which it was begun: when
+ * either changes, the text is dropped and never sent under the other name.
+ */
+export function MemberSupportHandoffForm(props: FormProps) {
+  const { memberId, selectedClaimId = null, sourceClaimId = null } = props;
+  return <Draft key={JSON.stringify([memberId, selectedClaimId, sourceClaimId])} {...props} />;
+}
+
+/** One draft with one id. The text stays in the fields until the server has confirmed it. */
+function Draft({
   claimOptions,
-  latestHandoffId,
   memberId,
-  openedAt,
   selectedClaimId = null,
   sourceClaimId = null,
-}: Readonly<{
-  claimOptions: readonly MemberClaimChoice[];
-  /** The newest message the office had when the page was read; undefined when that is not known. */
-  latestHandoffId: string | null | undefined;
-  /** The member the page was opened for. */
-  memberId: string;
-  /** The server's time at which the page was read. */
-  openedAt: string;
-  selectedClaimId?: string | null;
-  sourceClaimId?: string | null;
-}>) {
+}: FormProps) {
   const t = useTranslations('claims.memberCase.help');
   const locale = useLocale();
   const router = useRouter();
-  const form = useRef<HTMLFormElement>(null);
+  const [operationId] = useState(createClientUuidV4);
+  const mounted = useRef(false);
   const inFlight = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [working, setWorking] = useState<'sending' | 'checking' | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  useEffect(() => setHydrated(true), []);
+  // Set by a lost answer: from then on only this very message may be sent again.
+  const [unsettled, setUnsettled] = useState<MemberSupportHandoffInput | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    setHydrated(true);
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   /** One call at a time, decided before React draws the waiting button. */
-  const run = async (kind: 'sending' | 'checking', work: () => Promise<Problem | null>) => {
+  const run = async (
+    kind: 'sending' | 'checking',
+    input: MemberSupportHandoffInput,
+    work: () => Promise<Outcome>
+  ) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setWorking(kind);
-    setProblem(current => (kind === 'checking' ? current : null));
+    if (kind === 'sending') setProblem(null);
+    let outcome: Outcome;
     try {
-      setProblem(await work());
+      outcome = await work();
     } catch (error) {
       console.error('Message to the office: no answer', error);
-      const signedOut = await sessionHasEnded();
-      // Without a session a message never reaches the office, but the one asked about still may be there.
-      const ended = kind === 'sending' ? 'signedOut' : 'unknownSignedOut';
-      setProblem(signedOut ? ended : 'unknown');
-    } finally {
-      inFlight.current = false;
-      setWorking(null);
+      // The message may be stored, with or without a session now.
+      outcome = { problem: (await sessionHasEnded()) ? 'unknownSignedOut' : 'unknown' };
     }
+    // The draft was dropped meanwhile: its answer belongs to nobody on this page.
+    if (!mounted.current) return;
+    if ('opens' in outcome) {
+      // The form stays closed until the page of the confirmation has replaced it.
+      router.replace(`/member/help?support=created&handoffId=${encodeURIComponent(outcome.opens)}`);
+      return;
+    }
+    if (isUnknown(outcome.problem)) setUnsettled(input);
+    if (outcome.problem === 'refused') setUnsettled(null);
+    inFlight.current = false;
+    setWorking(null);
+    setProblem(outcome.problem);
   };
 
-  const open = (handoffId: string) =>
-    router.replace(`/member/help?support=created&handoffId=${encodeURIComponent(handoffId)}`);
+  /** Asks by the id of this draft only; text and time of other messages say nothing about it. */
+  const ask = async (): Promise<Outcome> => {
+    const result = await getMemberSupportHandoffOfDraft({ operationId });
+    if (!result.success) {
+      return { problem: result.code === 'UNAUTHORIZED' ? 'unknownSignedOut' : 'unknown' };
+    }
+    // The messages of another account say nothing about this one.
+    if (result.data?.readFor !== memberId) return { problem: 'unknown' };
+    const { receipt } = result.data;
+    return receipt ? { opens: receipt.handoffId } : { problem: 'notArrived' };
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const input = readForm(event.currentTarget, memberId);
+    const input = unsettled ?? readForm(event.currentTarget, { operationId, writtenAs: memberId });
     if (input.message.trim().length < MIN_MESSAGE) {
       setProblem('tooShort');
       event.currentTarget.querySelector('textarea')?.focus();
       return;
     }
-    void run('sending', async () => {
+    void run('sending', input, async () => {
       const result = await createMemberSupportHandoff(input);
-      if (!result.success) return problemOf(result.code);
-      if (!result.data) return 'unknown';
-      open(result.data.id);
-      return null;
+      if (result.success) return result.data ? { opens: result.data.id } : { problem: 'unknown' };
+      // Something is stored under this id already: the office's answer decides what it is.
+      if (result.code === 'CONFLICT') return ask();
+      return { problem: problemOf(result.code, unsettled !== null) };
     });
   };
 
-  /** Without a known message from before, only the stored time tells an older one apart. */
-  const isNewer = (stored: { handoffId: string; createdAt: string }) =>
-    latestHandoffId === undefined
-      ? Date.parse(stored.createdAt) >= Date.parse(openedAt)
-      : stored.handoffId !== latestHandoffId;
-
-  const check = () =>
-    void run('checking', async () => {
-      const result = await getLatestMemberSupportHandoff();
-      // Without an answer about the message nothing new is known.
-      if (!result.success) return result.code === 'UNAUTHORIZED' ? 'unknownSignedOut' : 'unknown';
-      // The messages of another account say nothing about this one.
-      if (result.data?.readFor !== memberId) return 'unknown';
-      const stored = result.data.receipt;
-      const arrived =
-        stored !== null &&
-        isNewer(stored) &&
-        form.current !== null &&
-        sameText(readForm(form.current, memberId), stored);
-      if (!arrived) return 'notArrived';
-      open(stored.handoffId);
-      return null;
-    });
+  const check = () => {
+    if (unsettled) void run('checking', unsettled, ask);
+  };
 
   // While it is not known whether the message arrived, sending again could send it twice.
-  const unknown = problem === 'unknown' || problem === 'unknownSignedOut';
+  const unknown = isUnknown(problem);
   const notice = unknown ? 'unknown' : problem;
   return (
     <form
-      ref={form}
+      // A reload begins a new draft with a new id: the browser must not put the old text into it.
+      autoComplete="off"
       className={styles.form}
       data-hydrated={hydrated ? 'true' : 'false'}
       data-testid="member-support-handoff-form"
@@ -167,7 +189,7 @@ export function MemberSupportHandoffForm({
       <SupportHandoffFields
         claimOptions={claimOptions}
         messageError={problem === 'tooShort' ? t('tooShort') : null}
-        readOnly={unknown || working !== null}
+        readOnly={unsettled !== null || working !== null}
         selectedClaimId={selectedClaimId}
       />
       {notice && notice !== 'tooShort' ? (

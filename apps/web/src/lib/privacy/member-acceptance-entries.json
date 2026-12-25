@@ -938,7 +938,7 @@
     "disposition": "checked",
     "via": "actions/support-handoffs/context.core.ts#getActionContext"
   },
-  "actions/support-handoffs/receipt.ts#getLatestMemberSupportHandoff": {
+  "actions/support-handoffs/receipt.ts#getMemberSupportHandoffOfDraft": {
     "disposition": "checked",
     "via": "memberGuarded"
   },

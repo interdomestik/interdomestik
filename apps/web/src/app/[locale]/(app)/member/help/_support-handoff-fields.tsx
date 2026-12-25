@@ -71,6 +71,7 @@ export function SupportHandoffFields({
             className={styles.control}
             data-testid="member-support-handoff-claim"
             defaultValue={selectedClaimId ?? ''}
+            disabled={readOnly}
           >
             <option value="">{t('noClaim')}</option>
             {claimOptions.map(claim => (
@@ -88,6 +89,7 @@ export function SupportHandoffFields({
             className={styles.control}
             data-testid="member-support-handoff-contact-preference"
             defaultValue="staff_reply"
+            disabled={readOnly}
           >
             {CONTACTS.map(contact => (
               <option key={contact} value={contact}>

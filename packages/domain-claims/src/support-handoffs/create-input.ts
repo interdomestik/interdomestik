@@ -1,3 +1,4 @@
+import { readSupportHandoffOperationId } from './operation-id';
 import {
   SUPPORT_HANDOFF_SOURCES,
   type CreateSupportHandoffInput,
@@ -59,6 +60,9 @@ export function parseMemberSupportHandoffInput(
     return { success: false as const, error: 'Ownership fields are server-derived' };
   }
 
+  const operationId = readSupportHandoffOperationId(input.operationId);
+  if (!operationId) return { success: false as const, error: 'Operation id is required' };
+
   const subject = normalizeText(input.subject, MAX_SUBJECT_LENGTH);
   if (!subject) return { success: false as const, error: 'Subject is required' };
 
@@ -71,6 +75,7 @@ export function parseMemberSupportHandoffInput(
     success: true as const,
     contactPreference: normalizeContactPreference(input.contactPreference),
     message,
+    operationId,
     requestedClaimId: normalizeText(input.claimId ?? undefined, 160) || null,
     sourceClaimId: normalizeText(
       typeof input.sourceClaimId === 'string' ? input.sourceClaimId : undefined,

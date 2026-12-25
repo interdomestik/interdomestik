@@ -1,4 +1,11 @@
-import { claims, desc, eq, subscriptions, type TenantTransaction } from '@interdomestik/database';
+import {
+  claims,
+  desc,
+  eq,
+  subscriptions,
+  supportHandoffs,
+  type TenantTransaction,
+} from '@interdomestik/database';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { and } from 'drizzle-orm';
@@ -59,4 +66,29 @@ export async function getOwnedClaimContext(args: {
     .limit(1);
 
   return claim ?? null;
+}
+
+/** The member's own message under this id, whatever its state; the row of anyone else is not found. */
+export async function getOwnStoredHandoff(
+  database: SupportHandoffDb,
+  args: { handoffId: string; memberId: string; tenantId: string }
+) {
+  const [stored] = await database
+    .select({
+      claimId: supportHandoffs.claimId,
+      contactPreference: supportHandoffs.contactPreference,
+      message: supportHandoffs.message,
+      subject: supportHandoffs.subject,
+    })
+    .from(supportHandoffs)
+    .where(
+      withTenant(
+        args.tenantId,
+        supportHandoffs.tenantId,
+        and(eq(supportHandoffs.id, args.handoffId), eq(supportHandoffs.memberId, args.memberId))
+      )
+    )
+    .limit(1);
+
+  return stored ?? null;
 }
