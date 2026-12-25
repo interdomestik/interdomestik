@@ -34,8 +34,7 @@ const effects = vi.hoisted(() => {
     mintIngressCapability: vi.fn(() => Object.freeze({ synthetic: true })),
     processPolicyAnalysisRunService: vi.fn(),
     processClaimDocumentWorkflowRunService: vi.fn(),
-    processEmailSequences: vi.fn(),
-    processSeasonalCampaigns: vi.fn(),
+    runMembershipRenewalNoticeSchedule: vi.fn(),
     runNotificationDeliverySchedule: vi.fn(),
   };
 });
@@ -50,9 +49,8 @@ vi.mock('@/lib/ai/claim-workflows', () => ({
   PersistedClaimAiRetryableError: class extends Error {},
   processClaimDocumentWorkflowRunService: effects.processClaimDocumentWorkflowRunService,
 }));
-vi.mock('@interdomestik/domain-communications/cron-service', () => ({
-  processEmailSequences: effects.processEmailSequences,
-  processSeasonalCampaigns: effects.processSeasonalCampaigns,
+vi.mock('@/lib/membership-renewal-notice-schedule', () => ({
+  runMembershipRenewalNoticeSchedule: effects.runMembershipRenewalNoticeSchedule,
 }));
 vi.mock('@/lib/notification-delivery-schedule', () => ({
   runNotificationDeliverySchedule: effects.runNotificationDeliverySchedule,
@@ -237,8 +235,7 @@ it.each(signingFlows)(
       ingress: expect.any(Object),
     });
     expect(effects.processClaimDocumentWorkflowRunService).not.toHaveBeenCalled();
-    expect(effects.processEmailSequences).not.toHaveBeenCalled();
-    expect(effects.processSeasonalCampaigns).not.toHaveBeenCalled();
+    expect(effects.runMembershipRenewalNoticeSchedule).not.toHaveBeenCalled();
     expect(effects.runNotificationDeliverySchedule).not.toHaveBeenCalled();
     expect(effects.fetch).not.toHaveBeenCalled();
   }
@@ -280,8 +277,7 @@ it.each(signingFlows)(
     expect(new Set(drainedWith).size).toBe(executions.length);
     expect(effects.processPolicyAnalysisRunService).not.toHaveBeenCalled();
     expect(effects.processClaimDocumentWorkflowRunService).not.toHaveBeenCalled();
-    expect(effects.processEmailSequences).not.toHaveBeenCalled();
-    expect(effects.processSeasonalCampaigns).not.toHaveBeenCalled();
+    expect(effects.runMembershipRenewalNoticeSchedule).not.toHaveBeenCalled();
     expect(effects.fetch).not.toHaveBeenCalled();
   }
 );

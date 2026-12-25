@@ -18,9 +18,8 @@ const mocks = vi.hoisted(() => {
       })
     ),
     processClaimDocumentWorkflowRunService: vi.fn(),
-    processEmailSequences: vi.fn(),
     processPolicyAnalysisRunService: vi.fn(),
-    processSeasonalCampaigns: vi.fn(),
+    runMembershipRenewalNoticeSchedule: vi.fn(),
     runNotificationDeliverySchedule: vi.fn(),
   };
 });
@@ -29,9 +28,8 @@ vi.mock('@interdomestik/database/ingress-registrar', () => ({
   mintIngressCapability: mocks.mintIngressCapability,
 }));
 vi.mock('./client', () => ({ inngest: { createFunction: mocks.createFunction } }));
-vi.mock('@interdomestik/domain-communications/cron-service', () => ({
-  processEmailSequences: mocks.processEmailSequences,
-  processSeasonalCampaigns: mocks.processSeasonalCampaigns,
+vi.mock('@/lib/membership-renewal-notice-schedule', () => ({
+  runMembershipRenewalNoticeSchedule: mocks.runMembershipRenewalNoticeSchedule,
 }));
 vi.mock('@/lib/ai/claim-workflows', () => ({
   PersistedClaimAiRetryableError: mocks.PersistedClaimAiRetryableError,
@@ -46,15 +44,15 @@ vi.mock('@/lib/notification-delivery-schedule', () => ({
 
 import { NonRetriableError } from 'inngest';
 import { scheduledJobs } from '../cron/scheduled-jobs';
+import { scheduledWork } from '../cron/scheduled-work';
 
 import {
   claimIntakeExtractionRequested,
-  dailyEmailSequences,
   inngestFunctions,
   legalDocumentExtractionRequested,
+  membershipRenewalNotices,
   notificationDeliveries,
   policyExtractionRequested,
-  seasonalCampaigns,
 } from './functions';
 
 const timerInventory = mocks.createFunction.mock.calls.flatMap(([{ id }, { cron }], index) => {
@@ -211,67 +209,20 @@ describe('AI run Inngest handlers tenant binding', () => {
   );
 });
 
-type ScheduledHandler = (args: {
-  step: { run: (name: string, callback: () => unknown) => unknown };
-}) => Promise<unknown>;
+describe('scheduled Inngest handlers', () => {
+  beforeEach(() => vi.clearAllMocks());
 
-describe('scheduled email campaign Inngest handlers', () => {
-  const daily = (dailyEmailSequences as unknown as { handler: ScheduledHandler }).handler;
-  const seasonal = (seasonalCampaigns as unknown as { handler: ScheduledHandler }).handler;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.mintIngressCapability.mockImplementation(() => Object.freeze({ minted: true }));
-    mocks.processEmailSequences.mockResolvedValue({ processed: true });
-    mocks.processSeasonalCampaigns.mockResolvedValue({ processed: false });
-  });
-
-  it('hands the daily email step its own Inngest ingress capability', async () => {
-    const result = await daily({ step });
-
-    expect(mocks.processEmailSequences).toHaveBeenCalledWith(expect.any(Object));
-    expect(mocks.mintIngressCapability).toHaveBeenCalledTimes(1);
-    expect(mocks.mintIngressCapability).toHaveBeenCalledWith('inngest');
-    expect(mocks.processEmailSequences.mock.calls[0][0]).toBe(
-      mocks.mintIngressCapability.mock.results[0].value
-    );
-    expect(step.run).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ emailSequences: { processed: true } });
-  });
-
-  it('mints a fresh capability for a retried step', async () => {
-    await daily({ step });
-    await daily({ step });
-
-    expect(mocks.processEmailSequences.mock.calls[0][0]).not.toBe(
-      mocks.processEmailSequences.mock.calls[1][0]
-    );
-  });
-
-  it('hands the seasonal step an Inngest ingress capability', async () => {
-    await seasonal({ step });
-
-    expect(mocks.processSeasonalCampaigns).toHaveBeenCalledWith(expect.any(Object));
-    expect(mocks.mintIngressCapability).toHaveBeenCalledTimes(1);
-    expect(mocks.mintIngressCapability).toHaveBeenCalledWith('inngest');
-    expect(mocks.processSeasonalCampaigns.mock.calls[0][0]).toBe(
-      mocks.mintIngressCapability.mock.results[0].value
-    );
-  });
-
-  it('serves the notification timer and extraction while leaving both campaign timers dormant', async () => {
+  it('serves the notification timer and extraction while the renewal timer stays dormant', async () => {
     expect(inngestFunctions).toEqual([
       notificationDeliveries,
       policyExtractionRequested,
       claimIntakeExtractionRequested,
       legalDocumentExtractionRequested,
     ]);
-    expect(inngestFunctions).not.toContain(dailyEmailSequences);
-    expect(inngestFunctions).not.toContain(seasonalCampaigns);
+    expect(inngestFunctions).not.toContain(membershipRenewalNotices);
     expect(timerInventory).toEqual([
-      { id: 'daily-email-sequences', state: 'dormant' },
       { id: 'notification-deliveries', state: 'scheduled', schedule: '*/5 * * * *' },
-      { id: 'seasonal-campaigns', state: 'dormant' },
+      { id: 'membership-renewal-notices', state: 'dormant' },
     ]);
     expect(scheduledJobs.inngestTimers).toEqual(timerInventory);
     await handlers[0].handler({
@@ -279,6 +230,20 @@ describe('scheduled email campaign Inngest handlers', () => {
       step,
       attempt: 0,
     });
-    expect(mocks.processEmailSequences).not.toHaveBeenCalled();
+    expect(mocks.runMembershipRenewalNoticeSchedule).not.toHaveBeenCalled();
+  });
+
+  it('declares every timer with the same schedule in the registry of scheduled work', () => {
+    for (const timer of [notificationDeliveries, membershipRenewalNotices]) {
+      const { config, trigger } = timer as unknown as {
+        config: { id: keyof typeof scheduledWork };
+        trigger: { cron: string };
+      };
+      expect(scheduledWork[config.id]).toMatchObject({
+        mechanism: 'inngest',
+        schedule: trigger.cron,
+        entries: expect.arrayContaining([config.id]),
+      });
+    }
   });
 });

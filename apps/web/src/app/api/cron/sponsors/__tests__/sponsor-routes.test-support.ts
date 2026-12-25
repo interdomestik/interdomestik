@@ -30,11 +30,15 @@ export async function grantSponsorRuntimeAccess(admin: Admin) {
   await admin.unsafe(`grant usage on schema public to ${runtimeRole}`);
   await admin.unsafe(`grant select on tenant_settings, "user", subscriptions, sponsors,
     legal_entities, sponsor_terms, sponsor_roster_entries, sponsor_handover_intents,
-    sponsor_term_revisions, sponsor_revision_decisions, sponsor_mail_outbox to ${runtimeRole}`);
+    sponsor_term_revisions, sponsor_revision_decisions, sponsor_mail_outbox,
+    user_locale_preferences to ${runtimeRole}`);
   await admin.unsafe(`grant update (id) on sponsors, sponsor_terms to ${runtimeRole}`);
   await admin.unsafe(`grant update on sponsor_roster_entries to ${runtimeRole}`);
   await admin.unsafe(`grant insert, update, delete on sponsor_mail_outbox to ${runtimeRole}`);
   await admin.unsafe(`grant insert on audit_log to ${runtimeRole}`);
+  await admin.unsafe(
+    `grant insert, update (value, updated_at) on tenant_settings to ${runtimeRole}`
+  );
 }
 
 export async function assertRestrictedConnection(admin: Admin, scope: Scope) {

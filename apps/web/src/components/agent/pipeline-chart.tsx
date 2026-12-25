@@ -47,7 +47,7 @@ export function PipelineChart({ data }: PipelineChartProps) {
     {
       name: t('contacted') || 'Contacted',
       value: data.contactedLeads,
-      fill: 'hsl(var(--secondary))',
+      fill: 'hsl(var(--muted-500))',
     },
     {
       name: t('won') || 'Won',
