@@ -34,9 +34,21 @@ export function listFiles(dir: string): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return listFiles(full);
     if (!/\.tsx?$/.test(entry.name) || TEST_ONLY.test(relative(full))) return [];
-    // A module that imports vitest cannot ship, whatever it is called; a comment about it can.
-    const { importedFiles } = ts.preProcessFile(readFileSync(full, 'utf8'));
-    return importedFiles.some(({ fileName }) => fileName === 'vitest') ? [] : [relative(full)];
+    // A module that imports vitest at run time cannot ship, whatever it is called; a comment about
+    // it or a type from it says nothing.
+    const { statements } = ts.createSourceFile(
+      full,
+      readFileSync(full, 'utf8'),
+      ts.ScriptTarget.Latest
+    );
+    const testing = statements.some(
+      node =>
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        node.moduleSpecifier.text === 'vitest' &&
+        !isTypeOnly(node)
+    );
+    return testing ? [] : [relative(full)];
   });
 }
 
