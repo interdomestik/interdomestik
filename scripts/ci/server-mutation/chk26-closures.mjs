@@ -10,7 +10,14 @@ import {
   uniqueImport,
   unwrap,
 } from './ast.mjs';
-import { callsIn, calleeName, constInitializer, isImportOf, isInert } from './chk26-inert.mjs';
+import {
+  callsIn,
+  calleeName,
+  constInitializer,
+  isImportOf,
+  isInert,
+  plainStatus,
+} from './chk26-inert.mjs';
 
 const onlyStatement = node => {
   if (!ts.isBlock(node)) return node;
@@ -46,18 +53,12 @@ export function closedSwitchProblem(fn, { file, resolver, effect }) {
     : `effect ${effect} not called in the method`;
 }
 
-// The method is one return of a response with a literal 4xx status, and does nothing else.
+// The method is one return of a response with one plain status of 400 or more, and does nothing else.
 export function onlyRefuses(fn, at) {
   const response = fn && ts.isBlock(fn.body) ? returnedCall(fn.body) : unwrap(fn?.body);
   if (!response || !(ts.isCallExpression(response) || ts.isNewExpression(response))) return false;
-  const init = unwrap(response.arguments?.[1]);
-  const status =
-    init &&
-    ts.isObjectLiteralExpression(init) &&
-    init.properties.find(p => ts.isPropertyAssignment(p) && p.name.getText() === 'status');
   return (
-    Boolean(status) &&
-    /^4\d\d$/u.test(textOf(status.initializer)) &&
+    plainStatus(response.arguments?.[1]) >= 400 &&
     [response, ...callsIn(response)].every(call => isInert(call, { ...at, depth: 0 }))
   );
 }

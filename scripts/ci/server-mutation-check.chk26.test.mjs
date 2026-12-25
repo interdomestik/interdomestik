@@ -64,6 +64,10 @@ test('CHK-26: simple-register passes as closed-410; any statement before the ret
     '{ status: 410, headers: _req.headers }'
   );
   assert.ok(routeProblems(tree(t, { ...files, [`${S}/route.ts`]: reads }), [entry]).length > 0);
+  const twice = files[`${S}/route.ts`].replace('{ status: 410 }', "{ status: 410, 'status': 200 }");
+  assert.deepEqual(routeProblems(tree(t, { ...files, [`${S}/route.ts`]: twice }), [entry]), [
+    'closed-410 return is not a literal 410 response',
+  ]);
 });
 
 test('CHK-26: a removed authenticator fails even with its old test', t => {

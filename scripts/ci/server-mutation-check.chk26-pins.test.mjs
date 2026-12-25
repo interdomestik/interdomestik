@@ -161,3 +161,23 @@ test('CHK-26 pins: refuses a replacement in an imported support file', t => {
   };
   assert.deepEqual(problems(t, SAME, support, `import './route.test-support';\n${TEST}`), REPLACED);
 });
+
+// A helper is found by the import in the denied test, whatever its file is called.
+const helper = (name, module) => ({
+  [`${F}/${name}`]: `import { vi } from 'vitest';\nvi.mock('${module}', () => ({ authorizeCronRequest: vi.fn() }));\n`,
+});
+for (const name of ['test-support-mocks', 'mocks'])
+  test(`CHK-26 pins: refuses a replacement in an imported helper named ${name}.ts`, t =>
+    assert.deepEqual(
+      problems(t, SAME, helper(`${name}.ts`, '../../_auth'), `import './${name}';\n${TEST}`),
+      REPLACED
+    ));
+
+test('CHK-26 pins: accepts helpers that leave the authenticator alone, and imported data', t => {
+  const files = {
+    ...helper('test-support-mocks.ts', './other'),
+    [`${F}/rows.json`]: '{ "a": 1 }\n',
+  };
+  const text = `import './test-support-mocks';\nimport rows from './rows.json';\n${TEST}`;
+  assert.deepEqual(problems(t, SAME, files, text), []);
+});

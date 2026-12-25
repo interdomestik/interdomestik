@@ -31,7 +31,7 @@ export const sha256 = text => createHash('sha256').update(text).digest('hex');
 export const shortHash = text => sha256(text).slice(0, 12);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);
 // TypeScript and JavaScript sources alike: a server action can be written in either.
-const SOURCE_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
+export const SOURCE_RE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
 export const isAppRoute = rel =>
   /^apps\/web\/src\/app\/(?:.*\/)?route\.(?:ts|tsx|js|jsx)$/u.test(rel);
 

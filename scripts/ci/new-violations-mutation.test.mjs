@@ -231,6 +231,30 @@ test('mutation checks: a method that only refused may not start to work, but may
   assert.equal(closed.refused, false, closed.text);
 });
 
+const CLOSED = 'apps/web/src/app/api/closed/route.ts';
+const answers = options => ({
+  [CLOSED]: `const defaults: ResponseInit = { status: 200 };\nexport function PUT() {\n  return new Response('OK', ${options});\n}\n`,
+});
+for (const [name, options] of [
+  ['a spread behind the status', '{ status: 405, ...defaults }'],
+  ['a second status', "{ status: 405, 'status': 200 }"],
+  ['a computed key behind the status', "{ status: 405, ['status']: 200 }"],
+  ['a status that is not a number', '{ status: defaults.status }'],
+  ['a status of success', '{ status: 200 }'],
+])
+  test(`mutation checks: a refusing method may not get ${name}`, async t => {
+    const result = await judged(t, answers(options), answers('{ status: 405 }'));
+    assert.equal(result.refused, true, result.text);
+    assert.match(result.text, /CHK-04 new: .*closed\/route\.ts#PUT/u);
+  });
+
+test('mutation checks: a method that still only refuses may change how it says so', async t => {
+  for (const options of ['{ status: 503 }', '{ ...defaults, status: 404 }']) {
+    const result = await judged(t, answers(options), answers('{ status: 405 }'));
+    assert.equal(result.refused, false, result.text);
+  }
+});
+
 test('an earlier report never stands in for a scanner that did not start', async t => {
   const file = path.join(tempDir(t), 'report.json');
   fs.writeFileSync(file, JSON.stringify({ exit: 1, status: 'ok', errors: [] }));

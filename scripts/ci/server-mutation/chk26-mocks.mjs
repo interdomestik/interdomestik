@@ -2,7 +2,7 @@
 // authenticator or of the library ends the proof, whether the test or a support file it imports sets it.
 import ts from 'typescript';
 
-import { importsOf, isTestFile, resolveModule, textOf, unwrap } from './ast.mjs';
+import { SOURCE_RE, importsOf, resolveModule, textOf, unwrap } from './ast.mjs';
 
 export function returnedObject(factory) {
   const fn = unwrap(factory);
@@ -17,13 +17,14 @@ export function returnedObject(factory) {
 export const resolvedSpecifier = (root, testPath, specifier) =>
   resolveModule(root, testPath, specifier) ?? specifier;
 
-// The denied test and the test support files it imports.
+// The denied test and every source file it imports itself. A helper can have any name, so the name does
+// not decide; code that sets no mock adds nothing to the search.
 export const testSources = ({ root, sf, testPath, parse }) => [
   { file: testPath, source: sf },
   ...sf.statements
     .filter(ts.isImportDeclaration)
     .map(statement => resolveModule(root, testPath, statement.moduleSpecifier.text))
-    .filter(file => file && isTestFile(file))
+    .filter(file => file && SOURCE_RE.test(file))
     .map(file => ({ file, source: parse(file) })),
 ];
 

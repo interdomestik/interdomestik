@@ -35,6 +35,20 @@ export function callsIn(node) {
   return out.sort((a, b) => a.getStart() - b.getStart());
 }
 
+// The status that a response's options plainly name, or null. It has to be written once, as a number,
+// and nothing behind it may replace it: no spread, no computed key, no second status.
+export function plainStatus(options) {
+  const init = unwrap(options);
+  if (!init || !ts.isObjectLiteralExpression(init)) return null;
+  const at = init.properties.findIndex(p => p.name?.text === 'status');
+  if (at < 0 || !ts.isPropertyAssignment(init.properties[at])) return null;
+  const replaceable = init.properties
+    .slice(at + 1)
+    .some(p => !p.name || ts.isComputedPropertyName(p.name) || p.name.text === 'status');
+  const value = unwrap(init.properties[at].initializer);
+  return !replaceable && ts.isNumericLiteral(value) ? Number(value.text) : null;
+}
+
 const isGlobal = (node, name) =>
   ts.isIdentifier(node) &&
   node.text === name &&

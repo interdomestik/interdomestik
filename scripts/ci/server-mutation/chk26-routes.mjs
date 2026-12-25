@@ -11,7 +11,7 @@ import {
   unwrap,
 } from './ast.mjs';
 import { closedSwitchProblem, inlineSecretProblem, libraryResult } from './chk26-closures.mjs';
-import { calleeName, callsIn, strayBefore } from './chk26-inert.mjs';
+import { calleeName, callsIn, plainStatus, strayBefore } from './chk26-inert.mjs';
 
 // The authenticators per label, each pinned to the module that declares it. An import counts only when
 // it resolves to that declaration, through aliases and barrels alike. A new or moved authenticator is a
@@ -68,13 +68,7 @@ function isLiteralValue(node) {
   return false;
 }
 
-function isStatus410(node) {
-  const value = unwrap(node);
-  if (!value || !ts.isObjectLiteralExpression(value) || !isLiteralValue(value)) return false;
-  return value.properties.some(
-    p => p.name.getText() === 'status' && unwrap(p.initializer).getText() === '410'
-  );
-}
+const isStatus410 = node => isLiteralValue(node) && plainStatus(node) === 410;
 
 // closed-410: exactly one statement, `return NextResponse.json(<lit>, { status: 410 })` or
 // `return new Response(<lit>, { status: 410 })`, and no parameter is read.
