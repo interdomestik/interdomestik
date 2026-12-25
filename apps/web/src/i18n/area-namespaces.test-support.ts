@@ -31,7 +31,7 @@ const relative = (file: string) => path.relative(SRC, file).split(path.sep).join
 const TEST_DIRECTORY = /^test\/|\/(tests|__tests__|__fixtures__)\//;
 const TEST_HELPER = 'test-(support|mocks|helpers|utils|env|bootstrap|setup)';
 const TEST_NAME = new RegExp(
-  `[.-](test|spec|${TEST_HELPER}|mocks?|mocks\\.setup|fixtures?|d)\\.tsx?$`
+  `\\.(test|spec)\\.tsx?$|[.-](${TEST_HELPER}|mocks?|mocks\\.setup|fixtures?|d)\\.tsx?$`
 );
 
 function listFiles(dir: string): string[] {
@@ -69,6 +69,13 @@ function parse(file: string): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 }
 
+/** An address built at run time that ends in .json loads texts, never a module. */
+function isCatalogue(node: ts.Expression): boolean {
+  return (
+    ts.isTemplateExpression(node) && !!node.templateSpans.at(-1)?.literal.text.endsWith('.json')
+  );
+}
+
 const cache = new Map<string, Module>();
 
 function readModule(file: string): Module {
@@ -81,22 +88,27 @@ function readModule(file: string): Module {
       ? head.expression.text
       : '';
   const specifiers: string[] = [];
+  // An import whose target only exists at run time could load anything: the contract refuses it.
+  const unread: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) && !isTypeOnly(node))
         specifiers.push(node.moduleSpecifier.text);
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const [first] = node.arguments;
-      if (first && ts.isStringLiteral(first)) specifiers.push(first.text);
+      if (first && ts.isStringLiteralLike(first)) specifiers.push(first.text);
+      else if (!first || !isCatalogue(first)) unread.push(`${file} ${node.getText(source)}`);
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
+  const read = inspect(file, source);
   const parsed: Module = {
     client: directive === 'use client',
     action: directive === 'use server',
     imports: specifiers.flatMap(specifier => resolveImport(file, specifier) ?? []),
-    ...inspect(file, source),
+    ...read,
+    findings: [...read.findings, ...unread],
   };
   cache.set(file, parsed);
   return parsed;
