@@ -49,6 +49,8 @@ test('each kind of test file is found in the lane that runs it', () => {
     'apps/web/e2e/security/other.spec.ts': NIGHTLY_BROWSER,
     'apps/web/e2e/golden/strict.spec.ts': 'nightly/browser-strict',
     'apps/web/e2e/new.spec.ts': NIGHTLY_BROWSER,
+    'apps/web/e2e/gate/front-door-session-context.spec.ts': 'nightly/browser-one-door',
+    'apps/web/e2e/smoke/ida-dashboard-smoke.spec.ts': 'nightly/browser-one-door',
     'apps/web/e2e/door-7b/guard.test.mjs': 'pr/browser-guards',
     'apps/web/src/a.test.tsx': 'pr/unit-coverage',
     'packages/domain-x/src/a.test.ts': 'pr/unit-coverage',
@@ -93,6 +95,19 @@ test('a set-aside browser spec and a picture baseline need a reason', () => {
       source
     );
   assert.equal(laneOf('apps/web/e2e/visual/x.visual.spec.ts', selections()), undefined);
+});
+
+test('a gate spec whose cases all wait for a setting that no workflow gives needs a reason', () => {
+  for (const [file, source] of [
+    ['gate/x.spec.ts', "test.skip(!process.env.PILOT_DB_MUTATION_TESTS, 'x')"],
+    ['gate/x.spec.ts', "test.skip(process.env.WP12_1_M5_CUTOVER !== '1')"],
+    ['security/headers.spec.ts', "test.skip(CSP_NONCE_MODE !== 'report', 'x')"],
+  ])
+    assert.equal(
+      laneOf(`apps/web/e2e/${file}`, selections({ read: () => source })),
+      undefined,
+      source
+    );
 });
 
 test('a list entry must name an existing file that no pull request lane runs', () => {

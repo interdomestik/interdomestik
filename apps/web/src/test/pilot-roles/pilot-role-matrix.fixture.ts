@@ -2,7 +2,7 @@ import type * as Database from '@interdomestik/database';
 import { eq, inArray } from 'drizzle-orm';
 
 type Owner = typeof Database.dbAdmin;
-export type CaseKey = 'submitted' | 'draft';
+export type CaseKey = 'submitted' | 'draft' | 'foreign';
 export type Actor = Readonly<{
   id: string;
   tenantId: string;
@@ -15,7 +15,9 @@ export const CASE_MARKER = 'WP16-EMPLOYEE-CASE-CONTENT';
 
 /**
  * One company with its billing contact and one employee. The employee owns a submitted case and a
- * draft; both are assigned to the same staff member, so only the draft rule separates them.
+ * draft; both are assigned to the same staff member, so only the draft rule separates them. The
+ * foreign tenant has a case of its own: its roles read that one, so a refusal of them in the home
+ * tenant is a refusal and not an actor that can read nothing anywhere.
  */
 export function describePilotRoles(prefix: string) {
   const home = `${prefix}-home`;
@@ -59,7 +61,11 @@ export function describePilotRoles(prefix: string) {
     foreign,
     branch,
     actors,
-    cases: { submitted: caseIds('submitted'), draft: caseIds('draft') },
+    cases: {
+      submitted: caseIds('submitted'),
+      draft: caseIds('draft'),
+      foreign: caseIds('foreign'),
+    },
     sponsor: {
       leadId: id('lead'),
       entityId: id('entity'),
@@ -166,11 +172,10 @@ async function seedCompany(owner: Owner, db: typeof Database, f: PilotRoles, now
 }
 
 async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: Date) {
-  const tenantId = f.home;
-  const { agent, employee, staff } = f.actors;
+  const { agent, employee, foreignAgent, foreignMember, foreignStaff, staff } = f.actors;
   await owner.insert(db.subscriptions).values({
     id: f.subscriptionId,
-    tenantId,
+    tenantId: f.home,
     userId: employee.id,
     planId: 'standard',
     planKey: f.sponsor.planId,
@@ -178,21 +183,25 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
     currentPeriodStart: new Date(now.getTime() - 30 * DAY),
     currentPeriodEnd: new Date(now.getTime() + 330 * DAY),
   });
-  for (const key of ['submitted', 'draft'] as const) {
+  const home = { member: employee, staff, agent };
+  const foreign = { member: foreignMember, staff: foreignStaff, agent: foreignAgent };
+  for (const key of ['submitted', 'draft', 'foreign'] as const) {
+    const people = key === 'foreign' ? foreign : home;
+    const { tenantId, branchId } = people.staff;
     const { claimId, legacyDocument, sharedDocument, publicMessage, internalMessage } =
       f.cases[key];
     await owner.insert(db.claims).values({
       id: claimId,
       tenantId,
-      userId: employee.id,
-      staffId: staff.id,
-      agentId: agent.id,
-      branchId: f.branch.own,
+      userId: people.member.id,
+      staffId: people.staff.id,
+      agentId: people.agent.id,
+      branchId,
       title: `${CASE_MARKER} title ${key}`,
       description: `${CASE_MARKER} description ${key}`,
       category: 'property',
       companyName: CASE_MARKER,
-      caseLifecycleState: key,
+      caseLifecycleState: key === 'draft' ? 'draft' : 'submitted',
     });
     await owner.insert(db.claimDocuments).values({
       id: legacyDocument,
@@ -202,7 +211,7 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
       filePath: `synthetic/${legacyDocument}.pdf`,
       fileType: 'application/pdf',
       fileSize: 1,
-      uploadedBy: employee.id,
+      uploadedBy: people.member.id,
     });
     await owner.insert(db.documents).values({
       id: sharedDocument,
@@ -213,14 +222,14 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
       mimeType: 'application/pdf',
       fileSize: 1,
       storagePath: `synthetic/${sharedDocument}.pdf`,
-      uploadedBy: employee.id,
+      uploadedBy: people.member.id,
     });
     await owner.insert(db.claimMessages).values([
       {
         id: publicMessage,
         tenantId,
         claimId,
-        senderId: employee.id,
+        senderId: people.member.id,
         content: `${CASE_MARKER} message ${key}`,
         createdAt: now,
       },
@@ -228,7 +237,7 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
         id: internalMessage,
         tenantId,
         claimId,
-        senderId: staff.id,
+        senderId: people.staff.id,
         content: `${CASE_MARKER} internal ${key}`,
         isInternal: true,
         createdAt: new Date(now.getTime() + 1000),
@@ -237,7 +246,7 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
   }
   await owner.insert(db.serviceUsage).values({
     id: f.usageId,
-    tenantId,
+    tenantId: f.home,
     userId: employee.id,
     subscriptionId: f.subscriptionId,
     serviceCode: `staff_recovery_matter:${f.cases.submitted.claimId}`,

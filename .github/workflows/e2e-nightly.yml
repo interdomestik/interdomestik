@@ -111,10 +111,18 @@ jobs:
       - name: E2E Phase 5 Deterministic Batch
         run: node scripts/ci/test-lanes/run.mjs browser --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
 
-      # Smoke as final sanity
+      # Smoke as final sanity; a red spec in the large batch above does not hide it.
       - name: E2E Smoke
-        if: matrix.shardIndex == 1
+        if: ${{ !cancelled() && matrix.shardIndex == 1 }}
         run: pnpm --filter @interdomestik/web run test:smoke
+
+      # The sign-in on the one door (ida.*). These cases skip themselves on the tenant hosts.
+      - name: E2E One Door Session
+        if: ${{ !cancelled() && matrix.shardIndex == 1 }}
+        run: node scripts/run-e2e-lane.mjs front-door
+      - name: E2E One Door Dashboards
+        if: ${{ !cancelled() && matrix.shardIndex == 1 }}
+        run: node scripts/run-e2e-lane.mjs smoke-ida
 
       # ---- Artifacts (always on failure; never fail pipeline on quota issues) ----
       - name: Upload Playwright Report

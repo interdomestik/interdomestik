@@ -49,6 +49,13 @@ const EXPECTED: Record<CaseKey, Partial<Record<ActorKey, Partial<Reads>>>> = {
     branchManager: { documents: [], messages: [], usage: null },
     admin: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
   },
+  // The same roles in the other tenant read their own case; the home roles read nothing of it.
+  foreign: {
+    foreignMember: { ...owner, usage: null },
+    foreignStaff: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
+    foreignManager: { claim: true, documents: [], messages: [], usage: null },
+    foreignAdmin: { claim: true, documents: BOTH, messages: ['public', 'internal'], usage: null },
+  },
 };
 
 async function openReaders() {
@@ -101,8 +108,8 @@ async function openReaders() {
       if (access.ok) documents.push(name);
     }
     const messages = await getClaimMessages(claimId);
-    // A failed read is not a refusal.
-    expect(messages.error).not.toBe('Failed to fetch messages');
+    // A failed read or a missing sign-in is not a refusal.
+    expect([undefined, 'Access denied', 'Claim not found']).toContain(messages.error);
     const names = new Map([
       [ids.publicMessage, 'public'],
       [ids.internalMessage, 'internal'],
@@ -137,7 +144,7 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
     vi.unstubAllEnvs();
   });
 
-  describe.each(['submitted', 'draft'] as const)('%s case of an employee', key => {
+  describe.each(['submitted', 'draft', 'foreign'] as const)('%s case', key => {
     it.each(Object.keys(f.actors) as ActorKey[])('%s', async name => {
       const expected = { ...(EXPECTED[key][name] ?? nothing) };
       expect(await read(f.actors[name], key)).toMatchObject(expected);

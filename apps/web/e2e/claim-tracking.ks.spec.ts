@@ -15,7 +15,7 @@ import { gotoApp } from './utils/navigation';
  * A link of its own for each run: the seed counts from a fixed day, so its demo link
  * (demo-ks-track-token-001) has run out.
  */
-async function withTrackingLink(run: (token: string) => Promise<void>) {
+async function withTrackingLink(run: (token: string) => Promise<void>, minutesLeft = 60) {
   const token = `e2e-track-${randomUUID()}`;
   const id = randomUUID();
   await db.insert(claimTrackingTokens).values({
@@ -23,7 +23,7 @@ async function withTrackingLink(run: (token: string) => Promise<void>) {
     tenantId: E2E_USERS.KS_MEMBER_TRACKING.tenantId,
     claimId: 'golden_ks_track_claim_001',
     tokenHash: createHash('sha256').update(token).digest('hex'),
-    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    expiresAt: new Date(Date.now() + minutesLeft * 60 * 1000),
   });
   try {
     await run(token);
@@ -53,13 +53,17 @@ test.describe('Claim Tracking KS', () => {
   });
 
   test('A link that has run out shows no case', async ({ page }, testInfo) => {
-    const origin = new URL(String(testInfo.project.use.baseURL)).origin;
-    await gotoApp(page, '/track/demo-ks-track-token-001?lang=sq', testInfo, {
-      baseURL: origin,
-      marker: 'domcontentloaded',
-    });
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByTestId('public-tracking-card')).toHaveCount(0);
+    // Made like the link above, which opens; only its time is over.
+    await withTrackingLink(async token => {
+      const origin = new URL(String(testInfo.project.use.baseURL)).origin;
+      await gotoApp(page, `/track/${token}?lang=en`, testInfo, {
+        baseURL: origin,
+        marker: 'domcontentloaded',
+      });
+      // The refusal itself: an error page has a heading and no card too.
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Link Invalid or Expired');
+      await expect(page.getByTestId('public-tracking-card')).toHaveCount(0);
+    }, -1);
   });
 
   test('Authenticated member can view their claims list', async ({

@@ -18,8 +18,16 @@ const WORKFLOWS = '.github/workflows';
 const PROJECT = /^(?:apps\/web|packages\/(?:domain-[^/]+|shared-auth))\/src\/.+\.test\.tsx?$/u;
 const PACKAGE_DATABASE_TEST = /^packages\/[^/]+\/test\/.+\.test\.ts$/u;
 const BROWSER_SPEC = /^apps\/web\/e2e\/.+\.spec\.ts$/u;
-// A tag, a skipped top-level block or an opt-in variable that no workflow sets.
-const SET_ASIDE = /@(?:quarantine|legacy)\b|^test\.describe\.skip\(|RUN_SEEDED_DATA_TESTS/mu;
+// Their cases skip themselves on every tenant host; only the lane of the one door (ida.*) runs them.
+const ONE_DOOR = new Map([
+  ['apps/web/e2e/gate/front-door-session-context.spec.ts', 'front-door'],
+  ['apps/web/e2e/smoke/ida-dashboard-smoke.spec.ts', 'smoke-ida'],
+]);
+// Settings that a whole spec waits for and that no browser workflow gives.
+const OPT_IN =
+  /RUN_SEEDED_DATA_TESTS|PILOT_DB_MUTATION_TESTS|WP12_1_M5_(?:PRECHECK|CUTOVER)|CSP_NONCE_MODE !== 'report'/u;
+// A tag or a skipped top-level block.
+const SET_ASIDE = /@(?:quarantine|legacy)\b|^test\.describe\.skip\(/mu;
 const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
 
@@ -87,6 +95,12 @@ export function readSelections(root = repoRoot) {
   requireCommand(read, 'test-lanes.yml', `bash ${NODE_GUARD}`);
   requireCommand(read, 'test-lanes.yml', 'vitest run --config vitest.e2e.config.ts');
   requireCommand(read, 'e2e-nightly.yml', 'node scripts/ci/test-lanes/run.mjs browser');
+  const laneRunner = read('scripts/run-e2e-lane.mjs');
+  for (const [file, lane] of ONE_DOOR) {
+    requireCommand(read, 'e2e-nightly.yml', `node scripts/run-e2e-lane.mjs ${lane}`);
+    if (!laneRunner.includes(`'${file.replace('apps/web/', '')}'`))
+      throw new Error(`run-e2e-lane.mjs no longer names ${file}`);
+  }
 
   const config = read('apps/web/playwright.config.ts');
   const security = /const GATE_SECURITY_MATCH = \[([^\]]*)\];/u.exec(config)?.[1] ?? '';
@@ -121,6 +135,8 @@ export function readSelections(root = repoRoot) {
 
 function browserLane(file, selections) {
   if (file === 'apps/web/e2e/setup.state.spec.ts') return 'pr/browser-sign-in';
+  if (ONE_DOOR.has(file)) return 'nightly/browser-one-door';
+  if (OPT_IN.test(selections.read(file))) return undefined;
   if (file.startsWith('apps/web/e2e/gate/') || selections.security.has(file))
     return 'pr/browser-gate';
   if (/@smoke\b/u.test(selections.read(file))) return 'pr/browser-smoke';

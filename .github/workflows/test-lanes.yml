@@ -7,6 +7,8 @@ on:
       - '**/*.test.*'
       - '**/*.spec.*'
       - '**/*.evidence.ts'
+      - '**/*.witness.ts'
+      - '**/*.vitest.ts'
       - 'package.json'
       - 'apps/web/playwright.config.ts'
       - 'scripts/run-e2e-lane.mjs'

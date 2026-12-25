@@ -196,5 +196,29 @@
     "reason": "Runs only with RUN_SEEDED_DATA_TESTS=1, which no workflow sets. gate/member-case-messages and gate/nine-role-message-access hold the present messaging.",
     "owner": "Web E2E",
     "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/gate/claim-correspondence-cutover.spec.ts",
+    "reason": "Selected by the browser gate, but its case skips itself without WP12_1_M5_CUTOVER=1, which no workflow sets: it needs real local storage and waits for the expiry of an upload credential.",
+    "owner": "Web E2E",
+    "removeWhen": "The cutover of the correspondence provider is finished, or a lane supplies local storage."
+  },
+  {
+    "file": "apps/web/e2e/gate/claim-correspondence-inbound.spec.ts",
+    "reason": "Selected by the browser gate, but its cases skip themselves without WP12_1_M5_PRECHECK=1, which no workflow sets: they need an external server and real local storage.",
+    "owner": "Web E2E",
+    "removeWhen": "The cutover of the correspondence provider is finished, or a lane supplies local storage."
+  },
+  {
+    "file": "apps/web/e2e/gate/pilot-day1-notify.spec.ts",
+    "reason": "Selected by the browser gate, but its case skips itself without PILOT_DB_MUTATION_TESTS, which no workflow sets: it writes messages directly to the database. gate/member-case-messages holds the messages through the product.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/security/csp-report-only-scripts.spec.ts",
+    "reason": "Selected by the browser gate, but its cases skip themselves unless the server is built with CSP_NONCE_MODE=report; the gate builds without it.",
+    "owner": "Web E2E",
+    "removeWhen": "A lane builds the server in the report mode."
   }
 ]
