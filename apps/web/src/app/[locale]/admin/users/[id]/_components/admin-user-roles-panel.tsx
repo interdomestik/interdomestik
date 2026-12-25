@@ -44,6 +44,7 @@ type Branch = {
   id: string;
   name: string;
   code: string | null;
+  isActive?: boolean;
 };
 
 type UserRoleRow = {
@@ -101,8 +102,9 @@ export function AdminUserRolesPanel({
   const isBranchMissingForRole = requiresBranch && grantBranchId === TENANT_WIDE_BRANCH;
 
   const branchOptions = useMemo(() => {
-    if (requiresBranch) return branches;
-    return [{ id: TENANT_WIDE_BRANCH, name: t('tenant_wide'), code: null }, ...branches];
+    const active = branches.filter(b => b.isActive !== false);
+    if (requiresBranch) return active;
+    return [{ id: TENANT_WIDE_BRANCH, name: t('tenant_wide'), code: null }, ...active];
   }, [branches, requiresBranch, t]);
 
   const refresh = useCallback(async () => {
@@ -116,7 +118,7 @@ export function AdminUserRolesPanel({
     setLoading(true);
     try {
       const [branchesResult, rolesResult] = await Promise.all([
-        listBranches({ tenantId }),
+        listBranches({ tenantId, includeInactive: true }),
         listUserRoles({ tenantId, userId }),
       ]);
 
@@ -347,14 +349,16 @@ export function AdminUserRolesPanel({
               { key: 'branch', header: t('table.branch') },
             ]}
             rows={roles.map(r => {
-              const branch = r.branchId ? branches.find(b => b.id === r.branchId) : null;
+              // Remove acts on this branch, so a branch that is closed or not loaded is never "tenant-wide".
+              const branch = branches.find(b => b.id === r.branchId);
+              const branchLabel = branch ? formatBranchName(branch) : r.branchId;
               return {
                 id: r.id,
                 cells: [
                   <span key="role" className="font-medium">
                     {getRoleLabel(tCommon, r.role, r.role)}
                   </span>,
-                  <span key="branch">{branch ? formatBranchName(branch) : t('tenant_wide')}</span>,
+                  <span key="branch">{branchLabel ?? t('tenant_wide')}</span>,
                 ],
                 actions: (
                   <Button

@@ -127,6 +127,7 @@ async function refusesEveryOtherRemoval(fixture: RoleAuditFixture) {
 
   // Platform roles stay out of reach of a tenant administrator.
   await refused(['super_admin', null], [], { role: 'super_admin' }, DENIED);
+  await refused(['super_admin', null], [['staff', null]], { role: 'staff' }, DENIED);
   await refused(['staff', null], [['auditor', null]], { role: 'staff' }, DENIED);
 
   // Another tenant's account is not visible under row security.
