@@ -68,7 +68,6 @@ export async function recordScheduledJobRun(
       ? sql`jsonb_build_object('lastSuccessAt', clock_timestamp())`
       : sql`jsonb_build_object('lastFailureAt', clock_timestamp(), 'lastFailureCauses', ${failure}::jsonb)`;
   const time = causes.length === 0 ? sql`'lastSuccessAt'` : sql`'lastFailureAt'`;
-  const stored = tenantSettings.value;
   await tx
     .insert(tenantSettings)
     .values({
@@ -80,8 +79,8 @@ export async function recordScheduledJobRun(
     })
     .onConflictDoUpdate({
       target: [tenantSettings.tenantId, tenantSettings.category, tenantSettings.key],
-      set: { value: sql`${stored} || ${run}`, updatedAt: new Date() },
-      setWhere: sql`coalesce((${stored} ->> ${time})::timestamptz <= clock_timestamp(), true)`,
+      set: { value: sql`${tenantSettings.value} || ${run}`, updatedAt: new Date() },
+      setWhere: sql`coalesce((${tenantSettings.value} ->> ${time})::timestamptz <= clock_timestamp(), true)`,
     });
 }
 
