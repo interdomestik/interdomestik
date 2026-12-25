@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-export type RedriveOutcome = 'sent' | 'conflict' | 'error';
+export type RedriveOutcome = 'sent' | 'conflict' | 'error' | 'unconfirmed';
 
 const ReportContext = createContext<(outcome: RedriveOutcome) => void>(() => undefined);
 
@@ -24,6 +24,7 @@ export function RedriveResults({ children }: Readonly<{ children: ReactNode }>) 
       </div>
       <div role="alert" data-testid="failed-deliveries-result-error">
         {outcome === 'error' && t('redrive_error')}
+        {outcome === 'unconfirmed' && t('redrive_unconfirmed')}
       </div>
       {children}
     </ReportContext.Provider>
