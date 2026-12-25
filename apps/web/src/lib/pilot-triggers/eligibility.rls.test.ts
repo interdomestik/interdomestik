@@ -12,34 +12,20 @@ import {
   addMembership,
   addUser,
   auditRows,
+  closeNewSales,
   KS,
   MK,
-  sessionOf,
   setNewSales,
   withTriggerDatabase,
   type Admin,
 } from './__tests__/seed.test-support';
+import { sentry as mocks } from './__tests__/sentry.test-support';
 
-const mocks = vi.hoisted(() => ({ captureMessage: vi.fn() }));
-vi.mock('@sentry/nextjs', () => ({
-  captureMessage: mocks.captureMessage,
-  captureException: vi.fn(),
-}));
+vi.mock('@sentry/nextjs', async () => (await import('./__tests__/sentry.test-support')).sentry);
 
 const DAY_MS = 86_400_000;
 const alertsOf = (trigger: string) =>
   mocks.captureMessage.mock.calls.filter(([message]) => message === `pilot_trigger.${trigger}`);
-
-async function closeNewSales(expectedRevision: number) {
-  const { changePilotSwitch } = await import('@interdomestik/database/pilot-switch');
-  const { withTenantAuthority } = await import('@interdomestik/database/tenant-authority-context');
-  const authority = sessionOf('admin-mk', MK, 'tenant_admin');
-  const change = { key: 'new_sales', enabled: false, expectedRevision, reason: 'proof' } as const;
-  const result = await withTenantAuthority(authority, tx =>
-    changePilotSwitch(tx, authority, change)
-  );
-  expect(result).toMatchObject({ ok: true, switch: { state: 'closed' } });
-}
 
 async function proveEligibility(admin: Admin) {
   const { runEligibilityCheck } = await import('./index');
@@ -59,7 +45,7 @@ async function proveEligibility(admin: Admin) {
   await forEachInOrder(verified, membership => addMembership(admin, scope, membership));
   // The sales were made while sales were open; then the command closed them.
   await setNewSales(admin, MK, true, new Date());
-  await closeNewSales(1);
+  await closeNewSales(MK, 'admin-mk', 1);
   await admin`update lead_payment_attempts set created_at = now() - interval '3 hours'`;
   await admin`update audit_log set created_at = now() - interval '2 hours' where action = 'pilot_switch.changed'`;
 
@@ -89,7 +75,7 @@ async function proveEligibility(admin: Admin) {
   await admin`update lead_payment_attempts set created_at = now() - interval '1 hour'
     where id = 'attempt-own-cash'`;
   // Saving "closed" again moves the time of the setting; the sale after the real closing stays found.
-  await closeNewSales(2);
+  await closeNewSales(MK, 'admin-mk', 2);
   const raised = await runEligibilityCheck(ingress);
   expect(raised.activations.find(row => row.tenantId === MK)).toMatchObject({
     active: 8,
@@ -130,7 +116,7 @@ async function proveNeverOpened(admin: Admin) {
   await admin`insert into branches (id, tenant_id, name, slug) values ('branch-ks', ${KS}, 'Synthetic', 'branch-ks')`;
   await addUser(admin, 'agent-ks', KS, 'agent');
   const scope = { tenantId: KS, agentId: 'agent-ks', branchId: 'branch-ks' };
-  const payment = { method: 'card', transaction: 'txn_synthetic_ks' } as const;
+  const payment = { method: 'card', transaction: 'txn_synthetic_ks', sale: null } as const;
   await addMembership(admin, scope, { name: 'never-opened', payment });
   await admin`update lead_payment_attempts set created_at = '2020-01-01' where id = 'attempt-never-opened'`;
   const report = await runEligibilityCheck(mintPaymentPortTestIngress('cron'));

@@ -17,12 +17,9 @@ import {
   withTriggerDatabase,
   type Admin,
 } from './__tests__/seed.test-support';
+import { sentry as mocks } from './__tests__/sentry.test-support';
 
-const mocks = vi.hoisted(() => ({ captureMessage: vi.fn() }));
-vi.mock('@sentry/nextjs', () => ({
-  captureMessage: mocks.captureMessage,
-  captureException: vi.fn(),
-}));
+vi.mock('@sentry/nextjs', async () => (await import('./__tests__/sentry.test-support')).sentry);
 
 const byText = (a: string, b: string) => a.localeCompare(b);
 const DAY_MS = 86_400_000;

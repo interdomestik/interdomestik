@@ -5,6 +5,7 @@ import {
   inArray,
   leadPaymentAttempts,
   memberLeads,
+  membershipSales,
   type TenantTransaction,
 } from '@interdomestik/database';
 import {
@@ -12,7 +13,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { sql } from 'drizzle-orm';
+import { isNull, or, sql } from 'drizzle-orm';
 
 import { GROUP_SPONSOR_PROVIDER } from '../sponsor-coverage/evaluate';
 import { effectiveCoverageMembers } from '../sponsor-coverage/resolve';
@@ -20,7 +21,12 @@ import {
   getMembershipAccessBucket,
   membershipLifecycleGrantsAccess,
 } from '../subscription/lifecycle-reporting';
-import { judgeSubscription, type ActivationFault, type PaymentFact } from './judge-activation';
+import {
+  judgeSubscription,
+  type ActivationFault,
+  type PaymentFact,
+  type SaleFact,
+} from './judge-activation';
 
 export type UnverifiedActivation = Readonly<{
   kind: 'individual' | 'company';
@@ -47,6 +53,8 @@ async function readPayments(tx: TenantTransaction, tenantId: string, memberIds: 
     .select({
       memberId: memberLeads.convertedUserId,
       method: leadPaymentAttempts.method,
+      amountMinor: leadPaymentAttempts.amount,
+      currency: leadPaymentAttempts.currency,
       providerTransactionId: leadPaymentAttempts.paddleTransactionId,
       recorderId: auditLog.actorId,
       verifierId: leadPaymentAttempts.verifiedBy,
@@ -81,9 +89,48 @@ async function readPayments(tx: TenantTransaction, tenantId: string, memberIds: 
   return payments;
 }
 
+async function readSales(tx: TenantTransaction, tenantId: string, memberIds: string[]) {
+  const sales = new Map<string, SaleFact[]>();
+  if (memberIds.length === 0) return sales;
+  const rows = await tx
+    .select({
+      memberId: membershipSales.memberUserId,
+      convertedId: memberLeads.convertedUserId,
+      priceMinor: membershipSales.priceMinor,
+      currency: membershipSales.priceCurrency,
+      soldAt: membershipSales.soldAt,
+    })
+    .from(membershipSales)
+    .leftJoin(
+      memberLeads,
+      and(
+        eq(memberLeads.tenantId, membershipSales.tenantId),
+        eq(memberLeads.id, membershipSales.leadId)
+      )
+    )
+    .where(
+      and(
+        eq(membershipSales.tenantId, tenantId),
+        isNull(membershipSales.voidedAt),
+        or(
+          inArray(membershipSales.memberUserId, memberIds),
+          inArray(memberLeads.convertedUserId, memberIds)
+        )
+      )
+    );
+  for (const { memberId, convertedId, soldAt, ...sale } of rows) {
+    const buyerId = memberId ?? convertedId;
+    if (!buyerId) continue;
+    const facts = sales.get(buyerId) ?? [];
+    facts.push({ ...sale, soldAt: new Date(soldAt) });
+    sales.set(buyerId, facts);
+  }
+  return sales;
+}
+
 /**
  * Suspension trigger (c) of DIRECTION 6.4: every membership of one tenant that gives access now and
- * has no verified payment. Reads only. "Active" is the coverage set that access itself uses.
+ * has no verified payment of its sale's amount. Reads only. "Active" is the coverage set that access itself uses.
  */
 export async function readUnverifiedActivations(
   authority: TenantAuthority,
@@ -99,11 +146,9 @@ export async function readUnverifiedActivations(
           getMembershipAccessBucket({ subscription: membership.subscription, now })
         )
     );
-    const payments = await readPayments(
-      tx,
-      tenantId,
-      members.filter(m => m.membership.source === 'subscription').map(m => m.userId)
-    );
+    const buyers = members.filter(m => m.membership.source === 'subscription').map(m => m.userId);
+    const payments = await readPayments(tx, tenantId, buyers);
+    const sales = await readSales(tx, tenantId, buyers);
     const unverified = members.flatMap(({ userId, membership }): UnverifiedActivation[] => {
       // No table stores a verified company payment, and an approved term is not a payment.
       const company = { kind: 'company', fault: 'company_payment_not_stored' } as const;
@@ -114,7 +159,11 @@ export async function readUnverifiedActivations(
       const { subscription } = membership;
       const row = { source: 'subscription', sourceId: subscription.id } as const;
       if (subscription.provider === GROUP_SPONSOR_PROVIDER) return [{ ...company, ...row }];
-      const fault = judgeSubscription(subscription, payments.get(userId) ?? []);
+      const fault = judgeSubscription(
+        subscription,
+        payments.get(userId) ?? [],
+        sales.get(userId) ?? []
+      );
       return fault ? [{ kind: 'individual', fault, ...row }] : [];
     });
     return { active: members.length, unverified, imported: 'not_readable' };

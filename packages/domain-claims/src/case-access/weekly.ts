@@ -10,6 +10,7 @@ import type { AccessWindow } from './refused';
 
 export type PersonAccess = {
   actorId: string | null;
+  /** Every role the person acted in, sorted and separated by a comma. */
   actorRole: string | null;
   openings: number;
   cases: number;
@@ -33,7 +34,9 @@ export async function readCaseAccessReview(
     tx
       .select({
         actorId: auditLog.actorId,
-        actorRole: auditLog.actorRole,
+        actorRole: sql<
+          string | null
+        >`string_agg(distinct ${auditLog.actorRole}, ',' order by ${auditLog.actorRole})`,
         openings: sql<number>`count(*) filter (where ${auditLog.action} = 'case.opened')::int`,
         cases: sql<number>`count(distinct ${auditLog.entityId}) filter (where ${auditLog.action} = 'case.opened')::int`,
         casesNotAssigned: sql<number>`count(distinct ${auditLog.entityId}) filter (
@@ -57,7 +60,7 @@ export async function readCaseAccessReview(
           )
         )
       )
-      .groupBy(auditLog.actorId, auditLog.actorRole)
+      .groupBy(auditLog.actorId)
       .orderBy(sql`count(*) desc`, auditLog.actorId)
   );
   return {

@@ -5,7 +5,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { gt, isNull, sql } from 'drizzle-orm';
+import { gte, isNull, sql } from 'drizzle-orm';
 
 export type SaleWhileClosed = Readonly<{
   source: 'membership_sale' | 'lead_payment_attempt';
@@ -16,9 +16,6 @@ export type SaleWhileClosed = Readonly<{
 export type ClosedSalesReport = Readonly<
   { state: 'not_covered_sales_open' } | { state: 'sales_closed'; sales: readonly SaleWhileClosed[] }
 >;
-
-/** A sale admitted just before the switch closed may be stamped shortly after the closing time. */
-const CLOSING_GRACE_MS = 60_000;
 
 /**
  * Suspension trigger (b) while new sales are closed: any sale or payment attempt recorded since the
@@ -44,7 +41,8 @@ export async function readSalesWhileClosed(authority: TenantAuthority): Promise<
       )
       .orderBy(sql`${auditLog.createdAt} desc nulls last`)
       .limit(1);
-    const since = new Date(closing?.at ? closing.at.getTime() + CLOSING_GRACE_MS : 0);
+    // Stamped when the closing starts, before it takes effect: rather one sale too many than one missed.
+    const since = closing?.at ?? new Date(0);
     const sales = await tx
       .select({ sourceId: membershipSales.id })
       .from(membershipSales)
@@ -52,7 +50,7 @@ export async function readSalesWhileClosed(authority: TenantAuthority): Promise<
         and(
           eq(membershipSales.tenantId, tenantId),
           isNull(membershipSales.voidedAt),
-          gt(membershipSales.soldAt, since.toISOString())
+          gte(membershipSales.soldAt, since.toISOString())
         )
       )
       .orderBy(membershipSales.id);
@@ -60,7 +58,7 @@ export async function readSalesWhileClosed(authority: TenantAuthority): Promise<
       .select({ sourceId: leadPaymentAttempts.id })
       .from(leadPaymentAttempts)
       .where(
-        and(eq(leadPaymentAttempts.tenantId, tenantId), gt(leadPaymentAttempts.createdAt, since))
+        and(eq(leadPaymentAttempts.tenantId, tenantId), gte(leadPaymentAttempts.createdAt, since))
       )
       .orderBy(leadPaymentAttempts.id);
     return {

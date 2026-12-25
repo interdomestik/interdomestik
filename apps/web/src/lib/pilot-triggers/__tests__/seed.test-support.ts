@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import {
   paymentPortTestSession,
   runtimeRole,
@@ -35,11 +35,16 @@ export async function addCase(
 export const sessionOf = (userId: string, tenantId: string, role: string) =>
   paymentPortTestSession(tenantId, userId, role);
 
+type Sale = { price: number; currency: string; soldAt: Date };
 type Payment = {
   method: 'card' | 'cash';
   recorder?: string;
   verifier?: string;
   transaction?: string;
+  /** In minor units of the euro, as the lead path stores it. */
+  amount?: number;
+  /** The recorded sale, by default of the amount paid; null leaves the sale out. */
+  sale?: Partial<Sale> | null;
 };
 type Membership = {
   name: string;
@@ -48,6 +53,32 @@ type Membership = {
   provider?: { subscriptionId: string; eventId: string };
   payment?: Payment;
 };
+
+const RATE = 61.5;
+const THREE_HOURS_MS = 3 * 3_600_000;
+
+/** A stored sale to a lead. The offer behind it is not part of these proofs, so its guards are off. */
+async function addSale(
+  admin: Admin,
+  { tenantId, agentId }: { tenantId: string; agentId: string },
+  name: string,
+  { price, currency, soldAt }: Sale
+) {
+  const amountMkd = Math.round((price * RATE) / 100) * 100;
+  await admin.begin(async tx => {
+    await tx`set local session_replication_role = 'replica'`;
+    await tx`insert into membership_sales (id, tenant_id, kind, plan_version_id, plan_id, legal_entity_id,
+        price_currency, price_minor, list_price_minor, plan_tier, plan_members_included, governing_law,
+        terms_version, rate_id, rate_book_id, rate, rate_base, rate_quote, rate_effective_on,
+        amount_mkd_minor, channel, sold_by, sold_at, sold_on, due_on, operation_key, request_hash,
+        buyer_kind, lead_id)
+      values (${'sale-' + name}, ${tenantId}, 'individual', 'version', 'standard', 'entity',
+        ${currency}, ${price}, ${price}, 'standard', 1, 'MK',
+        'v1', 'rate', 'book', ${RATE}, 'EUR', 'MKD', '2026-01-07',
+        ${amountMkd}, 'cash', ${agentId}, ${soldAt.toISOString()}, '2026-01-07', '2026-01-07',
+        ${'operation-' + name}, repeat('0', 64), 'lead', ${'lead-' + name})`;
+  });
+}
 
 /** One member with a subscription row and, where given, the payment of the lead it came from. */
 export async function addMembership(
@@ -65,6 +96,7 @@ export async function addMembership(
       ${provider?.subscriptionId ?? null}, ${provider?.eventId ?? null},
       ${provider ? new Date().toISOString() : null}, now(), now() + make_interval(days => ${endsInDays}))`;
   if (!payment) return;
+  const { amount = 5000, sale = {} } = payment;
   const leadId = `lead-${name}`;
   const attemptId = `attempt-${name}`;
   const makerId = `lead.cash_attempt_created:${attemptId}`;
@@ -76,9 +108,13 @@ export async function addMembership(
       'agent_assisted', ${memberId}, now())`;
   await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
       paddle_transaction_id, verified_by, verified_at, updated_at)
-    values (${attemptId}, ${tenantId}, ${leadId}, ${payment.method}, 'succeeded', 5000,
+    values (${attemptId}, ${tenantId}, ${leadId}, ${payment.method}, 'succeeded', ${amount},
       ${payment.transaction ?? null}, ${payment.verifier ?? null},
       ${payment.verifier ? new Date().toISOString() : null}, now())`;
+  if (sale) {
+    const soldAt = new Date(Date.now() - THREE_HOURS_MS);
+    await addSale(admin, scope, name, { price: amount, currency: 'EUR', soldAt, ...sale });
+  }
   if (!payment.recorder) return;
   await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
     values (${makerId}, ${tenantId}, ${payment.recorder}, 'agent',
@@ -90,6 +126,17 @@ export async function setNewSales(admin: Admin, tenantId: string, open: boolean,
     values (${'new-sales-' + tenantId}, ${tenantId}, 'pilot', 'new_sales',
       ${JSON.stringify({ enabled: open, revision: 1 })}::text::jsonb,
       ${changedAt.toISOString()})`;
+}
+
+export async function closeNewSales(tenantId: string, adminId: string, expectedRevision: number) {
+  const { changePilotSwitch } = await import('@interdomestik/database/pilot-switch');
+  const { withTenantAuthority } = await import('@interdomestik/database/tenant-authority-context');
+  const authority = sessionOf(adminId, tenantId, 'tenant_admin');
+  const change = { key: 'new_sales', enabled: false, expectedRevision, reason: 'proof' } as const;
+  const result = await withTenantAuthority(authority, tx =>
+    changePilotSwitch(tx, authority, change)
+  );
+  expect(result).toMatchObject({ ok: true, switch: { state: 'closed' } });
 }
 
 export type AuditRow = {
@@ -106,8 +153,8 @@ export function auditRows(admin: Admin, action: string) {
     from audit_log where action = ${action} order by tenant_id, entity_id`;
 }
 
-/** Runs the proof on a scratch database, as the restricted runtime login, one connection. */
-export async function withTriggerDatabase(prove: (admin: Admin) => Promise<void>) {
+/** Runs the proof on a scratch database, as the restricted runtime login. */
+export async function withTriggerDatabase(prove: (admin: Admin) => Promise<void>, connections = 1) {
   const adminUrl = process.env.E2E_DATABASE_URL;
   if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the pilot trigger proof');
   vi.stubEnv('DATABASE_URL', adminUrl);
@@ -118,9 +165,28 @@ export async function withTriggerDatabase(prove: (admin: Admin) => Promise<void>
         await prove(admin);
       },
       undefined,
-      1
+      connections
     );
   } finally {
     vi.unstubAllEnvs();
   }
+}
+
+/** The same database for the tests of one file: the pools of the application are made only once. */
+export function openTriggerDatabase(connections: number) {
+  let release = () => {};
+  const released = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  return new Promise<{ admin: Admin; close: () => Promise<void> }>((resolve, reject) => {
+    const finished = withTriggerDatabase(admin => {
+      const close = () => {
+        release();
+        return finished;
+      };
+      resolve({ admin, close });
+      return released;
+    }, connections);
+    finished.catch(reject);
+  });
 }

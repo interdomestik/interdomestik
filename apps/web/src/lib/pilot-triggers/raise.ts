@@ -5,9 +5,10 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import * as Sentry from '@sentry/nextjs';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+
+import { deliverAlert } from './deliver';
 
 /** The three suspension triggers of DIRECTION 6.4, and the alert that (a) could not see it all. */
 export type PilotTrigger =
@@ -42,9 +43,11 @@ function inParts<T>(items: readonly T[]): T[][] {
 }
 
 /**
- * Raises one trigger for one tenant and returns the number of findings that are new. The alert goes
- * out first and the rows follow, so a crash in between repeats the alert and never loses it. With
- * `everyRun` the alert repeats as long as the finding exists. It carries no person and no case.
+ * Raises one trigger for one tenant and returns the number of findings that this run added. At
+ * least once is the promise: the alert is delivered and confirmed first and the rows follow, so a
+ * crash in between repeats the alert and never loses it. Without a confirmation nothing is written
+ * and the run fails. With `everyRun` the alert repeats as long as the finding exists. It carries no
+ * person and no case.
  */
 export async function raisePilotTrigger(
   authority: TenantAuthority,
@@ -54,35 +57,42 @@ export async function raisePilotTrigger(
 ): Promise<number> {
   if (findings.length === 0) return 0;
   const { tenantId } = readTenantAuthority(authority);
+  const action = `pilot_trigger.${trigger}`;
   const rows = new Map(
     findings.map(({ key, metadata, ...finding }) => {
       const id = fixedAuditId([trigger, tenantId, ...key]);
-      const action = `pilot_trigger.${trigger}`;
       return [id, { ...finding, id, tenantId, action, metadata: { ...metadata } }];
     })
   );
   const total = rows.size;
-  await forEachInOrder(inParts([...rows.keys()]), async ids => {
-    const known = await withTenantAuthority(authority, tx =>
-      tx
+  return withTenantAuthority(authority, async tx => {
+    // Two runs at once take turns, so the second one meets the rows of the first.
+    const lockKey = `pilot-trigger:${trigger}:${tenantId}`;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+    await forEachInOrder(inParts([...rows.keys()]), async ids => {
+      const known = await tx
         .select({ id: auditLog.id })
         .from(auditLog)
-        .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, ids)))
-    );
-    for (const { id } of known) rows.delete(id);
-  });
-  if (everyRun || rows.size > 0) {
-    Sentry.captureMessage(`pilot_trigger.${trigger}`, {
-      level: 'error',
-      tags: { pilot_trigger: trigger, tenantId },
-      extra: { findings: total, newFindings: rows.size },
-      fingerprint: ['pilot-trigger', trigger, tenantId],
+        .where(and(eq(auditLog.tenantId, tenantId), inArray(auditLog.id, ids)));
+      for (const { id } of known) rows.delete(id);
     });
-  }
-  await forEachInOrder(inParts([...rows.values()]), async part => {
-    await withTenantAuthority(authority, tx =>
-      tx.insert(auditLog).values(part).onConflictDoNothing({ target: auditLog.id })
-    );
+    if (everyRun || rows.size > 0) {
+      await deliverAlert(action, {
+        level: 'error',
+        tags: { pilot_trigger: trigger, tenantId },
+        extra: { findings: total, newFindings: rows.size },
+        fingerprint: ['pilot-trigger', trigger, tenantId],
+      });
+    }
+    let added = 0;
+    await forEachInOrder(inParts([...rows.values()]), async part => {
+      const written = await tx
+        .insert(auditLog)
+        .values(part)
+        .onConflictDoNothing({ target: auditLog.id })
+        .returning({ id: auditLog.id });
+      added += written.length;
+    });
+    return added;
   });
-  return rows.size;
 }
