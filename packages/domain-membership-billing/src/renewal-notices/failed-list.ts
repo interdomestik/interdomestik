@@ -146,7 +146,7 @@ export async function listRenewalNoticesNeedingAttention(
     return [...member, ...(await readCompanyNotices(tx, tenantId, size))];
   });
   return rows
-    .sort((a, b) => b.createdAt - a.createdAt)
+    .toSorted((a, b) => b.createdAt - a.createdAt)
     .slice(0, size)
     .map(({ notice }) => notice);
 }

@@ -191,7 +191,7 @@ export async function runMembershipRenewalNotices(
   const { limit = RENEWAL_BATCH_LIMIT, budgetMs } = options;
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Invalid page size');
   // A notice that failed in this run becomes due again after the first delay, behind the cursor.
-  if (budgetMs !== undefined && !(budgetMs < INITIAL_BACKOFF_MS)) {
+  if (budgetMs !== undefined && (Number.isNaN(budgetMs) || budgetMs >= INITIAL_BACKOFF_MS)) {
     throw new RangeError('The time budget must end before the first retry');
   }
   const startedAt = performance.now();
