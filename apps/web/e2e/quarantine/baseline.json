@@ -5,7 +5,7 @@
   "policy": "Freeze @quarantine and @legacy marker inventory. Any marker addition, removal, or relocation must update this baseline in the same reviewed PR.",
   "tags": {
     "quarantine": {
-      "count": 6,
+      "count": 5,
       "files": [
         "apps/web/e2e/member-number.spec.ts",
         "apps/web/e2e/quarantine/regressions.spec.ts",
@@ -20,17 +20,12 @@
         },
         {
           "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-          "line": 55,
+          "line": 33,
           "text": "test('@quarantine Regression: Agent can create lead and initiate cash payment', async ({"
         },
         {
           "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-          "line": 195,
-          "text": "test('@quarantine Regression: Branch Manager can verify cash payment', async ({"
-        },
-        {
-          "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-          "line": 333,
+          "line": 175,
           "text": "test('@quarantine Regression: Cash Ops: Verification queue loads and allows processing', async ({"
         },
         {

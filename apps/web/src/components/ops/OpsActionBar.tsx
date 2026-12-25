@@ -28,7 +28,7 @@ export function OpsActionBar({
       {children ? (
         children
       ) : (
-        <div className={`flex gap-2 w-full ${justify}`}>
+        <div className={`flex w-full flex-wrap gap-2 ${justify}`}>
           {secondary
             .filter(a => a.visible !== false)
             .map(action => (

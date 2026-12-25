@@ -103,6 +103,7 @@ test.describe('C1 Pilot: Agent Member Provisioning', () => {
       .filter({ visible: true })
       .filter({ has: adminPage.getByText(lead!.email, { exact: true }) });
     await queued.getByTestId('cash-approve').click();
+    await adminPage.getByRole('dialog').getByTestId('verification-action-submit').click();
 
     await expect
       .poll(async () => {
