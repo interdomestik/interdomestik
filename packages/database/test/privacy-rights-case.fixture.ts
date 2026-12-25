@@ -22,7 +22,8 @@ export const subject: Person = {
 export const neighbour: Person = {
   user: 'privacy-test-neighbour',
   name: 'Synthetic Neighbourperson',
-  email: 'neighbour.person@example.invalid',
+  // The subject's address is a part of this one.
+  email: 'othersubject.person@example.invalid',
   phone: '+38970555002',
   case: 'privacy-test-case-neighbour',
 };
@@ -31,7 +32,7 @@ export type Row = Record<string, unknown>;
 
 /** The rows of the person's closed case, in the order of their references. */
 export function caseRows(person: Person): [string, Row][] {
-  const id = (part: string) => `${person.user}-${part}`;
+  const id = (part: string) => `${person.case}-${part}`;
   const later = new Date(Date.now() + 86_400_000).toISOString();
   const ofCase = { tenant_id: tenant, claim_id: person.case };
   const text = `${person.name} wrote this`;
@@ -62,6 +63,17 @@ export function caseRows(person: Person): [string, Row][] {
         file_type: 'image/jpeg',
         file_size: 10,
         uploaded_by: person.user,
+      },
+    ],
+    [
+      'claim_transition_evidence',
+      {
+        ...ofCase,
+        id: id('consent'),
+        evidence_type: 'service_consent',
+        evidence_status: 'signed',
+        recorded_by_id: staff,
+        source_document_id: id('evidence'),
       },
     ],
     ['claim_messages', { ...ofCase, id: id('message'), sender_id: person.user, content: text }],
@@ -114,6 +126,7 @@ export function contactRows(person: Person): [string, Row][] {
         status: 'succeeded',
         amount: 100,
         verified_by: staff,
+        verification_note: text,
         updated_at: now,
       },
     ],
@@ -129,6 +142,18 @@ export function contactRows(person: Person): [string, Row][] {
         email: person.email,
         phone: person.phone,
         notes: text,
+      },
+    ],
+    [
+      'crm_lead_ownership_history',
+      {
+        id: id('owner'),
+        tenant_id: tenant,
+        lead_id: crmLead,
+        agent_id: agent,
+        branch_id: branch,
+        effective_from: now,
+        reason: text,
       },
     ],
     [

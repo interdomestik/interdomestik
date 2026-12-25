@@ -3,72 +3,63 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import type postgres from 'postgres';
+import { isDeepStrictEqual } from 'node:util';
 
+import { withDisposableClient } from '../src/disposable-client';
 import { runSequentially } from './in-order';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import {
+  erase,
+  open,
+  request,
+  search,
+  undone,
+  type RequestValues,
+} from './privacy-procedure.fixture';
+import { register } from './privacy-register.fixture';
+import {
+  caseRows,
+  insertRows,
   neighbour,
+  passwordHash,
   procedureBlock,
   rowsNaming,
   seedPrivacyRights,
   subject,
-  tenant,
 } from './privacy-rights.fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
-const undo = new Error('Undo this rehearsal');
+const outcome = new Map<string, string>([
+  ['delete', 'deleted'],
+  ['anonymise', 'changed'],
+  ['by trigger', 'changed'],
+]);
 
-type Tx = postgres.TransactionSql;
-type Leftover = Readonly<{ table_name: string; column_name: string }>;
-
-const request = {
-  REQUEST_ID: 'synthetic-request-1',
-  TENANT_ID: tenant,
-  USER_ID: subject.user,
-  EMAIL: subject.email,
-};
-
-/** The document opens its own transaction; here the test's transaction takes its place. */
-const open = (values: Partial<typeof request> = {}) =>
-  procedureBlock('open', { ...request, ...values }).replace(/^begin;\n/u, '');
-
-const erase = async (tx: Tx, cases: string) => {
-  await tx.unsafe(open());
-  await tx.unsafe(procedureBlock('stop', { CASE_IDS: cases }));
-  await tx.unsafe(procedureBlock('erase-account'));
-  await tx.unsafe(procedureBlock('erase-cases'));
-  await tx.unsafe(procedureBlock('record'));
-};
-
-const search = async (tx: Tx) => {
-  await tx.unsafe(procedureBlock('search'));
-  const rows = await tx<
-    Leftover[]
-  >`select table_name, column_name from privacy_leftover order by 1, 2`;
-  return rows.map(({ table_name, column_name }) => `${table_name}.${column_name}`);
-};
-
-async function undone(admin: postgres.Sql, work: (tx: Tx) => Promise<void>) {
-  await assert.rejects(
-    admin.begin(async tx => {
-      await work(tx);
-      throw undo;
-    }),
-    error => error === undo
-  );
-}
+/** The fixture has no row here: these statements are only compared with the register. */
+const withoutRows = [
+  'case_scoped_access_grants',
+  'claim_escalation_agreements',
+  'claim_information_requests',
+  'claim_recovery_no_fee_evidence',
+  'crm_deal_stage_history',
+  'domain_event_keys',
+  'event_pii_keys',
+  'notification_deliveries',
+  'office_registrations',
+  'share_packs',
+  'sponsor_roster_entries',
+];
 
 test('the written privacy procedure exports and erases one person and nobody else', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
-  await withScratchDatabase('privacy_rights', async admin => {
+  await withScratchDatabase('privacy_rights', async (admin, _, url) => {
     await migrateJournal(admin, migrations);
     await seedPrivacyRights(admin);
 
     await t.test('stops when the request does not name one member', async () => {
-      const wrong: [Partial<typeof request>, RegExp][] = [
+      const wrong: [RequestValues, RegExp][] = [
         [{ EMAIL: neighbour.email }, /do not name one person/u],
         [{ TENANT_ID: 'another-tenant' }, /do not name one person/u],
         [{ REQUEST_ID: '' }, /has no number/u],
@@ -100,6 +91,11 @@ test('the written privacy procedure exports and erases one person and nobody els
           `update support_handoffs set closed_at = null where member_id = '${subject.user}'`,
           /help request is still open/u,
         ],
+        [
+          `update membership_periods set ends_before = current_date + 30
+            where member_user_id = '${subject.user}'`,
+          /a membership period still runs/u,
+        ],
       ];
       await runSequentially(running, async ([change, message]) => {
         await assert.rejects(
@@ -128,7 +124,7 @@ test('the written privacy procedure exports and erases one person and nobody els
         for (const expected of [subject.name, subject.email, subject.phone, subject.case]) {
           assert.ok(text.includes(expected), `the export misses ${expected}`);
         }
-        for (const secret of ['synthetic-hash', '-qr', '-token', 'p256dh', '-tracking']) {
+        for (const secret of [passwordHash, '-qr', '-token', 'p256dh', '-tracking']) {
           assert.ok(!text.includes(secret), `the export holds ${secret}`);
         }
         for (const other of [
@@ -141,11 +137,11 @@ test('the written privacy procedure exports and erases one person and nobody els
         }
         assert.deepEqual(await rowsNaming(tx, subject), before, 'an export changes nothing');
         const files = await tx.unsafe<{ family: string }[]>(procedureBlock('files'));
-        assert.deepEqual(files.map(({ family }) => family).toSorted(), [
-          'claims',
-          'claims',
-          'policies',
-        ]);
+        // The statement orders the files by path, so the evidence bucket comes first.
+        assert.deepEqual(
+          files.map(({ family }) => family),
+          ['claims', 'claims', 'policies']
+        );
       });
     });
 
@@ -165,53 +161,73 @@ test('the written privacy procedure exports and erases one person and nobody els
       });
     });
 
-    await t.test(
-      'erases the person, records the act and leaves the neighbour unchanged',
-      async () => {
-        const before = await rowsNaming(admin, neighbour);
-        await admin.begin(async tx => {
-          await erase(tx, subject.case);
-          assert.deepEqual(await search(tx), []);
-        });
-        assert.deepEqual(await rowsNaming(admin, neighbour), before);
+    await t.test('lists no file of a case that is kept', async () => {
+      const kept = { ...subject, case: 'privacy-test-case-kept' };
+      await undone(admin, async tx => {
+        await insertRows(tx, caseRows(kept));
+        await tx.unsafe(open());
+        await tx.unsafe(procedureBlock('stop', { CASE_IDS: subject.case }));
+        const files = await tx.unsafe<{ path: string }[]>(procedureBlock('files-to-delete'));
+        const paths = files.map(({ path }) => path).join(' ');
+        assert.equal(files.length, 3);
+        assert.ok(paths.includes(subject.case));
+        assert.ok(!paths.includes(kept.case), 'a kept case would lose its file');
+      });
+    });
 
-        const left = await rowsNaming(admin, subject);
-        assert.deepEqual(
-          Object.keys(left),
-          [
-            'audit_log',
-            'claim',
-            'claim_case_fields',
-            'claim_documents',
-            'claim_messages',
-            'claim_stage_history',
-            'claim_threads',
-            'document_access_log',
-            'documents',
-            'domain_event_keys',
-            'lead_payment_attempts',
-            'member_leads',
-            'membership_periods',
-            'service_requests',
-            'subscriptions',
-            'support_handoffs',
-            'user',
-            'crm_activities',
-            'crm_leads',
-          ].toSorted()
-        );
-        const [act] = await admin<{ metadata: unknown }[]>`select metadata from audit_log
-        where entity_id = ${subject.user} and action = 'privacy.erasure_executed'`;
-        assert.deepEqual(act?.metadata, {
-          requestId: request.REQUEST_ID,
-          cases: 1,
-          method: 'written procedure',
+    await t.test('lets nobody add a case between the checks and the end', async () => {
+      await undone(admin, async tx => {
+        await tx.unsafe(open());
+        await tx.unsafe(procedureBlock('stop', { CASE_IDS: '' }));
+        await withDisposableClient(url.href, { applicationName: 'privacy_second' }, async other => {
+          await assert.rejects(
+            other.begin(async second => {
+              await second`set local lock_timeout = '300ms'`;
+              await insertRows(second, caseRows({ ...subject, case: 'late' }).slice(0, 1));
+            }),
+            { code: '55P03' }
+          );
         });
-        await assert.rejects(
-          admin.begin(tx => tx.unsafe(open())),
-          /do not name one person/u
-        );
+      });
+    });
+
+    await t.test('erases the person, records the act and changes nobody else', async () => {
+      const others = await rowsNaming(admin, neighbour);
+      const before = await rowsNaming(admin, subject);
+      await admin.begin(async tx => {
+        await erase(tx, subject.case);
+        assert.deepEqual(await search(tx), []);
+      });
+      assert.deepEqual(await rowsNaming(admin, neighbour), others);
+
+      // What the database really changed, also by a trigger, against what the register says.
+      const after = await rowsNaming(admin, subject);
+      const result = (name: string) => {
+        if (!Object.hasOwn(after, name)) return 'deleted';
+        return isDeepStrictEqual(after[name], before[name]) ? 'unchanged' : 'changed';
+      };
+      for (const name of Object.keys(before)) {
+        if (name === 'audit_log') continue;
+        assert.equal(result(name), outcome.get(register[name].erasure) ?? 'unchanged', name);
       }
-    );
+      const added = Object.keys(after).filter(name => !Object.hasOwn(before, name));
+      assert.deepEqual(added, ['domain_event_keys']);
+      const untried = Object.entries(register)
+        .filter(([name, { erasure }]) => outcome.has(erasure) && !Object.hasOwn(before, name))
+        .map(([name]) => name);
+      assert.deepEqual(new Set(untried), new Set(withoutRows));
+
+      const [act] = await admin<{ metadata: unknown }[]>`select metadata from audit_log
+        where entity_id = ${subject.user} and action = 'privacy.erasure_executed'`;
+      assert.deepEqual(act?.metadata, {
+        requestId: request.REQUEST_ID,
+        cases: 1,
+        method: 'written procedure',
+      });
+      await assert.rejects(
+        admin.begin(tx => tx.unsafe(open())),
+        /do not name one person/u
+      );
+    });
   });
 });

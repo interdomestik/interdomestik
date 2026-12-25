@@ -67,23 +67,23 @@ from privacy_case order by id;
 
 ## 2. List the files
 
-Save this list in the request record before any row changes. Each line is one object of a private bucket. `claims` means the evidence bucket, `policies` the policy bucket.
+Each line is one object of a private bucket. `claims` means the evidence bucket, `policies` the policy bucket. This list is for the copy. It also holds files of cases that are kept, so never delete by it; block `files-to-delete` gives the list for an erasure.
 
 ```sql
 -- block: files
-select split_part(f.path, '/', 4) as family, f.path, f.source
+select split_part(f.path, '/', 4) as family, f.path, f.case_id
 from (
-  select d.file_path as path, 'claim_documents' as source
+  select d.file_path as path, d.claim_id as case_id
   from public.claim_documents d join privacy_case c on (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
   union
-  select d.storage_path, 'documents'
+  select d.storage_path, case when d.entity_type = 'claim' then d.entity_id end
   from public.documents d join privacy_subject p on p.tenant_id = d.tenant_id
   where (d.entity_type = 'member' and d.entity_id = p.user_id)
     or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_case))
     or (d.entity_type = 'policy' and d.entity_id in
       (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
   union
-  select o.file_url, 'policies'
+  select o.file_url, null
   from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
 ) f
 order by f.path;
@@ -271,6 +271,17 @@ select part, records from (
   union all
   select 51, 'first_payments', jsonb_agg(jsonb_build_object('method', h.method, 'status', h.status, 'amount', h.amount, 'currency', h.currency))
   from public.lead_payment_attempts h where h.lead_id in (select id from privacy_lead)
+  union all
+  select 52, 'help_reasons_for_review', jsonb_agg(jsonb_build_object('closed', h.close_reason, 'reassigned', h.reassign_reason))
+  from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
+  where coalesce(h.close_reason, h.reassign_reason) is not null
+  union all
+  select 53, 'contact_notes_for_review', jsonb_agg(note)
+  from (
+    select l.notes as note from public.member_leads l where l.id in (select id from privacy_lead)
+    union all select l.notes from public.crm_leads l where l.id in (select id from privacy_crm_lead)
+    union all select a.verification_note from public.lead_payment_attempts a where a.lead_id in (select id from privacy_lead)
+  ) notes where note is not null
 ) export
 where records is not null
 order by n;
@@ -278,7 +289,7 @@ order by n;
 
 ## 4. Checks that stop an erasure
 
-`privacy.case_ids` holds the closed cases that the DPO approved for erasure, separated by commas. It stays empty when the cases are kept.
+The block first locks the account, its cases, memberships and help requests. Until the end of the session nobody can add one for this person; the person's own screens wait or fail, so do not leave the session open. `privacy.case_ids` holds the closed cases that the DPO approved for erasure, separated by commas. It stays empty when the cases are kept.
 
 ```sql
 -- block: stop
@@ -291,6 +302,18 @@ where btrim(value) <> '';
 
 do $$
 begin
+  perform from public."user" u join privacy_subject p on p.user_id = u.id for update of u;
+  perform from public.claim c join privacy_subject p on (p.tenant_id, p.user_id) = (c.tenant_id, c."userId") for update of c;
+  perform from public.subscriptions s join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id) for update of s;
+  perform from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id) for update of h;
+
+  if exists (select from privacy_subject p where public.member_sign_in_closed(p.user_id)) then
+    raise exception 'STOP: the office registered this person; the database refuses to change the e-mail behind the sign-in block';
+  end if;
+  if exists (select from public.claim c join privacy_subject p on (p.tenant_id, p.user_id) = (c.tenant_id, c."userId")
+    where not exists (select from privacy_case k where k.id = c.id and k.case_lifecycle_state is not distinct from c.case_lifecycle_state)) then
+    raise exception 'STOP: a case of the person changed; start again with block 1';
+  end if;
   if exists (select from privacy_approved_case a where not exists
     (select from privacy_case c where c.id = a.id and c.is_closed)) then
     raise exception 'STOP: an approved case is not a closed case of this person';
@@ -301,6 +324,10 @@ begin
   if exists (select from public.subscriptions s join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id)
     where s.status in ('active', 'trialing', 'past_due', 'paused')) then
     raise exception 'STOP: the membership has not ended';
+  end if;
+  if exists (select from public.membership_periods m join privacy_subject p on (p.tenant_id, p.user_id) = (m.tenant_id, m.member_user_id)
+    where m.ends_before > (now() at time zone 'Europe/Skopje')::date) then
+    raise exception 'STOP: a membership period still runs or lies ahead';
   end if;
   if exists (select from public.support_handoffs h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.member_id)
     where h.closed_at is null) then
@@ -313,6 +340,35 @@ end;
 $$;
 ```
 
+Now list the files that go. Save this list in the request record. It leaves out every file of a case that is kept, and every file that a kept correspondence record or authority cites.
+
+```sql
+-- block: files-to-delete
+select split_part(f.path, '/', 4) as family, f.path, f.case_id
+from (
+  select d.file_path as path, d.claim_id as case_id
+  from public.claim_documents d join privacy_subject p on p.tenant_id = d.tenant_id
+  where d.claim_id in (select id from privacy_approved_case)
+    and not exists (select from public.claim_correspondence_documents x
+      where (x.tenant_id, x.claim_id, x.claim_document_id) = (d.tenant_id, d.claim_id, d.id))
+    and not exists (select from public.claim_correspondence_received_documents x
+      where (x.tenant_id, x.claim_id, x.claim_document_id) = (d.tenant_id, d.claim_id, d.id))
+    and not exists (select from public.claim_authorities x
+      where (x.tenant_id, x.claim_id, x.evidence_document_id) = (d.tenant_id, d.claim_id, d.id))
+  union
+  select d.storage_path, case when d.entity_type = 'claim' then d.entity_id end
+  from public.documents d join privacy_subject p on p.tenant_id = d.tenant_id
+  where (d.entity_type = 'member' and d.entity_id = p.user_id)
+    or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_approved_case))
+    or (d.entity_type = 'policy' and d.entity_id in
+      (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
+  union
+  select o.file_url, null
+  from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
+) f
+order by f.path;
+```
+
 ## 5. Erase the account
 
 ```sql
@@ -320,8 +376,9 @@ $$;
 delete from public.session s using privacy_subject p where s."userId" = p.user_id;
 delete from public.account a using privacy_subject p where a."userId" = p.user_id;
 delete from public.verification v using privacy_subject p
-where strpos(lower(v.identifier), p.email) > 0 or strpos(v.identifier, p.user_id) > 0
-  or strpos(lower(v.value), p.email) > 0 or strpos(v.value, p.user_id) > 0;
+where lower(v.identifier) in ('sign-in-otp-' || p.email, 'email-verification-otp-' || p.email, 'forget-password-otp-' || p.email)
+  or starts_with(v.identifier, 'change-email-otp-' || p.user_id || ':') or starts_with(v.identifier, 'ida-ui03b:' || p.user_id || ':')
+  or v.value = p.user_id or strpos(v.value, '"userId":"' || p.user_id || '"') > 0;
 delete from public.push_subscriptions t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
 delete from public.user_notification_preferences t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
 delete from public.user_locale_preferences t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
@@ -350,7 +407,8 @@ update public.document_access_log t set ip_address = null, user_agent = null
 from privacy_subject p where (t.tenant_id, t.accessed_by) = (p.tenant_id, p.user_id);
 update public.support_handoffs t set subject = '[erased]', message = '[erased]',
   public_response = case when t.public_response is null then null else '[erased]' end,
-  member_reply = case when t.member_reply is null then null else '[erased]' end
+  member_reply = case when t.member_reply is null then null else '[erased]' end,
+  close_reason = null, reassign_reason = null
 from privacy_subject p where (t.tenant_id, t.member_id) = (p.tenant_id, p.user_id);
 update public.service_requests t set notes = null
 from privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
@@ -359,9 +417,14 @@ from privacy_subject p where (t.tenant_id, t.recipient_user_id) = (p.tenant_id, 
 update public.subscriptions t set referral_code = null, utm_source = null, utm_medium = null, utm_campaign = null, utm_content = null
 from privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
 update public.crm_activities t set summary = '[erased]', description = null where t.lead_id in (select id from privacy_crm_lead);
-update public.crm_leads t set full_name = null, phone = null, email = null, notes = null
+update public.crm_deal_stage_history t set reason = null
+where t.deal_id in (select d.id from public.crm_deals d where d.lead_id in (select id from privacy_crm_lead));
+update public.crm_lead_ownership_history t set reason = '[erased]' where t.lead_id in (select id from privacy_crm_lead);
+update public.crm_leads t set full_name = null, company_name = null, phone = null, email = null, notes = null
 where t.id in (select id from privacy_crm_lead);
+update public.lead_payment_attempts t set verification_note = null where t.lead_id in (select id from privacy_lead);
 update public.member_leads t set first_name = '[erased]', last_name = '[erased]', phone = '[erased]', notes = null,
+  company_name = case when t.lead_kind = 'company' then t.company_name end,
   email = 'erased+' || t.id || '@erased.invalid'
 where t.id in (select id from privacy_lead);
 update public.sponsor_roster_entries t set first_name = null, last_name = null, email_normalized = null, optout_token_hash = null,
@@ -376,7 +439,7 @@ from privacy_subject p where t.id = p.user_id;
 
 ## 6. Erase the approved closed cases
 
-Without approved cases this block changes nothing.
+Without approved cases this block changes nothing. When a document name goes, the database itself marks the valuation or consent that rests on this document as revoked and writes an audit entry.
 
 ```sql
 -- block: erase-cases
@@ -409,9 +472,9 @@ where t.case_id in (select id from privacy_approved_case);
 insert into public.domain_event_keys (id, tenant_id, subject_type, subject_id, erased_at)
 select gen_random_uuid()::text, p.tenant_id, 'user', p.user_id, now() from privacy_subject p
 on conflict (tenant_id, subject_type, subject_id) do update set erased_at = coalesce(public.domain_event_keys.erased_at, now());
-update public.event_pii_keys k set key_ciphertext = '[destroyed]', destroyed_at = coalesce(k.destroyed_at, now())
+update public.event_pii_keys t set key_ciphertext = '[destroyed]', destroyed_at = coalesce(t.destroyed_at, now())
 from public.event_pii_references r, privacy_subject p
-where (r.tenant_id, r.id) = (k.tenant_id, k.reference_id) and r.tenant_id = p.tenant_id and r.subject_id = p.user_id;
+where (r.tenant_id, r.id) = (t.tenant_id, t.reference_id) and r.tenant_id = p.tenant_id and r.subject_id = p.user_id;
 insert into public.audit_log (id, tenant_id, action, entity_type, entity_id, metadata)
 select gen_random_uuid()::text, p.tenant_id, 'privacy.erasure_executed', 'user', p.user_id,
   jsonb_build_object('requestId', current_setting('privacy.request_id'),
@@ -432,7 +495,9 @@ declare
   hits bigint;
   needles text[];
 begin
-  select array_agg(distinct needle) into needles from (
+  -- Whole words only: ana@example.mk is not found inside diana@example.mk.
+  select array_agg(distinct '(^|[^[:alnum:]])' || regexp_replace(needle, '([][().*+?^${}|\\-])', '\\\1', 'g') || '($|[^[:alnum:]])')
+    into needles from (
     select lower(email) as needle from privacy_subject
     union all select lower(name) from privacy_subject
     union all select lower(btrim(phone)) from privacy_lead
@@ -448,7 +513,7 @@ begin
     order by 1, 2
   loop
     execute format('select count(*) from public.%I t where exists
-      (select from unnest($1) needle where strpos(lower(t.%I::text), needle) > 0)', target.table_name, target.column_name)
+      (select from unnest($1) needle where lower(t.%I::text) ~ needle)', target.table_name, target.column_name)
       into hits using needles;
     if hits > 0 then
       insert into privacy_leftover values (target.table_name, target.column_name, hits);

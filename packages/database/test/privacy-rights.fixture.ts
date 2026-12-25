@@ -16,7 +16,10 @@ import {
   type Row,
 } from './privacy-rights-case.fixture';
 
-export { neighbour, subject, tenant };
+export { caseRows, neighbour, subject, tenant };
+
+/** Made at run time; no text of a credential is in the repository. */
+export const passwordHash = randomUUID();
 
 const statements = new URL('../../../docs/runbooks/privacy-rights-statements.md', import.meta.url);
 
@@ -68,7 +71,7 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         accountId: person.user,
         providerId: 'credential',
         userId: person.user,
-        password: 'synthetic-hash',
+        password: passwordHash,
         createdAt: now,
         updatedAt: now,
       },
@@ -226,6 +229,8 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         urgency: 'normal',
         trust_risk: 'low',
         closed_at: now,
+        close_reason: text,
+        reassign_reason: text,
       },
     ],
     ['service_requests', { ...own, id: id('service'), service_code: 'legal', notes: text }],
@@ -242,13 +247,16 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
       },
     ],
   ];
-  await runSequentially(
-    [...rows, ...contactRows(person), ...caseRows(person)],
-    async ([table, row]) => {
-      await admin`insert into ${admin(table)} ${admin(row as never)}`;
-    }
-  );
+  await insertRows(admin, [...rows, ...contactRows(person), ...caseRows(person)]);
 }
+
+export const insertRows = (
+  admin: postgres.Sql | postgres.TransactionSql,
+  rows: readonly [string, Row][]
+) =>
+  runSequentially(rows, async ([table, row]) => {
+    await admin`insert into ${admin(table)} ${admin(row as never)}`;
+  });
 
 export async function seedPrivacyRights(admin: postgres.Sql) {
   await admin`insert into tenants (id, name, legal_name, country_code)
@@ -272,7 +280,8 @@ export async function rowsNaming(admin: postgres.Sql | postgres.TransactionSql, 
   await runSequentially([...tables], async ({ name }) => {
     const rows = await admin<{ row: unknown }[]>`select to_jsonb(t) as row from ${admin(name)} t
       where strpos(to_jsonb(t)::text, ${person.user}) > 0 or strpos(to_jsonb(t)::text, ${person.case}) > 0
-        or strpos(to_jsonb(t)::text, ${person.name}) > 0 or strpos(to_jsonb(t)::text, ${person.email}) > 0
+        or strpos(to_jsonb(t)::text, ${person.name}) > 0 or strpos(to_jsonb(t)::text, ${'"' + person.email + '"'}) > 0
+        or strpos(to_jsonb(t)::text, ${'-otp-' + person.email}) > 0
         or strpos(to_jsonb(t)::text, ${person.phone}) > 0
       order by to_jsonb(t)::text`;
     if (rows.length > 0) found[name] = rows.map(({ row }) => row);

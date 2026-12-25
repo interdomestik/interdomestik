@@ -5,10 +5,8 @@ import test from 'node:test';
 
 import {
   createCompanyRosterAccount,
-  createPilotAccounts,
   createSoldAccounts,
   seedSellingTenant,
-  type CreatedAccount,
 } from './account-paths-acceptance.fixture';
 import { runSequentially } from './in-order';
 import { ids } from './k1-role-writer.fixture';
@@ -21,6 +19,7 @@ import {
   fixtureWithText,
 } from './legal-acceptance-command.test-support';
 import type { ScratchClient } from './pg/scratch-database';
+import { createPilotAccounts, type CreatedAccount } from './pilot-accounts.fixture';
 
 const expectedPaths = [
   'agent list',
@@ -109,7 +108,8 @@ test('every way an account is created leaves it closed until both acceptances ar
         await createCompanyRosterAccount(admin),
         ...(await createSoldAccounts(admin)),
       ];
-      assert.deepEqual(accounts.map(({ path }) => path).toSorted(), expectedPaths);
+      assert.equal(accounts.length, expectedPaths.length);
+      assert.deepEqual(new Set(accounts.map(({ path }) => path)), new Set(expectedPaths));
       await runSequentially(accounts, account =>
         t.test(`${account.path}: refused, then stored with version and time`, () =>
           proveAcceptance(admin, account)

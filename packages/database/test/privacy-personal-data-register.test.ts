@@ -1,62 +1,19 @@
 // The register names every place that holds data of a person. It is compared with the newest schema
 // snapshot, which the journal parity check keeps equal to the migrated database.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
+import { buckets, read, register, root, type Entry } from './privacy-register.fixture';
 import { procedureBlock } from './privacy-rights.fixture';
 
-const root = fileURLToPath(new URL('../../../', import.meta.url));
-const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
-
-type Entry = Readonly<{
-  class: string;
-  holds: 'member' | 'staff' | 'company' | 'none';
-  erasure: 'delete' | 'anonymise' | 'keep' | 'none';
-  /** `yes`, or the reason why the export leaves the table out. */
-  exported: string;
-  personColumns: readonly string[];
-  reason: string;
-}>;
 type Table = Readonly<{
   name: string;
-  columns: Readonly<Record<string, unknown>>;
+  columns: Readonly<Record<string, { type?: string }>>;
+  checkConstraints?: Readonly<Record<string, { value: string }>>;
   foreignKeys: Readonly<Record<string, { tableTo: string; columnsFrom: readonly string[] }>>;
 }>;
-
-const unquoted = (cell: string) => cell.replaceAll('`', '');
-
-/** The rows of one table of the register page, cell by cell. */
-function registerRows(title: string): string[][] {
-  const page = read('docs/runbooks/privacy-personal-data-register.md');
-  const section = page.split(`\n## ${title}\n`)[1]?.split('\n## ')[0] ?? '';
-  return section
-    .split('\n')
-    .filter(line => line.startsWith('| `'))
-    .map(line =>
-      line
-        .slice(1, -1)
-        .split('|')
-        .map(cell => cell.trim())
-    );
-}
-
-const buckets = registerRows('Buckets').map(([name, family]) => ({ name: unquoted(name), family }));
-const register = Object.fromEntries(
-  registerRows('Tables').map(([name, group, holds, erasure, exported, columns, reason]) => [
-    unquoted(name),
-    {
-      class: group,
-      holds: holds as Entry['holds'],
-      erasure: erasure as Entry['erasure'],
-      exported,
-      personColumns: columns === '–' ? [] : unquoted(columns).split(', '),
-      reason: reason === '–' ? '' : reason,
-    },
-  ])
-) as Record<string, Entry>;
 
 const personId =
   /(?:^|_)(?:user|member|recipient|owner|actor|agent|staff|recorder|reviewer|decider|verifier|collector|issuer|receiver|subject|sender|author|uploader|converter|grantor|grantee|referrer|referred|operator|buyer|customer)(?:_user)?_?id$/iu;
@@ -81,12 +38,48 @@ export function personColumns(table: Table): string[] {
   );
 }
 
+const internalText =
+  /(?:^|_)id$|Id$|_(?:key|hash|sha256|version|versions|code|ref|token|currency|path|bucket)$|^(?:bucket|currency|currency_code|locale)$/u;
+
+/** Text and JSON columns that can hold free words: no reference, no key and no fixed list. */
+export function freeText(table: Table): string[] {
+  const keys = new Set(Object.values(table.foreignKeys).flatMap(key => key.columnsFrom));
+  const checks = Object.values(table.checkConstraints ?? {}).map(({ value }) => value);
+  return Object.entries(table.columns)
+    .filter(([name, { type = '' }]) => {
+      const fixed = [`"${name}" in (`, `"${name}" = '`];
+      return (
+        /^(?:text|varchar|character varying|json)/u.test(type) &&
+        !keys.has(name) &&
+        !internalText.test(name) &&
+        !checks.some(check => fixed.some(form => check.includes(form)))
+      );
+    })
+    .map(([name]) => name);
+}
+
+/** The columns that an update of the statements sets in this table. */
+function erasedColumns(sql: string, table: string): Set<string> {
+  const updates = [`update public.${table} t set `, `update public."${table}" t set `];
+  return new Set(
+    sql
+      .split(';')
+      .map(statement => statement.trim().replaceAll(/\s+/gu, ' '))
+      .filter(statement => updates.some(start => statement.startsWith(start)))
+      .flatMap(statement => [
+        ...` , ${statement.split(' set ')[1]?.split(/ (?:from|where) /u)[0] ?? ''}`.matchAll(
+          /, "?(\w+)"? = /gu
+        ),
+      ])
+      .map(match => match[1])
+  );
+}
+
 function newestSchema(): Table[] {
   const meta = 'packages/database/drizzle/meta';
   const newest = readdirSync(path.join(root, meta))
     .filter(name => name.endsWith('_snapshot.json'))
-    .toSorted()
-    .at(-1);
+    .reduce((last, name) => (name > last ? name : last), '');
   const snapshot: { tables: Record<string, Table> } = JSON.parse(read(`${meta}/${newest}`));
   return Object.values(snapshot.tables);
 }
@@ -111,12 +104,16 @@ export function uncovered(tables: readonly Table[], entries: Record<string, Entr
   ];
 }
 
-const writes = (block: string, table: string) =>
-  new RegExp(String.raw`(?:delete from|update|insert into) public\."?${table}"?\s`, 'u').test(
-    block
+/** Whether the SQL text has one of the verbs directly before this table of the public schema. */
+const uses = (sql: string, verbs: readonly string[], table: string) => {
+  const text = `${sql} `.replaceAll(/\s+/gu, ' ');
+  return verbs.some(
+    verb => text.includes(`${verb} public.${table} `) || text.includes(`${verb} public."${table}" `)
   );
-const reads = (block: string, table: string) =>
-  new RegExp(String.raw`(?:from|join) public\."?${table}"?\s`, 'u').test(block);
+};
+const writes = (sql: string, table: string) =>
+  uses(sql, ['delete from', 'update', 'insert into'], table);
+const reads = (sql: string, table: string) => uses(sql, ['from', 'join'], table);
 
 test('every table with data of a person is in the register', () => {
   assert.deepEqual(uncovered(newestSchema(), register), []);
@@ -140,10 +137,41 @@ test('a new table or a new column with a person reference is refused', () => {
   assert.deepEqual(uncovered([...schema, settings], register), []);
 });
 
+const erasure = () =>
+  ['erase-account', 'erase-cases', 'record'].map(name => procedureBlock(name)).join(';');
+
+/** Text about a member that is neither erased nor named on the page as text that stays. */
+export function undecidedText(tables: readonly Table[]): string[] {
+  const sql = erasure();
+  return tables.flatMap(table => {
+    const entry = Object.hasOwn(register, table.name) ? register[table.name] : undefined;
+    if (entry?.holds !== 'member' || entry.erasure === 'delete') return [];
+    const erased = erasedColumns(sql, table.name);
+    const text = freeText(table);
+    return [
+      ...text
+        .filter(column => !erased.has(column) && !entry.keptText.includes(column))
+        .map(column => `${table.name}.${column}: not decided`),
+      ...entry.keptText
+        .filter(column => erased.has(column) || !text.includes(column))
+        .map(column => `${table.name}.${column}: named as kept text, but it is not`),
+    ];
+  });
+}
+
+test('every text about a member is erased or named as text that stays', () => {
+  const schema = newestSchema();
+  assert.deepEqual(undecidedText(schema), []);
+  const widened = schema.map(table =>
+    table.name === 'support_handoffs'
+      ? { ...table, columns: { ...table.columns, office_remark: { type: 'text' } } }
+      : table
+  );
+  assert.deepEqual(undecidedText(widened), ['support_handoffs.office_remark: not decided']);
+});
+
 test('the statements do what the register says', () => {
-  const erase = ['erase-account', 'erase-cases', 'record']
-    .map(name => procedureBlock(name))
-    .join('');
+  const erase = erasure();
   const exported = procedureBlock('export');
   for (const [name, entry] of Object.entries(register)) {
     if (entry.holds !== 'member') {
@@ -165,8 +193,8 @@ test('every storage bucket is in the register', () => {
     read('apps/web/src/lib/storage/tenant-prefix.ts')
   )?.[1];
   assert.deepEqual(
-    [...(families ?? '').matchAll(/'([a-z_-]+)'/gu)].map(match => match[1]).toSorted(),
-    buckets.map(({ family }) => family).toSorted()
+    new Set([...(families ?? '').matchAll(/'([a-z_-]+)'/gu)].map(match => match[1])),
+    new Set(buckets.map(({ family }) => family))
   );
   const migrations = 'supabase/migrations';
   const files = readdirSync(path.join(root, migrations)).filter(name => name.endsWith('.sql'));
@@ -177,5 +205,5 @@ test('every storage bucket is in the register', () => {
       ),
     ].map(match => match[1])
   );
-  assert.deepEqual([...new Set(created)].toSorted(), buckets.map(({ name }) => name).toSorted());
+  assert.deepEqual(new Set(created), new Set(buckets.map(({ name }) => name)));
 });
