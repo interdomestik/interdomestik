@@ -12,9 +12,12 @@ type Module = Readonly<{
   action: boolean;
   imports: string[];
   keys: string[];
+  /** Uses of next-intl that are not one of the plain forms, as `file:line code`. */
+  findings: string[];
+  providers: number;
   /** A translator without a namespace is used in a way the walk cannot read. */
   open: boolean;
-  /** String literals shaped like a full key, `namespace.rest`. */
+  /** String literals with a dot; those that begin with a namespace are keys. */
   literals: string[];
   /** Keys handed by name to a component that translates them. */
   handedKeys: string[];
@@ -32,7 +35,9 @@ export function listFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return listFiles(full);
-    return /\.tsx?$/.test(entry.name) && !TEST_ONLY.test(relative(full)) ? [relative(full)] : [];
+    if (!/\.tsx?$/.test(entry.name) || TEST_ONLY.test(relative(full))) return [];
+    // A module that imports vitest cannot ship, whatever it is called.
+    return /from 'vitest'/.test(readFileSync(full, 'utf8')) ? [] : [relative(full)];
   });
 }
 
@@ -104,20 +109,97 @@ function bareUse(node: ts.Identifier): { key: string | null } {
   return { key: readableKey(call.arguments[0]) };
 }
 
-/** `useTranslations('a.b')` asks for `a.b`; a bare translator asks for each literal key. */
-function translatorKeys(source: ts.SourceFile): { keys: string[]; open: boolean } {
+// next-intl is imported only by these names, unrenamed; anything else is a finding.
+const INTL = /^(next-intl|use-intl(\/.*)?)$/;
+const PLAIN_IMPORTS = [
+  'AbstractIntlMessages',
+  'IntlErrorCode',
+  'NextIntlClientProvider',
+  'createTranslator',
+  'useFormatter',
+  'useLocale',
+  'useNow',
+  'useTranslations',
+];
+/** Components the walk judges by their JSX element, so they may appear in no other way. */
+const ELEMENTS = ['NextIntlClientProvider', ...Object.keys(KEY_PROPS)];
+
+/** A module specifier of next-intl written in any way but a plain or type-only import. */
+function oddSpecifier(node: ts.StringLiteralLike): boolean {
+  const parent = node.parent;
+  if (!INTL.test(node.text) || ts.isLiteralTypeNode(parent)) return false;
+  if (!ts.isImportDeclaration(parent)) return true;
+  const clause = parent.importClause;
+  if (clause?.isTypeOnly) return false;
+  const named = clause?.namedBindings;
+  if (!clause || clause.name || !named || !ts.isNamedImports(named)) return true;
+  return named.elements.some(
+    element => element.propertyName !== undefined || !PLAIN_IMPORTS.includes(element.name.text)
+  );
+}
+
+/** The name in `const <name> = useTranslations(...)`; nothing for any other shape of the call. */
+function boundName(call: ts.Node): string | null {
+  const declaration = call.parent;
+  if (!ts.isVariableDeclaration(declaration) || declaration.initializer !== call) return null;
+  if (!ts.isIdentifier(declaration.name)) return null;
+  return declaration.parent.flags & ts.NodeFlags.Const ? declaration.name.text : null;
+}
+
+/** Whether a mention of `useTranslations` or of a judged component is one of its plain forms. */
+function isPlain(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (ts.isImportSpecifier(parent)) return parent.propertyName === undefined;
+  if (node.text === 'useTranslations') {
+    if (ts.isTypeQueryNode(parent)) return true;
+    return ts.isCallExpression(parent) && parent.expression === node && boundName(parent) !== null;
+  }
+  if (ts.isFunctionDeclaration(parent)) return true;
+  return (
+    ts.isJsxOpeningElement(parent) ||
+    ts.isJsxSelfClosingElement(parent) ||
+    ts.isJsxClosingElement(parent)
+  );
+}
+
+/** What a module's text asks a translator for, and every form the walk refuses. */
+function inspect(file: string, source: ts.SourceFile) {
   const keys: string[] = [];
+  const literals: string[] = [];
+  const handedKeys: string[] = [];
+  const findings: string[] = [];
   const bare = new Set<string>();
+  let providers = 0;
+  const refuse = (node: ts.Node) => {
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+    findings.push(`${file}:${line + 1} ${node.getText(source)}`);
+  };
   each(source, node => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const [first] = node.arguments;
-      if (node.expression.text === 'useTranslations') {
-        if (first && ts.isStringLiteralLike(first)) keys.push(first.text);
-        else if (!first && ts.isVariableDeclaration(node.parent))
-          bare.add(node.parent.name.getText(source));
-        else keys.push(`<unreadable: ${node.getText(source)}>`);
-      }
+    if (ts.isStringLiteralLike(node)) {
+      if (node.text.includes('.')) literals.push(node.text);
+      if (oddSpecifier(node)) refuse(node.parent);
     }
+    if (ts.isIdentifier(node)) {
+      const watched = node.text === 'useTranslations' || ELEMENTS.includes(node.text);
+      if (watched && !isPlain(node)) refuse(node.parent);
+    }
+    if (ts.isCallExpression(node) && node.expression.getText(source) === 'useTranslations') {
+      const [first] = node.arguments;
+      const name = boundName(node);
+      if (first && ts.isStringLiteralLike(first)) keys.push(first.text);
+      else if (!first && name) bare.add(name);
+      else keys.push(`<unreadable: ${node.getText(source)}>`);
+    }
+    if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return;
+    const tag = node.tagName.getText(source);
+    if (tag === 'NextIntlClientProvider') providers += 1;
+    if (!(tag in KEY_PROPS)) return;
+    const attributes = node.attributes.properties;
+    const value = attributes
+      .filter(ts.isJsxAttribute)
+      .find(attribute => attribute.name.getText(source) === KEY_PROPS[tag])?.initializer;
+    const readable = value && ts.isStringLiteral(value) && attributes.every(ts.isJsxAttribute);
+    handedKeys.push(readable ? value.text : `<unreadable: ${node.getText(source)}>`);
   });
   let open = false;
   each(source, node => {
@@ -126,61 +208,7 @@ function translatorKeys(source: ts.SourceFile): { keys: string[]; open: boolean 
     if (key === null) open = true;
     else keys.push(key);
   });
-  return { keys, open };
-}
-
-function namedKeys(source: ts.SourceFile): { literals: string[]; handedKeys: string[] } {
-  const literals: string[] = [];
-  const handedKeys: string[] = [];
-  each(source, node => {
-    if (ts.isStringLiteralLike(node) && /^[\w-]+\.[\w.-]+$/.test(node.text))
-      literals.push(node.text);
-    if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return;
-    const tag = node.tagName.getText(source);
-    if (!(tag in KEY_PROPS)) return;
-    const value = node.attributes.properties
-      .filter(ts.isJsxAttribute)
-      .find(attribute => attribute.name.getText(source) === KEY_PROPS[tag])?.initializer;
-    handedKeys.push(
-      value && ts.isStringLiteral(value) ? value.text : `<unreadable: ${node.getText(source)}>`
-    );
-  });
-  return { literals, handedKeys };
-}
-
-const WATCHED = ['useTranslations', 'NextIntlClientProvider', ...Object.keys(KEY_PROPS)];
-const INTL = /^(next-intl|use-intl)$/;
-
-/** Imports and re-exports that would hide a translator or a provider from the walk. */
-export function hiddenNames(file: string): string[] {
-  const hidden: string[] = [];
-  const source = parse(file);
-  each(source, node => {
-    const renamed =
-      ts.isImportSpecifier(node) &&
-      node.propertyName !== undefined &&
-      WATCHED.includes(node.propertyName.getText(source));
-    const star =
-      ts.isNamespaceImport(node) &&
-      INTL.test((node.parent.parent.moduleSpecifier as ts.StringLiteral).text);
-    const passedOn =
-      ts.isExportDeclaration(node) &&
-      !node.isTypeOnly &&
-      node.moduleSpecifier !== undefined &&
-      INTL.test((node.moduleSpecifier as ts.StringLiteral).text);
-    if (renamed || star || passedOn) hidden.push(`${node.getText(source)}  <- ${file}`);
-  });
-  return hidden;
-}
-
-/** How often a module mentions the client provider outside its import and closing tags. */
-export function providerCount(file: string): number {
-  let count = 0;
-  each(parse(file), node => {
-    if (!ts.isIdentifier(node) || node.text !== 'NextIntlClientProvider') return;
-    if (!ts.isImportSpecifier(node.parent) && !ts.isJsxClosingElement(node.parent)) count += 1;
-  });
-  return count;
+  return { keys, open, literals, handedKeys, findings, providers };
 }
 
 const cache = new Map<string, Module>();
@@ -210,8 +238,7 @@ function readModule(file: string): Module {
     client: directive === 'use client',
     action: directive === 'use server',
     imports: specifiers.flatMap(specifier => resolveImport(file, specifier) ?? []),
-    ...translatorKeys(source),
-    ...namedKeys(source),
+    ...inspect(file, source),
   };
   cache.set(file, parsed);
   return parsed;
@@ -233,9 +260,7 @@ function asks(file: string, node: Module, dynamic: DynamicKeys, all: readonly st
   return [...node.keys, ...listed, ...spelled, ...strays.map(key => `<unlisted: ${key}>`)];
 }
 
-export function isOpen(file: string): boolean {
-  return readModule(file).open;
-}
+export { readModule };
 
 /**
  * Walks the import graph from the entry files and returns what the client side of that graph

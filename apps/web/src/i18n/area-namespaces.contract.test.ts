@@ -2,14 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  SRC,
-  clientUses,
-  hiddenNames,
-  isOpen,
-  listFiles,
-  providerCount,
-} from './area-namespaces.test-support';
+import { SRC, clientUses, listFiles, readModule } from './area-namespaces.test-support';
 import * as i18n from './messages';
 
 // Only the default locale is needed here; the real module also builds Next.js navigation.
@@ -58,6 +51,9 @@ const DYNAMIC_KEYS: Record<string, readonly i18n.MessageNamespace[]> = {
   'components/ui/localized-page-skeleton.tsx': ['common'],
 };
 
+// Accepted although not a plain form: a namespaced translator built inside an array.
+const LISTED_FORMS = ["components/pricing/pricing-table/index.tsx useTranslations('pricing')"];
+
 const LOCALES = ['de', 'en', 'mk', 'sq', 'sr'];
 
 // The top keys of a catalogue file: its own name, except for these.
@@ -105,6 +101,9 @@ async function catalogue(namespaces: readonly i18n.MessageNamespace[]) {
   return i18n.pickMessages(await i18n.loadAllMessages('en', { strict: true }), namespaces);
 }
 
+// Namespaces are the keys inside the catalogue files: a file name need not be one of them.
+const NAMESPACES = Object.keys(await i18n.loadAllMessages('en', { strict: true }));
+
 /**
  * The hooks of a module with its own provider may also run outside it (the component around the
  * provider), so in an area walk its own list counts for that module too.
@@ -113,7 +112,7 @@ async function missing(entries: readonly string[], namespaces: readonly i18n.Mes
   const handed = await catalogue(namespaces);
   const result: string[] = [];
   const stops = new Set(Object.keys(OWN_PROVIDERS));
-  for (const use of clientUses(entries, stops, DYNAMIC_KEYS, i18n.MESSAGE_NAMESPACES)) {
+  for (const use of clientUses(entries, stops, DYNAMIC_KEYS, NAMESPACES)) {
     const own = OWN_PROVIDERS[use.file];
     if (has(handed, use.key) || (own && has(await catalogue(own), use.key))) continue;
     result.push(`${use.key}  <- ${use.file}`);
@@ -121,21 +120,30 @@ async function missing(entries: readonly string[], namespaces: readonly i18n.Mes
   return [...new Set(result)].sort((a, b) => a.localeCompare(b));
 }
 
+function isFilled(value: unknown): boolean {
+  return (
+    !!value && typeof value === 'object' && !Array.isArray(value) && !!Object.keys(value).length
+  );
+}
+
 describe('client message namespaces per area', () => {
   it('knows every client provider, one in each listed module', () => {
-    const counts = files.map(file => [file, providerCount(file)] as const);
+    const counts = files.map(file => [file, readModule(file).providers] as const);
     const listed = [...AREA_PROVIDERS, ...Object.keys(OWN_PROVIDERS)];
     expect(Object.fromEntries(counts.filter(([, count]) => count > 0))).toEqual(
       Object.fromEntries(listed.map(file => [file, 1]))
     );
   });
 
-  it('sees every translator and provider under its own name', () => {
-    expect(files.flatMap(hiddenNames)).toEqual([]);
+  it('meets next-intl only in the plain forms it can check', () => {
+    const found = files.flatMap(file => readModule(file).findings);
+    const form = (finding: string) => finding.replace(/:\d+ /, ' ');
+    expect(found.filter(finding => !LISTED_FORMS.includes(form(finding)))).toEqual([]);
+    expect(found.map(form)).toEqual(expect.arrayContaining(LISTED_FORMS));
   });
 
   it('lists only modules whose keys it cannot read', () => {
-    expect(Object.keys(DYNAMIC_KEYS).filter(file => !isOpen(file))).toEqual([]);
+    expect(Object.keys(DYNAMIC_KEYS).filter(file => !readModule(file).open)).toEqual([]);
   });
 
   it.each(AREAS)('%s is handed every namespace its client parts use', async (area, lists) => {
@@ -166,7 +174,7 @@ describe('client message namespaces per area', () => {
       const tops = Object.entries(content);
       const keys = tops.map(([key]) => key).sort((a, b) => a.localeCompare(b));
       return (
-        tops.some(([, value]) => typeof value !== 'object') ||
+        !tops.every(([, value]) => isFilled(value)) ||
         keys.join() !== (TOP_KEYS[name] ?? [name]).join()
       );
     });
