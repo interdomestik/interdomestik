@@ -144,6 +144,10 @@ describe('production start', () => {
     expect(start(complete, { [name]: 'old-evidence' }).run).toThrow(
       `${name} (differs from the build)`
     );
+    const custom = { ...complete, [name]: 'mk-evidence' };
+    expect(start(custom).run).not.toThrow();
+    expect(start(custom, { [name]: '' }).run).toThrow(`${name} (differs from the build)`);
+    expect(start(complete, { [name]: '' }).run).not.toThrow();
     expect(start(complete, { [name]: 'Invalid Bucket Name' }).run).toThrow(`${name} (malformed)`);
   });
 });

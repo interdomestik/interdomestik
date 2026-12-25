@@ -168,7 +168,8 @@ function tenantReason(value: string | undefined): SettingReason | null {
 /** Some code reads the running value and some the compiled one: both must name one valid bucket. */
 function bucketProblems(env: SettingsEnv, built: SettingsEnv): SettingProblem[] {
   return Object.entries(BUCKETS).flatMap(([name, resolve]): SettingProblem[] => {
-    const values = [env[name], built[name] || env[name]];
+    // Absent at the build: the literal readers see the running value. Compiled in empty: they fall back to the default.
+    const values = [env[name], built[name] ?? env[name]];
     if (values.some(value => value !== value?.trim())) return [{ name, reason: 'malformed' }];
     try {
       const [running, compiled] = values.map(value =>
