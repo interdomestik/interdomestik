@@ -27,7 +27,11 @@ test('MK baseline writer refuses CI before opening the report', t => {
 });
 
 test('MK baseline writer only reads regular JSON reports inside the repository', t => {
-  const inside = mkdtempSync(path.join(repoRoot, '.mk-baseline-test-'));
+  // Below the ignored tmp/: an untracked folder beside the sources makes the checkout look changed to
+  // the QA server contracts, which run at the same time in another shard.
+  const scratch = path.join(repoRoot, 'tmp');
+  mkdirSync(scratch, { recursive: true });
+  const inside = mkdtempSync(path.join(scratch, 'mk-baseline-test-'));
   t.after(() => rmSync(inside, { recursive: true, force: true }));
   const outside = mkdtempSync(path.join(tmpdir(), 'mk-baseline-test-'));
   t.after(() => rmSync(outside, { recursive: true, force: true }));

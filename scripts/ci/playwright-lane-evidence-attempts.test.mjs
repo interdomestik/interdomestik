@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,10 @@ const evidenceRoot = path.join(repoRoot, 'tmp/verification-evidence');
 
 // Runs the real CLI entry point on fixture reports (bytes, or null for none).
 function spawnEntryPoint(t, report, setupReport = null) {
-  const reportDir = mkdtempSync(path.join(repoRoot, '.lane-evidence-attempts-'));
+  // Below the ignored tmp/, so that no other shard sees a changed checkout.
+  const scratch = path.join(repoRoot, 'tmp');
+  mkdirSync(scratch, { recursive: true });
+  const reportDir = mkdtempSync(path.join(scratch, 'lane-evidence-attempts-'));
   t.after(() => rmSync(reportDir, { recursive: true, force: true }));
   if (report !== null) writeFileSync(path.join(reportDir, 'report.json'), report);
   if (setupReport !== null) writeFileSync(path.join(reportDir, 'setup-report.json'), setupReport);
