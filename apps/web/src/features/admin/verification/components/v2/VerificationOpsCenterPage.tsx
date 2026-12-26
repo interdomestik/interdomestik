@@ -1,7 +1,7 @@
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
-import { GlassCard } from '@/components/ui/glass-card';
 import { getTranslations } from 'next-intl/server';
 import { loadVerificationPageData } from '../../server/verification-page-data';
+import styles from '../verification-standard.module.css';
 import { VerificationOpsCenterClient } from './VerificationOpsCenterClient';
 
 type Props = {
@@ -18,17 +18,15 @@ export default async function VerificationOpsCenterPage({
     await loadVerificationPageData(searchParams);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500" data-testid="verification-ops-page">
-      <AdminPageHeader title={t('title')} subtitle={t('subtitle')} />
+    <div className={styles.page} data-testid="verification-ops-page">
+      <AdminPageHeader appearance="office" title={t('title')} subtitle={t('subtitle')} />
 
-      <GlassCard className="p-6">
-        <VerificationOpsCenterClient
-          initialData={leads}
-          initialParams={{ view, query }}
-          viewerRole={viewerRole}
-          readFailed={readFailed}
-        />
-      </GlassCard>
+      <VerificationOpsCenterClient
+        initialData={leads}
+        initialParams={{ view, query }}
+        viewerRole={viewerRole}
+        readFailed={readFailed}
+      />
     </div>
   );
 }

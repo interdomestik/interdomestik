@@ -175,7 +175,7 @@ export function VerificationOpsCenterClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="grid min-w-0 gap-[var(--sp-3)]">
       {/* KPIs */}
       {initialParams.view === 'queue' && !readFailed && (
         <VerificationKpis
@@ -219,7 +219,7 @@ export function VerificationOpsCenterClient({
         isSubmitting={isSubmitting}
         attempt={
           selectedRequest && (
-            <p className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-semibold">
               <span>
                 {selectedRequest.firstName} {selectedRequest.lastName}
               </span>

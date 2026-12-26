@@ -21,7 +21,7 @@ export function ProofCell({ request, viewerRole }: Readonly<ProofCellProps>) {
         variant="ghost"
         size="sm"
         asChild
-        className="h-8 group-hover:bg-blue-50/50 group-hover:text-blue-600 transition-colors"
+        className="gap-1 px-1 text-primary underline-offset-4 hover:underline"
       >
         <a
           href={`/api/documents/${request.documentId}/download`}
@@ -29,18 +29,16 @@ export function ProofCell({ request, viewerRole }: Readonly<ProofCellProps>) {
           rel="noopener noreferrer"
           className="flex items-center gap-2"
         >
-          <FileText className="w-4 h-4" />
-          <span className="text-xs underline-offset-4 group-hover:underline">
-            {t('actions.view_proof')}
-          </span>
+          <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="text-[length:var(--fs-sm)]">{t('actions.view_proof')}</span>
         </a>
       </Button>
     );
   }
 
   return (
-    <div className="flex items-center gap-2 text-yellow-600/80 text-xs px-2 py-1 rounded bg-yellow-500/10 border border-yellow-500/20 w-fit">
-      <HelpCircle className="w-3 h-3" />
+    <div className="inline-flex items-center gap-1 font-semibold text-[length:var(--fs-sm)] text-[hsl(var(--warning-soft-foreground))]">
+      <HelpCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
       <span>{t('labels.missing_proof')}</span>
     </div>
   );

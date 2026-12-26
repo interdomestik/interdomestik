@@ -4,6 +4,7 @@ import { Button, Input } from '@interdomestik/ui';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 import type { MouseEvent, ReactNode } from 'react';
+import office from '@/components/office/claims-filters.module.css';
 import { OPS_TEST_IDS } from './testids';
 
 export type OpsFilterTab = {
@@ -26,6 +27,7 @@ interface OpsFiltersBarProps {
   className?: string;
   isPending?: boolean;
   searchDisabled?: boolean;
+  appearance?: 'office';
 }
 
 function isPrimaryNavigationClick(event: MouseEvent<HTMLElement>) {
@@ -44,9 +46,14 @@ export function OpsFiltersBar({
   className,
   isPending = false,
   searchDisabled = false,
+  appearance,
 }: Readonly<OpsFiltersBarProps>) {
+  const standard = appearance === 'office';
+  const tabClass = standard ? office.tab : 'gap-2';
   const containerClasses = [
-    'flex min-w-0 flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-4 p-4 rounded-lg border border-white/5 bg-card/30 backdrop-blur-sm',
+    standard
+      ? 'grid min-w-0 gap-[var(--sp-3)]'
+      : 'flex min-w-0 flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-4 p-4 rounded-lg border border-white/5 bg-card/30 backdrop-blur-sm',
     className,
   ]
     .filter(Boolean)
@@ -55,26 +62,22 @@ export function OpsFiltersBar({
   return (
     <div className={containerClasses} data-testid={OPS_TEST_IDS.FILTERS.BAR}>
       <div
-        className="flex w-full flex-wrap gap-2 sm:w-auto"
+        className={standard ? office.tabs : 'flex w-full flex-wrap gap-2 sm:w-auto'}
         data-testid={OPS_TEST_IDS.FILTERS.TABS}
       >
         {tabs.map(tab => {
           const isActive = tab.id === activeTab;
+          const variant = standard ? 'ghost' : isActive ? 'default' : 'outline';
 
           return tab.href ? (
-            <Button
-              key={tab.id}
-              asChild
-              variant={isActive ? 'default' : 'outline'}
-              size="sm"
-              className="gap-2"
-            >
+            <Button key={tab.id} asChild variant={variant} size="sm" className={tabClass}>
               <Link
                 href={tab.href}
                 scroll={false}
                 prefetch={false}
                 data-testid={tab.testId ?? OPS_TEST_IDS.FILTERS.TAB(tab.id)}
                 aria-disabled={isPending || isActive || undefined}
+                aria-current={standard && isActive ? true : undefined}
                 tabIndex={isPending || isActive ? -1 : undefined}
                 onClick={event => {
                   if (!isPrimaryNavigationClick(event)) {
@@ -90,17 +93,18 @@ export function OpsFiltersBar({
                   onTabChange(tab.id);
                 }}
               >
-                {tab.icon}
+                {!standard && tab.icon}
                 {tab.label}
               </Link>
             </Button>
           ) : (
             <Button
               key={tab.id}
-              variant={isActive ? 'default' : 'outline'}
+              variant={variant}
               size="sm"
               type="button"
               disabled={isPending || isActive}
+              aria-current={standard && isActive ? true : undefined}
               onClick={event => {
                 event.preventDefault();
 
@@ -110,21 +114,26 @@ export function OpsFiltersBar({
 
                 onTabChange(tab.id);
               }}
-              className="gap-2"
+              className={tabClass}
               data-testid={tab.testId ?? OPS_TEST_IDS.FILTERS.TAB(tab.id)}
             >
-              {tab.icon}
+              {!standard && tab.icon}
               {tab.label}
             </Button>
           );
         })}
       </div>
       <div
-        className="flex w-full flex-wrap items-center gap-3 sm:w-auto"
+        className={standard ? office.bar : 'flex w-full flex-wrap items-center gap-3 sm:w-auto'}
+        data-slot={standard ? 'filter-bar' : undefined}
         data-testid={OPS_TEST_IDS.FILTERS.ACTIONS}
       >
         <div
-          className="relative w-full min-w-0 sm:w-auto sm:min-w-[280px]"
+          className={
+            standard
+              ? `relative ${office.search}`
+              : 'relative w-full min-w-0 sm:w-auto sm:min-w-[280px]'
+          }
           data-testid={OPS_TEST_IDS.FILTERS.SEARCH_GROUP}
         >
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

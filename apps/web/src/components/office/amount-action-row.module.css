@@ -1,0 +1,107 @@
+.list {
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  box-shadow: var(--shadow-card);
+}
+
+.list tr > * {
+  min-width: 0;
+  height: auto;
+  padding: var(--sp-2);
+  overflow-wrap: anywhere;
+}
+
+.list tr > :first-child {
+  padding-inline-start: var(--sp-4);
+}
+
+.list tr > :last-child {
+  padding-inline-end: var(--sp-4);
+}
+
+.list thead {
+  background: hsl(var(--surface-subtle));
+}
+
+.list [data-slot='status'] {
+  min-height: 1.5rem;
+  font-size: var(--fs-sm);
+}
+
+.list [data-office-cell='amount'] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.list tbody tr {
+  position: relative;
+  border-block-end: 1px solid hsl(var(--border-subtle));
+}
+
+.list tr:has([data-tone='turn'])::before,
+.list tr:has([data-tone='attention'])::before {
+  position: absolute;
+  inset-block: var(--sp-2);
+  inset-inline-start: 0.3125rem;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--primary));
+  content: '';
+}
+
+.list tr:has([data-tone='attention'])::before {
+  background: hsl(var(--warning-border));
+}
+
+@media (max-width: 899.9px) {
+  .list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .list :is(table, tbody) {
+    display: block;
+  }
+
+  .list tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-1) var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .list tbody tr > td {
+    padding: 0;
+  }
+
+  .list td[data-office-cell='amount'] {
+    order: -2;
+    margin-inline-start: auto;
+  }
+
+  .list td[data-office-cell='status'] {
+    order: -3;
+  }
+
+  .list td[data-office-cell='lead'] {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .list td[data-office-cell='actions'] {
+    flex: 1 0 100%;
+    margin-block-start: var(--sp-2);
+  }
+}
+
+@media (min-width: 900px) {
+  .list tr > [data-office-cell='actions'] {
+    width: 13.5rem;
+  }
+}

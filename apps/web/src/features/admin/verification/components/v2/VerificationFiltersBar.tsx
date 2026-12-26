@@ -1,9 +1,9 @@
 'use client';
 
-import { Clock, History } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { OpsFiltersBar } from '@/components/ops';
+import styles from '../verification-standard.module.css';
 
 interface VerificationFiltersBarProps {
   view: 'queue' | 'history';
@@ -31,19 +31,22 @@ export function VerificationFiltersBar({
   // keeps its contract: it only learns about a real filter navigation, which
   // is what blocks its tabs. A queued search stays busy but fully editable.
   return (
-    <div aria-busy={isBusy || undefined} data-testid="verification-filters">
+    <div
+      aria-busy={isBusy || undefined}
+      data-testid="verification-filters"
+      className={styles.filters}
+    >
       <OpsFiltersBar
+        appearance="office"
         tabs={[
           {
             id: 'queue',
             label: t('tabs.queue'),
-            icon: <Clock className="w-4 h-4" />,
             testId: 'view-queue',
           },
           {
             id: 'history',
             label: t('tabs.history'),
-            icon: <History className="w-4 h-4" />,
             testId: 'view-history',
           },
         ]}

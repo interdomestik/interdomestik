@@ -1,3 +1,4 @@
+import { FormPanel } from '@/components/office/form-panel';
 import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
 import { Label, Textarea } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
@@ -25,8 +26,6 @@ export function VerificationActionDialog({
   isSubmitting,
 }: VerificationActionDialogProps) {
   const t = useTranslations('admin.leads');
-  const noteId = useId();
-  const noteHintId = `${noteId}-hint`;
   const approve = pendingDecision === 'approve';
   const reject = pendingDecision === 'reject';
   let title = t('dialogs.needs_info_title');
@@ -46,26 +45,55 @@ export function VerificationActionDialog({
       confirmTestId="verification-action-submit"
       pending={isSubmitting}
       destructive={reject}
+      appearance="office"
     >
-      {attempt}
-      {!approve && (
-        <div className="space-y-2 py-4">
-          <Label htmlFor={noteId}>{t('labels.note')}</Label>
-          <p id={noteHintId} className="text-sm text-muted-foreground">
-            {t(reject ? 'dialogs.reject_description' : 'dialogs.needs_info_description')}
-          </p>
-          <Textarea
-            id={noteId}
-            aria-describedby={noteHintId}
-            required
-            value={note}
-            onChange={e => onNoteChange(e.target.value)}
-            placeholder={reject ? undefined : t('placeholders.needs_info_note')}
-            data-testid="verification-action-note"
-            disabled={isSubmitting}
+      <FormPanel summary={attempt}>
+        {!approve && (
+          <VerificationNoteField
+            decision={reject ? 'reject' : 'needs_info'}
+            note={note}
+            onNoteChange={onNoteChange}
+            pending={isSubmitting}
+            testId="verification-action-note"
           />
-        </div>
-      )}
+        )}
+      </FormPanel>
     </OfficeDecisionDialog>
+  );
+}
+
+export function VerificationNoteField({
+  decision,
+  note,
+  onNoteChange,
+  pending,
+  testId,
+}: Readonly<{
+  decision: 'reject' | 'needs_info';
+  note: string;
+  onNoteChange: (note: string) => void;
+  pending?: boolean;
+  testId?: string;
+}>) {
+  const t = useTranslations('admin.leads');
+  const noteId = useId();
+  const hintId = `${noteId}-hint`;
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={noteId}>{t('labels.note')}</Label>
+      <p id={hintId} className="text-sm text-muted-foreground">
+        {t(`dialogs.${decision}_description`)}
+      </p>
+      <Textarea
+        id={noteId}
+        aria-describedby={hintId}
+        required
+        value={note}
+        onChange={e => onNoteChange(e.target.value)}
+        placeholder={decision === 'needs_info' ? t('placeholders.needs_info_note') : undefined}
+        data-testid={testId}
+        disabled={pending}
+      />
+    </div>
   );
 }

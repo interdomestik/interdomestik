@@ -49,3 +49,45 @@ describe('OpsTable cards on a phone', () => {
     expect(card).toHaveTextContent('Name');
   });
 });
+
+it('keeps amount and action cells in one phone row and lets its buttons own activation', async () => {
+  const open = vi.fn();
+  const decide = vi.fn();
+  render(
+    <OpsTable
+      columns={[
+        { key: 'status', header: 'Status' },
+        { key: 'lead', header: 'Lead' },
+        { key: 'amount', header: 'Amount' },
+      ]}
+      rows={[
+        {
+          id: 'payment',
+          testId: 'payment-row',
+          cells: ['Pending', 'Ana', '€25.00'],
+          actions: (
+            <button type="button" onClick={decide}>
+              Decide
+            </button>
+          ),
+          onClick: open,
+        },
+      ]}
+      emptyLabel="Nothing yet"
+      actionsHeader="Actions"
+      rowLayout="amount-actions"
+    />
+  );
+  const row = screen.getByTestId('payment-row');
+  expect(row).not.toHaveAttribute('tabindex');
+  expect(screen.getByRole('cell', { name: '€25.00' })).toHaveAttribute(
+    'data-office-cell',
+    'amount'
+  );
+  const decision = screen.getByRole('button', { name: 'Decide' });
+  expect(row).toContainElement(decision);
+  decision.focus();
+  await userEvent.setup().keyboard('{Enter}');
+  expect(decide).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+});

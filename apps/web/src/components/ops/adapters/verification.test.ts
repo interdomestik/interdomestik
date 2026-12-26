@@ -42,8 +42,7 @@ describe('getVerificationActions Policy', () => {
     expect(actions).not.toBeNull();
     expect(actions?.primary.id).toBe('approve');
     expect(actions?.secondary).toHaveLength(2);
-    expect(actions?.secondary.map(a => a.id)).toContain('reject');
-    expect(actions?.secondary.map(a => a.id)).toContain('needs_info');
+    expect(actions?.secondary.map(a => a.id)).toEqual(['needs_info', 'reject']);
   });
 
   it('should return actions for needs_info status', () => {

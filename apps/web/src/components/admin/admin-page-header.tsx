@@ -20,6 +20,7 @@ interface AdminPageHeaderProps {
   actions?: ReactNode;
   className?: string;
   headingId?: string;
+  appearance?: 'office';
 }
 
 export function AdminPageHeader({
@@ -29,6 +30,7 @@ export function AdminPageHeader({
   actions,
   className,
   headingId,
+  appearance,
 }: AdminPageHeaderProps) {
   const locale = useLocale();
   // Read the clock only on the client: server and client renders may straddle midnight.
@@ -37,6 +39,23 @@ export function AdminPageHeader({
     () => formatPilotDate(new Date(), locale, ''),
     () => ''
   );
+
+  if (appearance === 'office') {
+    return (
+      <PageHead
+        title={title}
+        titleId={headingId}
+        description={
+          <>
+            {formattedDate ? `${formattedDate} • ` : ''}
+            {subtitle}
+          </>
+        }
+        action={actions}
+        className={className}
+      />
+    );
+  }
 
   // The subtitle is the count that the page's read region shows: no sentence about a scope that
   // differs between an admin and a branch manager.

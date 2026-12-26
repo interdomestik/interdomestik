@@ -1,0 +1,59 @@
+.fields {
+  display: grid;
+  min-width: 0;
+  gap: var(--sp-3);
+}
+
+.summary {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--surface-subtle));
+  overflow-wrap: anywhere;
+}
+
+.fields textarea {
+  min-height: calc(var(--control) * 2);
+  border-color: hsl(var(--border-strong));
+  border-radius: var(--radius);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--sp-2);
+}
+
+.dialog.dialog {
+  width: min(calc(100% - 1.5rem), 26.5rem);
+  gap: var(--sp-4);
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  box-shadow: var(--shadow-card);
+}
+
+.dialog .heading {
+  gap: var(--sp-2);
+  text-align: start;
+}
+
+.dialog .title {
+  padding-block-end: var(--sp-3);
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  font-size: var(--fs-lg);
+}
+
+.dialog .footer {
+  display: flex;
+  flex-flow: row wrap;
+}
+
+.dialog .footer > button {
+  flex: 1 1 7em;
+  overflow-wrap: normal;
+  word-break: normal;
+}
