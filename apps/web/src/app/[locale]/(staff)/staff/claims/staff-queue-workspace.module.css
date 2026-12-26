@@ -71,3 +71,10 @@
     flex: 1 1 16rem;
   }
 }
+
+/* Room for "my queue and unassigned" in full where the line can hold it. */
+@media (min-width: 1200px) {
+  .workspace [data-slot='filter-group'] [data-slot='filter-field'] {
+    max-width: 18rem;
+  }
+}
