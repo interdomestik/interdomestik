@@ -54,6 +54,8 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
   const category = categoryKey(claim.category, tCategory.has);
   // A title may be blank and may be the number itself: the link always has a name, the number stands once.
   const name = claim.title.trim() || claim.claimNumber || t('case_list.columns.case');
+  const number = claim.claimNumber === name ? null : claim.claimNumber;
+  const kind = category && tCategory(category);
   const updated = formatPilotDate(claim.updatedAt ?? null, locale, '');
 
   return (
@@ -82,7 +84,7 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
               </Link>
             )}
           </h3>
-          <Facts facts={[claim.claimNumber === name ? null : claim.claimNumber]} />
+          {number && <Facts facts={[number, kind]} />}
         </>
       }
       step={
@@ -92,7 +94,7 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
             : t(`operational_card.directive.${step}`, { name: claim.ownerName ?? '' })}
         </span>
       }
-      detail={category && tCategory(category)}
+      detail={number ? null : kind}
       phase={
         <>
           <strong>{t(`lifecycle_tabs.${claim.lifecycleStage}`)}</strong>

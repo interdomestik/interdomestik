@@ -143,7 +143,7 @@
 
 .field.field.field > select {
   appearance: none;
-  padding-inline-end: 2.5rem;
+  padding-inline-end: 2.25rem;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
 }
@@ -213,7 +213,6 @@
     min-width: 100%;
     max-width: 100%;
     font-size: var(--fs-body);
-    font-weight: 600;
     white-space: nowrap;
   }
 }

@@ -49,6 +49,10 @@
     min-width: 0;
   }
 
+  .row [data-office-phase] {
+    font-weight: 600;
+  }
+
   /* The small facts of the phase cell stand under the title; the phase keeps its own column. */
   .row > td[data-office-column='phase'] {
     display: contents;
