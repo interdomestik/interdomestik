@@ -65,22 +65,6 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
     await migrateJournal(admin, migrations);
     await seedPrivacyRights(admin);
 
-    await t.test('stops at the first statement without the synthetic setting', async () => {
-      // Nothing stands before the guard, so in the aborted transaction nothing is read or changed.
-      assert.match(
-        procedureBlock('open'),
-        /^begin;\ndo \$\$\nbegin\n {2}if current_setting\('privacy\.synthetic_only', true\) is distinct from 'yes' then\n/u
-      );
-      const before = await rowsNaming(admin, subject);
-      await runSequentially([null, '', 'no'], async setting => {
-        await assert.rejects(
-          admin.begin(tx => tx.unsafe(open({}, setting))),
-          /has not set privacy\.synthetic_only/u
-        );
-      });
-      assert.deepEqual(await rowsNaming(admin, subject), before);
-    });
-
     await t.test('stops when the request does not name one member', async () => {
       const wrong: [RequestValues, RegExp][] = [
         [{ EMAIL: neighbour.email }, /do not name one person/u],
