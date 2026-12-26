@@ -39,7 +39,6 @@ if (doubtful.length) {
   for (const module of testModules) if (runs(module)) clear.add(module.moduleId);
 }
 await vitest.close();
-process.stdout.write(
-  `\n${JSON.stringify({ settings, files: [...clear], collected: doubtful.length })}\n`
-);
-process.exit(0);
+const answer = JSON.stringify({ settings, files: [...clear], collected: doubtful.length });
+// A test file may leave a timer behind, so the process is ended; the answer has to be out first.
+process.stdout.write(`\n${answer}\n`, () => process.exit(0));
