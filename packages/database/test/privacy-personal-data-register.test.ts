@@ -153,7 +153,7 @@ const parts = (without = '') =>
 const aliases = (sql: string, table: string) =>
   [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
 
-test('pattern check: alias.entity_id, alias.subject_id and = p.email after public.table alias in the statement blocks', () => {
+test('pattern check: alias.entity_id, alias.subject_id and = p.email in the same statement part as public.table alias in the statement blocks', () => {
   const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
   const wrong = newestSchema().flatMap(({ name, columns }) =>
     parts().flatMap(sql =>
@@ -181,7 +181,7 @@ test('pattern check: alias.entity_id, alias.subject_id and = p.email after publi
   assert.deepEqual(wrong, []);
 });
 
-test('pattern check: alias.column after public.table word of tenant tables in the blocks but path-holders, for tenant_id', () => {
+test('pattern check: alias.column in the same statement part as public.table word of tenant tables in the blocks but path-holders, for tenant_id', () => {
   // The path columns below are left out of this check.
   const path = new Set(['file_path', 'storage_path', 'file_url', 'evidence_file_path']);
   path.add('document_file_path');
