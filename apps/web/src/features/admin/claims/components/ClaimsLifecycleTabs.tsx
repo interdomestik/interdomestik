@@ -44,6 +44,7 @@ export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLife
   };
 
   const totalCount = Object.values(stats).reduce((sum, count) => sum + count, 0);
+  const counted = (name: string, count: number) => `${name} (${count})`;
   const current = LIFECYCLE_STAGES.find(stage => stage === currentStage) ?? ALL_STAGES;
 
   return (
@@ -51,10 +52,10 @@ export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLife
       <ClaimsFilterSelect
         label={t('case_list.columns.stage')}
         options={[
-          { value: ALL_STAGES, label: `${t('case_list.all_stages')} (${totalCount})` },
+          { value: ALL_STAGES, label: counted(t('case_list.all_stages'), totalCount) },
           ...LIFECYCLE_STAGES.map(stage => ({
             value: stage,
-            label: `${t(`lifecycle_tabs.${stage}`)} (${stats[stage]})`,
+            label: counted(t(`lifecycle_tabs.${stage}`), stats[stage]),
           })),
         ]}
         value={current}
