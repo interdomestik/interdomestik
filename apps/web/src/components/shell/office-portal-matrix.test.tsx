@@ -20,7 +20,7 @@ const ACCOUNT: Readonly<Record<string, readonly string[]>> = {
   super_admin: ['/admin/account', '/admin/settings', '/admin/overview'],
 };
 const ROLES = Object.keys(ACCOUNT);
-const ADMINS = ['admin', 'tenant_admin', 'super_admin'];
+const ADMINS = new Set(['admin', 'tenant_admin', 'super_admin']);
 const WEBSITE = '/';
 
 const STAFF_QUEUES = ['/staff/claims', '/staff/support-handoffs', '/staff/settings'];
@@ -37,7 +37,7 @@ const AGENT_TIERS: Readonly<Record<string, readonly string[]>> = {
   office: ['/agent/leads', '/agent/sponsors'],
 };
 function agentLogo(role: string) {
-  if (ADMINS.includes(role)) return '/admin';
+  if (ADMINS.has(role)) return '/admin';
   return role === 'agent' ? '/agent' : '/member';
 }
 const onAgentPages = (role: string, tier: string) => [
@@ -58,7 +58,7 @@ const ADMIN_PAGES = [
 function adminPagesOf(role: string) {
   if (role === 'branch_manager')
     return [`/admin/branches/${BRANCH}`, '/admin/sponsors', '/admin/crm'];
-  if (!ADMINS.includes(role)) return [];
+  if (!ADMINS.has(role)) return [];
   return [...ADMIN_PAGES, role === 'super_admin' ? '/admin/settings' : '/admin/audit-log'];
 }
 // Main's admin pages offered the person's own page there, and no way to another portal.

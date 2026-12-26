@@ -91,6 +91,17 @@ async function expectGeometricallyUncovered(control: Locator): Promise<void> {
     .toBe(true);
 }
 
+/** Puts the control where the dock covers it; scrolling to it must bring it clear of the dock. */
+async function expectScrollClearsDock(page: Page, control: Locator): Promise<void> {
+  const dockTop = (await page.getByTestId('role-shell-bottom-nav').boundingBox())!.y;
+  await control.evaluate(element => {
+    window.scrollBy(0, element.getBoundingClientRect().bottom - window.innerHeight + 12);
+  });
+  const covered = (await control.boundingBox())!;
+  expect(covered.y + covered.height).toBeGreaterThan(dockTop);
+  await expectGeometricallyUncovered(control);
+}
+
 /** The phone's menu: the dock and its sheet with everything else, the account included. */
 async function expectMenu(page: Page, branchManager: boolean): Promise<void> {
   const header = page.locator('[data-role-shell-header]');
@@ -223,6 +234,7 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   // The admin handling card always renders its controls; an empty list would skip every check.
   expect(handlingControls.length).toBeGreaterThan(0);
   for (const control of handlingControls) {
+    await expectScrollClearsDock(page, control);
     if (await control.isDisabled()) {
       await expectGeometricallyUncovered(control);
     } else {

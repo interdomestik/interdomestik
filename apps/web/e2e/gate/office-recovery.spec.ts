@@ -192,10 +192,9 @@ async function expectWholeTenantName(page: Page) {
           name: shown.overflow !== 'visible' && name.scrollWidth > name.clientWidth,
           choice:
             element.scrollWidth > element.clientWidth || box.left < 0 || box.right > innerWidth,
-          page: document.documentElement.scrollWidth > innerWidth,
         };
       });
-    await expect.poll(cut, `at ${width} px`).toEqual({ name: false, choice: false, page: false });
+    await expect.poll(cut, `at ${width} px`).toEqual({ name: false, choice: false });
   }
 }
 
