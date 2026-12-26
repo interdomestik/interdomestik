@@ -32,6 +32,8 @@ const ROUTE_FILE = /\/(page|layout|template|default|loading|error|not-found)\.ts
 // Modules that render their own provider, with exactly what they hand down.
 const OWN_PROVIDERS: Record<string, readonly i18n.MessageNamespace[]> = {
   'app/[locale]/page.tsx': [...BASE, ...i18n.HOME_NAMESPACES],
+  // Of `common` it hands down only the two answers to a language that was not saved.
+  'app/[locale]/components/public-frame.tsx': ['common', 'nav'],
   'app/track/[token]/page.tsx': ['claims-tracking'],
   'app/[locale]/(auth)/login/saved-draft-sign-in.tsx': ['freeStart'],
   'components/claims/claim-draft-intake/index.tsx': ['freeStart'],
