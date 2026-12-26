@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   authority,
   claim,
@@ -35,6 +35,28 @@ const notifiers = [
     () => notifyDocumentRequested('recipient', '', claim, 'REQUEST-SENTINEL', { authority }),
   ],
 ] as const;
+
+it('sends the rejected payment notice in the agent’s stored language', async () => {
+  const { renderPaymentVerificationEmail } = await vi.importActual<
+    typeof import('@interdomestik/domain-communications/email/templates')
+  >('@interdomestik/domain-communications/email/templates');
+  await notifyPaymentVerificationUpdate(
+    'recipient',
+    '',
+    { ...verification, status: 'rejected', link: '/sq/agent/leads' },
+    { authority }
+  );
+  await deliver();
+  expect(mocks.locale).toHaveBeenCalledWith(expect.anything(), 'tenant', 'recipient');
+  expect(mocks.verificationEmail).toHaveBeenCalledExactlyOnceWith(
+    'verified@example.test',
+    expect.objectContaining({ locale: 'mk' })
+  );
+  const mail = renderPaymentVerificationEmail(mocks.verificationEmail.mock.calls[0][1]);
+  expect(mail.subject).toBe('Ажурирање за проверката на уплатата: Одбиена');
+  expect(mail.text).toContain('Проверката на уплатата во готово');
+  expect(mail.html).toContain('Проверката на уплатата во готово');
+});
 
 describe('recipient role changes between preparation and actual dispatch', () => {
   it.each(notifiers)(
