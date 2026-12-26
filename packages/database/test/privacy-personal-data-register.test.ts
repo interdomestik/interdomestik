@@ -195,7 +195,10 @@ test('no value of the person is written into a statement or a command', () => {
 
 test('the rehearsed deletion request has the metadata of the product', () => {
   const source = read('apps/web/src/app/api/privacy/data-deletion/_core.ts');
-  const stored = /metadata: \{([^}]+)\}/u.exec(source)?.[1] ?? '';
-  const names = [...stored.matchAll(/^\s*(\w+):/gmu)].map(([, name]) => name);
+  const stored = source.split('metadata: {')[1]?.split('}')[0] ?? '';
+  const names = stored
+    .split(',')
+    .map(entry => entry.split(':')[0].trim())
+    .filter(name => name !== '');
   assert.deepEqual(names, Object.keys(deletionRequest(subject)));
 });
