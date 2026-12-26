@@ -68,7 +68,7 @@ export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
 // What a package may change of Vitest's own settings. None of these can leave out a case of a file
 // that Vitest lists; a name pattern, a tag filter, a shard or a setting of tomorrow is refused.
 const KNOWN_SETTINGS = new Set(
-  `api config coverage environment env exclude fileParallelism forceRerunTriggers globals include maxWorkers pool
+  `api c config coverage environment env exclude fileParallelism forceRerunTriggers globals include maxWorkers pool
   setupFiles testTimeout`.split(/\s+/u)
 );
 
