@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   ),
   required: vi.fn(value => value),
   membership: vi.fn(),
+  pending: vi.fn(async () => null),
   capture: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
@@ -55,6 +56,9 @@ vi.mock('@/components/shell/member-role-shell', () => ({
   },
 }));
 vi.mock('@interdomestik/domain-member', () => ({ getMemberPortalMembership: h.membership }));
+vi.mock('@interdomestik/domain-claims', () => ({
+  getMemberPendingInformationRequest: h.pending,
+}));
 vi.mock('@sentry/nextjs', () => ({ captureException: h.capture }));
 vi.mock('@interdomestik/ui', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/ui')>()),
@@ -75,6 +79,7 @@ describe('MemberDashboard layout role handling', () => {
       refusal: { ok: false, failure: { code: 'acceptance_required' } },
     });
     expect(getTranslations).not.toHaveBeenCalled();
+    expect(h.pending).not.toHaveBeenCalled();
   });
 
   it('gives the claims title and list the same phone gutter without doubling desktop padding', async () => {

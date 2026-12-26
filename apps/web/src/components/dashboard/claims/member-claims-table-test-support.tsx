@@ -115,16 +115,22 @@ export async function setupApiTable() {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+    const phases = Object.fromEntries(
+      (['sent', 'draft'] as const).map(phase => [
+        phase,
+        {
+          neutral: <CasePhase phase={phase} turn={null} size="small" />,
+          you: <CasePhase phase={phase} turn="you" size="small" />,
+          office: <CasePhase phase={phase} turn="office" size="small" />,
+        },
+      ])
+    );
+    const waitingClaimIds = Promise.resolve([]);
     const tree = () => (
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale={locale} messages={catalogues[locale]}>
           {withFilters ? <ClaimsFilters /> : null}
-          <MemberClaimsTable
-            phases={{
-              sent: <CasePhase phase="sent" turn="office" size="small" />,
-              draft: <CasePhase phase="draft" turn="office" size="small" />,
-            }}
-          />
+          <MemberClaimsTable phases={phases} waitingClaimIds={waitingClaimIds} />
         </NextIntlClientProvider>
       </QueryClientProvider>
     );

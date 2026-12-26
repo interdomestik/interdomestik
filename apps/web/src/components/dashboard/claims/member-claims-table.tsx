@@ -5,24 +5,42 @@ import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
 import { StateBlock, TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Suspense, use, useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MEMBER_CLAIM_DETAIL_COLUMNS, MemberClaimRow } from './member-claim-row';
 import { MemberClaimsEmptyCard } from './member-claims-empty-card';
 import { CARD, PAGE_LINK, STATE_PANEL } from './member-claims-table-styles';
 import { useMemberClaimsListState } from './member-claims-table-state';
+
+type PhaseViews = Readonly<{ neutral: ReactNode; you: ReactNode; office: ReactNode }>;
 
 type MemberClaimsTableProps = Readonly<{
   /** Server-resolved entry matching the intake admission; defaults to the plain intake. */
   newCaseHref?: string;
   /** Replaces the "first case" label when the entry leads to the membership instead. */
   newCaseLabel?: string;
-  phases: Readonly<Partial<Record<CasePhaseName, ReactNode>>>;
+  phases: Readonly<Partial<Record<CasePhaseName, PhaseViews>>>;
+  waitingClaimIds?: Promise<readonly string[] | null>;
 }>;
+
+function SettledClaimPhase({
+  claimId,
+  views,
+  waitingClaimIds,
+}: Readonly<{
+  claimId: string;
+  views: PhaseViews;
+  waitingClaimIds: NonNullable<MemberClaimsTableProps['waitingClaimIds']>;
+}>) {
+  const waiting = use(waitingClaimIds);
+  if (waiting === null) return views.neutral;
+  return waiting.includes(claimId) ? views.you : views.office;
+}
 
 export function MemberClaimsTable({
   newCaseHref = '/member/claims/new',
   newCaseLabel,
   phases,
+  waitingClaimIds,
 }: MemberClaimsTableProps) {
   const locale = useLocale();
   const t = useTranslations('claims');
@@ -203,11 +221,24 @@ export function MemberClaimsTable({
               <TableBody className="block min-[900px]:table-row-group" role="rowgroup">
                 {data.claims.map(claim => {
                   const phase = casePhaseFromStatus(claim.status);
+                  const views = phase && phases[phase];
                   return (
                     <MemberClaimRow
                       key={claim.id}
                       claim={claim}
-                      phase={phase && phases[phase]}
+                      phase={
+                        views && waitingClaimIds ? (
+                          <Suspense fallback={views.neutral}>
+                            <SettledClaimPhase
+                              claimId={claim.id}
+                              views={views}
+                              waitingClaimIds={waitingClaimIds}
+                            />
+                          </Suspense>
+                        ) : (
+                          views && views.neutral
+                        )
+                      }
                       locale={locale}
                       formatCategory={formatCategory}
                       headerIdPrefix={headerId}

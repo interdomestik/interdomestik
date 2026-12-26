@@ -6,7 +6,9 @@ import { ClaimsFilters } from '@/components/dashboard/claims/claims-filters';
 import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-table';
 import { MemberPage } from '@/components/member-page/member-page';
 import { Link, redirect } from '@/i18n/routing';
+import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { Button, PageHead } from '@interdomestik/ui';
+import * as Sentry from '@sentry/nextjs';
 import { Plus } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../actor-role-on-session';
@@ -18,7 +20,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
 
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
-  const { session } = admission.authorized;
+  const { session, authority } = admission.authorized;
   const memberSession = withMemberActorRoleOnSession(session);
 
   // The member surface maps agent/user sessions to the exercised member role.
@@ -35,6 +37,13 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
     return null;
   }
 
+  const waitingClaimIds = getMemberPendingInformationRequest(authority).then(
+    request => request?.waitingClaimIds ?? [],
+    error => {
+      Sentry.captureException(error);
+      return null;
+    }
+  );
   const [t, portal, newCase] = await Promise.all([
     getTranslations({ locale, namespace: 'claims' }),
     getTranslations({ locale, namespace: 'dashboard.portal' }),
@@ -72,9 +81,14 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
           phases={Object.fromEntries(
             (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
               phase,
-              <CasePhase key={phase} phase={phase} size="small" turn="office" />,
+              {
+                neutral: <CasePhase phase={phase} size="small" turn={null} />,
+                you: <CasePhase phase={phase} size="small" turn="you" />,
+                office: <CasePhase phase={phase} size="small" turn="office" />,
+              },
             ])
           )}
+          waitingClaimIds={waitingClaimIds}
           newCaseHref={newCase.href}
           newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
         />
