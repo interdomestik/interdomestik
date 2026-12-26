@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import { isDirectInvocation } from './pr-delivery-api.mjs';
 import { createRefreshClient } from './pr-feedback-budget.mjs';
+import { openPullNumbers } from './pr-feedback-inventory.mjs';
 import {
+  actorMayRerun,
   eligiblePull,
   isDeferredLabel,
   parseFeedbackMarker,
@@ -88,6 +90,8 @@ async function inspect(client, number, workflow, now) {
   if (behind && marker.digest === 'unavailable' && run.run_attempt > 1)
     return unread('behind main and unread by the gate run: update the branch');
   const permission = await client.request(`${prefix}/collaborators/${run.actor.login}/permission`);
+  if (!actorMayRerun(run.actor, permission))
+    return unread('the person who started the gate run may not rerun it');
   const feedback = await captureFeedback(client, number, marker, pull.merge_commit_sha);
   // Judge the pull request on the merge that the gate run tested and will test again.
   const judged = { ...pull, merge_commit_sha: marker.testedMerge };
@@ -98,14 +102,25 @@ async function inspect(client, number, workflow, now) {
   return { skipped: { feedback: 'read', reason } };
 }
 
-// The pull request and its feedback are one snapshot. If GitHub moved it, the whole inspection is read
-// once more; a second move fails this pull request only.
+// The pull request and its feedback are one snapshot. If GitHub moved it during the first read, the
+// whole inspection is read once more; a second move fails this pull request only.
 async function inspectSettled(client, number, workflow, now) {
   try {
     return await inspect(client, number, workflow, now);
   } catch (error) {
     if (error.message !== FEEDBACK_MOVED) throw error;
     return inspect(client, number, workflow, now);
+  }
+}
+
+// The read right before the POST is made once: a retry could drop what differed, such as a newer
+// attempt, and agree with the first read again.
+async function revalidate(client, number, workflow, now) {
+  try {
+    return await inspect(client, number, workflow, now);
+  } catch (error) {
+    if (error.message !== FEEDBACK_MOVED) throw error;
+    return unread(MOVED_DURING_RUN);
   }
 }
 
@@ -144,13 +159,17 @@ export async function refreshOne(
   if (!first.plan) return { status: 'no-refresh', ...first.skipped };
   if (!apply) return { status: 'would-refresh', feedback: 'read', ...first.plan };
   // Re-read every mutable selection input; no cache may authorize the POST.
-  const current = await inspectSettled(client, number, workflow, now);
-  if (!current.plan) return { status: 'selection-changed', ...current.skipped };
+  const current = await revalidate(client, number, workflow, now);
   if (
+    !current.plan ||
     JSON.stringify(first) !== JSON.stringify(current) ||
     !(await stillCurrent(client, current, now))
-  )
-    return { status: 'selection-changed', ...unread(MOVED_DURING_RUN).skipped };
+  ) {
+    // Nothing is dispatched and nothing counts as judged, whatever the second read said.
+    const { skipped } = current;
+    const reason = skipped?.feedback === 'not-read' ? skipped.reason : MOVED_DURING_RUN;
+    return { status: 'selection-changed', ...unread(reason).skipped };
+  }
   // This is the only write. Never approve a workflow or manufacture a check result.
   // A transport error is surfaced, not retried: the server may have accepted it.
   await client.response(`repos/${REPOSITORY}/actions/runs/${current.plan.runId}/rerun`, {
@@ -174,40 +193,6 @@ export function validateControllerEnvironment(env) {
   )
     throw new Error('trusted refresh runtime mismatch');
   return env.REFRESH_APPLY === 'true';
-}
-
-async function openPullNumbers(client) {
-  const numbers = new Set();
-  const cursors = new Set();
-  let cursor = null;
-  for (let page = 0; page < 100; page++) {
-    const data = await client.graphql(
-      `query($cursor:String) { repository(owner:"interdomestik",name:"interdomestik") {
-        pullRequests(first:100,after:$cursor,states:OPEN,baseRefName:"main") {
-          nodes { number } pageInfo { hasNextPage endCursor }
-        }
-      } }`,
-      { cursor }
-    );
-    const pulls = data?.repository?.pullRequests;
-    if (
-      !Array.isArray(pulls?.nodes) ||
-      pulls.nodes.length > 100 ||
-      typeof pulls.pageInfo?.hasNextPage !== 'boolean'
-    )
-      throw new Error('refresh inventory malformed');
-    for (const item of pulls.nodes) {
-      if (!Number.isSafeInteger(item?.number) || item.number < 1 || numbers.has(item.number))
-        throw new Error('refresh inventory PR identity invalid or repeated');
-      numbers.add(item.number);
-    }
-    if (!pulls.pageInfo.hasNextPage) return [...numbers];
-    cursor = pulls.pageInfo.endCursor;
-    if (typeof cursor !== 'string' || !cursor || cursors.has(cursor))
-      throw new Error('refresh inventory cursor missing or repeated');
-    cursors.add(cursor);
-  }
-  throw new Error('refresh inventory bound exceeded; action required');
 }
 
 export async function refreshRepository(

@@ -168,3 +168,42 @@ test('the summary counts pull requests, not report lines', async () => {
   const inventory = { status: 'deferred-budget', reason: 'shared-quota', scope: 'inventory' };
   assert.equal(feedbackSummary([inventory]).unread, 'all');
 });
+
+test('the read before the dispatch is made once and keeps a newer attempt', async () => {
+  const f = behindMain();
+  const request = f.client.request;
+  const merges = [merge, merge, merge, rebuilt];
+  const attempts = [1, 2];
+  f.client.request = async endpoint => {
+    if (endpoint.endsWith('/pulls/17')) f.evidence.pull.merge_commit_sha = merges.shift() ?? merge;
+    if (endpoint.endsWith('/actions/runs/100')) {
+      const attempt = attempts.shift() ?? 1;
+      f.evidence.run.run_attempt = attempt;
+      f.evidence.jobs[0].run_attempt = attempt;
+    }
+    return request(endpoint);
+  };
+  const result = await f.run();
+  assert.equal(result.status, 'selection-changed');
+  assert.equal(result.feedback, 'not-read');
+  assert.deepEqual(f.writes, []);
+});
+
+test('a lost permission is never reported as judged', async () => {
+  const { feedbackSummary, summaryText } = await import('./pr-feedback-report.mjs');
+  for (const from of [1, 4]) {
+    const f = behindMain();
+    const request = f.client.request;
+    let reads = 0;
+    f.client.request = async endpoint => {
+      if (endpoint.endsWith('/pulls/17') && ++reads === from)
+        f.evidence.permission.permission = 'read';
+      return request(endpoint);
+    };
+    const result = await f.run();
+    assert.equal(result.feedback, 'not-read', `revoked at pull read ${from}`);
+    const summary = summaryText(feedbackSummary([{ number: 17, ...result }]));
+    assert.match(summary, /Judged: 0\. Not judged: 1\./u);
+    assert.deepEqual(f.writes, []);
+  }
+});
