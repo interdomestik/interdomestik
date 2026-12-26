@@ -181,7 +181,7 @@ test('a reference by id names its type, and an e-mail never beats an account', (
   assert.deepEqual(wrong, []);
 });
 
-test('every statement names the tenant of each table that has one', () => {
+test('the statements besides the path holders name the tenant of each table that has one', () => {
   // A file has one owner in all tenants, so its path, and nothing else, is looked up everywhere.
   const path = new Set(['file_path', 'storage_path', 'file_url', 'evidence_file_path']);
   path.add('document_file_path');
@@ -201,7 +201,7 @@ test('every statement names the tenant of each table that has one', () => {
   assert.deepEqual(open, []);
 });
 
-test('the last check repeats every erasure of the register', () => {
+test('the last check names each column of the erased list of the register', () => {
   const check = procedureBlock('last-check')
     .replaceAll(/\s+/gu, ' ')
     .split(/\bunion all\b/u);

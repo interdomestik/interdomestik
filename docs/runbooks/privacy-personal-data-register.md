@@ -16,7 +16,7 @@ Every table and bucket that holds data of a person or points to one. The check `
 
 ## Columns that are erased
 
-The row stays, and these columns are emptied, replaced or stamped with the time. The rehearsal compares each of them on its own; a column that is missing here or in the statements turns the check red.
+The row stays, and these columns are emptied, replaced or stamped with the time. The rehearsal compares each of them on its own; a column that is missing here or in the statements turns the check red. A value that a statement writes into a new row, such as `erased_at` of block 7, is not on this list, and no check notices when it is missing. The procedure is a rehearsal text: see the box at the top of the [statements](privacy-rights-statements.md).
 
 | Table                            | Columns                                                                                                          |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |

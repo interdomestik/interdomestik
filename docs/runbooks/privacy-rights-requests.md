@@ -1,8 +1,19 @@
 # Requests about personal data: access, copy, erasure
 
+> **Rehearsal text. Never use it for a real person.** It was run on synthetic persons only, and nothing here shows that a copy or an erasure is correct or complete. Known limits:
+>
+> 1. Deleting a row of the person can take a row of somebody else with it, also of another tenant: another person's survey answer goes together with the person's survey token, and no check reports it.
+> 2. A file that a row of somebody else still holds can be released for deletion when that row calls the document `[erased]`.
+> 3. A membership period that is made longer after block 4 does not stop the erasure, because block 10 does not look at membership periods again.
+> 4. Where the database starts transactions as repeatable read by default, block 10 does not see a row that somebody else stored after block 1, and commits.
+> 5. The search of block 8 reads the sessions of all tenants, so a name such as `Safari` matches the browser text of another person and forces a rollback that nothing explains.
+> 6. The rehearsal stays green when block 7 writes the person's key without the time of erasure, and then the platform would not treat the person as erased.
+>
+> This list is not complete. A real request goes to the lead and the data protection officer. One tested database command replaces this text before the pilot starts ([pilot entry criteria](../pilot-entry-criteria.md)).
+
 > **Draft.** In force only after the owner and the data protection officer (DPO) sign it. It was rehearsed on a scratch database with synthetic persons; the rehearsal record is linked from the pull request that changes this file.
 
-Use this page when a person asks what we store about them, asks for a copy, or asks us to erase their data. It serves every request until the software for it exists (WP-13b-1). The other parts are:
+Use this page when a person asks what we store about them, asks for a copy, or asks us to erase their data. It is not used for a real request: see the box above. The other parts are:
 
 - [the statements](privacy-rights-statements.md) that the operator runs,
 - [the register](privacy-personal-data-register.md) of every table and bucket with personal data,
@@ -95,12 +106,12 @@ The register lists each table with its reason.
 1. **Check the stops.** An open case, a running membership, an open help request, a dispute or an order of an authority stops the erasure. Block 4 checks the first three, for a subscription and for a membership period of the office or the import. The DPO checks the other two.
 2. **Know what cannot be erased yet.** If the office registered the person, block 4 stops. See the limits at the end.
 3. **Prepare the second reader.** From block 4 on the account is locked, so the second reader has to be ready before you start.
-4. **Run the statements** in this order in one session: blocks 1, 4, 5, 6, 7, 8, 9. Block 9 gives the list of the files that go, with the uploads that have no row, and the list of the files that stay; save both in the record. Do not commit yet.
+4. **Run the statements**, on synthetic data only, in this order in one session: blocks 1, 4, 5, 6, 7, 8, 9. Block 9 gives the list of the files that go, with the uploads that have no row, and the list of the files that stay; save both in the record. Do not commit yet.
 5. **Read what is left.** Each line of block 8 must be in the table above as kept. The second reader checks it too, and the two lists of block 9. If one line is not explained, type `rollback;` and report to the DPO.
 
    The lines `audit_log` with `metadata` need a written decision of the DPO for this request. A deletion request from the member's own account stores the reason that the person typed, the IP address and the browser, and the statements do not change them. Without that decision type `rollback;`: the erasure is not complete. With it, the answer to the person names these three things as kept.
 
-6. **Check once more and commit.** Paste block 10. It looks for everything of the person again, also for what somebody stored since block 1, and then commits. If it stops, nothing is stored: start again with block 1. Note the time.
+6. **Check once more and commit.** Paste block 10. It looks again for the rows that the statements erase, also for one that somebody stored since block 1, and then commits. If it stops, nothing is stored: start again with block 1. Note the time.
 7. **Delete the files** in the storage console, one at a time. Run block 11 directly before each one, and delete only a file with the answer `delete`, within one minute. If somebody else holds the file by now, it stays; report it to the DPO. The list of block 2 is not for this step: it also holds files of kept cases. At the end block 11 shows no file with the answer `delete`.
 8. **Processors.** Ask each processor on the DPO's list to erase the person: mail delivery, error reports, and any other that was active for this person. Note the date of each answer.
 9. **Sheets and mail.** Remove the person from office copies of lists and from the shared mailbox.
@@ -134,7 +145,7 @@ Keep in the restricted register: number, time of arrival, how identity was check
 - **The audit log keeps what the person sent with a deletion request:** the reason, the IP address and the browser. The register calls the log a record by internal id, and no signed ground covers these three. Who decides: the owner and the lawyer (question 22). Until then step C5 asks the DPO each time.
 - **The path of a first upload keeps the name of the file.** A member's first upload is stored under the name that the person gave to it, and the row in `claim_documents` keeps this path after the file is gone. The database refuses to change it. Block 8 counts these rows. The DPO reads the paths in the list of files and decides whether a name in them stops the erasure.
 - **Two short windows stay open.** A row that somebody stores between the check of block 10 and its `commit` is not seen, normally less than a second; step C11 looks for it. Between the answer of block 11 and the deletion of a file, at most one minute, somebody could store a new row for the same path; the database cannot lock a file of the storage.
-- **Another tenant is not touched.** The statements read and change only rows of the person's tenant, also when a row of another tenant points to the person. Such a row belongs to a request to that entity.
+- **Another tenant.** The statements select the rows of the person's tenant; limits 1 and 5 at the top are known exceptions. A row of another tenant that points to the person belongs to a request to that entity.
 - A row without an account is found by its e-mail alone. If somebody else used the address before, only a person can see it; block 1 counts the signs of it.
 - The search of block 8 finds whole words, and a name only when first and last name stand together. A longer address that ends in the person's address after a sign, such as `x-ana@example.mk`, is shown too; it belongs to somebody else and is no finding.
 - **Two readings wait for the owner and the lawyer.** The file that proves a payment stays, and only its name goes. A family member with an own account can be erased while the membership of the other person still runs.

@@ -1,5 +1,16 @@
 # Privacy rights: the statements
 
+> **Rehearsal text. Never use it for a real person.** It was run on synthetic persons only, and nothing here shows that a copy or an erasure is correct or complete. Known limits:
+>
+> 1. Deleting a row of the person can take a row of somebody else with it, also of another tenant: another person's survey answer goes together with the person's survey token, and no check reports it.
+> 2. A file that a row of somebody else still holds can be released for deletion when that row calls the document `[erased]`.
+> 3. A membership period that is made longer after block 4 does not stop the erasure, because block 10 does not look at membership periods again.
+> 4. Where the database starts transactions as repeatable read by default, block 10 does not see a row that somebody else stored after block 1, and commits.
+> 5. The search of block 8 reads the sessions of all tenants, so a name such as `Safari` matches the browser text of another person and forces a rollback that nothing explains.
+> 6. The rehearsal stays green when block 7 writes the person's key without the time of erasure, and then the platform would not treat the person as erased.
+>
+> This list is not complete. A real request goes to the lead and the data protection officer. One tested database command replaces this text before the pilot starts ([pilot entry criteria](../pilot-entry-criteria.md)).
+
 These are the statements of the [privacy rights procedure](privacy-rights-requests.md). Run them only from a step of that procedure. The rehearsal test runs exactly this text on a scratch database, so a change here is a change of the procedure.
 
 Who runs them: the database operator, in one `psql` session as the database owner. Use the version of this file that belongs to the deployed build. Nothing is stored before the `commit` at the end of block 10. The first block stops a login that row security would show only a part of the rows.
@@ -28,8 +39,14 @@ No value of the person is typed into a command or stands in a statement. The fiv
 
    `--no-readline` switches the history off. Every result goes into `session.txt`, because a file path can hold a name or a number that the person gave to an upload. Only errors come to the screen, and `VERBOSITY=terse` leaves out their detail lines, because these can repeat a stored value.
 
-3. Before block 3 type `\o copy.jsonl`, and after it `\o end.txt`. To read a result, type `\o` with a new file name first, so that the file before it is complete. Never type `\o` alone.
-4. When the request is closed, keep what the record needs and delete the rest: `request.txt`, `files.txt`, `session.txt` and every other working copy.
+3. Only on a database that holds nothing but synthetic data, type this line before block 1. Without it the first statement of block 1 raises an error, the transaction is aborted and no later statement runs:
+
+   ```text
+   set privacy.synthetic_only = 'yes';
+   ```
+
+4. Before block 3 type `\o copy.jsonl`, and after it `\o end.txt`. To read a result, type `\o` with a new file name first, so that the file before it is complete. Never type `\o` alone.
+5. When the request is closed, keep what the record needs and delete the rest: `request.txt`, `files.txt`, `session.txt` and every other working copy.
 
 ## 1. Open and name the person
 
@@ -38,6 +55,13 @@ An export needs only this block and blocks 2 and 3. The block locks the account,
 ```sql
 -- block: open
 begin;
+do $$
+begin
+  if current_setting('privacy.synthetic_only', true) is distinct from 'yes' then
+    raise exception 'STOP: a rehearsal text, this session has not set privacy.synthetic_only';
+  end if;
+end;
+$$;
 set local lock_timeout = '5s';
 do $$
 begin
@@ -61,8 +85,8 @@ begin
 end;
 $$;
 
--- Every statement names the tenant, the person and the row. Rows of another tenant are neither read nor
--- changed; only a path of a file is looked up everywhere, because a file has one owner in all tenants.
+-- The selections name the tenant, the person and the row. The limits at the top of this page say where
+-- a row of another person or tenant is still read or goes too.
 -- What a block selects here stays the person's until the end: each row is locked while it is chosen,
 -- so nobody can change its owner or its e-mail between two blocks.
 create temp table privacy_subject on commit drop as
@@ -391,7 +415,7 @@ order by n;
 
 ## 4. Checks that stop an erasure
 
-The block first locks the account, its cases, memberships and help requests. Until the end of the session nobody can add one for this person; the person's own screens wait or fail, so do not leave the session open.
+The block first locks the account, its cases, subscriptions and help requests, but no membership period. Until the end of the session nobody can add a case or a help request for this person; the person's own screens wait or fail, so do not leave the session open.
 
 ```sql
 -- block: stop
@@ -584,7 +608,7 @@ from privacy_subject p;
 
 ## 8. Search the whole database for what is left
 
-The search reads every table, also one that this file does not know, and in it the rows of the person's tenant. Compare each line with the list of kept data in the procedure. A line that is not on that list means `rollback;` and a report to the DPO. The second result names the rows of another account that carry the person's e-mail; they explain a line of the same table, and nothing else does.
+The search reads every table, also one that this file does not know: the rows of the person's tenant where a table has one, and every row where it has none, such as the sessions. Compare each line with the list of kept data in the procedure. A line that is not on that list means `rollback;` and a report to the DPO. The second result names the rows of another account that carry the person's e-mail; they explain a line of the same table, and nothing else does.
 
 ```sql
 -- block: search
@@ -646,7 +670,7 @@ select table_name, row_id from privacy_other_account order by 1, 2;
 
 ## 9. List the files that go
 
-A file is one object with one path, but several rows can carry that path, also a row of somebody else. The view names every row that still holds a file. The rows of the person no longer do, because their names are erased by now.
+A file is one object with one path, but several rows can carry that path, also a row of somebody else. The view names the rows that still hold a file. It leaves out a document whose name is `[erased]`, as the person's are by now, also when that row is somebody else's.
 
 ```sql
 -- block: path-holders
@@ -692,7 +716,7 @@ order by f.path;
 
 ## 10. Check everything once more, and commit
 
-Other people work while the second reader reads. This block repeats every selection of blocks 4 to 7 and stops when a row of the person is still there, or new since. It names the kind of row and the number. Then nothing is stored: start again with block 1. Paste the whole block with its last line, so that nothing comes between the check and the commit.
+Other people work while the second reader reads. This block selects again what blocks 5 to 7 erase, not the stops of block 4, and stops when it sees such a row still there, or new since. It names the kind of row and the number. Then nothing is stored: start again with block 1. Paste the whole block with its last line, so that nothing comes between the check and the commit.
 
 ```sql
 -- block: last-check
@@ -915,7 +939,7 @@ $$;
 commit;
 ```
 
-A row that somebody stores between this check and the `commit` is not seen. That is the time of one command, normally less than a second. Step C11 of the procedure looks for it afterwards.
+A row that somebody stores between this check and the `commit` is not seen. With read committed transactions that is the time of one command, normally less than a second. Step C11 of the procedure looks for it afterwards.
 
 ## 11. After the commit: delete the files
 

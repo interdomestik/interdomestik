@@ -1,4 +1,4 @@
-// The written procedure for the two kinds of member of the pilot, each made by its real command.
+// A rehearsal of the statements for the two kinds of member of the pilot, each made by its real command.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import { procedureBlock } from './privacy-rights.fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 
-test('the procedure serves an imported member and stops at an office member', async t => {
+test('rehearsal: the statements run for an imported member and stop at an office member', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 

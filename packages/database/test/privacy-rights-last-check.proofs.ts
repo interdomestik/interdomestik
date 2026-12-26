@@ -101,7 +101,7 @@ const stops = (
   );
 
 export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
-  await t.test('stops when somebody stored a row of the person meanwhile', async () => {
+  await t.test('stops at a new row of the person that the erasing transaction sees', async () => {
     await runSequentially(late, async ([kind, rows]) => {
       const message = new RegExp(String.raw`still there or new: ${kind} \(1\)\. Start again`, 'u');
       await stops(admin, message, async tx => {
@@ -125,68 +125,74 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
     });
   });
 
-  await t.test('keeps a file that somebody else holds, before and after the commit', async () => {
-    const [first, second] = [`${uploads}/b.pdf`, `${uploads}/unassigned/lost.pdf`];
-    await undone(admin, async tx => {
-      await tx`insert into storage.objects values ('claim-evidence', ${second})`;
-      await tx.unsafe(open({ CASE_IDS: subject.case }));
-      await run(tx, 'stop');
-      await insertRows(tx, policyOfNeighbour('late-1', first));
-      await eraseRows(tx);
-      const files = await filesToDelete(tx);
-      assert.equal(files.length, 3);
-      assert.ok(files.includes(second), 'the upload without a row is not on the list');
-      assert.ok(!files.includes(first), 'the neighbour would lose a file');
-      const stay = await run<{ path: string; because: string }>(tx, 'files-that-stay');
-      assert.deepEqual(
-        new Map(stay.map(({ path, because }) => [path, because])),
-        new Map([
-          [first, 'policy'],
-          [citedPath(subject), 'authority'],
-        ])
-      );
-      await run(tx, 'last-check');
-
-      // From here on the erasure is stored, and somebody names a listed file.
-      await insertRows(tx, policyOfNeighbour('late-2', second));
-      await tx`insert into storage.objects select 'claim-evidence', path
-        from unnest(${files.filter(path => path !== second)}::text[]) path`;
-      await run(tx, 'path-holders');
-      // One result for each statement of the block; the last statement answers.
-      const results = await run<{ path: string; answer: string }[]>(tx, 'file-check', files);
-      const answers = [...(results.at(-1) ?? [])];
-      assert.deepEqual(
-        new Map(answers.map(({ path, answer }) => [path, answer])),
-        new Map(files.map(path => [path, path === second ? 'stays: policy' : 'delete']))
-      );
-    });
-  });
-
-  await t.test('each erased column, forgotten once, turns both checks red', async () => {
-    const all = removals();
-    const tried = new Set(all.map(({ table, column }) => `${table}.${column}`));
-    const wanted = Object.entries(register).flatMap(([table, { erased }]) =>
-      erased.map(column => `${table}.${column}`)
-    );
-    assert.deepEqual(tried, new Set(wanted));
-    t.diagnostic(`${all.length} removals from the statements`);
-    // Block 4 stops for every person of this table; the check of the register covers its columns.
-    const possible = all.filter(({ table }) => table !== 'office_registrations');
-    await runSequentially(possible, async ({ table, column, statement, rest }) => {
-      const name = `${table}.${column}`;
-      await stops(admin, new RegExp(`still there or new: ${table}[ (]`, 'u'), async tx => {
-        const before = ownRows(await rowsNaming(tx, subject, table));
-        await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
-        const after = ownRows(await rowsNaming(tx, subject, table));
-        const [found, ...more] = forgottenColumns(before, after);
-        assert.match(
-          found ?? 'nothing',
-          new RegExp(String.raw`^${table}\.${column}: not `, 'u'),
-          name
+  await t.test(
+    "keeps a file that a neighbour's policy names, before and after the commit",
+    async () => {
+      const [first, second] = [`${uploads}/b.pdf`, `${uploads}/unassigned/lost.pdf`];
+      await undone(admin, async tx => {
+        await tx`insert into storage.objects values ('claim-evidence', ${second})`;
+        await tx.unsafe(open({ CASE_IDS: subject.case }));
+        await run(tx, 'stop');
+        await insertRows(tx, policyOfNeighbour('late-1', first));
+        await eraseRows(tx);
+        const files = await filesToDelete(tx);
+        assert.equal(files.length, 3);
+        assert.ok(files.includes(second), 'the upload without a row is not on the list');
+        assert.ok(!files.includes(first), 'the neighbour would lose a file');
+        const stay = await run<{ path: string; because: string }>(tx, 'files-that-stay');
+        assert.deepEqual(
+          new Map(stay.map(({ path, because }) => [path, because])),
+          new Map([
+            [first, 'policy'],
+            [citedPath(subject), 'authority'],
+          ])
         );
-        assert.deepEqual(more, [], name);
-        await filesToDelete(tx);
+        await run(tx, 'last-check');
+
+        // From here on the erasure is stored, and somebody names a listed file.
+        await insertRows(tx, policyOfNeighbour('late-2', second));
+        await tx`insert into storage.objects select 'claim-evidence', path
+        from unnest(${files.filter(path => path !== second)}::text[]) path`;
+        await run(tx, 'path-holders');
+        // One result for each statement of the block; the last statement answers.
+        const results = await run<{ path: string; answer: string }[]>(tx, 'file-check', files);
+        const answers = [...(results.at(-1) ?? [])];
+        assert.deepEqual(
+          new Map(answers.map(({ path, answer }) => [path, answer])),
+          new Map(files.map(path => [path, path === second ? 'stays: policy' : 'delete']))
+        );
       });
-    });
-  });
+    }
+  );
+
+  await t.test(
+    'each column of the erased list, removed once from the statements, turns both checks red',
+    async () => {
+      const all = removals();
+      const tried = new Set(all.map(({ table, column }) => `${table}.${column}`));
+      const wanted = Object.entries(register).flatMap(([table, { erased }]) =>
+        erased.map(column => `${table}.${column}`)
+      );
+      assert.deepEqual(tried, new Set(wanted));
+      t.diagnostic(`${all.length} removals from the statements`);
+      // Block 4 stops for every person of this table; the check of the register covers its columns.
+      const possible = all.filter(({ table }) => table !== 'office_registrations');
+      await runSequentially(possible, async ({ table, column, statement, rest }) => {
+        const name = `${table}.${column}`;
+        await stops(admin, new RegExp(`still there or new: ${table}[ (]`, 'u'), async tx => {
+          const before = ownRows(await rowsNaming(tx, subject, table));
+          await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
+          const after = ownRows(await rowsNaming(tx, subject, table));
+          const [found, ...more] = forgottenColumns(before, after);
+          assert.match(
+            found ?? 'nothing',
+            new RegExp(String.raw`^${table}\.${column}: not `, 'u'),
+            name
+          );
+          assert.deepEqual(more, [], name);
+          await filesToDelete(tx);
+        });
+      });
+    }
+  );
 }

@@ -43,3 +43,10 @@ Pilot may begin when all conditions below are satisfied:
 
 - The active pilot model is the 7-day rehearsal, not the superseded 14-day sequence.
 - `PD07` will produce `docs/pilot/PILOT_EXEC_REVIEW_<pilot-id>.md` as the canonical executive review artifact.
+
+7. Privacy Requests (Access and Erasure)
+
+- One tested database command serves a copy and an erasure, called with the number of the request only. It replaces the rehearsal text in `docs/runbooks/privacy-rights-statements.md`, which is never used for a real person.
+- Its design has the independent review before any code is written.
+- The 22 counterexamples of the WP-13 reviews are its acceptance tests.
+- Until this line is met, the pilot does not start.

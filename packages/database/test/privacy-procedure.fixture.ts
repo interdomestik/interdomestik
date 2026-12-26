@@ -26,7 +26,10 @@ export type RequestValues = Partial<typeof request>;
 /** The document opens and ends its own transaction; here the test's transaction takes its place. */
 const inside = (sql: string) => sql.replaceAll(/^(?:begin|commit|rollback);\n/gmu, '');
 
-export const open = (values: RequestValues = {}) =>
+/** Block 1 refuses a session without this; the rehearsal holds synthetic persons only. `null`
+ * leaves it unset. */
+export const open = (values: RequestValues = {}, syntheticOnly: string | null = 'yes') =>
+  (syntheticOnly === null ? '' : `set local privacy.synthetic_only = '${syntheticOnly}';\n`) +
   inside(
     procedureBlock(
       'open',

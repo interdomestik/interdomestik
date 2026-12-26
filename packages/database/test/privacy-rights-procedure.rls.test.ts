@@ -57,13 +57,29 @@ const explained = [
   'sponsor_roster_entries.email_normalized',
 ];
 
-test('the written privacy procedure exports and erases one person and nobody else', async t => {
+test('rehearsal of the privacy statements on synthetic persons: copy and erasure', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
   await withScratchDatabase('privacy_rights', async (admin, _, url) => {
     await migrateJournal(admin, migrations);
     await seedPrivacyRights(admin);
+
+    await t.test('stops at the first statement without the synthetic setting', async () => {
+      // Nothing stands before the guard, so in the aborted transaction nothing is read or changed.
+      assert.match(
+        procedureBlock('open'),
+        /^begin;\ndo \$\$\nbegin\n {2}if current_setting\('privacy\.synthetic_only', true\) is distinct from 'yes' then\n/u
+      );
+      const before = await rowsNaming(admin, subject);
+      await runSequentially([null, '', 'no'], async setting => {
+        await assert.rejects(
+          admin.begin(tx => tx.unsafe(open({}, setting))),
+          /has not set privacy\.synthetic_only/u
+        );
+      });
+      assert.deepEqual(await rowsNaming(admin, subject), before);
+    });
 
     await t.test('stops when the request does not name one member', async () => {
       const wrong: [RequestValues, RegExp][] = [
@@ -123,7 +139,7 @@ test('the written privacy procedure exports and erases one person and nobody els
       );
     });
 
-    await t.test('exports the person without secrets or other persons', async () => {
+    await t.test('keeps the seeded secrets and others out of the copy', async () => {
       await undone(admin, async tx => {
         await tx.unsafe(open());
         const before = await rowsNaming(tx, subject);
@@ -227,7 +243,7 @@ test('the written privacy procedure exports and erases one person and nobody els
     await provePersonalBoundaries(t, admin, url);
     await proveTheLastCheck(t, admin);
 
-    await t.test('erases the person, records the act and changes nobody else', async () => {
+    await t.test('erases the seeded person and leaves the seeded neighbour', async () => {
       const others = untouched(await rowsNaming(admin, neighbour));
       const before = ownRows(await rowsNaming(admin, subject));
       const shared = sharedOnly(await rowsNaming(admin, subject));
