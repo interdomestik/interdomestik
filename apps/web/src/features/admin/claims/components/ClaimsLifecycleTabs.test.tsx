@@ -82,7 +82,7 @@ it('shows all stages for an unknown one, as the read does', () => {
   expect(stage()).toHaveValue('all');
 });
 
-const hrefTo = (query: string) => `/sq/admin/claims${query && `?${query}`}`;
+const hrefTo = (query: string) => (query ? `/sq/admin/claims?${query}` : '/sq/admin/claims');
 
 /**
  * What a person does, one after the other, and what must be shown after each step: the address, or

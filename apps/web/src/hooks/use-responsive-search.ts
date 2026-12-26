@@ -73,8 +73,7 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
 
   const updatePendingKind = useCallback(
     (next: SearchPendingKind | null, renew = false, updates?: SearchParamUpdates) => {
-      // A newer navigation of the same kind is still a new owner of the pending
-      // feedback, even when the raw draft is unchanged.
+      // A newer navigation of the same kind still owns the feedback, also for an unchanged draft.
       const isNewOwner = pendingKindRef.current !== next || (renew && next !== null);
       pendingKindRef.current = next;
 
