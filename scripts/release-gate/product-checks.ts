@@ -659,7 +659,7 @@ trailer
     }
 
     try {
-      const actions = await proveMemberDocumentActions(reloginPage, uploadPath);
+      const actions = await proveMemberDocumentActions(reloginPage, uploadPath, runCtx.baseUrl);
       evidenceP12.push(
         ...actions.evidence,
         `download response statuses: ${documentsDownloadStatuses.length ? documentsDownloadStatuses.join(' | ') : 'none captured'}`
