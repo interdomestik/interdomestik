@@ -11,7 +11,8 @@ export function MemberPage({
       {...props}
       className={cn(
         'grid w-full min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 px-[var(--gutter,1.25rem)] pt-5 pb-8 [overflow-wrap:anywhere] md:px-0 min-[900px]:pt-7 min-[900px]:pb-10 [&>[data-slot=page-head]]:mb-0 [&_[data-slot=button]]:gap-2.5 [&_[data-slot=state-text]:empty]:hidden',
-        wide ? 'max-w-5xl' : 'max-w-[40rem]'
+        // A list takes the frame's width, as in the standard; one column of reading does not.
+        !wide && 'max-w-[40rem]'
       )}
       data-wp18-theme="member"
       data-density="calm"

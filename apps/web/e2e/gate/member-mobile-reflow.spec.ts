@@ -225,8 +225,11 @@ test.describe('Member pages reflow inside the role shell', () => {
         .locator('div')
         .first();
       await expect(value).toBeVisible();
-      await expect(value).toHaveText(fact);
+      await expect(value).toHaveText(fact, { useInnerText: true });
     }
+    // The page's one action takes the phone's line, as before.
+    const start = await page.getByTestId('create-claim-button').boundingBox();
+    expect(start?.width).toBeGreaterThanOrEqual(300);
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAccessibleName(title);
     await expect(link).toHaveAttribute('href', href);

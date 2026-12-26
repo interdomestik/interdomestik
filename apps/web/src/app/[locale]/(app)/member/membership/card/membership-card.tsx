@@ -42,10 +42,11 @@ export function MembershipCard({
         title={memberNumber}
         detail={
           <>
-            <span className="block">Interdomestik</span>
-            <span className="block">Service Club</span>
-            <span className="block">Member</span>
-            {memberName ? <span className="block">{memberName}</span> : null}
+            <span className="block">Interdomestik Service Club</span>
+            {/* The label and the name it stands for read as one line. */}
+            <span className="block">
+              <span>Member</span> {memberName ? <span>{memberName}</span> : null}
+            </span>
             <span className="block">{subscription.planId.toUpperCase()}</span>
           </>
         }
@@ -67,11 +68,11 @@ export function MembershipCard({
       </Card>
 
       <div className="grid min-w-0 gap-2.5">
-        <Button variant="outline" className="min-h-11 whitespace-normal">
+        <Button variant="outline" className="min-h-11 whitespace-normal px-3">
           <Wallet aria-hidden="true" className="h-5 w-5 shrink-0" />
           Add to Wallet
         </Button>
-        <Button variant="outline" className="min-h-11 whitespace-normal">
+        <Button variant="outline" className="min-h-11 whitespace-normal px-3">
           <Phone aria-hidden="true" className="h-5 w-5 shrink-0" />
           {t('emergency_hotline')}
         </Button>

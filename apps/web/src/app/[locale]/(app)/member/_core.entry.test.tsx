@@ -86,6 +86,8 @@ describe('MemberDashboard layout role handling', () => {
     expect(body.parentElement).toHaveAttribute('data-wp18-theme', 'member');
 
     expect(body.parentElement).toHaveClass('px-[var(--gutter,1.25rem)]', 'md:px-0');
+    // A list takes the frame's width.
+    expect(body.parentElement).not.toHaveClass('max-w-5xl', 'max-w-[40rem]');
   });
 
   it('keeps the status filter buttons at least 44 pixels in both dimensions', async () => {

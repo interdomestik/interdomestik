@@ -46,7 +46,11 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
         title={<span data-testid="page-title">{portal('regions.case.label')}</span>}
         description={t('description')}
         action={
-          <Button asChild size="lg" className="h-auto min-h-14 max-w-full whitespace-normal py-3">
+          <Button
+            asChild
+            size="lg"
+            className="h-auto min-h-14 w-full max-w-full whitespace-normal px-4 py-3 sm:w-auto"
+          >
             <Link href={newCase.href} data-testid="create-claim-button">
               <Plus aria-hidden="true" className="size-5 shrink-0" />
               {newCaseLabel}

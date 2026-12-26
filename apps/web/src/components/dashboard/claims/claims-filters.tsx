@@ -81,7 +81,7 @@ export function ClaimsFilters() {
 
   return (
     <div
-      className="grid min-w-0 items-start gap-3 [overflow-wrap:anywhere] min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+      className="grid min-w-0 items-start gap-3 [overflow-wrap:anywhere] min-[900px]:grid-cols-[minmax(0,1fr)_auto]"
       data-testid="member-claims-filter-region"
       aria-busy={isNavigationPending ? 'true' : 'false'}
     >
