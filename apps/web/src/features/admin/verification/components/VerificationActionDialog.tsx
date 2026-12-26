@@ -2,7 +2,7 @@ import { FormPanel } from '@/components/office/form-panel';
 import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
 import { Label, Textarea } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, type ReactNode, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 interface VerificationActionDialogProps {
   open: boolean;

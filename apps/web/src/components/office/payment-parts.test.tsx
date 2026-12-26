@@ -45,11 +45,12 @@ it.each([
   expect(pill.firstElementChild).toHaveAttribute('aria-hidden', 'true');
 });
 
-it('keeps form fields and actions after the confirmation summary', () => {
+it('keeps form fields and buttons after the confirmation summary', () => {
   render(
-    <FormPanel summary={<p>Payment amount</p>} actions={<Button>Confirm</Button>}>
+    <FormPanel summary={<p>Payment amount</p>}>
       <label htmlFor="note">Note</label>
       <textarea id="note" required />
+      <Button>Confirm</Button>
     </FormPanel>
   );
   const summary = screen.getByText('Payment amount');
