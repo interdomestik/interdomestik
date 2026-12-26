@@ -110,6 +110,8 @@ function documentsPage(fault = {}) {
     offer('request', request);
     if (unanswered) return;
     const [handler] = [...routes].filter(route => route.matches(new URL(url)));
+    // Without a handler the browser asks the server itself.
+    if (!handler) await fetch().catch(() => {});
     await handler?.run({
       request: () => request,
       fallback: () => Promise.resolve(),
