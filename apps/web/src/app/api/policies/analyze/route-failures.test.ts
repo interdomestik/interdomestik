@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { inspect } from 'node:util';
 import { createElement } from 'react';
 import { Toaster } from 'sonner';
@@ -6,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { hoisted, policyRequest } from './route.test-support';
 
 const PRIVATE_TEXT =
-  /private-policy|internal\/example-path|fake-token-fixture|nested-private-detail|password=x/;
+  /private-policy|internal\/example-path|fake-token-fixture|FAKE_TOKEN|TokenSecret|nested-private-detail|password=x/;
 
 function failure(name = 'Error', fields: Record<string, unknown> = {}) {
   const error = new Error('private-policy.pdf /internal/example-path fake-token-fixture', {
@@ -15,9 +16,13 @@ function failure(name = 'Error', fields: Record<string, unknown> = {}) {
   return Object.assign(error, { name }, fields);
 }
 
-/** The shape drizzle gives a refused statement: the query in the text, the SQLSTATE in the cause. */
+/** What drizzle throws for a refused statement: the query in the text, the SQLSTATE in the cause. */
 function databaseFailure() {
-  return failure('DrizzleQueryError', { cause: failure('PostgresError', { code: '23505' }) });
+  return new DrizzleQueryError(
+    'insert private-policy.pdf',
+    ['fake-token-fixture'],
+    failure('PostgresError', { code: '23505' })
+  );
 }
 
 function silenceLog() {
@@ -49,14 +54,14 @@ describe('POST /api/policies/analyze, internal failures', () => {
       logged: {
         stage: 'queue',
         kind: 'unknown',
-        name: 'DrizzleQueryError',
+        name: 'PostgresError',
         code: '23505',
       },
       fail: (error: Error) => hoisted.returning.mockRejectedValueOnce(error),
     },
     {
-      name: 'an error with private text in its labels',
-      error: failure('private-policy.pdf', { code: 'private-policy', status: 'private-policy' }),
+      name: 'an error whose fields look like labels',
+      error: failure('TokenSecret', { code: 'FAKE_TOKEN_FIXTURE', status: 'private-policy' }),
       logged: { stage: 'queue', kind: 'unknown', name: 'Error' },
       fail: (error: Error) => hoisted.returning.mockRejectedValueOnce(error),
     },
@@ -129,7 +134,7 @@ describe('POST /api/policies/analyze, internal failures', () => {
       const status = {
         stage: 'dispatch-status',
         kind: 'unknown',
-        name: 'DrizzleQueryError',
+        name: 'PostgresError',
         code: '23505',
         ...run,
       };
