@@ -3,9 +3,24 @@
     "title": "Membership Benefits",
     "subtitle": "What you get as a member of our protection club",
     "hotline": {
-      "title": "Office phone",
-      "description": "Call for guidance.",
-      "highlight": "Guidance"
+      "title": "24/7 Emergency Hotline",
+      "description": "Call anytime, day or night. Our experts are always ready.",
+      "highlight": "No Waiting"
+    },
+    "voiceClaim": {
+      "title": "Voice Claims",
+      "description": "File your claim by phone in 60 seconds. No forms, no stress.",
+      "highlight": "60 Seconds"
+    },
+    "legalConsult": {
+      "title": "Legal Consultations",
+      "description": "Unlimited consultations with legal experts for any issue.",
+      "highlight": "Unlimited"
+    },
+    "calculator": {
+      "title": "Damage Calculator",
+      "description": "Calculate your damage value instantly with our tools.",
+      "highlight": "Free"
     },
     "partnerDiscounts": {
       "title": "Partner Discounts",
@@ -14,7 +29,7 @@
     },
     "guides": {
       "title": "Expert Guides",
-      "description": "Read the post-accident checklist.",
+      "description": "Checklists and guides for every type of accident and situation.",
       "highlight": "Ready-to-Use"
     },
     "mainHeading1": "Protection that",

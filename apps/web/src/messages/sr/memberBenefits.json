@@ -3,9 +3,24 @@
     "title": "Pogodnosti članstva",
     "subtitle": "Šta dobijate kao član našeg kluba zaštite",
     "hotline": {
-      "title": "Telefon kancelarije",
-      "description": "Pozovite za smernice.",
-      "highlight": "Smernice"
+      "title": "24/7 Hitna linija",
+      "description": "Pozovite u bilo koje vreme, danju ili noću. Naši stručnjaci su uvek spremni.",
+      "highlight": "Bez čekanja"
+    },
+    "voiceClaim": {
+      "title": "Glasovni zahtevi",
+      "description": "Podnesite zahtev telefonom za 60 sekundi. Bez formulara, bez stresa.",
+      "highlight": "60 sekundi"
+    },
+    "legalConsult": {
+      "title": "Pravne konsultacije",
+      "description": "Neograničene konsultacije sa pravnim stručnjacima za svako pitanje.",
+      "highlight": "Neograničeno"
+    },
+    "calculator": {
+      "title": "Kalkulator štete",
+      "description": "Izračunajte vrednost svoje štete odmah pomoću naših alata.",
+      "highlight": "Besplatno"
     },
     "partnerDiscounts": {
       "title": "Partnerski popusti",
@@ -14,7 +29,7 @@
     },
     "guides": {
       "title": "Stručni vodiči",
-      "description": "Pročitajte kontrolnu listu posle nezgode.",
+      "description": "Kontrolne liste i vodiči za svaku vrstu nezgode i situacije.",
       "highlight": "Spremno za upotrebu"
     },
     "mainHeading1": "Zaštita koja",

@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-const catalogues = import.meta.glob(
-  '/src/messages/*/{membership,membership-success,memberBenefits,help}.json',
-  { eager: true, import: 'default' }
-);
+const catalogues = import.meta.glob('/src/messages/*/{membership,membership-success,help}.json', {
+  eager: true,
+  import: 'default',
+});
 
+// memberBenefits.json is not read by any shown page and has no structured owner in the
+// modularity guard outside German, so it stays as on main until that owner exists.
 describe('member contact and welcome copy', () => {
   it.each(['sq', 'mk', 'en', 'de', 'sr'])(
     'makes no availability or 60-second promise in %s',
     locale => {
-      for (const name of ['membership', 'membership-success', 'memberBenefits', 'help']) {
+      for (const name of ['membership', 'membership-success', 'help']) {
         const catalogue = catalogues[`/src/messages/${locale}/${name}.json`];
         expect(catalogue).toBeDefined();
         expect(

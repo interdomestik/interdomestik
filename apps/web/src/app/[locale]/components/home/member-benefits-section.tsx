@@ -1,4 +1,4 @@
-import { Gift, Headphones, Phone, Sparkles } from 'lucide-react';
+import { Gift, Headphones, MessageSquare, Phone, ScrollText, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 const benefitsConfig = [
@@ -7,6 +7,18 @@ const benefitsConfig = [
     key: 'hotline',
     color: 'from-orange-400 via-amber-500 to-amber-600',
     iconBg: 'bg-amber-500/10',
+  },
+  {
+    icon: MessageSquare,
+    key: 'voiceClaim',
+    color: 'from-emerald-400 via-green-500 to-green-600',
+    iconBg: 'bg-emerald-500/10',
+  },
+  {
+    icon: ScrollText,
+    key: 'legalConsult',
+    color: 'from-blue-500 via-indigo-600 to-blue-700',
+    iconBg: 'bg-blue-500/10',
   },
   {
     icon: Gift,
