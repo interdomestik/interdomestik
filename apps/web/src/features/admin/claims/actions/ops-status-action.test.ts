@@ -21,7 +21,7 @@ import { updateStatus } from './ops-actions';
 
 describe('the staff and admin status entry points', () => {
   it.each(['staff', 'admin', 'tenant_admin', 'super_admin'])(
-    'commits the same status, history, events, audit, inbox, delivery and response answer for %s',
+    'commits the same status, history, events, audit, inbox and delivery without answering for %s',
     async role => {
       const authority = signIn(role);
       const tx = configureTransaction();
@@ -109,13 +109,7 @@ describe('the staff and admin status entry points', () => {
           idempotencyKey: 'claim-status:claim-1:5:push:push-1',
         }),
       ]);
-      expect(tx.writes).toContainEqual({
-        table: claimResponseRequests,
-        row: expect.objectContaining({
-          answeredBy: 'actor',
-          answerKind: 'member_visible_status_change',
-        }),
-      });
+      expect(tx.writes.some(effect => effect.table === claimResponseRequests)).toBe(false);
       // The in-transaction row is the change's only audit: the projection would add a second.
       expect(mocks.projection).not.toHaveBeenCalled();
       expect(mocks.kick).toHaveBeenCalledWith(authority, expect.any(Object), {

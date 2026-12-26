@@ -26,7 +26,6 @@ import {
 } from './change-status-recovery';
 import { persistClaimStatusChange } from './change-status-write';
 import { needsRecoveryInvariantEvidence } from './recovery-invariants';
-import { answerClaimResponseRequests } from './response-requests';
 import { resolveClaimStatusActor, type ClaimStatusActor } from './status-actor';
 import {
   authorizeClaimTransitionInTransaction,
@@ -218,12 +217,6 @@ async function changeClaimStatusInTransaction(
         lifecycleVersion,
       })
     : [];
-  await answerClaimResponseRequests(tx, {
-    tenantId,
-    claimId,
-    actorId: actor.id,
-    kind: 'status_change',
-  });
 
   return { ok: true, claimId, fromStatus, toStatus, changed, deliveryIds };
 }

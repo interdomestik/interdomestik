@@ -65,7 +65,8 @@ export function AdminClaimsFilters() {
   }, []);
 
   const currentStatus = searchParams.get('status') || 'all';
-  const currentAssignment = searchParams.get('assigned') || 'all';
+  const currentAssignment =
+    searchParams.get('assigned') === 'unassigned' ? 'unassigned' : ALL_VALUE;
   const currentDiasporaOrigin = parseAdminDiasporaOriginFilter(searchParams.get('diaspora'));
 
   const navigate = useCallback(
@@ -106,8 +107,7 @@ export function AdminClaimsFilters() {
 
   const assignmentOptions = [
     { value: 'all', label: tCommon('all') },
-    { value: 'unassigned', label: tAdmin('filters.unassigned_only') }, // Ensure translation key exists or use fallback
-    { value: 'me', label: tAdmin('filters.assigned_to_me') },
+    { value: 'unassigned', label: tAdmin('filters.unassigned_only') },
   ];
   const diasporaOptions = [
     { value: 'all', label: tAdmin('filters.origin_all') },

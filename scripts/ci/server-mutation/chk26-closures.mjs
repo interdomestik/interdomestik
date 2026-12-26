@@ -16,7 +16,7 @@ import {
   constInitializer,
   isImportOf,
   isInert,
-  responseStatus,
+  refusalStatus,
 } from './chk26-inert.mjs';
 
 const onlyStatement = node => {
@@ -53,12 +53,12 @@ export function closedSwitchProblem(fn, { file, resolver, effect }) {
     : `effect ${effect} not called in the method`;
 }
 
-// The method is one return of a response with one plain status of 400 or more, and does nothing else.
+// The method is one return of a response with one plain status from 400 to 599, and does nothing else.
 export function onlyRefuses(fn, at) {
   const response = fn && ts.isBlock(fn.body) ? returnedCall(fn.body) : unwrap(fn?.body);
   if (!response || !(ts.isCallExpression(response) || ts.isNewExpression(response))) return false;
   return (
-    responseStatus(response) >= 400 &&
+    refusalStatus(response) !== null &&
     [response, ...callsIn(response)].every(call => isInert(call, { ...at, depth: 0 }))
   );
 }
