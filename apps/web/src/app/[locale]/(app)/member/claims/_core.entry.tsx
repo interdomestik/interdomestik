@@ -49,7 +49,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
           <Button
             asChild
             size="lg"
-            className="h-auto min-h-14 w-full max-w-full whitespace-normal px-4 py-3 sm:w-auto"
+            className="h-auto min-h-14 max-w-full whitespace-normal px-4 py-3"
           >
             <Link href={newCase.href} data-testid="create-claim-button">
               <Plus aria-hidden="true" className="size-5 shrink-0" />
