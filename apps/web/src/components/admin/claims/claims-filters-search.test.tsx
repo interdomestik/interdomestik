@@ -3,7 +3,15 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePathname, useRouter, useSearchParams } from './claims-filters.test-support';
 import { SEARCH_COMMIT_DELAY_MS } from '@/hooks/use-responsive-search';
-import { AdminClaimsFilters } from './claims-filters';
+import { ClaimsAddressProvider } from './claims-address';
+import { AdminClaimsFilters as Filters } from './claims-filters';
+
+/** On the page the bar stands inside the owner of the address. */
+const AdminClaimsFilters = () => (
+  <ClaimsAddressProvider>
+    <Filters />
+  </ClaimsAddressProvider>
+);
 
 describe('AdminClaimsFilters automatic search', () => {
   const mockRouter = { replace: vi.fn() };

@@ -1,53 +1,21 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
+import { parseCaseStage } from '@/features/admin/claims/lib/case-list-filters';
 import { parseAdminDiasporaOriginFilter } from '@/features/admin/claims/lib/diaspora-origin-filter';
-import { LIFECYCLE_STAGE_STATUSES } from '@/features/admin/claims/types';
-import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
-import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
 
+import { useClaimsAddressOwner } from './claims-address';
 import { ClaimsFilterSelect } from './claims-filter-select';
 import { ClaimsStatusTabs } from './claims-status-tabs';
 
-const SEARCH_PARAM = 'search';
-// Existing admin list sentinel: 'all' means "no filter". It keeps that meaning
-// for the typed term too, so an 'all' search removes the param instead of
-// committing a literal term.
 const ALL_VALUE = 'all';
 
-/** Admin claims param policy: drop pagination, honour the 'all' sentinel and
- * always land on the list view. Returns a query string with no leading '?'. */
-function buildClaimsListQuery(currentParams: URLSearchParams, updates: SearchParamUpdates): string {
-  const params = new URLSearchParams(currentParams.toString());
-
-  params.delete('page');
-
-  Object.entries(updates).forEach(([key, value]) => {
-    if (value && value !== ALL_VALUE) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
-  });
-
-  params.set('view', 'list');
-
-  return params.toString();
-}
-
-/** The sentinel applies to the draft as well: typing 'all' clears the search. */
-function normalizeClaimsTerm(draft: string): string {
-  return draft === ALL_VALUE ? '' : draft;
-}
-
 export function AdminClaimsFilters() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { draft, pendingKind, isNavigationPending, editDraft, choose, shownValue, hrefOf } =
+    useClaimsAddressOwner();
 
   const tAdmin = useTranslations('admin.claims_page');
   const tCommon = useTranslations('common');
@@ -60,41 +28,11 @@ export function AdminClaimsFilters() {
   }, []);
   const groupId = useId();
   const [isOpen, setIsOpen] = useState(false);
-  // What was chosen last: a list shows it while its navigation is under way.
-  const [chosen, setChosen] = useState<SearchParamUpdates>({});
 
-  const currentStatus = searchParams.get('status') || 'all';
-  const currentAssignment =
-    searchParams.get('assigned') === 'unassigned' ? 'unassigned' : ALL_VALUE;
-  const currentDiasporaOrigin = parseAdminDiasporaOriginFilter(searchParams.get('diaspora'));
-
-  const navigate = useCallback(
-    (query: string) => {
-      router.replace(`${pathname}?${query}`, { scroll: false });
-    },
-    [pathname, router]
-  );
-
-  const {
-    draft,
-    pendingKind,
-    isNavigationPending,
-    editDraft,
-    requestNavigation,
-    cancelScheduledSearch,
-    getPendingKind,
-  } = useResponsiveSearch({
-    searchParams,
-    searchKey: SEARCH_PARAM,
-    pathname,
-    navigate,
-    normalizeTerm: normalizeClaimsTerm,
-    buildQuery: buildClaimsListQuery,
-  });
-
-  // An actual sibling navigation owns the url from here: queued search work is
-  // dropped instead of landing on top of the page the user just opened.
-  useSiblingNavigationCancel(cancelScheduledSearch);
+  const isFilterPending = pendingKind === 'filter';
+  const assignment = shownValue('assigned') === 'unassigned' ? 'unassigned' : ALL_VALUE;
+  const origin = parseAdminDiasporaOriginFilter(shownValue('diaspora'));
+  const stage = parseCaseStage(shownValue('lifecycle'));
 
   // V2 Status Tabs
   const statusOptions = [
@@ -113,32 +51,12 @@ export function AdminClaimsFilters() {
     { value: 'diaspora', label: tAdmin('filters.origin_diaspora') },
   ];
 
-  const buildHref = (updates: SearchParamUpdates) =>
-    `?${buildClaimsListQuery(searchParams, updates)}`;
-
-  const updateFilters = (updates: SearchParamUpdates) => {
-    // Synchronous read: a second control clicked inside the same burst stays
-    // blocked while the first filter navigation still owns the url.
-    if (getPendingKind()) {
-      return;
-    }
-
-    setChosen(updates);
-    requestNavigation(updates, 'filter');
-  };
-  const isFilterPending = pendingKind === 'filter';
-  const shownValue = (name: string, current: string) =>
-    (isFilterPending && chosen[name]) || current;
-  const assignment = shownValue('assigned', currentAssignment);
-  const origin = shownValue('diaspora', currentDiasporaOrigin);
-  const stage = searchParams.get('lifecycle') ?? '';
   // The phone button stands for the hidden lists, so it says what is on, the stage included.
   const active = [
     ...assignmentOptions.filter(({ value }) => value === assignment && value !== ALL_VALUE),
     ...diasporaOptions.filter(({ value }) => value === origin && value !== ALL_VALUE),
   ].map(({ label }) => label);
-  if (Object.hasOwn(LIFECYCLE_STAGE_STATUSES, stage))
-    active.push(tAdmin(`lifecycle_tabs.${stage}`));
+  if (stage) active.push(tAdmin(`lifecycle_tabs.${stage}`));
   const filtersLabel = tAdmin('case_list.filters');
 
   return (
@@ -158,11 +76,11 @@ export function AdminClaimsFilters() {
         label={tAdmin('table.headers.status')}
         tabs={statusOptions.map(option => ({
           ...option,
-          href: buildHref({ status: option.value }),
+          href: hrefOf({ status: option.value }),
         }))}
-        current={shownValue('status', currentStatus)}
+        current={shownValue('status') || ALL_VALUE}
         isPending={isNavigationPending}
-        onSelect={status => updateFilters({ status })}
+        onSelect={status => choose({ status })}
       />
 
       {pendingKind ? (
@@ -206,7 +124,7 @@ export function AdminClaimsFilters() {
             label={tAdmin('filters.assignment_label')}
             options={assignmentOptions}
             value={assignment}
-            onChange={assigned => updateFilters({ assigned })}
+            onChange={assigned => choose({ assigned })}
             testId="assigned-filter"
             disabled={!isHydrated}
             isPending={isNavigationPending}
@@ -215,7 +133,7 @@ export function AdminClaimsFilters() {
             label={tAdmin('filters.origin_label')}
             options={diasporaOptions}
             value={origin}
-            onChange={diaspora => updateFilters({ diaspora })}
+            onChange={diaspora => choose({ diaspora })}
             testId="diaspora-filter"
             disabled={!isHydrated}
             isPending={isNavigationPending}

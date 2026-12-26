@@ -19,7 +19,7 @@ it('gives the page head of the standard only to a page that is named', () => {
 
   rerender(<AdminPageHeader title="Rastet" subtitle="Të gjitha" headingId={CASES} />);
   const head = container.querySelector('[data-wp18-theme="admin"] > [data-slot="page-head"]');
-  expect(head).toHaveTextContent(/^RastetTë gjitha$/);
+  expect(head).toHaveTextContent(/^Rastet$/);
   expect(screen.getByRole('heading', { level: 1, name: 'Rastet' })).toHaveAttribute('id', CASES);
 });
 

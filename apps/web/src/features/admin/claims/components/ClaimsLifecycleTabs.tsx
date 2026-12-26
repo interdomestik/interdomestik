@@ -1,15 +1,16 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
 
 import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
-import { useRouter } from '@/i18n/routing';
+import { useClaimsAddressOwner } from '@/components/admin/claims/claims-address';
 
+import { parseCaseStage } from '../lib/case-list-filters';
 import type { LifecycleStage, LifecycleStats } from '../types';
 
 interface ClaimsLifecycleTabsProps {
   stats: LifecycleStats;
+  /** The page passes it; the address says the same and also knows what is pending. */
   currentStage?: LifecycleStage;
 }
 
@@ -24,40 +25,29 @@ const LIFECYCLE_STAGES: LifecycleStage[] = [
 ];
 
 /** The stage filter: one list whose entries say how many cases stand in each stage. */
-export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLifecycleTabsProps>) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+export function ClaimsLifecycleTabs({ stats }: Readonly<ClaimsLifecycleTabsProps>) {
+  const { choose, shownValue } = useClaimsAddressOwner();
   const t = useTranslations('admin.claims_page');
 
-  const handleStageChange = (stage: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('page'); // Reset pagination
-    params.delete('poolAnchor'); // Reset pool anchor for new filter context
-
-    if (stage === ALL_STAGES) {
-      params.delete('lifecycle');
-    } else {
-      params.set('lifecycle', stage);
-    }
-
-    router.push(`?${params.toString()}`);
-  };
+  // A new filter context starts at the first page and without the pool anchor.
+  const handleStageChange = (stage: string) =>
+    choose({ lifecycle: stage === ALL_STAGES ? null : stage, poolAnchor: null }, 'push');
 
   const totalCount = Object.values(stats).reduce((sum, count) => sum + count, 0);
-  const current = LIFECYCLE_STAGES.find(stage => stage === currentStage) ?? ALL_STAGES;
+  const counted = (name: string, count: number) => `${name} (${count})`;
 
   return (
     <div data-office-stage="" data-slot="filter-bar" data-testid="claims-lifecycle-tabs">
       <ClaimsFilterSelect
         label={t('case_list.columns.stage')}
         options={[
-          { value: ALL_STAGES, label: `${t('case_list.all_stages')} (${totalCount})` },
+          { value: ALL_STAGES, label: counted(t('case_list.all_stages'), totalCount) },
           ...LIFECYCLE_STAGES.map(stage => ({
             value: stage,
-            label: `${t(`lifecycle_tabs.${stage}`)} (${stats[stage]})`,
+            label: counted(t(`lifecycle_tabs.${stage}`), stats[stage]),
           })),
         ]}
-        value={current}
+        value={parseCaseStage(shownValue('lifecycle')) ?? ALL_STAGES}
         onChange={handleStageChange}
         testId="lifecycle-filter"
       />

@@ -9,6 +9,8 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from 'reac
 import { hasOfficeForm, OFFICE_FORM } from '@/components/office/office-form';
 import styles from '@/components/office/office-form.module.css';
 
+import { ClaimsAddressProvider } from './claims/claims-address';
+
 export function AdminUsersReadRecovery({
   message,
   children,
@@ -129,7 +131,7 @@ export function AdminUsersReadRecovery({
           </output>
         </div>
       )}
-      {children}
+      {isOfficeForm ? <ClaimsAddressProvider>{children}</ClaimsAddressProvider> : children}
     </section>
   );
 }
