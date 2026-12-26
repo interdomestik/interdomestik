@@ -42,6 +42,9 @@ async function latestAuthoritative(client, pull, workflow) {
     if (!Number.isSafeInteger(summary?.id) || summary.id < 1) return null;
     const run = await client.request(`${prefix}/actions/runs/${summary.id}`);
     if (run.id !== summary.id) return null;
+    // Two answers about one run that disagree: one of them is old, and neither is picked.
+    if (run.run_attempt !== summary.run_attempt || run.status !== summary.status)
+      throw new Error(FEEDBACK_MOVED);
     if (run.status !== 'completed' || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1)
       return run;
     const jobs = await completePages(
@@ -102,27 +105,14 @@ async function inspect(client, number, workflow, now) {
   return { skipped: { feedback: 'read', reason } };
 }
 
-// The pull request and its feedback are one snapshot. If GitHub moved it during the first read, the
-// whole inspection is read once more; a second move fails this pull request only.
-async function inspectSettled(client, number, workflow, now) {
-  try {
-    return await inspect(client, number, workflow, now);
-  } catch (error) {
-    if (error.message !== FEEDBACK_MOVED) throw error;
-    return inspect(client, number, workflow, now);
-  }
-}
-
-// The read right before the POST is made once: a retry could drop what differed, such as a newer
-// attempt, and agree with the first read again.
-async function revalidate(client, number, workflow, now) {
-  try {
-    return await inspect(client, number, workflow, now);
-  } catch (error) {
-    if (error.message !== FEEDBACK_MOVED) throw error;
-    return unread(MOVED_DURING_RUN);
-  }
-}
+// GitHub moved during a read: nothing is read again in this run, because a second reading forgets
+// what the first one saw. The pull request is named as not read and the next run reads it.
+const ifMoved = fallback => error => {
+  if (error.message !== FEEDBACK_MOVED) throw error;
+  return fallback;
+};
+const inspectOnce = (client, number, workflow, now) =>
+  inspect(client, number, workflow, now).catch(ifMoved(unread(MOVED_DURING_RUN)));
 
 async function stillCurrent(client, current, now) {
   const { run, pull, workflow, jobs, feedback } = current.evidence;
@@ -155,15 +145,15 @@ export async function refreshOne(
 ) {
   if (client.repository !== REPOSITORY || !Number.isSafeInteger(number) || number < 1)
     throw new Error('refresh runtime mismatch');
-  const first = await inspectSettled(client, number, workflow, now);
+  const first = await inspectOnce(client, number, workflow, now);
   if (!first.plan) return { status: 'no-refresh', ...first.skipped };
   if (!apply) return { status: 'would-refresh', feedback: 'read', ...first.plan };
   // Re-read every mutable selection input; no cache may authorize the POST.
-  const current = await revalidate(client, number, workflow, now);
+  const current = await inspectOnce(client, number, workflow, now);
   if (
     !current.plan ||
     JSON.stringify(first) !== JSON.stringify(current) ||
-    !(await stillCurrent(client, current, now))
+    !(await stillCurrent(client, current, now).catch(ifMoved(false)))
   ) {
     // Nothing is dispatched and nothing counts as judged, whatever the second read said.
     const { skipped } = current;

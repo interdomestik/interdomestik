@@ -60,20 +60,111 @@ test('a current merge of another head fails that pull request closed', async () 
   }
 });
 
-test('a merge that moves during the read is read again, once', async () => {
-  for (const moves of [1, 99]) {
-    const f = behindMain();
-    const pages = f.client.pages;
-    let left = moves;
-    f.client.pages = async (endpoint, key) => {
-      if (endpoint.endsWith('/pulls/17/reviews') && left-- > 0)
-        f.evidence.pull.merge_commit_sha =
-          f.evidence.pull.merge_commit_sha === rebuilt ? merge : rebuilt;
-      return pages(endpoint, key);
-    };
-    if (moves === 1) assert.equal((await f.run({ apply: false })).status, 'would-refresh');
-    else await assert.rejects(f.run(), /source identity changed/u);
-    assert.deepEqual(f.writes, []);
+// Counts the reads and gives each list read of the runs the next attempt number.
+function observe(f, { merges = [], attempts = [] }) {
+  const seen = { pulls: 0, lists: 0 };
+  const { request, pages } = f.client;
+  f.client.request = async endpoint => {
+    if (endpoint.endsWith('/pulls/17')) {
+      seen.pulls++;
+      f.evidence.pull.merge_commit_sha = merges.shift() ?? merge;
+    }
+    return request(endpoint);
+  };
+  f.client.pages = async (endpoint, key) => {
+    if (key === 'workflow_runs') {
+      seen.lists++;
+      const attempt = attempts.shift() ?? 1;
+      f.evidence.run.run_attempt = attempt;
+      f.evidence.jobs[0].run_attempt = attempt;
+    }
+    return pages(endpoint, key);
+  };
+  return seen;
+}
+
+test('a moved first read is not read: no second inspection, no dispatch', async () => {
+  const f = behindMain();
+  const seen = observe(f, { merges: [merge, merge, rebuilt, rebuilt], attempts: [2] });
+  assert.deepEqual(await f.run(), {
+    status: 'no-refresh',
+    feedback: 'not-read',
+    reason: 'changed during the run, nothing dispatched',
+  });
+  assert.deepEqual(seen, { pulls: 3, lists: 1 });
+  assert.deepEqual(f.writes, []);
+});
+
+test('a run list that shows a newer attempt than its detail dispatches nothing', async () => {
+  const f = behindMain();
+  const pages = f.client.pages;
+  f.client.pages = async (endpoint, key) => {
+    const result = await pages(endpoint, key);
+    if (key === 'workflow_runs') result.values[0].run_attempt = 2;
+    return result;
+  };
+  assert.equal((await f.run()).feedback, 'not-read');
+  assert.deepEqual(f.writes, []);
+});
+
+// Pull request 16 beside the healthy 17: its run list and run detail disagree, or a read fails.
+async function repositoryRun(failure) {
+  const f = behindMain();
+  const other = 'e'.repeat(40);
+  const moving = { ...f.evidence.pull, number: 16, head: { ...f.evidence.pull.head, sha: other } };
+  const { request, pages, graphql } = f.client;
+  f.client.request = async endpoint => {
+    if (endpoint.endsWith('/pr-delivery-gate.yml')) return structuredClone(f.evidence.workflow);
+    if (endpoint.endsWith('/pulls/16')) {
+      if (failure) throw new Error(failure);
+      return moving;
+    }
+    if (endpoint.endsWith('/actions/runs/300'))
+      return { id: 300, status: 'completed', run_attempt: 1 };
+    return request(endpoint);
+  };
+  f.client.pages = async (endpoint, key) =>
+    endpoint.endsWith(`head_sha=${other}`)
+      ? { values: [{ id: 300, status: 'completed', run_attempt: 2 }], complete: true }
+      : pages(endpoint, key);
+  f.client.graphql = async (query, variables) =>
+    query.includes('pullRequests(')
+      ? {
+          repository: {
+            pullRequests: {
+              nodes: [{ number: 16 }, { number: 17 }],
+              pageInfo: { hasNextPage: false },
+            },
+          },
+        }
+      : graphql(query, variables);
+  const items = [];
+  const result = await controller.refreshRepository(f.client, {
+    now: f.evidence.now,
+    apply: true,
+    report: item => items.push(item),
+  });
+  const status = number => items.find(item => item.number === number).status;
+  return { ...f, items, result, status };
+}
+
+test('a moved pull request is named, the next one is refreshed and the job stays green', async () => {
+  const { feedbackSummary, summaryText } = await import('./pr-feedback-report.mjs');
+  const f = await repositoryRun();
+  assert.equal(f.status(17), 'refresh-requested');
+  assert.equal(f.result.failed, 0);
+  assert.equal(f.writes.length, 1);
+  const text = summaryText(feedbackSummary(f.items));
+  assert.match(text, /Judged: 1\. Not judged: 1\./u);
+  assert.match(text, /- #16: changed during the run/u);
+});
+
+test('a merge mismatch or an HTTP error still fails the job', async () => {
+  for (const failure of ['feedback merge identity mismatch', 'GitHub API returned 500']) {
+    const f = await repositoryRun(failure);
+    assert.equal(f.status(16), 'refresh-failed');
+    assert.equal(f.result.failed, 1);
+    assert.equal(f.status(17), 'refresh-requested');
   }
 });
 
@@ -140,7 +231,7 @@ test('a dispatch needs the capture to have verified the merge the inspection saw
     if (endpoint.endsWith('/pulls/17')) f.evidence.pull.merge_commit_sha = reads.shift() ?? wrong;
     return request(endpoint);
   };
-  await assert.rejects(f.run(), /identity/u);
+  assert.equal((await f.run()).feedback, 'not-read');
   assert.deepEqual(f.writes, []);
 });
 
@@ -171,18 +262,7 @@ test('the summary counts pull requests, not report lines', async () => {
 
 test('the read before the dispatch is made once and keeps a newer attempt', async () => {
   const f = behindMain();
-  const request = f.client.request;
-  const merges = [merge, merge, merge, rebuilt];
-  const attempts = [1, 2];
-  f.client.request = async endpoint => {
-    if (endpoint.endsWith('/pulls/17')) f.evidence.pull.merge_commit_sha = merges.shift() ?? merge;
-    if (endpoint.endsWith('/actions/runs/100')) {
-      const attempt = attempts.shift() ?? 1;
-      f.evidence.run.run_attempt = attempt;
-      f.evidence.jobs[0].run_attempt = attempt;
-    }
-    return request(endpoint);
-  };
+  observe(f, { merges: [merge, merge, merge, rebuilt], attempts: [1, 2] });
   const result = await f.run();
   assert.equal(result.status, 'selection-changed');
   assert.equal(result.feedback, 'not-read');
