@@ -1,11 +1,15 @@
 import 'server-only';
 
+import { recordCaseOpened, recordCaseOpenRefused } from '@/lib/case-open-record';
 import { authorizeSessionTenant, type AuthorizedSession } from '@/lib/tenant-authority.server';
 import { isExactIdaFrontDoorHost } from '@/lib/tenant/tenant-front-door';
 import { resolveTenantFromHost } from '@/lib/tenant/tenant-hosts';
 import { claimStatusFromLifecycleFields } from '@interdomestik/database/claim-lifecycle';
 import type { ClaimStatus } from '@interdomestik/database/constants';
-import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
 import { canViewAdminClaims } from '@interdomestik/domain-claims/admin-claims/visible-ops-claim';
 import { readOpsClaimDetailData } from '@interdomestik/domain-documents/claim-documents';
 import { MissingTenantError } from '@interdomestik/shared-auth/errors';
@@ -83,19 +87,39 @@ function resolveRequestTenant(
   return hostTenantId ?? sessionAccessTenantId;
 }
 
+/** The case for the admin page. The opening, or the refusal, is recorded before it answers. */
 export async function getOpsClaimDetail(
   claimId: string,
-  { documentsAfter, staffAfter, staffSearch }: OpsClaimDetailSearch = {}
+  search: OpsClaimDetailSearch = {}
 ): Promise<OpsClaimDetailResult> {
+  const result = await readOpsClaimDetail(claimId, search);
+  if (result.kind === 'refused') {
+    // Without a signed-in person of a tenant there is no audit log to write to.
+    if (result.authority) await recordCaseOpenRefused(result.authority, claimId);
+    return { kind: 'not_found' };
+  }
+  const { authority } = result.authorized;
+  await recordCaseOpened(authority, { claimId: result.data.id, surface: 'admin' });
+  return result;
+}
+
+type OpsClaimDetailRead =
+  | Extract<OpsClaimDetailResult, { kind: 'ok' }>
+  | { kind: 'refused'; authority: TenantAuthority | null };
+
+async function readOpsClaimDetail(
+  claimId: string,
+  { documentsAfter, staffAfter, staffSearch }: OpsClaimDetailSearch
+): Promise<OpsClaimDetailRead> {
   const requestHeaders = await headers();
   let authorized: AuthorizedSession | null;
   try {
     authorized = await authorizeSessionTenant(requestHeaders);
   } catch (error) {
-    if (error instanceof MissingTenantError) return { kind: 'not_found' };
+    if (error instanceof MissingTenantError) return { kind: 'refused', authority: null };
     throw error;
   }
-  if (!authorized) return { kind: 'not_found' };
+  if (!authorized) return { kind: 'refused', authority: null };
   const { authority, session } = authorized;
   const { accessTenantId, principal } = readTenantAuthority(authority);
   if (
@@ -106,7 +130,7 @@ export async function getOpsClaimDetail(
     !canViewAdminClaims(principal) ||
     !resolveRequestTenant(requestHeaders, accessTenantId)
   ) {
-    return { kind: 'not_found' };
+    return { kind: 'refused', authority };
   }
 
   const result = await readOpsClaimDetailData({
@@ -117,7 +141,7 @@ export async function getOpsClaimDetail(
     staffSearch,
   });
 
-  if (!result) return { kind: 'not_found' };
+  if (!result) return { kind: 'refused', authority };
   const { claim, documents, staffPage } = result;
   const { agentData, branchData, diasporaOrigin, staffData, userData } =
     await readOpsClaimHomeTenantDetails({ authority, claim });

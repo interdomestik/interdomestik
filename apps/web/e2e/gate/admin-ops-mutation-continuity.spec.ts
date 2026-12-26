@@ -87,6 +87,7 @@ test('admin Ops commits status and internal notes, preserves cooldown, and keeps
       const cancelled = await fixture.readState();
       expect(cancelled.lifecycleUnchanged).toBe(true);
       expect(cancelled.audits).toHaveLength(0);
+      expect(cancelled.openings.map(audit => audit.metadata)).toEqual([{ surface: 'admin' }]);
       expect(cancelled.historyCount).toBe(0);
       expect(cancelled.messageCount).toBe(0);
       expect(await db.query.domainEvents.findMany({ where: eventScope })).toHaveLength(0);

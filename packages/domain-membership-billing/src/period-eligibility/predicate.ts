@@ -1,4 +1,4 @@
-import type { EligiblePeriod, PeriodBinding, PeriodEvidence } from './types';
+import type { EligiblePeriod, IndividualEvidence, PeriodBinding, PeriodEvidence } from './types';
 
 const identityKeys = [
   'tenantId',
@@ -22,6 +22,23 @@ export function isCivilDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+/** The one rule for "a payment of the sale's amount": both sides stored, same currency, same minor units. */
+export function paysSaleAmount(
+  amounts: Pick<
+    IndividualEvidence,
+    'amountMinor' | 'paymentAmountMinor' | 'currency' | 'paymentCurrency'
+  >
+): boolean {
+  return (
+    typeof amounts.amountMinor === 'string' &&
+    /^[1-9]\d{0,29}$/u.test(amounts.amountMinor) &&
+    amounts.amountMinor === amounts.paymentAmountMinor &&
+    typeof amounts.currency === 'string' &&
+    /^[A-Z]{3}$/u.test(amounts.currency) &&
+    amounts.currency === amounts.paymentCurrency
+  );
+}
+
 function individualVerified(evidence: Extract<PeriodEvidence, { kind: 'individual' }>) {
   if (
     evidence.verified !== true ||
@@ -29,12 +46,7 @@ function individualVerified(evidence: Extract<PeriodEvidence, { kind: 'individua
     evidence.buyerBound !== true ||
     !identifier(evidence.saleId) ||
     evidence.saleId !== evidence.paymentSaleId ||
-    typeof evidence.amountMinor !== 'string' ||
-    !/^[1-9]\d{0,29}$/u.test(evidence.amountMinor) ||
-    evidence.amountMinor !== evidence.paymentAmountMinor ||
-    typeof evidence.currency !== 'string' ||
-    !/^[A-Z]{3}$/u.test(evidence.currency) ||
-    evidence.currency !== evidence.paymentCurrency
+    !paysSaleAmount(evidence)
   )
     return false;
   if (evidence.channel === 'card') return evidence.adapterApplied === true;
