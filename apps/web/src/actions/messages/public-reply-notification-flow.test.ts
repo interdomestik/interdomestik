@@ -90,6 +90,37 @@ for (const mode of ['restricted', 'permissive'] as const) {
       expect(state.rows.claimMessages).toEqual([]);
       noNotification();
     });
+    it('only the first public reply answers pending requests on this tenant and case', async () => {
+      const subject = { tenantId: ids.tenant, claimId: ids.claim };
+      const legacy = {
+        ...subject,
+        id: 'submission',
+        kind: 'claim_submitted',
+        answeredAt: new Date('2026-11-20T15:01:00Z'),
+        answerKind: 'member_visible_status_change',
+        answerMessageId: null,
+      };
+      const open = { ...subject, id: 'question', kind: 'member_message', sourceMessageId: 'm' };
+      const foreign = { ...legacy, id: 'foreign', tenantId: ids.otherTenant, claimId: 'claim-b' };
+      const other = { ...open, id: 'other', claimId: 'other-case', sourceMessageId: 'm2' };
+      const requests = [legacy, open, foreign, other];
+      state.rows.claimResponseRequests = structuredClone(requests);
+
+      expect(await reply('claim-b')).toMatchObject({ success: false });
+      expect(await reply(ids.claim, true)).toMatchObject({ success: true });
+      expect(state.rows.claimResponseRequests).toEqual(requests);
+
+      const first = await reply();
+      expect(first).toMatchObject({ success: true });
+      const answer = {
+        answeredBy: ids.staff,
+        answerKind: 'public_staff_message',
+        answerMessageId: state.rows.claimMessages[1].id,
+      };
+      expect(await reply()).toMatchObject({ success: true });
+      expect(state.rows.claimResponseRequests).toMatchObject([answer, answer, foreign, other]);
+      expect(state.rows.claimResponseRequests.slice(2)).toEqual([foreign, other]);
+    });
     it('blocks a foreign-tenant case before notification effects', async () => {
       expect(await reply('claim-b')).toMatchObject({ success: false });
       expect(state.rows.claimMessages).toEqual([]);
