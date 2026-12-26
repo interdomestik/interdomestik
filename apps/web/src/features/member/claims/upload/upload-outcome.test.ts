@@ -38,6 +38,11 @@ describe('classifyUploadFailure', () => {
     expect(classifyUploadFailure(expired, undefined)).toEqual({ kind: 'notSent', answered: true });
   });
 
+  it('claims nothing while it is too early to say that nothing was stored', () => {
+    const closing = new SignedUploadRetryError('evidence_upload_closing', 500);
+    expect(classifyUploadFailure(closing, 'confirm')).toEqual({ kind: 'unknown' });
+  });
+
   it('keeps the end of the session apart from a refusal', () => {
     const signedOut = new SignedUploadRetryError('UNAUTHORIZED', 401);
     expect(classifyUploadFailure(signedOut, 'storage')).toEqual({ kind: 'signedOut' });

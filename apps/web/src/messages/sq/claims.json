@@ -403,7 +403,7 @@
         "toDocuments": "Shikoni dokumentet e rastit",
         "signIn": "Hyni përsëri",
         "notSent": "Nuk u dërgua. Skedari dhe zgjedhjet tuaja janë ende këtu.",
-        "unknown": "Lidhja u ndërpre dhe nuk e dimë nëse dokumenti mbërriti. Provoni përsëri: nuk regjistrohet dy herë.",
+        "unknown": "Ende nuk e dimë nëse dokumenti mbërriti. Provoni përsëri: nuk regjistrohet dy herë.",
         "refused": "Dokumenti nuk u pranua. Kontrolloni dokumentet e rastit ose shkruajini zyrës.",
         "signedOut": "Nuk u dërgua, sepse nuk jeni më i lidhur. Hyni në skedën e re, pastaj provoni përsëri këtu. Skedari mbetet.",
         "opening": "Dokumenti u mor. Po hapet konfirmimi…",

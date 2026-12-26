@@ -3,7 +3,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { validateEvidenceFile } from '../evidence-file-policy';
-import { EXPIRED_UPLOAD_ERROR } from '../evidence-upload-error';
+import { CLOSING_UPLOAD_ERROR, EXPIRED_UPLOAD_ERROR } from '../evidence-upload-error';
 import { validateEvidenceContent } from './validate-evidence-content';
 import { validateStoredObject } from './stored-object-validation';
 import { hasPersistedClaimDocument } from './claim-document-replay';
@@ -78,6 +78,7 @@ async function answerForEarlierUpload(
     uploadExpiresAt,
   });
   if (outcome === 'replayed') return { success: true, replayed: true };
+  if (outcome === 'closing') return { success: false, error: CLOSING_UPLOAD_ERROR, status: 500 };
   if (outcome === 'expired') return { success: false, error: EXPIRED_UPLOAD_ERROR, status: 409 };
   if (mayBeStored) throw new ClaimDocumentUploadConflictError();
   return null;
