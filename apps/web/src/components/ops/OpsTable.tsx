@@ -218,7 +218,7 @@ function OpsDataRow({
     .join(' ');
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (handleClick && (e.key === 'Enter' || e.key === ' ')) {
+    if (e.target === e.currentTarget && handleClick && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       handleClick();
     }
@@ -229,6 +229,8 @@ function OpsDataRow({
       className={rowClasses}
       onClick={event => {
         if (!handleClick) return;
+        // Keyboard activation of a child can also bubble as a click.
+        if (event.detail === 0 && event.target !== event.currentTarget) return;
         event.currentTarget.focus();
         handleClick();
       }}
