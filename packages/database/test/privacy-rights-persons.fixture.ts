@@ -1,6 +1,5 @@
 // Synthetic persons only (R-26). Both have a row in every table that the procedure erases, so the
 // neighbour shows that nothing of another person changes.
-import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
