@@ -1,7 +1,10 @@
 import { EVIDENCE_FORMAT_LABEL } from './evidence-file-policy';
 
-/** The 15 minutes of the upload are over and the server has nothing stored for it. */
+/** The upload is over for good and the server has nothing stored for it. */
 export const EXPIRED_UPLOAD_ERROR = 'evidence_upload_expired';
+
+/** The 15 minutes of the upload are over, but it is too early to say that nothing was stored. */
+export const CLOSING_UPLOAD_ERROR = 'evidence_upload_closing';
 
 export type EvidenceErrorTranslator = (
   key: 'unsupported' | 'tooLarge' | 'empty' | 'contentMismatch' | 'failed',

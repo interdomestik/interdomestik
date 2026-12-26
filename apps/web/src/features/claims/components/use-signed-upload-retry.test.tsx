@@ -168,6 +168,22 @@ describe('create-only storage retry', () => {
     expect(deps.confirmUpload).not.toHaveBeenCalled();
   });
 
+  it('keeps the upload while the server cannot say yet that nothing was stored', async () => {
+    deps.confirmUpload.mockResolvedValue({
+      success: false,
+      error: 'evidence_upload_closing',
+      status: 500,
+    });
+    const { result } = renderRetry();
+    await act(async () => {
+      await expect(result.current.uploadSigned(ORIGINAL)).rejects.toThrow('closing');
+      await expect(result.current.uploadSigned(ORIGINAL)).rejects.toThrow('closing');
+    });
+    expect(result.current.pending).toMatchObject({ stage: 'confirm' });
+    expect(deps.generateUploadUrl).toHaveBeenCalledOnce();
+    expect(deps.confirmUpload.mock.calls[1]).toEqual(deps.confirmUpload.mock.calls[0]);
+  });
+
   it('begins a new upload after the server found the expired one not stored', async () => {
     deps.confirmUpload
       .mockRejectedValueOnce(new Error('Network response lost'))
