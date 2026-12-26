@@ -142,6 +142,13 @@ export function focusedElement(page: Page): Promise<string> {
   });
 }
 
+/** After a decision the focus passes the closing drawer and the body; it has to end on the page heading. */
+export async function focusOnHeading(page: Page, message: string): Promise<string> {
+  let focus = '';
+  await expect.poll(async () => (focus = await focusedElement(page)), { message }).toMatch(/^H1 /);
+  return focus;
+}
+
 export function note(message: string): void {
   console.log(`OFFICE ${message}`);
 }

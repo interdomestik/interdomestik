@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/auth.fixture';
+import { uploadStep } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
 
 test.describe('Member Documents Upload Entry', () => {
@@ -37,21 +38,13 @@ test.describe('Member Documents Upload Entry', () => {
     await expect(uploadActions.first()).toBeVisible();
     await expect(uploadActions).toHaveCount(cardCount);
 
-    const uploadDialog = page.getByRole('dialog');
-
-    await expect
-      .poll(
-        async () => {
-          if (!(await uploadDialog.isVisible())) {
-            await uploadActions.first().click({ force: true });
-          }
-
-          return uploadDialog.isVisible();
-        },
-        {
-          timeout: 15000,
-        }
-      )
-      .toBe(true);
+    // The entry leads to the upload page of its own case, where nothing is chosen yet.
+    const entry = uploadActions.first();
+    const href = await entry.getAttribute('href');
+    expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
+    await entry.click();
+    await expect(uploadStep(page, 'choose')).toBeVisible();
+    expect(page.url()).toContain(href!);
+    await expect(uploadStep(page, 'choose').getByTestId('member-upload-chosen')).toBeEmpty();
   });
 });

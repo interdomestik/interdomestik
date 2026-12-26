@@ -51,6 +51,14 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
+// The contacts wait for the host of the request; public-contact-agreement.test.tsx covers them.
+vi.mock('./_office-actions', () => ({
+  OfficeCall: ({ label }: { label: string }) => <span data-testid="office-call">{label}</span>,
+  OfficeWhatsapp: ({ label }: { label: string }) => (
+    <span data-testid="office-whatsapp">{label}</span>
+  ),
+}));
+
 async function renderServicesPage(locale: 'en' | 'sq') {
   const ui = await ServicesPage({ params: Promise.resolve({ locale }) });
   render(ui);
@@ -62,6 +70,10 @@ describe('ServicesPage', () => {
 
     expect(screen.getByTestId('services-commercial-disclaimers')).toBeInTheDocument();
     expect(screen.getByTestId('services-coverage-matrix')).toBeInTheDocument();
+    expect(screen.getByTestId('office-call')).toHaveTextContent(
+      enServicesPage.servicesPage.cta.secondary
+    );
+    expect(screen.getByTestId('office-whatsapp')).toHaveTextContent('WhatsApp');
     expect(screen.getByText(enCoverageMatrix.coverageMatrix.title)).toBeInTheDocument();
     expect(
       screen.getAllByText(enCoverageMatrix.coverageMatrix.rows.vehicle.included)

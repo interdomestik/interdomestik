@@ -71,12 +71,67 @@ it('confirms then replays without reading, deleting, or persisting the object ag
     logPrefix: '[test]',
     confirmation,
   };
-  expect(await validateConfirmedClaimUpload(args)).toEqual({ success: true });
+  expect(await validateConfirmedClaimUpload(args)).toEqual({
+    success: true,
+    uploadExpiresAt: expect.any(Number),
+  });
   expect(await persistClaimDocumentMetadata(doc)).toBe(true);
   m.prefix.mockRejectedValue(new Error('Storage no longer reachable'));
   expect(await validateConfirmedClaimUpload(args)).toMatchObject({ success: true, replayed: true });
   expect(m.prefix).toHaveBeenCalledOnce();
   expect(m.remove).not.toHaveBeenCalled();
+  expect(fake.state.committed.claim_documents).toHaveLength(1);
+});
+
+it('confirms after the expiry only what was stored in time, and stores nothing new', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T10:00:00.000Z') });
+  try {
+    const intent = { actorId: doc.userId, bucket: doc.resolvedBucket, ...doc };
+    const uploadIntentToken = createClaimUploadIntentToken(intent);
+    const confirm = (change = {}) =>
+      validateConfirmedClaimUpload({
+        ...intent,
+        confirmation: { ...doc, uploadIntentToken, ...change },
+      });
+    vi.setSystemTime(new Date('2026-12-24T10:15:00.001Z'));
+    const expired = { success: false, error: 'evidence_upload_expired', status: 409 };
+    expect(await confirm()).toEqual(expired);
+    expect(m.list).not.toHaveBeenCalled();
+    expect(m.prefix).not.toHaveBeenCalled();
+
+    await persistClaimDocumentMetadata(doc);
+    expect(await confirm()).toEqual({ success: true, replayed: true });
+    // Expired or not, the token speaks only for the fields it was issued for.
+    expect(await confirm({ fileSize: 1025 })).toMatchObject({
+      success: false,
+      error: 'Upload confirmation expired. Please retry upload.',
+    });
+    expect(fake.state.committed.claim_documents).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('confirms a stored document again after the office has closed its request', async () => {
+  const informationRequestId = '12345678-1234-4234-8234-123456789012';
+  const linked = { ...doc, informationRequestId, actorRole: undefined };
+  const request = { id: informationRequestId, tenantId: doc.tenantId, claimId: doc.claimId };
+  fake.state.committed.claim_information_requests = [{ ...request, status: 'open' }];
+  expect(await persistClaimDocumentMetadata(linked)).toBe(true);
+  fake.state.committed.claim_information_requests = [{ ...request, status: 'fulfilled' }];
+
+  const intent = { actorId: doc.userId, bucket: doc.resolvedBucket, ...linked };
+  const uploadIntentToken = createClaimUploadIntentToken(intent);
+  expect(
+    await validateConfirmedClaimUpload({
+      ...intent,
+      confirmation: { ...linked, uploadIntentToken },
+    })
+  ).toEqual({ success: true, replayed: true });
+  // A document that is not stored yet still needs the open request.
+  await expect(persistClaimDocumentMetadata({ ...linked, fileId: 'file-2' })).rejects.toThrow(
+    'Information request changed'
+  );
   expect(fake.state.committed.claim_documents).toHaveLength(1);
 });
 

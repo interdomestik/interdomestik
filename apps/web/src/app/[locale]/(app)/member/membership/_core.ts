@@ -2,7 +2,10 @@ import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { isAgent } from '@/lib/roles.core';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { getMembershipAccessBucket } from '@interdomestik/domain-membership-billing';
+import {
+  getMembershipAccessBucket,
+  membershipLifecycleGrantsAccess,
+} from '@interdomestik/domain-membership-billing';
 import { resolveEffectiveMembership } from '@interdomestik/domain-membership-billing/sponsor-coverage';
 import { listLeavableSponsorEntries } from '@interdomestik/domain-membership-billing/sponsors/opt-out';
 import {
@@ -61,6 +64,10 @@ const emptyOverview = (): MemberMembershipOverview => ({
   subscriptions: [],
   cardSubscription: null,
 });
+
+/** What a screen says about a membership follows the rule that opens and closes the services. */
+const grantsAccess = (subscription: SubscriptionRecord, now: Date) =>
+  membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }));
 
 export async function getMemberSubscriptionsCore(args: {
   userId: string;
@@ -121,7 +128,12 @@ export async function getMemberMembershipOverviewCore(args: {
         },
         { tx, tenantId, coverage: effective }
       );
-      return { subscriptions: [{ ...record, sponsorCoverage: effective }], cardSubscription };
+      return {
+        subscriptions: [
+          { ...record, sponsorCoverage: effective, grantsAccess: grantsAccess(record, now) },
+        ],
+        cardSubscription,
+      };
     }
     const direct = effective?.source === 'subscription' ? effective.subscription : null;
     const directPeriodEnded =
@@ -135,6 +147,7 @@ export async function getMemberMembershipOverviewCore(args: {
     const [leaveEntryId] = await listLeavableSponsorEntries(tx, tenantId, args.userId, now);
     const subscription = {
       ...record,
+      grantsAccess: grantsAccess(record, now),
       ...(directPeriodEnded ? { coverageStatus: 'expired' as const } : {}),
       ...(leaveEntryId ? { sponsorLeaveEntryId: leaveEntryId } : {}),
     };

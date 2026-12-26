@@ -1,5 +1,6 @@
 // Exact runner file -> proof id, runtime cap, optional distinct admin cap.
 export const overlaps = Object.freeze({
+  'packages/database/test/claim-evidence-expiry-overlap.rls.test.ts': ['claim-evidence-expiry', 2],
   'packages/database/test/claim-information-requests-overlap.rls.test.ts': [
     'claim-information-requests',
     2,

@@ -4,6 +4,7 @@ import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import { Link, useRouter } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
+import { localeSwitchHref } from '@/lib/locale-switch-href';
 import { Button } from '@interdomestik/ui';
 import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -27,7 +28,27 @@ function useHasHydrated(): boolean {
   return useSyncExternalStore(subscribeNoop, getHasHydratedSnapshot, getHasHydratedServerSnapshot);
 }
 
-export function Header() {
+const CAMPAIGN_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+
+/** The query that a public page reads itself; as in the portals, everything else is dropped. */
+const RETAINED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  '/business-membership': ['default_booking_tenant_id', ...CAMPAIGN_KEYS],
+  '/pricing': ['plan', 'entry', ...CAMPAIGN_KEYS],
+};
+
+/** The same page in another language. It runs only after the reader opened the list. */
+function currentPageWithoutLocale(): string {
+  const { pathname, search } = globalThis.location;
+  const page = pathname.replace(/^\/[a-z]{2}(?=\/|$)/u, '') || '/';
+  return localeSwitchHref(page, search, RETAINED_QUERY_KEYS[page] ?? []);
+}
+
+type HeaderProps = Readonly<{
+  /** A change of the language keeps the page; the home starts again at the top. */
+  keepsPage?: boolean;
+}>;
+
+export function Header({ keepsPage = false }: HeaderProps = {}) {
   const locale = useLocale();
   const router = useRouter();
   const t = useTranslations('nav');
@@ -43,6 +64,7 @@ export function Header() {
       ? null
       : ((session as { user?: { role?: string } } | null)?.user?.role ?? null);
   const canonicalRoute = getCanonicalRouteForRole(settledRole, locale);
+  const localeHref = localeOpen && keepsPage ? currentPageWithoutLocale() : '/';
   const authHref = canonicalRoute ?? `/${locale}/login`;
   const authLabel = canonicalRoute ? t('myAccount') : t('login');
 
@@ -93,7 +115,7 @@ export function Header() {
               {publicLocales.map(option => (
                 <Link
                   key={option}
-                  href="/"
+                  href={localeHref}
                   locale={option}
                   data-testid="public-locale-option"
                   onClick={() => setLocaleOpen(false)}
@@ -118,7 +140,7 @@ export function Header() {
                       localeTrigger.current?.focus();
                       return;
                     }
-                    router.push('/', { locale: option });
+                    router.push(localeHref, { locale: option });
                   }}
                   onKeyDown={event => {
                     if (event.key !== 'Escape') return;

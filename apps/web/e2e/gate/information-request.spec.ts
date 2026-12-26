@@ -11,6 +11,7 @@ import { formatPilotDateTime } from '../../src/lib/utils/date';
 import { expect, test } from '../fixtures/auth.fixture';
 import { gotoApp } from '../utils/navigation';
 import { routes } from '../routes';
+import { uploadMemberFile } from '../utils/member-upload';
 import {
   establishDraftTenantContext,
   idaBaseURL,
@@ -97,53 +98,37 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(card).toHaveCount(1);
       await expect(card).toContainText('S4 repair estimate');
       await expect(card).toContainText('S4 member-visible assessment explanation');
-      await expect(card).toContainText(rows[0].id);
+      // The member needs no id of the request.
+      await expect(card).not.toContainText(rows[0].id);
       await expect(card.locator('time')).toHaveAttribute('datetime', dueAt);
       await expect(card.locator('time')).toHaveText(officeTime);
       await expect(member.page.locator('body')).not.toContainText(fixture.privateNote);
       const html = await member.page.content();
       expect(html).not.toContain(rows[0].correlationId);
       expect(html).not.toContain(fixture.staffId);
-      await expect(card.getByRole('button', { name: 'Ngarko provën e kërkuar' })).toBeVisible();
+      await expect(card.getByRole('link', { name: 'Shtoni dokumentin' })).toBeVisible();
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
 
-      await card.getByRole('button', { name: 'Ngarko provën e kërkuar' }).click();
-      const dialog = member.page.getByRole('dialog');
-      const storageRequestFailures: string[] = [];
-      member.page.on('requestfailed', request => {
-        if (request.url().includes('/storage/')) {
-          storageRequestFailures.push(
-            `${new URL(request.url()).pathname}: ${request.failure()?.errorText ?? 'unknown'}`
-          );
-        }
-      });
-      await dialog.getByLabel('Skedari').setInputFiles({
+      await card.getByRole('link', { name: 'Shtoni dokumentin' }).click();
+      await uploadMemberFile(member.page, {
         name: 'request-evidence.pdf',
         mimeType: 'application/pdf',
         buffer: Buffer.from('%PDF-1.4\nrequest-linked evidence\n%%EOF'),
       });
-      await dialog.getByRole('button', { name: 'Ngarko dëshmi' }).click();
-      const uploadOutcome = await Promise.race([
-        dialog.waitFor({ state: 'hidden', timeout: 30_000 }).then(() => ({ success: true })),
-        member.page
-          .locator('[data-sonner-toast][data-type="error"]')
-          .waitFor({ state: 'visible', timeout: 30_000 })
-          .then(async () => ({
-            success: false,
-            error: await member.page.locator('[data-sonner-toast][data-type="error"]').innerText(),
-          })),
-      ]);
-      expect(
-        uploadOutcome.success,
-        ['error' in uploadOutcome ? uploadOutcome.error : '', ...storageRequestFailures].join('\n')
-      ).toBe(true);
+      await member.page
+        .getByTestId('member-upload-received')
+        .getByRole('link', { name: 'Kthehuni te rasti' })
+        .click();
       await expect(card).toContainText('request-evidence.pdf', { timeout: 15_000 });
-      await expect(card).toContainText('Prova u dorëzua');
-      await member.page.goBack();
+      await expect(card).toContainText('Radha e zyrës');
+      await gotoApp(member.page, routes.member(testInfo), testInfo, {
+        baseURL,
+        marker: 'member-dashboard-ready',
+      });
       await expect(dashboard).toBeVisible();
       await expect(dashboard.getByTestId('member-turn-empty')).toBeAttached();
       await expect(turn).toHaveCount(0);
-      await member.page.goForward();
+      await member.page.goBack();
       await expect(card).toContainText('request-evidence.pdf');
 
       const [submittedEvidence] = await db
@@ -223,7 +208,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
 
       await member.page.reload();
-      await expect(card).toContainText('Prova u konfirmua');
+      await expect(card).toContainText('Zyra e ka parë këtë dokument.');
 
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
@@ -261,11 +246,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
           )
       ).toHaveLength(1);
       await member.page.reload();
-      await expect(card.getByTestId('information-request-status')).toContainText('E përmbushur');
-      await expect(card.getByTestId('information-request-next-action')).toContainText(
-        'Nuk ka veprim tjetër'
-      );
-      await expect(card.getByRole('button', { name: 'Ngarko provën e kërkuar' })).toHaveCount(0);
+      await expect(card.getByTestId('information-request-status')).toHaveText('E mbyllur');
+      await expect(card.getByRole('link')).toHaveCount(0);
       expect(await db.query.claims.findFirst({ where: eq(claims.id, fixture.claimId) })).toEqual(
         before
       );
