@@ -1,6 +1,6 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
 
