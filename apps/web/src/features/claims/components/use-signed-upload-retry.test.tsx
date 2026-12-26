@@ -167,4 +167,23 @@ describe('create-only storage retry', () => {
     });
     expect(deps.confirmUpload).not.toHaveBeenCalled();
   });
+
+  it('begins a new upload after the server found the expired one not stored', async () => {
+    deps.confirmUpload
+      .mockRejectedValueOnce(new Error('Network response lost'))
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_expired', status: 409 });
+    const { result } = renderRetry();
+    await act(async () => {
+      await expect(result.current.uploadSigned(ORIGINAL)).rejects.toThrow('Network response lost');
+      await expect(result.current.uploadSigned(ORIGINAL)).rejects.toThrow(
+        'evidence_upload_expired'
+      );
+    });
+    expect(result.current.pending).toBeNull();
+    await act(async () => {
+      await result.current.uploadSigned(ORIGINAL);
+    });
+    expect(deps.generateUploadUrl).toHaveBeenCalledTimes(2);
+    expect(deps.uploadToStorage).toHaveBeenCalledTimes(2);
+  });
 });

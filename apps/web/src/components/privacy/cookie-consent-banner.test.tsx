@@ -124,7 +124,15 @@ describe('CookieConsentBanner', () => {
     }
   });
 
-  it.each(['/sq', '/mk/login'])('wears the new design on %s with the same choices', async path => {
+  it.each([
+    '/sq',
+    '/mk/login',
+    '/sq/login/help',
+    '/sq/pricing',
+    '/mk/member',
+    '/sq/staff/claims',
+    '/track/token',
+  ])('wears the standard on %s with the same choices', async path => {
     vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
     const user = userEvent.setup();
     render(<CookieConsentBanner />);
@@ -169,15 +177,33 @@ describe('CookieConsentBanner', () => {
   });
 
   it.each(['/sq/member', '/sq/login/help', '/sq/pricing'])(
-    'keeps the product look on %s',
+    'stays at the bottom on %s at the default viewport',
     async path => {
       vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
       render(<CookieConsentBanner />);
+      await screen.findByTestId('cookie-consent-banner');
+      const root = document.documentElement;
+      expect(root).toHaveClass('consent-banner-open');
+      expect(root).not.toHaveClass('consent-banner-beside');
+      expect(root).not.toHaveClass('consent-banner-below');
+    }
+  );
 
-      expect(await screen.findByTestId('cookie-consent-banner')).not.toHaveAttribute(
-        'data-wp18-theme'
-      );
-      expect(document.documentElement).not.toHaveClass('consent-banner-beside');
+  it.each(['/sq/member', '/mk/staff/claims', '/sq/admin'])(
+    'stays at the bottom on a sideways phone on %s, where a bar spans the screen',
+    async path => {
+      vi.spyOn(navigation, 'usePathname').mockReturnValue(path);
+      vi.stubGlobal('innerWidth', 844);
+      vi.stubGlobal('innerHeight', 390);
+      try {
+        render(<CookieConsentBanner />);
+        await screen.findByTestId('cookie-consent-banner');
+        const root = document.documentElement;
+        expect(root).not.toHaveClass('consent-banner-beside');
+        expect(root).not.toHaveClass('consent-banner-below');
+      } finally {
+        vi.unstubAllGlobals();
+      }
     }
   );
 

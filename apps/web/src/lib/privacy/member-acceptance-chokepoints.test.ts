@@ -172,9 +172,18 @@ describe('member acceptance chokepoints', () => {
   });
 
   it('stops handoff creation before branch resolution or a write', async () => {
-    await expect(createMemberSupportHandoff(new FormData())).rejects.toThrow(
-      'code=acceptance_required'
-    );
+    await expect(
+      createMemberSupportHandoff({
+        claimId: '',
+        contactPreference: 'staff_reply',
+        message: 'A question about the offer',
+        operationId: '0b8f2f8e-2f43-4c55-9a53-0a3c5a6d7e81',
+        source: 'member_help',
+        sourceClaimId: '',
+        subject: 'Offer',
+        writtenAs: 'member-1',
+      })
+    ).resolves.toMatchObject({ success: false, code: 'acceptance_required' });
     expect(effects.handoffBranch).not.toHaveBeenCalled();
     expect(effects.handoff).not.toHaveBeenCalled();
   });

@@ -106,7 +106,7 @@ export function MemberReplyForm({
   if (state.success) {
     return (
       <div
-        className="mt-3 inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-white/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800"
+        className="mt-3 inline-flex items-center gap-2 rounded-md border border-[hsl(var(--info-border))] bg-white/70 px-2.5 py-1.5 text-[0.9375rem] font-medium text-muted-foreground"
         data-testid="member-reply-success"
         role="status"
         aria-live="polite"
@@ -132,7 +132,7 @@ export function MemberReplyForm({
       />
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="returnTo" value={permalink} />
-      <label htmlFor={`member-reply-${handoffId}`} className="block text-xs font-medium">
+      <label htmlFor={`member-reply-${handoffId}`} className="block text-[0.9375rem] font-medium">
         {labels.label}
       </label>
       <textarea
@@ -141,7 +141,7 @@ export function MemberReplyForm({
         required
         maxLength={MAX_MEMBER_REPLY_LENGTH}
         placeholder={labels.placeholder}
-        className="min-h-24 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm leading-6 text-emerald-950 placeholder:text-emerald-700/70"
+        className="min-h-24 w-full rounded-md border border-[hsl(var(--info-border))] bg-white px-3 py-2 text-base leading-6 placeholder:text-muted-foreground"
         data-testid="member-reply-input"
       />
       <Button
@@ -149,14 +149,14 @@ export function MemberReplyForm({
         size="sm"
         variant="outline"
         disabled={pending}
-        className="border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100"
+        className="border-primary bg-white text-primary"
         data-testid="member-reply-submit"
       >
         {pending ? labels.submitting : labels.submit}
       </Button>
       {error ? (
         <p
-          className="text-xs font-medium text-red-700"
+          className="text-[0.9375rem] font-medium text-red-700"
           data-testid="member-reply-error"
           role="alert"
         >

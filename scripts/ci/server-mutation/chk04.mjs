@@ -9,11 +9,15 @@ import { createParser, lineOf, resolveModule, syntaxDigest } from './ast.mjs';
 import { definitionCall, definitionProblem, routeDefinitionCall } from './chk04-definition.mjs';
 import { protectedForwarder } from './chk04-forwarder.mjs';
 import { createSchemaResolver } from './chk05-schema.mjs';
+import { onlyRefuses } from './chk26-closures.mjs';
+import { methodFunction } from './chk26-routes.mjs';
 import { findTest } from './chk26-tests.mjs';
 import { collectUnits, createExportResolver, implementationBinding } from './units.mjs';
 
 export { literalProperties } from './chk04-definition.mjs';
 
+// A problem class of its own, so that a method which starts to work is a new finding.
+export const ONLY_REFUSES = 'route method only refuses and is not registered';
 const PUBLIC_MODULE = 'apps/web/src/lib/safe-action.public.ts';
 const PUBLIC_TEST = 'apps/web/src/lib/safe-action.public.test.ts';
 
@@ -70,8 +74,13 @@ function routeRegistered({ registry, parse, trusted, resolver }, unit) {
 function routeProblem(ctx, unit) {
   const call = routeDefinitionCall(ctx.root, unit);
   if (call) return definitionProblem(call, ctx, unit.file, unit.method).problem;
-  if (!routeRegistered(ctx, unit))
-    return 'route method is neither a trusted machine entry nor a literal defineRoute export';
+  if (routeRegistered(ctx, unit)) return undefined;
+  return onlyRefuses(methodFunction(unit.target), {
+    file: unit.target.file,
+    resolver: ctx.resolver,
+  })
+    ? ONLY_REFUSES
+    : 'route method is neither a trusted machine entry nor a literal defineRoute export';
 }
 
 // A static import or re-export naming runPublicIntake (or `*`), or any dynamic import or require of
@@ -124,6 +133,10 @@ export const CHK04 = {
     'schema-syntax.mjs',
     'chk04-forwarder.mjs',
     'chk05-schema.mjs',
+    'chk26-closures.mjs',
+    'chk26-inert.mjs',
+    'chk26-mocks.mjs',
+    'chk26-routes.mjs',
     'chk26-tests.mjs',
   ],
   needsRegistry: true,

@@ -172,3 +172,8 @@ export * from './e2e-discovery-access';
 export * from './e2e-document-fixtures';
 export * from './e2e-share-pack-fixtures';
 export * from './e2e-communication-fixtures';
+export {
+  readScheduledJobRuns,
+  recordScheduledJobRun,
+  type ScheduledJobRunState,
+} from './scheduled-job-runs';

@@ -15,7 +15,7 @@
     "yesterday": "Dje",
     "empty": {
       "title": "Nuk ka mesazhe ende",
-      "description": "Niseni bisedën këtu për ta mbajtur komunikimin e kërkesës në një vend."
+      "description": "Mund t’i shkruani zyrës këtu."
     },
     "quickReplies": {
       "greeting": "Përshendetje, si mund t'ju ndihmoj?",
@@ -24,14 +24,14 @@
       "closing": "Faleminderit që na kontaktuat."
     },
     "member": {
-      "refresh": "Rifresko mesazhet",
+      "refresh": "Rifreskoni",
       "loading": "Duke ngarkuar mesazhet…",
       "loadError": "Mesazhet nuk u ngarkuan. Provoni përsëri për përditësime.",
       "readError": "Mesazhet shfaqen, por statusi i leximit nuk u ruajt. Provoni përsëri.",
       "sendError": "Mesazhi nuk u dërgua. Drafti ruhet këtu; provoni ta dërgoni përsëri.",
-      "label": "Mesazh për ekipin e rastit tuaj",
+      "label": "Mesazh për zyrën",
       "hint": "Deri në 2.000 karaktere. Shtypni Ctrl+Enter ose ⌘+Enter për ta dërguar.",
-      "send": "Dërgo mesazhin",
+      "send": "Dërgoni mesazhin",
       "read": "Lexuar"
     },
     "read": {

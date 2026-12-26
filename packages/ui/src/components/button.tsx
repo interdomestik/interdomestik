@@ -13,10 +13,10 @@ const buttonVariants = cva(
         destructive:
           'bg-[hsl(var(--destructive))] text-[hsl(var(--destructive-foreground))] hover:bg-[hsl(var(--destructive-hover))] active:bg-[hsl(var(--destructive-hover))]',
         outline:
-          'border border-[hsl(var(--border-strong))] bg-transparent text-foreground hover:bg-[hsl(var(--muted))]',
+          'border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary-soft))]',
         secondary:
           'bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] hover:bg-[hsl(var(--secondary-hover))] active:bg-[hsl(var(--secondary-hover))]',
-        ghost: 'text-foreground hover:bg-[hsl(var(--muted))]',
+        ghost: 'text-foreground hover:bg-[hsl(var(--primary-soft))]',
         link: 'text-[hsl(var(--primary))] underline-offset-4 hover:underline',
         success:
           'bg-[hsl(var(--success))] text-[hsl(var(--success-foreground))] hover:bg-[hsl(var(--success-hover))] active:bg-[hsl(var(--success-hover))]',
@@ -25,7 +25,7 @@ const buttonVariants = cva(
         default: 'h-10 px-4 py-2',
         sm: 'h-9 rounded-md px-3',
         lg: 'h-11 rounded-lg px-8 text-base',
-        xl: 'h-14 rounded-xl px-10 text-lg',
+        xl: 'h-14 rounded-lg px-10 text-lg',
         icon: 'h-10 w-10',
       },
     },

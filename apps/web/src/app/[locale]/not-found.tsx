@@ -1,18 +1,6 @@
-import { BrandedNotFound } from '@/components/branded-not-found';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { LocalizedNotFound } from '@/components/localized-not-found';
 
-export default async function NotFound(): Promise<React.JSX.Element> {
-  const locale = await getLocale();
-  const t = await getTranslations('common.notFound');
-  return (
-    <BrandedNotFound
-      homeHref={`/${locale}`}
-      scope="locale"
-      copy={{
-        title: t('title'),
-        description: t('description'),
-        backHome: t('backHome'),
-      }}
-    />
-  );
+/** Stands alone: it replaces the frame of the page, for example after a refused role layout. */
+export default function NotFound(): Promise<React.JSX.Element> {
+  return LocalizedNotFound({ frame: 'none' });
 }
