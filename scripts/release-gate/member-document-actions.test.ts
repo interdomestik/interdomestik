@@ -31,6 +31,17 @@ const headers = {
 };
 const never = () => Promise.reject(new Error('Timeout 8000ms exceeded'));
 
+/** A page of its own; the browser announces it only after its first answer. */
+function openedPage(notFound) {
+  const frame = {};
+  return {
+    announced: false,
+    mainFrame: () => frame,
+    getByTestId: () => ({ isVisible: () => Promise.resolve(notFound) }),
+    close: () => Promise.resolve(),
+  };
+}
+
 /** The rebuilt row: a list item with one link (View) and one button (Download). */
 function documentsPage(fault = {}) {
   const view = {
@@ -40,40 +51,46 @@ function documentsPage(fault = {}) {
     href: inlineOf('document-1'),
     notFound: false,
     opens: true,
-    // Requests of others, and whether they are answered before or after the page of the link.
+    // Requests of others: before the page of the link, while it waits for its answer, after it.
     before: [],
+    during: [],
     after: [],
     ...fault,
   };
-  const opened = new URL(view.answers ?? view.href ?? '/', base).href;
+  let address = view.href;
+  const asked = [];
   const routes = new Set();
   const waiting = new Set();
   const seen = [];
   let shown;
-  let announced = false;
-  let announce;
-  const opening = new Promise(resolve => (announce = resolve));
-  const popupFrame = { of: 'popup' };
-  const popup = {
-    mainFrame: () => popupFrame,
-    getByTestId: () => ({ isVisible: () => Promise.resolve(view.notFound) }),
-    close: () => Promise.resolve(),
+  const offer = (event, value) => {
+    const listeners = [...waiting].filter(listener => listener.event === event);
+    seen.push(...listeners.map(listener => listener.take(value)));
   };
+  /** Waits for an event as the browser does: the first one that the predicate takes. */
+  const waitFor = (event, { predicate = () => true } = {}) =>
+    new Promise((resolve, reject) => {
+      const take = async value => {
+        if (!value) reject(new Error(`Timeout 8000ms exceeded for ${event}`));
+        else if (await predicate(value)) resolve(value);
+      };
+      waiting.add({ event, take });
+    });
+  const own = openedPage(view.notFound);
   const download = {
     suggestedFilename: () => view.fileName ?? name,
     path: () => Promise.resolve(view.file ?? uploaded),
   };
   // Every request goes to the server through whatever stands on the way.
-  const send = async asked => {
-    const { url, frame, navigation = true, ...given } = asked;
+  const send = async ({ url, by, navigation = true, during = [], ...given }) => {
     const reply = { status: 200, headers, body: content, ...given };
     const request = {
       isNavigationRequest: () => navigation,
       frame: () => {
         // As in the browser: the first request of a new page has no frame until it is announced.
-        if (!frame || (frame === popupFrame && !announced))
+        if (!by || by.announced === false)
           throw new Error('Frame for this navigation request is not available');
-        return frame;
+        return by.mainFrame();
       },
     };
     const answer = {
@@ -81,29 +98,39 @@ function documentsPage(fault = {}) {
       headers: () => reply.headers,
       body: () => Promise.resolve(Buffer.from(reply.body)),
     };
+    const fetch = async (options = {}) => {
+      if (by === own) asked.push(options.url ?? url);
+      for (const other of during) await send(other);
+      if (reply.breaks) throw new Error('socket');
+      return answer;
+    };
     const [handler] = [...routes].filter(route => route.matches(new URL(url)));
     await handler?.run({
       request: () => request,
       fallback: () => Promise.resolve(),
-      fetch: () => (reply.breaks ? Promise.reject(new Error('socket')) : Promise.resolve(answer)),
+      fetch,
       fulfill: value => {
-        if (frame === popupFrame) shown = value;
+        if (by === own) shown = value;
         return Promise.resolve();
       },
       abort: () => Promise.resolve(),
     });
-    const response = { url: () => url, request: () => request, ...answer };
-    if (!reply.breaks) seen.push(...[...waiting].map(offer => offer(response)));
+    if (!reply.breaks) offer('response', { url: () => url, request: () => request, ...answer });
+    if (by?.announced === false) {
+      by.announced = true;
+      offer('popup', by);
+    }
   };
   const openPage = async () => {
-    for (const asked of view.before) await send(asked);
-    const { status, body, breaks } = view;
-    await send({ url: opened, frame: popupFrame, status, headers: view.headers, body, breaks });
-    announced = true;
-    announce(popup);
-    for (const asked of view.after) await send(asked);
+    for (const other of view.before) await send(other);
+    const { status, body, breaks, during } = view;
+    const url = new URL(view.answers ?? address, base).href;
+    await send({ url, by: own, status, headers: view.headers, body, breaks, during });
+    if (view.twice) await send({ url, by: openedPage(false) });
+    for (const other of view.after) await send(other);
     await Promise.all(seen);
-    for (const offer of waiting) offer(null);
+    offer('response', null);
+    offer('popup', null);
   };
   const context = {
     route: (matches, run) => Promise.resolve(routes.add({ matches, run })),
@@ -111,13 +138,7 @@ function documentsPage(fault = {}) {
       for (const route of routes) if (route.run === run) routes.delete(route);
       return Promise.resolve();
     },
-    waitForEvent: (_event, { predicate }) =>
-      new Promise((resolve, reject) => {
-        waiting.add(async response => {
-          if (!response) reject(new Error('Timeout 8000ms exceeded'));
-          else if (await predicate(response)) resolve(response);
-        });
-      }),
+    waitForEvent: waitFor,
   };
   const roles = { link: /view/i, button: /download/i };
   const row = {
@@ -128,15 +149,21 @@ function documentsPage(fault = {}) {
         return role === 'link' && view.opens ? openPage() : Promise.resolve();
       },
       getAttribute: () => Promise.resolve(view.href),
+      evaluate: (change, value) => {
+        change({ setAttribute: (_name, next) => (address = next) }, value);
+        return Promise.resolve();
+      },
     }),
   };
   return {
     left: () => routes.size,
+    asked: () => asked,
+    link: () => address,
     shown: () => shown,
     url: () => `${base}/en/member/documents`,
     context: () => context,
-    waitForEvent: event => {
-      if (event === 'popup') return view.opens ? opening : never();
+    waitForEvent: (event, options) => {
+      if (event === 'popup') return view.opens ? waitFor(event, options) : never();
       return view.downloads === false ? never() : Promise.resolve(download);
     },
     locator: selector => {
@@ -160,6 +187,9 @@ test('proves both ways to the stored document', async () => {
   // The browser was shown the very answer that was checked, and nothing stays on the way.
   assert.equal(String(page.shown().body), content);
   assert.equal(page.left(), 0);
+  // The mark of the click is gone before the server is asked, and from the link afterwards.
+  assert.deepEqual(page.asked(), [`${base}${inlineOf('document-1')}`]);
+  assert.equal(page.link(), inlineOf('document-1'));
 });
 
 for (const [label, fault, action] of [
@@ -174,6 +204,7 @@ for (const [label, fault, action] of [
   ['the view opens another document', { answers: inlineOf('document-2') }, 'VIEW'],
   ['the view link names no document', { href: '/member/documents' }, 'VIEW'],
   ['the view breaks off', { breaks: true }, 'VIEW'],
+  ['the click opens the document twice', { twice: true }, 'VIEW'],
   [
     'the view link leads to another site',
     { href: `https://other.test${inlineOf('document-1')}` },
@@ -193,28 +224,41 @@ for (const [label, fault, action] of [
   });
 }
 
-// The answer of the clicked page alone counts: no other one replaces it, before or after it.
-const address = `${base}${inlineOf('document-1')}`;
+// The answer of the clicked page alone counts: no other one replaces it, whenever it comes.
+const url = `${base}${inlineOf('document-1')}`;
+const frame = { mainFrame: () => ({}) };
 const others = [
-  ['another host', { url: `https://other.test${inlineOf('document-1')}`, frame: {} }],
-  ['another page of this site', { url: address, frame: {} }],
-  ['a page whose frame is unknown', { url: address }],
-  ['a read of the documents page', { url: address, navigation: false, frame: {} }],
+  ['another host', () => ({ url: `https://other.test${inlineOf('document-1')}`, by: frame })],
+  ['another page opened by this one', () => ({ url, by: openedPage(false) })],
+  ['a frame of this page', () => ({ url, by: frame })],
+  ['a page whose frame is unknown', () => ({ url })],
+  ['a read of the documents page', () => ({ url, navigation: false, by: frame })],
 ];
+const prove = async fault => {
+  const page = documentsPage(fault);
+  const { signatures } = await proveMemberDocumentActions(page, uploaded, base);
+  assert.equal(page.left(), 0);
+  return { page, signatures };
+};
+const failed = message => [`P1.2_VIEW_FAILED file=${name} message=${message}`];
 for (const [label, other] of others) {
-  for (const when of ['before', 'after']) {
+  for (const when of ['before', 'during', 'after']) {
     test(`a right answer to ${label} ${when} it does not cover the error of the view`, async () => {
-      const page = documentsPage({ status: 500, body: '', [when]: [other] });
-      const { signatures } = await proveMemberDocumentActions(page, uploaded, base);
-      assert.deepEqual(signatures, [`P1.2_VIEW_FAILED file=${name} message=status 500`]);
-      assert.equal(page.left(), 0);
+      const { signatures } = await prove({ status: 500, body: '', [when]: [other()] });
+      assert.deepEqual(signatures, failed('status 500'));
     });
 
     test(`an error to ${label} ${when} it does not spoil the view`, async () => {
-      const page = documentsPage({ [when]: [{ ...other, status: 500, body: '' }] });
-      const { signatures } = await proveMemberDocumentActions(page, uploaded, base);
-      assert.deepEqual(signatures, []);
-      assert.equal(String(page.shown().body), content);
+      for (const error of [{ status: 500, body: '' }, { breaks: true }]) {
+        const { page, signatures } = await prove({ [when]: [{ ...other(), ...error }] });
+        assert.deepEqual(signatures, []);
+        assert.equal(String(page.shown().body), content);
+      }
+    });
+
+    test(`a break of ${label} ${when} it does not change the reason`, async () => {
+      const fault = { status: 404, notFound: true, [when]: [{ ...other(), breaks: true }] };
+      assert.deepEqual((await prove(fault)).signatures, failed('not-found page'));
     });
   }
 }

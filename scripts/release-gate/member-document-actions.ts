@@ -5,6 +5,8 @@ const path = require('node:path');
 const { MARKERS, SELECTORS, TIMEOUTS } = require('./config.ts');
 
 const DOCUMENT_ROW_SELECTOR = '[data-testid="member-document-row"]';
+/** Set on the link for one click only; it never reaches the server. */
+const CLICK_MARK = 'release-gate-click';
 const DOWNLOAD_PATH = /^\/api\/documents\/([^/]+)\/download$/;
 
 const digestOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -49,50 +51,63 @@ function frameOf(request) {
 }
 
 /**
- * Hands the server's own answers for this one address to the browser and keeps each under its own
- * request, so no other answer can take its place. The bytes are read on the way: once a page shows
- * or downloads a PDF, the browser no longer gives them out.
+ * Waits for the one request of the marked address, asks the server for the real one and keeps the
+ * answer. The bytes are read on the way: once a page shows or downloads a PDF, the browser no
+ * longer gives them out. Every other request passes untouched.
  */
-async function keepInlineAnswers(context, isClicked) {
-  const answers = new Map();
+async function keepMarkedAnswer(context, marked, address) {
+  const own = { request: null, repeated: false };
+  const { promise: answered, resolve, reject } = Promise.withResolvers();
+  const isMarked = url => new URL(url).href === marked;
   const handler = async route => {
-    const request = route.request();
-    // Only a page that is opened at this address can be the page of the link.
-    if (!request.isNavigationRequest()) return route.fallback();
+    own.repeated = own.request !== null;
+    if (own.repeated) return route.abort();
+    own.request = route.request();
     try {
-      const answer = await route.fetch({ maxRedirects: 0 });
+      const answer = await route.fetch({
+        url: address,
+        maxRedirects: 0,
+        timeout: TIMEOUTS.download,
+      });
       const body = await answer.body();
       const headers = { ...answer.headers() };
       // The bytes are already unpacked; the browser gets them with their real length.
       delete headers['content-encoding'];
       delete headers['content-length'];
       const status = answer.status();
-      answers.set(request, { body, headers, status });
+      resolve({ body, headers, status });
       await route.fulfill({ status, headers, body });
     } catch (error) {
-      answers.set(request, { error });
+      reject(error);
       await route.abort().catch(() => {});
     }
   };
-  await context.route(isClicked, handler);
-  return { answers, stop: () => context.unroute(isClicked, handler) };
+  await context.route(isMarked, handler);
+  return { answered, own, stop: () => context.unroute(isMarked, handler) };
 }
 
-/** Opens the link and gives the answer that the main frame of the opened page received. */
-async function openInlinePage(page, link, isClicked) {
-  const context = page.context();
-  const { answers, stop } = await keepInlineAnswers(context, isClicked);
+/**
+ * Clicks the link and gives the answer that the page opened by this click received in its main
+ * frame. The mark in the address tells its request from any other to the same document.
+ */
+async function openInlinePage(page, link, href) {
+  const address = new URL(href, page.url()).href;
+  const marked = new URL(address);
+  marked.searchParams.set(CLICK_MARK, crypto.randomUUID());
+  const { answered, own, stop } = await keepMarkedAnswer(page.context(), marked.href, address);
+  const setHref = value =>
+    link.evaluate((element, next) => element.setAttribute('href', next), value, {
+      timeout: TIMEOUTS.action,
+    });
   try {
-    const opening = page.waitForEvent('popup', { timeout: TIMEOUTS.download });
-    const isOwn = async response => {
-      if (!isClicked(response.url()) || !response.request().isNavigationRequest()) return false;
-      // The answer comes before the browser announces the page; only then has its request a frame.
-      const opened = await opening;
-      return frameOf(response.request()) === opened.mainFrame();
-    };
-    const [response, popup] = await Promise.all([
-      context.waitForEvent('response', { predicate: isOwn, timeout: TIMEOUTS.download }),
-      opening,
+    await setHref(marked.href);
+    const [popup, answer] = await Promise.all([
+      page.waitForEvent('popup', {
+        // The request comes before the browser announces its page; only then has it a frame.
+        predicate: opened => own.request !== null && frameOf(own.request) === opened.mainFrame(),
+        timeout: TIMEOUTS.download,
+      }),
+      answered,
       link.click({ timeout: TIMEOUTS.action }),
     ]);
     const notFound = await popup
@@ -101,13 +116,11 @@ async function openInlinePage(page, link, isClicked) {
       .catch(() => false);
     await popup.close().catch(() => {});
     if (notFound) throw new Error('not-found page');
-    const answer = answers.get(response.request());
-    if (!answer) throw new Error('the answer of the opened page was not seen');
+    if (own.repeated) throw new Error('the link asked more than once');
     return answer;
-  } catch (error) {
-    throw [...answers.values()].find(answer => answer.error)?.error ?? error;
   } finally {
     await stop();
+    await setHref(href).catch(() => {});
   }
 }
 
@@ -115,10 +128,9 @@ async function openInlinePage(page, link, isClicked) {
 async function proveView(page, row, upload, site) {
   const link = row.getByRole('link', { name: SELECTORS.inlineViewButtonName });
   const href = await link.getAttribute('href', { timeout: TIMEOUTS.action });
-  const idOf = address => inlineDocumentId(address, page.url(), site);
-  const id = idOf(href);
+  const id = inlineDocumentId(href, page.url(), site);
   if (!id) throw new Error('the link names no document of this site');
-  const answer = await openInlinePage(page, link, address => idOf(address) === id);
+  const answer = await openInlinePage(page, link, href);
   const type = String(answer.headers['content-type'] || '');
   const disposition = String(answer.headers['content-disposition'] || '');
   if (answer.status !== 200) throw new Error(`status ${answer.status}`);
