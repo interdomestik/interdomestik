@@ -15,7 +15,24 @@ import {
 } from './privacy-procedure.fixture';
 import { citedPath } from './privacy-rights-case.fixture';
 import { sharedPrefix } from './privacy-rights-shared.fixture';
-import { neighbour, procedureBlock, subject, tenant } from './privacy-rights.fixture';
+import {
+  caseRows,
+  insertRows,
+  neighbour,
+  procedureBlock,
+  subject,
+  tenant,
+} from './privacy-rights.fixture';
+
+export async function assertLateCaseBlocked(other: postgres.Sql) {
+  await assert.rejects(
+    other.begin(async second => {
+      await second`set local lock_timeout = '300ms'`;
+      await insertRows(second, caseRows({ ...subject, case: 'late' }).slice(0, 1));
+    }),
+    { code: '55P03' }
+  );
+}
 
 async function assertChangesBlocked(other: postgres.Sql, changes: readonly string[]) {
   await runSequentially(changes, async change => {
