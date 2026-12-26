@@ -30,6 +30,11 @@ vi.mock('next-intl', () => ({
 vi.mock('next-intl/navigation', () => ({ createNavigation: () => ({}) }));
 vi.mock('next-intl/routing', () => ({ defineRouting: (config: unknown) => config }));
 
+vi.mock('@/app/[locale]/components/public-frame', () => ({
+  PublicFrame: ({ children }: { children: ReactNode }) => children,
+}));
+
+import { PublicFrame } from '@/app/[locale]/components/public-frame';
 import SiteLayout from './_core.entry';
 
 describe('SiteLayout i18n initialization', () => {
@@ -44,6 +49,8 @@ describe('SiteLayout i18n initialization', () => {
     expect(hoisted.setRequestLocaleMock.mock.invocationCallOrder[0]).toBeLessThan(
       hoisted.getMessagesMock.mock.invocationCallOrder[0]
     );
+    expect(result.props.children.type).toBe(PublicFrame);
+    expect(result.props.children.props.locale).toBe('en');
     expect(result.props.messages).toMatchObject({
       entityDisclosure: {
         title: 'Entity',

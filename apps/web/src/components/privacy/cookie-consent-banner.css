@@ -11,10 +11,7 @@ html.consent-banner-open body {
 
 .cookie-consent-banner {
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* New design: enlarged text scrolls inside the box instead of leaving the screen. */
-.cookie-consent-banner[data-wp18-theme] {
+  /* Enlarged text scrolls inside the box instead of leaving the screen. */
   max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
 }

@@ -33,14 +33,14 @@ vi.mock('@/lib/auth-client', () => ({
 vi.mock('@/actions/preferred-locale', () => ({ updatePreferredLocale: mocks.saveLocale }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
-function chooseMacedonian() {
+function chooseMacedonian(header = <Header />) {
   render(
     <NextIntlClientProvider
       locale="de"
       messages={{ ...deCommonMessages, ...deNavMessages }}
       timeZone="UTC"
     >
-      <Header />
+      {header}
     </NextIntlClientProvider>
   );
   const trigger = screen.getByTestId('public-locale-trigger');
@@ -78,4 +78,53 @@ it('shows a localized error and stays on the current locale when saving fails', 
   expect(mocks.push).not.toHaveBeenCalled();
   expect(mocks.syncLocaleCookie).not.toHaveBeenCalled();
   expect(trigger).toHaveFocus();
+});
+
+it('keeps the page of the reader outside the home', async () => {
+  globalThis.history.replaceState(null, '', '/de/legal/privacy');
+  try {
+    mocks.saveLocale.mockResolvedValueOnce({ success: true });
+    chooseMacedonian(<Header keepsPage />);
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledExactlyOnceWith('/legal/privacy', { locale: 'mk' })
+    );
+  } finally {
+    globalThis.history.replaceState(null, '', '/');
+  }
+});
+
+const TOKEN = 'token=secret&next=%2Fsq%2Fmember&tenantId=tenant_mk';
+
+it.each([
+  [
+    'the booking hint, also a repeated one',
+    '/business-membership',
+    `default_booking_tenant_id=tenant_mk&default_booking_tenant_id=tenant_ks&${TOKEN}`,
+    '?default_booking_tenant_id=tenant_mk&default_booking_tenant_id=tenant_ks',
+  ],
+  [
+    'the campaign of a lead',
+    '/business-membership',
+    `utm_source=a&utm_medium=b&utm_campaign=c&utm_content=d&utm_term=e&plan=family&${TOKEN}`,
+    '?utm_source=a&utm_medium=b&utm_campaign=c&utm_content=d&utm_term=e',
+  ],
+  ['the chosen plan', '/pricing', `plan=family&${TOKEN}`, '?plan=family'],
+  ['the way in to the prices', '/pricing', 'entry=register', '?entry=register'],
+  ['nothing private', '/legal/privacy', `default_booking_tenant_id=tenant_mk&${TOKEN}`, ''],
+])('keeps %s on %s', async (_what, page, search, kept) => {
+  globalThis.history.replaceState(null, '', `/de${page}?${search}`);
+  try {
+    mocks.saveLocale.mockResolvedValueOnce({ success: true });
+    chooseMacedonian(<Header keepsPage />);
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledExactlyOnceWith(`${page}${kept}`, { locale: 'mk' })
+    );
+    // A visitor without a session follows the link itself.
+    fireEvent.click(screen.getByTestId('public-locale-trigger'));
+    for (const option of screen.getAllByTestId('public-locale-option')) {
+      expect(option).toHaveAttribute('href', `${page}${kept}`);
+    }
+  } finally {
+    globalThis.history.replaceState(null, '', '/');
+  }
 });
