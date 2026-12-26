@@ -175,7 +175,8 @@ export async function resolveRecipientLocale(
     .where(
       and(eq(userLocalePreferences.tenantId, tenantId), eq(userLocalePreferences.userId, userId))
     );
-  return recipient?.locale ?? preferredLocaleForTenant(tenantId);
+  const locale = storedLocale.safeParse(recipient?.locale);
+  return locale.success ? locale.data : preferredLocaleForTenant(tenantId);
 }
 
 export async function savePreferredLocale(

@@ -23,7 +23,7 @@ function setup(responses: object[][]) {
     const candidateFields = fields && 'branchId' in fields && !('emailVerified' in fields);
     const selectionFields = fields && 'id' in fields && Object.keys(fields).length === 1;
     if (fields && (candidateFields || selectionFields)) return routingDb.select(fields);
-    return { from: () => ({ where }) };
+    return { from: () => ({ where, leftJoin: () => ({ where }) }) };
   });
   const tx = { select } as unknown as TenantTransaction;
   const deps = {
@@ -33,6 +33,69 @@ function setup(responses: object[][]) {
 }
 
 describe('prepareNotificationDelivery', () => {
+  const mk = CLAIM_MAIL_COPY.mk.messages;
+  const localized = [
+    ['claim_submitted', {}, mk.claim_submitted],
+    [
+      'claim_status_changed',
+      { fromStatus: 'submitted', toStatus: 'evaluation' },
+      mk.claim_status_changed,
+    ],
+    ['claim_recovery_decision', { decision: 'accepted' }, mk.claim_recovery_decision.accepted],
+    ['claim_recovery_decision', { decision: 'declined' }, mk.claim_recovery_decision.declined],
+    ['claim_message_to_member', { previewRestricted: false }, mk.claim_message_to_member.full],
+    ['claim_message_to_member', { previewRestricted: true }, mk.claim_message_to_member.restricted],
+    ['staff_claim_submitted', {}, mk.staff_claim_submitted],
+    ['staff_member_message', {}, mk.staff_member_message],
+  ] as const;
+
+  it.each(localized)(
+    'prepares %s with %j in its recipient’s stored language',
+    async (kind, facts, copy) => {
+      const row = { ...original, tenantId: 'tenant_ks', kind, facts, subjectMessageId: 'message' };
+      const staff = kind === 'staff_claim_submitted' || kind === 'staff_member_message';
+      const to = 'recipient@example.test';
+      const h = setup([
+        [row],
+        [
+          {
+            ownerId: row.recipientUserId,
+            staffId: null,
+            category: 'vehicle',
+            claimNumber: 'CLM-1',
+          },
+        ],
+        [
+          {
+            id: row.recipientUserId,
+            role: staff ? 'staff' : 'member',
+            emailVerified: true,
+            email: to,
+          },
+        ],
+        [{ locale: 'mk' }],
+        [{ title: 'Case title' }],
+        [{ senderName: 'Case handler', excerpt: 'Reply excerpt' }],
+      ]);
+      if (staff) h.routingQuery.mockResolvedValue({ rows: [[row.recipientUserId]] });
+      const result = await prepareNotificationDelivery(h.tx, row, h.deps);
+      expect(result).toMatchObject({ channel: 'email', locale: 'mk', to });
+      if (!('channel' in result) || result.channel !== 'email') throw new Error('Expected mail');
+      expect(result.rendered.subject).toBe(
+        copy.subject.replace('{toStatus}', CLAIM_MAIL_COPY.mk.statuses.evaluation)
+      );
+      const body = copy.body.split(/\{\w+\}|\n/).find(part => /\p{Script=Cyrillic}/u.test(part));
+      if (!body) throw new Error('Expected Macedonian body text');
+      expect(result.rendered.text).toContain(body.trim());
+      expect(result.rendered.html).toContain(body.trim());
+      expect(result.rendered.html).toContain(`<html lang="mk">`);
+      expect(new PgDialect().sqlToQuery(h.where.mock.calls[3][0]).params).toEqual([
+        'tenant_ks',
+        row.recipientUserId,
+      ]);
+    }
+  );
+
   it('locks the current lease and short-circuits a delivery at the 72 hour cutoff', async () => {
     const h = setup([[{ ...original, stale: true }]]);
     await expect(prepareNotificationDelivery(h.tx, original, h.deps)).resolves.toEqual({
