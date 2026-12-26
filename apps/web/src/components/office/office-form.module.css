@@ -128,6 +128,11 @@ section:has([data-office-list]) + .pagination {
   border-start-end-radius: 0;
 }
 
+/* The sealed page has the position between its two links; it is seen first, as on the other lists. */
+.region :global(#admin-claims-pagination-status) {
+  order: -1;
+}
+
 .loading {
   display: grid;
   gap: var(--sp-4);
