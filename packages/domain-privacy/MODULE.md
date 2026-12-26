@@ -32,6 +32,8 @@ for the office, import, company list, agent and lead paths.
 
 ## Requests about personal data
 
-The procedure is `docs/runbooks/privacy-rights-requests.md`. Its statements run in
+The procedure is `docs/runbooks/privacy-rights-requests.md`. It is a rehearsal text and is never
+used for a real person; its banner names the known limits, and one tested database command replaces
+it before the pilot starts (`docs/pilot-entry-criteria.md`). Its statements run in
 `privacy-rights-procedure.rls.test.ts`, and its register of tables and buckets is
 compared with the schema in `privacy-personal-data-register.test.ts`.

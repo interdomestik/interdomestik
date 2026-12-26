@@ -4,38 +4,45 @@ import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
 import {
+  accountRows,
+  companyListRows,
+  salesPipeline,
+  sharedRows,
+} from './privacy-rights-shared.fixture';
+import { caseRows, contactRows } from './privacy-rights-case.fixture';
+import {
   agent,
   branch,
-  caseRows,
-  contactRows,
+  createStorage,
+  insertRows,
   neighbour,
+  otherTenant,
   staff,
   subject,
   tenant,
   type Person,
   type Row,
-} from './privacy-rights-case.fixture';
+} from './privacy-rights-persons.fixture';
 
-export { caseRows, neighbour, subject, tenant };
+export { caseRows, insertRows, neighbour, subject, tenant };
 
-/** Made at run time; no text of a credential is in the repository. */
+/** A random UUID made at run time. */
 export const passwordHash = randomUUID();
 
 const statements = new URL('../../../docs/runbooks/privacy-rights-statements.md', import.meta.url);
 
-/** The SQL of one block, exactly as the procedure prints it, with the operator's values filled in. */
-export function procedureBlock(
-  name: string,
-  values: Readonly<Record<string, string>> = {}
-): string {
+/** The SQL of one block, exactly as the procedure prints it. The lines of a file, which psql loads
+ * as data, are inserted at the place of its command. */
+export function procedureBlock(name: string, lines: readonly string[] = []): string {
   const blocks = readFileSync(statements, 'utf8').matchAll(
     /```sql\n-- block: (\S+)\n([\s\S]*?)```/gu
   );
   for (const [, title, sql] of blocks) {
     if (title !== name) continue;
-    return Object.entries(values).reduce(
-      (text, [key, value]) => text.replaceAll(`<${key}>`, value.replaceAll("'", "''")),
-      sql
+    const rows = lines.map(line => `('${line.replaceAll("'", "''")}')`).join(', ');
+    return sql.replace(
+      /^\\copy (\w+) from .*$/mu,
+      (_, table: string) => `insert into ${table} values ${rows};`
     );
   }
   throw new Error(`The procedure has no block ${name}`);
@@ -59,6 +66,8 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         emailVerified: true,
         role: 'member',
         residence_country: 'MK',
+        image: id('picture'),
+        marketing_opt_in: true,
         referral_code: id('code'),
         createdAt: now,
         updatedAt: now,
@@ -169,6 +178,10 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         plan_id: 'standard',
         provider: 'cash',
         referral_code: id('code'),
+        utm_source: text,
+        utm_medium: text,
+        utm_campaign: text,
+        utm_content: text,
       },
     ],
     [
@@ -201,6 +214,7 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         entity_type: 'member',
         entity_id: person.user,
         file_name: `${person.name}.pdf`,
+        description: text,
         mime_type: 'application/pdf',
         file_size: 10,
         storage_path: `pii/tenants/${tenant}/claims/${person.user}/b.pdf`,
@@ -216,6 +230,7 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         access_type: 'view',
         accessed_by: person.user,
         ip_address: '192.0.2.1',
+        user_agent: 'Synthetic browser',
       },
     ],
     [
@@ -231,6 +246,8 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
         closed_at: now,
         close_reason: text,
         reassign_reason: text,
+        public_response: text,
+        member_reply: text,
       },
     ],
     ['service_requests', { ...own, id: id('service'), service_code: 'legal', notes: text }],
@@ -247,20 +264,20 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
       },
     ],
   ];
-  await insertRows(admin, [...rows, ...contactRows(person), ...caseRows(person)]);
+  await insertRows(admin, [
+    ...rows,
+    ...contactRows(person),
+    ...caseRows(person),
+    ...accountRows(person),
+  ]);
 }
-
-export const insertRows = (
-  admin: postgres.Sql | postgres.TransactionSql,
-  rows: readonly [string, Row][]
-) =>
-  runSequentially(rows, async ([table, row]) => {
-    await admin`insert into ${admin(table)} ${admin(row as never)}`;
-  });
 
 export async function seedPrivacyRights(admin: postgres.Sql) {
   await admin`insert into tenants (id, name, legal_name, country_code)
     values (${tenant}, 'Privacy test', 'Privacy test', 'MK')`;
+  await admin`insert into tenants (id, name, legal_name, country_code)
+    values (${otherTenant}, 'Other entity', 'Other entity', 'XK')`;
+  await createStorage(admin);
   await admin`insert into branches (id, tenant_id, name, slug)
     values (${branch}, ${tenant}, 'Privacy test', 'privacy-test')`;
   await runSequentially([staff, agent], async id => {
@@ -268,23 +285,13 @@ export async function seedPrivacyRights(admin: postgres.Sql) {
       values (${id}, ${tenant}, ${branch}, ${id === staff ? 'staff' : 'agent'}, 'Synthetic', ${id + '@example.invalid'},
         true, now(), now())`;
   });
+  await insertRows(admin, salesPipeline);
   await seedPerson(admin, subject);
   await seedPerson(admin, neighbour);
-}
-
-/** Every row of the public tables whose content names this person or one of the person's ids. */
-export async function rowsNaming(admin: postgres.Sql | postgres.TransactionSql, person: Person) {
-  const tables = await admin<{ name: string }[]>`select c.relname as name from pg_class c
-    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`;
-  const found: Record<string, unknown[]> = {};
-  await runSequentially([...tables], async ({ name }) => {
-    const rows = await admin<{ row: unknown }[]>`select to_jsonb(t) as row from ${admin(name)} t
-      where strpos(to_jsonb(t)::text, ${person.user}) > 0 or strpos(to_jsonb(t)::text, ${person.case}) > 0
-        or strpos(to_jsonb(t)::text, ${person.name}) > 0 or strpos(to_jsonb(t)::text, ${'"' + person.email + '"'}) > 0
-        or strpos(to_jsonb(t)::text, ${'-otp-' + person.email}) > 0
-        or strpos(to_jsonb(t)::text, ${person.phone}) > 0
-      order by to_jsonb(t)::text`;
-    if (rows.length > 0) found[name] = rows.map(({ row }) => row);
+  await insertRows(admin, sharedRows);
+  // The company, its term and its contract are not part of this rehearsal, so their keys are not checked.
+  await admin.begin(async tx => {
+    await tx`set local session_replication_role = replica`;
+    await insertRows(tx, companyListRows);
   });
-  return found;
 }
