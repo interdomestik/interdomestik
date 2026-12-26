@@ -32,8 +32,12 @@ describe('StaffRoleShell', () => {
         within(bottom)
           .getAllByRole('link')
           .map(link => link.getAttribute('href'))
-      ).toEqual(['/staff/claims', '/staff/support-handoffs']);
-      expect(within(bottom).getByRole('link', { name: 'claims_queue' })).toHaveAttribute(
+      ).toEqual(
+        role === 'staff'
+          ? ['/staff/claims', '/staff/support-handoffs', '/staff/sponsors', '/staff/crm']
+          : ['/staff/claims', '/staff/support-handoffs']
+      );
+      expect(within(bottom).getByRole('link', { name: 'cases' })).toHaveAttribute(
         'aria-current',
         'page'
       );
@@ -41,20 +45,21 @@ describe('StaffRoleShell', () => {
       const more = within(bottom).getByRole('button', { name: 'more' });
       await user.click(more);
       const sheet = screen.getByRole('dialog');
-      const paths = within(sheet)
+      const paths = within(within(sheet).getAllByRole('navigation')[0])
         .getAllByRole('link')
         .map(link => link.getAttribute('href'));
-      expect(paths).toEqual(
-        role === 'staff'
-          ? ['/staff/crm', '/staff/sponsors', '/staff/settings']
-          : ['/staff/settings']
-      );
+      // Reports and sponsors of the staff are in the dock, which stays in the open sheet.
+      expect(paths).toEqual(['/staff/settings']);
       await user.click(within(sheet).getByTestId('sidebar-user-menu-button'));
       expect(await screen.findByRole('menuitem', { name: /language/ })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: /profile/ })).toHaveAttribute(
+        'href',
+        '/staff/settings'
+      );
       await user.keyboard('{Escape}');
       await user.keyboard('{Escape}');
       await waitFor(() => expect(more).toHaveFocus());
-      await user.click(await screen.findByTestId('user-nav'));
+      await user.click(within(screen.getByRole('banner')).getByTestId('sidebar-user-menu-button'));
       expect(await screen.findByRole('menuitem', { name: /profile/ })).toHaveAttribute(
         'href',
         '/staff/settings'
@@ -182,7 +187,7 @@ describe('AgentRoleShell', () => {
       'href',
       '/agent/members?q=Arta'
     );
-    await user.click(screen.getByRole('button', { name: 'more' }));
+    await user.click(within(bottom).getByRole('button', { name: 'more' }));
     const dialog = screen.getByRole('dialog');
     const hrefs = () =>
       within(dialog)
@@ -190,7 +195,7 @@ describe('AgentRoleShell', () => {
         .map(link => link.getAttribute('href') ?? '');
     expect(hrefs().filter(href => href.includes('claims'))).toEqual([]);
     expect(within(dialog).queryByRole('link', { name: 'rapidPos' })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
+    expect(within(dialog).getByRole('link', { name: 'requests' })).toHaveAttribute(
       'href',
       '/agent/workspace'
     );
@@ -221,31 +226,39 @@ describe('AgentRoleShell', () => {
         within(bottom)
           .getAllByRole('link')
           .map(link => link.getAttribute('href'))
-      ).toEqual(['/agent', '/agent/members']);
+      ).toEqual([
+        '/agent',
+        '/agent/workspace',
+        ...(tier === 'standard' ? [] : ['/agent/leads']),
+        '/agent/members',
+      ]);
       expect(screen.getByTestId('agent-content')).toHaveTextContent('Workspace');
-      expect(await screen.findByTestId('user-nav')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'toggleSidebar' }));
-      const navigation = within(screen.getByRole('dialog')).getByRole('navigation');
+      expect(screen.queryByRole('button', { name: 'toggleSidebar' })).toBeNull();
+      await user.click(within(bottom).getByRole('button', { name: 'more' }));
+      // The sheet has everything: its own entries and the dock below them.
+      const navigation = screen.getByRole('dialog');
       const paths = within(navigation)
         .getAllByRole('link')
-        .map(link => link.getAttribute('href'));
+        .map(link => link.getAttribute('href') ?? '');
       const previous = buildDashboardNavigationModel({
         t: key => key,
         role: 'agent',
         agentTier: tier,
         adminAccess: false,
       }).agentItems.map(item => item.href);
-      expect(paths).toEqual([...previous, '/agent/workspace']);
-      expect(paths.some(path => path?.includes('claims'))).toBe(false);
+      const own = ['/agent/workspace', '/agent/toolkit/guides', '/agent/settings'];
+      expect(paths).toHaveLength(previous.length + own.length);
+      expect(new Set(paths)).toEqual(new Set([...previous, ...own]));
+      expect(paths.some(path => path.includes('claims'))).toBe(false);
       expect(paths.includes('/agent/leads')).toBe(tier !== 'standard');
       expect(paths.includes('/agent/sponsors')).toBe(tier === 'office');
       expect(paths).not.toContain('/agent/pos');
-      expect(paths.every(path => !path?.includes('?'))).toBe(true);
-      expect(within(navigation).getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
+      expect(paths.every(path => !path.includes('?'))).toBe(true);
+      expect(within(navigation).getByRole('link', { name: 'requests' })).toHaveAttribute(
         'aria-current',
         'page'
       );
-      expect(screen.getByTestId('sidebar-user-menu-button')).toBeInTheDocument();
+      expect(within(navigation).getByTestId('sidebar-user-menu-button')).toBeInTheDocument();
       expect(state.useSession).not.toHaveBeenCalled();
       expect(state.canAccessAdmin).not.toHaveBeenCalled();
     }

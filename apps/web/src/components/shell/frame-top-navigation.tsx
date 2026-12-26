@@ -82,7 +82,7 @@ export function FrameTopNavigation({
           <DropdownMenuContent
             align="start"
             data-wp18-theme={menu.audience}
-            className={`${panels.menu} w-72 [&_[role=menuitem]]:min-h-11`}
+            className={`${panels.menu} ${styles.list} w-72 [&_[role=menuitem]]:min-h-11`}
           >
             {groups.map(group => (
               <DropdownMenuGroup key={group.label ?? group.entries[0]?.href}>
@@ -119,7 +119,9 @@ export function FrameHeaderAccount({
       <SidebarUserMenu
         user={user}
         retainedLocaleQueryKeys={menu.retainedLocaleQueryKeys}
+        profileHref={menu.profileHref}
         settingsHref={menu.settingsHref}
+        adminHref={menu.adminHref}
         action={menu.action}
         currentPath={pathname}
         firstLocales={FIRST_LOCALES}

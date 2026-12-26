@@ -92,7 +92,9 @@ test('desktop admin account menu preserves normal logout and protected denial', 
   await loginAs('admin');
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoApp(page, routes.adminUsers(testInfo), testInfo, { marker: 'admin-users-page' });
-  const account = page.locator('[data-sidebar="sidebar"]:visible').locator(ACCOUNT_BUTTON);
+  const account = page.locator(
+    '[data-role-shell-header] button[data-sidebar="menu-button"]:visible'
+  );
   await expect(account).toHaveCount(1);
   await account.click();
   const menu = page.getByRole('menu');

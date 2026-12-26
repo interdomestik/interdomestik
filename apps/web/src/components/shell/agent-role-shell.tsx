@@ -1,66 +1,81 @@
 'use client';
 
-import { SidebarUserMenu } from '@/components/dashboard/sidebar-user-menu';
+import { resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
 import { usePathname } from '@/i18n/routing';
-import { LayoutDashboard } from 'lucide-react';
+import { House, Inbox, Settings, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { ClientShellUser } from './client-shell-user';
-import { RoleShell } from './role-shell';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
+import type { FrameEntry, FrameMenu } from './frame-menu';
+import { FrameShell } from './frame-shell';
+import { arrangeOfficeMenu } from './office-menu';
+import styles from './role-workspace.module.css';
 
-const PRIMARY_PATHS = new Set(['/agent', '/agent/members']);
+const HOME = '/agent';
+const REQUESTS = '/agent/workspace';
+const SETTINGS = '/agent/settings';
 
 export function AgentRoleShell({
   children,
   user,
   agentTier,
 }: Readonly<{ children: ReactNode; user: ClientShellUser; agentTier: string }>): ReactNode {
-  const t = useTranslations('nav');
-  const tAgent = useTranslations('agent');
-  const tBottom = useTranslations('dashboard.member_assistance.bottomNav');
-  const tCommon = useTranslations('common');
+  const tNav = useTranslations('nav');
+  const t = useTranslations('nav.office');
+  const tDock = useTranslations('dashboard.member_assistance.bottomNav');
+  const tShell = useTranslations('dashboard.shell.portal');
   const pathname = usePathname();
   const query = useSearchParams().toString();
-  const slots = useDashboardShellSlots(user);
+  const slots = useDashboardShellSlots(user, 'agent');
+  // The one source of what the agent's tier opens: contacts and sponsors are not in every list.
   const { agentItems } = buildDashboardNavigationModel({
-    t,
+    t: tNav,
     role: user.role,
     agentTier,
     adminAccess: false,
   });
-  const items = [
-    ...agentItems.map(item => ({ ...item, exact: item.href === '/agent' })),
-    {
-      title: tAgent('workspace.title'),
-      href: '/agent/workspace',
-      icon: LayoutDashboard,
-      exact: true,
-    },
+  const admitted: FrameEntry[] = [
+    ...agentItems.map(item => ({ ...item, exact: item.href === HOME })),
+    { title: t('requests'), href: REQUESTS, icon: Inbox, exact: true },
+    { title: tNav('settings'), href: SETTINGS, icon: Settings },
   ].map(item => {
     if (item.href !== pathname || !query) return item;
     return { ...item, href: `${item.href}?${query}` };
   });
-  const primaryItems = items.filter(item => PRIMARY_PATHS.has(item.href.split('?')[0]));
+  const menu: FrameMenu = {
+    audience: 'agent',
+    density: 'work',
+    name: tShell('agent'),
+    label: t('menu'),
+    homeHref: HOME,
+    ...arrangeOfficeMenu(
+      admitted,
+      [
+        { path: HOME, title: tDock('home'), icon: House },
+        { path: REQUESTS },
+        { path: '/agent/leads', title: t('contacts') },
+        { path: '/agent/members', title: t('members'), icon: UserRound },
+      ],
+      [
+        {
+          places: [
+            { path: '/agent/clients' },
+            { path: '/agent/commissions' },
+            { path: '/agent/sponsors' },
+            { path: SETTINGS },
+          ],
+        },
+      ]
+    ),
+    profileHref: resolveUserNavLinks(user.role, false).profileHref,
+  };
 
   return (
-    <RoleShell
-      {...slots}
-      items={items}
-      primaryItems={primaryItems}
-      pathname={pathname}
-      labels={{
-        navigation: t('salesNetwork'),
-        more: tBottom('more'),
-        close: tCommon('cancel'),
-        menu: t('menu'),
-        toggleSidebar: t('toggleSidebar'),
-      }}
-      sidebarAccount={<SidebarUserMenu user={user} />}
-    >
-      <div className="min-w-0 space-y-6 p-4 md:p-0">{children}</div>
-    </RoleShell>
+    <FrameShell {...slots} menu={menu} user={user}>
+      <div className={`${styles.page} space-y-6`}>{children}</div>
+    </FrameShell>
   );
 }

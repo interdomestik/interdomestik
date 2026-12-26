@@ -57,7 +57,10 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await page.setViewportSize({ width, height: 844 });
     const nav = page.getByTestId('role-shell-bottom-nav');
     await expect(nav).toBeVisible();
-    await expect(nav.getByRole('link')).toHaveCount(2);
+    await expect(nav.getByRole('link')).toHaveCount(4);
+    for (const place of ['claims', 'support-handoffs', 'sponsors', 'crm']) {
+      await expect(nav.locator(`a[href$="/staff/${place}"]`)).toHaveCount(1);
+    }
     await expect(nav.locator('a[href$="/staff/claims"]')).toHaveAttribute('aria-current', 'page');
     for (const target of await nav.locator('a, button').all()) {
       const box = await target.boundingBox();

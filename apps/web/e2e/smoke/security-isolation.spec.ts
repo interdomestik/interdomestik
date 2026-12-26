@@ -50,7 +50,8 @@ test.describe('Security & Isolation Smoke Tests', () => {
     // Agent attempts to visit Admin Dashboard
     const response = await gotoApp(agentPage, routes.admin(testInfo), testInfo, { marker: 'body' });
 
-    const adminSidebar = agentPage.locator('[data-testid="admin-sidebar"]');
+    // The row is in the document at every width; on a phone it is only not shown.
+    const adminNavigation = agentPage.getByTestId('admin-top-navigation');
     const notFound = agentPage.locator('[data-testid="not-found-page"]');
 
     const outcome = await Promise.any([
@@ -58,7 +59,7 @@ test.describe('Security & Isolation Smoke Tests', () => {
         .waitForURL(/\/(agent|login)(\/|$)/, { timeout: 8_000, waitUntil: 'domcontentloaded' })
         .then(() => 'redirect'),
       notFound.waitFor({ state: 'visible', timeout: 8_000 }).then(() => 'not-found'),
-      adminSidebar.waitFor({ state: 'visible', timeout: 8_000 }).then(() => 'admin'),
+      adminNavigation.waitFor({ state: 'attached', timeout: 8_000 }).then(() => 'admin'),
     ]).catch(() => 'unknown');
 
     // Hardening: If outcome is unknown, check if we hit the Next.js internal fallback 404
@@ -92,7 +93,7 @@ test.describe('Security & Isolation Smoke Tests', () => {
         expect(isNextFallback, 'Expected Custom 404 or Next.js Fallback 404').toBeTruthy();
       }
 
-      await expect(adminSidebar).not.toBeVisible();
+      await expect(adminNavigation).toHaveCount(0);
       if (response) {
         expect(
           response.status(),

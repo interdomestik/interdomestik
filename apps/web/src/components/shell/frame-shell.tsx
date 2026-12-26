@@ -42,6 +42,7 @@ export function FrameShell({
   const tMenu = useTranslations('dashboard.member_assistance.moreSheet');
   const pathname = usePathname();
   const items = entriesOf(menu);
+  const label = menu.label ?? tBottom('label');
 
   return (
     <RoleShell
@@ -54,7 +55,7 @@ export function FrameShell({
       primaryItems={menu.main}
       pathname={pathname}
       labels={{
-        navigation: tBottom('label'),
+        navigation: label,
         more: tBottom('more'),
         close: tMenu('close'),
         menu: t('menu'),
@@ -64,7 +65,7 @@ export function FrameShell({
         <FrameTopNavigation
           menu={menu}
           pathname={pathname}
-          label={tBottom('label')}
+          label={label}
           moreLabel={tBottom('more')}
         />
       }

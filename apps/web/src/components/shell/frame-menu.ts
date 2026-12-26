@@ -16,6 +16,8 @@ export type FrameMenu = Readonly<{
   density: 'calm' | 'work';
   /** Short name beside the logo; the member has none. */
   name?: string;
+  /** What a screen reader calls the main navigation; without it, the member's name for it. */
+  label?: string;
   /** Where the logo leads. */
   homeHref: string;
   /** The phone's dock, at most four, in dock order; "more" follows them. */
@@ -28,6 +30,10 @@ export type FrameMenu = Readonly<{
   more: readonly Readonly<{ label?: string; entries: readonly FrameEntry[] }>[];
   /** Listed in the computer's account menu. */
   settingsHref?: string;
+  /** The person's own account page, in the account menu of the row and of the sheet. */
+  profileHref?: string;
+  /** The admin pages, likewise, for a person who works elsewhere and is admitted there too. */
+  adminHref?: string;
   /** Second line under the person's name; without it, the role. */
   person?: Readonly<{ line: string }>;
   /** Query keys a language change keeps. */

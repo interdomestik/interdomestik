@@ -38,7 +38,7 @@ export function StaffClaimDocumentsSection({
     return (
       <div
         id={SECTION_DOCUMENTS}
-        className="min-w-0 scroll-mt-80 md:scroll-mt-20"
+        className="min-w-0 scroll-mt-4 md:scroll-mt-20"
         data-testid="staff-claim-documents"
       >
         <OpsDocumentsPanel
@@ -73,7 +73,7 @@ export function StaffClaimDocumentsSection({
     <div
       id={SECTION_DOCUMENTS}
       data-testid="staff-claim-documents-error"
-      className="min-w-0 scroll-mt-80 space-y-2 md:scroll-mt-20"
+      className="min-w-0 scroll-mt-4 space-y-2 md:scroll-mt-20"
     >
       <h3 className="font-medium">{title}</h3>
       <output className="block space-y-2">

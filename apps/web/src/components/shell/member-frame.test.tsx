@@ -55,12 +55,16 @@ describe('the WP-18 frame', () => {
         Work
       </AgentRoleShell>,
     ],
-  ])('never reaches the %s frame', async (_role, shell) => {
+  ])('gives the %s pages the same frame under their own name', async (role, shell) => {
     render(shell);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'more' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(themed()).toEqual([]);
-    expect(screen.queryByRole('group', { name: 'language', hidden: true })).toBeNull();
+    const dock = within(screen.getByTestId('role-shell-bottom-nav'));
+    await userEvent.setup().click(dock.getByRole('button', { name: 'more' }));
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-wp18-theme', role);
+    expect(new Set(themed().map(part => part.getAttribute('data-wp18-theme')))).toEqual(
+      new Set([role])
+    );
+    expect(screen.getByText('Work').closest('[data-wp18-theme]')).toBeNull();
+    expect(screen.getByRole('group', { name: 'language' })).toBeInTheDocument();
   });
 
   it.each(['more', 'shortcut'])('opens one sheet, with the dock in it, by %s', async way => {
@@ -81,7 +85,7 @@ describe('the WP-18 frame', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('keeps both account menus within the screen for the member only', async () => {
+  it('keeps both account menus within the screen, for the staff too', async () => {
     const user = userEvent.setup();
     state.mobile = false;
     const computer = mountMember();
@@ -101,8 +105,8 @@ describe('the WP-18 frame', () => {
         Work
       </StaffRoleShell>
     );
-    await user.click(screen.getByTestId('user-nav'));
-    expect(screen.getByRole('menu')).not.toHaveClass(panels.menu);
+    await user.click(within(screen.getByRole('banner')).getByTestId('sidebar-user-menu-button'));
+    expect(screen.getByRole('menu')).toHaveClass(panels.menu);
   });
 
   it('names the home link in the header and uses the short catalogue labels in the dock', () => {

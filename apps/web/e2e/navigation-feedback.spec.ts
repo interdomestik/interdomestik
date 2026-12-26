@@ -25,7 +25,7 @@ async function delayRouteTransition(page: Page, pathSuffix: string) {
   );
 }
 
-async function expectNavigationFeedbackForSidebarLink({
+async function expectNavigationFeedbackForMenuLink({
   page,
   linkHrefSuffix,
   targetPathSuffix,
@@ -57,32 +57,32 @@ async function expectNavigationFeedbackForSidebarLink({
 }
 
 test.describe('Portal navigation feedback', () => {
-  test('member sidebar links show and clear navigation feedback', async ({
+  test('member menu links show and clear navigation feedback', async ({
     authenticatedPage: page,
   }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, {
       marker: 'member-dashboard-ready',
     });
 
-    await expectNavigationFeedbackForSidebarLink({
+    await expectNavigationFeedbackForMenuLink({
       page,
       linkHrefSuffix: '/member/claims',
       targetPathSuffix: '/member/claims',
     });
   });
 
-  test('admin sidebar links show and clear navigation feedback', async ({
+  test('admin menu links show and clear navigation feedback', async ({
     adminPage: page,
   }, testInfo) => {
     await gotoApp(page, routes.admin(testInfo), testInfo, {
       marker: 'admin-page-ready',
     });
 
-    await expectNavigationFeedbackForSidebarLink({
+    await expectNavigationFeedbackForMenuLink({
       page,
       linkHrefSuffix: '/admin/claims',
       targetPathSuffix: '/admin/claims',
-      rootTestId: 'admin-sidebar',
+      rootTestId: 'admin-top-navigation',
     });
   });
 });
