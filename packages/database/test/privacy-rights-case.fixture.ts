@@ -175,7 +175,7 @@ export function caseRows(person: Person): [string, Row][] {
       {
         ...ofCase,
         id: id('no-fee'),
-        reason_code: 'synthetic',
+        reason_code: 'no_recovery',
         reason: text,
         documented_by_id: staff,
       },

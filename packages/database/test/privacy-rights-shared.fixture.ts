@@ -238,7 +238,7 @@ const listEntry = (id: string, person: Person, email: string): [string, Row] => 
       optout_token_hash: `${id}-hash`,
       user_id: person.user,
       added_by: staff,
-      outcome: 'invited',
+      outcome: 'seated',
     },
   ];
 };
