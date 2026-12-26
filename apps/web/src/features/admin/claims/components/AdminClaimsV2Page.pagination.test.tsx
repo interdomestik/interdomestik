@@ -29,7 +29,14 @@ vi.mock('@/lib/auth', () => ({
     },
   },
 }));
-vi.mock('next/navigation', () => ({ notFound: vi.fn(), redirect: state.redirect }));
+vi.mock('next/navigation', () => ({
+  notFound: vi.fn(),
+  redirect: state.redirect,
+  // The owner of the list's address stands in the read region.
+  usePathname: () => '/sq/admin/claims',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next-intl/server', () => ({
   getLocale: () => Promise.resolve('sq'),

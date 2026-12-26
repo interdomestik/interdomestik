@@ -40,6 +40,7 @@ beforeEach(() => {
   state.query = 'status=active&page=3&poolAnchor=x';
 });
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
 });
 
@@ -168,6 +169,7 @@ it.each(Object.entries(SEQUENCES))('%s', (_name, steps) => {
       </a>
     </>
   );
+  window.history.replaceState(null, '', '/sq/admin/claims');
   const view = render(withLinks(''));
   let asked = '';
   const take = (router: typeof state.push) => {
@@ -177,6 +179,7 @@ it.each(Object.entries(SEQUENCES))('%s', (_name, steps) => {
   };
   const go = (query: string) => {
     state.query = query;
+    window.history.replaceState(null, '', `/sq/admin/claims?${query}`);
     view.rerender(withLinks(''));
   };
   const perform = (does: string) => {
