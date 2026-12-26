@@ -17,7 +17,7 @@ const surface = '.github/actions/validation-surface/action.yml';
 
 test('the text on every way matches the recorded digests', () => {
   const { errors, tags } = checkWays(root);
-  console.log('LIMIT: tag moves', ...tags);
+  console.log('LIMIT: moved tags or branches', ...tags);
   assert.deepEqual(errors, [], errors.join('\n'));
 });
 
@@ -79,6 +79,18 @@ test('new local uses, tracked action files and stale entries need review', () =>
   const stale = check({ [DIGESTS]: JSON.stringify({ ...JSON.parse(read(DIGESTS)), gone: 'abc' }) });
   assert.match(stale.errors.join('\n'), /gone .*stale digest/u);
   assert.equal(stale.blocked.size, 0);
+});
+
+test('a file deleted from an action withdraws every lane that uses the action', () => {
+  const gone = '.github/actions/setup/private-npm.mjs';
+  const { blocked, errors } = checkWays(
+    root,
+    path => readFileSync(join(root, path)),
+    tracked.filter(file => file !== gone)
+  );
+  assert.deepEqual(blocked, new Set(Object.keys(LANE_STEPS)));
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].startsWith(`${gone} (coverage, `) && errors[0].includes('stale digest'));
 });
 
 test('external pins add nothing, tags are reported and other uses are refused even after recording', () => {

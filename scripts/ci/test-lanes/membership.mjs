@@ -29,7 +29,7 @@ export const NIGHTLY_TOOLS = 'nightly/repository-tools';
 // Printed with every answer, so that nobody takes it for more than it is.
 export const LIMIT =
   'The text on the way is what somebody read. The check cannot judge the quality of the reading, ' +
-  'other workflows, scripts and imports, tag moves, or runner and repository settings. It does not prove case execution. ' +
+  'other workflows, scripts and imports, moved tags or branches, or runner and repository settings. It does not prove case execution. ' +
   'A Vitest filter active only when VITEST is set and a describe already skipped by a helper can escape detection. ' +
   'Node files count by name or command list even if every case is skipped.';
 

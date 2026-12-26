@@ -65,6 +65,13 @@ function readEntry(path, read, tracked, tags) {
   return entry;
 }
 
+// A file deleted from an action is on no way any more, yet the action may still need it.
+function actionLanes(path, files) {
+  const [action] = /^\.github\/actions\/[^/]+\//u.exec(path) ?? [];
+  const beside = [...files].filter(([file]) => action && file.startsWith(action));
+  return [...new Set(beside.flatMap(([, { lanes }]) => lanes))];
+}
+
 // Parse each manifest once. A shared dependency belongs to every lane that reaches it.
 export function checkWays(
   root,
@@ -90,7 +97,7 @@ export function checkWays(
   for (const path of new Set([...files.keys(), ...Object.keys(recorded)])) {
     const entry = files.get(path);
     if (entry && !entry.error && entry.digest === recorded[path]) continue;
-    const lanes = entry?.lanes ?? [];
+    const lanes = entry?.lanes ?? actionLanes(path, files);
     for (const lane of lanes) blocked.add(lane);
     const reason = entry
       ? (entry.error ?? (Object.hasOwn(recorded, path) ? 'changed' : 'missing digest'))
