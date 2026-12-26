@@ -9,9 +9,10 @@ const DOWNLOAD_PATH = /^\/api\/documents\/([^/]+)\/download$/;
 
 const digestOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
-/** The id of the document whose inline page this address is; null for any other address. */
-function inlineDocumentId(address, base) {
-  const url = new URL(address, base);
+/** The id of the document whose inline page on this site the address is; null for any other. */
+function inlineDocumentId(address, pageUrl, site) {
+  const url = new URL(address, pageUrl);
+  if (url.origin !== new URL(site).origin) return null;
   const [, id] = DOWNLOAD_PATH.exec(url.pathname) ?? [];
   return id && url.searchParams.get('disposition') === 'inline' ? id : null;
 }
@@ -38,14 +39,26 @@ async function proveDownload(page, row, upload) {
   return `file=${name} bytes=${body.length}`;
 }
 
+/** The frame that asked; null while or where the browser names none. */
+function frameOf(request) {
+  try {
+    return request.frame();
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Hands the server's own answer for this one document to the browser and keeps its bytes. They are
- * read on the way: once a page shows or downloads a PDF, the browser no longer gives its bytes out.
+ * Hands the server's own answers for this one address to the browser and keeps each under its own
+ * request, so no other answer can take its place. The bytes are read on the way: once a page shows
+ * or downloads a PDF, the browser no longer gives them out.
  */
-async function keepInlineAnswer(context, id, base) {
-  const isClicked = url => inlineDocumentId(url, base) === id;
-  const kept = {};
+async function keepInlineAnswers(context, isClicked) {
+  const answers = new Map();
   const handler = async route => {
+    const request = route.request();
+    // Only a page that is opened at this address can be the page of the link.
+    if (!request.isNavigationRequest()) return route.fallback();
     try {
       const answer = await route.fetch({ maxRedirects: 0 });
       const body = await answer.body();
@@ -53,33 +66,33 @@ async function keepInlineAnswer(context, id, base) {
       // The bytes are already unpacked; the browser gets them with their real length.
       delete headers['content-encoding'];
       delete headers['content-length'];
-      Object.assign(kept, { body, headers, status: answer.status() });
-      await route.fulfill({ status: kept.status, headers, body });
+      const status = answer.status();
+      answers.set(request, { body, headers, status });
+      await route.fulfill({ status, headers, body });
     } catch (error) {
-      kept.error = error;
+      answers.set(request, { error });
       await route.abort().catch(() => {});
     }
   };
   await context.route(isClicked, handler);
-  return { isClicked, kept, stop: () => context.unroute(isClicked, handler) };
+  return { answers, stop: () => context.unroute(isClicked, handler) };
 }
 
-/** View: the link of this row opens a page of its own, answered with the uploaded document. */
-async function proveView(page, row, upload) {
-  const link = row.getByRole('link', { name: SELECTORS.inlineViewButtonName });
-  const id = inlineDocumentId(
-    await link.getAttribute('href', { timeout: TIMEOUTS.action }),
-    page.url()
-  );
-  if (!id) throw new Error('the link names no document');
-  const { isClicked, kept, stop } = await keepInlineAnswer(page.context(), id, page.url());
+/** Opens the link and gives the answer that the main frame of the opened page received. */
+async function openInlinePage(page, link, isClicked) {
+  const context = page.context();
+  const { answers, stop } = await keepInlineAnswers(context, isClicked);
   try {
-    const [, popup] = await Promise.all([
-      page.context().waitForEvent('response', {
-        predicate: response => isClicked(response.url()),
-        timeout: TIMEOUTS.download,
-      }),
-      page.waitForEvent('popup', { timeout: TIMEOUTS.download }),
+    const opening = page.waitForEvent('popup', { timeout: TIMEOUTS.download });
+    const isOwn = async response => {
+      if (!isClicked(response.url()) || !response.request().isNavigationRequest()) return false;
+      // The answer comes before the browser announces the page; only then has its request a frame.
+      const opened = await opening;
+      return frameOf(response.request()) === opened.mainFrame();
+    };
+    const [response, popup] = await Promise.all([
+      context.waitForEvent('response', { predicate: isOwn, timeout: TIMEOUTS.download }),
+      opening,
       link.click({ timeout: TIMEOUTS.action }),
     ]);
     const notFound = await popup
@@ -88,18 +101,31 @@ async function proveView(page, row, upload) {
       .catch(() => false);
     await popup.close().catch(() => {});
     if (notFound) throw new Error('not-found page');
+    const answer = answers.get(response.request());
+    if (!answer) throw new Error('the answer of the opened page was not seen');
+    return answer;
   } catch (error) {
-    throw kept.error ?? error;
+    throw [...answers.values()].find(answer => answer.error)?.error ?? error;
   } finally {
     await stop();
   }
-  const type = String(kept.headers['content-type'] || '');
-  const disposition = String(kept.headers['content-disposition'] || '');
-  if (kept.status !== 200) throw new Error(`status ${kept.status}`);
+}
+
+/** View: the link of this row opens a page of its own, answered with the uploaded document. */
+async function proveView(page, row, upload, site) {
+  const link = row.getByRole('link', { name: SELECTORS.inlineViewButtonName });
+  const href = await link.getAttribute('href', { timeout: TIMEOUTS.action });
+  const idOf = address => inlineDocumentId(address, page.url(), site);
+  const id = idOf(href);
+  if (!id) throw new Error('the link names no document of this site');
+  const answer = await openInlinePage(page, link, address => idOf(address) === id);
+  const type = String(answer.headers['content-type'] || '');
+  const disposition = String(answer.headers['content-disposition'] || '');
+  if (answer.status !== 200) throw new Error(`status ${answer.status}`);
   if (!type.startsWith('application/pdf')) throw new Error(`content type ${type || 'missing'}`);
   if (!disposition.startsWith('inline')) throw new Error(`disposition ${disposition || 'missing'}`);
-  requireSameDocument(kept.body, upload.bytes);
-  return `document=${id} status=200 type=${type} bytes=${kept.body.length}`;
+  requireSameDocument(answer.body, upload.bytes);
+  return `document=${id} status=200 type=${type} bytes=${answer.body.length}`;
 }
 
 async function attempt(action, uploadName, prove) {
@@ -114,13 +140,16 @@ async function attempt(action, uploadName, prove) {
   }
 }
 
-/** Both ways to a stored document are proven on their own: one that works never hides the other. */
-async function proveMemberDocumentActions(page, uploadPath) {
+/**
+ * Both ways to a stored document are proven on their own: one that works never hides the other.
+ * `site` is the address of the release under test; an answer of any other origin proves nothing.
+ */
+async function proveMemberDocumentActions(page, uploadPath, site) {
   const upload = { name: path.basename(uploadPath), bytes: fs.readFileSync(uploadPath) };
   const row = page.locator(DOCUMENT_ROW_SELECTOR).filter({ hasText: upload.name });
   await row.waitFor({ state: 'visible', timeout: TIMEOUTS.marker });
   const download = await attempt('DOWNLOAD', upload.name, () => proveDownload(page, row, upload));
-  const view = await attempt('VIEW', upload.name, () => proveView(page, row, upload));
+  const view = await attempt('VIEW', upload.name, () => proveView(page, row, upload, site));
   return {
     evidence: [download.evidence, view.evidence],
     signatures: [...download.signatures, ...view.signatures],
