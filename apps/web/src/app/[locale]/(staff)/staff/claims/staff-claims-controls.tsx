@@ -175,7 +175,7 @@ export function StaffClaimsControls({
       className={styles.controls}
       data-testid="staff-claims-filters"
     >
-      <div data-slot="filter-bar" className={officeStyles.bar}>
+      <div data-slot="filter-bar" className={`${officeStyles.bar} ${officeStyles.joined}`}>
         <form
           action={formAction}
           data-testid="staff-claims-search-form"
