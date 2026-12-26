@@ -98,7 +98,7 @@ it('does not let a waiting search and the stage overwrite each other', () => {
   });
   expect(state.push).not.toHaveBeenCalled();
   expect(state.replace).toHaveBeenCalledExactlyOnceWith(
-    '/sq/admin/claims?status=active&search=ana&view=list',
+    '/sq/admin/claims?status=active&poolAnchor=x&search=ana&view=list',
     { scroll: false }
   );
 });
