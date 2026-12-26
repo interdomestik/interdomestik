@@ -167,6 +167,7 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
       erased.map(column => `${table}.${column}`)
     );
     assert.deepEqual(tried, new Set(wanted));
+    t.diagnostic(`${all.length} removals from the statements`);
     // Block 4 stops for every person of this table; the check of the register covers its columns.
     const possible = all.filter(({ table }) => table !== 'office_registrations');
     await runSequentially(possible, async ({ table, column, statement, rest }) => {

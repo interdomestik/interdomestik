@@ -188,6 +188,7 @@ test('the written privacy procedure exports and erases one person and nobody els
             'claim_threads.insurer_claim_no',
             'claim_threads.policy_no',
             'claim_threads.subject',
+            'documents.description',
             'documents.file_name',
           ]
         );

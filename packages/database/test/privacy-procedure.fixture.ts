@@ -58,7 +58,8 @@ export async function erase(
 
 export async function filesToDelete(tx: Tx) {
   await run(tx, 'path-holders');
-  const files = await run<{ path: string }>(tx, 'files-to-delete');
+  await run(tx, 'files-to-delete');
+  const files = await tx<{ path: string }[]>`select path from privacy_delete_file order by path`;
   return files.map(({ path }) => path);
 }
 
