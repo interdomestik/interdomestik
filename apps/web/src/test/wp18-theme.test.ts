@@ -245,3 +245,23 @@ describe('contrast of the scoped theme', () => {
     }
   });
 });
+
+describe('contrast of the office 1.1 parts', () => {
+  const theme = new Map([...root, ...tokens(TOKENS, '[data-wp18-theme][data-office-standard]')]);
+  it.each([
+    ['muted-foreground', 'surface', TEXT],
+    ['muted-foreground', 'surface-subtle', TEXT],
+    ['muted-foreground', 'row-closed', TEXT],
+    ['foreground', 'primary-soft', TEXT],
+    ['primary', 'primary-soft', TEXT],
+    ['primary-hover', 'primary-mark', TEXT],
+    ['warning-soft-foreground', 'warning-soft', TEXT],
+    ['destructive-ink', 'destructive-surface', TEXT],
+    ['border-strong', 'surface', EDGE],
+    ['primary', 'surface', EDGE],
+    ['warning-border', 'background', EDGE],
+    ['primary', 'background', EDGE],
+  ] as const)('%s on %s is at least %d:1', (fg, bg, least) => {
+    expect(contrastRatio(pick(theme, fg), pick(theme, bg))).toBeGreaterThanOrEqual(least);
+  });
+});
