@@ -31,7 +31,7 @@ const relative = (file: string) => path.relative(SRC, file).split(path.sep).join
 const TEST_DIRECTORY = /^test\/|\/(tests|__tests__|__fixtures__)\//;
 const TEST_HELPER = 'test-(support|mocks|helpers|utils|env|bootstrap|setup)';
 const TEST_NAME = new RegExp(
-  `\\.(test|spec)\\.tsx?$|[.-](${TEST_HELPER}|mocks?|mocks\\.setup|fixtures?|d)\\.tsx?$`
+  String.raw`\.(test|spec)\.tsx?$|[.-](${TEST_HELPER}|mocks?|mocks\.setup|fixtures?|d)\.tsx?$`
 );
 
 function listFiles(dir: string): string[] {
