@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Activity } from 'react';
 import { describe, expect, it } from 'vitest';
+import mk from '@/messages/mk/claims.json';
 import claims from '@/messages/sq/claims.json';
 import { button, copy, element, mocks, page, toCheck } from './member-upload.test-support';
 
@@ -57,6 +58,11 @@ describe('member upload while the outcome is open', () => {
 });
 
 describe('member upload whose time has just ended', () => {
+  it('does not blame the connection: the server may have answered', () => {
+    expect(copy.unknown).not.toMatch(/lidhja/i);
+    expect(mk.claims.memberCase.upload.unknown).not.toMatch(/врската/i);
+  });
+
   it('asks about the same upload until the server says that nothing was stored', async () => {
     mocks.confirm
       .mockResolvedValueOnce({ success: false, error: 'evidence_upload_closing', status: 500 })
