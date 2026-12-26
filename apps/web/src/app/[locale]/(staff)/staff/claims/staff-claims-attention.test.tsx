@@ -163,7 +163,6 @@ describe('staff claim attention', () => {
     );
 
     expect(screen.getByTestId('page-title')).toHaveTextContent(/^Rastet$/);
-    expect(screen.getByText('Referenca e rastit')).toBeInTheDocument();
     expect(screen.getByText('Anëtari')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Faza' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Përditësuar' })).toBeInTheDocument();
@@ -180,7 +179,12 @@ describe('staff claim attention', () => {
     expect(row.getByTestId('claim-status-badge')).toHaveTextContent('Në Verifikim');
     expect(row.queryByText('Verifikim')).not.toBeInTheDocument();
     // A fact that is not there leaves no sentence about it.
-    for (const missing of ['Pa numër rasti', 'Nuk ka kompani të dhënë', 'Pa numër anëtarësie']) {
+    for (const missing of [
+      'Pa numër rasti',
+      'Referenca e rastit',
+      'Nuk ka kompani të dhënë',
+      'Pa numër anëtarësie',
+    ]) {
       expect(screen.queryByText(missing)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('staff-claim-assignment-state')).toHaveTextContent('Pa përgjegjës');

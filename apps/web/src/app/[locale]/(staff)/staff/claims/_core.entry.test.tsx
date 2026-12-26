@@ -197,7 +197,7 @@ describe('StaffClaimsPage', () => {
 
     expect(
       screen.getAllByTestId('staff-claim-assignment-state').map(node => node.textContent)
-    ).toEqual(['Assigned to you', 'Unassigned', 'Assigned to Agim Ramadani']);
+    ).toEqual(['Assigned to you', 'No one responsible', 'Assigned to Agim Ramadani']);
     expect(screen.getByTestId('staff-claim-origin-badge')).toHaveTextContent(
       'Diaspora / Green Card'
     );
