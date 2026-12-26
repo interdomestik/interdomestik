@@ -9,8 +9,7 @@
 .tab {
   display: flex;
   align-items: center;
-  /* 44 px also where the root size is under 16 px: the shortest names are two or three letters. */
-  min-width: max(2.75rem, 44px);
+  min-width: 2.75rem;
   min-height: 2.875rem;
   max-width: 100%;
   border-bottom: 3px solid transparent;

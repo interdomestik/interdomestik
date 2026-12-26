@@ -13,12 +13,16 @@
   margin-bottom: 0;
 }
 
-.searchFields input {
-  min-height: 3.125rem;
+/* The shell gives every control of this list `min-height: 2.75rem` and `min-width: 0`
+   (role-workspace.module.css), so these carry one step more. The field and its button are one row. */
+.workspace .controls .searchFields input,
+.workspace .controls .searchFields .searchActions > button {
+  min-height: max(56px, 2.75rem);
 }
 
-.searchActions > button {
-  min-height: max(56px, 2.75rem);
+/* 44 px also for a name of two or three letters, and where the root size is under 16 px. */
+.workspace .controls .filters fieldset a {
+  min-width: max(2.75rem, 44px);
 }
 
 .filters {

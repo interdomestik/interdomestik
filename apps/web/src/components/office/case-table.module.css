@@ -186,6 +186,20 @@
     white-space: nowrap;
   }
 
+  /* Six columns of long words: equal shares hold at doubled text, where content sizing leaves a
+     letter a line. The case column takes the most. */
+  :global([data-wp18-theme='staff']) .list table {
+    table-layout: fixed;
+  }
+
+  :global([data-wp18-theme='staff']) .list th:first-child {
+    width: 24%;
+  }
+
+  :global([data-wp18-theme='staff']) .updated {
+    white-space: normal;
+  }
+
   .label {
     display: none;
   }
