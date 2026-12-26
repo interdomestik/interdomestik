@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { isDirectInvocation } from './pr-delivery-api.mjs';
 import { createRefreshClient } from './pr-feedback-budget.mjs';
 import { openPullNumbers } from './pr-feedback-inventory.mjs';
@@ -254,7 +253,6 @@ async function main() {
   });
   const summary = summaryText(feedbackSummary(items));
   process.stdout.write(summary);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   if (result.failed) process.exitCode = 1;
 }
 
