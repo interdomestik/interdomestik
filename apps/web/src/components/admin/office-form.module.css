@@ -75,7 +75,7 @@ div:has(> .region.region.region) {
 
 .region :global(#admin-claims-pagination-status) {
   order: -1;
-  flex: 1 1 9rem;
+  flex: 1 1 6rem;
   text-align: start;
   font-size: 0.9375rem;
 }
@@ -96,7 +96,19 @@ div:has(> .region.region.region) {
   background-color: hsl(var(--primary-soft));
 }
 
+/* Too narrow for the text beside both buttons: it takes its own line, the buttons stay together. */
+@media (max-width: 374.9px) {
+  .region :global(#admin-claims-pagination-status) {
+    flex-basis: 100%;
+  }
+}
+
 @media (min-width: 900px) {
+  /* Opened on a narrow screen and then widened, the lists still stand in one row. */
+  .region.region [data-slot='filter-group'][data-open] {
+    display: flex;
+  }
+
   .region {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.625rem;
