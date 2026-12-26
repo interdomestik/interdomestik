@@ -11,11 +11,15 @@ import {
 import type { MemberCaseTurn } from './member-case-turn';
 import { MemberNextStep } from './member-next-step';
 
+export function hasOfficeDeadlinePassed(dueAt: string) {
+  return Date.parse(dueAt) < Date.now();
+}
+
 /** The stored date of the office's request, never a calculated one; a passed date says so. */
 export function OfficeDeadline({ dueAt }: Readonly<{ dueAt: string }>) {
   const t = useTranslations('claims.memberCase.request');
   const locale = useLocale();
-  const late = Date.parse(dueAt) < Date.now();
+  const late = hasOfficeDeadlinePassed(dueAt);
   return (
     <>
       <time dateTime={dueAt}>{formatPilotDateTime(dueAt, locale, '')}</time>, {t('deadline')}

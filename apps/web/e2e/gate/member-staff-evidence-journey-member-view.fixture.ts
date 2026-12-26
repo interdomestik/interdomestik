@@ -17,5 +17,11 @@ export async function expectMemberClaimContinuity(
     memberPage.getByTestId('ops-timeline-item').filter({ hasText: publicNote }).first()
   ).toBeVisible();
   await expect(memberPage.locator('body')).not.toContainText(privateNote);
-  await expect(memberPage.getByTestId('member-claim-sla-status-phase').first()).toBeVisible();
+  await openMemberCaseSection(memberPage, '[data-testid="member-claim-help-summary"]');
+  await expect(
+    memberPage
+      .getByTestId('member-claim-detail-page')
+      .filter({ visible: true })
+      .getByTestId('member-claim-sla-status-phase')
+  ).toBeVisible();
 }

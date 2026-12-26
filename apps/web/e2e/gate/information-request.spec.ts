@@ -215,7 +215,10 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(
         member.page
           .getByTestId('member-claim-detail-page')
-          .locator('summary')
+          .filter({ visible: true })
+          .locator('details')
+          .filter({ has: member.page.locator(`#${requestAnchor}`) })
+          .locator(':scope > summary')
           .getByText('Zyra e ka parë këtë dokument.', { exact: true })
       ).toBeVisible();
       await openMemberCaseSection(member.page, `#${requestAnchor}`);

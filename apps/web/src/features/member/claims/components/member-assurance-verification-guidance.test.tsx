@@ -105,6 +105,8 @@ function expectTaskFirstReadingOrder() {
   expectDocumentOrder(READING_ORDER_SELECTORS.map(selector => requiredNode(selector)));
 }
 
+const ASSURANCE_ROW = 'details:has([data-testid="member-claim-help-summary"]) > summary';
+
 type TestClaim = Parameters<typeof MemberClaimDetailOpsPage>[0]['claim'];
 type Requests = Parameters<typeof ClaimInformationRequests>[0]['requests'];
 // Secondary case content that must stay below the member tasks, help and messages.
@@ -199,8 +201,7 @@ async function renderAssurance(
   await user.click(
     screen.getByText(locale.claims.claims.detail.continuity.progress, { selector: 'summary' })
   );
-  const helpLabel = locale.tracking['claims-tracking'].tracking.assurance.title;
-  await user.click(screen.getByText(helpLabel, { selector: 'summary' }));
+  await user.click(requiredNode(ASSURANCE_ROW));
 }
 
 describe('neutral mounted verification handling assurance', () => {
@@ -230,6 +231,9 @@ describe('neutral mounted verification handling assurance', () => {
       slaCopy.verification
     );
     expect(slaCard).not.toHaveTextContent(slaCopy.incomplete);
+    if (!locale.hasUpload) {
+      expect(requiredNode(ASSURANCE_ROW).querySelector('[data-slot="status"]')).toBeNull();
+    }
 
     expectTaskFirstReadingOrder();
 
@@ -245,6 +249,25 @@ describe('neutral mounted verification handling assurance', () => {
     expect(card.queryAllByRole('link', { name: words.case.addDocument })).toHaveLength(
       locale.hasUpload ? 1 : 0
     );
+  });
+
+  it.each([
+    [
+      '2099-01-01T00:00:00.000Z',
+      'turn',
+      trackingEn['claims-tracking'].tracking.assurance.state.member_action_required,
+    ],
+    [request.dueAt, 'attention', claimsEn.claims.memberCase.request.late],
+  ])('shows the request state in the closed assurance row for %s', async (dueAt, tone, word) => {
+    await renderAssurance(locales[0], [{ ...request, dueAt }]);
+    const row = requiredNode(ASSURANCE_ROW);
+    await userEvent.click(row);
+    expect(row.parentElement).not.toHaveAttribute('open');
+    expect(screen.getByTestId('member-claim-sla-status-phase')).not.toBeVisible();
+    const status = within(row).getByText(word).closest('[data-slot="status"]');
+    expect(status).toBeVisible();
+    expect(status).toHaveAttribute('data-tone', tone);
+    expect(status?.querySelector('[data-slot="status-mark"]')).toBeInTheDocument();
   });
 
   it('preserves actual draft member-action presentation', async () => {

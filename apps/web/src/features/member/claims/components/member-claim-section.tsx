@@ -45,7 +45,7 @@ export function MemberClaimSection({
   icon: LucideIcon;
   children: ReactNode;
   notice?: string;
-  summaryText?: string;
+  summaryText?: ReactNode;
   alert?: boolean;
   childErrorLabel?: string;
   onToggle?: (open: boolean) => void;

@@ -23,7 +23,7 @@ import { ClipboardList, FileText, Gauge, History, LifeBuoy, Scale, TrendingUp } 
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
 import type { MemberCaseTurn } from './member-case-turn';
-import { MemberCaseTurnBox } from './member-case-turn-box';
+import { hasOfficeDeadlinePassed, MemberCaseTurnBox } from './member-case-turn-box';
 import styles from './member-claim-detail.module.css';
 import { MemberClaimEvidenceSection } from './MemberClaimEvidenceSection';
 import { MemberClaimProgressSummary } from './MemberClaimProgressSummary';
@@ -33,7 +33,7 @@ import {
   MemberClaimDetailHeader,
 } from './MemberClaimDetailHeader';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
-import { Button } from '@interdomestik/ui';
+import { Button, Status } from '@interdomestik/ui';
 import {
   MemberClaimSection,
   revealClaimSection,
@@ -79,6 +79,13 @@ export function MemberClaimDetailOpsPage({
   const tAssurance = useTranslations('claims-tracking.tracking.assurance');
   const tContinuity = useTranslations('claims.detail.continuity');
   const translateTrackingLabel = useTrackingLabelTranslator();
+  const lateRequest = turn.kind === 'member' && hasOfficeDeadlinePassed(turn.request.dueAt);
+  const assuranceNotice =
+    turn.kind === 'member' ? (
+      <Status tone={lateRequest ? 'attention' : 'turn'}>
+        {lateRequest ? t('memberCase.request.late') : tAssurance('state.member_action_required')}
+      </Status>
+    ) : undefined;
 
   const translateAssurance = (labelKey: string) => {
     if (!labelKey.startsWith('claims-tracking.tracking.assurance.')) {
@@ -231,7 +238,7 @@ export function MemberClaimDetailOpsPage({
         </section>
       </MemberClaimSection>
 
-      <MemberClaimSection label={tAssurance('title')} icon={LifeBuoy}>
+      <MemberClaimSection label={tAssurance('title')} icon={LifeBuoy} summaryText={assuranceNotice}>
         {renderHelpSummary()}
       </MemberClaimSection>
 
