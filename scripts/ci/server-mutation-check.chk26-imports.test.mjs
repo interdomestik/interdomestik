@@ -151,17 +151,49 @@ for (const [extension, found] of Object.entries(FOUND))
     }
   });
 
-test('CHK-26 imports: a query import takes the file that Vite takes first', t => {
-  const plain = 'export {};\n';
-  const deep = (extension, text) => ({ [`${F}/deep/index${extension}`]: text });
-  const taken = (name, files) => problems(t, `import '${name}?x';`, files);
-  const both = { [`${F}/one.ts`]: plain, [`${F}/one.mjs`]: MOCK };
-  assert.deepEqual(taken('./one', both), REPLACED);
-  assert.deepEqual(taken('./one.js', both), []);
-  const folder = deep('.mjs', MOCK.replace('../../_auth', '../../../_auth'));
-  assert.deepEqual(taken('./deep', folder), REPLACED);
-  assert.deepEqual(taken('./deep/', { ...folder, [`${F}/deep.ts`]: plain }), REPLACED);
-  assert.deepEqual(taken('./deep', { ...folder, [`${F}/deep.ts`]: plain }), []);
+const PLAIN = 'export {};\n';
+const several = name => [
+  `denied test or its helper imports a name that fits several files: ${name}`,
+];
+for (const [name, other] of [
+  ['./one', 'one.mjs'],
+  ['./one', 'one.tsx'],
+  ['./one', 'one.json'],
+  ['./one', 'one/index.ts'],
+  ['./one?x', 'one.mjs'],
+  ['./one?raw', 'one/index.mjs'],
+  ['./one.mjs', 'one.mts'],
+])
+  test(`CHK-26 imports: refuses ${name} when one.ts stands beside ${other}`, t => {
+    const files = { [`${F}/one.ts`]: PLAIN, [`${F}/${other}`]: PLAIN };
+    assert.deepEqual(problems(t, `import '${name}';`, files), several(name));
+    const helper = { ...files, [`${F}/a.ts`]: `import '${name}';\n` };
+    assert.deepEqual(problems(t, "import './a';", helper), several(name));
+  });
+
+test('CHK-26 imports: a full file name is one file, whatever stands beside it', t => {
+  const files = { [`${F}/one.ts`]: PLAIN, [`${F}/one.mjs`]: MOCK };
+  for (const query of ['', '?x']) {
+    assert.deepEqual(problems(t, `import './one.ts${query}';`, files), []);
+    assert.deepEqual(problems(t, `import './one.mjs${query}';`, files), REPLACED);
+  }
+});
+
+test('CHK-26 imports: a folder is found by its index', t => {
+  const index = MOCK.replace('../../_auth', '../../../_auth');
+  const files = { [`${F}/deep/index.mjs`]: index, [`${F}/deep.ts`]: PLAIN };
+  assert.deepEqual(problems(t, "import './deep/?x';", files), REPLACED);
+});
+
+test('CHK-26 imports: refuses a workspace package with a query', t => {
+  const button = { 'packages/ui/package.json': '{"exports":{"./button":"./src/button.ts"}}' };
+  const files = { ...button, 'packages/ui/src/button.ts': PLAIN };
+  assert.deepEqual(problems(t, "import '@interdomestik/ui/button';", files), []);
+  for (const name of ['ui/button?raw', 'ui/button?x', 'ui?raw', 'domain-ai/models.js?raw'])
+    assert.deepEqual(
+      problems(t, `import sample from '@interdomestik/${name}';`, files),
+      notFound(`@interdomestik/${name}`)
+    );
 });
 
 test('CHK-26 imports: the text of a module under the app root is found', t => {
