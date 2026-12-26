@@ -63,6 +63,23 @@ test.describe('Admin Verification Queue (Cash)', () => {
     );
     expect(covered).toEqual([]);
   });
+
+  test('on a computer every row keeps its cells under the column names', async ({
+    page,
+    loginAs,
+  }, testInfo) => {
+    await loginAs('admin');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoApp(page, routes.adminLeads(testInfo), testInfo, { marker: 'verification-ops-page' });
+    const rows = page.getByTestId('cash-verification-row');
+    await expect(rows.first()).toBeVisible();
+
+    const heading = await page.getByTestId('ops-table').locator('th').first().boundingBox();
+    const starts = await rows.evaluateAll(all =>
+      all.map(row => Math.round(row.firstElementChild!.getBoundingClientRect().x))
+    );
+    expect(new Set(starts)).toEqual(new Set([Math.round(heading!.x)]));
+  });
 });
 
 test('F1 cash decision delivers one restricted notice to the assigned agent', async ({

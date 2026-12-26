@@ -1,4 +1,5 @@
 .list {
+  container-type: inline-size;
   min-width: 0;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
@@ -49,8 +50,18 @@
   border-block-end: 1px solid hsl(var(--border-subtle));
 }
 
-.list :is(tr, li):has([data-tone='turn'])::before,
-.list :is(tr, li):has([data-tone='attention'])::before {
+/*
+ * The mark of a row that waits for someone. In a table it hangs on the first cell: a mark on the
+ * table row itself becomes a cell of its own and pushes every column one place to the right.
+ */
+.list tbody tr > td:first-child {
+  position: relative;
+}
+
+.list li:has([data-tone='turn'])::before,
+.list li:has([data-tone='attention'])::before,
+.list tr:has([data-tone='turn']) > td:first-child::before,
+.list tr:has([data-tone='attention']) > td:first-child::before {
   position: absolute;
   inset-block: var(--sp-2);
   inset-inline-start: 0.3125rem;
@@ -60,7 +71,8 @@
   content: '';
 }
 
-.list :is(tr, li):has([data-tone='attention'])::before {
+.list li:has([data-tone='attention'])::before,
+.list tr:has([data-tone='attention']) > td:first-child::before {
   background: hsl(var(--warning-border));
 }
 
@@ -110,5 +122,55 @@
 
   .list tr > [data-office-cell='actions'] {
     width: 13.5rem;
+  }
+}
+
+/*
+ * Larger text on a computer leaves the table no room: its buttons would be off to the side. The
+ * measure is the width in letters, so the rows then stand as on a phone.
+ */
+@container (width < 52em) {
+  .list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .list :is(table, tbody) {
+    display: block;
+  }
+
+  .list tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-1) var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .list.list.list.list tbody tr > td {
+    position: static;
+    padding: 0;
+  }
+
+  .list tbody tr > [data-office-cell='status'] {
+    order: -3;
+  }
+
+  .list tbody tr > [data-office-cell='amount'] {
+    order: -2;
+    margin-inline-start: auto;
+  }
+
+  .list tbody tr > [data-office-cell='lead'] {
+    order: -1;
+    flex: 1 0 100%;
+  }
+
+  .list tbody tr > [data-office-cell='actions'] {
+    flex: 1 0 100%;
+    margin-block-start: var(--sp-2);
   }
 }
