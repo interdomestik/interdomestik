@@ -126,7 +126,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await expect(shellMain.locator(claimsQueue)).toBeVisible();
     await expectReflow(page);
   }
-  // The last viewport is 320px. Check the filter lists closed and open at doubled text.
+  // The last viewport is 320px. Check both native disclosure states at doubled text.
   const baseline = await page.evaluate(() =>
     Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
   );
