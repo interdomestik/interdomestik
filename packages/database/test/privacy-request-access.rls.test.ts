@@ -23,6 +23,7 @@ import {
   type Request,
 } from './privacy-request.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
+import { quoteSqlLiteral } from './rls-test-connection';
 
 const closed = [
   'claim_inbound_object_verifications',
@@ -206,8 +207,11 @@ async function leavesClosedTablesClosed(bench: Bench) {
   const { lines } = await openAndReview(bench);
   const named = lines.filter(({ item }) => item === 'not_read');
   assert.deepEqual(
-    named.filter(({ name }) => closed.includes(name)).map(({ name, n }) => [name, n]),
-    closed.map(name => [name, null])
+    named
+      .filter(({ name }) => closed.includes(name))
+      .map(({ name, n }) => [name, n])
+      .sort(),
+    closed.map(name => [name, null]).sort()
   );
   const refs = await bench.admin<{ name: string }[]>`
     select distinct m.table_name as name from public.privacy_map m
@@ -215,7 +219,8 @@ async function leavesClosedTablesClosed(bench: Bench) {
     where not m.readable and m.holds <> 'command' and k.contype = 'f'
       and k.confrelid = 'public."user"'::regclass order by 1`;
   assert.deepEqual(
-    named.map(({ name }) => name),
+    // PostgreSQL sorts names under the database collation. Compare both lists in the same order.
+    named.map(({ name }) => name).sort(),
     [...new Set([...closed, ...refs.map(row => row.name)])].sort()
   );
   assert.ok(named.every(({ n, facts }) => n === null && facts === null));
@@ -261,7 +266,10 @@ async function errorsDoNotReturnStoredValues(bench: Bench) {
     async () => {
       await check(operator.unsafe(openText(requestOf())));
       await check(operator.unsafe(reviewText(number)));
-      await check(approver`select public.privacy_record_role_check(${number}, 1, 1)`);
+      // Like the other entries, submit one simple-protocol statement as in psql.
+      await check(
+        approver.unsafe(`select public.privacy_record_role_check(${quoteSqlLiteral(number)}, 1, 1)`)
+      );
     }
   );
 }
