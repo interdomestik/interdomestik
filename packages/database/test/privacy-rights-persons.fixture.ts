@@ -1,5 +1,5 @@
-// Synthetic persons only (R-26). Both have a row in every table that the procedure erases, so the
-// neighbour shows that nothing of another person changes.
+// Synthetic persons only (R-26). Both have rows in the tables that the procedure erases, not in all
+// of them; the neighbour's rows are compared before and after.
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';

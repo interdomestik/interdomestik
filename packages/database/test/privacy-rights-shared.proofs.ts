@@ -34,32 +34,35 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     assert.deepEqual(await rowsNaming(admin, subject), before);
   });
 
-  await t.test('prints no value of the person outside the copy', async () => {
-    await undone(admin, async tx => {
-      const blocks = [
-        open({ CASE_IDS: subject.case }),
-        procedureBlock('stop'),
-        procedureBlock('erase-account'),
-        procedureBlock('erase-cases'),
-        procedureBlock('record'),
-        procedureBlock('search'),
-        procedureBlock('path-holders'),
-        procedureBlock('files-to-delete'),
-        procedureBlock('files-that-stay'),
-      ];
-      const printed: unknown[] = [];
-      await runSequentially(blocks, async block => {
-        printed.push(...(await tx.unsafe(block)));
+  await t.test(
+    'prints no seeded name, e-mail or phone in the results of these blocks',
+    async () => {
+      await undone(admin, async tx => {
+        const blocks = [
+          open({ CASE_IDS: subject.case }),
+          procedureBlock('stop'),
+          procedureBlock('erase-account'),
+          procedureBlock('erase-cases'),
+          procedureBlock('record'),
+          procedureBlock('search'),
+          procedureBlock('path-holders'),
+          procedureBlock('files-to-delete'),
+          procedureBlock('files-that-stay'),
+        ];
+        const printed: unknown[] = [];
+        await runSequentially(blocks, async block => {
+          printed.push(...(await tx.unsafe(block)));
+        });
+        const text = JSON.stringify(printed);
+        assert.ok(text.includes(subject.user), 'the results were not read');
+        for (const value of [subject.name, subject.email, subject.phone]) {
+          assert.ok(!text.includes(value), `a statement prints ${value}`);
+        }
       });
-      const text = JSON.stringify(printed);
-      assert.ok(text.includes(subject.user), 'the results were not read');
-      for (const value of [subject.name, subject.email, subject.phone]) {
-        assert.ok(!text.includes(value), `a statement prints ${value}`);
-      }
-    });
-  });
+    }
+  );
 
-  await t.test('holds what block 1 chose until the end', async () => {
+  await t.test('holds back four changes of owner or e-mail while block 1 is open', async () => {
     const { user } = subject;
     const changes = [
       `update "user" set email = 'moved@example.invalid' where id = '${user}'`,
@@ -84,7 +87,7 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     });
   });
 
-  await t.test('serves the person whom a row of somebody else describes', async () => {
+  await t.test("gives the neighbour the own rows that stand on the subject's account", async () => {
     const values = { USER_ID: neighbour.user, EMAIL: neighbour.email };
     await undone(admin, async tx => {
       await tx.unsafe(open(values));

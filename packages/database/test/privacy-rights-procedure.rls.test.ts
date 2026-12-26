@@ -46,7 +46,7 @@ const outcome = new Map<string, string>([
 
 /** The first is written by the erasure itself. Block 4 stops for every person of the second. */
 const withoutRows = ['domain_event_keys', 'office_registrations'];
-/** What the search shows after a complete erasure: the open points, and rows of the neighbour. */
+/** What the search shows after the rehearsed erasure: the open points, and rows of the neighbour. */
 const explained = [
   'audit_log.metadata',
   'audit_log.metadata.ipAddress',
@@ -87,7 +87,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       });
     });
 
-    await t.test('stops an erasure while something is still running', async () => {
+    await t.test('stops at an open case, membership, period or help request', async () => {
       const running: [string, RegExp][] = [
         [
           `update claim set case_lifecycle_state = 'evaluation', recovery_lifecycle_state = 'not_started'
@@ -208,7 +208,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       });
     });
 
-    await t.test('lets nobody add a case between the checks and the end', async () => {
+    await t.test('holds back a second connection that adds a case after block 4', async () => {
       await undone(admin, async tx => {
         await tx.unsafe(open());
         await tx.unsafe(procedureBlock('stop'));

@@ -94,7 +94,7 @@ export function undecidedText(tables: readonly Table[]): string[] {
   });
 }
 
-test('every text about a member is erased or named as text that stays', () => {
+test('each text column of a member table is in a statement or named as kept', () => {
   const schema = newestSchema();
   assert.deepEqual(undecidedText(schema), []);
   const widened = schema.map(table =>
@@ -105,7 +105,7 @@ test('every text about a member is erased or named as text that stays', () => {
   assert.deepEqual(undecidedText(widened), ['support_handoffs.office_remark: not decided']);
 });
 
-test('the statements do what the register says', () => {
+test('the statements write and export the tables that the register marks', () => {
   const erase = erasure();
   const exported = procedureBlock('export');
   for (const [name, entry] of Object.entries(register)) {
@@ -153,7 +153,7 @@ const parts = (without = '') =>
 const aliases = (sql: string, table: string) =>
   [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
 
-test('a reference by id names its type, and an e-mail never beats an account', () => {
+test('statements name the type beside an id and the account beside an e-mail', () => {
   const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
   const wrong = newestSchema().flatMap(({ name, columns }) =>
     parts().flatMap(sql =>
@@ -217,7 +217,7 @@ test('the last check names each column of the erased list of the register', () =
   assert.deepEqual(wrong, []);
 });
 
-test('no value of the person is written into a statement or a command', () => {
+test('no statement or command has a place for a typed value of the person', () => {
   const sql = parts().join(';');
   assert.doesNotMatch(sql, /<[A-Z_]+>/u);
   assert.doesNotMatch(sql, /:'[a-z_]+'|(?<![:[]):[a-z_]+/u);
@@ -232,7 +232,7 @@ test('no value of the person is written into a statement or a command', () => {
   }
 });
 
-test('the register lists each erased column, and the statements erase exactly these', () => {
+test('the erased list of the register names the columns that the statements set', () => {
   const tables = newestSchema().filter(({ name }) => Object.hasOwn(register, name));
   for (const table of tables) {
     const { erasure: act, erased } = register[table.name];

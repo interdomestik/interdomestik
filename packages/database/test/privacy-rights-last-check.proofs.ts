@@ -1,5 +1,5 @@
-// The end of the procedure: nothing of the person is left, nothing new came in, and a file that
-// somebody else holds is not deleted. Each removal comes from the statements and the register.
+// Cases for the end of the procedure, on synthetic rows: some rows stored late, a file that
+// somebody else names, and columns removed from the statements. They do not cover every case.
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
@@ -126,7 +126,7 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
   });
 
   await t.test(
-    "keeps a file that a neighbour's policy names, before and after the commit",
+    "leaves a neighbour's policy file off the list, and says stays for one named later",
     async () => {
       const [first, second] = [`${uploads}/b.pdf`, `${uploads}/unassigned/lost.pdf`];
       await undone(admin, async tx => {
@@ -149,7 +149,7 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
         );
         await run(tx, 'last-check');
 
-        // From here on the erasure is stored, and somebody names a listed file.
+        // Nothing is committed: the statements for after the commit run in the same transaction.
         await insertRows(tx, policyOfNeighbour('late-2', second));
         await tx`insert into storage.objects select 'claim-evidence', path
         from unnest(${files.filter(path => path !== second)}::text[]) path`;
@@ -166,7 +166,7 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
   );
 
   await t.test(
-    'each column of the erased list, removed once from the statements, turns both checks red',
+    'turns both checks red for each removed column outside office_registrations',
     async () => {
       const all = removals();
       const tried = new Set(all.map(({ table, column }) => `${table}.${column}`));
@@ -174,9 +174,10 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
         erased.map(column => `${table}.${column}`)
       );
       assert.deepEqual(tried, new Set(wanted));
-      t.diagnostic(`${all.length} removals from the statements`);
-      // Block 4 stops for every person of this table; the check of the register covers its columns.
+      // Block 4 stops for every person of office_registrations, so its columns are not tried: a
+      // statement there that keeps a value is noticed by no test.
       const possible = all.filter(({ table }) => table !== 'office_registrations');
+      t.diagnostic(`${possible.length} of ${all.length} removals from the statements are tried`);
       await runSequentially(possible, async ({ table, column, statement, rest }) => {
         const name = `${table}.${column}`;
         await stops(admin, new RegExp(`still there or new: ${table}[ (]`, 'u'), async tx => {
