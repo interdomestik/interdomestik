@@ -59,7 +59,9 @@ div:has(> .region.region.region) {
   }
 }
 
-:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) {
+/* A list, not `:is()`: there the admin's id would also raise the other page's selector. */
+.region nav[aria-labelledby='admin-claims-pagination-status'],
+.pagination {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -73,7 +75,8 @@ div:has(> .region.region.region) {
   display: none;
 }
 
-:is(.region :global(#admin-claims-pagination-status), .pagination [data-office-page-status]) {
+.region :global(#admin-claims-pagination-status),
+.pagination [data-office-page-status] {
   order: -1;
   flex: 1 1 9rem;
   text-align: start;
