@@ -61,7 +61,7 @@ export async function raisePilotTrigger(
   const rows = new Map(
     findings.map(({ key, metadata, ...finding }) => {
       const id = fixedAuditId([trigger, tenantId, ...key]);
-      return [id, { ...finding, id, tenantId, action, metadata: { ...metadata } }];
+      return [id, { ...finding, id, metadata: { ...metadata } }];
     })
   );
   const total = rows.size;
@@ -84,15 +84,28 @@ export async function raisePilotTrigger(
   }
   let added = 0;
   await forEachInOrder(inParts([...rows.values()]), async part => {
-    // The fixed id decides which of two runs at once added the row: only that run gets it back.
-    const written = await withTenantAuthority(authority, tx =>
-      tx
-        .insert(auditLog)
-        .values(part)
-        .onConflictDoNothing({ target: auditLog.id })
-        .returning({ id: auditLog.id })
-    );
-    added += written.length;
+    added += await withTenantAuthority(authority, async tx => {
+      let written = 0;
+      await forEachInOrder(part, async row => {
+        // The fixed id decides which of two runs at once added the row: only that run gets it back.
+        const own = await tx
+          .insert(auditLog)
+          .values({
+            id: row.id,
+            tenantId,
+            actorId: row.actorId,
+            actorRole: row.actorRole,
+            action,
+            entityType: row.entityType,
+            entityId: row.entityId,
+            metadata: row.metadata,
+          })
+          .onConflictDoNothing({ target: auditLog.id })
+          .returning({ id: auditLog.id });
+        written += own.length;
+      });
+      return written;
+    });
   });
   return added;
 }

@@ -28,7 +28,6 @@ import {
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
 import { StaffStatusHistory } from '@/features/staff/claims/components/StaffStatusHistory';
 import { deriveClaimSlaPhase } from '@/features/claims/policy';
-import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
@@ -37,7 +36,7 @@ import { StaffCaseMessages } from './staff-case-messages';
 import { loadStaffClaimReads } from './staff-claim-load-reads';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
-import { openStaffCase, refuseStaffCase } from '@/features/staff/claims/server/open-staff-case';
+import { openStaffCase, refuseStaffCase } from '@/lib/open-staff-case';
 import styles from './staff-case-workspace.module.css';
 import {
   prepareStaffClaimRegister,
@@ -53,7 +52,7 @@ interface PageProps {
 /** Reads that depend on the viewer's role and assignment, kept out of the page's main flow. */
 async function loadRoleScopedReads(
   user: { id: string; role?: string | null },
-  authority: TenantAuthority,
+  authority: Parameters<typeof openStaffCase>[0],
   claimId: string,
   claimStaffId: string | null | undefined
 ) {
