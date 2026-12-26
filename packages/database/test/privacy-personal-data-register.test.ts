@@ -153,6 +153,12 @@ const parts = (without = '') =>
 const aliases = (sql: string, table: string) =>
   [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
 
+/** The columns a statement names behind one alias. The dot alone is consumed, so schema.table.column counts for the table too. */
+const columnsOf = (sql: string, alias: string) =>
+  [...sql.matchAll(/\b(\w+)\.(?="?(\w+))/gu)]
+    .filter(([, name]) => name === alias)
+    .map(([, , column]) => column);
+
 test('pattern check: alias.entity_id, alias.subject_id and = p.email in the same statement part as public.table alias in the statement blocks', () => {
   const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
   const wrong = newestSchema().flatMap(({ name, columns }) =>
@@ -161,7 +167,7 @@ test('pattern check: alias.entity_id, alias.subject_id and = p.email in the same
         const typed = ['entity', 'subject'].filter(
           kind =>
             Object.hasOwn(columns, `${kind}_type`) &&
-            new RegExp(`\\b${alias}\\.${kind}_id\\b`, 'u').test(sql) &&
+            columnsOf(sql, alias).includes(`${kind}_id`) &&
             !sql.includes(`${alias}.${kind}_type `)
         );
         const byEmail =
@@ -191,8 +197,7 @@ test('pattern check: alias.column in the same statement part as public.table wor
       parts('path-holders').flatMap(sql =>
         aliases(sql, name)
           .filter(alias => {
-            const used = [...sql.matchAll(new RegExp(`\\b${alias}\\."?(\\w+)`, 'gu'))];
-            const columns = used.map(([, column]) => column);
+            const columns = columnsOf(sql, alias);
             return !columns.includes('tenant_id') && columns.some(column => !path.has(column));
           })
           .map(alias => `${name} ${alias}: ${sql.trim().slice(0, 80)}`)
