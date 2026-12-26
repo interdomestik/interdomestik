@@ -8,7 +8,8 @@ import { useLocale } from 'next-intl';
 import { formatPilotDate } from '@/lib/utils/date';
 import { ReactNode, useSyncExternalStore } from 'react';
 
-import { useOfficeForm } from './office-form';
+import { hasOfficeForm, OFFICE_FORM } from './office-form';
+import styles from './office-form.module.css';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -29,7 +30,6 @@ export function AdminPageHeader({
   className,
   headingId,
 }: AdminPageHeaderProps) {
-  const isOfficeForm = useOfficeForm();
   const locale = useLocale();
   // Read the clock only on the client: server and client renders may straddle midnight.
   const formattedDate = useSyncExternalStore(
@@ -38,15 +38,17 @@ export function AdminPageHeader({
     () => ''
   );
 
-  if (isOfficeForm) {
+  if (hasOfficeForm(headingId)) {
     return (
-      <PageHead
-        title={title}
-        titleId={headingId}
-        description={subtitle}
-        action={actions}
-        className={className}
-      />
+      <div {...OFFICE_FORM} className={styles.head}>
+        <PageHead
+          title={title}
+          titleId={headingId}
+          description={subtitle}
+          action={actions}
+          className={className}
+        />
+      </div>
     );
   }
 

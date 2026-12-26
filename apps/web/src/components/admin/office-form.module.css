@@ -1,0 +1,113 @@
+/* The form of design standard 1.0 for the admin pages named in office-form.ts. A page file may be sealed
+   by the tenant guard, so its old box and page links take their form from here. */
+.head > [data-slot='page-head'] {
+  margin-bottom: 0;
+}
+
+.region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* No box around the page: the list is the panel. */
+div:has(> .region.region.region) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+
+/* The status tabs, the bar and the stage beside it share the gap of the region. */
+.region.region [data-slot='filter-bar'] {
+  margin-bottom: 0;
+}
+
+.region.region [data-office-stage] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Below 900 px the filter block is its own small grid; above, its parts join the region's. */
+.region [data-office-filters] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* On the phone the stage belongs to the lists behind the one button "Filters". */
+@media (max-width: 899.9px) {
+  .region:has([data-slot='filter-toggle'][aria-expanded='false']) [data-office-stage] {
+    display: none;
+  }
+}
+
+.region nav[aria-labelledby='admin-claims-pagination-status'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  border: 0;
+  padding-top: 0.25rem;
+}
+
+.region nav[aria-labelledby='admin-claims-pagination-status'] > span:empty {
+  display: none;
+}
+
+.region :global(#admin-claims-pagination-status) {
+  order: -1;
+  flex: 1 1 9rem;
+  text-align: start;
+  font-size: 0.9375rem;
+}
+
+.region nav[aria-labelledby='admin-claims-pagination-status'] > a {
+  justify-content: center;
+  min-height: 3.125rem;
+  border-color: hsl(var(--border-strong));
+  border-radius: var(--radius);
+  background-color: hsl(var(--surface));
+  padding-inline: 1.25rem;
+  color: hsl(var(--primary));
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.region nav[aria-labelledby='admin-claims-pagination-status'] > a:hover {
+  background-color: hsl(var(--primary-soft));
+}
+
+@media (min-width: 900px) {
+  .region {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.625rem;
+  }
+
+  /* The tabs take the whole width, the stage stands in one row with the other lists. */
+  .region [data-office-filters] {
+    display: contents;
+  }
+
+  .region > *,
+  .region [data-office-filters] > * {
+    grid-column: 1 / -1;
+  }
+
+  .region [data-office-filters]:has(~ [data-office-stage]) > [data-slot='filter-bar'] {
+    grid-column: 1;
+  }
+
+  .region > [data-office-stage] {
+    grid-column: 2;
+    align-self: end;
+  }
+
+  /* Room for the longest name with its count and the mark of the list. */
+  .region [data-office-stage] select {
+    min-width: 14rem;
+  }
+}

@@ -6,7 +6,8 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 
-import { useOfficeForm } from './office-form';
+import { hasOfficeForm, OFFICE_FORM } from './office-form';
+import styles from './office-form.module.css';
 
 export function AdminUsersReadRecovery({
   message,
@@ -24,7 +25,7 @@ export function AdminUsersReadRecovery({
   /** Claims-only: tighter padding and a wrapping retry label below sm. */
   narrowPresentation?: boolean;
 }>) {
-  const isOfficeForm = useOfficeForm();
+  const isOfficeForm = hasOfficeForm(headingId);
   const router = useRouter();
   const t = useTranslations('common');
   const [hasRetried, setHasRetried] = useState(false);
@@ -89,8 +90,10 @@ export function AdminUsersReadRecovery({
       tabIndex={-1}
       aria-labelledby={headingId}
       data-testid={regionTestId}
-      data-office-region={isOfficeForm ? '' : undefined}
-      className="min-w-0 space-y-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      {...(isOfficeForm && OFFICE_FORM)}
+      className={`min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
+        isOfficeForm ? styles.region : 'space-y-6'
+      }`}
     >
       {message && (
         <div data-testid={recoveryTestId} {...block}>

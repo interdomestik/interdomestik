@@ -3,7 +3,6 @@ import { expect, it, vi } from 'vitest';
 
 import { AdminPageHeader } from './admin-page-header';
 import { AdminUsersReadRecovery } from './admin-users-read-recovery';
-import { OfficeForm } from './office-form';
 
 const state = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ refresh: state.refresh }) }));
@@ -12,34 +11,34 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-const header = <AdminPageHeader title="Rastet" subtitle="Të gjitha" headingId="cases" />;
+const CASES = 'admin-claims-heading';
 
-it('gives the page head of the standard only inside the form', () => {
-  const { container, rerender } = render(header);
-  expect(container.querySelector('[data-slot="page-head"]')).toBeNull();
+it('gives the page head of the standard only to a page that is named', () => {
+  const { container, rerender } = render(<AdminPageHeader title="Rastet" headingId="other" />);
+  expect(container.querySelector('[data-wp18-theme], [data-slot="page-head"]')).toBeNull();
 
-  rerender(<OfficeForm>{header}</OfficeForm>);
-  expect(container.querySelector('[data-slot="page-head"]')).toHaveTextContent(/^RastetTë gjitha$/);
-  expect(screen.getByRole('heading', { level: 1, name: 'Rastet' })).toHaveAttribute('id', 'cases');
+  rerender(<AdminPageHeader title="Rastet" subtitle="Të gjitha" headingId={CASES} />);
+  const head = container.querySelector('[data-wp18-theme="admin"] > [data-slot="page-head"]');
+  expect(head).toHaveTextContent(/^RastetTë gjitha$/);
+  expect(screen.getByRole('heading', { level: 1, name: 'Rastet' })).toHaveAttribute('id', CASES);
 });
 
-it('leaves everything as it was while the form is off', () => {
-  const { container } = render(<OfficeForm isOn={false}>{header}</OfficeForm>);
-  expect(container.querySelector('[data-slot="page-head"], [data-wp18-theme]')).toBeNull();
-});
-
-it('shows a failed read as the error block, with the same alert and retry', () => {
+it.each([
+  [CASES, true],
+  [undefined, false],
+])('shows a failed read under %s as the error block: %s', (headingId, themed) => {
+  state.refresh.mockReset();
   render(
-    <OfficeForm>
-      <AdminUsersReadRecovery message="Nuk u ngarkuan." headingId="cases">
-        <p>filters</p>
-      </AdminUsersReadRecovery>
-    </OfficeForm>
+    <AdminUsersReadRecovery message="Nuk u ngarkuan." headingId={headingId}>
+      <p>filters</p>
+    </AdminUsersReadRecovery>
   );
 
-  const block = screen.getByTestId('admin-users-read-recovery');
-  expect(block).toHaveAttribute('data-slot', 'state-block');
-  expect(block).toHaveAttribute('data-kind', 'error');
+  const region = screen.getByTestId('admin-users-read-region');
+  expect(region.matches('[data-wp18-theme="admin"][data-density="work"]')).toBe(themed);
+  expect(region.querySelectorAll('[data-slot="state-block"][data-kind="error"]')).toHaveLength(
+    themed ? 1 : 0
+  );
   expect(screen.getByRole('alert')).toHaveTextContent('Nuk u ngarkuan.');
   fireEvent.click(screen.getByRole('button', { name: 'tryAgain' }));
   expect(state.refresh).toHaveBeenCalledOnce();
