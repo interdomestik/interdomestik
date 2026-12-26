@@ -56,6 +56,30 @@ describe('member upload while the outcome is open', () => {
   });
 });
 
+describe('member upload whose time has just ended', () => {
+  it('asks about the same upload until the server says that nothing was stored', async () => {
+    mocks.confirm
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_closing', status: 500 })
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_closing', status: 500 })
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_expired', status: 409 });
+    page();
+    const user = await toCheck();
+    await user.click(button(copy.send));
+    expect(await screen.findByTestId('member-upload-unknown')).toHaveTextContent(copy.unknown);
+    expect(screen.queryByText(copy.unsent)).not.toBeInTheDocument();
+    await user.click(button(copy.retry));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('member-upload-unknown')).toBeVisible();
+    expect(mocks.confirm.mock.calls[1]).toEqual(mocks.confirm.mock.calls[0]);
+    await user.click(button(copy.retry));
+    expect(await screen.findByTestId('member-upload-notSent')).toHaveTextContent(copy.notSent);
+    expect(mocks.generate).toHaveBeenCalledOnce();
+    await user.click(button(copy.retry));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('member upload after the confirmation', () => {
   it('begins with the next document when the router shows the page again', async () => {
     const shown = (mode: 'hidden' | 'visible') => <Activity mode={mode}>{element()}</Activity>;
