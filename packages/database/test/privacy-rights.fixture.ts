@@ -13,8 +13,10 @@ import { caseRows, contactRows } from './privacy-rights-case.fixture';
 import {
   agent,
   branch,
+  createStorage,
   insertRows,
   neighbour,
+  otherTenant,
   staff,
   subject,
   tenant,
@@ -29,23 +31,18 @@ export const passwordHash = randomUUID();
 
 const statements = new URL('../../../docs/runbooks/privacy-rights-statements.md', import.meta.url);
 
-/** The SQL of one block, exactly as the procedure prints it. The lines of the values file, which psql
- * loads as data, are inserted at the place of its command. */
-export function procedureBlock(
-  name: string,
-  values: Readonly<Record<string, string>> = {}
-): string {
+/** The SQL of one block, exactly as the procedure prints it. The lines of a file, which psql loads
+ * as data, are inserted at the place of its command. */
+export function procedureBlock(name: string, lines: readonly string[] = []): string {
   const blocks = readFileSync(statements, 'utf8').matchAll(
     /```sql\n-- block: (\S+)\n([\s\S]*?)```/gu
   );
   for (const [, title, sql] of blocks) {
     if (title !== name) continue;
-    const lines = Object.entries(values).map(
-      ([key, value]) => `('${key.toLowerCase()}=${value.replaceAll("'", "''")}')`
-    );
+    const rows = lines.map(line => `('${line.replaceAll("'", "''")}')`).join(', ');
     return sql.replace(
-      /^\\copy privacy_request .*$/mu,
-      () => `insert into privacy_request values ${lines.join(', ')};`
+      /^\\copy (\w+) from .*$/mu,
+      (_, table: string) => `insert into ${table} values ${rows};`
     );
   }
   throw new Error(`The procedure has no block ${name}`);
@@ -278,6 +275,9 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
 export async function seedPrivacyRights(admin: postgres.Sql) {
   await admin`insert into tenants (id, name, legal_name, country_code)
     values (${tenant}, 'Privacy test', 'Privacy test', 'MK')`;
+  await admin`insert into tenants (id, name, legal_name, country_code)
+    values (${otherTenant}, 'Other entity', 'Other entity', 'XK')`;
+  await createStorage(admin);
   await admin`insert into branches (id, tenant_id, name, slug)
     values (${branch}, ${tenant}, 'Privacy test', 'privacy-test')`;
   await runSequentially([staff, agent], async id => {

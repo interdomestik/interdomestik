@@ -150,3 +150,36 @@ export function mustBeErased(table: Table): string[] {
   );
   return [...new Set([...freeText(table), ...facts])].filter(column => !keptText.includes(column));
 }
+
+export type Removal = Readonly<{ table: string; column: string; statement: string; rest: string }>;
+
+/** The parts of a list; a comma inside brackets does not end a part. */
+function listed(clause: string): string[] {
+  const parts = [''];
+  let depth = 0;
+  for (const sign of clause) {
+    if (sign === '(') depth += 1;
+    if (sign === ')') depth -= 1;
+    if (sign === ',' && depth === 0) parts.push('');
+    else parts[parts.length - 1] += sign;
+  }
+  return parts;
+}
+
+/** Every column that every statement erases, each with the statement that forgets just this one. */
+export function removals(): Removal[] {
+  return erasure()
+    .split(';')
+    .flatMap(sql => {
+      const found =
+        /^\s*(update public\."?(\w+)"? t set )([\s\S]*?)(\s(?:from|where)\s[\s\S]*)$/u.exec(sql);
+      if (!found) return [];
+      const [statement, start, table, clause, end] = found;
+      const assignments = listed(clause);
+      return assignments.map((assignment, index) => {
+        const others = assignments.filter((_, other) => other !== index).join(',');
+        const column = assignment.split('=')[0].replaceAll('"', '').trim();
+        return { table, column, statement, rest: others ? `${start}${others.trim()}${end}` : '' };
+      });
+    });
+}

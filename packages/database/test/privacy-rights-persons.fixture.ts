@@ -5,6 +5,7 @@ import type postgres from 'postgres';
 import { runSequentially } from './in-order';
 
 export const tenant = 'privacy-test-tenant';
+export const otherTenant = 'privacy-test-other';
 export const branch = 'privacy-test-branch';
 export const staff = 'privacy-test-staff';
 export const agent = 'privacy-test-agent';
@@ -33,6 +34,12 @@ export const neighbour: Person = {
 };
 
 export type Row = Record<string, unknown>;
+
+/** The provider's own table, only with the columns that the statements read. */
+export async function createStorage(admin: postgres.Sql) {
+  await admin`create schema if not exists storage`;
+  await admin`create table storage.objects (bucket_id text, name text)`;
+}
 
 export const insertRows = (
   admin: postgres.Sql | postgres.TransactionSql,

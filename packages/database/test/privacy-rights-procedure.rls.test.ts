@@ -10,11 +10,13 @@ import { runSequentially } from './in-order';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import {
   erase,
+  filesToDelete,
   forgottenColumns,
   open,
   ownRows,
   request,
   rowsNaming,
+  run,
   search,
   sharedOnly,
   undone,
@@ -31,6 +33,7 @@ import {
   seedPrivacyRights,
   subject,
 } from './privacy-rights.fixture';
+import { proveTheLastCheck } from './privacy-rights-last-check.proofs';
 import { provePersonalBoundaries } from './privacy-rights-shared.proofs';
 import { deletionRequest, sharedPrefix } from './privacy-rights-shared.fixture';
 
@@ -195,10 +198,9 @@ test('the written privacy procedure exports and erases one person and nobody els
       const kept = { ...subject, case: 'privacy-test-case-kept' };
       await undone(admin, async tx => {
         await insertRows(tx, caseRows(kept));
-        await tx.unsafe(open({ CASE_IDS: subject.case }));
-        await tx.unsafe(procedureBlock('stop'));
-        const files = await tx.unsafe<{ path: string }[]>(procedureBlock('files-to-delete'));
-        const paths = files.map(({ path }) => path).join(' ');
+        await erase(tx, subject.case);
+        const files = await filesToDelete(tx);
+        const paths = files.join(' ');
         assert.equal(files.length, 3);
         assert.ok(paths.includes(subject.case));
         assert.ok(!paths.includes(kept.case), 'a kept case would lose its file');
@@ -222,15 +224,18 @@ test('the written privacy procedure exports and erases one person and nobody els
     });
 
     await provePersonalBoundaries(t, admin, url);
+    await proveTheLastCheck(t, admin);
 
     await t.test('erases the person, records the act and changes nobody else', async () => {
       const others = untouched(await rowsNaming(admin, neighbour));
       const before = ownRows(await rowsNaming(admin, subject));
       const shared = sharedOnly(await rowsNaming(admin, subject));
       assert.deepEqual(Object.keys(shared), [
+        'documents',
         'domain_events',
         'event_pii_keys',
         'event_pii_references',
+        'lead_payment_attempts',
         'member_leads',
         'membership_family_members',
         'sponsor_roster_entries',
@@ -238,6 +243,8 @@ test('the written privacy procedure exports and erases one person and nobody els
       await admin.begin(async tx => {
         await erase(tx, subject.case);
         assert.deepEqual(await search(tx), explained);
+        assert.equal((await filesToDelete(tx)).length, 3);
+        await run(tx, 'last-check');
       });
       assert.deepEqual(untouched(await rowsNaming(admin, neighbour)), others);
       assert.deepEqual(sharedOnly(await rowsNaming(admin, subject)), shared);

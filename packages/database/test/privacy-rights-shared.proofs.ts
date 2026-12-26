@@ -9,9 +9,7 @@ import {
   erase,
   forgottenColumns,
   open,
-  ownRows,
   rowsNaming,
-  search,
   sharedOnly,
   undone,
 } from './privacy-procedure.fixture';
@@ -29,6 +27,9 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
         procedureBlock('erase-cases'),
         procedureBlock('record'),
         procedureBlock('search'),
+        procedureBlock('path-holders'),
+        procedureBlock('files-to-delete'),
+        procedureBlock('files-that-stay'),
       ];
       const printed: unknown[] = [];
       await runSequentially(blocks, async block => {
@@ -95,42 +96,6 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     });
   });
 
-  await t.test('keeps a file by its path, whichever row put it on the list', async () => {
-    const elsewhere = `pii/tenants/${tenant}/claims/${subject.user}/b.pdf`;
-    await undone(admin, async tx => {
-      await tx`update policies set file_url = ${elsewhere} where user_id = ${neighbour.user}`;
-      await tx.unsafe(open({ CASE_IDS: subject.case }));
-      await tx.unsafe(procedureBlock('stop'));
-      const files = await tx.unsafe<{ path: string }[]>(procedureBlock('files-to-delete'));
-      const paths = files.map(({ path }) => path);
-      assert.equal(paths.length, 2);
-      assert.ok(!paths.includes(citedPath(subject)), 'the cited evidence would be destroyed');
-      assert.ok(!paths.includes(elsewhere), 'the neighbour would lose a file');
-      const stay = await tx.unsafe<{ path: string; because: string }[]>(
-        procedureBlock('files-that-stay')
-      );
-      assert.deepEqual(
-        stay.map(row => ({ ...row })),
-        [
-          { path: citedPath(subject), because: 'authority' },
-          { path: elsewhere, because: 'policy of another account' },
-        ]
-      );
-    });
-  });
-
-  await t.test('reports a document that was added after the list of files', async () => {
-    const late = `insert into documents (id, tenant_id, entity_type, entity_id, file_name, mime_type,
-        file_size, storage_path, uploaded_by)
-      values ('late', '${tenant}', 'claim', '${subject.case}', 'late.pdf', 'application/pdf', 1,
-        'late/late.pdf', '${neighbour.user}');`;
-    await undone(admin, async tx => {
-      await erase(tx, subject.case, {}, sql => `${late}\n${sql}`);
-      const found = await search(tx);
-      assert.ok(found.includes('documents.file not on the list'), found.join());
-    });
-  });
-
   await t.test('finds the files without a row, in an erasure only of approved cases', async () => {
     const folder = (id: string, of = tenant) => `pii/tenants/${of}/claims/${id}`;
     const lost = [
@@ -148,8 +113,6 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
       `${folder(subject.user, 'another-tenant')}/unassigned/lost-3.pdf`,
     ];
     await undone(admin, async tx => {
-      await tx`create schema if not exists storage`;
-      await tx`create table storage.objects (bucket_id text, name text)`;
       await runSequentially(names, async name => {
         await tx`insert into storage.objects values ('claim-evidence', ${name})`;
       });
@@ -161,31 +124,6 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
       assert.deepEqual(await found(), new Set(lost));
       await tx.unsafe(procedureBlock('stop'));
       assert.deepEqual(await found(), new Set(lost.slice(1)));
-    });
-  });
-
-  await t.test('a forgotten column turns the comparison red', async () => {
-    const forgotten: [string, string, string][] = [
-      ["last_name = '[erased]'", 'last_name = t.last_name', 'member_leads.last_name'],
-      ['user_agent = null', 'user_agent = t.user_agent', 'document_access_log.user_agent'],
-      ['full_name = null, ', '', 'crm_leads.full_name'],
-      ['marketing_opt_in = false, ', '', 'user.marketing_opt_in'],
-      [
-        'residence_country = null, referral_code = null',
-        'residence_country = null',
-        'user.referral_code',
-      ],
-    ];
-    await runSequentially(forgotten, async ([statement, mistake, column]) => {
-      await undone(admin, async tx => {
-        const before = ownRows(await rowsNaming(tx, subject));
-        await erase(tx, subject.case, {}, sql => {
-          assert.ok(sql.includes(statement), statement);
-          return sql.replace(statement, mistake);
-        });
-        const after = ownRows(await rowsNaming(tx, subject));
-        assert.deepEqual(forgottenColumns(before, after), [`${column}: not erased`]);
-      });
     });
   });
 }

@@ -80,7 +80,7 @@ The EU regulation asks for an answer within one month and allows two more months
 | Closed cases that the DPO approved                                        | title, text, messages, notes and file names removed; files deleted | the retention period of the case is over                         |
 | Cases that the DPO did not approve                                        | kept                                                               | retention period of the case                                     |
 | Membership periods, sales, payments, invoices                             | kept by internal id                                                | accounting and proof; periods: accountant and lawyer             |
-| File that proves a payment                                                | kept; its name in the database is removed                          | part of the payment                                              |
+| File that proves a payment                                                | kept; its name in the database is removed                          | part of the payment; to be confirmed by owner and lawyer         |
 | Payer name on a bank line                                                 | kept                                                               | accounting; the database refuses a change                        |
 | Acceptance of the terms and the privacy notice                            | kept by internal id                                                | proof of the acceptance                                          |
 | Audit log                                                                 | kept by internal id                                                | security; corrected only by new rows                             |
@@ -94,20 +94,18 @@ The register lists each table with its reason.
 
 1. **Check the stops.** An open case, a running membership, an open help request, a dispute or an order of an authority stops the erasure. Block 4 checks the first three, for a subscription and for a membership period of the office or the import. The DPO checks the other two.
 2. **Know what cannot be erased yet.** If the office registered the person, block 4 stops. See the limits at the end.
-3. **Find files without a row.** An upload that was never confirmed has a file and no row. Run the statement `files-without-row` after block 4 and before block 5, and add its result to the list of step 4.
-4. **Run the statements** in this order in one session: blocks 1, 4, 5, 6, 7, 8. Block 4 gives the list of the files that go and the list of the files that stay; save both in the record. Do not commit yet. From block 4 on, the account is locked: have the second reader ready before you start.
-5. **Read what is left.** Each line of block 8 must be in the table above as kept. The second reader checks it too. If one line is not explained, type `rollback;` and report to the DPO.
-
-   A line `file not on the list` means that somebody added a document after block 4. Type `rollback;` and start again with block 1.
+3. **Prepare the second reader.** From block 4 on the account is locked, so the second reader has to be ready before you start.
+4. **Run the statements** in this order in one session: blocks 1, 4, 5, 6, 7, 8, 9. Block 9 gives the list of the files that go, with the uploads that have no row, and the list of the files that stay; save both in the record. Do not commit yet.
+5. **Read what is left.** Each line of block 8 must be in the table above as kept. The second reader checks it too, and the two lists of block 9. If one line is not explained, type `rollback;` and report to the DPO.
 
    The lines `audit_log` with `metadata` need a written decision of the DPO for this request. A deletion request from the member's own account stores the reason that the person typed, the IP address and the browser, and the statements do not change them. Without that decision type `rollback;`: the erasure is not complete. With it, the answer to the person names these three things as kept.
 
-6. **Commit.** Type `commit;` and note the time.
-7. **Delete the files** of the list from step 4, and no others, in the storage console. The list of block 2 is not for this step: it also holds files of kept cases. Open two of the deleted files afterwards; both must be gone.
+6. **Check once more and commit.** Paste block 10. It looks for everything of the person again, also for what somebody stored since block 1, and then commits. If it stops, nothing is stored: start again with block 1. Note the time.
+7. **Delete the files** in the storage console, one at a time. Run block 11 directly before each one, and delete only a file with the answer `delete`, within one minute. If somebody else holds the file by now, it stays; report it to the DPO. The list of block 2 is not for this step: it also holds files of kept cases. At the end block 11 shows no file with the answer `delete`.
 8. **Processors.** Ask each processor on the DPO's list to erase the person: mail delivery, error reports, and any other that was active for this person. Note the date of each answer.
 9. **Sheets and mail.** Remove the person from office copies of lists and from the shared mailbox.
 10. **Erasure list.** Add the tenant, the account id and the approved case ids to the erasure list. It holds no name and no e-mail.
-11. **Check.** Run block 1 again with the old e-mail. It must stop with "do not name one person". Then delete the file with the values and every other working copy.
+11. **Check.** Run block 1 again with the old e-mail. It must stop with "do not name one person". Look for a row that somebody stored in the second of the commit: search `member_leads`, `crm_leads`, `lead_downloads` and `sponsor_roster_entries` for the old e-mail, and `documents` for the account id and the approved cases, in the tenant of the person, as the limits below describe for a person without an account. Then delete the file with the values and every other working copy.
 12. **Answer the person** in their language: what was erased, what is kept, why and how long, and where they can complain.
 
 ### Backups
@@ -115,8 +113,8 @@ The register lists each table with its reason.
 A backup still holds the person until it expires. We do not change backups. After every restore, and before anybody uses the restored system:
 
 1. take every line of the erasure list that is newer than the backup;
-2. read the e-mail that the restored account has, write a new file with the values, and run blocks 1, 4, 5, 6, 7 and 8 again;
-3. delete the files again;
+2. read the e-mail that the restored account has, write a new file with the values, and run blocks 1 and 4 to 10 again;
+3. delete the files again with block 11;
 4. write the restore and the repeated erasures into the record.
 
 The answer to the person names the day on which the last backup with their data expires. That number of days: owner to name, from the plan of the database provider.
@@ -135,8 +133,11 @@ Keep in the restricted register: number, time of arrival, how identity was check
 - **A person without an account has no statements.** This is someone who only asked for information, downloaded a guide, stands on a company list, or whose office registration was refused. The operator looks for the exact e-mail and the exact phone in `member_leads`, `crm_leads`, `lead_downloads`, `leads`, `sponsor_roster_entries` and `office_registrations` of the entity. The DPO checks each row found. The operator then replaces the values as block 5 does for the same table, one row at a time by its id, in one session, and the second reader checks before the commit. This was not rehearsed.
 - **The audit log keeps what the person sent with a deletion request:** the reason, the IP address and the browser. The register calls the log a record by internal id, and no signed ground covers these three. Who decides: the owner and the lawyer (question 22). Until then step C5 asks the DPO each time.
 - **The path of a first upload keeps the name of the file.** A member's first upload is stored under the name that the person gave to it, and the row in `claim_documents` keeps this path after the file is gone. The database refuses to change it. Block 8 counts these rows. The DPO reads the paths in the list of files and decides whether a name in them stops the erasure.
+- **Two short windows stay open.** A row that somebody stores between the check of block 10 and its `commit` is not seen, normally less than a second; step C11 looks for it. Between the answer of block 11 and the deletion of a file, at most one minute, somebody could store a new row for the same path; the database cannot lock a file of the storage.
+- **Another tenant is not touched.** The statements read and change only rows of the person's tenant, also when a row of another tenant points to the person. Such a row belongs to a request to that entity.
 - A row without an account is found by its e-mail alone. If somebody else used the address before, only a person can see it; block 1 counts the signs of it.
 - The search of block 8 finds whole words, and a name only when first and last name stand together. A longer address that ends in the person's address after a sign, such as `x-ana@example.mk`, is shown too; it belongs to somebody else and is no finding.
+- **Two readings wait for the owner and the lawyer.** The file that proves a payment stays, and only its name goes. A family member with an own account can be erased while the membership of the other person still runs.
 - When a document name goes, the database marks the valuation or consent that rests on it as revoked.
 - The correspondence register, its document lists and the receipts of filed inbound documents refuse every change and deletion. The text in them stays, also after the period of the case has ended. The owner decided that a named contact person is deleted with the case; the database cannot do this yet.
 - Nothing is deleted by itself when a period ends. No scheduled job exists.

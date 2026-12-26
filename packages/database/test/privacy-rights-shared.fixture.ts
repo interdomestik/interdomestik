@@ -3,6 +3,7 @@ import {
   agent,
   branch,
   neighbour,
+  otherTenant,
   staff,
   subject,
   tenant,
@@ -217,6 +218,34 @@ export const sharedRows: [string, Row][] = [
       user_id: subject.user,
       name: subject.name,
       relationship: 'spouse',
+    },
+  ],
+  // Another entity keeps a payment that points to the subject's lead, and the file that proves it.
+  [
+    'lead_payment_attempts',
+    {
+      id: `${sharedPrefix}payment`,
+      tenant_id: otherTenant,
+      lead_id: `${subject.user}-lead`,
+      method: 'cash',
+      status: 'succeeded',
+      amount: 100,
+      verification_note: `${sharedPrefix}note about ${subject.name}`,
+      updated_at: now,
+    },
+  ],
+  [
+    'documents',
+    {
+      id: `${sharedPrefix}proof`,
+      tenant_id: otherTenant,
+      entity_type: 'payment_attempt',
+      entity_id: `${sharedPrefix}payment`,
+      file_name: `${subject.name} paid there.pdf`,
+      mime_type: 'application/pdf',
+      file_size: 10,
+      storage_path: `pii/tenants/${otherTenant}/claims/${sharedPrefix}payment/proof.pdf`,
+      uploaded_by: staff,
     },
   ],
   // A case with the same id as the account.

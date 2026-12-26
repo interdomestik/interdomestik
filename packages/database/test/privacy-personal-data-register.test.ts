@@ -145,10 +145,10 @@ test('every storage bucket is in the register', () => {
 
 const page = () => read('docs/runbooks/privacy-rights-statements.md');
 /** One entry for each statement, and for each part of a union. */
-const parts = () =>
-  [...page().matchAll(/```sql\n([\s\S]*?)```/gu)].flatMap(([, sql]) =>
-    sql.replaceAll(/\s+/gu, ' ').split(/;|\bunion(?: all)?\b/u)
-  );
+const parts = (without = '') =>
+  [...page().matchAll(/```sql\n-- block: (\S+)\n([\s\S]*?)```/gu)]
+    .filter(([, name]) => name !== without)
+    .flatMap(([, , sql]) => sql.replaceAll(/\s+/gu, ' ').split(/;|\bunion(?: all)?\b/u));
 /** The names under which a statement uses this table. */
 const aliases = (sql: string, table: string) =>
   [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
@@ -161,7 +161,7 @@ test('a reference by id names its type, and an e-mail never beats an account', (
         const typed = ['entity', 'subject'].filter(
           kind =>
             Object.hasOwn(columns, `${kind}_type`) &&
-            sql.includes(`${alias}.${kind}_id `) &&
+            new RegExp(`\\b${alias}\\.${kind}_id\\b`, 'u').test(sql) &&
             !sql.includes(`${alias}.${kind}_type `)
         );
         const byEmail =
@@ -178,6 +178,42 @@ test('a reference by id names its type, and an e-mail never beats an account', (
       })
     )
   );
+  assert.deepEqual(wrong, []);
+});
+
+test('every statement names the tenant of each table that has one', () => {
+  // A file has one owner in all tenants, so its path, and nothing else, is looked up everywhere.
+  const path = new Set(['file_path', 'storage_path', 'file_url', 'evidence_file_path']);
+  path.add('document_file_path');
+  const open = newestSchema()
+    .filter(({ columns }) => Object.hasOwn(columns, 'tenant_id'))
+    .flatMap(({ name }) =>
+      parts('path-holders').flatMap(sql =>
+        aliases(sql, name)
+          .filter(alias => {
+            const used = [...sql.matchAll(new RegExp(`\\b${alias}\\."?(\\w+)`, 'gu'))];
+            const columns = used.map(([, column]) => column);
+            return !columns.includes('tenant_id') && columns.some(column => !path.has(column));
+          })
+          .map(alias => `${name} ${alias}: ${sql.trim().slice(0, 80)}`)
+      )
+    );
+  assert.deepEqual(open, []);
+});
+
+test('the last check repeats every erasure of the register', () => {
+  const check = procedureBlock('last-check')
+    .replaceAll(/\s+/gu, ' ')
+    .split(/\bunion all\b/u);
+  const wrong = Object.entries(register).flatMap(([table, { erasure: act, erased }]) => {
+    if (act !== 'delete' && act !== 'anonymise') return [];
+    const own = check.filter(sql => aliases(sql, table).includes('t')).join(' ');
+    // The key of the person is written by the erasure itself.
+    if (own === '') return table === 'domain_event_keys' ? [] : [`${table}: not checked`];
+    return erased
+      .filter(column => !new RegExp(`\\bt\\."?${column}\\b`, 'u').test(own))
+      .map(column => `${table}.${column}: not checked`);
+  });
   assert.deepEqual(wrong, []);
 });
 

@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { createPilotAccounts, type CreatedAccount } from './pilot-accounts.fixture';
-import { erase, open, search, undone } from './privacy-procedure.fixture';
+import { erase, filesToDelete, open, run, search, undone } from './privacy-procedure.fixture';
+import { createStorage } from './privacy-rights-persons.fixture';
 import { procedureBlock } from './privacy-rights.fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
@@ -16,6 +17,7 @@ test('the procedure serves an imported member and stops at an office member', as
 
   await withScratchDatabase('privacy_pilot', async (admin, _, url) => {
     await migrateJournal(admin, migrations);
+    await createStorage(admin);
     const [office, imported] = await createPilotAccounts(admin, url);
     const requestOf = async ({ tenant, email }: CreatedAccount) => {
       const [{ id }] = await admin<{ id: string }[]>`select id from "user" where email = ${email}`;
@@ -59,6 +61,8 @@ test('the procedure serves an imported member and stops at an office member', as
       await admin.begin(async tx => {
         await erase(tx, '', values);
         assert.deepEqual(await search(tx), []);
+        assert.deepEqual(await filesToDelete(tx), []);
+        await run(tx, 'last-check');
       });
       const [person] = await admin`select name, email from "user" where id = ${USER_ID}`;
       assert.deepEqual(

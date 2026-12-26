@@ -23,9 +23,27 @@ export const request = {
 };
 export type RequestValues = Partial<typeof request>;
 
-/** The document opens its own transaction; here the test's transaction takes its place. */
+/** The document opens and ends its own transaction; here the test's transaction takes its place. */
+const inside = (sql: string) => sql.replaceAll(/^(?:begin|commit|rollback);\n/gmu, '');
+
 export const open = (values: RequestValues = {}) =>
-  procedureBlock('open', { ...request, ...values }).replace(/^begin;\n/u, '');
+  inside(
+    procedureBlock(
+      'open',
+      Object.entries({ ...request, ...values }).map(
+        ([key, value]) => `${key.toLowerCase()}=${value}`
+      )
+    )
+  );
+
+export const run = <T extends object>(tx: Tx, block: string, lines: readonly string[] = []) =>
+  tx.unsafe<T[]>(inside(procedureBlock(block, lines)));
+
+/** Blocks 5 to 7. */
+export const eraseRows = (tx: Tx, changed = (sql: string) => sql) =>
+  runSequentially(['erase-account', 'erase-cases', 'record'], async block => {
+    await tx.unsafe(changed(procedureBlock(block)));
+  });
 
 export async function erase(
   tx: Tx,
@@ -34,10 +52,14 @@ export async function erase(
   changed = (sql: string) => sql
 ) {
   await tx.unsafe(open({ ...values, CASE_IDS: cases }));
-  await tx.unsafe(procedureBlock('stop'));
-  await tx.unsafe(changed(procedureBlock('erase-account')));
-  await tx.unsafe(procedureBlock('erase-cases'));
-  await tx.unsafe(procedureBlock('record'));
+  await run(tx, 'stop');
+  await eraseRows(tx, changed);
+}
+
+export async function filesToDelete(tx: Tx) {
+  await run(tx, 'path-holders');
+  const files = await run<{ path: string }>(tx, 'files-to-delete');
+  return files.map(({ path }) => path);
 }
 
 export async function search(tx: Tx) {
@@ -61,9 +83,14 @@ type StoredRow = Readonly<Record<string, unknown>>;
 export type StoredRows = Record<string, StoredRow[]>;
 
 /** Every row of the public tables whose content names this person or one of the person's ids. */
-export async function rowsNaming(admin: postgres.Sql | postgres.TransactionSql, person: Person) {
+export async function rowsNaming(
+  admin: postgres.Sql | postgres.TransactionSql,
+  person: Person,
+  only?: string
+) {
   const tables = await admin<{ name: string }[]>`select c.relname as name from pg_class c
-    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`;
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+      and c.relname = coalesce(${only ?? null}::text, c.relname) order by 1`;
   const found: StoredRows = {};
   await runSequentially([...tables], async ({ name }) => {
     const rows = await admin<{ row: StoredRow }[]>`select to_jsonb(t) as row from ${admin(name)} t
@@ -96,9 +123,22 @@ const erasedValue = (before: unknown, after: unknown) =>
     ? before !== after
     : before !== after && /erased|\[destroyed\]/u.test(JSON.stringify(after));
 
+/** The file that proves a payment is kept, so its row carries no time of deletion. */
+const keepsFile = (row: StoredRow) => row.entity_type === 'payment_attempt';
+
+function problem(column: string, before: StoredRow, after: StoredRow | undefined): string {
+  if (/(?:_at|At)$/u.test(column)) {
+    const set = after !== undefined && after[column] !== null && after[column] !== before[column];
+    if (keepsFile(before)) return set ? 'set for a kept file' : '';
+    return set ? '' : 'not set';
+  }
+  if (before[column] === null || before[column] === undefined) return 'a row does not fill it';
+  return erasedValue(before[column], after?.[column]) ? '' : 'not erased';
+}
+
 /**
- * Compares every column on its own with the list of the register, in both directions: a column that
- * keeps its value, one that no row of the seed fills, and one that changes without being listed.
+ * Compares every row and every column on its own with the list of the register, in both directions:
+ * a value that stays, a row of the seed that does not fill a column, and a change that is not listed.
  */
 export function forgottenColumns(before: StoredRows, after: StoredRows): string[] {
   const key = (row: StoredRow) => row.id ?? row.claim_id;
@@ -106,21 +146,19 @@ export function forgottenColumns(before: StoredRows, after: StoredRows): string[
     const { erasure, erased } = register[table];
     if (erasure !== 'anonymise') return [];
     const later = new Map((after[table] ?? []).map(row => [key(row), row]));
-    const listed = erased.flatMap(column => {
-      if (/(?:_at|At)$/u.test(column)) {
-        const set = [...later.values()].some(row => row[column] !== null);
-        return set ? [] : [`${table}.${column}: not set`];
-      }
-      const filled = rows.filter(row => row[column] !== null && row[column] !== undefined);
-      if (filled.length === 0) return [`${table}.${column}: no row fills it`];
-      const kept = filled.some(row => !erasedValue(row[column], later.get(key(row))?.[column]));
-      return kept ? [`${table}.${column}: not erased`] : [];
+    const found = rows.flatMap(row => {
+      const now = later.get(key(row));
+      const others = Object.keys(row).filter(
+        column => !erased.includes(column) && !isDeepStrictEqual(row[column], now?.[column])
+      );
+      return [
+        ...erased
+          .map(column => [column, problem(column, row, now)])
+          .filter(([, what]) => what !== '')
+          .map(([column, what]) => `${table}.${column}: ${what}`),
+        ...others.map(column => `${table}.${column}: changed, but not listed`),
+      ];
     });
-    const others = Object.keys(rows[0]).filter(
-      column =>
-        !erased.includes(column) &&
-        rows.some(row => !isDeepStrictEqual(row[column], later.get(key(row))?.[column]))
-    );
-    return [...listed, ...others.map(column => `${table}.${column}: changed, but not listed`)];
+    return [...new Set(found)];
   });
 }

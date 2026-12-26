@@ -60,6 +60,7 @@ function citedDocument(person: Person): [string, Row][] {
         entity_type: 'claim',
         entity_id: person.case,
         file_name: name,
+        description: `${person.name} signed this`,
       },
     ],
   ];
