@@ -3,6 +3,7 @@ export const OFFICE_FORM = {
   'data-density': 'work',
   'data-office-standard': '',
 } as const;
+export const AGENT_OFFICE_FORM = { ...OFFICE_FORM, 'data-wp18-theme': 'agent' } as const;
 export const STAFF_OFFICE_FORM = { ...OFFICE_FORM, 'data-wp18-theme': 'staff' } as const;
 
 /**

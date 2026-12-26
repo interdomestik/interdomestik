@@ -1,6 +1,6 @@
 'use client';
 
-import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
+import { Status, type StatusTone } from '@interdomestik/ui';
 import { OpsTimeline } from '@/components/ops/OpsTimeline';
 import { toOpsStatus, toOpsTimelineEvents } from '@/components/ops/adapters/leads';
 import { useLocale, useTranslations } from 'next-intl';
@@ -22,6 +22,14 @@ export type AgentLeadPro = {
   notes?: string | null;
   createdAt?: string | Date | null;
   updatedAt?: string | Date | null;
+};
+
+const leadTones: Record<ReturnType<typeof toOpsStatus>['variant'], StatusTone> = {
+  neutral: 'waiting',
+  info: 'turn',
+  warning: 'attention',
+  success: 'done',
+  danger: 'failed',
 };
 
 export function useAgentLeadRows(
@@ -48,7 +56,9 @@ export function useAgentLeadRows(
           <span className="text-sm text-muted-foreground">{lead.email}</span>
         </div>,
         <div key="status">
-          <OpsStatusBadge {...toOpsStatus(lead.status)} label={localizeLeadStatus(lead.status)} />
+          <Status tone={leadTones[toOpsStatus(lead.status).variant]} data-testid="ops-status-badge">
+            {localizeLeadStatus(lead.status)}
+          </Status>
         </div>,
         <div key="details" className="flex flex-col text-sm">
           <span>{lead.phone || '-'}</span>
