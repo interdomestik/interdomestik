@@ -34,9 +34,9 @@ const STATUS_TAB_STATUSES = new Map<string, typeof LIFECYCLE_ACTIVE_STATUSES>([
 
 /**
  * Status tab and assignment button of the list. They only add conditions, so they narrow the
- * caller's scope; "me" is the session user and an unknown value narrows nothing.
+ * caller's scope; an unknown value narrows nothing.
  */
-function listControlConditions(filters: AdminClaimsV2Filters, userId: string): SQL[] {
+function listControlConditions(filters: AdminClaimsV2Filters): SQL[] {
   const conditions: SQL[] = [];
   const tabStatuses = STATUS_TAB_STATUSES.get(filters.status ?? '');
   if (tabStatuses) {
@@ -44,8 +44,6 @@ function listControlConditions(filters: AdminClaimsV2Filters, userId: string): S
   }
   if (filters.assigned === 'unassigned') {
     conditions.push(isNull(claims.staffId));
-  } else if (filters.assigned === 'me') {
-    conditions.push(eq(claims.staffId, userId));
   }
   return conditions;
 }
@@ -90,7 +88,7 @@ function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV
     );
   }
 
-  conditions.push(...listControlConditions(filters, userId));
+  conditions.push(...listControlConditions(filters));
   return conditions;
 }
 

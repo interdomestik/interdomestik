@@ -34,7 +34,6 @@ describe('getAdminClaimsV2 status tabs and assignment buttons', () => {
     [{ status: 'draft' }, lifecycleIn('draft')],
     [{ status: 'closed' }, lifecycleIn('resolved', 'rejected')],
     [{ assigned: 'unassigned' }, UNASSIGNED],
-    [{ assigned: 'me' }, 'eq:claims.staffId:u1'],
   ])('narrows the list, the total and the paging for %j', async (filters, condition) => {
     mockQueryResults([], 7);
 
@@ -48,7 +47,7 @@ describe('getAdminClaimsV2 status tabs and assignment buttons', () => {
     expect(hoisted.mainQuery.offset).toHaveBeenCalledWith(5);
   });
 
-  it.each(['all', '', '__bad__', 'constructor', 'resolved', 'u2'])(
+  it.each(['all', '', '__bad__', 'constructor', 'resolved', 'u2', 'me'])(
     'narrows nothing for status and assigned %j',
     async value => {
       mockQueryResults([], 0);
@@ -80,12 +79,12 @@ describe('getAdminClaimsV2 status tabs and assignment buttons', () => {
   ])('keeps the scope of a %s under every filter', async (_name, context, scope) => {
     mockQueryResults([], 0);
 
-    expectOk(await getAdminClaimsV2(context, { status: 'closed', assigned: 'me' }));
+    expectOk(await getAdminClaimsV2(context, { status: 'closed', assigned: 'unassigned' }));
 
     expect(mainConditionArgs()).toEqual([
       ...scope,
       lifecycleIn('resolved', 'rejected'),
-      `eq:claims.staffId:${context.userId}`,
+      UNASSIGNED,
     ]);
     expect(countCondition()).toEqual(listCondition());
   });

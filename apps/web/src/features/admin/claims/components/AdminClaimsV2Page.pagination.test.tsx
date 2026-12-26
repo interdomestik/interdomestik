@@ -41,14 +41,14 @@ vi.mock('./ops/OpsCenterPage', () => ({ default: () => null }));
 
 const filters = {
   status: 'active',
-  assigned: 'me',
+  assigned: 'unassigned',
   lifecycle: 'legal',
   search: 'Ana & Besa #1',
   diaspora: 'diaspora',
   view: 'list',
 };
 const filterQuery =
-  '?status=active&assigned=me&lifecycle=legal&search=Ana+%26+Besa+%231&diaspora=diaspora&view=list';
+  '?status=active&assigned=unassigned&lifecycle=legal&search=Ana+%26+Besa+%231&diaspora=diaspora&view=list';
 
 const claim: ClaimOperationalRow = {
   id: 'c-1',
