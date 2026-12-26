@@ -21,8 +21,54 @@ const fileOf = (root, from, specifier) =>
 export const resolvedSpecifier = (root, testPath, specifier) =>
   fileOf(root, testPath, specifier) ?? specifier;
 
+// A query is part of the request, not of the file name. The one import that gives the text of the file
+// and runs nothing is `?raw` alone. The test runner runs the file under `?x`, `?raw=1` or `?raw#x`, so
+// every other query counts as code, also the few that run nothing (`?url`, `?raw&x`).
+const withoutQuery = specifier => specifier.split('?', 1)[0];
+const isText = specifier => /^[^?]*\?raw$/u.test(specifier);
+
+// The file of an import with a query, found as Vite finds it (measured for every pair of extensions): the
+// file as named, TypeScript under its JavaScript name, Vite's `resolve.extensions`, the folder's index.
+const VITE_EXTENSIONS = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+const VITE_INDEX = VITE_EXTENSIONS.map(extension => `/index${extension}`);
+const TYPESCRIPT_OF = new Map([
+  ['.js', ['.ts', '.tsx']],
+  ['.jsx', ['.ts', '.tsx']],
+  ['.mjs', ['.mts']],
+  ['.cjs', ['.cts']],
+]);
+function queriedFile(root, from, name) {
+  const find = (specifier, extensions) => resolveModule(root, from, specifier, extensions);
+  // The test runner has aliases of its own for some workspace packages: refused, not guessed.
+  if (name.startsWith('@interdomestik/')) return null;
+  if (name.endsWith('/')) return find(name, VITE_INDEX);
+  const extension = /\.[mc]?jsx?$/u.exec(name)?.[0] ?? '';
+  const stem = name.slice(0, name.length - extension.length);
+  return (
+    find(name, ['']) ??
+    find(stem, TYPESCRIPT_OF.get(extension) ?? []) ??
+    find(name, [...VITE_EXTENSIONS, ...VITE_INDEX])
+  );
+}
+const importedFile = (root, from, specifier) =>
+  specifier.includes('?')
+    ? queriedFile(root, from, withoutQuery(specifier))
+    : fileOf(root, from, specifier);
+
 // A specifier that has to lead to a file of this repository: relative, `@/` or a workspace package.
 const isLocal = specifier => /^(?:\.|@\/|@interdomestik\/)/u.test(specifier);
+
+// `import type`, or a list in which every name is marked `type`: the test runner removes it. An empty
+// list stays, as an import for its effect.
+function takesOnlyTypes(node) {
+  const clause = ts.isImportDeclaration(node) ? node.importClause : node;
+  const list = ts.isImportDeclaration(node) ? clause?.namedBindings : node.exportClause;
+  const names = list?.elements ?? [];
+  return (
+    Boolean(clause?.isTypeOnly) ||
+    (!clause?.name && names.length > 0 && names.every(name => name.isTypeOnly))
+  );
+}
 
 // The modules a file hands the reader on to. A test helper, known by its name or its use of vitest, is
 // followed through every import. Any other module counts as production: only what it re-exports or loads
@@ -32,9 +78,9 @@ function onward(file, source) {
   return source.statements
     .filter(
       node =>
-        (ts.isExportDeclaration(node) && node.moduleSpecifier && !node.isTypeOnly) ||
-        (ts.isImportDeclaration(node) &&
-          (node.importClause ? isHelper && !node.importClause.isTypeOnly : true))
+        ((ts.isExportDeclaration(node) && node.moduleSpecifier) ||
+          (ts.isImportDeclaration(node) && (isHelper || !node.importClause))) &&
+        !takesOnlyTypes(node)
     )
     .map(node => node.moduleSpecifier.text);
 }
@@ -45,9 +91,9 @@ export function testSources({ root, sf, testPath, parse }) {
   const seen = new Set([testPath]);
   for (const { file, source } of sources)
     for (const specifier of onward(file, source)) {
-      const next = fileOf(root, file, specifier);
+      const next = importedFile(root, file, specifier);
       if (!next && isLocal(specifier)) return { sources, missing: specifier };
-      if (!next || seen.has(next) || !SOURCE_RE.test(next)) continue;
+      if (!next || isText(specifier) || seen.has(next) || !SOURCE_RE.test(next)) continue;
       seen.add(next);
       sources.push({ file: next, source: parse(next) });
     }
