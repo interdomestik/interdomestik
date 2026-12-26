@@ -104,8 +104,8 @@
         "origin_badge": "Дијаспора / Зелен картон",
         "pagination": {
           "label": "Страници на редот",
-          "previous": "Претходна",
-          "next": "Следна",
+          "previous": "Претходно",
+          "next": "Следно",
           "status": "Страница {page} од {pages}"
         },
         "title": "Случаи",

@@ -104,8 +104,8 @@
         "origin_badge": "Dijaspora / Zeleni karton",
         "pagination": {
           "label": "Stranice reda",
-          "previous": "Prethodna",
-          "next": "Sledeća",
+          "previous": "Prethodno",
+          "next": "Sledeće",
           "status": "Stranica {page} od {pages}"
         },
         "title": "Upravljanje zahtevima",

@@ -104,8 +104,8 @@
         "origin_badge": "Diaspora / Kartoni i Gjelbër",
         "pagination": {
           "label": "Faqet e radhës",
-          "previous": "Para",
-          "next": "Pas",
+          "previous": "Prapa",
+          "next": "Vazhdo",
           "status": "Faqja {page} nga {pages}"
         },
         "title": "Rastet",

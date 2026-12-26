@@ -22,21 +22,20 @@
 
 /* The search button is the end of the field: one edge around both, a line between. */
 .workspace .controls .searchFields > [data-slot='filter-search'] {
-  flex-wrap: nowrap;
   align-items: stretch;
   gap: 0;
 }
 
 .workspace .controls .searchFields > [data-slot='filter-search'] > input {
-  flex: 1 1 0;
+  /* At doubled text on a narrow screen the button drops under the field instead of crushing it. */
+  flex: 1 1 8rem;
   border-start-end-radius: 0;
   border-end-end-radius: 0;
-  border-inline-end: 0;
 }
 
 .workspace .controls .searchFields .searchActions {
   flex: none;
-  max-width: 50%;
+  margin-inline-start: -1px;
 }
 
 .workspace .controls .searchFields .searchActions > button {
