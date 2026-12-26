@@ -182,7 +182,11 @@ export function VerificationDetailsDrawer({
               step={t('drawer.description')}
               action={
                 actions && (
-                  <OpsActionBar primary={actions.primary} secondary={actions.secondary}>
+                  <OpsActionBar
+                    primary={actions.primary}
+                    secondary={actions.secondary}
+                    className="[&_button]:min-h-11"
+                  >
                     {showNoteInput && pendingDecision && (
                       <VerificationNoteConfirmation
                         decision={pendingDecision}
