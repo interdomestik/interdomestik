@@ -220,7 +220,7 @@ export const sharedRows: [string, Row][] = [
     },
   ],
   // A case with the same id as the account.
-  ...eventRows(`${sharedPrefix}same-id`, 'claim', subject.user),
+  ...eventRows(`${sharedPrefix}${subject.user}`, 'claim', subject.user),
 ];
 
 const listEntry = (
