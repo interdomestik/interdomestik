@@ -94,7 +94,7 @@ test.describe('S7 admin claims read recovery', () => {
       await expect(parts.region).toBeFocused();
       expect(page.url()).toBe(url);
       await expect(parts.search).toHaveValue(SEARCH_TERM);
-      await expect(assigned).toHaveAttribute('aria-pressed', 'true');
+      await expect(visible(page, 'assigned-filter')).toHaveValue('unassigned');
     });
   });
 
