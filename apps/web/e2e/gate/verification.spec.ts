@@ -40,6 +40,27 @@ test.describe('Admin Verification Queue (Cash)', () => {
     await expect(row.getByTestId('cash-needs-info')).toBeVisible();
     await expect(row.getByTestId('cash-reject')).toBeVisible();
   });
+
+  test('on a phone every row button can be pressed where it is shown', async ({
+    page,
+    loginAs,
+  }, testInfo) => {
+    await loginAs('admin');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await gotoApp(page, routes.adminLeads(testInfo), testInfo, { marker: 'verification-ops-page' });
+    const buttons = page.getByTestId('cash-verification-row').locator('button');
+    await expect(buttons.first()).toBeVisible();
+
+    const covered = await buttons.evaluateAll(all =>
+      all.flatMap(button => {
+        button.scrollIntoView({ block: 'center' });
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return hit && button.contains(hit) ? [] : [button.getAttribute('data-testid')];
+      })
+    );
+    expect(covered).toEqual([]);
+  });
 });
 
 test('F1 cash decision delivers one restricted notice to the assigned agent', async ({

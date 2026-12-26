@@ -6,18 +6,26 @@
   box-shadow: var(--shadow-card);
 }
 
-.list tr > * {
+/*
+ * The office form gives every table cell a fixed height and its own padding. A row here holds four
+ * buttons under its facts, so the cell rules repeat the class to stand above those of the form.
+ * With a fixed height the second line of buttons lies under the next row and cannot be pressed.
+ */
+.list.list.list tr > * {
   min-width: 0;
-  height: auto;
   padding: var(--sp-2);
   overflow-wrap: anywhere;
 }
 
-.list tr > :first-child {
+.list.list.list tbody tr > td {
+  height: auto;
+}
+
+.list.list.list tr > :first-child {
   padding-inline-start: var(--sp-4);
 }
 
-.list tr > :last-child {
+.list.list.list tr > :last-child {
   padding-inline-end: var(--sp-4);
 }
 
@@ -76,7 +84,7 @@
     padding: var(--sp-3) var(--sp-4);
   }
 
-  .list tbody tr > td {
+  .list.list.list.list tbody tr > td {
     padding: 0;
   }
 
