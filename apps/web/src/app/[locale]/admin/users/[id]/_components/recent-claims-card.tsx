@@ -62,7 +62,7 @@ export async function RecentClaimsCard({
     { key: 'title', label: tClaims('table.title') },
     { key: 'status', label: tClaims('table.status') },
     { key: 'created', label: tClaims('table.created') },
-    { key: 'action', label: t('actions.view_claim') },
+    { key: 'action', label: t('actions.view_claim'), isAction: true },
   ];
 
   const renderClaimAction = (claim: RecentClaim) => {

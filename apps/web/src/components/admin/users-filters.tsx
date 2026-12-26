@@ -3,7 +3,6 @@
 import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
 import officeStyles from '@/components/office/claims-filters.module.css';
 import { usePathname } from '@/i18n/routing';
-import { cn } from '@/lib/utils';
 import { Input } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -70,10 +69,7 @@ function FilterButtonGroup({
             aria-disabled={isInert}
             disabled={isInert}
             data-testid={`${testIdPrefix}-${option.value}`}
-            className={cn(
-              'min-h-11 max-w-full border border-input bg-card px-3 py-1 text-sm text-foreground disabled:opacity-70',
-              isActive && 'border-primary bg-[hsl(var(--primary-soft))] text-primary'
-            )}
+            className={officeStyles.choice}
             onClick={() => onSelect(option.value)}
           >
             {option.label}

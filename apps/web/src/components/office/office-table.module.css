@@ -67,8 +67,17 @@
     gap: 0 var(--sp-4);
   }
 
+  .list .row > td:not(:first-child) > :last-child {
+    margin-inline-start: auto;
+  }
+
+  .list .row > td > button:last-child {
+    flex: 0 1 13rem;
+    width: auto;
+  }
+
   /* The header of the column is read by assistive technology; here it is also seen. */
-  .list .row > td:not(:first-child)::before {
+  .list .row > td[data-label]:not(:first-child)::before {
     color: hsl(var(--muted-foreground));
     font-size: var(--fs-14);
     font-weight: 550;

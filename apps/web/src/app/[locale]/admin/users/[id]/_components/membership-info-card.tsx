@@ -170,13 +170,15 @@ export async function MembershipInfoCard({
           </span>
         </div>
         {currentTenantId ? (
-          <TenantClassificationControls
-            userId={userId}
-            currentTenantId={currentTenantId}
-            tenantClassificationPending={tenantClassificationPending}
-            canReassignTenant={canReassignTenant}
-            tenantOptions={tenantOptions}
-          />
+          <div>
+            <TenantClassificationControls
+              userId={userId}
+              currentTenantId={currentTenantId}
+              tenantClassificationPending={tenantClassificationPending}
+              canReassignTenant={canReassignTenant}
+              tenantOptions={tenantOptions}
+            />
+          </div>
         ) : null}
       </CardContent>
     </Card>
