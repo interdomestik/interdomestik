@@ -155,8 +155,9 @@ export function auditRows(admin: Admin, action: string) {
 
 /** Runs the proof on a scratch database, as the restricted runtime login. */
 export async function withTriggerDatabase(prove: (admin: Admin) => Promise<void>, connections = 1) {
-  const adminUrl = process.env.E2E_DATABASE_URL;
-  if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the pilot trigger proof');
+  // The hosted database lane names its disposable server only in DATABASE_URL.
+  const adminUrl = process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (!adminUrl) throw new Error('A database is required for the pilot trigger proof');
   vi.stubEnv('DATABASE_URL', adminUrl);
   try {
     await withPaymentPortDatabase(
