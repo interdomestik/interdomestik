@@ -79,6 +79,21 @@ export function laneCommands(read, ways = checkWays(repoRoot, read)) {
   return readCommands(read, ways.blocked);
 }
 
+function readStrict(command) {
+  if (!command) return [];
+  const [shell, ...lines] = command.split('\n');
+  const strict = lines.map(line =>
+    line.startsWith(PLAYWRIGHT) ? line.slice(PLAYWRIGHT.length).split(' ') : ['']
+  );
+  if (
+    shell !== 'set -euo pipefail' ||
+    !strict.length ||
+    !strict.flat().every(word => PLAYWRIGHT_WORD.test(word))
+  )
+    throw new Error('the strict browser step holds another command than playwright test');
+  return strict;
+}
+
 export function readCommands(read, blocked) {
   const commands = {};
   for (const [lane, { file }] of Object.entries(LANE_STEPS)) {
@@ -107,17 +122,7 @@ export function readCommands(read, blocked) {
     if (!runner.replace(/\s+/gu, ' ').includes(text))
       throw new Error(`run-e2e-lane.mjs no longer defines ${text}`);
 
-  const [strictShell, ...lines] = commands.strict?.split('\n') ?? [];
-  const strict = lines.map(line =>
-    line.startsWith(PLAYWRIGHT) ? line.slice(PLAYWRIGHT.length).split(' ') : ['']
-  );
-  if (
-    commands.strict &&
-    (strictShell !== 'set -euo pipefail' ||
-      !strict.length ||
-      !strict.flat().every(word => PLAYWRIGHT_WORD.test(word)))
-  )
-    throw new Error('the strict browser step holds another command than playwright test');
+  const strict = readStrict(commands.strict);
   const invocations = commands.coverage ? readInvocations({ run: commands.coverage }, scripts) : [];
   if (commands.coverage && !invocations.length)
     throw new Error('cannot read what the coverage gate runs');

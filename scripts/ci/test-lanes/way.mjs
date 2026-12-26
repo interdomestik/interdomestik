@@ -78,14 +78,7 @@ function actionLanes(path, files) {
 }
 
 // Parse each manifest once. A shared dependency belongs to every lane that reaches it.
-export function checkWays(
-  root,
-  read = path => readFileSync(join(root, path)),
-  tracked = trackedActions(root)
-) {
-  const recorded = JSON.parse(read(DIGESTS));
-  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded))
-    throw new Error(`${DIGESTS} must map paths to SHA-256 digests`);
+function readWays(read, tracked) {
   const files = new Map();
   const tags = new Set();
   for (const [lane, { file }] of Object.entries(LANE_STEPS)) {
@@ -97,6 +90,23 @@ export function checkWays(
       for (const next of entry.next) pending.add(next);
     }
   }
+  return { files, tags };
+}
+
+function mismatch(entry, isRecorded) {
+  if (!entry) return 'stale digest';
+  return entry.error ?? (isRecorded ? 'changed' : 'missing digest');
+}
+
+export function checkWays(
+  root,
+  read = path => readFileSync(join(root, path)),
+  tracked = trackedActions(root)
+) {
+  const recorded = JSON.parse(read(DIGESTS));
+  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded))
+    throw new Error(`${DIGESTS} must map paths to SHA-256 digests`);
+  const { files, tags } = readWays(read, tracked);
   const blocked = new Set();
   const errors = [];
   for (const path of new Set([...files.keys(), ...Object.keys(recorded)])) {
@@ -104,9 +114,7 @@ export function checkWays(
     if (entry && !entry.error && entry.digest === recorded[path]) continue;
     const lanes = entry?.lanes ?? actionLanes(path, files);
     for (const lane of lanes) blocked.add(lane);
-    const reason = entry
-      ? (entry.error ?? (Object.hasOwn(recorded, path) ? 'changed' : 'missing digest'))
-      : 'stale digest';
+    const reason = mismatch(entry, Object.hasOwn(recorded, path));
     errors.push(
       `${path} (${lanes.join(', ') || 'no current lanes'}): ${reason}. read the change, then record the new digest`
     );
