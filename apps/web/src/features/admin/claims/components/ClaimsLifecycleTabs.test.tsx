@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { ClaimsAddressProvider } from '@/components/admin/claims/claims-address';
 import { AdminClaimsFilters } from '@/components/admin/claims/claims-filters';
-import { OfficeFilterNavigation } from '@/components/admin/office-filter-navigation';
-import { PENDING_FEEDBACK_TIMEOUT_MS } from '@/hooks/responsive-search-policy';
+import {
+  PENDING_FEEDBACK_TIMEOUT_MS,
+  SEARCH_COMMIT_DELAY_MS,
+} from '@/hooks/responsive-search-policy';
 
-import type { LifecycleStage } from '../types';
 import { STATS } from './__tests__/admin-claims-page-fixtures';
 import { ClaimsLifecycleTabs } from './ClaimsLifecycleTabs';
 
@@ -24,11 +26,11 @@ const search = () => screen.getByLabelText('case_list.search');
 const choose = (list: HTMLElement, value: string) => fireEvent.change(list, { target: { value } });
 
 /** As on the page: the bar and the stage beside each other under one owner of the address. */
-const page = (currentStage?: LifecycleStage) => (
-  <OfficeFilterNavigation>
+const page = () => (
+  <ClaimsAddressProvider>
     <AdminClaimsFilters />
-    <ClaimsLifecycleTabs stats={STATS} currentStage={currentStage} />
-  </OfficeFilterNavigation>
+    <ClaimsLifecycleTabs stats={STATS} />
+  </ClaimsAddressProvider>
 );
 
 beforeEach(() => {
@@ -67,67 +69,142 @@ it('keeps the other filters, starts at the first page and is a step in the histo
 
 it('leaves the stage again', () => {
   state.query = 'lifecycle=legal';
-  render(page('legal'));
+  render(page());
   expect(stage()).toHaveValue('legal');
   choose(stage(), 'all');
   expect(state.push).toHaveBeenCalledExactlyOnceWith('/sq/admin/claims?view=list');
 });
 
-it('waits while another filter is on its way, so that neither choice is lost', () => {
-  render(page());
-  choose(assignment(), 'unassigned');
-  choose(stage(), 'legal');
-  expect(state.replace).toHaveBeenCalledTimes(1);
-  expect(state.push).not.toHaveBeenCalled();
-  expect(stage()).toHaveValue('all');
-});
-
-it('holds the other filters while the stage is on its way', () => {
-  render(page());
-  choose(stage(), 'legal');
-  choose(assignment(), 'unassigned');
-  expect(state.push).toHaveBeenCalledTimes(1);
-  expect(state.replace).not.toHaveBeenCalled();
-});
-
-it('does not let a waiting search and the stage overwrite each other', () => {
-  render(page());
-  fireEvent.change(search(), { target: { value: 'ana' } });
-  choose(stage(), 'legal');
-  act(() => {
-    vi.runAllTimers();
-  });
-  expect(state.push).not.toHaveBeenCalled();
-  expect(state.replace).toHaveBeenCalledExactlyOnceWith(
-    '/sq/admin/claims?status=active&poolAnchor=x&search=ana&view=list',
-    { scroll: false }
-  );
-});
-
-it('falls back to the current stage when the answer never comes, and takes the next choice', () => {
-  render(page());
-  choose(stage(), 'legal');
-  expect(stage()).toHaveValue('legal');
-  act(() => {
-    vi.advanceTimersByTime(PENDING_FEEDBACK_TIMEOUT_MS);
-  });
-  expect(stage()).toHaveValue('all');
-  choose(stage(), 'completed');
-  expect(stage()).toHaveValue('completed');
-  expect(state.push).toHaveBeenLastCalledWith(
-    '/sq/admin/claims?status=active&lifecycle=completed&view=list'
-  );
-});
-
-it('shows what the address says once it changes, also when the choice did not arrive', () => {
-  const view = render(page());
-  choose(stage(), 'legal');
-  state.query = 'status=draft';
-  view.rerender(page());
-  expect(stage()).toHaveValue('all');
-});
-
 it('shows all stages for an unknown one, as the read does', () => {
-  render(page('__bad__' as LifecycleStage));
+  state.query = 'lifecycle=__bad__';
+  render(page());
   expect(stage()).toHaveValue('all');
+});
+
+/**
+ * What a person does, one after the other, and what must be shown after each step: the address, or
+ * the choice of the one navigation that is pending. `arrives` answers the last navigation asked for.
+ */
+type Step = readonly [does: string, stage: string, assignment: string, search?: string];
+
+const SEQUENCES: Record<string, readonly Step[]> = {
+  'a choice arrives': [
+    ['stage legal', 'legal', 'all'],
+    ['arrives', 'legal', 'all'],
+    ['stage all', 'all', 'all'],
+    ['arrives', 'all', 'all'],
+  ],
+  'a second choice before the first one settles is refused': [
+    ['assignment unassigned', 'all', 'unassigned'],
+    ['stage legal', 'all', 'unassigned'],
+    ['arrives', 'all', 'unassigned'],
+    ['stage legal', 'legal', 'unassigned'],
+    ['assignment all', 'legal', 'unassigned'],
+    ['arrives', 'legal', 'unassigned'],
+  ],
+  'a choice that never arrives is given up': [
+    ['stage legal', 'legal', 'all'],
+    ['timeout', 'all', 'all'],
+    ['stage completed', 'completed', 'all'],
+    ['arrives', 'completed', 'all'],
+  ],
+  'Back during a choice': [
+    ['assignment unassigned', 'all', 'unassigned'],
+    ['arrives', 'all', 'unassigned'],
+    ['stage legal', 'legal', 'unassigned'],
+    ['back', 'all', 'all'],
+  ],
+  'an old choice does not come back with a page link (admin-list-3)': [
+    ['stage legal', 'legal', 'all'],
+    ['arrives', 'legal', 'all'],
+    ['back', 'all', 'all'],
+    ['type ana', 'all', 'all', 'ana'],
+    ['link page=2', 'all', 'all'],
+    ['arrives', 'all', 'all', ''],
+  ],
+  'nor after a timeout': [
+    ['stage legal', 'legal', 'all'],
+    ['timeout', 'all', 'all'],
+    ['type ana', 'all', 'all', 'ana'],
+    ['link page=2', 'all', 'all'],
+  ],
+  'nor with a later search': [
+    ['stage legal', 'legal', 'all'],
+    ['arrives', 'legal', 'all'],
+    ['back', 'all', 'all'],
+    ['type ana', 'all', 'all', 'ana'],
+    ['pause', 'all', 'all', 'ana'],
+    ['arrives', 'all', 'all', 'ana'],
+  ],
+  'a page link replaces a choice that is on its way': [
+    ['stage legal', 'legal', 'all'],
+    ['link page=2', 'all', 'all'],
+    ['arrives', 'all', 'all'],
+  ],
+  'the filters are cleared during a choice': [
+    ['assignment unassigned', 'all', 'unassigned'],
+    ['arrives', 'all', 'unassigned'],
+    ['stage legal', 'legal', 'unassigned'],
+    ['link ', 'all', 'unassigned'],
+    ['arrives', 'all', 'all'],
+  ],
+  'a waiting search is not overwritten by a stage': [
+    ['type ana', 'all', 'all', 'ana'],
+    ['stage legal', 'all', 'all', 'ana'],
+    ['pause', 'all', 'all', 'ana'],
+    ['arrives', 'all', 'all', 'ana'],
+    ['stage legal', 'legal', 'all', 'ana'],
+    ['arrives', 'legal', 'all', 'ana'],
+  ],
+};
+
+it.each(Object.entries(SEQUENCES))('%s', (_name, steps) => {
+  state.query = '';
+  const withLinks = (link: string) => (
+    <>
+      {page()}
+      <a href={`/sq/admin/claims?${link}`} onClick={event => event.preventDefault()}>
+        link
+      </a>
+    </>
+  );
+  const view = render(withLinks(''));
+  let asked = '';
+  const take = (router: typeof state.push) => {
+    router.mock.calls.splice(0).forEach(([href]: string[]) => {
+      asked = href.split('?')[1] ?? '';
+    });
+  };
+  const go = (query: string) => {
+    state.query = query;
+    view.rerender(withLinks(''));
+  };
+  const perform = (does: string) => {
+    const [verb, value = ''] = does.split(' ');
+    if (verb === 'stage') choose(stage(), value);
+    if (verb === 'assignment') choose(assignment(), value);
+    if (verb === 'type') fireEvent.change(search(), { target: { value } });
+    if (verb === 'pause') act(() => void vi.advanceTimersByTime(SEARCH_COMMIT_DELAY_MS));
+    if (verb === 'timeout') act(() => void vi.advanceTimersByTime(PENDING_FEEDBACK_TIMEOUT_MS));
+    if (verb === 'link') {
+      view.rerender(withLinks(value));
+      fireEvent.click(screen.getByText('link'));
+      asked = value;
+    }
+    take(state.push);
+    take(state.replace);
+    if (verb === 'arrives') go(asked);
+    // Every sequence that goes back returns to the list as it was opened.
+    if (verb === 'back') go('');
+  };
+
+  steps.forEach(([does, shownStage, shownAssignment, shownSearch], index) => {
+    perform(does);
+    const at = `step ${index + 1}: ${does}`;
+    expect((stage() as HTMLSelectElement).value, at).toBe(shownStage);
+    expect((assignment() as HTMLSelectElement).value, at).toBe(shownAssignment);
+    if (shownSearch !== undefined) {
+      expect((search() as HTMLInputElement).value, at).toBe(shownSearch);
+    }
+  });
 });

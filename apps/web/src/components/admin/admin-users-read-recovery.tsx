@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 
 import { hasOfficeForm, OFFICE_FORM } from './office-form';
-import { OfficeFilterNavigation } from './office-filter-navigation';
+import { ClaimsAddressProvider } from './claims/claims-address';
 import styles from './office-form.module.css';
 
 export function AdminUsersReadRecovery({
@@ -130,7 +130,7 @@ export function AdminUsersReadRecovery({
           </output>
         </div>
       )}
-      {isOfficeForm ? <OfficeFilterNavigation>{children}</OfficeFilterNavigation> : children}
+      {isOfficeForm ? <ClaimsAddressProvider>{children}</ClaimsAddressProvider> : children}
     </section>
   );
 }

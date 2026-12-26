@@ -3,12 +3,14 @@
 import { useTranslations } from 'next-intl';
 
 import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
-import { useOfficeFilterOwner } from '@/components/admin/office-filter-navigation';
+import { useClaimsAddressOwner } from '@/components/admin/claims/claims-address';
 
+import { parseCaseStage } from '../lib/case-list-filters';
 import type { LifecycleStage, LifecycleStats } from '../types';
 
 interface ClaimsLifecycleTabsProps {
   stats: LifecycleStats;
+  /** The page passes it; the address says the same and also knows what is pending. */
   currentStage?: LifecycleStage;
 }
 
@@ -23,18 +25,13 @@ const LIFECYCLE_STAGES: LifecycleStage[] = [
 ];
 
 /** The stage filter: one list whose entries say how many cases stand in each stage. */
-export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLifecycleTabsProps>) {
-  const owner = useOfficeFilterOwner();
+export function ClaimsLifecycleTabs({ stats }: Readonly<ClaimsLifecycleTabsProps>) {
+  const { choose, shownValue } = useClaimsAddressOwner();
   const t = useTranslations('admin.claims_page');
-  const current = LIFECYCLE_STAGES.find(stage => stage === currentStage) ?? ALL_STAGES;
-  const onItsWay = owner?.onItsWay?.lifecycle;
-  const shown = onItsWay === undefined ? current : (onItsWay ?? ALL_STAGES);
 
-  const handleStageChange = (stage: string) => {
-    const lifecycle = stage === ALL_STAGES ? null : stage;
-    // A new filter context starts at the first page and without the pool anchor.
-    owner?.request.current?.({ lifecycle, poolAnchor: null });
-  };
+  // A new filter context starts at the first page and without the pool anchor.
+  const handleStageChange = (stage: string) =>
+    choose({ lifecycle: stage === ALL_STAGES ? null : stage, poolAnchor: null }, 'push');
 
   const totalCount = Object.values(stats).reduce((sum, count) => sum + count, 0);
   const counted = (name: string, count: number) => `${name} (${count})`;
@@ -50,7 +47,7 @@ export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLife
             label: counted(t(`lifecycle_tabs.${stage}`), stats[stage]),
           })),
         ]}
-        value={shown}
+        value={parseCaseStage(shownValue('lifecycle')) ?? ALL_STAGES}
         onChange={handleStageChange}
         testId="lifecycle-filter"
       />
