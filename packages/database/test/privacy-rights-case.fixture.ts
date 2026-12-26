@@ -219,7 +219,7 @@ export function contactRows(person: Person): [string, Row][] {
         agent_id: agent,
         first_name: firstName,
         last_name: lastName,
-        email: person.email,
+        email: `before.${person.email}`,
         phone: person.phone,
         notes: text,
         company_name: text,

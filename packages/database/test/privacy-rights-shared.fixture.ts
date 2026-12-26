@@ -223,20 +223,25 @@ export const sharedRows: [string, Row][] = [
   ...eventRows(`${sharedPrefix}same-id`, 'claim', subject.user),
 ];
 
-const listEntry = (id: string, person: Person, email: string): [string, Row] => {
+const listEntry = (
+  id: string,
+  person: Person,
+  email: string,
+  account: string | null = person.user
+): [string, Row] => {
   const [first, last] = person.name.split(' ');
   return [
     'sponsor_roster_entries',
     {
       id,
       tenant_id: tenant,
-      term_id: 'privacy-test-term',
+      term_id: `${id}-term`,
       first_name: first,
       last_name: last,
       email_normalized: email,
       email_hmac: `${id}-hmac`,
       optout_token_hash: `${id}-hash`,
-      user_id: person.user,
+      user_id: account,
       added_by: staff,
       outcome: 'seated',
     },
@@ -244,6 +249,7 @@ const listEntry = (id: string, person: Person, email: string): [string, Row] => 
 };
 export const companyListRows = [
   listEntry(`${subject.user}-listed`, subject, subject.email),
+  listEntry(`${subject.user}-by-mail`, subject, subject.email.toUpperCase(), null),
   listEntry(`${neighbour.user}-listed`, neighbour, neighbour.email),
   listEntry(`${sharedPrefix}listed`, neighbour, subject.email),
 ];
