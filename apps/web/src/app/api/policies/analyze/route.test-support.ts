@@ -96,7 +96,7 @@ beforeEach(() => {
   hoisted.values.mockImplementation(() => ({
     returning: hoisted.returning,
   }));
-  hoisted.transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
+  hoisted.transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
     callback({
       insert: () => ({
         values: hoisted.values,
@@ -104,7 +104,7 @@ beforeEach(() => {
     })
   );
   hoisted.withTenantContext.mockImplementation(
-    async (_context: unknown, callback: (tx: unknown) => unknown) =>
+    (_context: unknown, callback: (tx: unknown) => unknown) =>
       callback({
         insert: () => ({
           values: hoisted.values,
