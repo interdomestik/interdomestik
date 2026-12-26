@@ -55,7 +55,7 @@ for (const line of [
   "export * as all from './mocks';",
   "import { type Context } from './mocks';\nimport './mocks';",
 ])
-  test(`CHK-26 imports: still followed: ${line.replace('\n', ' ')}`, t => {
+  test(`CHK-26 imports: still followed: ${line.replaceAll('\n', ' ')}`, t => {
     assert.deepEqual(problems(t, line), REPLACED);
     assert.deepEqual(viaHelper(t, line), REPLACED);
   });
