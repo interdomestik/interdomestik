@@ -24,7 +24,8 @@ vi.mock('@interdomestik/database', () => {
       from: () => ({
         where: () => ({
           limit: hoisted.selectLimit,
-          for: async () => [{ tenantId: 'tenant-1', userId: 'member-1' }],
+          for: () =>
+            Promise.resolve([{ tenantId: 'tenant-1', userId: 'member-1', now: Date.now() }]),
         }),
       }),
     }),
@@ -98,6 +99,7 @@ function baseParams() {
     resolvedBucket: 'claim-evidence',
     storagePath: 'pii/tenants/tenant-1/claims/claim-1/doc-1.pdf',
     tenantId: 'tenant-1',
+    uploadExpiresAt: Date.now() + 60_000,
     userId: 'member-1',
   };
 }

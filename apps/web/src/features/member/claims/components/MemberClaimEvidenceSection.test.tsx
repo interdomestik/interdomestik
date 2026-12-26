@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemberClaimEvidenceSection } from './MemberClaimEvidenceSection';
 
@@ -7,14 +6,11 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'sq',
   useTranslations: () => (key: string) => key,
 }));
-vi.mock('./ClaimEvidenceUploadDialog', () => ({
-  ClaimEvidenceUploadDialog: ({
-    claimId,
-    trigger,
-  }: Readonly<{ claimId: string; trigger: ReactNode }>) => (
-    <div data-claim-id={claimId} data-testid="claim-evidence-upload-dialog">
-      {trigger}
-    </div>
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href?.toString()} {...props}>
+      {children}
+    </a>
   ),
 }));
 vi.mock('./MemberVaultConsentCard', () => ({ MemberVaultConsentCard: () => null }));
@@ -33,16 +29,13 @@ describe('MemberClaimEvidenceSection', () => {
   it('gives the upload evidence trigger a 44px target at every width', () => {
     renderSection();
 
-    const upload = screen.getByRole('button', { name: 'claimsPro.actions.uploadEvidence' });
-    expect(upload).toHaveClass('min-h-11', 'text-foreground', 'bg-transparent');
+    const upload = screen.getByRole('link', { name: 'addDocument' });
+    expect(upload).toHaveClass('min-h-11');
     expect(upload).not.toHaveClass('sm:h-9');
     expect(upload).not.toHaveClass('text-slate-900');
     expect(upload).not.toHaveClass('hover:bg-slate-100');
-    expect(within(screen.getByTestId('ops-documents-panel')).getByRole('button')).toBe(upload);
-    expect(screen.getByTestId('claim-evidence-upload-dialog')).toHaveAttribute(
-      'data-claim-id',
-      'claim-1'
-    );
+    expect(within(screen.getByTestId('ops-documents-panel')).getByRole('link')).toBe(upload);
+    expect(upload).toHaveAttribute('href', '/member/claims/claim-1/upload');
   });
 
   it('shows the empty state under a level-two heading when no document exists', () => {

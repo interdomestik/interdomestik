@@ -19,9 +19,9 @@ export const STAFF_ONLY_NOTIFICATION_TYPES = [
 export type StaffOnlyNotificationType = (typeof STAFF_ONLY_NOTIFICATION_TYPES)[number];
 
 /**
- * `sla_warning` is shared: staff SLA warnings link into the staff workspace, while the seasonal
- * campaign (strategies/seasonal.ts) writes member and agent reminders with the same type and a
- * `/dashboard` link. Only `sla_warning` rows whose link starts with this prefix are staff-only;
+ * `sla_warning` is shared: staff SLA warnings link into the staff workspace, while rows of the
+ * removed seasonal campaign are member and agent reminders with the same type and a `/dashboard`
+ * link. Only `sla_warning` rows whose link starts with this prefix are staff-only;
  * staff writers of `sla_warning` build their link from it.
  */
 export const STAFF_NOTICE_URL_PREFIX = '/staff/';

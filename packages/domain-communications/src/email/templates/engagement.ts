@@ -1,3 +1,5 @@
+// Unsent: the routes that reach these mails answer 410. They are English only, so sending one needs
+// its localized text first. Never promise round-the-clock help and print no telephone number here.
 import { buildEmailTemplate, DEFAULT_APP_NAME, DEFAULT_APP_URL, joinUrl } from './base';
 
 export function renderNpsSurveyEmail(params: { name: string; token: string }) {
@@ -9,20 +11,6 @@ export function renderNpsSurveyEmail(params: { name: string; token: string }) {
     ctaLabel: 'Answer the survey',
     ctaUrl: surveyUrl,
     footer: `${DEFAULT_APP_NAME} Team`,
-  });
-}
-
-export function renderWelcomeEmail(params: { name: string }) {
-  const dashboardUrl = joinUrl(DEFAULT_APP_URL, '/member');
-  return buildEmailTemplate({
-    title: `Welcome to ${DEFAULT_APP_NAME}!`,
-    intro: `Hi ${params.name}, we're glad to have you with us. Your membership is now active.`,
-    details: [
-      'You now have 24/7 access to our assistance services.',
-      'Save our hotline number: +383 49 123 456',
-    ],
-    ctaLabel: 'Go to Dashboard',
-    ctaUrl: dashboardUrl,
   });
 }
 
@@ -57,7 +45,6 @@ export function renderEngagementDay30Email(params: { name: string }) {
     title: '30 days protected — quick check-in',
     intro: `Hi ${params.name}, you’ve been protected for 30 days. Here’s what to do if something happens.`,
     details: [
-      'Save the hotline number in your phone.',
       'Upload evidence early (photos, police report, estimates).',
       'If you have questions, message us from your portal.',
     ],
@@ -73,7 +60,6 @@ export function renderEngagementDay60Email(params: { name: string }) {
     details: [
       'Use us for legal questions before you sign or accept anything.',
       'Keep your documents organized in your portal.',
-      'Tell a family member where to find the hotline number.',
     ],
     ctaLabel: 'View my membership',
     ctaUrl: joinUrl(DEFAULT_APP_URL, '/member/membership'),
@@ -83,47 +69,14 @@ export function renderEngagementDay60Email(params: { name: string }) {
 export function renderEngagementDay90Email(params: { name: string }) {
   const dashboardUrl = joinUrl(DEFAULT_APP_URL, '/member');
   return buildEmailTemplate({
-    title: '3 months protected — we’re here 24/7',
+    title: '3 months with us',
     intro: `Hi ${params.name}, you’ve been with us for 3 months. If you ever need help, start here.`,
     details: [
       'You can file a claim in minutes from your portal.',
-      'We aim to respond within 24h.',
-      'Keep your hotline number accessible — it’s the fastest path in emergencies.',
+      'Message us from your portal if you have a question.',
     ],
     ctaLabel: 'Go to portal',
     ctaUrl: dashboardUrl,
-  });
-}
-
-export function renderNewsletterEmail(params: {
-  month: string;
-  hero: { title: string; imageUrl?: string; text: string; ctaLabel?: string; ctaUrl?: string };
-  partner?: { name: string; discount: string; description: string; imageUrl?: string };
-  tip?: { title: string; text: string };
-}) {
-  const dashboardUrl = joinUrl(DEFAULT_APP_URL, '/member');
-
-  const details = [params.hero.text];
-
-  if (params.partner) {
-    details.push(
-      '---',
-      `Partner of the Month: ${params.partner.name}`,
-      `${params.partner.description}`,
-      `Discount: ${params.partner.discount}`
-    );
-  }
-
-  if (params.tip) {
-    details.push('---', `Safety Tip: ${params.tip.title}`, params.tip.text);
-  }
-
-  return buildEmailTemplate({
-    title: `${DEFAULT_APP_NAME} Newsletter - ${params.month}`,
-    intro: params.hero.title,
-    details: details,
-    ctaLabel: params.hero.ctaLabel || 'Read More',
-    ctaUrl: params.hero.ctaUrl || dashboardUrl,
   });
 }
 

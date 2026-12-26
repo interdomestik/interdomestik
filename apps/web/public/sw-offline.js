@@ -146,8 +146,9 @@ function offlineNotice(request) {
   const [title, body, retry] = OFFLINE_COPY[locale].slice(0, 3).map(escapeOfflineText);
   return new Response(
     `<!doctype html><html lang="${locale}"><meta name="viewport" content="width=device-width">` +
-      `<title>${title} | Interdomestik</title><h1>${title}</h1><p>${body}</p>` +
-      `<a href="">${retry}</a></html>`,
+      `<title>${title} | Interdomestik</title><link rel="stylesheet" href="/offline.css">` +
+      `<header><span>Interdomestik</span></header><main><h1>${title}</h1><p>${body}</p>` +
+      `<a href="">${retry}</a></main></html>`,
     {
       status: 503,
       headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },

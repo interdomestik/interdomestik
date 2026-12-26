@@ -920,7 +920,7 @@
   },
   "actions/support-handoffs/create.ts#createMemberSupportHandoff": {
     "disposition": "checked",
-    "via": "actions/support-handoffs/context.core.ts#getActionContext"
+    "via": "memberGuarded"
   },
   "actions/support-handoffs/detail.ts#getSupportHandoffDetail": {
     "disposition": "checked",
@@ -937,6 +937,10 @@
   "actions/support-handoffs/lifecycle.ts#reassignSupportHandoff": {
     "disposition": "checked",
     "via": "actions/support-handoffs/context.core.ts#getActionContext"
+  },
+  "actions/support-handoffs/receipt.ts#getMemberSupportHandoffOfDraft": {
+    "disposition": "checked",
+    "via": "requireAdmittedMember"
   },
   "actions/support-handoffs/reply.ts#submitSupportHandoffMemberReply": {
     "disposition": "checked",
@@ -1052,6 +1056,14 @@
     "via": "requireAdmittedMember"
   },
   "app/[locale]/(app)/member/claims/[id]/page.tsx#default": {
+    "disposition": "checked",
+    "via": "requireMemberAcceptancePage"
+  },
+  "app/[locale]/(app)/member/claims/[id]/upload/page.tsx#default": {
+    "disposition": "checked",
+    "via": "requireMemberAcceptancePage"
+  },
+  "app/[locale]/(app)/member/claims/[id]/upload/received/[documentId]/page.tsx#default": {
     "disposition": "checked",
     "via": "requireMemberAcceptancePage"
   },
@@ -1481,7 +1493,7 @@
   "app/api/cron/crm/forecast-snapshots/route.ts#GET": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/app/api/cron/_auth.ts:20",
-    "proof": "82c1c54068b4"
+    "proof": "67c3d80f5d9d"
   },
   "app/api/cron/dunning/route.ts#GET": {
     "disposition": "exempt",
@@ -1693,7 +1705,7 @@
   "features/admin/claims/actions/evidence-upload.ts#confirmAdminUpload": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/admin/claims/actions/evidence-upload.ts:178",
-    "proof": "faf71e18ebfc"
+    "proof": "052ee1f0bb0e"
   },
   "features/admin/claims/actions/evidence-upload.ts#generateAdminUploadUrl": {
     "disposition": "not_member_reachable",

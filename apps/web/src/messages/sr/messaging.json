@@ -15,7 +15,7 @@
     "yesterday": "Juče",
     "empty": {
       "title": "Još nema poruka",
-      "description": "Započnite razgovor ovde da bi komunikacija o zahtevu ostala na jednom mestu."
+      "description": "Ovde možete da pišete kancelariji."
     },
     "quickReplies": {
       "greeting": "Zdravo, kako mogu da vam pomognem?",
@@ -24,14 +24,14 @@
       "closing": "Hvala što ste nas kontaktirali."
     },
     "member": {
-      "refresh": "Osveži poruke",
+      "refresh": "Osvežite",
       "loading": "Učitavanje poruka…",
       "loadError": "Poruke nisu učitane. Pokušajte ponovo da proverite novosti.",
       "readError": "Poruke su prikazane, ali status čitanja nije sačuvan. Pokušajte ponovo.",
       "sendError": "Poruka nije poslata. Nacrt je sačuvan ovde; pokušajte ponovo da ga pošaljete.",
-      "label": "Poruka timu za vaš slučaj",
+      "label": "Poruka kancelariji",
       "hint": "Do 2.000 znakova. Pritisnite Ctrl+Enter ili ⌘+Enter za slanje.",
-      "send": "Pošalji poruku",
+      "send": "Pošaljite poruku",
       "read": "Pročitano"
     },
     "read": {

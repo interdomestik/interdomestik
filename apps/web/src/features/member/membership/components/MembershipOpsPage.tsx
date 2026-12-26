@@ -17,6 +17,7 @@ import { LeaveCompanyProgramme } from './leave-company-programme';
 import { DetailView } from './membership-detail-view';
 import { OUTLINED_LINK, PRIMARY_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { MEMBERSHIP_REGION } from './membership-region-styles';
+import { MembershipSummary } from './membership-summary';
 
 type MembershipOpsPageProps = Readonly<{
   subscriptions: SubscriptionRecord[];
@@ -53,26 +54,16 @@ export function MembershipOpsPage({
       aria-labelledby="member-membership-title"
       className="min-w-0 space-y-4 [overflow-wrap:anywhere] sm:space-y-8"
     >
-      <header className="max-w-3xl space-y-1 py-1 sm:space-y-3 sm:py-2">
-        <h1
-          id="member-membership-title"
-          className="text-2xl font-bold leading-[1.35] tracking-tight sm:text-4xl"
+      <MembershipSummary membership={selectedSubscription} />
+      {showCardLink && !isStaleSelection ? (
+        <Link
+          href="/member/membership/card"
+          data-testid="membership-card-link"
+          className={OUTLINED_LINK}
         >
-          {t('page.title')}
-        </h1>
-        <p className="max-w-2xl text-sm leading-6 text-foreground/70 sm:text-base">
-          {t('page.description')}
-        </p>
-        {showCardLink && !isStaleSelection ? (
-          <Link
-            href="/member/membership/card"
-            data-testid="membership-card-link"
-            className={OUTLINED_LINK}
-          >
-            {t('ops.open_card')}
-          </Link>
-        ) : null}
-      </header>
+          {t('ops.open_card')}
+        </Link>
+      ) : null}
 
       {isStaleSelection ? (
         <section
@@ -165,7 +156,10 @@ export function MembershipOpsPage({
         </section>
       ) : null}
 
-      <section aria-labelledby="membership-about-title" className="min-w-0 space-y-6">
+      <section
+        aria-labelledby="membership-about-title"
+        className="min-w-0 space-y-6 [&_:is(h2,h3,h4,p,span)]:normal-case"
+      >
         <h2 id="membership-about-title" className="text-lg font-semibold tracking-tight">
           {t('ops.about_title')}
         </h2>

@@ -1,25 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   MEMBER_CLAIM_DETAIL_SECTION_IDS,
   MemberClaimDetailHeader,
 } from './MemberClaimDetailHeader';
-
-const hoisted = vi.hoisted(() => ({
-  claimEvidenceUploadDialogMock: vi.fn(
-    ({ claimId, trigger }: { claimId: string; trigger: React.ReactNode }) => (
-      <div data-testid="claim-evidence-upload-dialog" data-claim-id={claimId}>
-        {trigger}
-      </div>
-    )
-  ),
-}));
-
-vi.mock('./ClaimEvidenceUploadDialog', () => ({
-  ClaimEvidenceUploadDialog: (props: unknown) =>
-    hoisted.claimEvidenceUploadDialogMock(props as never),
-}));
 
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -49,14 +34,11 @@ vi.mock('next-intl', () => ({
 }));
 
 describe('MemberClaimDetailHeader', () => {
-  beforeEach(() => {
-    hoisted.claimEvidenceUploadDialogMock.mockClear();
-  });
-
   it('keeps case identity, actions, and section destinations together', async () => {
     const user = userEvent.setup();
     const onMessage = vi.fn();
     const claimId = 'case-with-a-very-long-reference-123456789';
+    const reference = 'KS-2026-000123';
     const uploadAction = {
       id: 'upload',
       label: 'Upload evidence',
@@ -72,9 +54,12 @@ describe('MemberClaimDetailHeader', () => {
     render(
       <MemberClaimDetailHeader
         claimId={claimId}
+        reference={reference}
+        turn={{ label: 'Your turn', tone: 'turn' }}
+        nextStep={<p>Next step</p>}
+        requestId="request-1"
         localizedStatusLabel="Evaluation"
         secondaryActions={[messageAction]}
-        status="evaluation"
         title="Delayed flight"
         uploadAction={uploadAction}
       />
@@ -96,26 +81,26 @@ describe('MemberClaimDetailHeader', () => {
       screen.getByRole('heading', { level: 1, name: 'Delayed flight' })
     );
     expect(returnLinks?.firstElementChild).toBe(casesLink);
-    expect(screen.getByText('Case')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Delayed flight' })).toBeInTheDocument();
-    expect(screen.getByText(claimId)).toBeInTheDocument();
-    const reference = screen.getByText('Reference');
-    expect(reference.tagName).toBe('DT');
-    expect(reference.nextElementSibling).toHaveTextContent(claimId);
-    const statusTerm = screen.getByText('Status');
-    expect(statusTerm).toHaveClass('sr-only');
-    expect(statusTerm.nextElementSibling).toBe(screen.getByTestId('ops-status-badge'));
-    expect(screen.getByRole('heading', { level: 1, name: 'Delayed flight' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload evidence' })).toHaveClass('min-h-11');
-    expect(screen.getByRole('button', { name: 'Upload evidence' })).not.toHaveClass(
-      'text-foreground'
+    // The member reads the case number of the office, never the internal id.
+    expect(screen.getByTestId('member-claim-reference')).toHaveTextContent(reference);
+    expect(screen.queryByText(claimId)).not.toBeInTheDocument();
+    expect(screen.getByText('Status').nextElementSibling).toBe(
+      screen.getByTestId('ops-status-badge')
     );
-    expect(screen.getByRole('button', { name: 'Send message' })).toHaveClass('text-foreground');
-    expect(screen.getByRole('button', { name: 'Send message' })).not.toHaveClass('text-slate-900');
-    expect(backLink.closest('div')).toHaveClass('bg-card');
-    expect(backLink.closest('div')).toContainElement(
-      screen.getByRole('navigation', { name: 'Case sections' })
-    );
+    expect(screen.getByTestId('member-claim-turn')).toHaveTextContent('Your turn');
+    expect(screen.getByTestId('member-claim-turn')).toHaveAttribute('data-tone', 'turn');
+    const upload = screen.getByRole('link', { name: 'addDocument' });
+    const message = screen.getByRole('button', { name: 'Send message' });
+    expect(upload).toHaveClass('min-h-11');
+    expect(message).toHaveClass('min-h-11');
+    // The step stands before the action that answers it.
+    expect(
+      screen.getByText('Next step').compareDocumentPosition(upload) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const head = screen.getByTestId('member-claim-head');
+    expect(head).toContainElement(backLink);
+    expect(head).toContainElement(screen.getByRole('navigation', { name: 'Case sections' }));
     expect(screen.getByTestId('ops-status-badge').textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Evaluation'
     );
@@ -133,24 +118,32 @@ describe('MemberClaimDetailHeader', () => {
       expect(sectionLinks[index]).toHaveAccessibleName(accessibleName);
       expect(sectionLinks[index]).toHaveAttribute('href', href);
     });
-    expect(within(navigation).getByRole('link', { name: 'Messages' })).toHaveClass(
-      'bg-primary',
-      'min-h-14'
-    );
     expect(Object.isFrozen(MEMBER_CLAIM_DETAIL_SECTION_IDS)).toBe(true);
 
-    expect(screen.getByTestId('claim-evidence-upload-dialog')).toHaveAttribute(
-      'data-claim-id',
-      claimId
-    );
-    expect(hoisted.claimEvidenceUploadDialogMock).toHaveBeenCalledWith(
-      expect.objectContaining({ claimId })
-    );
+    // The way to the upload keeps the case and the request that the document answers.
+    expect(upload).toHaveAttribute('href', `/member/claims/${claimId}/upload?request=request-1`);
     expect(screen.getByTestId('member-claim-upload-icon')).toHaveAttribute('aria-hidden', 'true');
 
     const messageButton = screen.getByRole('button', { name: 'Send message' });
     expect(messageButton).toBeEnabled();
     await user.click(messageButton);
     expect(onMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no reference for a case without a number', () => {
+    render(
+      <MemberClaimDetailHeader
+        claimId="internal-id"
+        reference={null}
+        turn={{ label: 'Closed', tone: 'done' }}
+        nextStep={null}
+        localizedStatusLabel="Resolved"
+        secondaryActions={[]}
+        title="Delayed flight"
+      />
+    );
+    expect(screen.queryByText('Reference')).not.toBeInTheDocument();
+    expect(screen.queryByText('internal-id')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'addDocument' })).not.toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ const {
   normalizeRoutePath,
   sleep,
 } = require('./shared.ts');
+const { proveMemberDocumentActions } = require('./member-document-actions.ts');
 const { seedCookieConsentState } = require('./scenario-visits.ts');
 const { collectStaffClaimDetailUrls } = require('./staff-claim-driver.ts');
 const { gotoWithSessionRetry, loginWithRunContext } = require('./session-navigation.ts');
@@ -390,8 +391,12 @@ async function runP11AndP12(browser, runCtx, deps) {
 
   const now = Date.now();
   const uploadName = `gate-upload-${now}.pdf`;
-  const uploadPath = path.join(os.tmpdir(), uploadName);
+  // A folder of its own: nobody else can have put a file or a link at this path.
+  const uploadFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-upload-'));
+  const uploadPath = path.join(uploadFolder, uploadName);
+  // The name inside makes the bytes of this upload unlike those of any other run.
   const uploadPdf = `%PDF-1.4
+%${uploadName}
 1 0 obj
 << /Type /Catalog /Pages 2 0 R >>
 endobj
@@ -553,30 +558,35 @@ trailer
     }
 
     const uploadButton = uploadButtons.first();
-    let uploadDialogOpened = false;
+    let uploadPageOpened = false;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await uploadButton.scrollIntoViewIfNeeded().catch(() => {});
       await uploadButton.click({ timeout: TIMEOUTS.action }).catch(() => {});
-      uploadDialogOpened = await page
+      uploadPageOpened = await page
         .locator(SELECTORS.fileInput)
         .isVisible({ timeout: TIMEOUTS.action })
         .catch(() => false);
-      if (uploadDialogOpened) break;
+      if (uploadPageOpened) break;
       await sleep(400);
     }
-    evidenceP11.push(`upload dialog opened=${uploadDialogOpened}`);
-    if (!uploadDialogOpened) {
-      throw new Error('UPLOAD_DIALOG_NOT_OPEN');
+    evidenceP11.push(`upload page opened=${uploadPageOpened}`);
+    if (!uploadPageOpened) {
+      throw new Error('UPLOAD_PAGE_NOT_OPEN');
     }
     await page.setInputFiles(SELECTORS.fileInput, uploadPath);
-    await page.getByRole('button', { name: SELECTORS.uploadButtonName }).click();
-    await page.waitForTimeout(1200);
+    await page.getByTestId('member-upload-to-check').click();
+    await page.getByTestId('member-upload-send').click();
+    // The step before sending shows the file name too: only the page of the confirmation counts.
+    await page
+      .locator(SELECTORS.memberUploadReceived)
+      .waitFor({ state: 'visible', timeout: TIMEOUTS.upload });
     const listedAfterSubmit = await waitForUploadedFileVisible(page, {
       timeoutMs: TIMEOUTS.upload,
       reloadBetweenAttempts: false,
     });
     evidenceP11.push(`upload file listed after submit=${listedAfterSubmit}`);
 
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: TIMEOUTS.nav });
     persistenceAfterRefresh = await waitForUploadedFileVisible(page, {
       timeoutMs: TIMEOUTS.upload,
       reloadBetweenAttempts: true,
@@ -649,54 +659,12 @@ trailer
     }
 
     try {
-      const fileLabel = reloginPage.getByText(uploadName).first();
-      await fileLabel.waitFor({ state: 'visible', timeout: TIMEOUTS.marker });
-      const fileRow = fileLabel
-        .locator('xpath=ancestor::div[contains(@class, "flex items-center justify-between")]')
-        .first();
-
-      await fileRow.getByRole('button', { name: SELECTORS.downloadButtonName }).first().click();
-      const has200DownloadResponse = await reloginPage
-        .waitForResponse(
-          response =>
-            response.url().includes('/api/documents/') &&
-            response.url().includes('/download') &&
-            response.status() === 200,
-          { timeout: TIMEOUTS.download }
-        )
-        .then(() => true)
-        .catch(() => false);
+      const actions = await proveMemberDocumentActions(reloginPage, uploadPath);
       evidenceP12.push(
-        `download response 200 observed=${has200DownloadResponse}`,
+        ...actions.evidence,
         `download response statuses: ${documentsDownloadStatuses.length ? documentsDownloadStatuses.join(' | ') : 'none captured'}`
       );
-
-      let inlineOpened = false;
-      const popupPromise = reloginPage
-        .waitForEvent('popup', { timeout: TIMEOUTS.download })
-        .then(async popup => {
-          await popup
-            .waitForLoadState('domcontentloaded', { timeout: TIMEOUTS.download })
-            .catch(() => {});
-          const notFound = await popup
-            .getByTestId(MARKERS.notFound)
-            .isVisible({ timeout: TIMEOUTS.quickMarker })
-            .catch(() => false);
-          inlineOpened = !notFound;
-          await popup.close().catch(() => {});
-        })
-        .catch(() => {});
-      await fileRow
-        .getByRole('button', { name: SELECTORS.inlineViewButtonName })
-        .first()
-        .click()
-        .catch(() => {});
-      await popupPromise;
-      evidenceP12.push(`inline/open action succeeded=${inlineOpened}`);
-
-      if (!has200DownloadResponse && !inlineOpened) {
-        signaturesP12.push(`P1.2_DOWNLOAD_FAILED file=${uploadName}`);
-      }
+      signaturesP12.push(...actions.signatures);
     } catch (downloadError) {
       signaturesP12.push(
         `P1.2_EXCEPTION message=${String(downloadError.message || downloadError)}`
@@ -726,7 +694,7 @@ trailer
       await closeBrowserContextWithTimeout(reloginContext);
     }
     await closeBrowserContextWithTimeout(context);
-    fs.rmSync(uploadPath, { force: true });
+    fs.rmSync(uploadFolder, { recursive: true, force: true });
   }
 
   return [

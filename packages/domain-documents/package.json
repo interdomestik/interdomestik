@@ -10,7 +10,8 @@
     "./claim-documents": "./src/claim-documents.ts",
     "./upload": "./src/upload.ts",
     "./audit": "./src/audit.ts",
-    "./claim-evidence": "./src/claim-evidence.ts"
+    "./claim-evidence": "./src/claim-evidence.ts",
+    "./member-case-documents": "./src/member-case-documents.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit",

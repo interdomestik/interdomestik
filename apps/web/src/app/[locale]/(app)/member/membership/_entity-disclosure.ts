@@ -22,6 +22,8 @@ export type SubscriptionRecord = Omit<SubscriptionWithPlan, 'plan'> & {
   sponsorCoverage?: SponsorCoverage;
   /** Display status for an ended direct period whose billing lifecycle is still open. */
   coverageStatus?: 'expired';
+  /** The access rule of the domain for this record, its grace period included; absent is "no". */
+  grantsAccess?: boolean;
   /** A pending or future sponsored entry the member may leave before coverage starts. */
   sponsorLeaveEntryId?: string;
 };

@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
-
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
 import { parseMemberSupportHandoffInput } from './create-input';
 import { persistMemberSupportHandoff } from './create-store';
+import { supportHandoffIdOf } from './operation-id';
 import {
   type CreateSupportHandoffInput,
   type SupportHandoffActionResult,
@@ -32,7 +31,7 @@ export async function createMemberSupportHandoffCore(
   const parsed = parseMemberSupportHandoffInput(params.input);
   if (!parsed.success) return parsed;
 
-  const handoffId = `support_handoff_${randomUUID()}`;
+  const handoffId = supportHandoffIdOf(parsed.operationId);
   const now = new Date();
   const persisted = await persistMemberSupportHandoff({
     authority,
@@ -49,8 +48,10 @@ export async function createMemberSupportHandoffCore(
   });
 
   if (!persisted.success) {
-    return { success: false, error: persisted.error };
+    return { success: false, error: persisted.error, code: persisted.code };
   }
+  // The first sending has written the message and its audit record.
+  if (persisted.replayed) return { success: true, data: { id: handoffId } };
 
   if (deps.logAuditEvent) {
     await deps.logAuditEvent({

@@ -46,8 +46,8 @@ const evidenceTables = [
 ] as const;
 const testRole = quoteIdentifier(TEST_DB_ROLE);
 
-export async function openEvidenceConfirmationFixture(t: TestContext) {
-  const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: '1' });
+export async function openEvidenceConfirmationFixture(t: TestContext, connections = 1) {
+  const session = await openS8RestrictedSession(t, { DB_MAX_CONNECTIONS: String(connections) });
   if (!session) return null;
 
   const { adminDb, fixture, dbRls } = session;
@@ -135,7 +135,7 @@ export async function openEvidenceConfirmationFixture(t: TestContext) {
     );
 
   // Delay imports of the production adapter until the restricted connection is configured.
-  const { persistClaimDocumentMetadata: confirm } =
+  const { persistClaimDocumentMetadata: confirm, settleClaimDocument: settle } =
     await import('../../../apps/web/src/features/claims/upload/server/claim-document-write');
   const { withTenantAuthority } = await import('../src/tenant-authority-context');
   const home = mintTestTenantAuthority(KS_TENANT_ID, { userId: memberId, role: 'member' });
@@ -276,6 +276,7 @@ export async function openEvidenceConfirmationFixture(t: TestContext) {
     adminDb,
     peer,
     confirm,
+    settle,
     waitForWaiter,
     input,
     makeClaim,

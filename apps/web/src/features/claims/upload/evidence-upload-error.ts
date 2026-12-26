@@ -1,5 +1,8 @@
 import { EVIDENCE_FORMAT_LABEL } from './evidence-file-policy';
 
+/** The 15 minutes of the upload are over and the server has nothing stored for it. */
+export const EXPIRED_UPLOAD_ERROR = 'evidence_upload_expired';
+
 export type EvidenceErrorTranslator = (
   key: 'unsupported' | 'tooLarge' | 'empty' | 'contentMismatch' | 'failed',
   values?: Record<string, string | number>

@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { isDuplicateStorageUploadError } from './storage-upload-error';
 import { validateEvidenceFile } from '../upload/evidence-file-policy';
-import { isTerminalEvidenceError } from '../upload/evidence-upload-error';
+import { EXPIRED_UPLOAD_ERROR, isTerminalEvidenceError } from '../upload/evidence-upload-error';
 import {
   resolveStorageUploadContentType,
   resolveUploadMimeType,
@@ -94,7 +94,7 @@ function storageFileFor(file: File, contentType: string): File {
 
 /**
  * Keeps one signed upload identity per mounted dialog until its confirmation succeeds. Retries after
- * any failure reuse the original intent, storage target, and frozen confirmation; no new intent or
+ * any failure whose outcome is open reuse the original intent, storage target, and frozen confirmation; no new intent or
  * id is requested while a pending upload exists. In-memory only: a reload or unmount drops it.
  */
 export function useSignedUploadRetry({
@@ -234,7 +234,10 @@ export function useSignedUploadRetry({
     const result = await confirmUpload(current.confirmation);
     assertCurrentIdentity(current.confirmation);
     if (!result.success) {
-      if (isTerminalEvidenceError(result.error)) keepPending(null);
+      // Refused for good, or expired with nothing stored: the next attempt is a new upload.
+      if (isTerminalEvidenceError(result.error) || result.error === EXPIRED_UPLOAD_ERROR) {
+        keepPending(null);
+      }
       throw new SignedUploadRetryError(result.error, result.status);
     }
     if (pendingRef.current === current) keepPending(null);

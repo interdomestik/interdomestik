@@ -14,28 +14,27 @@ import {
   Gavel,
   HeartPulse,
   MapPin,
-  MessageCircle,
-  Phone,
   Scale,
   ScrollText,
   Shield,
   Stethoscope,
   Users,
 } from 'lucide-react';
-
-import type { ServicesPageContactModel } from './_core';
+import type { ReactNode } from 'react';
 
 type TFn = (key: string) => string;
 
 type ServicesPageSectionsProps = {
   t: TFn;
   ctaPrimaryLabel: string;
-  contact: ServicesPageContactModel;
+  /** The office of the country of the host. The page is prerendered, so these come a moment later. */
+  callAction: ReactNode;
+  whatsappAction: ReactNode;
   coverageMatrix: CoverageMatrixProps;
 };
 
 export function ServicesPageSections(props: ServicesPageSectionsProps) {
-  const { t, ctaPrimaryLabel, contact, coverageMatrix } = props;
+  const { t, ctaPrimaryLabel, callAction, whatsappAction, coverageMatrix } = props;
 
   // Service icons mapping
   const consultationIcons = [Scale, ScrollText, HeartPulse, Calculator, BadgeCheck, MapPin];
@@ -65,14 +64,7 @@ export function ServicesPageSections(props: ServicesPageSectionsProps) {
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
-              {contact.telHref && (
-                <a href={contact.telHref}>
-                  <Button variant="outline" size="xl" className="h-14 px-10 font-bold border-2">
-                    <Phone className="mr-2 h-5 w-5" />
-                    {t('cta.secondary')}
-                  </Button>
-                </a>
-              )}
+              {callAction}
             </div>
           </div>
         </div>
@@ -251,7 +243,7 @@ export function ServicesPageSections(props: ServicesPageSectionsProps) {
       </section>
 
       {/* Final CTA */}
-      <section className="py-20 bg-gradient-to-br from-primary to-primary/80 text-white">
+      <section className="py-20 bg-gradient-to-br from-primary to-[hsl(var(--primary-hover))] text-white">
         <div className="container mx-auto px-4 text-center">
           <h2 className="text-3xl md:text-4xl font-display font-black mb-4">{t('cta.title')}</h2>
           <p className="text-xl text-white/80 mb-10 max-w-2xl mx-auto">{t('cta.subtitle')}</p>
@@ -265,18 +257,7 @@ export function ServicesPageSections(props: ServicesPageSectionsProps) {
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </Link>
-            {contact.whatsapp && (
-              <a href={contact.whatsapp}>
-                <Button
-                  size="xl"
-                  variant="outline"
-                  className="h-14 px-10 border-white/30 text-white hover:bg-white/10 font-bold"
-                >
-                  <MessageCircle className="mr-2 h-5 w-5" />
-                  WhatsApp
-                </Button>
-              </a>
-            )}
+            {whatsappAction}
           </div>
         </div>
       </section>

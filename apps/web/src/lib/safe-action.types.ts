@@ -70,6 +70,10 @@ export function isRefusalCode(code: unknown): code is RefusalCode {
 /** Subjects whose refusals count toward trigger (a) of DIRECTION 6.4. */
 export const COUNTED_SUBJECT_TYPES = Object.freeze(['claim', 'document', 'share_pack'] as const);
 
+export function isCountedSubjectType(type: unknown): boolean {
+  return (COUNTED_SUBJECT_TYPES as readonly unknown[]).includes(type);
+}
+
 export const SUBJECT_TYPES = Object.freeze([
   ...COUNTED_SUBJECT_TYPES,
   'member',

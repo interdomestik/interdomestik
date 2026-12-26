@@ -126,7 +126,7 @@ describe('tenant-hosts', () => {
     expect(preferredLocaleForTenant('tenant_ks')).toBe('sq');
     expect(preferredLocaleForTenant('tenant_al')).toBe('sq');
     expect(preferredLocaleForTenant('tenant_mk')).toBe('mk');
-    expect(preferredLocaleForTenant('pilot-mk')).toBe('en');
+    expect(preferredLocaleForTenant('pilot-mk')).toBe('mk');
   });
 
   it('keeps host alias compatibility when other tenant hints conflict', () => {

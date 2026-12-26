@@ -1,7 +1,11 @@
 import { getSessionSafe } from '@/components/shell/session';
+import { StateScreen } from '@/components/state-screen';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
+import { routeLocale } from '@/i18n/route-locale';
 import { Link } from '@/i18n/routing';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { Button } from '@interdomestik/ui';
+import { SearchX } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
 /**
  * The claims queue's own gates for this session: its role check (staff or branch manager) and the
@@ -29,31 +33,29 @@ async function claimsQueueAdmitsSession(): Promise<boolean> {
  * the viewer, never the case: nothing here may name or imply a case.
  */
 export default async function StaffClaimNotFound(): Promise<React.JSX.Element> {
-  const locale = await getLocale();
+  const locale = await routeLocale();
   const [t, tClaims, queueOpens] = await Promise.all([
-    getTranslations('common.notFound'),
-    getTranslations('agent-claims.claims'),
+    getTranslations({ locale, namespace: 'common.notFound' }),
+    getTranslations({ locale, namespace: 'agent-claims.claims' }),
     claimsQueueAdmitsSession(),
   ]);
   return (
-    <section
-      data-testid="not-found-page"
-      data-not-found-scope="locale-not-found"
-      aria-label={t('title')}
-      className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-6 py-16 text-center"
+    <StateScreen
+      kind="empty"
+      icon={<SearchX />}
+      title={t('title')}
+      description={t('description')}
+      as="section"
+      testId="not-found-page"
+      notFoundScope="locale-not-found"
     >
-      <p className="text-sm font-semibold tracking-widest text-primary">Interdomestik · 404</p>
-      <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-      <p className="max-w-md text-muted-foreground">{t('description')}</p>
       {queueOpens ? (
-        <Link
-          href="/staff/claims"
-          locale={locale}
-          className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-          {tClaims('claims_queue')}
-        </Link>
+        <Button asChild>
+          <Link href="/staff/claims" locale={locale}>
+            {tClaims('claims_queue')}
+          </Link>
+        </Button>
       ) : null}
-    </section>
+    </StateScreen>
   );
 }

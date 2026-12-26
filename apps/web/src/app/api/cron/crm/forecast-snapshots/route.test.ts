@@ -7,9 +7,14 @@ const hoisted = vi.hoisted(() => ({
   enforceRateLimit: vi.fn(),
   getCrmForecastSnapshotSchedulerStatus: vi.fn(),
   logCrmForecastSnapshotSchedulerResult: vi.fn(),
+  record: vi.fn(),
   runCrmForecastSnapshotSchedulerCore: vi.fn(),
 }));
 
+vi.mock('@/lib/cron/record-scheduled-run', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/cron/record-scheduled-run')>()),
+  recordScheduledRunForAll: hoisted.record,
+}));
 vi.mock('@/lib/rate-limit', () => ({
   enforceRateLimit: hoisted.enforceRateLimit,
 }));
@@ -52,6 +57,7 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
     hoisted.enforceRateLimit.mockResolvedValue(null);
     hoisted.authorizeCronRequest.mockReturnValue(INGRESS);
     hoisted.getCrmForecastSnapshotSchedulerStatus.mockReturnValue(200);
+    hoisted.record.mockResolvedValue(true);
     hoisted.runCrmForecastSnapshotSchedulerCore.mockResolvedValue(result);
   });
 
@@ -74,6 +80,7 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: 'Unauthorized' });
     expect(hoisted.runCrmForecastSnapshotSchedulerCore).not.toHaveBeenCalled();
+    expect(hoisted.record).not.toHaveBeenCalled();
   });
 
   it('returns the stable aggregate result when authorized', async () => {
@@ -92,6 +99,21 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
     });
     expect(hoisted.runCrmForecastSnapshotSchedulerCore.mock.calls[0][0].ingress).toBe(INGRESS);
     expect(hoisted.logCrmForecastSnapshotSchedulerResult).toHaveBeenCalledWith(result, 200);
+    expect(hoisted.record).toHaveBeenCalledExactlyOnceWith(INGRESS, 'crm-forecast-snapshots', []);
+  });
+
+  it('stores why a partial run is no success, and answers a failure when that cannot be stored', async () => {
+    const partial = { ...result, failedWorkItems: 1, workItemsConsidered: 2, versionConflicts: 1 };
+    hoisted.runCrmForecastSnapshotSchedulerCore.mockResolvedValue(partial);
+    hoisted.record.mockResolvedValue(false);
+
+    const res = await GET(new NextRequest('http://localhost:3000/api/cron/crm/forecast-snapshots'));
+
+    expect(hoisted.record).toHaveBeenCalledExactlyOnceWith(INGRESS, 'crm-forecast-snapshots', [
+      'items_failed',
+      'version_conflict',
+    ]);
+    expect(res.status).toBe(500);
   });
 
   it('returns 500 when every selected work item fails', async () => {
@@ -117,6 +139,9 @@ describe('GET /api/cron/crm/forecast-snapshots', () => {
     expect(errorSpy).toHaveBeenCalledWith('[CRM Forecast Snapshot Scheduler] route failed', {
       error: 'bad date',
     });
+    expect(hoisted.record).toHaveBeenCalledExactlyOnceWith(INGRESS, 'crm-forecast-snapshots', [
+      'unexpected_error',
+    ]);
 
     errorSpy.mockRestore();
   });

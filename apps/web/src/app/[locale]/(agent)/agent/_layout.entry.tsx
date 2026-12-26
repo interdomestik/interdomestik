@@ -32,7 +32,7 @@ export default async function AgentLayout({
     : 'standard';
   const shellUser = toClientShellUser(sessionNonNull.user);
 
-  const allMessages = await getMessages();
+  const allMessages = await getMessages({ locale });
   const messages = pickMessages(allMessages, AGENT_NAMESPACES);
 
   return (

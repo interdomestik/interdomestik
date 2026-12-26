@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { isValidElement, Suspense, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const read = (file: string) => readFileSync(path.resolve(__dirname, file), 'utf8');
+const ONEST = read('../fonts/onest.css');
+const TOKENS = read('../../../../../packages/ui/src/styles/tokens.css');
 
 const hoisted = vi.hoisted(() => ({
   getMessagesMock: vi.fn(async () => ({
@@ -11,11 +17,6 @@ const hoisted = vi.hoisted(() => ({
   setRequestLocaleMock: vi.fn(),
   headersMock: vi.fn(async () => new Headers()),
   notFoundMock: vi.fn(),
-  // Module-load calls are recorded here: the config clears mock call history between tests.
-  geistCalls: [] as Array<Record<string, unknown>>,
-  geistMock: vi.fn((options: { variable: string }) => ({
-    variable: options.variable === '--font-display' ? 'font-geist-display' : 'font-geist-sans',
-  })),
 }));
 
 vi.mock('@interdomestik/ui/globals.css', () => ({}));
@@ -38,13 +39,6 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/navigation', () => ({
   notFound: hoisted.notFoundMock,
-}));
-
-vi.mock('next/font/local', () => ({
-  default: (options: { variable: string }) => {
-    hoisted.geistCalls.push(options);
-    return hoisted.geistMock(options);
-  },
 }));
 
 vi.mock('@/i18n/routing', () => ({
@@ -148,31 +142,31 @@ describe('RootLayout font wiring', () => {
     expect(children.some(child => child.props.nonce === 'request-nonce')).toBe(true);
     expect(children.some(child => child.props['data-testid'] === 'page-ready')).toBe(true);
   });
-  it('loads the bundled variable Geist for both font contracts without a network font source', () => {
-    expect(hoisted.geistCalls).toHaveLength(2);
-    for (const variable of ['--font-sans', '--font-display']) {
-      expect(hoisted.geistCalls).toContainEqual(
-        expect.objectContaining({
-          variable,
-          display: 'swap',
-          src: '../fonts/geist-sans-variable.woff2',
-          weight: '100 900',
-        })
-      );
-    }
-  });
-
-  it('attaches next/font variables to the body class list', async () => {
+  it('takes the one font of the standard from the stylesheets, from bundled files only', async () => {
     const tree = await RootLayout({
       children: null,
       params: Promise.resolve({ locale: 'en' }),
     });
 
-    const body = tree.props.children;
-
-    expect(body.props.className).toContain('font-geist-sans');
-    expect(body.props.className).toContain('font-geist-display');
-    expect(body.props.className).toContain('antialiased');
+    // A font variable on the body would win over the token on the root element.
+    expect(tree.props.children.props.className).toBe('antialiased');
+    expect(TOKENS).toContain('--font-sans: Onest,');
+    const sources = [...ONEST.matchAll(/src: url\('([^']+)'\)/gu)].map(match => match[1]);
+    expect(sources).toEqual([
+      './onest-latin.woff2',
+      './onest-latin-ext.woff2',
+      './onest-cyrillic.woff2',
+    ]);
+    // Text and headings share these faces: both show fallback text while a subset loads.
+    expect(TOKENS).toContain('--font-display: var(--font-sans);');
+    const faces = ONEST.match(/@font-face\s*\{[^}]*\}/gu) ?? [];
+    expect(faces).toHaveLength(sources.length);
+    for (const face of faces) {
+      expect(
+        [...face.matchAll(/font-display:([^;]+);/gu)].map(match => match[1].trimStart())
+      ).toEqual(['swap']);
+      expect(face).toContain('font-weight: 100 900;');
+    }
     expect(hoisted.headersMock).not.toHaveBeenCalled();
   });
 

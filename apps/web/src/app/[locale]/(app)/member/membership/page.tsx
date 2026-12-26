@@ -35,7 +35,12 @@ export default async function MembershipPage({ params }: { params: Promise<{ loc
       : null;
 
   return (
-    <div data-testid="membership-page-ready" className="min-w-0 p-4 sm:p-6 md:p-0">
+    <div
+      data-testid="membership-page-ready"
+      data-wp18-theme="member"
+      data-density="calm"
+      className="min-w-0 max-w-3xl px-[var(--gutter,1.25rem)] pb-8 pt-5 min-[900px]:px-0 min-[900px]:pt-7"
+    >
       <MembershipOpsPage
         subscriptions={subscriptions}
         documents={documents}

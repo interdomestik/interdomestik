@@ -5,6 +5,7 @@ import {
 import { CLOSED_SERVICES_PROJECT, expect, test } from '../../e2e-mac/closed-services.fixture';
 import { path as routePath } from '../fixtures/routes';
 import { gotoApp } from '../utils/navigation';
+import { hydrated } from '../utils/office-proof';
 import { withFreshPage } from './test/login-handoff-page';
 import { rosterSecret, withSponsorFixture } from './acq3b-context.fixture';
 import { readEntry, seedEntry, seedSponsor, seedTerm } from './acq3b-seed.fixture';
@@ -44,13 +45,15 @@ test.describe('ACQ-3b public opt-out', () => {
           expect(await readEntry(f, entryId)).toEqual(before);
           expect(before.revokedAt).toBeNull();
           expect(before.optedOutAt).toBeNull();
-          await dismissCookies(page);
           const confirm = visible(
             page.getByRole('button', {
               name: copy(locale, 'sponsorOptOut', 'confirm'),
               exact: true,
             })
           );
+          // Before hydration the button takes focus but no key, and the cookie box is not there yet.
+          await hydrated(confirm);
+          await dismissCookies(page);
           await tabTo(page, confirm);
           await page.keyboard.press('Enter');
           const status = visible(page.getByTestId('public-sponsor-opt-out-page-ready')).getByRole(
@@ -71,6 +74,7 @@ test.describe('ACQ-3b public opt-out', () => {
           // GET never resolves the token (§3.8); a used or malformed link is refused on submission.
           for (const link of [url, routePath(info, `/${locale}/sponsor/opt-out/malformed`)]) {
             await gotoApp(page, link, info, { marker: 'public-sponsor-opt-out-page-ready' });
+            await hydrated(confirm);
             await tabTo(page, confirm);
             await page.keyboard.press('Enter');
             await expect(status).toHaveText(copy(locale, 'sponsorOptOut', 'invalid'));

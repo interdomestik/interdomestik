@@ -48,7 +48,6 @@ const INVENTORY = {
     // approval is repeated; it never decides access or coverage.
     'packages/domain-leads/src/converted-last-day.ts',
     `${WEB}actions/analytics/get-admin.core.ts`,
-    'packages/domain-communications/src/cron-service.ts',
     'packages/domain-users/src/admin/update-user-agent.ts',
     `${AGENT}_core.ts`,
     `${BILLING}commissions/admin/payability.ts`,

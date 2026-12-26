@@ -20,8 +20,16 @@ type ClaimUploadIntentPayload = {
   v: 1;
 };
 
+type Refused = { success: false; error: string; status: 409 | 500 };
+
+/** One check of the stored object. */
+export type EvidenceCheckResult = { success: true } | Refused;
+
 export type ConfirmedUploadValidationResult =
-  { success: true; replayed?: true } | { success: false; error: string; status: 409 | 500 };
+  | { success: true; replayed: true }
+  /** Ready to be stored, until `uploadExpiresAt` by the clock of the database. */
+  | { success: true; replayed?: undefined; uploadExpiresAt: number }
+  | Refused;
 
 type IntentFields = {
   actorId: string;
@@ -36,7 +44,7 @@ type IntentFields = {
   tenantId: string;
 };
 
-function intentFailure(): ConfirmedUploadValidationResult {
+function intentFailure(): Refused {
   return {
     success: false,
     error: 'Upload confirmation expired. Please retry upload.',
@@ -93,9 +101,13 @@ export function createClaimUploadIntentToken(params: IntentFields): string {
   return `${encodedPayload}.${signature}`;
 }
 
+/**
+ * Whether the token was issued for exactly these fields, and until when. An expired one opens
+ * nothing new, but it still names the upload that may have been stored in time.
+ */
 export function verifyClaimUploadIntentToken(
   params: IntentFields & { intentToken: string }
-): ConfirmedUploadValidationResult {
+): { success: true; expiresAt: number } | Refused {
   const { intentToken, ...expected } = params;
   const tokenParts = intentToken.split('.');
   if (tokenParts.length !== 2) return intentFailure();
@@ -114,7 +126,6 @@ export function verifyClaimUploadIntentToken(
 
   if (
     payload.v !== 1 ||
-    payload.expiresAt < Date.now() ||
     payload.actorId !== expected.actorId ||
     payload.bucket !== expected.bucket ||
     payload.claimId !== expected.claimId ||
@@ -130,7 +141,8 @@ export function verifyClaimUploadIntentToken(
     return intentFailure();
   }
 
-  return { success: true };
+  if (!Number.isFinite(payload.expiresAt)) return intentFailure();
+  return { success: true, expiresAt: payload.expiresAt };
 }
 
 type InboundIntentBinding = {

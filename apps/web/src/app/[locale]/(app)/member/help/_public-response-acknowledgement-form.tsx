@@ -116,7 +116,7 @@ export function PublicResponseAcknowledgementForm({
     <div className="pt-1" aria-live="polite">
       {currentAcknowledgedLabel ? (
         <div
-          className="inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-white/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800"
+          className="inline-flex items-center gap-2 rounded-md border border-[hsl(var(--info-border))] bg-white/70 px-2.5 py-1.5 text-[0.9375rem] font-medium text-muted-foreground"
           data-testid="member-support-handoff-public-response-acknowledged"
         >
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -142,7 +142,7 @@ export function PublicResponseAcknowledgementForm({
             size="sm"
             variant="outline"
             disabled={pending}
-            className="h-auto min-h-9 max-w-full whitespace-normal border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100"
+            className="h-auto min-h-9 max-w-full whitespace-normal border-primary bg-white text-primary"
             data-testid="member-support-handoff-public-response-ack-submit"
           >
             {pending ? labels.acknowledging : labels.acknowledge}
@@ -161,7 +161,7 @@ export function PublicResponseAcknowledgementForm({
       ) : null}
       {error ? (
         <p
-          className="mt-2 text-xs font-medium text-red-700"
+          className="mt-2 text-[0.9375rem] font-medium text-red-700"
           data-testid="member-support-handoff-public-response-ack-error"
         >
           {error || labels.error}

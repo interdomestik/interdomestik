@@ -18,11 +18,9 @@ export {
   renderEngagementDay30Email,
   renderEngagementDay60Email,
   renderEngagementDay90Email,
-  renderNewsletterEmail,
   renderNpsSurveyEmail,
   renderOnboardingEmail,
   renderSeasonalEmail,
-  renderWelcomeEmail,
 } from './engagement';
 export { renderMemberWelcomeEmail } from './membership';
 export { renderNewMessageEmail } from './messages';

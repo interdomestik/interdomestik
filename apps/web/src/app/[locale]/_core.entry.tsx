@@ -13,28 +13,12 @@ import { isCspNonceActive } from '@/lib/security/csp-nonce';
 import '@interdomestik/ui/globals.css';
 import '../fonts/onest.css';
 import type { Metadata } from 'next';
-import localFont from 'next/font/local';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { LocalizedToaster } from '@/components/localized-toaster';
-
-// Geist covers Latin Extended and Cyrillic for both UI text and headings.
-const geistSans = localFont({
-  src: '../fonts/geist-sans-variable.woff2',
-  weight: '100 900',
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const geistDisplay = localFont({
-  src: '../fonts/geist-sans-variable.woff2',
-  weight: '100 900',
-  variable: '--font-display',
-  display: 'swap',
-});
 
 export async function generateMetadata({
   params,
@@ -102,7 +86,7 @@ export default async function RootLayout({ children, params }: Props) {
   // Fetch messages for the locale
   const nonceActive = isCspNonceActive();
   const allMessages = nonceActive
-    ? await getMessages()
+    ? await getMessages({ locale })
     : await loadAllMessages(locale, { strict: isStrictI18n() });
   const messages = pickMessages(allMessages, BASE_NAMESPACES);
   let cspNonce: string | null = null;
@@ -113,10 +97,7 @@ export default async function RootLayout({ children, params }: Props) {
 
   return (
     <html lang={locale} suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistDisplay.variable} antialiased`}
-        suppressHydrationWarning
-      >
+      <body className="antialiased" suppressHydrationWarning>
         <div
           data-testid="page-ready"
           style={{

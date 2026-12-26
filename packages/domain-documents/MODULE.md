@@ -21,8 +21,20 @@ reach the users-owned assignable staff query, in the same transaction.
 `claim_document_ai_extraction_consents`. `confirmClaimEvidence` takes the caller's tenant
 transaction, a scope verified under the claim lock, and the verified upload metadata. It returns
 `created`, `replayed`, or `conflict` by comparing the stored metadata and original consent.
+With `expiresAt`, the signed end of the upload permission, it compares that end with the clock of the
+database after the claim lock is held: past it nothing is stored, a stored document answers
+`replayed` and none answers `expired`, so the id is closed for good. A replay-only caller gets `open`
+while the permission still runs and nothing is stored; it then goes on as an ordinary confirmation.
 The caller verifies any information-request link in the same transaction. A replay-only caller
 may use `hasClaimEvidenceDocument` before taking locks to avoid reading stored bytes.
+
+## A member's own cases and documents
+
+`./member-case-documents` exports `getMemberCaseDocuments(authority)` for the member's documents page.
+It answers only a member's own session: purpose `session`, home tenant equal to the access tenant and
+the role `member` or `user`. Everything else gets null, which is not the same as an empty list. It
+returns the cases whose owner is the person of the session in that tenant, with their documents, and
+reads under the restricted role in one tenant transaction.
 
 ## Storage metadata
 

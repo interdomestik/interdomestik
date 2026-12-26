@@ -30,5 +30,7 @@ export type RunSummary = {
   lease_lost: number;
   lease_short: number;
   budget_short: number;
+  /** True only when the queue answered that nothing is due. Time ran out, or the run stopped, otherwise. */
+  drained: boolean;
   failures: { id: string; code: string }[];
 };

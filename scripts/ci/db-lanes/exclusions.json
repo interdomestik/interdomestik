@@ -270,6 +270,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/gate/member-upload-steps.spec.ts",
+    "reason": "The gate/member-upload-steps browser spec requires a running web application and Playwright project fixtures.",
+    "owner": "Web E2E",
+    "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
+  },
+  {
     "file": "apps/web/e2e/gate/messaging-session-revocation.spec.ts",
     "reason": "The gate/messaging-session-revocation browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",

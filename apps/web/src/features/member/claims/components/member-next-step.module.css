@@ -1,0 +1,43 @@
+/* Who acts now, what happens and until when: the same three facts on every member screen.
+   Soft blue with a blue edge, as in the approved prototype of 24 December 2026. */
+.next {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  padding: 1rem 1.125rem;
+  border-inline-start: 4px solid hsl(var(--primary));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--primary-soft));
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.facts dt,
+.note {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.facts dd {
+  font-weight: 640;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+@media (min-width: 900px) {
+  .next {
+    padding: 1.25rem 1.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .next {
+    border: 1px solid CanvasText;
+    border-inline-start-width: 4px;
+  }
+}

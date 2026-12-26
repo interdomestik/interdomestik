@@ -27,73 +27,75 @@
         "no_pii_notice": "This is a secure, limited view. For full details, please log in."
       },
       "sla": {
-        "title": "SLA Status",
-        "running": "Response timer is running.",
-        "incomplete": "Waiting for your information before the SLA starts.",
+        "title": "What we are waiting for",
+        "running": "The office is working on the case.",
+        "incomplete": "We are waiting for your details.",
         "verification": "Your case is in verification. If we need anything from you, it appears as a specific information request on this page."
       },
       "assurance": {
-        "title": "Handling assurance",
-        "stateLabel": "SLA state",
-        "latestUpdateLabel": "Latest public update",
+        "title": "How the case is going",
+        "stateLabel": "Where the case is",
+        "latestUpdateLabel": "Latest update",
         "supportLabel": "Need help?",
-        "supportCta": "Contact support",
+        "supportCta": "Write to the office",
         "state": {
           "member_action_required": "Waiting for your action",
           "verification_in_progress": "Case verification",
-          "active_handling": "Response timer active",
-          "completed": "Final outcome published",
-          "outside_operational_sla": "No active response timer"
+          "active_handling": "The office is working on the case",
+          "completed": "The case has a final outcome",
+          "outside_operational_sla": "The office has not set a date"
         },
         "body": {
-          "member_action_required": "We need your information before the response timer can continue. Upload the requested evidence or contact support if you are blocked.",
+          "member_action_required": "We need your details for the case to continue. If you need help, write to the office.",
           "verification_in_progress": "Your case is in verification. Review the details and updates on this page, and check any specific information requests for tasks that apply to you. Contact support if you need help.",
-          "active_handling": "Your claim is in an active handling stage. The response timer is active and public updates appear here as the team moves the case forward.",
-          "completed": "This claim has a final outcome. Review the timeline for what happened or contact support if you need help with the result.",
-          "outside_operational_sla": "This stage does not have an active operational response timer. The timeline still shows public updates that are safe to share."
+          "active_handling": "The office is reviewing your case. You see every change on this page.",
+          "completed": "Below you see what has happened. If you have questions, write to the office.",
+          "outside_operational_sla": "There is no reply deadline for this step. You see every change on this page."
         }
       }
     },
     "case_companion": {
-      "title": "Case Companion",
-      "ownerLabel": "Owner",
-      "statusLabel": "Current next step",
-      "expectationLabel": "Timing",
+      "title": "Next step",
+      "ownerLabel": "Who acts",
+      "statusLabel": "What happens",
+      "expectationLabel": "Until when",
       "dateUnavailableLabel": "Date unavailable.",
       "owner": {
         "member": "You",
-        "interdomestik": "Interdomestik case team",
-        "insurer": "External party",
-        "court": "Court"
+        "interdomestik": "The office",
+        "insurer": "The other side",
+        "court": "The court",
+        "none": "Nobody. The case is closed."
       },
       "status_sentence": {
-        "draft": "Your claim is not submitted yet.",
-        "submitted": "The case team is checking the submitted claim.",
-        "submitted_to_airline": "The case package is with the external party.",
-        "verification": "The case team is handling verification for this case.",
-        "evaluation": "The case team is reviewing the safe case details.",
-        "negotiation": "The external party response is being followed through.",
-        "court": "The next update depends on the court schedule.",
-        "resolved": "This case has a final outcome.",
-        "rejected": "This case cannot continue under the current scope.",
+        "draft": "Your case has not been sent yet.",
+        "submitted": "It checks the case you sent.",
+        "submitted_to_airline": "The case is with the other side. We are waiting for its answer.",
+        "verification": "It verifies the details of the case.",
+        "evaluation": "It reviews the case.",
+        "negotiation": "We are waiting for the other side’s answer.",
+        "court": "The next step depends on the court.",
+        "resolved": "The case has a final outcome.",
+        "rejected": "The case is closed and does not continue.",
         "redacted": "This case is available in a protected limited view."
       },
       "action": {
-        "submit_claim": "Submit the claim when your information is ready.",
+        "submit_claim": "Send the case when your details are ready.",
         "upload_evidence": "Upload the requested evidence when available.",
-        "review_case_details": "Review your case details and recent updates on this page.",
-        "no_action": "No action is needed from you right now.",
-        "complete": "Review the final update and contact support if something looks wrong."
+        "review_case_details": "If the office needs something from you, the request appears on this page.",
+        "no_action": "You do not need to do anything right now.",
+        "complete": "If you have questions about the outcome, write to the office."
       },
       "awaiting_date": {
-        "member_action_required": "Date awaiting your action.",
-        "case_team_review": "Date awaiting case-team review.",
-        "external_party": "Date awaiting the external party response.",
-        "court_schedule": "Date awaiting the court schedule.",
-        "outcome_recorded": "Final outcome recorded; no next-step date is needed.",
-        "not_recorded": "No next-step date is recorded yet.",
+        "member_action_required": "No deadline from us. Continue when you like.",
+        "case_team_review": "During office hours. No date is set.",
+        "external_party": "It depends on the other side. No date is set.",
+        "court_schedule": "The court sets the date.",
+        "outcome_recorded": "The case is finished.",
+        "not_recorded": "No date is set.",
         "erased_subject": "Date hidden because the subject data is erased."
-      }
+      },
+      "finishedLabel": "Updated on"
     },
     "vault_consent": {
       "title": "AI document extraction consent",

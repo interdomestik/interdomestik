@@ -1,13 +1,12 @@
 'use server';
 
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
-
-import { ClaimDocumentUploadConflictError } from '@/features/claims/upload/server/claim-document-upload-conflict';
-
+import { claimUploadRefusal } from '@/features/claims/upload/server/claim-document-upload-conflict';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { resolveMemberActorRoleOnSession } from '@/app/[locale]/(app)/member/actor-role-on-session';
 import {
   createSignedUploadUrl,
+  hasPersistedClaimDocument,
   InformationRequestUploadConflictError,
   persistClaimDocumentAndQueueWorkflows,
   revalidatePathForAllLocales,
@@ -166,13 +165,8 @@ async function resolveConfirmUploadContext(): Promise<ConfirmUploadContext> {
 }
 
 function confirmUploadFailure(err: unknown): ConfirmUploadResult {
-  if (err instanceof ClaimDocumentUploadConflictError) {
-    return {
-      success: false,
-      error: 'Upload changed. Reload the case and check its documents.',
-      status: 409,
-    };
-  }
+  const refusal = claimUploadRefusal(err);
+  if (refusal) return refusal;
   if (err instanceof InformationRequestUploadConflictError) {
     return { success: false, error: err.message, status: 409 };
   }
@@ -193,9 +187,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
     informationRequestId,
   } = params;
   const uploadContext = await resolveConfirmUploadContext();
-  if (!uploadContext.success) {
-    return uploadContext;
-  }
+  if (!uploadContext.success) return uploadContext;
   const { actorRole, session, authority, tenantId, resolvedBucket } = uploadContext;
 
   if (informationRequestId && !informationRequestIdSchema.safeParse(informationRequestId).success) {
@@ -209,23 +201,28 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
     userId: session.user.id,
   });
 
-  if (!claim) {
-    return { success: false, error: 'Claim not found', status: 404 };
-  }
-
-  if (
-    informationRequestId &&
-    !(await findOwnedMemberInformationRequest({
-      claimId,
-      informationRequestId,
-      authority,
-      userId: session.user.id,
-    }))
-  ) {
-    return { success: false, error: 'Information request not found', status: 404 };
-  }
+  if (!claim) return { success: false, error: 'Claim not found', status: 404 };
 
   try {
+    if (
+      informationRequestId &&
+      !(await findOwnedMemberInformationRequest({
+        claimId,
+        informationRequestId,
+        authority,
+        userId: session.user.id,
+      })) &&
+      // The office may have closed the request with this very document: then it is a repeat.
+      !(await hasPersistedClaimDocument({
+        authority,
+        tenantId,
+        claimId,
+        actorId: session.user.id,
+        fileId,
+      }))
+    ) {
+      return { success: false, error: 'Information request not found', status: 404 };
+    }
     if (await isClaimUploadPaused(authority, tenantId, claimId, 'self-supply')) {
       return { success: false, error: 'Forbidden', status: 403 };
     }
@@ -267,6 +264,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
       originalName,
       resolvedBucket,
       storagePath,
+      uploadExpiresAt: validatedUpload.uploadExpiresAt,
       authority,
       tenantId,
       userId: session.user.id,

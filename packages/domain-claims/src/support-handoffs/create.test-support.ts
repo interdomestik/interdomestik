@@ -31,8 +31,10 @@ type MocksMocks = {
     values: MockFunction;
   };
   insertValues: MockFunction;
+  returning: MockFunction;
+  stored: MockFunction;
+  storedChain: { limit: MockFunction; where: MockFunction };
   logAuditEvent: MockFunction;
-  randomUUID: MockFunction;
   selectChain: {
     from: MockFunction;
     limit: MockFunction;
@@ -45,7 +47,7 @@ type MocksMocks = {
     tenantId: string;
     userId: string;
   };
-  supportHandoffs: string;
+  supportHandoffs: Record<string, string>;
   withTenant: MockFunction;
   withTenantContext: MockFunction;
 };
@@ -57,7 +59,12 @@ const mocks: MocksMocks = vi.hoisted(() => {
     orderBy: vi.fn(),
     where: vi.fn(),
   };
-  const insertValues = vi.fn();
+  // The rows that the insert really wrote; none when the id is taken.
+  const returning = vi.fn();
+  const insertValues = vi.fn(() => ({ onConflictDoNothing: () => ({ returning }) }));
+  // What is stored under the id of the draft for this member.
+  const stored = vi.fn();
+  const storedChain = { limit: stored, where: vi.fn(() => ({ limit: stored })) };
   const insertChain = {
     values: insertValues,
   };
@@ -84,8 +91,10 @@ const mocks: MocksMocks = vi.hoisted(() => {
     eq: vi.fn((left, right) => ({ left, op: 'eq', right })),
     insertChain,
     insertValues,
+    returning,
+    stored,
+    storedChain,
     logAuditEvent: vi.fn(),
-    randomUUID: vi.fn(() => 'handoff-uuid'),
     selectChain,
     subscriptions: {
       branchId: 'subscriptions.branch_id',
@@ -93,13 +102,19 @@ const mocks: MocksMocks = vi.hoisted(() => {
       tenantId: 'subscriptions.tenant_id',
       userId: 'subscriptions.user_id',
     },
-    supportHandoffs: 'support_handoffs',
+    supportHandoffs: {
+      claimId: 'support_handoffs.claim_id',
+      contactPreference: 'support_handoffs.contact_preference',
+      id: 'support_handoffs.id',
+      memberId: 'support_handoffs.member_id',
+      message: 'support_handoffs.message',
+      subject: 'support_handoffs.subject',
+      tenantId: 'support_handoffs.tenant_id',
+    },
     withTenant: vi.fn((_tenantId, _column, condition) => ({ condition, scoped: true })),
     withTenantContext: vi.fn((_context, action) => action(mocks.db)),
   };
 });
-
-vi.mock('node:crypto', () => ({ randomUUID: mocks.randomUUID }));
 
 vi.mock('@interdomestik/database', () => ({
   claims: mocks.claims,
@@ -131,6 +146,8 @@ export function memberSession(overrides: Partial<SupportHandoffSession['user']> 
     },
   } as SupportHandoffSession;
 }
+
+export const operationId = '0b8f2f8e-2f43-4c55-9a53-0a3c5a6d7e81';
 
 export const authority: TenantAuthority = mintTestTenantAuthority('tenant-1');
 

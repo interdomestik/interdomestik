@@ -39,15 +39,14 @@ export async function cleanupAgentMessageFixture(args: {
   } = args;
   const cleanupSteps: Array<() => PromiseLike<unknown>> = [
     () =>
-      dbAdmin
-        .delete(auditLog)
-        .where(
-          and(
-            eq(auditLog.tenantId, tenantId),
-            eq(auditLog.action, 'claim.message_sent'),
-            inArray(auditLog.entityId, allClaimIds)
-          )
-        ),
+      dbAdmin.delete(auditLog).where(
+        and(
+          eq(auditLog.tenantId, tenantId),
+          // The staff page of these cases also records each opening (WP-10).
+          inArray(auditLog.action, ['claim.message_sent', 'case.opened']),
+          inArray(auditLog.entityId, allClaimIds)
+        )
+      ),
     () => dbAdmin.delete(claimMessages).where(inArray(claimMessages.claimId, allClaimIds)),
     () => dbAdmin.delete(claims).where(inArray(claims.id, allClaimIds)),
     () =>

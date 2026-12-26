@@ -11,7 +11,7 @@ describe('member help incident guide link', () => {
   it('links the help resources to the member incident guide without forwarding context', async () => {
     await renderPage({ claimId: 'claim-1', source: 'member_claim_detail', support: 'created' });
 
-    const guideLink = screen.getByTestId('member-help-incident-guide-link');
+    const guideLink = screen.getByTestId('member-help-incident-guide-link').closest('a')!;
     expect(guideLink).toHaveAttribute('href', '/member/incident-guide');
     expect(guideLink).toHaveTextContent('qa.incident_guide');
     expect(guideLink.getAttribute('href')).not.toContain('?');
@@ -21,11 +21,7 @@ describe('member help incident guide link', () => {
       namespace: 'dashboard.member.home',
     });
 
-    const faqCard = screen.getByText('faq.title').closest('section');
-    expect(faqCard).not.toBeNull();
-    expect(within(faqCard as HTMLElement).getByTestId('member-help-incident-guide-link')).toBe(
-      guideLink
-    );
+    expect(screen.getByTestId('member-help-guides')).toContainElement(guideLink);
     expect(
       within(screen.getByTestId('member-support-handoff-card')).queryByTestId(
         'member-help-incident-guide-link'
@@ -42,7 +38,7 @@ describe('member help incident guide link', () => {
       support: 'created',
     });
 
-    const abroadLink = screen.getByTestId('member-help-abroad-link');
+    const abroadLink = screen.getByTestId('member-help-abroad-link').closest('a')!;
     expect(abroadLink).toHaveAttribute('href', '/member/diaspora');
     expect(abroadLink).toHaveTextContent('qa.abroad');
     expect(abroadLink.getAttribute('href')).not.toContain('?');
@@ -52,19 +48,8 @@ describe('member help incident guide link', () => {
     expect(screen.queryByRole('link', { name: /green-card/ })).not.toBeInTheDocument();
     expect(document.querySelector('a[href*="/member/green-card"]')).toBeNull();
 
-    const faqCard = screen.getByText('faq.title').closest('section');
-    expect(within(faqCard as HTMLElement).getByTestId('member-help-abroad-link')).toBe(abroadLink);
-    expect(within(faqCard as HTMLElement).getByTestId('member-help-incident-guide-link')).not.toBe(
-      abroadLink
-    );
-    // The rendered anchor itself carries the 44px target and the focus ring.
-    expect(abroadLink.tagName).toBe('A');
-    expect(abroadLink).toHaveClass(
-      'inline-flex',
-      'min-h-11',
-      'items-center',
-      'focus-visible:ring-2'
-    );
+    expect(screen.getByTestId('member-help-guides')).toContainElement(abroadLink);
+    expect(abroadLink).not.toHaveTextContent('qa.incident_guide');
     expect(
       within(screen.getByTestId('member-support-handoff-card')).queryByTestId(
         'member-help-abroad-link'
@@ -80,13 +65,9 @@ describe('member help incident guide link', () => {
       'href',
       '/member/rights'
     );
-    expect(screen.getByRole('link', { name: /contact\.callUs/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /help\.call/ })).toHaveAttribute(
       'href',
       'tel:+38349900600'
-    );
-    expect(screen.getByRole('link', { name: /contact\.emailUs/ })).toHaveAttribute(
-      'href',
-      'mailto:info@interdomestik.com'
     );
     expect(screen.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute(
       'href',

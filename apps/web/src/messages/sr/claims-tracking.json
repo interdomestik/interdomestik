@@ -27,73 +27,75 @@
         "no_pii_notice": "Ovo je bezbedan, ograničen prikaz. Za pune detalje, prijavite se."
       },
       "sla": {
-        "title": "SLA status",
-        "running": "Rok za odgovor je aktivan.",
-        "incomplete": "Čekamo vaše informacije pre nego što SLA počne.",
+        "title": "Šta čekamo",
+        "running": "Kancelarija radi na slučaju.",
+        "incomplete": "Čekamo vaše podatke.",
         "verification": "Vaš predmet je u verifikaciji. Ako nam nešto bude potrebno od vas, to se prikazuje kao konkretan zahtev za informacije na ovoj stranici."
       },
       "assurance": {
-        "title": "Sigurnost obrade",
-        "stateLabel": "SLA stanje",
-        "latestUpdateLabel": "Poslednje javno ažuriranje",
+        "title": "Kako napreduje slučaj",
+        "stateLabel": "Gde je slučaj",
+        "latestUpdateLabel": "Poslednja promena",
         "supportLabel": "Treba vam pomoć?",
-        "supportCta": "Kontaktiraj podršku",
+        "supportCta": "Pišite kancelariji",
         "state": {
           "member_action_required": "Čeka se vaša radnja",
           "verification_in_progress": "Verifikacija predmeta",
-          "active_handling": "Rok za odgovor je aktivan",
-          "completed": "Konačan ishod je objavljen",
-          "outside_operational_sla": "Nema aktivnog roka za odgovor"
+          "active_handling": "Kancelarija radi na slučaju",
+          "completed": "Slučaj ima konačan ishod",
+          "outside_operational_sla": "Kancelarija nije odredila datum"
         },
         "body": {
-          "member_action_required": "Potrebne su nam vaše informacije pre nego što rok za odgovor može da se nastavi. Otpremite tražene dokaze ili kontaktirajte podršku ako ste blokirani.",
+          "member_action_required": "Potrebni su nam vaši podaci da bi se slučaj nastavio. Ako vam treba pomoć, pišite kancelariji.",
           "verification_in_progress": "Vaš predmet je u verifikaciji. Pregledajte detalje i ažuriranja na ovoj stranici i proverite konkretne zahteve za informacije radi zadataka koji se odnose na vas. Kontaktirajte podršku ako vam je potrebna pomoć.",
-          "active_handling": "Vaš zahtev je u aktivnoj fazi obrade. Rok za odgovor je aktivan, a javna ažuriranja se ovde prikazuju dok tim pomera slučaj napred.",
-          "completed": "Ovaj zahtev ima konačan ishod. Pogledajte vremensku liniju za ono što se dogodilo ili kontaktirajte podršku ako vam treba pomoć oko rezultata.",
-          "outside_operational_sla": "Ova faza nema aktivan operativni rok za odgovor. Vremenska linija i dalje prikazuje javna ažuriranja koja su bezbedna za deljenje."
+          "active_handling": "Kancelarija razmatra vaš slučaj. Svaku promenu vidite na ovoj stranici.",
+          "completed": "Ispod vidite šta se dogodilo. Ako imate pitanja, pišite kancelariji.",
+          "outside_operational_sla": "Za ovaj korak nema roka za odgovor. Svaku promenu vidite na ovoj stranici."
         }
       }
     },
     "case_companion": {
-      "title": "Pratilac slučaja",
-      "ownerLabel": "Odgovoran",
-      "statusLabel": "Trenutni sledeći korak",
-      "expectationLabel": "Rok",
+      "title": "Sledeći korak",
+      "ownerLabel": "Ko je na potezu",
+      "statusLabel": "Šta sledi",
+      "expectationLabel": "Do kada",
       "dateUnavailableLabel": "Datum nije dostupan.",
       "owner": {
         "member": "Vi",
-        "interdomestik": "Interdomestik tim za slučaj",
-        "insurer": "Spoljna strana",
-        "court": "Sud"
+        "interdomestik": "Kancelarija",
+        "insurer": "Druga strana",
+        "court": "Sud",
+        "none": "Niko. Slučaj je zatvoren."
       },
       "status_sentence": {
-        "draft": "Vaš zahtev još nije podnet.",
-        "submitted": "Tim za slučaj proverava podneti zahtev.",
-        "submitted_to_airline": "Paket slučaja je kod spoljne strane.",
-        "verification": "Tim za slučaj sprovodi verifikaciju ovog slučaja.",
-        "evaluation": "Tim za slučaj pregleda bezbedne detalje slučaja.",
-        "negotiation": "Prati se odgovor spoljne strane.",
-        "court": "Sledeće ažuriranje zavisi od rasporeda suda.",
-        "resolved": "Ovaj slučaj ima konačan ishod.",
-        "rejected": "Ovaj slučaj ne može da se nastavi u trenutnom opsegu.",
+        "draft": "Vaš slučaj još nije poslat.",
+        "submitted": "Proverava slučaj koji ste poslali.",
+        "submitted_to_airline": "Slučaj je kod druge strane. Čekamo njen odgovor.",
+        "verification": "Proverava podatke o slučaju.",
+        "evaluation": "Razmatra slučaj.",
+        "negotiation": "Čekamo odgovor druge strane.",
+        "court": "Sledeći korak zavisi od suda.",
+        "resolved": "Slučaj ima konačan ishod.",
+        "rejected": "Slučaj je zatvoren i ne nastavlja se.",
         "redacted": "Ovaj slučaj je dostupan u zaštićenom ograničenom prikazu."
       },
       "action": {
-        "submit_claim": "Podnesite zahtev kada su vaše informacije spremne.",
+        "submit_claim": "Pošaljite slučaj kada pripremite podatke.",
         "upload_evidence": "Otpremite tražene dokaze kada budu dostupni.",
-        "review_case_details": "Pregledajte detalje i ažuriranja vašeg slučaja na ovoj stranici.",
-        "no_action": "Trenutno nije potrebna vaša radnja.",
-        "complete": "Pregledajte konačno ažuriranje i kontaktirajte podršku ako nešto izgleda pogrešno."
+        "review_case_details": "Ako kancelariji nešto treba od vas, zahtev se vidi na ovoj stranici.",
+        "no_action": "Sada ne treba ništa da uradite.",
+        "complete": "Ako imate pitanja o ishodu, pišite kancelariji."
       },
       "awaiting_date": {
-        "member_action_required": "Datum čeka vašu radnju.",
-        "case_team_review": "Datum čeka pregled tima za slučaj.",
-        "external_party": "Datum čeka odgovor spoljne strane.",
-        "court_schedule": "Datum čeka raspored suda.",
-        "outcome_recorded": "Konačni ishod je evidentiran; datum za sledeći korak nije potreban.",
-        "not_recorded": "Nije evidentiran datum za sledeći korak.",
+        "member_action_required": "Bez roka sa naše strane. Nastavite kada želite.",
+        "case_team_review": "U radno vreme. Datum nije određen.",
+        "external_party": "Zavisi od druge strane. Datum nije određen.",
+        "court_schedule": "Datum određuje sud.",
+        "outcome_recorded": "Slučaj je završen.",
+        "not_recorded": "Datum nije određen.",
         "erased_subject": "Datum je skriven jer su podaci subjekta izbrisani."
-      }
+      },
+      "finishedLabel": "Ažurirano"
     },
     "vault_consent": {
       "title": "Saglasnost za AI izdvajanje podataka iz dokumenata",

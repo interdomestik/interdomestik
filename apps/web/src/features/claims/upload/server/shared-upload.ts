@@ -5,6 +5,7 @@ export {
   validateConfirmedClaimUpload,
   type ClaimUploadConfirmationInput,
 } from './confirmed-claim-upload-validation';
+export { hasPersistedClaimDocument } from './claim-document-replay';
 import { refuseUnapprovedUpload } from './refuse-unapproved-upload';
 export { validateStoredObject } from './stored-object-validation';
 import { LOCALES } from '@/i18n/locales';

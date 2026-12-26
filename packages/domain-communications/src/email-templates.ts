@@ -9,7 +9,6 @@ export {
   renderEngagementDay90Email,
   renderMemberWelcomeEmail,
   renderNewMessageEmail,
-  renderNewsletterEmail,
   renderNpsSurveyEmail,
   renderOnboardingEmail,
   renderPasswordResetEmail,
@@ -19,5 +18,4 @@ export {
   renderPaymentVerificationEmail,
   renderSeasonalEmail,
   renderStatusChangedEmail,
-  renderWelcomeEmail,
 } from './email/templates';

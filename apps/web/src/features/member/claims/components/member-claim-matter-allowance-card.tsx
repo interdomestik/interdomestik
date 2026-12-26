@@ -38,7 +38,7 @@ export function MemberClaimMatterAllowanceCard({
         <div className="grid gap-4 text-sm sm:grid-cols-3">
           {ALLOWANCE_FIELDS.map(field => (
             <div key={field.key}>
-              <span className="text-xs uppercase text-muted-foreground">{t(field.key)}</span>
+              <span className="text-[0.9375rem] text-muted-foreground">{t(field.key)}</span>
               <p className="mt-1 text-lg font-semibold" data-testid={field.testId}>
                 {field.pick(allowance)}
               </p>

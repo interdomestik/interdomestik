@@ -27,6 +27,8 @@ export interface ClaimProgressSummaryDto {
 
 export interface ClaimTrackingDetailDto {
   id: string;
+  /** The case number the office uses, as stored; null for a case without one. */
+  reference: string | null;
   publicId?: string; // For public link if exists
   title: string;
   status: ClaimStatus;
@@ -57,6 +59,10 @@ export interface ClaimTrackingDocument {
   name: string;
   category: string; // 'evidence' | 'correspondence' etc
   createdAt: Date;
+  /** The stored time; null where none is stored. `createdAt` falls back to the time of the read. */
+  storedAt: Date | null;
+  /** Whether the person who reads the case sent this document. */
+  sentByViewer: boolean;
   // No file path returned to client if not needed, or secure url
   fileType: string;
   fileSize: number;

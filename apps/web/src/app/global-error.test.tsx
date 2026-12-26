@@ -4,10 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import GlobalError from './global-error';
 
-vi.mock('@interdomestik/ui', () => ({
-  Button: (props: React.ComponentProps<'button'>) => <button {...props} />,
-}));
-
 vi.mock('next-axiom', () => ({
   useLogger: () => ({ error: vi.fn() }),
 }));
@@ -31,6 +27,10 @@ describe('GlobalError', () => {
     fireEvent.click(screen.getByRole('button', { name: retryLabel }));
     expect(retry).toHaveBeenCalledOnce();
     expect(reset).not.toHaveBeenCalled();
+    // The way back keeps the language of the page.
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).toHaveAttribute('href', `/${locale}`);
+    }
   });
 
   it('renders a stable body class for hydration', () => {

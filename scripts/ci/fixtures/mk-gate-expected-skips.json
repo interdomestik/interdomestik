@@ -569,6 +569,17 @@
         "persists submission, staff verification, and member-safe continuity"
       ]
     ],
+    "gate/member-upload-steps.spec.ts": [
+      [
+        "Member sends a document",
+        "answers the office request in two steps and reads the stored confirmation"
+      ],
+      ["Member sends a document", "is closed to a member of the other country"],
+      [
+        "Member sends a document",
+        "keeps the document through a break and saves it once after a lost answer"
+      ]
+    ],
     "gate/member-vault-consent-display.spec.ts": [
       ["Vault consent", "continuity"],
       ["Vault consent", "documents upload continuity"],

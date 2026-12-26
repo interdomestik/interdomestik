@@ -9,7 +9,10 @@ import {
 } from 'next/constants.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { hostedAuthHosts } from './auth/deployment-hosts';
 import { assertRenderingBuildMode } from './rendering-build-mode';
+import type { SettingsEnv } from './startup-settings/setting-rules';
+import { completeProductionEnv } from './startup-settings/startup-settings.fixture';
 
 vi.mock('@next/bundle-analyzer', () => ({ default: () => (config: unknown) => config }));
 vi.mock('@sentry/nextjs', () => ({
@@ -168,6 +171,15 @@ describe('Next rendering configuration', () => {
   );
 });
 
+/** A production start sees these settings only: the gate's own test settings must not reach it. */
+function stubProductionEnv(settings: SettingsEnv) {
+  for (const name of Object.keys(process.env).filter(key =>
+    /^(?:E2E_|SEED_|CRON_BYPASS_|DB_RLS_ROLE$)/u.test(key)
+  ))
+    vi.stubEnv(name, undefined);
+  for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
+}
+
 describe('instrumentation mode guard', () => {
   it('refuses the pilot environment before testing the rendering mode or registering handlers', async () => {
     vi.stubEnv('NEXT_RUNTIME', 'nodejs');
@@ -189,7 +201,32 @@ describe('instrumentation mode guard', () => {
     expect(handlers).not.toHaveBeenCalled();
   });
 
+  it('stops a node production start with a missing setting before registering handlers', async () => {
+    const settings = { ...completeProductionEnv(hostedAuthHosts('production')[0]) };
+    settings.SHARE_PACK_SECRET = undefined;
+    stubProductionEnv(settings);
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    vi.stubEnv('INTERDOMESTIK_BUILT_CSP_NONCE_MODE', 'off');
+    vi.stubEnv('CSP_NONCE_MODE', 'off');
+    const handlers = vi.spyOn(process, 'on');
+    vi.spyOn(process, 'exit').mockImplementation(code => {
+      throw new Error(`process exited ${String(code)}`);
+    });
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { register } = await import('../instrumentation');
+
+    expect(() => register()).toThrow('process exited 1');
+    expect(errors).toHaveBeenCalledWith(
+      'Production release refuses to start: SHARE_PACK_SECRET (missing)'
+    );
+    expect(handlers).not.toHaveBeenCalled();
+  });
+
   it.each(['nodejs', 'edge'])('preserves matching %s initialization', async runtime => {
+    const settings = completeProductionEnv(hostedAuthHosts('production')[0]);
+    stubProductionEnv(settings);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.stubEnv('NEXT_RUNTIME', runtime);
     vi.stubEnv('INTERDOMESTIK_BUILT_CSP_NONCE_MODE', 'report');
     vi.stubEnv('CSP_NONCE_MODE', 'report');

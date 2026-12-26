@@ -9,7 +9,7 @@ import type {
 import type { SerializedVaultConsentDisplay } from '@/features/claims/tracking/server/member-vault-consent-serialization';
 import type { SerializedCaseCompanionNextStep } from './CaseCompanionNextStepCard';
 
-type SerializedDocument = Omit<ClaimTrackingDocument, 'createdAt'> & {
+type SerializedDocument = Omit<ClaimTrackingDocument, 'createdAt' | 'storedAt' | 'sentByViewer'> & {
   createdAt: ClaimTrackingDocument['createdAt'] | string;
 };
 

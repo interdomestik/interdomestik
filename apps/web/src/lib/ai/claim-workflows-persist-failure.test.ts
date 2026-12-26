@@ -28,9 +28,8 @@ vi.mock('@interdomestik/database', () => ({
 vi.mock('@/lib/inngest/client', () => ({
   inngest: { createFunction: mocks.createFunction, send: vi.fn() },
 }));
-vi.mock('@interdomestik/domain-communications/cron-service', () => ({
-  processEmailSequences: vi.fn(),
-  processSeasonalCampaigns: vi.fn(),
+vi.mock('@/lib/membership-renewal-notice-schedule', () => ({
+  runMembershipRenewalNoticeSchedule: vi.fn(),
 }));
 vi.mock('@/app/api/policies/analyze/_services', () => ({
   processPolicyAnalysisRunService: vi.fn(),
