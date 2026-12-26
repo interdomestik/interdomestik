@@ -16,17 +16,18 @@ vi.unmock('next-intl');
 vi.mock('@/lib/auth', () => ({
   auth: {
     api: {
-      getSession: async () => ({
-        session: { id: 'session-1' },
-        user: { id: 'user-1', tenantId: 'tenant-1', role: 'admin' },
-      }),
+      getSession: () =>
+        Promise.resolve({
+          session: { id: 'session-1' },
+          user: { id: 'user-1', tenantId: 'tenant-1', role: 'admin' },
+        }),
     },
   },
 }));
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: async (namespace: 'admin.claims_page' | 'common') =>
-    createTranslator({ locale: 'en', messages, namespace }),
+  getTranslations: (namespace: 'admin.claims_page' | 'common') =>
+    Promise.resolve(createTranslator({ locale: 'en', messages, namespace })),
 }));
 vi.mock('@/i18n/routing', () => ({ useRouter: () => ({}), Link: 'a' }));
 vi.mock('../server', async () => ({
