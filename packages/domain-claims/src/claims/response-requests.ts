@@ -31,27 +31,28 @@ export async function createClaimResponseRequest(tx: TenantTransaction, request:
   });
 }
 
+// Legacy status changes stamped answeredAt without linking a reply. They remain pending.
+export function isClaimResponsePending() {
+  return isNull(claimResponseRequests.answerMessageId);
+}
+
 /** The caller holds the claim write lock and has stored the new public answer. */
 export async function answerClaimResponseRequests(tx: TenantTransaction, answer: Answer) {
-  const isStatusChange = answer.kind === 'status_change';
+  if (answer.kind !== 'public_message') return;
   // db-access-guard: tenant-scoped -- reason: tenant of the caller's locked claim.
   await tx
     .update(claimResponseRequests)
     .set({
       answeredAt: sql`(select clock_timestamp())`,
       answeredBy: answer.actorId,
-      answerKind: isStatusChange ? 'member_visible_status_change' : 'public_staff_message',
-      answerMessageId: isStatusChange ? null : answer.messageId,
+      answerKind: 'public_staff_message',
+      answerMessageId: answer.messageId,
     })
     .where(
       withTenant(
         answer.tenantId,
         claimResponseRequests.tenantId,
-        and(
-          eq(claimResponseRequests.claimId, answer.claimId),
-          isNull(claimResponseRequests.answeredAt),
-          isStatusChange ? eq(claimResponseRequests.kind, 'claim_submitted') : undefined
-        )
+        and(eq(claimResponseRequests.claimId, answer.claimId), isClaimResponsePending())
       )
     );
 }

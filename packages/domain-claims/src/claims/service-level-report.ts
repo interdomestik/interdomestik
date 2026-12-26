@@ -9,6 +9,7 @@ import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { isClaimResponsePending } from './response-requests';
 import { answeredOnTime } from './service-level';
 import { resolveClaimStatusActor } from './status-actor';
 
@@ -18,7 +19,7 @@ type ReportCounts = {
   late: number;
   unanswered: number;
 };
-type ReportRow = { requestedAt: Date; answeredAt: Date | null };
+type ReportRow = { requestedAt: Date; answeredAt: Date | null; pending?: boolean };
 
 export type ServiceLevelReportResult =
   | { ok: false; code: 'reporting_start_unset' | 'forbidden_role' }
@@ -36,7 +37,7 @@ function countResponses(rows: ReportRow[], reportingStart: Date): ReportCounts {
   const counts = { beforeReportingStart: 0, onTime: 0, late: 0, unanswered: 0 };
   for (const row of rows) {
     if (row.requestedAt < reportingStart) counts.beforeReportingStart++;
-    else if (row.answeredAt === null) counts.unanswered++;
+    else if (row.pending || row.answeredAt === null) counts.unanswered++;
     else if (answeredOnTime(row.requestedAt, row.answeredAt)) counts.onTime++;
     else counts.late++;
   }
@@ -62,6 +63,7 @@ export async function getServiceLevelReport(
         kind: claimResponseRequests.kind,
         requestedAt: claimResponseRequests.requestedAt,
         answeredAt: claimResponseRequests.answeredAt,
+        pending: isClaimResponsePending().mapWith(Boolean),
       })
       .from(claimResponseRequests)
       .where(withTenant(actor.tenantId, claimResponseRequests.tenantId));
