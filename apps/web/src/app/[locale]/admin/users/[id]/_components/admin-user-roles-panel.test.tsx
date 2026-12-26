@@ -219,6 +219,45 @@ describe('AdminUserRolesPanel', () => {
     expect(screen.queryByTestId('branch-option-closed')).not.toBeInTheDocument();
   });
 
+  it.each(['en', 'mk'] as const)(
+    'keeps a branch named like the tenant-wide label apart from the tenant-wide role (%s)',
+    async locale => {
+      navigationState.locale = locale;
+      const tenantWide = translationFns[locale]('tenant_wide');
+      const id = '0b8e6c1a-2f4d-4a7e-9c3b-5d1f7a9e2c64';
+      rbacMocks.listBranches.mockResolvedValue({
+        success: true,
+        data: [{ id, name: tenantWide, code: null, isActive: false }],
+      } as never);
+      rbacMocks.listUserRoles.mockResolvedValue({
+        success: true,
+        data: [
+          { id: 'role-1', role: 'staff', branchId: id },
+          { id: 'role-2', role: 'staff', branchId: null },
+        ],
+      });
+      render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
+
+      const table = screen.getByTestId('user-roles-table');
+      const remove = translationFns[locale]('remove');
+      await within(table).findAllByRole('button', { name: remove });
+      for (const [label, branchId] of [
+        [`${tenantWide} (7a9e2c64)`, id],
+        [tenantWide, undefined],
+      ] as const) {
+        const row = within(table).getByRole('cell', { name: label }).closest('tr')!;
+        const button = within(row).getByRole('button', { name: remove });
+        await waitFor(() => expect(button).toBeEnabled());
+        fireEvent.click(button);
+        await waitFor(() => {
+          expect(rbacMocks.revokeUserRole).toHaveBeenLastCalledWith(
+            expect.objectContaining({ role: 'staff', branchId })
+          );
+        });
+      }
+    }
+  );
+
   it('offers supported tenant roles including staff without a custom-role path', async () => {
     render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
 
