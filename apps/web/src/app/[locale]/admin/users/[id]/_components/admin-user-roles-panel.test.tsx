@@ -3,7 +3,7 @@ import {
   navigationState,
   rbacMocks,
 } from './admin-user-roles-panel.mocks.test-support';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { AdminUserRolesPanel } from './admin-user-roles-panel';
 import { translationFns } from './admin-user-roles-panel.test-support';
@@ -30,7 +30,10 @@ describe('AdminUserRolesPanel', () => {
       screen.getByRole('textbox', { name: translationFns.en('new_branch_code') })
     ).toBeInTheDocument();
 
-    expect(rbacMocks.listBranches).toHaveBeenCalledWith({ tenantId: 'tenant_xk' });
+    expect(rbacMocks.listBranches).toHaveBeenCalledWith({
+      tenantId: 'tenant_xk',
+      includeInactive: true,
+    });
     expect(rbacMocks.listUserRoles).toHaveBeenCalledWith({
       tenantId: 'tenant_xk',
       userId: 'user-1',
@@ -178,6 +181,42 @@ describe('AdminUserRolesPanel', () => {
     fireEvent.click(screen.getByTestId('branch-select-trigger'));
     expect(screen.getByTestId('branch-option-ks_branch_a')).toBeInTheDocument();
     expect(screen.queryByTestId('branch-option-__tenant__')).not.toBeInTheDocument();
+  });
+
+  it('names the branch of every role, so Remove ends the role that is shown', async () => {
+    rbacMocks.listBranches.mockResolvedValue({
+      success: true,
+      data: [{ id: 'closed', name: 'Closed Branch', code: 'OLD', isActive: false }],
+    } as never);
+    rbacMocks.listUserRoles.mockResolvedValue({
+      success: true,
+      data: [
+        { id: 'role-1', role: 'staff', branchId: 'closed' },
+        { id: 'role-2', role: 'staff', branchId: 'not-loaded' },
+        { id: 'role-3', role: 'staff', branchId: null },
+      ],
+    });
+    render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
+
+    for (const [label, branchId] of [
+      ['Closed Branch (OLD)', 'closed'],
+      ['(t-loaded)', 'not-loaded'],
+      ['Tenant-wide', undefined],
+    ] as const) {
+      const row = await screen.findByRole('row', { name: new RegExp(label.replace(/[()]/g, '.')) });
+      const remove = within(row).getByRole('button', { name: 'Remove' });
+      await waitFor(() => expect(remove).toBeEnabled());
+      fireEvent.click(remove);
+      await waitFor(() => {
+        expect(rbacMocks.revokeUserRole).toHaveBeenLastCalledWith(
+          expect.objectContaining({ role: 'staff', branchId })
+        );
+      });
+    }
+
+    // A closed branch is named in the list but is not offered for a new role.
+    fireEvent.click(screen.getByTestId('branch-select-trigger'));
+    expect(screen.queryByTestId('branch-option-closed')).not.toBeInTheDocument();
   });
 
   it('offers supported tenant roles including staff without a custom-role path', async () => {

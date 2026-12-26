@@ -182,9 +182,9 @@ export async function revokeUserRoleCore(params: {
   const branchId = params.branchId ?? null;
   const revokeResult = await withTenantAuthority(authority, async tx => {
     const target = await lockRoleMutationTarget(tx, tenantId, params.userId, session.user.role);
-    if (!target) return { denied: true, deleted: [] };
+    if (!target) return { denied: true, revoked: false };
     if (revokeLeavesForeignBranchGrant(target, { role, branchId })) {
-      return { denied: false, branchConflict: true, deleted: [] };
+      return { denied: false, branchConflict: true, revoked: false };
     }
 
     const roleDeleteScope =
@@ -201,9 +201,11 @@ export async function revokeUserRoleCore(params: {
       )
       .returning({ id: userRoles.id });
 
-    if (deleted.length === 0) {
-      return { denied: false, deleted };
-    }
+    // The roles panel also lists a role that stands only on the account, without an assignment row.
+    const standsOnAccount =
+      role !== 'member' && target.role === role && target.branchId === branchId;
+    const revoked = deleted.length > 0 || standsOnAccount;
+    if (!revoked) return { denied: false, revoked };
 
     // Keep session-authoritative role fields coherent with role revocations.
     if (target.role === role) {
@@ -240,12 +242,12 @@ export async function revokeUserRoleCore(params: {
       role,
       branchId,
     });
-    return { denied: false, deleted };
+    return { denied: false, revoked };
   });
 
   if (revokeResult.denied) return { error: 'Role cannot be revoked' };
   if ('branchConflict' in revokeResult) return { ...BRANCH_MEMBERSHIP_CONFLICT };
-  if (revokeResult.deleted.length === 0) {
+  if (!revokeResult.revoked) {
     return { error: 'Role revoke did not persist' };
   }
 
