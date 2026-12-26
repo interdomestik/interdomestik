@@ -232,7 +232,7 @@ describe('AdminClaimsV2Page server consumer', () => {
       lifecycle: 'legal',
       search: 'ana',
       status: 'active',
-      assigned: 'unassigned',
+      assigned: 'me',
       diaspora: 'diaspora',
     };
     const expected = expect.objectContaining({
@@ -240,7 +240,7 @@ describe('AdminClaimsV2Page server consumer', () => {
       lifecycleStage: 'legal',
       search: 'ana',
       status: 'active',
-      assigned: 'unassigned',
+      assigned: 'me',
       diasporaOrigin: 'diaspora',
     });
 

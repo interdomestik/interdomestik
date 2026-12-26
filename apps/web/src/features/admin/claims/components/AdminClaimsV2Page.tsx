@@ -1,7 +1,6 @@
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminUsersReadRecovery } from '@/components/admin/admin-users-read-recovery';
 import { AdminClaimsFilters } from '@/components/admin/claims/claims-filters';
-import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { GlassCard } from '@/components/ui/glass-card';
 import { auth } from '@/lib/auth';
 import { getTranslations } from 'next-intl/server';
@@ -16,28 +15,18 @@ import { ClaimsOperationalList } from './ClaimsOperationalList';
 import OpsCenterPage from './ops/OpsCenterPage';
 
 const CLAIMS_HEADING_ID = 'admin-claims-heading';
-const PAGINATION_STATUS_ID = 'admin-claims-pagination-status';
-
-type ClaimsSearchParams = Record<string, string | string[] | undefined>;
 
 interface AdminClaimsV2PageProps {
-  searchParams: Promise<ClaimsSearchParams>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
 // Helper to safe-read params as string
-function sp(params: ClaimsSearchParams, key: string): string | undefined {
+function sp(
+  params: Record<string, string | string[] | undefined>,
+  key: string
+): string | undefined {
   const v = params[key];
   return Array.isArray(v) ? v[0] : v;
-}
-
-function pageHref(params: ClaimsSearchParams, page: number): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (key === 'page' || value === undefined) continue;
-    for (const entry of Array.isArray(value) ? value : [value]) query.append(key, entry);
-  }
-  if (page > 1) query.set('page', String(page));
-  return `?${query.toString()}`;
 }
 
 export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2PageProps) {
@@ -60,7 +49,7 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
   const lifecycleStage = sp(params, 'lifecycle') as LifecycleStage | undefined;
   const search = sp(params, 'search');
   const status = sp(params, 'status');
-  const assigned = sp(params, 'assigned') === 'unassigned' ? 'unassigned' : undefined;
+  const assigned = sp(params, 'assigned');
   const diasporaOrigin = parseAdminDiasporaOriginFilter(sp(params, 'diaspora'));
 
   const data = await getAdminClaimsV2(context, {
@@ -71,9 +60,6 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
     assigned,
     diasporaOrigin,
   });
-
-  const tCommon = await getTranslations('common');
-  const pagination = data.kind === 'ok' ? data.pagination : null;
 
   return (
     <div
@@ -104,39 +90,16 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
             <>
               <ClaimsLifecycleTabs stats={data.stats} currentStage={lifecycleStage} />
               <ClaimsOperationalList claims={data.rows} />
-              {pagination && (pagination.page > 1 || pagination.totalPages > 1) && (
-                <nav
-                  aria-labelledby={PAGINATION_STATUS_ID}
-                  className="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4"
-                >
-                  {pagination.page > 1 ? (
-                    <a
-                      className={OUTLINED_LINK}
-                      href={pageHref(
-                        params,
-                        Math.max(1, Math.min(pagination.page - 1, pagination.totalPages))
-                      )}
-                    >
-                      {tCommon('previous')}
-                    </a>
-                  ) : (
-                    <span />
-                  )}
-                  <span id={PAGINATION_STATUS_ID} className="text-sm text-muted-foreground">
+              {data.pagination.totalPages > 1 && (
+                <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                  <span className="text-sm text-muted-foreground">
                     {t('pagination_info', {
-                      page: pagination.page,
-                      total: Math.max(1, pagination.totalPages),
-                      count: pagination.totalCount,
+                      page: data.pagination.page,
+                      total: data.pagination.totalPages,
+                      count: data.pagination.totalCount,
                     })}
                   </span>
-                  {pagination.page < pagination.totalPages ? (
-                    <a className={OUTLINED_LINK} href={pageHref(params, pagination.page + 1)}>
-                      {tCommon('next')}
-                    </a>
-                  ) : (
-                    <span />
-                  )}
-                </nav>
+                </div>
               )}
             </>
           )}
