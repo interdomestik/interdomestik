@@ -35,9 +35,13 @@ export function callsIn(node) {
   return out.sort((a, b) => a.getStart() - b.getStart());
 }
 
-// The status that a response's options plainly name, or null. It has to be written once, as a number,
-// and nothing behind it may replace it: no spread, no computed key, no second status.
-function plainStatus(options) {
+// A refusal is three plain digits, 400 to 599. Node converts the number it is given (65736 becomes 200),
+// so only a number that is its own status proves one.
+const REFUSAL = /^[45]\d\d$/u;
+
+// The refusal that a response's options plainly name, or null. It has to be written once, and nothing
+// behind it may replace it: no spread, no computed key, no second status.
+function plainRefusal(options) {
   const init = unwrap(options);
   if (!init || !ts.isObjectLiteralExpression(init)) return null;
   const at = init.properties.findIndex(p => p.name?.text === 'status');
@@ -46,7 +50,8 @@ function plainStatus(options) {
     .slice(at + 1)
     .some(p => !p.name || ts.isComputedPropertyName(p.name) || p.name.text === 'status');
   const value = unwrap(init.properties[at].initializer);
-  return !replaceable && ts.isNumericLiteral(value) ? Number(value.text) : null;
+  const written = ts.isNumericLiteral(value) ? value.getText() : '';
+  return !replaceable && REFUSAL.test(written) ? Number(written) : null;
 }
 
 const isGlobal = (node, name) =>
@@ -70,14 +75,14 @@ const isResponseJson = callee => {
   );
 };
 
-// The plain status of `new Response(..)`, `Response.json(..)` or `NextResponse.json(..)`, or null. Any
+// The plain refusal of `new Response(..)`, `Response.json(..)` or `NextResponse.json(..)`, or null. Any
 // other function may ignore its options, and a spread argument moves them.
-export function responseStatus(node) {
+export function refusalStatus(node) {
   const builds =
     (ts.isNewExpression(node) && isGlobal(node.expression, 'Response')) ||
     (ts.isCallExpression(node) && isResponseJson(node.expression));
   const args = node.arguments ?? [];
-  return builds && !args.some(ts.isSpreadElement) ? plainStatus(args[1]) : null;
+  return builds && !args.some(ts.isSpreadElement) ? plainRefusal(args[1]) : null;
 }
 
 const bindingOf = node => {
