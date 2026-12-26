@@ -13,6 +13,7 @@ import {
   searchUiReducer,
   type ResponsiveSearch,
   type ResponsiveSearchAdapter,
+  type SearchNavigationHistory,
   type SearchParamUpdates,
   type SearchPendingKind,
 } from './responsive-search-policy';
@@ -28,6 +29,7 @@ export {
 export type {
   ResponsiveSearch,
   ResponsiveSearchAdapter,
+  SearchNavigationHistory,
   SearchParamUpdates,
   SearchPendingKind,
 } from './responsive-search-policy';
@@ -115,7 +117,11 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
   );
 
   const requestNavigation = useCallback(
-    (updates: SearchParamUpdates, kind: SearchPendingKind): boolean => {
+    (
+      updates: SearchParamUpdates,
+      kind: SearchPendingKind,
+      history?: SearchNavigationHistory
+    ): boolean => {
       const { key, query } = buildTarget(updates);
 
       // Whoever navigates now owns the url: drop any queued draft commit
@@ -132,7 +138,8 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
       updatePendingKind(kind, true, kind === 'filter' ? updates : undefined);
 
       startTransition(() => {
-        adapterRef.current.navigate(query);
+        if (history === undefined) adapterRef.current.navigate(query);
+        else adapterRef.current.navigate(query, history);
       });
 
       return true;

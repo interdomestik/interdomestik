@@ -84,6 +84,72 @@ it('shows all stages for an unknown one, as the read does', () => {
 
 const hrefTo = (query: string) => (query ? `/sq/admin/claims?${query}` : '/sq/admin/claims');
 
+it('pushes only stage changes, including when a stage times out or is replaced', () => {
+  const { rerender } = render(page());
+  const arrive = (query: string) => {
+    state.query = query;
+    rerender(page());
+  };
+  const expectNavigation = (method: 'push' | 'replace', query: string) => {
+    const href = hrefTo(query);
+    if (method === 'push') {
+      expect(state.push).toHaveBeenCalledExactlyOnceWith(href);
+      expect(state.replace).not.toHaveBeenCalled();
+    } else {
+      expect(state.replace).toHaveBeenCalledExactlyOnceWith(href, { scroll: false });
+      expect(state.push).not.toHaveBeenCalled();
+    }
+    state.push.mockClear();
+    state.replace.mockClear();
+  };
+  const searchFor = (value: string) => {
+    fireEvent.change(search(), { target: { value } });
+    act(() => void vi.advanceTimersByTime(SEARCH_COMMIT_DELAY_MS));
+  };
+
+  choose(stage(), 'legal');
+  const legal = 'status=active&lifecycle=legal&view=list';
+  expectNavigation('push', legal);
+  arrive(legal);
+
+  searchFor('ana');
+  const searched = `${legal}&search=ana`;
+  expectNavigation('replace', searched);
+  arrive(searched);
+
+  choose(assignment(), 'unassigned');
+  const assigned = `${searched}&assigned=unassigned`;
+  expectNavigation('replace', assigned);
+  arrive(assigned);
+
+  fireEvent.click(screen.getByTestId('claims-tab-draft'));
+  const draft = 'status=draft&lifecycle=legal&view=list&search=ana&assigned=unassigned';
+  expectNavigation('replace', draft);
+  arrive(draft);
+
+  choose(stage(), 'completed');
+  const completed = 'status=draft&lifecycle=completed&view=list&search=ana&assigned=unassigned';
+  expectNavigation('push', completed);
+  arrive(completed);
+
+  choose(stage(), 'legal');
+  expectNavigation('push', draft);
+  act(() => void vi.advanceTimersByTime(PENDING_FEEDBACK_TIMEOUT_MS));
+  searchFor('ani');
+  const afterTimeout = 'status=draft&lifecycle=completed&view=list&search=ani&assigned=unassigned';
+  expectNavigation('replace', afterTimeout);
+  arrive(afterTimeout);
+
+  choose(stage(), 'legal');
+  expectNavigation('push', 'status=draft&lifecycle=legal&view=list&search=ani&assigned=unassigned');
+  arrive(`${afterTimeout}&page=2`);
+  searchFor('ann');
+  expectNavigation(
+    'replace',
+    'status=draft&lifecycle=completed&view=list&search=ann&assigned=unassigned'
+  );
+});
+
 /**
  * What a person does, one after the other, and what must be shown after each step: the address, or
  * the choice of the one navigation that is pending. `arrives` answers the last navigation asked for.
