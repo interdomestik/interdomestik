@@ -83,29 +83,26 @@ export async function raisePilotTrigger(
     });
   }
   let added = 0;
-  await forEachInOrder(inParts([...rows.values()]), async part => {
-    added += await withTenantAuthority(authority, async tx => {
-      let written = 0;
-      await forEachInOrder(part, async row => {
-        // The fixed id decides which of two runs at once added the row: only that run gets it back.
-        const own = await tx
-          .insert(auditLog)
-          .values({
-            id: row.id,
-            tenantId,
-            actorId: row.actorId,
-            actorRole: row.actorRole,
-            action,
-            entityType: row.entityType,
-            entityId: row.entityId,
-            metadata: row.metadata,
-          })
-          .onConflictDoNothing({ target: auditLog.id })
-          .returning({ id: auditLog.id });
-        written += own.length;
-      });
-      return written;
-    });
+  await forEachInOrder(rows.values(), async row => {
+    // The fixed id decides which of two runs at once added the row: only that run gets it back. A
+    // run that ends half-way leaves the rest to the next one, which alerts again for it.
+    const own = await withTenantAuthority(authority, tx =>
+      tx
+        .insert(auditLog)
+        .values({
+          id: row.id,
+          tenantId,
+          actorId: row.actorId,
+          actorRole: row.actorRole,
+          action,
+          entityType: row.entityType,
+          entityId: row.entityId,
+          metadata: row.metadata,
+        })
+        .onConflictDoNothing({ target: auditLog.id })
+        .returning({ id: auditLog.id })
+    );
+    added += own.length;
   });
   return added;
 }
