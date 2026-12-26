@@ -84,6 +84,9 @@
   min-width: 0;
   height: auto;
   padding: 0;
+}
+
+.list.list .case > td {
   font-size: var(--fs-body);
   line-height: 1.35;
 }
@@ -199,6 +202,7 @@
 
 @media (min-width: 900px) {
   .list.list.list .columns {
+    border-bottom: 1px solid hsl(var(--border));
     padding-block: var(--sp-3);
     background: hsl(var(--background));
   }

@@ -146,7 +146,7 @@ describe('ClaimsOperationalList', () => {
       expect(text.split(fact), fact).toHaveLength(2);
     }
     const row = within(cards()[0]);
-    expect(row.getByTestId('claim-identity')).toHaveTextContent('CLM-0001');
+    expect(row.getByTestId('claim-identity')).toHaveTextContent('CLM-0001 · Automjet');
     expect(row.getAllByRole('cell').map(cell => cell.dataset.officeColumn)).toEqual([
       'turn',
       'updated',
@@ -155,7 +155,7 @@ describe('ClaimsOperationalList', () => {
       'phase',
       'member',
     ]);
-    expect(row.getAllByRole('cell')[4]).toHaveTextContent('AutomjetProcesim9 ditë në këtë fazë');
+    expect(row.getAllByRole('cell')[4]).toHaveTextContent('Procesim9 ditë në këtë fazë');
     expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim9 ditë në këtë fazë');
     expect(row.getAllByRole('link')).toEqual([row.getByRole('link', { name: 'Dëm nga uji' })]);
   });
