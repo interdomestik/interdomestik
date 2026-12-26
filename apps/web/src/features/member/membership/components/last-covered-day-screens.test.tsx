@@ -80,6 +80,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
     end => (
       <MembershipCard
         locale={LOCALE}
+        memberLabel="Member"
         memberName="Example"
         memberNumber="M-1"
         memberSince={START}

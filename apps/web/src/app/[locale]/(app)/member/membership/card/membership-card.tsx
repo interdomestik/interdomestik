@@ -3,7 +3,7 @@ import { MemberPage } from '@/components/member-page/member-page';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { Button, Card, MembershipCard as StandardCard, PageHead } from '@interdomestik/ui';
-import { Phone, Wallet } from 'lucide-react';
+import { Phone } from 'lucide-react';
 import Link from 'next/link';
 
 import type { MemberCardSubscription } from './membership-card-subscription';
@@ -16,6 +16,8 @@ interface MembershipCardProps {
   readonly memberNumber: string;
   readonly memberSince: Date | string;
   readonly subscription: MemberCardSubscription;
+  readonly memberLabel: string;
+  readonly officePhone?: { href: `tel:${string}`; label: string };
   readonly t: TranslationFn;
 }
 
@@ -25,6 +27,8 @@ export function MembershipCard({
   memberNumber,
   memberSince,
   subscription,
+  memberLabel,
+  officePhone,
   t,
 }: MembershipCardProps) {
   return (
@@ -45,7 +49,7 @@ export function MembershipCard({
             <span className="block">Interdomestik Service Club</span>
             {/* The label and the name it stands for read as one line. */}
             <span className="block">
-              <span>Member</span> {memberName ? <span>{memberName}</span> : null}
+              <span>{memberLabel}</span> {memberName ? <span>{memberName}</span> : null}
             </span>
             <span className="block">{subscription.planId.toUpperCase()}</span>
           </>
@@ -68,14 +72,14 @@ export function MembershipCard({
       </Card>
 
       <div className="grid min-w-0 gap-2.5">
-        <Button variant="outline" className="min-h-11 whitespace-normal px-3">
-          <Wallet aria-hidden="true" className="h-5 w-5 shrink-0" />
-          Add to Wallet
-        </Button>
-        <Button variant="outline" className="min-h-11 whitespace-normal px-3">
-          <Phone aria-hidden="true" className="h-5 w-5 shrink-0" />
-          {t('emergency_hotline')}
-        </Button>
+        {officePhone ? (
+          <Button asChild variant="outline" className="min-h-11 whitespace-normal px-3">
+            <a href={officePhone.href}>
+              <Phone aria-hidden="true" className="h-5 w-5 shrink-0" />
+              {officePhone.label}
+            </a>
+          </Button>
+        ) : null}
         <MemberHotlineNotice
           testId="member-card-hotline-disclaimer"
           title={t('hotline_disclaimer.title')}

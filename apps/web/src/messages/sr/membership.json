@@ -92,7 +92,7 @@
       "title": "Korišćenje i pogodnosti",
       "description_active": "Pogodnosti vašeg članstva",
       "description_inactive": "Pridružite se za pristup pogodnostima",
-      "hotline": "24/7 Hitna linija",
+      "hotline": "Telefon kancelarije",
       "voice_claim": "Glasovno podnošenje zahteva",
       "legal": "Pravne konsultacije",
       "discounts": "Partnerski popusti",
@@ -187,16 +187,14 @@
       "activation_pending_body": "Uplata je primljena i završavamo aktivaciju naloga. Možete sada otvoriti kontrolnu tablu, a pristup za novi zahtev će se pojaviti čim aktivacija bude gotova.",
       "status_active": "Aktivno",
       "status_pending": "Na čekanju",
-      "hotline_label": "24/7 HITNA LINIJA",
+      "hotline_label": "Telefon kancelarije",
       "hotline_disclaimer": {
         "title": "Samo usmeravanje i podrška",
         "body": "Koristite liniju za hitno usmeravanje, podršku i sledeći korak. Ne znači hitan pravni pregled ili automatsko prihvatanje predmeta."
       },
-      "hotline_number": "+383 49 123 456",
       "hotline_hint": "Sačuvajte ovaj broj u telefonu sada",
       "card_label": "Vaša digitalna kartica zaštite",
       "card_id_prefix": "ID ČLANA:",
-      "cta_wallet": "Dodaj u Apple/Google Wallet",
       "cta_install": "Instaliraj aplikaciju",
       "cta_save_contact": "Sačuvaj liniju u kontaktima",
       "cta_dashboard": "Idi na kontrolnu tablu",
@@ -206,10 +204,8 @@
       "cta_helper": "Otvorite kontrolnu tablu da proverite status članstva, ili pokrenite zahtev čim aktivacija bude završena.",
       "cta_helper_pending": "Otvorite kontrolnu tablu sada, pa osvežite ovu stranicu da proverite da li je aktivacija završena.",
       "benefits_title": "Početak",
-      "benefits_1": "Pristup pravnim konsultacijama bilo kada",
-      "benefits_2": "Izračunaj štetu za 60 sekundi",
-      "benefits_3": "Preuzmi kontrolne liste za nesreće",
-      "benefits_4": "Podnošenje zahteva jednim pozivom"
+      "benefits_3": "Pročitajte kontrolnu listu posle nezgode.",
+      "benefits_4": "Otvorite slučaj na portalu."
     },
     "card": {
       "title": "Digitalna ID kartica",
@@ -221,7 +217,6 @@
       },
       "member_since": "Član od",
       "valid_thru": "Važi do",
-      "emergency_hotline": "Hitna linija",
       "back_to_membership": "Nazad na članstvo"
     },
     "sponsorCoverage": {

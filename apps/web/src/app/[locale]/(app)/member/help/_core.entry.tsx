@@ -3,7 +3,7 @@ import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-ste
 import { Link } from '@/i18n/routing';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
-import { getSupportContacts } from '@/lib/support-contacts';
+import { getMemberSupportContacts } from '@/lib/support-contacts';
 import {
   getMemberSupportHandoffReceipt,
   type MemberSupportHandoffReceipt,
@@ -118,10 +118,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
         )}
       </section>
 
-      <MemberHelpContacts
-        contacts={getSupportContacts({ tenantId: session.user.tenantId, locale })}
-        t={t}
-      />
+      <MemberHelpContacts contacts={getMemberSupportContacts(session.user)} t={t} />
       <HelpGuides t={t} tGuides={tGuides} tHelp={tHelp} />
     </div>
   );

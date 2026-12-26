@@ -1,5 +1,6 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
+import { getMemberSupportContacts } from '@/lib/support-contacts';
 import { resolveEffectiveMembership } from '@interdomestik/domain-membership-billing/sponsor-coverage';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -48,6 +49,11 @@ export default async function MemberCardPage({
   const memberNumber =
     (session.user as { memberNumber?: string }).memberNumber ||
     `ID-${session.user.id.slice(0, 8).toUpperCase()}`;
+  const phone = getMemberSupportContacts(session.user)?.phone;
+  const [tRoles, tHelp] = await Promise.all([
+    getTranslations('common.roles'),
+    getTranslations('claims.memberCase.help'),
+  ]);
 
   return (
     <MembershipCard
@@ -56,6 +62,8 @@ export default async function MemberCardPage({
       memberNumber={memberNumber}
       memberSince={session.user.createdAt}
       subscription={cardSubscription}
+      memberLabel={tRoles('member')}
+      officePhone={phone ? { href: phone.telHref, label: tHelp('call') } : undefined}
       t={t}
     />
   );

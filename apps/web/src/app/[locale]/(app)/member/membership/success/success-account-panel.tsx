@@ -1,13 +1,11 @@
 import { PwaInstallButton } from '@/components/pwa/install-button';
-import { Button, Card, MembershipCard } from '@interdomestik/ui';
-import { Wallet } from 'lucide-react';
+import { Card, MembershipCard } from '@interdomestik/ui';
 
 type AccountCopy = {
   registeredStatus: string;
   registeredBody: string;
   cardLabel: string;
   cardIdPrefix: string;
-  wallet: string;
   install: string;
 };
 
@@ -44,10 +42,6 @@ export function SuccessAccountPanel(props: {
           </>
         }
       />
-      <Button variant="outline">
-        <Wallet className="h-5 w-5 shrink-0" aria-hidden="true" />
-        {props.copy.wallet}
-      </Button>
       <PwaInstallButton label={props.copy.install} />
     </div>
   );

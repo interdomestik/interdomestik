@@ -13,23 +13,25 @@ type SecondaryCopy = {
 
 export function SuccessSecondaryContent(props: {
   membershipActive: boolean;
-  support: { telHref: string; phoneDisplay: string };
+  officePhone?: { telHref: `tel:${string}`; phoneDisplay: string } | null;
   copy: SecondaryCopy;
 }) {
   return (
     <>
-      <Card data-testid="success-hotline" className="grid min-w-0 gap-4 p-5">
-        <div className="space-y-2">
-          <h2>{props.copy.hotlineLabel}</h2>
-          <p className="type-small">{props.copy.hotlineHint}</p>
-        </div>
-        <Button asChild variant="outline">
-          <a href={props.support.telHref}>
-            <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {props.support.phoneDisplay}
-          </a>
-        </Button>
-      </Card>
+      {props.officePhone ? (
+        <Card data-testid="success-hotline" className="grid min-w-0 gap-4 p-5">
+          <div className="space-y-2">
+            <h2>{props.copy.hotlineLabel}</h2>
+            <p className="type-small">{props.copy.hotlineHint}</p>
+          </div>
+          <Button asChild variant="outline">
+            <a href={props.officePhone.telHref}>
+              <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
+              {props.officePhone.phoneDisplay}
+            </a>
+          </Button>
+        </Card>
+      ) : null}
       <MemberHotlineNotice
         testId="success-hotline-disclaimer"
         title={props.copy.disclaimerTitle}

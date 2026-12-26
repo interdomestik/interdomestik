@@ -5,7 +5,7 @@ import { MemberPage } from '@/components/member-page/member-page';
 import { MockActivationTrigger } from '@/components/billing/mock-activation-trigger';
 import { isUiV2Enabled } from '@/lib/flags';
 import { isBillingTestActivationEnabled } from '@/lib/runtime-environment';
-import { getSupportContacts } from '@/lib/support-contacts';
+import { getMemberSupportContacts } from '@/lib/support-contacts';
 import { getActiveSubscription } from '@interdomestik/domain-membership-billing/subscription';
 import { PageHead, Status } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
@@ -46,10 +46,7 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
   const membershipActive = Boolean(activeSubscription);
   const cardNeedsAttention = activeSubscription?.status === 'past_due';
   const t = await getTranslations({ locale, namespace: 'membership.success' });
-  const support = getSupportContacts({
-    tenantId: classificationPending ? null : tenantId,
-    locale,
-  });
+  const support = getMemberSupportContacts(session.user);
   const canMockActivate = testParam === 'true' && isBillingTestActivationEnabled();
   const activeTopNote = classificationPending ? t('classification_note') : t('active_note');
 
@@ -102,7 +99,6 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
           registeredBody: t('registered_body'),
           cardLabel: t('card_label'),
           cardIdPrefix: t('card_id_prefix'),
-          wallet: t('cta_wallet'),
           install: t('cta_install'),
         }}
       />
@@ -125,14 +121,14 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
 
       <SuccessSecondaryContent
         membershipActive={membershipActive}
-        support={support}
+        officePhone={support?.phone}
         copy={{
           hotlineLabel: t('hotline_label'),
           hotlineHint: t('hotline_hint'),
           disclaimerTitle: t('hotline_disclaimer.title'),
           disclaimerBody: t('hotline_disclaimer.body'),
           benefitsTitle: t('benefits_title'),
-          benefits: membershipActive ? [1, 2, 3, 4].map(i => t(`benefits_${i}` as never)) : [],
+          benefits: membershipActive ? [t('benefits_3'), t('benefits_4')] : [],
         }}
       />
     </MemberPage>
