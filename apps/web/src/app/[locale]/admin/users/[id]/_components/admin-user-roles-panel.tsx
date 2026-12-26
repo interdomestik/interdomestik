@@ -38,7 +38,14 @@ import { useTranslations } from 'next-intl';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { type Branch, formatBranchName, roleBranchLabel } from './admin-role-branch';
+import {
+  type Branch,
+  formatBranchName,
+  optionBranchId,
+  roleBranchLabel,
+  TENANT_WIDE_OPTION,
+  toBranchOption,
+} from './admin-role-branch';
 import { AdminRoleBranchFields } from './admin-role-branch-fields';
 
 type UserRoleRow = {
@@ -55,8 +62,6 @@ const DEFAULT_ROLE_OPTIONS = [
   ROLE_MEMBER,
   ROLE_PROMOTER,
 ];
-const TENANT_WIDE_BRANCH = '__tenant__';
-
 export function AdminUserRolesPanel({
   userId,
   tenantId,
@@ -78,7 +83,7 @@ export function AdminUserRolesPanel({
   const [loading, setLoading] = useState(true);
 
   const [grantRole, setGrantRole] = useState<string>(ROLE_MEMBER);
-  const [grantBranchId, setGrantBranchId] = useState<string>(TENANT_WIDE_BRANCH);
+  const [grantScope, setGrantScope] = useState<string>(TENANT_WIDE_OPTION);
 
   const [newBranchName, setNewBranchName] = useState('');
   const [newBranchCode, setNewBranchCode] = useState('');
@@ -88,12 +93,16 @@ export function AdminUserRolesPanel({
 
   const effectiveRoleValue = grantRole.trim();
   const requiresBranch = isBranchRequiredRole(effectiveRoleValue);
-  const isBranchMissingForRole = requiresBranch && grantBranchId === TENANT_WIDE_BRANCH;
+  const grantBranchId = optionBranchId(grantScope);
+  const isBranchMissingForRole = requiresBranch && grantBranchId === null;
 
   const branchOptions = useMemo(() => {
-    const active = branches.filter(b => b.isActive !== false);
+    const active = branches
+      .filter(b => b.isActive !== false)
+      .map(b => ({ id: b.id, value: toBranchOption(b.id), label: formatBranchName(b) }));
     if (requiresBranch) return active;
-    return [{ id: TENANT_WIDE_BRANCH, name: t('tenant_wide'), code: null }, ...active];
+    const tenantWide = { id: TENANT_WIDE_OPTION, value: TENANT_WIDE_OPTION };
+    return [{ ...tenantWide, label: t('tenant_wide') }, ...active];
   }, [branches, requiresBranch, t]);
 
   const refresh = useCallback(async () => {
@@ -157,7 +166,7 @@ export function AdminUserRolesPanel({
         tenantId,
         userId,
         role: effectiveRoleValue,
-        branchId: grantBranchId === TENANT_WIDE_BRANCH ? undefined : grantBranchId,
+        branchId: grantBranchId ?? undefined,
         locale,
       });
 
@@ -169,7 +178,7 @@ export function AdminUserRolesPanel({
 
       toast.success(t('toasts.role_granted'));
       setGrantRole(ROLE_MEMBER);
-      setGrantBranchId(TENANT_WIDE_BRANCH);
+      setGrantScope(TENANT_WIDE_OPTION);
       await refresh();
       router.refresh();
     } catch (err) {
@@ -283,10 +292,7 @@ export function AdminUserRolesPanel({
 
           <div className="grid min-w-0 gap-2">
             <Label htmlFor={`${fieldId}-branch`}>{t('branch_label')}</Label>
-            <Select
-              value={isBranchMissingForRole ? '' : grantBranchId}
-              onValueChange={setGrantBranchId}
-            >
+            <Select value={isBranchMissingForRole ? '' : grantScope} onValueChange={setGrantScope}>
               <SelectTrigger
                 id={`${fieldId}-branch`}
                 data-testid="branch-select-trigger"
@@ -296,8 +302,8 @@ export function AdminUserRolesPanel({
               </SelectTrigger>
               <SelectContent data-testid="branch-select-content">
                 {branchOptions.map(b => (
-                  <SelectItem key={b.id} value={b.id} data-testid={`branch-option-${b.id}`}>
-                    {b.id === TENANT_WIDE_BRANCH ? t('tenant_wide') : formatBranchName(b)}
+                  <SelectItem key={b.value} value={b.value} data-testid={`branch-option-${b.id}`}>
+                    {b.label}
                   </SelectItem>
                 ))}
               </SelectContent>

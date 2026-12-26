@@ -258,6 +258,57 @@ describe('AdminUserRolesPanel', () => {
     }
   );
 
+  it.each(['', '__tenant__'])(
+    'tells the tenant-wide scope by type, not by the branch id "%s"',
+    async id => {
+      rbacMocks.listBranches.mockResolvedValue({
+        success: true,
+        data: [{ id, name: 'West', code: 'W' }],
+      } as never);
+      rbacMocks.listUserRoles.mockResolvedValue({
+        success: true,
+        data: [
+          { id: 'role-1', role: 'staff', branchId: id },
+          { id: 'role-2', role: 'staff', branchId: null },
+        ],
+      });
+      render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
+
+      const table = screen.getByTestId('user-roles-table');
+      await within(table).findAllByRole('button', { name: 'Remove' });
+      for (const [label, branchId] of [
+        ['West (W)', id],
+        ['Tenant-wide', undefined],
+      ] as const) {
+        const row = within(table).getByRole('cell', { name: label }).closest('tr')!;
+        const button = within(row).getByRole('button', { name: 'Remove' });
+        await waitFor(() => expect(button).toBeEnabled());
+        fireEvent.click(button);
+        await waitFor(() => {
+          expect(rbacMocks.revokeUserRole).toHaveBeenLastCalledWith(
+            expect.objectContaining({ branchId })
+          );
+        });
+      }
+
+      const grantButton = screen.getByRole('button', { name: 'Grant role' });
+      for (const [label, branchId] of [
+        ['West (W)', id],
+        ['Tenant-wide', undefined],
+      ] as const) {
+        fireEvent.click(screen.getByTestId('branch-select-trigger'));
+        fireEvent.click(screen.getByRole('option', { name: label }));
+        await waitFor(() => expect(grantButton).toBeEnabled());
+        fireEvent.click(grantButton);
+        await waitFor(() => {
+          expect(rbacMocks.grantUserRole).toHaveBeenLastCalledWith(
+            expect.objectContaining({ role: 'member', branchId })
+          );
+        });
+      }
+    }
+  );
+
   it('offers supported tenant roles including staff without a custom-role path', async () => {
     render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
 
