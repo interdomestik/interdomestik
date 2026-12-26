@@ -59,12 +59,18 @@ describe('getServiceLevelReport', () => {
       .mockResolvedValueOnce([
         {
           kind: 'claim_submitted',
-          requestedAt: new Date('2026-11-20T14:59:00Z'),
+          requestedAt: new Date('2026-11-20T15:01:00Z'),
           answeredAt: new Date('2026-11-23T15:00:00Z'),
         },
         {
+          kind: 'claim_submitted',
+          requestedAt: new Date('2026-11-21T14:00:00Z'),
+          answeredAt: new Date('2026-11-21T15:00:00Z'),
+          pending: true,
+        },
+        {
           kind: 'member_message',
-          requestedAt: new Date('2026-11-20T14:59:00Z'),
+          requestedAt: new Date('2026-11-20T15:01:00Z'),
           answeredAt: new Date('2026-11-23T15:00:01Z'),
         },
         { kind: 'member_message', requestedAt: new Date('2026-11-19T11:00:00Z'), answeredAt: null },
@@ -74,13 +80,13 @@ describe('getServiceLevelReport', () => {
         { requestedAt: new Date('2026-11-20T11:00:00Z'), answeredAt: null },
       ]);
     const leftJoin = vi.fn((_table: unknown, _on: SQL) => ({ where }));
-    const select = vi.fn(() => ({ from: () => ({ where, leftJoin }) }));
+    const select = vi.fn((_fields: Record<string, SQL>) => ({ from: () => ({ where, leftJoin }) }));
     withTenantAuthority.mockImplementation((_, run) => run({ select }));
 
     await expect(getServiceLevelReport(authority)).resolves.toEqual({
       ok: true,
       reportingStart: '2026-11-20T00:00:00.000Z',
-      claims: { beforeReportingStart: 0, onTime: 1, late: 0, unanswered: 0 },
+      claims: { beforeReportingStart: 0, onTime: 1, late: 0, unanswered: 1 },
       memberMessages: { beforeReportingStart: 1, onTime: 0, late: 1, unanswered: 0 },
       supportHandoffs: { beforeReportingStart: 1, onTime: 0, late: 0, unanswered: 1 },
     });
@@ -88,7 +94,11 @@ describe('getServiceLevelReport', () => {
       kind: claimResponseRequests.kind,
       requestedAt: claimResponseRequests.requestedAt,
       answeredAt: claimResponseRequests.answeredAt,
+      pending: expect.anything(),
     });
+    expect(new PgDialect().sqlToQuery(select.mock.calls[0][0].pending).sql).toBe(
+      '"claim_response_requests"."answer_message_id" is null'
+    );
     // A handoff without a first-response row stays in the report, as unanswered.
     expect(leftJoin).toHaveBeenCalledOnce();
     const [joined, on] = leftJoin.mock.calls[0];

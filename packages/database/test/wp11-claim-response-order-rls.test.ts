@@ -12,7 +12,7 @@ import {
 } from '../src/schema';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
-import { KS_TENANT_ID } from './s8-claim-restricted-rls.fixture';
+import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 import {
   waitForClaimLock,
   whileClaimWriterHoldsLock,
@@ -32,6 +32,45 @@ test(
       const claimIds: string[] = [];
 
       try {
+        await t.test('only an in-tenant public reply replaces a legacy status stamp', async () => {
+          const claimId = await fixture.newClaim('verification', staffId);
+          claimIds.push(claimId);
+          const scope = eq(claimResponseRequests.claimId, claimId);
+          const read = () => adminDb.select().from(claimResponseRequests).where(scope);
+          await adminDb
+            .update(claimResponseRequests)
+            .set({
+              answeredAt: new Date(),
+              answeredBy: staffId,
+              answerKind: 'member_visible_status_change',
+            })
+            .where(scope);
+          const legacy = await read();
+          const send = (tenantId: string, isInternal = false) => {
+            const id = tenantId === KS_TENANT_ID ? staffId : fixture.adminId;
+            const role = tenantId === KS_TENANT_ID ? 'staff' : 'tenant_admin';
+            return sendMessageDbCore({
+              claimId,
+              authority: mintTestTenantAuthority(tenantId, { userId: id, role }),
+              session: { user: { id, role, tenantId } },
+              requestHeaders: new Headers(),
+              content: isInternal ? 'Internal note' : 'Public reply',
+              isInternal,
+            });
+          };
+          assert.deepEqual(await send(MK_TENANT_ID), { success: false, error: 'Claim not found' });
+          assert.ok((await send(KS_TENANT_ID, true)).success);
+          assert.deepEqual(await read(), legacy);
+          const first = await send(KS_TENANT_ID);
+          assert.ok(first.success);
+          const [answered] = await read();
+          assert.equal(answered.answerMessageId, first.message.id);
+          assert.equal(answered.answerKind, 'public_staff_message');
+          assert.ok(answered.answeredAt && answered.answeredAt >= answered.requestedAt);
+          assert.ok((await send(KS_TENANT_ID)).success);
+          assert.deepEqual(await read(), [answered]);
+        });
+
         for (const firstRole of ['member', 'staff'] as const) {
           await t.test(`${firstRole} takes the claim lock first`, async subtest => {
             const claimId = await fixture.newClaim('submitted', staffId);
