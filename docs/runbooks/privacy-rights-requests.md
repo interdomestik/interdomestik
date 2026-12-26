@@ -46,14 +46,17 @@ The EU regulation asks for an answer within one month and allows two more months
    An e-mail address, member number or case number alone is not enough. A representative also shows a written authority for this request. In doubt, stop and ask the DPO before any search.
 
 5. **Find the account.** The operator needs the tenant, the account id and the e-mail. All three must name the same person; otherwise block 1 stops. A person without an account: see the limits at the end.
+
+   The operator writes these values into one protected file, as the section "Before block 1" of the statements says, and never into a command. The same holds for the searches by hand.
+
 6. **Decide.** The DPO writes down what is given, erased and kept, and why. Access and erasure are two decisions. If the person asks for both, give the copy first.
 
 ## B. Copy of the data
 
-1. Run blocks 1, 2 and 3 of the statements and save the results. End with `rollback;`.
+1. Run blocks 1, 2 and 3 of the statements and save the results in the restricted folder. End with `rollback;`.
 2. Fetch the files of the list from block 2 from the two private buckets.
-3. Search the buckets for files without a row, with the statement in step C3.
-4. The DPO reads the files, the part `case_correspondence` and every part whose name ends in `_for_review`. Remove what belongs to another person.
+3. Block 2 has a second statement, `files-without-row`, for uploads that were never confirmed. Fetch those files too.
+4. The DPO reads the files, the part `case_correspondence` and every part whose name ends in `_for_review`. Remove what belongs to another person. If block 1 counted rows of another account, compare also the parts that only the e-mail connects.
 5. Look by hand at what the export leaves out. The register names each such table in the column Export.
 6. Pack the parts as JSON, add the files, and add one page in the person's language: purposes, recipients, periods, what was left out and why.
 7. Hand the copy over at the office or through a link that ends after 7 days. Do not send it by open e-mail.
@@ -63,21 +66,26 @@ The EU regulation asks for an answer within one month and allows two more months
 
 ### What is erased, changed and kept
 
-| Data                                                                           | Result                                                             | Why                                                              |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Sessions, password, sign-in codes                                              | deleted                                                            | no longer needed                                                 |
-| Notifications, push devices, settings, survey answers, mail logs               | deleted                                                            | no longer needed                                                 |
-| Saved drafts, notes, sales activities, card, family members, uploaded policies | deleted                                                            | no longer needed                                                 |
-| Name, e-mail, picture, country on the account                                  | replaced by `[erased]`                                             | the row stays, because accounting and audit rows point to its id |
-| First contact, sales contact, company list, office registration                | name, e-mail and phone removed                                     | the row proves the sale or the list                              |
-| Help requests                                                                  | text and reasons removed                                           | the row proves the service                                       |
-| Closed cases that the DPO approved                                             | title, text, messages, notes and file names removed; files deleted | the retention period of the case is over                         |
-| Cases that the DPO did not approve                                             | kept                                                               | retention period of the case                                     |
-| Membership periods, sales, payments, invoices                                  | kept by internal id                                                | accounting and proof; periods: accountant and lawyer             |
-| Payer name on a bank line                                                      | kept                                                               | accounting; the database refuses a change                        |
-| Acceptance of the terms and the privacy notice                                 | kept by internal id                                                | proof of the acceptance                                          |
-| Audit log                                                                      | kept by internal id                                                | security; corrected only by new rows                             |
-| Correspondence with insurers, its shared files, filed inbound documents        | kept                                                               | the database refuses a change; see the limits below              |
+| Data                                                                      | Result                                                             | Why                                                              |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Sessions, password, sign-in codes                                         | deleted                                                            | no longer needed                                                 |
+| Notifications, push devices, settings, survey answers, mail logs          | deleted                                                            | no longer needed                                                 |
+| Saved drafts, notes, sales activities, card, uploaded policies            | deleted                                                            | no longer needed                                                 |
+| Family members                                                            | the person's own entry and entries without an account: deleted     | no longer needed                                                 |
+| Family members with their own account                                     | kept; the entry belongs to that person                             | goes with the request of that person                             |
+| Rows of another account that carry the person's e-mail                    | kept; they belong to that account                                  | an address can change hands                                      |
+| Name, e-mail, picture, country on the account                             | replaced by `[erased]`                                             | the row stays, because accounting and audit rows point to its id |
+| First contact, sales contact, company list, office registration           | name, e-mail and phone removed                                     | the row proves the sale or the list                              |
+| Help requests                                                             | text and reasons removed                                           | the row proves the service                                       |
+| Closed cases that the DPO approved                                        | title, text, messages, notes and file names removed; files deleted | the retention period of the case is over                         |
+| Cases that the DPO did not approve                                        | kept                                                               | retention period of the case                                     |
+| Membership periods, sales, payments, invoices                             | kept by internal id                                                | accounting and proof; periods: accountant and lawyer             |
+| File that proves a payment                                                | kept; its name in the database is removed                          | part of the payment                                              |
+| Payer name on a bank line                                                 | kept                                                               | accounting; the database refuses a change                        |
+| Acceptance of the terms and the privacy notice                            | kept by internal id                                                | proof of the acceptance                                          |
+| Audit log                                                                 | kept by internal id                                                | security; corrected only by new rows                             |
+| Reason, IP address and browser in audit rows of the person's own requests | kept; **no decision yet**, see step 5                              | open: lawyer, question 22                                        |
+| Correspondence with insurers, its shared files, filed inbound documents   | kept                                                               | the database refuses a change; see the limits below              |
 
 The register lists each table with its reason.
 
@@ -85,28 +93,18 @@ The register lists each table with its reason.
 
 1. **Check the stops.** An open case, a running membership, an open help request, a dispute or an order of an authority stops the erasure. Block 4 checks the first three, for a subscription and for a membership period of the office or the import. The DPO checks the other two.
 2. **Know what cannot be erased yet.** If the office registered the person, block 4 stops. See the limits at the end.
-3. **Find files without a row.** An upload that was never confirmed has a file and no row:
-
-   ```text
-   select bucket_id, name from storage.objects
-   where bucket_id in ('claim-evidence', 'policies')
-     and (strpos(name, '/<USER_ID>/') > 0 or strpos(name, '/<CASE_ID>/') > 0)
-     and not exists (select from public.claim_documents d where d.file_path = name)
-     and not exists (select from public.documents d where d.storage_path = name)
-     and not exists (select from public.policies o where o.file_url = name)
-     and not exists (select from public.claim_inbound_upload_decisions i where i.file_path = name);
-   ```
-
-   Repeat the third line for each approved case. Run it before block 5, and add the result to the list of step 4.
-
-4. **Run the statements** in this order in one session: blocks 1, 4, 5, 6, 7, 8. Block 4 gives the list of the files that go; save it in the record. Do not commit yet. From block 4 on, the account is locked: have the second reader ready before you start.
+3. **Find files without a row.** An upload that was never confirmed has a file and no row. Run the statement `files-without-row` after block 4 and before block 5, and add its result to the list of step 4.
+4. **Run the statements** in this order in one session: blocks 1, 4, 5, 6, 7, 8. Block 4 gives the list of the files that go and the list of the files that stay; save both in the record. Do not commit yet. From block 4 on, the account is locked: have the second reader ready before you start.
 5. **Read what is left.** Each line of block 8 must be in the table above as kept. The second reader checks it too. If one line is not explained, type `rollback;` and report to the DPO.
+
+   The lines `audit_log` with `metadata` need a written decision of the DPO for this request. A deletion request from the member's own account stores the reason that the person typed, the IP address and the browser, and the statements do not change them. Without that decision type `rollback;`: the erasure is not complete. With it, the answer to the person names these three things as kept.
+
 6. **Commit.** Type `commit;` and note the time.
 7. **Delete the files** of the list from step 4, and no others, in the storage console. The list of block 2 is not for this step: it also holds files of kept cases. Open two of the deleted files afterwards; both must be gone.
 8. **Processors.** Ask each processor on the DPO's list to erase the person: mail delivery, error reports, and any other that was active for this person. Note the date of each answer.
 9. **Sheets and mail.** Remove the person from office copies of lists and from the shared mailbox.
 10. **Erasure list.** Add the tenant, the account id and the approved case ids to the erasure list. It holds no name and no e-mail.
-11. **Check.** Run block 1 again with the old e-mail. It must stop with "do not name one person".
+11. **Check.** Run block 1 again with the old e-mail. It must stop with "do not name one person". Then delete the file with the values and every other working copy.
 12. **Answer the person** in their language: what was erased, what is kept, why and how long, and where they can complain.
 
 ### Backups
@@ -114,7 +112,7 @@ The register lists each table with its reason.
 A backup still holds the person until it expires. We do not change backups. After every restore, and before anybody uses the restored system:
 
 1. take every line of the erasure list that is newer than the backup;
-2. read the e-mail that the restored account has, and run blocks 1, 4, 5, 6, 7 and 8 again;
+2. read the e-mail that the restored account has, write a new file with the values, and run blocks 1, 4, 5, 6, 7 and 8 again;
 3. delete the files again;
 4. write the restore and the repeated erasures into the record.
 
@@ -132,7 +130,9 @@ Keep in the restricted register: number, time of arrival, how identity was check
 
 - **Members whom the office registered cannot be erased.** Their account has a sign-in block, and the database refuses to change the e-mail behind it. Block 4 stops before anything changes. The copy works. Until the owner decides how this is done, the DPO tells the person in writing that the request is open and why, and keeps the record open.
 - **A person without an account has no statements.** This is someone who only asked for information, downloaded a guide, stands on a company list, or whose office registration was refused. The operator looks for the exact e-mail and the exact phone in `member_leads`, `crm_leads`, `lead_downloads`, `leads`, `sponsor_roster_entries` and `office_registrations` of the entity. The DPO checks each row found. The operator then replaces the values as block 5 does for the same table, one row at a time by its id, in one session, and the second reader checks before the commit. This was not rehearsed.
-- The search of block 8 finds whole words. A longer address that ends in the person's address after a sign, such as `x-ana@example.mk`, is shown too; it belongs to somebody else and is no finding.
+- **The audit log keeps what the person sent with a deletion request:** the reason, the IP address and the browser. The register calls the log a record by internal id, and no signed ground covers these three. Who decides: the owner and the lawyer (question 22). Until then step C5 asks the DPO each time.
+- A row without an account is found by its e-mail alone. If somebody else used the address before, only a person can see it; block 1 counts the signs of it.
+- The search of block 8 finds whole words, and a name only when first and last name stand together. A longer address that ends in the person's address after a sign, such as `x-ana@example.mk`, is shown too; it belongs to somebody else and is no finding.
 - When a document name goes, the database marks the valuation or consent that rests on it as revoked.
 - The correspondence register, its document lists and the receipts of filed inbound documents refuse every change and deletion. The text in them stays, also after the period of the case has ended. The owner decided that a named contact person is deleted with the case; the database cannot do this yet.
 - Nothing is deleted by itself when a period ends. No scheduled job exists.

@@ -1,38 +1,82 @@
-// Synthetic persons only (R-26). Both have a row in every table that the procedure erases, so the
-// neighbour shows that nothing of another person changes.
-export const tenant = 'privacy-test-tenant';
-export const branch = 'privacy-test-branch';
-export const staff = 'privacy-test-staff';
-export const agent = 'privacy-test-agent';
+// The rows of a person's closed case and of the time before the membership.
+import { randomUUID } from 'node:crypto';
 
-export type Person = Readonly<{
-  user: string;
-  name: string;
-  email: string;
-  phone: string;
-  case: string;
-}>;
-export const subject: Person = {
-  user: 'privacy-test-subject',
-  name: 'Synthetic Subjectperson',
-  email: 'subject.person@example.invalid',
-  phone: '+38970555001',
-  case: 'privacy-test-case-subject',
-};
-export const neighbour: Person = {
-  user: 'privacy-test-neighbour',
-  name: 'Synthetic Neighbourperson',
-  // The subject's address is a part of this one.
-  email: 'othersubject.person@example.invalid',
-  phone: '+38970555002',
-  case: 'privacy-test-case-neighbour',
-};
+import {
+  agent,
+  branch,
+  staff,
+  tenant,
+  type Person,
+  type Row,
+} from './privacy-rights-persons.fixture';
 
-export type Row = Record<string, unknown>;
+export const citedPath = (person: Person) =>
+  `pii/tenants/${tenant}/claims/${person.case}/${person.case}-cited.pdf`;
+
+/** One file that a kept authority cites and that three other rows carry by the same path. */
+function citedDocument(person: Person): [string, Row][] {
+  const id = `${person.case}-cited`;
+  const path = citedPath(person);
+  const file = { file_size: 10, uploaded_by: person.user };
+  const listed = { ...file, tenant_id: tenant, storage_path: path, mime_type: 'application/pdf' };
+  const name = `${person.name} signed.pdf`;
+  const ofCase = { tenant_id: tenant, claim_id: person.case };
+  return [
+    [
+      'claim_documents',
+      {
+        ...ofCase,
+        ...file,
+        id,
+        access_tenant_id: tenant,
+        name,
+        file_path: path,
+        file_type: 'application/pdf',
+        bucket: 'claim-evidence',
+      },
+    ],
+    [
+      'claim_authorities',
+      {
+        ...ofCase,
+        correlation_id: randomUUID(),
+        kind: 'signed_assignment',
+        scope: 'recovery',
+        evidence_document_id: id,
+        evidence_bucket: 'claim-evidence',
+        evidence_file_path: path,
+        version: 'v1',
+        granted_at: '2025-01-01T00:00:00Z',
+        recorded_by_staff_id: staff,
+      },
+    ],
+    [
+      'documents',
+      {
+        ...listed,
+        id: `${id}-case`,
+        entity_type: 'claim',
+        entity_id: person.case,
+        file_name: name,
+      },
+    ],
+    [
+      'documents',
+      {
+        ...listed,
+        id: `${id}-person`,
+        entity_type: 'member',
+        entity_id: person.user,
+        file_name: name,
+      },
+    ],
+  ];
+}
 
 /** The rows of the person's closed case, in the order of their references. */
 export function caseRows(person: Person): [string, Row][] {
   const id = (part: string) => `${person.case}-${part}`;
+  const now = new Date().toISOString();
   const later = new Date(Date.now() + 86_400_000).toISOString();
   const ofCase = { tenant_id: tenant, claim_id: person.case };
   const text = `${person.name} wrote this`;
@@ -81,9 +125,87 @@ export function caseRows(person: Person): [string, Row][] {
       'claim_stage_history',
       { ...ofCase, id: id('stage'), to_status: 'resolved', changed_by_id: staff, note: text },
     ],
-    ['claim_threads', { ...ofCase, id: id('thread'), subject: text, created_by: staff }],
+    [
+      'claim_threads',
+      {
+        ...ofCase,
+        id: id('thread'),
+        subject: text,
+        external_reference: text,
+        insurer_claim_no: text,
+        policy_no: text,
+        created_by: staff,
+      },
+    ],
     ['claim_tracking_tokens', { ...ofCase, token_hash: id('tracking'), expires_at: later }],
-    ['claim_case_fields', { ...ofCase, outside_handling_party: text, updated_by_staff_id: staff }],
+    [
+      'claim_case_fields',
+      {
+        ...ofCase,
+        outside_handling_party: text,
+        insurance_proof_reference: text,
+        updated_by_staff_id: staff,
+      },
+    ],
+    [
+      'claim_information_requests',
+      {
+        ...ofCase,
+        correlation_id: randomUUID(),
+        requested_information: text,
+        explanation_for_member: text,
+        due_at: later,
+        responsible_staff_id: staff,
+        created_by_staff_id: staff,
+        sla_posture: 'incomplete',
+      },
+    ],
+    [
+      'claim_escalation_agreements',
+      {
+        ...ofCase,
+        id: id('agreement'),
+        accepted_by_id: staff,
+        accepted_at: now,
+        decision_reason: text,
+      },
+    ],
+    [
+      'claim_recovery_no_fee_evidence',
+      {
+        ...ofCase,
+        id: id('no-fee'),
+        reason_code: 'synthetic',
+        reason: text,
+        documented_by_id: staff,
+      },
+    ],
+    [
+      'share_packs',
+      {
+        id: id('pack'),
+        tenant_id: tenant,
+        created_by_user_id: staff,
+        entity_type: 'claim',
+        entity_id: person.case,
+        document_ids: [id('evidence')],
+        expires_at: later,
+      },
+    ],
+    [
+      'case_scoped_access_grants',
+      {
+        id: id('grant'),
+        tenant_id: tenant,
+        access_tenant_id: tenant,
+        case_id: person.case,
+        actor_id: agent,
+        document_classes: ['evidence'],
+        created_by_id: staff,
+        correlation_id: id('grant'),
+      },
+    ],
+    ...citedDocument(person),
   ];
 }
 
@@ -108,6 +230,7 @@ export function contactRows(person: Person): [string, Row][] {
         email: person.email,
         phone: person.phone,
         notes: text,
+        company_name: text,
         status: 'converted',
         converted_user_id: person.user,
         consent_notice_version: 'v1',
@@ -139,6 +262,7 @@ export function contactRows(person: Person): [string, Row][] {
         type: 'individual',
         stage: 'new',
         full_name: person.name,
+        company_name: text,
         email: person.email,
         phone: person.phone,
         notes: text,
@@ -165,6 +289,7 @@ export function contactRows(person: Person): [string, Row][] {
         agent_id: agent,
         type: 'call',
         summary: text,
+        description: text,
       },
     ],
     [

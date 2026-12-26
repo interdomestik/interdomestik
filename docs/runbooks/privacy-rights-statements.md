@@ -4,9 +4,39 @@ These are the statements of the [privacy rights procedure](privacy-rights-reques
 
 Who runs them: the database operator, in one `psql` session as the database owner. Use the version of this file that belongs to the deployed build. Nothing is stored until the operator types `commit`. The first block stops a login that row security would show only a part of the rows.
 
+## Before block 1: the values and the session
+
+No value of the person is typed into a command or pasted into a statement. The five values stand in one file, and `psql` reads them as variables. So they are in no history of the shell or of `psql`, and no statement prints them.
+
+1. In the restricted folder of the request, on the operator's own computer, write the file `request.psql` with an editor that keeps no copy, for example `umask 077; vim -n -i NONE request.psql`. A single quote inside a value is written twice.
+
+   ```text
+   \set request_id 'number of the request'
+   \set tenant_id 'tenant'
+   \set user_id 'account id'
+   \set email 'e-mail of the account'
+   \set case_ids ''
+   ```
+
+   `case_ids` holds the closed cases that the DPO approved for erasure, separated by commas. It stays empty for a copy, and when the cases are kept.
+
+2. Start the session in the same folder. The name of the service stands in the operator's connection file; the command holds no password.
+
+   ```text
+   psql --no-psqlrc --no-readline --set=HISTFILE=/dev/null --set=HISTSIZE=0 --set=VERBOSITY=terse --set=SHOW_CONTEXT=never service=<SERVICE>
+   \i request.psql
+   ```
+
+   `--no-readline` switches the history off. `VERBOSITY=terse` leaves out the detail lines of an error, because they can repeat a stored value.
+
+3. The blocks print numbers, internal ids and paths. Only block 3 prints personal data. Before it type `\o copy.jsonl`, and after it `\o`: the result goes into that file and not to the screen.
+4. When the request is closed, delete `request.psql` and every other working copy.
+
+The first statement of block 1 stops on a server that writes every statement into its log.
+
 ## 1. Open and name the person
 
-Replace the four values. An export needs only this block and block 3.
+An export needs only this block and blocks 2 and 3.
 
 ```sql
 -- block: open
@@ -17,12 +47,17 @@ begin
   if not (select rolsuper or rolbypassrls from pg_roles where rolname = current_user) then
     raise exception 'STOP: this login does not see every row';
   end if;
+  if current_setting('log_statement') = 'all' or current_setting('log_min_duration_statement') = '0' then
+    raise exception 'STOP: this server logs every statement, also the values of the person';
+  end if;
 end;
 $$;
-select set_config('privacy.request_id', '<REQUEST_ID>', true),
-  set_config('privacy.tenant_id', '<TENANT_ID>', true),
-  set_config('privacy.user_id', '<USER_ID>', true),
-  set_config('privacy.email', '<EMAIL>', true);
+select count(value) as values_read from (values
+  (set_config('privacy.request_id', :'request_id', true)),
+  (set_config('privacy.tenant_id', :'tenant_id', true)),
+  (set_config('privacy.user_id', :'user_id', true)),
+  (set_config('privacy.email', :'email', true))
+) given(value);
 
 create temp table privacy_subject on commit drop as
 select u.id as user_id, u.tenant_id, lower(btrim(u.email)) as email, btrim(u.name) as name, u.role
@@ -45,25 +80,47 @@ begin
 end;
 $$;
 
+-- A row that names an account belongs to that account, also when its e-mail is the person's today.
+-- The e-mail counts only where the row names no account.
 create temp table privacy_lead on commit drop as
 select l.id, l.tenant_id, l.first_name, l.last_name, l.phone
 from public.member_leads l join privacy_subject p on p.tenant_id = l.tenant_id
-where l.converted_user_id = p.user_id or lower(btrim(l.email)) = p.email;
+where l.converted_user_id = p.user_id
+  or (l.converted_user_id is null and lower(btrim(l.email)) = p.email);
 
 create temp table privacy_crm_lead on commit drop as
 select l.id, l.tenant_id, l.full_name, l.phone
 from public.crm_leads l join privacy_subject p on p.tenant_id = l.tenant_id
 where lower(btrim(l.email)) = p.email;
 
+create temp table privacy_other_account on commit drop as
+select 'member_leads' as table_name, l.id as row_id
+from public.member_leads l join privacy_subject p on p.tenant_id = l.tenant_id
+where l.converted_user_id <> p.user_id and lower(btrim(l.email)) = p.email
+union all
+select 'sponsor_roster_entries', r.id
+from public.sponsor_roster_entries r join privacy_subject p on p.tenant_id = r.tenant_id
+where r.user_id <> p.user_id and lower(btrim(r.email_normalized)) = p.email
+union all
+select 'office_registrations', o.id::text
+from public.office_registrations o join privacy_subject p on p.tenant_id = o.tenant_id
+where o.member_user_id <> p.user_id and lower(btrim(o.member_email)) = p.email;
+
 create temp table privacy_case on commit drop as
 select c.id, c.tenant_id, c.claim_number, c.case_lifecycle_state, c.recovery_lifecycle_state,
   coalesce(c.case_lifecycle_state in ('resolved', 'rejected'), false) as is_closed
 from public.claim c join privacy_subject p on p.tenant_id = c.tenant_id and p.user_id = c."userId";
 
-select user_id, tenant_id, role from privacy_subject;
+-- The cases whose folders block files-without-row reads; block 4 narrows them to the approved ones.
+create temp table privacy_file_case on commit drop as select id from privacy_case;
+
+select user_id, tenant_id, role, (select count(*) from privacy_other_account) as rows_of_another_account
+from privacy_subject;
 select id, claim_number, case_lifecycle_state, recovery_lifecycle_state, is_closed
 from privacy_case order by id;
 ```
+
+`rows_of_another_account` counts rows that carry the person's e-mail and belong to another account, because an address can change hands. The statements leave them alone. If the number is not 0, the DPO also compares the rows without an account, which only the e-mail connects (`sales_contact`, `downloads`, `first_contact`, `company_list`), with what is known of the person before anything is given or erased.
 
 ## 2. List the files
 
@@ -71,7 +128,7 @@ Each line is one object of a private bucket. `claims` means the evidence bucket,
 
 ```sql
 -- block: files
-select split_part(f.path, '/', 4) as family, f.path, f.case_id
+select split_part(f.path, '/', 4) as family, f.path, min(f.case_id) as case_id
 from (
   select d.file_path as path, d.claim_id as case_id
   from public.claim_documents d join privacy_case c on (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
@@ -82,16 +139,36 @@ from (
     or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_case))
     or (d.entity_type = 'policy' and d.entity_id in
       (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
+    or (d.entity_type = 'payment_attempt' and d.entity_id in
+      (select a.id from public.lead_payment_attempts a where a.lead_id in (select id from privacy_lead)))
   union
   select o.file_url, null
   from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
 ) f
+group by f.path
 order by f.path;
+```
+
+An upload that was never confirmed has a file and no row. For a copy run this statement after block `files`; in an erasure run it after block 4, which leaves only the approved cases in it.
+
+```sql
+-- block: files-without-row
+select o.bucket_id, o.name
+from storage.objects o join privacy_subject p on strpos(o.name, '/' || p.user_id || '/') > 0
+  or exists (select from privacy_file_case c where strpos(o.name, '/' || c.id || '/') > 0)
+where o.bucket_id in ('claim-evidence', 'policies')
+  and not exists (select from public.claim_documents d where d.file_path = o.name)
+  and not exists (select from public.documents d where d.storage_path = o.name)
+  and not exists (select from public.policies d where d.file_url = o.name)
+  and not exists (select from public.claim_inbound_upload_decisions d where d.file_path = o.name)
+  and not exists (select from public.claim_authorities d where d.evidence_file_path = o.name)
+  and not exists (select from public.claim_correspondence_documents d where d.document_file_path = o.name)
+order by o.name;
 ```
 
 ## 3. Export
 
-One line for each part. Passwords, tokens, keys and the identity of staff, agents and other persons are left out. End with `rollback;`, because an export changes nothing.
+One line for each part. Passwords, tokens, keys and the identity of staff, agents and other persons are left out. A family member is another person: the copy says that there is one and in which relation, and gives the name only in the person's own entry. End with `rollback;`, because an export changes nothing.
 
 ```sql
 -- block: export
@@ -124,12 +201,12 @@ select part, records from (
   union all
   select 8, 'membership_sales', jsonb_agg(to_jsonb(m) - array['agent_id', 'sold_by', 'voided_by', 'request_hash', 'operation_key'])
   from public.membership_sales m join privacy_subject p on p.tenant_id = m.tenant_id
-  where m.member_user_id = p.user_id or m.lead_id in (select id from privacy_lead)
+  where m.member_user_id = p.user_id or (m.member_user_id is null and m.lead_id in (select id from privacy_lead))
   union all
   select 9, 'membership_payments', jsonb_agg(to_jsonb(y) - array['issuer_id'])
   from public.membership_payments y join public.membership_sales m on (m.tenant_id, m.id) = (y.tenant_id, y.sale_id)
     join privacy_subject p on p.tenant_id = m.tenant_id
-  where m.member_user_id = p.user_id or m.lead_id in (select id from privacy_lead)
+  where m.member_user_id = p.user_id or (m.member_user_id is null and m.lead_id in (select id from privacy_lead))
   union all
   select 10, 'invoices', jsonb_agg(to_jsonb(b) - array['metadata', 'webhook_event_id'])
   from public.billing_invoices b join public.subscriptions s on (s.tenant_id, s.id) = (b.tenant_id, b.subscription_id)
@@ -148,7 +225,7 @@ select part, records from (
   select 14, 'company_list', jsonb_agg(jsonb_build_object('firstName', r.first_name, 'lastName', r.last_name,
     'email', r.email_normalized, 'addedAt', r.added_at, 'optedOutAt', r.opted_out_at, 'leftCompanyAt', r.left_company_at))
   from public.sponsor_roster_entries r join privacy_subject p on p.tenant_id = r.tenant_id
-  where r.user_id = p.user_id or lower(btrim(r.email_normalized)) = p.email
+  where r.user_id = p.user_id or (r.user_id is null and lower(btrim(r.email_normalized)) = p.email)
   union all
   select 15, 'first_contact', jsonb_agg(to_jsonb(l) - array['agent_id', 'consent_captured_by', 'notes'])
   from public.member_leads l where l.id in (select id from privacy_lead)
@@ -159,9 +236,11 @@ select part, records from (
   select 17, 'downloads', jsonb_agg(to_jsonb(d))
   from public.lead_downloads d join privacy_subject p on p.tenant_id = d.tenant_id and lower(btrim(d.email)) = p.email
   union all
-  select 18, 'family_members', jsonb_agg(jsonb_build_object('name', f.name, 'relationship', f.relationship))
-  from public.membership_family_members f join public.subscriptions s on (s.tenant_id, s.id) = (f.tenant_id, f.subscription_id)
-    join privacy_subject p on (p.tenant_id, p.user_id) = (s.tenant_id, s.user_id)
+  select 18, 'family_members', jsonb_agg(jsonb_build_object('ownEntry', f.user_id is not distinct from p.user_id,
+    'name', case when f.user_id = p.user_id then f.name end, 'relationship', f.relationship))
+  from public.membership_family_members f join privacy_subject p on p.tenant_id = f.tenant_id
+  where f.user_id = p.user_id or f.subscription_id in
+    (select s.id from public.subscriptions s where (s.tenant_id, s.user_id) = (p.tenant_id, p.user_id))
   union all
   select 19, 'notification_settings', jsonb_agg(to_jsonb(n))
   from public.user_notification_preferences n join privacy_subject p on (p.tenant_id, p.user_id) = (n.tenant_id, n.user_id)
@@ -255,7 +334,9 @@ select part, records from (
   select 46, 'document_views', jsonb_agg(jsonb_build_object('access', h.access_type, 'at', h.accessed_at, 'ipAddress', h.ip_address))
   from public.document_access_log h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.accessed_by)
   union all
-  select 47, 'own_actions', jsonb_agg(jsonb_build_object('action', h.action, 'at', h.created_at))
+  select 47, 'own_actions', jsonb_agg(jsonb_build_object('action', h.action, 'at', h.created_at,
+    'reason', case when h.action = 'privacy.data_deletion_requested' then h.metadata ->> 'reason' end,
+    'ipAddress', coalesce(h.metadata ->> 'ipAddress', h.metadata ->> 'ip'), 'userAgent', h.metadata ->> 'userAgent'))
   from public.audit_log h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.actor_id)
   union all
   select 48, 'notes_for_review', jsonb_agg(jsonb_build_object('type', h.type, 'content', h.content, 'createdAt', h.created_at))
@@ -267,7 +348,11 @@ select part, records from (
   select 50, 'documents', jsonb_agg(jsonb_build_object('name', h.file_name, 'type', h.mime_type, 'size', h.file_size, 'path', h.storage_path))
   from public.documents h join privacy_subject p on p.tenant_id = h.tenant_id
   where h.deleted_at is null and ((h.entity_type = 'member' and h.entity_id = p.user_id)
-    or (h.entity_type = 'claim' and h.entity_id in (select id from privacy_case)))
+    or (h.entity_type = 'claim' and h.entity_id in (select id from privacy_case))
+    or (h.entity_type = 'policy' and h.entity_id in
+      (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
+    or (h.entity_type = 'payment_attempt' and h.entity_id in
+      (select a.id from public.lead_payment_attempts a where a.lead_id in (select id from privacy_lead))))
   union all
   select 51, 'first_payments', jsonb_agg(jsonb_build_object('method', h.method, 'status', h.status, 'amount', h.amount, 'currency', h.currency))
   from public.lead_payment_attempts h where h.lead_id in (select id from privacy_lead)
@@ -289,11 +374,11 @@ order by n;
 
 ## 4. Checks that stop an erasure
 
-The block first locks the account, its cases, memberships and help requests. Until the end of the session nobody can add one for this person; the person's own screens wait or fail, so do not leave the session open. `privacy.case_ids` holds the closed cases that the DPO approved for erasure, separated by commas. It stays empty when the cases are kept.
+The block first locks the account, its cases, memberships and help requests. Until the end of the session nobody can add one for this person; the person's own screens wait or fail, so do not leave the session open.
 
 ```sql
 -- block: stop
-select set_config('privacy.case_ids', '<CASE_IDS>', true);
+select count(value) as values_read from (values (set_config('privacy.case_ids', :'case_ids', true))) given(value);
 
 create temp table privacy_approved_case on commit drop as
 select btrim(value) as id
@@ -338,35 +423,68 @@ begin
   end if;
 end;
 $$;
+
+delete from privacy_file_case c where not exists (select from privacy_approved_case a where a.id = c.id);
+
+create temp table privacy_file on commit drop as
+select d.file_path as path, d.claim_id as case_id
+from public.claim_documents d where d.claim_id in (select id from privacy_approved_case)
+union
+select d.storage_path, case when d.entity_type = 'claim' then d.entity_id end
+from public.documents d join privacy_subject p on p.tenant_id = d.tenant_id
+where (d.entity_type = 'member' and d.entity_id = p.user_id)
+  or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_approved_case))
+  or (d.entity_type = 'policy' and d.entity_id in
+    (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
+union
+select o.file_url, null
+from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id);
+
+-- Every path of that list that a row carries which stays, in whatever table.
+create temp table privacy_kept_file on commit drop as
+select k.path, k.because from (
+  select a.evidence_file_path as path, 'authority' as because from public.claim_authorities a
+  union
+  select c.document_file_path, 'correspondence' from public.claim_correspondence_documents c
+  union
+  select d.file_path, 'correspondence'
+  from public.claim_documents d join public.claim_correspondence_received_documents c
+    on (c.tenant_id, c.claim_id, c.claim_document_id) = (d.tenant_id, d.claim_id, d.id)
+  union
+  select i.file_path, 'filed document' from public.claim_inbound_upload_decisions i
+  union
+  select d.file_path, 'kept case' from public.claim_documents d
+  where d.claim_id not in (select id from privacy_approved_case)
+  union
+  select d.storage_path, 'other record' from public.documents d cross join privacy_subject p
+  where not ((d.entity_type = 'member' and d.entity_id = p.user_id)
+    or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_approved_case))
+    or (d.entity_type = 'policy' and d.entity_id in
+      (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id))))
+  union
+  select o.file_url, 'policy of another account' from public.policies o join privacy_subject p on o.user_id <> p.user_id
+) k where k.path in (select path from privacy_file);
 ```
 
-Now list the files that go. Save this list in the request record. It leaves out every file of a case that is kept, and every file that a kept correspondence record or authority cites.
+Now list the files that go. Save this list in the request record. A file is one object with one path, but several rows can carry that path. So the list leaves out every path that a kept row carries, whichever row put it on the list.
 
 ```sql
 -- block: files-to-delete
-select split_part(f.path, '/', 4) as family, f.path, f.case_id
-from (
-  select d.file_path as path, d.claim_id as case_id
-  from public.claim_documents d join privacy_subject p on p.tenant_id = d.tenant_id
-  where d.claim_id in (select id from privacy_approved_case)
-    and not exists (select from public.claim_correspondence_documents x
-      where (x.tenant_id, x.claim_id, x.claim_document_id) = (d.tenant_id, d.claim_id, d.id))
-    and not exists (select from public.claim_correspondence_received_documents x
-      where (x.tenant_id, x.claim_id, x.claim_document_id) = (d.tenant_id, d.claim_id, d.id))
-    and not exists (select from public.claim_authorities x
-      where (x.tenant_id, x.claim_id, x.evidence_document_id) = (d.tenant_id, d.claim_id, d.id))
-  union
-  select d.storage_path, case when d.entity_type = 'claim' then d.entity_id end
-  from public.documents d join privacy_subject p on p.tenant_id = d.tenant_id
-  where (d.entity_type = 'member' and d.entity_id = p.user_id)
-    or (d.entity_type = 'claim' and d.entity_id in (select id from privacy_approved_case))
-    or (d.entity_type = 'policy' and d.entity_id in
-      (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id)))
-  union
-  select o.file_url, null
-  from public.policies o join privacy_subject p on (p.tenant_id, p.user_id) = (o.tenant_id, o.user_id)
-) f
+select split_part(f.path, '/', 4) as family, f.path, min(f.case_id) as case_id
+from privacy_file f
+where not exists (select from privacy_kept_file k where k.path = f.path)
+group by f.path
 order by f.path;
+```
+
+List the files that stay although a row of the person names them, with the reason. This list goes into the request record too.
+
+```sql
+-- block: files-that-stay
+select k.path, string_agg(distinct k.because, ', ' order by k.because) as because
+from privacy_kept_file k
+group by k.path
+order by k.path;
 ```
 
 ## 5. Erase the account
@@ -396,13 +514,19 @@ delete from public.member_activities t using privacy_subject p where (t.tenant_i
 delete from public.agent_clients t using privacy_subject p where (t.tenant_id, t.member_id) = (p.tenant_id, p.user_id);
 delete from public.partner_discount_usage t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
 delete from public.membership_cards t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
-delete from public.membership_family_members t using public.subscriptions s, privacy_subject p
-where (t.tenant_id, t.subscription_id) = (s.tenant_id, s.id) and (s.tenant_id, s.user_id) = (p.tenant_id, p.user_id);
+delete from public.membership_family_members t using privacy_subject p
+where t.tenant_id = p.tenant_id and (t.user_id = p.user_id or (t.user_id is null and t.subscription_id in
+  (select s.id from public.subscriptions s where (s.tenant_id, s.user_id) = (p.tenant_id, p.user_id))));
+update public.documents t set file_name = '[erased]', description = null, deleted_at = coalesce(t.deleted_at, now())
+from privacy_subject p where t.tenant_id = p.tenant_id and ((t.entity_type = 'member' and t.entity_id = p.user_id)
+  or (t.entity_type = 'policy' and t.entity_id in
+    (select o.id from public.policies o where (o.tenant_id, o.user_id) = (p.tenant_id, p.user_id))));
+update public.documents t set file_name = '[erased]', description = null
+where t.entity_type = 'payment_attempt' and t.entity_id in
+  (select a.id from public.lead_payment_attempts a where a.lead_id in (select id from privacy_lead));
 delete from public.policies t using privacy_subject p where (t.tenant_id, t.user_id) = (p.tenant_id, p.user_id);
 delete from public.lead_downloads t using privacy_subject p where t.tenant_id = p.tenant_id and lower(btrim(t.email)) = p.email;
 
-update public.documents t set file_name = '[erased]', description = null, deleted_at = coalesce(t.deleted_at, now())
-from privacy_subject p where t.tenant_id = p.tenant_id and t.entity_type = 'member' and t.entity_id = p.user_id;
 update public.document_access_log t set ip_address = null, user_agent = null
 from privacy_subject p where (t.tenant_id, t.accessed_by) = (p.tenant_id, p.user_id);
 update public.support_handoffs t set subject = '[erased]', message = '[erased]',
@@ -429,7 +553,8 @@ update public.member_leads t set first_name = '[erased]', last_name = '[erased]'
 where t.id in (select id from privacy_lead);
 update public.sponsor_roster_entries t set first_name = null, last_name = null, email_normalized = null, optout_token_hash = null,
   email_hmac = case when t.opted_out_at is null then null else t.email_hmac end
-from privacy_subject p where t.tenant_id = p.tenant_id and (t.user_id = p.user_id or lower(btrim(t.email_normalized)) = p.email);
+from privacy_subject p where t.tenant_id = p.tenant_id and (t.user_id = p.user_id
+  or (t.user_id is null and lower(btrim(t.email_normalized)) = p.email));
 update public.office_registrations t set member_name = '[erased]', member_email = 'erased+' || t.id || '@erased.invalid'
 from privacy_subject p where (t.tenant_id, t.member_user_id) = (p.tenant_id, p.user_id);
 update public."user" t set name = '[erased]', email = 'erased+' || t.id || '@erased.invalid', "emailVerified" = false,
@@ -474,7 +599,8 @@ select gen_random_uuid()::text, p.tenant_id, 'user', p.user_id, now() from priva
 on conflict (tenant_id, subject_type, subject_id) do update set erased_at = coalesce(public.domain_event_keys.erased_at, now());
 update public.event_pii_keys t set key_ciphertext = '[destroyed]', destroyed_at = coalesce(t.destroyed_at, now())
 from public.event_pii_references r, privacy_subject p
-where (r.tenant_id, r.id) = (t.tenant_id, t.reference_id) and r.tenant_id = p.tenant_id and r.subject_id = p.user_id;
+where (r.tenant_id, r.id) = (t.tenant_id, t.reference_id) and r.tenant_id = p.tenant_id
+  and r.subject_type = 'user' and r.subject_id = p.user_id;
 insert into public.audit_log (id, tenant_id, action, entity_type, entity_id, metadata)
 select gen_random_uuid()::text, p.tenant_id, 'privacy.erasure_executed', 'user', p.user_id,
   jsonb_build_object('requestId', current_setting('privacy.request_id'),
@@ -484,7 +610,7 @@ from privacy_subject p;
 
 ## 8. Search the whole database for what is left
 
-The search reads every table, also one that this file does not know. Compare each line with the list of kept data in the procedure. A line that is not on that list means `rollback;` and a report to the DPO.
+The search reads every table, also one that this file does not know. Compare each line with the list of kept data in the procedure. A line that is not on that list means `rollback;` and a report to the DPO. The second result names the rows of another account that carry the person's e-mail; they explain a line of the same table, and nothing else does.
 
 ```sql
 -- block: search
@@ -521,7 +647,16 @@ begin
   end loop;
 end;
 $$;
+-- What the person's own requests left in the audit log. The search for words cannot find it:
+-- an IP address and the name of a browser do not name the person.
+insert into privacy_leftover
+select 'audit_log', 'metadata.' || k.name, count(*)
+from public.audit_log h join privacy_subject p on (p.tenant_id, p.user_id) = (h.tenant_id, h.actor_id)
+  cross join (values ('reason'), ('ip'), ('ipAddress'), ('userAgent')) k(name)
+where h.metadata ->> k.name is not null and (k.name <> 'reason' or h.action = 'privacy.data_deletion_requested')
+group by k.name;
 select table_name, column_name, found from privacy_leftover order by 1, 2;
+select table_name, row_id from privacy_other_account order by 1, 2;
 ```
 
 When every line is explained, a second person reads the result, and the operator types `commit;`.

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
 
+import { runSequentially } from './in-order';
+import { erasedColumns, mustBeErased, register } from './privacy-register.fixture';
+import { ownEntryElsewhere, sharedPrefix } from './privacy-rights-shared.fixture';
 import { procedureBlock, subject, tenant } from './privacy-rights.fixture';
+import type { Person } from './privacy-rights-persons.fixture';
 
 type Tx = postgres.TransactionSql;
 type Leftover = Readonly<{ table_name: string; column_name: string }>;
@@ -20,19 +24,23 @@ export type RequestValues = Partial<typeof request>;
 export const open = (values: RequestValues = {}) =>
   procedureBlock('open', { ...request, ...values }).replace(/^begin;\n/u, '');
 
-export async function erase(tx: Tx, cases: string, values: RequestValues = {}) {
+export async function erase(
+  tx: Tx,
+  cases: string,
+  values: RequestValues = {},
+  changed = (sql: string) => sql
+) {
   await tx.unsafe(open(values));
   await tx.unsafe(procedureBlock('stop', { CASE_IDS: cases }));
-  await tx.unsafe(procedureBlock('erase-account'));
+  await tx.unsafe(changed(procedureBlock('erase-account')));
   await tx.unsafe(procedureBlock('erase-cases'));
   await tx.unsafe(procedureBlock('record'));
 }
 
 export async function search(tx: Tx) {
   await tx.unsafe(procedureBlock('search'));
-  const rows = await tx<
-    Leftover[]
-  >`select table_name, column_name from privacy_leftover order by 1, 2`;
+  const rows = await tx<Leftover[]>`select table_name, column_name from privacy_leftover
+    order by table_name collate "C", column_name collate "C"`;
   return rows.map(({ table_name, column_name }) => `${table_name}.${column_name}`);
 }
 
@@ -44,4 +52,67 @@ export async function undone(admin: postgres.Sql, work: (tx: Tx) => Promise<void
     }),
     error => error === undo
   );
+}
+
+type StoredRow = Readonly<Record<string, unknown>>;
+export type StoredRows = Record<string, StoredRow[]>;
+
+/** Every row of the public tables whose content names this person or one of the person's ids. */
+export async function rowsNaming(admin: postgres.Sql | postgres.TransactionSql, person: Person) {
+  const tables = await admin<{ name: string }[]>`select c.relname as name from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`;
+  const found: StoredRows = {};
+  await runSequentially([...tables], async ({ name }) => {
+    const rows = await admin<{ row: StoredRow }[]>`select to_jsonb(t) as row from ${admin(name)} t
+      where strpos(to_jsonb(t)::text, ${person.user}) > 0 or strpos(to_jsonb(t)::text, ${person.case}) > 0
+        or strpos(to_jsonb(t)::text, ${person.name}) > 0 or strpos(to_jsonb(t)::text, ${'"' + person.email + '"'}) > 0
+        or strpos(to_jsonb(t)::text, ${'-otp-' + person.email}) > 0
+        or strpos(to_jsonb(t)::text, ${person.phone}) > 0
+      order by to_jsonb(t)::text`;
+    if (rows.length > 0) found[name] = rows.map(({ row }) => row);
+  });
+  return found;
+}
+
+/** The rows that a filter keeps; a table without one of them is left out. */
+function only(rows: StoredRows, keep: (row: StoredRow) => boolean): StoredRows {
+  return Object.fromEntries(
+    Object.entries(rows)
+      .map(([table, all]) => [table, all.filter(row => keep(row))] as const)
+      .filter(([, kept]) => kept.length > 0)
+  );
+}
+const isShared = (row: StoredRow) => String(row.id).startsWith(sharedPrefix);
+export const ownRows = (rows: StoredRows) => only(rows, row => !isShared(row));
+export const sharedOnly = (rows: StoredRows) => only(rows, isShared);
+/** What must stay as it is: everything of this person except the subject's own entry. */
+export const untouched = (rows: StoredRows) => only(rows, row => row.id !== ownEntryElsewhere);
+
+const erasedValue = (before: unknown, after: unknown) =>
+  after === null || after === false
+    ? before !== after
+    : before !== after && /erased|\[destroyed\]/u.test(JSON.stringify(after));
+
+/**
+ * Compares every personal column on its own. The register and the schema name the columns, so a
+ * column that the statements forget is in the result, and so is one that no row of the seed fills.
+ */
+export function forgottenColumns(before: StoredRows, after: StoredRows): string[] {
+  const key = (row: StoredRow) => row.id ?? row.claim_id;
+  return Object.entries(before).flatMap(([table, rows]) => {
+    if (register[table].erasure !== 'anonymise') return [];
+    const later = new Map((after[table] ?? []).map(row => [key(row), row]));
+    const columns = new Set([...mustBeErased(table), ...erasedColumns(table)]);
+    return [...columns].flatMap(column => {
+      const stamped = /(?:_at|At)$/u.test(column);
+      if (stamped) {
+        const set = [...later.values()].some(row => row[column] !== null);
+        return set ? [] : [`${table}.${column}: not set`];
+      }
+      const filled = rows.filter(row => row[column] !== null && row[column] !== undefined);
+      if (filled.length === 0) return [`${table}.${column}: no row fills it`];
+      const kept = filled.some(row => !erasedValue(row[column], later.get(key(row))?.[column]));
+      return kept ? [`${table}.${column}: not erased`] : [];
+    });
+  });
 }

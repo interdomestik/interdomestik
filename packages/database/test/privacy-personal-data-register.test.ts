@@ -5,84 +5,22 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { buckets, read, register, root, type Entry } from './privacy-register.fixture';
+import {
+  buckets,
+  erasedColumns,
+  erasure,
+  freeText,
+  newestSchema,
+  personColumns,
+  read,
+  register,
+  root,
+  type Entry,
+  type Table,
+} from './privacy-register.fixture';
+import { deletionRequest } from './privacy-rights-shared.fixture';
+import { subject } from './privacy-rights-persons.fixture';
 import { procedureBlock } from './privacy-rights.fixture';
-
-type Table = Readonly<{
-  name: string;
-  columns: Readonly<Record<string, { type?: string }>>;
-  checkConstraints?: Readonly<Record<string, { value: string }>>;
-  foreignKeys: Readonly<Record<string, { tableTo: string; columnsFrom: readonly string[] }>>;
-}>;
-
-const personId =
-  /(?:^|_)(?:user|member|recipient|owner|actor|agent|staff|recorder|reviewer|decider|verifier|collector|issuer|receiver|subject|sender|author|uploader|converter|grantor|grantee|referrer|referred|operator|buyer|customer)(?:_user)?_?id$/iu;
-const personAct = /_by(?:_id|_user_id|_staff_id|_member_id)?$/iu;
-const personFact =
-  /(?:^|_)(?:name|email|hmac|phone|mobile|address|contact|image|birth\w*|iban|password|ip|ipaddress|user_?agent|endpoint|mailbox_commitment|qr_code_token)$|email/iu;
-const personRecord =
-  /^(?:claim|lead|subscription|document|roster_entry|import_row|row|case|handoff|payment|sale|account|session|registration|handover_intent|intent|entity|token|period)_?id$/iu;
-const personPatterns = [personId, personAct, personFact, personRecord];
-
-/** The columns of a table that point to a person, name one, or point to a record about one. */
-export function personColumns(table: Table): string[] {
-  const references = new Set(
-    Object.values(table.foreignKeys)
-      .filter(key => key.tableTo === 'user')
-      .flatMap(key => key.columnsFrom)
-  );
-  return Object.keys(table.columns).filter(
-    column =>
-      !/(?:^|_)tenant_id$/u.test(column) &&
-      (references.has(column) || personPatterns.some(pattern => pattern.test(column)))
-  );
-}
-
-const internalText =
-  /(?:^|_)id$|Id$|_(?:key|hash|sha256|version|versions|code|ref|token|currency|path|bucket)$|^(?:bucket|currency|currency_code|locale)$/u;
-
-/** Text and JSON columns that can hold free words: no reference, no key and no fixed list. */
-export function freeText(table: Table): string[] {
-  const keys = new Set(Object.values(table.foreignKeys).flatMap(key => key.columnsFrom));
-  const checks = Object.values(table.checkConstraints ?? {}).map(({ value }) => value);
-  return Object.entries(table.columns)
-    .filter(([name, { type = '' }]) => {
-      const fixed = [`"${name}" in (`, `"${name}" = '`];
-      return (
-        /^(?:text|varchar|character varying|json)/u.test(type) &&
-        !keys.has(name) &&
-        !internalText.test(name) &&
-        !checks.some(check => fixed.some(form => check.includes(form)))
-      );
-    })
-    .map(([name]) => name);
-}
-
-/** The columns that an update of the statements sets in this table. */
-function erasedColumns(sql: string, table: string): Set<string> {
-  const updates = [`update public.${table} t set `, `update public."${table}" t set `];
-  return new Set(
-    sql
-      .split(';')
-      .map(statement => statement.trim().replaceAll(/\s+/gu, ' '))
-      .filter(statement => updates.some(start => statement.startsWith(start)))
-      .flatMap(statement => [
-        ...` , ${statement.split(' set ')[1]?.split(/ (?:from|where) /u)[0] ?? ''}`.matchAll(
-          /, "?(\w+)"? = /gu
-        ),
-      ])
-      .map(match => match[1])
-  );
-}
-
-function newestSchema(): Table[] {
-  const meta = 'packages/database/drizzle/meta';
-  const newest = readdirSync(path.join(root, meta))
-    .filter(name => name.endsWith('_snapshot.json'))
-    .reduce((last, name) => (name > last ? name : last), '');
-  const snapshot: { tables: Record<string, Table> } = JSON.parse(read(`${meta}/${newest}`));
-  return Object.values(snapshot.tables);
-}
 
 /** What the register does not cover, in words that name the table and the column. */
 export function uncovered(tables: readonly Table[], entries: Record<string, Entry>): string[] {
@@ -137,16 +75,12 @@ test('a new table or a new column with a person reference is refused', () => {
   assert.deepEqual(uncovered([...schema, settings], register), []);
 });
 
-const erasure = () =>
-  ['erase-account', 'erase-cases', 'record'].map(name => procedureBlock(name)).join(';');
-
 /** Text about a member that is neither erased nor named on the page as text that stays. */
 export function undecidedText(tables: readonly Table[]): string[] {
-  const sql = erasure();
   return tables.flatMap(table => {
     const entry = Object.hasOwn(register, table.name) ? register[table.name] : undefined;
     if (entry?.holds !== 'member' || entry.erasure === 'delete') return [];
-    const erased = erasedColumns(sql, table.name);
+    const erased = erasedColumns(table.name);
     const text = freeText(table);
     return [
       ...text
@@ -206,4 +140,62 @@ test('every storage bucket is in the register', () => {
     ].map(match => match[1])
   );
   assert.deepEqual(new Set(created), new Set(buckets.map(({ name }) => name)));
+});
+
+const page = () => read('docs/runbooks/privacy-rights-statements.md');
+/** One entry for each statement, and for each part of a union. */
+const parts = () =>
+  [...page().matchAll(/```sql\n([\s\S]*?)```/gu)].flatMap(([, sql]) =>
+    sql.replaceAll(/\s+/gu, ' ').split(/;|\bunion(?: all)?\b/u)
+  );
+/** The names under which a statement uses this table. */
+const aliases = (sql: string, table: string) =>
+  [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
+
+test('a reference by id names its type, and an e-mail never beats an account', () => {
+  const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
+  const wrong = newestSchema().flatMap(({ name, columns }) =>
+    parts().flatMap(sql =>
+      aliases(sql, name).flatMap(alias => {
+        const typed = ['entity', 'subject'].filter(
+          kind =>
+            Object.hasOwn(columns, `${kind}_type`) &&
+            sql.includes(`${alias}.${kind}_id `) &&
+            !sql.includes(`${alias}.${kind}_type `)
+        );
+        const byEmail =
+          sql.includes(' = p.email') && /\bemail/u.test(Object.keys(columns).join(' '));
+        const linked = accounts.filter(column => Object.hasOwn(columns, column));
+        const guarded = linked.every(
+          column =>
+            sql.includes(`${alias}.${column} is null and`) || sql.includes(`${alias}.${column} <> `)
+        );
+        return [
+          ...typed.map(kind => `${name}: ${kind}_id without its type`),
+          ...(byEmail && !guarded ? [`${name}: an e-mail beside an account id`] : []),
+        ];
+      })
+    )
+  );
+  assert.deepEqual(wrong, []);
+});
+
+test('no value of the person is written into a statement or a command', () => {
+  const sql = parts().join(';');
+  assert.doesNotMatch(sql, /<[A-Z_]+>/u);
+  const variables = [...sql.matchAll(/:'([a-z_]+)'/gu)].map(([, name]) => name);
+  const file = [...page().matchAll(/\\set (\w+) '/gu)].map(([, name]) => name);
+  assert.deepEqual(variables, ['request_id', 'tenant_id', 'user_id', 'email', 'case_ids']);
+  assert.deepEqual(file, variables);
+  const [session] = /psql --[^\n]+/u.exec(page()) ?? [''];
+  for (const option of ['--no-psqlrc', '--no-readline', '--set=HISTFILE=/dev/null']) {
+    assert.ok(session.includes(option), `the session misses ${option}`);
+  }
+});
+
+test('the rehearsed deletion request has the metadata of the product', () => {
+  const source = read('apps/web/src/app/api/privacy/data-deletion/_core.ts');
+  const stored = /metadata: \{([^}]+)\}/u.exec(source)?.[1] ?? '';
+  const names = [...stored.matchAll(/^\s*(\w+):/gmu)].map(([, name]) => name);
+  assert.deepEqual(names, Object.keys(deletionRequest(subject)));
 });

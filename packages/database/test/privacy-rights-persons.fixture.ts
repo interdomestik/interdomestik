@@ -1,0 +1,44 @@
+// Synthetic persons only (R-26). Both have a row in every table that the procedure erases, so the
+// neighbour shows that nothing of another person changes.
+import { randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
+
+import { runSequentially } from './in-order';
+
+export const tenant = 'privacy-test-tenant';
+export const branch = 'privacy-test-branch';
+export const staff = 'privacy-test-staff';
+export const agent = 'privacy-test-agent';
+
+export type Person = Readonly<{
+  user: string;
+  name: string;
+  email: string;
+  phone: string;
+  case: string;
+}>;
+export const subject: Person = {
+  user: 'privacy-test-subject',
+  name: 'Synthetic Subjectperson',
+  email: 'subject.person@example.invalid',
+  phone: '+38970555001',
+  case: 'privacy-test-case-subject',
+};
+export const neighbour: Person = {
+  user: 'privacy-test-neighbour',
+  name: 'Synthetic Neighbourperson',
+  // The subject's address is a part of this one.
+  email: 'othersubject.person@example.invalid',
+  phone: '+38970555002',
+  case: 'privacy-test-case-neighbour',
+};
+
+export type Row = Record<string, unknown>;
+
+export const insertRows = (
+  admin: postgres.Sql | postgres.TransactionSql,
+  rows: readonly [string, Row][]
+) =>
+  runSequentially(rows, async ([table, row]) => {
+    await admin`insert into ${admin(table)} ${admin(row as never)}`;
+  });

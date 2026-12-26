@@ -10,10 +10,15 @@ import { runSequentially } from './in-order';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import {
   erase,
+  forgottenColumns,
   open,
+  ownRows,
   request,
+  rowsNaming,
   search,
+  sharedOnly,
   undone,
+  untouched,
   type RequestValues,
 } from './privacy-procedure.fixture';
 import { register } from './privacy-register.fixture';
@@ -23,10 +28,11 @@ import {
   neighbour,
   passwordHash,
   procedureBlock,
-  rowsNaming,
   seedPrivacyRights,
   subject,
 } from './privacy-rights.fixture';
+import { provePersonalBoundaries } from './privacy-rights-shared.proofs';
+import { deletionRequest, sharedPrefix } from './privacy-rights-shared.fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const outcome = new Map<string, string>([
@@ -35,19 +41,16 @@ const outcome = new Map<string, string>([
   ['by trigger', 'changed'],
 ]);
 
-/** The fixture has no row here: these statements are only compared with the register. */
-const withoutRows = [
-  'case_scoped_access_grants',
-  'claim_escalation_agreements',
-  'claim_information_requests',
-  'claim_recovery_no_fee_evidence',
-  'crm_deal_stage_history',
-  'domain_event_keys',
-  'event_pii_keys',
-  'notification_deliveries',
-  'office_registrations',
-  'share_packs',
-  'sponsor_roster_entries',
+/** The first is written by the erasure itself. Block 4 stops for every person of the second. */
+const withoutRows = ['domain_event_keys', 'office_registrations'];
+/** What the search shows after a complete erasure: the open point, and rows of the neighbour. */
+const explained = [
+  'audit_log.metadata',
+  'audit_log.metadata.ipAddress',
+  'audit_log.metadata.reason',
+  'audit_log.metadata.userAgent',
+  'member_leads.email',
+  'sponsor_roster_entries.email_normalized',
 ];
 
 test('the written privacy procedure exports and erases one person and nobody else', async t => {
@@ -121,7 +124,16 @@ test('the written privacy procedure exports and erases one person and nobody els
         );
         const text = JSON.stringify(parts);
         assert.ok(parts.length > 25, `expected most parts to be filled, got ${parts.length}`);
-        for (const expected of [subject.name, subject.email, subject.phone, subject.case]) {
+        const { reason, ipAddress, userAgent } = deletionRequest(subject);
+        for (const expected of [
+          subject.name,
+          subject.email,
+          subject.phone,
+          subject.case,
+          reason,
+          ipAddress,
+          userAgent,
+        ]) {
           assert.ok(text.includes(expected), `the export misses ${expected}`);
         }
         for (const secret of [passwordHash, '-qr', '-token', 'p256dh', '-tracking']) {
@@ -132,6 +144,7 @@ test('the written privacy procedure exports and erases one person and nobody els
           neighbour.name,
           neighbour.email,
           'privacy-test-staff',
+          sharedPrefix,
         ]) {
           assert.ok(!text.includes(other), `the export holds ${other}`);
         }
@@ -140,7 +153,7 @@ test('the written privacy procedure exports and erases one person and nobody els
         // The statement orders the files by path, so the evidence bucket comes first.
         assert.deepEqual(
           files.map(({ family }) => family),
-          ['claims', 'claims', 'policies']
+          ['claims', 'claims', 'claims', 'claims', 'policies']
         );
       });
     });
@@ -148,16 +161,28 @@ test('the written privacy procedure exports and erases one person and nobody els
     await t.test('keeps the content of a case that nobody approved for erasure', async () => {
       await undone(admin, async tx => {
         await erase(tx, '');
-        assert.deepEqual(await search(tx), [
-          'claim.companyName',
-          'claim.description',
-          'claim.title',
-          'claim_case_fields.outside_handling_party',
-          'claim_documents.name',
-          'claim_messages.content',
-          'claim_stage_history.note',
-          'claim_threads.subject',
-        ]);
+        assert.deepEqual(
+          (await search(tx)).filter(line => !explained.includes(line)),
+          [
+            'claim.companyName',
+            'claim.description',
+            'claim.title',
+            'claim_case_fields.insurance_proof_reference',
+            'claim_case_fields.outside_handling_party',
+            'claim_documents.name',
+            'claim_escalation_agreements.decision_reason',
+            'claim_information_requests.explanation_for_member',
+            'claim_information_requests.requested_information',
+            'claim_messages.content',
+            'claim_recovery_no_fee_evidence.reason',
+            'claim_stage_history.note',
+            'claim_threads.external_reference',
+            'claim_threads.insurer_claim_no',
+            'claim_threads.policy_no',
+            'claim_threads.subject',
+            'documents.file_name',
+          ]
+        );
       });
     });
 
@@ -191,17 +216,36 @@ test('the written privacy procedure exports and erases one person and nobody els
       });
     });
 
+    await provePersonalBoundaries(t, admin);
+
     await t.test('erases the person, records the act and changes nobody else', async () => {
-      const others = await rowsNaming(admin, neighbour);
-      const before = await rowsNaming(admin, subject);
+      const others = untouched(await rowsNaming(admin, neighbour));
+      const before = ownRows(await rowsNaming(admin, subject));
+      const shared = sharedOnly(await rowsNaming(admin, subject));
+      assert.deepEqual(Object.keys(shared), [
+        'domain_events',
+        'event_pii_keys',
+        'event_pii_references',
+        'member_leads',
+        'membership_family_members',
+        'sponsor_roster_entries',
+      ]);
       await admin.begin(async tx => {
         await erase(tx, subject.case);
-        assert.deepEqual(await search(tx), []);
+        assert.deepEqual(await search(tx), explained);
       });
-      assert.deepEqual(await rowsNaming(admin, neighbour), others);
+      assert.deepEqual(untouched(await rowsNaming(admin, neighbour)), others);
+      assert.deepEqual(sharedOnly(await rowsNaming(admin, subject)), shared);
 
       // What the database really changed, also by a trigger, against what the register says.
-      const after = await rowsNaming(admin, subject);
+      const after = ownRows(await rowsNaming(admin, subject));
+      assert.deepEqual(forgottenColumns(before, after), []);
+      // The audit log is kept as the register says, also what the person's own request stored.
+      assert.equal(register.audit_log.erasure, 'keep');
+      assert.ok(register.audit_log.keptText.includes('metadata'));
+      assert.equal(before.audit_log.length, 2);
+      const log = new Map(after.audit_log.map(row => [row.id, row]));
+      for (const row of before.audit_log) assert.deepEqual(log.get(row.id), row);
       const result = (name: string) => {
         if (!Object.hasOwn(after, name)) return 'deleted';
         return isDeepStrictEqual(after[name], before[name]) ? 'unchanged' : 'changed';
