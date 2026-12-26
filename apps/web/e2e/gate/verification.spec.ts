@@ -71,10 +71,15 @@ test.describe('Admin Verification Queue (Cash)', () => {
     await loginAs('admin');
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoApp(page, routes.adminLeads(testInfo), testInfo, { marker: 'verification-ops-page' });
-    const rows = page.getByTestId('cash-verification-row');
+    const rows = page.getByTestId('cash-verification-row').filter({ visible: true });
     await expect(rows.first()).toBeVisible();
 
-    const heading = await page.getByTestId('ops-table').locator('th').first().boundingBox();
+    const heading = await page
+      .getByTestId('ops-table')
+      .filter({ visible: true })
+      .locator('th')
+      .first()
+      .boundingBox();
     const starts = await rows.evaluateAll(all =>
       all.map(row => Math.round(row.firstElementChild!.getBoundingClientRect().x))
     );
