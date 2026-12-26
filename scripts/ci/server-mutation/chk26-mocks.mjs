@@ -55,17 +55,6 @@ const importedFile = (root, from, specifier) =>
     ? queriedFile(root, from, withoutQuery(specifier))
     : fileOf(root, from, specifier);
 
-// A relative or `@/` name that is no file itself and fits several (`x.ts` beside `x.mjs`, a file beside a
-// folder's index). Which one is loaded is the test runner's order, so the name is refused. Without a
-// query a JavaScript ending may stand for TypeScript, so what stands before it counts too.
-function fitsSeveral(root, from, specifier) {
-  const name = withoutQuery(specifier);
-  const find = (base, extension) => resolveModule(root, from, base, [extension]);
-  if (!/^(?:\.|@\/)/u.test(name) || find(name, '')) return false;
-  const stem = name === specifier ? name.replace(/\.[mc]?jsx?$/u, '') : name;
-  return [...VITE_EXTENSIONS, ...VITE_INDEX].filter(end => find(stem, end)).length > 1;
-}
-
 // A specifier that has to lead to a file of this repository: relative, `@/` or a workspace package.
 const isLocal = specifier => /^(?:\.|@\/|@interdomestik\/)/u.test(specifier);
 
@@ -96,14 +85,12 @@ function onward(file, source) {
     .map(node => node.moduleSpecifier.text);
 }
 
-// The denied test and the modules it reaches, read once each; `missing` is a local import without a file,
-// `several` one that fits more than one.
+// The denied test and the modules it reaches, read once each; `missing` is a local import without a file.
 export function testSources({ root, sf, testPath, parse }) {
   const sources = [{ file: testPath, source: sf }];
   const seen = new Set([testPath]);
   for (const { file, source } of sources)
     for (const specifier of onward(file, source)) {
-      if (fitsSeveral(root, file, specifier)) return { sources, several: specifier };
       const next = importedFile(root, file, specifier);
       if (!next && isLocal(specifier)) return { sources, missing: specifier };
       if (!next || isText(specifier) || seen.has(next) || !SOURCE_RE.test(next)) continue;

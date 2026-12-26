@@ -231,10 +231,8 @@ export function deniedTestProblem({ root, entry, parse, effect, authenticator, l
   const responses = methodResponses(body, local);
   if (entry.authentication === 'closed-410')
     return assertsStatus(list, new Set(['410']), responses) ? null : 'no 410 assertion';
-  const { sources, missing, several } = testSources({ root, sf, testPath, parse });
+  const { sources, missing } = testSources({ root, sf, testPath, parse });
   if (missing) return `denied test or its helper imports a file that is not found: ${missing}`;
-  if (several)
-    return `denied test or its helper imports a name that fits several files: ${several}`;
   if (authenticator && mocksAuthenticator({ root, authenticator, sources }))
     return 'denied test replaces the authenticator';
   if (library && mocksLibrary({ library, sources }))

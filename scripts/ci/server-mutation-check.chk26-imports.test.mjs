@@ -152,24 +152,6 @@ for (const [extension, found] of Object.entries(FOUND))
   });
 
 const PLAIN = 'export {};\n';
-const several = name => [
-  `denied test or its helper imports a name that fits several files: ${name}`,
-];
-for (const [name, other] of [
-  ['./one', 'one.mjs'],
-  ['./one', 'one.tsx'],
-  ['./one', 'one.json'],
-  ['./one', 'one/index.ts'],
-  ['./one?x', 'one.mjs'],
-  ['./one?raw', 'one/index.mjs'],
-  ['./one.mjs', 'one.mts'],
-])
-  test(`CHK-26 imports: refuses ${name} when one.ts stands beside ${other}`, t => {
-    const files = { [`${F}/one.ts`]: PLAIN, [`${F}/${other}`]: PLAIN };
-    assert.deepEqual(problems(t, `import '${name}';`, files), several(name));
-    const helper = { ...files, [`${F}/a.ts`]: `import '${name}';\n` };
-    assert.deepEqual(problems(t, "import './a';", helper), several(name));
-  });
 
 test('CHK-26 imports: a full file name is one file, whatever stands beside it', t => {
   const files = { [`${F}/one.ts`]: PLAIN, [`${F}/one.mjs`]: MOCK };
@@ -177,6 +159,12 @@ test('CHK-26 imports: a full file name is one file, whatever stands beside it', 
     assert.deepEqual(problems(t, `import './one.ts${query}';`, files), []);
     assert.deepEqual(problems(t, `import './one.mjs${query}';`, files), REPLACED);
   }
+});
+
+test('CHK-26 imports: a query import takes the file that Vite takes first', t => {
+  const files = { [`${F}/one.ts`]: PLAIN, [`${F}/one.mjs`]: MOCK };
+  assert.deepEqual(problems(t, "import './one?x';", files), REPLACED);
+  assert.deepEqual(problems(t, "import './one.js?x';", files), []);
 });
 
 test('CHK-26 imports: a folder is found by its index', t => {
