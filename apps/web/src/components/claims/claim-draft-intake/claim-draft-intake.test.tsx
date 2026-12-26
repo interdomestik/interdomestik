@@ -128,12 +128,10 @@ describe('ClaimDraftIntake', () => {
     expect(screen.getByText(claimCopy.truth)).toBeVisible();
     expect(screen.queryByTestId('claim-draft-category-injury')).not.toBeInTheDocument();
     expect(screen.queryByTestId('claim-draft-category-invalidity')).not.toBeInTheDocument();
-    // No box in a box: the answers are panels themselves, the fields of the next step share one.
-    const panel = () => screen.getByTestId('claim-draft-main-panel');
-    expect(panel()).not.toHaveClass('border');
+    expect(screen.getByTestId('claim-draft-main-panel')).not.toHaveClass('border'); // no box in box
     fireEvent.click(screen.getByTestId('claim-draft-category-vehicle'));
     fireEvent.click(screen.getByRole('button', { name: 'Continue to details' }));
-    expect(panel()).toHaveClass('border');
+    expect(screen.getByTestId('claim-draft-main-panel')).toHaveClass('border');
     enter('details.issueType', 'collision');
     enter('details.incidentDate', '2026-07-20');
     enter('details.counterparty', 'Operator');
