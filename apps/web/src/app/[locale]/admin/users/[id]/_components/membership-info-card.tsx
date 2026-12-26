@@ -1,4 +1,4 @@
-import { Badge } from '@interdomestik/ui/components/badge';
+import { Status, type StatusTone } from '@/components/office/office-parts';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { getTranslations } from 'next-intl/server';
@@ -14,7 +14,7 @@ export async function MembershipInfoCard({
   coverageEnd = null,
   providerStatus = null,
   membershipStatus,
-  membershipBadgeClass,
+  membershipTone,
   isMembershipProfile,
   role,
   tenantClassificationPending = false,
@@ -35,7 +35,7 @@ export async function MembershipInfoCard({
     gracePeriodEndsAt?: Date | null;
   } | null;
   membershipStatus: string;
-  membershipBadgeClass: string;
+  membershipTone: StatusTone;
   isMembershipProfile: boolean;
   role: string;
   tenantClassificationPending?: boolean;
@@ -68,25 +68,25 @@ export async function MembershipInfoCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium">
+        <CardTitle as="h2">
           {t(isMembershipProfile ? 'sections.membership' : 'sections.account')}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+      <CardContent className="divide-y text-sm [&>div]:py-2 [&>div:first-child]:pt-0 [&>div:last-child]:pb-0">
         {isMembershipProfile ? (
           <>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="text-muted-foreground">{t('labels.source')}</span>
               <span>{t(`source.${membershipSource}`)}</span>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <span className="text-muted-foreground">{t('labels.period_start')}</span>
               <span>
                 {formatPilotDate(subscription?.currentPeriodStart ?? null, locale, tCommon('none'))}
               </span>
             </div>
             {coverageEnd ? (
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span className="text-muted-foreground">{t('labels.coverage_end')}</span>
                 <span>
                   {formatLastCoveredDay(
@@ -99,27 +99,29 @@ export async function MembershipInfoCard({
               </div>
             ) : null}
             {providerStatus ? (
-              <div className="flex items-center justify-between" data-testid="provider-lifecycle">
+              <div
+                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+                data-testid="provider-lifecycle"
+              >
                 <span className="text-muted-foreground">{t('labels.provider_lifecycle')}</span>
                 <span>{t(`provider_status.${providerStatus}`)}</span>
               </div>
             ) : null}
           </>
         ) : null}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <span className="text-muted-foreground">
             {t(isMembershipProfile ? 'labels.status' : 'labels.account_type')}
           </span>
-          <div className="flex flex-col items-end gap-1 text-right">
-            <Badge
-              className={membershipBadgeClass}
-              variant="outline"
+          <div className="flex min-w-0 flex-col gap-1">
+            <Status
+              tone={membershipTone}
               data-testid="membership-lifecycle-status"
               data-lifecycle-status={isMembershipProfile ? membershipStatus : 'operator'}
               title={lifecycleDetail ?? undefined}
             >
               {t(`status.${isMembershipProfile ? membershipStatus : 'operator'}`)}
-            </Badge>
+            </Status>
             {lifecycleDetail ? (
               <span
                 className="max-w-[12rem] text-xs text-muted-foreground"
@@ -130,7 +132,7 @@ export async function MembershipInfoCard({
             ) : null}
           </div>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <span className="text-muted-foreground">
             {t(isMembershipProfile ? 'labels.plan' : 'labels.role_scope')}
           </span>
@@ -140,7 +142,7 @@ export async function MembershipInfoCard({
               : getRoleLabel(tCommon, role)}
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <span className="text-muted-foreground">{t('labels.period_end')}</span>
           <span className="font-medium text-foreground">
             {isMembershipProfile
@@ -153,13 +155,13 @@ export async function MembershipInfoCard({
               : t('labels.not_applicable')}
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <span className="text-muted-foreground">{t('labels.cancel_at_period_end')}</span>
           <span className="font-medium text-foreground">
             {isMembershipProfile ? cancellationStatus : t('labels.not_applicable')}
           </span>
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <span className="text-muted-foreground">{t('labels.tenant_review')}</span>
           <span className="font-medium text-foreground">
             {tenantClassificationPending

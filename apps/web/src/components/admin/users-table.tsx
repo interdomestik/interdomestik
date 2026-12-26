@@ -1,22 +1,16 @@
 'use client';
 
 import { updateUserAgent } from '@/actions/admin-users';
-import { GlassCard } from '@/components/ui/glass-card';
+import { CaseTable } from '@/components/office/case-table';
+import styles from '@/components/office/case-table.module.css';
+import { StateBlock, Status } from '@/components/office/office-parts';
 import { Link, useRouter } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
-import { Badge } from '@interdomestik/ui/components/badge';
 import { Button } from '@interdomestik/ui/components/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui/components/table';
+import { TableCell, TableRow } from '@interdomestik/ui';
 import { formatPilotDate } from '@/lib/utils/date';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -52,7 +46,7 @@ interface UsersTableProps {
   readonly agents: Agent[];
   readonly assignmentChoicesAvailable?: boolean;
   readonly showEmptyState?: boolean;
-  readonly showContainer?: boolean;
+  readonly caption?: string;
 }
 
 export function UsersTable({
@@ -60,7 +54,7 @@ export function UsersTable({
   agents,
   assignmentChoicesAvailable = true,
   showEmptyState = true,
-  showContainer = true,
+  caption,
 }: UsersTableProps): React.JSX.Element {
   const locale = useLocale();
   const t = useTranslations('admin.users_table');
@@ -76,9 +70,8 @@ export function UsersTable({
     return (
       <Button
         asChild
-        size="sm"
-        variant="ghost"
-        className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
+        variant="link"
+        className="min-h-11 max-w-full whitespace-normal !px-0 underline"
       >
         <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
       </Button>
@@ -91,17 +84,9 @@ export function UsersTable({
     const segment = user.unreadClaimId ? toLinkPathSegment(user.unreadClaimId) : null;
     if (!user.unreadCount || !segment) return null;
     return (
-      <Button
-        asChild
-        size="sm"
-        className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
-      >
+      <Button asChild variant="outline" className="min-h-11 max-w-full whitespace-normal">
         <Link href={withUsersListContext(`/admin/claims/${segment}`)}>
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-          </span>
-          {t('message_alert', { count: user.unreadCount })}
+          <Status tone="attention">{t('message_alert', { count: user.unreadCount })}</Status>
         </Link>
       </Button>
     );
@@ -177,102 +162,80 @@ export function UsersTable({
     }
   };
 
-  const tableContent = (
-    <Table>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent border-white/10">
-          <TableHead>{t('headers.user')}</TableHead>
-          <TableHead>{t('headers.role')}</TableHead>
-          <TableHead>{t('headers.identity_id')}</TableHead>
-          <TableHead>{t('headers.assigned_agent')}</TableHead>
-          <TableHead>{t('headers.joined')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {users.map(user => (
-          <TableRow
-            key={user.id}
-            className={`transition-colors border-white/5 ${
-              user.unreadCount
-                ? 'bg-amber-500/5 hover:bg-amber-500/10'
-                : 'hover:bg-white/5 dark:hover:bg-white/5'
-            }`}
-          >
-            <TableCell>
-              <div className="flex items-center gap-3">
-                <Avatar className="h-9 w-9 border border-white/10">
-                  <AvatarImage src={user.image || ''} />
-                  <AvatarFallback className="bg-white/10 text-muted-foreground">
-                    {user.name?.[0]?.toUpperCase() || 'U'}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col">
-                  <span className="font-medium">{user.name}</span>
-                  <span className="text-xs text-muted-foreground">{user.email}</span>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {user.tenantClassificationPending && (
-                      <Badge
-                        variant="outline"
-                        className="border-amber-200 bg-amber-50 text-amber-700"
-                      >
-                        {t('tenant_classification_pending')}
-                      </Badge>
-                    )}
-                    {renderProfileLink(user.id)}
-                    {renderAlertLink(user)}
-                  </div>
-                </div>
-              </div>
-            </TableCell>
-            <TableCell>
-              <Badge variant="outline" className="border-white/10 bg-white/5 text-muted-foreground">
-                {getRoleLabel(tCommon, user.role)}
-              </Badge>
-            </TableCell>
-            <TableCell>
-              {getIdentityValue(user) ? (
-                <code className="text-xs font-mono bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground">
-                  {getIdentityValue(user)}
-                </code>
-              ) : (
-                <span className="text-muted-foreground text-xs">-</span>
-              )}
-            </TableCell>
-            <TableCell>
-              {isMember(user.role) ? (
-                <UsersAssignmentSelect
-                  label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
-                  unassignedLabel={t('unassigned')}
-                  disabled={!assignmentChoicesAvailable || loadingId === user.id}
-                  value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
-                  agents={agents}
-                  onValueChange={value =>
-                    handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
-                  }
-                />
-              ) : (
-                <span className="text-sm text-muted-foreground">{tCommon('none')}</span>
-              )}
-            </TableCell>
-            <TableCell className="text-sm text-muted-foreground">
-              {formatPilotDate(user.createdAt, locale, '-')}
-            </TableCell>
-          </TableRow>
-        ))}
-        {showEmptyState && users.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-              {t('no_users')}
-            </TableCell>
-          </TableRow>
-        )}
-      </TableBody>
-    </Table>
-  );
-
-  if (!showContainer) {
-    return tableContent;
+  if (showEmptyState && users.length === 0) {
+    return <StateBlock kind="empty" title={t('no_users')} description={undefined} />;
   }
 
-  return <GlassCard className="overflow-x-auto p-0">{tableContent}</GlassCard>;
+  const columns = [
+    t('headers.user'),
+    t('headers.role'),
+    t('headers.identity_id'),
+    t('headers.assigned_agent'),
+    t('headers.joined'),
+  ];
+
+  const rows = users.map(user => (
+    <TableRow key={user.id} role="row" className={`${styles.case} ${styles.stacked}`}>
+      <TableCell role="cell">
+        <div className="flex min-w-0 items-start gap-3">
+          <Avatar className="size-9 shrink-0">
+            <AvatarImage src={user.image || ''} />
+            <AvatarFallback>{user.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <span className="font-semibold">{user.name}</span>
+            <small>{user.email}</small>
+            <div className="flex flex-wrap items-center gap-x-2">
+              {renderProfileLink(user.id)}
+              {renderAlertLink(user)}
+              {user.tenantClassificationPending && (
+                <Status tone="attention">{t('tenant_classification_pending')}</Status>
+              )}
+            </div>
+          </div>
+        </div>
+      </TableCell>
+      <TableCell role="cell">
+        <span aria-hidden="true" className={styles.label} data-label={t('headers.role')} />
+        <span>{getRoleLabel(tCommon, user.role)}</span>
+      </TableCell>
+      <TableCell role="cell">
+        <span aria-hidden="true" className={styles.label} data-label={t('headers.identity_id')} />
+        <span className="tabular-nums">{getIdentityValue(user) ?? '-'}</span>
+      </TableCell>
+      <TableCell role="cell">
+        <span
+          aria-hidden="true"
+          className={styles.label}
+          data-label={t('headers.assigned_agent')}
+        />
+        {isMember(user.role) ? (
+          <UsersAssignmentSelect
+            label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
+            unassignedLabel={t('unassigned')}
+            disabled={!assignmentChoicesAvailable || loadingId === user.id}
+            value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
+            agents={agents}
+            onValueChange={value =>
+              handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
+            }
+          />
+        ) : (
+          <span>{tCommon('none')}</span>
+        )}
+      </TableCell>
+      <TableCell role="cell">
+        <span aria-hidden="true" className={styles.label} data-label={t('headers.joined')} />
+        <span>{formatPilotDate(user.createdAt, locale, '-')}</span>
+      </TableCell>
+    </TableRow>
+  ));
+
+  return (
+    <CaseTable
+      caption={caption ?? t('sections.members')}
+      columns={columns}
+      groups={[{ key: 'people', rows }]}
+    />
+  );
 }

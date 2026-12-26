@@ -104,13 +104,13 @@ export function TenantClassificationControls({
 
   return (
     <div
-      className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm space-y-4"
+      className="mt-4 space-y-4 bg-[hsl(var(--warning-surface))] p-4"
       data-testid="tenant-classification-controls"
       data-hydrated={isHydrated ? 'true' : 'false'}
     >
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-amber-950">{t('tenant_resolution.title')}</h3>
-        <p className="text-sm text-amber-900/80">{t('tenant_resolution.description')}</p>
+        <h3 className="font-semibold">{t('tenant_resolution.title')}</h3>
+        <p className="text-sm">{t('tenant_resolution.description')}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -128,12 +128,12 @@ export function TenantClassificationControls({
       {canReassignTenant && tenantOptions.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="space-y-1 text-sm" htmlFor="tenant-classification-reassign">
-            <span className="block font-medium text-amber-950">
+            <span className="block font-medium text-foreground">
               {t('tenant_resolution.reassign_label')}
             </span>
             <select
               id="tenant-classification-reassign"
-              className="h-10 w-full rounded-md border border-amber-200 bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="min-h-11 w-full border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
               value={selectedTenantId}
               onChange={event => setSelectedTenantId(event.target.value)}
               disabled={isPending}
@@ -159,12 +159,10 @@ export function TenantClassificationControls({
       )}
 
       {canReassignTenant && tenantOptions.length === 0 && (
-        <p className="text-sm text-amber-900/80">{t('tenant_resolution.no_reassign_options')}</p>
+        <p className="text-sm">{t('tenant_resolution.no_reassign_options')}</p>
       )}
 
-      {!canReassignTenant && (
-        <p className="text-xs text-amber-900/70">{t('tenant_resolution.reassign_locked')}</p>
-      )}
+      {!canReassignTenant && <p className="type-small">{t('tenant_resolution.reassign_locked')}</p>}
     </div>
   );
 }

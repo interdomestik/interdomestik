@@ -1,4 +1,4 @@
-/* The case table of design standard 1.0. Up to 900 px every row is one card row with the same facts.
+/* The office table of design standard 1.0. Below 900 px each row keeps the same facts.
    `.list.list` outweighs the scoped form of `Table` in packages/ui. */
 .panel {
   border: 1px solid hsl(var(--border));
@@ -29,7 +29,7 @@
   line-height: inherit;
 }
 
-/* The whole row is the target of its one link. */
+/* Rows that use .title have one link with a row-wide target. */
 .title a::after {
   position: absolute;
   inset: 0;
@@ -116,6 +116,16 @@
     font-size: 0.9375rem;
   }
 
+  .list.list.list .stacked > td {
+    flex-basis: 100%;
+  }
+
+  .stacked .label::before {
+    display: block;
+    font-weight: 600;
+    content: attr(data-label);
+  }
+
   .list.list .case > .turn {
     order: -1;
     flex-basis: 100%;
@@ -150,7 +160,21 @@
   }
 }
 
+/* The people and recent-case cells can contain long names, IDs and controls. */
+.list table:has(.stacked) :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 900px) {
+  .list table:has(.stacked) {
+    table-layout: fixed;
+  }
+
+  .list table:has(.stacked) thead th:first-child {
+    width: 32%;
+  }
+
   .list {
     overflow: hidden;
     border: 1px solid hsl(var(--border));

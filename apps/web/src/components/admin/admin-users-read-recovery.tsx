@@ -25,7 +25,8 @@ export function AdminUsersReadRecovery({
   /** Claims-only: tighter padding and a wrapping retry label below sm. */
   narrowPresentation?: boolean;
 }>) {
-  const isOfficeForm = hasOfficeForm(headingId);
+  const useCaseRegion = hasOfficeForm(headingId);
+  const isOfficeForm = useCaseRegion || headingId === 'admin-users-heading';
   const router = useRouter();
   const t = useTranslations('common');
   const [hasRetried, setHasRetried] = useState(false);
@@ -92,7 +93,7 @@ export function AdminUsersReadRecovery({
       data-testid={regionTestId}
       {...(isOfficeForm && OFFICE_FORM)}
       className={`min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
-        isOfficeForm ? styles.region : 'space-y-6'
+        useCaseRegion ? styles.region : 'space-y-6'
       }`}
     >
       {message && (

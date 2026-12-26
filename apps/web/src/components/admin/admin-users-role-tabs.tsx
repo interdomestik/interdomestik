@@ -1,7 +1,7 @@
 'use client';
 
 import { Link, usePathname } from '@/i18n/routing';
-import { cn } from '@/lib/utils';
+import styles from '@/components/office/claims-filters.module.css';
 import { Button } from '@interdomestik/ui/components/button';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -24,6 +24,7 @@ export function AdminUsersRoleTabs({ selectedRole, options }: AdminUsersRoleTabs
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tCommon = useTranslations('common');
+  const t = useTranslations('admin.users_filters');
   const currentParamsString = searchParams.toString();
   const {
     hasPendingValue: isPending,
@@ -40,7 +41,7 @@ export function AdminUsersRoleTabs({ selectedRole, options }: AdminUsersRoleTabs
       data-testid="admin-users-role-tabs"
       aria-busy={navigationPending ? 'true' : 'false'}
     >
-      <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1">
+      <nav aria-label={t('labels.role')} className={styles.tabs}>
         {options.map(option => {
           const isActive = selectedRole === option.value;
           const isActiveInert = isActive && !search?.hasRetainedFilterTarget('role');
@@ -52,8 +53,9 @@ export function AdminUsersRoleTabs({ selectedRole, options }: AdminUsersRoleTabs
               asChild={!isActiveInert}
               disabled={isActiveInert}
               size="sm"
-              variant={isActive ? 'default' : 'ghost'}
-              className={cn('rounded-md', isInert && !isActive && 'pointer-events-none opacity-70')}
+              variant="ghost"
+              className={`${styles.tab} h-auto whitespace-normal ${isInert && !isActive ? 'pointer-events-none opacity-70' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
             >
               {isActiveInert ? (
                 option.label
@@ -85,7 +87,7 @@ export function AdminUsersRoleTabs({ selectedRole, options }: AdminUsersRoleTabs
             </Button>
           );
         })}
-      </div>
+      </nav>
 
       {search?.pendingKind === 'role' || pendingHref ? (
         <div

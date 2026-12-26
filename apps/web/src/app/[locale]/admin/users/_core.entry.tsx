@@ -1,3 +1,5 @@
+import { OFFICE_FORM } from '@/components/office/office-form';
+import { PageHead } from '@/components/office/office-parts';
 import { getAgents, getUsers } from '@/actions/admin-users';
 import { AdminUsersReadRecovery } from '@/components/admin/admin-users-read-recovery';
 import { AdminUsersSearchProvider } from '@/components/admin/admin-users-search-provider';
@@ -81,6 +83,7 @@ export default async function AdminUsersPage({
 
   const t = await getTranslations({ locale, namespace: 'admin.users_page' });
   const tFilters = await getTranslations({ locale, namespace: 'admin.users_filters' });
+  const tNav = await getTranslations({ locale, namespace: 'nav.office' });
   let recoveryMessage: string | null = null;
   if (!usersResult.success) recoveryMessage = t('load_users_error');
   else if (!agentsResult.success) recoveryMessage = t('load_agent_choices_error');
@@ -121,19 +124,12 @@ export default async function AdminUsersPage({
   ];
 
   return (
-    <div
-      className="w-full max-w-[calc(100vw-3rem)] min-w-0 space-y-6 sm:max-w-full"
-      data-testid="admin-users-page"
-    >
-      <div className="flex min-w-0 flex-col items-start gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 id="admin-users-heading" className="text-3xl font-bold tracking-tight">
-            {t('title')}
-          </h1>
-          <p className="text-muted-foreground">{t('description')}</p>
-        </div>
-        <AddAgentDialog search={search} />
-      </div>
+    <div {...OFFICE_FORM} className="w-full min-w-0 space-y-5" data-testid="admin-users-page">
+      <PageHead
+        title={tNav('people')}
+        titleId="admin-users-heading"
+        action={<AddAgentDialog search={search} />}
+      />
       <AdminUsersSearchProvider>
         <AdminUsersRoleTabs selectedRole={selectedRole} options={roleOptions} />
         <UsersFilters hideRole hideAssignment={selectedRole !== 'user'} />
@@ -143,7 +139,7 @@ export default async function AdminUsersPage({
           <>
             <p
               data-testid="admin-users-classification-summary"
-              className="rounded-md border border-border bg-muted/30 p-3 text-sm font-medium [overflow-wrap:anywhere] sm:px-4"
+              className="type-small [overflow-wrap:anywhere]"
             >
               {t('pending_classification_in_results', { count: pendingClassificationCount })}
             </p>
@@ -151,6 +147,11 @@ export default async function AdminUsersPage({
               users={users}
               agents={agents}
               assignmentChoicesAvailable={agentsResult.success}
+              filtered={
+                !!search ||
+                (selectedRole === 'user' &&
+                  (assignment === 'assigned' || assignment === 'unassigned'))
+              }
             />
           </>
         )}

@@ -1,6 +1,7 @@
 import { OfficeMemberHistory } from '@/components/crm/office-member-history';
 import { Link } from '@/i18n/routing';
-import { Button } from '@interdomestik/ui/components/button';
+import { membershipTone } from '@/components/office/membership-tone';
+import { OFFICE_FORM } from '@/components/office/office-form';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -20,18 +21,6 @@ import { getAdminUserProfileCore } from '@/app/[locale]/admin/users/[id]/_core';
 import { type AdminTenantOption } from '@/components/admin/admin-tenant-selector';
 
 const RECENT_CLAIMS_LIMIT = 6;
-
-const membershipStatusStyles: Record<string, string> = {
-  active: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  active_in_grace: 'bg-amber-100 text-amber-700 border-amber-200',
-  grace_expired: 'bg-rose-100 text-rose-700 border-rose-200',
-  scheduled_cancel: 'bg-blue-100 text-blue-700 border-blue-200',
-  trialing: 'bg-indigo-100 text-indigo-700 border-indigo-200',
-  canceled: 'bg-rose-100 text-rose-700 border-rose-200',
-  none: 'bg-muted text-muted-foreground border-transparent',
-  registered: 'bg-blue-100 text-blue-700 border-blue-200',
-  operator: 'bg-sky-100 text-sky-700 border-sky-200',
-};
 
 type AdminUserDetailV2PageProps = Readonly<{
   id: string;
@@ -120,7 +109,7 @@ export async function AdminUserDetailV2Page({
     hasSubscription,
     membershipStatus,
   });
-  const membershipBadgeClass = membershipStatusStyles[effectiveProfileStatus];
+  const statusTone = membershipTone(effectiveProfileStatus);
 
   const backHref = buildAdminUsersBackHref(searchParams ?? {});
   const backQuery = backHref.split('?')[1] ?? '';
@@ -143,61 +132,62 @@ export async function AdminUserDetailV2Page({
     };
   }
   return (
-    <div className="space-y-8">
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <Button asChild variant="ghost" size="sm">
-          <Link href={backHref}>
-            <ArrowLeft className="h-4 w-4" />
-            {t('actions.back')}
-          </Link>
-        </Button>
+    <div className="min-w-0 space-y-5">
+      <div {...OFFICE_FORM}>
+        <Link href={backHref} data-slot="page-head-back">
+          <ArrowLeft aria-hidden="true" />
+          {t('actions.back')}
+        </Link>
+        <UserProfileHeader
+          locale={locale}
+          member={{
+            ...member,
+            emailVerified: member.emailVerified ? new Date() : null,
+          }}
+          membershipStatus={effectiveProfileStatus}
+          membershipTone={statusTone}
+          isMembershipProfile={isMembershipProfile}
+        />
       </div>
-
-      <UserProfileHeader
-        locale={locale}
-        member={{
-          ...member,
-          emailVerified: member.emailVerified ? new Date() : null,
-        }}
-        membershipStatus={effectiveProfileStatus}
-        membershipBadgeClass={membershipBadgeClass}
-        isMembershipProfile={isMembershipProfile}
-      />
 
       <AdminUserRolesPanel userId={member.id} tenantId={tenantId} />
 
-      {actorRole === 'admin' && (member.role === 'member' || member.role === 'user') ? (
-        <OfficeMemberHistory member={{ id: member.id, fullName: member.name }} />
-      ) : null}
+      <div
+        {...OFFICE_FORM}
+        className="grid min-w-0 items-start gap-5 [overflow-wrap:anywhere] min-[900px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+      >
+        <div className="min-w-0 space-y-5">
+          {actorRole === 'admin' && (member.role === 'member' || member.role === 'user') ? (
+            <OfficeMemberHistory member={{ id: member.id, fullName: member.name }} />
+          ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <MembershipInfoCard
-          locale={locale}
-          membershipSource={membership.source}
-          coverageEnd={membership.source === 'sponsor' ? membership.coverageEnd : null}
-          providerStatus={
-            membership.source === 'sponsor' && subscription?.provider === 'paddle'
-              ? subscription.status
-              : null
-          }
-          subscription={effectiveSubscription}
-          membershipStatus={effectiveProfileStatus}
-          membershipBadgeClass={membershipBadgeClass}
-          isMembershipProfile={isMembershipProfile}
-          tenantClassificationPending={member.tenantClassificationPending === true}
-          role={member.role}
-          currentTenantId={tenantId}
-          canReassignTenant={canReassignTenant}
-          tenantOptions={tenantClassificationOptions}
-          userId={member.id}
-        />
-        <AgentInfoCard locale={locale} agent={member.agent} />
-        <PreferencesCard locale={locale} preferences={preferences ?? null} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ClaimsStatsCard locale={locale} counts={counts} />
-        <RecentClaimsCard locale={locale} recentClaims={recentClaims} queryString={backQuery} />
+          <ClaimsStatsCard locale={locale} counts={counts} />
+          <RecentClaimsCard locale={locale} recentClaims={recentClaims} queryString={backQuery} />
+        </div>
+        <div className="min-w-0 space-y-5">
+          <MembershipInfoCard
+            locale={locale}
+            membershipSource={membership.source}
+            coverageEnd={membership.source === 'sponsor' ? membership.coverageEnd : null}
+            providerStatus={
+              membership.source === 'sponsor' && subscription?.provider === 'paddle'
+                ? subscription.status
+                : null
+            }
+            subscription={effectiveSubscription}
+            membershipStatus={effectiveProfileStatus}
+            membershipTone={statusTone}
+            isMembershipProfile={isMembershipProfile}
+            tenantClassificationPending={member.tenantClassificationPending === true}
+            role={member.role}
+            currentTenantId={tenantId}
+            canReassignTenant={canReassignTenant}
+            tenantOptions={tenantClassificationOptions}
+            userId={member.id}
+          />
+          <AgentInfoCard locale={locale} agent={member.agent} />
+          <PreferencesCard locale={locale} preferences={preferences ?? null} />
+        </div>
       </div>
     </div>
   );

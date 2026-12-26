@@ -1,12 +1,12 @@
 'use client';
 
-import { GlassCard } from '@/components/ui/glass-card';
+import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
 import { usePathname } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
-import { badgeVariants, Input } from '@interdomestik/ui';
-import { Search } from 'lucide-react';
+import { Input } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
+import { useId, useState } from 'react';
 import { useAdminUsersSearch } from './admin-users-search-provider';
 
 type FilterOption = {
@@ -56,9 +56,7 @@ function FilterButtonGroup({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
+      <span className="type-label">{label}</span>
       {options.map(option => {
         const isActive = activeValue === option.value;
         const isInert = isNavigationPending || (isActive && !canReselectActive);
@@ -72,11 +70,8 @@ function FilterButtonGroup({
             disabled={isInert}
             data-testid={`${testIdPrefix}-${option.value}`}
             className={cn(
-              badgeVariants({ variant: isActive ? 'default' : 'outline' }),
-              'transition-all disabled:pointer-events-none disabled:cursor-default disabled:opacity-70',
-              isActive
-                ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/20 border-transparent'
-                : 'bg-white/5 hover:bg-white/10 border-white/10 hover:border-white/20 text-muted-foreground'
+              'min-h-11 max-w-full border border-input bg-card px-3 py-1 text-sm text-foreground disabled:opacity-70',
+              isActive && 'border-primary bg-[hsl(var(--primary-soft))] text-primary'
             )}
             onClick={() => onSelect(option.value)}
           >
@@ -99,6 +94,10 @@ export function UsersFilters({
   const searchParams = useSearchParams();
   const t = useTranslations('admin.users_filters');
   const tCommon = useTranslations('common');
+
+  const tClaims = useTranslations('admin.claims_page');
+  const groupId = useId();
+  const [isOpen, setIsOpen] = useState(false);
 
   const currentRole = searchParams.get('role') || 'all';
   const currentAssignment = searchParams.get('assignment') || 'all';
@@ -143,17 +142,28 @@ export function UsersFilters({
     );
   };
 
+  const hasFilters = !hideRole || !hideAssignment;
+  const active = [
+    !hideRole &&
+      currentRole !== 'all' &&
+      roleOptions.find(option => option.value === currentRole)?.label,
+    !hideAssignment &&
+      currentAssignment !== 'all' &&
+      assignmentOptions.find(option => option.value === currentAssignment)?.label,
+  ].filter((label): label is string => typeof label === 'string');
+
   return (
-    <GlassCard
-      className="w-full min-w-0 p-4 space-y-4"
+    <div
+      data-slot="filter-bar"
+      className="!mb-0 min-w-0"
       data-testid="admin-users-filter-region"
       aria-busy={isNavigationPending ? 'true' : 'false'}
     >
-      <div className="relative">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+      <CaseFilterSearch>
         <Input
           placeholder={t('search_placeholder') || `${tCommon('search')}...`}
-          className="pl-9 bg-white/5 border-white/10 focus:bg-white/10 transition-colors"
+          type="search"
+          className="min-h-11"
           data-testid="admin-users-search-input"
           value={searchValue}
           onChange={e => setSearchValue(e.target.value)}
@@ -163,20 +173,35 @@ export function UsersFilters({
             submitSearch();
           }}
         />
-      </div>
-
+      </CaseFilterSearch>
       {pendingKind ? (
         <div
           data-testid="admin-users-filters-pending"
           role="status"
           aria-live="polite"
-          className="text-xs font-medium text-muted-foreground"
+          className="order-last col-span-full text-xs font-medium text-muted-foreground"
         >
           {tCommon('processing')}
         </div>
       ) : null}
-
-      <div className="space-y-3">
+      {hasFilters && (
+        <button
+          type="button"
+          data-slot="filter-toggle"
+          data-active={active.length ? '' : undefined}
+          aria-expanded={isOpen}
+          aria-controls={groupId}
+          onClick={() => setIsOpen(current => !current)}
+        >
+          <CaseFilterLabel label={tClaims('case_list.filters')} active={active} />
+        </button>
+      )}
+      <div
+        id={groupId}
+        data-slot={hasFilters ? 'filter-group' : undefined}
+        data-open={isOpen ? '' : undefined}
+        hidden={!hasFilters}
+      >
         {!hideRole && (
           <FilterButtonGroup
             activeValue={currentRole}
@@ -201,6 +226,6 @@ export function UsersFilters({
           />
         )}
       </div>
-    </GlassCard>
+    </div>
   );
 }

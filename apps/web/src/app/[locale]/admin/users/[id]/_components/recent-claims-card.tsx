@@ -1,10 +1,13 @@
 import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
-import { OpsTable } from '@/components/ops/OpsTable';
+import { CaseTable } from '@/components/office/case-table';
+import styles from '@/components/office/case-table.module.css';
+import { StateBlock } from '@/components/office/office-parts';
+import { OPS_TEST_IDS } from '@/components/ops/testids';
 import { toOpsBadgeVariant } from '@/components/ops/adapters/status';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { Button } from '@interdomestik/ui/components/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
+import { TableCell, TableRow } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import { formatPilotDate } from '@/lib/utils/date';
 
@@ -58,16 +61,21 @@ export async function RecentClaimsCard({
   };
 
   const columns = [
-    { key: 'title', header: tClaims('table.title') },
-    { key: 'status', header: tClaims('table.status') },
-    { key: 'created', header: tClaims('table.created') },
+    tClaims('table.title'),
+    tClaims('table.status'),
+    tClaims('table.created'),
+    t('actions.view_claim'),
   ];
 
   const renderClaimAction = (claim: RecentClaim) => {
     const href = claimHref(claim.id);
     if (!href) return null;
     return (
-      <Button asChild size="sm" variant="outline">
+      <Button
+        asChild
+        variant="link"
+        className="min-h-11 max-w-full whitespace-normal !px-0 underline"
+      >
         <Link href={href}>
           {t('actions.view_claim')}
           {claim.title ? <span className="sr-only">: {claim.title}</span> : null}
@@ -76,46 +84,62 @@ export async function RecentClaimsCard({
     );
   };
 
-  const rows = recentClaims.map(claim => {
-    return {
-      id: claim.id,
-      cells: [
-        <div key="title" className="max-w-[240px]">
-          <div className="truncate" title={claim.title ?? undefined}>
-            {claim.title}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {claim.claimAmount
-              ? `${claim.claimAmount} ${claim.currency || 'EUR'}`
-              : tCommon('none')}
-          </div>
-        </div>,
+  const title = t('sections.recent_claims');
+  if (recentClaims.length === 0) {
+    return (
+      <section className="min-w-0 space-y-3" data-testid={OPS_TEST_IDS.TABLE.ROOT}>
+        <h2>{title}</h2>
+        <div data-testid={OPS_TEST_IDS.TABLE.EMPTY}>
+          <StateBlock
+            kind="empty"
+            title={t('labels.no_claims')}
+            description={undefined}
+            headingLevel={3}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  const rows = recentClaims.map(claim => (
+    <TableRow
+      key={claim.id}
+      role="row"
+      className={`${styles.case} ${styles.stacked}`}
+      data-testid={OPS_TEST_IDS.TABLE.ROW}
+    >
+      <TableCell role="cell">
+        <div className="font-semibold">{claim.title}</div>
+        <small>
+          {claim.claimAmount ? `${claim.claimAmount} ${claim.currency || 'EUR'}` : tCommon('none')}
+        </small>
+      </TableCell>
+      <TableCell role="cell">
+        <span aria-hidden="true" className={styles.label} data-label={tClaims('table.status')} />
         <OpsStatusBadge
-          key="status"
           variant={toOpsBadgeVariant(claim.status)}
           label={tClaims(`status.${claim.status}` as never)}
-        />,
-        <span key="created">
-          {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
-        </span>,
-      ],
-      actions: renderClaimAction(claim),
-    };
-  });
+        />
+      </TableCell>
+      <TableCell role="cell">
+        <span aria-hidden="true" className={styles.label} data-label={tClaims('table.created')} />
+        {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
+      </TableCell>
+      <TableCell role="cell" data-testid={OPS_TEST_IDS.TABLE.ACTIONS}>
+        {renderClaimAction(claim)}
+      </TableCell>
+    </TableRow>
+  ));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium">{t('sections.recent_claims')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <OpsTable
-          columns={columns}
-          rows={rows}
-          emptyLabel={t('labels.no_claims')}
-          actionsHeader={t('actions.view_claim')}
-        />
-      </CardContent>
-    </Card>
+    <section className="min-w-0 space-y-3">
+      <h2>{title}</h2>
+      <CaseTable
+        testId={OPS_TEST_IDS.TABLE.ROOT}
+        caption={title}
+        columns={columns}
+        groups={[{ key: 'recent', rows }]}
+      />
+    </section>
   );
 }

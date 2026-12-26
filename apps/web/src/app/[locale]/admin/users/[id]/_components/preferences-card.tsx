@@ -39,7 +39,7 @@ export async function PreferencesCard({
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-medium">{t('sections.preferences')}</CardTitle>
+          <CardTitle as="h2">{t('sections.preferences')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <div className="text-muted-foreground">{t('labels.preferences_unset')}</div>
@@ -51,14 +51,17 @@ export async function PreferencesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium">{t('sections.preferences')}</CardTitle>
+        <CardTitle as="h2">{t('sections.preferences')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <div className="space-y-2">
+        <div className="divide-y">
           {PREFERENCE_Items.map(item => {
             const isEnabled = preferences[item.key] ?? false;
             return (
-              <div key={item.key} className="flex items-center justify-between">
+              <div
+                key={item.key}
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0"
+              >
                 <span className="text-muted-foreground">{t(item.labelKey)}</span>
                 <Badge variant={isEnabled ? 'default' : 'secondary'}>
                   {isEnabled ? tCommon('yes') : tCommon('no')}
