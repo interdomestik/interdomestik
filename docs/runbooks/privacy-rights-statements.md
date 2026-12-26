@@ -672,6 +672,11 @@ where d.claim_id in (select id from privacy_approved_case) and split_part(d.file
 insert into privacy_leftover
 select 'documents', 'storage_path', count(*) from public.documents d
 where d.storage_path in (select path from privacy_file) and split_part(d.storage_path, '/', 7) <> '' having count(*) > 0;
+-- A document that somebody added after the list of files: its row is erased now, its file is on no list.
+insert into privacy_leftover
+select 'documents', 'file not on the list', count(*) from public.documents d
+where d.deleted_at = now()::timestamp and d.file_name = '[erased]'
+  and d.storage_path not in (select path from privacy_file) having count(*) > 0;
 select table_name, column_name, found from privacy_leftover order by 1, 2;
 select table_name, row_id from privacy_other_account order by 1, 2;
 ```

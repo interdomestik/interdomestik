@@ -11,6 +11,7 @@ import {
   open,
   ownRows,
   rowsNaming,
+  search,
   sharedOnly,
   undone,
 } from './privacy-procedure.fixture';
@@ -115,6 +116,18 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
           { path: elsewhere, because: 'policy of another account' },
         ]
       );
+    });
+  });
+
+  await t.test('reports a document that was added after the list of files', async () => {
+    const late = `insert into documents (id, tenant_id, entity_type, entity_id, file_name, mime_type,
+        file_size, storage_path, uploaded_by)
+      values ('late', '${tenant}', 'claim', '${subject.case}', 'late.pdf', 'application/pdf', 1,
+        'late/late.pdf', '${neighbour.user}');`;
+    await undone(admin, async tx => {
+      await erase(tx, subject.case, {}, sql => `${late}\n${sql}`);
+      const found = await search(tx);
+      assert.ok(found.includes('documents.file not on the list'), found.join());
     });
   });
 

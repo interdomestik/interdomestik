@@ -98,6 +98,8 @@ The register lists each table with its reason.
 4. **Run the statements** in this order in one session: blocks 1, 4, 5, 6, 7, 8. Block 4 gives the list of the files that go and the list of the files that stay; save both in the record. Do not commit yet. From block 4 on, the account is locked: have the second reader ready before you start.
 5. **Read what is left.** Each line of block 8 must be in the table above as kept. The second reader checks it too. If one line is not explained, type `rollback;` and report to the DPO.
 
+   A line `file not on the list` means that somebody added a document after block 4. Type `rollback;` and start again with block 1.
+
    The lines `audit_log` with `metadata` need a written decision of the DPO for this request. A deletion request from the member's own account stores the reason that the person typed, the IP address and the browser, and the statements do not change them. Without that decision type `rollback;`: the erasure is not complete. With it, the answer to the person names these three things as kept.
 
 6. **Commit.** Type `commit;` and note the time.
