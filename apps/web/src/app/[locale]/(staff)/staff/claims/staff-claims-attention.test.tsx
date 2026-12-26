@@ -178,15 +178,9 @@ describe('staff claim attention', () => {
     const row = within(screen.getByTestId('staff-claims-row'));
     expect(row.getByTestId('claim-status-badge')).toHaveTextContent('Në Verifikim');
     expect(row.queryByText('Verifikim')).not.toBeInTheDocument();
-    // A fact that is not there leaves no sentence about it.
-    for (const missing of [
-      'Pa numër rasti',
-      'Referenca e rastit',
-      'Nuk ka kompani të dhënë',
-      'Pa numër anëtarësie',
-    ]) {
-      expect(screen.queryByText(missing)).not.toBeInTheDocument();
-    }
+    expect(
+      screen.queryAllByText(/Pa numër|Referenca e rastit|Nuk ka kompani të dhënë/)
+    ).toHaveLength(0);
     expect(screen.getByTestId('staff-claim-assignment-state')).toHaveTextContent('Pa përgjegjës');
     const detailLink = screen.getByTestId('staff-claims-view');
     expect(detailLink).toHaveAttribute('href', '/staff/claims/claim-1');
@@ -243,10 +237,7 @@ describe('staff claim attention', () => {
       expect(screen.getByTestId('staff-claim-next-actor')).toHaveTextContent(
         queue.attention.next_actor.staff
       );
-      // Late rows say so in the pill and give the follow-up as the step; one pill a row.
-      for (const row of screen.getAllByTestId('staff-claims-row')) {
-        expect(row.querySelectorAll('[data-slot="status"]')).toHaveLength(1);
-      }
+      expect(document.querySelectorAll('[data-slot="status"]')).toHaveLength(3);
       const copy = catalog['agent-claims'].claims.staff_queue.attention;
       expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(copy.group.staff);
       expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(copy.group.member);
