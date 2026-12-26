@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
-import { PageHead, Status, type StatusTone } from '@/components/office/office-parts';
+import { PageHead, Status, type StatusTone } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { formatPilotDate } from '@/lib/utils/date';

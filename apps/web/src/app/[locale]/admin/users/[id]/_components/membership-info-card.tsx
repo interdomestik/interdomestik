@@ -1,4 +1,4 @@
-import { Status, type StatusTone } from '@/components/office/office-parts';
+import { Status, type StatusTone } from '@interdomestik/ui';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { getTranslations } from 'next-intl/server';

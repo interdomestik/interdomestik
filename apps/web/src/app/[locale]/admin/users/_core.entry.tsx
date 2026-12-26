@@ -1,5 +1,5 @@
 import { OFFICE_FORM } from '@/components/office/office-form';
-import { PageHead } from '@/components/office/office-parts';
+import { PageHead } from '@interdomestik/ui';
 import { getAgents, getUsers } from '@/actions/admin-users';
 import { AdminUsersReadRecovery } from '@/components/admin/admin-users-read-recovery';
 import { AdminUsersSearchProvider } from '@/components/admin/admin-users-search-provider';
@@ -134,7 +134,7 @@ export default async function AdminUsersPage({
         <AdminUsersRoleTabs selectedRole={selectedRole} options={roleOptions} />
         <UsersFilters hideRole hideAssignment={selectedRole !== 'user'} />
       </AdminUsersSearchProvider>
-      <AdminUsersReadRecovery message={recoveryMessage}>
+      <AdminUsersReadRecovery officeForm message={recoveryMessage}>
         {usersResult.success && (
           <>
             <p

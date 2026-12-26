@@ -1,4 +1,4 @@
-import type { StatusTone } from './office-parts';
+import type { StatusTone } from '@interdomestik/ui';
 
 const TONES: Record<string, StatusTone> = {
   active: 'done',

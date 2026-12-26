@@ -18,6 +18,7 @@ export function AdminUsersReadRecovery({
   regionTestId = 'admin-users-read-region',
   recoveryTestId = 'admin-users-read-recovery',
   narrowPresentation = false,
+  officeForm = false,
 }: Readonly<{
   message: string | null;
   children: ReactNode;
@@ -26,9 +27,11 @@ export function AdminUsersReadRecovery({
   recoveryTestId?: string;
   /** Claims-only: tighter padding and a wrapping retry label below sm. */
   narrowPresentation?: boolean;
+  /** The page stands in the form of the standard. */
+  officeForm?: boolean;
 }>) {
   const isCaseList = hasOfficeForm(headingId);
-  const isOfficeForm = isCaseList || headingId === 'admin-users-heading';
+  const isOfficeForm = isCaseList || officeForm;
   const router = useRouter();
   const t = useTranslations('common');
   const [hasRetried, setHasRetried] = useState(false);

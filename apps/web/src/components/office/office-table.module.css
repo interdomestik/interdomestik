@@ -64,7 +64,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0 var(--sp-4);
+    gap: 0 var(--sp-2);
   }
 
   .list .row > td:not(:first-child) > :last-child {
@@ -72,7 +72,7 @@
   }
 
   .list .row > td > button:last-child {
-    flex: 0 1 13rem;
+    flex: 0 1 10.5rem;
     width: auto;
   }
 

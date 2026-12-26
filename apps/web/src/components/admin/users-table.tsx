@@ -2,7 +2,7 @@
 
 import { updateUserAgent } from '@/actions/admin-users';
 import { CaseListState } from '@/components/office/case-list-state';
-import { Status } from '@/components/office/office-parts';
+import { Status } from '@interdomestik/ui';
 import { OfficeTable } from '@/components/office/office-table';
 import { Link, useRouter } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
