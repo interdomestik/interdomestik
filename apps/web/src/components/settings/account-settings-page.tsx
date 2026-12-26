@@ -38,7 +38,7 @@ export async function AccountSettingsPage({
     <div className="space-y-8">
       {/* Page Header */}
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">{tCommon('title')}</h2>
+        <h1 className="text-2xl font-bold tracking-tight">{tCommon('title')}</h1>
         <p className="text-muted-foreground">{tCommon('description')}</p>
       </div>
 
@@ -49,7 +49,7 @@ export async function AccountSettingsPage({
         <div className="space-y-8">
           {/* Profile Section */}
           <section>
-            <h3 className="text-lg font-medium mb-4">{tCommon('profile.sectionTitle')}</h3>
+            <h2 className="text-lg font-medium mb-4">{tCommon('profile.sectionTitle')}</h2>
             <Suspense fallback={<SettingsSkeleton />}>
               <ProfileForm
                 user={{
@@ -62,7 +62,7 @@ export async function AccountSettingsPage({
 
           {/* Security Section */}
           <section>
-            <h3 className="text-lg font-medium mb-4">{tCommon('security.sectionTitle')}</h3>
+            <h2 className="text-lg font-medium mb-4">{tCommon('security.sectionTitle')}</h2>
             <Suspense fallback={<SettingsSkeleton />}>
               <ChangePasswordForm />
             </Suspense>
@@ -73,7 +73,7 @@ export async function AccountSettingsPage({
         <div className="space-y-8">
           {/* Language Section */}
           <section>
-            <h3 className="text-lg font-medium mb-4">{tCommon('language.sectionTitle')}</h3>
+            <h2 className="text-lg font-medium mb-4">{tCommon('language.sectionTitle')}</h2>
             <Suspense fallback={<SettingsSkeleton />}>
               <LanguageSettings />
             </Suspense>

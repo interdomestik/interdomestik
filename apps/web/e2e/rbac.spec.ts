@@ -40,10 +40,11 @@ async function expectAccessDenied(
 
   // NEGATIVE ASSERTION: Ensure privileged UI elements are strictly ABSENT.
   // This prevents false negatives where the page renders 200 OK with admin content but the 404 check was skipped.
+  // The row is in the document at every width, so its absence counts on a phone too.
   await expect(
-    page.getByTestId('admin-sidebar'),
-    `Security Breach: Admin sidebar visible on "${currentPath}"`
-  ).not.toBeVisible();
+    page.getByTestId('admin-top-navigation'),
+    `Security Breach: Admin navigation present on "${currentPath}"`
+  ).toHaveCount(0);
 
   if (isOnForbiddenPath) {
     // If still on forbidden path, expect 404 UI

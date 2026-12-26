@@ -2,9 +2,14 @@
   min-width: 0;
 }
 
+/* The frame's edge; from 900 px the frame itself keeps it (member-frame.module.css). */
+.page,
 .content {
   min-width: 0;
-  padding: 1rem;
+  padding: 1rem var(--gutter, 1rem);
+}
+
+.content {
   overflow-wrap: anywhere;
 }
 
@@ -31,7 +36,7 @@
   min-width: 0;
   max-width: 100%;
   min-height: 2.75rem;
-  scroll-margin-block: 20rem 8rem;
+  scroll-margin-block: 10rem 8rem;
 }
 
 .content
@@ -66,13 +71,14 @@
   gap: 0.5rem;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 900px) {
+  .page,
   .content {
     padding: 0;
   }
 }
 
-@media not all and (min-width: 768px) {
+@media not all and (min-width: 900px) {
   /* Yield the chrome for editing, including while a mobile keyboard reduces the viewport.
      Only shell chrome changes; composer/thread internals retain their shared presentation.
      A pointer gesture that starts while editing holds the yielded chrome until its click

@@ -42,6 +42,20 @@
     "myAccount": "Моја сметка",
     "toggleMenu": "Отвори/затвори мени",
     "toggleSidebar": "Отвори/затвори странична лента",
-    "sponsors": "Спонзори"
+    "sponsors": "Спонзори",
+    "office": {
+      "menu": "Главно мени",
+      "handoffs": "Преноси",
+      "reports": "Извештаи",
+      "requests": "Барања",
+      "contacts": "Контакти",
+      "members": "Членови",
+      "overview": "Преглед",
+      "people": "Луѓе",
+      "myBranch": "Мојата филијала",
+      "payments": "Уплати",
+      "operations": "Операции",
+      "administration": "Администрација"
+    }
   }
 }

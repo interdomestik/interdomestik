@@ -91,30 +91,40 @@ async function expectGeometricallyUncovered(control: Locator): Promise<void> {
     .toBe(true);
 }
 
-async function expectDrawer(page: Page, branchManager: boolean): Promise<void> {
+/** The phone's menu: the dock and its sheet with everything else, the account included. */
+async function expectMenu(page: Page, branchManager: boolean): Promise<void> {
   const header = page.locator('[data-role-shell-header]');
-  await expect(header.getByRole('heading')).toBeVisible();
-  await expect(header.getByTestId('sidebar-user-menu-button')).toBeVisible();
-  await expect(page.getByTestId('role-shell-bottom-nav')).toHaveCount(0);
-  const opener = header.locator('button[data-sidebar="trigger"][aria-haspopup]');
+  // The page owns the h1; the bar has none.
+  await expect(header.getByRole('heading')).toHaveCount(0);
+  const dock = page.getByTestId('role-shell-bottom-nav');
+  await expect(dock).toBeVisible();
+  // The bar stays one line on a phone: the account is in the sheet.
+  await expect(header.getByTestId('sidebar-user-menu-button')).toBeHidden();
+  const opener = dock.getByRole('button');
   await opener.focus();
   await page.keyboard.press('Enter');
-  const drawer = page.getByRole('dialog');
-  await expect(drawer).toBeVisible();
-  await expect(drawer.locator('a[href$="/admin/claims"]')).toHaveCount(1);
-  await expect(drawer.locator('a[href$="/admin/branches"]')).toHaveCount(branchManager ? 0 : 1);
-  await expect(drawer.getByTestId('sidebar-user-menu-button')).toBeVisible();
-  for (const target of await drawer.getByRole('navigation').getByRole('link').all()) {
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('a[href$="/admin/claims"]')).toHaveCount(1);
+  await expect(sheet.locator('a[href$="/admin/branches"]')).toHaveCount(branchManager ? 0 : 1);
+  for (const refused of ['/admin/users', '/admin/failed-deliveries', '/admin/audit-log']) {
+    await expect(sheet.locator(`a[href$="${refused}"]`)).toHaveCount(branchManager ? 0 : 1);
+  }
+  await expect(sheet.getByTestId('sidebar-user-menu-button')).toBeVisible();
+  const targets = await sheet.getByRole('navigation').getByRole('link').all();
+  expect(targets.length).toBeGreaterThan(4);
+  for (const target of targets) {
     const box = await target.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
   }
   await expectReflow(page);
   await page.keyboard.press('Escape');
-  await expect(drawer).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
   await expect(opener).toBeFocused();
   await opener.click();
-  await page.getByRole('dialog').getByTestId('sheet-close-button').click();
+  // The dock stays in the sheet, and its last entry closes it.
+  await page.getByRole('dialog').getByRole('navigation').getByRole('button').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(opener).toBeFocused();
 }
@@ -129,7 +139,7 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   await gotoApp(page, routes.adminClaims(info), info, { marker: 'admin-claims-v2-ready' });
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });
-    await expectDrawer(page, false);
+    await expectMenu(page, false);
     await expect(page.getByTestId('view-claim').first()).toBeVisible();
     await expectReflow(page);
   }
@@ -173,7 +183,7 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 });
     await expectReflow(page);
-    await expectDrawer(page, false);
+    await expectMenu(page, false);
   }
   // Reduced height models keyboard space; physical keyboard/IME proof belongs to the lead lane.
   await page.setViewportSize({ width: 390, height: 400 });
@@ -213,6 +223,8 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   // The admin handling card always renders its controls; an empty list would skip every check.
   expect(handlingControls.length).toBeGreaterThan(0);
   for (const control of handlingControls) {
+    // The dock lies over the foot of the page; a person scrolls the control clear of it.
+    await control.evaluate(element => element.scrollIntoView({ block: 'center' }));
     if (await control.isDisabled()) {
       await expectGeometricallyUncovered(control);
     } else {
@@ -272,7 +284,7 @@ test('branch-manager claim detail shows only communication summaries and read-on
     for (const button of await handling.getByRole('button').all()) {
       await expect(button).toHaveText(copy.next_actions.actions.review_blockers.label);
     }
-    await expectDrawer(page, true);
+    await expectMenu(page, true);
     await expectReflow(page);
   }
 });

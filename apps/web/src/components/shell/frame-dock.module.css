@@ -97,6 +97,13 @@
   }
 }
 
+/* The office has names of two words; a second line is lower than a second row of entries. */
+@container (max-width: 20rem) {
+  .dock.dock[data-wp18-theme='admin'] span {
+    white-space: normal;
+  }
+}
+
 @container (max-width: 15rem) {
   .dock.dock[data-wp18-theme] :is(a, button) {
     min-height: 46px;

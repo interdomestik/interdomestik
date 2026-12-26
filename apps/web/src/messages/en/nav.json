@@ -42,6 +42,20 @@
     "myAccount": "My Account",
     "toggleMenu": "Toggle menu",
     "toggleSidebar": "Toggle Sidebar",
-    "sponsors": "Sponsors"
+    "sponsors": "Sponsors",
+    "office": {
+      "menu": "Main menu",
+      "handoffs": "Handoffs",
+      "reports": "Reports",
+      "requests": "Requests",
+      "contacts": "Contacts",
+      "members": "Members",
+      "overview": "Overview",
+      "people": "People",
+      "myBranch": "My branch",
+      "payments": "Payments",
+      "operations": "Operations",
+      "administration": "Administration"
+    }
   }
 }

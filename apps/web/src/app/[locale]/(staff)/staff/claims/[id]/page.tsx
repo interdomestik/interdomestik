@@ -175,7 +175,7 @@ export default async function StaffClaimDetailsPage({
   const register = await readRegister(tClaims, sections, statusLabel);
   return (
     <div
-      className={`${styles.workspace} min-w-0 space-y-6 [&_section]:scroll-mt-80 md:[&_section]:scroll-mt-20`}
+      className={`${styles.workspace} min-w-0 space-y-6 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}
       data-testid="staff-claim-detail-ready"
     >
       <StaffClaimWorkspaceHeader

@@ -13,33 +13,18 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@interdomestik/ui';
-import { Check, ChevronUp, Globe, Home, LogOut, Plus, Settings, User } from 'lucide-react';
+import { ChevronUp, Home, LayoutTemplate, LogOut, Plus, Settings, User } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ClientShellUser } from '@/components/shell/client-shell-user';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { cn } from '@/lib/utils';
-
-const LANGUAGES = [
-  { locale: 'en', flag: '🇬🇧', name: 'English' },
-  { locale: 'sq', flag: '🇦🇱', name: 'Shqip' },
-  { locale: 'mk', flag: '🇲🇰', name: 'Македонски' },
-  { locale: 'sr', flag: '🇷🇸', name: 'Srpski' },
-  { locale: 'de', flag: '🇩🇪', name: 'Deutsch' },
-] as const satisfies readonly { locale: AppLocale; flag: string; name: string }[];
-
-/** The languages named first keep their order; the others follow in theirs. */
-const rank = (first: readonly AppLocale[], locale: AppLocale) =>
-  first.includes(locale) ? first.indexOf(locale) : first.length;
+import { SidebarUserMenuLanguages } from './sidebar-user-menu-languages';
 
 type MenuAction = Readonly<{ href: string; title: string }>;
 
@@ -48,6 +33,7 @@ function SidebarUserMenuInner({
   retainedLocaleQueryKeys,
   profileHref,
   settingsHref,
+  adminHref,
   firstLocales = [],
   menuClassName,
   line,
@@ -59,6 +45,7 @@ function SidebarUserMenuInner({
   retainedLocaleQueryKeys: readonly string[];
   profileHref?: string;
   settingsHref?: string;
+  adminHref?: string;
   firstLocales?: readonly AppLocale[];
   menuClassName?: string;
   line?: string;
@@ -166,31 +153,21 @@ function SidebarUserMenuInner({
                 </Link>
               </DropdownMenuItem>
             )}
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="cursor-pointer">
-                <Globe className="mr-2 h-4 w-4" />
-                <span>{t('language')}</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuSubContent
-                  data-wp18-theme={theme}
-                  className={cn('[&_[role=menuitem]]:min-h-11', menuClassName)}
-                >
-                  {[...LANGUAGES]
-                    .sort((a, b) => rank(firstLocales, a.locale) - rank(firstLocales, b.locale))
-                    .map(({ locale: option, flag, name }) => (
-                      <DropdownMenuItem
-                        key={option}
-                        onClick={() => switchLocale(option)}
-                        className="cursor-pointer"
-                      >
-                        <span className="mr-2">{flag}</span> {name}
-                        {locale === option && <Check className="ml-auto h-4 w-4" />}
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuPortal>
-            </DropdownMenuSub>
+            {adminHref && (
+              <DropdownMenuItem asChild>
+                <Link href={adminHref} className="cursor-pointer">
+                  <LayoutTemplate className="mr-2 h-4 w-4" />
+                  {t('adminDashboard')}
+                </Link>
+              </DropdownMenuItem>
+            )}
+            <SidebarUserMenuLanguages
+              locale={locale}
+              firstLocales={firstLocales}
+              menuClassName={menuClassName}
+              theme={theme}
+              onChoose={switchLocale}
+            />
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/" className="cursor-pointer">
@@ -235,6 +212,7 @@ export function SidebarUserMenu({
   retainedLocaleQueryKeys = [],
   profileHref,
   settingsHref,
+  adminHref,
   firstLocales,
   menuClassName,
   line,
@@ -246,6 +224,7 @@ export function SidebarUserMenu({
   retainedLocaleQueryKeys?: readonly string[];
   profileHref?: string;
   settingsHref?: string;
+  adminHref?: string;
   /** Languages to list first; without it their order stays as it was. */
   firstLocales?: readonly AppLocale[];
   /** Sizes both menus for the frame that shows them; without it they stay as they were. */
@@ -266,6 +245,7 @@ export function SidebarUserMenu({
         retainedLocaleQueryKeys={retainedLocaleQueryKeys}
         profileHref={profileHref}
         settingsHref={settingsHref}
+        adminHref={adminHref}
         firstLocales={firstLocales}
         menuClassName={menuClassName}
         line={line}

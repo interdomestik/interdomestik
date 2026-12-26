@@ -180,32 +180,33 @@ describe('AdminSidebar', () => {
 });
 
 describe('AdminRoleShell adapter', () => {
-  it.each(['staff', 'agent'])(
-    'passes effective %s admin capabilities into drawer navigation',
-    role => {
-      hoisted.shellProps.length = 0;
-      render(
-        <AdminRoleShell
-          user={{
-            role,
-            name: 'Granted User',
-            email: 'granted@example.com',
-            capabilities: { canAccessUsers: true, canReadAnalytics: true },
-          }}
-          tenantSelector={null}
-        >
-          Page content
-        </AdminRoleShell>
-      );
-      const paths = hoisted.shellProps.at(-1)!.items.map(item => item.href.split('?')[0]);
-      expect(paths.filter(path => path === '/admin/users')).toHaveLength(3);
-      expect(paths).toContain('/admin/analytics');
-      expect(paths).not.toContain('/admin/settings');
-    }
-  );
+  const pathsOf = (props: (typeof hoisted.shellProps)[number]) =>
+    props.items.map(item => item.href.split('?')[0]);
+
+  it.each(['staff', 'agent'])('passes effective %s admin capabilities into the menu', role => {
+    hoisted.shellProps.length = 0;
+    render(
+      <AdminRoleShell
+        user={{
+          role,
+          name: 'Granted User',
+          email: 'granted@example.com',
+          capabilities: { canAccessUsers: true, canReadAnalytics: true },
+        }}
+        tenantSelector={null}
+      >
+        Page content
+      </AdminRoleShell>
+    );
+    const paths = pathsOf(hoisted.shellProps.at(-1)!);
+    // One entry: the three lists are tabs of the page, under the same right.
+    expect(paths.filter(path => path === '/admin/users')).toHaveLength(1);
+    expect(paths).toContain('/admin/analytics');
+    expect(paths).not.toContain('/admin/settings');
+  });
 
   it.each(['admin', 'tenant_admin', 'super_admin', 'branch_manager'])(
-    'keeps %s navigation decisions in a drawer with persistent title and account',
+    'keeps %s navigation decisions in the frame with a title, the account and the chosen tenant',
     role => {
       hoisted.searchParamsMock.mockReturnValue(
         new URLSearchParams('tenantId=tenant_ks&role=agent&search=private')
@@ -228,17 +229,19 @@ describe('AdminRoleShell adapter', () => {
           <p>Existing claim</p>
         </AdminRoleShell>
       );
-      expect(screen.getByRole('heading', { name: 'Admin Panel' })).toBeInTheDocument();
+      expect(screen.getByText('Admin Panel')).toBeInTheDocument();
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Operator/ })).toBeInTheDocument();
       expect(screen.getByText('Existing claim')).toBeInTheDocument();
       const props = hoisted.shellProps.at(-1)!;
-      expect(props.mobileNavigation).toBe('drawer');
-      expect(props.sidebarAccount).toBeTruthy();
+      expect(props.topNavigation).toBeTruthy();
+      expect(props.moreSheet).toBeTruthy();
       expect(props.items.every(item => !item.href.includes('search='))).toBe(true);
-      expect(props.items.find(item => item.title === 'Agents')).toEqual(
+      for (const item of props.items) expect(item.href).toContain('tenantId=tenant_ks');
+      expect(props.items.find(item => item.href.startsWith('/admin/users'))).toEqual(
         role === 'branch_manager' ? undefined : expect.objectContaining({ selected: true })
       );
-      const paths = props.items.map(item => item.href.split('?')[0]);
+      const paths = pathsOf(props);
       expect(paths.includes('/admin/branches')).toBe(role !== 'branch_manager');
       expect(paths.includes('/admin/crm')).toBe(role !== 'branch_manager');
       expect(paths.includes('/admin/sponsors')).toBe(role !== 'branch_manager');

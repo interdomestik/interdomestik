@@ -42,15 +42,25 @@ export function AdminTenantSelector({
     router.replace(qs ? `${pathname}?${qs}` : pathname);
   };
 
+  const selected = tenants.find(tenant => tenant.id === selectedTenantId);
+  const label = selected && formatAdminTenantLabel(selected.name, selected.countryCode);
+
   return (
     <Select value={selectedTenantId ?? ''} onValueChange={handleTenantChange}>
-      <SelectTrigger className="h-auto min-h-11 w-full min-w-0 max-w-full whitespace-normal md:w-[220px]">
-        <SelectValue placeholder={t('placeholder')} />
+      {/* The bar stays one line. A name that does not fit loses its beginning, never the country at
+          its end, which tells the tenants apart; so its text grows only as far as that still fits. */}
+      <SelectTrigger
+        aria-label={label ? `${t('placeholder')}: ${label}` : t('placeholder')}
+        className="h-11 !text-[min(0.875rem,18px)] w-[clamp(88px,30vw,220px)] min-w-0 whitespace-nowrap px-2.5 min-[900px]:w-[116px] min-[1100px]:w-[220px] min-[1100px]:px-3 [&>span]:block [&>span]:truncate [&>span]:text-left [&>span]:[direction:rtl]"
+      >
+        <SelectValue placeholder={t('placeholder')}>
+          {label && <bdi dir="ltr">{label}</bdi>}
+        </SelectValue>
       </SelectTrigger>
-      <SelectContent>
-        {tenants.map(t => (
-          <SelectItem key={t.id} value={t.id}>
-            {formatAdminTenantLabel(t.name, t.countryCode)}
+      <SelectContent data-wp18-theme="admin">
+        {tenants.map(tenant => (
+          <SelectItem key={tenant.id} value={tenant.id}>
+            {formatAdminTenantLabel(tenant.name, tenant.countryCode)}
           </SelectItem>
         ))}
       </SelectContent>

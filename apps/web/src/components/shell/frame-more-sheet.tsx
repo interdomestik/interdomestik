@@ -86,6 +86,8 @@ export function FrameMoreSheet({
           menuClassName={panels.menu}
           theme={menu.audience}
           line={menu.person?.line}
+          profileHref={menu.profileHref}
+          adminHref={menu.adminHref}
         />
       </SidebarFooter>
       <nav

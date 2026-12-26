@@ -199,10 +199,11 @@ test('case 9: super admin keeps the chosen tenant when changing language', async
         ['mk', 'sq', 'Shqip', mkNav],
         ['sq', 'mk', 'Македонски', sqNav],
       ] as const) {
-        const scope = size === 'phone' ? await openMobileSidebar(page) : page;
-        // Desktop shows a second, collapsed account button in the top bar; the menu under test is
-        // the one in the sidebar.
-        const button = scope.locator(`[data-sidebar="footer"] ${account}`);
+        // The computer has the account in the bar, the phone in the sheet of its dock.
+        const button =
+          size === 'phone'
+            ? (await openMobileSidebar(page)).locator(`[data-sidebar="footer"] ${account}`)
+            : page.locator(`[data-role-shell-header] ${account}`);
         await expect(button).toHaveCount(1);
         await hydrated(button);
         await button.click();

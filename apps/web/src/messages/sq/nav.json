@@ -42,6 +42,20 @@
     "myAccount": "Llogaria ime",
     "toggleMenu": "Hap/mbyll menunë",
     "toggleSidebar": "Hap/mbyll shiritin anësor",
-    "sponsors": "Sponsorët"
+    "sponsors": "Sponsorët",
+    "office": {
+      "menu": "Menyja kryesore",
+      "handoffs": "Dorëzimet",
+      "reports": "Raportimi",
+      "requests": "Kërkesat",
+      "contacts": "Kontaktet",
+      "members": "Anëtarët",
+      "overview": "Paneli",
+      "people": "Njerëzit",
+      "myBranch": "Dega ime",
+      "payments": "Pagesat",
+      "operations": "Operacione",
+      "administration": "Administrim"
+    }
   }
 }

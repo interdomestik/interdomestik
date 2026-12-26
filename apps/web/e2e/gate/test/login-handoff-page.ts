@@ -48,12 +48,12 @@ export async function interactiveLogin(page: Page, locale: string) {
   await expect(password).toHaveAttribute('type', 'password');
 }
 
-/** Opens the phone's drawer, or the member's More sheet, and resolves once its open animation has settled. */
+/** Opens the More sheet of the phone's dock, or a drawer where a page still has one, and resolves once its open animation has settled. */
 export async function openMobileSidebar(page: Page) {
   const header = page.locator('button[data-sidebar="trigger"]:visible');
   const more = page.getByTestId('role-shell-bottom-nav').getByRole('button');
   await expect(header.or(more).first()).toBeVisible();
-  // The member's phone has no drawer button; its account menu is in the More sheet of the dock.
+  // The frame's phone has no drawer button; its account menu is in the More sheet of the dock.
   const trigger = (await header.count()) > 0 ? header : more;
   const drawer = page.locator('[data-sidebar="sidebar"][data-mobile="true"][data-state="open"]');
   await expect(trigger).toHaveCount(1);
@@ -84,7 +84,7 @@ export async function normalLogout(page: Page, locale: string) {
     '[data-sidebar="sidebar"] [data-sidebar="footer"] button[data-sidebar="menu-button"]:visible'
   );
   if ((await footer.count()) === 0) {
-    // The member's computer has its account menu in the header instead of a sidebar.
+    // The frame's computer has its account menu in the header instead of a sidebar.
     footer = page.locator(
       '[data-role-shell-header] [data-testid="sidebar-user-menu-button"]:visible'
     );

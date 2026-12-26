@@ -18,6 +18,8 @@ export type AnchorGeometry = {
   compactHeaderCount: number;
   headerBottomPx: number;
   headerHeightPx: number;
+  /** Top of the phone's dock, or the foot of the window where there is none. */
+  dockTopPx: number;
   targetTopPx: number;
   headingTopPx: number | null;
   targetGapPx: number;
@@ -133,7 +135,7 @@ export function expectNoHorizontalOverflow(metrics: PresentationMetrics) {
 /**
  * Measures the scrolled position of a section destination against the real shared header. The
  * header is located by the shipped responsive-compact marker, falling back to the single sticky
- * header actually rendered, so the comparison uses measured geometry rather than assumed heights.
+ * header actually rendered, then to the phone's, which scrolls away with the page, so the comparison uses measured geometry rather than assumed heights.
  */
 export async function anchorGeometry(page: Page, section: string): Promise<AnchorGeometry> {
   const workspace = await workspaceRoot(page);
@@ -141,9 +143,15 @@ export async function anchorGeometry(page: Page, section: string): Promise<Ancho
     const headers = Array.from(document.querySelectorAll('header'));
     const sticky = headers.filter(element => getComputedStyle(element).position === 'sticky');
     const compact = headers.filter(element => element.dataset.density === 'responsive-compact');
-    const header = compact[0] ?? sticky[0] ?? null;
+    const header =
+      compact[0] ?? sticky[0] ?? document.querySelector<HTMLElement>('[data-role-shell-header]');
     const headerRect = header ? header.getBoundingClientRect() : null;
-    const headerBottomPx = headerRect ? Math.round(headerRect.bottom) : -1;
+    // A header that scrolled away covers nothing; the window's own edge is then the limit.
+    const headerBottomPx = headerRect ? Math.max(0, Math.round(headerRect.bottom)) : -1;
+    const dock = document
+      .querySelector('[data-role-shell-bottom-navigation]')
+      ?.getBoundingClientRect();
+    const dockTopPx = dock?.height ? Math.round(dock.top) : window.innerHeight;
     const target = root.querySelector(`[id="${id}"]`);
     const heading = target ? target.querySelector('h1, h2, h3') : null;
     const targetTopPx = target ? Math.round(target.getBoundingClientRect().top) : Number.NaN;
@@ -153,6 +161,7 @@ export async function anchorGeometry(page: Page, section: string): Promise<Ancho
       stickyHeaderCount: sticky.length,
       compactHeaderCount: compact.length,
       headerBottomPx,
+      dockTopPx,
       headerHeightPx: headerRect ? Math.round(headerRect.height) : -1,
       targetTopPx,
       headingTopPx,
@@ -189,10 +198,12 @@ export async function expectAnchorBelowStickyHeader(
     body: JSON.stringify(geometry, null, 2),
     contentType: 'application/json',
   });
-  expect(geometry.stickyHeaderCount).toBe(1);
+  // Design standard 1.0: the computer's bar stays on top, the phone's scrolls away.
+  expect(geometry.stickyHeaderCount).toBe((page.viewportSize()?.width ?? 0) >= 900 ? 1 : 0);
   expect(geometry.headerHeightPx).toBeGreaterThan(0);
   expect(geometry.targetGapPx).toBeGreaterThanOrEqual(0);
   expect(geometry.headingTopPx).not.toBeNull();
   expect(geometry.headingGapPx ?? -1).toBeGreaterThanOrEqual(0);
+  expect(geometry.headingTopPx ?? Infinity).toBeLessThan(geometry.dockTopPx);
   return geometry;
 }
