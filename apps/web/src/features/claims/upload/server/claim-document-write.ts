@@ -17,6 +17,7 @@ import {
 } from '@interdomestik/domain-documents/claim-evidence';
 import {
   ClaimDocumentUploadConflictError,
+  ClaimUploadClosingError,
   ClaimUploadExpiredError,
 } from './claim-document-upload-conflict';
 import { isMemberUploadRole } from './member-upload-role';
@@ -40,7 +41,7 @@ export type PersistClaimDocumentParams = Omit<VerifiedEvidenceUpload, 'bucket'> 
   uploadExpiresAt?: number;
 };
 
-type ClaimDocumentOutcome = 'created' | 'replayed' | 'expired' | 'open';
+type ClaimDocumentOutcome = 'created' | 'replayed' | 'closing' | 'expired' | 'open';
 
 export class InformationRequestUploadConflictError extends Error {
   constructor() {
@@ -150,11 +151,12 @@ async function writeClaimDocument(
     : withTenantAuthority(authority, decide);
 }
 
-/** Stores the document, or finds it stored already (false). A closed id is refused. */
+/** Stores the document, or finds it stored already (false). After its time an id is refused. */
 export async function persistClaimDocumentMetadata(
   params: PersistClaimDocumentParams
 ): Promise<boolean> {
   const outcome = await writeClaimDocument(params, false);
+  if (outcome === 'closing') throw new ClaimUploadClosingError();
   if (outcome === 'expired') throw new ClaimUploadExpiredError();
   return outcome === 'created';
 }
