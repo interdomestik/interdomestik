@@ -15,17 +15,16 @@ import { useSearchParams } from 'next/navigation';
 
 import { Link } from '@/i18n/routing';
 
+import { isCaseListFiltered } from '../lib/case-list-filters';
 import { groupCases } from '../lib/case-turn';
 import type { ClaimOperationalRow } from '../types';
 import styles from './case-table.module.css';
 import { CaseTableRow } from './CaseTableRow';
 
-const FILTER_PARAMS = ['search', 'status', 'assigned', 'diaspora', 'lifecycle'];
-
 function NoCases() {
   const t = useTranslations('admin.claims_page');
   const searchParams = useSearchParams();
-  const isFiltered = FILTER_PARAMS.some(name => searchParams.get(name));
+  const isFiltered = isCaseListFiltered(searchParams);
 
   return (
     <div className={styles.panel} data-testid="ops-table-empty">

@@ -3,13 +3,14 @@
 import { ChevronDown, ListFilter, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { parseAdminDiasporaOriginFilter } from '@/features/admin/claims/lib/diaspora-origin-filter';
-import { LIFECYCLE_STAGE_STATUSES } from '@/features/admin/claims/types';
+import { parseCaseStage } from '@/features/admin/claims/lib/case-list-filters';
 import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
 import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
 
+import { useOfficeFilterOwner } from '../office-filter-navigation';
 import { ClaimsFilterSelect } from './claims-filter-select';
 import { ClaimsStatusTabs } from './claims-status-tabs';
 
@@ -68,8 +69,14 @@ export function AdminClaimsFilters() {
     searchParams.get('assigned') === 'unassigned' ? 'unassigned' : ALL_VALUE;
   const currentDiasporaOrigin = parseAdminDiasporaOriginFilter(searchParams.get('diaspora'));
 
+  // A new stage is a step of its own in the browser's history, as before; the other filters replace.
+  const isStageStep = useRef(false);
   const navigate = useCallback(
     (query: string) => {
+      if (isStageStep.current) {
+        router.push(`${pathname}?${query}`);
+        return;
+      }
       router.replace(`${pathname}?${query}`, { scroll: false });
     },
     [pathname, router]
@@ -116,29 +123,42 @@ export function AdminClaimsFilters() {
   const buildHref = (updates: SearchParamUpdates) =>
     `?${buildClaimsListQuery(searchParams, updates)}`;
 
-  const updateFilters = (updates: SearchParamUpdates) => {
+  const updateFilters = (updates: SearchParamUpdates): boolean => {
     // Synchronous read: a second control clicked inside the same burst stays
     // blocked while the first filter navigation still owns the url.
     if (getPendingKind()) {
-      return;
+      return false;
     }
 
     setChosen(updates);
-    requestNavigation(updates, 'filter');
+    return requestNavigation(updates, 'filter');
   };
+  // The list of stages stands beside this bar and sends its choice through the same guard.
+  const owner = useOfficeFilterOwner();
+  useEffect(() => {
+    if (!owner) return undefined;
+    owner.current = updates => {
+      isStageStep.current = true;
+      const isAccepted = updateFilters(updates);
+      isStageStep.current = false;
+      return isAccepted;
+    };
+    return () => {
+      owner.current = null;
+    };
+  });
   const isFilterPending = pendingKind === 'filter';
   const shownValue = (name: string, current: string) =>
     (isFilterPending && chosen[name]) || current;
   const assignment = shownValue('assigned', currentAssignment);
   const origin = shownValue('diaspora', currentDiasporaOrigin);
-  const stage = searchParams.get('lifecycle') ?? '';
+  const stage = parseCaseStage(searchParams.get('lifecycle'));
   // The phone button stands for the hidden lists, so it says what is on, the stage included.
   const active = [
     ...assignmentOptions.filter(({ value }) => value === assignment && value !== ALL_VALUE),
     ...diasporaOptions.filter(({ value }) => value === origin && value !== ALL_VALUE),
   ].map(({ label }) => label);
-  if (Object.hasOwn(LIFECYCLE_STAGE_STATUSES, stage))
-    active.push(tAdmin(`lifecycle_tabs.${stage}`));
+  if (stage) active.push(tAdmin(`lifecycle_tabs.${stage}`));
   const filtersLabel = tAdmin('case_list.filters');
 
   return (

@@ -2,9 +2,10 @@
 
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 
 import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
-import { useRouter } from '@/i18n/routing';
+import { useOfficeFilterOwner } from '@/components/admin/office-filter-navigation';
 
 import type { LifecycleStage, LifecycleStats } from '../types';
 
@@ -25,27 +26,22 @@ const LIFECYCLE_STAGES: LifecycleStage[] = [
 
 /** The stage filter: one list whose entries say how many cases stand in each stage. */
 export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLifecycleTabsProps>) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const owner = useOfficeFilterOwner();
   const t = useTranslations('admin.claims_page');
+  const current = LIFECYCLE_STAGES.find(stage => stage === currentStage) ?? ALL_STAGES;
+  // The choice that is on its way; it ends with the next address, whichever that is.
+  const address = useSearchParams().toString();
+  const [chosen, setChosen] = useState<{ stage: string; from: string } | null>(null);
+  if (chosen && chosen.from !== address) setChosen(null);
 
   const handleStageChange = (stage: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('page'); // Reset pagination
-    params.delete('poolAnchor'); // Reset pool anchor for new filter context
-
-    if (stage === ALL_STAGES) {
-      params.delete('lifecycle');
-    } else {
-      params.set('lifecycle', stage);
-    }
-
-    router.push(`?${params.toString()}`);
+    const lifecycle = stage === ALL_STAGES ? null : stage;
+    // A new filter context starts at the first page and without the pool anchor.
+    if (owner?.current?.({ lifecycle, poolAnchor: null })) setChosen({ stage, from: address });
   };
 
   const totalCount = Object.values(stats).reduce((sum, count) => sum + count, 0);
   const counted = (name: string, count: number) => `${name} (${count})`;
-  const current = LIFECYCLE_STAGES.find(stage => stage === currentStage) ?? ALL_STAGES;
 
   return (
     <div data-office-stage="" data-slot="filter-bar" data-testid="claims-lifecycle-tabs">
@@ -58,7 +54,7 @@ export function ClaimsLifecycleTabs({ stats, currentStage }: Readonly<ClaimsLife
             label: counted(t(`lifecycle_tabs.${stage}`), stats[stage]),
           })),
         ]}
-        value={current}
+        value={chosen?.stage ?? current}
         onChange={handleStageChange}
         testId="lifecycle-filter"
       />
