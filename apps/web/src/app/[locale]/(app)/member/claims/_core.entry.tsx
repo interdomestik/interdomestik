@@ -55,7 +55,6 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
     <MemberPage wide>
       <PageHead
         title={<span data-testid="page-title">{portal('regions.case.label')}</span>}
-        description={t('description')}
         action={
           <Button
             asChild

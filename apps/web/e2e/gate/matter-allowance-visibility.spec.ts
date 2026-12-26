@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { resolveSeededClaimContext } from '../utils/seeded-claim-context';
@@ -11,8 +12,9 @@ test.describe('Matter allowance visibility', () => {
     const { claimId } = await resolveSeededClaimContext(testInfo);
 
     await gotoApp(memberPage, routes.memberClaimDetail(claimId, testInfo), testInfo, {
-      marker: 'member-claim-matter-allowance',
+      marker: 'member-claim-detail-page',
     });
+    await openMemberCaseSection(memberPage, '[data-testid="member-claim-matter-allowance"]');
 
     const memberMatterAllowance = memberPage
       .locator('[data-testid="member-claim-matter-allowance"]:visible')

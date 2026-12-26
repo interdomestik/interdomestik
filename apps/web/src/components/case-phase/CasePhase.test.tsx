@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import messages from '@/messages/sq/claims.json';
 
 import { CasePhase } from './CasePhase';
-import { CASE_PHASES, casePhaseFromStatus, type CasePhaseTurn } from './case-phase';
+import {
+  CASE_PHASES,
+  casePhaseFromStatus,
+  occurredCasePhases,
+  type CasePhaseTurn,
+} from './case-phase';
 
 vi.unmock('next-intl');
 
@@ -31,19 +36,31 @@ describe('case phase from the current status', () => {
   });
 });
 
-function show(status: string, turn: CasePhaseTurn, size: 'small' | 'large') {
+function show(
+  status: string,
+  turn: CasePhaseTurn,
+  size: 'small' | 'large',
+  history?: Parameters<typeof occurredCasePhases>[0]
+) {
   return render(
     <NextIntlClientProvider locale="sq" messages={messages} timeZone="Europe/Skopje">
-      <CasePhase phase={casePhaseFromStatus(status)} turn={turn} size={size} showNoAction />
+      <CasePhase
+        phase={casePhaseFromStatus(status)}
+        turn={turn}
+        size={size}
+        occurred={history && occurredCasePhases(history)}
+        showNoAction
+      />
     </NextIntlClientProvider>
   );
 }
 
 describe('case phase presentation', () => {
   it('shows one current step and names completed steps in the large size', () => {
-    show('verification', 'you', 'large');
+    show('verification', 'you', 'large', [{ statusFrom: 'submitted', statusTo: 'verification' }]);
     const list = screen.getByRole('list', { name: 'Faza e rastit' });
     expect(list.tagName).toBe('OL');
+    expect(list).not.toHaveAttribute('role');
     const steps = within(list).getAllByRole('listitem');
     expect(steps).toHaveLength(5);
     expect(steps[0]).toHaveTextContent('Dërguar, Përfunduar');
@@ -52,6 +69,29 @@ describe('case phase presentation', () => {
     expect(list.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(screen.getByText('Radha juaj')).toBeVisible();
     expect(screen.queryByText(/asgjë për të bërë/)).toBeNull();
+  });
+
+  it.each(['verification', 'negotiation'])('marks talks on refusal only after %s', statusFrom => {
+    show('rejected', null, 'large', [{ statusFrom, statusTo: 'rejected' }]);
+    const talks = screen.getAllByRole('listitem')[3];
+    expect(talks.querySelector('svg.lucide-check') !== null).toBe(statusFrom === 'negotiation');
+    expect(talks.textContent?.includes('Përfunduar')).toBe(statusFrom === 'negotiation');
+  });
+
+  it('checks only verification when court followed it directly', () => {
+    show('court', 'office', 'large', [{ statusFrom: 'verification', statusTo: 'court' }]);
+    const steps = screen.getAllByRole('listitem');
+    expect(steps[1]).toHaveTextContent('Kontroll, Përfunduar');
+    expect(screen.getAllByText(/Përfunduar/)).toHaveLength(1);
+    expect(steps[3].querySelector('svg.lucide-gavel')).toBeInTheDocument();
+  });
+
+  it('keeps the original icons and blue marks on home without any completion claims', () => {
+    const { container } = show('evaluation', 'you', 'large');
+    expect(container.querySelectorAll('[data-mark="done"]')).toHaveLength(2);
+    expect(container.querySelector('[data-mark="done"] .lucide-send')).toBeInTheDocument();
+    expect(container.querySelector('.lucide-check')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Përfunduar/)).not.toBeInTheDocument();
   });
 
   it('shows the office turn and the no-action copy', () => {

@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import {
   E2E_USERS,
   and,
@@ -279,8 +280,12 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
     await establishDraftTenantContext(residue.memberSession.page, memberBaseURL, locale);
     await gotoApp(residue.memberSession.page, submitted.claimHref, testInfo, {
       baseURL: memberBaseURL,
-      marker: 'member-claim-progress-summary',
+      marker: 'member-claim-detail-page',
     });
+    await openMemberCaseSection(
+      residue.memberSession.page,
+      '[data-testid="member-claim-progress-summary"]'
+    );
     await expectMemberClaimContinuity(residue.memberSession.page, publicNote, privateNote);
 
     testInfo.annotations.push({

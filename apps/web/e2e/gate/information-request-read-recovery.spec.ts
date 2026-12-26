@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
@@ -133,11 +134,10 @@ async function openFailedDetail(
   const navigationFailed = (c: ReadSeamCounts) => c.initialNavigation === 1;
   await expectRead(seam, 'native navigation read was failed', navigationFailed, 'navigation');
   await expect(page).toHaveURL(url => url.pathname === detailPath);
-  await expect(scenario.ready(page)).toHaveCount(1);
   expect(await page.evaluate(key => Reflect.get(window, key) === true, NAV_MARK)).toBe(true);
-  // Initial failure stays armed until the member messaging read completed. That action must not
-  // read the route again: the proxy no longer renews an identical tenant cookie on an action.
   if (audience === 'member') {
+    await openMemberCaseSection(page, '#member-claim-detail-progress');
+    await openMemberCaseSection(page, '#member-claim-detail-messaging');
     const messaging = scenario.messaging(page);
     const refresh = messaging.locator('button:not([data-testid="send-message-button"])');
     await expect(refresh).toHaveCount(1);
@@ -145,6 +145,7 @@ async function openFailedDetail(
     await expect(messaging.getByRole('status')).toHaveText('');
     await expect(messaging.getByRole('alert')).toHaveCount(0);
   }
+  await expect(scenario.ready(page)).toHaveCount(1);
   await seam.finishInitial();
   const quiet = { initialNavigation: 1, backgroundInitial: 0, initialOutstanding: 0, errors: 0 };
   expect(seam.counts()).toMatchObject(quiet);

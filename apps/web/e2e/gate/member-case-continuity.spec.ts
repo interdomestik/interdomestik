@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
@@ -112,10 +113,12 @@ test('member owned cases remain accessible across dashboard, list and mobile acc
   const detailHref = await links.first().getAttribute('href');
   expect(detailHref).toBeTruthy();
   await links.first().click();
+  await openMemberCaseSection(page, '[data-testid="member-claim-progress-summary"]');
   await expect(page.locator('[data-testid="member-claim-progress-summary"]:visible')).toHaveCount(
     1
   );
   await page.reload();
+  await openMemberCaseSection(page, '#member-claim-detail-progress');
   await expect(page.locator('[data-testid="member-claim-progress-summary"]:visible')).toHaveCount(
     1
   );
@@ -154,6 +157,16 @@ test('member case workspace keeps reading order and keyboard destinations at 320
 
   const detail = page.locator('[data-testid="member-claim-detail-page"]:visible');
   await expect(detail).toHaveCount(1);
+  const progress = detail
+    .locator('details')
+    .filter({ has: page.locator('#member-claim-detail-progress') });
+  await expect(progress).not.toHaveAttribute('open');
+  await progress.locator('summary').press('Enter');
+  await expect(progress).toHaveAttribute('open', '');
+  for (const id of ['messaging', 'evidence', 'history']) {
+    await openMemberCaseSection(page, `#member-claim-detail-${id}`);
+  }
+  await openMemberCaseSection(page, 'nav:has(a[href="#member-claim-detail-messaging"])');
   await expect(page.locator('[data-testid="member-claim-progress-summary"]:visible')).toHaveCount(
     1
   );
@@ -194,6 +207,11 @@ test('member case workspace keeps reading order and keyboard destinations at 320
         .toBe(true);
     }
   );
+  const messages = detail
+    .locator('details')
+    .filter({ has: page.locator('#member-claim-detail-messaging') });
+  await messages.locator('summary').click();
+  await expect(messages).not.toHaveAttribute('open');
   await messagesLink.focus();
   await page.keyboard.press('Enter');
   await waitForTestSignal(testInfo, 'Finish the keyboard jump to messages', async remaining => {
@@ -208,9 +226,14 @@ test('member case workspace keeps reading order and keyboard destinations at 320
     });
   });
 
+  await expect(messages).toHaveAttribute('open', '');
+  await page.reload();
+  await expect(messages).toHaveAttribute('open', '');
+
   // 200% presentation emulated by halving the CSS viewport and doubling the root font size.
   await page.setViewportSize({ width: 640, height: 512 });
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await openMemberCaseSection(page, '#member-claim-detail-progress');
   await expect(page.locator('#member-claim-detail-progress')).toBeVisible();
   await expect(page.locator('[data-testid="member-claim-help-summary"]')).toBeVisible();
   await expect(page.locator('#member-claim-detail-messaging')).toBeVisible();

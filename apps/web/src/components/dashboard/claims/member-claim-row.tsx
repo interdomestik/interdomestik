@@ -29,7 +29,7 @@ function ClaimDetailCell({
 }>) {
   return (
     <TableCell
-      className={`flex min-w-0 flex-wrap items-baseline gap-x-2 p-0 text-[0.9375rem] text-muted-foreground min-[900px]:table-cell min-[900px]:p-2 min-[900px]:text-base min-[900px]:text-foreground ${column === 'created' ? 'min-[900px]:text-right' : 'min-[900px]:text-left'}`}
+      className={`${column === 'status' ? 'flex' : 'hidden'} min-w-0 flex-wrap items-baseline gap-x-2 p-0 text-[0.9375rem] text-muted-foreground min-[900px]:table-cell min-[900px]:p-2 min-[900px]:text-base min-[900px]:text-foreground ${column === 'created' ? 'min-[900px]:text-right' : 'min-[900px]:text-left'}`}
       headers={headerIdPrefix && `${headerIdPrefix}-${column}`}
       role="cell"
     >
@@ -61,7 +61,7 @@ function memberCaseSegment(id: string): string | null {
   return MEMBER_CLAIMS_STATIC_ROUTES.has(segment) ? null : segment;
 }
 
-/** The title link and all five facts are shared by the phone row and desktop table. */
+/** The phone shows the title and phase; the full table starts at 900px. */
 export function MemberClaimRow({
   claim,
   phase,
@@ -89,7 +89,9 @@ export function MemberClaimRow({
       <>
         {phase}
         {claim.status === 'submitted_to_airline' && (
-          <span className="block text-sm">{t('status.submitted_to_airline')}</span>
+          <span className="hidden text-sm min-[900px]:block">
+            {t('status.submitted_to_airline')}
+          </span>
         )}
       </>
     ),
@@ -100,6 +102,21 @@ export function MemberClaimRow({
   };
 
   const caseSegment = memberCaseSegment(claim.id);
+  const titleWords = claim.title.trim().split(/\s+/);
+  // The longest locale uses five words for phase and turn together.
+  const compactTitle = titleWords.length > 7 ? `${titleWords.slice(0, 7).join(' ')}…` : claim.title;
+  const title =
+    compactTitle === claim.title ? (
+      claim.title
+    ) : (
+      <>
+        <span aria-hidden="true" className="min-[900px]:hidden">
+          {compactTitle}
+        </span>
+        <span className="sr-only min-[900px]:not-sr-only">{claim.title}</span>
+      </>
+    );
+
   return (
     <TableRow
       className="relative grid min-w-0 grid-cols-1 gap-1 border-border p-4 [overflow-wrap:anywhere] min-[900px]:static min-[900px]:table-row min-[900px]:p-0"
@@ -111,13 +128,13 @@ export function MemberClaimRow({
         role="cell"
       >
         {caseSegment === null ? (
-          <span className="font-semibold">{claim.title}</span>
+          <span className="font-semibold">{title}</span>
         ) : (
           <Link
             href={`/member/claims/${caseSegment}`}
             className="inline-flex min-h-14 min-w-11 w-full max-w-full items-center justify-between gap-2 rounded-sm font-semibold text-primary underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto min-[900px]:underline min-[900px]:after:hidden dark:text-foreground forced-colors:underline forced-colors:focus-visible:outline"
           >
-            <span className="min-w-0">{claim.title}</span>
+            <span className="min-w-0">{title}</span>
             <span aria-hidden="true" className="shrink-0 text-xl min-[900px]:hidden">
               →
             </span>

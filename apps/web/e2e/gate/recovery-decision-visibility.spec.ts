@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { claimEscalationAgreements, db, eq } from '@interdomestik/database';
 import { and } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -54,8 +55,9 @@ test.describe('Recovery decision visibility', () => {
 
     try {
       await gotoApp(memberPage, routes.memberClaimDetail(claimId, testInfo), testInfo, {
-        marker: 'member-claim-recovery-decision',
+        marker: 'member-claim-detail-page',
       });
+      await openMemberCaseSection(memberPage, '[data-testid="member-claim-recovery-decision"]');
 
       const memberDecisionCard = memberPage.locator(
         '[data-testid="member-claim-recovery-decision"]:visible'

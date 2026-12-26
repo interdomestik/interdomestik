@@ -1,3 +1,4 @@
+import { visibleMemberCaseWords } from './member-case-section.fixture';
 import {
   aiRuns,
   and,
@@ -56,9 +57,13 @@ test.describe('Member sends a document', () => {
     const locale = routes.getLocale(info);
     const copy = (locale === 'mk' ? mk : sq).claims.memberCase;
     await withUploadCase(countryOf(info), async fixture => {
+      await page.setViewportSize({ width: 390, height: 844 });
       await gotoApp(page, routes.memberClaimDetail(fixture.claimId, info), info, {
         marker: 'member-claim-detail-page',
       });
+      const detail = seen(page, 'member-claim-detail-page');
+      await expect(detail.locator('details[open]')).toHaveCount(0);
+      expect(await visibleMemberCaseWords(detail)).toBeLessThanOrEqual(70);
       // Who acts now, with the date that the office stored.
       await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.you);
       await expect(seen(page, 'member-claim-reference')).toHaveText(fixture.claimNumber);

@@ -34,9 +34,11 @@ export interface ClaimTrackingDetailDto {
   status: ClaimStatus;
   slaPhase: ClaimSlaPhase;
   statusLabelKey: string;
-  createdAt: Date;
+  createdAt: Date | null;
   updatedAt: Date | null;
   description: string | null;
+  companyName?: string | null;
+  category?: string | null;
   amount: string | null;
   currency: string;
 

@@ -28,6 +28,7 @@
 
 .task {
   min-width: 0;
+  min-height: calc(100svh - var(--frame-header, 4rem) - 1.75rem);
 }
 
 .eyebrow.eyebrow {
@@ -60,16 +61,11 @@
 
 /* A request of several lines is read, not shown. Its page has the full text: here a very long one
    ends early, so that the deadline and the button stay in the first screen. */
-.short.headlineText,
-.short.lead {
+.short.headlineText {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
-}
-
-.short.lead {
-  -webkit-line-clamp: 4;
 }
 
 .headlineText.headlineText {

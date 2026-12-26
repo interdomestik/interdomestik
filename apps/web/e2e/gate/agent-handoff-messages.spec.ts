@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { auditLog, claimMessages, claims, dbAdmin, notifications } from '@interdomestik/database';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Page, TestInfo } from '@playwright/test';
@@ -60,8 +61,9 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
         (await dbAdmin.query.claims.findFirst({ where: eq(claims.id, claimId) }))?.staffId
       ).toBe(fixture.staffId);
       await gotoApp(memberPage, routes.memberClaimDetail(claimId, info), info, {
-        marker: 'member-claim-detail-messaging',
+        marker: 'member-claim-detail-page',
       });
+      await openMemberCaseSection(memberPage, '[data-testid="member-claim-detail-messaging"]');
       const memberPanel = memberPage
         .locator('[data-testid="member-claim-detail-messaging"]:visible')
         .last()
@@ -110,6 +112,7 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
       expect(agentHtml).not.toContain(staffText);
 
       await memberPage.reload();
+      await openMemberCaseSection(memberPage, '#member-claim-detail-messaging');
       await expect(memberPanel).toContainText(staffText);
       await expect(memberPanel).not.toContainText('S1 old internal');
       await expect(memberPanel).not.toContainText('S1 newest internal secret');

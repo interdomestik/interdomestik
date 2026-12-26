@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, type RefObject } from 'react';
 
+import { revealClaimSection } from './member-claim-section';
+
 // React Activity hides a cached route with an inline `display: none`; WebKit can leave focus on an
 // element inside it. Such focus is not a place the user chose on the visible page.
 function isRendered(element: Element) {
@@ -46,6 +48,7 @@ export function useInformationRequestArrival(
       !container.contains(active) &&
       isRendered(active);
     if (userFocus) return;
+    revealClaimSection(target);
     target.focus({ preventScroll: true });
     // Instant movement also respects reduced motion; the card's scroll margin clears the header.
     target.scrollIntoView?.({ block: 'start', behavior: 'instant' });

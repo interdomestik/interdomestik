@@ -1,5 +1,9 @@
 import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus, type CasePhaseTurn } from '@/components/case-phase/case-phase';
+import {
+  casePhaseFromStatus,
+  occurredCasePhases,
+  type CasePhaseTurn,
+} from '@/components/case-phase/case-phase';
 import {
   memberCaseTurnStatus,
   resolveMemberCaseTurn,
@@ -47,7 +51,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   // Serialize dates for Client Component
   const serializedClaim = {
     ...claim,
-    createdAt: claim.createdAt.toISOString(),
+    createdAt: claim.createdAt?.toISOString() ?? null,
     updatedAt: claim.updatedAt?.toISOString() ?? null,
     matterAllowance: claim.matterAllowance
       ? {
@@ -84,7 +88,14 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
 
   return (
     <MemberClaimDetailOpsPage
-      phase={<CasePhase phase={phase} size="large" turn={phaseTurn} />}
+      phase={
+        <CasePhase
+          phase={phase}
+          size="large"
+          turn={phaseTurn}
+          occurred={occurredCasePhases(claim.timeline)}
+        />
+      }
       hasPhaseLabel={phase !== null}
       informationRequests={
         <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />

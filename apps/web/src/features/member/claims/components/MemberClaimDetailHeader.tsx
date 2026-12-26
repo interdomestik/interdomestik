@@ -8,6 +8,7 @@ import { ArrowLeft, FileText, History, MessageCircle, TrendingUp, Upload } from 
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import styles from './member-claim-detail.module.css';
+import { MemberClaimSection, revealClaimSection } from './member-claim-section';
 import { DETAIL_BUTTON } from './member-claim-detail-styles';
 
 export const MEMBER_CLAIM_DETAIL_SECTION_IDS = Object.freeze({
@@ -122,20 +123,37 @@ export function MemberClaimDetailHeader({
           ))}
       </div>
 
-      <nav aria-label={t('sectionNavigation')}>
-        <Card>
-          <RowList>
-            {sectionLinks.map(section => (
-              <Row
-                key={section.id}
-                href={`#${section.id}`}
-                icon={section.icon}
-                title={section.label}
-              />
-            ))}
-          </RowList>
-        </Card>
-      </nav>
+      <MemberClaimSection label={t('sectionNavigation')}>
+        <nav aria-label={t('sectionNavigation')}>
+          <Card>
+            <RowList>
+              {sectionLinks.map(section => (
+                <Row
+                  key={section.id}
+                  href={`#${section.id}`}
+                  linkAs={SectionJumpLink}
+                  icon={section.icon}
+                  title={section.label}
+                />
+              ))}
+            </RowList>
+          </Card>
+        </nav>
+      </MemberClaimSection>
     </div>
+  );
+}
+
+function SectionJumpLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'>) {
+  return (
+    <a
+      {...props}
+      href={href}
+      onClick={event => {
+        const page = event.currentTarget.closest('[data-testid="member-claim-detail-page"]');
+        const target = href && page?.querySelector<HTMLElement>(href);
+        if (target) revealClaimSection(target);
+      }}
+    />
   );
 }

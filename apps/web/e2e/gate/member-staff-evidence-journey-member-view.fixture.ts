@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import type { Page } from '@playwright/test';
 import { expect } from '../../e2e-mac/closed-services.fixture';
 
@@ -6,6 +7,7 @@ export async function expectMemberClaimContinuity(
   publicNote: string,
   privateNote: string
 ): Promise<void> {
+  await openMemberCaseSection(memberPage, '#member-claim-detail-history');
   await expect(memberPage.getByTestId('case-phase-current').first()).toHaveText('Kontroll');
   // Member summary reads status-change events; same-status notes only append staff history.
   await expect(memberPage.getByTestId('member-claim-latest-update-note').first()).toHaveText(

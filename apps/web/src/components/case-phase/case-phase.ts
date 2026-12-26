@@ -32,3 +32,18 @@ export function casePhaseFromStatus(status: string | null): CasePhaseName | null
       return null;
   }
 }
+
+/** Only verified transitions supply both endpoints. Fallback rows carry the current status alone. */
+export function occurredCasePhases(
+  timeline: readonly { statusFrom: string | null; statusTo: string }[]
+): ReadonlySet<CasePhaseName> {
+  const occurred = new Set<CasePhaseName>();
+  for (const { statusFrom, statusTo } of timeline) {
+    if (statusFrom === null) continue;
+    for (const status of [statusFrom, statusTo]) {
+      const phase = casePhaseFromStatus(status);
+      if (phase) occurred.add(phase);
+    }
+  }
+  return occurred;
+}

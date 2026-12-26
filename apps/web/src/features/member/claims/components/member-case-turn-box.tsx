@@ -57,7 +57,7 @@ export function MemberCaseTurnBox({
   let what: React.ReactNode = t('request.unread');
   let until: React.ReactNode = t('request.unreadUntil');
   if (turn.kind === 'member') {
-    what = <RequestedDocument request={turn.request} />;
+    what = turn.request.requestedInformation;
     until = <OfficeDeadline dueAt={turn.request.dueAt} />;
   } else if (turn.kind === 'office') {
     what = t('request.officeReviews');

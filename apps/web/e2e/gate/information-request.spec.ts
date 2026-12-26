@@ -1,3 +1,4 @@
+import { visibleMemberCaseWords } from './member-case-section.fixture';
 import {
   and,
   auditLog,
@@ -64,6 +65,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
     const member = await openMemberContext(browser, baseURL);
     try {
       await establishDraftTenantContext(member.page, baseURL, routes.getLocale(testInfo));
+      await member.page.setViewportSize({ width: 390, height: 844 });
       await gotoApp(member.page, routes.member(testInfo), testInfo, {
         baseURL,
         marker: 'member-dashboard-ready',
@@ -74,7 +76,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(turn.getByText('Radha juaj', { exact: true })).toBeVisible();
       await expect(turn.getByRole('heading', { name: 'S4 repair estimate' })).toBeVisible();
       await expect(turn).toContainText('S4 repair estimate');
-      await expect(turn).toContainText('S4 member-visible assessment explanation');
+      await expect(turn).not.toContainText('S4 member-visible assessment explanation');
+      expect(await visibleMemberCaseWords(dashboard, true)).toBeLessThanOrEqual(45);
       await expect(turn).toContainText('Mund ta ngarkoni ende dokumentin.');
       await expect(turn).toContainText('Afati i siguruesit');
       await expect(turn).toContainText('Ende i pakonfirmuar.');

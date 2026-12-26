@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import {
   claims,
   db,
@@ -114,8 +115,9 @@ test.describe('nine-role claim access matrix', () => {
 
     await signInAs(page, info, deniedActor, '10.0.70.102');
     await gotoApp(page, routes.memberClaimDetail(caseId, info), info, {
-      marker: 'member-claim-detail-messaging',
+      marker: 'member-claim-detail-page',
     });
+    await openMemberCaseSection(page, '[data-testid="member-claim-detail-messaging"]');
     await expect(page.getByText(publicMessage.content).first()).toBeVisible();
     await expect(page.getByText(internalMessage.content)).toHaveCount(0);
   });

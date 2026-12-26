@@ -21,9 +21,10 @@ type Props = Readonly<{
   turn: CasePhaseTurn;
   size: 'large' | 'small';
   showNoAction?: boolean;
+  occurred?: ReadonlySet<CasePhaseName>;
 }>;
 
-export function CasePhase({ phase, turn, size, showNoAction }: Props) {
+export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) {
   const t = useTranslations('claims');
   const locale = useLocale();
   if (phase === null) return null;
@@ -65,29 +66,7 @@ export function CasePhase({ phase, turn, size, showNoAction }: Props) {
 
   return (
     <div className={styles.large} data-tone={tone} data-testid="case-phase-large">
-      <ol className={styles.track} role="list" aria-label={t('memberCase.phase.label')}>
-        {MARKS.map(({ label, Icon }, index) => {
-          const state = markState(index + 1, current.step);
-          const isCurrent = state === 'current';
-          const MarkIcon = phaseIcon(Icon, state, phase);
-          return (
-            <li key={label} data-mark={state} aria-current={isCurrent ? 'step' : undefined}>
-              <span className={styles.mark}>
-                <MarkIcon aria-hidden="true" />
-              </span>
-              <span
-                className={styles.word}
-                data-testid={isCurrent ? 'case-phase-current' : undefined}
-              >
-                {isCurrent ? markLabel : t(`memberCase.phase.${label}`)}
-                {state === 'done' && (
-                  <span className="sr-only">, {t('memberCase.phase.done')}</span>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <CasePhaseTrack phase={phase} step={current.step} markLabel={markLabel} occurred={occurred} />
       {caption && (
         <p className={styles.caption} data-testid="member-claim-turn">
           {caption}
@@ -100,13 +79,50 @@ export function CasePhase({ phase, turn, size, showNoAction }: Props) {
   );
 }
 
+function CasePhaseTrack({
+  phase,
+  step,
+  markLabel,
+  occurred,
+}: Pick<Props, 'occurred'> & Readonly<{ phase: CasePhaseName; step: number; markLabel: string }>) {
+  const t = useTranslations('claims.memberCase.phase');
+  return (
+    <ol className={styles.track} aria-label={t('label')}>
+      {MARKS.map(({ label, Icon }, index) => {
+        const position = markState(index + 1, step);
+        const past = position === 'done';
+        const name = past && label === 'talks' && occurred?.has('court') ? 'court' : label;
+        const completed = past && occurred?.has(name);
+        const state = past && occurred && !completed ? 'later' : position;
+        const isCurrent = position === 'current';
+        const MarkIcon = completed
+          ? Check
+          : phaseIcon(name === 'court' ? Gavel : Icon, position, phase);
+        return (
+          <li key={label} data-mark={state} aria-current={isCurrent ? 'step' : undefined}>
+            <span className={styles.mark}>
+              <MarkIcon aria-hidden="true" />
+            </span>
+            <span
+              className={styles.word}
+              data-testid={isCurrent ? 'case-phase-current' : undefined}
+            >
+              {isCurrent ? markLabel : t(name)}
+              {completed && <span className="sr-only">, {t('done')}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function markState(step: number, current: number) {
   if (step < current) return 'done';
   return step === current ? 'current' : 'later';
 }
 
 function phaseIcon(Icon: typeof Send, state: ReturnType<typeof markState>, phase: CasePhaseName) {
-  if (state === 'done') return Check;
   if (state !== 'current') return Icon;
   if (phase === 'court') return Gavel;
   if (phase === 'resolved') return Check;

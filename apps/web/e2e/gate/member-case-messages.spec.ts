@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { claimMessages, db } from '@interdomestik/database';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { getMessagesForClaimCore } from '@interdomestik/domain-communications/messages/get';
@@ -90,8 +91,9 @@ test.describe('Member case communication', () => {
         : (['sq', 'en'] as const);
       for (const locale of locales) {
         await gotoApp(page, routes.memberClaimDetail(fixture.claimId, locale), info, {
-          marker: 'member-claim-detail-messaging',
+          marker: 'member-claim-detail-page',
         });
+        await openMemberCaseSection(page, '[data-testid="member-claim-detail-messaging"]');
         const panel = page
           .locator('[data-testid="member-claim-detail-messaging"]:visible')
           .last()

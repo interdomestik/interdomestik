@@ -58,7 +58,7 @@ describe('MemberCaseTurnBox', () => {
     expect(screen.queryByTestId('member-case-turn-who')).not.toBeInTheDocument();
     const what = screen.getByTestId('member-case-turn-what');
     expect(what).toHaveTextContent(open.requestedInformation);
-    expect(what).toHaveTextContent(open.explanationForMember);
+    expect(what).not.toHaveTextContent(open.explanationForMember);
     const until = screen.getByTestId('member-case-turn-until');
     expect(until).toHaveTextContent(`29.12.2026 12:00, ${deadline}`);
     expect(container.querySelector('time')).toHaveAttribute('datetime', open.dueAt);
