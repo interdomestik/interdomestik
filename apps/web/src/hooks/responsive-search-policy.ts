@@ -10,6 +10,8 @@ export const SEARCH_COMMIT_DELAY_MS = 250;
 
 export type SearchPendingKind = 'filter' | 'search';
 
+export type SearchNavigationHistory = 'push' | 'replace';
+
 export type SearchParamUpdates = Record<string, string | null>;
 
 export type ResponsiveSearchAdapter = {
@@ -18,7 +20,7 @@ export type ResponsiveSearchAdapter = {
   /** Query param carrying the search term for this family. */
   searchKey: string;
   /** Starts the real navigation for a committed query string (no leading '?'). */
-  navigate: (query: string) => void;
+  navigate: (query: string, history?: SearchNavigationHistory) => void;
   /** Route identity used for echo ownership. */
   pathname?: string;
   /** Draft seed when a server component already resolved the term. */
@@ -40,7 +42,11 @@ export type ResponsiveSearch = {
   isNavigationPending: boolean;
   editDraft: (value: string) => void;
   /** Adapter filter navigation sharing this hook's ownership and feedback. */
-  requestNavigation: (updates: SearchParamUpdates, kind: SearchPendingKind) => boolean;
+  requestNavigation: (
+    updates: SearchParamUpdates,
+    kind: SearchPendingKind,
+    history?: SearchNavigationHistory
+  ) => boolean;
   /** Explicit cancellation for programmatic adapter navigation. */
   cancelScheduledSearch: (nextPendingKind?: SearchPendingKind | null) => void;
   /** Synchronous pending read for adapter guards inside one event. */

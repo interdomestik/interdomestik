@@ -1,9 +1,13 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, type ReactNode } from 'react';
 
-import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
+import {
+  useResponsiveSearch,
+  type SearchNavigationHistory,
+  type SearchParamUpdates,
+} from '@/hooks/use-responsive-search';
 import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
 
 const SEARCH_PARAM = 'search';
@@ -48,11 +52,10 @@ function useClaimsAddress() {
   const searchParams = useSearchParams();
 
   // A new stage is a step of its own in the browser's history, as before; the other filters replace.
-  const isStep = useRef(false);
   const navigate = useCallback(
-    (query: string) => {
+    (query: string, history?: SearchNavigationHistory) => {
       const href = `${pathname}?${query}`;
-      if (isStep.current) router.push(href);
+      if (history === 'push') router.push(href);
       else router.replace(href, { scroll: false });
     },
     [pathname, router]
@@ -71,13 +74,12 @@ function useClaimsAddress() {
   // landing on top of the page the user just opened, and so is a filter that was still pending.
   useSiblingNavigationCancel(cancelScheduledSearch);
 
-  const choose = (updates: SearchParamUpdates, history: 'replace' | 'push' = 'replace') => {
+  const choose = (updates: SearchParamUpdates, history: SearchNavigationHistory = 'replace') => {
     // Synchronous read: a second control clicked inside the same burst stays
     // blocked while the first filter navigation still owns the url.
     if (getPendingKind()) return;
 
-    isStep.current = history === 'push';
-    requestNavigation(updates, 'filter');
+    requestNavigation(updates, 'filter', history);
   };
 
   return {
