@@ -246,7 +246,7 @@ describe('AgentRoleShell', () => {
         agentTier: tier,
         adminAccess: false,
       }).agentItems.map(item => item.href);
-      const own = ['/agent/workspace', '/agent/toolkit/guides', '/agent/settings'];
+      const own = ['/agent/workspace', '/agent/settings'];
       expect(paths).toHaveLength(previous.length + own.length);
       expect(new Set(paths)).toEqual(new Set([...previous, ...own]));
       expect(paths.some(path => path.includes('claims'))).toBe(false);

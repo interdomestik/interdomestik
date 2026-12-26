@@ -7,9 +7,9 @@ import { gotoApp } from './utils/navigation';
 test.describe('Menu control', () => {
   test('opens and closes the rest of the menu and says which', async ({
     adminPage: page,
-    isMobile,
   }, testInfo) => {
-    test.skip(isMobile, 'The row is the computer’s; the phone’s sheet is in the gate specs.');
+    // The row is the computer's; the phone's sheet is in the gate specs.
+    await page.setViewportSize({ width: 1280, height: 900 });
     await gotoApp(page, routes.admin(testInfo), testInfo, { marker: 'admin-page-ready' });
     await expect(page.locator('button[data-sidebar="trigger"]')).toHaveCount(0);
 

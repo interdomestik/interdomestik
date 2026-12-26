@@ -159,6 +159,26 @@
   outline: none;
 }
 
+/* The entries carry the weight of the row, the group names step back. */
+.list.list [role='menuitem'] {
+  padding-inline: 14px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.list.list [role='menuitem'] svg {
+  width: 20px;
+  height: 20px;
+}
+
+.list.list .label {
+  padding: 12px 14px 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 @media (forced-colors: active) {
   .list.list {
     border: 1px solid CanvasText;

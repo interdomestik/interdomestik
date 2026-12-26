@@ -11,7 +11,7 @@ import {
 import { PortalSurfaceIndicator } from '@/components/dashboard/portal-surface-indicator';
 import { resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
 import { ROLES } from '@interdomestik/shared-auth';
-import { FolderOpen, House } from 'lucide-react';
+import { ChartColumn, Euro, FolderOpen, House, Inbox } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
@@ -37,7 +37,10 @@ function useAdminMenu(user: AdminSidebarUser): Pick<FrameMenu, 'name' | 'main' |
   const people = { path: '/admin/users', title: t('people') };
   const cases = { path: '/admin/claims', title: tDock('cases'), icon: FolderOpen };
   const sponsors = { path: '/admin/sponsors' };
-  const reports = [{ path: '/admin/crm' }, { path: '/admin/analytics' }];
+  const reports = [
+    { path: '/admin/crm', icon: ChartColumn },
+    { path: '/admin/analytics', icon: ChartColumn },
+  ];
 
   if (user.role === ROLES.branch_manager) {
     return {
@@ -47,7 +50,7 @@ function useAdminMenu(user: AdminSidebarUser): Pick<FrameMenu, 'name' | 'main' |
         [
           { path: `/admin/branches/${user.branchId?.trim()}`, title: t('myBranch'), icon: House },
           cases,
-          { path: '/admin/leads', title: t('payments') },
+          { path: '/admin/leads', title: t('payments'), icon: Euro },
           sponsors,
         ],
         [{ places: [...reports, people, { path: OVERVIEW }] }]
@@ -64,9 +67,9 @@ function useAdminMenu(user: AdminSidebarUser): Pick<FrameMenu, 'name' | 'main' |
         {
           label: t('operations'),
           places: [
-            { path: '/admin/leads' },
+            { path: '/admin/leads', icon: Euro },
             { path: '/admin/branches', title: tBranches('listTitle') },
-            { path: '/admin/failed-deliveries' },
+            { path: '/admin/failed-deliveries', icon: Inbox },
           ],
         },
         { label: t('reports'), places: reports },

@@ -3,7 +3,7 @@
 import { resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
 import { usePathname } from '@/i18n/routing';
-import { House, Inbox, Settings, UserRound } from 'lucide-react';
+import { Building2, Euro, House, Inbox, Settings, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -62,9 +62,9 @@ export function AgentRoleShell({
       [
         {
           places: [
-            { path: '/agent/clients' },
-            { path: '/agent/commissions' },
-            { path: '/agent/sponsors' },
+            { path: '/agent/clients', icon: UserRound },
+            { path: '/agent/commissions', icon: Euro },
+            { path: '/agent/sponsors', icon: Building2 },
             { path: SETTINGS },
           ],
         },

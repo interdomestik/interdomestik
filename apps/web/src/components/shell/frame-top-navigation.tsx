@@ -86,7 +86,9 @@ export function FrameTopNavigation({
           >
             {groups.map(group => (
               <DropdownMenuGroup key={group.label ?? group.entries[0]?.href}>
-                {group.label && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+                {group.label && (
+                  <DropdownMenuLabel className={styles.label}>{group.label}</DropdownMenuLabel>
+                )}
                 {group.entries.map(item => (
                   <DropdownMenuItem key={item.href} asChild>
                     <Link
@@ -125,7 +127,8 @@ export function FrameHeaderAccount({
         action={menu.action}
         currentPath={pathname}
         firstLocales={FIRST_LOCALES}
-        menuClassName={panels.menu}
+        // The office's menus float alike; the member's keeps its approved look.
+        menuClassName={menu.audience === 'member' ? panels.menu : `${panels.menu} ${styles.list}`}
         theme={menu.audience}
       />
     </div>

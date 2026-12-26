@@ -209,11 +209,16 @@ main.main:has([data-frame-page='split']) > div {
     width: 44px;
     height: 44px;
   }
+}
 
-  .audience ~ div:last-child svg {
-    width: 20px;
-    height: 20px;
-  }
+/* The marks for search and bell, as large as in the standard. */
+.header.header[data-wp18-theme]
+  .audience
+  ~ div:last-child
+  button:not([role='combobox'], [data-sidebar])
+  > svg {
+  width: 24px;
+  height: 24px;
 }
 
 @container (max-width: 20rem) {
@@ -236,6 +241,13 @@ main.main:has([data-frame-page='split']) > div {
 @container (max-width: 12rem) {
   .header.header[data-wp18-theme] .brand:has(+ .audience) {
     font-size: min(0.98rem, 7.4cqi);
+  }
+}
+
+/* With enlarged text the controls take a row of their own, at its end. */
+@media (min-width: 900px) {
+  .audience ~ div:last-child {
+    margin-left: auto;
   }
 }
 
