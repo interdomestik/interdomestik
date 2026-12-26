@@ -223,8 +223,6 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   // The admin handling card always renders its controls; an empty list would skip every check.
   expect(handlingControls.length).toBeGreaterThan(0);
   for (const control of handlingControls) {
-    // The dock lies over the foot of the page; a person scrolls the control clear of it.
-    await control.evaluate(element => element.scrollIntoView({ block: 'center' }));
     if (await control.isDisabled()) {
       await expectGeometricallyUncovered(control);
     } else {
