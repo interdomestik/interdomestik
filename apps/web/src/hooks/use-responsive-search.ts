@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useTransition } from 'react';
 import { useResponsiveSearchCommit } from './use-responsive-search-commit';
 import { useResponsiveSearchLifecycle } from './use-responsive-search-lifecycle';
+import { useResponsiveSearchRecovery } from './use-responsive-search-recovery';
 import { createSearchOwnership, type SearchOwnership } from './responsive-search-ownership';
 import {
   applyQueryUpdates,
@@ -220,23 +221,14 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
     adoptCommitted(currentTerm, null);
   }, [adoptCommitted, currentKey, currentTerm, ownership, scheduleCommit, updatePendingKind]);
 
-  // Recovery releases feedback that is truly stuck, never a newer owner's.
-  useEffect(() => {
-    if (!pendingKind) {
-      return undefined;
-    }
-
-    const owner = pendingEpoch;
-    const timeout = globalThis.setTimeout(() => {
-      if (ownership.owner() !== owner) {
-        return;
-      }
-
-      updatePendingKind(null);
-    }, pendingTimeoutMs);
-
-    return () => globalThis.clearTimeout(timeout);
-  }, [draft, ownership, pendingEpoch, pendingKind, pendingTimeoutMs, updatePendingKind]);
+  useResponsiveSearchRecovery({
+    draft,
+    ownership,
+    pendingEpoch,
+    pendingKind,
+    pendingTimeoutMs,
+    updatePendingKind,
+  });
 
   const editDraft = useCallback(
     (value: string) => {

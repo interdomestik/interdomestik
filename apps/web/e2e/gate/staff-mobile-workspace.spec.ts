@@ -51,7 +51,9 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   const row = claimsQueue.getByTestId('staff-claims-row').first();
   const caseLink = row.getByTestId('staff-claims-view');
   await expect(row.getByRole('link')).toHaveCount(1);
-  await expect(row).toHaveCSS('display', 'table-row');
+  // The cells stand in the reading order of the phone; the row keeps its role for assistive tools.
+  await expect(row).toHaveCSS('display', 'grid');
+  await expect(row).toHaveRole('row');
   await expect(caseLink).toHaveCSS('text-decoration-line', 'underline');
   const desktopHref = await caseLink.getAttribute('href');
   if (!desktopHref) throw new Error('Expected an addressable seeded staff case');
