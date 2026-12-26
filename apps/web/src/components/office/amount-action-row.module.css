@@ -43,13 +43,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.list tbody tr {
+.list tbody tr,
+.row {
   position: relative;
   border-block-end: 1px solid hsl(var(--border-subtle));
 }
 
-.list tr:has([data-tone='turn'])::before,
-.list tr:has([data-tone='attention'])::before {
+.list :is(tr, li):has([data-tone='turn'])::before,
+.list :is(tr, li):has([data-tone='attention'])::before {
   position: absolute;
   inset-block: var(--sp-2);
   inset-inline-start: 0.3125rem;
@@ -59,53 +60,42 @@
   content: '';
 }
 
-.list tr:has([data-tone='attention'])::before {
+.list :is(tr, li):has([data-tone='attention'])::before {
   background: hsl(var(--warning-border));
 }
 
-@media (max-width: 899.9px) {
-  .list thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+/* The rows of a phone. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  overflow-wrap: anywhere;
+}
 
-  .list :is(table, tbody) {
-    display: block;
-  }
+.row:last-child {
+  border-block-end: 0;
+}
 
-  .list tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--sp-1) var(--sp-2);
-    padding: var(--sp-3) var(--sp-4);
-  }
+.row > [data-office-cell='status'] {
+  order: -3;
+}
 
-  .list.list.list.list tbody tr > td {
-    padding: 0;
-  }
+.row > [data-office-cell='amount'] {
+  order: -2;
+  margin-inline-start: auto;
+}
 
-  .list td[data-office-cell='amount'] {
-    order: -2;
-    margin-inline-start: auto;
-  }
+.row > [data-office-cell='lead'] {
+  order: -1;
+  flex: 1 0 100%;
+}
 
-  .list td[data-office-cell='status'] {
-    order: -3;
-  }
-
-  .list td[data-office-cell='lead'] {
-    order: -1;
-    flex: 1 0 100%;
-  }
-
-  .list td[data-office-cell='actions'] {
-    flex: 1 0 100%;
-    margin-block-start: var(--sp-2);
-  }
+.row > [data-office-cell='actions'] {
+  flex: 1 0 100%;
+  margin-block-start: var(--sp-2);
 }
 
 @media (min-width: 900px) {

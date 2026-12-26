@@ -13,6 +13,7 @@ import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useIsMobile } from '@interdomestik/ui/hooks/use-mobile';
 import amountStyles from '@/components/office/amount-action-row.module.css';
+import { OpsAmountRows } from './OpsAmountRows';
 import { OpsTableCards } from './OpsTableCards';
 import { OpsEmptyState } from './OpsEmptyState';
 import { OpsLoadingState } from './OpsLoadingState';
@@ -69,7 +70,6 @@ export function OpsTable({
 }: Readonly<OpsTableProps>) {
   const amountLayout = rowLayout === 'amount-actions';
   const isMobile = useIsMobile(amountLayout ? 900 : undefined);
-  const clickable = !amountLayout || !isMobile;
   const colCount = columns.length + (actionsHeader ? 1 : 0);
   const ScrollContainer = scrollLabel ? 'section' : 'div';
   // Only a labelled region takes over scrolling from the table's own wrapper.
@@ -107,6 +107,17 @@ export function OpsTable({
     );
   }
 
+  if (amountLayout && isMobile && !loading && !error && rows.length > 0) {
+    return (
+      <OpsAmountRows
+        columns={columns}
+        rows={rows}
+        rowTestId={rowTestId}
+        className={containerClasses}
+      />
+    );
+  }
+
   return (
     <div
       className={containerClasses}
@@ -118,13 +129,13 @@ export function OpsTable({
         aria-label={scrollLabel}
         tabIndex={scrollLabel ? 0 : undefined}
       >
-        <Table className={amountLayout ? undefined : 'min-w-max'} role="table">
-          <TableHeader role="rowgroup">
-            <TableRow role="row" className="hover:bg-transparent border-b border-white/5">
+        <Table className={amountLayout ? undefined : 'min-w-max'}>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent border-b border-white/5">
               {columns.map(column => (
                 <TableHead
                   key={column.key}
-                  role="columnheader"
+
                   data-office-cell={column.key}
                   className={column.className}
                 >
@@ -132,22 +143,22 @@ export function OpsTable({
                 </TableHead>
               ))}
               {actionsHeader && (
-                <TableHead role="columnheader" data-office-cell="actions" className="text-right">
+                <TableHead data-office-cell="actions" className="text-right">
                   {actionsHeader}
                 </TableHead>
               )}
             </TableRow>
           </TableHeader>
-          <TableBody role="rowgroup">
+          <TableBody>
             {loading ? (
-              <TableRow role="row">
-                <TableCell role="cell" colSpan={colCount} className="p-0 border-none">
+              <TableRow>
+                <TableCell colSpan={colCount} className="p-0 border-none">
                   <OpsLoadingState label={loadingLabel} testId={OPS_TEST_IDS.TABLE.LOADING} />
                 </TableCell>
               </TableRow>
             ) : error ? (
-              <TableRow role="row">
-                <TableCell role="cell" colSpan={colCount} className="h-64 text-center border-none">
+              <TableRow>
+                <TableCell colSpan={colCount} className="h-64 text-center border-none">
                   <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <span>Failed to load data</span>
                     {onRetry && (
@@ -159,8 +170,8 @@ export function OpsTable({
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
-              <TableRow role="row">
-                <TableCell role="cell" colSpan={colCount} className="p-0 border-none">
+              <TableRow>
+                <TableCell colSpan={colCount} className="p-0 border-none">
                   <OpsEmptyState
                     title={emptyLabel}
                     subtitle={emptySubtitle}
@@ -174,7 +185,6 @@ export function OpsTable({
                   key={row.id}
                   row={row}
                   columns={columns}
-                  clickable={clickable}
                   showActions={Boolean(actionsHeader)}
                   rowTestId={rowTestId}
                 />
@@ -190,17 +200,15 @@ export function OpsTable({
 function OpsDataRow({
   row,
   columns,
-  clickable,
   showActions,
   rowTestId,
 }: Readonly<{
   row: OpsTableRow;
   columns: OpsTableColumn[];
-  clickable: boolean;
   showActions: boolean;
   rowTestId?: string;
 }>) {
-  const handleClick = clickable ? row.onClick : undefined;
+  const handleClick = row.onClick;
   const rowClasses = [
     'group transition-colors outline-none focus-within:bg-muted/40 focus-within:ring-1 focus-within:ring-primary/20',
     handleClick ? 'cursor-pointer hover:bg-muted/30' : 'hover:bg-muted/30',
@@ -218,7 +226,6 @@ function OpsDataRow({
 
   return (
     <TableRow
-      role="row"
       className={rowClasses}
       onClick={event => {
         if (!handleClick) return;
@@ -232,7 +239,7 @@ function OpsDataRow({
       {row.cells.map((cell, index) => (
         <TableCell
           key={`${row.id}-${index}`}
-          role="cell"
+
           data-office-cell={columns[index]?.key}
           className="h-14 sm:h-12 py-2"
         >
@@ -241,7 +248,6 @@ function OpsDataRow({
       ))}
       {showActions && (
         <TableCell
-          role="cell"
           data-office-cell="actions"
           className="text-right h-14 sm:h-12 py-2"
           data-testid={OPS_TEST_IDS.TABLE.ACTIONS}

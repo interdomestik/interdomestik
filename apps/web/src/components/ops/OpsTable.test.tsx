@@ -80,10 +80,8 @@ it('keeps amount and action cells in one phone row and lets its buttons own acti
   );
   const row = screen.getByTestId('payment-row');
   expect(row).not.toHaveAttribute('tabindex');
-  expect(screen.getByRole('cell', { name: '€25.00' })).toHaveAttribute(
-    'data-office-cell',
-    'amount'
-  );
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.getByText('€25.00')).toHaveAttribute('data-office-cell', 'amount');
   const decision = screen.getByRole('button', { name: 'Decide' });
   expect(row).toContainElement(decision);
   decision.focus();

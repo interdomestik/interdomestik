@@ -53,7 +53,7 @@ test.describe('Admin Verification Queue (Cash)', () => {
 
     const covered = await buttons.evaluateAll(all =>
       all.flatMap(button => {
-        button.scrollIntoView({ block: 'center' });
+        button.scrollIntoView({ block: 'center', behavior: 'instant' });
         const box = button.getBoundingClientRect();
         const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
         return hit && button.contains(hit) ? [] : [button.getAttribute('data-testid')];
