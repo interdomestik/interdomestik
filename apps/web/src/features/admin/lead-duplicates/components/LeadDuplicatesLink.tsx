@@ -19,7 +19,7 @@ export async function LeadDuplicatesLink({
     <Link
       href="/admin/leads?view=duplicates"
       data-testid="lead-duplicates-link"
-      className="inline-flex min-h-11 items-center justify-self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+      className="-my-3 inline-flex min-h-11 items-center justify-self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
     >
       {t('tab')}
     </Link>

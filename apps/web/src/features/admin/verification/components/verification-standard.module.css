@@ -88,6 +88,8 @@
   margin: 0;
   padding: 0;
   border: 0;
+  font-size: var(--fs-body);
+  font-weight: 400;
 }
 
 .record [data-testid='ops-action-bar'] > div > button {

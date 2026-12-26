@@ -99,6 +99,15 @@
 }
 
 @media (min-width: 900px) {
+  /* With text made larger the columns would shrink to one letter; the list scrolls instead. */
+  .list [data-office-cell='lead'] > div {
+    min-width: 11em;
+  }
+
+  .list :is([data-office-cell='proof'], [data-office-cell='amount']) {
+    white-space: nowrap;
+  }
+
   .list tr > [data-office-cell='actions'] {
     width: 13.5rem;
   }
