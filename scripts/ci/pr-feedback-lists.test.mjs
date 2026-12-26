@@ -49,7 +49,7 @@ for (const [name, change] of [
         isResolved,
         comments: { nodes: [{ url: 'thread-1' }], pageInfo: { hasNextPage: false } },
       });
-      f.client.graphql = async () => ({
+      f.client.graphql = () => ({
         repository: {
           pullRequest: {
             reviewThreads: {
