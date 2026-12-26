@@ -59,7 +59,8 @@ async function requireMergeOf(client, sha, head, base) {
 // The identity is the tested merge of `expected`. A pull request behind main keeps its base and head,
 // while GitHub rebuilds its current merge on a newer main: that one must still merge this same head,
 // and it must not move while the feedback is read.
-export async function captureFeedback(client, number, expected) {
+// `current` is the merge the caller saw on the pull request: the capture verifies that one, not another.
+export async function captureFeedback(client, number, expected, current) {
   const endpoint = `repos/${client.repository}/pulls/${number}`;
   const { base, head, testedMerge } = expected;
   const requireSource = pull => {
@@ -73,6 +74,7 @@ export async function captureFeedback(client, number, expected) {
   };
   const pull = await client.request(endpoint);
   requireSource(pull);
+  if (current !== undefined && pull.merge_commit_sha !== current) throw new Error(FEEDBACK_MOVED);
   await requireMergeOf(client, testedMerge, head, base);
   if (pull.merge_commit_sha !== testedMerge)
     await requireMergeOf(client, pull.merge_commit_sha, head);
@@ -91,16 +93,6 @@ export async function captureFeedback(client, number, expected) {
     .update(JSON.stringify(canonical({ ...bound, feedback })))
     .digest('hex');
   return { ...bound, digest };
-}
-
-// One more try when GitHub moved the pull request during the read; a second move fails this one only.
-export async function readFeedback(client, number, identity) {
-  try {
-    return await captureFeedback(client, number, identity);
-  } catch (error) {
-    if (error.message !== FEEDBACK_MOVED) throw error;
-    return captureFeedback(client, number, identity);
-  }
 }
 
 export async function recordFeedbackMarker(client, number, expected, publish) {

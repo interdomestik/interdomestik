@@ -7,13 +7,21 @@ import {
   parseFeedbackMarker,
   planRefresh,
 } from './pr-feedback-refresh.mjs';
-import { feedbackSummary, summaryText, UNCHANGED, NOT_ADMITTED } from './pr-feedback-report.mjs';
-import { FEEDBACK_MERGE_MISMATCH, FEEDBACK_MOVED, readFeedback } from './pr-feedback-snapshot.mjs';
+import {
+  feedbackSummary,
+  summaryText,
+  refreshFailure,
+  unread,
+  INCOMPLETE_SELECTION,
+  UNCHANGED,
+  NOT_ADMITTED,
+} from './pr-feedback-report.mjs';
+import { captureFeedback, FEEDBACK_MOVED } from './pr-feedback-snapshot.mjs';
 
 const REPOSITORY = 'interdomestik/interdomestik';
 const WORKFLOW_FILES = ['pr-delivery-gate.yml'];
 const RUN_SELECTION_LIMIT = 20;
-const INCOMPLETE_SELECTION = 'refresh run selection incomplete; native source refresh required';
+const MOVED_DURING_RUN = 'changed during the run, nothing dispatched';
 
 async function completePages(client, endpoint, key) {
   const result = await client.pages(endpoint, key);
@@ -44,9 +52,6 @@ async function latestAuthoritative(client, pull, workflow) {
   if (runs.length > RUN_SELECTION_LIMIT) throw new Error(INCOMPLETE_SELECTION);
   return null;
 }
-
-// Feedback that was not read is never "no open feedback": it says why.
-const unread = reason => ({ skipped: { feedback: 'not-read', reason } });
 
 async function inspect(client, number, workflow, now) {
   const prefix = `repos/${REPOSITORY}`;
@@ -83,7 +88,7 @@ async function inspect(client, number, workflow, now) {
   if (behind && marker.digest === 'unavailable' && run.run_attempt > 1)
     return unread('behind main and unread by the gate run: update the branch');
   const permission = await client.request(`${prefix}/collaborators/${run.actor.login}/permission`);
-  const feedback = await readFeedback(client, number, marker);
+  const feedback = await captureFeedback(client, number, marker, pull.merge_commit_sha);
   // Judge the pull request on the merge that the gate run tested and will test again.
   const judged = { ...pull, merge_commit_sha: marker.testedMerge };
   const evidence = { pull: judged, workflow, run, jobs, permission, feedback, now };
@@ -91,6 +96,17 @@ async function inspect(client, number, workflow, now) {
   if (plan) return { plan, currentMerge: pull.merge_commit_sha, evidence };
   const reason = marker.digest === feedback.digest ? UNCHANGED : NOT_ADMITTED;
   return { skipped: { feedback: 'read', reason } };
+}
+
+// The pull request and its feedback are one snapshot. If GitHub moved it, the whole inspection is read
+// once more; a second move fails this pull request only.
+async function inspectSettled(client, number, workflow, now) {
+  try {
+    return await inspect(client, number, workflow, now);
+  } catch (error) {
+    if (error.message !== FEEDBACK_MOVED) throw error;
+    return inspect(client, number, workflow, now);
+  }
 }
 
 async function stillCurrent(client, current, now) {
@@ -124,20 +140,23 @@ export async function refreshOne(
 ) {
   if (client.repository !== REPOSITORY || !Number.isSafeInteger(number) || number < 1)
     throw new Error('refresh runtime mismatch');
-  const first = await inspect(client, number, workflow, now);
+  const first = await inspectSettled(client, number, workflow, now);
   if (!first.plan) return { status: 'no-refresh', ...first.skipped };
-  if (!apply) return { status: 'would-refresh', ...first.plan };
+  if (!apply) return { status: 'would-refresh', feedback: 'read', ...first.plan };
   // Re-read every mutable selection input; no cache may authorize the POST.
-  const current = await inspect(client, number, workflow, now);
-  if (!current.plan || JSON.stringify(first) !== JSON.stringify(current))
-    return { status: 'selection-changed' };
-  if (!(await stillCurrent(client, current, now))) return { status: 'selection-changed' };
+  const current = await inspectSettled(client, number, workflow, now);
+  if (!current.plan) return { status: 'selection-changed', ...current.skipped };
+  if (
+    JSON.stringify(first) !== JSON.stringify(current) ||
+    !(await stillCurrent(client, current, now))
+  )
+    return { status: 'selection-changed', ...unread(MOVED_DURING_RUN).skipped };
   // This is the only write. Never approve a workflow or manufacture a check result.
   // A transport error is surfaced, not retried: the server may have accepted it.
   await client.response(`repos/${REPOSITORY}/actions/runs/${current.plan.runId}/rerun`, {
     method: 'POST',
   });
-  return { status: 'refresh-requested', ...current.plan };
+  return { status: 'refresh-requested', feedback: 'read', ...current.plan };
 }
 
 export function validateControllerEnvironment(env) {
@@ -189,23 +208,6 @@ async function openPullNumbers(client) {
     cursors.add(cursor);
   }
   throw new Error('refresh inventory bound exceeded; action required');
-}
-
-// Our own fixed messages: they name the cause and carry nothing from the remote side.
-const KNOWN_FAILURES = new Set([
-  INCOMPLETE_SELECTION,
-  FEEDBACK_MERGE_MISMATCH,
-  FEEDBACK_MOVED,
-  'feedback pagination incomplete',
-]);
-
-function refreshFailure(client, error) {
-  // Classify failures without exposing remote error bodies.
-  if (client.budget?.reason) return { status: 'deferred-budget', reason: client.budget.reason };
-  return {
-    status: 'refresh-failed',
-    reason: KNOWN_FAILURES.has(error.message) ? error.message : 'inspection or dispatch failed',
-  };
 }
 
 export async function refreshRepository(
