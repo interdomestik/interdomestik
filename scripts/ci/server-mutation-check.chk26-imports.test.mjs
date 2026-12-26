@@ -113,6 +113,58 @@ for (const query of [
       assert.deepEqual(problems(t, `import '${name}${query}';`), REPLACED);
   });
 
-for (const specifier of ['./gone.ts?raw', './gone?x', '@/gone?raw', './mocks.ts#x', './a#x?raw'])
+for (const specifier of [
+  './route.mjs?raw',
+  './route.mjs?x',
+  './mocks.ts/?raw',
+  './gone.ts?raw',
+  './gone?x',
+  '@/gone?raw',
+  './mocks.ts#x',
+  './a#x?raw',
+])
   test(`CHK-26 imports: refuses an import that leads to no file: ${specifier}`, t =>
     assert.deepEqual(problems(t, `import '${specifier}';`), notFound(specifier)));
+
+// Which endings find a file with the extension on the left, as Vite resolved them for all pairs.
+const ENDINGS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.json'];
+const FOUND = {
+  '.ts': ['', '.ts', '.js', '.jsx'],
+  '.tsx': ['', '.tsx', '.js', '.jsx'],
+  '.mts': ['', '.mts', '.mjs'],
+  '.cts': ['.cts', '.cjs'],
+  '.js': ['', '.js'],
+  '.jsx': ['', '.jsx'],
+  '.mjs': ['', '.mjs'],
+  '.cjs': ['.cjs'],
+};
+const MOCK = MOCKS[`${F}/mocks.ts`].replace('export type Context = { a: number };\n', '');
+for (const [extension, found] of Object.entries(FOUND))
+  test(`CHK-26 imports: a query import finds a ${extension} file as Vite does`, t => {
+    const files = { [`${F}/one${extension}`]: MOCK };
+    for (const ending of ENDINGS) {
+      const name = `./one${ending}`;
+      const hit = found.includes(ending);
+      const at = query => problems(t, `import '${name}${query}';`, files);
+      assert.deepEqual(at('?raw'), hit ? [] : notFound(`${name}?raw`), name);
+      assert.deepEqual(at('?x'), hit ? REPLACED : notFound(`${name}?x`), name);
+    }
+  });
+
+test('CHK-26 imports: a query import takes the file that Vite takes first', t => {
+  const plain = 'export {};\n';
+  const deep = (extension, text) => ({ [`${F}/deep/index${extension}`]: text });
+  const taken = (name, files) => problems(t, `import '${name}?x';`, files);
+  const both = { [`${F}/one.ts`]: plain, [`${F}/one.mjs`]: MOCK };
+  assert.deepEqual(taken('./one', both), REPLACED);
+  assert.deepEqual(taken('./one.js', both), []);
+  const folder = deep('.mjs', MOCK.replace('../../_auth', '../../../_auth'));
+  assert.deepEqual(taken('./deep', folder), REPLACED);
+  assert.deepEqual(taken('./deep/', { ...folder, [`${F}/deep.ts`]: plain }), REPLACED);
+  assert.deepEqual(taken('./deep', { ...folder, [`${F}/deep.ts`]: plain }), []);
+});
+
+test('CHK-26 imports: the text of a module under the app root is found', t => {
+  const files = { 'apps/web/src/lib/refusals.mjs': 'export const a = 1;\n' };
+  assert.deepEqual(problems(t, "import text from '@/lib/refusals?raw';", files), []);
+});

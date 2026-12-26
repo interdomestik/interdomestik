@@ -27,6 +27,33 @@ export const resolvedSpecifier = (root, testPath, specifier) =>
 const withoutQuery = specifier => specifier.split('?', 1)[0];
 const isText = specifier => /^[^?]*\?raw$/u.test(specifier);
 
+// The file of an import with a query, found as Vite finds it (measured for every pair of extensions): the
+// file as named, TypeScript under its JavaScript name, Vite's `resolve.extensions`, the folder's index.
+const VITE_EXTENSIONS = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+const VITE_INDEX = VITE_EXTENSIONS.map(extension => `/index${extension}`);
+const TYPESCRIPT_OF = new Map([
+  ['.js', ['.ts', '.tsx']],
+  ['.jsx', ['.ts', '.tsx']],
+  ['.mjs', ['.mts']],
+  ['.cjs', ['.cts']],
+]);
+function queriedFile(root, from, name) {
+  const find = (specifier, extensions) => resolveModule(root, from, specifier, extensions);
+  if (name.startsWith('@interdomestik/')) return resolveModule(root, from, name);
+  if (name.endsWith('/')) return find(name, VITE_INDEX);
+  const extension = /\.[mc]?jsx?$/u.exec(name)?.[0] ?? '';
+  const stem = name.slice(0, name.length - extension.length);
+  return (
+    find(name, ['']) ??
+    find(stem, TYPESCRIPT_OF.get(extension) ?? []) ??
+    find(name, [...VITE_EXTENSIONS, ...VITE_INDEX])
+  );
+}
+const importedFile = (root, from, specifier) =>
+  specifier.includes('?')
+    ? queriedFile(root, from, withoutQuery(specifier))
+    : fileOf(root, from, specifier);
+
 // A specifier that has to lead to a file of this repository: relative, `@/` or a workspace package.
 const isLocal = specifier => /^(?:\.|@\/|@interdomestik\/)/u.test(specifier);
 
@@ -63,7 +90,7 @@ export function testSources({ root, sf, testPath, parse }) {
   const seen = new Set([testPath]);
   for (const { file, source } of sources)
     for (const specifier of onward(file, source)) {
-      const next = fileOf(root, file, withoutQuery(specifier));
+      const next = importedFile(root, file, specifier);
       if (!next && isLocal(specifier)) return { sources, missing: specifier };
       if (!next || isText(specifier) || seen.has(next) || !SOURCE_RE.test(next)) continue;
       seen.add(next);
