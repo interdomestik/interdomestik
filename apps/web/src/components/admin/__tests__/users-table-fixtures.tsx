@@ -73,6 +73,7 @@ vi.mock('@interdomestik/ui/components/button', () => ({
 vi.mock('@interdomestik/ui/components/table', () => ({
   Table: ({ children }: { children: React.ReactNode }) => <table>{children}</table>,
   TableBody: ({ children }: { children: React.ReactNode }) => <tbody>{children}</tbody>,
+  TableCaption: ({ children }: { children: React.ReactNode }) => <caption>{children}</caption>,
   TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
   TableHead: ({ children }: { children: React.ReactNode }) => <th>{children}</th>,
   TableHeader: ({ children }: { children: React.ReactNode }) => <thead>{children}</thead>,
