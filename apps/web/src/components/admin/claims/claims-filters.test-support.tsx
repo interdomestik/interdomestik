@@ -20,7 +20,6 @@ vi.mock('next-intl', () => ({
       'sections.draft': 'Draft',
       'sections.resolved': 'Closed',
       'filters.unassigned_only': 'Unassigned',
-      'filters.assigned_to_me': 'Assigned to me',
       'filters.assignment_label': 'Assignment',
       'filters.origin_label': 'Origin',
       'filters.origin_all': 'All origins',
