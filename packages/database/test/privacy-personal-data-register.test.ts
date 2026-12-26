@@ -150,14 +150,38 @@ const parts = (without = '') =>
     .filter(([, name]) => name !== without)
     .flatMap(([, , sql]) => sql.replaceAll(/\s+/gu, ' ').split(/;|\bunion(?: all)?\b/u));
 /** pattern check: the word after public.table in a statement part. */
-const aliases = (sql: string, table: string) =>
-  [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
+function aliases(sql: string, table: string): string[] {
+  const found: string[] = [];
+  const prefix = 'public.';
+  const aliasAfterName = /"? (\w+)/uy;
+  let index = sql.indexOf(prefix);
+  while (index !== -1) {
+    const afterPrefix = index + prefix.length;
+    const start = sql[afterPrefix] === '"' ? afterPrefix + 1 : afterPrefix;
+    aliasAfterName.lastIndex = start + table.length;
+    const alias = sql.startsWith(table, start) ? aliasAfterName.exec(sql) : null;
+    if (alias) found.push(alias[1]);
+    index = sql.indexOf(prefix, alias ? aliasAfterName.lastIndex : afterPrefix);
+  }
+  return found;
+}
 
 /** The columns a statement names behind one alias. The dot alone is consumed, so schema.table.column counts for the table too. */
 const columnsOf = (sql: string, alias: string) =>
   [...sql.matchAll(/\b(\w+)\.(?="?(\w+))/gu)]
     .filter(([, name]) => name === alias)
     .map(([, , column]) => column);
+
+function lastCheckNamesColumn(sql: string, column: string): boolean {
+  const boundary = /\b/uy;
+  for (const { 0: prefix, index } of sql.matchAll(/\bt\."?/gu)) {
+    const start = index + prefix.length;
+    if (!sql.startsWith(column, start)) continue;
+    boundary.lastIndex = start + column.length;
+    if (boundary.test(sql)) return true;
+  }
+  return false;
+}
 
 test('pattern check: alias.entity_id, alias.subject_id and = p.email in the same statement part as public.table alias in the statement blocks', () => {
   const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
@@ -216,7 +240,7 @@ test('pattern check: public.table t and t.column in block last-check for delete 
     // Block 7 inserts domain_event_keys; this case does not ask for it in last-check.
     if (own === '') return table === 'domain_event_keys' ? [] : [`${table}: not checked`];
     return erased
-      .filter(column => !new RegExp(`\\bt\\."?${column}\\b`, 'u').test(own))
+      .filter(column => !lastCheckNamesColumn(own, column))
       .map(column => `${table}.${column}: not checked`);
   });
   assert.deepEqual(wrong, []);

@@ -16,7 +16,7 @@ import {
   run,
   undone,
 } from './privacy-procedure.fixture';
-import { register, removals } from './privacy-register.fixture';
+import { register, removals, type Removal } from './privacy-register.fixture';
 import { citedPath } from './privacy-rights-case.fixture';
 import { caseRows, insertRows, neighbour, subject, tenant } from './privacy-rights.fixture';
 import { agent, branch, type Row } from './privacy-rights-persons.fixture';
@@ -88,7 +88,7 @@ const late: [string, [string, Row][]][] = [
 /** Runs the work; last-check then has to raise this message. */
 const stops = (
   admin: postgres.Sql,
-  message: RegExp,
+  matches: (message: string) => boolean,
   work: (tx: postgres.TransactionSql) => Promise<void>
 ) =>
   assert.rejects(
@@ -97,32 +97,68 @@ const stops = (
       await run(tx, 'last-check');
       throw new Error('The last check let it pass');
     }),
-    { message }
+    (error: unknown) =>
+      typeof error === 'object' &&
+      error !== null &&
+      'message' in error &&
+      typeof error.message === 'string' &&
+      matches(error.message)
   );
+
+const lateRowMessage = (message: string, kind: string) =>
+  message.includes(`still there or new: ${kind} (1). Start again`);
+
+const removalMessage = (message: string, table: string) =>
+  message.includes(`still there or new: ${table} `) ||
+  message.includes(`still there or new: ${table}(`);
+
+const forgottenColumnMessage = (message: string, table: string, column: string) =>
+  message.startsWith(`${table}.${column}: not `);
+
+async function checkRemovedAssignment(
+  tx: postgres.TransactionSql,
+  { table, column, statement, rest }: Removal
+) {
+  const name = `${table}.${column}`;
+  const before = ownRows(await rowsNaming(tx, subject, table));
+  await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
+  const after = ownRows(await rowsNaming(tx, subject, table));
+  const [found, ...more] = forgottenColumns(before, after);
+  assert.ok(forgottenColumnMessage(found ?? 'nothing', table, column), name);
+  assert.deepEqual(more, [], name);
+  await filesToDelete(tx);
+}
 
 export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
   await t.test('stops at late rows of six listed kinds in the erasing transaction', async () => {
     await runSequentially(late, async ([kind, rows]) => {
-      const message = new RegExp(String.raw`still there or new: ${kind} \(1\)\. Start again`, 'u');
-      await stops(admin, message, async tx => {
-        await erase(tx, subject.case);
-        await filesToDelete(tx);
-        await insertRows(
-          tx,
-          rows.map(([table, row]) => [table, { ...row, id: 'late' }])
-        );
-      });
+      await stops(
+        admin,
+        message => lateRowMessage(message, kind),
+        async tx => {
+          await erase(tx, subject.case);
+          await filesToDelete(tx);
+          await insertRows(
+            tx,
+            rows.map(([table, row]) => [table, { ...row, id: 'late' }])
+          );
+        }
+      );
     });
   });
 
   await t.test('stops for a late document inserted between block 4 and block 5', async () => {
-    await stops(admin, /new: documents \(1\)/u, async tx => {
-      await tx.unsafe(open({ CASE_IDS: subject.case }));
-      await run(tx, 'stop');
-      await insertRows(tx, late[0][1]);
-      await eraseRows(tx);
-      await filesToDelete(tx);
-    });
+    await stops(
+      admin,
+      message => /new: documents \(1\)/u.test(message),
+      async tx => {
+        await tx.unsafe(open({ CASE_IDS: subject.case }));
+        await run(tx, 'stop');
+        await insertRows(tx, late[0][1]);
+        await eraseRows(tx);
+        await filesToDelete(tx);
+      }
+    );
   });
 
   await t.test('b.pdf stays off the delete list; lost.pdf named later says stays', async () => {
@@ -173,21 +209,12 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
     // tried: this case does not notice a statement there that keeps a value.
     const possible = all.filter(({ table }) => table !== 'office_registrations');
     t.diagnostic(`${possible.length} of ${all.length} removals from the statements are tried`);
-    await runSequentially(possible, async ({ table, column, statement, rest }) => {
-      const name = `${table}.${column}`;
-      await stops(admin, new RegExp(`still there or new: ${table}[ (]`, 'u'), async tx => {
-        const before = ownRows(await rowsNaming(tx, subject, table));
-        await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
-        const after = ownRows(await rowsNaming(tx, subject, table));
-        const [found, ...more] = forgottenColumns(before, after);
-        assert.match(
-          found ?? 'nothing',
-          new RegExp(String.raw`^${table}\.${column}: not `, 'u'),
-          name
-        );
-        assert.deepEqual(more, [], name);
-        await filesToDelete(tx);
-      });
-    });
+    await runSequentially(possible, removal =>
+      stops(
+        admin,
+        message => removalMessage(message, removal.table),
+        tx => checkRemovedAssignment(tx, removal)
+      )
+    );
   });
 }

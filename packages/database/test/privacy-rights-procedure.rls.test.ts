@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import type postgres from 'postgres';
 
 import { withDisposableClient } from '../src/disposable-client';
 import { runSequentially } from './in-order';
@@ -56,6 +57,16 @@ const explained = [
   'member_leads.email',
   'sponsor_roster_entries.email_normalized',
 ];
+
+async function assertLateCaseBlocked(other: postgres.Sql) {
+  await assert.rejects(
+    other.begin(async second => {
+      await second`set local lock_timeout = '300ms'`;
+      await insertRows(second, caseRows({ ...subject, case: 'late' }).slice(0, 1));
+    }),
+    { code: '55P03' }
+  );
+}
 
 test('rehearsal of the privacy statements on synthetic persons: copy and erasure', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
@@ -216,15 +227,11 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       await undone(admin, async tx => {
         await tx.unsafe(open());
         await tx.unsafe(procedureBlock('stop'));
-        await withDisposableClient(url.href, { applicationName: 'privacy_second' }, async other => {
-          await assert.rejects(
-            other.begin(async second => {
-              await second`set local lock_timeout = '300ms'`;
-              await insertRows(second, caseRows({ ...subject, case: 'late' }).slice(0, 1));
-            }),
-            { code: '55P03' }
-          );
-        });
+        await withDisposableClient(
+          url.href,
+          { applicationName: 'privacy_second' },
+          assertLateCaseBlocked
+        );
       });
     });
 

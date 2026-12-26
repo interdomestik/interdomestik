@@ -70,14 +70,98 @@ export type Table = Readonly<{
   foreignKeys: Readonly<Record<string, { tableTo: string; columnsFrom: readonly string[] }>>;
 }>;
 
-const personId =
-  /(?:^|_)(?:user|member|recipient|owner|actor|agent|staff|recorder|reviewer|decider|verifier|collector|issuer|receiver|subject|sender|author|uploader|converter|grantor|grantee|referrer|referred|operator|buyer|customer)(?:_user)?_?id$/iu;
+const personIdWords = new Set([
+  'user',
+  'member',
+  'recipient',
+  'owner',
+  'actor',
+  'agent',
+  'staff',
+  'recorder',
+  'reviewer',
+  'decider',
+  'verifier',
+  'collector',
+  'issuer',
+  'receiver',
+  'subject',
+  'sender',
+  'author',
+  'uploader',
+  'converter',
+  'grantor',
+  'grantee',
+  'referrer',
+  'referred',
+  'operator',
+  'buyer',
+  'customer',
+]);
+const personFactWords = new Set([
+  'name',
+  'hmac',
+  'phone',
+  'mobile',
+  'address',
+  'contact',
+  'image',
+  'iban',
+  'password',
+  'ip',
+  'ipaddress',
+  'useragent',
+  'endpoint',
+]);
+const personRecordNames = new Set([
+  'claim',
+  'lead',
+  'subscription',
+  'document',
+  'roster_entry',
+  'import_row',
+  'row',
+  'case',
+  'handoff',
+  'payment',
+  'sale',
+  'account',
+  'session',
+  'registration',
+  'handover_intent',
+  'intent',
+  'entity',
+  'token',
+  'period',
+]);
+
+// Match the ASCII words with the same Unicode case folding as the /iu patterns.
+const foldName = (name: string) => name.toLowerCase().replaceAll('ſ', 's');
+const lastWord = (name: string) => name.slice(name.lastIndexOf('_') + 1);
+
+function idStem(name: string): string {
+  const ending = /_?id$/iu.exec(name);
+  return ending ? foldName(name.slice(0, ending.index)) : '';
+}
+
+function personId(name: string): boolean {
+  // An optional _user ending is already covered by the final word user.
+  return personIdWords.has(lastWord(idStem(name)));
+}
+
 const personAct = /_by(?:_id|_user_id|_staff_id|_member_id)?$/iu;
-const personFact =
-  /(?:^|_)(?:name|email|hmac|phone|mobile|address|contact|image|birth\w*|iban|password|ip|ipaddress|user_?agent|endpoint|mailbox_commitment|qr_code_token)$|email/iu;
-const personRecord =
-  /^(?:claim|lead|subscription|document|roster_entry|import_row|row|case|handoff|payment|sale|account|session|registration|handover_intent|intent|entity|token|period)_?id$/iu;
-const personPatterns = [personId, personAct, personFact, personRecord];
+
+function personFact(name: string): boolean {
+  return (
+    personFactWords.has(foldName(lastWord(name))) ||
+    /(?:^|_)(?:birth\w*|user_agent|mailbox_commitment|qr_code_token)$/iu.test(name) ||
+    /email/iu.test(name)
+  );
+}
+
+function personRecord(name: string): boolean {
+  return personRecordNames.has(idStem(name));
+}
 
 /** pattern check: user foreign keys and the four name patterns above, but tenant_id columns. */
 export function personColumns(table: Table): string[] {
@@ -89,12 +173,36 @@ export function personColumns(table: Table): string[] {
   return Object.keys(table.columns).filter(
     column =>
       !/(?:^|_)tenant_id$/u.test(column) &&
-      (references.has(column) || personPatterns.some(pattern => pattern.test(column)))
+      (references.has(column) ||
+        personId(column) ||
+        personAct.test(column) ||
+        personFact(column) ||
+        personRecord(column))
   );
 }
 
-const internalText =
-  /(?:^|_)id$|Id$|_(?:key|hash|sha256|version|versions|code|ref|token|currency|path|bucket)$|^(?:bucket|currency|currency_code|locale)$/u;
+const internalTextSuffixes = new Set([
+  'key',
+  'hash',
+  'sha256',
+  'version',
+  'versions',
+  'code',
+  'ref',
+  'token',
+  'currency',
+  'path',
+  'bucket',
+]);
+const internalTextNames = new Set(['bucket', 'currency', 'currency_code', 'locale']);
+
+function internalText(name: string): boolean {
+  return (
+    /(?:^|_)id$|Id$/u.test(name) ||
+    (name.includes('_') && internalTextSuffixes.has(lastWord(name))) ||
+    internalTextNames.has(name)
+  );
+}
 
 /** pattern check: text, varchar and json types, but foreign keys, internalText names and value checks. */
 export function freeText(table: Table): string[] {
@@ -106,7 +214,7 @@ export function freeText(table: Table): string[] {
       return (
         /^(?:text|varchar|character varying|json)/u.test(type) &&
         !keys.has(name) &&
-        !internalText.test(name) &&
+        !internalText(name) &&
         !checks.some(check => fixed.some(form => check.includes(form)))
       );
     })
@@ -136,9 +244,11 @@ export function erasedColumns(table: string, sql = erasure()): Set<string> {
 
 export function newestSchema(): Table[] {
   const meta = 'packages/database/drizzle/meta';
-  const newest = readdirSync(path.join(root, meta))
-    .filter(name => name.endsWith('_snapshot.json'))
-    .reduce((last, name) => (name > last ? name : last), '');
+  const newest =
+    readdirSync(path.join(root, meta))
+      .filter(name => name.endsWith('_snapshot.json'))
+      .sort()
+      .at(-1) ?? '';
   const snapshot: { tables: Record<string, Table> } = JSON.parse(read(`${meta}/${newest}`));
   return Object.values(snapshot.tables);
 }
@@ -147,7 +257,7 @@ export function newestSchema(): Table[] {
 export function mustBeErased(table: Table): string[] {
   const { keptText } = register[table.name];
   const facts = personColumns(table).filter(
-    column => personFact.test(column) && !personId.test(column) && !personRecord.test(column)
+    column => personFact(column) && !personId(column) && !personRecord(column)
   );
   return [...new Set([...freeText(table), ...facts])].filter(column => !keptText.includes(column));
 }

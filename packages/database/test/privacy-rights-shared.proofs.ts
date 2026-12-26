@@ -17,6 +17,19 @@ import { citedPath } from './privacy-rights-case.fixture';
 import { sharedPrefix } from './privacy-rights-shared.fixture';
 import { neighbour, procedureBlock, subject, tenant } from './privacy-rights.fixture';
 
+async function assertChangesBlocked(other: postgres.Sql, changes: readonly string[]) {
+  await runSequentially(changes, async change => {
+    await assert.rejects(
+      other.begin(async second => {
+        await second`set local lock_timeout = '300ms'`;
+        await second.unsafe(change);
+      }),
+      { code: '55P03' },
+      change
+    );
+  });
+}
+
 export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sql, url: URL) {
   await t.test('block 1 raises with the setting unset, empty or no', async () => {
     // The pattern puts the guard directly after begin; rows naming the subject are compared.
@@ -72,18 +85,9 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     ];
     await undone(admin, async tx => {
       await tx.unsafe(open());
-      await withDisposableClient(url.href, { applicationName: 'privacy_owner' }, async other => {
-        await runSequentially(changes, async change => {
-          await assert.rejects(
-            other.begin(async second => {
-              await second`set local lock_timeout = '300ms'`;
-              await second.unsafe(change);
-            }),
-            { code: '55P03' },
-            change
-          );
-        });
-      });
+      await withDisposableClient(url.href, { applicationName: 'privacy_owner' }, other =>
+        assertChangesBlocked(other, changes)
+      );
     });
   });
 
