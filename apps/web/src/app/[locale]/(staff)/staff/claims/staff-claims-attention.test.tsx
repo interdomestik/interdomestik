@@ -167,12 +167,8 @@ describe('staff claim attention', () => {
     expect(screen.getByRole('columnheader', { name: 'Faza' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Përditësuar' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Radha' })).toBeInTheDocument();
-    expect(screen.getByTestId('staff-claims-assigned-filter-unassigned')).toHaveTextContent(
-      'Pa përgjegjës'
-    );
-    expect(screen.getByTestId('staff-claims-status-filter-verification')).toHaveTextContent(
-      'Verifikim'
-    );
+    expect(screen.getByRole('option', { name: 'Pa përgjegjës' })).toHaveValue('unassigned');
+    expect(screen.getByRole('option', { name: 'Verifikim' })).toHaveValue('verification');
     expect(screen.getAllByText('Verifikim').length).toBeGreaterThan(0);
     expect(screen.queryByText('Verification')).not.toBeInTheDocument();
     const row = within(screen.getByTestId('staff-claims-row'));

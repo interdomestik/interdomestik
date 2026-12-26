@@ -5,9 +5,8 @@ export default function StaffClaimsLoading(): React.JSX.Element {
   return (
     <div {...STAFF_OFFICE_FORM}>
       <LocalizedPageSkeleton
+        variant="office-list"
         titleKey="agent-claims.claims.staff_queue.title"
-        variant="list"
-        titleSize="3xl"
         testId="staff-claims-loading"
       />
     </div>

@@ -5,7 +5,7 @@
   "admin": {
     "claims_page": {
       "title": "Rastet",
-      "description": "Të gjitha rastet e subjektit.",
+      "description": "Monitoro rrjedhën e verifikimit, vlerësimit dhe mbylljes për çdo degë.",
       "first_page": "Faqja e parë",
       "assignment": {
         "search_staff": "Kërko stafin",

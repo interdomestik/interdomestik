@@ -22,6 +22,7 @@ import {
   recordMobileSheetOpener,
   type PendingSheetOpener,
 } from './mobile-sheet-focus';
+import { focusPageRegion, forgetPageFocus, sheetLeftForPage } from './page-focus';
 import {
   getActiveShellNavigationItem,
   ShellNavigation,
@@ -84,6 +85,7 @@ export function RoleShellMobileNavigation({
   mode,
   panel = 'more',
   pendingOpener,
+  page,
   onMoreOpen,
   theme,
   moreSheet,
@@ -96,6 +98,8 @@ export function RoleShellMobileNavigation({
   mode: 'bottom' | 'drawer';
   panel?: 'more' | 'sidebar';
   pendingOpener: RefObject<PendingSheetOpener | null>;
+  /** The page's main region; it takes the focus when a link of the sheet leads on. */
+  page?: RefObject<HTMLElement | null>;
   onMoreOpen?: () => void;
   theme?: FrameMenu['audience'];
   /** Replaces the list in the More sheet; the dock then stays in the sheet and closes it. */
@@ -194,6 +198,7 @@ export function RoleShellMobileNavigation({
         descriptionText={labels.navigation}
         closeLabel={labels.close}
         onOpenAutoFocus={event => {
+          forgetPageFocus();
           // Open again after a language change: the focus returns to the language, or for one that has
           // no button here to the account that lists it; later to "more".
           if (moreSheet && takeOpenSheet(locale)) {
@@ -218,6 +223,11 @@ export function RoleShellMobileNavigation({
           const target = returnFocus.current;
           returnFocus.current = null;
           pendingOpener.current = null;
+          if (sheetLeftForPage() && page?.current) {
+            event.preventDefault();
+            focusPageRegion(page.current);
+            return;
+          }
           if (!canRestoreMobileSheetFocus(target)) return;
           target.focus();
           if (document.activeElement === target) event.preventDefault();

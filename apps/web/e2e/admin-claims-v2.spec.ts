@@ -134,22 +134,30 @@ test.describe('Admin Claims V2', () => {
       return;
     }
 
-    // Wait for cards to load - asChild makes the Link the actual element
-    // The Button with data-testid wraps not nests the Link
-    const viewButton = adminPage.getByTestId('view-claim').first();
-    await expect(viewButton).toBeVisible({ timeout: 15000 });
-    await viewButton.scrollIntoViewIfNeeded();
+    const link = adminPage.getByTestId('view-claim').first();
+    await expect(link).toBeVisible({ timeout: 15000 });
+    // 6a. The link is named by the case
+    await expect(link).toHaveText(/\S/);
 
-    // 6a. The link covers its whole row: hit target is ≥ 44x44
-    const buttonBox = await cards.first().boundingBox();
-    expect(buttonBox?.width).toBeGreaterThanOrEqual(40); // Standard mobile target is 44, but allow some deviation
-    expect(buttonBox?.height).toBeGreaterThanOrEqual(40);
+    // 6b. Its target is the whole row, at least 44x44: whatever stands at a point is that link
+    const row = cards.first();
+    await row.scrollIntoViewIfNeeded();
+    const box = (await row.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const isLinkEverywhere = await row.evaluate(element => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const target = element.querySelector('[data-testid="view-claim"]');
+      return [
+        [8, 8],
+        [width / 2, height / 2],
+        [width - 8, height - 8],
+      ].every(([x, y]) => document.elementFromPoint(left + x, top + y)?.closest('a') === target);
+    });
+    expect(isLinkEverywhere).toBe(true);
 
-    // 6b. The link is named by the case
-    await expect(viewButton).toHaveText(/\S/);
-
-    // 6c. Click and verify navigation to claim detail page
-    await adminPage.getByTestId('view-claim').first().click({ force: true });
+    // 6c. A click far from the words opens the case
+    await adminPage.mouse.click(box.x + box.width - 8, box.y + box.height - 8);
     // Claim IDs can contain letters, numbers, underscores, hyphens
     await expect(adminPage).toHaveURL(/\/admin\/claims\/[\w-]+/, { timeout: 10000 });
   });

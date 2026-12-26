@@ -29,7 +29,11 @@ vi.mock('@/lib/auth', () => ({
     },
   },
 }));
-vi.mock('next/navigation', () => ({ notFound: vi.fn(), redirect: state.redirect }));
+vi.mock('next/navigation', async () => ({
+  notFound: vi.fn(),
+  redirect: state.redirect,
+  ...(await import('./__tests__/admin-claims-page-fixtures')).listAddressHooks,
+}));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next-intl/server', () => ({
   getLocale: () => Promise.resolve('sq'),

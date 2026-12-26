@@ -1,6 +1,6 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
@@ -10,6 +10,7 @@ import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
 
 // Page-level wiring of the rebuilt queue: which empty state, which heading levels and which
 // settled summary the page itself chooses (the component tests supply these as inputs).
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
@@ -21,7 +22,7 @@ vi.mock('@/i18n/routing', () => ({
       {children}
     </a>
   ),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 setPageCopy('en', { ...agentClaimsCatalog, ...claimsTrackingCatalog });
 
@@ -185,21 +186,23 @@ describe('StaffClaimsPage queue wiring', () => {
     });
 
     // 1a n18: changing a filter or clearing the search starts again at page 1 of the new result.
-    it('drops the page from every filter, clear-search link and search field on page 2', async () => {
+    it('drops the page from every filter choice, clear-search link and search field on page 2', async () => {
       mocks.countClaims.mockResolvedValue(45);
       await renderPage({ page: '2', search: 'Acme', status: 'verification' });
 
-      const filterLinks = [
-        'staff-claims-assignment-filters',
-        'staff-claims-status-filters',
-        'staff-claims-diaspora-filters',
-      ].flatMap(testId => within(screen.getByTestId(testId)).getAllByRole('link'));
+      push.mockClear();
+      for (const group of ['assignment', 'status', 'diaspora']) {
+        const list = screen.getByTestId(`staff-claims-${group}-filters`);
+        for (const option of within(list).getAllByRole('option')) {
+          fireEvent.change(list, { target: { value: option.getAttribute('value') } });
+        }
+      }
       const searchForm = screen.getByTestId('staff-claims-search-form');
       const clearSearch = within(searchForm).getAllByRole('link');
-      expect(filterLinks.length).toBeGreaterThan(3);
+      expect(push.mock.calls.length).toBeGreaterThan(3);
       expect(clearSearch).toHaveLength(1);
-      for (const link of filterLinks) {
-        const url = new URL(link.getAttribute('href')!, 'https://x.test');
+      for (const [href] of push.mock.calls) {
+        const url = new URL(String(href), 'https://x.test');
         expect(url.searchParams.has('page')).toBe(false);
         expect(url.searchParams.get('search')).toBe('Acme');
       }

@@ -166,3 +166,38 @@
   --sidebar-border: 220 12% 20%;
   --sidebar-ring: var(--ring);
 }
+
+/* Standard 1.1 office parts. The base tokens still serve the other surfaces. */
+[data-wp18-theme][data-office-standard] {
+  --background: 213.333 81.818% 97.843%;
+  --surface-subtle: 216 55.556% 98.235%;
+  --row-closed: 220 42.857% 98.627%;
+  --foreground: 214.8 60.976% 16.078%;
+  --muted-foreground: 215.51 25.926% 37.059%;
+  --muted: 214.286 33.333% 91.765%;
+  --border-subtle: 211.765 51.515% 93.529%;
+  --primary: 213.511 94% 39.216%;
+  --primary-hover: 213.882 94.444% 35.294%;
+  --warning-soft: 45.517 100% 88.627%;
+  --warning-border: 36.164 90.123% 31.765%;
+  --destructive-surface: 0 83.333% 97.647%;
+  --destructive-edge: 0 70.149% 86.863%;
+  --destructive-ink: 0 65.854% 32.157%;
+  --bar-track: 212.308 48.148% 94.706%;
+  --ring: var(--primary);
+  --input: var(--border-strong);
+
+  --fs-sm: 0.8125rem;
+  --fs-body: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: var(--fs-16);
+  --sp-5: var(--fs-24);
+  --control: 2.75rem;
+  --radius-pill: 99px;
+  --shadow-card:
+    0 1px 2px hsl(var(--foreground) / 0.04), 0 8px 24px -12px hsl(var(--foreground) / 0.08);
+  --ease: 140ms cubic-bezier(0.2, 0, 0, 1);
+}

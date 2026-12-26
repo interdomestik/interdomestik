@@ -8,7 +8,14 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@interdomestik/ui';
-import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { FrameMenu } from './frame-menu';
 import styles from './member-frame.module.css';
 import { recordMobileSheetOpener, type PendingSheetOpener } from './mobile-sheet-focus';
@@ -17,6 +24,7 @@ import {
   withTheme,
   type RoleShellLabels,
 } from './role-shell-mobile-navigation';
+import { focusPageRegion, pageTakesFocus } from './page-focus';
 import { ShellNavigation, type ShellNavigationItem } from './shell-navigation';
 
 type RoleShellProps = Readonly<{
@@ -112,6 +120,10 @@ export function RoleShell(props: RoleShellProps): ReactNode {
   const { moreSheet, topNavigation } = props;
   const [mobilePanel, setMobilePanel] = useState<'more' | 'sidebar'>('more');
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (pageTakesFocus()) focusPageRegion(page.current);
+  }, [props.pathname]);
   const mobileNavigationControl = (
     <RoleShellMobileNavigation
       items={props.items}
@@ -122,6 +134,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
       mode={mobileNavigation}
       panel={mobilePanel}
       pendingOpener={pendingOpener}
+      page={page}
       onMoreOpen={() => setMobilePanel('more')}
       theme={theme}
       moreSheet={moreSheet}
@@ -178,11 +191,12 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           </div>
         </header>
         <main
+          ref={page}
           data-density={props.density}
           className={withTheme(
             mobileNavigation === 'bottom'
-              ? 'min-w-0 flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-8 md:pt-6'
-              : 'min-w-0 flex-1 md:p-8 md:pt-6',
+              ? 'min-w-0 flex-1 outline-none pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-8 md:pt-6'
+              : 'min-w-0 flex-1 outline-none md:p-8 md:pt-6',
             theme && styles.main
           )}
         >

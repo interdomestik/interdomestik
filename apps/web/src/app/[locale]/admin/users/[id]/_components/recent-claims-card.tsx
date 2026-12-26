@@ -1,13 +1,11 @@
 import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
-import { CaseTable } from '@/components/office/case-table';
-import styles from '@/components/office/case-table.module.css';
-import { StateBlock } from '@/components/office/office-parts';
+import { CaseListState } from '@/components/office/case-list-state';
+import { OfficeTable } from '@/components/office/office-table';
 import { OPS_TEST_IDS } from '@/components/ops/testids';
 import { toOpsBadgeVariant } from '@/components/ops/adapters/status';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { Button } from '@interdomestik/ui/components/button';
-import { TableCell, TableRow } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import { formatPilotDate } from '@/lib/utils/date';
 
@@ -61,10 +59,10 @@ export async function RecentClaimsCard({
   };
 
   const columns = [
-    tClaims('table.title'),
-    tClaims('table.status'),
-    tClaims('table.created'),
-    t('actions.view_claim'),
+    { key: 'title', label: tClaims('table.title') },
+    { key: 'status', label: tClaims('table.status') },
+    { key: 'created', label: tClaims('table.created') },
+    { key: 'action', label: t('actions.view_claim') },
   ];
 
   const renderClaimAction = (claim: RecentClaim) => {
@@ -90,55 +88,46 @@ export async function RecentClaimsCard({
       <section className="min-w-0 space-y-3" data-testid={OPS_TEST_IDS.TABLE.ROOT}>
         <h2>{title}</h2>
         <div data-testid={OPS_TEST_IDS.TABLE.EMPTY}>
-          <StateBlock
-            kind="empty"
-            title={t('labels.no_claims')}
-            description={undefined}
-            headingLevel={3}
-          />
+          <CaseListState kind="empty" heading="p" title={t('labels.no_claims')} />
         </div>
       </section>
     );
   }
 
-  const rows = recentClaims.map(claim => (
-    <TableRow
-      key={claim.id}
-      role="row"
-      className={`${styles.case} ${styles.stacked}`}
-      data-testid={OPS_TEST_IDS.TABLE.ROW}
-    >
-      <TableCell role="cell">
-        <div className="font-semibold">{claim.title}</div>
-        <small>
-          {claim.claimAmount ? `${claim.claimAmount} ${claim.currency || 'EUR'}` : tCommon('none')}
-        </small>
-      </TableCell>
-      <TableCell role="cell">
-        <span aria-hidden="true" className={styles.label} data-label={tClaims('table.status')} />
+  const rows = recentClaims.map(claim => ({
+    key: claim.id,
+    cells: {
+      title: (
+        <>
+          <div className="font-semibold">{claim.title}</div>
+          <small>
+            {claim.claimAmount
+              ? `${claim.claimAmount} ${claim.currency || 'EUR'}`
+              : tCommon('none')}
+          </small>
+        </>
+      ),
+      status: (
         <OpsStatusBadge
           variant={toOpsBadgeVariant(claim.status)}
           label={tClaims(`status.${claim.status}` as never)}
         />
-      </TableCell>
-      <TableCell role="cell">
-        <span aria-hidden="true" className={styles.label} data-label={tClaims('table.created')} />
-        {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
-      </TableCell>
-      <TableCell role="cell" data-testid={OPS_TEST_IDS.TABLE.ACTIONS}>
-        {renderClaimAction(claim)}
-      </TableCell>
-    </TableRow>
-  ));
+      ),
+      created: formatPilotDate(claim.createdAt || undefined, locale, tCommon('none')),
+      action: renderClaimAction(claim),
+    },
+  }));
 
   return (
     <section className="min-w-0 space-y-3">
       <h2>{title}</h2>
-      <CaseTable
+      <OfficeTable
         testId={OPS_TEST_IDS.TABLE.ROOT}
+        rowTestId={OPS_TEST_IDS.TABLE.ROW}
+        cellTestIds={{ action: OPS_TEST_IDS.TABLE.ACTIONS }}
         caption={title}
         columns={columns}
-        groups={[{ key: 'recent', rows }]}
+        rows={rows}
       />
     </section>
   );

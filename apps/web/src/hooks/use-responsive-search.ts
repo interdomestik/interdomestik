@@ -13,6 +13,7 @@ import {
   searchUiReducer,
   type ResponsiveSearch,
   type ResponsiveSearchAdapter,
+  type SearchNavigationHistory,
   type SearchParamUpdates,
   type SearchPendingKind,
 } from './responsive-search-policy';
@@ -28,6 +29,7 @@ export {
 export type {
   ResponsiveSearch,
   ResponsiveSearchAdapter,
+  SearchNavigationHistory,
   SearchParamUpdates,
   SearchPendingKind,
 } from './responsive-search-policy';
@@ -47,7 +49,7 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
     pendingEpoch: 0,
     draft: resolveInitialDraft(searchParams, searchKey, adapter.initialDraft),
   });
-  const { draft, pendingEpoch, pendingKind } = ui;
+  const { draft, pendingEpoch, pendingKind, pendingUpdates } = ui;
 
   const ownershipRef = useRef<SearchOwnership | null>(null);
   ownershipRef.current ??= createSearchOwnership();
@@ -72,12 +74,10 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
   });
 
   const updatePendingKind = useCallback(
-    (nextPendingKind: SearchPendingKind | null, renew = false) => {
-      // A newer navigation of the same kind is still a new owner of the pending
-      // feedback, even when the raw draft is unchanged.
-      const isNewOwner =
-        pendingKindRef.current !== nextPendingKind || (renew && nextPendingKind !== null);
-      pendingKindRef.current = nextPendingKind;
+    (next: SearchPendingKind | null, renew = false, updates?: SearchParamUpdates) => {
+      // A newer navigation of the same kind still owns the feedback, also for an unchanged draft.
+      const isNewOwner = pendingKindRef.current !== next || (renew && next !== null);
+      pendingKindRef.current = next;
 
       if (!isNewOwner) {
         return;
@@ -88,9 +88,10 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
       // if it runs before React reconnects the recovery effect's cleanup.
       dispatchUi({
         type: 'pending-changed',
-        pendingKind: nextPendingKind,
+        pendingKind: next,
         renew,
         epoch: ownership.claimOwner(),
+        updates,
       });
     },
     [ownership]
@@ -116,7 +117,11 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
   );
 
   const requestNavigation = useCallback(
-    (updates: SearchParamUpdates, kind: SearchPendingKind): boolean => {
+    (
+      updates: SearchParamUpdates,
+      kind: SearchPendingKind,
+      history?: SearchNavigationHistory
+    ): boolean => {
       const { key, query } = buildTarget(updates);
 
       // Whoever navigates now owns the url: drop any queued draft commit
@@ -130,10 +135,11 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
 
       // Remember the kind too: a filter echo adopts, a search echo converges.
       ownership.issue(key, kind);
-      updatePendingKind(kind, true);
+      updatePendingKind(kind, true, kind === 'filter' ? updates : undefined);
 
       startTransition(() => {
-        adapterRef.current.navigate(query);
+        if (history === undefined) adapterRef.current.navigate(query);
+        else adapterRef.current.navigate(query, history);
       });
 
       return true;
@@ -265,6 +271,8 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
 
   const cancelScheduledSearch = useCallback(
     (nextPendingKind: SearchPendingKind | null = 'filter') => {
+      // The navigation that starts now is the next address, not a filter that was still pending.
+      dispatchUi({ type: 'updates-superseded' });
       if (pendingKindRef.current !== 'search') {
         return;
       }
@@ -289,6 +297,7 @@ export function useResponsiveSearch(adapter: ResponsiveSearchAdapter): Responsiv
   return {
     draft,
     pendingKind,
+    pendingUpdates,
     isNavigationPending: Boolean(pendingKind || isTransitionPending),
     editDraft,
     requestNavigation,

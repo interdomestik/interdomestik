@@ -90,7 +90,6 @@ describe('claim recovery status prerequisites', () => {
         'insert:notification_preview_restrictions',
         'read:user_notification_preferences',
         'read:push_subscriptions',
-        'update:claim_response_requests',
         'commit',
       ]);
       expect(mocks.resolveMembership).toHaveBeenCalledWith(

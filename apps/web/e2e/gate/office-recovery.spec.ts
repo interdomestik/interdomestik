@@ -10,12 +10,14 @@ import {
   user,
   userLocalePreferences,
 } from '@interdomestik/database';
+import type { Page } from '@playwright/test';
 import mkNav from '../../src/messages/mk/nav.json';
 import sqNav from '../../src/messages/sq/nav.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { openMobileSidebar } from './test/login-handoff-page';
 import { signInAs } from './nine-role-actor';
+import { activateRootFontScale } from './staff-case-workspace-presentation';
 import { gotoApp } from '../utils/navigation';
 import { insertOwnedMemberLead, removeOwnedMemberLead } from '../utils/owned-member-lead';
 import {
@@ -174,6 +176,28 @@ test('case 4: a double click sends a failed message again once', async ({
   }
 });
 
+/** With the text at 200 percent the name of the chosen tenant is not cut. */
+async function expectWholeTenantName(page: Page) {
+  await activateRootFontScale(page, 16);
+  for (const width of [320, 390, 900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const choice = page.locator('[data-role-shell-header] [role="combobox"]');
+    await expect(choice).toContainText('(KS)');
+    const cut = () =>
+      choice.evaluate(element => {
+        const name = element.querySelector('span')!;
+        const shown = getComputedStyle(name);
+        const box = element.getBoundingClientRect();
+        return {
+          name: shown.overflow !== 'visible' && name.scrollWidth > name.clientWidth,
+          choice:
+            element.scrollWidth > element.clientWidth || box.left < 0 || box.right > innerWidth,
+        };
+      });
+    await expect.poll(cut, `at ${width} px`).toEqual({ name: false, choice: false });
+  }
+}
+
 test('case 9: super admin keeps the chosen tenant when changing language', async ({
   page,
 }, info) => {
@@ -220,6 +244,7 @@ test('case 9: super admin keeps the chosen tenant when changing language', async
         await expect(page.locator('[data-testid="admin-users-page"]:visible')).toHaveCount(1);
       }
     }
+    await expectWholeTenantName(page);
   } finally {
     await db.delete(userLocalePreferences).where(eq(userLocalePreferences.userId, root.id));
     if (before.length) await db.insert(userLocalePreferences).values(before);

@@ -1,6 +1,7 @@
 'use client';
 
 import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
+import officeStyles from '@/components/office/claims-filters.module.css';
 import { usePathname } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { Input } from '@interdomestik/ui';
@@ -155,7 +156,7 @@ export function UsersFilters({
   return (
     <div
       data-slot="filter-bar"
-      className="!mb-0 min-w-0"
+      className={officeStyles.bar}
       data-testid="admin-users-filter-region"
       aria-busy={isNavigationPending ? 'true' : 'false'}
     >

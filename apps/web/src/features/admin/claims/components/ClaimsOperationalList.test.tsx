@@ -85,6 +85,33 @@ describe('ClaimsOperationalList', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it.each([
+    { title: 'CLM-0001', claimNumber: 'CLM-0001', name: 'CLM-0001' },
+    { title: '     ', claimNumber: 'CLM-0001', name: 'CLM-0001' },
+    { title: '     ', claimNumber: null, name: 'Rasti' },
+  ])('names the link of title "$title" and shows the number once', ({ name, ...facts }) => {
+    show(claim({ ...facts, category: null }));
+    expect(screen.getByRole('link', { name })).toHaveTextContent(name);
+    expect(within(cards()[0]).getAllByText(name)).toHaveLength(1);
+  });
+
+  it.each([
+    ['injury', 'Mjekësor'],
+    ['invalidity', 'Mjekësor'],
+    [' Vehicle ', 'Automjet'],
+  ])('names the category %s in the words of the catalogue', (category, word) => {
+    show(claim({ category }));
+    expect(within(cards()[0]).getByText(word)).toBeInTheDocument();
+  });
+
+  it.each(['unheard_of', 'constructor', 'toString', '__proto__', 'constructor.name', 'a.b', ' '])(
+    'never shows the key of the category "%s", which has no name',
+    category => {
+      show(claim({ claimNumber: null, category }));
+      expect(screen.getByTestId('claim-identity')).toHaveTextContent(/^Dëm nga uji$/);
+    }
+  );
+
   it('leaves out what is missing: no dash, no title in place of the number, no "0d"', () => {
     show(claim({ code: 'Dëm nga uji', claimNumber: null, updatedAt: null }));
 
@@ -106,7 +133,8 @@ describe('ClaimsOperationalList', () => {
 
     const text = cards()[0].textContent ?? '';
     for (const fact of [
-      'CLM-0001 · ',
+      'CLM-0001',
+      'Automjet',
       'Veprim stafi — Drita Demo',
       'Me vonesë',
       'Procesim',
@@ -117,6 +145,19 @@ describe('ClaimsOperationalList', () => {
     ]) {
       expect(text.split(fact), fact).toHaveLength(2);
     }
+    const row = within(cards()[0]);
+    expect(row.getByTestId('claim-identity')).toHaveTextContent('CLM-0001');
+    expect(row.getAllByRole('cell').map(cell => cell.dataset.officeColumn)).toEqual([
+      'turn',
+      'updated',
+      'title',
+      'step',
+      'phase',
+      'member',
+    ]);
+    expect(row.getAllByRole('cell')[4]).toHaveTextContent('AutomjetProcesim9 ditë në këtë fazë');
+    expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim9 ditë në këtë fazë');
+    expect(row.getAllByRole('link')).toEqual([row.getByRole('link', { name: 'Dëm nga uji' })]);
   });
 
   it('puts the cases under who acts now', () => {
@@ -159,8 +200,17 @@ describe('ClaimsOperationalList', () => {
     );
   });
 
-  it('tells an empty list from a filtered one', () => {
-    state.query = 'view=list&page=1';
+  // The read acts on none of these, so nothing was filtered.
+  it.each([
+    'view=list&page=1',
+    'search=%20%20%20',
+    'assigned=all',
+    'assigned=me',
+    'status=all',
+    'diaspora=all',
+    'lifecycle=constructor',
+  ])('tells an empty list from a filtered one for %s', query => {
+    state.query = query;
     show();
     expect(screen.getByRole('heading')).toHaveTextContent('Nuk ka ende raste.');
     expect(screen.queryByRole('link')).toBeNull();

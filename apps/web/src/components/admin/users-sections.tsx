@@ -1,7 +1,7 @@
 'use client';
 
 import { UsersTable } from '@/components/admin/users-table';
-import { StateBlock } from '@/components/office/office-parts';
+import { CaseListState } from '@/components/office/case-list-state';
 import { formatNumber } from '@/lib/utils/number';
 import { isMember, isStaffOrAdmin } from '@/lib/roles';
 import { cn } from '@interdomestik/ui';
@@ -84,10 +84,9 @@ export function UsersSections({
   const tCommon = useTranslations('common');
   if (users.length === 0) {
     return (
-      <StateBlock
+      <CaseListState
         kind="empty"
         title={filtered ? tCommon('officeList.filteredEmpty') : t('no_users')}
-        description={undefined}
       />
     );
   }

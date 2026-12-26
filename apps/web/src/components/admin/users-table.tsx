@@ -1,16 +1,15 @@
 'use client';
 
 import { updateUserAgent } from '@/actions/admin-users';
-import { CaseTable } from '@/components/office/case-table';
-import styles from '@/components/office/case-table.module.css';
-import { StateBlock, Status } from '@/components/office/office-parts';
+import { CaseListState } from '@/components/office/case-list-state';
+import { Status } from '@/components/office/office-parts';
+import { OfficeTable } from '@/components/office/office-table';
 import { Link, useRouter } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
 import { Button } from '@interdomestik/ui/components/button';
-import { TableCell, TableRow } from '@interdomestik/ui';
 import { formatPilotDate } from '@/lib/utils/date';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -163,29 +162,30 @@ export function UsersTable({
   };
 
   if (showEmptyState && users.length === 0) {
-    return <StateBlock kind="empty" title={t('no_users')} description={undefined} />;
+    return <CaseListState kind="empty" title={t('no_users')} />;
   }
 
   const columns = [
-    t('headers.user'),
-    t('headers.role'),
-    t('headers.identity_id'),
-    t('headers.assigned_agent'),
-    t('headers.joined'),
+    { key: 'user', label: t('headers.user') },
+    { key: 'role', label: t('headers.role') },
+    { key: 'identity', label: t('headers.identity_id') },
+    { key: 'agent', label: t('headers.assigned_agent') },
+    { key: 'joined', label: t('headers.joined') },
   ];
 
-  const rows = users.map(user => (
-    <TableRow key={user.id} role="row" className={`${styles.case} ${styles.stacked}`}>
-      <TableCell role="cell">
+  const rows = users.map(user => ({
+    key: user.id,
+    cells: {
+      user: (
         <div className="flex min-w-0 items-start gap-3">
-          <Avatar className="size-9 shrink-0">
+          <Avatar className="size-10 shrink-0">
             <AvatarImage src={user.image || ''} />
             <AvatarFallback>{user.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
           </Avatar>
           <div className="min-w-0">
             <span className="font-semibold">{user.name}</span>
             <small>{user.email}</small>
-            <div className="flex flex-wrap items-center gap-x-2">
+            <div className="flex flex-wrap items-center gap-x-3">
               {renderProfileLink(user.id)}
               {renderAlertLink(user)}
               {user.tenantClassificationPending && (
@@ -194,48 +194,26 @@ export function UsersTable({
             </div>
           </div>
         </div>
-      </TableCell>
-      <TableCell role="cell">
-        <span aria-hidden="true" className={styles.label} data-label={t('headers.role')} />
-        <span>{getRoleLabel(tCommon, user.role)}</span>
-      </TableCell>
-      <TableCell role="cell">
-        <span aria-hidden="true" className={styles.label} data-label={t('headers.identity_id')} />
-        <span className="tabular-nums">{getIdentityValue(user) ?? '-'}</span>
-      </TableCell>
-      <TableCell role="cell">
-        <span
-          aria-hidden="true"
-          className={styles.label}
-          data-label={t('headers.assigned_agent')}
+      ),
+      role: <span>{getRoleLabel(tCommon, user.role)}</span>,
+      identity: <span>{getIdentityValue(user) ?? '-'}</span>,
+      agent: isMember(user.role) ? (
+        <UsersAssignmentSelect
+          label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
+          unassignedLabel={t('unassigned')}
+          disabled={!assignmentChoicesAvailable || loadingId === user.id}
+          value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
+          agents={agents}
+          onValueChange={value =>
+            handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
+          }
         />
-        {isMember(user.role) ? (
-          <UsersAssignmentSelect
-            label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
-            unassignedLabel={t('unassigned')}
-            disabled={!assignmentChoicesAvailable || loadingId === user.id}
-            value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
-            agents={agents}
-            onValueChange={value =>
-              handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
-            }
-          />
-        ) : (
-          <span>{tCommon('none')}</span>
-        )}
-      </TableCell>
-      <TableCell role="cell">
-        <span aria-hidden="true" className={styles.label} data-label={t('headers.joined')} />
-        <span>{formatPilotDate(user.createdAt, locale, '-')}</span>
-      </TableCell>
-    </TableRow>
-  ));
+      ) : (
+        <span>{tCommon('none')}</span>
+      ),
+      joined: <span>{formatPilotDate(user.createdAt, locale, '-')}</span>,
+    },
+  }));
 
-  return (
-    <CaseTable
-      caption={caption ?? t('sections.members')}
-      columns={columns}
-      groups={[{ key: 'people', rows }]}
-    />
-  );
+  return <OfficeTable caption={caption ?? t('sections.members')} columns={columns} rows={rows} />;
 }

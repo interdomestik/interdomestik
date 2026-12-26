@@ -54,7 +54,7 @@ export function AdminUsersRoleTabs({ selectedRole, options }: AdminUsersRoleTabs
               disabled={isActiveInert}
               size="sm"
               variant="ghost"
-              className={`${styles.tab} h-auto whitespace-normal ${isInert && !isActive ? 'pointer-events-none opacity-70' : ''}`}
+              className={`${styles.tab} h-auto rounded-none ${isInert && !isActive ? 'pointer-events-none opacity-70' : ''}`}
               aria-current={isActive ? 'page' : undefined}
             >
               {isActiveInert ? (

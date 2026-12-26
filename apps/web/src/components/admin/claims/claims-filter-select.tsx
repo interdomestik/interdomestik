@@ -1,5 +1,7 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
+
 import styles from '@/components/office/claims-filters.module.css';
 
 type ClaimsFilterSelectProps = Readonly<{
@@ -40,6 +42,7 @@ export function ClaimsFilterSelect({
           </option>
         ))}
       </select>
+      <ChevronDown aria-hidden="true" />
     </label>
   );
 }

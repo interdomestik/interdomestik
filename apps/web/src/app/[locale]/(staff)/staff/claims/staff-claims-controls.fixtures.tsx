@@ -235,6 +235,17 @@ export async function clickLink(link: HTMLElement, init: MouseEventInit = {}) {
   return nativeNavigationAllowed;
 }
 
+/** Chooses a value in one of the three lists; `group` is assignment, status or diaspora. */
+export async function choose(group: string, value: string) {
+  await interact(() => {
+    fireEvent.change(list(group), { target: { value } });
+  });
+}
+
+export function list(group: string) {
+  return screen.getByTestId(`staff-claims-${group}-filters`);
+}
+
 export function isBusy() {
   return screen.getByTestId('staff-claims-filters').getAttribute('aria-busy') === 'true';
 }

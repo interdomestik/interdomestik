@@ -1,9 +1,11 @@
 import { ChevronDown, ListFilter, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import styles from './claims-filters.module.css';
+
 export function CaseFilterSearch({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div data-slot="filter-search">
+    <div data-slot="filter-search" className={styles.search}>
       <Search aria-hidden="true" />
       {children}
     </div>

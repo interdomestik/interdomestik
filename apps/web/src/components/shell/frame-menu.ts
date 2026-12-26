@@ -28,12 +28,14 @@ export type FrameMenu = Readonly<{
   action?: FrameEntry;
   /** The sheet, in groups when there are many; what the row lacks is also under "more" there. */
   more: readonly Readonly<{ label?: string; entries: readonly FrameEntry[] }>[];
-  /** Listed in the computer's account menu. */
+  /** Listed in the account menu; in the sheet's only when the sheet has no entry for it. */
   settingsHref?: string;
   /** The person's own account page, in the account menu of the row and of the sheet. */
   profileHref?: string;
   /** The admin pages, likewise, for a person who works elsewhere and is admitted there too. */
   adminHref?: string;
+  /** The agent's members, likewise, for an agent who works in another portal. */
+  agentHref?: string;
   /** Second line under the person's name; without it, the role. */
   person?: Readonly<{ line: string }>;
   /** Query keys a language change keeps. */

@@ -2,7 +2,7 @@
   "admin": {
     "claims_page": {
       "title": "Случаи",
-      "description": "Сите случаи на субјектот.",
+      "description": "Прегледај и управувај со сите барања на корисници.",
       "first_page": "Прва страница",
       "assignment": {
         "search_staff": "Пребарај персонал",

@@ -5,7 +5,11 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
-import { activateRootFontScale } from './staff-case-workspace-presentation';
+import {
+  activateRootFontScale,
+  expectAccountEntryOpensPage,
+  expectReflow,
+} from './staff-case-workspace-presentation';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -19,17 +23,6 @@ const WORKSPACE_SECTIONS = [
   'staff-claim-context',
   'staff-status-history',
 ] as const;
-
-async function expectReflow(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(() => ({
-        document: document.documentElement.scrollWidth <= window.innerWidth,
-        body: document.body.scrollWidth <= window.innerWidth,
-      }))
-    )
-    .toEqual({ document: true, body: true });
-}
 
 async function expectMoreFocusReturn(page: Page, staff: boolean): Promise<void> {
   const nav = page.getByTestId('role-shell-bottom-nav');
@@ -126,6 +119,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await expect(shellMain.locator(claimsQueue)).toBeVisible();
     await expectReflow(page);
   }
+  await expectAccountEntryOpensPage(page);
   // The last viewport is 320px. Check both native disclosure states at doubled text.
   const baseline = await page.evaluate(() =>
     Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
@@ -133,7 +127,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await activateRootFontScale(page, baseline);
   await expectReflow(page);
   const filters = shellMain.getByTestId('staff-claims-filters');
-  await filters.locator('details > summary').click();
+  await filters.getByTestId('staff-claims-filters-toggle').click();
   await expect(filters.getByTestId('staff-claims-assignment-filters')).toBeVisible();
   await expectReflow(page);
 });

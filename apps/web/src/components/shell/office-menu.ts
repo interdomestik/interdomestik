@@ -1,3 +1,4 @@
+import { resolveUserNavDestinations } from '@/components/dashboard/user-nav-links';
 import type { FrameEntry, FrameMenu } from './frame-menu';
 
 /** Where an entry stands, and the word and mark of the standard for it. */
@@ -29,6 +30,27 @@ export function arrangeOfficeMenu(
   const groups = more.map(({ label, places }) => ({ label, entries: take(places) }));
   const rest = { entries: admitted.filter(item => !placed.has(item)) };
   return { main: dock, more: [...groups, rest].filter(group => group.entries.length > 0) };
+}
+
+/**
+ * The account part of the menu: the person's own pages and the ways to other portals. They follow
+ * the role and its grants, not the portal that is open; what the menu lists already is not repeated.
+ */
+export function officeAccount(
+  role: string | undefined,
+  adminAccess: boolean,
+  { main, more }: Pick<FrameMenu, 'main' | 'more'>
+): Pick<FrameMenu, 'profileHref' | 'settingsHref' | 'adminHref' | 'agentHref'> {
+  const { profileHref, ...others } = resolveUserNavDestinations(role, adminAccess);
+  const entries = [...main, ...more.flatMap(group => group.entries)];
+  const listed = new Set([profileHref, ...entries.map(item => pathOf(item.href))]);
+  const unlisted = (href?: string) => (href && !listed.has(href) ? href : undefined);
+  return {
+    profileHref,
+    settingsHref: unlisted(others.settingsHref),
+    adminHref: unlisted(others.adminHref),
+    agentHref: unlisted(others.agentHref),
+  };
 }
 
 /** The lists of members, agents and staff are tabs of one page, under one right: one entry. */

@@ -40,7 +40,7 @@ export async function runStatusProof(t: TestContext, mode: 'serial' | 'race') {
 
     if (mode === 'serial') {
       await t.test(
-        'an admitted admin from a different home tenant writes the same effects and answers the request',
+        'an admitted admin from a different home tenant notifies without answering the request',
         async () => {
           const claimId = await newClaim('submitted');
           const result = await advance(claimId, 'verification', admin);
@@ -53,8 +53,10 @@ export async function runStatusProof(t: TestContext, mode: 'serial' | 'race') {
             .select()
             .from(claimResponseRequests)
             .where(eq(claimResponseRequests.claimId, claimId));
-          assert.equal(request.answeredBy, adminId);
-          assert.ok(request.answeredAt);
+          assert.equal(request.answeredBy, null);
+          assert.equal(request.answeredAt, null);
+          assert.equal(request.answerKind, null);
+          assert.equal(request.answerMessageId, null);
         }
       );
 
@@ -219,7 +221,10 @@ export async function runStatusProof(t: TestContext, mode: 'serial' | 'race') {
             .select()
             .from(claimResponseRequests)
             .where(eq(claimResponseRequests.claimId, claimId));
-          assert.equal(request.answeredBy, staffId);
+          assert.equal(request.answeredBy, null);
+          assert.equal(request.answeredAt, null);
+          assert.equal(request.answerKind, null);
+          assert.equal(request.answerMessageId, null);
         }
       );
 
