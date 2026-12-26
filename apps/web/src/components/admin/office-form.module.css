@@ -10,14 +10,14 @@
   gap: 0.75rem;
 }
 
-/* The page announces how many cases the read found; here it is also seen, as the second line of the
-   page head. The margin takes back the gap between the head and this region. */
+/* The page announces how many cases the read found; here it is also seen, as the line under the
+   title. The margin takes back the gap between the head and this region. */
 .region.region > output:not(:empty) {
   position: static;
   order: -1;
   width: auto;
   height: auto;
-  margin: -1.375rem 0 0.375rem;
+  margin: -1.125rem 0 0.375rem;
   overflow: visible;
   clip: auto;
   clip-path: none;

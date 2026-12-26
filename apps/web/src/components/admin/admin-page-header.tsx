@@ -38,16 +38,12 @@ export function AdminPageHeader({
     () => ''
   );
 
+  // The subtitle is the count that the page's read region shows: no sentence about a scope that
+  // differs between an admin and a branch manager.
   if (hasOfficeForm(headingId)) {
     return (
       <div {...OFFICE_FORM} className={styles.head}>
-        <PageHead
-          title={title}
-          titleId={headingId}
-          description={subtitle}
-          action={actions}
-          className={className}
-        />
+        <PageHead title={title} titleId={headingId} action={actions} className={className} />
       </div>
     );
   }
