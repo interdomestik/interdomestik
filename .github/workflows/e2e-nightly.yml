@@ -109,7 +109,8 @@ jobs:
       # not name with a reason (WP-16), on the tenant projects. A sharded run passes with zero selected
       # tests, so the runner lists the unsharded selection first and fails when it is empty.
       - name: E2E Phase 5 Deterministic Batch
-        run: node scripts/ci/test-lanes/run.mjs browser --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        env: { SHARD: '${{ matrix.shardIndex }}/${{ matrix.shardTotal }}' }
+        run: node scripts/ci/test-lanes/run.mjs browser --shard="$SHARD"
 
       # Smoke as final sanity, then the two lanes of the one door (ida.*), whose cases skip themselves
       # on the tenant hosts. A red spec above does not hide them, and each lane runs in any case.

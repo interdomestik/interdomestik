@@ -21,7 +21,6 @@ const laneEnvironment = env => ({
   HOME: process.env.HOME,
   CI: 'true',
   GITHUB_ACTIONS: 'true',
-  DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test',
   BETTER_AUTH_SECRET: 'test-secret-for-ci-only-do-not-use-in-production',
   ...env,
 });

@@ -40,7 +40,9 @@ test('every held file counts bytes, comments and trailing spaces but accepts CRL
     bytes[0] ^= 1;
     refused(path, bytes);
     refused(path, Buffer.from(source + '\n# comment\n', 'latin1'));
-    refused(path, Buffer.from(source.replace('\n', ' \n'), 'latin1'));
+    const end = source.indexOf('\n');
+    refused(path, Buffer.from(`${source.slice(0, end)} ${source.slice(end)}`, 'latin1'));
+    refused(path, Buffer.from(source.replaceAll('\n', ' \n'), 'latin1'));
     assert.deepEqual(
       check({ [path]: Buffer.from(source.replaceAll('\n', '\r\n'), 'latin1') }).errors,
       [],

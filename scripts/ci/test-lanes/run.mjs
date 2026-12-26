@@ -19,7 +19,7 @@ export function childExit(command, args, options) {
   return status ?? 1;
 }
 
-export function runTools(files, root = repoRoot) {
+export function runTools(files, root = repoRoot, stdio = 'inherit') {
   const loader = createRequire(join(repoRoot, 'packages/database/package.json')).resolve('tsx');
   const reporter = join(repoRoot, 'scripts/ci/db-lanes/contract-reporter.mjs');
   const args = [
@@ -38,10 +38,7 @@ export function runTools(files, root = repoRoot) {
     if (!selected.length) return true;
     const cwd = join(root, home);
     const paths = selected.map(file => relative(cwd, join(root, file)));
-    return (
-      childExit(process.execPath, [...node, ...args, ...paths], { cwd, env, stdio: 'inherit' }) ===
-      0
-    );
+    return childExit(process.execPath, [...node, ...args, ...paths], { cwd, env, stdio }) === 0;
   };
   // Only TypeScript needs the loader. It gives a module that is both imported and required two
   // instances, so a .mjs test that shares state with its subject is red under it.

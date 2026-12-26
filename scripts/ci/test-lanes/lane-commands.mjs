@@ -29,8 +29,7 @@ const COMMANDS = {
   guards: 'pnpm --filter @interdomestik/web run e2e:guards',
   gate: 'node scripts/run-e2e-lane.mjs "$E2E_LANE"',
   smoke: 'node scripts/run-e2e-lane.mjs pr-smoke',
-  browser:
-    'node scripts/ci/test-lanes/run.mjs browser --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}',
+  browser: 'node scripts/ci/test-lanes/run.mjs browser --shard="$SHARD"',
   oneDoor: [
     'failed=0',
     'pnpm --filter @interdomestik/web run test:smoke || failed=1',
