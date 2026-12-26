@@ -166,6 +166,7 @@
   .list.list .case > :is([data-office-column='phase'], [data-office-column='member']) {
     color: hsl(var(--muted-foreground));
     font-size: var(--fs-sm);
+    font-weight: 500;
   }
 
   .list.list .case > [data-office-column='step'] {
@@ -184,7 +185,7 @@
   }
 
   .case > [data-office-column='turn'] {
-    flex: 1;
+    flex: 0 1 auto;
   }
 
   .case [data-office-column='title'] > small + small::before,
@@ -195,7 +196,7 @@
   }
 
   .case:has([data-office-column='turn']:not(:empty)) [data-office-column='updated'] {
-    max-width: 50%;
+    margin-inline-start: auto;
     text-align: end;
   }
 }
