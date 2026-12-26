@@ -9,9 +9,10 @@ const DOWNLOAD_PATH = /^\/api\/documents\/([^/]+)\/download$/;
 
 const digestOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
-/** The id of the document whose inline page this address is; null for any other address. */
-function inlineDocumentId(address, base) {
-  const url = new URL(address, base);
+/** The id of the document whose inline page on this site the address is; null for any other. */
+function inlineDocumentId(address, pageUrl, site) {
+  const url = new URL(address, pageUrl);
+  if (url.origin !== new URL(site).origin) return null;
   const [, id] = DOWNLOAD_PATH.exec(url.pathname) ?? [];
   return id && url.searchParams.get('disposition') === 'inline' ? id : null;
 }
@@ -38,14 +39,51 @@ async function proveDownload(page, row, upload) {
   return `file=${name} bytes=${body.length}`;
 }
 
+/** The frame that asked; null while its page is not announced yet. */
+function frameOf(request) {
+  try {
+    return request.frame();
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Hands the server's own answer for this one document to the browser and keeps its bytes. They are
- * read on the way: once a page shows or downloads a PDF, the browser no longer gives its bytes out.
+ * Counts every page that the context opens. The browser announces a page only after its first
+ * answer, so a navigation that belongs to no announced page counts as a page too; the next step of
+ * a redirect does not, it is the same page.
  */
-async function keepInlineAnswer(context, id, base) {
-  const isClicked = url => inlineDocumentId(url, base) === id;
-  const kept = {};
+function watchPages(context) {
+  const pages = [];
+  const early = [];
+  const onPage = opened => pages.push(opened);
+  const onRequest = request => {
+    if (request.isNavigationRequest() && !frameOf(request)) early.push(request);
+  };
+  context.on('page', onPage);
+  context.on('request', onRequest);
+  const isOrphan = request =>
+    !request.redirectedFrom() && !pages.includes(frameOf(request)?.page());
+  return {
+    pages,
+    hasAnother: () => pages.length + early.filter(isOrphan).length > 1,
+    stop: () => {
+      context.off('page', onPage);
+      context.off('request', onRequest);
+    },
+  };
+}
+
+/**
+ * Hands the server's own answers for this one address to the browser and keeps each under its own
+ * request. The bytes are read on the way: once a page shows or downloads a PDF, the browser no
+ * longer gives them out.
+ */
+async function keepInlineAnswers(context, isExpected) {
+  const answers = new Map();
   const handler = async route => {
+    const request = route.request();
+    if (!request.isNavigationRequest()) return route.fallback();
     try {
       const answer = await route.fetch({ maxRedirects: 0 });
       const body = await answer.body();
@@ -53,53 +91,84 @@ async function keepInlineAnswer(context, id, base) {
       // The bytes are already unpacked; the browser gets them with their real length.
       delete headers['content-encoding'];
       delete headers['content-length'];
-      Object.assign(kept, { body, headers, status: answer.status() });
-      await route.fulfill({ status: kept.status, headers, body });
+      const status = answer.status();
+      answers.set(request, { body, headers, status });
+      await route.fulfill({ status, headers, body });
     } catch (error) {
-      kept.error = error;
+      answers.set(request, { error });
       await route.abort().catch(() => {});
     }
   };
-  await context.route(isClicked, handler);
-  return { isClicked, kept, stop: () => context.unroute(isClicked, handler) };
+  await context.route(isExpected, handler);
+  return { answers, stop: () => context.unroute(isExpected, handler) };
+}
+
+/** Clicks the link and gives the first answer that the main frame of the opened page received. */
+async function openInlinePage(context, link, isExpected, answers) {
+  const opening = context.waitForEvent('page', { timeout: TIMEOUTS.download });
+  const isMain = async response => {
+    if (!response.request().isNavigationRequest()) return false;
+    // The answer comes before the browser announces the page; only then has its request a frame.
+    const opened = await opening;
+    return frameOf(response.request()) === opened.mainFrame();
+  };
+  const [response, opened] = await Promise.all([
+    context.waitForEvent('response', { predicate: isMain, timeout: TIMEOUTS.download }),
+    opening,
+    link.click({ timeout: TIMEOUTS.action }),
+  ]);
+  if (!isExpected(response.url())) throw new Error('the opened page has another address');
+  const notFound = await opened
+    .getByTestId(MARKERS.notFound)
+    .isVisible({ timeout: TIMEOUTS.quickMarker })
+    .catch(() => false);
+  if (notFound) throw new Error('not-found page');
+  return answers.get(response.request());
+}
+
+/**
+ * The proof does not guess which page a click has opened: exactly one page may open from before the
+ * click until the end. In a release under test any other one is a finding of its own.
+ */
+async function openOnlyPage(page, link, isExpected) {
+  const context = page.context();
+  const watch = watchPages(context);
+  const { answers, stop } = await keepInlineAnswers(context, isExpected);
+  try {
+    const outcome = await openInlinePage(context, link, isExpected, answers).catch(error => ({
+      error,
+    }));
+    // Time for a page that opens late.
+    await page.waitForTimeout(TIMEOUTS.quickMarker);
+    if (watch.hasAnother()) throw new Error('another page opened during the proof');
+    if (!outcome.error) return outcome;
+    const [opened] = watch.pages;
+    const broken = [...answers].find(
+      ([request, answer]) => answer.error && opened && frameOf(request) === opened.mainFrame()
+    );
+    throw broken?.[1].error ?? outcome.error;
+  } finally {
+    watch.stop();
+    await stop();
+    await Promise.all(watch.pages.map(opened => opened.close().catch(() => {})));
+  }
 }
 
 /** View: the link of this row opens a page of its own, answered with the uploaded document. */
-async function proveView(page, row, upload) {
+async function proveView(page, row, upload, site) {
   const link = row.getByRole('link', { name: SELECTORS.inlineViewButtonName });
-  const id = inlineDocumentId(
-    await link.getAttribute('href', { timeout: TIMEOUTS.action }),
-    page.url()
-  );
-  if (!id) throw new Error('the link names no document');
-  const { isClicked, kept, stop } = await keepInlineAnswer(page.context(), id, page.url());
-  try {
-    const [, popup] = await Promise.all([
-      page.context().waitForEvent('response', {
-        predicate: response => isClicked(response.url()),
-        timeout: TIMEOUTS.download,
-      }),
-      page.waitForEvent('popup', { timeout: TIMEOUTS.download }),
-      link.click({ timeout: TIMEOUTS.action }),
-    ]);
-    const notFound = await popup
-      .getByTestId(MARKERS.notFound)
-      .isVisible({ timeout: TIMEOUTS.quickMarker })
-      .catch(() => false);
-    await popup.close().catch(() => {});
-    if (notFound) throw new Error('not-found page');
-  } catch (error) {
-    throw kept.error ?? error;
-  } finally {
-    await stop();
-  }
-  const type = String(kept.headers['content-type'] || '');
-  const disposition = String(kept.headers['content-disposition'] || '');
-  if (kept.status !== 200) throw new Error(`status ${kept.status}`);
+  const href = await link.getAttribute('href', { timeout: TIMEOUTS.action });
+  const idOf = address => inlineDocumentId(address, page.url(), site);
+  const id = idOf(href);
+  if (!id) throw new Error('the link names no document of this site');
+  const answer = await openOnlyPage(page, link, address => idOf(address) === id);
+  const type = String(answer.headers['content-type'] || '');
+  const disposition = String(answer.headers['content-disposition'] || '');
+  if (answer.status !== 200) throw new Error(`status ${answer.status}`);
   if (!type.startsWith('application/pdf')) throw new Error(`content type ${type || 'missing'}`);
   if (!disposition.startsWith('inline')) throw new Error(`disposition ${disposition || 'missing'}`);
-  requireSameDocument(kept.body, upload.bytes);
-  return `document=${id} status=200 type=${type} bytes=${kept.body.length}`;
+  requireSameDocument(answer.body, upload.bytes);
+  return `document=${id} status=200 type=${type} bytes=${answer.body.length}`;
 }
 
 async function attempt(action, uploadName, prove) {
@@ -114,13 +183,16 @@ async function attempt(action, uploadName, prove) {
   }
 }
 
-/** Both ways to a stored document are proven on their own: one that works never hides the other. */
-async function proveMemberDocumentActions(page, uploadPath) {
+/**
+ * Both ways to a stored document are proven on their own: one that works never hides the other.
+ * `site` is the address of the release under test; an answer of any other origin proves nothing.
+ */
+async function proveMemberDocumentActions(page, uploadPath, site) {
   const upload = { name: path.basename(uploadPath), bytes: fs.readFileSync(uploadPath) };
   const row = page.locator(DOCUMENT_ROW_SELECTOR).filter({ hasText: upload.name });
   await row.waitFor({ state: 'visible', timeout: TIMEOUTS.marker });
   const download = await attempt('DOWNLOAD', upload.name, () => proveDownload(page, row, upload));
-  const view = await attempt('VIEW', upload.name, () => proveView(page, row, upload));
+  const view = await attempt('VIEW', upload.name, () => proveView(page, row, upload, site));
   return {
     evidence: [download.evidence, view.evidence],
     signatures: [...download.signatures, ...view.signatures],

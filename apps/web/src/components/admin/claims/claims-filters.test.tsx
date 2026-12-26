@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPS_TEST_IDS } from '@/components/ops/testids';
 import { usePathname, useRouter, useSearchParams } from './claims-filters.test-support';
@@ -53,6 +53,35 @@ describe('AdminClaimsFilters', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith(expect.stringContaining('diaspora=diaspora'), {
       scroll: false,
     });
+  });
+
+  it('offers only All and Unassigned in the assignment filter', () => {
+    render(<AdminClaimsFilters />);
+
+    const assignment = within(screen.getByRole('group', { name: 'Assignment' }));
+    expect(assignment.getAllByRole('button')).toHaveLength(2);
+    expect(assignment.getByRole('button', { name: 'All', pressed: true })).toBeDisabled();
+    expect(assignment.getByRole('button', { name: 'Unassigned', pressed: false })).toBeEnabled();
+  });
+
+  it.each(['me', '__bad__'])('shows All as pressed for assigned=%s', value => {
+    vi.mocked(useSearchParams).mockReturnValue(createMockParams(`assigned=${value}`));
+    render(<AdminClaimsFilters />);
+
+    const assignment = within(screen.getByRole('group', { name: 'Assignment' }));
+    expect(assignment.getByRole('button', { name: 'All', pressed: true })).toBeDisabled();
+    expect(assignment.getByRole('button', { name: 'Unassigned', pressed: false })).toBeEnabled();
+  });
+
+  it('clears the assignment filter and resets the page when clicking All', () => {
+    vi.mocked(useSearchParams).mockReturnValue(createMockParams('assigned=unassigned&page=2'));
+    render(<AdminClaimsFilters />);
+
+    const assignment = within(screen.getByRole('group', { name: 'Assignment' }));
+    expect(assignment.getByRole('button', { name: 'Unassigned', pressed: true })).toBeDisabled();
+    fireEvent.click(assignment.getByRole('button', { name: 'All', pressed: false }));
+
+    expect(mockRouter.replace).toHaveBeenCalledWith('/admin/claims?view=list', { scroll: false });
   });
 
   it('removes status param when clicking All', () => {
