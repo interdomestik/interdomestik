@@ -31,18 +31,20 @@ function* uses(node, seen = new Set()) {
 }
 
 function follow(ref, tracked, tags) {
-  if (typeof ref === 'string' && !ref.split('/').includes('..')) {
-    if (/^\.\/\.github\/workflows\/[\w.-]+\.ya?ml$/u.test(ref)) return [ref.slice(2)];
-    if (/^\.\/\.github\/actions\/[\w.-]+(?:\/[\w.-]+)*$/u.test(ref)) {
-      const dir = ref.slice(2) + '/';
+  // A pattern would turn a list into text, so only a real text is read.
+  const text = typeof ref === 'string' ? ref : '';
+  if (!text.split('/').includes('..')) {
+    if (/^\.\/\.github\/workflows\/[\w.-]+\.ya?ml$/u.test(text)) return [text.slice(2)];
+    if (/^\.\/\.github\/actions\/[\w.-]+(?:\/[\w.-]+)*$/u.test(text)) {
+      const dir = text.slice(2) + '/';
       const files = tracked.filter(file => file.startsWith(dir));
       if (files.includes(dir + 'action.yml') || files.includes(dir + 'action.yaml')) return files;
     }
   }
   // Only the form is read: whether Git would accept the name behind the @ is not judged.
-  const [, path, name] = /^([\w-]+(?:\/[\w.-]+)+)@(\S+)$/u.exec(ref) ?? [];
+  const [, path, name] = /^([\w-]+(?:\/[\w.-]+)+)@(\S+)$/u.exec(text) ?? [];
   if (path && !path.split('/').includes('..')) {
-    if (!/^[\da-f]{40}$/iu.test(name)) tags.add(ref);
+    if (!/^[\da-f]{40}$/iu.test(name)) tags.add(text);
     return [];
   }
   throw new Error(`unsupported or missing uses: ${JSON.stringify(ref)}`);

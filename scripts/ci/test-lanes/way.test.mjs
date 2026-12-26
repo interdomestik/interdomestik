@@ -138,6 +138,8 @@ test('external pins add nothing, other names are reported and other uses are ref
   for (const ref of [
     false,
     null,
+    [pin],
+    ['owner/repo@v2'],
     './other',
     './.github/actions/absent',
     'docker://image',
