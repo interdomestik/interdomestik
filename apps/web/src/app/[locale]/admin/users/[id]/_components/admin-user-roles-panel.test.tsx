@@ -200,7 +200,7 @@ describe('AdminUserRolesPanel', () => {
 
     for (const [label, branchId] of [
       ['Closed Branch (OLD)', 'closed'],
-      ['not-loaded', 'not-loaded'],
+      ['(t-loaded)', 'not-loaded'],
       ['Tenant-wide', undefined],
     ] as const) {
       const row = await screen.findByRole('row', { name: new RegExp(label.replace(/[()]/g, '.')) });

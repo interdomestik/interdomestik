@@ -5,18 +5,19 @@ export type Branch = {
   isActive?: boolean;
 };
 
-export function formatBranchName(b: Pick<Branch, 'name' | 'code'>) {
-  const codeSuffix = b.code ? ` (${b.code})` : '';
-  return `${b.name}${codeSuffix}`;
+/** A branch is its code, or the end of its id when it has no code or is not loaded. */
+const branchMarker = (id: string, code?: string | null) => `(${code || id.slice(-8)})`;
+
+export function formatBranchName(b: Pick<Branch, 'id' | 'name' | 'code'>) {
+  return `${b.name} ${branchMarker(b.id, b.code)}`;
 }
 
 /**
- * Names the scope that Remove ends: a branch that is closed or not loaded is never "tenant-wide".
- * A branch name is free text, so a branch always ends in its code or id and can't pass for that label.
+ * Names the scope that Remove ends. Every branch, loaded or not, ends in a marker in brackets and
+ * the tenant-wide label has none, so no branch name or id can pass for it.
  */
 export function roleBranchLabel(branches: Branch[], branchId: string | null, tenantWide: string) {
   if (!branchId) return tenantWide;
   const branch = branches.find(b => b.id === branchId);
-  if (!branch) return branchId;
-  return formatBranchName({ name: branch.name, code: branch.code || branch.id.slice(-8) });
+  return branch ? formatBranchName(branch) : branchMarker(branchId);
 }
