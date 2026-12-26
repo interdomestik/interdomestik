@@ -5,6 +5,7 @@ import {
   knownEvent,
   knownOutput,
   knownReads,
+  knownStart,
   knownStep,
   oneLine,
   onlyKeys,
@@ -164,8 +165,9 @@ const isLane = (file, job, { name }) =>
     lane => lane.file === file && lane.job === job && lane.name === name
   );
 
+const allSteps = job => job.steps;
 /** Refuses a job, or a job that it needs, unless everything up to the end of `steps` is known. */
-function knownJob(read, { file, jobs }, name, stepsOf = job => job.steps) {
+function knownJob(read, { file, jobs }, name, stepsOf = allSteps) {
   const place = `${file}, job ${name}`;
   const job = jobs?.[name];
   const accepted = JOBS[file][name];
@@ -191,6 +193,7 @@ function knownJob(read, { file, jobs }, name, stepsOf = job => job.steps) {
     knownOutput(outputs?.[output], steps, `${file}, job ${from}, output ${output}`, read);
   }
   if (!Array.isArray(job.steps)) refuse(place, 'it has no steps');
+  knownStart(stepsOf(job), stepsOf !== allSteps, place);
   stepsOf(job).forEach((step, index) => {
     // Another lane's step is judged as that lane.
     if (!isLane(file, name, step))

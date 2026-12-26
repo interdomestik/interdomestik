@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import yaml from 'js-yaml';
+import { ENVIRONMENT, INPUTS } from './known-settings.mjs';
 
 // The forms in which a workflow may lead to a lane. Whatever is not named here is refused with its
 // place: a new key, condition, setting or command gives no credit until somebody has read it.
@@ -22,32 +23,14 @@ export function onlyKeys(value, known, place) {
     if (!known.includes(key)) refuse(place, `"${key}" is not a known setting`);
 }
 
-const ENVIRONMENT = new Set(
-  `BASE_SHA BETTER_AUTH_SECRET BETTER_AUTH_URL CI DATABASE_URL DATABASE_URL_RLS DEFAULT_PUBLIC_TENANT_ID
-  E2E_DATABASE_URL E2E_DATABASE_URL_RLS E2E_LANE E2E_MAILPIT_API E2E_OTP_PROOF_REQUIRED E2E_SMTP_HOST
-  E2E_SMTP_PORT EVIDENCE_HEAD_SHA EXPECTED_IDENTITY GH_TOKEN GITHUB_TOKEN HEAD_SHA IDENTITY_PUBLIC_SIGN_UP
-  INTERDOMESTIK_LOCAL_E2E INTERDOMESTIK_TURBO_REMOTE_CACHE_READ_ONLY MIGRATION_OUTCOME NEXT_PUBLIC_APP_URL
-  NEXT_PUBLIC_BILLING_TEST_MODE NODE_OPTIONS NODE_SETUP_STARTED OTP_RATE_LIMIT_HMAC_SECRET PLAYWRIGHT PORT
-  PRIVATE_NODE_CACHE PR_DRAFT PW_EVIDENCE_LANE RELEASE_PHASE_CI_DATABASE_URL RELEASE_PHASE_DISPOSABLE_CLUSTER
-  REQUIRE_JOURNAL_SCHEMA_PARITY REQUIRE_RLS_COVERAGE REQUIRE_RLS_INTEGRATION REQUIRE_RLS_POOL_OF_ONE
-  REQUIRE_STAGING_PG17_FRESH_RELEASE RESOLVER_RESULT RUNNER_ENVIRONMENT TURBO_REMOTE_CACHE_SIGNATURE_KEY
-  TURBO_TEAM TURBO_TOKEN UPSTASH_REDIS_REST_TOKEN UPSTASH_REDIS_REST_URL`.split(/\s+/u)
-);
-// The settings whose value alone can switch tests off.
-const VALUES = {
-  CI: /^(?:1|true)$/u,
-  NODE_OPTIONS: /^--max-old-space-size=\d+$/u,
-  REQUIRE_RLS_COVERAGE: /^1$/u,
-  REQUIRE_RLS_INTEGRATION: /^1$/u,
-  REQUIRE_STAGING_PG17_FRESH_RELEASE: /^1$/u,
-};
-
-export function knownEnvironment(env, place) {
-  onlyKeys(env, [...ENVIRONMENT], `${place}, env`);
-  for (const [name, value] of Object.entries(env ?? {}))
-    if (VALUES[name] && !VALUES[name].test(String(value)))
-      refuse(place, `the value of ${name} is not known`);
+/** Refuses settings that are not exactly those that known-settings.mjs holds for the place. */
+function exactly(settings, known, place) {
+  const names = new Set([...Object.keys(settings ?? {}), ...Object.keys(known ?? {})]);
+  for (const name of names)
+    if (settings?.[name] !== known?.[name]) refuse(place, `the value of ${name} is not known`);
 }
+
+export const knownEnvironment = (env, place) => exactly(env, ENVIRONMENT[place], place);
 
 /** The event starts the workflow for every change, or every night. */
 export function knownEvent(workflow, event, place) {
@@ -68,8 +51,6 @@ export function knownEvent(workflow, event, place) {
     refuse(place, 'its concurrency group can cancel another change');
 }
 
-const SHA = '${{ github.sha }}';
-const HEAD = '${{ github.event.pull_request.head.sha || github.sha }}';
 const POLICY = 'interdomestik/interdomestik/.github/actions/pr-gate-policy@';
 const ADMISSION = 'interdomestik/interdomestik/.github/actions/exact-head-certification@';
 const TOOLS = /^(?:actions\/(?:cache|setup-node)|pnpm\/action-setup)@(?:v\d+|[0-9a-f]{40})$/u;
@@ -90,7 +71,7 @@ const FIXED = {
 };
 
 // The commands that may stand before a lane, each with the only condition or tolerance it may have and
-// the outputs that a later condition may read.
+// the id and the outputs under which a lane may read it.
 const SEED_AND_BUILD = [
   'set -euo pipefail',
   'pnpm seed:e2e',
@@ -104,6 +85,7 @@ const FIRST_SHARD = { if: 'matrix.shardIndex == 1' };
 const BEFORE = {
   'node scripts/ci/main-coverage-reuse.mjs >> "$GITHUB_OUTPUT"': {
     'continue-on-error': true,
+    id: 'main_coverage_reuse',
     outputs: ['reuse'],
   },
   'node scripts/ci/main-coverage-reuse.mjs assert-identity': {
@@ -113,7 +95,7 @@ const BEFORE = {
   'pnpm --filter @interdomestik/web run e2e:guards': {
     if: "github.event_name != 'pull_request'",
   },
-  'pnpm db:migrate': {},
+  'pnpm db:migrate': { id: 'migration' },
   [SEED_AND_BUILD]: {},
   'pnpm e2e:state:setup': FIRST_SHARD,
   'pnpm --filter @interdomestik/web run e2e:gate': FIRST_SHARD,
@@ -146,18 +128,18 @@ function localAction(uses, read, place) {
 const STEP_KEYS = ['name', 'id', 'if', 'uses', 'with', 'env', 'run', 'shell', 'continue-on-error'];
 const ran = condition => condition === undefined || condition === UNLESS_CANCELLED;
 
+const isCheckout = uses => /^actions\/checkout@(?:v\d+|[0-9a-f]{40})$/u.test(uses);
+
 function knownUse({ uses, with: inputs, env }, place, read) {
-  if (/^actions\/checkout@(?:v\d+|[0-9a-f]{40})$/u.test(uses)) {
-    onlyKeys(inputs, ['ref', 'fetch-depth', 'persist-credentials'], place);
-    if (![undefined, SHA, HEAD].includes(inputs?.ref)) refuse(place, 'it checks out another tree');
-  } else if (Object.hasOwn(FIXED, uses)) {
+  if (!Object.hasOwn(FIXED, uses)) exactly(inputs, INPUTS[place], place);
+  if (isCheckout(uses)) return;
+  if (Object.hasOwn(FIXED, uses)) {
     const { with: needed, optional } = FIXED[uses];
     if (env) refuse(place, 'other environment');
     if (!isDeepStrictEqual({ ...optional, ...inputs }, { ...optional, ...needed }))
       refuse(place, 'other inputs');
   } else if (isLocal(uses)) {
     const prepares = uses.endsWith('/setup');
-    onlyKeys(inputs, prepares ? ['install-playwright'] : [], place);
     const action = localAction(uses, read, place);
     if (action?.runs?.using !== 'composite') refuse(place, `${uses} is not a composite action`);
     action.runs.steps.forEach((step, index) => {
@@ -180,7 +162,15 @@ function knownActionStep(step, place) {
   if (step.uses ? !TOOLS.test(step.uses) && !FIXED[step.uses] : typeof step.run !== 'string')
     refuse(place, `the action ${step.uses} is not known`);
   if (FIXED[step.uses]) knownUse(step, place);
+  else exactly(step.with, INPUTS[place], place);
   if (/GITHUB_ENV/u.test(step.run)) refuse(place, 'it changes the environment of later steps');
+}
+
+/** The job works on the tree of its event and, for a lane, with the tools of this repository. */
+export function knownStart(steps, isLane, place) {
+  if (!isCheckout(steps[0]?.uses)) refuse(place, 'it does not begin with the checkout');
+  if (isLane && !steps.some(({ uses }) => uses === './.github/actions/setup'))
+    refuse(place, 'nothing sets up its tools');
 }
 
 /** A step before a lane, or of a job that the lane needs. */
@@ -226,7 +216,7 @@ function onlyStep(steps, id, place) {
 function decidingStep(steps, id, place) {
   const step = onlyStep(steps, id, place);
   if (!ran(step.if) || step['continue-on-error']) refuse(place, `the step ${id} may not run`);
-  for (const [, read] of stepsReadBy(step)) {
+  for (const [, read] of stepsReadBy(step, place)) {
     const source = decidingStep(steps, read, place);
     if (steps.indexOf(source) >= steps.indexOf(step))
       refuse(place, `the step ${read} comes too late for the step ${id}`);
@@ -238,13 +228,21 @@ function decidingStep(steps, id, place) {
 
 /** The steps that a lane's own step reads stand before it, and a known command writes their outputs. */
 export function knownReads(step, before, place) {
-  for (const [, id, output] of stepsReadBy(step)) {
+  for (const [, id, output] of stepsReadBy(step, place)) {
     const source = onlyStep(before, id, place);
-    if (output && !BEFORE[source.run?.trim()]?.outputs?.includes(output))
-      refuse(place, `nothing known decides ${output} of the step ${id}`);
+    const known = BEFORE[source.run?.trim()];
+    if (known?.id !== id || (output && !known.outputs?.includes(output)))
+      refuse(place, `nothing known decides what the step ${id} says`);
   }
 }
 
+const READS = /\bsteps\.([\w-]+)\.(?:outcome|outputs(?:\.([\w-]+))?)(?![\w.[-])/gu;
+
 /** The ids, with the output if one is named, of the steps in a condition, inputs and environment. */
-const stepsReadBy = ({ if: condition, with: inputs, env }) =>
-  JSON.stringify([condition, inputs, env]).matchAll(/\bsteps\.([\w-]+)(?:\.outputs\.([\w-]+))?/gu);
+function stepsReadBy({ if: condition, with: inputs, env }, place) {
+  const text = JSON.stringify([condition, inputs, env]);
+  // Another way to write the same, such as an index in brackets, is not followed but refused.
+  if (/\bsteps\b/u.test(text.replaceAll(READS, '')))
+    refuse(place, 'it reads a step in another form');
+  return [...text.matchAll(READS)];
+}
