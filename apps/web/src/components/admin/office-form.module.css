@@ -96,8 +96,12 @@ div:has(> .region.region.region) {
   background-color: hsl(var(--primary-soft));
 }
 
-/* Too narrow for the text beside both buttons: it takes its own line, the buttons stay together. */
-@media (max-width: 374.9px) {
+/* As in R5.4 on the phone: the page text on its own line, both buttons side by side below. */
+@media (max-width: 899.9px) {
+  .region nav[aria-labelledby='admin-claims-pagination-status'] {
+    justify-content: flex-start;
+  }
+
   .region :global(#admin-claims-pagination-status) {
     flex-basis: 100%;
   }
