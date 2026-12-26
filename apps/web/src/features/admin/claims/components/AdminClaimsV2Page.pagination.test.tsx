@@ -133,3 +133,15 @@ it.each([0, 1])(
     expect(screen.queryByRole('link', { name: 'Next' })).toBeNull();
   }
 );
+
+it('loads the same list for a legacy assignment URL as for All', async () => {
+  state.getAdminClaimsV2.mockClear();
+  state.getAdminClaimsV2.mockResolvedValue(okResponse([], STATS));
+  await AdminClaimsV2Page({ searchParams: Promise.resolve({ status: 'active' }) });
+  const all = state.getAdminClaimsV2.mock.lastCall;
+
+  await AdminClaimsV2Page({ searchParams: Promise.resolve({ status: 'active', assigned: 'me' }) });
+
+  expect(state.getAdminClaimsV2).toHaveBeenCalledTimes(2);
+  expect(state.getAdminClaimsV2.mock.lastCall).toEqual(all);
+});
