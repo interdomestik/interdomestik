@@ -4,11 +4,11 @@ import {
   knownEnvironment,
   knownEvent,
   knownOutput,
+  knownReads,
   knownStep,
   oneLine,
   onlyKeys,
   refuse,
-  stepsReadBy,
   UNLESS_CANCELLED,
 } from './known-forms.mjs';
 
@@ -31,7 +31,7 @@ const gateAndSmoke = ({ include = [], ...other } = {}) =>
 
 /**
  * The jobs that carry a lane, with the only condition, prerequisites and matrix under which each is
- * known to run. A workflow that says anything else gives no credit until it is reviewed here.
+ * accepted. A workflow that says anything else gives no credit until it is reviewed here.
  */
 const JOBS = {
   'ci.yml': {
@@ -70,7 +70,7 @@ const JOBS = {
 
 const step = (file, event, job, name, condition) => ({ file, event, job, name, condition });
 /**
- * The step of each lane, with the only condition under which it is known to run. Where a pull request
+ * The step of each lane, with the only condition that is accepted. Where a pull request
  * starts the workflow only for some paths, the nightly run is the one that counts.
  */
 export const LANE_STEPS = {
@@ -198,7 +198,7 @@ function knownJob(read, { file, jobs }, name, stepsOf = job => job.steps) {
   });
 }
 
-/** The command that a lane's step surely runs; an error when the workflow leaves any doubt. */
+/** The command that a lane's step is wired to start; an error when a form on the way is not known. */
 export function laneCommand(read, lane) {
   const { file, event, job, name, condition } = LANE_STEPS[lane];
   const { on, ...workflow } = yaml.load(read(`.github/workflows/${file}`));
@@ -217,8 +217,7 @@ export function laneCommand(read, lane) {
   onlyKeys(step, ['name', 'id', 'if', 'env', 'run'], place);
   knownEnvironment(step.env, place);
   if (oneLine(step.if) !== condition) refuse(place, `condition ${oneLine(step.if)}`);
-  for (const [, id] of stepsReadBy(step))
-    if (!before.some(earlier => earlier.id === id)) refuse(place, `there is no step ${id} before`);
+  knownReads(step, before, place);
   if (typeof step.run !== 'string' || !step.run.trim()) refuse(place, 'it has no command');
   return step.run.trim();
 }

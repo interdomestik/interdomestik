@@ -94,7 +94,7 @@ test('Vitest itself names the source tests: a file outside the include gets no c
   assert.deepEqual(covered(t, { invocation: { filter: '@interdomestik/shared-auth' } }), []);
 });
 
-test('a file counts only when Vitest runs a case of it with the settings of the lane', t => {
+test('a file counts only when Vitest selects a case of it with the settings of the lane', t => {
   process.env.TEST_LANES_OPT_IN = '1';
   t.after(() => delete process.env.TEST_LANES_OPT_IN);
   const files = {
@@ -106,7 +106,7 @@ test('a file counts only when Vitest runs a case of it with the settings of the 
       "describe.runIf(process.env.TEST_LANES_OPT_IN)('x', () => { it('y', () => {}); });",
     'alias.test.ts':
       "const suite = process.env.TEST_LANES_OPT_IN ? describe : describe.skip;\nsuite('x', () => { it('y', () => {}); });",
-    // These run, although a parser alone cannot tell or would say no.
+    // These are selected, although a parser alone cannot tell or would say no.
     'ci.test.ts': "it.runIf(process.env.CI)('x', () => {});",
     'helper.test.ts': "const add = name => it(name, () => {});\n['a', 'b'].forEach(add);",
     'mixed.test.ts': "it.skip('x', () => {});\nit('y', () => {});",

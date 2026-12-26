@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   assignLanes,
   laneOf,
+  LIMIT,
   NIGHTLY_BROWSER,
   NIGHTLY_TOOLS,
   readExclusions,
@@ -54,7 +55,7 @@ test('every tracked test file has a lane or stands on the list with its reason',
     assert.ok(lanes.get(lane)?.length, `${lane} is empty`);
 });
 
-test('each kind of test file is found in the lane that runs it', () => {
+test('each kind of test file is found in the lane that is wired to run it', () => {
   const lanes = {
     'apps/web/e2e/setup.state.spec.ts': 'pr/browser-sign-in',
     'apps/web/e2e/gate/x.spec.ts': 'pr/browser-gate',
@@ -75,7 +76,7 @@ test('each kind of test file is found in the lane that runs it', () => {
   for (const [file, lane] of Object.entries(lanes)) assert.equal(laneOf(file, selections()), lane);
 });
 
-test('a database test counts only where the database lanes themselves run it', () => {
+test('a database test counts only where the database lanes themselves select it', () => {
   const file = 'packages/database/test/pg/a.test.ts';
   const lane = row => laneOf(file, selections({ database: new Map([[file, { file, ...row }]]) }));
   assert.equal(lane({ lanes: ['advisory/node-pg'] }), 'database-lanes');
@@ -142,7 +143,7 @@ test('a gate spec whose cases all wait for a setting that no workflow gives need
 test('a list entry must name an existing file that no pull request lane runs', () => {
   const gate = 'apps/web/e2e/gate/x.spec.ts';
   const listed = readExclusions(JSON.stringify([entry(gate)]));
-  assert.throws(() => assignLanes([gate], selections(), listed), /already runs in pr/u);
+  assert.throws(() => assignLanes([gate], selections(), listed), /already has the lane pr/u);
   assert.throws(() => assignLanes([], selections(), listed), /not a tracked test/u);
 });
 
@@ -157,6 +158,11 @@ test('a missing, empty, unparseable or incomplete list is refused', () => {
     () => readExclusions(JSON.stringify([entry('a.test.ts'), entry('a.test.ts')])),
     /duplicate/u
   );
+});
+
+test('the description carries the same limit as the printed answer', () => {
+  const description = readFileSync(join(import.meta.dirname, 'MODULE.md'), 'utf8');
+  assert.ok(description.includes(LIMIT));
 });
 
 test('a root without the workflows is refused', () => {

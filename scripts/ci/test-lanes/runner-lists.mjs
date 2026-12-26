@@ -65,14 +65,14 @@ export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
   }
 }
 
-// What a package may change of Vitest's own settings. None of these can leave out a case of a file
-// that Vitest lists; a name pattern, a tag filter, a shard or a setting of tomorrow is refused.
+// What a package may change of Vitest's own settings. These choose the files, which Vitest
+// answers itself, or how they run; a name pattern, a tag filter, a shard or a setting of tomorrow is refused.
 const KNOWN_SETTINGS = new Set(
   `api c config coverage environment env exclude fileParallelism forceRerunTriggers globals include maxWorkers pool
   setupFiles testTimeout`.split(/\s+/u)
 );
 
-/** The test files of a package of which Vitest itself runs at least one case with these options. */
+/** The test files of a package in which Vitest selects at least one case with these options. */
 export function listSourceTests(root, project, options = []) {
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
@@ -87,7 +87,7 @@ export function listSourceTests(root, project, options = []) {
   return new Set(files.map(file => relative(realpathSync(root), file)));
 }
 
-/** The source tests that the invocations of the coverage gate run. */
+/** The source tests that the invocations of the coverage gate select. */
 export function coverageFiles(root, candidates, read, invocations) {
   const covered = [...vitestProjects(candidates)].flatMap(([project, own]) => {
     const { name, scripts } = JSON.parse(read(`${project}/package.json`));

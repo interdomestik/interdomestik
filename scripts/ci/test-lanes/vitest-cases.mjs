@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 // Started by runner-lists.mjs in the directory of one package, with the options of its lane. It prints
-// the settings that the package changes and the files of which Vitest itself runs at least one case.
+// the settings that the package changes and the files in which it selects at least one case.
+// It does not execute them: a filter that applies only while VITEST is set (its command line sets that
+// first), or a describe that a helper module has already skipped, is not seen here.
 
 // Vitest's parser does not follow a condition or another name for these; a file with one of them, or
 // without a case that the parser finds, is collected for real, with the lane's settings.

@@ -3,13 +3,14 @@ import yaml from 'js-yaml';
 
 // The forms in which a workflow may lead to a lane. Whatever is not named here is refused with its
 // place: a new key, condition, setting or command gives no credit until somebody has read it.
+// This judges how a file is wired to a lane, never that a case of it was executed.
 
 export const UNLESS_CANCELLED = '${{ !cancelled() }}';
 const ON_LINUX_HOST = "runner.environment == 'github-hosted' && runner.os == 'Linux'";
 const MAIN_PUSH = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
 
 export function refuse(place, why) {
-  throw new Error(`${place} is not known to run its tests: ${why}`);
+  throw new Error(`${place} is not a known way to a lane: ${why}`);
 }
 
 export const oneLine = text =>
@@ -88,7 +89,8 @@ const FIXED = {
   },
 };
 
-// The commands that may stand before a lane, each with the only condition or tolerance it may have.
+// The commands that may stand before a lane, each with the only condition or tolerance it may have and
+// the outputs that a later condition may read.
 const SEED_AND_BUILD = [
   'set -euo pipefail',
   'pnpm seed:e2e',
@@ -100,7 +102,10 @@ const SEED_AND_BUILD = [
 ].join('\n');
 const FIRST_SHARD = { if: 'matrix.shardIndex == 1' };
 const BEFORE = {
-  'node scripts/ci/main-coverage-reuse.mjs >> "$GITHUB_OUTPUT"': { 'continue-on-error': true },
+  'node scripts/ci/main-coverage-reuse.mjs >> "$GITHUB_OUTPUT"': {
+    'continue-on-error': true,
+    outputs: ['reuse'],
+  },
   'node scripts/ci/main-coverage-reuse.mjs assert-identity': {
     if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.coverage.outcome == 'success' && steps.main_coverage_reuse.outcome == 'success' && steps.main_coverage_reuse.outputs.identity != ''",
   },
@@ -121,6 +126,13 @@ const ACTION_CONDITIONS = new Set([
   `always() && ${MAIN_PUSH}`,
 ]);
 
+// The commands of an action that decides whether a lane starts.
+const DECIDING_COMMANDS = new Set([
+  'node scripts/ci/main-e2e-reuse.mjs >> "$GITHUB_OUTPUT"',
+  'case "$RESOLVER_RESULT" in success:true) reuse=1 ;; *) reuse=0 ;; esac; echo "reuse=$reuse" >> "$GITHUB_OUTPUT"',
+  'node scripts/ci/legacy-validation-surface.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --root "$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"',
+]);
+
 const isLocal = uses => /^\.\/\.github\/actions\/[\w-]+$/u.test(uses);
 function localAction(uses, read, place) {
   let source;
@@ -134,21 +146,26 @@ function localAction(uses, read, place) {
 const STEP_KEYS = ['name', 'id', 'if', 'uses', 'with', 'env', 'run', 'shell', 'continue-on-error'];
 const ran = condition => condition === undefined || condition === UNLESS_CANCELLED;
 
-function knownUse({ uses, with: inputs }, place, read) {
+function knownUse({ uses, with: inputs, env }, place, read) {
   if (/^actions\/checkout@(?:v\d+|[0-9a-f]{40})$/u.test(uses)) {
     onlyKeys(inputs, ['ref', 'fetch-depth', 'persist-credentials'], place);
     if (![undefined, SHA, HEAD].includes(inputs?.ref)) refuse(place, 'it checks out another tree');
   } else if (Object.hasOwn(FIXED, uses)) {
     const { with: needed, optional } = FIXED[uses];
+    if (env) refuse(place, 'other environment');
     if (!isDeepStrictEqual({ ...optional, ...inputs }, { ...optional, ...needed }))
       refuse(place, 'other inputs');
   } else if (isLocal(uses)) {
-    onlyKeys(inputs, uses.endsWith('/setup') ? ['install-playwright'] : [], place);
+    const prepares = uses.endsWith('/setup');
+    onlyKeys(inputs, prepares ? ['install-playwright'] : [], place);
     const action = localAction(uses, read, place);
     if (action?.runs?.using !== 'composite') refuse(place, `${uses} is not a composite action`);
-    action.runs.steps.forEach((step, index) =>
-      knownActionStep(step, `${uses}, step ${step?.name ?? index + 1}`)
-    );
+    action.runs.steps.forEach((step, index) => {
+      const at = `${uses}, step ${step?.name ?? index + 1}`;
+      knownActionStep(step, at);
+      if (!prepares && step.run && !DECIDING_COMMANDS.has(oneLine(step.run)))
+        refuse(at, `the command is not known: ${oneLine(step.run)}`);
+    });
   } else refuse(place, `the action ${uses} is not known`);
 }
 
@@ -159,6 +176,7 @@ function knownActionStep(step, place) {
   if (!ran(step.if) && !ACTION_CONDITIONS.has(oneLine(step.if)))
     refuse(place, `condition ${oneLine(step.if)}`);
   if (step['continue-on-error'] && oneLine(step.if) !== MAIN_PUSH) refuse(place, 'it may fail');
+  if (step.uses && step.run) refuse(place, 'an action and a command');
   if (step.uses ? !TOOLS.test(step.uses) && !FIXED[step.uses] : typeof step.run !== 'string')
     refuse(place, `the action ${step.uses} is not known`);
   if (FIXED[step.uses]) knownUse(step, place);
@@ -186,10 +204,10 @@ export function knownStep(step, place, read) {
 
 const OUTPUT = /^\$\{\{ steps\.([\w-]+)\.outputs\.([\w-]+) \}\}$/u;
 
-/** Follows an output to the action at a fixed commit that decides it; every step there always runs. */
+/** Follows an output to the action at a fixed commit that decides it. */
 export function knownOutput(value, steps, place, read) {
   const [, id, output] = OUTPUT.exec(value) ?? refuse(place, `its value is ${value}`);
-  const step = alwaysRuns(steps, id, place);
+  const step = decidingStep(steps, id, place);
   if (Object.hasOwn(FIXED, step.uses)) {
     if (!FIXED[step.uses].outputs.includes(output)) refuse(place, `${output} is not known`);
   } else if (isLocal(step.uses)) {
@@ -198,15 +216,35 @@ export function knownOutput(value, steps, place, read) {
   } else refuse(place, `nothing known decides ${output}`);
 }
 
-function alwaysRuns(steps, id, place) {
-  const index = steps.findIndex(step => step.id === id);
-  if (index < 0) refuse(place, `there is no step ${id}`);
-  const step = steps[index];
+function onlyStep(steps, id, place) {
+  const found = steps.filter(step => step.id === id);
+  if (found.length !== 1) refuse(place, `the step ${id} stands there ${found.length} times`);
+  return found[0];
+}
+
+/** The step always runs, and what it reads comes only from earlier actions at a fixed commit. */
+function decidingStep(steps, id, place) {
+  const step = onlyStep(steps, id, place);
   if (!ran(step.if) || step['continue-on-error']) refuse(place, `the step ${id} may not run`);
-  for (const [, before] of stepsReadBy(step)) alwaysRuns(steps.slice(0, index), before, place);
+  for (const [, read] of stepsReadBy(step)) {
+    const source = decidingStep(steps, read, place);
+    if (steps.indexOf(source) >= steps.indexOf(step))
+      refuse(place, `the step ${read} comes too late for the step ${id}`);
+    if (!Object.hasOwn(FIXED, source.uses))
+      refuse(place, `nothing known decides what the step ${read} says`);
+  }
   return step;
 }
 
-/** The ids of the steps that a step reads in its condition, inputs and environment. */
-export const stepsReadBy = ({ if: condition, with: inputs, env }) =>
-  JSON.stringify([condition, inputs, env]).matchAll(/\bsteps\.([\w-]+)/gu);
+/** The steps that a lane's own step reads stand before it, and a known command writes their outputs. */
+export function knownReads(step, before, place) {
+  for (const [, id, output] of stepsReadBy(step)) {
+    const source = onlyStep(before, id, place);
+    if (output && !BEFORE[source.run?.trim()]?.outputs?.includes(output))
+      refuse(place, `nothing known decides ${output} of the step ${id}`);
+  }
+}
+
+/** The ids, with the output if one is named, of the steps in a condition, inputs and environment. */
+const stepsReadBy = ({ if: condition, with: inputs, env }) =>
+  JSON.stringify([condition, inputs, env]).matchAll(/\bsteps\.([\w-]+)(?:\.outputs\.([\w-]+))?/gu);

@@ -1,5 +1,6 @@
 name: Test Lanes
-# Advisory (WP-16, R-10): every test file runs in a lane or stands on the list with its reason.
+# Advisory (WP-16, R-10): every test file is wired into a lane or stands on the list with its reason.
+# It shows the wiring, not which cases were executed (scripts/ci/test-lanes/MODULE.md).
 on:
   pull_request:
     branches: ['**']

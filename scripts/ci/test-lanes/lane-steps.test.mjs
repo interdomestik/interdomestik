@@ -18,7 +18,7 @@ const changed = (name, change) => file => {
 const stepOf = (workflow, { job, name }) =>
   workflow.jobs[job].steps.find(step => step.name === name);
 
-test('the workflows as they stand prove the command of every lane', () => {
+test('the workflows as they stand lead to the command of every lane', () => {
   const { invocations, releaseGate, strict } = laneCommands(read);
   assert.equal(invocations.length, 3);
   assert.ok(releaseGate.length > 20);
@@ -136,7 +136,7 @@ test('a job that a lane needs takes the credit when it, or its answer, is gone',
     for (const [what, change] of Object.entries(changes))
       assert.throws(
         () => laneCommands(changed(file, change)),
-        /is not known to run its tests/u,
+        /is not a known way to a lane/u,
         `${file}: ${what}`
       );
   }
@@ -172,7 +172,72 @@ test('an action behind the answer, or behind the setup, is read to its end', () 
     [setup, a => [install(a), 'continue-on-error', true]],
   ];
   for (const [file, change] of changes)
-    assert.throws(() => laneCommands(changed(file, change)), /is not known/u, String(change));
+    assert.throws(
+      () => laneCommands(changed(file, change)),
+      /is not a known way to a lane/u,
+      String(change)
+    );
+});
+
+/** A step that answers in the place of a known one, under its id. */
+const answers = (id, ...lines) => ({
+  id,
+  shell: 'bash',
+  run: lines.map(line => `echo "${line}" >> "$GITHUB_OUTPUT"`).join('\n'),
+});
+
+test('every step whose answer decides is judged by what it runs', () => {
+  const action = '.github/actions/validation-surface/action.yml';
+  const NO = ['should_run=false', 'run_full=false', 'force_full=false'];
+  const inAction = change => [action, a => [a.runs.steps, ...change(a.runs.steps)]];
+  const inJob = (file, job, change) => [
+    file,
+    w => [w.jobs[job].steps, ...change(w.jobs[job].steps)],
+  ];
+  const at = (steps, id) => steps.findIndex(step => step.id === id);
+  const replace = (id, step) => steps => [at(steps, id), step];
+  const alter = (id, change) => steps => [at(steps, id), { ...steps[at(steps, id)], ...change }];
+  const preflight = change => inJob('e2e-pr.yml', 'e2e-preflight', change);
+  const unit = change => inJob('ci.yml', 'unit', change);
+  const changes = {
+    // The input of review round 3.
+    'policy answered by a command': inAction(replace('gate_policy', answers('gate_policy', ...NO))),
+    'the same before the browser gate': preflight(
+      replace('gate_policy', answers('gate_policy', ...NO))
+    ),
+    'policy of another action': inAction(
+      alter('gate_policy', { uses: './.github/actions/setup', with: undefined })
+    ),
+    'policy of another commit': preflight(
+      alter('gate_policy', { uses: `interdomestik/interdomestik/x@${'0'.repeat(40)}` })
+    ),
+    'policy with another event': inAction(alter('gate_policy', { with: { 'event-name': 'push' } })),
+    'policy with a setting of its own': inAction(
+      alter('gate_policy', { env: { PR_DRAFT: 'true' } })
+    ),
+    'admission by a command': inAction(
+      replace('certification', answers('certification', 'run_broad=false'))
+    ),
+    'admission with a setting of its own': preflight(
+      alter('certification', { env: { PR_DRAFT: 'true' } })
+    ),
+    'two steps with the id': inAction(steps => [steps.length, steps[at(steps, 'gate_policy')]]),
+    'policy after its reader': inAction(steps => {
+      const [policy] = steps.splice(at(steps, 'gate_policy'), 1);
+      return [steps.length, policy];
+    }),
+    'another command inside the deciding action': inAction(
+      alter('legacy_validation', { run: 'node scripts/other.mjs' })
+    ),
+    'reuse answered by a command': unit(
+      replace('main_coverage_reuse', answers('main_coverage_reuse', 'reuse=true'))
+    ),
+    'reuse answered by a step that says nothing of it': unit(
+      alter('main_coverage_reuse', { run: 'bash scripts/ci/export-e2e-credentials.sh' })
+    ),
+  };
+  for (const [what, [file, change]] of Object.entries(changes))
+    assert.throws(() => laneCommands(changed(file, change)), /is not a known way to a lane/u, what);
 });
 
 test('a script behind a lane that no longer does its work takes the credit', () => {

@@ -20,7 +20,7 @@ When protected RLS credit is unavailable, the legacy Node proofs that need Postg
 
 ## Follow-up (WP-16.2)
 
-Done in `scripts/ci/test-lanes`: it compares the tracked browser specs and the tests of repository tools with the lanes that run them, and refuses a file without a lane or a listed reason.
+Done in `scripts/ci/test-lanes`: it compares the tracked browser specs and the tests of repository tools with the lanes that are wired to run them (not with executed cases), and refuses a file without a lane or a listed reason.
 
 ## Restricted pool evidence
 
