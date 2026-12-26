@@ -28,10 +28,10 @@ const relative = (file: string) => path.relative(SRC, file).split(path.sep).join
 
 // Test code renders providers of its own and is not part of any area. Its name says so, never its
 // content; `listModules` takes back what a live module imports.
-const TEST_DIRECTORY = /^test\/|\/(tests|__tests__|__fixtures__)\//;
+const TEST_DIRECTORY = /(^test\/)|(\/(tests|__tests__|__fixtures__)\/)/;
 const TEST_HELPER = 'test-(support|mocks|helpers|utils|env|bootstrap|setup)';
 const TEST_NAME = new RegExp(
-  String.raw`\.(test|spec)\.tsx?$|[.-](${TEST_HELPER}|mocks?|mocks\.setup|fixtures?|d)\.tsx?$`
+  String.raw`(\.(test|spec)|[.-](${TEST_HELPER}|mocks?|mocks\.setup|fixtures?|d))\.tsx?$`
 );
 
 function listFiles(dir: string): string[] {

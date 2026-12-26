@@ -82,7 +82,8 @@ function boundName(call: ts.Node): string | null {
   const declaration = call.parent;
   if (!ts.isVariableDeclaration(declaration) || declaration.initializer !== call) return null;
   if (!ts.isIdentifier(declaration.name)) return null;
-  return declaration.parent.flags & ts.NodeFlags.Const ? declaration.name.text : null;
+  const keyword = declaration.parent.getFirstToken()?.kind;
+  return keyword === ts.SyntaxKind.ConstKeyword ? declaration.name.text : null;
 }
 
 /** Whether a mention of `useTranslations` or of a judged component is one of its plain forms. */
