@@ -6,10 +6,13 @@ import {
 import {
   claimLifecycleStatusIn,
   claimLifecycleStatusSql,
+  LIFECYCLE_ACTIVE_STATUSES,
+  LIFECYCLE_CLOSED_STATUSES,
+  LIFECYCLE_DRAFT_STATUSES,
 } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 import { branches, claimStageHistory, claims, user } from '@interdomestik/database/schema';
 import * as Sentry from '@sentry/nextjs';
-import { aliasedTable, and, count, desc, eq, ilike, inArray, or, SQL } from 'drizzle-orm';
+import { aliasedTable, and, count, desc, eq, ilike, inArray, isNull, or, SQL } from 'drizzle-orm';
 
 import { mapClaimsToOperationalRows, type RawClaimRow } from '../mappers';
 import {
@@ -22,6 +25,28 @@ import { adminClaimsBranchCondition, type ClaimsVisibilityContext } from './clai
 import { readAdminClaimStats } from './getAdminClaimStats';
 
 const LIFECYCLE_STATUS_MAP: Record<LifecycleStage, string[]> = LIFECYCLE_STAGE_STATUSES;
+// The page's status tabs, with the sets the other claim lists use for the same names.
+const STATUS_TAB_STATUSES = new Map<string, typeof LIFECYCLE_ACTIVE_STATUSES>([
+  ['active', LIFECYCLE_ACTIVE_STATUSES],
+  ['draft', LIFECYCLE_DRAFT_STATUSES],
+  ['closed', LIFECYCLE_CLOSED_STATUSES],
+]);
+
+/**
+ * Status tab and assignment button of the list. They only add conditions, so they narrow the
+ * caller's scope; an unknown value narrows nothing.
+ */
+function listControlConditions(filters: AdminClaimsV2Filters): SQL[] {
+  const conditions: SQL[] = [];
+  const tabStatuses = STATUS_TAB_STATUSES.get(filters.status ?? '');
+  if (tabStatuses) {
+    conditions.push(claimLifecycleStatusIn(tabStatuses));
+  }
+  if (filters.assigned === 'unassigned') {
+    conditions.push(isNull(claims.staffId));
+  }
+  return conditions;
+}
 
 function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV2Filters): SQL[] {
   const { tenantId, role, branchId, userId } = context;
@@ -63,6 +88,7 @@ function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV
     );
   }
 
+  conditions.push(...listControlConditions(filters));
   return conditions;
 }
 

@@ -11,7 +11,7 @@ import {
   unwrap,
 } from './ast.mjs';
 import { closedSwitchProblem, inlineSecretProblem, libraryResult } from './chk26-closures.mjs';
-import { calleeName, callsIn, responseStatus, strayBefore } from './chk26-inert.mjs';
+import { calleeName, callsIn, refusalStatus, strayBefore } from './chk26-inert.mjs';
 
 // The authenticators per label, each pinned to the module that declares it. An import counts only when
 // it resolves to that declaration, through aliases and barrels alike. A new or moved authenticator is a
@@ -76,7 +76,7 @@ export function closed410Problem(fn) {
     return 'closed-410 body is not exactly one return';
   const value = unwrap(statements[0].expression);
   const args = value?.arguments ?? [];
-  if (args.length !== 2 || !args.every(isLiteralValue) || responseStatus(value) !== 410)
+  if (args.length !== 2 || !args.every(isLiteralValue) || refusalStatus(value) !== 410)
     return 'closed-410 return is not a literal 410 response';
   const params = new Set(
     fn.parameters.flatMap(p => (ts.isIdentifier(p.name) ? [p.name.text] : ['<pattern>']))
