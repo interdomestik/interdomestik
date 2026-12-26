@@ -104,7 +104,7 @@ describe('ClaimsOperationalList', () => {
     expect(within(cards()[0]).getByText(word)).toBeInTheDocument();
   });
 
-  it.each(['unheard_of', 'constructor', 'toString', '__proto__', 'a.b', ' '])(
+  it.each(['unheard_of', 'constructor', 'toString', '__proto__', 'constructor.name', 'a.b', ' '])(
     'never shows the key of the category "%s", which has no name',
     category => {
       show(claim({ claimNumber: null, category }));

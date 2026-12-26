@@ -1,5 +1,5 @@
 import { Status, TableCell, TableRow } from '@interdomestik/ui';
-import { useLocale, useMessages, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Fragment } from 'react';
 
 import { Link } from '@/i18n/routing';
@@ -34,11 +34,12 @@ type CategoryKey = Parameters<ReturnType<typeof useTranslations<'claims.category
 /** Both are medical in the domain (transition-evidence.ts); intake no longer offers them, old cases do. */
 const MEDICAL_ALIASES: ReadonlySet<string> = new Set(['injury', 'invalidity']);
 
-function categoryKey(value: string | null, names: object) {
+function categoryKey(value: string | null, isNamed: (key: CategoryKey) => boolean) {
   const known = value?.trim().toLowerCase() ?? '';
   const key = MEDICAL_ALIASES.has(known) ? 'medical' : known;
-  // Own names only: the translator's `has` also finds what every object inherits.
-  return Object.hasOwn(names, key) ? (key as CategoryKey) : null;
+  // The translator's `has` also finds what every object inherits, and follows a dot into it.
+  const isPlainName = /^[a-z_]+$/.test(key) && !(key in Object.prototype);
+  return isPlainName && isNamed(key as CategoryKey) ? (key as CategoryKey) : null;
 }
 
 /** One case: a table row on a computer, the same facts as one large target on the phone. */
@@ -51,7 +52,7 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
   // two-segment `number/[claimNumber]` route), so only an empty or dot-segment id gets no link.
   const segment = toLinkPathSegment(claim.id);
   const step = getPrimaryDirectiveVariant(claim.status, claim.ownerName ?? undefined);
-  const category = categoryKey(claim.category, useMessages().claims?.category ?? {});
+  const category = categoryKey(claim.category, tCategory.has);
   // A title may be blank and may be the number itself: the link always has a name, the number stands once.
   const name = claim.title.trim() || claim.claimNumber || t('case_list.columns.case');
   const updated = formatPilotDate(claim.updatedAt ?? null, locale, '');
