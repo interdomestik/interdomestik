@@ -59,6 +59,37 @@ async function requireMergeOf(client, sha, head, base) {
 // The identity is the tested merge of `expected`. A pull request behind main keeps its base and head,
 // while GitHub rebuilds its current merge on a newer main: that one must still merge this same head,
 // and it must not move while the feedback is read.
+// One key once. A list that names an item twice was read while it changed: it is refused as moved
+// and no entry of it is picked, also when the two entries look the same.
+function requireOnce(keys) {
+  const known = keys.filter(key => key !== undefined && key !== null);
+  if (new Set(known).size !== known.length) throw new Error(FEEDBACK_MOVED);
+}
+
+export async function pagesOnce(client, endpoint, key) {
+  const result = await client.pages(endpoint, key);
+  requireOnce((result.values ?? []).map(item => item?.id));
+  return result;
+}
+
+// The same rule for every list of one feedback read. A review thread comes without an id in this
+// query, so the addresses of its comments are its key, across all pages.
+function readingOnce(client) {
+  const comments = [];
+  return {
+    repository: client.repository,
+    request: (...args) => client.request(...args),
+    pages: (endpoint, key) => pagesOnce(client, endpoint, key),
+    async graphql(query, variables) {
+      const data = await client.graphql(query, variables);
+      const threads = data.repository.pullRequest.reviewThreads.nodes;
+      comments.push(...threads.flatMap(thread => thread.comments.nodes.map(item => item.url)));
+      requireOnce(comments);
+      return data;
+    },
+  };
+}
+
 // `current` is the merge the caller saw on the pull request: the capture verifies that one, not another.
 export async function captureFeedback(client, number, expected, current) {
   const endpoint = `repos/${client.repository}/pulls/${number}`;
@@ -78,7 +109,7 @@ export async function captureFeedback(client, number, expected, current) {
   await requireMergeOf(client, testedMerge, head, base);
   if (pull.merge_commit_sha !== testedMerge)
     await requireMergeOf(client, pull.merge_commit_sha, head);
-  const feedback = await collectFeedback(client, pull);
+  const feedback = await collectFeedback(readingOnce(client), pull);
   if (Object.values(feedback.pagination).some(value => value !== true))
     throw new Error('feedback pagination incomplete');
   const finalPull = await client.request(endpoint);

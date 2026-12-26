@@ -18,7 +18,7 @@ import {
   UNCHANGED,
   NOT_ADMITTED,
 } from './pr-feedback-report.mjs';
-import { captureFeedback, FEEDBACK_MOVED } from './pr-feedback-snapshot.mjs';
+import { captureFeedback, FEEDBACK_MOVED, pagesOnce } from './pr-feedback-snapshot.mjs';
 
 const REPOSITORY = 'interdomestik/interdomestik';
 const WORKFLOW_FILES = ['pr-delivery-gate.yml'];
@@ -26,7 +26,7 @@ const RUN_SELECTION_LIMIT = 20;
 const MOVED_DURING_RUN = 'changed during the run, nothing dispatched';
 
 async function completePages(client, endpoint, key) {
-  const result = await client.pages(endpoint, key);
+  const result = await pagesOnce(client, endpoint, key);
   if (!result.complete) throw new Error('refresh pagination incomplete');
   return result.values;
 }
