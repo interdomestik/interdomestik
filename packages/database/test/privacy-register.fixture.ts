@@ -136,7 +136,7 @@ const personRecordNames = new Set([
 ]);
 
 // Match the ASCII words with the same Unicode case folding as the /iu patterns.
-const foldName = (name: string) => name.toLowerCase().replaceAll('ſ', 's');
+const foldName = (name: string) => name.toLowerCase().replaceAll('\u017F', 's');
 const lastWord = (name: string) => name.slice(name.lastIndexOf('_') + 1);
 
 function idStem(name: string): string {
