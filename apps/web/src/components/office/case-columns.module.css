@@ -5,7 +5,7 @@
     display: grid;
     reading-flow: grid-rows;
     grid-template-columns:
-      minmax(0, 1.55fr) minmax(0, 0.8fr) minmax(0, 0.95fr)
+      minmax(0, 1.55fr) minmax(7rem, 0.8fr) minmax(0, 0.95fr)
       minmax(0, 1.15fr) minmax(0, 6.5rem);
     grid-template-areas:
       'title turn phase member updated'
@@ -17,7 +17,7 @@
 
   [data-with-step] .row.row.row.row {
     grid-template-columns:
-      minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(0, 0.8fr)
+      minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(7rem, 0.8fr)
       minmax(0, 0.95fr) minmax(0, 1.15fr) minmax(0, 6.5rem);
     grid-template-areas:
       'title step turn phase member updated'
