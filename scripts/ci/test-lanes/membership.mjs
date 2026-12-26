@@ -4,16 +4,18 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { contractTestPlan, RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
-import {
-  listVitestFiles,
-  projectCoverageTargets,
-  readInvocations,
-  vitestProjects,
-} from '../db-lanes/coverage-lane.mjs';
+import { readInvocations } from '../db-lanes/coverage-lane.mjs';
 import { repositoryInventory } from '../db-lanes/inventory.mjs';
 import { selectsKsGate } from '../db-lanes/playwright-gate.mjs';
 import { LANE_STEPS, laneCommand } from './lane-steps.mjs';
-import { listBrowserSpecs, NIGHTLY_PROJECTS, OTHER_TENANT, SET_ASIDE } from './runner-lists.mjs';
+import {
+  coverageFiles,
+  listBrowserSpecs,
+  listSourceTests,
+  NIGHTLY_PROJECTS,
+  OTHER_TENANT,
+  SET_ASIDE,
+} from './runner-lists.mjs';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 export const EXCLUSIONS = 'scripts/ci/test-lane-exclusions.json';
@@ -28,6 +30,9 @@ const BROWSER_SPEC = /^apps\/web\/e2e\/.+\.spec\.ts$/u;
 const OPT_IN = /PILOT_DB_MUTATION_TESTS|WP12_1_M5_(?:PRECHECK|CUTOVER)/u;
 // The database lanes leave this file to the coverage run, where its cases need no database.
 const COVERAGE_RUNS = new Set(['packages/domain-claims/src/support-handoffs/queue.detail.test.ts']);
+// The lanes of the database inventory whose way is proven in lane-steps.mjs. The inventory names others
+// too; their files count only if a lane below runs them.
+const DATABASE_LANES = /^(?:advisory\/.+|e2e-gate\/(?:RLS|journal-parity)|conditional\/pg17-.+)$/u;
 const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
 
@@ -64,6 +69,18 @@ export function readExclusions(source) {
 // The one command that each step may hold. The others are read below.
 const COMMANDS = {
   releaseGate: 'pnpm test:release-gate',
+  journalParity: [
+    'pnpm db:migrate',
+    'if [[ "${{ github.event_name }}" != "pull_request" ]]; then',
+    '  pnpm seed:e2e',
+    '  pnpm seed:assert-e2e',
+    'fi',
+    'pnpm db:journal:parity',
+  ].join('\n'),
+  rls: 'pnpm db:rls:test',
+  pg17: ['proof', 'a1', 'runtime-recovery']
+    .map(name => `bash scripts/ci/staging-pg17-${name}.sh`)
+    .join(' && '),
   contracts: 'pnpm test:ci:contracts:parallel',
   databaseContracts: 'node --test scripts/ci/db-lanes/*.test.mjs',
   databasePg: 'source scripts/ci/db-lanes/advisory-steps.sh pg',
@@ -162,18 +179,14 @@ export function readSelections(root = repoRoot, files = trackedTestFiles(root)) 
   const read = file => readFileSync(join(root, file), 'utf8');
   const { invocations, releaseGate, strict } = laneCommands(read);
   const specs = ({ args, env }) => listBrowserSpecs(root, args, env);
-  const sources = vitestProjects(files.filter(file => SOURCE_TEST.test(file)));
-  const coverage = [...sources].flatMap(([project, candidates]) => {
-    const manifest = JSON.parse(read(`${project}/package.json`));
-    return [...projectCoverageTargets(root, project, candidates, manifest, invocations)];
-  });
+  const sources = files.filter(file => SOURCE_TEST.test(file));
   return {
     read,
     contracts: new Set(Object.values(contractTestPlan(root).shards).flat()),
     releaseGate: new Set(releaseGate),
-    coverage: new Set(coverage),
+    coverage: coverageFiles(root, sources, read, invocations),
     database: new Map(repositoryInventory(root).map(row => [row.file, row])),
-    helpers: listVitestFiles(root, 'apps/web', [], ['--config', 'vitest.e2e.config.ts']),
+    helpers: listSourceTests(root, 'apps/web', ['--config', 'vitest.e2e.config.ts']),
     guards: new Set(
       read('scripts/e2e-strict-guards.sh')
         .split('\n')
@@ -208,7 +221,7 @@ function sourceLane(file, { coverage, database }) {
   const row = database.get(file);
   // The database lanes keep their own list of files that they do not run.
   if (row?.exclusion && !COVERAGE_RUNS.has(file)) return undefined;
-  if (row?.lanes.length) return 'database-lanes';
+  if (row?.lanes.some(lane => DATABASE_LANES.test(lane))) return 'database-lanes';
   return coverage.has(file) ? 'pr/unit-coverage' : undefined;
 }
 

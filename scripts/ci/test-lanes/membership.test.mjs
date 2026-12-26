@@ -79,6 +79,9 @@ test('a database test counts only where the database lanes themselves run it', (
   const file = 'packages/database/test/pg/a.test.ts';
   const lane = row => laneOf(file, selections({ database: new Map([[file, { file, ...row }]]) }));
   assert.equal(lane({ lanes: ['advisory/node-pg'] }), 'database-lanes');
+  assert.equal(lane({ lanes: ['e2e-gate/RLS'] }), 'database-lanes');
+  // A lane of the inventory whose way nobody has proven here.
+  assert.equal(lane({ lanes: ['e2e-gate/other'] }), undefined);
   assert.equal(lane({ lanes: [], exclusion: { reason: 'needs PostgreSQL 16' } }), undefined);
   assert.equal(laneOf(file, selections()), undefined);
   // The review's own example, in the repository as it stands.

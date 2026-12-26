@@ -191,7 +191,7 @@ export function listVitestFiles(root, project, candidates, options) {
   return new Set(listing.map(({ file }) => relative(root, file)));
 }
 
-export function* projectCoverageTargets(root, project, candidates, manifest, invocations) {
+function* projectCoverageTargets(root, project, candidates, manifest, invocations) {
   for (const { filter, runner, vitestOptions } of invocations) {
     if (!matchesGlob(manifest.name, filter)) continue;
     if (runner === 'test:unit' && manifest.scripts?.['test:unit'] !== 'vitest run') {

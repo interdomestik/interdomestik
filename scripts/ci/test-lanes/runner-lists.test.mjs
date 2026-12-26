@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { projectCoverageTargets } from '../db-lanes/coverage-lane.mjs';
 import { repoRoot } from './membership.mjs';
-import { listBrowserSpecs, runnableSpecs, SET_ASIDE } from './runner-lists.mjs';
+import { coverageFiles, listBrowserSpecs, runnableSpecs, SET_ASIDE } from './runner-lists.mjs';
 
 /** A small project of its own that uses the real runner of a workspace package. */
 function projectOf(t, owner, files) {
@@ -57,23 +64,86 @@ test('a report with an error proves nothing', () => {
   assert.throws(() => runnableSpecs(report, '/x'), /broken spec/u);
 });
 
-test('Vitest itself names the source tests: a file outside the include gets no credit', t => {
-  const body = "import { it } from 'vitest';\nit('runs', () => {});\n";
+const PROJECT = 'packages/domain-x';
+/** The files of a small package that the coverage gate runs, with one part of it changed. */
+function covered(t, { config = "include: ['src/**/*.test.ts']", files = {}, ...change } = {}) {
   const manifest = { name: '@interdomestik/domain-x', scripts: { 'test:unit': 'vitest run' } };
-  const project = 'packages/domain-x';
+  const own = Object.fromEntries(
+    Object.entries({ 'demo.test.ts': "it('runs', () => {});", ...files }).map(([name, body]) => [
+      `${PROJECT}/src/${name}`,
+      `import { describe, it } from 'vitest';\n${body}\n`,
+    ])
+  );
   const root = projectOf(t, 'packages/domain-claims', {
-    [`${project}/package.json`]: JSON.stringify(manifest),
-    [`${project}/vitest.config.mjs`]: "export default { test: { include: ['src/**/*.test.ts'] } };",
-    [`${project}/src/demo.test.ts`]: body,
-    [`${project}/src/demo.test.tsx`]: body,
+    [`${PROJECT}/package.json`]: JSON.stringify({ ...manifest, ...change.manifest }),
+    [`${PROJECT}/vitest.config.mjs`]: change.source ?? `export default { test: { ${config} } };`,
+    ...own,
   });
-  const candidates = ['demo.test.ts', 'demo.test.tsx'].map(name => `${project}/src/${name}`);
-  const covered = (change, filter = '@interdomestik/domain-*') => [
-    ...projectCoverageTargets(root, project, candidates, { ...manifest, ...change }, [
-      { filter, runner: 'test:unit', vitestOptions: [] },
-    ]),
-  ];
-  assert.deepEqual(covered({}), [`${project}/src/demo.test.ts`]);
-  assert.deepEqual(covered({ scripts: { 'test:unit': 'echo none' } }), []);
-  assert.deepEqual(covered({}, '@interdomestik/shared-auth'), []);
+  const invocation = { filter: '@interdomestik/domain-*', runner: 'test:unit', vitestOptions: [] };
+  const read = file => readFileSync(join(root, file), 'utf8');
+  return [
+    ...coverageFiles(root, Object.keys(own), read, [{ ...invocation, ...change.invocation }]),
+  ].map(file => file.slice(`${PROJECT}/src/`.length));
+}
+
+test('Vitest itself names the source tests: a file outside the include gets no credit', t => {
+  assert.deepEqual(covered(t, { files: { 'demo.test.tsx': "it('x', () => {});" } }), [
+    'demo.test.ts',
+  ]);
+  assert.deepEqual(covered(t, { manifest: { scripts: { 'test:unit': 'echo none' } } }), []);
+  assert.deepEqual(covered(t, { invocation: { filter: '@interdomestik/shared-auth' } }), []);
+});
+
+test('a file counts only when Vitest runs a case of it with the settings of the lane', t => {
+  process.env.TEST_LANES_OPT_IN = '1';
+  t.after(() => delete process.env.TEST_LANES_OPT_IN);
+  const files = {
+    'skipped.test.ts': "it.skip('x', () => {});",
+    'todo.test.ts': "it.todo('x');",
+    'block.test.ts': "describe.skip('x', () => { it('y', () => {}); });",
+    'option.test.ts': "it('x', { skip: true }, () => {});",
+    'waits.test.ts':
+      "describe.runIf(process.env.TEST_LANES_OPT_IN)('x', () => { it('y', () => {}); });",
+    'alias.test.ts':
+      "const suite = process.env.TEST_LANES_OPT_IN ? describe : describe.skip;\nsuite('x', () => { it('y', () => {}); });",
+    // These run, although a parser alone cannot tell or would say no.
+    'ci.test.ts': "it.runIf(process.env.CI)('x', () => {});",
+    'helper.test.ts': "const add = name => it(name, () => {});\n['a', 'b'].forEach(add);",
+    'mixed.test.ts': "it.skip('x', () => {});\nit('y', () => {});",
+  };
+  assert.deepEqual(
+    covered(t, { files }).sort((a, b) => a.localeCompare(b)),
+    ['ci.test.ts', 'demo.test.ts', 'helper.test.ts', 'mixed.test.ts']
+  );
+});
+
+test('a Vitest setting that can leave out cases is refused with its name', t => {
+  const include = "include: ['src/**/*.test.ts']";
+  for (const [name, setting] of [
+    ['testNamePattern', 'testNamePattern: /^other/'],
+    ['testNamePattern', "testNamePattern: 'runs'"],
+    ['shard', "shard: '1/2'"],
+    ['bail', 'bail: 1'],
+    ['retry', 'retry: 2'],
+    ['runner', "runner: './runner.mjs'"],
+    ['sequence', 'sequence: { shuffle: true }'],
+    ['tagsFilter', "tags: [{ name: 'slow' }], tagsFilter: ['!slow']"],
+    ['passWithNoTests', 'passWithNoTests: true'],
+    ['dangerouslyIgnoreUnhandledErrors', 'dangerouslyIgnoreUnhandledErrors: true'],
+  ])
+    assert.throws(
+      () => covered(t, { config: `${include}, ${setting}` }),
+      new RegExp(`${PROJECT}: the Vitest setting .*${name}`, 'u'),
+      setting
+    );
+  // The same filter from a plugin, and from the command of the lane.
+  const plugin = "{ name: 'x', config: () => ({ test: { testNamePattern: /^other/ } }) }";
+  assert.throws(
+    () => covered(t, { source: `export default { plugins: [${plugin}], test: { ${include} } };` }),
+    /testNamePattern/u
+  );
+  assert.throws(
+    () => covered(t, { invocation: { vitestOptions: ['--testNamePattern=other'] } }),
+    /testNamePattern/u
+  );
 });

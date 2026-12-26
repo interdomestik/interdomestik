@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, matchesGlob, relative } from 'node:path';
+import { vitestProjects } from '../db-lanes/coverage-lane.mjs';
 
 // What the runners themselves select. No file name or source text is judged here.
 
@@ -12,6 +13,16 @@ export const CLOSES_SWITCH = '@closes-switch';
 // Playwright matches a pattern against "project file title".
 export const OTHER_TENANT = String.raw`(ks-sq|mk-mk) \S*pilot/c1-|pilot-mk \S*pilot/c2-`;
 export const NIGHTLY_PROJECTS = ['--project=ks-sq', '--project=mk-mk', '--project=pilot-mk'];
+
+// The environment is the lane's: a setting of the caller must not switch on a case that waits for it.
+const laneEnvironment = env => ({
+  PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  CI: '1',
+  DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test',
+  BETTER_AUTH_SECRET: 'test-secret-for-ci-only-do-not-use-in-production',
+  ...env,
+});
 
 const everyCase = suite => [
   ...(suite.specs ?? []).flatMap(spec => spec.tests),
@@ -26,10 +37,7 @@ export function runnableSpecs(report, root) {
     .map(suite => relative(root, join(report.config.rootDir, suite.file)));
 }
 
-/**
- * The browser specs that `playwright test` with these arguments would run, as Playwright lists them.
- * The environment is the lane's: a setting of the caller must not switch on a case that waits for it.
- */
+/** The browser specs that `playwright test` with these arguments would run, as Playwright lists them. */
 export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
   const temp = mkdtempSync(join(tmpdir(), 'test-lanes-list-'));
   const file = join(temp, 'report.json');
@@ -40,15 +48,7 @@ export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
       {
         cwd: join(root, project),
         encoding: 'utf8',
-        env: {
-          PATH: process.env.PATH,
-          HOME: process.env.HOME,
-          CI: '1',
-          DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test',
-          BETTER_AUTH_SECRET: 'test-secret-for-ci-only-do-not-use-in-production',
-          ...env,
-          PLAYWRIGHT_JSON_OUTPUT_FILE: file,
-        },
+        env: laneEnvironment({ ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: file }),
       }
     );
     if (status !== 0)
@@ -59,4 +59,38 @@ export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }
+}
+
+// What a package may change of Vitest's own settings. None of these can leave out a case of a file
+// that Vitest lists; a name pattern, a tag filter, a shard or a setting of tomorrow is refused.
+const KNOWN_SETTINGS = new Set(['environment', 'include', 'exclude', 'coverage']);
+
+/** The test files of a package of which Vitest itself runs at least one case with these options. */
+export function listSourceTests(root, project, options = []) {
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, 'vitest-cases.mjs'), ...options],
+    { cwd: join(root, project), encoding: 'utf8', env: laneEnvironment(), maxBuffer: 1 << 26 }
+  );
+  if (status !== 0) throw new Error(`Vitest cannot list ${project}: ${stderr.slice(-2000)}`);
+  const { settings, files } = JSON.parse(stdout.trim().split('\n').at(-1));
+  const unknown = settings.filter(name => !KNOWN_SETTINGS.has(name));
+  if (unknown.length)
+    throw new Error(`${project}: the Vitest setting ${unknown.join(', ')} is not known`);
+  return new Set(files.map(file => relative(realpathSync(root), file)));
+}
+
+/** The source tests that the invocations of the coverage gate run. */
+export function coverageFiles(root, candidates, read, invocations) {
+  const covered = new Set();
+  for (const [project, own] of vitestProjects(candidates)) {
+    const { name, scripts } = JSON.parse(read(`${project}/package.json`));
+    for (const { filter, runner, vitestOptions } of invocations) {
+      if (!matchesGlob(name, filter)) continue;
+      if (runner === 'test:unit' && scripts?.['test:unit'] !== 'vitest run') continue;
+      const listed = listSourceTests(root, project, vitestOptions);
+      for (const file of own) if (listed.has(file)) covered.add(file);
+    }
+  }
+  return covered;
 }

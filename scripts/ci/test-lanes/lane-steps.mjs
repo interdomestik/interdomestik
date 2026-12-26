@@ -1,9 +1,19 @@
 import { isDeepStrictEqual } from 'node:util';
 import yaml from 'js-yaml';
+import {
+  knownEnvironment,
+  knownEvent,
+  knownOutput,
+  knownStep,
+  oneLine,
+  onlyKeys,
+  refuse,
+  stepsReadBy,
+  UNLESS_CANCELLED,
+} from './known-forms.mjs';
 
 const BROAD = "needs.validation-surface.outputs.run_broad == 'true'";
 const MAIN = "github.ref == 'refs/heads/main'";
-const UNLESS_CANCELLED = '${{ !cancelled() }}';
 const DATABASE_JOB = [
   "!cancelled() && ( (github.event_name == 'pull_request' && needs.advisory-validation-surface.result == 'success' &&",
   "needs.advisory-validation-surface.outputs.run_broad == 'true') ||",
@@ -12,8 +22,8 @@ const DATABASE_JOB = [
 ].join(' ');
 
 const everyShard = matrix => isDeepStrictEqual(matrix, { shardIndex: [1, 2, 3], shardTotal: [3] });
-const gateAndSmoke = ({ include = [], exclude } = {}) =>
-  !exclude &&
+const gateAndSmoke = ({ include = [], ...other } = {}) =>
+  !Object.keys(other).length &&
   [
     ['gate', 'pr-ks'],
     ['smoke', 'pr-smoke'],
@@ -27,6 +37,12 @@ const JOBS = {
   'ci.yml': {
     'validation-surface': {},
     unit: { if: BROAD, needs: ['validation-surface'] },
+    'e2e-gate': { if: BROAD, needs: ['validation-surface'] },
+  },
+  'ci-pg17-staging.yml': {
+    qualify: {
+      if: `github.event_name == 'pull_request' || (github.event_name == 'schedule' && ${MAIN})`,
+    },
   },
   'contracts-nightly.yml': { contracts: { if: MAIN } },
   'database-lanes.yml': {
@@ -53,7 +69,10 @@ const JOBS = {
 };
 
 const step = (file, event, job, name, condition) => ({ file, event, job, name, condition });
-/** The step of each lane, with the only condition under which it is known to run. */
+/**
+ * The step of each lane, with the only condition under which it is known to run. Where a pull request
+ * starts the workflow only for some paths, the nightly run is the one that counts.
+ */
 export const LANE_STEPS = {
   coverage: step(
     'ci.yml',
@@ -64,23 +83,32 @@ export const LANE_STEPS = {
     "steps.main_coverage_reuse.outcome != 'success' || steps.main_coverage_reuse.outputs.reuse != 'true'"
   ),
   releaseGate: step('ci.yml', 'pull_request', 'unit', 'Release Gate Unit Tests'),
+  // The journal parity is the last command of the step that prepares the database.
+  journalParity: step('ci.yml', 'pull_request', 'e2e-gate', 'Prepare E2E Database'),
+  rls: step('ci.yml', 'pull_request', 'e2e-gate', 'RLS Integration Test'),
+  pg17: step(
+    'ci-pg17-staging.yml',
+    'schedule',
+    'qualify',
+    'Prove staging fresh release on disposable PG17.12'
+  ),
   contracts: step('contracts-nightly.yml', 'schedule', 'contracts', 'Run full contract suite'),
   databaseContracts: step(
     'database-lanes.yml',
-    'pull_request',
+    'schedule',
     'database-lanes-advisory',
     'Check database inventory contract'
   ),
   databasePg: step(
     'database-lanes.yml',
-    'pull_request',
+    'schedule',
     'database-lanes-advisory',
     'Run advisory PG database tests',
     UNLESS_CANCELLED
   ),
   databaseUnit: step(
     'database-lanes.yml',
-    'pull_request',
+    'schedule',
     'database-lanes-advisory',
     'Report database selection and run unit tests',
     UNLESS_CANCELLED
@@ -117,7 +145,7 @@ export const LANE_STEPS = {
   ),
   laneContracts: step(
     'test-lanes.yml',
-    'pull_request',
+    'schedule',
     'membership',
     'Every test file has a lane or a reason'
   ),
@@ -126,46 +154,70 @@ export const LANE_STEPS = {
   helpers: step('test-lanes.yml', 'schedule', 'tools', 'Browser helper units', UNLESS_CANCELLED),
 };
 
-const oneLine = condition =>
-  typeof condition === 'string' ? condition.replace(/\s+/gu, ' ').trim() : condition;
+const WORKFLOW_KEYS = ['name', 'on', 'concurrency', 'permissions', 'env', 'jobs'];
+const JOB_KEYS = [
+  ...['name', 'needs', 'if', 'runs-on', 'permissions', 'outputs', 'env', 'services', 'steps'],
+  ...['strategy', 'timeout-minutes', 'continue-on-error'],
+];
+const isLane = (file, job, { name }) =>
+  Object.values(LANE_STEPS).some(
+    lane => lane.file === file && lane.job === job && lane.name === name
+  );
 
-const started = (events, event) =>
-  event === 'schedule'
-    ? Array.isArray(events?.schedule) && events.schedule.some(({ cron }) => cron)
-    : Boolean(events && Object.hasOwn(events, event));
-
-/** Why a job is not known to run, or undefined when it is. */
-function jobDoubt(jobs, known, name) {
+/** Refuses a job, or a job that it needs, unless everything up to the end of `steps` is known. */
+function knownJob(read, { file, jobs }, name, stepsOf = job => job.steps) {
+  const place = `${file}, job ${name}`;
   const job = jobs?.[name];
-  const accepted = known[name];
-  if (!job || !accepted) return `job ${name} is missing or not reviewed`;
-  if (oneLine(job.if) !== accepted.if) return `condition of job ${name}: ${oneLine(job.if)}`;
-  const needs = [job.needs ?? []].flat();
-  if (!isDeepStrictEqual(needs, accepted.needs ?? [])) return `prerequisites of job ${name}`;
+  const accepted = JOBS[file][name];
+  if (!job || !accepted) refuse(place, 'it is missing or not reviewed');
+  onlyKeys(job, JOB_KEYS, place);
+  knownEnvironment(job.env, place);
+  if (oneLine(job.if) !== accepted.if) refuse(place, `condition ${oneLine(job.if)}`);
+  if (!/^ubuntu-(?:latest|\d\d\.04)$/u.test(job['runs-on'])) refuse(place, 'runs-on');
+  if (job['timeout-minutes'] !== undefined && !(job['timeout-minutes'] >= 10))
+    refuse(place, 'timeout-minutes');
+  if (job['continue-on-error'] && !accepted.advisory) refuse(place, 'it may fail');
+  onlyKeys(job.strategy, ['matrix', 'fail-fast', 'max-parallel'], `${place}, strategy`);
   if (accepted.matrix ? !accepted.matrix(job.strategy?.matrix) : job.strategy)
-    return `matrix of job ${name}`;
-  if (job.defaults || (job['continue-on-error'] && !accepted.advisory))
-    return `settings of job ${name}`;
-  return needs.map(needed => jobDoubt(jobs, known, needed)).find(Boolean);
+    refuse(place, 'its matrix');
+  const needs = [job.needs ?? []].flat();
+  if (!isDeepStrictEqual(needs, accepted.needs ?? [])) refuse(place, `it needs ${needs}`);
+  for (const needed of needs) knownJob(read, { file, jobs }, needed);
+  for (const [, from, output] of (accepted.if ?? '').matchAll(
+    /\bneeds\.([\w-]+)\.outputs\.([\w-]+)/gu
+  )) {
+    const { outputs, steps } = jobs[from];
+    knownOutput(outputs?.[output], steps, `${file}, job ${from}, output ${output}`, read);
+  }
+  if (!Array.isArray(job.steps)) refuse(place, 'it has no steps');
+  stepsOf(job).forEach((step, index) => {
+    // Another lane's step is judged as that lane.
+    if (!isLane(file, name, step))
+      knownStep(step, `${place}, step ${step?.name ?? index + 1}`, read);
+  });
 }
 
 /** The command that a lane's step surely runs; an error when the workflow leaves any doubt. */
 export function laneCommand(read, lane) {
   const { file, event, job, name, condition } = LANE_STEPS[lane];
-  const refuse = why => {
-    throw new Error(`${file}, step "${name}" is not known to run: ${why}`);
-  };
-  const workflow = yaml.load(read(`.github/workflows/${file}`));
-  if (!started(workflow?.on, event)) refuse(`no ${event} event`);
-  if (workflow.defaults) refuse('defaults of the workflow');
-  const doubt = jobDoubt(workflow.jobs, JOBS[file], job);
-  if (doubt) refuse(doubt);
-  const found = (workflow.jobs[job].steps ?? []).filter(candidate => candidate.name === name);
-  if (found.length !== 1) refuse(`found ${found.length} times`);
-  const [only] = found;
-  if (oneLine(only.if) !== condition) refuse(`condition ${oneLine(only.if)}`);
-  for (const setting of ['continue-on-error', 'shell', 'working-directory'])
-    if (only[setting]) refuse(setting);
-  if (typeof only.run !== 'string' || !only.run.trim()) refuse('no command');
-  return only.run.trim();
+  const { on, ...workflow } = yaml.load(read(`.github/workflows/${file}`));
+  onlyKeys(workflow, WORKFLOW_KEYS, file);
+  knownEnvironment(workflow.env, file);
+  knownEvent({ ...workflow, on }, event, file);
+
+  const place = `${file}, job ${job}, step ${name}`;
+  const steps = workflow.jobs?.[job]?.steps ?? [];
+  const found = steps.filter(step => step?.name === name);
+  if (found.length !== 1) refuse(place, `it stands there ${found.length} times`);
+  const [step] = found;
+  const before = steps.slice(0, steps.indexOf(step));
+  knownJob(read, { file, jobs: workflow.jobs }, job, () => before);
+
+  onlyKeys(step, ['name', 'id', 'if', 'env', 'run'], place);
+  knownEnvironment(step.env, place);
+  if (oneLine(step.if) !== condition) refuse(place, `condition ${oneLine(step.if)}`);
+  for (const [, id] of stepsReadBy(step))
+    if (!before.some(earlier => earlier.id === id)) refuse(place, `there is no step ${id} before`);
+  if (typeof step.run !== 'string' || !step.run.trim()) refuse(place, 'it has no command');
+  return step.run.trim();
 }
