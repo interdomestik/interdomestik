@@ -13,12 +13,11 @@ import {
 export const citedPath = (person: Person) =>
   `pii/tenants/${tenant}/claims/${person.case}/${person.case}-cited.pdf`;
 
-/** One file that a kept authority cites and that three other rows carry by the same path. */
+/** One file that a kept authority cites and that a second table lists by the same path. */
 function citedDocument(person: Person): [string, Row][] {
   const id = `${person.case}-cited`;
   const path = citedPath(person);
   const file = { file_size: 10, uploaded_by: person.user };
-  const listed = { ...file, tenant_id: tenant, storage_path: path, mime_type: 'application/pdf' };
   const name = `${person.name} signed.pdf`;
   const ofCase = { tenant_id: tenant, claim_id: person.case };
   return [
@@ -53,20 +52,13 @@ function citedDocument(person: Person): [string, Row][] {
     [
       'documents',
       {
-        ...listed,
-        id: `${id}-case`,
+        ...file,
+        id: `${id}-listed`,
+        tenant_id: tenant,
+        storage_path: path,
+        mime_type: 'application/pdf',
         entity_type: 'claim',
         entity_id: person.case,
-        file_name: name,
-      },
-    ],
-    [
-      'documents',
-      {
-        ...listed,
-        id: `${id}-person`,
-        entity_type: 'member',
-        entity_id: person.user,
         file_name: name,
       },
     ],
