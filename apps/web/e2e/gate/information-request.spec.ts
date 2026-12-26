@@ -212,6 +212,13 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
 
       await member.page.reload();
+      await expect(
+        member.page
+          .getByTestId('member-claim-detail-page')
+          .locator('summary')
+          .getByText('Zyra e ka parë këtë dokument.', { exact: true })
+      ).toBeVisible();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('Zyra e ka parë këtë dokument.');
 
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
@@ -250,6 +257,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
           )
       ).toHaveLength(1);
       await member.page.reload();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card.getByTestId('information-request-status')).toHaveText('E mbyllur');
       await expect(card.getByRole('link')).toHaveCount(0);
       expect(await db.query.claims.findFirst({ where: eq(claims.id, fixture.claimId) })).toEqual(

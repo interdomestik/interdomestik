@@ -36,6 +36,7 @@ export function MemberClaimSection({
   icon: Icon,
   children,
   notice,
+  summaryText,
   alert,
   childErrorLabel,
   onToggle,
@@ -44,6 +45,7 @@ export function MemberClaimSection({
   icon: LucideIcon;
   children: ReactNode;
   notice?: string;
+  summaryText?: string;
   alert?: boolean;
   childErrorLabel?: string;
   onToggle?: (open: boolean) => void;
@@ -57,7 +59,14 @@ export function MemberClaimSection({
         <span data-slot="tile" aria-hidden="true">
           <Icon />
         </span>
-        {label}
+        {summaryText ? (
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {label}
+            <span className="block text-sm font-normal">{summaryText}</span>
+          </span>
+        ) : (
+          label
+        )}
         <span className="ms-auto flex shrink-0 items-center gap-2">
           <span role="status">
             {notice && (

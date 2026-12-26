@@ -42,6 +42,7 @@ import {
 
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
+  hasSeenRequestEvidence?: boolean;
   turn: MemberCaseTurn;
   phase: ReactNode;
   hasPhaseLabel: boolean;
@@ -58,6 +59,7 @@ export function MemberClaimDetailOpsPage({
   claim,
   currentUser,
   informationRequests,
+  hasSeenRequestEvidence,
   turn,
   phase,
   hasPhaseLabel,
@@ -211,6 +213,7 @@ export function MemberClaimDetailOpsPage({
         label={tContinuity('progress')}
         icon={TrendingUp}
         notice={notice}
+        summaryText={hasSeenRequestEvidence ? t('memberCase.request.seen') : undefined}
         alert={turn.kind === 'unread'}
         childErrorLabel={t('informationRequests.downloadError')}
       >

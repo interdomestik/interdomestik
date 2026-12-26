@@ -100,6 +100,9 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       informationRequests={
         <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
       }
+      hasSeenRequestEvidence={informationRequests?.some(request =>
+        request.evidence.some(evidence => Boolean(evidence.acknowledgedAt))
+      )}
       turn={turn}
       claim={serializedClaim}
       currentUser={{

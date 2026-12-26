@@ -122,13 +122,13 @@ export function MemberClaimDetailHeader({
           ))}
       </div>
 
-      <nav aria-label={t('sectionNavigation')} className="sr-only focus-within:not-sr-only">
-        <ul className="flex flex-wrap gap-x-5 gap-y-1">
+      <nav aria-label={t('sectionNavigation')} className="sr-only w-full focus-within:not-sr-only">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 whitespace-normal">
           {sectionLinks.map(section => (
-            <li key={section.id}>
+            <li key={section.id} className="min-w-0 max-w-full">
               <SectionJumpLink
                 href={`#${section.id}`}
-                className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-primary focus:outline focus:outline-2 focus:outline-ring"
+                className="flex min-h-11 items-center rounded-md [overflow-wrap:anywhere] px-2 text-sm font-medium text-primary focus:outline focus:outline-2 focus:outline-ring"
               >
                 {section.label}
               </SectionJumpLink>
