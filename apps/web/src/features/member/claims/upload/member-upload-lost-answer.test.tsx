@@ -2,7 +2,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Activity } from 'react';
 import { describe, expect, it } from 'vitest';
+import de from '@/messages/de/claims.json';
+import en from '@/messages/en/claims.json';
+import mk from '@/messages/mk/claims.json';
 import claims from '@/messages/sq/claims.json';
+import sr from '@/messages/sr/claims.json';
 import { button, copy, element, mocks, page, toCheck } from './member-upload.test-support';
 
 const memberCase = claims.claims.memberCase;
@@ -50,6 +54,48 @@ describe('member upload while the outcome is open', () => {
     expect(await screen.findByTestId('member-upload-notSent')).toHaveTextContent(copy.notSent);
     expect(screen.queryByText(copy.refused)).not.toBeInTheDocument();
     expect(screen.getByTestId('member-upload-facts')).toHaveTextContent('preventivi.pdf');
+    await user.click(button(copy.retry));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('words for an open outcome', () => {
+  it.each([
+    ['sq', claims, /lidhja/i],
+    ['mk', mk, /врската/i],
+    ['en', en, /connection/i],
+    ['de', de, /verbindung/i],
+    ['sr', sr, /veza/i],
+  ])('claim no broken connection in %s', (_locale, catalogue, connection) => {
+    expect(catalogue.claims.memberCase.upload.unknown).not.toMatch(connection);
+    expect(catalogue.claims.memberCase.help.unknown).not.toMatch(connection);
+  });
+});
+
+describe('member upload whose time has just ended', () => {
+  it('does not blame the connection: the server may have answered', () => {
+    expect(copy.unknown).not.toMatch(/lidhja/i);
+    expect(mk.claims.memberCase.upload.unknown).not.toMatch(/врската/i);
+  });
+
+  it('asks about the same upload until the server says that nothing was stored', async () => {
+    mocks.confirm
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_closing', status: 500 })
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_closing', status: 500 })
+      .mockResolvedValueOnce({ success: false, error: 'evidence_upload_expired', status: 409 });
+    page();
+    const user = await toCheck();
+    await user.click(button(copy.send));
+    expect(await screen.findByTestId('member-upload-unknown')).toHaveTextContent(copy.unknown);
+    expect(screen.queryByText(copy.unsent)).not.toBeInTheDocument();
+    await user.click(button(copy.retry));
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('member-upload-unknown')).toBeVisible();
+    expect(mocks.confirm.mock.calls[1]).toEqual(mocks.confirm.mock.calls[0]);
+    await user.click(button(copy.retry));
+    expect(await screen.findByTestId('member-upload-notSent')).toHaveTextContent(copy.notSent);
+    expect(mocks.generate).toHaveBeenCalledOnce();
     await user.click(button(copy.retry));
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
     expect(mocks.generate).toHaveBeenCalledTimes(2);

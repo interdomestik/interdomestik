@@ -7,7 +7,7 @@ import { importDomain } from './claim-correspondence-domain.fixture';
 import { seedRecipient } from './wp11-verified-recipient-rls.fixture';
 
 const reportingStart = '2026-11-20T00:00:00.000Z';
-const arrived = '2026-11-20T14:59:00Z'; // Friday, 15:59 in Skopje.
+const arrived = '2026-11-20T15:01:00Z'; // Friday, 16:01 in Skopje.
 const deadline = '2026-11-23T15:00:00Z';
 const lateAnswer = '2026-11-23T15:00:01Z';
 
@@ -20,6 +20,8 @@ async function seedRequests(
   const actor = `${tenant}-admin`;
   const claim = `${tenant}-claim`;
   const message = `${tenant}-message`;
+  const reply = `${tenant}-reply`;
+  const followUp = `${tenant}-follow-up`;
   const handoff = `${tenant}-handoff`;
   await seedRecipient(admin, tenant, member, { preference: false });
   await seedRecipient(admin, tenant, actor, { roleName: 'tenant_admin', preference: false });
@@ -27,11 +29,15 @@ async function seedRequests(
       case_lifecycle_state, recovery_lifecycle_state)
     values (${claim}, ${tenant}, ${member}, 'SLA claim', 'vehicle', 'Fixture', 'submitted', 'not_started')`;
   await admin`insert into claim_messages (id, tenant_id, claim_id, sender_id, content)
-    values (${message}, ${tenant}, ${claim}, ${member}, 'SLA member message')`;
+    values (${message}, ${tenant}, ${claim}, ${member}, 'SLA member message'),
+           (${reply}, ${tenant}, ${claim}, ${actor}, 'SLA public reply'),
+           (${followUp}, ${tenant}, ${claim}, ${actor}, 'SLA follow-up')`;
   await admin`insert into claim_response_requests
-      (id, tenant_id, claim_id, kind, source_message_id, requested_at, answered_at)
-    values (${claim}, ${tenant}, ${claim}, 'claim_submitted', null, ${arrived}, ${answers.claim}),
-           (${message}, ${tenant}, ${claim}, 'member_message', ${message}, ${arrived}, ${answers.message})`;
+      (id, tenant_id, claim_id, kind, source_message_id, requested_at, answered_at, answer_kind, answer_message_id)
+    values (${claim}, ${tenant}, ${claim}, 'claim_submitted', null, ${arrived}, ${answers.claim},
+            'public_staff_message', ${reply}),
+           (${message}, ${tenant}, ${claim}, 'member_message', ${message}, ${arrived}, ${answers.message},
+            ${answers.message ? 'public_staff_message' : null}, ${answers.message ? followUp : null})`;
   await admin`insert into support_handoffs
       (id, tenant_id, member_id, subject, message, urgency, trust_risk, created_at)
     values (${handoff}, ${tenant}, ${member}, 'Help Now', 'SLA help request', 'normal', 'low', ${arrived})`;
@@ -102,6 +108,19 @@ export async function proveServiceLevelReport(
       supportHandoffs: onTime,
     });
     assert.equal(begin.mock.callCount(), 2);
+
+    // Old submissions can have an answer timestamp from a status change alone.
+    await admin`update claim_response_requests
+      set answer_kind = 'member_visible_status_change', answer_message_id = null
+      where tenant_id = 'wp11-sla-home' and kind = 'claim_submitted'`;
+    assert.deepEqual(await getServiceLevelReport(home), {
+      ok: true,
+      reportingStart,
+      claims: unanswered,
+      memberMessages: late,
+      supportHandoffs: unanswered,
+    });
+    assert.equal(begin.mock.callCount(), 3);
   } finally {
     if (previous === undefined) delete process.env.SERVICE_LEVEL_REPORTING_START;
     else process.env.SERVICE_LEVEL_REPORTING_START = previous;
