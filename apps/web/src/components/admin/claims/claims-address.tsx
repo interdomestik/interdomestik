@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react';
 
 import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
 import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
