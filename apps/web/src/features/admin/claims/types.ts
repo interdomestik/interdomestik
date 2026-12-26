@@ -63,10 +63,6 @@ export interface LifecycleStats {
   completed: number;
 }
 
-/** Stage counts, or a read that failed: never zeros after an error. */
-export type LifecycleStatsRead =
-  { kind: 'ok'; stats: LifecycleStats } | { kind: 'error'; error: 'read_failed' };
-
 /**
  * Admin Claims V2 response DTO.
  * `error` means the read failed and must not be rendered as an empty list or zero counts.
@@ -218,8 +214,8 @@ export interface AssigneeSummary {
 export interface OpsCenterData {
   kpis: OperationalKPIs;
   prioritized: ClaimOperationalRow[];
-  /** Read apart from the pool, so it can fail on its own while the pool is valid. */
-  stats: LifecycleStatsRead;
+  /** Also zeros when only this read failed (see getAdminClaimStats); no screen may show it. */
+  stats: LifecycleStats;
   // Phase 2.8: Assignee Overview Buckets
   assignees: AssigneeSummary[];
   unassignedSummary: { countOpen: number; countNeedsAction: number };

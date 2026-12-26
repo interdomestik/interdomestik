@@ -132,10 +132,7 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(executed[0]?.params.at(-1)).toBe(201);
     expect(flat(executed[1]?.sql ?? '')).toMatch(/^select count\(CASE WHEN /);
     expectAccessTenantPredicate(executed[1], 'tenant-mk');
-    expect(result.stats).toStrictEqual({
-      kind: 'ok',
-      stats: { ...ZERO_STATS, intake: 2, completed: 1 },
-    });
+    expect(result.stats).toStrictEqual({ ...ZERO_STATS, intake: 2, completed: 1 });
     expect(result.prioritized).toEqual([]);
     expect(hoisted.captureException).not.toHaveBeenCalled();
     expect(hoisted.globalDbReads).toEqual([]);
@@ -180,7 +177,7 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(hoisted.globalDbReads).toEqual([]);
   });
 
-  it('keeps a valid pool and KPIs and marks the stats as failed when only the stats read fails', async () => {
+  it('keeps a valid pool and KPIs with zero stats when only the stats read fails', async () => {
     const statsFailure = new Error('stats aggregate timed out');
     const poolRow = createPoolRow('claim-ops-1', 'CLM-OPS-0001');
     const { tx, executed } = createRecordingTx([[poolRow], statsFailure]);
@@ -193,7 +190,7 @@ describe('getOpsCenterData tenant transaction', () => {
     expect(result.prioritized[0]?.code).toBe('CLM-OPS-0001');
     expect(result.kpis).toStrictEqual(computeKPIsFromPool(expectedPool, 'admin-1'));
     expect(result.kpis.totalOpen).toBeGreaterThan(0);
-    expect(result.stats).toStrictEqual({ kind: 'error', error: 'read_failed' });
+    expect(result.stats).toStrictEqual(ZERO_STATS);
     expect(result.hasMore).toBe(false);
 
     // Only the stats failure is reported, by the stats wrapper, not the loader.

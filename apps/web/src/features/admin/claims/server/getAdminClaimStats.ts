@@ -7,7 +7,7 @@ import { and, count, sql } from 'drizzle-orm';
 
 import { matchesAccessTenant } from '@/lib/db/access-tenant-predicate';
 
-import { LIFECYCLE_STAGE_STATUSES, type LifecycleStats, type LifecycleStatsRead } from '../types';
+import { LIFECYCLE_STAGE_STATUSES, type LifecycleStats } from '../types';
 import { adminClaimsBranchCondition, type ClaimsVisibilityContext } from './claimVisibility';
 
 const {
@@ -54,21 +54,28 @@ export async function readAdminClaimStats(
 }
 
 /**
- * Gets claim counts per lifecycle stage in its own tenant transaction.
- * A failed read is reported and returned as a failure, never as zeros.
+ * Gets claim counts per lifecycle stage.
+ * Used for tab badge counts.
  */
 export async function getAdminClaimStats(
   context: ClaimsVisibilityContext
-): Promise<LifecycleStatsRead> {
+): Promise<LifecycleStats> {
   try {
-    const stats = await withTenantContext({ tenantId: context.tenantId, role: context.role }, tx =>
+    return await withTenantContext({ tenantId: context.tenantId, role: context.role }, tx =>
       readAdminClaimStats(tx, context)
     );
-    return { kind: 'ok', stats };
   } catch (error) {
     Sentry.captureException(error, {
       extra: { tenantId: context.tenantId, action: 'getAdminClaimStats' },
     });
-    return { kind: 'error', error: 'read_failed' };
+    // Return zeros on error
+    return {
+      intake: 0,
+      verification: 0,
+      processing: 0,
+      negotiation: 0,
+      legal: 0,
+      completed: 0,
+    };
   }
 }

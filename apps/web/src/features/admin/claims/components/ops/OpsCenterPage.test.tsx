@@ -53,7 +53,7 @@ const EMPTY_QUEUE: OpsCenterResponse = {
     needsAction: 0,
   },
   prioritized: [],
-  stats: { kind: 'error', error: 'read_failed' },
+  stats: { intake: 0, verification: 0, processing: 0, negotiation: 0, legal: 0, completed: 0 },
   assignees: [],
   unassignedSummary: SUMMARY,
   meSummary: SUMMARY,

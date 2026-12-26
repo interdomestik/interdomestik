@@ -96,7 +96,7 @@ export async function getOpsCenterData(
     const rawRows = await loadOpsCenterPool(context, filters);
 
     // Step 1b: Lifecycle stats, sequentially after the pool transactions are released.
-    // getAdminClaimStats reports a stats-only failure and returns it as a failed read, so a
+    // getAdminClaimStats reports and absorbs a stats-only failure (zero stats), so a
     // valid pool and KPIs are preserved.
     const stats = await getAdminClaimStats(context);
 
