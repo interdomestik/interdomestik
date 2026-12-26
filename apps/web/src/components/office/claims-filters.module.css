@@ -196,6 +196,13 @@
   display: none;
 }
 
+/* F14, number 10: a field under 16 px makes the iPhone zoom the page. */
+@media (max-width: 899.9px) {
+  .bar.bar.bar :is(input[type='search'], select) {
+    font-size: max(16px, 1rem);
+  }
+}
+
 @media (min-width: 900px) {
   .tab {
     padding-inline: 0.875rem;
