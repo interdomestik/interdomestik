@@ -68,7 +68,7 @@ describe('staff queue case-register follow-up link', () => {
     expect(link).not.toContainElement(signal);
     expect(link).toHaveAttribute('href', '/staff/claims/claim-1');
     expect(link).toHaveAttribute('data-prefetch', 'false');
-    expect(link).toHaveTextContent('staff_queue.attention.overdue_register_follow_up');
+    expect(signal).toHaveTextContent('staff_queue.attention.overdue_register_follow_up');
     expect(link).toHaveAccessibleName('Water damage');
     expect(link).toHaveAccessibleDescription('staff_queue.attention.overdue_register_follow_up');
     expect(screen.getAllByRole('link')).toEqual([link]);
@@ -91,7 +91,9 @@ describe('staff queue case links for reserved-character ids', () => {
 
     const title = screen.getByTestId('staff-claims-view');
     const register = screen.getByTestId('staff-claim-register-follow-up');
-    expect(register.closest('a')).toBe(title);
+    // One link per row: the register follow-up describes it, and the row's target opens it.
+    expect(screen.getAllByRole('link')).toEqual([title]);
+    expect(title).toHaveAttribute('aria-describedby', register.id);
     expect(title).toHaveAttribute('href', '/staff/claims/ref%20%232%3F');
     expect(title).toHaveAttribute('data-prefetch', 'false');
     expect(title).toContainElement(screen.getByTestId('staff-claim-title'));
