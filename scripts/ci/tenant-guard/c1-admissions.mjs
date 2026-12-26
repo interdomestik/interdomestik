@@ -19,7 +19,7 @@ import { WP10_CLOSED_PILOT, WP10_NEUTRAL_OTP_SESSION } from './c1-admissions-pil
 import { DB_TRANSACTION_POOLER } from './c1-admissions-pooler.mjs';
 import { RATE_VERIFICATION_RELEASE_ADMISSION } from './rate-verification-release-admissions.mjs';
 import { SEC11_TRUSTED_HOSTS } from './c1-admissions-hosts.mjs';
-import { SESSION_READ_FAILURE } from './c1-admissions-session-read.mjs';
+import { READ_ADMISSIONS } from './c1-admissions-session-read.mjs';
 import { MEMBER_FENCE_ADMISSIONS } from './member-fence-admission.mjs';
 const deepFreeze = value => {
   if (value && typeof value === 'object') {
@@ -291,7 +291,7 @@ export const C1_ADMISSIONS = deepFreeze([
   DE_LOCALE_ADDITION,
   DB_TRANSACTION_POOLER,
   SEC11_TRUSTED_HOSTS,
-  SESSION_READ_FAILURE,
+  ...READ_ADMISSIONS,
   RATE_VERIFICATION_RELEASE_ADMISSION,
   WP10_CLOSED_PILOT,
   WP10_NEUTRAL_OTP_SESSION,
