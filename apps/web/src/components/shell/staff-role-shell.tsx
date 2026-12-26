@@ -1,6 +1,5 @@
 'use client';
 
-import { resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
 import { buildStaffNavigation } from '@/components/staff/staff-navigation';
 import { FolderOpen, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -9,7 +8,7 @@ import type { ClientShellUser } from './client-shell-user';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 import type { FrameMenu } from './frame-menu';
 import { FrameShell } from './frame-shell';
-import { arrangeOfficeMenu } from './office-menu';
+import { arrangeOfficeMenu, officeAccount } from './office-menu';
 import styles from './role-workspace.module.css';
 import { useChromeYieldHold } from './use-chrome-yield-hold';
 
@@ -33,24 +32,24 @@ export function StaffRoleShell({
     ...buildStaffNavigation({ role: user.role, tNav, tClaims }),
     { title: tNav('settings'), href: '/staff/settings', icon: Settings },
   ];
+  const entries = arrangeOfficeMenu(
+    admitted,
+    [
+      { path: HOME, title: tDock('cases'), icon: FolderOpen },
+      { path: '/staff/support-handoffs', title: t('handoffs') },
+      { path: '/staff/sponsors' },
+      { path: '/staff/crm', title: t('reports') },
+    ],
+    [{ places: [{ path: '/staff/settings' }] }]
+  );
   const menu: FrameMenu = {
     audience: 'staff',
     density: 'work',
     name: tShell('staff'),
     label: t('menu'),
     homeHref: HOME,
-    ...arrangeOfficeMenu(
-      admitted,
-      [
-        { path: HOME, title: tDock('cases'), icon: FolderOpen },
-        { path: '/staff/support-handoffs', title: t('handoffs') },
-        { path: '/staff/sponsors' },
-        { path: '/staff/crm', title: t('reports') },
-      ],
-      [{ places: [{ path: '/staff/settings' }] }]
-    ),
-    profileHref: resolveUserNavLinks(user.role, adminAccess).profileHref,
-    adminHref: adminAccess ? '/admin/overview' : undefined,
+    ...entries,
+    ...officeAccount(user.role, adminAccess, entries),
   };
 
   return (

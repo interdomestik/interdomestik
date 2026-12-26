@@ -199,6 +199,11 @@ main.main:has([data-frame-page='split']) > div {
    phone it stays one line: these controls keep their size when the text grows, and where the width
    goes to them the name is only read out; the dock and the sheet still say where the person is. */
 @media (max-width: 899.98px) {
+  /* Only the chosen tenant, whole in enlarged text, takes a line of its own. */
+  .header.header[data-wp18-theme]:has([role='combobox']) {
+    flex-wrap: wrap;
+  }
+
   .audience ~ div:last-child {
     flex: none;
     flex-wrap: nowrap;

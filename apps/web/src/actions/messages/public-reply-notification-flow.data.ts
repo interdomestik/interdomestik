@@ -73,6 +73,7 @@ const columns = [
   'category',
   'claimNumber',
   'answeredAt',
+  'answerMessageId',
   'idempotencyKey',
   'kind',
   'sourceMessageId',

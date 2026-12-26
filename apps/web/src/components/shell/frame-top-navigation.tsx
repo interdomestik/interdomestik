@@ -124,6 +124,7 @@ export function FrameHeaderAccount({
         profileHref={menu.profileHref}
         settingsHref={menu.settingsHref}
         adminHref={menu.adminHref}
+        agentHref={menu.agentHref}
         action={menu.action}
         currentPath={pathname}
         firstLocales={FIRST_LOCALES}

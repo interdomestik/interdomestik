@@ -2,6 +2,7 @@ import { Link } from '@/i18n/routing';
 import { SidebarHeader } from '@interdomestik/ui';
 import { Shield } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { resolvePortalHome } from './user-nav-links';
 
 interface SidebarBrandProps {
   role?: string;
@@ -10,12 +11,7 @@ interface SidebarBrandProps {
 export function SidebarBrand({ role }: SidebarBrandProps) {
   const t = useTranslations('nav');
   // V3 Unified Hub: Both Members and Agents start at /member (Crystal Hub)
-  const homeHref =
-    role === 'admin' || role === 'super_admin' || role === 'tenant_admin'
-      ? '/admin'
-      : role === 'agent'
-        ? '/agent'
-        : '/member';
+  const homeHref = resolvePortalHome(role);
 
   return (
     <SidebarHeader className="m-2 h-20 rounded-2xl border border-white/70 bg-white/80 shadow-[0_20px_38px_-34px_rgba(15,23,42,0.8)] backdrop-blur-xl">

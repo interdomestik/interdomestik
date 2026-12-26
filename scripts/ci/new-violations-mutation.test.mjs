@@ -249,6 +249,7 @@ for (const [name, options] of [
   ['a computed key behind the status', "{ status: 405, ['status']: 200 }"],
   ['a status that is not a number', '{ status: defaults.status }'],
   ['a status of success', '{ status: 200 }'],
+  ['a number that Node turns into success', '{ status: 65736 }'],
 ])
   test(`mutation checks: a refusing method may not get ${name}`, async t => {
     const result = await judged(t, answers(options), answers('{ status: 405 }'));

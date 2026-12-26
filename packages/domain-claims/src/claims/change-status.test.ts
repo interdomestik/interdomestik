@@ -101,70 +101,79 @@ describe('changeClaimStatus', () => {
     expect(result.writes).toEqual({});
   });
 
-  it.each([admin, staff])('writes history, audit, delivery and answer for $role', async actor => {
-    const result = statusTransaction({
-      'read:claim:no key update': [submitted],
-      'read:user:share': [owner],
-    });
-    const outcome = await run(
-      actor,
-      actor === staff ? { isPublicNote: false, note: 'Private note' } : {}
-    );
-    expect(outcome).toEqual({
-      ok: true,
-      claimId: 'claim-1',
-      fromStatus: 'submitted',
-      toStatus: 'verification',
-      changed: true,
-      deliveryIds: [expect.any(String)],
-    });
-    expect(result.writes.claim_stage_history).toEqual([
-      expect.objectContaining({
-        changedById: actor.userId,
+  it.each([admin, staff])(
+    'records and notifies a new case transition without answering for $role',
+    async actor => {
+      const result = statusTransaction({
+        'read:claim:no key update': [submitted],
+        'read:user:share': [owner],
+      });
+      const outcome = await run(
+        actor,
+        actor === staff ? { isPublicNote: false, note: 'Private note' } : {}
+      );
+      expect(outcome).toEqual({
+        ok: true,
+        claimId: 'claim-1',
         fromStatus: 'submitted',
         toStatus: 'verification',
-      }),
-    ]);
-    expect(result.writes.domain_events).toContainEqual(
-      expect.objectContaining({
-        actorId: actor.userId,
-        eventName: 'claim.status_changed',
-        aggregateVersion: 7,
-      })
-    );
-    expect(result.writes.audit_log).toContainEqual(
-      expect.objectContaining({ actorId: actor.userId, action: 'claim.status_changed' })
-    );
-    expect(result.writes.notifications).toEqual([
-      expect.objectContaining({ userId: owner.id, type: 'claim_status_changed' }),
-    ]);
-    expect(result.writes.notification_preview_restrictions).toEqual([
-      {
-        tenantId: 'tenant-1',
-        notificationId: result.writes.notifications?.[0]?.id,
-        restricted: false,
-      },
-    ]);
-    expect(result.writes.notification_deliveries).toEqual([
-      expect.objectContaining({
-        recipientUserId: owner.id,
-        idempotencyKey: 'claim-status:claim-1:7:email',
-        facts: { fromStatus: 'submitted', toStatus: 'verification' },
-      }),
-    ]);
-    expect(result.conditions['update:claim_response_requests'].params).toContain('claim_submitted');
-    expect(result.writes.claim_response_requests).toEqual([
-      expect.objectContaining({ answeredBy: actor.userId }),
-    ]);
-    const assignment = result.writes.audit_log?.find(audit => audit.action === 'claim.assigned');
-    if (actor === staff) {
-      expect(assignment).toMatchObject({
-        metadata: { newStaffId: actor.userId, reason: 'status_change' },
+        changed: true,
+        deliveryIds: [expect.any(String)],
       });
-    } else {
-      expect(assignment).toBeUndefined();
+      expect(result.writes.claim_stage_history).toEqual([
+        expect.objectContaining({
+          changedById: actor.userId,
+          fromStatus: 'submitted',
+          toStatus: 'verification',
+        }),
+      ]);
+      expect(result.writes.domain_events).toContainEqual(
+        expect.objectContaining({
+          actorId: actor.userId,
+          eventName: 'claim.status_changed',
+          aggregateVersion: 7,
+        })
+      );
+      expect(result.writes.audit_log).toContainEqual(
+        expect.objectContaining({ actorId: actor.userId, action: 'claim.status_changed' })
+      );
+      expect(result.writes.notifications).toEqual([
+        expect.objectContaining({ userId: owner.id, type: 'claim_status_changed' }),
+      ]);
+      expect(result.writes.notification_preview_restrictions).toEqual([
+        {
+          tenantId: 'tenant-1',
+          notificationId: result.writes.notifications?.[0]?.id,
+          restricted: false,
+        },
+      ]);
+      expect(result.writes.notification_deliveries).toEqual([
+        expect.objectContaining({
+          recipientUserId: owner.id,
+          idempotencyKey: 'claim-status:claim-1:7:email',
+          facts: { fromStatus: 'submitted', toStatus: 'verification' },
+        }),
+      ]);
+      expect(result.writes.claim_response_requests).toBeUndefined();
+      const assignment = result.writes.audit_log?.find(audit => audit.action === 'claim.assigned');
+      if (actor === staff) {
+        expect(assignment).toMatchObject({
+          metadata: { newStaffId: actor.userId, reason: 'status_change' },
+        });
+      } else {
+        expect(assignment).toBeUndefined();
+      }
+      expect(result.operations.at(-1)).toBe('commit');
     }
-    expect(result.operations.at(-1)).toBe('commit');
+  );
+
+  it('leaves requests open when an established case advances without a message', async () => {
+    const result = statusTransaction({
+      'read:claim:no key update': [claimFixture('verification', { lifecycleVersion: 12 })],
+      'read:user:share': [owner],
+    });
+    expect(await run(admin, { toStatus: 'evaluation' })).toMatchObject({ ok: true, changed: true });
+    expect(result.writes.claim_response_requests).toBeUndefined();
   });
 
   it('writes a scrubbed same-status note with no version bump, delivery, response answer or event', async () => {

@@ -11,6 +11,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { formatAdminTenantLabel } from './admin-tenant-label';
+import styles from './admin-tenant-selector.module.css';
 
 export type AdminTenantOption = {
   id: string;
@@ -47,11 +48,9 @@ export function AdminTenantSelector({
 
   return (
     <Select value={selectedTenantId ?? ''} onValueChange={handleTenantChange}>
-      {/* The bar stays one line. A name that does not fit loses its beginning, never the country at
-          its end, which tells the tenants apart; so its text grows only as far as that still fits. */}
       <SelectTrigger
         aria-label={label ? `${t('placeholder')}: ${label}` : t('placeholder')}
-        className="h-11 !text-[min(0.875rem,18px)] w-[clamp(88px,30vw,220px)] min-w-0 whitespace-nowrap px-2.5 min-[900px]:w-[116px] min-[1100px]:w-[220px] min-[1100px]:px-3 [&>span]:block [&>span]:truncate [&>span]:text-left [&>span]:[direction:rtl]"
+        className={`${styles.choice} h-11 w-[clamp(88px,30vw,220px)] min-w-0 whitespace-nowrap px-2.5 min-[900px]:w-[116px] min-[1100px]:w-[220px] min-[1100px]:px-3 [&>span]:block [&>span]:truncate [&>span]:text-left [&>span]:[direction:rtl]`}
       >
         <SelectValue placeholder={t('placeholder')}>
           {label && <bdi dir="ltr">{label}</bdi>}

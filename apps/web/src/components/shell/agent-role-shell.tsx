@@ -1,6 +1,6 @@
 'use client';
 
-import { resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
+import { resolvePortalHome, resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
 import { buildDashboardNavigationModel } from '@/hooks/use-dashboard-navigation';
 import { usePathname } from '@/i18n/routing';
 import { Building2, Euro, House, Inbox, Settings, UserRound } from 'lucide-react';
@@ -11,12 +11,11 @@ import type { ClientShellUser } from './client-shell-user';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 import type { FrameEntry, FrameMenu } from './frame-menu';
 import { FrameShell } from './frame-shell';
-import { arrangeOfficeMenu } from './office-menu';
+import { arrangeOfficeMenu, officeAccount } from './office-menu';
 import styles from './role-workspace.module.css';
 
 const HOME = '/agent';
 const REQUESTS = '/agent/workspace';
-const SETTINGS = '/agent/settings';
 
 export function AgentRoleShell({
   children,
@@ -37,40 +36,43 @@ export function AgentRoleShell({
     agentTier,
     adminAccess: false,
   });
+  // An agent grant opens this portal to other roles too: their settings and home stay their own.
+  const { settingsHref } = resolveUserNavLinks(user.role, false);
   const admitted: FrameEntry[] = [
     ...agentItems.map(item => ({ ...item, exact: item.href === HOME })),
     { title: t('requests'), href: REQUESTS, icon: Inbox, exact: true },
-    { title: tNav('settings'), href: SETTINGS, icon: Settings },
+    { title: tNav('settings'), href: settingsHref, icon: Settings },
   ].map(item => {
     if (item.href !== pathname || !query) return item;
     return { ...item, href: `${item.href}?${query}` };
   });
+  const entries = arrangeOfficeMenu(
+    admitted,
+    [
+      { path: HOME, title: tDock('home'), icon: House },
+      { path: REQUESTS },
+      { path: '/agent/leads', title: t('contacts') },
+      { path: '/agent/members', title: t('members'), icon: UserRound },
+    ],
+    [
+      {
+        places: [
+          { path: '/agent/clients', icon: UserRound },
+          { path: '/agent/commissions', icon: Euro },
+          { path: '/agent/sponsors', icon: Building2 },
+          { path: settingsHref },
+        ],
+      },
+    ]
+  );
   const menu: FrameMenu = {
     audience: 'agent',
     density: 'work',
     name: tShell('agent'),
     label: t('menu'),
-    homeHref: HOME,
-    ...arrangeOfficeMenu(
-      admitted,
-      [
-        { path: HOME, title: tDock('home'), icon: House },
-        { path: REQUESTS },
-        { path: '/agent/leads', title: t('contacts') },
-        { path: '/agent/members', title: t('members'), icon: UserRound },
-      ],
-      [
-        {
-          places: [
-            { path: '/agent/clients', icon: UserRound },
-            { path: '/agent/commissions', icon: Euro },
-            { path: '/agent/sponsors', icon: Building2 },
-            { path: SETTINGS },
-          ],
-        },
-      ]
-    ),
-    profileHref: resolveUserNavLinks(user.role, false).profileHref,
+    homeHref: resolvePortalHome(user.role),
+    ...entries,
+    ...officeAccount(user.role, false, entries),
   };
 
   return (

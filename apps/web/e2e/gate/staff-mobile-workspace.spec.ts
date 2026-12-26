@@ -47,6 +47,20 @@ async function expectMoreFocusReturn(page: Page, staff: boolean): Promise<void> 
   await expect(more).toBeFocused();
 }
 
+/** An account entry of the open sheet leads to its page: the sheet is gone, the page has the focus. */
+async function expectAccountEntryOpensPage(page: Page): Promise<void> {
+  const nav = page.getByTestId('role-shell-bottom-nav');
+  await nav.getByRole('button').click();
+  await page.getByRole('dialog').getByTestId('sidebar-user-menu-button').click();
+  await page.getByRole('menu').locator('a[href$="/staff/settings"]').click();
+  await expect(page).toHaveURL(/\/staff\/settings$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await nav.locator('a[href$="/staff/claims"]').click();
+  await expect(page.getByTestId('staff-claims-queue').first()).toBeVisible();
+}
+
 test('staff queues stay inside the shared mobile shell', async ({ staffPage: page }, info) => {
   test.setTimeout(180_000);
   await initializeConsent(page);
@@ -126,6 +140,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await expect(shellMain.locator(claimsQueue)).toBeVisible();
     await expectReflow(page);
   }
+  await expectAccountEntryOpensPage(page);
   // The last viewport is 320px. Check both native disclosure states at doubled text.
   const baseline = await page.evaluate(() =>
     Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
