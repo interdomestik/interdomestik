@@ -1,5 +1,6 @@
 import { Status, TableCell, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { Fragment } from 'react';
 
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
@@ -14,8 +15,18 @@ type CaseTableRowProps = Readonly<{ claim: ClaimOperationalRow; turn: CaseTurn }
 
 /** Facts that are there, one after another; a missing one leaves no gap and no dash. */
 function Facts({ facts }: Readonly<{ facts: readonly (string | null | undefined)[] }>) {
-  const known = facts.filter(Boolean);
-  return known.length > 0 ? <small>{known.join(' · ')}</small> : null;
+  const known = facts.filter(fact => typeof fact === 'string' && fact !== '');
+  if (known.length === 0) return null;
+  return (
+    <small>
+      {known.map((fact, index) => (
+        <Fragment key={fact}>
+          {index > 0 && ' · '}
+          <span>{fact}</span>
+        </Fragment>
+      ))}
+    </small>
+  );
 }
 
 /** One case: a table row on a computer, the same facts as one large target on the phone. */
