@@ -8,9 +8,11 @@ const linkClassName =
 type FooterProps = Readonly<{
   /** The country of the host. Without one the language decides, as in the help card. */
   tenantId?: string | null;
+  /** The host is not known yet: better no number for a moment than the one of another country. */
+  countryPending?: boolean;
 }>;
 
-export function Footer({ tenantId }: FooterProps) {
+export function Footer({ tenantId, countryPending = false }: FooterProps) {
   const t = useTranslations('footer');
   const help = useTranslations('hero.publicEntry');
   const { telHref, whatsappHref } = getSupportContacts({ locale: useLocale(), tenantId });
@@ -41,12 +43,14 @@ export function Footer({ tenantId }: FooterProps) {
             {t('emailUs')}
           </a>
         </li>
-        <li>
-          <a data-testid="footer-safety-net-call" href={telHref} className={linkClassName}>
-            {t('contact')}
-          </a>
-        </li>
-        {whatsappHref && (
+        {!countryPending && (
+          <li>
+            <a data-testid="footer-safety-net-call" href={telHref} className={linkClassName}>
+              {t('contact')}
+            </a>
+          </li>
+        )}
+        {!countryPending && whatsappHref && (
           <li>
             <a
               data-testid="footer-safety-net-whatsapp"

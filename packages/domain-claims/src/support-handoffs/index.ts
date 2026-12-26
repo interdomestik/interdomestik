@@ -6,4 +6,5 @@ export * from './lifecycle';
 export * from './reply';
 export * from './response';
 export * from './queue';
+export * from './receipt';
 export * from './types';

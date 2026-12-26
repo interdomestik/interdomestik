@@ -5,6 +5,7 @@ import '@interdomestik/ui/globals.css';
 import './fonts/onest.css';
 import { useLogger } from 'next-axiom';
 import { useEffect, useSyncExternalStore } from 'react';
+import { StateScreen } from '@/components/state-screen';
 import { errorLocale, getPortalErrorCopy } from '@/components/portal-error-copy';
 import { DEFAULT_LOCALE } from '@/i18n/locales';
 import type { PortalErrorProps } from '@/components/portal-error';
@@ -26,11 +27,18 @@ export default function GlobalError({ error, reset, retry = reset }: PortalError
   return (
     <html lang={locale} suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
-        <div className="flex min-h-screen flex-col items-center justify-center text-center space-y-4 p-4 bg-background text-foreground">
-          <h1 className="text-3xl font-bold">{copy.title}</h1>
-          <p className="text-muted-foreground">{copy.description}</p>
+        <StateScreen
+          kind="error"
+          title={copy.title}
+          description={copy.description}
+          homeHref={`/${locale}`}
+          as="main"
+        >
           <Button onClick={retry}>{copy.retry}</Button>
-        </div>
+          <Button asChild variant="outline">
+            <a href={`/${locale}`}>{copy.home}</a>
+          </Button>
+        </StateScreen>
       </body>
     </html>
   );

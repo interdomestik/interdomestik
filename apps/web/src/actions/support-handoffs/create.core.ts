@@ -33,6 +33,7 @@ export async function createMemberSupportHandoffCore(params: {
     ...params.input,
     claimId: typeof params.input.claimId === 'string' ? params.input.claimId : null,
     contactPreference: normalizeContactPreference(params.input.contactPreference),
+    operationId: typeof params.input.operationId === 'string' ? params.input.operationId : '',
     message: typeof params.input.message === 'string' ? params.input.message : '',
     subject: typeof params.input.subject === 'string' ? params.input.subject : '',
   };

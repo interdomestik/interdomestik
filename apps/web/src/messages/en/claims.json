@@ -161,7 +161,7 @@
     "claimsPro": {
       "actions": {
         "uploadEvidence": "Upload evidence",
-        "sendMessage": "Send message"
+        "sendMessage": "Write to the office"
       }
     },
     "edit": {
@@ -224,27 +224,27 @@
         }
       },
       "continuity": {
-        "backToCases": "Back to your cases",
-        "backToWorkspace": "Back to member workspace",
+        "backToCases": "Cases",
+        "backToWorkspace": "Home",
         "caseLabel": "Case",
         "sectionNavigation": "Case sections",
-        "progress": "Progress",
-        "evidence": "Evidence",
-        "history": "History",
-        "messages": "Messages",
+        "progress": "State of the case",
+        "evidence": "Documents of the case",
+        "history": "What has happened",
+        "messages": "Messages with the office",
         "referenceLabel": "Reference",
         "statusLabel": "Status"
       },
-      "caseDetails": "Case Details",
+      "caseDetails": "What you told us",
       "description": "Description",
       "claimAmount": "Claim Amount",
       "category": "Category",
-      "evidence": "Attached Evidence",
+      "evidence": "Documents of the case",
       "documentsEmpty": "No documents uploaded yet",
       "viewDocument": "View",
       "progress": {
-        "title": "Progress summary",
-        "currentState": "Current state",
+        "title": "State of the case",
+        "currentState": "Now",
         "latestUpdate": "Latest update",
         "nextAction": "Expected next action"
       },
@@ -268,7 +268,7 @@
     },
     "informationRequests": {
       "memberTimeZone": "Skopje time",
-      "title": "Information requested",
+      "title": "Requests of the office",
       "reference": "Request reference",
       "dueAt": "Recorded due date",
       "owner": "Responsible team",
@@ -299,10 +299,10 @@
       "fulfilmentConflict": "The request or linked upload changed. Refresh and review it again.",
       "fulfilmentError": "The request could not be marked fulfilled. Try again.",
       "incomplete": "Information was missing when this request was created.",
-      "loadError": "Information requests could not be loaded. Other case details remain available.",
+      "loadError": "The requests of the office could not be loaded. The rest of the case is shown as usual.",
       "retryRead": "Try again",
       "loadingRequests": "Loading information requests…",
-      "empty": "There are no information requests for this case.",
+      "empty": "The office has not asked for documents in this case.",
       "upload": "Upload requested evidence",
       "evidenceList": "Evidence submitted for this request",
       "receiptSubmittedAt": "Submitted on",
@@ -320,6 +320,185 @@
         "awaiting_evidence": "Awaiting evidence",
         "submitted": "Evidence submitted",
         "acknowledged": "Evidence acknowledged"
+      }
+    },
+    "memberCase": {
+      "next": {
+        "label": "Next step",
+        "who": "Who acts",
+        "what": "What happens",
+        "until": "Until when"
+      },
+      "who": {
+        "you": "You",
+        "office": "The office",
+        "unknown": "Not known right now"
+      },
+      "turn": {
+        "you": "Your turn",
+        "office": "The office’s turn",
+        "other": "Waiting for others",
+        "closed": "Closed",
+        "unknown": "Not read"
+      },
+      "request": {
+        "deadline": "the date the office asked for",
+        "late": "The date has passed. You can still send the document.",
+        "officeReviews": "It checks the document you sent.",
+        "officeHours": "During office hours. No date is set.",
+        "unread": "We could not read the office’s requests. There may be one for you.",
+        "unreadUntil": "Open the page again shortly.",
+        "from": "Request of the office",
+        "until": "Until",
+        "closed": "Closed",
+        "sent": "Documents you sent",
+        "seen": "The office has seen this document.",
+        "closedWith": "The office closed the request with this document.",
+        "addAnother": "Add another document"
+      },
+      "case": {
+        "addDocument": "Add the document",
+        "askOffice": "Ask the office"
+      },
+      "documents": {
+        "subtitle": "The documents of your cases.",
+        "openCase": "View the case",
+        "caseFallback": "Case",
+        "received": "Received",
+        "none": "This case has no documents yet.",
+        "noCase": "You have no case yet.",
+        "noCaseHint": "Documents appear here once you have a case.",
+        "startCase": "Start a case",
+        "nothingAsked": "The office is not waiting for a document from you.",
+        "view": "View"
+      },
+      "upload": {
+        "back": "Case",
+        "title": "Add the document",
+        "step1": "Step 1 of 2",
+        "step2": "Step 2 of 2",
+        "chooseWhat": "Choose the file, then check it.",
+        "noDeadline": "No deadline from us. Continue when you like.",
+        "kind": "What kind of document is it?",
+        "kindEvidence": "Document or photo about the damage",
+        "kindLegal": "Legal document",
+        "file": "File",
+        "choose": "Choose the file",
+        "chooseOther": "Choose another file",
+        "chosen": "Chosen file",
+        "fileMissing": "Choose a file before you continue.",
+        "check": "Check before sending",
+        "noFileYet": "Do not have it yet? Write to the office",
+        "unsent": "Not sent",
+        "unsentHint": "The office has not received it yet. Do not close this page before you send.",
+        "checkWhat": "When you send it, the office receives and checks it.",
+        "case": "Case",
+        "document": "Document",
+        "recipient": "Who receives it",
+        "office": "The Interdomestik office",
+        "send": "Send the document",
+        "sending": "Sending…",
+        "retry": "Try again",
+        "cancel": "Cancel, do not send",
+        "toDocuments": "View the documents of the case",
+        "signIn": "Sign in again",
+        "notSent": "Not sent. The file and your choices are still here.",
+        "unknown": "The connection broke and we do not know if the document arrived. Try again: it is not saved twice.",
+        "refused": "The document was not accepted. Check the documents of the case or write to the office.",
+        "signedOut": "Not sent, because you are no longer signed in. Sign in on the new tab, then try again here. The file stays.",
+        "opening": "The document was received. Opening the confirmation…",
+        "openReceived": "Open the confirmation",
+        "requestGone": "This request of the office is no longer open. You can add the document to the case."
+      },
+      "received": {
+        "title": "The document was received",
+        "what": "It checks the document. You see every change in the case.",
+        "reference": "Case number",
+        "at": "Received on",
+        "noTime": "The time is not recorded.",
+        "openCase": "Back to the case",
+        "readError": "The confirmation did not open",
+        "readErrorHint": "This does not mean the document is lost. Try again shortly and do not send it twice.",
+        "retry": "Try again",
+        "retrying": "Opening…",
+        "pageTitle": "Your document"
+      },
+      "help": {
+        "title": "Help",
+        "description": "Write to the office about your case. The office replies to you.",
+        "subject": "What is it about?",
+        "message": "Your message",
+        "claim": "Case",
+        "noClaim": "Not about a case",
+        "contact": "How should we reply?",
+        "contacts": {
+          "staff_reply": "Here on this page",
+          "phone": "By phone",
+          "email": "By email",
+          "whatsapp": "On WhatsApp"
+        },
+        "submit": "Send the message",
+        "sending": "Sending…",
+        "retry": "Try again",
+        "tooShort": "Write a little more, at least 10 letters.",
+        "refused": "The message was not accepted. Your text is still here. Try again or call us.",
+        "signedOut": "Not sent, because you are no longer signed in. Sign in on the new tab, then try again here. The text stays.",
+        "signIn": "Sign in again",
+        "unknown": "The connection broke and we do not know if the message arrived. Your text is still here.",
+        "check": "Check if it arrived",
+        "checking": "Checking…",
+        "notArrived": "The message did not arrive. Your text is still here, send it again.",
+        "received": "The message was received",
+        "receivedAt": "Received on",
+        "answered": "The office has replied",
+        "officeReads": "It reads the message and replies to you.",
+        "another": "Write another message",
+        "unreadHint": "This does not mean the message is lost. Try again shortly and do not send it twice.",
+        "aboutCase": "About the case",
+        "contactsTitle": "Or contact us",
+        "contactsHint": "We reply during office hours. A phone message does not open a case.",
+        "call": "Call us",
+        "guides": "This may help"
+      },
+      "membership": {
+        "title": "Membership",
+        "until": "Last covered day",
+        "ended": "Ended on",
+        "notice": "If you would like to continue, write to us before the last day.",
+        "noRenewal": "It does not renew by itself.",
+        "askOffice": "Ask the office about continuing"
+      },
+      "office": {
+        "publicResponse": {
+          "title": "Reply of the office",
+          "updatedAt": "Sent on {date}",
+          "acknowledge": "I have read it",
+          "acknowledging": "Saving…",
+          "acknowledgedAt": "Read on {date}",
+          "acknowledgementError": "Not saved. Try again.",
+          "acknowledgementStale": "The office has just changed the reply. Please read it again."
+        },
+        "memberReply": {
+          "label": "Reply to the office",
+          "placeholder": "Write if this helped or what you still need.",
+          "submit": "Send the reply",
+          "submitting": "Sending…",
+          "sent": "Reply sent",
+          "error": "We could not send your reply. Try again.",
+          "stale": "This support update changed. Please review the latest update before replying.",
+          "alreadyReplied": "You already replied to this update.",
+          "required": "Reply is required.",
+          "tooLong": "Reply must be 1,000 characters or fewer."
+        },
+        "advisory": {
+          "claimSpecific": "The office already has a message from you about this case. You can write another one.",
+          "genericActive": "{count, plural, one {The office has # open message from you.} other {The office has # open messages from you.}} You can write another one.",
+          "claimSpecificMeta": "Status: {status} · Submitted {date}",
+          "status": {
+            "accepted": "accepted",
+            "open": "open"
+          }
+        }
       }
     }
   }

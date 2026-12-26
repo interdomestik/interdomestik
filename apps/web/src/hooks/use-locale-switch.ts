@@ -4,24 +4,8 @@ import { rememberOpenSheet } from '@/components/shell/frame-sheet-language';
 import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import type { AppLocale } from '@/i18n/locales';
 import { usePathname, useRouter } from '@/i18n/routing';
+import { localeSwitchHref } from '@/lib/locale-switch-href';
 import { useLocale } from 'next-intl';
-
-function localeSwitchHref(
-  pathname: string,
-  search: string,
-  retainedQueryKeys: readonly string[]
-): string {
-  if (retainedQueryKeys.length === 0) return pathname;
-
-  const retainedKeys = new Set(retainedQueryKeys);
-  const retainedParams = new URLSearchParams();
-  for (const [key, value] of new URLSearchParams(search)) {
-    if (retainedKeys.has(key)) retainedParams.append(key, value);
-  }
-
-  const query = retainedParams.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
 
 /** Saves the preferred locale, then reopens the current page in it; a failed save stays here. */
 export function useLocaleSwitch(retainedQueryKeys: readonly string[]) {
