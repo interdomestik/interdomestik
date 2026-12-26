@@ -35,6 +35,46 @@ function getAssignmentStateLabel(
     : args.t('staff_queue.assignment_state.assigned');
 }
 
+/** Whose step it is, and a follow-up date that has passed. Empty for rows without tracking. */
+function TurnCell({
+  attention,
+  followUpId,
+  overdueText,
+  tClaims,
+}: Readonly<{
+  attention: AssignedClaimAttention | null;
+  followUpId: string | undefined;
+  overdueText: string | undefined | null;
+  tClaims: Translate;
+}>) {
+  return (
+    <TableCell role="cell" className={styles.turn}>
+      {attention && (
+        <div data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
+          <Status
+            tone={attention.nextActor === 'staff' ? 'turn' : 'waiting'}
+            data-testid={attention.nextActor === 'staff' ? 'staff-action-cue' : undefined}
+          >
+            {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+          </Status>
+        </div>
+      )}
+      {overdueText && (
+        <span className="block" data-testid="staff-claim-overdue-follow-up">
+          <Status tone="attention">
+            <span
+              id={followUpId}
+              data-testid={followUpId ? 'staff-claim-register-follow-up' : undefined}
+            >
+              {overdueText}
+            </span>
+          </Status>
+        </span>
+      )}
+    </TableCell>
+  );
+}
+
 export function StaffClaimsRow({
   attention,
   claim,
@@ -103,30 +143,12 @@ export function StaffClaimsRow({
         )}
       </TableCell>
       {(Heading === 'h3' || attention) && (
-        <TableCell role="cell" className={styles.turn}>
-          {attention && (
-            <div data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
-              <Status
-                tone={attention.nextActor === 'staff' ? 'turn' : 'waiting'}
-                data-testid={attention.nextActor === 'staff' ? 'staff-action-cue' : undefined}
-              >
-                {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
-              </Status>
-            </div>
-          )}
-          {overdueText && (
-            <span className="block" data-testid="staff-claim-overdue-follow-up">
-              <Status tone="attention">
-                <span
-                  id={linkedFollowUp ? followUpId : undefined}
-                  data-testid={linkedFollowUp ? 'staff-claim-register-follow-up' : undefined}
-                >
-                  {overdueText}
-                </span>
-              </Status>
-            </span>
-          )}
-        </TableCell>
+        <TurnCell
+          attention={attention}
+          followUpId={linkedFollowUp ? followUpId : undefined}
+          overdueText={overdueText}
+          tClaims={tClaims}
+        />
       )}
       <TableCell
         role="cell"
