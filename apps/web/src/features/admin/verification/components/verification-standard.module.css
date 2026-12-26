@@ -20,11 +20,6 @@
   box-shadow: none;
 }
 
-/* Under 16 px a phone enlarges the page when the field is pressed. */
-.filters.filters input[type='search'] {
-  font-size: 1rem;
-}
-
 .filters [aria-current='true'] {
   opacity: 1;
 }
