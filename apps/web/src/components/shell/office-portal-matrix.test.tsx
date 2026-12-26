@@ -54,13 +54,12 @@ const ADMIN_PAGES = [
   '/admin/sponsors',
   '/admin/crm',
   '/admin/failed-deliveries',
-  '/admin/audit-log',
 ];
 function adminPagesOf(role: string) {
   if (role === 'branch_manager')
     return [`/admin/branches/${BRANCH}`, '/admin/sponsors', '/admin/crm'];
   if (!ADMINS.includes(role)) return [];
-  return role === 'super_admin' ? [...ADMIN_PAGES, '/admin/settings'] : ADMIN_PAGES;
+  return [...ADMIN_PAGES, role === 'super_admin' ? '/admin/settings' : '/admin/audit-log'];
 }
 // Main's admin pages offered the person's own page there, and no way to another portal.
 const onAdminPages = (role: string, rights: boolean) => [
