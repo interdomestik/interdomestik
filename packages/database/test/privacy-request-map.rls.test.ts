@@ -1,0 +1,172 @@
+// WP-13c slice 1: the map of the command against the migrated database and against the register of
+// personal data. A new table, text column or key that nobody decided is red here and stops a run.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import type postgres from 'postgres';
+
+import { runSequentially } from './in-order';
+import { migrateJournalThrough } from './journal-prefix.support';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
+import { register } from './privacy-register.fixture';
+import { openAndReview, openText, requestOf, withPrivacyBench } from './privacy-request.fixture';
+import { quoteIdentifier } from './rls-test-connection';
+
+const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
+const own = [
+  'privacy_map',
+  'privacy_map_links',
+  'privacy_request_cases',
+  'privacy_requests',
+  'privacy_scope_rows',
+];
+/** The table of the sign-in block, by the name that the register gives it. */
+const fence = Object.keys(register).find(name => name.startsWith('member_sign_in'));
+const actions: Record<string, string[]> = {
+  delete: ['delete', 'delete_confirmed'],
+  anonymise: ['erase', 'end', 'record', 'destroy'],
+  'by trigger': ['by_trigger'],
+  keep: ['keep'],
+  none: ['keep'],
+};
+type Entry = { name: string; holds: string; action: string; readable: boolean; no_key: boolean };
+
+async function sameAsTheRegister(admin: postgres.Sql) {
+  const map = await admin<Entry[]>`
+    select table_name as name, holds, action, readable, no_key from privacy_map order by 1`;
+  assert.deepEqual(
+    map.filter(({ holds }) => holds === 'command').map(({ name }) => name),
+    own
+  );
+  for (const { name, holds, action } of map) {
+    if (own.includes(name)) continue;
+    const entry = Object.hasOwn(register, name) ? register[name] : undefined;
+    assert.equal(holds, entry?.holds ?? 'none', name);
+    if (entry && holds === 'member') assert.ok(actions[entry.erasure].includes(action), name);
+    else assert.equal(action, 'keep', name);
+  }
+  assert.equal(map.find(({ name }) => name === fence)?.readable, false);
+  const members = map.filter(({ holds }) => holds === 'member');
+  assert.equal(members.length, 108);
+  // 48 are listed on every request, the 49th is one of the closed tables.
+  assert.equal(members.filter(({ no_key }) => no_key).length, 49);
+  assert.deepEqual(
+    members.filter(({ name, readable }) => !readable && name !== fence).map(({ name }) => name),
+    [
+      'claim_inbound_object_verifications',
+      'claim_inbound_upload_decisions',
+      'pilot_role_roster_approvals',
+    ]
+  );
+}
+
+async function keysAndStepsHold(admin: postgres.Sql) {
+  const loose = await admin`
+    select m.table_name from privacy_map m where m.readable and not exists (
+      select from pg_index i where i.indrelid = to_regclass(format('public.%I', m.table_name))
+        and i.indisunique and i.indpred is null and m.key_columns @> array(
+          select a.attname::text from unnest(i.indkey::int2[]) k join pg_attribute a
+            on a.attrelid = i.indrelid and a.attnum = k and a.attnotnull)
+        and cardinality(m.key_columns) = i.indnkeyatts)`;
+  assert.deepEqual([...loose], [], 'the key of a table must be unique and never empty');
+  const early = await admin`
+    select l.table_name, l.parent_table from privacy_map_links l join privacy_map c using (table_name)
+    join privacy_map p on p.table_name = l.parent_table
+    where p.step >= c.step or cardinality(p.key_columns) <> 1`;
+  assert.deepEqual([...early], [], 'a parent has one key and is selected before its children');
+  const settings = await admin`
+    select p.proname, setting from pg_proc p cross join lateral unnest(p.proconfig) setting
+    where p.pronamespace = 'public'::regnamespace and left(p.proname, 8) = 'privacy_'
+      and split_part(setting, '=', 1) not in ('search_path', 'row_security', 'lock_timeout')`;
+  assert.deepEqual([...settings], [], 'the release login may not put its own setting in a header');
+  const kinds = await admin<{ type: string }[]>`
+    select e.enumlabel as type from pg_enum e where e.enumtypid = 'document_entity_type'::regtype
+      and not exists (select from privacy_map m join privacy_map d on d.table_name = 'documents'
+        where e.enumlabel = any (m.entity_names) and m.step < d.step)`;
+  assert.deepEqual([...kinds], [], 'each kind of document must lead to its parent');
+}
+
+async function anUnknownPartStopsTheRun(admin: postgres.Sql, operator: postgres.Sql) {
+  const cases: [string, string, string, string][] = [
+    ['create table office_visits (id text)', 'drop table office_visits', 'office_visits', 'table'],
+    [
+      'alter table claim add column witness text',
+      'alter table claim drop column witness',
+      'claim',
+      'text column',
+    ],
+    [
+      `update privacy_map set no_key = true where table_name = 'policies'`,
+      `update privacy_map set no_key = false where table_name = 'policies'`,
+      'policies',
+      'member key',
+    ],
+    [
+      `alter table member_counters add column subject text references subscriptions (id)`,
+      'alter table member_counters drop column subject',
+      'member_counters',
+      'unread foreign key',
+    ],
+  ];
+  await runSequentially(cases, async ([change, back, table, gap]) => {
+    await admin.unsafe(change);
+    assert.deepEqual(
+      [...(await admin`select * from privacy_map_gaps()`)],
+      [{ table_name: table, gap }]
+    );
+    await assert.rejects(operator.unsafe(openText(requestOf())), { message: 'MAP_INCOMPLETE' });
+    await admin.unsafe(back);
+  });
+  assert.deepEqual([...(await admin`select * from privacy_map_gaps()`)], []);
+}
+
+test('the map knows each table, text column and member key', async t => {
+  await withPrivacyBench(t, 'privacy_map', async bench => {
+    await t.test('the map says what the register says', () => sameAsTheRegister(bench.admin));
+    await t.test('keys are unique and parents come first', () => keysAndStepsHold(bench.admin));
+    await t.test('30: an unknown table, column or key stops the run', () =>
+      anUnknownPartStopsTheRun(bench.admin, bench.operator)
+    );
+    await t.test('60: the tables without a sure key are named on each request', async () => {
+      const { lines } = await openAndReview(bench);
+      assert.equal(lines.filter(({ item }) => item === 'no_key').length, 48);
+    });
+  });
+});
+
+test('42: the default grants of a provider reach nothing of the command', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await withScratchDatabase('privacy_provider', async admin => {
+    const roles = ['anon', 'authenticated', 'service_role'];
+    const present = await admin<{ name: string }[]>`
+      select rolname::text as name from pg_roles where rolname in ${admin(roles)}`;
+    const made = roles.filter(role => !present.some(({ name }) => name === role));
+    await runSequentially(made, async role => {
+      await admin.unsafe(`create role ${quoteIdentifier(role)} nologin nosuperuser nobypassrls`);
+    });
+    try {
+      await migrateJournalThrough(admin, migrations, '0129_office_registration');
+      await admin.unsafe(`
+        alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+        alter default privileges in schema public grant all on functions to anon, authenticated, service_role`);
+      await migrateJournal(admin, migrations);
+      const reach = await admin`
+        select r.rolname, c.relname from pg_roles r cross join pg_class c
+        where r.rolname in ${admin(roles)} and c.relnamespace = 'public'::regnamespace
+          and left(c.relname, 8) = 'privacy_' and c.relkind = 'r'
+          and (has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            or has_any_column_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))
+        union all
+        select r.rolname, p.proname from pg_roles r cross join pg_proc p
+        where r.rolname in ${admin(roles)} and p.pronamespace = 'public'::regnamespace
+          and left(p.proname, 8) = 'privacy_' and has_function_privilege(r.oid, p.oid, 'EXECUTE')`;
+      assert.deepEqual([...reach], []);
+    } finally {
+      await runSequentially(made, async role => {
+        await admin.unsafe(`drop owned by ${quoteIdentifier(role)}`);
+        await admin.unsafe(`drop role ${quoteIdentifier(role)}`);
+      });
+    }
+  });
+});

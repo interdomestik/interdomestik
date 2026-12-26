@@ -35,3 +35,8 @@ for the office, import, company list, agent and lead paths.
 The procedure is `docs/runbooks/privacy-rights-requests.md`. Its statements run in
 `privacy-rights-procedure.rls.test.ts`, and its register of tables and buckets is
 compared with the schema in `privacy-personal-data-register.test.ts`.
+
+Migration `0130` starts the command that takes the place of these statements. Its
+relations, `privacy_requests`, `privacy_request_cases`, `privacy_scope_rows`,
+`privacy_map` and `privacy_map_links`, belong to this domain; `packages/database/MODULE.md`
+describes them. No product code calls the command.

@@ -76,6 +76,16 @@
       "migration": "0129_office_registration"
     },
     {
+      "key": "fk [\"public\",\"privacy_request_cases\",[\"tenant_id\",\"claim_id\"],\"public\",\"claim\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "fk [\"public\",\"privacy_requests\",[\"tenant_id\",\"user_id\"],\"public\",\"user\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
       "key": "function [\"public\",\"k1_provision_member_core(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text, office_source boolean)\"]",
       "value": "c5b0038a3a13ec87ec9aae464811a8f7",
       "migration": "0129_office_registration"
@@ -174,6 +184,71 @@
       "key": "function [\"public\",\"office_scope_revoke(p_scope uuid, p_reason text, p_revoked_by text)\"]",
       "value": "52bcc6fcae2a7f0170c1684d5527f600",
       "migration": "0129_office_registration"
+    },
+    {
+      "key": "function [\"public\",\"privacy_file_holders(p_request text)\"]",
+      "value": "c8da8ff6174ea6e4540c1b054c28bbf4",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_foreign_keys()\"]",
+      "value": "2f319e66ceffff2d333dac459b1625e2",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_map_gaps()\"]",
+      "value": "58405c8b07de19601ab628b01f62497c",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_open(p_request text, p_tenant text, p_user text, p_kind text, p_cases text[], p_proof text)\"]",
+      "value": "6db5cb3ea4489898b7db513b30c2713b",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_policy_runs(p_request text)\"]",
+      "value": "992a66a1009694ff3068a5203b5afeac",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer)\"]",
+      "value": "bbfd9deb4647a402e675eeb94c824028",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_review(p_request text)\"]",
+      "value": "19d3a680ace3db9b88721343a1d1e12b",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
+      "value": "d741f5e624b3c8a10241eca9dc11eea1",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_session(p_request text)\"]",
+      "value": "812588a327e8c3c48b0efe10fe72ec7f",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_stops(p_request text)\"]",
+      "value": "48e38cfd262ddbfaf02c0067c9aa6e9e",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_unassigned(p_user text)\"]",
+      "value": "9c7ceac7997cc35b346b2f09685cfaf8",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_unproven(p_request text)\"]",
+      "value": "b72ee30123eb8f02d4c4467aa43692a9",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_use_role_check(p_request text)\"]",
+      "value": "6ba5170a720801df79934c59e25bc7d7",
+      "migration": "0130_wp13c_privacy_requests"
     },
     {
       "key": "function [\"public\",\"wp18_import_commit_guard()\"]",
@@ -431,6 +506,31 @@
       "migration": "0129_office_registration"
     },
     {
+      "key": "policy [\"public\",\"privacy_map\",\"privacy_map_read\"]",
+      "value": "permissive for select to [\"interdomestik_privacy_owner\"] using true check -",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_map_links\",\"privacy_map_links_read\"]",
+      "value": "permissive for select to [\"interdomestik_privacy_owner\"] using true check -",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_request_cases\",\"privacy_case_tenant\"]",
+      "value": "permissive for all to [\"interdomestik_privacy_owner\"] using (tenant_id = current_setting('privacy.tenant'::text, true)) check (tenant_id = current_setting('privacy.tenant'::text, true))",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_requests\",\"privacy_request_only\"]",
+      "value": "permissive for all to [\"interdomestik_privacy_lookup\",\"interdomestik_privacy_owner\"] using (id = current_setting('privacy.request'::text, true)) check ((id = current_setting('privacy.request'::text, true)) AND (tenant_id = current_setting('privacy.tenant'::text, true)))",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_scope_rows\",\"privacy_scope_tenant\"]",
+      "value": "permissive for all to [\"interdomestik_privacy_lookup\",\"interdomestik_privacy_owner\"] using (tenant_id = current_setting('privacy.tenant'::text, true)) check (tenant_id = current_setting('privacy.tenant'::text, true))",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
       "key": "policy [\"public\",\"session\",\"office_session_lock\"]",
       "value": "permissive for update to [\"interdomestik_office_billing_owner\"] using true check false",
       "migration": "0129_office_registration"
@@ -499,6 +599,31 @@
       "key": "rls-force [\"public\",\"office_registrations\"]",
       "value": "forced",
       "migration": "0129_office_registration"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_map\"]",
+      "value": "forced",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_map_links\"]",
+      "value": "forced",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_request_cases\"]",
+      "value": "forced",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_requests\"]",
+      "value": "forced",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_scope_rows\"]",
+      "value": "forced",
+      "migration": "0130_wp13c_privacy_requests"
     },
     {
       "key": "trigger [\"public\",\"account\",\"member_sign_in_account\"]",
