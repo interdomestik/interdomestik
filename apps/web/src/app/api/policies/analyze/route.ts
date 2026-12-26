@@ -5,7 +5,9 @@ import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { guardSessionWrite } from '@/lib/safe-route.origins';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { analyzePolicyCore } from './_core';
+import { logPolicyUploadFailure, POLICY_UPLOAD_SERVER_ERROR } from './_errors';
 import {
   emitPolicyExtractionRequestedService,
   markPolicyAnalysisRunDispatchFailedService,
@@ -14,6 +16,7 @@ import {
 } from './_services';
 
 async function analyzePolicy(authorized: AuthorizedSession, req: Request) {
+  const requestId = randomUUID();
   try {
     const headersList = req.headers;
     const limit = await enforceRateLimit({
@@ -21,6 +24,7 @@ async function analyzePolicy(authorized: AuthorizedSession, req: Request) {
       limit: 5,
       windowSeconds: 60,
       headers: headersList,
+      contentFreeTelemetry: true,
       productionSensitive: true,
     });
     if (limit) return limit;
@@ -36,6 +40,7 @@ async function analyzePolicy(authorized: AuthorizedSession, req: Request) {
     const result = await analyzePolicyCore({
       file,
       buffer,
+      requestId,
       session: {
         userId: authorized.session.user.id,
         authority: authorized.authority,
@@ -66,16 +71,19 @@ async function analyzePolicy(authorized: AuthorizedSession, req: Request) {
       RATE_LIMIT: 429,
     };
 
-    return NextResponse.json(
-      { error: result.message ?? 'Server error' },
-      { status: statusMap[result.code] || 500 }
-    );
+    const status = statusMap[result.code] || 500;
+    const message = status >= 500 ? POLICY_UPLOAD_SERVER_ERROR : result.message;
+    return NextResponse.json({ error: message ?? POLICY_UPLOAD_SERVER_ERROR }, { status });
   } catch (error: unknown) {
-    console.error('Handler Error:', error);
-    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+    logPolicyUploadFailure('request', error, { requestId });
+    return NextResponse.json({ error: POLICY_UPLOAD_SERVER_ERROR }, { status: 500 });
   }
 }
 
 export const POST = withMemberAcceptance(analyzePolicy, {
   preflight: request => guardSessionWrite(request, '/api/policies/analyze', 'multipart/form-data'),
+  onError: error => {
+    logPolicyUploadFailure('admission', error);
+    return NextResponse.json({ error: POLICY_UPLOAD_SERVER_ERROR }, { status: 500 });
+  },
 });
