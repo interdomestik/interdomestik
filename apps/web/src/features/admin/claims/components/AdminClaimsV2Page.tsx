@@ -60,7 +60,7 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
   const lifecycleStage = sp(params, 'lifecycle') as LifecycleStage | undefined;
   const search = sp(params, 'search');
   const status = sp(params, 'status');
-  const assigned = sp(params, 'assigned');
+  const assigned = sp(params, 'assigned') === 'unassigned' ? 'unassigned' : undefined;
   const diasporaOrigin = parseAdminDiasporaOriginFilter(sp(params, 'diaspora'));
 
   const data = await getAdminClaimsV2(context, {

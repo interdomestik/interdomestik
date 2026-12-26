@@ -232,7 +232,7 @@ describe('AdminClaimsV2Page server consumer', () => {
       lifecycle: 'legal',
       search: 'ana',
       status: 'active',
-      assigned: 'me',
+      assigned: 'unassigned',
       diaspora: 'diaspora',
     };
     const expected = expect.objectContaining({
@@ -240,7 +240,7 @@ describe('AdminClaimsV2Page server consumer', () => {
       lifecycleStage: 'legal',
       search: 'ana',
       status: 'active',
-      assigned: 'me',
+      assigned: 'unassigned',
       diasporaOrigin: 'diaspora',
     });
 
@@ -262,6 +262,17 @@ describe('AdminClaimsV2Page server consumer', () => {
     await renderPage({ view: 'ops' });
     expect(screen.getByTestId('ops-center-stub')).toBeInTheDocument();
     expect(state.getAdminClaimsV2).not.toHaveBeenCalled();
+  });
+
+  it('loads the same list for a legacy assignment URL as for All', async () => {
+    state.getAdminClaimsV2.mockResolvedValue(okResponse([{ id: 'c-1' }], STATS));
+    await pageElement({ status: 'active' });
+    const all = state.getAdminClaimsV2.mock.lastCall;
+
+    await pageElement({ status: 'active', assigned: 'me' });
+
+    expect(state.getAdminClaimsV2).toHaveBeenCalledTimes(2);
+    expect(state.getAdminClaimsV2.mock.lastCall).toEqual(all);
   });
 
   it.each([
