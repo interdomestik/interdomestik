@@ -74,9 +74,9 @@ function documentsPage(fault = {}) {
   /** Waits for an event as the browser does: the first one that the predicate takes. */
   const waitFor = (event, { predicate = () => true } = {}) =>
     new Promise((resolve, reject) => {
-      const take = async value => {
-        if (await predicate(value)) resolve(value);
-      };
+      // A predicate that fails ends the wait, as in Playwright.
+      const ask = async value => predicate(value);
+      const take = value => ask(value).then(taken => taken && resolve(value), reject);
       const end = () => reject(new Error(`Timeout 8000ms exceeded for ${event}`));
       waiting.add({ event, take, end });
     });
