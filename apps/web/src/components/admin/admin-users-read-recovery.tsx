@@ -6,8 +6,8 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 
-import { hasOfficeForm, OFFICE_FORM } from './office-form';
-import styles from './office-form.module.css';
+import { hasOfficeForm, OFFICE_FORM } from '@/components/office/office-form';
+import styles from '@/components/office/office-form.module.css';
 
 export function AdminUsersReadRecovery({
   message,

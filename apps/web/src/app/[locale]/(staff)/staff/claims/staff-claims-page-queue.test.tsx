@@ -87,7 +87,7 @@ describe('StaffClaimsPage queue wiring', () => {
     mocks.getClaims.mockResolvedValueOnce([queueClaim]);
     await renderPage();
 
-    const group = screen.getByRole('region', { name: 'Unassigned cases' });
+    const group = screen.getByRole('rowgroup', { name: 'Unassigned cases' });
     expect(within(group).getByRole('heading', { level: 2 })).toBe(
       screen.getByTestId('staff-claims-group-unassigned')
     );

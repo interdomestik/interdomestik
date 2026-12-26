@@ -53,6 +53,43 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
   const claimsQueue = page.getByTestId('staff-claims-queue');
   const shellMain = page.getByTestId('role-shell').getByRole('main');
+  // The same results must show their facts and offer one case action at both widths.
+  await page.setViewportSize({ width: 900, height: 844 });
+  const row = claimsQueue.getByTestId('staff-claims-row').first();
+  const caseLink = row.getByTestId('staff-claims-view');
+  await expect(row.getByRole('link')).toHaveCount(1);
+  await expect(row).toHaveCSS('display', 'table-row');
+  await expect(caseLink).toHaveCSS('text-decoration-line', 'underline');
+  const desktopHref = await caseLink.getAttribute('href');
+  if (!desktopHref) throw new Error('Expected an addressable seeded staff case');
+  const cells = row.locator('td');
+  const desktopFacts = await cells.allInnerTexts();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(row).toHaveCSS('display', 'flex');
+  await expect(row.getByRole('link')).toHaveCount(1);
+  await expect(caseLink).toHaveAttribute('href', desktopHref);
+  await page.keyboard.press('Tab');
+  await caseLink.focus();
+  await expect(caseLink).toBeFocused();
+  const hitArea = await caseLink.evaluate(link => {
+    const style = getComputedStyle(link, '::after');
+    return {
+      width: Number.parseFloat(style.width),
+      height: Number.parseFloat(style.height),
+      outline: style.outlineStyle,
+    };
+  });
+  expect(hitArea.width).toBeGreaterThanOrEqual(44);
+  expect(hitArea.height).toBeGreaterThanOrEqual(44);
+  expect(hitArea.outline).toBe('solid');
+  await expect(cells).toHaveCount(desktopFacts.length);
+  for (const [index, fact] of desktopFacts.entries()) {
+    if (!fact.trim()) continue;
+    await expect(cells.nth(index)).toBeVisible();
+    await expect(cells.nth(index)).toContainText(fact.trim(), { useInnerText: true });
+  }
+
   for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const nav = page.getByTestId('role-shell-bottom-nav');

@@ -1,13 +1,23 @@
 import { getClaimStatusBadgeVariant } from '@/lib/claim-ui';
-import { Badge } from '@interdomestik/ui';
+import { Badge, Status } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 
-export function ClaimStatusBadge({ status }: { status: string | null }) {
+export function ClaimStatusBadge({
+  status,
+  marked = false,
+}: {
+  status: string | null;
+  marked?: boolean;
+}) {
   const t = useTranslations('claims.status');
 
   if (!status) return <Badge variant="outline">{t('unknown', { defaultValue: 'Unknown' })}</Badge>;
 
   const variant = getClaimStatusBadgeVariant(status);
 
+  if (marked) {
+    const tone = variant === 'destructive' ? 'failed' : status === 'resolved' ? 'done' : 'waiting';
+    return <Status tone={tone}>{t(status)}</Status>;
+  }
   return <Badge variant={variant}>{t(status)}</Badge>;
 }

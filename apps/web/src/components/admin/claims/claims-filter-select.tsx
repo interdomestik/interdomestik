@@ -1,6 +1,6 @@
 'use client';
 
-import styles from './claims-filters.module.css';
+import styles from '@/components/office/claims-filters.module.css';
 
 type ClaimsFilterSelectProps = Readonly<{
   label: string;

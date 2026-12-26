@@ -1,8 +1,8 @@
-import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
+import styles from '@/components/office/case-table.module.css';
+import { CaseTable } from '@/components/office/case-table';
+import { Button, StateBlock } from '@interdomestik/ui';
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
-import { Fragment, type ReactNode } from 'react';
-
-import styles from './staff-queue-workspace.module.css';
+import type { ReactNode } from 'react';
 
 type QueueGroup = 'staff' | 'member' | 'untracked' | 'unassigned' | null;
 
@@ -36,55 +36,47 @@ export function StaffClaimsQueue({
   }
 
   return (
-    <section
-      aria-labelledby="staff-claims-title"
-      className="min-w-0"
-      data-testid="staff-claims-queue"
-    >
-      <div className="space-y-6" data-testid="staff-claims-list">
-        {Array.from(groups, ([group, groupClaims]) => {
-          const heading = group ? 'h3' : 'h2';
-          // WebKit drops the list role of a list with list-style none, so keep a native marker
-          // and make it transparent.
-          const list = (
-            <ul className={styles.list}>{groupClaims.map(claim => renderRow(claim, heading))}</ul>
-          );
-
-          if (group === null) return <Fragment key="manager">{list}</Fragment>;
-
-          const headingId = `staff-claims-group-${group}`;
-          return (
-            <section aria-labelledby={headingId} className="space-y-3" key={group}>
-              <h2
-                className="text-lg font-semibold leading-snug tracking-tight"
-                id={headingId}
-                data-testid={headingId}
-              >
-                {tClaims(`staff_queue.attention.group.${group}`)}
-              </h2>
-              {list}
-            </section>
-          );
-        })}
-        {claims.length === 0 && (
-          <div
-            className="min-w-0 space-y-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-5 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]"
-            data-testid="staff-claims-empty"
-          >
-            <p className="text-sm text-muted-foreground">
-              {hasActiveFilters
-                ? tClaims('staff_queue.empty_filtered')
-                : tClaims('staff_queue.empty_default')}
-            </p>
-            {hasActiveFilters && (
-              // A full page load (as the slice 1 region actions do) also resets the search draft.
-              <a className={`${OUTLINED_LINK} scroll-my-24`} href={`/${locale}/staff/claims`}>
-                {tClaims('staff_queue.clear_filters')}
-              </a>
-            )}
+    <section aria-labelledby="staff-claims-title" data-testid="staff-claims-queue">
+      {claims.length === 0 ? (
+        <div data-testid="staff-claims-list">
+          <div className={styles.panel} data-testid="staff-claims-empty">
+            <StateBlock
+              kind="empty"
+              title={tClaims(
+                hasActiveFilters ? 'staff_queue.empty_filtered' : 'staff_queue.empty_default'
+              )}
+              description={null}
+              action={
+                hasActiveFilters && (
+                  // A full navigation resets the search draft along with the filters.
+                  <Button asChild variant="outline">
+                    <a href={`/${locale}/staff/claims`}>{tClaims('staff_queue.clear_filters')}</a>
+                  </Button>
+                )
+              }
+            />
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <CaseTable
+          caption={tClaims('claims_queue')}
+          columns={[
+            tClaims('staff_queue.table.claim'),
+            ...(!groups.has(null) ? [tClaims('staff_queue.table.next_step')] : []),
+            tClaims('staff_queue.table.assignment'),
+            tClaims('staff_queue.table.status_stage'),
+            tClaims('staff_queue.table.member'),
+            tClaims('staff_queue.table.updated'),
+          ]}
+          groups={Array.from(groups, ([group, rows]) => ({
+            key: group ?? 'manager',
+            label: group ? tClaims(`staff_queue.attention.group.${group}`) : undefined,
+            headingId: group ? `staff-claims-group-${group}` : undefined,
+            rows: rows.map(claim => renderRow(claim, group ? 'h3' : 'h2')),
+          }))}
+          testId="staff-claims-list"
+        />
+      )}
     </section>
   );
 }

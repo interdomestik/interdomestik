@@ -1,4 +1,4 @@
-import { OFFICE_FORM } from '@/components/admin/office-form';
+import { OFFICE_FORM } from '@/components/office/office-form';
 import { LocalizedPageSkeleton } from '@/components/ui/localized-page-skeleton';
 
 export default function Loading(): React.JSX.Element {

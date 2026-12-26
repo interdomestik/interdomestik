@@ -41,16 +41,18 @@ function renderRow(source: 'case_register' | 'information_request' | null, id = 
     overdueFollowUpSource: source,
   } as unknown as AssignedClaimAttention;
   return render(
-    <ul>
-      <StaffClaimsRow
-        attention={attention}
-        claim={{ ...claim, id }}
-        currentStaffId="staff-1"
-        heading="h2"
-        locale="en"
-        tClaims={(key: string) => key}
-      />
-    </ul>
+    <table>
+      <tbody>
+        <StaffClaimsRow
+          attention={attention}
+          claim={{ ...claim, id }}
+          currentStaffId="staff-1"
+          heading="h2"
+          locale="en"
+          tClaims={(key: string) => key}
+        />
+      </tbody>
+    </table>
   );
 }
 
@@ -59,15 +61,17 @@ describe('staff queue case-register follow-up link', () => {
     renderRow('case_register');
 
     const signal = screen.getByTestId('staff-claim-overdue-follow-up');
-    const link = screen.getByTestId('staff-claim-register-follow-up');
-    expect(signal).toContainElement(link);
+    const marker = screen.getByTestId('staff-claim-register-follow-up');
+    const link = screen.getByTestId('staff-claims-view');
+    expect(signal).toContainElement(marker);
+    // Outside the link, so the pill is not underlined as part of the case name.
+    expect(link).not.toContainElement(signal);
     expect(link).toHaveAttribute('href', '/staff/claims/claim-1');
     expect(link).toHaveAttribute('data-prefetch', 'false');
     expect(link).toHaveTextContent('staff_queue.attention.overdue_register_follow_up');
-    expect(link.className).toContain('min-h-11');
-    expect(link.className).toContain('focus-visible:ring-2');
-    // The title stays the row's only staff-claims-view link.
-    expect(screen.getAllByTestId('staff-claims-view')).toHaveLength(1);
+    expect(link).toHaveAccessibleName('Water damage');
+    expect(link).toHaveAccessibleDescription('staff_queue.attention.overdue_register_follow_up');
+    expect(screen.getAllByRole('link')).toEqual([link]);
   });
 
   it.each(['information_request', null] as const)('keeps a %s follow-up as plain text', source => {
@@ -87,10 +91,9 @@ describe('staff queue case links for reserved-character ids', () => {
 
     const title = screen.getByTestId('staff-claims-view');
     const register = screen.getByTestId('staff-claim-register-follow-up');
-    for (const link of [title, register]) {
-      expect(link).toHaveAttribute('href', '/staff/claims/ref%20%232%3F');
-      expect(link).toHaveAttribute('data-prefetch', 'false');
-    }
+    expect(register.closest('a')).toBe(title);
+    expect(title).toHaveAttribute('href', '/staff/claims/ref%20%232%3F');
+    expect(title).toHaveAttribute('data-prefetch', 'false');
     expect(title).toContainElement(screen.getByTestId('staff-claim-title'));
     expect(screen.getByRole('heading', { level: 2 })).toContainElement(title);
   });

@@ -1,13 +1,13 @@
 import { Status, TableCell, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 
+import styles from '@/components/office/case-table.module.css';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
 
 import type { CaseTurn } from '../lib/case-turn';
 import type { ClaimOperationalRow } from '../types';
-import styles from './case-table.module.css';
 import { getPrimaryDirectiveVariant } from './OwnerDirective';
 
 type CaseTableRowProps = Readonly<{ claim: ClaimOperationalRow; turn: CaseTurn }>;
@@ -32,7 +32,7 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
   const updated = formatPilotDate(claim.updatedAt ?? null, locale, '');
 
   return (
-    <TableRow className={styles.case} data-testid="claim-operational-card">
+    <TableRow className={styles.case} role="row" data-testid="claim-operational-card">
       <TableCell className={styles.title} data-testid="claim-identity">
         <h3>
           {segment === null ? (

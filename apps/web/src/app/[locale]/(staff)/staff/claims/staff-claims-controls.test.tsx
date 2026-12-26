@@ -46,16 +46,19 @@ describe('StaffClaimsControls', () => {
     expect(submit).toHaveClass('min-h-11', 'min-w-11', '[overflow-wrap:anywhere]');
     expect(screen.getByRole('link', { name: 'Clear' })).toHaveClass('min-h-11', 'min-w-11');
     expect(submit.parentElement).toHaveClass('flex-wrap');
-    expect(screen.getByTestId('staff-claims-search-input').parentElement).toHaveClass(
-      'flex-col',
-      'md:flex-row'
-    );
+    expect(
+      screen.getByTestId('staff-claims-search-input').closest('[data-slot=filter-search]')
+        ?.parentElement
+    ).toHaveClass('flex-col', 'md:flex-row');
   });
 
   it('keeps filters behind a native disclosure on narrow screens', () => {
     stubDisplayWidth(false);
     renderControls();
-    const summary = screen.getByText('Filters', { selector: 'summary' });
+    const summary = screen
+      .getByText('Filters: Unassigned + Verification + Diaspora / Green Card')
+      .closest('summary')!;
+    expect(summary).toBeVisible();
     expect(summary.parentElement).not.toHaveAttribute('open');
     expect(screen.getByTestId('staff-claims-search-input')).toBeVisible();
     expect(screen.getByTestId('staff-claims-assignment-filters')).not.toBeVisible();

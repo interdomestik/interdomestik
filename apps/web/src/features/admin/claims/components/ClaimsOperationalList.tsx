@@ -1,23 +1,15 @@
 'use client';
 
-import {
-  Button,
-  StateBlock,
-  Table,
-  TableBody,
-  TableCaption,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui';
+import { Button, StateBlock } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 
+import styles from '@/components/office/case-table.module.css';
+import { CaseTable } from '@/components/office/case-table';
 import { Link } from '@/i18n/routing';
 
 import { groupCases } from '../lib/case-turn';
 import type { ClaimOperationalRow } from '../types';
-import styles from './case-table.module.css';
 import { CaseTableRow } from './CaseTableRow';
 
 const FILTER_PARAMS = ['search', 'status', 'assigned', 'diaspora', 'lifecycle'];
@@ -66,29 +58,16 @@ export function ClaimsOperationalList({ claims }: Readonly<{ claims: ClaimOperat
   ];
 
   return (
-    <div className={styles.list}>
-      <Table>
-        <TableCaption className="sr-only">{t('title')}</TableCaption>
-        <TableHeader>
-          <TableRow>
-            {columns.map(column => (
-              <TableHead key={column}>{column}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        {groupCases(claims).map(({ group, rows }) => (
-          <TableBody key={group}>
-            <TableRow className={styles.group}>
-              <TableHead scope="rowgroup" colSpan={columns.length}>
-                {t(`case_list.group.${group}`)}
-              </TableHead>
-            </TableRow>
-            {rows.map(({ claim, turn }) => (
-              <CaseTableRow key={claim.id} claim={claim} turn={turn} />
-            ))}
-          </TableBody>
-        ))}
-      </Table>
-    </div>
+    <CaseTable
+      caption={t('title')}
+      columns={columns}
+      groups={groupCases(claims).map(({ group, rows }) => ({
+        key: group,
+        label: t(`case_list.group.${group}`),
+        rows: rows.map(({ claim, turn }) => (
+          <CaseTableRow key={claim.id} claim={claim} turn={turn} />
+        )),
+      }))}
+    />
   );
 }

@@ -59,7 +59,7 @@ div:has(> .region.region.region) {
   }
 }
 
-.region nav[aria-labelledby='admin-claims-pagination-status'] {
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -69,18 +69,18 @@ div:has(> .region.region.region) {
   padding-top: 0.25rem;
 }
 
-.region nav[aria-labelledby='admin-claims-pagination-status'] > span:empty {
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > span:empty {
   display: none;
 }
 
-.region :global(#admin-claims-pagination-status) {
+:is(.region :global(#admin-claims-pagination-status), .pagination [data-office-page-status]) {
   order: -1;
   flex: 1 1 9rem;
   text-align: start;
   font-size: 0.9375rem;
 }
 
-.region nav[aria-labelledby='admin-claims-pagination-status'] > a {
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a {
   justify-content: center;
   min-height: 3.125rem;
   border-color: hsl(var(--border-strong));
@@ -92,7 +92,7 @@ div:has(> .region.region.region) {
   font-weight: 650;
 }
 
-.region nav[aria-labelledby='admin-claims-pagination-status'] > a:hover {
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a:hover {
   background-color: hsl(var(--primary-soft));
 }
 

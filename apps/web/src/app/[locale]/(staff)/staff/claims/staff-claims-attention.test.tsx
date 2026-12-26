@@ -166,7 +166,7 @@ describe('staff claim attention', () => {
     expect(screen.getByText('Referenca e rastit')).toBeInTheDocument();
     expect(screen.getByText('Anëtari')).toBeInTheDocument();
     expect(screen.getByText('Statusi + faza')).toBeInTheDocument();
-    expect(screen.getByText('Përditësuar')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Përditësuar' })).toBeInTheDocument();
     expect(screen.getByText('Caktimi')).toBeInTheDocument();
     expect(screen.getByTestId('staff-claims-assigned-filter-unassigned')).toHaveTextContent(
       'Pa përgjegjës'
@@ -233,8 +233,10 @@ describe('staff claim attention', () => {
         queue.search_placeholder
       );
       const cue = screen.getByTestId('staff-action-cue');
-      expect(cue).toHaveAttribute('aria-hidden', 'true');
-      expect(cue.closest('dd')).toHaveTextContent(queue.attention.next_actor.staff);
+      expect(cue.querySelector('[data-slot="status-mark"]')).toHaveAttribute('aria-hidden', 'true');
+      expect(cue.closest('[data-testid="staff-claim-next-actor"]')).toHaveTextContent(
+        queue.attention.next_actor.staff
+      );
       const copy = catalog['agent-claims'].claims.staff_queue.attention;
       expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(copy.group.staff);
       expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(copy.group.member);

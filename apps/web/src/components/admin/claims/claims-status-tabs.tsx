@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import { isPrimaryNavigationClick } from '@/lib/primary-navigation-click';
 
-import styles from './claims-filters.module.css';
+import styles from '@/components/office/claims-filters.module.css';
 
 type ClaimsStatusTabsProps = Readonly<{
   label: string;

@@ -1,6 +1,5 @@
-import { OUTLINED_LINK, PRIMARY_LINK } from '@/components/dashboard/member-portal-link-styles';
+import styles from '@/components/office/claims-filters.module.css';
 import { Link } from '@/i18n/routing';
-import { Check } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
 export type FilterOption = Readonly<{
@@ -25,26 +24,21 @@ export function StaffClaimsFilterGroup({ isPending, label, onNavigate, options, 
       <legend className="mb-2 p-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={styles.tabs}>
         {options.map(option => {
           const isDisabled = isPending || option.isActive;
-          const linkStyle = option.isActive
-            ? `${PRIMARY_LINK} forced-colors:border-[Highlight]`
-            : OUTLINED_LINK;
-
           return (
             <Link
               key={option.value}
               href={option.href}
               aria-current={option.isActive ? 'true' : undefined}
               aria-disabled={isDisabled ? 'true' : undefined}
-              className={`${linkStyle} scroll-my-24 aria-disabled:cursor-default`}
+              className={styles.tab}
               onClick={event => onNavigate(event, option)}
               prefetch={false}
               data-testid={option.testId}
               tabIndex={isDisabled ? -1 : undefined}
             >
-              {option.isActive && <Check aria-hidden="true" className="size-4 shrink-0" />}
               <span className="min-w-0">{option.label}</span>
             </Link>
           );

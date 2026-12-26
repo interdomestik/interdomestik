@@ -1,5 +1,8 @@
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
+import { STAFF_OFFICE_FORM } from '@/components/office/office-form';
+import officeStyles from '@/components/office/office-form.module.css';
+import { PageHead } from '@interdomestik/ui';
 import {
   ACTIONABLE_CLAIM_STATUSES,
   countStaffClaims,
@@ -169,18 +172,17 @@ export default async function StaffClaimsPage({
   });
 
   return (
-    <div className={styles.workspace} data-testid="staff-page-ready">
-      <header className={styles.heading}>
-        <h1
-          className="text-2xl font-bold leading-snug tracking-tight sm:text-4xl"
-          data-testid="page-title"
-          id="staff-claims-title"
-        >
-          {tClaims('claims_queue')}
-        </h1>
-        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          {tClaims('staff_queue.subtitle')}
-        </p>
+    <div {...STAFF_OFFICE_FORM} className={styles.workspace} data-testid="staff-page-ready">
+      <header className={officeStyles.head}>
+        <PageHead
+          title={<span data-testid="page-title">{tClaims('claims_queue')}</span>}
+          titleId="staff-claims-title"
+          description={
+            <>
+              {resultsCount}. {tClaims('staff_queue.subtitle')}
+            </>
+          }
+        />
       </header>
 
       <StaffClaimsControls
@@ -201,8 +203,9 @@ export default async function StaffClaimsPage({
         searchPlaceholder={tClaims('staff_queue.search_placeholder')}
         statusFilterLabel={tClaims('staff_queue.status_filter_label')}
         statusOptions={statusFilterOptions}
+        showDefaultAssignment={session.user.role === 'staff'}
       >
-        <output className={styles.results} data-testid="staff-claims-results-count">
+        <output className="sr-only" data-testid="staff-claims-results-count">
           {resultsCount}
           {resultsFilters && <> {resultsFilters}</>}
         </output>

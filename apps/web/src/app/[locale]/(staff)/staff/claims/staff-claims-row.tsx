@@ -1,10 +1,10 @@
 import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
+import styles from '@/components/office/case-table.module.css';
+import { Status, TableCell, TableRow } from '@interdomestik/ui';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
-
-import styles from './staff-queue-workspace.module.css';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -56,6 +56,16 @@ export function StaffClaimsRow({
   // Staff claims has only the [id] child route; an id with no addressable URL gets no link.
   const caseSegment = toLinkPathSegment(claim.id);
   const caseHref = caseSegment === null ? null : `/staff/claims/${caseSegment}`;
+  const linkedFollowUp = registerFollowUp && caseHref && overdueText;
+  // The register entry lives on the case page the row already opens: the link is described by it.
+  const followUpId = `staff-follow-up-${caseSegment}`;
+  const assignment = getAssignmentStateLabel({
+    assigneeId: claim.staffId,
+    assigneeName: claim.assigneeName,
+    assigneeEmail: claim.assigneeEmail,
+    currentStaffId,
+    t: tClaims,
+  });
   const titleText = (
     <span className="min-w-0" data-testid="staff-claim-title">
       {claim.title || claim.claimNumber || claim.id}
@@ -63,114 +73,87 @@ export function StaffClaimsRow({
   );
 
   return (
-    <li className={styles.row} data-testid="staff-claims-row">
-      {attention && (
-        <dl className={styles.turn} data-actor={attention.nextActor}>
-          <dt>{tClaims('staff_queue.table.next_step')}</dt>
-          <dd data-testid="staff-claim-next-actor">
-            {attention.nextActor === 'staff' && (
-              <span aria-hidden="true" className={styles.dot} data-testid="staff-action-cue" />
-            )}
-            {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
-          </dd>
-        </dl>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Heading className={styles.caseTitle}>
+    <TableRow className={styles.case} role="row" data-testid="staff-claims-row">
+      <TableCell role="cell" className={styles.title}>
+        <Heading>
           {caseHref === null ? (
             titleText
           ) : (
             <Link
-              className={styles.caseLink}
               href={caseHref}
               prefetch={false}
               data-testid="staff-claims-view"
+              aria-describedby={linkedFollowUp ? followUpId : undefined}
             >
               {titleText}
             </Link>
           )}
         </Heading>
-        {claim.isDiasporaOrigin && (
-          <span
-            className="max-w-full rounded-md border border-[hsl(var(--border-strong))] px-2 py-1 text-xs font-medium forced-colors:border-[CanvasText]"
-            data-testid="staff-claim-origin-badge"
-          >
-            {tClaims('staff_queue.origin_badge')}
-          </span>
-        )}
-      </div>
-
-      <dl className={styles.reference}>
-        <dt>{tClaims('staff_queue.table.reference')}</dt>
-        <dd>
+        <small>
+          <span className="sr-only">{tClaims('staff_queue.table.reference')} </span>
           <span data-testid="staff-claim-reference">
             {claim.claimNumber || tClaims('staff_queue.table.no_claim_number')}
           </span>
-          <span className="block text-muted-foreground">
-            {claim.companyName || tClaims('staff_queue.table.no_company')}
-          </span>
-        </dd>
-      </dl>
-      <dl className={styles.facts}>
-        <div>
-          <dt>{tClaims('staff_queue.table.status_stage')}</dt>
-          <dd className="flex flex-wrap items-center gap-2">
-            {claim.status ? (
-              <ClaimStatusBadge status={claim.status} />
-            ) : (
-              <span>{claim.stageLabel || unavailable}</span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>{tClaims('staff_queue.table.assignment')}</dt>
-          <dd data-testid="staff-claim-assignment-state">
-            {getAssignmentStateLabel({
-              assigneeId: claim.staffId,
-              assigneeName: claim.assigneeName,
-              assigneeEmail: claim.assigneeEmail,
-              currentStaffId,
-              t: tClaims,
-            })}
-          </dd>
-        </div>
-        <div>
-          <dt>{tClaims('staff_queue.table.member')}</dt>
-          <dd>
-            <span className="block">{claim.memberName || unavailable}</span>
-            <span className="block text-muted-foreground">
-              {claim.memberNumber
-                ? `#${claim.memberNumber}`
-                : tClaims('staff_queue.table.no_member_number')}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt>{tClaims('staff_queue.table.updated')}</dt>
-          <dd>{formatPilotDate(claim.updatedAt, locale, unavailable)}</dd>
-        </div>
-      </dl>
-
-      {overdueDate && (
-        <p
-          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950 forced-colors:border-[CanvasText]"
-          data-testid="staff-claim-overdue-follow-up"
-        >
-          {registerFollowUp && caseHref !== null ? (
-            // The register lives on the same authorized case page the title opens.
-            <Link
-              className="inline-flex min-h-11 max-w-full items-center rounded-md underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-              href={caseHref}
-              prefetch={false}
-              data-testid="staff-claim-register-follow-up"
-            >
-              {overdueText}
-            </Link>
-          ) : (
-            overdueText
+        </small>
+        <small>{claim.companyName || tClaims('staff_queue.table.no_company')}</small>
+        {claim.isDiasporaOrigin && (
+          <small data-testid="staff-claim-origin-badge">
+            {tClaims('staff_queue.origin_badge')}
+          </small>
+        )}
+      </TableCell>
+      {(Heading === 'h3' || attention) && (
+        <TableCell role="cell" className={styles.turn}>
+          {attention && (
+            <div data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
+              <Status
+                tone={attention.nextActor === 'staff' ? 'turn' : 'waiting'}
+                data-testid={attention.nextActor === 'staff' ? 'staff-action-cue' : undefined}
+              >
+                {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+              </Status>
+            </div>
           )}
-        </p>
+          {overdueText && (
+            <span className="block" data-testid="staff-claim-overdue-follow-up">
+              <Status tone="attention">
+                <span
+                  id={linkedFollowUp ? followUpId : undefined}
+                  data-testid={linkedFollowUp ? 'staff-claim-register-follow-up' : undefined}
+                >
+                  {overdueText}
+                </span>
+              </Status>
+            </span>
+          )}
+        </TableCell>
       )}
-    </li>
+      <TableCell
+        role="cell"
+        className={claim.staffId == null ? styles.turn : undefined}
+        data-testid="staff-claim-assignment-state"
+      >
+        {claim.staffId == null ? <Status tone="waiting">{assignment}</Status> : assignment}
+      </TableCell>
+      <TableCell role="cell">
+        {claim.status ? (
+          <ClaimStatusBadge status={claim.status} marked />
+        ) : (
+          <span>{claim.stageLabel || unavailable}</span>
+        )}
+      </TableCell>
+      <TableCell role="cell">
+        {claim.memberName || unavailable}
+        <small>
+          {claim.memberNumber
+            ? `#${claim.memberNumber}`
+            : tClaims('staff_queue.table.no_member_number')}
+        </small>
+      </TableCell>
+      <TableCell role="cell" className={styles.updated}>
+        <span className={styles.label}>{tClaims('staff_queue.table.updated')} </span>
+        {formatPilotDate(claim.updatedAt, locale, unavailable)}
+      </TableCell>
+    </TableRow>
   );
 }

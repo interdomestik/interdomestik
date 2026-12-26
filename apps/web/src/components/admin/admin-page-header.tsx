@@ -8,8 +8,8 @@ import { useLocale } from 'next-intl';
 import { formatPilotDate } from '@/lib/utils/date';
 import { ReactNode, useSyncExternalStore } from 'react';
 
-import { hasOfficeForm, OFFICE_FORM } from './office-form';
-import styles from './office-form.module.css';
+import { hasOfficeForm, OFFICE_FORM } from '@/components/office/office-form';
+import styles from '@/components/office/office-form.module.css';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 

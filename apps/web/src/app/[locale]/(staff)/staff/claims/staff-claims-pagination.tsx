@@ -1,3 +1,4 @@
+import styles from '@/components/office/office-form.module.css';
 import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 
 type PageLink = Readonly<{ href: string; label: string }>;
@@ -14,11 +15,7 @@ export function StaffClaimsPagination({ label, next, previous, status }: Props) 
   if (!previous && !next) return null;
 
   return (
-    <nav
-      aria-label={label}
-      className="flex flex-wrap items-center justify-between gap-3"
-      data-testid="staff-claims-pagination"
-    >
+    <nav aria-label={label} className={styles.pagination} data-testid="staff-claims-pagination">
       {previous ? (
         <a className={OUTLINED_LINK} data-testid="staff-claims-page-previous" href={previous.href}>
           {previous.label}
@@ -26,7 +23,11 @@ export function StaffClaimsPagination({ label, next, previous, status }: Props) 
       ) : (
         <span />
       )}
-      <span className="text-sm text-muted-foreground" data-testid="staff-claims-page-status">
+      <span
+        className="text-muted-foreground"
+        data-office-page-status=""
+        data-testid="staff-claims-page-status"
+      >
         {status}
       </span>
       {next ? (

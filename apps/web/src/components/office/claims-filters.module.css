@@ -25,6 +25,17 @@
   color: hsl(var(--primary));
 }
 
+/* Forced colours paint transparent borders too; only the chosen tab may keep its line. */
+@media (forced-colors: active) {
+  .tab {
+    border-color: Canvas;
+  }
+
+  .tab[aria-current] {
+    border-color: Highlight;
+  }
+}
+
 .tab:focus-visible {
   outline: 3px solid hsl(var(--ring));
   outline-offset: -3px;

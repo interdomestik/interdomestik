@@ -1,8 +1,9 @@
 'use client';
 
-import { OUTLINED_LINK, PRIMARY_LINK } from '@/components/dashboard/member-portal-link-styles';
+import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
+import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
+import { isPrimaryNavigationClick } from '@/lib/primary-navigation-click';
 import { Link, useRouter } from '@/i18n/routing';
-import { Input } from '@interdomestik/ui';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from 'react';
 
@@ -31,15 +32,12 @@ type Props = Readonly<{
   searchInputLabel: string;
   searchLabel: string;
   searchPlaceholder: string;
+  showDefaultAssignment?: boolean;
   statusFilterLabel: string;
   statusOptions: readonly FilterOption[];
 }>;
 
 type PendingKind = 'filter' | 'search';
-
-function isPrimaryNavigationClick(event: MouseEvent<HTMLAnchorElement>) {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
 
 export function StaffClaimsControls({
   assignmentFilterLabel,
@@ -58,6 +56,7 @@ export function StaffClaimsControls({
   searchInputLabel,
   searchLabel,
   searchPlaceholder,
+  showDefaultAssignment = false,
   statusFilterLabel,
   statusOptions,
 }: Props) {
@@ -70,7 +69,7 @@ export function StaffClaimsControls({
   useEffect(() => {
     const panel = filtersRef.current;
     if (!panel) return;
-    const wide = window.matchMedia('(min-width: 768px)');
+    const wide = window.matchMedia('(min-width: 900px)');
     // Set the default at a breakpoint change. Native toggling still works without hydration.
     const setDefault = () => {
       panel.open = wide.matches;
@@ -170,6 +169,15 @@ export function StaffClaimsControls({
     navigateTo(href, 'filter');
   }
 
+  const activeFilters = [assignmentOptions, statusOptions, diasporaOptions].flatMap(
+    (options, index) =>
+      options
+        .filter(
+          option =>
+            option.isActive && (option.value !== 'all' || (index === 0 && showDefaultAssignment))
+        )
+        .map(option => option.label)
+  );
   const pendingLabel = activePendingKind === 'search' ? pendingSearchLabel : pendingFilterLabel;
 
   return (
@@ -180,7 +188,7 @@ export function StaffClaimsControls({
     >
       <form
         action={formAction}
-        className={styles.search}
+        data-slot="filter-bar"
         data-testid="staff-claims-search-form"
         method="get"
         role="search"
@@ -189,25 +197,27 @@ export function StaffClaimsControls({
         {hiddenFields.map(field => (
           <input key={field.name} type="hidden" name={field.name} value={field.value} />
         ))}
-        <label className="block text-base font-semibold leading-snug" htmlFor={searchId}>
+        <label className="type-label" htmlFor={searchId}>
           {searchInputLabel}
         </label>
         <div
           className={`${styles.searchFields} flex min-w-0 flex-col gap-2 md:flex-row md:flex-wrap md:items-start`}
         >
-          <Input
-            className="h-auto min-h-11 min-w-11 scroll-my-24 border-foreground/60 bg-[hsl(var(--surface))] placeholder:text-foreground/70 forced-colors:border-[CanvasText] forced-colors:focus-visible:outline"
-            id={searchId}
-            name="search"
-            ref={searchInputRef}
-            defaultValue={currentSearch}
-            placeholder={searchPlaceholder}
-            data-testid="staff-claims-search-input"
-          />
+          <CaseFilterSearch>
+            <input
+              type="search"
+              id={searchId}
+              name="search"
+              ref={searchInputRef}
+              defaultValue={currentSearch}
+              placeholder={searchPlaceholder}
+              data-testid="staff-claims-search-input"
+            />
+          </CaseFilterSearch>
           <div className={`${styles.searchActions} flex min-w-0 flex-wrap gap-2`}>
             <button
               disabled={controlsBusy}
-              className={`${PRIMARY_LINK} scroll-my-24 text-start disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`${OUTLINED_LINK} scroll-my-24 text-start disabled:cursor-not-allowed disabled:opacity-50`}
               type="submit"
               data-testid="staff-claims-search-submit"
             >
@@ -230,17 +240,18 @@ export function StaffClaimsControls({
       </form>
 
       {controlsBusy && (
-        <output
-          className="flex w-fit max-w-full items-center gap-2 rounded-xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface-strong))] px-3 py-2 text-sm font-medium forced-colors:border-[CanvasText]"
-          data-testid="staff-claims-pending"
-        >
-          <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
-          <span className="min-w-0">{pendingLabel}</span>
+        <output className="type-label" data-testid="staff-claims-pending">
+          {pendingLabel}
         </output>
       )}
 
-      <details className={styles.filterPanel} ref={filtersRef}>
-        <summary>{filtersLabel}</summary>
+      <details className={styles.filterDisclosure} ref={filtersRef}>
+        <summary
+          className={styles.filterToggle}
+          data-active={activeFilters.length ? '' : undefined}
+        >
+          <CaseFilterLabel label={filtersLabel} active={activeFilters} />
+        </summary>
         <div className={styles.filters}>
           <StaffClaimsFilterGroup
             isPending={controlsBusy}

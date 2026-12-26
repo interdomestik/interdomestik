@@ -1,10 +1,10 @@
 'use client';
 
-import { ChevronDown, ListFilter, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useState } from 'react';
 
+import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
 import { parseAdminDiasporaOriginFilter } from '@/features/admin/claims/lib/diaspora-origin-filter';
 import { LIFECYCLE_STAGE_STATUSES } from '@/features/admin/claims/types';
 import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
@@ -179,8 +179,7 @@ export function AdminClaimsFilters() {
       ) : null}
 
       <div role="search" data-slot="filter-bar">
-        <div data-slot="filter-search">
-          <Search aria-hidden="true" />
+        <CaseFilterSearch>
           <input
             type="search"
             placeholder={tAdmin('case_list.search')}
@@ -190,7 +189,7 @@ export function AdminClaimsFilters() {
             disabled={!isHydrated || isFilterPending}
             data-testid="claims-search-input"
           />
-        </div>
+        </CaseFilterSearch>
         <button
           type="button"
           data-slot="filter-toggle"
@@ -200,9 +199,7 @@ export function AdminClaimsFilters() {
           aria-controls={groupId}
           onClick={() => setIsOpen(current => !current)}
         >
-          <ListFilter aria-hidden="true" />
-          <span>{active.length > 0 ? `${filtersLabel}: ${active.join(' + ')}` : filtersLabel}</span>
-          <ChevronDown aria-hidden="true" />
+          <CaseFilterLabel label={filtersLabel} active={active} />
         </button>
         <div id={groupId} data-slot="filter-group" data-open={isOpen ? '' : undefined}>
           <ClaimsFilterSelect

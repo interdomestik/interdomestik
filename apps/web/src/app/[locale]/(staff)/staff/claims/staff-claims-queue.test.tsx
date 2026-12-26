@@ -84,11 +84,11 @@ describe('StaffClaimsQueue', () => {
   it('uses group h2s and claim h3s in the grouped staff queue', () => {
     renderQueue({ grouped: true });
 
-    const group = screen.getByRole('region', { name: 'Unassigned cases' });
+    const group = screen.getByRole('rowgroup', { name: 'Unassigned cases' });
     expect(within(group).getByRole('heading', { level: 2 })).toBe(
       screen.getByTestId('staff-claims-group-unassigned')
     );
-    const row = within(group).getByRole('listitem');
+    const row = within(group).getByTestId('staff-claims-row');
     expect(within(row).getByRole('heading', { level: 3, name: 'Rast' })).toContainElement(
       screen.getByTestId('staff-claims-view')
     );
@@ -109,7 +109,7 @@ describe('StaffClaimsQueue', () => {
     renderQueue();
 
     const queue = within(screen.getByTestId('staff-claims-queue'));
-    const row = within(queue.getByRole('listitem'));
+    const row = within(queue.getByTestId('staff-claims-row'));
     const heading = row.getByRole('heading', { level: 2, name: 'Rast' });
     expect(queue.getAllByRole('heading', { level: 2 })).toEqual([heading]);
     expect(queue.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
@@ -120,7 +120,7 @@ describe('StaffClaimsQueue', () => {
 
     const row = within(screen.getByTestId('staff-claims-row'));
     const pilotDate = formatPilotDate(queueClaim.updatedAt, 'sq', '');
-    expect(row.getByText(pilotDate, { selector: 'dd' })).toHaveTextContent('28.09.2026');
+    expect(row.getByText(pilotDate, { selector: 'td' })).toHaveTextContent('28.09.2026');
   });
 
   it.each([
@@ -131,7 +131,7 @@ describe('StaffClaimsQueue', () => {
 
     const row = within(screen.getByTestId('staff-claims-row'));
     expect(row.queryByTestId('claim-status-badge')).not.toBeInTheDocument();
-    expect(row.getByText(text, { selector: 'dd span' })).toBeVisible();
+    expect(row.getByText(text, { selector: 'td span' })).toBeVisible();
   });
 
   it('offers a native, localized Clear filters link when a filtered queue is empty', () => {

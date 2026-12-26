@@ -1,5 +1,6 @@
-/** The scope of design standard 1.0 (docs/design/STANDARD.md) for one part of an admin page. */
+/** The scope of design standard 1.0 (docs/design/STANDARD.md) for an office surface. */
 export const OFFICE_FORM = { 'data-wp18-theme': 'admin', 'data-density': 'work' } as const;
+export const STAFF_OFFICE_FORM = { ...OFFICE_FORM, 'data-wp18-theme': 'staff' } as const;
 
 /**
  * The admin pages that already have the form of the standard, by the id of their heading. The shared
