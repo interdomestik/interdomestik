@@ -14,6 +14,40 @@ Every table and bucket that holds data of a person or points to one. The check `
 | `claim-evidence` | claims   | K5    | delete the listed objects of an approved case and of the person |
 | `policies`       | policies | K5    | delete the listed objects of the person                         |
 
+## Columns that are erased
+
+The row stays, and these columns are emptied, replaced or stamped with the time. The rehearsal compares each of them on its own; a column that is missing here or in the statements turns the check red.
+
+| Table                            | Columns                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `case_scoped_access_grants`      | `revoked_at`                                                                                                     |
+| `claim`                          | `title`, `description`, `companyName`                                                                            |
+| `claim_case_fields`              | `insurance_proof_reference`, `outside_handling_party`                                                            |
+| `claim_documents`                | `name`                                                                                                           |
+| `claim_escalation_agreements`    | `decision_reason`                                                                                                |
+| `claim_information_requests`     | `requested_information`, `explanation_for_member`                                                                |
+| `claim_messages`                 | `content`                                                                                                        |
+| `claim_recovery_no_fee_evidence` | `reason`                                                                                                         |
+| `claim_stage_history`            | `note`                                                                                                           |
+| `claim_threads`                  | `subject`, `external_reference`, `insurer_claim_no`, `policy_no`                                                 |
+| `crm_activities`                 | `summary`, `description`                                                                                         |
+| `crm_deal_stage_history`         | `reason`                                                                                                         |
+| `crm_lead_ownership_history`     | `reason`                                                                                                         |
+| `crm_leads`                      | `full_name`, `company_name`, `phone`, `email`, `notes`                                                           |
+| `document_access_log`            | `ip_address`, `user_agent`                                                                                       |
+| `documents`                      | `file_name`, `description`, `deleted_at`                                                                         |
+| `event_pii_keys`                 | `key_ciphertext`, `destroyed_at`                                                                                 |
+| `lead_payment_attempts`          | `verification_note`                                                                                              |
+| `member_leads`                   | `first_name`, `last_name`, `phone`, `notes`, `company_name`, `email`                                             |
+| `notification_deliveries`        | `last_error_detail`                                                                                              |
+| `office_registrations`           | `member_name`, `member_email`                                                                                    |
+| `service_requests`               | `notes`                                                                                                          |
+| `share_packs`                    | `revoked_at`                                                                                                     |
+| `sponsor_roster_entries`         | `first_name`, `last_name`, `email_normalized`, `optout_token_hash`, `email_hmac`                                 |
+| `subscriptions`                  | `referral_code`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`                                       |
+| `support_handoffs`               | `subject`, `message`, `public_response`, `member_reply`, `close_reason`, `reassign_reason`                       |
+| `user`                           | `name`, `email`, `emailVerified`, `image`, `residence_country`, `referral_code`, `marketing_opt_in`, `updatedAt` |
+
 ## Tables
 
 | Table                                     | Class | Holds   | Erasure    | Export                                                                     | Person columns                                                                                                                                           | Text that stays                                                                                                                                  | Why it is kept or not a member's data                                                                        |

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
 
+import { withDisposableClient } from '../src/disposable-client';
 import { runSequentially } from './in-order';
 import {
   erase,
@@ -17,12 +18,12 @@ import { citedPath } from './privacy-rights-case.fixture';
 import { sharedPrefix } from './privacy-rights-shared.fixture';
 import { neighbour, procedureBlock, subject, tenant } from './privacy-rights.fixture';
 
-export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sql) {
+export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sql, url: URL) {
   await t.test('prints no value of the person outside the copy', async () => {
     await undone(admin, async tx => {
       const blocks = [
-        open(),
-        procedureBlock('stop', { CASE_IDS: subject.case }),
+        open({ CASE_IDS: subject.case }),
+        procedureBlock('stop'),
         procedureBlock('erase-account'),
         procedureBlock('erase-cases'),
         procedureBlock('record'),
@@ -40,14 +41,29 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     });
   });
 
-  await t.test('stops on a server that logs every statement', async () => {
-    await assert.rejects(
-      admin.begin(async tx => {
-        await tx`set local log_statement = 'all'`;
-        await tx.unsafe(open());
-      }),
-      /logs every statement/u
-    );
+  await t.test('holds what block 1 chose until the end', async () => {
+    const { user } = subject;
+    const changes = [
+      `update "user" set email = 'moved@example.invalid' where id = '${user}'`,
+      `update member_leads set converted_user_id = '${neighbour.user}' where id = '${user}-lead'`,
+      `update crm_leads set email = '${neighbour.email}' where id = '${user}-crm'`,
+      `update claim set "userId" = '${neighbour.user}' where id = '${subject.case}'`,
+    ];
+    await undone(admin, async tx => {
+      await tx.unsafe(open());
+      await withDisposableClient(url.href, { applicationName: 'privacy_owner' }, async other => {
+        await runSequentially(changes, async change => {
+          await assert.rejects(
+            other.begin(async second => {
+              await second`set local lock_timeout = '300ms'`;
+              await second.unsafe(change);
+            }),
+            { code: '55P03' },
+            change
+          );
+        });
+      });
+    });
   });
 
   await t.test('serves the person whom a row of somebody else describes', async () => {
@@ -82,8 +98,8 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     const elsewhere = `pii/tenants/${tenant}/claims/${subject.user}/b.pdf`;
     await undone(admin, async tx => {
       await tx`update policies set file_url = ${elsewhere} where user_id = ${neighbour.user}`;
-      await tx.unsafe(open());
-      await tx.unsafe(procedureBlock('stop', { CASE_IDS: subject.case }));
+      await tx.unsafe(open({ CASE_IDS: subject.case }));
+      await tx.unsafe(procedureBlock('stop'));
       const files = await tx.unsafe<{ path: string }[]>(procedureBlock('files-to-delete'));
       const paths = files.map(({ path }) => path);
       assert.equal(paths.length, 2);
@@ -103,9 +119,21 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
   });
 
   await t.test('finds the files without a row, in an erasure only of approved cases', async () => {
-    const folder = (id: string) => `pii/tenants/${tenant}/claims/${id}`;
-    const lost = [`${folder(subject.case)}/lost.pdf`, `${folder(subject.user)}/lost.pdf`];
-    const names = [...lost, citedPath(subject), `${folder(neighbour.case)}/lost.pdf`];
+    const folder = (id: string, of = tenant) => `pii/tenants/${of}/claims/${id}`;
+    const lost = [
+      `${folder(subject.case)}/lost.pdf`,
+      `${folder(subject.user)}/unassigned/lost-1.pdf`,
+      `pii/tenants/${tenant}/policies/${subject.user}/lost.pdf`,
+    ];
+    const names = [
+      ...lost,
+      citedPath(subject),
+      `${folder(neighbour.case)}/lost.pdf`,
+      // A case, an uploader and an entity that only share an id with the person.
+      `${folder(subject.user)}/lost.pdf`,
+      `${folder(subject.case)}/unassigned/lost-2.pdf`,
+      `${folder(subject.user, 'another-tenant')}/unassigned/lost-3.pdf`,
+    ];
     await undone(admin, async tx => {
       await tx`create schema if not exists storage`;
       await tx`create table storage.objects (bucket_id text, name text)`;
@@ -118,7 +146,7 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
       };
       await tx.unsafe(open());
       assert.deepEqual(await found(), new Set(lost));
-      await tx.unsafe(procedureBlock('stop', { CASE_IDS: '' }));
+      await tx.unsafe(procedureBlock('stop'));
       assert.deepEqual(await found(), new Set(lost.slice(1)));
     });
   });
@@ -128,6 +156,12 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
       ["last_name = '[erased]'", 'last_name = t.last_name', 'member_leads.last_name'],
       ['user_agent = null', 'user_agent = t.user_agent', 'document_access_log.user_agent'],
       ['full_name = null, ', '', 'crm_leads.full_name'],
+      ['marketing_opt_in = false, ', '', 'user.marketing_opt_in'],
+      [
+        'residence_country = null, referral_code = null',
+        'residence_country = null',
+        'user.referral_code',
+      ],
     ];
     await runSequentially(forgotten, async ([statement, mistake, column]) => {
       await undone(admin, async tx => {

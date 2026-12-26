@@ -6,37 +6,34 @@ Who runs them: the database operator, in one `psql` session as the database owne
 
 ## Before block 1: the values and the session
 
-No value of the person is typed into a command or pasted into a statement. The five values stand in one file, and `psql` reads them as variables. So they are in no history of the shell or of `psql`, and no statement prints them.
+No value of the person is typed into a command or stands in a statement. The five values stand in one file, and block 1 loads that file as data. So they are in no history and in no list of statements that the server keeps. No result is printed on the screen.
 
-1. In the restricted folder of the request, on the operator's own computer, write the file `request.psql` with an editor that keeps no copy, for example `umask 077; vim -n -i NONE request.psql`. A single quote inside a value is written twice.
+1. Open a shell in the restricted folder of the request, on the operator's own computer, and type `umask 077`. Write the file `request.txt` with an editor that keeps no copy, for example `vim -n -i NONE request.txt`. Each value stands on its own line, without quotes:
 
    ```text
-   \set request_id 'number of the request'
-   \set tenant_id 'tenant'
-   \set user_id 'account id'
-   \set email 'e-mail of the account'
-   \set case_ids ''
+   request_id=number of the request
+   tenant_id=tenant
+   user_id=account id
+   email=e-mail of the account
+   case_ids=
    ```
 
    `case_ids` holds the closed cases that the DPO approved for erasure, separated by commas. It stays empty for a copy, and when the cases are kept.
 
-2. Start the session in the same folder. The name of the service stands in the operator's connection file; the command holds no password.
+2. Start the session in the same shell. The name of the service stands in the operator's connection file; the command holds no password.
 
    ```text
-   psql --no-psqlrc --no-readline --set=HISTFILE=/dev/null --set=HISTSIZE=0 --set=VERBOSITY=terse --set=SHOW_CONTEXT=never service=<SERVICE>
-   \i request.psql
+   psql --no-psqlrc --no-readline --output=session.txt --set=HISTFILE=/dev/null --set=VERBOSITY=terse --set=SHOW_CONTEXT=never service=<SERVICE>
    ```
 
-   `--no-readline` switches the history off. `VERBOSITY=terse` leaves out the detail lines of an error, because they can repeat a stored value.
+   `--no-readline` switches the history off. Every result goes into `session.txt`, because a file path can hold a name or a number that the person gave to an upload. Only errors come to the screen, and `VERBOSITY=terse` leaves out their detail lines, because these can repeat a stored value.
 
-3. The blocks print numbers, internal ids and paths. Only block 3 prints personal data. Before it type `\o copy.jsonl`, and after it `\o`: the result goes into that file and not to the screen.
-4. When the request is closed, delete `request.psql` and every other working copy.
-
-The first statement of block 1 stops on a server that writes every statement into its log.
+3. Before block 3 type `\o copy.jsonl`, and after it `\o end.txt`. To read the lists of block 4 or the result of block 8, type `\o end.txt` or another new name first, so that the file is complete. Never type `\o` alone.
+4. When the request is closed, keep what the record needs and delete the rest: `request.txt`, `session.txt` and every other working copy.
 
 ## 1. Open and name the person
 
-An export needs only this block and blocks 2 and 3.
+An export needs only this block and blocks 2 and 3. The block locks the account, the contacts and the cases that it finds. Nobody can change them until the end of the session, so do not leave a session open, also not for a copy. An error "lock timeout" means that somebody is changing one of them now: type `rollback;` and start again.
 
 ```sql
 -- block: open
@@ -47,24 +44,32 @@ begin
   if not (select rolsuper or rolbypassrls from pg_roles where rolname = current_user) then
     raise exception 'STOP: this login does not see every row';
   end if;
-  if current_setting('log_statement') = 'all' or current_setting('log_min_duration_statement') = '0' then
-    raise exception 'STOP: this server logs every statement, also the values of the person';
-  end if;
 end;
 $$;
-select count(value) as values_read from (values
-  (set_config('privacy.request_id', :'request_id', true)),
-  (set_config('privacy.tenant_id', :'tenant_id', true)),
-  (set_config('privacy.user_id', :'user_id', true)),
-  (set_config('privacy.email', :'email', true))
-) given(value);
+create temp table privacy_request (line text) on commit drop;
+\copy privacy_request from 'request.txt' with (format csv, delimiter E'\x01', quote E'\x02')
+do $$
+declare
+  names constant text[] := array['request_id', 'tenant_id', 'user_id', 'email', 'case_ids'];
+begin
+  if (select array_agg(split_part(line, '=', 1) order by array_position(names, split_part(line, '=', 1)))
+    from privacy_request where line <> '') is distinct from names then
+    raise exception 'STOP: the file with the values does not have its five lines';
+  end if;
+  perform set_config('privacy.' || split_part(line, '=', 1), btrim(substr(line, strpos(line, '=') + 1)), true)
+  from privacy_request where line <> '';
+end;
+$$;
 
+-- What a block selects here stays the person's until the end: each row is locked while it is chosen,
+-- so nobody can change its owner or its e-mail between two blocks.
 create temp table privacy_subject on commit drop as
 select u.id as user_id, u.tenant_id, lower(btrim(u.email)) as email, btrim(u.name) as name, u.role
 from public."user" u
 where u.tenant_id = current_setting('privacy.tenant_id')
   and u.id = current_setting('privacy.user_id')
-  and lower(btrim(u.email)) = lower(btrim(current_setting('privacy.email')));
+  and lower(btrim(u.email)) = lower(btrim(current_setting('privacy.email')))
+for no key update of u;
 
 do $$
 begin
@@ -86,12 +91,14 @@ create temp table privacy_lead on commit drop as
 select l.id, l.tenant_id, l.first_name, l.last_name, l.phone
 from public.member_leads l join privacy_subject p on p.tenant_id = l.tenant_id
 where l.converted_user_id = p.user_id
-  or (l.converted_user_id is null and lower(btrim(l.email)) = p.email);
+  or (l.converted_user_id is null and lower(btrim(l.email)) = p.email)
+for no key update of l;
 
 create temp table privacy_crm_lead on commit drop as
 select l.id, l.tenant_id, l.full_name, l.phone
 from public.crm_leads l join privacy_subject p on p.tenant_id = l.tenant_id
-where lower(btrim(l.email)) = p.email;
+where lower(btrim(l.email)) = p.email
+for no key update of l;
 
 create temp table privacy_other_account on commit drop as
 select 'member_leads' as table_name, l.id as row_id
@@ -109,7 +116,8 @@ where o.member_user_id <> p.user_id and lower(btrim(o.member_email)) = p.email;
 create temp table privacy_case on commit drop as
 select c.id, c.tenant_id, c.claim_number, c.case_lifecycle_state, c.recovery_lifecycle_state,
   coalesce(c.case_lifecycle_state in ('resolved', 'rejected'), false) as is_closed
-from public.claim c join privacy_subject p on p.tenant_id = c.tenant_id and p.user_id = c."userId";
+from public.claim c join privacy_subject p on p.tenant_id = c.tenant_id and p.user_id = c."userId"
+for no key update of c;
 
 -- The cases whose folders block files-without-row reads; block 4 narrows them to the approved ones.
 create temp table privacy_file_case on commit drop as select id from privacy_case;
@@ -154,8 +162,12 @@ An upload that was never confirmed has a file and no row. For a copy run this st
 ```sql
 -- block: files-without-row
 select o.bucket_id, o.name
-from storage.objects o join privacy_subject p on strpos(o.name, '/' || p.user_id || '/') > 0
-  or exists (select from privacy_file_case c where strpos(o.name, '/' || c.id || '/') > 0)
+from storage.objects o join privacy_subject p on
+  -- An uploader's own folder has one level more than the folder of a case, so equal ids stay apart.
+  (starts_with(o.name, 'pii/tenants/' || p.tenant_id || '/claims/' || p.user_id || '/') and split_part(o.name, '/', 7) <> '')
+  or starts_with(o.name, 'pii/tenants/' || p.tenant_id || '/policies/' || p.user_id || '/')
+  or exists (select from privacy_file_case c
+    where starts_with(o.name, 'pii/tenants/' || p.tenant_id || '/claims/' || c.id || '/') and split_part(o.name, '/', 7) = '')
 where o.bucket_id in ('claim-evidence', 'policies')
   and not exists (select from public.claim_documents d where d.file_path = o.name)
   and not exists (select from public.documents d where d.storage_path = o.name)
@@ -378,8 +390,6 @@ The block first locks the account, its cases, memberships and help requests. Unt
 
 ```sql
 -- block: stop
-select count(value) as values_read from (values (set_config('privacy.case_ids', :'case_ids', true))) given(value);
-
 create temp table privacy_approved_case on commit drop as
 select btrim(value) as id
 from unnest(string_to_array(current_setting('privacy.case_ids'), ',')) value
@@ -655,6 +665,13 @@ from public.audit_log h join privacy_subject p on (p.tenant_id, p.user_id) = (h.
   cross join (values ('reason'), ('ip'), ('ipAddress'), ('userAgent')) k(name)
 where h.metadata ->> k.name is not null and (k.name <> 'reason' or h.action = 'privacy.data_deletion_requested')
 group by k.name;
+-- The path of a first upload ends in the name that the person gave to the file.
+insert into privacy_leftover
+select 'claim_documents', 'file_path', count(*) from public.claim_documents d
+where d.claim_id in (select id from privacy_approved_case) and split_part(d.file_path, '/', 7) <> '' having count(*) > 0;
+insert into privacy_leftover
+select 'documents', 'storage_path', count(*) from public.documents d
+where d.storage_path in (select path from privacy_file) and split_part(d.storage_path, '/', 7) <> '' having count(*) > 0;
 select table_name, column_name, found from privacy_leftover order by 1, 2;
 select table_name, row_id from privacy_other_account order by 1, 2;
 ```

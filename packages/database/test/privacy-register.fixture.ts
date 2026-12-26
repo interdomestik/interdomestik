@@ -16,6 +16,8 @@ export type Entry = Readonly<{
   personColumns: readonly string[];
   /** Text columns of a member's table that the procedure leaves as they are. */
   keptText: readonly string[];
+  /** The columns that the statements empty, replace or stamp in a row that stays. */
+  erased: readonly string[];
   reason: string;
 }>;
 const unquoted = (cell: string) => cell.replaceAll('`', '');
@@ -41,6 +43,9 @@ export const buckets = registerRows('Buckets').map(([name, family]) => ({
   name: unquoted(name),
   family,
 }));
+const erasedLists = new Map(
+  registerRows('Columns that are erased').map(([name, columns]) => [unquoted(name), names(columns)])
+);
 export const register: Record<string, Entry> = Object.fromEntries(
   registerRows('Tables').map(([name, group, holds, erasure, exported, columns, text, reason]) => [
     unquoted(name),
@@ -51,6 +56,7 @@ export const register: Record<string, Entry> = Object.fromEntries(
       exported,
       personColumns: names(columns),
       keptText: names(text),
+      erased: erasedLists.get(unquoted(name)) ?? [],
       reason: reason === '–' ? '' : reason,
     },
   ])
@@ -136,11 +142,9 @@ export function newestSchema(): Table[] {
   return Object.values(snapshot.tables);
 }
 
-/** The columns of a member's table that no longer hold the person once the erasure has run. */
-export function mustBeErased(name: string): string[] {
-  const table = newestSchema().find(candidate => candidate.name === name);
-  if (!table) throw new Error(`The schema has no table ${name}`);
-  const { keptText } = register[name];
+/** The columns that the register has to list as erased, whatever the statements do. */
+export function mustBeErased(table: Table): string[] {
+  const { keptText } = register[table.name];
   const facts = personColumns(table).filter(
     column => personFact.test(column) && !personId.test(column) && !personRecord.test(column)
   );

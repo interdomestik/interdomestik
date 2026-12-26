@@ -43,12 +43,13 @@ const outcome = new Map<string, string>([
 
 /** The first is written by the erasure itself. Block 4 stops for every person of the second. */
 const withoutRows = ['domain_event_keys', 'office_registrations'];
-/** What the search shows after a complete erasure: the open point, and rows of the neighbour. */
+/** What the search shows after a complete erasure: the open points, and rows of the neighbour. */
 const explained = [
   'audit_log.metadata',
   'audit_log.metadata.ipAddress',
   'audit_log.metadata.reason',
   'audit_log.metadata.userAgent',
+  'claim_documents.file_path',
   'member_leads.email',
   'sponsor_roster_entries.email_normalized',
 ];
@@ -71,6 +72,10 @@ test('the written privacy procedure exports and erases one person and nobody els
           /needs its own decision/u,
         ],
       ];
+      await assert.rejects(
+        admin.begin(tx => tx.unsafe(open().replace("('email=", "('mail="))),
+        /does not have its five lines/u
+      );
       await runSequentially(wrong, async ([values, message]) => {
         await assert.rejects(
           admin.begin(tx => tx.unsafe(open(values))),
@@ -190,8 +195,8 @@ test('the written privacy procedure exports and erases one person and nobody els
       const kept = { ...subject, case: 'privacy-test-case-kept' };
       await undone(admin, async tx => {
         await insertRows(tx, caseRows(kept));
-        await tx.unsafe(open());
-        await tx.unsafe(procedureBlock('stop', { CASE_IDS: subject.case }));
+        await tx.unsafe(open({ CASE_IDS: subject.case }));
+        await tx.unsafe(procedureBlock('stop'));
         const files = await tx.unsafe<{ path: string }[]>(procedureBlock('files-to-delete'));
         const paths = files.map(({ path }) => path).join(' ');
         assert.equal(files.length, 3);
@@ -203,7 +208,7 @@ test('the written privacy procedure exports and erases one person and nobody els
     await t.test('lets nobody add a case between the checks and the end', async () => {
       await undone(admin, async tx => {
         await tx.unsafe(open());
-        await tx.unsafe(procedureBlock('stop', { CASE_IDS: '' }));
+        await tx.unsafe(procedureBlock('stop'));
         await withDisposableClient(url.href, { applicationName: 'privacy_second' }, async other => {
           await assert.rejects(
             other.begin(async second => {
@@ -216,7 +221,7 @@ test('the written privacy procedure exports and erases one person and nobody els
       });
     });
 
-    await provePersonalBoundaries(t, admin);
+    await provePersonalBoundaries(t, admin, url);
 
     await t.test('erases the person, records the act and changes nobody else', async () => {
       const others = untouched(await rowsNaming(admin, neighbour));

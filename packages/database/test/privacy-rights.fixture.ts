@@ -29,7 +29,8 @@ export const passwordHash = randomUUID();
 
 const statements = new URL('../../../docs/runbooks/privacy-rights-statements.md', import.meta.url);
 
-/** The SQL of one block, exactly as the procedure prints it; the values take the place of psql's variables. */
+/** The SQL of one block, exactly as the procedure prints it. The lines of the values file, which psql
+ * loads as data, are inserted at the place of its command. */
 export function procedureBlock(
   name: string,
   values: Readonly<Record<string, string>> = {}
@@ -39,10 +40,12 @@ export function procedureBlock(
   );
   for (const [, title, sql] of blocks) {
     if (title !== name) continue;
-    return Object.entries(values).reduce(
-      (text, [key, value]) =>
-        text.replaceAll(`:'${key.toLowerCase()}'`, () => `'${value.replaceAll("'", "''")}'`),
-      sql
+    const lines = Object.entries(values).map(
+      ([key, value]) => `('${key.toLowerCase()}=${value.replaceAll("'", "''")}')`
+    );
+    return sql.replace(
+      /^\\copy privacy_request .*$/mu,
+      () => `insert into privacy_request values ${lines.join(', ')};`
     );
   }
   throw new Error(`The procedure has no block ${name}`);

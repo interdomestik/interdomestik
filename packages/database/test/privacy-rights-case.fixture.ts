@@ -95,7 +95,8 @@ export function caseRows(person: Person): [string, Row][] {
         id: id('evidence'),
         access_tenant_id: tenant,
         name: `${person.name}-photo.jpg`,
-        file_path: `pii/tenants/${tenant}/claims/${person.case}/${id('evidence')}.jpg`,
+        // The first upload of the product: the path ends in the name that the person gave.
+        file_path: `pii/tenants/${tenant}/claims/${person.user}/unassigned/${id('evidence')}-070555001.jpg`,
         file_type: 'image/jpeg',
         file_size: 10,
         uploaded_by: person.user,

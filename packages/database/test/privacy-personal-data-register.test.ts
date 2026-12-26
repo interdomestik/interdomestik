@@ -10,6 +10,7 @@ import {
   erasedColumns,
   erasure,
   freeText,
+  mustBeErased,
   newestSchema,
   personColumns,
   read,
@@ -183,13 +184,27 @@ test('a reference by id names its type, and an e-mail never beats an account', (
 test('no value of the person is written into a statement or a command', () => {
   const sql = parts().join(';');
   assert.doesNotMatch(sql, /<[A-Z_]+>/u);
-  const variables = [...sql.matchAll(/:'([a-z_]+)'/gu)].map(([, name]) => name);
-  const file = [...page().matchAll(/\\set (\w+) '/gu)].map(([, name]) => name);
-  assert.deepEqual(variables, ['request_id', 'tenant_id', 'user_id', 'email', 'case_ids']);
-  assert.deepEqual(file, variables);
+  assert.doesNotMatch(sql, /:'[a-z_]+'|(?<![:[]):[a-z_]+/u);
+  const wanted = /names constant text\[\] := array\[([^\]]+)\]/u.exec(sql)?.[1] ?? '';
+  const file = [...page().matchAll(/^ +([a-z_]+)=/gmu)].map(([, name]) => name);
+  assert.equal(file.length, 5);
+  assert.deepEqual(wanted.replaceAll("'", '').split(', '), file);
   const [session] = /psql --[^\n]+/u.exec(page()) ?? [''];
-  for (const option of ['--no-psqlrc', '--no-readline', '--set=HISTFILE=/dev/null']) {
+  const options = ['--no-psqlrc', '--no-readline', '--output=session.txt', '--set=HISTFILE='];
+  for (const option of options) {
     assert.ok(session.includes(option), `the session misses ${option}`);
+  }
+});
+
+test('the register lists each erased column, and the statements erase exactly these', () => {
+  const tables = newestSchema().filter(({ name }) => Object.hasOwn(register, name));
+  for (const table of tables) {
+    const { erasure: act, erased } = register[table.name];
+    const written = act === 'anonymise' ? erasedColumns(table.name) : new Set<string>();
+    assert.deepEqual(new Set(erased), written, table.name);
+    if (act !== 'anonymise') continue;
+    const missing = mustBeErased(table).filter(column => !erased.includes(column));
+    assert.deepEqual(missing, [], table.name);
   }
 });
 

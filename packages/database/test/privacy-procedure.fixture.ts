@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
+
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
-import { erasedColumns, mustBeErased, register } from './privacy-register.fixture';
+import { register } from './privacy-register.fixture';
 import { ownEntryElsewhere, sharedPrefix } from './privacy-rights-shared.fixture';
 import { procedureBlock, subject, tenant } from './privacy-rights.fixture';
 import type { Person } from './privacy-rights-persons.fixture';
@@ -17,6 +19,7 @@ export const request = {
   TENANT_ID: tenant,
   USER_ID: subject.user,
   EMAIL: subject.email,
+  CASE_IDS: '',
 };
 export type RequestValues = Partial<typeof request>;
 
@@ -30,8 +33,8 @@ export async function erase(
   values: RequestValues = {},
   changed = (sql: string) => sql
 ) {
-  await tx.unsafe(open(values));
-  await tx.unsafe(procedureBlock('stop', { CASE_IDS: cases }));
+  await tx.unsafe(open({ ...values, CASE_IDS: cases }));
+  await tx.unsafe(procedureBlock('stop'));
   await tx.unsafe(changed(procedureBlock('erase-account')));
   await tx.unsafe(procedureBlock('erase-cases'));
   await tx.unsafe(procedureBlock('record'));
@@ -94,18 +97,17 @@ const erasedValue = (before: unknown, after: unknown) =>
     : before !== after && /erased|\[destroyed\]/u.test(JSON.stringify(after));
 
 /**
- * Compares every personal column on its own. The register and the schema name the columns, so a
- * column that the statements forget is in the result, and so is one that no row of the seed fills.
+ * Compares every column on its own with the list of the register, in both directions: a column that
+ * keeps its value, one that no row of the seed fills, and one that changes without being listed.
  */
 export function forgottenColumns(before: StoredRows, after: StoredRows): string[] {
   const key = (row: StoredRow) => row.id ?? row.claim_id;
   return Object.entries(before).flatMap(([table, rows]) => {
-    if (register[table].erasure !== 'anonymise') return [];
+    const { erasure, erased } = register[table];
+    if (erasure !== 'anonymise') return [];
     const later = new Map((after[table] ?? []).map(row => [key(row), row]));
-    const columns = new Set([...mustBeErased(table), ...erasedColumns(table)]);
-    return [...columns].flatMap(column => {
-      const stamped = /(?:_at|At)$/u.test(column);
-      if (stamped) {
+    const listed = erased.flatMap(column => {
+      if (/(?:_at|At)$/u.test(column)) {
         const set = [...later.values()].some(row => row[column] !== null);
         return set ? [] : [`${table}.${column}: not set`];
       }
@@ -114,5 +116,11 @@ export function forgottenColumns(before: StoredRows, after: StoredRows): string[
       const kept = filled.some(row => !erasedValue(row[column], later.get(key(row))?.[column]));
       return kept ? [`${table}.${column}: not erased`] : [];
     });
+    const others = Object.keys(rows[0]).filter(
+      column =>
+        !erased.includes(column) &&
+        rows.some(row => !isDeepStrictEqual(row[column], later.get(key(row))?.[column]))
+    );
+    return [...listed, ...others.map(column => `${table}.${column}: changed, but not listed`)];
   });
 }
