@@ -1,17 +1,14 @@
 # Test lanes
 
-`node scripts/ci/test-lanes/membership.mjs` prints how many test files each lane is wired to run. The rule (R-14): every tracked test file is wired into a lane, or stands in `scripts/ci/test-lane-exclusions.json` with a reason, an owner and the condition that ends the exception. `membership.test.mjs` refuses anything else.
+The advisory inventory lists tracked test files by lane. R-14 requires a lane or an entry in `scripts/ci/test-lane-exclusions.json` giving a reason, owner and end condition.
 
-**This shows which files a lane is wired to run, not which cases were executed. A Vitest filter that applies only while VITEST is set, or a describe that a helper has already skipped, is not seen.**
+**The text on the way is what somebody read. The check cannot judge the quality of the reading, other scripts and imports, tag moves, or runner and repository settings. It does not prove case execution. A Vitest filter active only when VITEST is set and a describe already skipped by a helper can escape detection. Node files count by name or command list even if every case is skipped.**
 
-A file gets credit only where a lane is wired to run it. Two questions decide that:
+`way.mjs` follows every YAML `uses` from each workflow in `LANE_STEPS`, including reusable workflows and local action manifests. It holds the whole workflow, every tracked file under each local action, and three decision scripts in `scripts/ci/` (`main-coverage-reuse.mjs`, `main-e2e-reuse.mjs` and `legacy-validation-surface.mjs`). External commit references add no files. The inventory prints tag references under LIMIT and refuses other forms.
 
-- Does a known way lead to the step? `lane-steps.mjs` names the step of each lane, and `known-forms.mjs` every form in which a workflow may lead to it: the event, the job, each job it needs, each step before it, the actions of this repository, the exact environment and inputs of each place (`known-settings.mjs`), and what each step runs whose answer decides (`run_broad`, the policy behind it, the reuse of coverage). A key, condition, command or value that is not named there is an error with its place, until somebody has read it and added it. `membership.mjs` holds the only command of each step.
-- Does the step's own runner select a case of the file? `playwright test --list` with the lane's arguments, `vitest-cases.mjs` in each package of the coverage gate, the shard plan of the contract tests, and the inventory of `scripts/ci/db-lanes` with its exclusions, as far as `lane-steps.mjs` knows its lanes. Playwright and Vitest select no case of a file whose cases they see as skipped, so such a file does not count there. The Node runner is not asked: its files count by their name or by the list in a command, even if every case in them is skipped. `vitest-cases.mjs` compares the settings of a package with Vitest's own; one that is not in `KNOWN_SETTINGS`, such as a name pattern or a shard, is an error. A test that the database lanes exclude has to stand on the list here too, unless `COVERAGE_RUNS` names it.
+Run `node --test scripts/ci/test-lanes/way.test.mjs` for the fast comparison. SHA-256 covers every byte, including comments and trailing spaces, with only CRLF changed to LF. After reading a change, run `node scripts/ci/test-lanes/membership.mjs --record PATH` for that repository-relative path and include `way-digests.json` in the same pull request. Remove obsolete entries when a file leaves every way. A mismatch withdraws credit only from lanes that reach the file.
 
-Judged is how a lane is wired. What a known command, a pinned action or a tool does inside is code under review, not judged here.
-
-The check therefore starts the runners and takes about five minutes.
+`lane-steps.mjs` finds the named step exactly once in its job. `membership.mjs` checks the trimmed command. The full inventory (`node scripts/ci/test-lanes/membership.mjs`) takes several minutes. It uses Playwright's list, Vitest case selection, the contract shard plan and the database inventory. Playwright and Vitest omit files where they see only skipped cases. Vitest settings outside `KNOWN_SETTINGS` are refused. Database exclusions need an entry here too unless `COVERAGE_RUNS` names the file.
 
 A file that no earlier lane selects goes to a nightly lane by itself:
 

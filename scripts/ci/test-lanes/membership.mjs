@@ -2,11 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
 import { contractTestPlan, RETIRED_LEGACY_FILES } from '../contract-test-shards.mjs';
 import { readInvocations } from '../db-lanes/coverage-lane.mjs';
 import { repositoryInventory } from '../db-lanes/inventory.mjs';
-import { selectsKsGate } from '../db-lanes/playwright-gate.mjs';
+import { checkWays, recordWay } from './way.mjs';
 import { LANE_STEPS, laneCommand } from './lane-steps.mjs';
 import {
   coverageFiles,
@@ -24,8 +23,10 @@ export const NIGHTLY_TOOLS = 'nightly/repository-tools';
 
 // Printed with every answer, so that nobody takes it for more than it is.
 export const LIMIT =
-  'This shows which files a lane is wired to run, not which cases were executed. A Vitest filter that ' +
-  'applies only while VITEST is set, or a describe that a helper has already skipped, is not seen.';
+  'The text on the way is what somebody read. The check cannot judge the quality of the reading, ' +
+  'other scripts and imports, tag moves, or runner and repository settings. It does not prove case execution. ' +
+  'A Vitest filter active only when VITEST is set and a describe already skipped by a helper can escape detection. ' +
+  'Node files count by name or command list even if every case is skipped.';
 
 const TEST_FILE = /\.(?:test|spec|evidence|witness|vitest)\.[cm]?[jt]sx?$|\.test\.sh$/u;
 const NODE_GUARD = 'scripts/tests/node-guard.test.sh';
@@ -35,8 +36,8 @@ const BROWSER_SPEC = /^apps\/web\/e2e\/.+\.spec\.ts$/u;
 const OPT_IN = /PILOT_DB_MUTATION_TESTS|WP12_1_M5_(?:PRECHECK|CUTOVER)/u;
 // The database lanes leave this file to the coverage run, where its cases need no database.
 const COVERAGE_RUNS = new Set(['packages/domain-claims/src/support-handoffs/queue.detail.test.ts']);
-// The lanes of the database inventory whose way is known in lane-steps.mjs. The inventory names others
-// too; their files count only if a lane below selects them.
+// Each group below shares one workflow.
+const DATABASE_STEPS = { advisory: 'databasePg', conditional: 'pg17', 'e2e-gate': 'rls' };
 const DATABASE_LANES = /^(?:advisory\/.+|e2e-gate\/(?:RLS|journal-parity)|conditional\/pg17-.+)$/u;
 const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
@@ -137,13 +138,20 @@ const LANE_DEFINITIONS = {
   },
 };
 
-/** The commands of all lanes; an error when a workflow or a script leaves doubt about one. */
-export function laneCommands(read) {
-  const commands = Object.fromEntries(
-    Object.keys(LANE_STEPS).map(lane => [lane, laneCommand(read, lane)])
-  );
-  for (const [lane, command] of Object.entries(COMMANDS))
-    if (commands[lane] !== command) throw new Error(`the lane ${lane} no longer runs: ${command}`);
+// Standalone callers require all commands. The inventory can still list unaffected lanes.
+export function laneCommands(read, ways = checkWays(repoRoot, read)) {
+  if (ways.errors.length) throw new Error(ways.errors.join('\n'));
+  return readCommands(read, ways.blocked);
+}
+
+function readCommands(read, blocked) {
+  const commands = {};
+  for (const [lane, { file }] of Object.entries(LANE_STEPS)) {
+    if (blocked.has(lane)) continue;
+    commands[lane] = laneCommand(read, lane);
+    if (COMMANDS[lane] && commands[lane] !== COMMANDS[lane])
+      throw new Error(`.github/workflows/${file}: ${lane} no longer runs ${COMMANDS[lane]}`);
+  }
 
   const { scripts } = JSON.parse(read('package.json'));
   const web = JSON.parse(read('apps/web/package.json')).scripts;
@@ -152,25 +160,32 @@ export function laneCommands(read) {
     throw new Error('test:ci:contracts:parallel is not the contract runner');
   if (web['e2e:guards'] !== 'cd ../.. && bash scripts/e2e-strict-guards.sh')
     throw new Error('e2e:guards is not the guard script');
-  if (!selectsKsGate(yaml.load(read('.github/workflows/e2e-pr.yml')), runner))
-    throw new Error('e2e-pr.yml no longer starts the browser gate in a known way');
-  const definitions = Object.values(LANE_DEFINITIONS).map(({ text }) => text);
-  for (const text of ["const smokeIda = '--project=smoke-ida';", ...definitions])
+  const definitions = [
+    "const ksSq = '--project=gate-ks-sq';",
+    "'pr-ks': gateLane([ksSq], true)",
+    "const gatePaths = ['e2e/gate', 'e2e/security'];",
+    'playwrightArgs: [...gatePaths, ...runnerArgs, ...projects]',
+    "const smokeIda = '--project=smoke-ida';",
+    ...Object.values(LANE_DEFINITIONS).map(({ text }) => text),
+  ];
+  for (const text of definitions)
     if (!runner.replace(/\s+/gu, ' ').includes(text))
       throw new Error(`run-e2e-lane.mjs no longer defines ${text}`);
 
-  const [strictShell, ...lines] = commands.strict.split('\n');
+  const [strictShell, ...lines] = commands.strict?.split('\n') ?? [];
   const strict = lines.map(line =>
     line.startsWith(PLAYWRIGHT) ? line.slice(PLAYWRIGHT.length).split(' ') : ['']
   );
   if (
-    strictShell !== 'set -euo pipefail' ||
-    !strict.length ||
-    !strict.flat().every(word => PLAYWRIGHT_WORD.test(word))
+    commands.strict &&
+    (strictShell !== 'set -euo pipefail' ||
+      !strict.length ||
+      !strict.flat().every(word => PLAYWRIGHT_WORD.test(word)))
   )
     throw new Error('the strict browser step holds another command than playwright test');
-  const invocations = readInvocations({ run: commands.coverage }, scripts);
-  if (!invocations.length) throw new Error('cannot read what the coverage gate runs');
+  const invocations = commands.coverage ? readInvocations({ run: commands.coverage }, scripts) : [];
+  if (commands.coverage && !invocations.length)
+    throw new Error('cannot read what the coverage gate runs');
   const [release, option, ...releaseGate] = scripts['test:release-gate'].split(' ');
   if (release !== 'tsx' || option !== '--test' || !releaseGate.every(file => TEST_FILE.test(file)))
     throw new Error('cannot read what the release gate runs');
@@ -179,14 +194,16 @@ export function laneCommands(read) {
 
 const union = sets => new Set(sets.flatMap(set => [...set]));
 
-/** What each lane is wired to run today, answered by its own runner or inventory. */
+/** Runner selections and the state of the files on their ways. */
 export function readSelections(root = repoRoot, files = trackedTestFiles(root)) {
   const read = file => readFileSync(join(root, file), 'utf8');
-  const { invocations, releaseGate, strict } = laneCommands(read);
+  const ways = checkWays(root);
+  const { invocations, releaseGate, strict } = readCommands(read, ways.blocked);
   const specs = ({ args, env }) => listBrowserSpecs(root, args, env);
   const sources = files.filter(file => SOURCE_TEST.test(file));
   return {
     read,
+    ways,
     contracts: new Set(Object.values(contractTestPlan(root).shards).flat()),
     releaseGate: new Set(releaseGate),
     coverage: coverageFiles(root, sources, read, invocations),
@@ -211,37 +228,46 @@ export function readSelections(root = repoRoot, files = trackedTestFiles(root)) 
   };
 }
 
-function browserLane(file, { browser, read }) {
-  if (browser.signIn.has(file)) return 'pr/browser-sign-in';
+function browserLane(file, { browser, read }, credit) {
+  if (browser.signIn.has(file)) return credit('gate', 'pr/browser-sign-in');
   // Their cases skip themselves on every tenant host, so only this lane counts for them.
-  if (browser.oneDoor.has(file)) return 'nightly/browser-one-door';
+  if (browser.oneDoor.has(file)) return credit('oneDoor', 'nightly/browser-one-door');
   if (OPT_IN.test(read(file))) return undefined;
-  if (browser.gate.has(file)) return 'pr/browser-gate';
-  if (browser.smoke.has(file)) return 'pr/browser-smoke';
-  if (browser.strict.has(file)) return 'nightly/browser-strict';
-  return browser.nightly.has(file) ? NIGHTLY_BROWSER : undefined;
+  if (browser.gate.has(file)) return credit('gate', 'pr/browser-gate');
+  if (browser.smoke.has(file)) return credit('smoke', 'pr/browser-smoke');
+  if (browser.strict.has(file)) return credit('strict', 'nightly/browser-strict');
+  return browser.nightly.has(file) ? credit('browser', NIGHTLY_BROWSER) : undefined;
 }
 
-function sourceLane(file, { coverage, database }) {
+function sourceLane(file, { coverage, database }, credit) {
   const row = database.get(file);
   // The database lanes keep their own list of files that they do not run.
   if (row?.exclusion && !COVERAGE_RUNS.has(file)) return undefined;
-  if (row?.lanes.some(lane => DATABASE_LANES.test(lane))) return 'database-lanes';
-  return coverage.has(file) ? 'pr/unit-coverage' : undefined;
+  for (const lane of row?.lanes ?? []) {
+    if (!DATABASE_LANES.test(lane)) continue;
+    const step = DATABASE_STEPS[lane.split('/')[0]];
+    if (credit(step, 'database-lanes')) return 'database-lanes';
+  }
+  return coverage.has(file) ? credit('coverage', 'pr/unit-coverage') : undefined;
 }
 
-/** The first lane that is wired to run a test file, or undefined when none is. */
+/** The first lane with inventory credit for a test file. */
 export function laneOf(file, selections) {
-  if (selections.contracts.has(file)) return 'contracts';
-  if (selections.releaseGate.has(file)) return 'pr/release-gate';
-  if (/^scripts\/ci\/db-lanes\/[^/]+\.test\.mjs$/u.test(file)) return 'database-lanes/contracts';
-  if (/^scripts\/ci\/test-lanes\/[^/]+\.test\.mjs$/u.test(file)) return 'test-lanes/contracts';
-  if (BROWSER_SPEC.test(file)) return browserLane(file, selections);
-  if (selections.guards.has(file)) return 'pr/browser-guards';
-  if (file === NODE_GUARD || selections.helpers.has(file)) return 'nightly/helpers';
+  const credit = (step, lane) => (selections.ways?.blocked.has(step) ? undefined : lane);
+  if (selections.contracts.has(file)) return credit('contracts', 'contracts');
+  if (selections.releaseGate.has(file)) return credit('releaseGate', 'pr/release-gate');
+  if (/^scripts\/ci\/db-lanes\/[^/]+\.test\.mjs$/u.test(file))
+    return credit('databaseContracts', 'database-lanes/contracts');
+  if (/^scripts\/ci\/test-lanes\/[^/]+\.test\.mjs$/u.test(file))
+    return credit('laneContracts', 'test-lanes/contracts');
+  if (BROWSER_SPEC.test(file)) return browserLane(file, selections, credit);
+  if (selections.guards.has(file)) return credit('guards', 'pr/browser-guards');
+  if (file === NODE_GUARD) return credit('nodeGuard', 'nightly/helpers');
+  if (selections.helpers.has(file)) return credit('helpers', 'nightly/helpers');
   // The runner hands these files over one by one.
-  if (TOOL_TEST.test(file) && !RETIRED_LEGACY_FILES.includes(file)) return NIGHTLY_TOOLS;
-  return sourceLane(file, selections);
+  if (TOOL_TEST.test(file) && !RETIRED_LEGACY_FILES.includes(file))
+    return credit('tools', NIGHTLY_TOOLS);
+  return sourceLane(file, selections, credit);
 }
 
 export function assignLanes(files, selections, exclusions) {
@@ -258,8 +284,11 @@ export function assignLanes(files, selections, exclusions) {
     } else if (lane) lanes.set(lane, [...(lanes.get(lane) ?? []), file]);
     else orphans.push(file);
   }
-  if (orphans.length)
-    throw new Error(`Test files in no lane and not listed with a reason: ${orphans.join(', ')}`);
+  if (orphans.length) {
+    const message = `Test files in no lane and not listed with a reason: ${orphans.join(', ')}`;
+    if (!selections.ways?.errors.length) throw new Error(message);
+    selections.ways.errors.push(message);
+  }
   return lanes;
 }
 
@@ -270,10 +299,22 @@ export function repositoryLanes(root = repoRoot) {
   return { exclusions, lanes: assignLanes(files, selections, exclusions), selections };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { exclusions, lanes } = repositoryLanes();
+export function main(args, root = repoRoot, tracked) {
+  if (args.length) {
+    if (args.length !== 2 || args[0] !== '--record') throw new Error('Expected --record PATH');
+    return recordWay(root, args[1], checkWays(root, undefined, tracked));
+  }
+  const {
+    exclusions,
+    lanes,
+    selections: { ways },
+  } = repositoryLanes(root);
   for (const [lane, files] of [...lanes].sort(([a], [b]) => a.localeCompare(b)))
     console.log(`${lane}: ${files.length}`);
   console.log(`listed with a reason: ${exclusions.size}`);
-  console.log(LIMIT);
+  console.log('LIMIT', LIMIT, ...ways.tags);
+  if (ways.errors.length) throw new Error(ways.errors.join('\n'));
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main(process.argv.slice(2));

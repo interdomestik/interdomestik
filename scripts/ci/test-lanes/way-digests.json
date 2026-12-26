@@ -1,0 +1,17 @@
+{
+  ".github/actions/ci-audit-verdict/action.yml": "65c9eaed4eace49e434b9adcb5d5f92c34a6cd8a9c9d39da16eabcd017fb5cab",
+  ".github/actions/setup/action.yml": "20dbd8a720140cc5fd01ca9b006fa817f994ac08ac7a614a46915edd0b581a57",
+  ".github/actions/setup/private-npm.mjs": "3a3d58970e7ef18c947ac2e8935ed918b3a547de3204a34cd3b6eb578a0b05cd",
+  ".github/actions/validation-surface/action.yml": "249919afe141ac34d28ed7610c4445ee99a74bf404eceea65c0c8b96a07f133c",
+  ".github/workflows/ci-audit-contracts.yml": "506842c9ae0a06cafcfba6a745e6f0e15268dad2ff1d7fcd4e81a7e912733fe3",
+  ".github/workflows/ci-pg17-staging.yml": "712333946777095f62d0f2303216717d3e000d761414fb2c3f7804b417f9ce3f",
+  ".github/workflows/ci.yml": "0e28a01a5569d8b3dbc57bbe398cbc4f7771ac88eb272bc3f3d1cd24f2c00d9e",
+  ".github/workflows/contracts-nightly.yml": "d52fb5b5f1e16893b57ce1641735afc2c0d3460a7861f4cd4ccd72e741635032",
+  ".github/workflows/database-lanes.yml": "fc3c3f5150860fa5b4bbdf84bf9692d82cb27a784bc6be9a3d554baec8babd1d",
+  ".github/workflows/e2e-nightly.yml": "654f62666b34309310cf246988df91501c511e324b6ccc39afa511bec0750f86",
+  ".github/workflows/e2e-pr.yml": "7126e987e97fa27ff425b09af586f9a3201c81048bdd36523d8af29d46712be8",
+  ".github/workflows/test-lanes.yml": "c7a183205834700767bf64820c49dbe708ba8454a808a3d79fb2115c7aeac420",
+  "scripts/ci/legacy-validation-surface.mjs": "6be81d6ad195aa27ec3f770e70dc226a762aec7005d510c45834d7de28aedf6b",
+  "scripts/ci/main-coverage-reuse.mjs": "de62a7f5235dc618f91e2a9658484290af150fddb08c6df73be6ef4a80939bde",
+  "scripts/ci/main-e2e-reuse.mjs": "24f9b6c5fa23da5e875eaf5575dd1bad53b720b5282514fa225a83d0fbe7e45b"
+}

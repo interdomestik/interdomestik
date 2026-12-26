@@ -14,6 +14,7 @@ import {
   trackedTestFiles,
   repoRoot,
 } from './membership.mjs';
+import { checkWays } from './way.mjs';
 
 const repository = repositoryLanes();
 const entry = (file, change = {}) => ({
@@ -74,6 +75,19 @@ test('each kind of test file is found in the lane that is wired to run it', () =
     'apps/web/e2e/fixtures/a.vitest.ts': 'nightly/helpers',
   };
   for (const [file, lane] of Object.entries(lanes)) assert.equal(laneOf(file, selections()), lane);
+});
+
+test('a changed nightly workflow leaves the PR and tool lanes credited', () => {
+  const ways = checkWays(repoRoot, path => {
+    const source = readFileSync(join(repoRoot, path));
+    return path === '.github/workflows/e2e-nightly.yml' ? source + '# edit' : source;
+  });
+  const lane = file => laneOf(file, selections({ ways }));
+  for (const name of ['new', 'golden/strict', 'gate/door'])
+    assert.equal(lane(`${E2E}/${name}.spec.ts`), undefined);
+  assert.equal(lane(`${E2E}/gate/x.spec.ts`), 'pr/browser-gate');
+  assert.equal(lane('scripts/tool.test.mjs'), NIGHTLY_TOOLS);
+  assert.equal(lane('apps/web/src/a.test.tsx'), 'pr/unit-coverage');
 });
 
 test('a database test counts only where the database lanes themselves select it', () => {
