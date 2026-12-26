@@ -38,10 +38,12 @@ function follow(ref, tracked, tags) {
       const files = tracked.filter(file => file.startsWith(dir));
       if (files.includes(dir + 'action.yml') || files.includes(dir + 'action.yaml')) return files;
     }
-    if (/^[\w-]+\/[\w.-]+(?:\/[\w.-]+)*@[\w.-]+(?:\/[\w.-]+)*$/u.test(ref)) {
-      if (!/@[\da-f]{40}$/iu.test(ref)) tags.add(ref);
-      return [];
-    }
+  }
+  // Only the form is read: whether Git would accept the name behind the @ is not judged.
+  const [, path, name] = /^([\w-]+(?:\/[\w.-]+)+)@(\S+)$/u.exec(ref) ?? [];
+  if (path && !path.split('/').includes('..')) {
+    if (!/^[\da-f]{40}$/iu.test(name)) tags.add(ref);
+    return [];
   }
   throw new Error(`unsupported or missing uses: ${JSON.stringify(ref)}`);
 }
@@ -65,11 +67,14 @@ function readEntry(path, read, tracked, tags) {
   return entry;
 }
 
-// A file deleted from an action is on no way any more, yet the action may still need it.
+// A file deleted from an action is on no way any more, yet an action whose directory held it
+// may still need it. Actions can stand inside each other, so every such directory counts.
 function actionLanes(path, files) {
-  const [action] = /^\.github\/actions\/[^/]+\//u.exec(path) ?? [];
-  const beside = [...files].filter(([file]) => action && file.startsWith(action));
-  return [...new Set(beside.flatMap(([, { lanes }]) => lanes))];
+  const around = [...files].filter(([file]) => {
+    const [, directory] = /^(\.github\/actions\/.+\/)action\.ya?ml$/u.exec(file) ?? [];
+    return directory && path.startsWith(directory);
+  });
+  return [...new Set(around.flatMap(([, { lanes }]) => lanes))];
 }
 
 // Parse each manifest once. A shared dependency belongs to every lane that reaches it.

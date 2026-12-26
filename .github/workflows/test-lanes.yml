@@ -17,8 +17,13 @@ on:
       - 'scripts/e2e-strict-guards.sh'
       - 'scripts/ci/contract-test-shards.mjs'
       - 'scripts/ci/db-lanes/**'
+      - 'scripts/ci/legacy-validation-surface.mjs'
+      - 'scripts/ci/main-coverage-reuse.mjs'
+      - 'scripts/ci/main-e2e-reuse.mjs'
       - 'scripts/ci/test-lane-exclusions.json'
+      - 'scripts/ci/test-lane-way-digests.json'
       - 'scripts/ci/test-lanes/**'
+      - '.github/actions/**'
       - '.github/workflows/**'
   schedule:
     - cron: '41 2 * * *'

@@ -93,7 +93,33 @@ test('a file deleted from an action withdraws every lane that uses the action', 
   assert.ok(errors[0].startsWith(`${gone} (coverage, `) && errors[0].includes('stale digest'));
 });
 
-test('external pins add nothing, tags are reported and other uses are refused even after recording', () => {
+test('a file deleted from a nested action withdraws only the lanes around it', () => {
+  const contracts = '.github/workflows/contracts-nightly.yml';
+  const [a, b] = ['a', 'b'].map(name => `.github/actions/group/${name}/action.yml`);
+  const outer = '.github/actions/group/action.yml';
+  const helper = '.github/actions/group/a/helper.sh';
+  const deleted = (extra, ...uses) => {
+    const files = { [a]: 'runs: {}', [b]: 'runs: {}', [outer]: 'runs: {}', [helper]: 'true' };
+    const changes = { ...files };
+    for (const [path, action] of [[nightly, 'group/a'], [contracts, 'group/b'], ...uses])
+      changes[path] = `${read(path)}\nextra: { uses: ./.github/actions/${action} }`;
+    const present = [a, b, ...extra];
+    const recorded = JSON.parse(read(DIGESTS));
+    for (const [path, { digest }] of check(changes, [...present, helper]).files)
+      recorded[path] = digest;
+    changes[DIGESTS] = JSON.stringify(recorded);
+    assert.deepEqual(check(changes, [...present, helper]).errors, []);
+    const { blocked, errors } = check(changes, present);
+    assert.equal(errors.length, 1);
+    assert.ok(errors[0].startsWith(`${helper} (`) && errors[0].includes('stale digest'));
+    return blocked;
+  };
+  assert.deepEqual(deleted([]), new Set(['strict', 'browser', 'oneDoor']));
+  const pg17 = ['.github/workflows/ci-pg17-staging.yml', 'group'];
+  assert.deepEqual(deleted([outer], pg17), new Set(['strict', 'browser', 'oneDoor', 'pg17']));
+});
+
+test('external pins add nothing, other names are reported and other uses are refused even after recording', () => {
   const withRef = ref => {
     const source = read(nightly) + '\nextra: { uses: ' + JSON.stringify(ref) + ' }';
     const { files, recorded } = check({ [nightly]: source });
@@ -104,7 +130,11 @@ test('external pins add nothing, tags are reported and other uses are refused ev
   const pinned = withRef(pin);
   assert.deepEqual(pinned.errors, []);
   assert.ok(!pinned.tags.has(pin));
-  assert.ok(withRef('owner/repo@v2').tags.has('owner/repo@v2'));
+  for (const name of ['v2', 'refs/heads/main', 'refs/heads/release+ci', 'bad..ref', 'a/../b']) {
+    const { errors, tags } = withRef('owner/repo@' + name);
+    assert.deepEqual(errors, [], name);
+    assert.ok(tags.has('owner/repo@' + name), name);
+  }
   for (const ref of [
     false,
     null,
@@ -112,6 +142,10 @@ test('external pins add nothing, tags are reported and other uses are refused ev
     './.github/actions/absent',
     'docker://image',
     'owner/repo',
+    'owner/repo@',
+    'owner/repo@two words',
+    'owner/../repo@v2',
+    'owner/repo/s+b@v2',
     '${{ matrix.action }}',
   ])
     assert.match(withRef(ref).errors.join('\n'), /unsupported or missing uses/u);
