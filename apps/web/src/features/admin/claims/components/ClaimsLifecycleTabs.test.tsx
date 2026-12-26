@@ -82,6 +82,8 @@ it('shows all stages for an unknown one, as the read does', () => {
   expect(stage()).toHaveValue('all');
 });
 
+const hrefTo = (query: string) => `/sq/admin/claims${query && `?${query}`}`;
+
 /**
  * What a person does, one after the other, and what must be shown after each step: the address, or
  * the choice of the one navigation that is pending. `arrives` answers the last navigation asked for.
@@ -113,6 +115,8 @@ const SEQUENCES: Record<string, readonly Step[]> = {
     ['assignment unassigned', 'all', 'unassigned'],
     ['arrives', 'all', 'unassigned'],
     ['stage legal', 'legal', 'unassigned'],
+    // The browser has gone back, the page has not answered yet: the choice is no longer the next one.
+    ['popstate', 'all', 'unassigned'],
     ['back', 'all', 'all'],
   ],
   'an old choice does not come back with a page link (admin-list-3)': [
@@ -164,7 +168,7 @@ it.each(Object.entries(SEQUENCES))('%s', (_name, steps) => {
   const withLinks = (link: string) => (
     <>
       {page()}
-      <a href={`/sq/admin/claims?${link}`} onClick={event => event.preventDefault()}>
+      <a href={hrefTo(link)} onClick={event => event.preventDefault()}>
         link
       </a>
     </>
@@ -179,7 +183,7 @@ it.each(Object.entries(SEQUENCES))('%s', (_name, steps) => {
   };
   const go = (query: string) => {
     state.query = query;
-    window.history.replaceState(null, '', `/sq/admin/claims?${query}`);
+    window.history.replaceState(null, '', hrefTo(query));
     view.rerender(withLinks(''));
   };
   const perform = (does: string) => {
@@ -196,6 +200,10 @@ it.each(Object.entries(SEQUENCES))('%s', (_name, steps) => {
     }
     take(state.push);
     take(state.replace);
+    if (verb === 'popstate') {
+      window.history.replaceState(null, '', hrefTo(''));
+      fireEvent.popState(window);
+    }
     if (verb === 'arrives') go(asked);
     // Every sequence that goes back returns to the list as it was opened.
     if (verb === 'back') go('');

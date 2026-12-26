@@ -29,13 +29,10 @@ vi.mock('@/lib/auth', () => ({
     },
   },
 }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => ({
   notFound: vi.fn(),
   redirect: state.redirect,
-  // The owner of the list's address stands in the read region.
-  usePathname: () => '/sq/admin/claims',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  ...(await import('./__tests__/admin-claims-page-fixtures')).listAddressHooks,
 }));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next-intl/server', () => ({

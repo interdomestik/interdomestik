@@ -4,10 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 
 import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
-import {
-  useSiblingNavigationCancel,
-  type SiblingNavigationCancel,
-} from '@/hooks/use-sibling-navigation-cancel';
+import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
 
 const SEARCH_PARAM = 'search';
 // Existing admin list sentinel: 'all' means "no filter". It keeps that meaning
@@ -42,14 +39,13 @@ function normalizeClaimsTerm(draft: string): string {
 
 /**
  * The address of the case list, held once for the filter bar and the list of stages, which the page
- * renders beside each other. Both show `shownValue`: the address, or the choice of the one navigation
- * that is pending now. The choice goes when that navigation ends, fails or is replaced.
+ * renders beside each other. Both show `shownValue`: the address, or what the one pending navigation asks
+ * for. That is part of the pending state itself, so it ends with it; nothing here keeps a copy.
  */
 function useClaimsAddress() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [choice, setChoice] = useState<SearchParamUpdates | null>(null);
 
   // A new stage is a step of its own in the browser's history, as before; the other filters replace.
   const isStep = useRef(false);
@@ -62,7 +58,7 @@ function useClaimsAddress() {
     [pathname, router]
   );
 
-  const { requestNavigation, cancelScheduledSearch, getPendingKind, ...search } =
+  const { requestNavigation, cancelScheduledSearch, getPendingKind, pendingUpdates, ...search } =
     useResponsiveSearch({
       searchParams,
       searchKey: SEARCH_PARAM,
@@ -71,25 +67,15 @@ function useClaimsAddress() {
       normalizeTerm: normalizeClaimsTerm,
       buildQuery: buildClaimsListQuery,
     });
-  if (choice && search.pendingKind !== 'filter') setChoice(null);
-
   // An actual sibling navigation owns the url from here: queued search work is dropped instead of
-  // landing on top of the page the user just opened, and a pending choice is no longer the next one.
-  const yieldToSibling = useCallback<SiblingNavigationCancel>(
-    nextPendingKind => {
-      setChoice(null);
-      cancelScheduledSearch(nextPendingKind);
-    },
-    [cancelScheduledSearch]
-  );
-  useSiblingNavigationCancel(yieldToSibling);
+  // landing on top of the page the user just opened, and so is a filter that was still pending.
+  useSiblingNavigationCancel(cancelScheduledSearch);
 
   const choose = (updates: SearchParamUpdates, history: 'replace' | 'push' = 'replace') => {
     // Synchronous read: a second control clicked inside the same burst stays
     // blocked while the first filter navigation still owns the url.
     if (getPendingKind()) return;
 
-    setChoice(updates);
     isStep.current = history === 'push';
     requestNavigation(updates, 'filter');
   };
@@ -98,7 +84,9 @@ function useClaimsAddress() {
     ...search,
     choose,
     shownValue: (name: string) =>
-      choice && Object.hasOwn(choice, name) ? choice[name] : searchParams.get(name),
+      pendingUpdates && Object.hasOwn(pendingUpdates, name)
+        ? pendingUpdates[name]
+        : searchParams.get(name),
     hrefOf: (updates: SearchParamUpdates) => `?${buildClaimsListQuery(searchParams, updates)}`,
   };
 }
