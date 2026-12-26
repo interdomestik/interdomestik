@@ -1,11 +1,14 @@
 'use client';
 
 import { Badge } from '@interdomestik/ui/components/badge';
+import { PageHead } from '@interdomestik/ui';
 import { cn } from '@interdomestik/ui/lib/utils';
 import { Shield } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { formatPilotDate } from '@/lib/utils/date';
 import { ReactNode, useSyncExternalStore } from 'react';
+
+import { useOfficeForm } from './office-form';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -26,6 +29,7 @@ export function AdminPageHeader({
   className,
   headingId,
 }: AdminPageHeaderProps) {
+  const isOfficeForm = useOfficeForm();
   const locale = useLocale();
   // Read the clock only on the client: server and client renders may straddle midnight.
   const formattedDate = useSyncExternalStore(
@@ -33,6 +37,18 @@ export function AdminPageHeader({
     () => formatPilotDate(new Date(), locale, ''),
     () => ''
   );
+
+  if (isOfficeForm) {
+    return (
+      <PageHead
+        title={title}
+        titleId={headingId}
+        description={subtitle}
+        action={actions}
+        className={className}
+      />
+    );
+  }
 
   return (
     <div

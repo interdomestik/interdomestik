@@ -44,10 +44,7 @@ test.describe('Admin Claims V2', () => {
   });
 
   test('2. Filters: Assignment Toggle works', async ({ adminPage }) => {
-    const unassigned = adminPage.getByTestId('assigned-filter-unassigned').first();
-    await unassigned.scrollIntoViewIfNeeded();
-    await adminPage.evaluate(() => window.scrollBy(0, -100)); // Clear sticky header
-    await unassigned.click({ force: true });
+    await adminPage.getByTestId('assigned-filter').first().selectOption('unassigned');
     await expect(adminPage).toHaveURL(/assigned=unassigned/, { timeout: 15000 });
 
     // Check list updates (cards) or empty state.
@@ -106,7 +103,9 @@ test.describe('Admin Claims V2', () => {
     await expect(adminPage.getByTestId('claim-metadata').first()).toBeVisible();
   });
 
-  test('5. Phase 2.5: Directive is above ClaimIdentity (DOM order)', async ({ adminPage }) => {
+  test('5. Design standard 1.0: the case comes first, then its next step', async ({
+    adminPage,
+  }) => {
     const cards = adminPage.getByTestId('claim-operational-card');
     if ((await cards.count()) === 0) {
       await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
@@ -116,7 +115,7 @@ test.describe('Admin Claims V2', () => {
     const card = cards.first();
     await expect(card).toBeVisible({ timeout: 15000 });
 
-    // Get positions - directive should have lower Y than identity (appears first/above)
+    // On a computer the step stands in the column after the case
     const directive = card.locator('[data-testid^="owner-directive-"]');
     const identity = card.getByTestId('claim-identity');
 
@@ -124,7 +123,7 @@ test.describe('Admin Claims V2', () => {
     const identityBox = await identity.boundingBox();
 
     if (directiveBox && identityBox) {
-      expect(directiveBox.y).toBeLessThan(identityBox.y);
+      expect(directiveBox.x).toBeGreaterThan(identityBox.x);
     }
   });
 
@@ -141,17 +140,13 @@ test.describe('Admin Claims V2', () => {
     await expect(viewButton).toBeVisible({ timeout: 15000 });
     await viewButton.scrollIntoViewIfNeeded();
 
-    // 6a. Check hit target is ≥ 44x44
-    const buttonBox = await viewButton.boundingBox();
+    // 6a. The link covers its whole row: hit target is ≥ 44x44
+    const buttonBox = await cards.first().boundingBox();
     expect(buttonBox?.width).toBeGreaterThanOrEqual(40); // Standard mobile target is 44, but allow some deviation
     expect(buttonBox?.height).toBeGreaterThanOrEqual(40);
 
-    // 6b. Check that the element has aria-label (it's on the Link via asChild passthrough)
-    // With asChild, the Link becomes the button, so check the button itself
-    const hasAriaOrSrOnly = await viewButton.evaluate(el => {
-      return el.getAttribute('aria-label') !== null || el.querySelector('.sr-only') !== null;
-    });
-    expect(hasAriaOrSrOnly).toBeTruthy();
+    // 6b. The link is named by the case
+    await expect(viewButton).toHaveText(/\S/);
 
     // 6c. Click and verify navigation to claim detail page
     await adminPage.getByTestId('view-claim').first().click({ force: true });
@@ -259,7 +254,7 @@ test.describe('Admin Claims V2', () => {
 
     // 5. Verify via List search (DB Truth Proxy)
     // Go back to list
-    await adminPage.getByRole('link', { name: 'Qendra Operacionale' }).click();
+    await adminPage.getByRole('link', { name: 'Rastet' }).click();
     await expect(adminPage).toHaveURL(/\/admin\/claims/, { timeout: 15000 });
 
     // Search for the specific claim we just assigned

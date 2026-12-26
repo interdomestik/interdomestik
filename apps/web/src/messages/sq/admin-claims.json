@@ -4,8 +4,8 @@
   },
   "admin": {
     "claims_page": {
-      "title": "Qendra Operacionale",
-      "description": "Monitoro rrjedhën e verifikimit, vlerësimit dhe mbylljes për çdo degë.",
+      "title": "Rastet",
+      "description": "Të gjitha rastet e subjektit.",
       "first_page": "Faqja e parë",
       "assignment": {
         "search_staff": "Kërko stafin",
@@ -78,7 +78,7 @@
           "amount_unknown": "—",
           "metadata_condensed": "Anëtari: {member} • Dega: {branch}"
         },
-        "empty_state": "Nuk ka kërkesa operative për këtë filtër."
+        "empty_state": "Nuk ka raste për këtë filtër."
       },
       "source": {
         "origin_label": "Origjina",
@@ -141,10 +141,10 @@
           "unassigned": "Cakto përgjegjësin"
         }
       },
-      "pagination_info": "Faqja {page} nga {total} ({count} kërkesa)",
+      "pagination_info": "Faqja {page} nga {total} ({count} raste)",
       "access_denied": "Qasja e refuzuar. Nuk keni leje për të parë kërkesat.",
-      "read_failed": "Kërkesat nuk u ngarkuan. Filtrat tuaj nuk kanë ndryshuar. Provoni përsëri.",
-      "read_result": "Kërkesa të gjetura: {count}.",
+      "read_failed": "Rastet nuk u ngarkuan. Filtrat tuaj nuk kanë ndryshuar. Provoni përsëri.",
+      "read_result": "Raste të gjetura: {count}.",
       "ops_center": {
         "title": "Qendra Operacionale e Kërkesave",
         "data_age": "Përditësuar {seconds}s më parë",
@@ -289,6 +289,36 @@
         "description": {
           "empty": "Nuk ka përshkrim."
         }
+      },
+      "case_list": {
+        "search": "Rasti ose anëtari",
+        "filters": "Filtrat",
+        "clear_filters": "Hiqni filtrat",
+        "all_assignments": "Të gjitha caktimet",
+        "all_stages": "Të gjitha fazat",
+        "columns": {
+          "case": "Rasti",
+          "next_step": "Hapi i radhës",
+          "turn": "Radha",
+          "stage": "Faza"
+        },
+        "assign": "Caktoni një përgjegjës",
+        "days_in_stage": "{days, plural, one {# ditë} other {# ditë}} në këtë fazë",
+        "turn": {
+          "staff": "Radha e stafit",
+          "member": "Pret anëtarin",
+          "unassigned": "Pa përgjegjës",
+          "late": "Me vonesë"
+        },
+        "group": {
+          "staff": "Në pritje të stafit",
+          "member": "Në pritje të anëtarit",
+          "unassigned": "Raste të pacaktuara",
+          "closed": "Raste të mbyllura"
+        },
+        "filtered_hint": "Ndryshoni kërkimin ose hiqni filtrat.",
+        "empty": "Nuk ka ende raste.",
+        "empty_hint": "Rasti i parë shfaqet këtu sapo të dorëzohet."
       }
     }
   }

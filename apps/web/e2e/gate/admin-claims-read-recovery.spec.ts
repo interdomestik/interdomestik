@@ -63,12 +63,8 @@ test.describe('S7 admin claims read recovery', () => {
       await expectRead(seam, 'native search read was failed', c => c.failed === 1);
       await expectFailed(parts, catalog, { retried: false, draft: SEARCH_TERM });
       expectRetainedUrl(page, pathname, { ...FILTERS, search: SEARCH_TERM });
-      const assigned = visible(page, 'assigned-filter-unassigned');
-      await expect(assigned).toHaveAttribute('aria-pressed', 'true');
-      await expect(visible(page, 'diaspora-filter-diaspora')).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
+      await expect(visible(page, 'assigned-filter')).toHaveValue('unassigned');
+      await expect(visible(page, 'diaspora-filter')).toHaveValue('diaspora');
 
       // Held failed retry: pending once, repeat activation reads nothing, failure is retained.
       const before = seam.counts().eligible;
@@ -131,7 +127,7 @@ test.describe('S7 admin claims read recovery', () => {
 
       // A filter navigation fails again; a newer control takes focus during the held keyboard pass.
       seam.arm({ kind: 'failure' });
-      await visible(page, 'assigned-filter-unassigned').click();
+      await visible(page, 'assigned-filter').selectOption('unassigned');
       await expectRead(seam, 'native filter read was failed', c => c.failed === 2);
       await expectFailed(parts, catalog, { retried: false, draft: noMatch });
       expectRetainedUrl(page, pathname, { search: noMatch, assigned: 'unassigned' });

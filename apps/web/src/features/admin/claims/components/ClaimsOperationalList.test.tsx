@@ -1,51 +1,39 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import adminMessages from '@/messages/sq/admin-claims.json';
+import claimMessages from '@/messages/sq/claims.json';
+
 import type { ClaimOperationalRow } from '../types';
-
-const state = vi.hoisted(() => ({ push: vi.fn(), isMobile: false }));
-
-vi.mock('next-intl', () => ({
-  useTranslations: (namespace?: string) => (key: string) =>
-    namespace ? `${namespace}.${key}` : key,
-}));
-vi.mock('@/i18n/routing', () => ({
-  useRouter: () => ({ push: state.push }),
-  // The locale-aware Link renders an anchor; navigation itself is not under test.
-  Link: ({ onClick, ...props }: ComponentProps<'a'>) => (
-    <a
-      {...props}
-      onClick={event => {
-        event.preventDefault();
-        onClick?.(event);
-      }}
-    />
-  ),
-}));
-vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: () => state.isMobile }));
-
 import { ClaimsOperationalList } from './ClaimsOperationalList';
 
-const claim = (id: string, title: string): ClaimOperationalRow => ({
-  id,
+const state = vi.hoisted(() => ({ query: '' }));
+
+vi.unmock('next-intl');
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(state.query) }));
+vi.mock('@/i18n/routing', () => ({ Link: (props: ComponentProps<'a'>) => <a {...props} /> }));
+
+const claim = (over: Partial<ClaimOperationalRow>): ClaimOperationalRow => ({
+  id: 'claim-1',
   code: 'CLM-0001',
-  claimNumber: null,
-  title,
+  claimNumber: 'CLM-0001',
+  title: 'Dëm nga uji',
   lifecycleStage: 'processing',
   stageStartedAt: null,
-  daysInStage: 2,
+  daysInStage: 0,
   ownerRole: 'staff',
   ownerName: null,
   assigneeId: null,
   isStuck: false,
   hasSlaBreach: false,
   isUnassigned: true,
-  waitingOn: null,
+  waitingOn: 'staff',
   hasCashPending: false,
   memberId: 'member-synthetic',
   memberNumber: null,
-  memberName: 'Synthetic Member',
+  memberName: 'Anëtar Demo',
   memberEmail: 'member@example.test',
   branchCode: null,
   agentName: null,
@@ -54,79 +42,127 @@ const claim = (id: string, title: string): ClaimOperationalRow => ({
   originDisplayName: null,
   category: null,
   status: 'submitted',
+  updatedAt: new Date('2026-12-23T10:00:00Z'),
+  ...over,
 });
 
-const VIEW = 'admin.claims_page.operational_card.view_claim';
-const rowFor = (title: string) =>
-  screen.getByRole('heading', { name: title }).closest('[data-testid="claim-operational-card"]');
+const show = (...claims: ClaimOperationalRow[]) =>
+  render(
+    <NextIntlClientProvider
+      locale="sq"
+      messages={{ ...adminMessages, ...claimMessages }}
+      timeZone="Europe/Skopje"
+    >
+      <ClaimsOperationalList claims={claims} />
+    </NextIntlClientProvider>
+  );
+const cards = () => screen.getAllByTestId('claim-operational-card');
 
 beforeEach(() => {
-  state.push.mockReset();
-  state.isMobile = false;
+  state.query = '';
 });
 
-describe('ClaimsOperationalList detail destination', () => {
+describe('ClaimsOperationalList', () => {
   it.each([
     { id: 'claim-1', href: '/admin/claims/claim-1' },
     { id: 'a/b?c#d%e', href: '/admin/claims/a%2Fb%3Fc%23d%25e' },
     // `number` alone is a plain id: /admin/claims/number has no one-segment page.
     { id: 'number', href: '/admin/claims/number' },
-  ])('row and eye link share $href on desktop', ({ id, href }) => {
-    render(<ClaimsOperationalList claims={[claim(id, 'Water damage')]} />);
-    const row = rowFor('Water damage') as HTMLElement;
+  ])('opens $href by the one link of the row, named by the case', ({ id, href }) => {
+    show(claim({ id }));
 
-    const link = within(row).getByRole('link', { name: VIEW });
-    expect(link).toHaveAttribute('href', href);
-
-    fireEvent.click(link);
-    expect(state.push).not.toHaveBeenCalled();
-
-    fireEvent.click(row);
-    expect(state.push).toHaveBeenCalledTimes(1);
-    expect(state.push).toHaveBeenLastCalledWith(href);
-
-    fireEvent.keyDown(row, { key: 'Enter' });
-    expect(state.push).toHaveBeenCalledTimes(2);
-    expect(state.push).toHaveBeenLastCalledWith(href);
-    expect(row).toHaveAttribute('tabindex', '0');
+    const row = within(cards()[0]);
+    expect(row.getAllByRole('link')).toHaveLength(1);
+    expect(row.getByRole('link', { name: 'Dëm nga uji' })).toHaveAttribute('href', href);
+    expect(row.queryByRole('button')).toBeNull();
+    expect(cards()[0]).not.toHaveAttribute('tabindex');
   });
 
-  it.each(['', '.', '..'])('renders id %j as a non-clickable row without a link', id => {
-    render(<ClaimsOperationalList claims={[claim(id, 'Unaddressable case')]} />);
-    const row = rowFor('Unaddressable case') as HTMLElement;
+  it.each(['', '.', '..'])('shows id %j without a link', id => {
+    show(claim({ id }));
 
-    expect(within(row).getByText('CLM-0001')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: VIEW })).toBeNull();
-    expect(screen.queryByTestId('view-claim')).toBeNull();
-    expect(row).not.toHaveAttribute('tabindex');
-
-    fireEvent.click(row);
-    fireEvent.keyDown(row, { key: 'Enter' });
-    expect(state.push).not.toHaveBeenCalled();
+    expect(within(cards()[0]).getByText('CLM-0001')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('uses the same destination on mobile cards and keeps the eye link outside the card button', () => {
-    state.isMobile = true;
-    render(
-      <ClaimsOperationalList
-        claims={[claim('a/b', 'Reachable case'), claim('..', 'Unreachable case')]}
-      />
+  it('leaves out what is missing: no dash, no title in place of the number, no "0d"', () => {
+    show(claim({ code: 'Dëm nga uji', claimNumber: null, updatedAt: null }));
+
+    expect(screen.getAllByText(/Dëm nga uji/)).toHaveLength(1);
+    expect(cards()[0]).not.toHaveTextContent(/—|Asnjë|\bd\b|ditë|Përditësuar/);
+  });
+
+  it('shows every fact of the case once', () => {
+    show(
+      claim({
+        ownerName: 'Drita Demo',
+        daysInStage: 9,
+        hasSlaBreach: true,
+        branchCode: 'KS-D',
+        diasporaCountry: 'DE',
+        category: 'vehicle',
+      })
     );
 
-    const card = screen.getByRole('button', { name: /Reachable case/ });
-    const link = screen.getByRole('link', { name: VIEW });
-    expect(link).toHaveAttribute('href', '/admin/claims/a%2Fb');
-    expect(card).not.toContainElement(link);
+    const text = cards()[0].textContent ?? '';
+    for (const fact of [
+      'CLM-0001 · ',
+      'Veprim stafi — Drita Demo',
+      'Me vonesë',
+      'Procesim',
+      '9 ditë në këtë fazë',
+      'Anëtar Demo',
+      'KS-D · Portali · Diaspora / Kartoni i Gjelbër (DE)',
+      'Përditësuar 23.12.2026',
+    ]) {
+      expect(text.split(fact), fact).toHaveLength(2);
+    }
+  });
 
-    fireEvent.click(link);
-    expect(state.push).not.toHaveBeenCalled();
-    fireEvent.click(card);
-    expect(state.push).toHaveBeenCalledTimes(1);
-    expect(state.push).toHaveBeenCalledWith('/admin/claims/a%2Fb');
+  it('puts the cases under who acts now', () => {
+    show(
+      claim({ id: '1', title: 'Pa njeri' }),
+      claim({ id: '2', title: 'Me staf', ownerName: 'Drita Demo' }),
+      claim({ id: '3', title: 'Te anëtari', status: 'verification' }),
+      claim({ id: '4', title: 'I mbyllur', status: 'resolved' })
+    );
 
-    const fallback = rowFor('Unreachable case') as HTMLElement;
-    expect(fallback.tagName).toBe('DIV');
-    expect(screen.queryByRole('button', { name: /Unreachable case/ })).toBeNull();
-    expect(screen.getAllByRole('link', { name: VIEW })).toHaveLength(1);
+    const headings = screen.getAllByRole('rowheader').map(heading => heading.textContent);
+    expect(headings).toEqual([
+      'Në pritje të stafit',
+      'Në pritje të anëtarit',
+      'Raste të pacaktuara',
+      'Raste të mbyllura',
+    ]);
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual([
+      'Me staf',
+      'Te anëtari',
+      'Pa njeri',
+      'I mbyllur',
+    ]);
+    expect(within(cards()[2]).getByText('Caktoni një përgjegjës')).toBeInTheDocument();
+  });
+
+  it.each([
+    'search=ana',
+    'status=draft',
+    'assigned=unassigned',
+    'diaspora=diaspora',
+    'lifecycle=legal',
+  ])('offers the way out of the filters when nothing fits %s', query => {
+    state.query = query;
+    show();
+    expect(screen.getByRole('heading')).toHaveTextContent('Nuk ka raste për këtë filtër.');
+    expect(screen.getByRole('link', { name: 'Hiqni filtrat' })).toHaveAttribute(
+      'href',
+      '/admin/claims'
+    );
+  });
+
+  it('tells an empty list from a filtered one', () => {
+    state.query = 'view=list&page=1';
+    show();
+    expect(screen.getByRole('heading')).toHaveTextContent('Nuk ka ende raste.');
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

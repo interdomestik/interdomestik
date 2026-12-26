@@ -286,6 +286,36 @@
         "description": {
           "empty": "No description provided."
         }
+      },
+      "case_list": {
+        "search": "Case or member",
+        "filters": "Filters",
+        "clear_filters": "Clear filters",
+        "all_assignments": "All assignments",
+        "all_stages": "All stages",
+        "columns": {
+          "case": "Case",
+          "next_step": "Next step",
+          "turn": "Turn",
+          "stage": "Stage"
+        },
+        "assign": "Assign someone responsible",
+        "days_in_stage": "{days, plural, one {# day} other {# days}} in this stage",
+        "turn": {
+          "staff": "Staff's turn",
+          "member": "Waiting on the member",
+          "unassigned": "No one responsible",
+          "late": "Late"
+        },
+        "group": {
+          "staff": "Waiting on staff",
+          "member": "Waiting on the member",
+          "unassigned": "Unassigned cases",
+          "closed": "Closed cases"
+        },
+        "filtered_hint": "Change the search or clear the filters.",
+        "empty": "There are no cases yet.",
+        "empty_hint": "The first case appears here once it is submitted."
       }
     }
   },

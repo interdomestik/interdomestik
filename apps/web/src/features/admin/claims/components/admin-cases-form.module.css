@@ -1,0 +1,113 @@
+/* The case list after design standard 1.0. AdminClaimsV2Page.tsx is sealed by the tenant guard, so its
+   old box and page links take their form from here and not from class names in that file. */
+.form {
+  min-width: 0;
+}
+
+.form :global([data-admin-claims-list]) > * {
+  margin-block: 0;
+}
+
+.form :global([data-admin-claims-list]) > [data-slot='page-head'] {
+  margin-bottom: 1.25rem;
+}
+
+/* No box around the page: the list below is the panel. */
+.form :global([data-admin-claims-list]) > div:last-child {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+
+.form [data-office-region] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.form [data-office-region] > * {
+  margin-block: 0;
+}
+
+/* The status tabs, the bar and the stage beside it share the gap of the region. */
+.form.form [data-slot='filter-bar'] {
+  margin-bottom: 0;
+}
+
+.form.form [data-office-stage] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* On the phone the stage belongs to the lists behind the one button "Filters". */
+@media (max-width: 899.9px) {
+  .form
+    [data-office-region]:has([data-slot='filter-toggle'][aria-expanded='false'])
+    [data-office-stage] {
+    display: none;
+  }
+}
+
+.form nav[aria-labelledby='admin-claims-pagination-status'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  border: 0;
+  padding-top: 0.25rem;
+}
+
+.form nav[aria-labelledby='admin-claims-pagination-status'] > span:empty {
+  display: none;
+}
+
+.form :global(#admin-claims-pagination-status) {
+  order: -1;
+  flex: 1 1 9rem;
+  text-align: start;
+  font-size: 0.9375rem;
+}
+
+.form nav[aria-labelledby='admin-claims-pagination-status'] > a {
+  justify-content: center;
+  min-height: 3.125rem;
+  border-color: hsl(var(--border-strong));
+  border-radius: var(--radius);
+  background-color: hsl(var(--surface));
+  padding-inline: 1.25rem;
+  color: hsl(var(--primary));
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.form nav[aria-labelledby='admin-claims-pagination-status'] > a:hover {
+  background-color: hsl(var(--primary-soft));
+}
+
+@media (min-width: 900px) {
+  .form :global([data-admin-claims-list]) > [data-slot='page-head'] {
+    margin-bottom: 1.75rem;
+  }
+
+  .form [data-office-region] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.625rem;
+  }
+
+  .form [data-office-region] > * {
+    grid-column: 1 / -1;
+  }
+
+  .form [data-office-region] > [data-office-filters]:has(~ [data-office-stage]) {
+    grid-column: 1;
+  }
+
+  .form [data-office-region] > [data-office-stage] {
+    grid-column: 2;
+    align-self: end;
+  }
+}

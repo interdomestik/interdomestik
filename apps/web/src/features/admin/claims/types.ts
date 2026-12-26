@@ -49,6 +49,8 @@ export interface ClaimOperationalRow {
   diasporaCountry?: string | null;
   category: string | null;
   status: ClaimStatus;
+  /** Last change of the case; the list is sorted by it. */
+  updatedAt?: Date | null;
 }
 
 /**

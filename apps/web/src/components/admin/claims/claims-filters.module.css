@@ -1,0 +1,63 @@
+/* The form of `FilterBar` in packages/ui, for a list that answers while the person types and chooses. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.875rem;
+  max-width: 100%;
+  border-bottom: 3px solid transparent;
+  padding-inline: 0.4375rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+
+.tab[aria-current] {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+}
+
+.tab:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: -3px;
+}
+
+.pending {
+  margin-bottom: 0.5rem;
+}
+
+@media (min-width: 900px) {
+  .tab {
+    padding-inline: 0.875rem;
+    font-size: 1rem;
+  }
+
+  /* The lists name themselves ("All origins"); their labels stay for assistive technology. */
+  .field > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .field {
+    position: relative;
+  }
+
+  /* Outweighs the scoped size of every control. */
+  .field.field.field > select {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+}

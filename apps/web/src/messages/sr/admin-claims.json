@@ -286,6 +286,36 @@
         "description": {
           "empty": "Nema opisa."
         }
+      },
+      "case_list": {
+        "search": "Slučaj ili član",
+        "filters": "Filteri",
+        "clear_filters": "Obrišite filtere",
+        "all_assignments": "Sve dodele",
+        "all_stages": "Sve faze",
+        "columns": {
+          "case": "Slučaj",
+          "next_step": "Sledeći korak",
+          "turn": "Na redu",
+          "stage": "Faza"
+        },
+        "assign": "Dodelite odgovornu osobu",
+        "days_in_stage": "{days, plural, one {# dan} few {# dana} other {# dana}} u ovoj fazi",
+        "turn": {
+          "staff": "Na redu je osoblje",
+          "member": "Čeka se član",
+          "unassigned": "Bez odgovorne osobe",
+          "late": "Kasni"
+        },
+        "group": {
+          "staff": "Čeka se osoblje",
+          "member": "Čeka se član",
+          "unassigned": "Nedodeljeni slučajevi",
+          "closed": "Zatvoreni slučajevi"
+        },
+        "filtered_hint": "Promenite pretragu ili obrišite filtere.",
+        "empty": "Još nema slučajeva.",
+        "empty_hint": "Prvi slučaj se pojavljuje ovde čim bude podnet."
       }
     }
   },

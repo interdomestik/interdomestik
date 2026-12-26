@@ -1,0 +1,79 @@
+import { Status, TableCell, TableRow } from '@interdomestik/ui';
+import { useLocale, useTranslations } from 'next-intl';
+
+import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
+import { formatPilotDate } from '@/lib/utils/date';
+
+import type { CaseTurn } from '../lib/case-turn';
+import type { ClaimOperationalRow } from '../types';
+import styles from './case-table.module.css';
+import { getPrimaryDirectiveVariant } from './OwnerDirective';
+
+type CaseTableRowProps = Readonly<{ claim: ClaimOperationalRow; turn: CaseTurn }>;
+
+/** Facts that are there, one after another; a missing one leaves no gap and no dash. */
+function Facts({ facts }: Readonly<{ facts: readonly (string | null | undefined)[] }>) {
+  const known = facts.filter(Boolean);
+  return known.length > 0 ? <small>{known.join(' · ')}</small> : null;
+}
+
+/** One case: a table row on a computer, the same facts as one large target on the phone. */
+export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
+  const t = useTranslations('admin.claims_page');
+  const tCategory = useTranslations('claims.category');
+  const locale = useLocale();
+
+  // /admin/claims has no one-segment static sibling of `[id]` (`number` only has the
+  // two-segment `number/[claimNumber]` route), so only an empty or dot-segment id gets no link.
+  const segment = toLinkPathSegment(claim.id);
+  const step = getPrimaryDirectiveVariant(claim.status, claim.ownerName ?? undefined);
+  const category = claim.category && tCategory(claim.category as Parameters<typeof tCategory>[0]);
+  const updated = formatPilotDate(claim.updatedAt ?? null, locale, '');
+
+  return (
+    <TableRow className={styles.case} data-testid="claim-operational-card">
+      <TableCell className={styles.title} data-testid="claim-identity">
+        {segment === null ? (
+          <b>{claim.title}</b>
+        ) : (
+          <Link href={`/admin/claims/${segment}`} data-testid="view-claim">
+            {claim.title}
+          </Link>
+        )}
+        <Facts facts={[claim.claimNumber, category]} />
+      </TableCell>
+      <TableCell className={styles.step} data-testid="owner-directive-container">
+        {turn.group === 'unassigned'
+          ? t('case_list.assign')
+          : t(`operational_card.directive.${step}`, { name: claim.ownerName ?? '' })}
+      </TableCell>
+      <TableCell className={styles.turn}>
+        <Status tone={turn.tone}>{t(turn.turnKey)}</Status>
+      </TableCell>
+      <TableCell data-testid="state-spine">
+        {t(`lifecycle_tabs.${claim.lifecycleStage}`)}
+        {claim.daysInStage > 0 && (
+          <Facts facts={[t('case_list.days_in_stage', { days: claim.daysInStage })]} />
+        )}
+      </TableCell>
+      <TableCell data-testid="claim-metadata">
+        {claim.memberName}
+        <Facts
+          facts={[
+            claim.memberNumber,
+            claim.branchCode,
+            t(`source.origin.${claim.originType}`),
+            claim.originDisplayName,
+            claim.diasporaCountry &&
+              t('source.diaspora_badge_country', { country: claim.diasporaCountry }),
+          ]}
+        />
+      </TableCell>
+      <TableCell className={styles.updated}>
+        {updated && <span className={styles.label}>{t('table.headers.updated')} </span>}
+        {updated}
+      </TableCell>
+    </TableRow>
+  );
+}

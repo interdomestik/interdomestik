@@ -2,8 +2,11 @@
 
 import { useRouter } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui/components/button';
+import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+
+import { useOfficeForm } from './office-form';
 
 export function AdminUsersReadRecovery({
   message,
@@ -21,6 +24,7 @@ export function AdminUsersReadRecovery({
   /** Claims-only: tighter padding and a wrapping retry label below sm. */
   narrowPresentation?: boolean;
 }>) {
+  const isOfficeForm = useOfficeForm();
   const router = useRouter();
   const t = useTranslations('common');
   const [hasRetried, setHasRetried] = useState(false);
@@ -62,6 +66,19 @@ export function AdminUsersReadRecovery({
     }
   }, [message]);
 
+  // The form of `StateBlock`, with the retry that keeps the focus: mark, what is so, one action.
+  const block = isOfficeForm
+    ? {
+        className: 'rounded-panel border bg-[hsl(var(--surface))] px-5',
+        'data-slot': 'state-block',
+        'data-kind': 'error',
+      }
+    : {
+        className: `flex min-w-0 flex-col items-start gap-3 rounded-lg border sm:flex-row sm:items-center sm:justify-between ${
+          narrowPresentation ? 'p-2 sm:p-4' : 'p-4'
+        }`,
+      };
+
   let statusMessage = '';
   if (isPending) statusMessage = t('loading');
   else if (hasRetried) statusMessage = message ?? '';
@@ -72,15 +89,16 @@ export function AdminUsersReadRecovery({
       tabIndex={-1}
       aria-labelledby={headingId}
       data-testid={regionTestId}
+      data-office-region={isOfficeForm ? '' : undefined}
       className="min-w-0 space-y-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
       {message && (
-        <div
-          data-testid={recoveryTestId}
-          className={`flex min-w-0 flex-col items-start gap-3 rounded-lg border sm:flex-row sm:items-center sm:justify-between ${
-            narrowPresentation ? 'p-2 sm:p-4' : 'p-4'
-          }`}
-        >
+        <div data-testid={recoveryTestId} {...block}>
+          {isOfficeForm && (
+            <span data-slot="tile" aria-hidden="true">
+              <TriangleAlert />
+            </span>
+          )}
           <p role="alert" className="min-w-0 break-words">
             {message}
           </p>

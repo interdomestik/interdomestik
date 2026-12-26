@@ -1,28 +1,24 @@
 'use client';
 
+import { ChevronDown, ListFilter, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 
-import { OpsFiltersBar } from '@/components/ops';
 import { parseAdminDiasporaOriginFilter } from '@/features/admin/claims/lib/diaspora-origin-filter';
+import { LIFECYCLE_STAGE_STATUSES } from '@/features/admin/claims/types';
 import { useResponsiveSearch, type SearchParamUpdates } from '@/hooks/use-responsive-search';
 import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
+
+import { ClaimsFilterSelect } from './claims-filter-select';
+import { ClaimsStatusTabs } from './claims-status-tabs';
+import styles from './claims-filters.module.css';
 
 const SEARCH_PARAM = 'search';
 // Existing admin list sentinel: 'all' means "no filter". It keeps that meaning
 // for the typed term too, so an 'all' search removes the param instead of
 // committing a literal term.
 const ALL_VALUE = 'all';
-
-// Below sm the shared bar's nowrap tab links and fixed paddings can exceed a narrow, enlarged-text
-// column; let labels wrap naturally (nothing is clipped or hidden). Tab links are the only anchors.
-const NARROW_BAR_CLASSES = [
-  'rounded-xl border border-white/5 bg-white/5 backdrop-blur-sm',
-  'max-sm:p-2',
-  'max-sm:[&_a]:h-auto max-sm:[&_a]:min-h-9 max-sm:[&_a]:max-w-full max-sm:[&_a]:whitespace-normal',
-  'max-sm:[&_a]:[overflow-wrap:anywhere] max-sm:[&_a]:py-1.5 max-sm:[&_a]:text-center',
-].join(' ');
 
 /** Admin claims param policy: drop pagination, honour the 'all' sentinel and
  * always land on the list view. Returns a query string with no leading '?'. */
@@ -63,6 +59,10 @@ export function AdminClaimsFilters() {
   useEffect(() => {
     setIsHydrated(true);
   }, []);
+  const groupId = useId();
+  const [isOpen, setIsOpen] = useState(false);
+  // What was chosen last: a list shows it while its navigation is under way.
+  const [chosen, setChosen] = useState<SearchParamUpdates>({});
 
   const currentStatus = searchParams.get('status') || 'all';
   const currentAssignment =
@@ -106,7 +106,7 @@ export function AdminClaimsFilters() {
   ];
 
   const assignmentOptions = [
-    { value: 'all', label: tCommon('all') },
+    { value: 'all', label: tAdmin('case_list.all_assignments') },
     { value: 'unassigned', label: tAdmin('filters.unassigned_only') },
   ];
   const diasporaOptions = [
@@ -124,34 +124,54 @@ export function AdminClaimsFilters() {
       return;
     }
 
+    setChosen(updates);
     requestNavigation(updates, 'filter');
   };
+  const isFilterPending = pendingKind === 'filter';
+  const shownValue = (name: string, current: string) =>
+    (isFilterPending && chosen[name]) || current;
+  const assignment = shownValue('assigned', currentAssignment);
+  const origin = shownValue('diaspora', currentDiasporaOrigin);
+  const stage = searchParams.get('lifecycle') ?? '';
+  // The phone button stands for the hidden lists, so it says what is on, the stage included.
+  const active = [
+    ...assignmentOptions.filter(({ value }) => value === assignment && value !== ALL_VALUE),
+    ...diasporaOptions.filter(({ value }) => value === origin && value !== ALL_VALUE),
+  ].map(({ label }) => label);
+  if (Object.hasOwn(LIFECYCLE_STAGE_STATUSES, stage))
+    active.push(tAdmin(`lifecycle_tabs.${stage}`));
+  const filtersLabel = tAdmin('case_list.filters');
 
   return (
     <div
       data-testid="admin-claims-filter-region"
+      data-office-filters=""
       aria-busy={isNavigationPending ? 'true' : 'false'}
-      className="space-y-2"
     >
       {/* Audit Contract Satisfaction: Hidden aliases for legacy static analysis */}
-      <div
-        data-testid="admin-claims-filters"
-        className="hidden"
-        aria-hidden="true"
-        style={{ display: 'none' }}
-      />
-      <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>
+      <div data-testid="admin-claims-filters" hidden>
         {statusOptions.map(o => (
           <span key={o.value} data-testid={`status-filter-${o.value}`} />
         ))}
       </div>
+
+      <ClaimsStatusTabs
+        label={tAdmin('table.headers.status')}
+        tabs={statusOptions.map(option => ({
+          ...option,
+          href: buildHref({ status: option.value }),
+        }))}
+        current={shownValue('status', currentStatus)}
+        isPending={isNavigationPending}
+        onSelect={status => updateFilters({ status })}
+      />
 
       {pendingKind ? (
         <div
           data-testid="admin-claims-pending"
           role="status"
           aria-live="polite"
-          className="text-xs font-medium text-muted-foreground"
+          className={`type-label ${styles.pending}`}
         >
           {pendingKind === 'search'
             ? tAdmin('filters.pending_search')
@@ -159,87 +179,53 @@ export function AdminClaimsFilters() {
         </div>
       ) : null}
 
-      <OpsFiltersBar
-        tabs={statusOptions.map(option => ({
-          id: option.value,
-          label: option.label,
-          testId: `claims-tab-${option.value}`, // Canonical: claims-tab-{status}
-          href: buildHref({ status: option.value }),
-        }))}
-        activeTab={currentStatus}
-        onTabChange={tabId => updateFilters({ status: tabId })}
-        searchQuery={draft}
-        onSearchChange={editDraft}
-        searchPlaceholder={`${tCommon('search')}...`}
-        searchInputTestId="claims-search-input"
-        isPending={isNavigationPending}
-        searchDisabled={!isHydrated || pendingKind === 'filter'}
-        rightActions={
-          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-            <div
-              className="flex max-w-full flex-wrap bg-black/20 p-1 rounded-lg border border-white/5"
-              role="group"
-              aria-label={tAdmin('filters.assignment_label')}
-            >
-              {assignmentOptions.map(option => {
-                const isActive = currentAssignment === option.value;
-                const isInert = isNavigationPending || isActive;
-                return (
-                  <button
-                    key={option.value}
-                    onClick={() => updateFilters({ assigned: option.value })}
-                    type="button"
-                    aria-pressed={isActive}
-                    aria-disabled={isInert}
-                    disabled={isInert}
-                    data-state={isActive ? 'on' : 'off'}
-                    data-testid={`assigned-filter-${option.value}`}
-                    className={[
-                      'px-3 py-1.5 rounded-md text-sm font-medium transition-all max-sm:max-w-full max-sm:[overflow-wrap:anywhere]',
-                      isActive
-                        ? 'bg-background shadow-sm text-foreground ring-1 ring-white/10'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-white/5',
-                    ].join(' ')}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div
-              className="flex max-w-full flex-wrap bg-black/20 p-1 rounded-lg border border-white/5"
-              role="group"
-              aria-label={tAdmin('filters.origin_label')}
-            >
-              {diasporaOptions.map(option => {
-                const isActive = currentDiasporaOrigin === option.value;
-                const isInert = isNavigationPending || isActive;
-                return (
-                  <button
-                    key={option.value}
-                    onClick={() => updateFilters({ diaspora: option.value })}
-                    type="button"
-                    aria-pressed={isActive}
-                    aria-disabled={isInert}
-                    disabled={isInert}
-                    data-state={isActive ? 'on' : 'off'}
-                    data-testid={`diaspora-filter-${option.value}`}
-                    className={[
-                      'px-3 py-1.5 rounded-md text-sm font-medium transition-all max-sm:max-w-full max-sm:[overflow-wrap:anywhere]',
-                      isActive
-                        ? 'bg-background shadow-sm text-foreground ring-1 ring-white/10'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-white/5',
-                    ].join(' ')}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        }
-        className={NARROW_BAR_CLASSES}
-      />
+      <div role="search" data-slot="filter-bar">
+        <div data-slot="filter-search">
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            placeholder={tAdmin('case_list.search')}
+            aria-label={tAdmin('case_list.search')}
+            value={draft}
+            onChange={event => editDraft(event.target.value)}
+            disabled={!isHydrated || isFilterPending}
+            data-testid="claims-search-input"
+          />
+        </div>
+        <button
+          type="button"
+          data-slot="filter-toggle"
+          data-active={active.length > 0 ? '' : undefined}
+          data-testid="claims-filters-toggle"
+          aria-expanded={isOpen}
+          aria-controls={groupId}
+          onClick={() => setIsOpen(current => !current)}
+        >
+          <ListFilter aria-hidden="true" />
+          <span>{active.length > 0 ? `${filtersLabel}: ${active.join(' + ')}` : filtersLabel}</span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+        <div id={groupId} data-slot="filter-group" data-open={isOpen ? '' : undefined}>
+          <ClaimsFilterSelect
+            label={tAdmin('filters.assignment_label')}
+            options={assignmentOptions}
+            value={assignment}
+            onChange={assigned => updateFilters({ assigned })}
+            testId="assigned-filter"
+            disabled={!isHydrated}
+            isPending={isNavigationPending}
+          />
+          <ClaimsFilterSelect
+            label={tAdmin('filters.origin_label')}
+            options={diasporaOptions}
+            value={origin}
+            onChange={diaspora => updateFilters({ diaspora })}
+            testId="diaspora-filter"
+            disabled={!isHydrated}
+            isPending={isNavigationPending}
+          />
+        </div>
+      </div>
     </div>
   );
 }
