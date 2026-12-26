@@ -177,6 +177,39 @@ describe('revokeUserRoleCore', () => {
     expect(updateWhere).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { stands: 'agent', branchId: 'ks_branch_a', answer: { success: true }, writes: 1 },
+    {
+      stands: 'agent',
+      branchId: 'ks_branch_b',
+      answer: { error: 'Role revoke did not persist' },
+      writes: 0,
+    },
+  ])('without an assignment row, $stands in $branchId writes $writes', async expected => {
+    const deleteWhere = vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([]) });
+    const updateWhere = vi.fn();
+    mocks.withTenantContext.mockImplementationOnce((_context, fn) =>
+      fn(
+        revokeTransaction(expected.stands, deleteWhere, updateWhere, {
+          branchId: expected.branchId,
+        })
+      )
+    );
+
+    await expect(
+      revokeUserRoleCore({
+        session,
+        authority,
+        userId: 'user-1',
+        role: 'agent',
+        branchId: 'ks_branch_a',
+      })
+    ).resolves.toEqual(expected.answer);
+    expect(updateWhere).toHaveBeenCalledTimes(expected.writes);
+    expect(mocks.audit).toHaveBeenCalledTimes(expected.writes);
+  });
+
   it('writes no success audit when the scoped assignment does not exist', async () => {
     const deleteWhere = vi.fn().mockReturnValue({
       returning: vi.fn().mockResolvedValue([]),
