@@ -12,6 +12,11 @@ The admin claim detail `ClaimHeader` composes private breadcrumb and summary com
 
 ## Public API
 
+`POST /api/policies/analyze` answers an internal failure with status 500 and the fixed text
+`Server error`; the server log names the cause by labels only (stage, kind, class, code, status, run).
+Refusals of input, rate and admission keep their responses. A failed dispatch records
+`policy_extract_dispatch_failed` with the same public message on the newly queued run.
+
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write
 transaction. A metadata replay hint can skip object reads, and replay success still requires
