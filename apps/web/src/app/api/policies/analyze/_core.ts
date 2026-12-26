@@ -4,6 +4,7 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import { logPolicyUploadFailure, POLICY_UPLOAD_SERVER_ERROR } from './_errors';
 
 // Dependencies needed by the core
 export interface AnalyzePolicyDeps {
@@ -13,7 +14,7 @@ export interface AnalyzePolicyDeps {
     file: File;
     buffer: Buffer;
     safeName: string;
-  }) => Promise<{ ok: true; filePath: string } | { ok: false; error: string }>;
+  }) => Promise<{ ok: true; filePath: string } | { ok: false; error: unknown }>;
   queuePolicyAnalysis: (args: {
     authority: TenantAuthority;
     userId: string;
@@ -28,16 +29,13 @@ export interface AnalyzePolicyDeps {
     policyId: string;
     userId: string;
   }) => Promise<void>;
-  markRunDispatchFailed: (args: {
-    authority: TenantAuthority;
-    runId: string;
-    message: string;
-  }) => Promise<void>;
+  markRunDispatchFailed: (args: { authority: TenantAuthority; runId: string }) => Promise<void>;
 }
 
 export interface AnalyzePolicyParams {
   file: File;
   buffer: Buffer; // Passed explicitly to avoid async arrayBuffer() in core
+  requestId: string;
   session: { userId: string; authority: TenantAuthority };
   deps: AnalyzePolicyDeps;
 }
@@ -75,19 +73,16 @@ function sanitizeFileName(name: string) {
   return name.replaceAll(/[^\w.-]+/g, '_');
 }
 
-function buildInternalErrorMessage(error: unknown) {
-  const prefix = 'Internal error while analyzing policy';
-  if (error instanceof Error && error.message) {
-    return `${prefix}: ${error.message}`;
-  }
-
-  return prefix;
-}
+const INTERNAL_FAILURE = {
+  ok: false,
+  code: 'INTERNAL_ERROR',
+  message: POLICY_UPLOAD_SERVER_ERROR,
+} as const;
 
 export async function analyzePolicyCore(
   params: AnalyzePolicyParams
 ): Promise<ApiResult<AnalyzePolicyQueuedResult>> {
-  const { file, buffer, session, deps } = params;
+  const { file, buffer, requestId, session, deps } = params;
   const { tenantId, principal, purpose } = readTenantAuthority(session.authority);
   if (purpose !== 'session' || principal?.userId !== session.userId || isAgent(principal.role)) {
     return { ok: false, code: 'FORBIDDEN', message: 'Forbidden' };
@@ -111,6 +106,7 @@ export async function analyzePolicyCore(
   }
 
   const safeName = sanitizeFileName(file.name);
+  let stage: 'storage' | 'queue' = 'storage';
 
   try {
     const uploadResult = await deps.uploadFile({
@@ -122,9 +118,11 @@ export async function analyzePolicyCore(
     });
 
     if (!uploadResult.ok) {
-      return { ok: false, code: 'INTERNAL_ERROR', message: uploadResult.error };
+      logPolicyUploadFailure('storage', uploadResult.error, { requestId });
+      return INTERNAL_FAILURE;
     }
 
+    stage = 'queue';
     const queuedAnalysis = await deps.queuePolicyAnalysis({
       authority: session.authority,
       userId: session.userId,
@@ -142,27 +140,19 @@ export async function analyzePolicyCore(
         userId: session.userId,
       });
     } catch (error: unknown) {
-      const message =
-        error instanceof Error && error.message ? error.message : 'Event dispatch failed';
+      const { runId } = queuedAnalysis;
+      logPolicyUploadFailure('dispatch', error, { requestId, runId });
 
       try {
         await deps.markRunDispatchFailed({
           authority: session.authority,
-          runId: queuedAnalysis.runId,
-          message,
+          runId,
         });
       } catch (dispatchFailureError) {
-        console.error(
-          'Failed to mark queued policy analysis run as failed after dispatch error:',
-          dispatchFailureError
-        );
+        logPolicyUploadFailure('dispatch-status', dispatchFailureError, { requestId, runId });
       }
 
-      return {
-        ok: false,
-        code: 'INTERNAL_ERROR',
-        message: `Failed to queue policy analysis: ${message}`,
-      };
+      return INTERNAL_FAILURE;
     }
 
     return {
@@ -175,11 +165,7 @@ export async function analyzePolicyCore(
       },
     };
   } catch (error: unknown) {
-    return {
-      ok: false,
-      code: 'INTERNAL_ERROR',
-      message: buildInternalErrorMessage(error),
-      error,
-    };
+    logPolicyUploadFailure(stage, error, { requestId });
+    return INTERNAL_FAILURE;
   }
 }
