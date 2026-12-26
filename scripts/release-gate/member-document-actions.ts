@@ -49,8 +49,9 @@ function frameOf(request) {
 }
 
 /**
- * Records every page that the context opens. The browser announces a page only after its first
- * answer, so a navigation that belongs to no page yet counts as a page too.
+ * Counts every page that the context opens. The browser announces a page only after its first
+ * answer, so a navigation that belongs to no announced page counts as a page too; the next step of
+ * a redirect does not, it is the same page.
  */
 function watchPages(context) {
   const pages = [];
@@ -61,11 +62,11 @@ function watchPages(context) {
   };
   context.on('page', onPage);
   context.on('request', onRequest);
+  const isOrphan = request =>
+    !request.redirectedFrom() && !pages.includes(frameOf(request)?.page());
   return {
     pages,
-    hasAnother: () =>
-      pages.length > 1 ||
-      (pages.length === 1 && early.some(request => frameOf(request)?.page() !== pages[0])),
+    hasAnother: () => pages.length + early.filter(isOrphan).length > 1,
     stop: () => {
       context.off('page', onPage);
       context.off('request', onRequest);

@@ -86,10 +86,11 @@ function documentsPage(fault = {}) {
     path: () => Promise.resolve(view.file ?? uploaded),
   };
   // Every request goes to the server through whatever stands on the way.
-  const send = async ({ url, by, navigation = true, during = [], unanswered, ...given }) => {
+  const send = async ({ url, by, navigation = true, during = [], from = null, ...given }) => {
     const reply = { status: 200, headers, body: content, ...given };
     const request = {
       isNavigationRequest: () => navigation,
+      redirectedFrom: () => from,
       frame: () => {
         // As in the browser: the first request of a new page has no frame until it is announced.
         if (!by || by.announced === false)
@@ -108,7 +109,10 @@ function documentsPage(fault = {}) {
       return answer;
     };
     offer('request', request);
-    if (unanswered) return;
+    if (reply.unanswered) {
+      for (const other of during) await send(other);
+      return;
+    }
     const [handler] = [...routes].filter(route => route.matches(new URL(url)));
     // Without a handler the browser asks the server itself.
     if (!handler) await fetch().catch(() => {});
@@ -131,9 +135,10 @@ function documentsPage(fault = {}) {
   };
   const openPage = async () => {
     for (const other of view.before) await send(other);
-    const { status, body, breaks, during } = view;
+    const { status, body, breaks, during, unanswered } = view;
+    const reply = { status, headers: view.headers, body, breaks, unanswered };
     const url = new URL(view.answers ?? view.href, base).href;
-    await send({ url, by: own, status, headers: view.headers, body, breaks, during });
+    await send({ url, by: own, during, ...reply });
     for (const other of view.after) await send(other);
     await Promise.all(seen);
     for (const event of ['response', 'page', 'popup']) giveUp(event);
@@ -267,7 +272,7 @@ const elsewhere = { answers: inlineOf('document-2'), ...wrong };
 for (const when of moments) {
   test(`is red with its own reason when another page opens ${when} it`, async () => {
     for (const answer of [{}, wrong, { breaks: true }, { unanswered: true }]) {
-      for (const own of [{}, wrong, elsewhere, { breaks: true }]) {
+      for (const own of [{}, wrong, elsewhere, { breaks: true }, { unanswered: true }]) {
         for (const target of [url, `https://other.test/`]) {
           const other = { url: target, by: openedPage(false), ...answer };
           const signatures = await prove({ ...own, [when]: [other] });
@@ -277,6 +282,17 @@ for (const when of moments) {
     }
   });
 }
+
+test('keeps the reason of the browser when the only page is never answered', async () => {
+  const timeout = /^P1\.2_VIEW_FAILED file=\S+ message=Timeout 8000ms exceeded/;
+  // The next step of a redirect has no page yet either, but it is no page of its own.
+  const step = { url: `${base}/login`, from: {}, unanswered: true };
+  for (const others of [{}, { during: [step] }, { after: [step] }]) {
+    const [signature, ...more] = await prove({ unanswered: true, ...others });
+    assert.match(signature, timeout);
+    assert.deepEqual(more, []);
+  }
+});
 
 test('names an opened page with another address', async () => {
   assert.deepEqual(await prove(elsewhere), failed('the opened page has another address'));
