@@ -1,5 +1,5 @@
-// Rehearses the written procedure (docs/runbooks/privacy-rights-requests.md) on a scratch database:
-// the statements are read from the document, so the text a person follows is the text under test.
+// Runs SQL blocks of docs/runbooks/privacy-rights-statements.md on a scratch database with seeded
+// synthetic persons; the fixture replaces begin, commit and \copy.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -44,9 +44,9 @@ const outcome = new Map<string, string>([
   ['by trigger', 'changed'],
 ]);
 
-/** The first is written by the erasure itself. Block 4 stops for every person of the second. */
+/** Block 7 inserts the first. Block 4 stops for a person with a row of the second. */
 const withoutRows = ['domain_event_keys', 'office_registrations'];
-/** What the search shows after the rehearsed erasure: the open points, and rows of the neighbour. */
+/** Lines that block 8 returns after the erasure of the seeded subject. */
 const explained = [
   'audit_log.metadata',
   'audit_log.metadata.ipAddress',
@@ -65,7 +65,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
     await migrateJournal(admin, migrations);
     await seedPrivacyRights(admin);
 
-    await t.test('stops when the request does not name one member', async () => {
+    await t.test('block 1 stops for the five bad inputs listed here', async () => {
       const wrong: [RequestValues, RegExp][] = [
         [{ EMAIL: neighbour.email }, /do not name one person/u],
         [{ TENANT_ID: 'another-tenant' }, /do not name one person/u],
@@ -87,7 +87,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       });
     });
 
-    await t.test('stops at an open case, membership, period or help request', async () => {
+    await t.test('stops for the four running states and the neighbour case below', async () => {
       const running: [string, RegExp][] = [
         [
           `update claim set case_lifecycle_state = 'evaluation', recovery_lifecycle_state = 'not_started'
@@ -123,7 +123,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       );
     });
 
-    await t.test('keeps the seeded secrets and others out of the copy', async () => {
+    await t.test('compares the copy with the listed subject and foreign strings', async () => {
       await undone(admin, async tx => {
         await tx.unsafe(open());
         const before = await rowsNaming(tx, subject);
@@ -156,7 +156,11 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
         ]) {
           assert.ok(!text.includes(other), `the export holds ${other}`);
         }
-        assert.deepEqual(await rowsNaming(tx, subject), before, 'an export changes nothing');
+        assert.deepEqual(
+          await rowsNaming(tx, subject),
+          before,
+          'rows naming the subject differ after the export'
+        );
         const files = await tx.unsafe<{ family: string }[]>(procedureBlock('files'));
         // The statement orders the files by path, so the evidence bucket comes first.
         assert.deepEqual(
@@ -166,7 +170,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       });
     });
 
-    await t.test('keeps the content of a case that nobody approved for erasure', async () => {
+    await t.test('with no case ids, block 8 still returns the case columns listed', async () => {
       await undone(admin, async tx => {
         await erase(tx, '');
         assert.deepEqual(
@@ -195,7 +199,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       });
     });
 
-    await t.test('lists no file of a case that is kept', async () => {
+    await t.test('files-to-delete gives 3 paths, none with the kept case id', async () => {
       const kept = { ...subject, case: 'privacy-test-case-kept' };
       await undone(admin, async tx => {
         await insertRows(tx, caseRows(kept));
@@ -227,7 +231,7 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
     await provePersonalBoundaries(t, admin, url);
     await proveTheLastCheck(t, admin);
 
-    await t.test('erases the seeded person and leaves the seeded neighbour', async () => {
+    await t.test('erases the seeded subject; compared neighbour rows stay equal', async () => {
       const others = untouched(await rowsNaming(admin, neighbour));
       const before = ownRows(await rowsNaming(admin, subject));
       const shared = sharedOnly(await rowsNaming(admin, subject));
@@ -250,10 +254,10 @@ test('rehearsal of the privacy statements on synthetic persons: copy and erasure
       assert.deepEqual(untouched(await rowsNaming(admin, neighbour)), others);
       assert.deepEqual(sharedOnly(await rowsNaming(admin, subject)), shared);
 
-      // What the database really changed, also by a trigger, against what the register says.
+      // The seeded subject rows before and after, against the register.
       const after = ownRows(await rowsNaming(admin, subject));
       assert.deepEqual(forgottenColumns(before, after), []);
-      // The audit log is kept as the register says, also what the person's own request stored.
+      // The two seeded audit_log rows of the subject are compared as unchanged.
       assert.equal(register.audit_log.erasure, 'keep');
       assert.ok(register.audit_log.keptText.includes('metadata'));
       assert.equal(before.audit_log.length, 2);

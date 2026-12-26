@@ -1,5 +1,5 @@
-// Cases for the end of the procedure, on synthetic rows: some rows stored late, a file that
-// somebody else names, and columns removed from the statements. They do not cover every case.
+// Cases for the end of the procedure, on synthetic rows: the late rows, the two policy paths and
+// the parsed column removals named below.
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
@@ -29,7 +29,7 @@ const policyOfNeighbour = (id: string, path: string): [string, Row][] => [
 ];
 const contact = { tenant_id: tenant, agent_id: agent, email: subject.email.toUpperCase() };
 
-/** One row of each kind that other people can store while the operator works. */
+/** Rows of the six kinds below, which a case inserts late. */
 const late: [string, [string, Row][]][] = [
   [
     'documents',
@@ -85,7 +85,7 @@ const late: [string, [string, Row][]][] = [
   ['claim_messages', caseRows(subject).filter(([table]) => table === 'claim_messages')],
 ];
 
-/** The work ends well, and then the last check refuses the commit with this message. */
+/** Runs the work; last-check then has to raise this message. */
 const stops = (
   admin: postgres.Sql,
   message: RegExp,
@@ -101,7 +101,7 @@ const stops = (
   );
 
 export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
-  await t.test('stops at a new row of the person that the erasing transaction sees', async () => {
+  await t.test('stops at late rows of six listed kinds in the erasing transaction', async () => {
     await runSequentially(late, async ([kind, rows]) => {
       const message = new RegExp(String.raw`still there or new: ${kind} \(1\)\. Start again`, 'u');
       await stops(admin, message, async tx => {
@@ -115,7 +115,7 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
     });
   });
 
-  await t.test('stops for a document that came between the list and its erasure', async () => {
+  await t.test('stops for a late document inserted between block 4 and block 5', async () => {
     await stops(admin, /new: documents \(1\)/u, async tx => {
       await tx.unsafe(open({ CASE_IDS: subject.case }));
       await run(tx, 'stop');
@@ -125,75 +125,69 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
     });
   });
 
-  await t.test(
-    "leaves a neighbour's policy file off the list, and says stays for one named later",
-    async () => {
-      const [first, second] = [`${uploads}/b.pdf`, `${uploads}/unassigned/lost.pdf`];
-      await undone(admin, async tx => {
-        await tx`insert into storage.objects values ('claim-evidence', ${second})`;
-        await tx.unsafe(open({ CASE_IDS: subject.case }));
-        await run(tx, 'stop');
-        await insertRows(tx, policyOfNeighbour('late-1', first));
-        await eraseRows(tx);
-        const files = await filesToDelete(tx);
-        assert.equal(files.length, 3);
-        assert.ok(files.includes(second), 'the upload without a row is not on the list');
-        assert.ok(!files.includes(first), 'the neighbour would lose a file');
-        const stay = await run<{ path: string; because: string }>(tx, 'files-that-stay');
-        assert.deepEqual(
-          new Map(stay.map(({ path, because }) => [path, because])),
-          new Map([
-            [first, 'policy'],
-            [citedPath(subject), 'authority'],
-          ])
-        );
-        await run(tx, 'last-check');
-
-        // Nothing is committed: the statements for after the commit run in the same transaction.
-        await insertRows(tx, policyOfNeighbour('late-2', second));
-        await tx`insert into storage.objects select 'claim-evidence', path
-        from unnest(${files.filter(path => path !== second)}::text[]) path`;
-        await run(tx, 'path-holders');
-        // One result for each statement of the block; the last statement answers.
-        const results = await run<{ path: string; answer: string }[]>(tx, 'file-check', files);
-        const answers = [...(results.at(-1) ?? [])];
-        assert.deepEqual(
-          new Map(answers.map(({ path, answer }) => [path, answer])),
-          new Map(files.map(path => [path, path === second ? 'stays: policy' : 'delete']))
-        );
-      });
-    }
-  );
-
-  await t.test(
-    'turns both checks red for each removed column outside office_registrations',
-    async () => {
-      const all = removals();
-      const tried = new Set(all.map(({ table, column }) => `${table}.${column}`));
-      const wanted = Object.entries(register).flatMap(([table, { erased }]) =>
-        erased.map(column => `${table}.${column}`)
+  await t.test('b.pdf stays off the delete list; lost.pdf named later says stays', async () => {
+    const [first, second] = [`${uploads}/b.pdf`, `${uploads}/unassigned/lost.pdf`];
+    await undone(admin, async tx => {
+      await tx`insert into storage.objects values ('claim-evidence', ${second})`;
+      await tx.unsafe(open({ CASE_IDS: subject.case }));
+      await run(tx, 'stop');
+      await insertRows(tx, policyOfNeighbour('late-1', first));
+      await eraseRows(tx);
+      const files = await filesToDelete(tx);
+      assert.equal(files.length, 3);
+      assert.ok(files.includes(second), 'the upload without a row is not on the list');
+      assert.ok(!files.includes(first), 'the neighbour would lose a file');
+      const stay = await run<{ path: string; because: string }>(tx, 'files-that-stay');
+      assert.deepEqual(
+        new Map(stay.map(({ path, because }) => [path, because])),
+        new Map([
+          [first, 'policy'],
+          [citedPath(subject), 'authority'],
+        ])
       );
-      assert.deepEqual(tried, new Set(wanted));
-      // Block 4 stops for every person of office_registrations, so its columns are not tried: a
-      // statement there that keeps a value is noticed by no test.
-      const possible = all.filter(({ table }) => table !== 'office_registrations');
-      t.diagnostic(`${possible.length} of ${all.length} removals from the statements are tried`);
-      await runSequentially(possible, async ({ table, column, statement, rest }) => {
-        const name = `${table}.${column}`;
-        await stops(admin, new RegExp(`still there or new: ${table}[ (]`, 'u'), async tx => {
-          const before = ownRows(await rowsNaming(tx, subject, table));
-          await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
-          const after = ownRows(await rowsNaming(tx, subject, table));
-          const [found, ...more] = forgottenColumns(before, after);
-          assert.match(
-            found ?? 'nothing',
-            new RegExp(String.raw`^${table}\.${column}: not `, 'u'),
-            name
-          );
-          assert.deepEqual(more, [], name);
-          await filesToDelete(tx);
-        });
+      await run(tx, 'last-check');
+
+      // Nothing is committed: the statements for after the commit run in the same transaction.
+      await insertRows(tx, policyOfNeighbour('late-2', second));
+      await tx`insert into storage.objects select 'claim-evidence', path
+        from unnest(${files.filter(path => path !== second)}::text[]) path`;
+      await run(tx, 'path-holders');
+      // One result for each statement of the block; the last statement answers.
+      const results = await run<{ path: string; answer: string }[]>(tx, 'file-check', files);
+      const answers = [...(results.at(-1) ?? [])];
+      assert.deepEqual(
+        new Map(answers.map(({ path, answer }) => [path, answer])),
+        new Map(files.map(path => [path, path === second ? 'stays: policy' : 'delete']))
+      );
+    });
+  });
+
+  await t.test('parsed removals outside office_registrations turn both checks red', async () => {
+    const all = removals();
+    const tried = new Set(all.map(({ table, column }) => `${table}.${column}`));
+    const wanted = Object.entries(register).flatMap(([table, { erased }]) =>
+      erased.map(column => `${table}.${column}`)
+    );
+    assert.deepEqual(tried, new Set(wanted));
+    // Block 4 stops for a person with an office_registrations row, so these removals are not
+    // tried: this case does not notice a statement there that keeps a value.
+    const possible = all.filter(({ table }) => table !== 'office_registrations');
+    t.diagnostic(`${possible.length} of ${all.length} removals from the statements are tried`);
+    await runSequentially(possible, async ({ table, column, statement, rest }) => {
+      const name = `${table}.${column}`;
+      await stops(admin, new RegExp(`still there or new: ${table}[ (]`, 'u'), async tx => {
+        const before = ownRows(await rowsNaming(tx, subject, table));
+        await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
+        const after = ownRows(await rowsNaming(tx, subject, table));
+        const [found, ...more] = forgottenColumns(before, after);
+        assert.match(
+          found ?? 'nothing',
+          new RegExp(String.raw`^${table}\.${column}: not `, 'u'),
+          name
+        );
+        assert.deepEqual(more, [], name);
+        await filesToDelete(tx);
       });
-    }
-  );
+    });
+  });
 }

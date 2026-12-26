@@ -1,5 +1,5 @@
-// Synthetic persons only (R-26). Both have rows in the tables that the procedure erases, not in all
-// of them; the neighbour's rows are compared before and after.
+// The persons seeded from here are synthetic (R-26). Both have rows in several tables that the
+// procedure erases; a case compares the neighbour's rows before and after.
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
@@ -35,7 +35,7 @@ export const neighbour: Person = {
 
 export type Row = Record<string, unknown>;
 
-/** The provider's own table, only with the columns that the statements read. */
+/** The provider's own table, with the columns that this fixture creates. */
 export async function createStorage(admin: postgres.Sql) {
   await admin`create schema if not exists storage`;
   await admin`create table storage.objects (bucket_id text, name text)`;

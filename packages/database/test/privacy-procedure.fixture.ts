@@ -26,7 +26,7 @@ export type RequestValues = Partial<typeof request>;
 /** The document opens and ends its own transaction; here the test's transaction takes its place. */
 const inside = (sql: string) => sql.replaceAll(/^(?:begin|commit|rollback);\n/gmu, '');
 
-/** Block 1 refuses a session without this; the rehearsal holds synthetic persons only. `null`
+/** Block 1 refuses a session without this; the rehearsal seeds synthetic persons. `null`
  * leaves it unset. */
 export const open = (values: RequestValues = {}, syntheticOnly: string | null = 'yes') =>
   (syntheticOnly === null ? '' : `set local privacy.synthetic_only = '${syntheticOnly}';\n`) +
@@ -86,7 +86,7 @@ export async function undone(admin: postgres.Sql, work: (tx: Tx) => Promise<void
 type StoredRow = Readonly<Record<string, unknown>>;
 export type StoredRows = Record<string, StoredRow[]>;
 
-/** Every row of the public tables whose content names this person or one of the person's ids. */
+/** Public rows whose JSON holds the seeded user id, case id, name, e-mail or phone strings. */
 export async function rowsNaming(
   admin: postgres.Sql | postgres.TransactionSql,
   person: Person,
@@ -119,7 +119,7 @@ function only(rows: StoredRows, keep: (row: StoredRow) => boolean): StoredRows {
 const isShared = (row: StoredRow) => String(row.id).startsWith(sharedPrefix);
 export const ownRows = (rows: StoredRows) => only(rows, row => !isShared(row));
 export const sharedOnly = (rows: StoredRows) => only(rows, isShared);
-/** What must stay as it is: everything of this person except the subject's own entry. */
+/** The given rows without the one whose id is ownEntryElsewhere. */
 export const untouched = (rows: StoredRows) => only(rows, row => row.id !== ownEntryElsewhere);
 
 const erasedValue = (before: unknown, after: unknown) =>
@@ -127,7 +127,7 @@ const erasedValue = (before: unknown, after: unknown) =>
     ? before !== after
     : before !== after && /erased|\[destroyed\]/u.test(JSON.stringify(after));
 
-/** The file that proves a payment is kept, so its row carries no time of deletion. */
+/** For a row of entity_type payment_attempt, problem() expects no new time. */
 const keepsFile = (row: StoredRow) => row.entity_type === 'payment_attempt';
 
 function problem(column: string, before: StoredRow, after: StoredRow | undefined): string {
@@ -141,8 +141,8 @@ function problem(column: string, before: StoredRow, after: StoredRow | undefined
 }
 
 /**
- * Compares every row and every column on its own with the list of the register, in both directions:
- * a value that stays, a row of the seed that does not fill a column, and a change that is not listed.
+ * For the given rows of anonymise tables, reports a listed column that is empty before or not erased
+ * after, and a changed column that is not listed.
  */
 export function forgottenColumns(before: StoredRows, after: StoredRows): string[] {
   const key = (row: StoredRow) => row.id ?? row.claim_id;

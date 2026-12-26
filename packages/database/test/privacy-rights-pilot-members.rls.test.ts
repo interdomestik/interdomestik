@@ -1,4 +1,4 @@
-// A rehearsal of the statements for the two kinds of member of the pilot, each made by its real command.
+// A rehearsal of the statements for the two kinds of member of the pilot, made by createPilotAccounts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ test('rehearsal: the statements run for an imported member and stop at an office
       return { TENANT_ID: tenant, EMAIL: email, USER_ID: id };
     };
 
-    await t.test('an office member: a copy, and a clear stop of the erasure', async () => {
+    await t.test('office member: e-mail update fails, export runs, block 4 stops', async () => {
       const values = await requestOf(office);
       await assert.rejects(
         admin.begin(
@@ -46,7 +46,7 @@ test('rehearsal: the statements run for an imported member and stop at an office
       );
     });
 
-    await t.test('an imported member: a running period stops, then the erasure ends', async () => {
+    await t.test('imported member: period stops; once ended, name and e-mail change', async () => {
       const values = await requestOf(imported);
       const { TENANT_ID, USER_ID } = values;
       await admin`update "user" set name = 'Synthetic Importedperson' where id = ${USER_ID}`;

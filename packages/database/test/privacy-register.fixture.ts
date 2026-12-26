@@ -78,7 +78,7 @@ const personRecord =
   /^(?:claim|lead|subscription|document|roster_entry|import_row|row|case|handoff|payment|sale|account|session|registration|handover_intent|intent|entity|token|period)_?id$/iu;
 const personPatterns = [personId, personAct, personFact, personRecord];
 
-/** The columns of a table that point to a person, name one, or point to a record about one. */
+/** Columns that the rules below pick as a reference to, or a fact about, a person. */
 export function personColumns(table: Table): string[] {
   const references = new Set(
     Object.values(table.foreignKeys)
@@ -95,7 +95,7 @@ export function personColumns(table: Table): string[] {
 const internalText =
   /(?:^|_)id$|Id$|_(?:key|hash|sha256|version|versions|code|ref|token|currency|path|bucket)$|^(?:bucket|currency|currency_code|locale)$/u;
 
-/** Text and JSON columns that can hold free words: no reference, no key and no fixed list. */
+/** Text and JSON columns left after the filters below for references, keys and fixed lists. */
 export function freeText(table: Table): string[] {
   const keys = new Set(Object.values(table.foreignKeys).flatMap(key => key.columnsFrom));
   const checks = Object.values(table.checkConstraints ?? {}).map(({ value }) => value);
@@ -142,7 +142,7 @@ export function newestSchema(): Table[] {
   return Object.values(snapshot.tables);
 }
 
-/** The columns that the register has to list as erased, whatever the statements do. */
+/** Columns that the name patterns below pick for the erased list. */
 export function mustBeErased(table: Table): string[] {
   const { keptText } = register[table.name];
   const facts = personColumns(table).filter(
@@ -166,7 +166,7 @@ function listed(clause: string): string[] {
   return parts;
 }
 
-/** Every column that every statement erases, each with the statement that forgets just this one. */
+/** For each assignment that this parser finds in an update, the statement without it. */
 export function removals(): Removal[] {
   return erasure()
     .split(';')

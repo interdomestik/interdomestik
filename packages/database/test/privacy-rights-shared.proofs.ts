@@ -1,4 +1,4 @@
-// Where the procedure once took a row, a file or a value of somebody else, or forgot one of the person.
+// Cases from earlier review findings, on the seeded rows.
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
@@ -18,8 +18,8 @@ import { sharedPrefix } from './privacy-rights-shared.fixture';
 import { neighbour, procedureBlock, subject, tenant } from './privacy-rights.fixture';
 
 export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sql, url: URL) {
-  await t.test('stops at the first statement without the synthetic setting', async () => {
-    // Nothing stands before the guard, so in the aborted transaction nothing is read or changed.
+  await t.test('block 1 raises with the setting unset, empty or no', async () => {
+    // The pattern puts the guard directly after begin; rows naming the subject are compared.
     assert.match(
       procedureBlock('open'),
       /^begin;\ndo \$\$\nbegin\n {2}if current_setting\('privacy\.synthetic_only', true\) is distinct from 'yes' then\n/u
@@ -35,7 +35,7 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
   });
 
   await t.test(
-    'prints no seeded name, e-mail or phone in the results of these blocks',
+    'keeps the seeded name, e-mail and +389 phone string out of the results of these blocks; file paths can hold the number',
     async () => {
       await undone(admin, async tx => {
         const blocks = [
@@ -62,7 +62,7 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     }
   );
 
-  await t.test('holds back four changes of owner or e-mail while block 1 is open', async () => {
+  await t.test('holds back the four changes below while block 1 is open', async () => {
     const { user } = subject;
     const changes = [
       `update "user" set email = 'moved@example.invalid' where id = '${user}'`,
@@ -87,7 +87,7 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     });
   });
 
-  await t.test("gives the neighbour the own rows that stand on the subject's account", async () => {
+  await t.test("checks the neighbour's family entry and lead on the subject account", async () => {
     const values = { USER_ID: neighbour.user, EMAIL: neighbour.email };
     await undone(admin, async tx => {
       await tx.unsafe(open(values));
@@ -115,7 +115,7 @@ export async function provePersonalBoundaries(t: TestContext, admin: postgres.Sq
     });
   });
 
-  await t.test('finds the files without a row, in an erasure only of approved cases', async () => {
+  await t.test('files-without-row: three seeded paths, two after block 4', async () => {
     const folder = (id: string, of = tenant) => `pii/tenants/${of}/claims/${id}`;
     const lost = [
       `${folder(subject.case)}/lost.pdf`,

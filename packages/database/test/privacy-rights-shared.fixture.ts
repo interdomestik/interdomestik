@@ -11,7 +11,7 @@ import {
   type Row,
 } from './privacy-rights-persons.fixture';
 
-/** Every row that carries something of the subject and belongs to somebody else. */
+/** Id prefix of seeded rows that carry subject values and belong to somebody else. */
 export const sharedPrefix = 'privacy-test-shared-';
 /** The subject's own entry on the neighbour's membership. */
 export const ownEntryElsewhere = 'privacy-test-own-entry';

@@ -26,7 +26,7 @@ import {
 
 export { caseRows, insertRows, neighbour, subject, tenant };
 
-/** Made at run time; no text of a credential is in the repository. */
+/** A random UUID made at run time. */
 export const passwordHash = randomUUID();
 
 const statements = new URL('../../../docs/runbooks/privacy-rights-statements.md', import.meta.url);

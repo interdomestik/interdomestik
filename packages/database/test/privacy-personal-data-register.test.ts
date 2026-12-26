@@ -1,4 +1,4 @@
-// The register names every place that holds data of a person. It is compared with the newest schema
+// Compares the register page with the columns that personColumns picks in the newest schema
 // snapshot, which the journal parity check keeps equal to the migrated database.
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
@@ -23,7 +23,7 @@ import { deletionRequest } from './privacy-rights-shared.fixture';
 import { subject } from './privacy-rights-persons.fixture';
 import { procedureBlock } from './privacy-rights.fixture';
 
-/** What the register does not cover, in words that name the table and the column. */
+/** Differences between the register and the columns that personColumns picks, by table and column. */
 export function uncovered(tables: readonly Table[], entries: Record<string, Entry>): string[] {
   const names = new Set(tables.map(({ name }) => name));
   const stale = Object.keys(entries).filter(name => !names.has(name));
@@ -54,11 +54,11 @@ const writes = (sql: string, table: string) =>
   uses(sql, ['delete from', 'update', 'insert into'], table);
 const reads = (sql: string, table: string) => uses(sql, ['from', 'join'], table);
 
-test('every table with data of a person is in the register', () => {
+test('the register and the columns that personColumns picks in the snapshot agree', () => {
   assert.deepEqual(uncovered(newestSchema(), register), []);
 });
 
-test('a new table or a new column with a person reference is refused', () => {
+test('reports the added office_visits and claim.witness_phone, not the added office_hours', () => {
   const schema = newestSchema();
   const visits: Table = {
     name: 'office_visits',
@@ -76,7 +76,7 @@ test('a new table or a new column with a person reference is refused', () => {
   assert.deepEqual(uncovered([...schema, settings], register), []);
 });
 
-/** Text about a member that is neither erased nor named on the page as text that stays. */
+/** freeText columns of member tables, not deleted, that are neither set nor named as kept. */
 export function undecidedText(tables: readonly Table[]): string[] {
   return tables.flatMap(table => {
     const entry = Object.hasOwn(register, table.name) ? register[table.name] : undefined;
@@ -94,7 +94,7 @@ export function undecidedText(tables: readonly Table[]): string[] {
   });
 }
 
-test('each text column of a member table is in a statement or named as kept', () => {
+test('freeText columns of member tables not deleted are set or named as kept', () => {
   const schema = newestSchema();
   assert.deepEqual(undecidedText(schema), []);
   const widened = schema.map(table =>
@@ -105,7 +105,7 @@ test('each text column of a member table is in a statement or named as kept', ()
   assert.deepEqual(undecidedText(widened), ['support_handoffs.office_remark: not decided']);
 });
 
-test('the statements write and export the tables that the register marks', () => {
+test('compares each register entry with the tables that the statements write and export reads', () => {
   const erase = erasure();
   const exported = procedureBlock('export');
   for (const [name, entry] of Object.entries(register)) {
@@ -115,7 +115,7 @@ test('the statements write and export the tables that the register marks', () =>
       continue;
     }
     const acts = entry.erasure === 'delete' || entry.erasure === 'anonymise';
-    // The audit log only receives the record of the erasure itself.
+    // audit_log gets the record of the erasure, so its write is not compared here.
     if (name !== 'audit_log') assert.equal(writes(erase, name), acts, `${name}: ${entry.erasure}`);
     if (!acts) assert.ok(entry.reason, `${name}: kept without a reason`);
     assert.equal(reads(exported, name), entry.exported === 'yes', `${name}: export`);
@@ -123,7 +123,7 @@ test('the statements write and export the tables that the register marks', () =>
   }
 });
 
-test('every storage bucket is in the register', () => {
+test('register buckets equal TenantStorageFamily and the inserts in supabase/migrations', () => {
   const families = /export type TenantStorageFamily = ([^;]+);/u.exec(
     read('apps/web/src/lib/storage/tenant-prefix.ts')
   )?.[1];
@@ -153,7 +153,7 @@ const parts = (without = '') =>
 const aliases = (sql: string, table: string) =>
   [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
 
-test('statements name the type beside an id and the account beside an e-mail', () => {
+test('the entity or subject id and p.email text patterns report an empty list', () => {
   const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
   const wrong = newestSchema().flatMap(({ name, columns }) =>
     parts().flatMap(sql =>
@@ -181,8 +181,8 @@ test('statements name the type beside an id and the account beside an e-mail', (
   assert.deepEqual(wrong, []);
 });
 
-test('the statements besides the path holders name the tenant of each table that has one', () => {
-  // A file has one owner in all tenants, so its path, and nothing else, is looked up everywhere.
+test('outside path-holders, a tenant table alias with a non-path column also uses tenant_id', () => {
+  // The path columns below are left out of this check.
   const path = new Set(['file_path', 'storage_path', 'file_url', 'evidence_file_path']);
   path.add('document_file_path');
   const open = newestSchema()
@@ -201,14 +201,14 @@ test('the statements besides the path holders name the tenant of each table that
   assert.deepEqual(open, []);
 });
 
-test('the last check names each column of the erased list of the register', () => {
+test('last-check names the delete and anonymise tables and erased columns, but domain_event_keys', () => {
   const check = procedureBlock('last-check')
     .replaceAll(/\s+/gu, ' ')
     .split(/\bunion all\b/u);
   const wrong = Object.entries(register).flatMap(([table, { erasure: act, erased }]) => {
     if (act !== 'delete' && act !== 'anonymise') return [];
     const own = check.filter(sql => aliases(sql, table).includes('t')).join(' ');
-    // The key of the person is written by the erasure itself.
+    // Block 7 inserts domain_event_keys; this case does not ask for it in last-check.
     if (own === '') return table === 'domain_event_keys' ? [] : [`${table}: not checked`];
     return erased
       .filter(column => !new RegExp(`\\bt\\."?${column}\\b`, 'u').test(own))
@@ -217,7 +217,7 @@ test('the last check names each column of the erased list of the register', () =
   assert.deepEqual(wrong, []);
 });
 
-test('no statement or command has a place for a typed value of the person', () => {
+test('the SQL holds no <X> or psql variable, and the psql line has the four listed options', () => {
   const sql = parts().join(';');
   assert.doesNotMatch(sql, /<[A-Z_]+>/u);
   assert.doesNotMatch(sql, /:'[a-z_]+'|(?<![:[]):[a-z_]+/u);
@@ -232,7 +232,7 @@ test('no statement or command has a place for a typed value of the person', () =
   }
 });
 
-test('the erased list of the register names the columns that the statements set', () => {
+test('erased lists equal the columns that updates set, and hold the mustBeErased ones', () => {
   const tables = newestSchema().filter(({ name }) => Object.hasOwn(register, name));
   for (const table of tables) {
     const { erasure: act, erased } = register[table.name];
@@ -244,7 +244,7 @@ test('the erased list of the register names the columns that the statements set'
   }
 });
 
-test('the rehearsed deletion request has the metadata of the product', () => {
+test('the seeded deletion request has the metadata keys written in data-deletion/_core.ts', () => {
   const source = read('apps/web/src/app/api/privacy/data-deletion/_core.ts');
   const stored = source.split('metadata: {')[1]?.split('}')[0] ?? '';
   const names = stored

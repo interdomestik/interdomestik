@@ -672,6 +672,8 @@ select table_name, row_id from privacy_other_account order by 1, 2;
 
 A file is one object with one path, but several rows can carry that path, also a row of somebody else. The view names the rows that still hold a file. It leaves out a document whose name is `[erased]`, as the person's are by now, also when that row is somebody else's.
 
+The lists of this block are file paths. A path can hold what a person typed as a file name, also a name or a number, so keep the lists in the restricted folder.
+
 ```sql
 -- block: path-holders
 create or replace temp view privacy_path_holder as
