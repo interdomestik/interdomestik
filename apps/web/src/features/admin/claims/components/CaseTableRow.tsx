@@ -1,8 +1,7 @@
-import { Status, TableCell, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment } from 'react';
 
-import styles from '@/components/office/case-table.module.css';
+import { CaseRow } from '@/components/office/case-table';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
@@ -58,57 +57,67 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
   const updated = formatPilotDate(claim.updatedAt ?? null, locale, '');
 
   return (
-    <TableRow className={styles.case} role="row" data-testid="claim-operational-card">
-      <TableCell className={styles.title} data-testid="claim-identity">
-        <h3>
-          {segment === null ? (
-            name
-          ) : (
-            <Link href={`/admin/claims/${segment}`} data-testid="view-claim">
-              {name}
-            </Link>
-          )}
-        </h3>
-        <Facts
-          facts={[
-            claim.claimNumber === name ? null : claim.claimNumber,
-            category && tCategory(category),
-          ]}
-        />
-      </TableCell>
-      <TableCell className={styles.step} data-testid="owner-directive-container">
+    <CaseRow
+      testId="claim-operational-card"
+      cellTestIds={{
+        title: 'claim-identity',
+        step: 'owner-directive-container',
+        phase: 'state-spine',
+        member: 'claim-metadata',
+      }}
+      closed={turn.group === 'closed'}
+      pill={{
+        tone: turn.tone,
+        word: t(turn.turnKey),
+        late: turn.turnKey === 'case_list.turn.late',
+      }}
+      title={
+        <>
+          <h3>
+            {segment === null ? (
+              name
+            ) : (
+              <Link href={`/admin/claims/${segment}`} data-testid="view-claim">
+                {name}
+              </Link>
+            )}
+          </h3>
+          <Facts facts={[claim.claimNumber === name ? null : claim.claimNumber]} />
+        </>
+      }
+      step={
         <span data-testid="primary-directive">
           {turn.group === 'unassigned'
             ? t('case_list.assign')
             : t(`operational_card.directive.${step}`, { name: claim.ownerName ?? '' })}
         </span>
-      </TableCell>
-      <TableCell className={styles.turn}>
-        <Status tone={turn.tone}>{t(turn.turnKey)}</Status>
-      </TableCell>
-      <TableCell data-testid="state-spine">
-        {t(`lifecycle_tabs.${claim.lifecycleStage}`)}
-        {claim.daysInStage > 0 && (
-          <Facts facts={[t('case_list.days_in_stage', { days: claim.daysInStage })]} />
-        )}
-      </TableCell>
-      <TableCell data-testid="claim-metadata">
-        {claim.memberName}
-        <Facts
-          facts={[
-            claim.memberNumber,
-            claim.branchCode,
-            t(`source.origin.${claim.originType}`),
-            claim.originDisplayName,
-            claim.diasporaCountry &&
-              t('source.diaspora_badge_country', { country: claim.diasporaCountry }),
-          ]}
-        />
-      </TableCell>
-      <TableCell className={styles.updated}>
-        {updated && <span className={styles.label}>{t('table.headers.updated')} </span>}
-        {updated}
-      </TableCell>
-    </TableRow>
+      }
+      detail={category && tCategory(category)}
+      phase={
+        <>
+          <strong>{t(`lifecycle_tabs.${claim.lifecycleStage}`)}</strong>
+          {claim.daysInStage > 0 && (
+            <Facts facts={[t('case_list.days_in_stage', { days: claim.daysInStage })]} />
+          )}
+        </>
+      }
+      member={
+        <>
+          {claim.memberName}
+          <Facts
+            facts={[
+              claim.memberNumber,
+              claim.branchCode,
+              t(`source.origin.${claim.originType}`),
+              claim.originDisplayName,
+              claim.diasporaCountry &&
+                t('source.diaspora_badge_country', { country: claim.diasporaCountry }),
+            ]}
+          />
+        </>
+      }
+      updated={updated}
+      updatedLabel={t('table.headers.updated')}
+    />
   );
 }

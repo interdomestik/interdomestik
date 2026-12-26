@@ -1,6 +1,6 @@
-import styles from '@/components/office/case-table.module.css';
+import { CaseListState } from '@/components/office/case-list-state';
 import { CaseTable } from '@/components/office/case-table';
-import { Button, StateBlock } from '@interdomestik/ui';
+import { Button } from '@interdomestik/ui';
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import type { ReactNode } from 'react';
 
@@ -39,35 +39,33 @@ export function StaffClaimsQueue({
     <section aria-labelledby="staff-claims-title" data-testid="staff-claims-queue">
       {claims.length === 0 ? (
         <div data-testid="staff-claims-list">
-          <div className={styles.panel} data-testid="staff-claims-empty">
-            <StateBlock
-              kind="empty"
-              title={tClaims(
-                hasActiveFilters ? 'staff_queue.empty_filtered' : 'staff_queue.empty_default'
-              )}
-              description={null}
-              action={
-                hasActiveFilters && (
-                  // A full navigation resets the search draft along with the filters.
-                  <Button asChild variant="outline">
-                    <a href={`/${locale}/staff/claims`}>{tClaims('staff_queue.clear_filters')}</a>
-                  </Button>
-                )
-              }
-            />
-          </div>
+          <CaseListState
+            testId="staff-claims-empty"
+            kind="empty"
+            title={tClaims(
+              hasActiveFilters ? 'staff_queue.empty_filtered' : 'staff_queue.empty_default'
+            )}
+            action={
+              hasActiveFilters && (
+                // A full navigation resets the search draft along with the filters.
+                <Button asChild variant="outline">
+                  <a href={`/${locale}/staff/claims`}>{tClaims('staff_queue.clear_filters')}</a>
+                </Button>
+              )
+            }
+          />
         </div>
       ) : (
         <CaseTable
           caption={tClaims('staff_queue.title')}
-          columns={[
-            tClaims('staff_queue.table.claim'),
-            ...(!groups.has(null) ? [tClaims('staff_queue.table.next_step')] : []),
-            tClaims('staff_queue.table.turn'),
-            tClaims('staff_queue.table.stage'),
-            tClaims('staff_queue.table.member'),
-            tClaims('staff_queue.table.updated'),
-          ]}
+          columns={{
+            title: tClaims('staff_queue.table.claim'),
+            step: groups.has(null) ? undefined : tClaims('staff_queue.table.next_step'),
+            turn: tClaims('staff_queue.table.turn'),
+            phase: tClaims('staff_queue.table.stage'),
+            member: tClaims('staff_queue.table.member'),
+            updated: tClaims('staff_queue.table.updated'),
+          }}
           groups={Array.from(groups, ([group, rows]) => ({
             key: group ?? 'manager',
             label: group ? tClaims(`staff_queue.attention.group.${group}`) : undefined,

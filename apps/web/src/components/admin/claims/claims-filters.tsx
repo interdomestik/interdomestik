@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 
 import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
+import officeStyles from '@/components/office/claims-filters.module.css';
 import { parseCaseStage } from '@/features/admin/claims/lib/case-list-filters';
 import { parseAdminDiasporaOriginFilter } from '@/features/admin/claims/lib/diaspora-origin-filter';
 
@@ -96,7 +97,7 @@ export function AdminClaimsFilters() {
         </div>
       ) : null}
 
-      <div role="search" data-slot="filter-bar">
+      <div role="search" data-slot="filter-bar" className={officeStyles.bar}>
         <CaseFilterSearch>
           <input
             type="search"

@@ -1,5 +1,4 @@
-/* The form of design standard 1.0 for the admin pages named in office-form.ts. A page file may be sealed
-   by the tenant guard, so its old box and page links take their form from here. */
+/* Presentation adapters for the sealed admin list markup. */
 .head > [data-slot='page-head'] {
   margin-bottom: 0;
 }
@@ -7,7 +6,7 @@
 .region {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--sp-3);
 }
 
 /* The page announces how many cases the read found; here it is also seen, as the line under the
@@ -23,6 +22,7 @@
   clip-path: none;
   white-space: normal;
   color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
 }
 
 /* No box around the page: the list is the panel. */
@@ -49,7 +49,7 @@ div:has(> .region.region.region) {
 .region [data-office-filters] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--sp-3);
 }
 
 /* On the phone the stage belongs to the lists behind the one button "Filters". */
@@ -59,66 +59,121 @@ div:has(> .region.region.region) {
   }
 }
 
-/* A list, not `:is()`: there the admin's id would also raise the other page's selector. */
-.region nav[aria-labelledby='admin-claims-pagination-status'],
-.pagination {
+/* The sealed admin page already supplies the same status and document links. */
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  border: 0;
-  padding-top: 0.25rem;
+  gap: var(--sp-2);
+  border: 1px solid hsl(var(--border));
+  border-top-color: hsl(var(--border-subtle));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  padding: var(--sp-4) 1.125rem;
+  color: hsl(var(--muted-foreground));
 }
 
 :is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > span:empty {
   display: none;
 }
 
-.region :global(#admin-claims-pagination-status),
-.pagination [data-office-page-status] {
-  order: -1;
-  flex: 1 1 6rem;
+:is(.region :global(#admin-claims-pagination-status), .pagination [data-office-page-status]) {
+  flex: 1 1 8rem;
+  color: inherit;
   text-align: start;
-  font-size: 0.9375rem;
+  font-size: var(--fs-14);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
 
 :is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  min-height: 3.125rem;
-  border-color: hsl(var(--border-strong));
+  min-width: var(--control);
+  min-height: var(--control);
+  max-width: 100%;
+  padding: var(--sp-2) 1.125rem;
+  border: 1px solid hsl(var(--border-strong));
   border-radius: var(--radius);
-  background-color: hsl(var(--surface));
-  padding-inline: 1.25rem;
+  background: hsl(var(--surface));
   color: hsl(var(--primary));
-  font-size: 1rem;
+  font-size: var(--fs-body);
   font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 :is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a:hover {
-  background-color: hsl(var(--primary-soft));
+  background: hsl(var(--primary-soft));
+  border-color: hsl(var(--primary));
 }
 
-/* As in R5.4 on the phone: the page text on its own line, both buttons side by side below. */
-@media (max-width: 899.9px) {
-  .region nav[aria-labelledby='admin-claims-pagination-status'] {
-    justify-content: flex-start;
-  }
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
 
-  .region :global(#admin-claims-pagination-status) {
-    flex-basis: 100%;
+.region [data-office-list]:has(+ nav[aria-labelledby='admin-claims-pagination-status']),
+section:has(+ .pagination) [data-office-list] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.region [data-office-list] + nav[aria-labelledby='admin-claims-pagination-status'],
+section:has([data-office-list]) + .pagination {
+  margin-block-start: calc(-1 * var(--sp-3));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.loading {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* The bar, the stage and the table are one panel here too; the stage is a bar of its own. */
+.region
+  [data-office-filters]:has(~ :is([data-office-stage], [data-office-list]))
+  > [data-slot='filter-bar'],
+.region > [data-office-stage]:has(+ [data-office-list]) {
+  margin-block-end: calc(-1 * var(--sp-3));
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.region > [data-office-stage] {
+  border-block-start: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  padding-block-start: 0;
+}
+
+.region [data-office-stage] ~ [data-office-list] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+@media (forced-colors: active) {
+  :is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a {
+    border-color: ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-admin-claims-list]:has(.region) {
+    animation: none;
   }
 }
 
 @media (min-width: 900px) {
-  /* Opened on a narrow screen and then widened, the lists still stand in one row. */
-  .region.region [data-slot='filter-group'][data-open] {
-    display: flex;
-  }
-
   .region {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 0.625rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
+    grid-auto-flow: row dense;
+    column-gap: 0;
   }
 
   /* The tabs take the whole width, the stage stands in one row with the other lists. */
@@ -133,15 +188,21 @@ div:has(> .region.region.region) {
 
   .region [data-office-filters]:has(~ [data-office-stage]) > [data-slot='filter-bar'] {
     grid-column: 1;
+    border-inline-end: 0;
+    border-start-end-radius: 0;
+    padding-inline-end: 0.625rem;
   }
 
   .region > [data-office-stage] {
     grid-column: 2;
-    align-self: end;
+    border-block-start: 1px solid hsl(var(--border));
+    border-inline-start: 0;
+    border-start-end-radius: var(--radius-panel);
+    padding-block-start: var(--sp-4);
+    padding-inline-start: 0;
   }
 
-  /* Room for the longest name with its count and the mark of the list. */
   .region [data-office-stage] select {
-    min-width: 14rem;
+    min-width: 0;
   }
 }

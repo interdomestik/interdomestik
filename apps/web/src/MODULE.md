@@ -10,6 +10,9 @@ The Free Start draft lifecycle delegates write admission to its internal `action
 
 The admin claim detail `ClaimHeader` composes private breadcrumb and summary components. They render the claim data and links supplied to the header inside the existing client component tree.
 
+The private `components/office` presentation parts compose the case table, filters, pagination,
+list states and record panels. Callers supply display facts, translated copy and links.
+
 ## Public API
 
 WP-19 signed and direct evidence confirmations share the upload adapter under

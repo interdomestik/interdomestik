@@ -69,6 +69,30 @@ describe('portal error recovery', () => {
     }
   );
 
+  it('uses the office failed state on the staff list and preserves both recovery actions', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const priorPath = routing.pathname;
+    routing.pathname = '/staff/claims';
+    try {
+      const reset = vi.fn();
+      render(<StaffError error={new Error('private provider details')} reset={reset} />);
+      expect(screen.getByRole('alert').closest('[data-state]')).toHaveAttribute(
+        'data-state',
+        'failed'
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('Faqja nuk mund të ngarkohej');
+      expect(screen.getByRole('link', { name: 'Kthehuni në kryefaqe' })).toHaveAttribute(
+        'href',
+        '/sq'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Provo përsëri' }));
+      expect(reset).toHaveBeenCalledOnce();
+    } finally {
+      routing.pathname = priorPath;
+      vi.restoreAllMocks();
+    }
+  });
+
   it('brings its own bar only where the frame of the page is gone', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const error = new Error('private provider details');

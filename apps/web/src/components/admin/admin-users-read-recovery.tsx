@@ -2,10 +2,10 @@
 
 import { useRouter } from '@/i18n/routing';
 import { Button } from '@interdomestik/ui/components/button';
-import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 
+import { CaseListState } from '@/components/office/case-list-state';
 import { hasOfficeForm, OFFICE_FORM } from '@/components/office/office-form';
 import styles from '@/components/office/office-form.module.css';
 
@@ -69,22 +69,36 @@ export function AdminUsersReadRecovery({
     }
   }, [message]);
 
-  // The form of `StateBlock`, with the retry that keeps the focus: mark, what is so, one action.
-  const block = isOfficeForm
-    ? {
-        className: 'rounded-panel border bg-[hsl(var(--surface))] px-5',
-        'data-slot': 'state-block',
-        'data-kind': 'error',
-      }
-    : {
-        className: `flex min-w-0 flex-col items-start gap-3 rounded-lg border sm:flex-row sm:items-center sm:justify-between ${
-          narrowPresentation ? 'p-2 sm:p-4' : 'p-4'
-        }`,
-      };
-
   let statusMessage = '';
   if (isPending) statusMessage = t('loading');
   else if (hasRetried) statusMessage = message ?? '';
+
+  const retryAction = message && (
+    <Button
+      ref={retry}
+      type="button"
+      aria-disabled={isPending}
+      aria-busy={isPending}
+      className={
+        narrowPresentation
+          ? 'shrink-0 max-sm:h-auto max-sm:min-h-10 max-sm:max-w-full max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] max-sm:py-2 max-sm:text-center'
+          : 'shrink-0'
+      }
+      onClick={event => {
+        if (isPending) return;
+        setHasRetried(true);
+        ownsFocus.current = event.detail === 0 && document.activeElement === retry.current;
+        startTransition(() => router.refresh());
+      }}
+    >
+      {isPending ? t('loading') : t('tryAgain')}
+    </Button>
+  );
+  const announcement = (
+    <output aria-live="polite" className="sr-only">
+      {statusMessage}
+    </output>
+  );
 
   return (
     <section
@@ -97,40 +111,30 @@ export function AdminUsersReadRecovery({
         isOfficeForm ? styles.region : 'space-y-6'
       }`}
     >
-      {message && (
-        <div data-testid={recoveryTestId} {...block}>
-          {isOfficeForm && (
-            <span data-slot="tile" aria-hidden="true">
-              <TriangleAlert />
-            </span>
-          )}
-          <p role="alert" className="min-w-0 break-words">
-            {message}
-          </p>
-          <Button
-            ref={retry}
-            type="button"
-            aria-disabled={isPending}
-            aria-busy={isPending}
-            className={
-              narrowPresentation
-                ? 'shrink-0 max-sm:h-auto max-sm:min-h-10 max-sm:max-w-full max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] max-sm:py-2 max-sm:text-center'
-                : 'shrink-0'
-            }
-            onClick={event => {
-              if (isPending) return;
-              setHasRetried(true);
-              ownsFocus.current = event.detail === 0 && document.activeElement === retry.current;
-              startTransition(() => router.refresh());
-            }}
+      {message &&
+        (isOfficeForm ? (
+          <CaseListState
+            kind="failed"
+            title={message}
+            heading="p"
+            testId={recoveryTestId}
+            action={retryAction}
+            announcement={announcement}
+          />
+        ) : (
+          <div
+            data-testid={recoveryTestId}
+            className={`flex min-w-0 flex-col items-start gap-3 rounded-lg border sm:flex-row sm:items-center sm:justify-between ${
+              narrowPresentation ? 'p-2 sm:p-4' : 'p-4'
+            }`}
           >
-            {isPending ? t('loading') : t('tryAgain')}
-          </Button>
-          <output aria-live="polite" className="sr-only">
-            {statusMessage}
-          </output>
-        </div>
-      )}
+            <p role="alert" className="min-w-0 break-words">
+              {message}
+            </p>
+            {retryAction}
+            {announcement}
+          </div>
+        ))}
       {isOfficeForm ? <ClaimsAddressProvider>{children}</ClaimsAddressProvider> : children}
     </section>
   );

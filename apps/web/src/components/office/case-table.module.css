@@ -1,68 +1,161 @@
-/* The case table of design standard 1.0. Up to 900 px every row is one card row with the same facts.
-   `.list.list` outweighs the scoped form of `Table` in packages/ui. */
-.panel {
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel);
-  background-color: hsl(var(--surface));
-  padding-inline: 1.25rem;
-}
-
 .list {
   min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
-.list small {
+.list :is(table, thead, tbody, .group, .group > th) {
   display: block;
+}
+
+.list.list :is(.group, .columns, .case) {
+  border: 0;
+  border-top: 1px solid hsl(var(--border-subtle));
+}
+
+.list.list .group > th {
+  height: auto;
+  padding: 0.625rem 1.125rem;
+  background: hsl(var(--surface-subtle));
   color: hsl(var(--muted-foreground));
-  font-size: 0.875rem;
+  text-align: start;
 }
 
-.case {
-  position: relative;
-}
-
-.list .title > :is(h2, h3) {
-  font-size: inherit;
+.list .group > th > h2 {
+  font-size: var(--fs-body);
+  line-height: 1.3;
   font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: inherit;
+  letter-spacing: -0.005em;
 }
 
-/* The whole row is the target of its one link. */
-.title a::after {
+.list.list :is(tbody:first-of-type > .group, .group + .case, .columns) {
+  border-top: 0;
+}
+
+.list.list .case {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 0.375rem;
+  min-height: 3.75rem;
+  padding: 0.8125rem 1.125rem;
+  color: hsl(var(--foreground));
+  background: hsl(var(--surface));
+  transition: background-color var(--ease);
+}
+
+.list.list .case[data-closed] {
+  background: hsl(var(--row-closed));
+}
+
+.list.list .case:has(a):hover {
+  background: hsl(var(--background));
+}
+
+.case[data-edge]::before {
+  position: absolute;
+  inset-block: 0.625rem;
+  inset-inline-start: 0.3125rem;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  content: '';
+}
+
+.case[data-edge='late']::before {
+  background: hsl(var(--warning-border));
+}
+
+.case[data-edge='turn']::before {
+  background: hsl(var(--primary));
+}
+
+.list.list .case > td {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+
+.list [data-office-column='title'] {
+  grid-area: title;
+}
+.list [data-office-column='step'] {
+  grid-area: step;
+}
+.list [data-office-column='turn'] {
+  grid-area: turn;
+}
+.list [data-office-column='phase'] {
+  grid-area: phase;
+}
+.list [data-office-column='member'] {
+  grid-area: member;
+}
+.list [data-office-column='updated'] {
+  grid-area: updated;
+}
+
+.list [data-office-column='title'] > :is(h2, h3) {
+  font-size: var(--fs-body);
+  font-weight: 660;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.list small,
+.list.list .case > [data-office-column='updated'] {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.list.list .case[data-closed] :is(h2, h3) {
+  color: hsl(var(--muted-foreground));
+  font-weight: 550;
+}
+
+.list .case [data-office-column='title'] a:hover {
+  color: hsl(var(--primary));
+}
+
+/* The title link covers the row, with a single tab stop and a 44px minimum target. */
+.case [data-office-column='title'] a::after {
   position: absolute;
   inset: 0;
   content: '';
 }
 
-.title a:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.title a:focus-visible::after {
+.case [data-office-column='title'] a:focus-visible::after {
   outline: 3px solid hsl(var(--ring));
   outline-offset: -3px;
 }
 
-.list.list .group > th {
-  height: auto;
-  color: hsl(var(--foreground));
-  font-weight: 660;
-  letter-spacing: -0.02em;
+.list .case [data-slot='status'] {
+  min-height: 1.5rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+  font-weight: 630;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
-.list .group > th > h2 {
-  font: inherit;
-  letter-spacing: inherit;
+.list
+  .case
+  :is([data-tone='turn'], [data-tone='waiting'], [data-tone='attention'])
+  > [data-slot='status-mark'] {
+  width: 0.46875rem;
+  height: 0.46875rem;
 }
 
 @media (max-width: 899.9px) {
-  .list :is(table, tbody, .group, .group > th) {
-    display: block;
-  }
-
   .list thead {
     position: absolute;
     width: 1px;
@@ -71,136 +164,156 @@
     clip-path: inset(50%);
   }
 
-  .list.list .group {
-    border: 0;
-    background: none;
-  }
-
-  .list.list .group > th {
-    padding: 1.5rem 0 0.625rem;
-    font-size: min(1.25rem, 10vw);
-    line-height: 1.25;
-  }
-
-  .list.list tbody:first-of-type > .group > th {
-    padding-top: 0.75rem;
-  }
-
-  .list.list .case {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem 0.75rem;
-    border: 1px solid hsl(var(--border));
-    border-bottom-width: 0;
-    min-height: 4.25rem;
-    background-color: hsl(var(--surface));
-    padding: 1rem 1.25rem;
-  }
-
-  .list.list :is(.group + .case, .case:first-child) {
-    border-start-start-radius: var(--radius-panel);
-    border-start-end-radius: var(--radius-panel);
-  }
-
-  .list.list .case:last-child {
-    border-bottom-width: 1px;
-    border-end-start-radius: var(--radius-panel);
-    border-end-end-radius: var(--radius-panel);
-  }
-
-  .list.list.list .case > td {
-    height: auto;
-    min-width: 0;
-    padding: 0;
-    color: hsl(var(--muted-foreground));
-    font-size: 0.9375rem;
-  }
-
-  .list.list .case > .turn {
-    order: -1;
-    flex-basis: 100%;
-  }
-
-  .list.list.list .case > :is(.title, .step) {
-    flex-basis: 100%;
-    color: hsl(var(--foreground));
-    font-size: 1rem;
-  }
-
-  .list.list .case > td:empty {
+  .list .case > td:empty {
     display: none;
   }
 
-  .list .title > :is(h2, h3) {
-    font-size: 1.0625rem;
-    line-height: 1.3;
-  }
-
-  .list .case > td:not(.title) > small {
+  .list [data-office-phase],
+  .list [data-office-phase] > * {
     display: inline;
-    font-size: inherit;
+    font-weight: 500;
   }
 
-  .list .case > td:not(.title) > small::before {
+  .list.list .case > :is([data-office-column='phase'], [data-office-column='member']) {
+    color: hsl(var(--muted-foreground));
+    font-size: var(--fs-sm);
+  }
+
+  .list.list .case > [data-office-column='step'] {
+    font-size: var(--fs-14);
+    font-weight: 630;
+  }
+
+  .case
+    > :is(
+      [data-office-column='title'],
+      [data-office-column='step'],
+      [data-office-column='phase'],
+      [data-office-column='member']
+    ) {
+    flex-basis: 100%;
+  }
+
+  .case > [data-office-column='turn'] {
+    flex: 1;
+  }
+
+  .case [data-office-column='title'] > small + small::before,
+  .case :is([data-office-phase], [data-office-column='member']) > small:not(:first-child)::before,
+  .case [data-office-detail]::after {
     content: ' · ';
   }
 
-  .title a:focus-visible::after {
-    border-radius: calc(var(--radius-panel) - 1px);
+  .case:has([data-office-column='turn']:not(:empty)) [data-office-column='updated'] {
+    max-width: 50%;
+    text-align: end;
   }
 }
 
 @media (min-width: 900px) {
-  .list {
-    overflow: hidden;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius-panel);
-    background-color: hsl(var(--surface));
+  .list.list :is(.columns, .case) {
+    display: grid;
+    reading-flow: grid-rows;
+    grid-template-columns:
+      minmax(0, 1.55fr) minmax(0, 0.8fr) minmax(0, 0.95fr)
+      minmax(0, 1.15fr) minmax(0, 6.5rem);
+    grid-template-areas:
+      'title turn phase member updated'
+      'detail turn phase member updated';
+    align-items: center;
+    gap: 0 var(--sp-4);
+    padding: 0.875rem 1.25rem;
   }
 
-  .list.list :is(th, td):first-child {
-    padding-inline-start: 1.25rem;
+  .list table[data-with-step] :is(.columns, .case) {
+    grid-template-columns:
+      minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(0, 0.8fr)
+      minmax(0, 0.95fr) minmax(0, 1.15fr) minmax(0, 6.5rem);
+    grid-template-areas:
+      'title step turn phase member updated'
+      'detail step turn phase member updated';
+  }
+
+  /* The small facts of the phase cell stand under the title; the phase keeps its own column. */
+  .list.list .case > [data-office-column='phase'] {
+    display: contents;
+  }
+
+  .list [data-office-phase] {
+    grid-area: phase;
+    min-width: 0;
+  }
+
+  .list [data-office-detail] {
+    grid-area: detail;
+    align-self: start;
+  }
+
+  .case:has([data-office-detail]) > [data-office-column='title'] {
+    align-self: end;
+  }
+
+  .case:not(:has([data-office-detail])) > [data-office-column='title'] {
+    grid-row: 1 / -1;
+  }
+
+  .list.list .columns {
+    padding-block: var(--sp-3);
+    background: hsl(var(--background));
+  }
+
+  .list.list .columns > th {
+    height: auto;
+    padding: 0;
+    font-size: var(--fs-sm);
+    font-weight: 620;
+    text-align: start;
   }
 
   .list.list .group > th {
-    background-color: hsl(var(--surface));
-    padding-top: 1.25rem;
-    font-size: 1.0625rem;
+    padding-inline: 1.25rem;
   }
 
-  .list.list tbody:not(:last-child) > .case:last-child {
-    border-bottom-width: 1px;
+  .list.list :is(.columns, .case) > [data-office-column='updated'] {
+    text-align: end;
   }
 
-  .title a {
+  .list.list .case > [data-office-column='updated'],
+  .list small {
+    font-size: var(--fs-14);
+  }
+
+  .list small {
+    display: block;
+    margin-block-start: 0.125rem;
+  }
+
+  .case [data-office-column='title'] a {
     text-decoration: underline;
-    text-decoration-thickness: 1px;
     text-underline-offset: 0.25em;
   }
 
-  .case:hover .title a {
-    color: hsl(var(--primary));
-  }
-
-  .updated {
-    white-space: nowrap;
-  }
-
-  /* Six columns of long words: equal shares hold at doubled text, where content sizing leaves a
-     letter a line. The case column takes the most. */
-  :global([data-wp18-theme='staff']) .list table {
-    table-layout: fixed;
-  }
-
-  :global([data-wp18-theme='staff']) .list th:first-child {
-    width: 24%;
-  }
-
-  :global([data-wp18-theme='staff']) .updated {
-    white-space: normal;
-  }
-
-  .label {
+  .updatedLabel {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list.list .case {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .case[data-edge]::before {
+    border-inline-start: 3px solid CanvasText;
+  }
+
+  .list .case [data-slot='status'] {
+    border: 1px solid CanvasText;
+  }
+
+  .case [data-office-column='title'] a:focus-visible::after {
+    outline-color: Highlight;
   }
 }

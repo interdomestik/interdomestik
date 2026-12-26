@@ -1,28 +1,34 @@
-/* The form of `FilterBar` in packages/ui, for a list that answers while the person types and chooses. */
 .tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.25rem;
+  gap: 0.125rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
   border-bottom: 1px solid hsl(var(--border));
 }
 
 .tab {
-  display: flex;
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  min-width: 2.75rem;
-  min-height: 2.875rem;
-  max-width: 100%;
+  min-width: var(--control);
+  min-height: var(--control);
   border-bottom: 3px solid transparent;
-  padding-inline: 0.4375rem;
+  padding-inline: 0.625rem;
   color: hsl(var(--muted-foreground));
-  font-size: 0.9375rem;
-  font-weight: 620;
-  overflow-wrap: anywhere;
+  font-size: var(--fs-body);
+  font-weight: 610;
+  white-space: nowrap;
+  transition:
+    color var(--ease),
+    border-color var(--ease);
 }
 
 .tab[aria-current] {
   border-color: hsl(var(--primary));
   color: hsl(var(--primary));
+  font-weight: 660;
 }
 
 .tab:focus-visible {
@@ -30,13 +36,144 @@
   outline-offset: -3px;
 }
 
+/* The top of the panel of the list: the search, one button for the lists, then the lists. */
+.bar.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.625rem var(--sp-2);
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  box-shadow: var(--shadow-card);
+  padding: var(--sp-4) 1.125rem;
+}
+
+/* With a table after it, bar and table are one panel. */
+.bar.bar:has(~ * [data-office-list]) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  border-block-end: 0;
+  margin-block-end: calc(-1 * var(--sp-3));
+}
+
+.bar ~ * [data-office-list] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* The word for a choice on its way stands above the panel, not inside it. */
+.bar ~ output {
+  order: -1;
+}
+
+.bar > .search {
+  flex: 1 1 11.5rem;
+}
+
+.bar > form {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.bar.bar > :is([data-slot='filter-group'], [data-slot='filter-field']) {
+  flex: 1 1 100%;
+}
+
+.bar.bar :is(input[type='search'], select, [data-slot='filter-toggle'], button[type='submit']) {
+  min-width: var(--control);
+  min-height: var(--control);
+  border-color: hsl(var(--border-strong));
+  font-size: var(--fs-body);
+}
+
+.bar.bar :is(input[type='search'], select, button):not(:disabled):hover,
+.bar.bar :is(select, button)[data-active] {
+  border-color: hsl(var(--primary));
+}
+
+.bar.bar .search {
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.search.search > svg {
+  top: 0.875rem;
+  left: 0.8125rem;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.bar.bar .search > input {
+  flex: 1 1 8rem;
+  padding-inline-start: 2.5rem;
+}
+
+.searchFields .search {
+  flex: 1 1 14rem;
+}
+
+/* The gate holds the search button of the phone at 56 px; the field beside it is as high. */
+.bar.bar .searchActions > button {
+  min-height: 3.5rem;
+  border-color: transparent;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.bar.bar .searchActions > button:not(:disabled):hover {
+  background: hsl(var(--primary-hover));
+}
+
+.bar.bar .searchActions > button:disabled {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+}
+
+.searchFields .search > svg {
+  top: 1.1875rem;
+}
+
+.bar [data-slot='filter-group'] select,
+.field.field.field > select {
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
 @media (min-width: 900px) {
   .tab {
     padding-inline: 0.875rem;
-    font-size: 1rem;
   }
 
-  /* The lists name themselves ("All origins"); their labels stay for assistive technology. */
+  .bar.bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(65%);
+    gap: var(--sp-3);
+    padding-inline: 1.25rem;
+  }
+
+  .bar.bar.bar [data-slot='filter-group'] {
+    display: flex;
+    align-items: start;
+    gap: 0.625rem;
+  }
+
+  .bar [data-slot='filter-field'] {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .bar.bar .searchActions > button {
+    min-height: var(--control);
+  }
+
+  .searchFields .search > svg {
+    top: 0.875rem;
+  }
+
   .field > span {
     position: absolute;
     width: 1px;
@@ -50,11 +187,31 @@
     position: relative;
   }
 
-  /* Outweighs the scoped size of every control. */
   .field.field.field > select {
-    font-size: 0.9375rem;
+    font-size: var(--fs-body);
     font-weight: 600;
     white-space: nowrap;
-    text-overflow: ellipsis;
+  }
+}
+
+@media (min-width: 1200px) {
+  .bar.bar [data-slot='filter-field'] {
+    max-width: 18rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tab[aria-current] {
+    border-color: Highlight;
+  }
+
+  .bar.bar :is(input[type='search'], select, button) {
+    border-color: ButtonText;
   }
 }

@@ -2,6 +2,7 @@
 
 import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { CaseFilterLabel, CaseFilterSearch } from '@/components/office/case-filter-controls';
+import officeStyles from '@/components/office/claims-filters.module.css';
 import { isPrimaryNavigationClick } from '@/lib/primary-navigation-click';
 import { Link, useRouter } from '@/i18n/routing';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
@@ -174,7 +175,7 @@ export function StaffClaimsControls({
       className={styles.controls}
       data-testid="staff-claims-filters"
     >
-      <div data-slot="filter-bar">
+      <div data-slot="filter-bar" className={officeStyles.bar}>
         <form
           action={formAction}
           data-testid="staff-claims-search-form"
@@ -189,7 +190,7 @@ export function StaffClaimsControls({
             {searchInputLabel}
           </label>
           <div
-            className={`${styles.searchFields} flex min-w-0 flex-col gap-2 md:flex-row md:flex-wrap md:items-start`}
+            className={`${officeStyles.searchFields} flex min-w-0 flex-col gap-2 md:flex-row md:flex-wrap md:items-start`}
           >
             <CaseFilterSearch>
               <input
@@ -201,10 +202,10 @@ export function StaffClaimsControls({
                 placeholder={searchPlaceholder}
                 data-testid="staff-claims-search-input"
               />
-              <div className={`${styles.searchActions} flex flex-wrap`}>
+              <div className={`${officeStyles.searchActions} flex flex-wrap`}>
                 <button
                   disabled={controlsBusy}
-                  className={`${OUTLINED_LINK} scroll-my-24 disabled:cursor-not-allowed disabled:opacity-50`}
+                  className={`${OUTLINED_LINK} scroll-my-24 disabled:cursor-not-allowed`}
                   type="submit"
                   data-testid="staff-claims-search-submit"
                 >

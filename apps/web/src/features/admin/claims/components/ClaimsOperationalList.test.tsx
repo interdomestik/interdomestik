@@ -133,7 +133,8 @@ describe('ClaimsOperationalList', () => {
 
     const text = cards()[0].textContent ?? '';
     for (const fact of [
-      'CLM-0001 · ',
+      'CLM-0001',
+      'Automjet',
       'Veprim stafi — Drita Demo',
       'Me vonesë',
       'Procesim',
@@ -144,6 +145,19 @@ describe('ClaimsOperationalList', () => {
     ]) {
       expect(text.split(fact), fact).toHaveLength(2);
     }
+    const row = within(cards()[0]);
+    expect(row.getByTestId('claim-identity')).toHaveTextContent('CLM-0001');
+    expect(row.getAllByRole('cell').map(cell => cell.dataset.officeColumn)).toEqual([
+      'turn',
+      'updated',
+      'title',
+      'step',
+      'phase',
+      'member',
+    ]);
+    expect(row.getAllByRole('cell')[4]).toHaveTextContent('AutomjetProcesim9 ditë në këtë fazë');
+    expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim9 ditë në këtë fazë');
+    expect(row.getAllByRole('link')).toEqual([row.getByRole('link', { name: 'Dëm nga uji' })]);
   });
 
   it('puts the cases under who acts now', () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import officeStyles from '@/components/office/claims-filters.module.css';
 import { useTranslations } from 'next-intl';
 
 import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
@@ -37,7 +38,12 @@ export function ClaimsLifecycleTabs({ stats }: Readonly<ClaimsLifecycleTabsProps
   const counted = (name: string, count: number) => `${name} (${count})`;
 
   return (
-    <div data-office-stage="" data-slot="filter-bar" data-testid="claims-lifecycle-tabs">
+    <div
+      className={officeStyles.bar}
+      data-office-stage=""
+      data-slot="filter-bar"
+      data-testid="claims-lifecycle-tabs"
+    >
       <ClaimsFilterSelect
         label={t('case_list.columns.stage')}
         options={[

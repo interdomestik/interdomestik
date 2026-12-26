@@ -3,78 +3,10 @@
 .board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--sp-3);
   overflow-wrap: anywhere;
 }
 
 .workspace [data-slot='filter-bar'] {
   margin-bottom: 0;
-}
-
-/* The lists are as high as the field beside them. */
-.workspace .controls [data-slot='filter-bar'] [data-slot='filter-group'] select {
-  min-height: max(56px, 2.75rem);
-}
-
-/* The shell gives every control of this list `min-height: 2.75rem` and `min-width: 0`
-   (role-workspace.module.css), so these carry one step more. The field and its button are one row. */
-.workspace .controls .searchFields input,
-.workspace .controls .searchFields .searchActions > button {
-  min-height: max(56px, 2.75rem);
-}
-
-/* The search button is the end of the field: one edge around both, a line between. */
-.workspace .controls .searchFields > [data-slot='filter-search'] {
-  align-items: stretch;
-  gap: 0;
-}
-
-.workspace .controls .searchFields > [data-slot='filter-search'] > input {
-  /* At doubled text on a narrow screen the button drops under the field instead of crushing it. */
-  flex: 1 1 8rem;
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
-
-.workspace .controls .searchFields .searchActions {
-  flex: none;
-  margin-inline-start: -1px;
-}
-
-.workspace .controls .searchFields .searchActions > button {
-  align-self: stretch;
-  border-color: hsl(var(--input));
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-  background: hsl(var(--surface));
-  color: hsl(var(--primary));
-}
-
-/* On the phone the position stands above its two buttons, which keep one row, as on the admin list. */
-@media (max-width: 899.9px) {
-  .workspace [data-testid='staff-claims-pagination'] {
-    justify-content: flex-start;
-  }
-
-  .workspace [data-testid='staff-claims-pagination'] [data-office-page-status] {
-    flex-basis: 100%;
-  }
-}
-
-@media (min-width: 900px) {
-  /* A link that clears the search may stand under the field; the lists stay beside the field. */
-  .workspace [data-slot='filter-bar'] {
-    align-items: start;
-  }
-
-  .searchFields > [data-slot='filter-search'] {
-    flex: 1 1 16rem;
-  }
-}
-
-/* Room for "my queue and unassigned" in full where the line can hold it. */
-@media (min-width: 1200px) {
-  .workspace [data-slot='filter-group'] [data-slot='filter-field'] {
-    max-width: 18rem;
-  }
 }

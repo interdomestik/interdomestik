@@ -1,10 +1,10 @@
 'use client';
 
-import { Button, StateBlock } from '@interdomestik/ui';
+import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 
-import styles from '@/components/office/case-table.module.css';
+import { CaseListState } from '@/components/office/case-list-state';
 import { CaseTable } from '@/components/office/case-table';
 import { Link } from '@/i18n/routing';
 
@@ -19,26 +19,19 @@ function NoCases() {
   const isFiltered = isCaseListFiltered(searchParams);
 
   return (
-    <div className={styles.panel} data-testid="ops-table-empty">
-      {isFiltered ? (
-        <StateBlock
-          kind="empty"
-          title={t('table.empty_state')}
-          description={t('case_list.filtered_hint')}
-          action={
-            <Button asChild variant="outline">
-              <Link href="/admin/claims">{t('case_list.clear_filters')}</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <StateBlock
-          kind="empty"
-          title={t('case_list.empty')}
-          description={t('case_list.empty_hint')}
-        />
-      )}
-    </div>
+    <CaseListState
+      testId="ops-table-empty"
+      kind="empty"
+      title={t(isFiltered ? 'table.empty_state' : 'case_list.empty')}
+      description={t(isFiltered ? 'case_list.filtered_hint' : 'case_list.empty_hint')}
+      action={
+        isFiltered && (
+          <Button asChild variant="outline">
+            <Link href="/admin/claims">{t('case_list.clear_filters')}</Link>
+          </Button>
+        )
+      }
+    />
   );
 }
 
@@ -47,19 +40,17 @@ export function ClaimsOperationalList({ claims }: Readonly<{ claims: ClaimOperat
   const t = useTranslations('admin.claims_page');
   if (claims.length === 0) return <NoCases />;
 
-  const columns = [
-    t('case_list.columns.case'),
-    t('case_list.columns.next_step'),
-    t('case_list.columns.turn'),
-    t('case_list.columns.stage'),
-    t('source.member'),
-    t('table.headers.updated'),
-  ];
-
   return (
     <CaseTable
       caption={t('title')}
-      columns={columns}
+      columns={{
+        title: t('case_list.columns.case'),
+        step: t('case_list.columns.next_step'),
+        turn: t('case_list.columns.turn'),
+        phase: t('case_list.columns.stage'),
+        member: t('source.member'),
+        updated: t('table.headers.updated'),
+      }}
       groups={groupCases(claims).map(({ group, rows }) => ({
         key: group,
         label: t(`case_list.group.${group}`),
