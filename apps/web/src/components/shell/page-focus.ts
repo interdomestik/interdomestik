@@ -29,3 +29,14 @@ export function pageTakesFocus(): boolean {
   asked.byPageUntil = 0;
   return waits;
 }
+
+/**
+ * The page's region can hold the focus only while it has it. If it always could, a stray click on
+ * the page would take the focus from a heading or control that a finished action gave it to.
+ */
+export function focusPageRegion(region: HTMLElement | null | undefined): void {
+  if (!region) return;
+  region.tabIndex = -1;
+  region.addEventListener('blur', () => region.removeAttribute('tabindex'), { once: true });
+  region.focus({ preventScroll: true });
+}

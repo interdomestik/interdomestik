@@ -108,8 +108,11 @@ describe('the page that arrives', () => {
     const before = screen.getByRole('main');
     state.pathname = '/admin/overview';
     view.rerender(SHELLS.admin());
-    expect(screen.getByRole('main')).not.toBe(before);
-    expect(screen.getByRole('main')).toHaveFocus();
+    const page = screen.getByRole('main');
+    expect(page).not.toBe(before);
+    expect(page).toHaveFocus();
+    page.blur();
+    expect(page).not.toHaveAttribute('tabindex');
   });
 
   it('leaves the focus alone without a sheet, and the sheet open for a new tab', async () => {
@@ -117,6 +120,8 @@ describe('the page that arrives', () => {
     state.pathname = '/admin/claims';
     view.rerender(SHELLS.admin());
     expect(screen.getByRole('main')).not.toHaveFocus();
+    // A stray click on the page takes no focus: the region holds it only after a sheet.
+    expect(screen.getByRole('main')).not.toHaveAttribute('tabindex');
     const { links } = await openAccount();
     fireEvent.click(links[0], { metaKey: true });
     expect(document.querySelector('[data-frame-sheet]')).toBeInTheDocument();

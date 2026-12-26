@@ -22,7 +22,7 @@ import {
   recordMobileSheetOpener,
   type PendingSheetOpener,
 } from './mobile-sheet-focus';
-import { forgetPageFocus, sheetLeftForPage } from './page-focus';
+import { focusPageRegion, forgetPageFocus, sheetLeftForPage } from './page-focus';
 import {
   getActiveShellNavigationItem,
   ShellNavigation,
@@ -225,7 +225,7 @@ export function RoleShellMobileNavigation({
           pendingOpener.current = null;
           if (sheetLeftForPage() && page?.current) {
             event.preventDefault();
-            page.current.focus({ preventScroll: true });
+            focusPageRegion(page.current);
             return;
           }
           if (!canRestoreMobileSheetFocus(target)) return;

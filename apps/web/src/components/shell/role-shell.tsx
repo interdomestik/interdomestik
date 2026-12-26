@@ -24,7 +24,7 @@ import {
   withTheme,
   type RoleShellLabels,
 } from './role-shell-mobile-navigation';
-import { pageTakesFocus } from './page-focus';
+import { focusPageRegion, pageTakesFocus } from './page-focus';
 import { ShellNavigation, type ShellNavigationItem } from './shell-navigation';
 
 type RoleShellProps = Readonly<{
@@ -122,7 +122,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
   const page = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (pageTakesFocus()) page.current?.focus({ preventScroll: true });
+    if (pageTakesFocus()) focusPageRegion(page.current);
   }, [props.pathname]);
   const mobileNavigationControl = (
     <RoleShellMobileNavigation
@@ -192,8 +192,6 @@ export function RoleShell(props: RoleShellProps): ReactNode {
         </header>
         <main
           ref={page}
-          // Not a stop of the Tab key: only a menu that was left for a page puts the focus here.
-          tabIndex={-1}
           data-density={props.density}
           className={withTheme(
             mobileNavigation === 'bottom'

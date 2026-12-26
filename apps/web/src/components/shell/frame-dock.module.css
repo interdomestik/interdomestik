@@ -9,14 +9,6 @@
   backdrop-filter: none;
 }
 
-/* What is scrolled to or takes the focus stops above the dock, never under it. In rem: with enlarged
-   text the dock is higher too. */
-@media (max-width: 899.98px) {
-  :root:has(.dock) {
-    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  }
-}
-
 /* An entry is never narrower than its label. When five no longer fit, a whole entry wraps. */
 .dock.dock[data-wp18-theme] > div {
   flex-wrap: wrap;
