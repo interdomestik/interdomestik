@@ -71,11 +71,7 @@ export function SuccessStatusActions(props: {
       >
         {props.membershipActive ? props.copy.activeHelper : props.copy.helper}
       </p>
-      {announcement ? (
-        <p role="status" className="font-semibold">
-          {announcement}
-        </p>
-      ) : null}
+      {announcement ? <output className="block font-semibold">{announcement}</output> : null}
     </div>
   );
 }

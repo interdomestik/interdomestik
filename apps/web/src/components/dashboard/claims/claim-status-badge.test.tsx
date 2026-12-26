@@ -56,4 +56,14 @@ describe('ClaimStatusBadge', () => {
     render(<ClaimStatusBadge status={null} />);
     expect(screen.getByText('Unknown')).toBeInTheDocument();
   });
+
+  it.each([
+    ['resolved', 'done'],
+    ['rejected', 'failed'],
+    ['draft', 'attention'],
+    ['submitted', 'waiting'],
+  ])('marks %s as %s in the standard form', (status, tone) => {
+    const { container } = render(<ClaimStatusBadge status={status} standard />);
+    expect(container.querySelector('[data-slot="status"]')).toHaveAttribute('data-tone', tone);
+  });
 });

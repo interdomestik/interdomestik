@@ -197,7 +197,9 @@ test.describe('Member pages reflow inside the role shell', () => {
     const path = routes.memberClaims(info);
     await gotoApp(page, path, info, { marker: 'member-claims-filter-region' });
 
-    const table = page.getByTestId('member-claims-table-region').getByRole('table');
+    // Scope to the mounted shell: streamed SSR chunks can briefly hold a hidden copy outside it.
+    const content = memberContent(page);
+    const table = content.getByTestId('member-claims-table-region').getByRole('table');
     const row = table
       .getByRole('row')
       .filter({ has: page.getByRole('link') })

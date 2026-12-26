@@ -48,6 +48,26 @@ export function MemberClaimsEmptyCard({
   ) : null;
   const canStart = showsSettledEmpty && effectivePage === 1 && !hasFilters;
 
+  let action = null;
+  if (pageEmptyMessage) {
+    action = (
+      <Link
+        {...getPageLinkProps(1)}
+        aria-describedby={showsPageOneGuidance ? guidanceId : undefined}
+        className={PAGE_LINK}
+        ref={watchControl}
+      >
+        {tCommon('previous')}
+      </Link>
+    );
+  } else if (canStart) {
+    action = (
+      <Link className={PAGE_LINK} href={newCaseHref}>
+        {newCaseLabel ?? t('empty.createFirst')}
+      </Link>
+    );
+  }
+
   return (
     <div
       className={STATE_PANEL}
@@ -63,22 +83,7 @@ export function MemberClaimsEmptyCard({
             <output>{t(hasFilters ? 'empty.filtered' : 'empty.description')}</output>
           )
         }
-        action={
-          pageEmptyMessage ? (
-            <Link
-              {...getPageLinkProps(1)}
-              aria-describedby={showsPageOneGuidance ? guidanceId : undefined}
-              className={PAGE_LINK}
-              ref={watchControl}
-            >
-              {tCommon('previous')}
-            </Link>
-          ) : canStart ? (
-            <Link className={PAGE_LINK} href={newCaseHref}>
-              {newCaseLabel ?? t('empty.createFirst')}
-            </Link>
-          ) : null
-        }
+        action={action}
       />
     </div>
   );

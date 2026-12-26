@@ -7,11 +7,11 @@ import { isUiV2Enabled } from '@/lib/flags';
 import { isBillingTestActivationEnabled } from '@/lib/runtime-environment';
 import { getMemberSupportContacts } from '@/lib/support-contacts';
 import { getActiveSubscription } from '@interdomestik/domain-membership-billing/subscription';
-import { PageHead, Status } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 
 import { SuccessAccountPanel } from './success-account-panel';
 import { SuccessEntityDisclosure } from './success-entity-disclosure';
+import { SuccessPageHead } from './success-page-head';
 import { SuccessSecondaryContent } from './success-secondary-content';
 import { SuccessStatusActions } from './success-status-actions';
 
@@ -63,14 +63,10 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
         planId={planId ?? null}
       />
 
-      <PageHead
-        title={membershipActive ? t('title') : t('registered_title')}
-        status={
-          membershipActive ? (
-            <Status tone={cardNeedsAttention ? 'attention' : 'done'}>{t('status_active')}</Status>
-          ) : undefined
-        }
-        description={membershipActive ? t('subtitle') : undefined}
+      <SuccessPageHead
+        membershipActive={membershipActive}
+        cardNeedsAttention={cardNeedsAttention}
+        copy={t}
       />
 
       {membershipActive ? (
