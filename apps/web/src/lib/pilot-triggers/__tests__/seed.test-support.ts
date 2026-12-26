@@ -153,13 +153,21 @@ export function auditRows(admin: Admin, action: string) {
     from audit_log where action = ${action} order by tenant_id, entity_id`;
 }
 
+/**
+ * The hosted database lane names its server only in DATABASE_URL. The proof changes a role of the
+ * whole server, so it takes that name only for the disposable CI service that `db-lanes/run.mjs`
+ * accepts as well.
+ */
+function disposableLaneUrl(): string | undefined {
+  const { CI, DATABASE_URL, REQUIRE_RLS_COVERAGE } = process.env;
+  const disposable = 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test';
+  const inLane = CI === 'true' && REQUIRE_RLS_COVERAGE === '1' && DATABASE_URL === disposable;
+  return inLane ? DATABASE_URL : undefined;
+}
+
 /** Runs the proof on a scratch database, as the restricted runtime login. */
 export async function withTriggerDatabase(prove: (admin: Admin) => Promise<void>, connections = 1) {
-  // The hosted database lane names its disposable server only in DATABASE_URL. The proof changes a
-  // role of the whole server, so it takes that name nowhere else.
-  const { CI, DATABASE_URL, E2E_DATABASE_URL, REQUIRE_RLS_COVERAGE } = process.env;
-  const inDatabaseLane = CI === 'true' && REQUIRE_RLS_COVERAGE === '1';
-  const adminUrl = E2E_DATABASE_URL ?? (inDatabaseLane ? DATABASE_URL : undefined);
+  const adminUrl = process.env.E2E_DATABASE_URL ?? disposableLaneUrl();
   if (!adminUrl) throw new Error('E2E_DATABASE_URL is required for the pilot trigger proof');
   vi.stubEnv('DATABASE_URL', adminUrl);
   try {
