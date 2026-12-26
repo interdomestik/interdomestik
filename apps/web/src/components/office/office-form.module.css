@@ -1,6 +1,6 @@
 /* Presentation adapters for the sealed admin list markup. */
 .head > [data-slot='page-head'] {
-  margin-bottom: 0;
+  margin-bottom: 0.375rem;
 }
 
 .region {
@@ -16,7 +16,7 @@
   order: -1;
   width: auto;
   height: auto;
-  margin: -1.125rem 0 0.375rem;
+  margin: -1.5rem 0 0.375rem;
   overflow: visible;
   clip: auto;
   clip-path: none;
@@ -138,14 +138,14 @@ section:has([data-office-list]) + .pagination {
 .region
   [data-office-filters]:has(~ :is([data-office-stage], [data-office-list]))
   > [data-slot='filter-bar'],
-.region > [data-office-stage]:has(+ [data-office-list]) {
+.region.region > [data-office-stage]:has(+ [data-office-list]) {
   margin-block-end: calc(-1 * var(--sp-3));
   border-block-end: 0;
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
 
-.region > [data-office-stage] {
+.region.region > [data-office-stage] {
   border-block-start: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
@@ -171,7 +171,7 @@ section:has([data-office-list]) + .pagination {
 
 @media (min-width: 900px) {
   .region {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
+    grid-template-columns: minmax(0, 1fr) fit-content(19.5rem);
     grid-auto-flow: row dense;
     column-gap: 0;
   }
@@ -193,16 +193,12 @@ section:has([data-office-list]) + .pagination {
     padding-inline-end: 0.625rem;
   }
 
-  .region > [data-office-stage] {
+  .region.region > [data-office-stage] {
     grid-column: 2;
     border-block-start: 1px solid hsl(var(--border));
     border-inline-start: 0;
     border-start-end-radius: var(--radius-panel);
     padding-block-start: var(--sp-4);
     padding-inline-start: 0;
-  }
-
-  .region [data-office-stage] select {
-    min-width: 0;
   }
 }

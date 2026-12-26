@@ -18,6 +18,11 @@
   border-top: 1px solid hsl(var(--border-subtle));
 }
 
+.list.list .group {
+  border-block: 1px solid hsl(var(--border));
+  border-block-end-color: hsl(var(--border-subtle));
+}
+
 .list.list .group > th {
   height: auto;
   padding: 0.625rem 1.125rem;
@@ -75,7 +80,7 @@
   background: hsl(var(--primary));
 }
 
-.list.list .case > td {
+.list.list.list .case > td {
   min-width: 0;
   height: auto;
   padding: 0;
@@ -199,7 +204,8 @@
   }
 
   .case [data-office-column='title'] > small + small::before,
-  .case :is([data-office-phase], [data-office-column='member']) > small:not(:first-child)::before,
+  .case [data-office-phase] > small:not(:first-child)::before,
+  .case > [data-office-column='member'] > small::before,
   .case [data-office-detail]::after {
     content: ' · ';
   }
