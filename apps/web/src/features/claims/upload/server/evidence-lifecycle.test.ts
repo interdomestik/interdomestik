@@ -94,6 +94,9 @@ it('confirms after the expiry only what was stored in time, and stores nothing n
         confirmation: { ...doc, uploadIntentToken, ...change },
       });
     vi.setSystemTime(new Date('2026-12-24T10:15:00.001Z'));
+    const closing = { success: false, error: 'evidence_upload_closing', status: 500 };
+    expect(await confirm()).toEqual(closing);
+    vi.setSystemTime(new Date('2026-12-24T10:20:00.001Z'));
     const expired = { success: false, error: 'evidence_upload_expired', status: 409 };
     expect(await confirm()).toEqual(expired);
     expect(m.list).not.toHaveBeenCalled();
