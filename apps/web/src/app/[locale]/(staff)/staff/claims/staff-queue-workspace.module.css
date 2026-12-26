@@ -47,6 +47,17 @@
   color: hsl(var(--primary));
 }
 
+/* On the phone the position stands above its two buttons, which keep one row, as on the admin list. */
+@media (max-width: 899.9px) {
+  .workspace [data-testid='staff-claims-pagination'] {
+    justify-content: flex-start;
+  }
+
+  .workspace [data-testid='staff-claims-pagination'] [data-office-page-status] {
+    flex-basis: 100%;
+  }
+}
+
 /* 44 px also for a name of two or three letters, and where the root size is under 16 px. */
 .workspace .controls .filters fieldset a {
   min-width: max(2.75rem, 44px);
