@@ -10,7 +10,7 @@ type FailureStage = 'admission' | 'request' | 'storage' | 'queue' | 'dispatch' |
 export function logPolicyUploadFailure(
   stage: FailureStage,
   error: unknown,
-  { requestId, runId }: { requestId: string; runId?: string } = { requestId: randomUUID() }
+  { requestId = randomUUID(), runId }: { requestId?: string; runId?: string } = {}
 ) {
   Sentry.captureException(error);
   console.error('[policy-upload] Internal failure', {
