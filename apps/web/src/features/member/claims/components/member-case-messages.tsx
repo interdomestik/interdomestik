@@ -1,5 +1,7 @@
 'use client';
 
+import { MessageCircle } from 'lucide-react';
+
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { Button, Textarea } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
@@ -164,6 +166,7 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
   return (
     <MemberClaimSection
       label={disclosure.label}
+      icon={MessageCircle}
       notice={notice}
       alert={error}
       onToggle={open => {

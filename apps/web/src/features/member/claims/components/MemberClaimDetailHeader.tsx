@@ -3,12 +3,12 @@
 import type { OpsActionConfig } from '@/components/ops/adapters/claims';
 import { Link } from '@/i18n/routing';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
-import { Button, Card, Row, RowList } from '@interdomestik/ui';
-import { ArrowLeft, FileText, History, MessageCircle, TrendingUp, Upload } from 'lucide-react';
+import { Button } from '@interdomestik/ui';
+import { ArrowLeft, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import styles from './member-claim-detail.module.css';
-import { MemberClaimSection, revealClaimSection } from './member-claim-section';
+import { revealClaimSection } from './member-claim-section';
 import { DETAIL_BUTTON } from './member-claim-detail-styles';
 
 export const MEMBER_CLAIM_DETAIL_SECTION_IDS = Object.freeze({
@@ -51,14 +51,13 @@ export function MemberClaimDetailHeader({
   const tCase = useTranslations('claims.memberCase.case');
   // Section links follow the task-first page reading order.
   const sectionLinks = [
-    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.progress, label: t('progress'), icon: <TrendingUp /> },
+    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.progress, label: t('progress') },
     {
       id: MEMBER_CLAIM_DETAIL_SECTION_IDS.messaging,
       label: t('messages'),
-      icon: <MessageCircle />,
     },
-    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence, label: t('evidence'), icon: <FileText /> },
-    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.history, label: t('history'), icon: <History /> },
+    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence, label: t('evidence') },
+    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.history, label: t('history') },
   ];
 
   return (
@@ -123,23 +122,20 @@ export function MemberClaimDetailHeader({
           ))}
       </div>
 
-      <MemberClaimSection label={t('sectionNavigation')}>
-        <nav aria-label={t('sectionNavigation')}>
-          <Card>
-            <RowList>
-              {sectionLinks.map(section => (
-                <Row
-                  key={section.id}
-                  href={`#${section.id}`}
-                  linkAs={SectionJumpLink}
-                  icon={section.icon}
-                  title={section.label}
-                />
-              ))}
-            </RowList>
-          </Card>
-        </nav>
-      </MemberClaimSection>
+      <nav aria-label={t('sectionNavigation')} className="sr-only focus-within:not-sr-only">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1">
+          {sectionLinks.map(section => (
+            <li key={section.id}>
+              <SectionJumpLink
+                href={`#${section.id}`}
+                className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-primary focus:outline focus:outline-2 focus:outline-ring"
+              >
+                {section.label}
+              </SectionJumpLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

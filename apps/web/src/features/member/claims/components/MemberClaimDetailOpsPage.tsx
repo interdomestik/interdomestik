@@ -19,7 +19,7 @@ import {
   DETAIL_TERM,
 } from './member-claim-detail-styles';
 import { MemberClaimTimeline } from './member-claim-timeline';
-import { LifeBuoy } from 'lucide-react';
+import { ClipboardList, FileText, Gauge, History, LifeBuoy, Scale, TrendingUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
 import type { MemberCaseTurn } from './member-case-turn';
@@ -209,6 +209,7 @@ export function MemberClaimDetailOpsPage({
 
       <MemberClaimSection
         label={tContinuity('progress')}
+        icon={TrendingUp}
         notice={notice}
         alert={turn.kind === 'unread'}
         childErrorLabel={t('informationRequests.downloadError')}
@@ -225,7 +226,9 @@ export function MemberClaimDetailOpsPage({
           />
           {informationRequests}
         </section>
+      </MemberClaimSection>
 
+      <MemberClaimSection label={tAssurance('title')} icon={LifeBuoy}>
         {renderHelpSummary()}
       </MemberClaimSection>
 
@@ -242,6 +245,7 @@ export function MemberClaimDetailOpsPage({
       <div className="min-w-0 space-y-4">
         {claim.recoveryDecision ? (
           <MemberClaimSection
+            icon={Scale}
             label={t(
               `detail.recoveryDecision.${claim.recoveryDecision.status === 'accepted' ? 'acceptedTitle' : 'declinedTitle'}`
             )}
@@ -254,16 +258,16 @@ export function MemberClaimDetailOpsPage({
         ) : null}
 
         {claim.matterAllowance ? (
-          <MemberClaimSection label={t('detail.matterAllowance.title')}>
+          <MemberClaimSection label={t('detail.matterAllowance.title')} icon={Gauge}>
             <MemberClaimMatterAllowanceCard allowance={claim.matterAllowance} />
           </MemberClaimSection>
         ) : null}
 
-        <MemberClaimSection label={t('detail.caseDetails')}>
+        <MemberClaimSection label={t('detail.caseDetails')} icon={ClipboardList}>
           <MemberClaimFactsCard claim={claim} />
         </MemberClaimSection>
 
-        <MemberClaimSection label={tContinuity('evidence')}>
+        <MemberClaimSection label={tContinuity('evidence')} icon={FileText}>
           <section
             id={MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence}
             aria-label={tContinuity('evidence')}
@@ -279,7 +283,7 @@ export function MemberClaimDetailOpsPage({
       </div>
 
       <div className={styles.history}>
-        <MemberClaimSection label={tContinuity('history')}>
+        <MemberClaimSection label={tContinuity('history')} icon={History}>
           <aside
             id={MEMBER_CLAIM_DETAIL_SECTION_IDS.history}
             aria-label={tContinuity('history')}

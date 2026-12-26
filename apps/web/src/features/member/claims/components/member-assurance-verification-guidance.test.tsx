@@ -26,7 +26,11 @@ import notificationsSq from '@/messages/sq/notifications.json';
 import notificationsMk from '@/messages/mk/notifications.json';
 import notificationsSr from '@/messages/sr/notifications.json';
 import { MemberClaimDetailOpsPage } from './MemberClaimDetailOpsPage';
-import { ClaimInformationRequests, request } from './information-request-component-test-support';
+import {
+  ClaimInformationRequests,
+  request,
+  requestCases,
+} from './information-request-component-test-support';
 
 vi.mock('@/actions/messages', () => ({
   getMessagesForClaim: vi.fn().mockResolvedValue({ success: true, messages: [] }),
@@ -103,32 +107,6 @@ function expectTaskFirstReadingOrder() {
 
 type TestClaim = Parameters<typeof MemberClaimDetailOpsPage>[0]['claim'];
 type Requests = Parameters<typeof ClaimInformationRequests>[0]['requests'];
-const requestCases: { name: string; requests: Requests; hasUpload: boolean }[] = [
-  { name: 'absent', requests: [], hasUpload: false },
-  { name: 'open', requests: [request], hasUpload: true },
-  {
-    name: 'fulfilled',
-    requests: [
-      {
-        ...request,
-        status: 'fulfilled',
-        fulfilledAt: '2026-09-18T11:00:00.000Z',
-        fulfilledDocumentId: 'document-1',
-        progress: 'acknowledged',
-        evidence: [
-          {
-            documentId: 'document-1',
-            documentName: 'repair-estimate.pdf',
-            submittedAt: '2026-09-17T09:00:00.000Z',
-            acknowledgedAt: '2026-09-17T10:00:00.000Z',
-          },
-        ],
-      },
-    ],
-    hasUpload: false,
-  },
-];
-
 // Secondary case content that must stay below the member tasks, help and messages.
 const secondaryCaseContent: Partial<TestClaim> = {
   recoveryDecision: {
@@ -221,6 +199,8 @@ async function renderAssurance(
   await user.click(
     screen.getByText(locale.claims.claims.detail.continuity.progress, { selector: 'summary' })
   );
+  const helpLabel = locale.tracking['claims-tracking'].tracking.assurance.title;
+  await user.click(screen.getByText(helpLabel, { selector: 'summary' }));
 }
 
 describe('neutral mounted verification handling assurance', () => {

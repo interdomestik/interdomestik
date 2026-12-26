@@ -81,15 +81,28 @@ describe('case phase presentation', () => {
   it('checks only verification when court followed it directly', () => {
     show('court', 'office', 'large', [{ statusFrom: 'verification', statusTo: 'court' }]);
     const steps = screen.getAllByRole('listitem');
+    expect(steps[0]).toHaveAttribute('data-mark', 'later');
+    expect(steps[0].querySelector('.lucide-send')).toBeInTheDocument();
+    expect(steps[1]).toHaveAttribute('data-mark', 'done');
+    expect(steps[1].querySelector('.lucide-check')).toBeInTheDocument();
     expect(steps[1]).toHaveTextContent('Kontroll, Përfunduar');
+    expect(steps[2]).toHaveAttribute('data-mark', 'later');
     expect(screen.getAllByText(/Përfunduar/)).toHaveLength(1);
     expect(steps[3].querySelector('svg.lucide-gavel')).toBeInTheDocument();
   });
 
-  it('keeps the original icons and blue marks on home without any completion claims', () => {
-    const { container } = show('evaluation', 'you', 'large');
+  it.each([
+    { view: 'home', history: undefined },
+    { view: 'case detail with empty history', history: [] },
+    {
+      view: 'case detail with fallback history',
+      history: [{ statusFrom: null, statusTo: 'evaluation' }],
+    },
+  ])('shows blue marks with their own icons and no completion claim on $view', ({ history }) => {
+    const { container } = show('evaluation', 'you', 'large', history);
     expect(container.querySelectorAll('[data-mark="done"]')).toHaveLength(2);
     expect(container.querySelector('[data-mark="done"] .lucide-send')).toBeInTheDocument();
+    expect(container.querySelector('[data-mark="done"] .lucide-search')).toBeInTheDocument();
     expect(container.querySelector('.lucide-check')).not.toBeInTheDocument();
     expect(screen.queryByText(/Përfunduar/)).not.toBeInTheDocument();
   });

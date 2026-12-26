@@ -95,7 +95,6 @@ describe('MemberClaimDetailHeader', () => {
     ).toBeTruthy();
     const head = screen.getByTestId('member-claim-head');
     expect(head).toContainElement(backLink);
-    await user.click(screen.getByText('Case sections', { selector: 'summary' }));
     expect(head).toContainElement(screen.getByRole('navigation', { name: 'Case sections' }));
     const navigation = screen.getByRole('navigation', { name: 'Case sections' });
     const sectionLinks = within(navigation).getAllByRole('link');

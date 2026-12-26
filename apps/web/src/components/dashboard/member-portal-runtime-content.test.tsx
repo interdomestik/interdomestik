@@ -63,6 +63,13 @@ describe('Member portal', () => {
       expect(screen.queryByText(new RegExp(internal, 'u'))).not.toBeInTheDocument();
   });
 
+  it('separates the draft status and its reference in the row and link name', async () => {
+    await show([{ ...draft, reference: 'ZZ-833A597E' }]);
+    const link = row(/Property damage case/u);
+    expect(link).toHaveTextContent('Draft ZZ-833A597E');
+    expect(link).toHaveAccessibleName(/Draft ZZ-833A597E$/u);
+  });
+
   it('marks the case of the open request and puts it first', async () => {
     const other = { ...submitted, id: 'claim-9', reference: 'CLM-009' };
     await show([other, submitted], { turnPromise: WITH_REQUEST });
@@ -96,9 +103,9 @@ describe('Member portal', () => {
       { ...dated, id: 'c', occurredAt: '2026-08-29T14:00:00.000Z' },
     ]);
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      `${title}SentSent, 1 of 5The office is workingCLM-001`,
-      `${title}SentSent, 1 of 5The office is workingCLM-002`,
-      `${title}SentSent, 1 of 5The office is working${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
+      `${title}SentSent, 1 of 5The office is working CLM-001`,
+      `${title}SentSent, 1 of 5The office is working CLM-002`,
+      `${title}SentSent, 1 of 5The office is working ${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
       `All casesTotal: ${formatNumber(4, 'en')}`,
     ]);
     view.unmount();

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, CircleAlert } from 'lucide-react';
+import { ChevronRight, CircleAlert, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
 
 export function revealClaimSection(target: HTMLElement) {
@@ -33,6 +33,7 @@ export function useClaimSectionArrival(page: RefObject<HTMLDivElement | null>, p
 
 export function MemberClaimSection({
   label,
+  icon: Icon,
   children,
   notice,
   alert,
@@ -40,6 +41,7 @@ export function MemberClaimSection({
   onToggle,
 }: Readonly<{
   label: string;
+  icon: LucideIcon;
   children: ReactNode;
   notice?: string;
   alert?: boolean;
@@ -51,9 +53,12 @@ export function MemberClaimSection({
       className="group min-w-0 rounded-xl border border-border bg-card"
       onToggle={onToggle && (event => onToggle(event.currentTarget.open))}
     >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span data-slot="tile" aria-hidden="true">
+          <Icon />
+        </span>
         {label}
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="ms-auto flex shrink-0 items-center gap-2">
           <span role="status">
             {notice && (
               <>

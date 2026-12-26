@@ -7,7 +7,9 @@ import { waitForTestSignal } from './signal-wait.fixture';
 // Browser probe: wait for the mobile layout before the native fragment jump measures it.
 async function isLayoutSettledAt320Px(link: Element, targetId: string): Promise<boolean> {
   const root = document.documentElement;
-  const target = document.getElementById(targetId);
+  const target = link
+    .closest('[data-testid="member-claim-detail-page"]')
+    ?.querySelector(`#${targetId}`);
   if (root.clientWidth !== 320 || !target) return false;
 
   const captureLayout = () =>
@@ -29,10 +31,7 @@ async function isLayoutSettledAt320Px(link: Element, targetId: string): Promise<
 }
 
 // Browser probe: the target is on screen and its top stays put across two animation frames.
-async function isSettledInViewport(id: string): Promise<boolean> {
-  const target = document.getElementById(id);
-  if (!target) return false;
-
+async function isSettledInViewport(target: Element): Promise<boolean> {
   const { top, bottom } = target.getBoundingClientRect();
   if (top >= window.innerHeight || bottom <= 0) return false;
 
@@ -166,7 +165,7 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   for (const id of ['messaging', 'evidence', 'history']) {
     await openMemberCaseSection(page, `#member-claim-detail-${id}`);
   }
-  await openMemberCaseSection(page, 'nav:has(a[href="#member-claim-detail-messaging"])');
+  await openMemberCaseSection(page, '[data-testid="member-claim-help-summary"]');
   await expect(page.locator('[data-testid="member-claim-progress-summary"]:visible')).toHaveCount(
     1
   );
@@ -189,11 +188,12 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   // 320 CSS px: no horizontal reflow inside the case workspace, all sections still reachable.
   await page.setViewportSize({ width: 320, height: 720 });
   for (const selector of READING_ORDER_SELECTORS) {
-    await expect(page.locator(selector)).toBeVisible();
+    await expect(detail.locator(selector)).toBeVisible();
   }
   expect(await detailOverflow()).toBeLessThanOrEqual(1);
 
-  const messagesLink = page.locator('a[href="#member-claim-detail-messaging"]:visible');
+  const messagesLink = detail.locator('a[href="#member-claim-detail-messaging"]');
+  const messagesTarget = detail.locator('#member-claim-detail-messaging');
   await expect(messagesLink).toHaveCount(1);
   await waitForTestSignal(
     testInfo,
@@ -217,11 +217,11 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   await waitForTestSignal(testInfo, 'Finish the keyboard jump to messages', async remaining => {
     await expect(page).toHaveURL(/#member-claim-detail-messaging$/, { timeout: remaining() });
     await expect
-      .poll(() => page.evaluate(isSettledInViewport, 'member-claim-detail-messaging'), {
+      .poll(() => messagesTarget.evaluate(isSettledInViewport), {
         timeout: remaining(),
       })
       .toBe(true);
-    await expect(page.locator('#member-claim-detail-messaging')).toBeInViewport({
+    await expect(messagesTarget).toBeInViewport({
       timeout: remaining(),
     });
   });
@@ -234,9 +234,10 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   await page.setViewportSize({ width: 640, height: 512 });
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await openMemberCaseSection(page, '#member-claim-detail-progress');
-  await expect(page.locator('#member-claim-detail-progress')).toBeVisible();
-  await expect(page.locator('[data-testid="member-claim-help-summary"]')).toBeVisible();
-  await expect(page.locator('#member-claim-detail-messaging')).toBeVisible();
+  await openMemberCaseSection(page, '[data-testid="member-claim-help-summary"]');
+  await expect(detail.locator('#member-claim-detail-progress')).toBeVisible();
+  await expect(detail.getByTestId('member-claim-help-summary')).toBeVisible();
+  await expect(messagesTarget).toBeVisible();
   expect(await detailOverflow()).toBeLessThanOrEqual(1);
 
   const supportLink = page.locator('[data-testid="member-claim-trust-sla-support-link"]:visible');

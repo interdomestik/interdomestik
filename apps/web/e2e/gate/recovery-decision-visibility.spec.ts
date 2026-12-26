@@ -90,6 +90,7 @@ test.describe('Recovery decision visibility', () => {
         .where(eq(claimEscalationAgreements.id, decisionId));
 
       await memberPage.reload();
+      await openMemberCaseSection(memberPage, '[data-testid="member-claim-recovery-decision"]');
       await expect(memberDecisionCard.getByText(memberCopy.declinedTitle)).toBeVisible();
       await expect(memberDecisionCard.getByText(memberCopy.reasons.other.title)).toBeVisible();
       await expect(

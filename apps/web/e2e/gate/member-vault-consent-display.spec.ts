@@ -59,7 +59,6 @@ test.describe('Vault consent', () => {
         const c = C[l].claims, x = c.detail.continuity, L = [x.progress, x.messages, x.evidence, x.history], h = routes.member(l);
         await p.emulateMedia({ reducedMotion: 'no-preference' }); await gotoApp(p, routes.memberClaimDetail(u.claimId, l), n, { marker: 'member-claim-detail-page' });
 
-        await openMemberCaseSection(p, 'nav:has(a[href="#member-claim-detail-messaging"])');
         const b = p.getByTestId('member-claim-head').filter({ visible: true }).getByRole('link', { name: x.backToWorkspace, exact: true }), k = b.locator('xpath=ancestor::div[@data-testid="member-claim-head"][1]'), r = k.locator('xpath=..'), nav = r.getByRole('navigation', { name: x.sectionNavigation, exact: true }), a = nav.getByRole('link'), q = S.map(s => `#member-claim-detail-${s}`).join(','), N = r.locator(`header:has(a[href="${h}"]),nav[aria-label="${x.sectionNavigation}"],${q}`);
         await E(b).toBeVisible(); await E(b).toHaveAttribute('href', h);
         const fit = async () => E(await N.evaluateAll(items => { const d = document.documentElement, w = d.clientWidth; return d.scrollWidth <= w + 1 && items.length === 6 && items.every(e => { const box = e.getBoundingClientRect(); return e.getClientRects().length > 0 && box.left >= -1 && box.right <= w + 1; }); })).toBe(true);

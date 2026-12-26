@@ -93,7 +93,7 @@ function CasePhaseTrack({
         const past = position === 'done';
         const name = past && label === 'talks' && occurred?.has('court') ? 'court' : label;
         const completed = past && name !== 'end' && occurred?.has(name);
-        const state = past && occurred && !completed ? 'later' : position;
+        const state = past && occurred?.size && !completed ? 'later' : position;
         const isCurrent = position === 'current';
         const MarkIcon = completed
           ? Check

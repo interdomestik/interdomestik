@@ -117,7 +117,12 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
           )}
 
           {/* A number that no longer fits goes to the next line as a whole. */}
-          {mark && <span className="inline-block">{mark}</span>}
+          {mark && (
+            <>
+              {' '}
+              <span className="inline-block">{mark}</span>
+            </>
+          )}
         </>
       ),
       href: memberCaseHref(summary.id),

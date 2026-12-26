@@ -125,8 +125,6 @@ describe('MemberClaimDetailOpsPage', () => {
     renderPage();
     const user = userEvent.setup();
     expect(screen.getByTestId('member-claim-progress-summary')).not.toBeVisible();
-    const linksMenu = screen.getByText('Case sections');
-    await user.click(linksMenu);
     const nav = screen.getByRole('navigation', { name: 'Case sections' });
     for (const link of within(nav).getAllByRole('link')) await user.click(link);
     expect(screen.getByRole('link', { name: 'Back to your cases' })).toHaveAttribute('href', '/member/claims');
@@ -261,7 +259,7 @@ describe('MemberClaimDetailOpsPage', () => {
     expect(screen.getByTestId('member-claim-trust-sla-panel')).toBeInTheDocument();
     expect(screen.getByTestId('member-claim-sla-status')).toBeInTheDocument();
     expect(screen.getByText('SLA Status')).toBeInTheDocument();
-    expect(screen.getByText('Handling assurance')).toBeInTheDocument();
+    expect(screen.getByText('Handling assurance', { selector: 'h2' })).toBeInTheDocument();
     expectTestIdText([
       ['member-claim-sla-status-phase', 'Your case is in verification. If we need anything from you, it appears as a specific information request on this page.'],
       ['member-claim-trust-sla-state', 'Waiting for your action'],
@@ -269,7 +267,7 @@ describe('MemberClaimDetailOpsPage', () => {
     ]);
     expect(screen.getByTestId('member-claim-sla-status')).not.toHaveTextContent(
       'Waiting for your information before the SLA starts.');
-    await userEvent.click(screen.getByText('Progress', { selector: 'summary' }));
+    await userEvent.click(screen.getByText('Handling assurance', { selector: 'summary' }));
     expect(screen.getByRole('link', { name: /Contact support/ })).toHaveAttribute('href', '/member/help');
   });
 

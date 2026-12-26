@@ -1,4 +1,4 @@
-import { visibleMemberCaseWords } from './member-case-section.fixture';
+import { openMemberCaseSection, visibleMemberCaseWords } from './member-case-section.fixture';
 import {
   and,
   auditLog,
@@ -132,6 +132,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(dashboard.getByTestId('member-turn-empty')).toBeAttached();
       await expect(turn).toHaveCount(0);
       await member.page.goBack();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('request-evidence.pdf');
 
       const [submittedEvidence] = await db
