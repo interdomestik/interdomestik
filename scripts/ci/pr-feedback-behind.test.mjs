@@ -64,14 +64,14 @@ test('a current merge of another head fails that pull request closed', async () 
 function observe(f, { merges = [], attempts = [] }) {
   const seen = { pulls: 0, lists: 0 };
   const { request, pages } = f.client;
-  f.client.request = async endpoint => {
+  f.client.request = endpoint => {
     if (endpoint.endsWith('/pulls/17')) {
       seen.pulls++;
       f.evidence.pull.merge_commit_sha = merges.shift() ?? merge;
     }
     return request(endpoint);
   };
-  f.client.pages = async (endpoint, key) => {
+  f.client.pages = (endpoint, key) => {
     if (key === 'workflow_runs') {
       seen.lists++;
       const attempt = attempts.shift() ?? 1;
