@@ -103,7 +103,7 @@ const stops = (
 export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
   await t.test('stops when somebody stored a row of the person meanwhile', async () => {
     await runSequentially(late, async ([kind, rows]) => {
-      const message = new RegExp(`still there or new: ${kind} \\(1\\)\\. Start again`, 'u');
+      const message = new RegExp(String.raw`still there or new: ${kind} \(1\)\. Start again`, 'u');
       await stops(admin, message, async tx => {
         await erase(tx, subject.case);
         await filesToDelete(tx);
@@ -152,7 +152,9 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
       await tx`insert into storage.objects select 'claim-evidence', path
         from unnest(${files.filter(path => path !== second)}::text[]) path`;
       await run(tx, 'path-holders');
-      const answers = await run<{ path: string; answer: string }>(tx, 'file-check', files);
+      // One result for each statement of the block; the last statement answers.
+      const results = await run<{ path: string; answer: string }[]>(tx, 'file-check', files);
+      const answers = [...(results.at(-1) ?? [])];
       assert.deepEqual(
         new Map(answers.map(({ path, answer }) => [path, answer])),
         new Map(files.map(path => [path, path === second ? 'stays: policy' : 'delete']))
@@ -177,7 +179,11 @@ export async function proveTheLastCheck(t: TestContext, admin: postgres.Sql) {
         await erase(tx, subject.case, {}, sql => sql.replace(statement, () => rest));
         const after = ownRows(await rowsNaming(tx, subject, table));
         const [found, ...more] = forgottenColumns(before, after);
-        assert.match(found ?? 'nothing', new RegExp(`^${table}\\.${column}: not `, 'u'), name);
+        assert.match(
+          found ?? 'nothing',
+          new RegExp(String.raw`^${table}\.${column}: not `, 'u'),
+          name
+        );
         assert.deepEqual(more, [], name);
         await filesToDelete(tx);
       });
