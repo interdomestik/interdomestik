@@ -49,6 +49,8 @@ test.describe('Admin Verification Queue (Cash)', () => {
     await page.setViewportSize({ width: 320, height: 700 });
     await gotoApp(page, routes.adminLeads(testInfo), testInfo, { marker: 'verification-ops-page' });
     const buttons = page.getByTestId('cash-verification-row').locator('button');
+    // The server sends the table; the rows of a phone come with the page's own script.
+    await expect(page.getByTestId('ops-table').locator('table')).toHaveCount(0);
     await expect(buttons.first()).toBeVisible();
 
     const covered = await buttons.evaluateAll(all =>
