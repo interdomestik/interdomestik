@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { GitHubClient, isDirectInvocation } from './pr-delivery-api.mjs';
 import { collectFeedback, pendingReviewers } from './pr-delivery-feedback.mjs';
-import { eligiblePull, sameFeedbackIdentity } from './pr-feedback-refresh.mjs';
+import { eligiblePull } from './pr-feedback-refresh.mjs';
 
 const feedbackAuthors = new Set(
   JSON.parse(fs.readFileSync(new URL('./pr-delivery-contract.json', import.meta.url), 'utf8'))
@@ -46,41 +46,80 @@ function canonical(value) {
   return value;
 }
 
-export async function captureFeedback(client, number, expected) {
+export const FEEDBACK_MOVED = 'feedback source identity changed';
+export const FEEDBACK_MERGE_MISMATCH = 'feedback merge identity mismatch';
+
+async function requireMergeOf(client, sha, head, base) {
+  const merge = await client.request(`repos/${client.repository}/git/commits/${sha}`);
+  const [first, second, ...more] = (merge.parents ?? []).map(parent => parent.sha);
+  if (more.length || second !== head || !first || (base && first !== base))
+    throw new Error(FEEDBACK_MERGE_MISMATCH);
+}
+
+// The identity is the tested merge of `expected`. A pull request behind main keeps its base and head,
+// while GitHub rebuilds its current merge on a newer main: that one must still merge this same head,
+// and it must not move while the feedback is read.
+// One key once. A list that names an item twice was read while it changed: it is refused as moved
+// and no entry of it is picked, also when the two entries look the same.
+function requireOnce(keys) {
+  const known = keys.filter(key => key !== undefined && key !== null);
+  if (new Set(known).size !== known.length) throw new Error(FEEDBACK_MOVED);
+}
+
+export async function pagesOnce(client, endpoint, key) {
+  const result = await client.pages(endpoint, key);
+  requireOnce((result.values ?? []).map(item => item?.id));
+  return result;
+}
+
+// The same rule for every list of one feedback read. A review thread comes without an id in this
+// query, so the addresses of its comments are its key, across all pages.
+function readingOnce(client) {
+  const comments = [];
+  return {
+    repository: client.repository,
+    request: (...args) => client.request(...args),
+    pages: (endpoint, key) => pagesOnce(client, endpoint, key),
+    async graphql(query, variables) {
+      const data = await client.graphql(query, variables);
+      const threads = data.repository.pullRequest.reviewThreads.nodes;
+      comments.push(...threads.flatMap(thread => thread.comments.nodes.map(item => item.url)));
+      requireOnce(comments);
+      return data;
+    },
+  };
+}
+
+// `current` is the merge the caller saw on the pull request: the capture verifies that one, not another.
+export async function captureFeedback(client, number, expected, current) {
   const endpoint = `repos/${client.repository}/pulls/${number}`;
-  const identity = pull => ({
-    number: pull.number,
-    base: pull.base?.sha,
-    head: pull.head?.sha,
-    testedMerge: pull.merge_commit_sha,
-  });
-  const requireIdentity = pull => {
-    if (!eligiblePull(pull) || !sameFeedbackIdentity(identity(pull), { number, ...expected })) {
-      throw new Error('feedback source identity changed');
-    }
+  const { base, head, testedMerge } = expected;
+  const requireSource = pull => {
+    if (
+      !eligiblePull(pull) ||
+      pull.number !== number ||
+      pull.base.sha !== base ||
+      pull.head.sha !== head
+    )
+      throw new Error(FEEDBACK_MOVED);
   };
   const pull = await client.request(endpoint);
-  requireIdentity(pull);
-  const merge = await client.request(
-    `repos/${client.repository}/git/commits/${expected.testedMerge}`
-  );
-  if (
-    merge.parents?.length !== 2 ||
-    merge.parents[0].sha !== expected.base ||
-    merge.parents[1].sha !== expected.head
-  ) {
-    throw new Error('feedback merge identity mismatch');
-  }
-  const feedback = await collectFeedback(client, pull);
+  requireSource(pull);
+  if (current !== undefined && pull.merge_commit_sha !== current) throw new Error(FEEDBACK_MOVED);
+  await requireMergeOf(client, testedMerge, head, base);
+  if (pull.merge_commit_sha !== testedMerge)
+    await requireMergeOf(client, pull.merge_commit_sha, head);
+  const feedback = await collectFeedback(readingOnce(client), pull);
   if (Object.values(feedback.pagination).some(value => value !== true))
     throw new Error('feedback pagination incomplete');
   const finalPull = await client.request(endpoint);
-  requireIdentity(finalPull);
+  requireSource(finalPull);
+  if (finalPull.merge_commit_sha !== pull.merge_commit_sha) throw new Error(FEEDBACK_MOVED);
   feedback.pendingReviewers = [
     ...new Set([...feedback.pendingReviewers, ...pendingReviewers(finalPull)]),
   ];
   feedback.issueComments = issueAuthorIdentities(feedback.issueComments);
-  const bound = identity(finalPull);
+  const bound = { number, base, head, testedMerge };
   const digest = createHash('sha256')
     .update(JSON.stringify(canonical({ ...bound, feedback })))
     .digest('hex');
