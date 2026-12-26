@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { LANE_STEPS } from './lane-steps.mjs';
 
-export const DIGESTS = 'scripts/ci/test-lanes/way-digests.json';
+export const DIGESTS = 'scripts/ci/test-lane-way-digests.json';
 const EXTRA = {
   '.github/workflows/ci.yml': ['scripts/ci/main-coverage-reuse.mjs'],
   '.github/actions/validation-surface/action.yml': [

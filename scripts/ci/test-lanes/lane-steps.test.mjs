@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import yaml from 'js-yaml';
 import { LANE_STEPS } from './lane-steps.mjs';
 import { checkWays, DIGESTS, trackedActions } from './way.mjs';
-import { laneCommands, main, repoRoot } from './membership.mjs';
+import { laneCommands } from './lane-commands.mjs';
+import { main, repoRoot } from './membership.mjs';
 
 const read = file => readFileSync(join(repoRoot, file), 'utf8');
 const control = checkWays(repoRoot);
