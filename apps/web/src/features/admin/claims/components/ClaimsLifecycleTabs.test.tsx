@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AdminClaimsFilters } from '@/components/admin/claims/claims-filters';
 import { OfficeFilterNavigation } from '@/components/admin/office-filter-navigation';
+import { PENDING_FEEDBACK_TIMEOUT_MS } from '@/hooks/responsive-search-policy';
 
 import type { LifecycleStage } from '../types';
 import { STATS } from './__tests__/admin-claims-page-fixtures';
@@ -100,6 +101,21 @@ it('does not let a waiting search and the stage overwrite each other', () => {
   expect(state.replace).toHaveBeenCalledExactlyOnceWith(
     '/sq/admin/claims?status=active&poolAnchor=x&search=ana&view=list',
     { scroll: false }
+  );
+});
+
+it('falls back to the current stage when the answer never comes, and takes the next choice', () => {
+  render(page());
+  choose(stage(), 'legal');
+  expect(stage()).toHaveValue('legal');
+  act(() => {
+    vi.advanceTimersByTime(PENDING_FEEDBACK_TIMEOUT_MS);
+  });
+  expect(stage()).toHaveValue('all');
+  choose(stage(), 'completed');
+  expect(stage()).toHaveValue('completed');
+  expect(state.push).toHaveBeenLastCalledWith(
+    '/sq/admin/claims?status=active&lifecycle=completed&view=list'
   );
 });
 

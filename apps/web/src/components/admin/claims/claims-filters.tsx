@@ -123,31 +123,36 @@ export function AdminClaimsFilters() {
   const buildHref = (updates: SearchParamUpdates) =>
     `?${buildClaimsListQuery(searchParams, updates)}`;
 
-  const updateFilters = (updates: SearchParamUpdates): boolean => {
+  const updateFilters = (updates: SearchParamUpdates) => {
     // Synchronous read: a second control clicked inside the same burst stays
     // blocked while the first filter navigation still owns the url.
     if (getPendingKind()) {
-      return false;
+      return;
     }
 
     setChosen(updates);
-    return requestNavigation(updates, 'filter');
+    requestNavigation(updates, 'filter');
   };
-  // The list of stages stands beside this bar and sends its choice through the same guard.
+  const isFilterPending = pendingKind === 'filter';
+  // The list of stages stands beside this bar: it sends its choice through the same guard and shows
+  // what this bar has on its way.
   const owner = useOfficeFilterOwner();
+  const request = owner?.request;
+  const setOnItsWay = owner?.setOnItsWay;
   useEffect(() => {
-    if (!owner) return undefined;
-    owner.current = updates => {
+    if (!request) return undefined;
+    request.current = updates => {
       isStageStep.current = true;
-      const isAccepted = updateFilters(updates);
+      updateFilters(updates);
       isStageStep.current = false;
-      return isAccepted;
     };
     return () => {
-      owner.current = null;
+      request.current = null;
     };
   });
-  const isFilterPending = pendingKind === 'filter';
+  useEffect(() => {
+    setOnItsWay?.(isFilterPending ? chosen : null);
+  }, [chosen, isFilterPending, setOnItsWay]);
   const shownValue = (name: string, current: string) =>
     (isFilterPending && chosen[name]) || current;
   const assignment = shownValue('assigned', currentAssignment);

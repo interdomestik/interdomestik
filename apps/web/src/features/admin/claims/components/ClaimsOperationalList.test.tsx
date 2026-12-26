@@ -104,10 +104,13 @@ describe('ClaimsOperationalList', () => {
     expect(within(cards()[0]).getByText(word)).toBeInTheDocument();
   });
 
-  it('never shows the key of a category that has no name', () => {
-    show(claim({ category: 'unheard_of' }));
-    expect(cards()[0]).not.toHaveTextContent(/unheard_of|claims\.category/);
-  });
+  it.each(['unheard_of', 'constructor', 'toString', '__proto__', 'a.b', ' '])(
+    'never shows the key of the category "%s", which has no name',
+    category => {
+      show(claim({ claimNumber: null, category }));
+      expect(screen.getByTestId('claim-identity')).toHaveTextContent(/^Dëm nga uji$/);
+    }
+  );
 
   it('leaves out what is missing: no dash, no title in place of the number, no "0d"', () => {
     show(claim({ code: 'Dëm nga uji', claimNumber: null, updatedAt: null }));
