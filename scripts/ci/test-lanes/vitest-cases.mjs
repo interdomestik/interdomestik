@@ -6,25 +6,22 @@ import { isDeepStrictEqual } from 'node:util';
 // Started by runner-lists.mjs in the directory of one package, with the options of its lane. It prints
 // the settings that the package changes and the files of which Vitest itself runs at least one case.
 
-// Vitest's parser does not follow these; such a file is collected for real, with the lane's settings.
-const MAY_SKIP = /\b(?:skip|skipIf|runIf|todo|only|fails)\b/u;
+// Vitest's parser does not follow a condition or another name for these; a file with one of them, or
+// without a case that the parser finds, is collected for real, with the lane's settings.
+const MAY_SKIP = /\b(?:skip|skipIf|runIf|todo)\b/u;
 
 const entry = createRequire(join(process.cwd(), 'package.json')).resolve('vitest/node');
 const { createVitest, parseCLI } = await import(entry);
-const open = change =>
-  createVitest('test', {
-    ...parseCLI(['vitest', 'run', ...process.argv.slice(2)]).options,
-    watch: false,
-    ...change,
-  });
+const { options } = parseCLI(['vitest', 'run', ...process.argv.slice(2)]);
 const runs = module =>
   !module.errors().length &&
   [...module.children.allTests()].some(test => test.result().state !== 'skipped');
 
-const plain = await open({ config: false });
+// Without the package's configuration and without the options of the lane.
+const plain = await createVitest('test', { config: false, run: true, watch: false });
 const defaults = plain.config;
 await plain.close();
-const vitest = await open({});
+const vitest = await createVitest('test', { ...options, watch: false });
 const { config } = vitest;
 const settings = [...new Set([...Object.keys(defaults), ...Object.keys(config)])].filter(
   key => !isDeepStrictEqual(defaults[key], config[key])
