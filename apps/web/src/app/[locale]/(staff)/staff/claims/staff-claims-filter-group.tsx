@@ -1,6 +1,4 @@
-import styles from '@/components/office/claims-filters.module.css';
-import { Link } from '@/i18n/routing';
-import type { MouseEvent } from 'react';
+import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
 
 export type FilterOption = Readonly<{
   href: string;
@@ -11,37 +9,40 @@ export type FilterOption = Readonly<{
 }>;
 
 type Props = Readonly<{
+  disabled: boolean;
   isPending: boolean;
   label: string;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>, option: FilterOption) => void;
+  onChoose: (option: FilterOption) => void;
   options: readonly FilterOption[];
   testId: string;
+  /** The value on its way; without one the list shows what the address says. */
+  pendingValue: string | undefined;
 }>;
 
-export function StaffClaimsFilterGroup({ isPending, label, onNavigate, options, testId }: Props) {
+/** One of the three lists of the queue: each choice has the address the server built for it. */
+export function StaffClaimsFilterGroup({
+  disabled,
+  isPending,
+  label,
+  onChoose,
+  options,
+  testId,
+  pendingValue,
+}: Props) {
+  const current = options.find(option => option.isActive)?.value ?? options[0]?.value ?? '';
+
   return (
-    <fieldset className="m-0 min-w-0 border-0 p-0" data-testid={testId}>
-      <legend className="type-label mb-2 p-0 min-[900px]:sr-only">{label}</legend>
-      <div className={styles.tabs}>
-        {options.map(option => {
-          const isDisabled = isPending || option.isActive;
-          return (
-            <Link
-              key={option.value}
-              href={option.href}
-              aria-current={option.isActive ? 'true' : undefined}
-              aria-disabled={isDisabled ? 'true' : undefined}
-              className={styles.tab}
-              onClick={event => onNavigate(event, option)}
-              prefetch={false}
-              data-testid={option.testId}
-              tabIndex={isDisabled ? -1 : undefined}
-            >
-              <span className="min-w-0">{option.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </fieldset>
+    <ClaimsFilterSelect
+      label={label}
+      options={options}
+      value={pendingValue ?? current}
+      onChange={value => {
+        const option = options.find(candidate => candidate.value === value);
+        if (option) onChoose(option);
+      }}
+      testId={testId}
+      disabled={disabled}
+      isPending={isPending}
+    />
   );
 }

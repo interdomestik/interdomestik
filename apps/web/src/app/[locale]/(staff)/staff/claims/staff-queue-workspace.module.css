@@ -1,7 +1,6 @@
 .workspace,
 .controls,
-.board,
-.filters {
+.board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
@@ -9,8 +8,12 @@
 }
 
 .workspace [data-slot='filter-bar'] {
-  grid-template-columns: minmax(0, 1fr);
   margin-bottom: 0;
+}
+
+/* The lists are as high as the field beside them. */
+.workspace .controls [data-slot='filter-bar'] [data-slot='filter-group'] select {
+  min-height: max(56px, 2.75rem);
 }
 
 /* The shell gives every control of this list `min-height: 2.75rem` and `min-width: 0`
@@ -58,61 +61,13 @@
   }
 }
 
-/* 44 px also for a name of two or three letters, and where the root size is under 16 px. */
-.workspace .controls .filters fieldset a {
-  min-width: max(2.75rem, 44px);
-}
-
-.filters {
-  margin-block-start: 0.75rem;
-}
-
-.filterToggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: fit-content;
-  min-height: 2.75rem;
-  border: 1px solid hsl(var(--border-strong));
-  border-radius: var(--radius);
-  background: hsl(var(--surface));
-  padding: 0.375rem 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.filterToggle[data-active] {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--primary-mark));
-  color: hsl(var(--primary-hover));
-}
-
-.filterToggle > svg {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.filterDisclosure[open] > .filterToggle > svg:last-child {
-  transform: rotate(180deg);
-}
-
-.filterToggle:focus-visible {
-  outline: 3px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
-
 @media (min-width: 900px) {
+  /* A link that clears the search may stand under the field; the lists stay beside the field. */
+  .workspace [data-slot='filter-bar'] {
+    align-items: start;
+  }
+
   .searchFields > [data-slot='filter-search'] {
     flex: 1 1 16rem;
-  }
-
-  .filterDisclosure[open] > .filterToggle {
-    display: none;
-  }
-
-  .filters {
-    margin-block-start: 0;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

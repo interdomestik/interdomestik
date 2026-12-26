@@ -1,11 +1,12 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { translateStaffQueueTestMessage } from './_core.entry.test-support';
 
 const hoisted = vi.hoisted(() => ({
   authorizeMock: vi.fn(),
+  pushMock: vi.fn(),
   locale: 'en',
   getSessionMock: vi.fn(async () => ({
     user: {
@@ -35,9 +36,7 @@ vi.mock('@/i18n/routing', () => ({
       {children}
     </a>
   ),
-  useRouter: () => ({
-    push: vi.fn(),
-  }),
+  useRouter: () => ({ push: hoisted.pushMock }),
 }));
 
 vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', () => ({
@@ -212,13 +211,15 @@ describe('StaffClaimsPage', () => {
 
     render(tree);
 
-    expect(screen.getByTestId('staff-claims-assignment-filters')).toHaveTextContent(
-      'Assignment filter'
+    expect(screen.getByRole('combobox', { name: 'Assignment filter' })).toBe(
+      screen.getByTestId('staff-claims-assignment-filters')
     );
-    expect(screen.getByTestId('staff-claims-status-filters')).toHaveTextContent('Status filter');
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).toBe(
+      screen.getByTestId('staff-claims-status-filters')
+    );
   });
 
-  it('builds locale-relative filter hrefs so localized links do not double-prefix the route', async () => {
+  it('builds locale-relative filter addresses so the router does not double-prefix the route', async () => {
     const tree = await StaffClaimsPage({
       params: Promise.resolve({ locale: 'sq' }),
       searchParams: Promise.resolve({
@@ -230,17 +231,20 @@ describe('StaffClaimsPage', () => {
 
     render(tree);
 
-    expect(screen.getByTestId('staff-claims-assigned-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?status=verification&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-status-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=unassigned&search=Acme'
-    );
+    hoisted.pushMock.mockClear();
+    for (const group of ['assignment', 'status']) {
+      fireEvent.change(screen.getByTestId(`staff-claims-${group}-filters`), {
+        target: { value: 'all' },
+      });
+    }
+
+    expect(hoisted.pushMock.mock.calls).toEqual([
+      ['/staff/claims?status=verification&search=Acme'],
+      ['/staff/claims?assigned=unassigned&search=Acme'],
+    ]);
   });
 
-  it('passes and renders the diaspora filter state in staff queue links', async () => {
+  it('passes and renders the diaspora filter state in the staff queue', async () => {
     const tree = await StaffClaimsPage({
       params: Promise.resolve({ locale: 'en' }),
       searchParams: Promise.resolve({
@@ -255,11 +259,11 @@ describe('StaffClaimsPage', () => {
         diasporaOrigin: 'diaspora',
       })
     );
-    expect(screen.getByTestId('staff-claims-diaspora-filters')).toHaveTextContent('Origin filter');
-    expect(screen.getByTestId('staff-claims-diaspora-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims'
-    );
+    const origin = screen.getByRole('combobox', { name: 'Origin filter' });
+    expect(origin).toHaveValue('diaspora');
+    hoisted.pushMock.mockClear();
+    fireEvent.change(origin, { target: { value: 'all' } });
+    expect(hoisted.pushMock).toHaveBeenCalledExactlyOnceWith('/staff/claims');
     expect(screen.getByDisplayValue('diaspora')).toHaveAttribute('name', 'diaspora');
   });
 });

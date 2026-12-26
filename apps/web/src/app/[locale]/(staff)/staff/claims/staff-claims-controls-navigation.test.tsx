@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StaffClaimsControls } from './staff-claims-controls';
 import {
-  clickLink,
+  choose,
   completeNavigation,
   hiddenFieldValues,
   INITIAL_HREF,
   interact,
   isBusy,
+  list,
   renderRoutedControls,
   resetNavigationHarness,
   routerPush,
@@ -90,13 +91,11 @@ describe('StaffClaimsControls navigation lifecycle', () => {
     expect(routedResult()).toBe(SEARCH_HREF);
     expect(screen.getByTestId('staff-claims-filters')).toBe(section);
     expect(screen.getByTestId('staff-claims-search-input')).toHaveValue('  Claim 42  ');
-    expect(screen.getByTestId('staff-claims-assigned-filter-all')).not.toHaveAttribute(
-      'aria-disabled'
-    );
+    expect(list('assignment')).not.toHaveAttribute('aria-disabled');
     expectReleased();
 
     const nextHref = '/staff/claims?assigned=unassigned&diaspora=diaspora&search=Claim+42';
-    expect(await clickLink(screen.getByTestId('staff-claims-status-filter-all'))).toBe(false);
+    await choose('status', 'all');
     expect(routerPush).toHaveBeenLastCalledWith(nextHref);
     expect(pendingText()).toBe('Updating filters...');
 
@@ -137,7 +136,7 @@ describe('StaffClaimsControls navigation lifecycle', () => {
     expect(screen.getByTestId('staff-claims-search-submit')).toBeDisabled();
 
     await submitSearch();
-    expect(await clickLink(screen.getByTestId('staff-claims-status-filter-all'))).toBe(false);
+    await choose('status', 'all');
     expect(routerPush).toHaveBeenCalledTimes(1);
 
     await completeNavigation(SEARCH_HREF);
@@ -181,14 +180,14 @@ describe('StaffClaimsControls navigation lifecycle', () => {
   it('starts one navigation for duplicate primary activations in one event turn', async () => {
     renderControls();
     const form = screen.getByTestId('staff-claims-search-form');
-    const statusAll = screen.getByTestId('staff-claims-status-filter-all');
+    const statusList = list('status');
     const clearSearch = screen.getByRole('link', { name: 'Clear' });
 
     typeSearch('Claim 42');
     await interact(() => {
       fireEvent.submit(form);
       fireEvent.submit(form);
-      fireEvent.click(statusAll);
+      fireEvent.change(statusList, { target: { value: 'all' } });
       fireEvent.click(clearSearch);
     });
 
@@ -205,7 +204,7 @@ describe('StaffClaimsControls navigation lifecycle', () => {
     await traverseHistory(INITIAL_HREF);
     expectReleased();
 
-    await clickLink(screen.getByTestId('staff-claims-status-filter-all'));
+    await choose('status', 'all');
     expect(routerPush).toHaveBeenLastCalledWith(STATUS_ALL_HREF);
 
     await completeNavigation(SEARCH_HREF);
@@ -227,7 +226,7 @@ describe('StaffClaimsControls navigation lifecycle', () => {
     await traverseHistory(INITIAL_HREF);
     expectReleased();
 
-    await clickLink(screen.getByTestId('staff-claims-status-filter-all'));
+    await choose('status', 'all');
     expect(isBusy()).toBe(true);
     await completeNavigation(STATUS_ALL_HREF);
 
@@ -246,13 +245,13 @@ describe('StaffClaimsControls navigation lifecycle', () => {
   it('does not let an earlier owner timeline release a newer same-kind owner', async () => {
     renderControls();
 
-    await clickLink(screen.getByTestId('staff-claims-status-filter-all'));
+    await choose('status', 'all');
     await advance(6_000);
     await completeNavigation(STATUS_ALL_HREF);
     expectReleased();
 
     const assignedAllHref = '/staff/claims?diaspora=diaspora&search=Acme';
-    await clickLink(screen.getByTestId('staff-claims-assigned-filter-all'));
+    await choose('assignment', 'all');
     expect(routerPush).toHaveBeenLastCalledWith(assignedAllHref);
     await advance(5_000);
 
@@ -261,6 +260,23 @@ describe('StaffClaimsControls navigation lifecycle', () => {
 
     await completeNavigation(assignedAllHref);
     expect(routedResult()).toBe(assignedAllHref);
+    expectReleased();
+  });
+
+  it('shows the address plus only the one choice that is on its way', async () => {
+    renderControls();
+
+    await choose('status', 'all');
+    expect(list('status')).toHaveValue('all');
+    expect(list('assignment')).toHaveValue('unassigned');
+    // A second choice while one is pending starts nothing and is not shown.
+    await choose('assignment', 'all');
+    expect(list('assignment')).toHaveValue('unassigned');
+    expect(routerPush).toHaveBeenCalledExactlyOnceWith(STATUS_ALL_HREF);
+
+    // Back or forward takes over: the lists say what that address says.
+    await traverseHistory(INITIAL_HREF);
+    expect(list('status')).toHaveValue('verification');
     expectReleased();
   });
 });

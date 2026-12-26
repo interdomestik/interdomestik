@@ -8,6 +8,7 @@ import agentClaimsCatalog from '@/messages/sq/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/sq/claims-tracking.json';
 
 import {
+  choose,
   clickLink,
   hiddenFieldValues,
   resetNavigationHarness,
@@ -59,12 +60,6 @@ async function renderPageTwo() {
   );
 }
 
-function filterLinks() {
-  return ['assignment', 'status', 'diaspora'].flatMap(group =>
-    within(screen.getByTestId(`staff-claims-${group}-filters`)).getAllByRole('link')
-  );
-}
-
 describe('StaffClaimsPage filter navigation from page 2', () => {
   beforeEach(() => {
     resetNavigationHarness();
@@ -77,7 +72,7 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
     mocks.getAttention.mockReset().mockResolvedValue({});
   });
 
-  it('renders filter, clear and search targets without the old page or raw query', async () => {
+  it('renders paging, clear and search targets without the old page or raw query', async () => {
     await renderPageTwo();
 
     // The page really is page 2, and paging (plain links) keeps the full localized path.
@@ -91,36 +86,8 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
       `/sq/staff/claims?${KEPT_FILTERS}&search=Acme&page=3`
     );
 
-    // Locale-aware links stay locale-relative: the routing Link adds the locale once.
-    expect(screen.getByTestId('staff-claims-status-filter-evaluation')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=mine&status=evaluation&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-status-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=mine&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-assigned-filter-unassigned')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=unassigned&status=verification&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-assigned-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?status=verification&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-diaspora-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=mine&status=verification&search=Acme'
-    );
     const clearSearch = screen.getByRole('link', { name: 'Pastro' });
     expect(clearSearch).toHaveAttribute('href', `/staff/claims?${KEPT_FILTERS}`);
-
-    for (const link of [...filterLinks(), clearSearch]) {
-      const href = link.getAttribute('href') ?? '';
-      expect(href.startsWith('/staff/claims')).toBe(true);
-      expect(href).not.toMatch(/[?&]page=/);
-      expect(href).not.toContain('utm_source');
-    }
 
     // The native (no-script) search posts only the parsed filters to the localized path.
     expect(screen.getByTestId('staff-claims-search-form')).toHaveAttribute(
@@ -135,28 +102,23 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
     expect(screen.getByTestId('staff-claims-search-input')).toHaveValue('Acme');
   });
 
+  // Each choice goes to the address its link had: locale-relative, from page 1, parsed filters only.
   it.each([
+    ['status', 'evaluation', 'assigned=mine&status=evaluation&diaspora=diaspora&search=Acme'],
+    ['status', 'all', 'assigned=mine&diaspora=diaspora&search=Acme'],
     [
-      'a status',
-      'staff-claims-status-filter-evaluation',
-      '/staff/claims?assigned=mine&status=evaluation&diaspora=diaspora&search=Acme',
+      'assignment',
+      'unassigned',
+      'assigned=unassigned&status=verification&diaspora=diaspora&search=Acme',
     ],
-    [
-      'an assignment',
-      'staff-claims-assigned-filter-unassigned',
-      '/staff/claims?assigned=unassigned&status=verification&diaspora=diaspora&search=Acme',
-    ],
-    [
-      'an origin',
-      'staff-claims-diaspora-filter-all',
-      '/staff/claims?assigned=mine&status=verification&search=Acme',
-    ],
-  ])('selecting %s filter navigates to page 1 of the new result', async (_kind, testId, href) => {
+    ['assignment', 'all', 'status=verification&diaspora=diaspora&search=Acme'],
+    ['diaspora', 'all', 'assigned=mine&status=verification&search=Acme'],
+  ])('choosing %s "%s" navigates to page 1 of the new result', async (group, value, query) => {
     await renderPageTwo();
 
-    expect(await clickLink(screen.getByTestId(testId))).toBe(false);
+    await choose(group, value);
 
-    expect(routerPush).toHaveBeenCalledExactlyOnceWith(href);
+    expect(routerPush).toHaveBeenCalledExactlyOnceWith(`/staff/claims?${query}`);
   });
 
   it('clearing the search keeps the filters and drops the old page', async () => {
