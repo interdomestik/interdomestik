@@ -197,7 +197,7 @@ export function StaffClaimsControls({
         {hiddenFields.map(field => (
           <input key={field.name} type="hidden" name={field.name} value={field.value} />
         ))}
-        <label className="type-label" htmlFor={searchId}>
+        <label className="sr-only" htmlFor={searchId}>
           {searchInputLabel}
         </label>
         <div
@@ -213,29 +213,29 @@ export function StaffClaimsControls({
               placeholder={searchPlaceholder}
               data-testid="staff-claims-search-input"
             />
-          </CaseFilterSearch>
-          <div className={`${styles.searchActions} flex min-w-0 flex-wrap gap-2`}>
-            <button
-              disabled={controlsBusy}
-              className={`${OUTLINED_LINK} scroll-my-24 text-start disabled:cursor-not-allowed disabled:opacity-50`}
-              type="submit"
-              data-testid="staff-claims-search-submit"
-            >
-              {searchLabel}
-            </button>
-            {currentSearch && clearSearchHref && (
-              <Link
-                href={clearSearchHref}
-                aria-disabled={controlsBusy ? 'true' : undefined}
-                className={`${OUTLINED_LINK} scroll-my-24`}
-                onClick={event => handleClearSearch(event, clearSearchHref)}
-                prefetch={false}
-                tabIndex={controlsBusy ? -1 : undefined}
+            <div className={`${styles.searchActions} flex flex-wrap`}>
+              <button
+                disabled={controlsBusy}
+                className={`${OUTLINED_LINK} scroll-my-24 disabled:cursor-not-allowed disabled:opacity-50`}
+                type="submit"
+                data-testid="staff-claims-search-submit"
               >
-                {clearSearchLabel}
-              </Link>
-            )}
-          </div>
+                {searchLabel}
+              </button>
+            </div>
+          </CaseFilterSearch>
+          {currentSearch && clearSearchHref && (
+            <Link
+              href={clearSearchHref}
+              aria-disabled={controlsBusy ? 'true' : undefined}
+              className={`${OUTLINED_LINK} scroll-my-24`}
+              onClick={event => handleClearSearch(event, clearSearchHref)}
+              prefetch={false}
+              tabIndex={controlsBusy ? -1 : undefined}
+            >
+              {clearSearchLabel}
+            </Link>
+          )}
         </div>
       </form>
 

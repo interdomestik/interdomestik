@@ -42,7 +42,7 @@
         "results_filters_two": "Filters: {first} and {second}",
         "results_filters_three": "Filters: {first}, {second} and {third}",
         "search_label": "Search by case, member, company or number",
-        "search_placeholder": "Search",
+        "search_placeholder": "Case, member, company or number",
         "search": "Search",
         "clear_search": "Clear",
         "clear_filters": "Clear filters",
@@ -97,7 +97,9 @@
           "no_claim_number": "No claim number",
           "no_company": "No company provided",
           "no_member_number": "No member number",
-          "unavailable": "Unavailable"
+          "unavailable": "Unavailable",
+          "turn": "Turn",
+          "stage": "Stage"
         },
         "origin_badge": "Diaspora / Green Card",
         "pagination": {
@@ -105,6 +107,15 @@
           "previous": "Previous",
           "next": "Next",
           "status": "Page {page} of {pages}"
+        },
+        "title": "Claims Management",
+        "found": "Claims found: {count}.",
+        "assign": "Assign someone responsible",
+        "turn": {
+          "staff": "Your turn",
+          "member": "Waiting on the member",
+          "unassigned": "No one responsible",
+          "late": "Late"
         }
       },
       "support_handoffs": {

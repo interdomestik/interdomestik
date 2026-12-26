@@ -127,7 +127,7 @@
     font-size: 1rem;
   }
 
-  .list.list .case > .turn:empty {
+  .list.list .case > td:empty {
     display: none;
   }
 

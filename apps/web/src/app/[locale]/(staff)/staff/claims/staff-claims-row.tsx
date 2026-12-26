@@ -1,6 +1,6 @@
 import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
 import styles from '@/components/office/case-table.module.css';
-import { Status, TableCell, TableRow } from '@interdomestik/ui';
+import { Status, type StatusTone, TableCell, TableRow } from '@interdomestik/ui';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
@@ -35,51 +35,53 @@ function getAssignmentStateLabel(
     : args.t('staff_queue.assignment_state.assigned');
 }
 
-/** Whose step it is, and a follow-up date that has passed. Empty for rows without tracking. */
-function TurnCell({
+type Turn = Readonly<{ tone: StatusTone; key: 'late' | 'staff' | 'member' | 'unassigned' }>;
+
+/** The one mark of a row. With nothing tracked on a case that has an owner, there is none. */
+function rowTurn(
+  claim: StaffClaimsListItem,
+  attention: AssignedClaimAttention | null
+): Turn | null {
+  if (attention?.overdueFollowUpDueAt) return { tone: 'attention', key: 'late' };
+  if (attention?.nextActor === 'staff') return { tone: 'turn', key: 'staff' };
+  if (attention?.nextActor === 'member') return { tone: 'waiting', key: 'member' };
+  return claim.staffId == null ? { tone: 'waiting', key: 'unassigned' } : null;
+}
+
+/** What to do next, only where the reads know it: nothing is written about nothing. */
+function NextStep({
   attention,
   followUpId,
   overdueText,
+  unassigned,
   tClaims,
 }: Readonly<{
   attention: AssignedClaimAttention | null;
   followUpId: string | undefined;
   overdueText: string | undefined | null;
+  unassigned: boolean;
   tClaims: Translate;
 }>) {
-  // With nothing tracked there is nobody whose turn it is: a sentence after the case, not a pill.
-  const untracked = attention?.nextActor === 'untracked';
-  const nextActor = attention && tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`);
-  return (
-    <TableCell role="cell" className={untracked && !overdueText ? styles.step : styles.turn}>
-      {attention && (
-        <div data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
-          {untracked ? (
-            nextActor
-          ) : (
-            <Status
-              tone={attention.nextActor === 'staff' ? 'turn' : 'waiting'}
-              data-testid={attention.nextActor === 'staff' ? 'staff-action-cue' : undefined}
-            >
-              {nextActor}
-            </Status>
-          )}
-        </div>
-      )}
-      {overdueText && (
-        <span className="block" data-testid="staff-claim-overdue-follow-up">
-          <Status tone="attention">
-            <span
-              id={followUpId}
-              data-testid={followUpId ? 'staff-claim-register-follow-up' : undefined}
-            >
-              {overdueText}
-            </span>
-          </Status>
+  if (overdueText) {
+    return (
+      <span data-testid="staff-claim-overdue-follow-up">
+        <span
+          id={followUpId}
+          data-testid={followUpId ? 'staff-claim-register-follow-up' : undefined}
+        >
+          {overdueText}
         </span>
-      )}
-    </TableCell>
-  );
+      </span>
+    );
+  }
+  if (attention && attention.nextActor !== 'untracked') {
+    return (
+      <span data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
+        {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+      </span>
+    );
+  }
+  return unassigned ? tClaims('staff_queue.assign') : null;
 }
 
 export function StaffClaimsRow({
@@ -91,6 +93,12 @@ export function StaffClaimsRow({
   tClaims,
 }: Props) {
   const unavailable = tClaims('staff_queue.table.unavailable');
+  // Staff see their queue in groups with a next step; a branch manager reads one plain list.
+  const grouped = Heading === 'h3' || attention != null;
+  const unassigned = claim.staffId == null;
+  const mine = claim.staffId === currentStaffId;
+  const turn = rowTurn(claim, attention);
+  const cueTestId = turn?.key === 'staff' ? 'staff-action-cue' : undefined;
   const overdueDate = attention?.overdueFollowUpDueAt;
   const registerFollowUp = attention?.overdueFollowUpSource === 'case_register';
   const overdueCopy = registerFollowUp
@@ -136,48 +144,63 @@ export function StaffClaimsRow({
             </Link>
           )}
         </Heading>
-        <small>
-          <span className="sr-only">{tClaims('staff_queue.table.reference')} </span>
-          <span data-testid="staff-claim-reference">
-            {claim.claimNumber || tClaims('staff_queue.table.no_claim_number')}
+        {(claim.claimNumber || claim.companyName) && (
+          <small>
+            {claim.claimNumber && (
+              <>
+                <span className="sr-only">{tClaims('staff_queue.table.reference')} </span>
+                <span data-testid="staff-claim-reference">{claim.claimNumber}</span>
+              </>
+            )}
+            {claim.claimNumber && claim.companyName && ' · '}
+            {claim.companyName}
+          </small>
+        )}
+        {mine && (
+          <span className="sr-only" data-testid="staff-claim-assignment-state">
+            {assignment}
           </span>
-        </small>
-        <small>{claim.companyName || tClaims('staff_queue.table.no_company')}</small>
+        )}
         {claim.isDiasporaOrigin && (
           <small data-testid="staff-claim-origin-badge">
             {tClaims('staff_queue.origin_badge')}
           </small>
         )}
       </TableCell>
-      {(Heading === 'h3' || attention) && (
-        <TurnCell
-          attention={attention}
-          followUpId={linkedFollowUp ? followUpId : undefined}
-          overdueText={overdueText}
-          tClaims={tClaims}
-        />
+      {grouped && (
+        <TableCell role="cell" className={styles.step}>
+          <NextStep
+            attention={attention}
+            followUpId={linkedFollowUp ? followUpId : undefined}
+            overdueText={overdueText}
+            unassigned={unassigned}
+            tClaims={tClaims}
+          />
+        </TableCell>
       )}
-      <TableCell
-        role="cell"
-        className={claim.staffId == null ? styles.turn : undefined}
-        data-testid="staff-claim-assignment-state"
-      >
-        {claim.staffId == null ? <Status tone="waiting">{assignment}</Status> : assignment}
+      <TableCell role="cell" className={styles.turn}>
+        {turn && (
+          <Status
+            tone={turn.tone}
+            data-testid={unassigned ? 'staff-claim-assignment-state' : cueTestId}
+          >
+            {tClaims(`staff_queue.turn.${turn.key}`)}
+          </Status>
+        )}
+        {!mine && !unassigned && (
+          <span data-testid="staff-claim-assignment-state">{assignment}</span>
+        )}
       </TableCell>
       <TableCell role="cell">
         {claim.status ? (
-          <ClaimStatusBadge status={claim.status} marked />
+          <ClaimStatusBadge status={claim.status} plain />
         ) : (
           <span>{claim.stageLabel || unavailable}</span>
         )}
       </TableCell>
       <TableCell role="cell">
         {claim.memberName || unavailable}
-        <small>
-          {claim.memberNumber
-            ? `#${claim.memberNumber}`
-            : tClaims('staff_queue.table.no_member_number')}
-        </small>
+        {claim.memberNumber && <small>#{claim.memberNumber}</small>}
       </TableCell>
       <TableCell role="cell" className={styles.updated}>
         <span className={styles.label}>{tClaims('staff_queue.table.updated')} </span>

@@ -42,7 +42,7 @@
         "results_filters_two": "Филтри: {first} и {second}",
         "results_filters_three": "Филтри: {first}, {second} и {third}",
         "search_label": "Пребарајте по случај, член, компанија или број",
-        "search_placeholder": "Барај",
+        "search_placeholder": "Случај, член, компанија или број",
         "search": "Барај",
         "clear_search": "Исчисти",
         "clear_filters": "Исчисти ги филтрите",
@@ -97,7 +97,9 @@
           "no_claim_number": "Нема број на барање",
           "no_company": "Нема наведена компанија",
           "no_member_number": "Нема членски број",
-          "unavailable": "Недостапно"
+          "unavailable": "Недостапно",
+          "turn": "На ред",
+          "stage": "Фаза"
         },
         "origin_badge": "Дијаспора / Зелен картон",
         "pagination": {
@@ -105,6 +107,15 @@
           "previous": "Претходна",
           "next": "Следна",
           "status": "Страница {page} од {pages}"
+        },
+        "title": "Случаи",
+        "found": "Пронајдени случаи: {count}.",
+        "assign": "Доделете одговорен",
+        "turn": {
+          "staff": "Ваш ред",
+          "member": "Го чека членот",
+          "unassigned": "Недоделено",
+          "late": "Задоцнето"
         }
       },
       "queue": "Редица на барања",

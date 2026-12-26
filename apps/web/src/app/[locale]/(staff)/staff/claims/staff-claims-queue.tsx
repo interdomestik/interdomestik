@@ -59,12 +59,12 @@ export function StaffClaimsQueue({
         </div>
       ) : (
         <CaseTable
-          caption={tClaims('claims_queue')}
+          caption={tClaims('staff_queue.title')}
           columns={[
             tClaims('staff_queue.table.claim'),
             ...(!groups.has(null) ? [tClaims('staff_queue.table.next_step')] : []),
-            tClaims('staff_queue.table.assignment'),
-            tClaims('staff_queue.table.status_stage'),
+            tClaims('staff_queue.table.turn'),
+            tClaims('staff_queue.table.stage'),
             tClaims('staff_queue.table.member'),
             tClaims('staff_queue.table.updated'),
           ]}

@@ -42,7 +42,7 @@
         "results_filters_two": "Filter: {first} und {second}",
         "results_filters_three": "Filter: {first}, {second} und {third}",
         "search_label": "Nach Fall, Mitglied, Unternehmen oder Nummer suchen",
-        "search_placeholder": "Suchen",
+        "search_placeholder": "Fall, Mitglied, Unternehmen oder Nummer",
         "search": "Suchen",
         "clear_search": "Zurücksetzen",
         "clear_filters": "Filter zurücksetzen",
@@ -97,7 +97,9 @@
           "no_claim_number": "Keine Fallnummer",
           "no_company": "Kein Unternehmen angegeben",
           "no_member_number": "Keine Mitgliedsnummer",
-          "unavailable": "Nicht verfügbar"
+          "unavailable": "Nicht verfügbar",
+          "turn": "Am Zug",
+          "stage": "Phase"
         },
         "origin_badge": "Diaspora / Grüne Karte",
         "pagination": {
@@ -105,6 +107,15 @@
           "previous": "Zurück",
           "next": "Weiter",
           "status": "Seite {page} von {pages}"
+        },
+        "title": "Verwaltung der Schadensfälle",
+        "found": "Gefundene Schadensfälle: {count}.",
+        "assign": "Weisen Sie eine zuständige Person zu",
+        "turn": {
+          "staff": "Sie sind dran",
+          "member": "Wartet auf das Mitglied",
+          "unassigned": "Niemand zuständig",
+          "late": "Verspätet"
         }
       },
       "support_handoffs": {

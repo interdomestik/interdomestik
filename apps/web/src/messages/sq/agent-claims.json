@@ -42,7 +42,7 @@
         "results_filters_two": "Filtrat: {first} dhe {second}",
         "results_filters_three": "Filtrat: {first}, {second} dhe {third}",
         "search_label": "Kërkoni sipas rastit, anëtarit, kompanisë ose numrit",
-        "search_placeholder": "Kërko",
+        "search_placeholder": "Rasti, anëtari, kompania ose numri",
         "search": "Kërko",
         "clear_search": "Pastro",
         "clear_filters": "Hiqi filtrat",
@@ -97,7 +97,9 @@
           "no_claim_number": "Pa numër rasti",
           "no_company": "Nuk ka kompani të dhënë",
           "no_member_number": "Pa numër anëtarësie",
-          "unavailable": "Nuk disponohet"
+          "unavailable": "Nuk disponohet",
+          "turn": "Radha",
+          "stage": "Faza"
         },
         "origin_badge": "Diaspora / Kartoni i Gjelbër",
         "pagination": {
@@ -105,6 +107,15 @@
           "previous": "Para",
           "next": "Pas",
           "status": "Faqja {page} nga {pages}"
+        },
+        "title": "Rastet",
+        "found": "Raste të gjetura: {count}.",
+        "assign": "Caktoni një përgjegjës",
+        "turn": {
+          "staff": "Radha juaj",
+          "member": "Pret anëtarin",
+          "unassigned": "Pa përgjegjës",
+          "late": "Me vonesë"
         }
       },
       "queue": "Radha Operative e Kërkesave",

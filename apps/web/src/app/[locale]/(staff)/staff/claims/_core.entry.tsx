@@ -175,13 +175,9 @@ export default async function StaffClaimsPage({
     <div {...STAFF_OFFICE_FORM} className={styles.workspace} data-testid="staff-page-ready">
       <header className={officeStyles.head}>
         <PageHead
-          title={<span data-testid="page-title">{tClaims('claims_queue')}</span>}
+          title={<span data-testid="page-title">{tClaims('staff_queue.title')}</span>}
           titleId="staff-claims-title"
-          description={
-            <>
-              {resultsCount}. {tClaims('staff_queue.subtitle')}
-            </>
-          }
+          description={tClaims('staff_queue.found', { count: total })}
         />
       </header>
 

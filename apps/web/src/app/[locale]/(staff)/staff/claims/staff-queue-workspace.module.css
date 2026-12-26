@@ -20,6 +20,34 @@
   min-height: max(56px, 2.75rem);
 }
 
+/* The search button is the end of the field: one edge around both, a line between. */
+.workspace .controls .searchFields > [data-slot='filter-search'] {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+}
+
+.workspace .controls .searchFields > [data-slot='filter-search'] > input {
+  flex: 1 1 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-inline-end: 0;
+}
+
+.workspace .controls .searchFields .searchActions {
+  flex: none;
+  max-width: 50%;
+}
+
+.workspace .controls .searchFields .searchActions > button {
+  align-self: stretch;
+  border-color: hsl(var(--input));
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  background: hsl(var(--surface));
+  color: hsl(var(--primary));
+}
+
 /* 44 px also for a name of two or three letters, and where the root size is under 16 px. */
 .workspace .controls .filters fieldset a {
   min-width: max(2.75rem, 44px);

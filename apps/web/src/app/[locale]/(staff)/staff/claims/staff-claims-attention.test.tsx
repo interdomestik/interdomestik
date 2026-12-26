@@ -162,12 +162,12 @@ describe('staff claim attention', () => {
       })
     );
 
-    expect(screen.getByTestId('page-title')).toHaveTextContent('Radha Operative e Kërkesave');
+    expect(screen.getByTestId('page-title')).toHaveTextContent(/^Rastet$/);
     expect(screen.getByText('Referenca e rastit')).toBeInTheDocument();
     expect(screen.getByText('Anëtari')).toBeInTheDocument();
-    expect(screen.getByText('Statusi + faza')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Faza' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Përditësuar' })).toBeInTheDocument();
-    expect(screen.getByText('Caktimi')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Radha' })).toBeInTheDocument();
     expect(screen.getByTestId('staff-claims-assigned-filter-unassigned')).toHaveTextContent(
       'Pa përgjegjës'
     );
@@ -179,9 +179,10 @@ describe('staff claim attention', () => {
     const row = within(screen.getByTestId('staff-claims-row'));
     expect(row.getByTestId('claim-status-badge')).toHaveTextContent('Në Verifikim');
     expect(row.queryByText('Verifikim')).not.toBeInTheDocument();
-    expect(screen.getByText('Pa numër rasti')).toBeInTheDocument();
-    expect(screen.getByText('Nuk ka kompani të dhënë')).toBeInTheDocument();
-    expect(screen.getByText('Pa numër anëtarësie')).toBeInTheDocument();
+    // A fact that is not there leaves no sentence about it.
+    for (const missing of ['Pa numër rasti', 'Nuk ka kompani të dhënë', 'Pa numër anëtarësie']) {
+      expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    }
     expect(screen.getByTestId('staff-claim-assignment-state')).toHaveTextContent('Pa përgjegjës');
     const detailLink = screen.getByTestId('staff-claims-view');
     expect(detailLink).toHaveAttribute('href', '/staff/claims/claim-1');
@@ -234,9 +235,14 @@ describe('staff claim attention', () => {
       );
       const cue = screen.getByTestId('staff-action-cue');
       expect(cue.querySelector('[data-slot="status-mark"]')).toHaveAttribute('aria-hidden', 'true');
-      expect(cue.closest('[data-testid="staff-claim-next-actor"]')).toHaveTextContent(
+      expect(cue).toHaveTextContent(queue.turn.staff);
+      expect(screen.getByTestId('staff-claim-next-actor')).toHaveTextContent(
         queue.attention.next_actor.staff
       );
+      // Late rows say so in the pill and give the follow-up as the step; one pill a row.
+      for (const row of screen.getAllByTestId('staff-claims-row')) {
+        expect(row.querySelectorAll('[data-slot="status"]')).toHaveLength(1);
+      }
       const copy = catalog['agent-claims'].claims.staff_queue.attention;
       expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(copy.group.staff);
       expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(copy.group.member);
