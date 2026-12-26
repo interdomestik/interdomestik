@@ -86,7 +86,7 @@ export default async function RootLayout({ children, params }: Props) {
   // Fetch messages for the locale
   const nonceActive = isCspNonceActive();
   const allMessages = nonceActive
-    ? await getMessages()
+    ? await getMessages({ locale })
     : await loadAllMessages(locale, { strict: isStrictI18n() });
   const messages = pickMessages(allMessages, BASE_NAMESPACES);
   let cspNonce: string | null = null;

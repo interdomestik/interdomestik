@@ -72,6 +72,7 @@
     "./entity-migration": "./src/entity-migration/index.ts",
     "./entity-migration-readiness": "./src/entity-migration-readiness/index.ts",
     "./expiry-deliveries": "./src/expiry-deliveries/index.ts",
+    "./pilot-triggers": "./src/pilot-triggers/index.ts",
     "./renewal-notices": "./src/renewal-notices/index.ts",
     "./renewal-notices/schedule": "./src/renewal-notices/schedule.ts"
   },

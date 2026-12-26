@@ -1,3 +1,4 @@
+import '@/lib/open-staff-case.test-support';
 import './page-contact-mocks.setup';
 import { render } from '@testing-library/react';
 import { expect, vi } from 'vitest';

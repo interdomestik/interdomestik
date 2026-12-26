@@ -19,6 +19,8 @@ import { formatStaffOptionLabel } from '../../src/features/admin/claims/componen
 import { resolveSeededClaimContext } from '../utils/seeded-claim-context';
 import { inSequence } from './in-sequence';
 
+type AuditRow = { action: string; actorId: string | null; metadata: unknown };
+
 export async function withAdminAssignmentFixture<T>(
   info: TestInfo,
   run: (
@@ -33,7 +35,9 @@ export async function withAdminAssignmentFixture<T>(
         assignedById: string | null;
         assignedAt: Date | null;
         lifecycleUnchanged: boolean;
-        audits: Array<{ action: string; actorId: string | null; metadata: unknown }>;
+        audits: AuditRow[];
+        /** One row for each time the case page was drawn (WP-10); decisions stay in `audits`. */
+        openings: AuditRow[];
         messageCount: number;
         historyCount: number;
       }>;
@@ -72,7 +76,7 @@ export async function withAdminAssignmentFixture<T>(
       readState: async () => {
         const row = await db.query.claims.findFirst({ where: scope });
         if (!row) throw new Error('Owned assignment fixture missing');
-        const audits = await db.query.auditLog.findMany({
+        const rows = await db.query.auditLog.findMany({
           where: and(eq(auditLog.tenantId, seed.tenantId), eq(auditLog.entityId, claimId)),
           columns: { action: true, actorId: true, metadata: true },
         });
@@ -93,7 +97,8 @@ export async function withAdminAssignmentFixture<T>(
           assignedAt: row.assignedAt,
           lifecycleUnchanged:
             row.caseLifecycleState === 'submitted' && row.recoveryLifecycleState === 'not_started',
-          audits,
+          audits: rows.filter(audit => audit.action !== 'case.opened'),
+          openings: rows.filter(audit => audit.action === 'case.opened'),
           messageCount: messages.length,
           historyCount: history.length,
         };

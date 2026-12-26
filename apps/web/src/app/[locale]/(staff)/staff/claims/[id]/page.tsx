@@ -6,7 +6,6 @@ import { ClaimMessageSummary } from '@/features/claims/communication/claim-messa
 import { BranchManagerStatusHistory } from '@/features/claims/communication/branch-manager-status-history';
 import {
   getInformationRequests,
-  getStaffClaimDetail,
   readNoFeeEvidenceForAssignedStaff,
 } from '@interdomestik/domain-claims';
 import { ClaimInformationRequestForm } from '@/features/staff/claims/components/ClaimInformationRequestForm';
@@ -37,6 +36,7 @@ import { StaffCaseMessages } from './staff-case-messages';
 import { loadStaffClaimReads } from './staff-claim-load-reads';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
+import { openStaffCase, refuseStaffCase } from '@/lib/open-staff-case';
 import styles from './staff-case-workspace.module.css';
 import {
   prepareStaffClaimRegister,
@@ -52,7 +52,7 @@ interface PageProps {
 /** Reads that depend on the viewer's role and assignment, kept out of the page's main flow. */
 async function loadRoleScopedReads(
   user: { id: string; role?: string | null },
-  authority: NonNullable<Awaited<ReturnType<typeof authorizeStaffClaimPage>>>,
+  authority: Parameters<typeof openStaffCase>[0],
   claimId: string,
   claimStaffId: string | null | undefined
 ) {
@@ -83,15 +83,14 @@ export default async function StaffClaimDetailsPage({
 
   const session = requireSessionOrRedirect(await getSessionSafe('StaffClaimDetailsPage'), locale);
   if (session.user.role !== 'staff' && session.user.role !== 'branch_manager') {
-    return notFound();
+    return refuseStaffCase(session.user.id, id);
   }
 
   // Bind these readers to the authenticated user's authority, including their exact role/branch.
   const authority = await authorizeStaffClaimPage(session.user);
-  if (!authority) return notFound();
+  if (!authority) return refuseStaffCase(session.user.id, id);
 
-  const detail = await getStaffClaimDetail({ claimId: id, authority });
-
+  const detail = await openStaffCase(authority, id);
   if (!detail) return notFound();
   const restricted = deniesClaimMessageContent(session.user.role);
   const [statusHistory, assignmentOptions, initialMessagesResult] = await loadStaffClaimReads(

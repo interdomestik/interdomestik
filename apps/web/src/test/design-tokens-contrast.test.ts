@@ -177,8 +177,12 @@ describe('classes that override the tokens', () => {
 
 // The closing band of the services page: white text over a gradient, on the white page.
 describe('services closing band', () => {
-  const file = path.resolve(__dirname, '../app/[locale]/(site)/services/_sections.tsx');
-  const band = readFileSync(file, 'utf8').split('{/* Final CTA */}')[1];
+  const services = path.resolve(__dirname, '../app/[locale]/(site)/services');
+  const part = (file: string, marker: string) =>
+    readFileSync(path.join(services, file), 'utf8').split(marker)[1];
+  const band = part('_sections.tsx', '{/* Final CTA */}');
+  // The WhatsApp button of the band waits for the office of the host, so it has its own file.
+  const action = part('_office-actions.tsx', 'function OfficeWhatsapp');
   const WHITE: Hsl = [0, 0, 100];
   type Rgb = [number, number, number];
 
@@ -208,7 +212,7 @@ describe('services closing band', () => {
     buttonVariants({
       variant: 'outline',
       size: 'xl',
-      className: /variant="outline"\s+className="([^"]+)"/u.exec(band)?.[1],
+      className: /variant="outline"\s+className="([^"]+)"/u.exec(action)?.[1],
     })
   );
 
@@ -218,6 +222,7 @@ describe('services closing band', () => {
   });
 
   it('keeps the WhatsApp label at 4.5:1 at rest, focused, hovered and pressed', () => {
+    expect(band).toContain('{whatsappAction}');
     expect(button.split(' ')).toEqual(expect.arrayContaining(['text-white', 'bg-transparent']));
     // Focus and press add no fill; hover does, and stays while the pointer presses.
     expect(button).not.toMatch(/(?:focus|focus-visible|active):(?:bg|text)-/u);

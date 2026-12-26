@@ -7,7 +7,7 @@ import {
   session,
 } from '@interdomestik/database';
 import { expect, type Page, type Request, type TestInfo } from '@playwright/test';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
@@ -194,7 +194,12 @@ export async function messagingSnapshot(fixture: AgentMessageFixture) {
       .from(claimMessages)
       .where(eq(claimMessages.claimId, claimId))
       .orderBy(claimMessages.id),
-    dbAdmin.select().from(auditLog).where(eq(auditLog.entityId, claimId)).orderBy(auditLog.id),
+    // Openings of the case page are records of their own (WP-10); every other row is counted.
+    dbAdmin
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, claimId), ne(auditLog.action, 'case.opened')))
+      .orderBy(auditLog.id),
     dbAdmin
       .select()
       .from(notifications)

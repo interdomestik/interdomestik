@@ -6,9 +6,13 @@ import LocaleNotFound from './[locale]/not-found';
 
 vi.unmock('next-intl');
 const state = vi.hoisted(() => ({ locale: 'sq', t: (key: string) => key }));
+vi.mock('next/root-params', () => ({ locale: () => Promise.resolve(state.locale) }));
 vi.mock('next-intl/server', () => ({
-  getLocale: () => state.locale,
-  getTranslations: () => state.t,
+  setRequestLocale: () => undefined,
+  getTranslations: ({ locale }: { locale: string }) => {
+    if (locale !== state.locale) throw new Error('the language of the address is not named');
+    return state.t;
+  },
 }));
 const catalogs = import.meta.glob('../messages/*/common.json', { eager: true, import: 'default' });
 
