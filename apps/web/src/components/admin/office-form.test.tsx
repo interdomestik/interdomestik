@@ -23,6 +23,11 @@ it('gives the page head of the standard only inside the form', () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Rastet' })).toHaveAttribute('id', 'cases');
 });
 
+it('leaves everything as it was while the form is off', () => {
+  const { container } = render(<OfficeForm isOn={false}>{header}</OfficeForm>);
+  expect(container.querySelector('[data-slot="page-head"], [data-wp18-theme]')).toBeNull();
+});
+
 it('shows a failed read as the error block, with the same alert and retry', () => {
   render(
     <OfficeForm>

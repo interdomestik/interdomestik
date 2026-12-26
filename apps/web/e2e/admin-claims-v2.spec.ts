@@ -198,13 +198,13 @@ test.describe('Admin Claims V2', () => {
       const badgeCount = await unassignedBadge.count();
       expect(badgeCount).toBeLessThanOrEqual(1);
 
-      // 8c. Primary directive appears above title in DOM order
+      // 8c. On a computer the directive stands beside the title, in the next column
       const title = card.getByTestId('claim-identity');
       const primaryBox = await primaryDirective.boundingBox();
       const titleBox = await title.boundingBox();
 
       if (primaryBox && titleBox) {
-        expect(primaryBox.y).toBeLessThan(titleBox.y);
+        expect(primaryBox.x).toBeGreaterThan(titleBox.x);
       }
     }
   });

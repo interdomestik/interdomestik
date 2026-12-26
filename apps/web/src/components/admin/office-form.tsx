@@ -10,11 +10,12 @@ const OfficeFormContext = createContext(false);
  */
 export function OfficeForm({
   children,
+  isOn = true,
   className,
-}: Readonly<{ children: ReactNode; className?: string }>) {
+}: Readonly<{ children: ReactNode; isOn?: boolean; className?: string }>) {
   return (
-    <OfficeFormContext.Provider value>
-      <div data-wp18-theme="admin" data-density="work" className={className}>
+    <OfficeFormContext.Provider value={isOn}>
+      <div {...(isOn && { 'data-wp18-theme': 'admin', 'data-density': 'work', className })}>
         {children}
       </div>
     </OfficeFormContext.Provider>

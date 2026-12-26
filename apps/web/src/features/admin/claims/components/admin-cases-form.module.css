@@ -4,11 +4,11 @@
   min-width: 0;
 }
 
-.form :global([data-admin-claims-list]) > * {
+.form.form.form :global([data-admin-claims-list]) > * {
   margin-block: 0;
 }
 
-.form :global([data-admin-claims-list]) > [data-slot='page-head'] {
+.form.form.form :global([data-admin-claims-list]) > [data-slot='page-head'] {
   margin-bottom: 1.25rem;
 }
 
@@ -29,7 +29,7 @@
   gap: 0.75rem;
 }
 
-.form [data-office-region] > * {
+.form.form.form [data-office-region] > * {
   margin-block: 0;
 }
 
@@ -40,6 +40,13 @@
 
 .form.form [data-office-stage] {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Below 900 px the filter block is its own small grid; above, its parts join the region's. */
+.form [data-office-filters] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
 }
 
 /* On the phone the stage belongs to the lists behind the one button "Filters". */
@@ -89,7 +96,7 @@
 }
 
 @media (min-width: 900px) {
-  .form :global([data-admin-claims-list]) > [data-slot='page-head'] {
+  .form.form.form :global([data-admin-claims-list]) > [data-slot='page-head'] {
     margin-bottom: 1.75rem;
   }
 
@@ -98,11 +105,17 @@
     column-gap: 0.625rem;
   }
 
-  .form [data-office-region] > * {
+  /* The tabs take the whole width, the stage stands in one row with the other lists. */
+  .form [data-office-filters] {
+    display: contents;
+  }
+
+  .form [data-office-region] > *,
+  .form [data-office-filters] > * {
     grid-column: 1 / -1;
   }
 
-  .form [data-office-region] > [data-office-filters]:has(~ [data-office-stage]) {
+  .form [data-office-filters]:has(~ [data-office-stage]) > [data-slot='filter-bar'] {
     grid-column: 1;
   }
 

@@ -34,19 +34,23 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
   return (
     <TableRow className={styles.case} data-testid="claim-operational-card">
       <TableCell className={styles.title} data-testid="claim-identity">
-        {segment === null ? (
-          <b>{claim.title}</b>
-        ) : (
-          <Link href={`/admin/claims/${segment}`} data-testid="view-claim">
-            {claim.title}
-          </Link>
-        )}
+        <h3>
+          {segment === null ? (
+            claim.title
+          ) : (
+            <Link href={`/admin/claims/${segment}`} data-testid="view-claim">
+              {claim.title}
+            </Link>
+          )}
+        </h3>
         <Facts facts={[claim.claimNumber, category]} />
       </TableCell>
       <TableCell className={styles.step} data-testid="owner-directive-container">
-        {turn.group === 'unassigned'
-          ? t('case_list.assign')
-          : t(`operational_card.directive.${step}`, { name: claim.ownerName ?? '' })}
+        <span data-testid="primary-directive">
+          {turn.group === 'unassigned'
+            ? t('case_list.assign')
+            : t(`operational_card.directive.${step}`, { name: claim.ownerName ?? '' })}
+        </span>
       </TableCell>
       <TableCell className={styles.turn}>
         <Status tone={turn.tone}>{t(turn.turnKey)}</Status>

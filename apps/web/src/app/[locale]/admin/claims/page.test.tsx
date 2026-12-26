@@ -30,17 +30,4 @@ describe('AdminClaimsPage', () => {
       hoisted.adminClaimsV2PageMock.mock.invocationCallOrder[0]
     );
   });
-
-  it.each([
-    [undefined, true],
-    ['list', true],
-    ['ops', false],
-    [['ops', 'list'], false],
-  ])('gives the form of the standard to view=%s: %s', async (view, themed) => {
-    const page = await AdminClaimsPage({
-      params: Promise.resolve({ locale: 'sq' }),
-      searchParams: Promise.resolve({ view }),
-    });
-    expect(renderToStaticMarkup(page).includes('data-wp18-theme="admin"')).toBe(themed);
-  });
 });

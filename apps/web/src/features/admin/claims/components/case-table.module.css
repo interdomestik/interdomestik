@@ -22,10 +22,11 @@
   position: relative;
 }
 
-.title a,
-.title b {
+.list .title > h3 {
+  font-size: inherit;
   font-weight: 650;
   letter-spacing: -0.01em;
+  line-height: inherit;
 }
 
 /* The whole row is the target of its one link. */
@@ -71,9 +72,13 @@
   }
 
   .list.list .group > th {
-    padding: 0.75rem 0 0.625rem;
+    padding: 1.5rem 0 0.625rem;
     font-size: min(1.25rem, 10vw);
     line-height: 1.25;
+  }
+
+  .list.list tbody:first-of-type > .group > th {
+    padding-top: 0.75rem;
   }
 
   .list.list .case {
@@ -116,7 +121,7 @@
     font-size: 1rem;
   }
 
-  .title > :is(a, b) {
+  .list .title > h3 {
     font-size: 1.0625rem;
     line-height: 1.3;
   }

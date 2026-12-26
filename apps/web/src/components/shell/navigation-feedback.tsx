@@ -20,8 +20,7 @@ function getClickedAnchor(target: EventTarget | null): HTMLAnchorElement | null 
   return target.closest('a[href]');
 }
 
-/** A plain click that this page may answer itself; a modified one opens another tab. */
-export function isPrimaryNavigationClick(event: MouseEvent<HTMLElement>): boolean {
+function isPrimaryNavigationClick(event: MouseEvent<HTMLElement>): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 

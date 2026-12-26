@@ -12,7 +12,6 @@ import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cance
 
 import { ClaimsFilterSelect } from './claims-filter-select';
 import { ClaimsStatusTabs } from './claims-status-tabs';
-import styles from './claims-filters.module.css';
 
 const SEARCH_PARAM = 'search';
 // Existing admin list sentinel: 'all' means "no filter". It keeps that meaning
@@ -171,7 +170,7 @@ export function AdminClaimsFilters() {
           data-testid="admin-claims-pending"
           role="status"
           aria-live="polite"
-          className={`type-label ${styles.pending}`}
+          className="type-label"
         >
           {pendingKind === 'search'
             ? tAdmin('filters.pending_search')

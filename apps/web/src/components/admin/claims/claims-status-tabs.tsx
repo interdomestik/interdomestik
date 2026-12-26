@@ -1,7 +1,8 @@
 'use client';
 
-import { Link } from '@/i18n/routing';
-import { isPrimaryNavigationClick } from '@/components/shell/navigation-feedback';
+import Link from 'next/link';
+
+import { isPrimaryNavigationClick } from '@/lib/primary-navigation-click';
 
 import styles from './claims-filters.module.css';
 
