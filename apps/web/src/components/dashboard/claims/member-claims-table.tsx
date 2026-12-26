@@ -1,10 +1,11 @@
 'use client';
 
+import { casePhaseFromStatus, type CasePhaseName } from '@/components/case-phase/case-phase';
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
 import { StateBlock, TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId, useLayoutEffect, useRef } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MEMBER_CLAIM_DETAIL_COLUMNS, MemberClaimRow } from './member-claim-row';
 import { MemberClaimsEmptyCard } from './member-claims-empty-card';
 import { CARD, PAGE_LINK, STATE_PANEL } from './member-claims-table-styles';
@@ -15,12 +16,14 @@ type MemberClaimsTableProps = Readonly<{
   newCaseHref?: string;
   /** Replaces the "first case" label when the entry leads to the membership instead. */
   newCaseLabel?: string;
+  phases: Readonly<Partial<Record<CasePhaseName, ReactNode>>>;
 }>;
 
 export function MemberClaimsTable({
   newCaseHref = '/member/claims/new',
   newCaseLabel,
-}: MemberClaimsTableProps = {}) {
+  phases,
+}: MemberClaimsTableProps) {
   const locale = useLocale();
   const t = useTranslations('claims');
   const tCategory = useTranslations('claims.category');
@@ -198,15 +201,19 @@ export function MemberClaimsTable({
                 </TableRow>
               </TableHeader>
               <TableBody className="block min-[900px]:table-row-group" role="rowgroup">
-                {data.claims.map(claim => (
-                  <MemberClaimRow
-                    key={claim.id}
-                    claim={claim}
-                    locale={locale}
-                    formatCategory={formatCategory}
-                    headerIdPrefix={headerId}
-                  />
-                ))}
+                {data.claims.map(claim => {
+                  const phase = casePhaseFromStatus(claim.status);
+                  return (
+                    <MemberClaimRow
+                      key={claim.id}
+                      claim={claim}
+                      phase={phase && phases[phase]}
+                      locale={locale}
+                      formatCategory={formatCategory}
+                      headerIdPrefix={headerId}
+                    />
+                  );
+                })}
               </TableBody>
             </table>
           </div>

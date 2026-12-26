@@ -6,9 +6,7 @@ export async function expectMemberClaimContinuity(
   publicNote: string,
   privateNote: string
 ): Promise<void> {
-  await expect(memberPage.getByTestId('member-claim-current-state').first()).toHaveText(
-    'Verifikim'
-  );
+  await expect(memberPage.getByTestId('case-phase-current').first()).toHaveText('Kontroll');
   // Member summary reads status-change events; same-status notes only append staff history.
   await expect(memberPage.getByTestId('member-claim-latest-update-note').first()).toHaveText(
     publicNote

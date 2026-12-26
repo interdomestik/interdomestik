@@ -1,3 +1,5 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { CASE_PHASES, type CasePhaseName } from '@/components/case-phase/case-phase';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { ClaimsFilters } from '@/components/dashboard/claims/claims-filters';
@@ -67,6 +69,12 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
           <ClaimsFilters />
         </div>
         <MemberClaimsTable
+          phases={Object.fromEntries(
+            (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
+              phase,
+              <CasePhase key={phase} phase={phase} size="small" turn="office" />,
+            ])
+          )}
           newCaseHref={newCase.href}
           newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
         />

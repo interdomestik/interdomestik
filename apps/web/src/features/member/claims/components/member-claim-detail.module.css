@@ -25,17 +25,6 @@
   gap: 0 1.5rem;
 }
 
-.title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.875rem;
-}
-
-.title > h1 {
-  min-width: 0;
-}
-
 .facts {
   display: flex;
   flex-wrap: wrap;

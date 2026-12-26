@@ -1,3 +1,6 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { memberCaseTurnStatus, resolveMemberCaseTurn } from './member-case-turn';
 import { deriveCaseCompanionNextStep } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -149,6 +152,9 @@ function renderAssurance(
   overrides: Partial<TestClaim> = {}
 ) {
   const detail = claim(status, overrides);
+  const turn = resolveMemberCaseTurn(requests);
+  const turnLabel = memberCaseTurnStatus(turn, detail.caseCompanionNextStep).label;
+  const phase = casePhaseFromStatus(detail.status);
   return render(
     <NextIntlClientProvider
       locale={locale.locale}
@@ -158,7 +164,11 @@ function renderAssurance(
       <MemberClaimDetailOpsPage
         currentUser={memberUser}
         claim={detail}
-        requests={requests}
+        turn={turn}
+        hasPhaseLabel={phase !== null}
+        phase={
+          <CasePhase phase={phase} size="large" turn={turnLabel === 'you' ? 'you' : 'office'} />
+        }
         informationRequests={
           <ClaimInformationRequests audience="member" claimId={detail.id} requests={requests} />
         }
@@ -254,7 +264,7 @@ describe('real member case workspace composition', () => {
     renderAssurance(locales[0], [request]);
     const progress = requiredNode('#member-claim-detail-progress');
     expectDocumentOrder([
-      screen.getByTestId('ops-status-badge'),
+      screen.getByTestId('case-phase-current'),
       within(progress).getByTestId('member-claim-progress-summary'),
       within(progress).getByTestId('claim-information-request'),
     ]);

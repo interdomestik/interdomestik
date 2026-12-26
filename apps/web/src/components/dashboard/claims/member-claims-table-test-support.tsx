@@ -99,6 +99,7 @@ export async function setupApiTable() {
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { NextIntlClientProvider } = await import('next-intl');
   const { ClaimsFilters } = await import('./claims-filters');
+  const { CasePhase } = await import('@/components/case-phase/CasePhase');
   const { MemberClaimsTable } = await import('./member-claims-table');
 
   beforeEach(() => {
@@ -118,7 +119,12 @@ export async function setupApiTable() {
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale={locale} messages={catalogues[locale]}>
           {withFilters ? <ClaimsFilters /> : null}
-          <MemberClaimsTable />
+          <MemberClaimsTable
+            phases={{
+              sent: <CasePhase phase="sent" turn="office" size="small" />,
+              draft: <CasePhase phase="draft" turn="office" size="small" />,
+            }}
+          />
         </NextIntlClientProvider>
       </QueryClientProvider>
     );

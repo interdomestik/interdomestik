@@ -5,7 +5,6 @@ import { formatPilotDate } from '@/lib/utils/date';
 import { TableCell, TableRow } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ClaimStatusBadge } from './claim-status-badge';
 
 export const MEMBER_CLAIM_DETAIL_COLUMNS = [
   'status',
@@ -30,9 +29,7 @@ function ClaimDetailCell({
 }>) {
   return (
     <TableCell
-      className={`flex min-w-0 flex-wrap items-baseline gap-x-2 p-0 text-[0.9375rem] text-muted-foreground min-[900px]:table-cell min-[900px]:p-2 min-[900px]:text-base min-[900px]:text-foreground ${
-        column === 'status' ? 'order-first min-[900px]:order-none' : ''
-      } ${column === 'created' ? 'min-[900px]:text-right' : 'min-[900px]:text-left'}`}
+      className={`flex min-w-0 flex-wrap items-baseline gap-x-2 p-0 text-[0.9375rem] text-muted-foreground min-[900px]:table-cell min-[900px]:p-2 min-[900px]:text-base min-[900px]:text-foreground ${column === 'created' ? 'min-[900px]:text-right' : 'min-[900px]:text-left'}`}
       headers={headerIdPrefix && `${headerIdPrefix}-${column}`}
       role="cell"
     >
@@ -42,7 +39,9 @@ function ClaimDetailCell({
       >
         {label}
       </span>
-      <div className="min-w-0 max-w-full text-left [overflow-wrap:anywhere] [&>*]:max-w-full [&>*]:whitespace-normal min-[900px]:[text-align:inherit]">
+      <div
+        className={`min-w-0 max-w-full text-left [overflow-wrap:anywhere] [&>*]:max-w-full [&>*]:whitespace-normal min-[900px]:[text-align:inherit] ${column === 'status' ? 'w-full' : ''}`}
+      >
         {children}
       </div>
     </TableCell>
@@ -65,11 +64,13 @@ function memberCaseSegment(id: string): string | null {
 /** The title link and all five facts are shared by the phone row and desktop table. */
 export function MemberClaimRow({
   claim,
+  phase,
   locale,
   formatCategory,
   headerIdPrefix,
 }: Readonly<{
   claim: ClaimsListItem;
+  phase: ReactNode;
   locale: string;
   formatCategory: (category: string | null | undefined) => string;
   headerIdPrefix?: string;
@@ -84,7 +85,14 @@ export function MemberClaimRow({
     </>
   );
   const details: Record<DetailColumn, ReactNode> = {
-    status: <ClaimStatusBadge status={claim.status} standard />,
+    status: (
+      <>
+        {phase}
+        {claim.status === 'submitted_to_airline' && (
+          <span className="block text-sm">{t('status.submitted_to_airline')}</span>
+        )}
+      </>
+    ),
     company: claim.companyName?.trim() || t('table.unavailable'),
     category: formatCategory(claim.category) || t('table.unavailable'),
     amount: amount ? <span className="font-medium">{amount}</span> : unavailable,

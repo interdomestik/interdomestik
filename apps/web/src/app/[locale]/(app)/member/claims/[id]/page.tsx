@@ -1,3 +1,9 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus, type CasePhaseTurn } from '@/components/case-phase/case-phase';
+import {
+  memberCaseTurnStatus,
+  resolveMemberCaseTurn,
+} from '@/features/member/claims/components/member-case-turn';
 import * as Sentry from '@sentry/nextjs';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
@@ -68,12 +74,22 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
     vaultConsentDisplay: serializeMemberVaultConsentDisplay(claim.vaultConsentDisplay),
   };
 
+  const turn = resolveMemberCaseTurn(informationRequests);
+  const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
+  const phase = casePhaseFromStatus(claim.status);
+  let phaseTurn: CasePhaseTurn = null;
+  if (turnStatus.label === 'you') phaseTurn = 'you';
+  else if (turnStatus.label !== 'unknown' && claim.caseCompanionNextStep.renderMode !== 'erased')
+    phaseTurn = 'office';
+
   return (
     <MemberClaimDetailOpsPage
+      phase={<CasePhase phase={phase} size="large" turn={phaseTurn} />}
+      hasPhaseLabel={phase !== null}
       informationRequests={
         <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
       }
-      requests={informationRequests}
+      turn={turn}
       claim={serializedClaim}
       currentUser={{
         id: memberSession.user.id,

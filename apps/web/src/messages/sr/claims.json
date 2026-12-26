@@ -323,6 +323,22 @@
       }
     },
     "memberCase": {
+      "phase": {
+        "label": "Faza predmeta",
+        "sent": "Poslato",
+        "check": "Provera",
+        "assessment": "Procena",
+        "talks": "Pregovori",
+        "court": "Sud",
+        "end": "Kraj",
+        "you": "Vaš red",
+        "office": "Kancelarija radi",
+        "resolved": "Rešeno",
+        "rejected": "Odbijeno",
+        "noAction": "Sada nemate šta da uradite",
+        "done": "Završeno",
+        "position": "{phase}, {step} od {total}"
+      },
       "next": {
         "label": "Sledeći korak",
         "who": "Ko je na potezu",

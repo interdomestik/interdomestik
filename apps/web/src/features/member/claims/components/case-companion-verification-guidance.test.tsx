@@ -35,7 +35,7 @@ function renderVerificationDetail(localeCase: LocaleCase, requests: MemberReques
       messages={{ ...localeCase.tracking, ...localeCase.claims }}
       timeZone="UTC"
     >
-      <CaseCompanionNextStepCard nextStep={verificationStep} />
+      <CaseCompanionNextStepCard hasPhaseLabel nextStep={verificationStep} />
       <ClaimInformationRequests audience="member" claimId="claim-1" requests={requests} />
     </NextIntlClientProvider>
   );
@@ -50,12 +50,8 @@ describe('member verification detail guidance', () => {
     renderVerificationDetail(localeCase, []);
     const copy = companionCopy(localeCase);
 
-    expect(screen.getByTestId('member-claim-next-step-owner')).toHaveTextContent(
-      copy.owner.interdomestik
-    );
-    expect(screen.getByTestId('member-claim-next-step-status')).toHaveTextContent(
-      copy.status_sentence.verification
-    );
+    expect(screen.queryByTestId('member-claim-next-step-owner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('member-claim-next-step-status')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-claim-next-step-action')).toHaveTextContent(
       copy.action.review_case_details
     );
@@ -108,9 +104,6 @@ describe('member verification detail guidance', () => {
     const copy = companionCopy(localeCase);
     const words = caseCopy(localeCase);
 
-    expect(screen.getByTestId('member-claim-next-step-status')).toHaveTextContent(
-      copy.status_sentence.verification
-    );
     expect(screen.getByTestId('member-claim-next-step-action')).toHaveTextContent(
       copy.action.review_case_details
     );

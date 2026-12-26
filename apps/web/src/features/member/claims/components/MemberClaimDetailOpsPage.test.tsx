@@ -1,3 +1,5 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { deriveCaseCompanionNextStep } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,6 +28,7 @@ const hoisted = vi.hoisted(() => ({
     'claims.detail.matterAllowance.title=Matter allowance|claims.detail.matterAllowance.used=Used this year|claims.detail.matterAllowance.remaining=Remaining this year|claims.detail.matterAllowance.total=Plan allowance|claims.detail.caseDetails=Case details|claims.detail.evidence=Evidence|claims.detail.documentsEmpty=No documents uploaded yet|claims.detail.viewDocument=View document',
     'claims.detail.recoveryDecision.acceptedTitle=Accepted for staff-led recovery|claims.detail.recoveryDecision.acceptedDescription=We accepted this matter for staff-led recovery.|claims.detail.recoveryDecision.reasons.other.description=Localized safe decline',
     'claims.timeline.title=Timeline|claims.timeline.empty=No updates yet|claims.claimsPro.actions.uploadEvidence=Upload evidence|claims.claimsPro.actions.sendMessage=Send message|claims.detail.progress.title=Progress summary|claims.detail.progress.currentState=Current state|claims.detail.progress.latestUpdate=Latest update|claims.table.amount=Amount',
+    'claims.memberCase.phase.assessment=Assessment',
     'claims.status.evaluation=Evaluation|claims.status.verification=Verification',
   ].flatMap(group => group.split('|')).map(entry => entry.split('='))) as Record<string, string>,
 }));
@@ -90,7 +93,11 @@ function buildClaim(overrides: Partial<TestClaim> = {}): TestClaim {
 }
 
 function renderPage(overrides: Partial<TestClaim> = {}) {
-  render(<MemberClaimDetailOpsPage currentUser={memberUser} claim={buildClaim(overrides)} />);
+  const claim = buildClaim(overrides);
+  const phase = casePhaseFromStatus(claim.status);
+  const phaseView = <CasePhase phase={phase} turn="office" size="large" />;
+  // prettier-ignore
+  render(<MemberClaimDetailOpsPage currentUser={memberUser} claim={claim} turn={{ kind: 'lifecycle' }} phase={phaseView} hasPhaseLabel={phase !== null} />);
 }
 function expectTestIdText(contracts: ReadonlyArray<readonly [string, string]>) {
   contracts.forEach(([id, text]) => expect(screen.getByTestId(id)).toHaveTextContent(text));
@@ -198,9 +205,10 @@ describe('MemberClaimDetailOpsPage', () => {
     });
     expect(screen.getByTestId('member-claim-reference')).toHaveTextContent('KS-2026-000777');
     expect(screen.queryByText(claimId)).not.toBeInTheDocument();
-    expect(screen.getByTestId('ops-status-badge').textContent?.replace(/\s+/g, ' ').trim()).toBe('Evaluation');
+    expect(screen.queryByTestId('ops-status-badge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('member-claim-current-state')).not.toBeInTheDocument();
     expectTestIdText([
-      ['member-claim-current-state', 'Evaluation'],
+      ['case-phase-current', 'Assessment'],
       ['member-claim-latest-update', 'Verification'],
       ['member-claim-latest-update-date', '04/15/2026 14:30'],
       ['member-claim-sla-status-phase', 'Response timer is running.'],

@@ -36,6 +36,7 @@ function box(requests: PublicInformationRequest[] | null, locale: 'sq' | 'mk' = 
   return render(
     <NextIntlClientProvider locale={locale} messages={catalogues[locale]}>
       <MemberCaseTurnBox
+        hasPhaseLabel
         nextStep={deriveCaseCompanionNextStep({ status: 'evaluation' })}
         turn={resolveMemberCaseTurn(requests)}
       />
@@ -50,22 +51,19 @@ describe('MemberCaseTurnBox', () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([
-    ['sq', 'Ju', 'afati i kërkuar nga zyra'],
-    ['mk', 'Вие', 'рок побаран од канцеларијата'],
-  ] as const)(
-    'names the member, the request and its stored date in %s',
-    (locale, you, deadline) => {
-      const { container } = box([open], locale);
-      expect(screen.getByTestId('member-case-turn-who')).toHaveTextContent(you);
-      const what = screen.getByTestId('member-case-turn-what');
-      expect(what).toHaveTextContent(open.requestedInformation);
-      expect(what).toHaveTextContent(open.explanationForMember);
-      const until = screen.getByTestId('member-case-turn-until');
-      expect(until).toHaveTextContent(`29.12.2026 12:00, ${deadline}`);
-      expect(container.querySelector('time')).toHaveAttribute('datetime', open.dueAt);
-      expect(until).not.toHaveTextContent(catalogues[locale].claims.memberCase.request.late);
-    }
-  );
+    ['sq', 'afati i kërkuar nga zyra'],
+    ['mk', 'рок побаран од канцеларијата'],
+  ] as const)('keeps the request and its stored date in %s', (locale, deadline) => {
+    const { container } = box([open], locale);
+    expect(screen.queryByTestId('member-case-turn-who')).not.toBeInTheDocument();
+    const what = screen.getByTestId('member-case-turn-what');
+    expect(what).toHaveTextContent(open.requestedInformation);
+    expect(what).toHaveTextContent(open.explanationForMember);
+    const until = screen.getByTestId('member-case-turn-until');
+    expect(until).toHaveTextContent(`29.12.2026 12:00, ${deadline}`);
+    expect(container.querySelector('time')).toHaveAttribute('datetime', open.dueAt);
+    expect(until).not.toHaveTextContent(catalogues[locale].claims.memberCase.request.late);
+  });
 
   it('says that a passed date does not close the request', () => {
     box([{ ...open, dueAt: '2026-12-23T11:00:00.000Z' }]);
@@ -76,7 +74,6 @@ describe('MemberCaseTurnBox', () => {
 
   it('gives a sent document to the office, without a date', () => {
     const { container } = box([{ ...open, progress: 'submitted' }]);
-    expect(screen.getByTestId('member-case-turn-who')).toHaveTextContent('Zyra');
     expect(screen.getByTestId('member-case-turn-until')).toHaveTextContent(
       memberCaseSq.claims.memberCase.request.officeHours
     );
@@ -88,13 +85,14 @@ describe('MemberCaseTurnBox', () => {
     expect(screen.getByTestId('member-case-turn-unread')).toHaveTextContent(
       memberCaseSq.claims.memberCase.request.unread
     );
-    expect(screen.getByTestId('member-case-turn-who')).toHaveTextContent('Nuk e dimë tani');
     expect(container.querySelector('time')).toBeNull();
   });
 
   it('shows the step of the case itself without an open request', () => {
     box([]);
-    expect(screen.getByTestId('member-claim-next-step-owner')).toHaveTextContent('Zyra');
+    expect(screen.getByTestId('member-claim-next-step-action')).toHaveTextContent(
+      memberCaseSq.claims.memberCase.phase.noAction
+    );
     expect(screen.queryByTestId('member-case-turn-who')).not.toBeInTheDocument();
   });
 });

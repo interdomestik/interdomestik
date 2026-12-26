@@ -1,3 +1,5 @@
+import { NextIntlClientProvider } from 'next-intl';
+import messages from '@/messages/en/claims.json';
 import type { ComponentProps } from 'react';
 import type { CaseSummary } from '@interdomestik/domain-member';
 import { render, screen } from '@testing-library/react';
@@ -20,6 +22,7 @@ import {
   WITH_REQUEST,
 } from './member-portal-runtime-test-support';
 
+vi.unmock('next-intl');
 vi.mock('@/i18n/routing', () => ({
   Link: (props: ComponentProps<'a'>) => <a data-soft-navigation="true" {...props} />,
 }));
@@ -36,23 +39,25 @@ const PATHS =
 type Cases = Parameters<typeof PortalCasesRegion>[0];
 const show = async (cases: CaseSummary[], rest: Partial<Cases> = {}) =>
   render(
-    await PortalCasesRegion({
-      copy,
-      locale: 'en',
-      promise: Promise.resolve(cases),
-      turnPromise: NO_REQUEST,
-      ...rest,
-    })
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      {await PortalCasesRegion({
+        copy,
+        locale: 'en',
+        promise: Promise.resolve(cases),
+        turnPromise: NO_REQUEST,
+        ...rest,
+      })}
+    </NextIntlClientProvider>
   );
 const row = (name: RegExp) => screen.getByRole('link', { name });
 const [submitted, draft] = summaries as [CaseSummary, CaseSummary];
 
 describe('Member portal', () => {
-  it('renders each case once, with its status in one line', async () => {
+  it('renders each case once, with its phase or draft label', async () => {
     await show(summaries);
     expect(screen.getByRole('heading', { level: 2, name: 'Case' })).toBeVisible();
-    expect(row(/CLM-001/u)).toHaveTextContent('CLM-001Submitted');
-    expect(row(/Property damage case/u)).toHaveTextContent('Property damage caseDraft · Your turn');
+    expect(row(/CLM-001/u)).toHaveTextContent('CLM-001SentSent, 1 of 5The office is working');
+    expect(row(/Property damage case/u)).toHaveTextContent('Property damage caseDraft');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     for (const internal of ['claim-1', 'member_action', 'team_review', '2026-08-29'])
       expect(screen.queryByText(new RegExp(internal, 'u'))).not.toBeInTheDocument();
@@ -62,8 +67,8 @@ describe('Member portal', () => {
     const other = { ...submitted, id: 'claim-9', reference: 'CLM-009' };
     await show([other, submitted], { turnPromise: WITH_REQUEST });
     const [first, second] = screen.getAllByRole('listitem');
-    expect(first).toHaveTextContent('CLM-001Submitted · Your turn');
-    expect(second).toHaveTextContent('CLM-009Submitted');
+    expect(first).toHaveTextContent('CLM-001SentSent, 1 of 5Your turn');
+    expect(second).toHaveTextContent('CLM-009SentSent, 1 of 5The office is working');
     expect(second).not.toHaveTextContent('Your turn');
   });
 
@@ -75,9 +80,9 @@ describe('Member portal', () => {
       turnPromise: Promise.resolve({ ok: true, request: turn }),
     });
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      'CLM-009Submitted · Your turn',
-      'CLM-001Submitted · Your turn',
-      'CLM-005Submitted',
+      'CLM-009SentSent, 1 of 5Your turn',
+      'CLM-001SentSent, 1 of 5Your turn',
+      'CLM-005SentSent, 1 of 5The office is working',
     ]);
   });
 
@@ -91,9 +96,9 @@ describe('Member portal', () => {
       { ...dated, id: 'c', occurredAt: '2026-08-29T14:00:00.000Z' },
     ]);
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      `${title}Submitted · CLM-001`,
-      `${title}Submitted · CLM-002`,
-      `${title}Submitted · ${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
+      `${title}SentSent, 1 of 5The office is workingCLM-001`,
+      `${title}SentSent, 1 of 5The office is workingCLM-002`,
+      `${title}SentSent, 1 of 5The office is working${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
       `All casesTotal: ${formatNumber(4, 'en')}`,
     ]);
     view.unmount();
@@ -113,9 +118,9 @@ describe('Member portal', () => {
     ];
     await show(cases);
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      'Property damage caseDraft · Your turn',
-      'CLM-BSubmitted',
-      'CLM-CSubmitted',
+      'Property damage caseDraft',
+      'CLM-BSentSent, 1 of 5The office is working',
+      'CLM-CSentSent, 1 of 5The office is working',
       `All casesTotal: ${formatNumber(4, 'en')}`,
     ]);
     expect(row(/All cases/u)).toHaveAttribute('href', '/member/claims');
@@ -137,7 +142,7 @@ describe('Member portal', () => {
     'keeps the case but links nowhere for unaddressable case id %j',
     async id => {
       await show([{ ...submitted, id }, draft]);
-      expect(screen.getByText('CLM-001').closest('li')).toHaveTextContent('Submitted');
+      expect(screen.getByText('CLM-001').closest('li')).toHaveTextContent('Sent');
       expect(screen.getByText('CLM-001').closest('a')).toBeNull();
       expect(screen.getAllByRole('link')).toHaveLength(1);
     }

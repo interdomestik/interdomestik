@@ -323,6 +323,22 @@
       }
     },
     "memberCase": {
+      "phase": {
+        "label": "Fallphase",
+        "sent": "Gesendet",
+        "check": "Prüfung",
+        "assessment": "Bewertung",
+        "talks": "Gespräche",
+        "court": "Gericht",
+        "end": "Ende",
+        "you": "Sie sind dran",
+        "office": "Das Büro arbeitet",
+        "resolved": "Gelöst",
+        "rejected": "Abgelehnt",
+        "noAction": "Sie müssen derzeit nichts tun",
+        "done": "Abgeschlossen",
+        "position": "{phase}, {step} von {total}"
+      },
       "next": {
         "label": "Nächster Schritt",
         "who": "Wer ist am Zug",

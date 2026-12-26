@@ -22,7 +22,7 @@ import { MemberClaimTimeline } from './member-claim-timeline';
 import { LifeBuoy } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
-import { memberCaseTurnStatus, resolveMemberCaseTurn } from './member-case-turn';
+import type { MemberCaseTurn } from './member-case-turn';
 import { MemberCaseTurnBox } from './member-case-turn-box';
 import styles from './member-claim-detail.module.css';
 import { MemberClaimEvidenceSection } from './MemberClaimEvidenceSection';
@@ -33,13 +33,13 @@ import {
   MemberClaimDetailHeader,
 } from './MemberClaimDetailHeader';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
-import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button } from '@interdomestik/ui';
 
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
-  /** The office's requests as read for this page; null when the read failed. */
-  requests?: readonly PublicInformationRequest[] | null;
+  turn: MemberCaseTurn;
+  phase: ReactNode;
+  hasPhaseLabel: boolean;
   claim: MemberClaimDetailOpsClaim;
   currentUser: {
     id: string;
@@ -53,15 +53,15 @@ export function MemberClaimDetailOpsPage({
   claim,
   currentUser,
   informationRequests,
-  requests = [],
+  turn,
+  phase,
+  hasPhaseLabel,
 }: Readonly<MemberClaimDetailOpsPageProps>) {
   const messagingSectionRef = useRef<HTMLElement | null>(null);
   const locale = useLocale();
   const t = useTranslations('claims');
-  const tTurn = useTranslations('claims.memberCase.turn');
   const tTrackingSla = useTranslations('claims-tracking.tracking.sla');
   const tAssurance = useTranslations('claims-tracking.tracking.assurance');
-  const tClaimStatus = useTranslations('claims.status');
   const tContinuity = useTranslations('claims.detail.continuity');
   const translateTrackingLabel = useTrackingLabelTranslator();
 
@@ -77,14 +77,6 @@ export function MemberClaimDetailOpsPage({
     title: translateTrackingLabel(e.title),
     description: localizeMemberRecoveryPublicNote(e.description, t) ?? undefined,
   }));
-
-  const localizedStatusLabel = (() => {
-    try {
-      return tClaimStatus(claim.status as never);
-    } catch {
-      return claim.status.replace(/_/g, ' ').toUpperCase();
-    }
-  })();
 
   const { secondary } = getClaimActions(claim, t);
 
@@ -110,8 +102,6 @@ export function MemberClaimDetailOpsPage({
     locale,
     String(claim.progressSummary.latestUpdateAt)
   );
-  const turn = resolveMemberCaseTurn(requests);
-  const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
   const hasMemberSlaStatus = claim.slaPhase === 'incomplete' || claim.slaPhase === 'running';
   // Status alone cannot establish an outstanding member duty, so the verification status must not
   // reuse the "waiting for your information" phase copy reserved for confirmed member tasks.
@@ -129,10 +119,18 @@ export function MemberClaimDetailOpsPage({
     >
       <MemberClaimDetailHeader
         claimId={claim.id}
-        localizedStatusLabel={localizedStatusLabel}
+        phase={phase}
+        airlineStatus={
+          claim.status === 'submitted_to_airline' ? t('status.submitted_to_airline') : undefined
+        }
         reference={claim.reference}
-        turn={{ label: tTurn(turnStatus.label), tone: turnStatus.tone }}
-        nextStep={<MemberCaseTurnBox nextStep={claim.caseCompanionNextStep} turn={turn} />}
+        nextStep={
+          <MemberCaseTurnBox
+            nextStep={claim.caseCompanionNextStep}
+            turn={turn}
+            hasPhaseLabel={hasPhaseLabel}
+          />
+        }
         requestId={turn.kind === 'member' ? turn.request.requestId : undefined}
         secondaryActions={secondaryActions}
         title={claim.title}
@@ -147,6 +145,7 @@ export function MemberClaimDetailOpsPage({
       >
         <MemberClaimProgressSummary
           latestUpdateDate={latestUpdateDate}
+          hasPhaseLabel={hasPhaseLabel}
           progressSummary={claim.progressSummary}
         />
         {informationRequests}

@@ -26,7 +26,6 @@ vi.mock('next-intl', () => ({
       history: 'History',
       messages: 'Messages',
       referenceLabel: 'Reference',
-      statusLabel: 'Status',
     };
 
     return translations[key] ?? key;
@@ -55,10 +54,9 @@ describe('MemberClaimDetailHeader', () => {
       <MemberClaimDetailHeader
         claimId={claimId}
         reference={reference}
-        turn={{ label: 'Your turn', tone: 'turn' }}
+        phase={<p>Your turn</p>}
         nextStep={<p>Next step</p>}
         requestId="request-1"
-        localizedStatusLabel="Evaluation"
         secondaryActions={[messageAction]}
         title="Delayed flight"
         uploadAction={uploadAction}
@@ -84,11 +82,8 @@ describe('MemberClaimDetailHeader', () => {
     // The member reads the case number of the office, never the internal id.
     expect(screen.getByTestId('member-claim-reference')).toHaveTextContent(reference);
     expect(screen.queryByText(claimId)).not.toBeInTheDocument();
-    expect(screen.getByText('Status').nextElementSibling).toBe(
-      screen.getByTestId('ops-status-badge')
-    );
-    expect(screen.getByTestId('member-claim-turn')).toHaveTextContent('Your turn');
-    expect(screen.getByTestId('member-claim-turn')).toHaveAttribute('data-tone', 'turn');
+    expect(screen.queryByText('Status')).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-claim-head')).toContainElement(screen.getByText('Your turn'));
     const upload = screen.getByRole('link', { name: 'addDocument' });
     const message = screen.getByRole('button', { name: 'Send message' });
     expect(upload).toHaveClass('min-h-11');
@@ -101,10 +96,6 @@ describe('MemberClaimDetailHeader', () => {
     const head = screen.getByTestId('member-claim-head');
     expect(head).toContainElement(backLink);
     expect(head).toContainElement(screen.getByRole('navigation', { name: 'Case sections' }));
-    expect(screen.getByTestId('ops-status-badge').textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Evaluation'
-    );
-
     const navigation = screen.getByRole('navigation', { name: 'Case sections' });
     const sectionLinks = within(navigation).getAllByRole('link');
     const expectedSectionLinks = [
@@ -135,9 +126,8 @@ describe('MemberClaimDetailHeader', () => {
       <MemberClaimDetailHeader
         claimId="internal-id"
         reference={null}
-        turn={{ label: 'Closed', tone: 'done' }}
+        phase={null}
         nextStep={null}
-        localizedStatusLabel="Resolved"
         secondaryActions={[]}
         title="Delayed flight"
       />

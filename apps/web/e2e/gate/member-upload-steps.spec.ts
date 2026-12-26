@@ -60,7 +60,7 @@ test.describe('Member sends a document', () => {
         marker: 'member-claim-detail-page',
       });
       // Who acts now, with the date that the office stored.
-      await expect(seen(page, 'member-claim-turn')).toHaveText(copy.turn.you);
+      await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.you);
       await expect(seen(page, 'member-claim-reference')).toHaveText(fixture.claimNumber);
       await expect(seen(page, 'member-case-turn-what')).toContainText('Repair estimate');
       const deadline = seen(page, 'member-case-turn-until').locator('time');
@@ -101,7 +101,7 @@ test.describe('Member sends a document', () => {
       await seen(page, 'member-upload-received')
         .getByRole('link', { name: copy.received.openCase })
         .click();
-      await expect(seen(page, 'member-claim-turn')).toHaveText(copy.turn.office);
+      await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.office);
       await expect(seen(page, 'member-case-turn-until').locator('time')).toHaveCount(0);
     });
   });

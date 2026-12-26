@@ -323,6 +323,22 @@
       }
     },
     "memberCase": {
+      "phase": {
+        "label": "Faza e rastit",
+        "sent": "Dërguar",
+        "check": "Kontroll",
+        "assessment": "Vlerësim",
+        "talks": "Bisedime",
+        "court": "Gjyq",
+        "end": "Fundi",
+        "you": "Radha juaj",
+        "office": "Punon zyra",
+        "resolved": "Zgjidhur",
+        "rejected": "Refuzuar",
+        "noAction": "Ju tani s'keni asgjë për të bërë",
+        "done": "Përfunduar",
+        "position": "{phase}, {step} nga {total}"
+      },
       "next": {
         "label": "Hapi i radhës",
         "who": "Kush vepron",

@@ -160,7 +160,7 @@ test.describe('Member case communication', () => {
           marker: 'not-found-page',
         });
         await expect(page.getByTestId('member-claim-detail-messaging')).toHaveCount(0);
-        await expect(page.getByTestId('member-claim-current-state')).toHaveCount(0);
+        await expect(page.getByTestId('case-phase-current')).toHaveCount(0);
         await expect(page.locator('body')).not.toContainText('Private sentinel');
         await expect(page.locator('body')).not.toContainText(deniedId);
       }

@@ -3,7 +3,7 @@
 import type { OpsActionConfig } from '@/components/ops/adapters/claims';
 import { Link } from '@/i18n/routing';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
-import { Button, Card, Row, RowList, Status, type StatusTone } from '@interdomestik/ui';
+import { Button, Card, Row, RowList } from '@interdomestik/ui';
 import { ArrowLeft, FileText, History, MessageCircle, TrendingUp, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -24,10 +24,10 @@ interface MemberClaimDetailHeaderProps {
   /** The case number the office uses; a case without one shows none. */
   reference: string | null;
   title: string;
-  localizedStatusLabel: string;
-  /** Whose turn it is, in one word with its tone. */
-  turn: Readonly<{ label: string; tone: StatusTone }>;
-  /** Who acts, what happens, until when. */
+  phase: ReactNode;
+  /** The handoff to the airline is more specific than the generic first phase. */
+  airlineStatus?: string;
+  /** What happens and until when. */
   nextStep: ReactNode;
   /** The open request of the office that a document answers. */
   requestId?: string;
@@ -39,8 +39,8 @@ export function MemberClaimDetailHeader({
   claimId,
   reference,
   title,
-  localizedStatusLabel,
-  turn,
+  phase,
+  airlineStatus,
   nextStep,
   requestId,
   uploadAction,
@@ -72,28 +72,21 @@ export function MemberClaimDetailHeader({
             {t('backToWorkspace')}
           </Link>
         </p>
-        <div className={styles.title}>
-          <h1>{title}</h1>
-          <Status tone={turn.tone} data-testid="member-claim-turn">
-            {turn.label}
-          </Status>
-        </div>
-        <dl className={styles.facts}>
-          {reference ? (
+        <h1>{title}</h1>
+        {reference && (
+          <dl className={styles.facts}>
             <div>
               <dt>{t('referenceLabel')}</dt>
               <dd className="tabular-nums" data-testid="member-claim-reference">
                 {reference}
               </dd>
             </div>
-          ) : null}
-          <div>
-            <dt>{t('statusLabel')}</dt>
-            <dd data-testid="ops-status-badge">{localizedStatusLabel}</dd>
-          </div>
-        </dl>
+          </dl>
+        )}
       </header>
 
+      {phase}
+      {airlineStatus && <p className="text-sm">{airlineStatus}</p>}
       {nextStep}
 
       <div className={styles.actions}>

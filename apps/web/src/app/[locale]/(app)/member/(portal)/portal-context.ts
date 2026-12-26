@@ -147,7 +147,6 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
       },
       regions: portal.regions,
       title: portal.title,
-      turn: memberTurnCopy.title,
     };
 
     return {

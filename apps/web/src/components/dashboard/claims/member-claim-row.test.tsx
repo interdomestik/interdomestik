@@ -1,3 +1,4 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
 import { render, screen } from '@testing-library/react';
 import { Table, TableBody } from '@interdomestik/ui';
 import { NextIntlClientProvider } from 'next-intl';
@@ -28,6 +29,7 @@ describe('member claim cards', () => {
         <Table>
           <TableBody>
             <MemberClaimRow
+              phase={<CasePhase phase="sent" turn="office" size="small" />}
               locale={locale}
               formatCategory={() => 'Vehicle'}
               claim={{
@@ -65,16 +67,14 @@ describe('member claim cards', () => {
       expect(cells[i + 1]).toHaveClass('flex', 'min-[900px]:table-cell');
       expect(cells[i + 1]).not.toHaveClass('justify-between');
     }
-    // Phone: the status leads the row and its word stands without a label.
-    expect(cells[1]).toHaveClass('order-first', 'min-[900px]:order-none');
+    // On a phone the phase follows the title and stands without a visible status label.
+    expect(cells[0]).toContainElement(link);
     expect(cells[1]?.querySelector('[aria-hidden="true"]')).toHaveClass('sr-only');
     expect(screen.getByText('Company with a long name')).toBeInTheDocument();
-    const status = screen.getByText(messages.claims.status.submitted);
-    expect(status).toBeInTheDocument();
-    expect(status.closest('[data-slot="status"]')).toHaveAttribute('data-tone', 'waiting');
-    expect(
-      status.closest('[data-slot="status"]')?.querySelector('[data-slot="status-mark"]')
-    ).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText(messages.claims.memberCase.phase.sent)).toBeVisible();
+    const phase = screen.getByTestId('case-phase-small');
+    expect(phase).toHaveAttribute('data-tone', 'office');
+    expect(phase.querySelectorAll('[data-mark]')).toHaveLength(5);
     expect(cells[4]).toHaveTextContent('-');
     expect(cells[5]).toHaveTextContent('-');
     for (const cell of [cells[4], cells[5]]) {
@@ -94,6 +94,7 @@ describe('member claim cards', () => {
         <Table>
           <TableBody>
             <MemberClaimRow
+              phase={<CasePhase phase="sent" turn="office" size="small" />}
               locale="en"
               formatCategory={() => 'Vehicle'}
               claim={{
@@ -126,6 +127,7 @@ describe('member claim cards', () => {
         <Table>
           <TableBody>
             <MemberClaimRow
+              phase={<CasePhase phase="sent" turn="office" size="small" />}
               locale="en"
               formatCategory={() => 'Vehicle'}
               claim={{

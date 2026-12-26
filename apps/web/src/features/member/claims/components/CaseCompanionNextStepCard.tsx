@@ -16,17 +16,23 @@ function translationKey(value: string, prefix: string): string {
 
 export function CaseCompanionNextStepCard({
   nextStep,
-}: Readonly<{ nextStep: SerializedCaseCompanionNextStep }>) {
+  hasPhaseLabel,
+}: Readonly<{ nextStep: SerializedCaseCompanionNextStep; hasPhaseLabel: boolean }>) {
   const locale = useLocale();
+  const phaseCopy = useTranslations('claims.memberCase.phase');
   const t = useTranslations('claims-tracking.case_companion');
-  // Nobody acts on a finished case, whoever closed it.
-  const finished =
-    nextStep.nextStepDate !== null || nextStep.awaitingDateReason === 'outcome_recorded';
-  const ownerLabel = t(finished ? 'owner.none' : `owner.${nextStep.owner}`);
-  const statusSentence = t(
-    translationKey(nextStep.statusSentenceKey, 'claims-tracking.case_companion.')
-  );
-  const actionLabel = t(translationKey(nextStep.actionKey, 'claims-tracking.case_companion.'));
+  const statusKey = translationKey(nextStep.statusSentenceKey, 'claims-tracking.case_companion.');
+  // A numbered phase cannot say which external party the case is waiting on.
+  const showContext =
+    !hasPhaseLabel ||
+    nextStep.renderMode === 'erased' ||
+    nextStep.owner === 'insurer' ||
+    nextStep.owner === 'court';
+  const actionKey = translationKey(nextStep.actionKey, 'claims-tracking.case_companion.');
+  const actionLabel =
+    actionKey === 'action.no_action' && nextStep.renderMode === 'standard'
+      ? phaseCopy('noAction')
+      : t(actionKey);
   const expectation =
     nextStep.nextStepDate !== null
       ? formatPilotDateTime(nextStep.nextStepDate, locale, t('dateUnavailableLabel'))
@@ -37,8 +43,15 @@ export function CaseCompanionNextStepCard({
       label={t('title')}
       testId="member-claim-case-companion-next-step"
       facts={[
-        { term: t('ownerLabel'), value: ownerLabel, testId: 'member-claim-next-step-owner' },
-        { term: t('statusLabel'), value: statusSentence, testId: 'member-claim-next-step-status' },
+        ...(showContext
+          ? [
+              {
+                term: t('statusLabel'),
+                value: t(statusKey),
+                testId: 'member-claim-next-step-status',
+              },
+            ]
+          : []),
         {
           // A stored date belongs to a finished case: the day of its last update, not a deadline.
           term: t(nextStep.nextStepDate === null ? 'expectationLabel' : 'finishedLabel'),
