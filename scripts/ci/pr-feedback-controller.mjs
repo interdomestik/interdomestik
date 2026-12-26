@@ -81,8 +81,7 @@ async function inspect(client, number, workflow, now) {
     'jobs'
   );
   const marker =
-    jobs.length === 1 &&
-    jobs[0].steps?.map(step => parseFeedbackMarker(step.name)).find(value => value);
+    jobs.length === 1 && jobs[0].steps?.map(step => parseFeedbackMarker(step.name)).find(Boolean);
   if (!marker) return unread('gate run recorded no feedback marker');
   if (marker.number !== number || marker.base !== pull.base.sha || marker.head !== pull.head.sha)
     return unread('gate run recorded another head or base');
