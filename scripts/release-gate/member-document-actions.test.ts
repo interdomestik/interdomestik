@@ -33,13 +33,14 @@ const never = () => Promise.reject(new Error('Timeout 8000ms exceeded'));
 
 /** A page of its own; the browser announces it only after its first answer. */
 function openedPage(notFound) {
-  const frame = {};
-  return {
+  const opened = {
     announced: false,
     mainFrame: () => frame,
     getByTestId: () => ({ isVisible: () => Promise.resolve(notFound) }),
     close: () => Promise.resolve(),
   };
+  const frame = { page: () => opened };
+  return opened;
 }
 
 /** The rebuilt row: a list item with one link (View) and one button (Download). */
@@ -51,14 +52,14 @@ function documentsPage(fault = {}) {
     href: inlineOf('document-1'),
     notFound: false,
     opens: true,
-    // Requests of others: before the page of the link, while it waits for its answer, after it.
+    // Requests of others: before the page of the link, while it waits for its answer, after it,
+    // and once its answer has been judged.
     before: [],
     during: [],
     after: [],
+    late: [],
     ...fault,
   };
-  let address = view.href;
-  const asked = [];
   const routes = new Set();
   const waiting = new Set();
   const seen = [];
@@ -67,14 +68,17 @@ function documentsPage(fault = {}) {
     const listeners = [...waiting].filter(listener => listener.event === event);
     seen.push(...listeners.map(listener => listener.take(value)));
   };
+  const giveUp = event => {
+    for (const listener of waiting) if (listener.event === event) listener.end?.();
+  };
   /** Waits for an event as the browser does: the first one that the predicate takes. */
   const waitFor = (event, { predicate = () => true } = {}) =>
     new Promise((resolve, reject) => {
       const take = async value => {
-        if (!value) reject(new Error(`Timeout 8000ms exceeded for ${event}`));
-        else if (await predicate(value)) resolve(value);
+        if (await predicate(value)) resolve(value);
       };
-      waiting.add({ event, take });
+      const end = () => reject(new Error(`Timeout 8000ms exceeded for ${event}`));
+      waiting.add({ event, take, end });
     });
   const own = openedPage(view.notFound);
   const download = {
@@ -82,7 +86,7 @@ function documentsPage(fault = {}) {
     path: () => Promise.resolve(view.file ?? uploaded),
   };
   // Every request goes to the server through whatever stands on the way.
-  const send = async ({ url, by, navigation = true, during = [], ...given }) => {
+  const send = async ({ url, by, navigation = true, during = [], unanswered, ...given }) => {
     const reply = { status: 200, headers, body: content, ...given };
     const request = {
       isNavigationRequest: () => navigation,
@@ -98,12 +102,13 @@ function documentsPage(fault = {}) {
       headers: () => reply.headers,
       body: () => Promise.resolve(Buffer.from(reply.body)),
     };
-    const fetch = async (options = {}) => {
-      if (by === own) asked.push(options.url ?? url);
+    const fetch = async () => {
       for (const other of during) await send(other);
       if (reply.breaks) throw new Error('socket');
       return answer;
     };
+    offer('request', request);
+    if (unanswered) return;
     const [handler] = [...routes].filter(route => route.matches(new URL(url)));
     await handler?.run({
       request: () => request,
@@ -118,19 +123,18 @@ function documentsPage(fault = {}) {
     if (!reply.breaks) offer('response', { url: () => url, request: () => request, ...answer });
     if (by?.announced === false) {
       by.announced = true;
+      offer('page', by);
       offer('popup', by);
     }
   };
   const openPage = async () => {
     for (const other of view.before) await send(other);
     const { status, body, breaks, during } = view;
-    const url = new URL(view.answers ?? address, base).href;
+    const url = new URL(view.answers ?? view.href, base).href;
     await send({ url, by: own, status, headers: view.headers, body, breaks, during });
-    if (view.twice) await send({ url, by: openedPage(false) });
     for (const other of view.after) await send(other);
     await Promise.all(seen);
-    offer('response', null);
-    offer('popup', null);
+    for (const event of ['response', 'page', 'popup']) giveUp(event);
   };
   const context = {
     route: (matches, run) => Promise.resolve(routes.add({ matches, run })),
@@ -138,7 +142,12 @@ function documentsPage(fault = {}) {
       for (const route of routes) if (route.run === run) routes.delete(route);
       return Promise.resolve();
     },
-    waitForEvent: waitFor,
+    waitForEvent: (event, options) =>
+      event === 'page' && !view.opens ? never() : waitFor(event, options),
+    on: (event, take) => waiting.add({ event, take }),
+    off: (_event, take) => {
+      for (const listener of waiting) if (listener.take === take) waiting.delete(listener);
+    },
   };
   const roles = { link: /view/i, button: /download/i };
   const row = {
@@ -149,16 +158,15 @@ function documentsPage(fault = {}) {
         return role === 'link' && view.opens ? openPage() : Promise.resolve();
       },
       getAttribute: () => Promise.resolve(view.href),
-      evaluate: (change, value) => {
-        change({ setAttribute: (_name, next) => (address = next) }, value);
-        return Promise.resolve();
-      },
     }),
   };
   return {
     left: () => routes.size,
-    asked: () => asked,
-    link: () => address,
+    listening: () => [...waiting].filter(({ end }) => !end).length,
+    // The quiet time at the end of the proof.
+    waitForTimeout: async () => {
+      for (const other of view.late) await send(other);
+    },
     shown: () => shown,
     url: () => `${base}/en/member/documents`,
     context: () => context,
@@ -187,9 +195,7 @@ test('proves both ways to the stored document', async () => {
   // The browser was shown the very answer that was checked, and nothing stays on the way.
   assert.equal(String(page.shown().body), content);
   assert.equal(page.left(), 0);
-  // The mark of the click is gone before the server is asked, and from the link afterwards.
-  assert.deepEqual(page.asked(), [`${base}${inlineOf('document-1')}`]);
-  assert.equal(page.link(), inlineOf('document-1'));
+  assert.equal(page.listening(), 0);
 });
 
 for (const [label, fault, action] of [
@@ -204,7 +210,6 @@ for (const [label, fault, action] of [
   ['the view opens another document', { answers: inlineOf('document-2') }, 'VIEW'],
   ['the view link names no document', { href: '/member/documents' }, 'VIEW'],
   ['the view breaks off', { breaks: true }, 'VIEW'],
-  ['the click opens the document twice', { twice: true }, 'VIEW'],
   [
     'the view link leads to another site',
     { href: `https://other.test${inlineOf('document-1')}` },
@@ -224,41 +229,53 @@ for (const [label, fault, action] of [
   });
 }
 
-// The answer of the clicked page alone counts: no other one replaces it, whenever it comes.
 const url = `${base}${inlineOf('document-1')}`;
-const frame = { mainFrame: () => ({}) };
-const others = [
-  ['another host', () => ({ url: `https://other.test${inlineOf('document-1')}`, by: frame })],
-  ['another page opened by this one', () => ({ url, by: openedPage(false) })],
-  ['a frame of this page', () => ({ url, by: frame })],
-  ['a page whose frame is unknown', () => ({ url })],
-  ['a read of the documents page', () => ({ url, navigation: false, by: frame })],
-];
+const wrong = { status: 500, body: '' };
+const moments = ['before', 'during', 'after', 'late'];
 const prove = async fault => {
   const page = documentsPage(fault);
   const { signatures } = await proveMemberDocumentActions(page, uploaded, base);
-  assert.equal(page.left(), 0);
-  return { page, signatures };
+  assert.equal(page.left() + page.listening(), 0);
+  return signatures;
 };
 const failed = message => [`P1.2_VIEW_FAILED file=${name} message=${message}`];
-for (const [label, other] of others) {
-  for (const when of ['before', 'during', 'after']) {
-    test(`a right answer to ${label} ${when} it does not cover the error of the view`, async () => {
-      const { signatures } = await prove({ status: 500, body: '', [when]: [other()] });
-      assert.deepEqual(signatures, failed('status 500'));
-    });
 
-    test(`an error to ${label} ${when} it does not spoil the view`, async () => {
-      for (const error of [{ status: 500, body: '' }, { breaks: true }]) {
-        const { page, signatures } = await prove({ [when]: [{ ...other(), ...error }] });
-        assert.deepEqual(signatures, []);
-        assert.equal(String(page.shown().body), content);
+// What the documents page itself asks for meanwhile is neither proof nor fault of the view.
+const documentsFrame = { page: () => null };
+const frame = { mainFrame: () => documentsFrame };
+for (const [label, other] of [
+  ['another host', { url: `https://other.test${inlineOf('document-1')}`, by: frame }],
+  ['a frame of the documents page', { url, by: frame }],
+  ['a read of the documents page', { url, navigation: false, by: frame }],
+]) {
+  for (const when of moments) {
+    test(`${label} ${when} it does not change the proof of the view`, async () => {
+      assert.deepEqual(await prove({ ...wrong, [when]: [other] }), failed('status 500'));
+      for (const error of [wrong, { breaks: true }]) {
+        const others = { [when]: [{ ...other, ...error }] };
+        assert.deepEqual(await prove(others), []);
+        assert.deepEqual(await prove({ notFound: true, ...others }), failed('not-found page'));
       }
-    });
-
-    test(`a break of ${label} ${when} it does not change the reason`, async () => {
-      const fault = { status: 404, notFound: true, [when]: [{ ...other(), breaks: true }] };
-      assert.deepEqual((await prove(fault)).signatures, failed('not-found page'));
     });
   }
 }
+
+// Exactly one page may open: the proof never chooses between two.
+const elsewhere = { answers: inlineOf('document-2'), ...wrong };
+for (const when of moments) {
+  test(`is red with its own reason when another page opens ${when} it`, async () => {
+    for (const answer of [{}, wrong, { breaks: true }, { unanswered: true }]) {
+      for (const own of [{}, wrong, elsewhere, { breaks: true }]) {
+        for (const target of [url, `https://other.test/`]) {
+          const other = { url: target, by: openedPage(false), ...answer };
+          const signatures = await prove({ ...own, [when]: [other] });
+          assert.deepEqual(signatures, failed('another page opened during the proof'));
+        }
+      }
+    }
+  });
+}
+
+test('names an opened page with another address', async () => {
+  assert.deepEqual(await prove(elsewhere), failed('the opened page has another address'));
+});

@@ -5,8 +5,6 @@ const path = require('node:path');
 const { MARKERS, SELECTORS, TIMEOUTS } = require('./config.ts');
 
 const DOCUMENT_ROW_SELECTOR = '[data-testid="member-document-row"]';
-/** Set on the link for one click only; it never reaches the server. */
-const CLICK_MARK = 'release-gate-click';
 const DOWNLOAD_PATH = /^\/api\/documents\/([^/]+)\/download$/;
 
 const digestOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -41,7 +39,7 @@ async function proveDownload(page, row, upload) {
   return `file=${name} bytes=${body.length}`;
 }
 
-/** The frame that asked; null while or where the browser names none. */
+/** The frame that asked; null while its page is not announced yet. */
 function frameOf(request) {
   try {
     return request.frame();
@@ -51,76 +49,107 @@ function frameOf(request) {
 }
 
 /**
- * Waits for the one request of the marked address, asks the server for the real one and keeps the
- * answer. The bytes are read on the way: once a page shows or downloads a PDF, the browser no
- * longer gives them out. Every other request passes untouched.
+ * Records every page that the context opens. The browser announces a page only after its first
+ * answer, so a navigation that belongs to no page yet counts as a page too.
  */
-async function keepMarkedAnswer(context, marked, address) {
-  const own = { request: null, repeated: false };
-  const { promise: answered, resolve, reject } = Promise.withResolvers();
-  const isMarked = url => new URL(url).href === marked;
+function watchPages(context) {
+  const pages = [];
+  const early = [];
+  const onPage = opened => pages.push(opened);
+  const onRequest = request => {
+    if (request.isNavigationRequest() && !frameOf(request)) early.push(request);
+  };
+  context.on('page', onPage);
+  context.on('request', onRequest);
+  return {
+    pages,
+    hasAnother: () =>
+      pages.length > 1 ||
+      (pages.length === 1 && early.some(request => frameOf(request)?.page() !== pages[0])),
+    stop: () => {
+      context.off('page', onPage);
+      context.off('request', onRequest);
+    },
+  };
+}
+
+/**
+ * Hands the server's own answers for this one address to the browser and keeps each under its own
+ * request. The bytes are read on the way: once a page shows or downloads a PDF, the browser no
+ * longer gives them out.
+ */
+async function keepInlineAnswers(context, isExpected) {
+  const answers = new Map();
   const handler = async route => {
-    own.repeated = own.request !== null;
-    if (own.repeated) return route.abort();
-    own.request = route.request();
+    const request = route.request();
+    if (!request.isNavigationRequest()) return route.fallback();
     try {
-      const answer = await route.fetch({
-        url: address,
-        maxRedirects: 0,
-        timeout: TIMEOUTS.download,
-      });
+      const answer = await route.fetch({ maxRedirects: 0 });
       const body = await answer.body();
       const headers = { ...answer.headers() };
       // The bytes are already unpacked; the browser gets them with their real length.
       delete headers['content-encoding'];
       delete headers['content-length'];
       const status = answer.status();
-      resolve({ body, headers, status });
+      answers.set(request, { body, headers, status });
       await route.fulfill({ status, headers, body });
     } catch (error) {
-      reject(error);
+      answers.set(request, { error });
       await route.abort().catch(() => {});
     }
   };
-  await context.route(isMarked, handler);
-  return { answered, own, stop: () => context.unroute(isMarked, handler) };
+  await context.route(isExpected, handler);
+  return { answers, stop: () => context.unroute(isExpected, handler) };
+}
+
+/** Clicks the link and gives the first answer that the main frame of the opened page received. */
+async function openInlinePage(context, link, isExpected, answers) {
+  const opening = context.waitForEvent('page', { timeout: TIMEOUTS.download });
+  const isMain = async response => {
+    if (!response.request().isNavigationRequest()) return false;
+    // The answer comes before the browser announces the page; only then has its request a frame.
+    const opened = await opening;
+    return frameOf(response.request()) === opened.mainFrame();
+  };
+  const [response, opened] = await Promise.all([
+    context.waitForEvent('response', { predicate: isMain, timeout: TIMEOUTS.download }),
+    opening,
+    link.click({ timeout: TIMEOUTS.action }),
+  ]);
+  if (!isExpected(response.url())) throw new Error('the opened page has another address');
+  const notFound = await opened
+    .getByTestId(MARKERS.notFound)
+    .isVisible({ timeout: TIMEOUTS.quickMarker })
+    .catch(() => false);
+  if (notFound) throw new Error('not-found page');
+  return answers.get(response.request());
 }
 
 /**
- * Clicks the link and gives the answer that the page opened by this click received in its main
- * frame. The mark in the address tells its request from any other to the same document.
+ * The proof does not guess which page a click has opened: exactly one page may open from before the
+ * click until the end. In a release under test any other one is a finding of its own.
  */
-async function openInlinePage(page, link, href) {
-  const address = new URL(href, page.url()).href;
-  const marked = new URL(address);
-  marked.searchParams.set(CLICK_MARK, crypto.randomUUID());
-  const { answered, own, stop } = await keepMarkedAnswer(page.context(), marked.href, address);
-  const setHref = value =>
-    link.evaluate((element, next) => element.setAttribute('href', next), value, {
-      timeout: TIMEOUTS.action,
-    });
+async function openOnlyPage(page, link, isExpected) {
+  const context = page.context();
+  const watch = watchPages(context);
+  const { answers, stop } = await keepInlineAnswers(context, isExpected);
   try {
-    await setHref(marked.href);
-    const [popup, answer] = await Promise.all([
-      page.waitForEvent('popup', {
-        // The request comes before the browser announces its page; only then has it a frame.
-        predicate: opened => own.request !== null && frameOf(own.request) === opened.mainFrame(),
-        timeout: TIMEOUTS.download,
-      }),
-      answered,
-      link.click({ timeout: TIMEOUTS.action }),
-    ]);
-    const notFound = await popup
-      .getByTestId(MARKERS.notFound)
-      .isVisible({ timeout: TIMEOUTS.quickMarker })
-      .catch(() => false);
-    await popup.close().catch(() => {});
-    if (notFound) throw new Error('not-found page');
-    if (own.repeated) throw new Error('the link asked more than once');
-    return answer;
+    const outcome = await openInlinePage(context, link, isExpected, answers).catch(error => ({
+      error,
+    }));
+    // Time for a page that opens late.
+    await page.waitForTimeout(TIMEOUTS.quickMarker);
+    if (watch.hasAnother()) throw new Error('another page opened during the proof');
+    if (!outcome.error) return outcome;
+    const [opened] = watch.pages;
+    const broken = [...answers].find(
+      ([request, answer]) => answer.error && opened && frameOf(request) === opened.mainFrame()
+    );
+    throw broken?.[1].error ?? outcome.error;
   } finally {
+    watch.stop();
     await stop();
-    await setHref(href).catch(() => {});
+    await Promise.all(watch.pages.map(opened => opened.close().catch(() => {})));
   }
 }
 
@@ -128,9 +157,10 @@ async function openInlinePage(page, link, href) {
 async function proveView(page, row, upload, site) {
   const link = row.getByRole('link', { name: SELECTORS.inlineViewButtonName });
   const href = await link.getAttribute('href', { timeout: TIMEOUTS.action });
-  const id = inlineDocumentId(href, page.url(), site);
+  const idOf = address => inlineDocumentId(address, page.url(), site);
+  const id = idOf(href);
   if (!id) throw new Error('the link names no document of this site');
-  const answer = await openInlinePage(page, link, href);
+  const answer = await openOnlyPage(page, link, address => idOf(address) === id);
   const type = String(answer.headers['content-type'] || '');
   const disposition = String(answer.headers['content-disposition'] || '');
   if (answer.status !== 200) throw new Error(`status ${answer.status}`);
