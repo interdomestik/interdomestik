@@ -14,6 +14,12 @@ Every table and bucket that holds data of a person or points to one. The check `
 | `claim-evidence` | claims   | K5    | delete the listed objects of an approved case and of the person |
 | `policies`       | policies | K5    | delete the listed objects of the person                         |
 
+## Privacy request review
+
+The reading command checks its inventory against the database catalogue, including the text-like columns and foreign keys of unread tables. It lists unread tables with a foreign key to an account under `not_read`. This list comes from metadata and gives no row counts. For example, `office_operator_role_versions` can retain the account reference after its last staff assignment is revoked.
+
+A file named by a run in the account’s policy or unassigned claim folder appears by digest. The holder’s in-scope marker still depends on a proven row link. The family comes from a fixed list and the data protection officer checks the result before any later use.
+
 ## Tables
 
 | Table                                     | Class | Holds   | Erasure    | Export                                                                     | Person columns                                                                                                                                           | Text that stays                                                                                                                                  | Why it is kept or not a member's data                                                                        |

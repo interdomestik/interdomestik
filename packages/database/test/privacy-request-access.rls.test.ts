@@ -62,6 +62,7 @@ async function refusesOtherPeople({ admin, operator, approver }: Bench) {
     'interdomestik_privacy_owner privacy_file_holders',
     'interdomestik_privacy_owner privacy_policy_runs',
     'interdomestik_privacy_owner privacy_unassigned',
+    'interdomestik_privacy_owner privacy_verification_keys',
   ]);
   const tables = ['privacy_requests', 'privacy_scope_rows', 'privacy_map', '"user"', 'claim'];
   await runSequentially(tables, async table => {
@@ -156,7 +157,8 @@ async function seesOneTenant({ admin }: Bench) {
   const [{ tables }] = await admin<{ tables: string[] }[]>`
     select array_agg(m.table_name order by m.table_name) as tables from privacy_map m
     join pg_attribute a on a.attrelid = to_regclass(format('public.%I', m.table_name))
-      and a.attname = 'tenant_id' where m.readable`;
+      and a.attname = 'tenant_id' where m.readable
+      and m.table_name not in ('leads', 'webhook_events')`;
   assert.ok(tables.length > 100, String(tables.length));
   const now = new Date().toISOString();
   await add(admin, [
@@ -204,15 +206,124 @@ async function leavesClosedTablesClosed(bench: Bench) {
   const { lines } = await openAndReview(bench);
   const named = lines.filter(({ item }) => item === 'not_read');
   assert.deepEqual(
-    named.map(({ name, n }) => [name, n]),
+    named.filter(({ name }) => closed.includes(name)).map(({ name, n }) => [name, n]),
     closed.map(name => [name, null])
   );
+  const refs = await bench.admin<{ name: string }[]>`
+    select distinct m.table_name as name from public.privacy_map m
+    join pg_constraint k on k.conrelid = to_regclass(format('public.%I', m.table_name))
+    where not m.readable and m.holds <> 'command' and k.contype = 'f'
+      and k.confrelid = 'public."user"'::regclass order by 1`;
+  assert.deepEqual(
+    named.map(({ name }) => name),
+    [...new Set([...closed, ...refs.map(row => row.name)])].sort()
+  );
+  assert.ok(named.every(({ n, facts }) => n === null && facts === null));
   const reach = await bench.admin<{ relname: string }[]>`
     select c.relname from pg_class c cross join pg_roles r
     where left(r.rolname::text, 22) = 'interdomestik_privacy_' and c.relname in ${bench.admin(closed)}
       and c.relnamespace = 'public'::regnamespace
       and has_any_column_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')`;
   assert.deepEqual([...reach], []);
+}
+
+async function errorsDoNotReturnStoredValues(bench: Bench) {
+  const { admin, operator, approver } = bench;
+  const { number } = await openAndReview(bench);
+  const marker = 'synthetic-private-marker';
+  const check = (work: Promise<unknown>) =>
+    assert.rejects(work, (error: postgres.PostgresError) => {
+      assert.equal(error.code, 'P1399');
+      assert.equal(error.message.trim(), 'FAILED 22000');
+      assert.equal(error.detail, undefined);
+      assert.equal(error.hint, undefined);
+      assert.equal(error.schema_name, undefined);
+      assert.equal(error.table_name, undefined);
+      assert.equal(error.column_name, undefined);
+      assert.equal(error.type_name, undefined);
+      assert.equal(error.constraint_name, undefined);
+      assert.equal(error.internal_query, undefined);
+      assert.ok(!error.where?.includes(marker));
+      return true;
+    });
+  await changed(
+    admin,
+    `create function test_privacy_entry_error() returns trigger language plpgsql as $$
+        begin
+          raise exception using errcode = '22000', message = '${marker}', detail = '${marker}',
+            hint = '${marker}', schema = '${marker}', table = '${marker}', column = '${marker}',
+            datatype = '${marker}', constraint = '${marker}';
+        end;
+        $$;
+      create trigger test_privacy_entry_error before insert or update on privacy_requests
+        for each row execute function test_privacy_entry_error()`,
+    'drop trigger test_privacy_entry_error on privacy_requests; drop function test_privacy_entry_error()',
+    async () => {
+      await check(operator.unsafe(openText(requestOf())));
+      await check(operator.unsafe(reviewText(number)));
+      await check(approver`select public.privacy_record_role_check(${number}, 1, 1)`);
+    }
+  );
+}
+
+async function grantsCoverOnlyReadingDependencies(bench: Bench) {
+  const { admin } = bench;
+  const owner = 'interdomestik_privacy_owner';
+  const lookup = 'interdomestik_privacy_lookup';
+  const removed: [string, string, string[]][] = [
+    [owner, 'leads', ['id', 'tenant_id']],
+    [owner, 'webhook_events', ['id', 'tenant_id']],
+    [owner, 'case_scoped_access_grants', ['access_tenant_id']],
+    [owner, 'claim_documents', ['access_tenant_id']],
+    [owner, 'claim_escalation_agreements', ['access_tenant_id']],
+    [owner, 'claim_recovery_no_fee_evidence', ['access_tenant_id']],
+    [owner, 'claim_transition_evidence', ['access_tenant_id']],
+    [owner, 'domain_events', ['access_tenant_id']],
+    [owner, 'free_start_drafts', ['access_tenant_id']],
+    [owner, 'membership_cash_hand_ins', ['legal_entity_id']],
+    [owner, 'membership_payment_reconciliations', ['legal_entity_id']],
+    [owner, 'membership_payment_settlements', ['legal_entity_id']],
+    [owner, 'sponsor_contract_year_seats', ['legal_entity_id']],
+    [owner, 'membership_import_lists', ['source_key', 'sponsor_id']],
+    [owner, 'membership_import_rows', ['list_id']],
+    [
+      owner,
+      'membership_office_cash_close_items',
+      ['business_date', 'legal_entity_id', 'office_id'],
+    ],
+    [owner, 'membership_payments', ['channel', 'office_id']],
+    [owner, 'office_agent_contact_requests', ['office_branch_id']],
+    [lookup, 'claim', ['id', 'tenant_id', 'access_tenant_id']],
+    [lookup, 'claim_authorities', ['claim_id']],
+    [lookup, 'claim_correspondence_documents', ['claim_id']],
+    [lookup, 'claim_documents', ['access_tenant_id']],
+    [owner, 'verification', ['value']],
+    [owner, 'ai_runs', ['request_json']],
+  ];
+  await runSequentially(removed, async ([role, table, columns]) => {
+    const reachable = await admin`select name from unnest(${columns}::text[]) as c(name)
+      where has_column_privilege(${role}, ${'public.' + table}, name, 'SELECT')`;
+    assert.deepEqual([...reachable], [], `${role} ${table}`);
+  });
+  const retained: [string, string, string[]][] = [
+    [owner, 'claim', ['id', 'tenant_id', 'access_tenant_id']],
+    [owner, 'membership_import_lists', ['id', 'tenant_id', 'legal_entity_id']],
+    [owner, 'membership_import_rows', ['id', 'tenant_id', 'legal_entity_id']],
+    [owner, 'membership_payments', ['id', 'tenant_id', 'legal_entity_id']],
+    [
+      owner,
+      'membership_office_cash_closes',
+      ['office_id', 'legal_entity_id', 'business_date', 'tenant_id'],
+    ],
+    [lookup, 'verification', ['value']],
+    [lookup, 'ai_runs', ['request_json']],
+  ];
+  await runSequentially(retained, async ([role, table, columns]) => {
+    const deniedColumns = await admin`select name from unnest(${columns}::text[]) as c(name)
+      where not has_column_privilege(${role}, ${'public.' + table}, name, 'SELECT')`;
+    assert.deepEqual([...deniedColumns], [], `${role} ${table}`);
+  });
+  await openAndReview(bench);
 }
 
 test('two people with a privacy role may ask, under conditions', async t => {
@@ -225,6 +336,11 @@ test('two people with a privacy role may ask, under conditions', async t => {
       ['28: the settings and tables of the caller change nothing', ignoresTheCallersSettings],
       ['one tenant at a time', seesOneTenant],
       ['65: closed tables stay closed and are named', leavesClosedTablesClosed],
+      ['C: all entry errors sanitize the returned driver fields', errorsDoNotReturnStoredValues],
+      [
+        'D and proposal: the lookup role alone reads source values and policy subqueries retain their keys',
+        grantsCoverOnlyReadingDependencies,
+      ],
     ];
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));

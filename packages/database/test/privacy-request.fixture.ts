@@ -24,6 +24,7 @@ export type Line = Readonly<{
   facts: Record<string, unknown> | null;
 }>;
 export type Bench = Readonly<{
+  url: URL;
   admin: postgres.Sql;
   operator: postgres.Sql;
   approver: postgres.Sql;
@@ -232,7 +233,7 @@ export async function withPrivacyBench(
     await withLogin(admin, url, 'operator', operator =>
       withLogin(admin, url, 'approver', approver =>
         withDisposableClient(url.toString(), { applicationName: 'privacy_second' }, second =>
-          work({ admin, operator, approver, second })
+          work({ url, admin, operator, approver, second })
         )
       )
     );

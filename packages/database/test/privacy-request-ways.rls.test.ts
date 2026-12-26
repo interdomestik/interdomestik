@@ -8,6 +8,7 @@ import {
   add,
   changed,
   countOf,
+  digest,
   holdersOf,
   openAndReview,
   other,
@@ -18,6 +19,7 @@ import {
   type Bench,
 } from './privacy-request.fixture';
 import { attachment, pack, run } from './privacy-request-rows.fixture';
+import { staff } from './privacy-rights-case.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
 
 async function analysisRunsHoldFiles(bench: Bench) {
@@ -25,7 +27,6 @@ async function analysisRunsHoldFiles(bench: Bench) {
   const read = `pii/tenants/${tenant}/policies/${subject.user}/read.pdf`;
   await add(
     bench.admin,
-    attachment('six-one-lost', 'member', subject.user, lost),
     attachment('six-one-read', 'member', subject.user, read),
     run('run-storage-path', {
       entity_type: 'claim',
@@ -40,10 +41,8 @@ async function analysisRunsHoldFiles(bench: Bench) {
     })
   );
   const { number, lines } = await openAndReview(bench);
-  assert.deepEqual(holdersOf(lines, lost), [
-    'ai_runs run-storage-path',
-    'documents six-one-lost scope',
-  ]);
+  assert.deepEqual(holdersOf(lines, lost), ['ai_runs run-storage-path']);
+  assert.equal(lines.find(line => line.name === digest(lost))?.facts?.folderOf, 'account');
   assert.deepEqual(holdersOf(lines, read), [
     // The run hangs on a document of the scope, so it is one of the rows that name the person.
     'ai_runs run-document scope',
@@ -57,7 +56,7 @@ async function analysisRunsHoldFiles(bench: Bench) {
     '(NULL)',
     async () => {
       const found = holdersOf(await review(bench.operator, number), lost);
-      assert.deepEqual(found, ['documents six-one-lost scope']);
+      assert.deepEqual(found, []);
     }
   );
   await withoutText(
@@ -98,6 +97,53 @@ async function packDocumentsAreKept(bench: Bench) {
     const without = await scopeRows(bench.admin, number, 'documents');
     assert.ok(!without.includes('pack-own-file keep'), String(without));
   });
+}
+
+async function packsFollowProvenDocuments(bench: Bench) {
+  const folder = `pii/tenants/${tenant}/share-packs`;
+  await add(
+    bench.admin,
+    attachment('proven-member-file', 'member', subject.user, `${folder}/member.pdf`),
+    pack('staff-pack-of-document', staff, {
+      entity_type: 'document',
+      entity_id: 'proven-member-file',
+    }),
+    attachment('by-pack-file', 'share_pack', 'staff-pack-of-document', `${folder}/by-pack.pdf`),
+    pack('staff-pack-of-pack-file', staff, { entity_type: 'document', entity_id: 'by-pack-file' })
+  );
+  const { number } = await openAndReview(bench);
+  assert.deepEqual(
+    (await scopeRows(bench.admin, number, 'share_packs')).filter(row =>
+      row.startsWith('staff-pack-of-')
+    ),
+    ['staff-pack-of-document keep', 'staff-pack-of-pack-file keep']
+  );
+}
+
+async function scopeLimitRollsBack(bench: Bench) {
+  const { number } = await openAndReview(bench);
+  const before = await scopeRows(bench.admin, number, 'share_packs');
+  const folder = `pii/tenants/${tenant}/share-packs`;
+  await add(
+    bench.admin,
+    attachment('deep-document-0', 'member', subject.user, `${folder}/deep-0.pdf`),
+    ...Array.from({ length: 64 }, (_, index) => [
+      pack(`deep-pack-${index}`, staff, {
+        entity_type: 'document',
+        entity_id: `deep-document-${index}`,
+      }),
+      attachment(
+        `deep-document-${index + 1}`,
+        'share_pack',
+        `deep-pack-${index}`,
+        `${folder}/deep-${index + 1}.pdf`
+      ),
+    ]).flat()
+  );
+  await assert.rejects(review(bench.operator, number), { code: 'P1316', message: 'SCOPE_LIMIT' });
+  assert.deepEqual(await scopeRows(bench.admin, number, 'share_packs'), before);
+  const [request] = await bench.admin`select scope_run from privacy_requests where id = ${number}`;
+  assert.equal(request.scope_run, 1);
 }
 
 async function rowsWithoutTenantAreKept(bench: Bench) {
@@ -141,5 +187,11 @@ test('the review names each way to a file or a row of the person', async t => {
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));
     });
+    await t.test('a staff pack and its descendants follow a proven member document', () =>
+      packsFollowProvenDocuments(bench)
+    );
+    await t.test('a scope still changing at the limit raises and keeps the previous scope', () =>
+      scopeLimitRollsBack(bench)
+    );
   });
 });

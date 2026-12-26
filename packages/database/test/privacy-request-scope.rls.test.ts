@@ -114,6 +114,81 @@ async function sameIdIsNotSamePerson(bench: Bench) {
   assert.deepEqual(await scopeRows(bench.admin, number, 'domain_event_keys'), ['key-user record']);
 }
 
+async function verificationMatchesCompleteIdentifiers(bench: Bench) {
+  const { admin } = bench;
+  const a = 'a@example.invalid';
+  const b = 'b@example.invalid';
+  await add(
+    admin,
+    ...[
+      ['A', a],
+      ['A:B', b],
+    ].map(([id, email]): [string, Record<string, unknown>] => [
+      'user',
+      {
+        id,
+        tenant_id: tenant,
+        name: 'Synthetic',
+        email,
+        emailVerified: true,
+        role: 'member',
+        createdAt: now,
+        updatedAt: now,
+      },
+    ])
+  );
+  const token = 'Ab0123456789012345678901';
+  const mailbox = `ida-reset-mailbox:${token}`;
+  const rows = [
+    ['a-current', 'ida-ui03b:A:current', '{}'],
+    ['a-replacement', 'ida-ui03b:A:replacement', '{}'],
+    ['b-current', 'ida-ui03b:A:B:current', '{}'],
+    ['unknown-stage', 'ida-ui03b:A:unknown', 'A'],
+    ['a-change', 'change-email-otp-A:new-a@example.invalid', 'synthetic'],
+    ['b-change', 'change-email-otp-A:B:new-b@example.invalid', 'synthetic'],
+    ['bad-change', 'change-email-otp-A:invalid', 'synthetic'],
+    ['a-reset', `reset-password:${token}`, 'A'],
+    ['bad-token', 'reset-password:another:token', 'A'],
+    ['unrelated-value', 'unrelated', 'A'],
+    ['a-mailbox', mailbox, JSON.stringify({ userId: 'A', email: a }, null, 2)],
+    ['b-mailbox', mailbox, JSON.stringify({ userId: 'A:B', email: b })],
+    ['bad-mailbox', mailbox, '{"userId":"A","email":"broken'],
+    ['nested-mailbox', mailbox, '{"outer":{"userId":"A"},"email":"a@example.invalid"}'],
+    ['duplicate-mailbox', mailbox, '{"userId":"A:B","userId":"A","email":"a@example.invalid"}'],
+    ['wrong-kind-mailbox', 'unrelated', JSON.stringify({ userId: 'A', email: a })],
+    ['a-sign-in', `sign-in-otp-${a}`, 'synthetic'],
+    ['a-email-verification', `email-verification-otp-${a}`, 'synthetic'],
+    ['a-forget-password', `forget-password-otp-${a}`, 'synthetic'],
+    ['a-change-by-address', `change-email-otp-${a}`, 'synthetic'],
+    ['extended-address', `sign-in-otp-${a}.other`, 'synthetic'],
+  ];
+  await add(
+    admin,
+    ...rows.map(([id, identifier, value]): [string, Record<string, unknown>] => [
+      'verification',
+      { id, identifier, value, expiresAt: now, createdAt: now, updatedAt: now },
+    ])
+  );
+  const first = await openAndReview(bench, { user: 'A', email: a });
+  assert.deepEqual(await scopeRows(admin, first.number, 'verification'), [
+    'a-change delete',
+    'a-change-by-address confirm named',
+    'a-current delete',
+    'a-email-verification confirm named',
+    'a-forget-password confirm named',
+    'a-mailbox delete',
+    'a-replacement delete',
+    'a-reset delete',
+    'a-sign-in confirm named',
+  ]);
+  const second = await openAndReview(bench, { user: 'A:B', email: b });
+  assert.deepEqual(await scopeRows(admin, second.number, 'verification'), [
+    'b-change delete',
+    'b-current delete',
+    'b-mailbox delete',
+  ]);
+}
+
 async function approvedCaseDecides(bench: Bench) {
   await add(
     bench.admin,
@@ -180,6 +255,10 @@ test('the scope holds the rows of one person and names the rest', async t => {
       ['3, 50: a family entry belongs to the account it names', familyBelongsToItsAccount],
       ['4: a claim with the id of the account is not the account', sameIdIsNotSamePerson],
       ['67: an approved case decides what the scope does with its rows', approvedCaseDecides],
+      [
+        'verification compares complete identifiers and structured value formats',
+        verificationMatchesCompleteIdentifiers,
+      ],
       ['each seeded row has the action of the register', eachSeededRowHasTheActionOfTheRegister],
     ];
     await runSequentially(steps, async ([name, step]) => {

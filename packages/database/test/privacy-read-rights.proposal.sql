@@ -3,9 +3,9 @@
 -- that were seen at work. It gives reading rights only, on named columns only.
 --
 -- interdomestik_privacy_owner: key columns, the columns of privacy_map_links and the foreign keys
--- between member tables, plus the identity columns below; one tenant at a time by a restrictive
--- policy. interdomestik_privacy_lookup: keys and file paths of all tenants, and the rows without a
--- tenant of one table.
+-- between member tables, plus the identity columns below, under a restrictive tenant policy.
+-- interdomestik_privacy_lookup: verification keys, file holders, policy run keys and the keys
+-- of unassigned commercial action records.
 DO $rights$
 DECLARE
   t record;
@@ -19,23 +19,40 @@ BEGIN
         UNION SELECT l.type_column FROM public.privacy_map_links l WHERE l.table_name = m.table_name
         UNION SELECT f.column_name FROM public.privacy_foreign_keys() f WHERE f.table_name = m.table_name
         UNION SELECT i.c FROM (VALUES
-          ('user', 'email'), ('user', 'name'), ('user', 'role'), ('user', 'createdAt'),
-          ('claim', 'case_lifecycle_state'),
-          ('member_leads', 'first_name'), ('member_leads', 'last_name'), ('member_leads', 'email'),
-          ('member_leads', 'phone'), ('member_leads', 'created_at'),
-          ('crm_leads', 'full_name'), ('crm_leads', 'email'), ('crm_leads', 'phone'), ('crm_leads', 'created_at'),
-          ('lead_downloads', 'email'), ('lead_downloads', 'downloaded_at'),
-          ('sponsor_roster_entries', 'first_name'), ('sponsor_roster_entries', 'last_name'),
-          ('sponsor_roster_entries', 'email_normalized'), ('sponsor_roster_entries', 'added_at'),
-          ('office_registrations', 'member_name'), ('office_registrations', 'member_email'),
-          ('office_registrations', 'updated_at'),
-          ('membership_family_members', 'name'), ('membership_family_members', 'created_at'),
-          ('verification', 'identifier'), ('verification', 'value'), ('verification', 'createdAt')
+          ('user', 'email'),                    -- Verify the request proof and find address candidates.
+          ('user', 'name'),                     -- Compare candidate names to the account name.
+          ('user', 'role'),                     -- Stop if the account has a staff role.
+          ('user', 'createdAt'),                -- Flag candidates created before the account.
+          ('claim', 'case_lifecycle_state'),    -- Check that a named case can be erased.
+          ('member_leads', 'first_name'),       -- Compare the first part of the candidate name.
+          ('member_leads', 'last_name'),        -- Compare the last part of the candidate name.
+          ('member_leads', 'email'),            -- Find candidate leads by address.
+          ('member_leads', 'phone'),            -- Compare candidate phones with known leads.
+          ('member_leads', 'created_at'),       -- Flag a lead created before the account.
+          ('crm_leads', 'full_name'),           -- Compare the CRM candidate name.
+          ('crm_leads', 'email'),               -- Find CRM lead candidates by address.
+          ('crm_leads', 'phone'),               -- Compare the CRM candidate phone with known leads.
+          ('crm_leads', 'created_at'),          -- Flag a CRM lead created before the account.
+          ('lead_downloads', 'email'),          -- Find download candidates by address.
+          ('lead_downloads', 'downloaded_at'),  -- Flag downloads that predate the account.
+          ('sponsor_roster_entries', 'first_name'),       -- Compare the first part of the roster name.
+          ('sponsor_roster_entries', 'last_name'),        -- Compare the last part of the roster name.
+          ('sponsor_roster_entries', 'email_normalized'), -- Find roster candidates by address.
+          ('sponsor_roster_entries', 'added_at'),         -- Flag a roster row that predates the account.
+          ('office_registrations', 'member_name'),        -- Compare the office registration name.
+          ('office_registrations', 'member_email'),       -- Find registrations by address.
+          ('office_registrations', 'updated_at'),         -- Compare the registration timestamp to account creation.
+          ('membership_family_members', 'name'),          -- Compare the family member name.
+          ('membership_family_members', 'created_at'),    -- Flag a family record that predates the account.
+          ('verification', 'identifier'),      -- Find exact address-based OTP candidates.
+          ('verification', 'createdAt')        -- Flag an address candidate that predates the account.
         ) AS i(t, c) WHERE i.t = m.table_name
         UNION SELECT a.attname::text FROM pg_attribute a WHERE a.attname = 'tenant_id'
           AND a.attrelid = to_regclass(format('public.%I', m.table_name))
       ) named WHERE c IS NOT NULL) AS columns
     FROM public.privacy_map m WHERE m.readable
+      -- Slice 1a only reports a no_key notice for these two tables.
+      AND m.table_name NOT IN ('leads', 'webhook_events')
   LOOP
     EXECUTE format('GRANT SELECT (%s) ON public.%I TO interdomestik_privacy_owner', t.columns, t.table_name);
     rule := CASE
@@ -50,55 +67,73 @@ BEGIN
 END;
 $rights$;
 
--- PostgreSQL checks the privileges of an existing PUBLIC policy also when our own policy admits the
--- row (as for K1 in 0126). So each role gets the columns that those policies name; a table that is
--- needed for nothing else stays hidden behind a restrictive policy.
-DO $existing$
-DECLARE t record;
-BEGIN
-  FOR t IN
-    WITH RECURSIVE role_table AS (
-      SELECT 'interdomestik_privacy_owner'::regrole AS role, to_regclass(format('public.%I', table_name)) AS oid
-      FROM public.privacy_map WHERE readable
-      UNION ALL
-      SELECT 'interdomestik_privacy_lookup'::regrole, table_oid FROM unnest(ARRAY['public.claim_authorities',
-        'public.claim_correspondence_documents', 'public.claim_documents', 'public.documents',
-        'public.claim_correspondence_received_documents', 'public.policies', 'public.ai_runs',
-        'public.commercial_action_idempotency']::regclass[]) table_oid
-    ), named AS (
-      SELECT p.polrelid, d.refobjid, d.refobjsubid FROM pg_policy p JOIN pg_depend d
-        ON d.classid = 'pg_policy'::regclass AND d.objid = p.oid AND d.refclassid = 'pg_class'::regclass
-      WHERE 0 = ANY (p.polroles) AND p.polcmd IN ('r', '*') AND d.refobjsubid > 0
-    ), needed AS (
-      SELECT r.role, r.oid FROM role_table r
-      UNION SELECT e.role, n.refobjid FROM needed e JOIN named n ON n.polrelid = e.oid
-    )
-    SELECT e.role, n.refobjid::regclass AS relation,
-      string_agg(DISTINCT quote_ident(a.attname), ', ') AS columns,
-      NOT EXISTS (SELECT FROM role_table r WHERE r.role = e.role AND r.oid = n.refobjid) AS hidden
-    FROM needed e JOIN named n ON n.polrelid = e.oid
-    JOIN pg_attribute a ON a.attrelid = n.refobjid AND a.attnum = n.refobjsubid
-    GROUP BY e.role, n.refobjid
-  LOOP
-    EXECUTE format('GRANT SELECT (%s) ON %s TO %s', t.columns, t.relation, t.role);
-    IF t.hidden THEN
-      EXECUTE format('CREATE POLICY %I ON %s AS RESTRICTIVE FOR SELECT TO %s USING (false)',
-        t.role || '_hidden', t.relation, t.role);
-    END IF;
-  END LOOP;
-END;
-$existing$;
+-- Cross-table references in existing PUBLIC SELECT policy expressions are evaluated with the
+-- querying role's rights. These are the columns used in those subqueries. Restrictive policies
+-- keep tables used solely by those subqueries closed to the command.
+GRANT SELECT (id, tenant_id, is_active) ON public.branches TO interdomestik_privacy_owner;
+GRANT SELECT (
+  branch_id -- Match the actor's branch in the office contact and payment policies.
+) ON public."user" TO interdomestik_privacy_owner;
+GRANT SELECT (
+  access_tenant_id, branch_id,
+  "staffId", -- Match the assigned staff member in the office contact policy.
+  recovery_lifecycle_state -- Match the open/closed case posture in the office contact policy.
+) ON public.claim TO interdomestik_privacy_owner;
+GRANT SELECT (
+  status -- Match active agent attribution in the office contact policy.
+) ON public.agent_clients TO interdomestik_privacy_owner;
+GRANT SELECT (id, tenant_id, legal_entity_id) ON public.membership_import_lists
+  TO interdomestik_privacy_owner;
+GRANT SELECT (
+  tenant_id, legal_entity_id, staff_user_id, sponsor_id, valid_from, valid_until, revoked_at,
+  capacity, -- Check which action the assignment permits in the import list policy.
+  source_key -- Match the assignment to the source of the list in that policy.
+) ON public.membership_import_assignments TO interdomestik_privacy_owner;
+GRANT SELECT (legal_entity_id) ON public.membership_import_rows TO interdomestik_privacy_owner;
+GRANT SELECT (legal_entity_id) ON public.membership_payments TO interdomestik_privacy_owner;
+GRANT SELECT (tenant_id, legal_entity_id, office_id, business_date)
+  ON public.membership_office_cash_closes TO interdomestik_privacy_owner;
+CREATE POLICY privacy_owner_hidden ON public.branches AS RESTRICTIVE FOR SELECT
+  TO interdomestik_privacy_owner USING (false);
+CREATE POLICY privacy_owner_hidden ON public.membership_import_lists AS RESTRICTIVE FOR SELECT
+  TO interdomestik_privacy_owner USING (false);
+CREATE POLICY privacy_owner_hidden ON public.membership_import_assignments AS RESTRICTIVE FOR SELECT
+  TO interdomestik_privacy_owner USING (false);
+CREATE POLICY privacy_owner_hidden ON public.membership_office_cash_closes AS RESTRICTIVE FOR SELECT
+  TO interdomestik_privacy_owner USING (false);
 
-GRANT SELECT (id, tenant_id, storage_path) ON public.documents TO interdomestik_privacy_lookup;
-GRANT SELECT (id, tenant_id, file_path) ON public.claim_documents TO interdomestik_privacy_lookup;
-GRANT SELECT (id, tenant_id, file_url) ON public.policies TO interdomestik_privacy_lookup;
-GRANT SELECT (id, tenant_id, evidence_file_path) ON public.claim_authorities TO interdomestik_privacy_lookup;
-GRANT SELECT (tenant_id, correspondence_id, claim_document_id, document_file_path)
-  ON public.claim_correspondence_documents TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  id, tenant_id,
+  storage_path -- Group all holders of one stored file.
+) ON public.documents TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  id, tenant_id,
+  file_path -- Match case evidence and received correspondence to the stored file.
+) ON public.claim_documents TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  id, tenant_id,
+  file_url -- Match policy files to their holders and to the path actually read by each run.
+) ON public.policies TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  id, tenant_id,
+  evidence_file_path -- Identify authorities that name the same stored file.
+) ON public.claim_authorities TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  tenant_id, correspondence_id, claim_document_id,
+  document_file_path -- Identify correspondence that names the same stored file.
+) ON public.claim_correspondence_documents TO interdomestik_privacy_lookup;
 GRANT SELECT (tenant_id, correspondence_id, claim_document_id)
   ON public.claim_correspondence_received_documents TO interdomestik_privacy_lookup;
-GRANT SELECT (id, tenant_id, entity_type, entity_id, document_id, request_json)
-  ON public.ai_runs TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  id, tenant_id, entity_id, document_id,
+  entity_type, -- Select the runs that produced a policy's values.
+  request_json -- Read fileUrl and storagePath for holder and policy-path comparisons.
+) ON public.ai_runs TO interdomestik_privacy_lookup;
+GRANT SELECT (
+  id,
+  identifier, -- Recognize the exact verification kind and account identifier.
+  value -- Match the account in a password reset or its mailbox binding.
+) ON public.verification TO interdomestik_privacy_lookup;
 GRANT SELECT (id, tenant_id, actor_user_id)
   ON public.commercial_action_idempotency TO interdomestik_privacy_lookup;
 CREATE POLICY privacy_lookup_read ON public.documents FOR SELECT TO interdomestik_privacy_lookup USING (true);
@@ -112,3 +147,4 @@ CREATE POLICY privacy_lookup_read ON public.claim_correspondence_received_docume
 CREATE POLICY privacy_lookup_read ON public.ai_runs FOR SELECT TO interdomestik_privacy_lookup USING (true);
 CREATE POLICY privacy_lookup_unassigned ON public.commercial_action_idempotency FOR SELECT
   TO interdomestik_privacy_lookup USING (tenant_id IS NULL);
+CREATE POLICY privacy_lookup_read ON public.verification FOR SELECT TO interdomestik_privacy_lookup USING (true);

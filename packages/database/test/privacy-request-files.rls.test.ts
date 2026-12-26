@@ -141,7 +141,6 @@ async function runsThatReadAnotherFile(bench: Bench) {
   const lent = `${files}/policies/${subject.user}/lent.pdf`;
   await add(
     bench.admin,
-    policy('policy-lent', subject.user, lent),
     run('run-of-neighbour', {
       entity_type: 'policy',
       entity_id: `${neighbour.user}-policy`,
@@ -149,10 +148,24 @@ async function runsThatReadAnotherFile(bench: Bench) {
     })
   );
   const after = await openAndReview(bench);
-  assert.deepEqual(holdersOf(after.lines, lent), [
-    'ai_runs run-of-neighbour',
-    'policies policy-lent scope',
-  ]);
+  assert.deepEqual(holdersOf(after.lines, lent), ['ai_runs run-of-neighbour']);
+  assert.equal(factsOf(after.lines, lent)?.folderOf, 'account');
+  assertNoContent(after.lines);
+}
+
+async function analysisPathDoesNotNameTheFamily(bench: Bench) {
+  const path = `${files}/synthetic-private-filename.pdf`;
+  await add(
+    bench.admin,
+    run('run-with-unclassified-path', {
+      requested_by: subject.user,
+      request_json: { fileUrl: path },
+    })
+  );
+  const { lines } = await openAndReview(bench);
+  assert.deepEqual(holdersOf(lines, path), ['ai_runs run-with-unclassified-path scope']);
+  assert.equal(factsOf(lines, path)?.family, 'other');
+  assertNoContent(lines);
 }
 
 test('a review lists files and their holders and decides nothing', async t => {
@@ -162,6 +175,7 @@ test('a review lists files and their holders and decides nothing', async t => {
       ['52, 55: one upload in two cases', oneUploadOfTwoCases],
       ['9: a folder with the same id is not the same folder', foldersWithTheSameId],
       ['64: the run says which file the values came from', runsThatReadAnotherFile],
+      ['A: an analysis path cannot supply the family label', analysisPathDoesNotNameTheFamily],
     ];
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));

@@ -6,8 +6,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
+import { ids, roleCommand, seedK1, withK1Login } from './k1-role-writer.fixture';
 import {
   add,
+  changed,
+  countOf,
   openAndReview,
   review,
   withPrivacyBench,
@@ -140,6 +143,91 @@ async function aFindingDuringAScope(bench: Bench) {
   await staysShut(bench, number);
 }
 
+async function aFindingOutlastsARolledBackReview(bench: Bench) {
+  const { admin, operator, approver } = bench;
+  const { number } = await openAndReview(bench);
+  assert.equal(await record(approver, number, 1, 0), 'ROLE_CHECK_CLEAR');
+  await changed(
+    admin,
+    `create function test_privacy_review_rollback() returns trigger language plpgsql as $$
+      begin
+        perform pg_sleep(8);
+        raise exception 'forced review rollback';
+      end;
+      $$;
+      create trigger test_privacy_review_rollback after update of scope_run on privacy_requests
+      for each row execute function test_privacy_review_rollback()`,
+    'drop trigger test_privacy_review_rollback on privacy_requests; drop function test_privacy_review_rollback()',
+    async () => {
+      const operatorLogin = await loginOf(operator);
+      const approverLogin = await loginOf(approver);
+      const rolledBack = assert.rejects(review(operator, number), {
+        code: 'P1399',
+        message: 'FAILED P0001',
+      });
+      const entered = async () => {
+        for (let turn = 0; turn < 80; turn += 1) {
+          const [{ sleeps }] = await admin<{ sleeps: boolean }[]>`select exists (
+            select from pg_stat_activity where usename = ${operatorLogin} and wait_event = 'PgSleep'
+          ) as sleeps`;
+          if (sleeps) return;
+          await delay(25);
+        }
+        assert.fail('the review did not sleep while holding the request lock');
+      };
+      try {
+        await entered();
+        const finding = record(approver, number, 1, 1).then(
+          status => ({ status }),
+          error => ({ error })
+        );
+        await waitsForALock(admin, approverLogin);
+        await rolledBack;
+        assert.deepEqual(await finding, { status: 'STAFF_ACCOUNT' });
+      } finally {
+        await rolledBack;
+      }
+    }
+  );
+  const [request] = await admin`select scope_run from privacy_requests where id = ${number}`;
+  assert.equal(request.scope_run, 1);
+  const { found, clear } = await stored(admin, number);
+  assert.deepEqual([found, clear], [1, null]);
+  await staysShut(bench, number);
+}
+
+async function aRevokedLastGrantLeavesAnUnreadReference(bench: Bench) {
+  const { admin, url } = bench;
+  await seedK1(admin);
+  await admin`insert into pilot_role_binding (legacy_role_writers_closed, tenant_id, branch_id)
+    values (true, ${ids.pilot}, ${ids.branch})`;
+  await withK1Login(admin, url, 'role_call', async command => {
+    assert.equal(await roleCommand(command, { role: 'staff' }), true);
+    assert.equal(await roleCommand(command, { role: 'staff', operation: 'revoke' }), true);
+  });
+  const members = await admin`select role from "user" where id = ${ids.member}`;
+  assert.deepEqual([...members], [{ role: 'member' }]);
+  const versions = await admin`select version from office_operator_role_versions
+    where (tenant_id, user_id) = (${ids.pilot}, ${ids.member})`;
+  assert.deepEqual([...versions], [{ version: 2 }]);
+  const { lines } = await openAndReview(bench, {
+    tenant: ids.pilot,
+    user: ids.member,
+    email: ids.member + '@example.invalid',
+  });
+  const name = 'office_operator_role_versions';
+  assert.deepEqual(
+    lines.find(line => line.name === name),
+    {
+      item: 'not_read',
+      name,
+      n: null,
+      facts: null,
+    }
+  );
+  assert.equal(countOf(lines, 'keep', name), 0);
+}
+
 /** The login of the bench with this role; its own connection is busy, so another one looks. */
 async function loginOfActivity(admin: postgres.Sql, capability: string) {
   const [{ login }] = await admin<{ login: string }[]>`select usename::text as login
@@ -159,6 +247,14 @@ test('a member account with a staff grant leaves a named point open', async t =>
       ['71: a check of an earlier scope or step does not count', oneCheckOpensOneStepOfOneScope],
       ['71: the login that opened the request does not clear it', theOpenerDoesNotClear],
       ['71: a finding that comes during a scope', aFindingDuringAScope],
+      [
+        'a finding survives the old lock timeout and a review rollback',
+        aFindingOutlastsARolledBackReview,
+      ],
+      [
+        'revoking the last staff grant leaves a catalogue-listed role version',
+        aRevokedLastGrantLeavesAnUnreadReference,
+      ],
     ];
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));

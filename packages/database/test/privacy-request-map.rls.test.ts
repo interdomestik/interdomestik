@@ -1,7 +1,9 @@
 // WP-13c slice 1: the map of the command against the migrated database and against the register of
 // personal data. A new table, text column or key that nobody decided is red here and stops a run.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 
@@ -9,7 +11,14 @@ import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { register } from './privacy-register.fixture';
-import { openAndReview, openText, requestOf, withPrivacyBench } from './privacy-request.fixture';
+import {
+  openAndReview,
+  openText,
+  requestOf,
+  review,
+  withPrivacyBench,
+  type Bench,
+} from './privacy-request.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
@@ -86,36 +95,67 @@ async function keysAndStepsHold(admin: postgres.Sql) {
   assert.deepEqual([...kinds], [], 'each kind of document must lead to its parent');
 }
 
-async function anUnknownPartStopsTheRun(admin: postgres.Sql, operator: postgres.Sql) {
-  const cases: [string, string, string, string][] = [
-    ['create table office_visits (id text)', 'drop table office_visits', 'office_visits', 'table'],
+async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
+  const { admin, operator } = bench;
+  const { number } = await openAndReview(bench);
+  const cases: [string, string, string, string[]][] = [
+    [
+      'create table office_visits (id text)',
+      'drop table office_visits',
+      'office_visits',
+      ['table'],
+    ],
     [
       'alter table claim add column witness text',
       'alter table claim drop column witness',
       'claim',
-      'text column',
+      ['text column'],
     ],
     [
       `update privacy_map set no_key = true where table_name = 'policies'`,
       `update privacy_map set no_key = false where table_name = 'policies'`,
       'policies',
-      'member key',
+      ['member key'],
     ],
     [
-      `alter table member_counters add column subject text references subscriptions (id)`,
+      'alter table member_counters add column subject text references subscriptions (id)',
       'alter table member_counters drop column subject',
       'member_counters',
-      'unread foreign key',
+      ['text column', 'unread foreign key'],
+    ],
+    [
+      'alter table member_counters add column subject text references "user" (id)',
+      'alter table member_counters drop column subject',
+      'member_counters',
+      ['text column', 'unread foreign key'],
+    ],
+    [
+      'alter table claim add constraint privacy_test_unknown_fk foreign key (title) references "user" (email) not valid',
+      'alter table claim drop constraint privacy_test_unknown_fk',
+      'claim',
+      ['member foreign key'],
+    ],
+    [
+      'alter table member_sign_in_fences add column private_note text',
+      'alter table member_sign_in_fences drop column private_note',
+      'member_sign_in_fences',
+      ['text column'],
     ],
   ];
-  await runSequentially(cases, async ([change, back, table, gap]) => {
-    await admin.unsafe(change);
-    assert.deepEqual(
-      [...(await admin`select * from privacy_map_gaps()`)],
-      [{ table_name: table, gap }]
-    );
-    await assert.rejects(operator.unsafe(openText(requestOf())), { message: 'MAP_INCOMPLETE' });
-    await admin.unsafe(back);
+  await runSequentially(cases, async ([change, back, table, gaps]) => {
+    await t.test(change, async () => {
+      await admin.unsafe(change);
+      try {
+        await assert.rejects(operator.unsafe(openText(requestOf())), { message: 'MAP_INCOMPLETE' });
+        await assert.rejects(review(operator, number), { message: 'MAP_INCOMPLETE' });
+        assert.deepEqual(
+          [...(await admin`select * from privacy_map_gaps() order by 1, 2`)],
+          gaps.map(gap => ({ table_name: table, gap }))
+        );
+      } finally {
+        await admin.unsafe(back);
+      }
+    });
   });
   assert.deepEqual([...(await admin`select * from privacy_map_gaps()`)], []);
 }
@@ -124,8 +164,8 @@ test('the map knows each table, text column and member key', async t => {
   await withPrivacyBench(t, 'privacy_map', async bench => {
     await t.test('the map says what the register says', () => sameAsTheRegister(bench.admin));
     await t.test('keys are unique and parents come first', () => keysAndStepsHold(bench.admin));
-    await t.test('30: an unknown table, column or key stops the run', () =>
-      anUnknownPartStopsTheRun(bench.admin, bench.operator)
+    await t.test('30: an unknown table, column or key stops the run', child =>
+      anUnknownPartStopsTheRun(child, bench)
     );
     await t.test('60: the tables without a sure key are named on each request', async () => {
       const { lines } = await openAndReview(bench);
@@ -168,5 +208,47 @@ test('42: the default grants of a provider reach nothing of the command', async 
         await admin.unsafe(`drop role ${quoteIdentifier(role)}`);
       });
     }
+  });
+});
+
+test('B: pre-existing role membership is permitted only for the migration principal', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  const sql = readFileSync(
+    new URL('../drizzle/0130_wp13c_privacy_requests.sql', import.meta.url),
+    'utf8'
+  );
+  await withScratchDatabase('privacy_admission', async admin => {
+    await migrateJournalThrough(admin, migrations, '0129_office_registration');
+    const rollback = new Error('roll back the admission fixture and its roles');
+    await assert.rejects(
+      admin.begin(async tx => {
+        const roles = ['owner', 'lookup', 'operator', 'approver'].map(
+          capability => `interdomestik_privacy_${capability}`
+        );
+        const outsider = quoteIdentifier(`privacy_outsider_${randomUUID()}`);
+        await tx.unsafe(`create role ${outsider} nologin`);
+        await runSequentially(roles, async name => {
+          const role = quoteIdentifier(name);
+          const [existing] = await tx`select 1 from pg_roles where rolname = ${name}`;
+          if (!existing) await tx.unsafe(`create role ${role} nologin noinherit nobypassrls`);
+          await tx.unsafe(`grant ${role} to current_user with inherit false, set true`);
+          await assert.rejects(
+            tx.savepoint(async isolated => {
+              await isolated.unsafe(`grant ${role} to ${outsider} with inherit false, set true`);
+              await isolated.unsafe(sql);
+            }),
+            { message: 'Privacy command privilege rejected' }
+          );
+        });
+        await tx.unsafe(sql);
+        const [{ members }] = await tx<{ members: number }[]>`
+        select count(*)::int as members from pg_auth_members where member = current_user::regrole
+          and roleid in (select oid from pg_roles where rolname in ${admin(roles)})`;
+        assert.equal(members, roles.length);
+        throw rollback;
+      }),
+      rollback
+    );
   });
 });

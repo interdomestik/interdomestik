@@ -30,8 +30,8 @@ export const privacyRequests = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }).defaultNow().notNull(),
     // Counts the scopes built for this request; a hand check is good for one of them.
     scopeRun: integer('scope_run').default(0).notNull(),
-    // The latest hand check of the explicit role grants, also when it found one. It clears the
-    // scope only when it found none and roles_checked_run is still the scope at hand.
+    // A finding waits for the request lock, then records the check and clears any prior approval.
+    // Only a check that found zero can clear the current scope for use.
     rolesCheckedBy: text('roles_checked_by'),
     rolesCheckedAt: timestamp('roles_checked_at', { withTimezone: true }),
     rolesFound: integer('roles_found'),
@@ -80,6 +80,7 @@ export const privacyMap = pgTable('privacy_map', {
   step: smallint('step').notNull(),
   keyColumns: text('key_columns').array().notNull(),
   entityNames: text('entity_names').array().notNull(),
+  // Catalogue inventory, including tables with no row access.
   textColumns: text('text_columns').array().notNull(),
 }).enableRLS();
 
