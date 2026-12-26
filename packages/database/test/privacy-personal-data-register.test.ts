@@ -1,5 +1,5 @@
-// Compares the register page with the columns that personColumns picks in the newest schema
-// snapshot, which the journal parity check keeps equal to the migrated database.
+// A pattern check finds the written form only; it proves nothing about other forms.
+// Read here: the register page, the newest schema snapshot, the statements, source and migration files.
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -23,7 +23,7 @@ import { deletionRequest } from './privacy-rights-shared.fixture';
 import { subject } from './privacy-rights-persons.fixture';
 import { procedureBlock } from './privacy-rights.fixture';
 
-/** Differences between the register and the columns that personColumns picks, by table and column. */
+/** pattern check: person columns that personColumns picks, against the register entries. */
 export function uncovered(tables: readonly Table[], entries: Record<string, Entry>): string[] {
   const names = new Set(tables.map(({ name }) => name));
   const stale = Object.keys(entries).filter(name => !names.has(name));
@@ -43,7 +43,7 @@ export function uncovered(tables: readonly Table[], entries: Record<string, Entr
   ];
 }
 
-/** Whether the SQL text has one of the verbs directly before this table of the public schema. */
+/** pattern check: one of the verbs directly before public.table in the SQL text. */
 const uses = (sql: string, verbs: readonly string[], table: string) => {
   const text = `${sql} `.replaceAll(/\s+/gu, ' ');
   return verbs.some(
@@ -54,11 +54,11 @@ const writes = (sql: string, table: string) =>
   uses(sql, ['delete from', 'update', 'insert into'], table);
 const reads = (sql: string, table: string) => uses(sql, ['from', 'join'], table);
 
-test('the register and the columns that personColumns picks in the snapshot agree', () => {
+test('pattern check: person column names and user foreign keys in the newest snapshot, against the register page', () => {
   assert.deepEqual(uncovered(newestSchema(), register), []);
 });
 
-test('reports the added office_visits and claim.witness_phone, not the added office_hours', () => {
+test('pattern check: person column names in the snapshot with office_visits, witness_phone or office_hours added', () => {
   const schema = newestSchema();
   const visits: Table = {
     name: 'office_visits',
@@ -76,7 +76,7 @@ test('reports the added office_visits and claim.witness_phone, not the added off
   assert.deepEqual(uncovered([...schema, settings], register), []);
 });
 
-/** freeText columns of member tables, not deleted, that are neither set nor named as kept. */
+/** pattern check: freeText columns of member tables, not deleted, in a set list or in kept text. */
 export function undecidedText(tables: readonly Table[]): string[] {
   return tables.flatMap(table => {
     const entry = Object.hasOwn(register, table.name) ? register[table.name] : undefined;
@@ -94,7 +94,7 @@ export function undecidedText(tables: readonly Table[]): string[] {
   });
 }
 
-test('freeText columns of member tables not deleted are set or named as kept', () => {
+test('pattern check: text and JSON column types in the snapshot, in the set lists of the erase blocks or kept text', () => {
   const schema = newestSchema();
   assert.deepEqual(undecidedText(schema), []);
   const widened = schema.map(table =>
@@ -105,7 +105,7 @@ test('freeText columns of member tables not deleted are set or named as kept', (
   assert.deepEqual(undecidedText(widened), ['support_handoffs.office_remark: not decided']);
 });
 
-test('compares each register entry with the tables that the statements write and export reads', () => {
+test('pattern check: delete from, update, insert into in the erase blocks; for member entries from or join in export', () => {
   const erase = erasure();
   const exported = procedureBlock('export');
   for (const [name, entry] of Object.entries(register)) {
@@ -123,7 +123,7 @@ test('compares each register entry with the tables that the statements write and
   }
 });
 
-test('register buckets equal TenantStorageFamily and the inserts in supabase/migrations', () => {
+test('pattern check: TenantStorageFamily in tenant-prefix.ts, first tuple of each bucket insert in supabase/migrations', () => {
   const families = /export type TenantStorageFamily = ([^;]+);/u.exec(
     read('apps/web/src/lib/storage/tenant-prefix.ts')
   )?.[1];
@@ -149,11 +149,11 @@ const parts = (without = '') =>
   [...page().matchAll(/```sql\n-- block: (\S+)\n([\s\S]*?)```/gu)]
     .filter(([, name]) => name !== without)
     .flatMap(([, , sql]) => sql.replaceAll(/\s+/gu, ' ').split(/;|\bunion(?: all)?\b/u));
-/** The names under which a statement uses this table. */
+/** pattern check: the word after public.table in a statement part. */
 const aliases = (sql: string, table: string) =>
   [...sql.matchAll(new RegExp(`public\\."?${table}"? (\\w+)`, 'gu'))].map(([, alias]) => alias);
 
-test('the entity or subject id and p.email text patterns report an empty list', () => {
+test('pattern check: alias.entity_id, alias.subject_id and = p.email after public.table alias in the statement blocks', () => {
   const accounts = ['user_id', 'converted_user_id', 'member_user_id'];
   const wrong = newestSchema().flatMap(({ name, columns }) =>
     parts().flatMap(sql =>
@@ -181,7 +181,7 @@ test('the entity or subject id and p.email text patterns report an empty list', 
   assert.deepEqual(wrong, []);
 });
 
-test('outside path-holders, a tenant table alias with a non-path column also uses tenant_id', () => {
+test('pattern check: alias.column after public.table word of tenant tables in the blocks but path-holders, for tenant_id', () => {
   // The path columns below are left out of this check.
   const path = new Set(['file_path', 'storage_path', 'file_url', 'evidence_file_path']);
   path.add('document_file_path');
@@ -201,7 +201,7 @@ test('outside path-holders, a tenant table alias with a non-path column also use
   assert.deepEqual(open, []);
 });
 
-test('last-check names the delete and anonymise tables and erased columns, but domain_event_keys', () => {
+test('pattern check: public.table t and t.column in block last-check for delete and anonymise entries but domain_event_keys', () => {
   const check = procedureBlock('last-check')
     .replaceAll(/\s+/gu, ' ')
     .split(/\bunion all\b/u);
@@ -217,7 +217,7 @@ test('last-check names the delete and anonymise tables and erased columns, but d
   assert.deepEqual(wrong, []);
 });
 
-test('the SQL holds no <X> or psql variable, and the psql line has the four listed options', () => {
+test('pattern check: <X>, lowercase :name and the names array in the SQL blocks, value lines and psql line of the page', () => {
   const sql = parts().join(';');
   assert.doesNotMatch(sql, /<[A-Z_]+>/u);
   assert.doesNotMatch(sql, /:'[a-z_]+'|(?<![:[]):[a-z_]+/u);
@@ -232,7 +232,7 @@ test('the SQL holds no <X> or psql variable, and the psql line has the four list
   }
 });
 
-test('erased lists equal the columns that updates set, and hold the mustBeErased ones', () => {
+test('pattern check: update set lists of the erase blocks and mustBeErased names, against the erased lists', () => {
   const tables = newestSchema().filter(({ name }) => Object.hasOwn(register, name));
   for (const table of tables) {
     const { erasure: act, erased } = register[table.name];
@@ -244,7 +244,7 @@ test('erased lists equal the columns that updates set, and hold the mustBeErased
   }
 });
 
-test('the seeded deletion request has the metadata keys written in data-deletion/_core.ts', () => {
+test("pattern check: the first 'metadata: {' of data-deletion/_core.ts, against the keys of the seeded request", () => {
   const source = read('apps/web/src/app/api/privacy/data-deletion/_core.ts');
   const stored = source.split('metadata: {')[1]?.split('}')[0] ?? '';
   const names = stored

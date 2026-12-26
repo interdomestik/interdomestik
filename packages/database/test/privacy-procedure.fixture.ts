@@ -1,3 +1,4 @@
+// A pattern check finds the written form only; it proves nothing about other forms.
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -86,7 +87,7 @@ export async function undone(admin: postgres.Sql, work: (tx: Tx) => Promise<void
 type StoredRow = Readonly<Record<string, unknown>>;
 export type StoredRows = Record<string, StoredRow[]>;
 
-/** Public rows whose JSON holds the seeded user id, case id, name, e-mail or phone strings. */
+/** pattern check: the seeded id, case, name, e-mail, '-otp-' and phone strings in public rows as JSON. */
 export async function rowsNaming(
   admin: postgres.Sql | postgres.TransactionSql,
   person: Person,
@@ -127,7 +128,7 @@ const erasedValue = (before: unknown, after: unknown) =>
     ? before !== after
     : before !== after && /erased|\[destroyed\]/u.test(JSON.stringify(after));
 
-/** For a row of entity_type payment_attempt, problem() expects no new time. */
+/** pattern check: entity_type payment_attempt, for which problem() expects no new time. */
 const keepsFile = (row: StoredRow) => row.entity_type === 'payment_attempt';
 
 function problem(column: string, before: StoredRow, after: StoredRow | undefined): string {
@@ -141,8 +142,9 @@ function problem(column: string, before: StoredRow, after: StoredRow | undefined
 }
 
 /**
- * For the given rows of anonymise tables, reports a listed column that is empty before or not erased
- * after, and a changed column that is not listed.
+ * pattern check: in the given rows of anonymise tables, a listed *_at or *At column needs a new time
+ * (none for payment_attempt), another listed column a value before and null, false, 'erased' or
+ * '[destroyed]' after; an unlisted column stays equal.
  */
 export function forgottenColumns(before: StoredRows, after: StoredRows): string[] {
   const key = (row: StoredRow) => row.id ?? row.claim_id;

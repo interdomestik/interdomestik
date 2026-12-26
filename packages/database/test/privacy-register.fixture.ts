@@ -1,3 +1,4 @@
+// A pattern check finds the written form only; it proves nothing about other forms.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,7 @@ const unquoted = (cell: string) => cell.replaceAll('`', '');
 
 const names = (cell: string) => (cell === '–' ? [] : unquoted(cell).split(', '));
 
-/** The rows of one table of the register page, cell by cell. */
+/** pattern check: the table lines under a '## title' heading of the register page. */
 function registerRows(title: string): string[][] {
   const page = read('docs/runbooks/privacy-personal-data-register.md');
   const section = page.split(`\n## ${title}\n`)[1]?.split('\n## ')[0] ?? '';
@@ -78,7 +79,7 @@ const personRecord =
   /^(?:claim|lead|subscription|document|roster_entry|import_row|row|case|handoff|payment|sale|account|session|registration|handover_intent|intent|entity|token|period)_?id$/iu;
 const personPatterns = [personId, personAct, personFact, personRecord];
 
-/** Columns that the rules below pick as a reference to, or a fact about, a person. */
+/** pattern check: user foreign keys and the four name patterns above, but tenant_id columns. */
 export function personColumns(table: Table): string[] {
   const references = new Set(
     Object.values(table.foreignKeys)
@@ -95,7 +96,7 @@ export function personColumns(table: Table): string[] {
 const internalText =
   /(?:^|_)id$|Id$|_(?:key|hash|sha256|version|versions|code|ref|token|currency|path|bucket)$|^(?:bucket|currency|currency_code|locale)$/u;
 
-/** Text and JSON columns left after the filters below for references, keys and fixed lists. */
+/** pattern check: text, varchar and json types, but foreign keys, internalText names and value checks. */
 export function freeText(table: Table): string[] {
   const keys = new Set(Object.values(table.foreignKeys).flatMap(key => key.columnsFrom));
   const checks = Object.values(table.checkConstraints ?? {}).map(({ value }) => value);
@@ -116,7 +117,7 @@ export function freeText(table: Table): string[] {
 export const erasure = () =>
   ['erase-account', 'erase-cases', 'record'].map(name => procedureBlock(name)).join(';');
 
-/** The columns that an update of the statements sets in this table. */
+/** pattern check: ', column = ' in the set list of 'update public.table t' statements. */
 export function erasedColumns(table: string, sql = erasure()): Set<string> {
   const updates = [`update public.${table} t set `, `update public."${table}" t set `];
   return new Set(
@@ -142,7 +143,7 @@ export function newestSchema(): Table[] {
   return Object.values(snapshot.tables);
 }
 
-/** Columns that the name patterns below pick for the erased list. */
+/** pattern check: freeText and personFact names without personId or personRecord, but kept text. */
 export function mustBeErased(table: Table): string[] {
   const { keptText } = register[table.name];
   const facts = personColumns(table).filter(
@@ -166,7 +167,7 @@ function listed(clause: string): string[] {
   return parts;
 }
 
-/** For each assignment that this parser finds in an update, the statement without it. */
+/** pattern check: assignments of 'update public.table t set ... from|where' in the erase blocks. */
 export function removals(): Removal[] {
   return erasure()
     .split(';')
