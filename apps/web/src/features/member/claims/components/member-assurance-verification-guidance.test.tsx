@@ -3,6 +3,7 @@ import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { memberCaseTurnStatus, resolveMemberCaseTurn } from './member-case-turn';
 import { deriveCaseCompanionNextStep } from '@interdomestik/domain-claims';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('next-intl');
@@ -16,10 +17,22 @@ import trackingEn from '@/messages/en/claims-tracking.json';
 import trackingSq from '@/messages/sq/claims-tracking.json';
 import trackingMk from '@/messages/mk/claims-tracking.json';
 import trackingSr from '@/messages/sr/claims-tracking.json';
+import messagingEn from '@/messages/en/messaging.json';
+import messagingSq from '@/messages/sq/messaging.json';
+import messagingMk from '@/messages/mk/messaging.json';
+import messagingSr from '@/messages/sr/messaging.json';
+import notificationsEn from '@/messages/en/notifications.json';
+import notificationsSq from '@/messages/sq/notifications.json';
+import notificationsMk from '@/messages/mk/notifications.json';
+import notificationsSr from '@/messages/sr/notifications.json';
 import { MemberClaimDetailOpsPage } from './MemberClaimDetailOpsPage';
 import { ClaimInformationRequests, request } from './information-request-component-test-support';
 
-vi.mock('./member-case-messages', () => ({ MemberCaseMessages: () => null }));
+vi.mock('@/actions/messages', () => ({
+  getMessagesForClaim: vi.fn().mockResolvedValue({ success: true, messages: [] }),
+  markMessagesAsRead: vi.fn(),
+  sendMessage: vi.fn(),
+}));
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={href?.toString()} {...props}>
@@ -29,10 +42,34 @@ vi.mock('@/i18n/routing', () => ({
 }));
 
 const locales = [
-  { locale: 'en', tracking: trackingEn, claims: claimsEn },
-  { locale: 'sq', tracking: trackingSq, claims: claimsSq },
-  { locale: 'mk', tracking: trackingMk, claims: claimsMk },
-  { locale: 'sr', tracking: trackingSr, claims: claimsSr },
+  {
+    locale: 'en',
+    tracking: trackingEn,
+    claims: claimsEn,
+    messaging: messagingEn,
+    notifications: notificationsEn,
+  },
+  {
+    locale: 'sq',
+    tracking: trackingSq,
+    claims: claimsSq,
+    messaging: messagingSq,
+    notifications: notificationsSq,
+  },
+  {
+    locale: 'mk',
+    tracking: trackingMk,
+    claims: claimsMk,
+    messaging: messagingMk,
+    notifications: notificationsMk,
+  },
+  {
+    locale: 'sr',
+    tracking: trackingSr,
+    claims: claimsSr,
+    messaging: messagingSr,
+    notifications: notificationsSr,
+  },
 ] as const;
 
 // Task-first reading order of the member case workspace.
@@ -145,7 +182,7 @@ function claim(
 }
 
 const memberUser = { id: 'member-1', name: 'Member One', image: null, role: 'member' };
-function renderAssurance(
+async function renderAssurance(
   locale: (typeof locales)[number],
   requests: Requests,
   status?: TestClaim['status'],
@@ -155,10 +192,16 @@ function renderAssurance(
   const turn = resolveMemberCaseTurn(requests);
   const turnLabel = memberCaseTurnStatus(turn, detail.caseCompanionNextStep).label;
   const phase = casePhaseFromStatus(detail.status);
-  return render(
+  const user = userEvent.setup();
+  render(
     <NextIntlClientProvider
       locale={locale.locale}
-      messages={{ ...locale.tracking, ...locale.claims }}
+      messages={{
+        ...locale.tracking,
+        ...locale.claims,
+        ...locale.messaging,
+        ...locale.notifications,
+      }}
       timeZone="UTC"
     >
       <MemberClaimDetailOpsPage
@@ -175,13 +218,16 @@ function renderAssurance(
       />
     </NextIntlClientProvider>
   );
+  await user.click(
+    screen.getByText(locale.claims.claims.detail.continuity.progress, { selector: 'summary' })
+  );
 }
 
 describe('neutral mounted verification handling assurance', () => {
   it.each(
     locales.flatMap(locale => requestCases.map(requestCase => ({ ...locale, ...requestCase })))
-  )('keeps real assurance copy neutral for $name requests in $locale', locale => {
-    renderAssurance(locale, locale.requests);
+  )('keeps real assurance copy neutral for $name requests in $locale', async locale => {
+    await renderAssurance(locale, locale.requests);
     const copy = locale.tracking['claims-tracking'].tracking.assurance;
     const panel = screen.getByTestId('member-claim-trust-sla-panel');
     expect(within(panel).getByTestId('member-claim-trust-sla-state')).toHaveTextContent(
@@ -221,8 +267,8 @@ describe('neutral mounted verification handling assurance', () => {
     );
   });
 
-  it('preserves actual draft member-action presentation', () => {
-    renderAssurance(locales[0], [], 'draft');
+  it('preserves actual draft member-action presentation', async () => {
+    await renderAssurance(locales[0], [], 'draft');
     const copy = trackingEn['claims-tracking'].tracking.assurance;
     const panel = screen.getByTestId('member-claim-trust-sla-panel');
     expect(within(panel).getByTestId('member-claim-trust-sla-state')).toHaveTextContent(
@@ -238,8 +284,8 @@ describe('neutral mounted verification handling assurance', () => {
 });
 
 describe('real member case workspace composition', () => {
-  it('reads tasks, help and messages before secondary case detail', () => {
-    renderAssurance(locales[0], [], 'verification', secondaryCaseContent);
+  it('reads tasks, help and messages before secondary case detail', async () => {
+    await renderAssurance(locales[0], [], 'verification', secondaryCaseContent);
     const progress = requiredNode('#member-claim-detail-progress');
     const help = screen.getByTestId('member-claim-help-summary');
     expectDocumentOrder([
@@ -260,8 +306,8 @@ describe('real member case workspace composition', () => {
     expect(within(help).getByTestId('member-claim-trust-sla-support-link')).toBeVisible();
   });
 
-  it('keeps requested information below case identity inside the progress section', () => {
-    renderAssurance(locales[0], [request]);
+  it('keeps requested information below case identity inside the progress section', async () => {
+    await renderAssurance(locales[0], [request]);
     const progress = requiredNode('#member-claim-detail-progress');
     expectDocumentOrder([
       screen.getByTestId('case-phase-current'),

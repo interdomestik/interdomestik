@@ -144,7 +144,7 @@ export function MemberClaimDetailHeader({
   );
 }
 
-function SectionJumpLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'>) {
+function SectionJumpLink({ href, children, ...props }: React.ComponentPropsWithoutRef<'a'>) {
   return (
     <a
       {...props}
@@ -154,6 +154,8 @@ function SectionJumpLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'>
         const target = href && page?.querySelector<HTMLElement>(href);
         if (target) revealClaimSection(target);
       }}
-    />
+    >
+      {children}
+    </a>
   );
 }
