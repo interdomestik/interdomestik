@@ -5,57 +5,8 @@ import {
   testWriteRefusals,
 } from '@/test/session-write.test-support';
 import { type NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const hoisted = vi.hoisted(() => ({
-  getSession: vi.fn(),
-  enforceRateLimit: vi.fn(),
-  analyzePolicyImages: vi.fn(),
-  analyzePolicyText: vi.fn(),
-  inngestSend: vi.fn(),
-  upload: vi.fn(),
-  returning: vi.fn(),
-  values: vi.fn(),
-  transaction: vi.fn(),
-  withTenantContext: vi.fn(),
-}));
-
-vi.mock('@/lib/auth', () => ({
-  auth: {
-    api: {
-      getSession: hoisted.getSession,
-    },
-  },
-}));
-
-vi.mock('@/lib/rate-limit', () => ({
-  enforceRateLimit: hoisted.enforceRateLimit,
-}));
-
-vi.mock('@/lib/ai/policy-analyzer', () => ({
-  analyzePolicyImages: hoisted.analyzePolicyImages,
-  analyzePolicyText: hoisted.analyzePolicyText,
-}));
-
-vi.mock('@/lib/inngest/client', () => ({
-  inngest: {
-    send: hoisted.inngestSend,
-  },
-}));
-
-vi.mock('@interdomestik/database', () => ({
-  createAdminClient: () => ({
-    storage: {
-      from: () => ({
-        upload: hoisted.upload,
-      }),
-    },
-  }),
-  db: {
-    transaction: hoisted.transaction,
-  },
-  withTenantContext: hoisted.withTenantContext,
-}));
+import { describe, expect, it, vi } from 'vitest';
+import { hoisted, policyRequest } from './route.test-support';
 
 describe('POST /api/policies/analyze', () => {
   testWriteRefusals({
@@ -63,42 +14,6 @@ describe('POST /api/policies/analyze', () => {
     contentType: MULTIPART,
     handle: async request => (await import('./route')).POST(request),
     effects: [hoisted.getSession, hoisted.enforceRateLimit, hoisted.withTenantContext],
-  });
-
-  beforeEach(() => {
-    vi.resetModules();
-    vi.clearAllMocks();
-    hoisted.getSession.mockResolvedValue({
-      user: { id: 'user-1', role: 'member', tenantId: 'tenant_mk' },
-    });
-    hoisted.enforceRateLimit.mockResolvedValue(null);
-    hoisted.analyzePolicyImages.mockResolvedValue({ provider: 'Test' });
-    hoisted.analyzePolicyText.mockResolvedValue({ provider: 'Test' });
-    hoisted.inngestSend.mockResolvedValue({ ids: ['event-1'] });
-    hoisted.upload.mockResolvedValue({ error: null });
-    hoisted.returning.mockResolvedValue([{ id: 'policy-1' }]);
-    hoisted.values.mockImplementation(() => ({
-      returning: hoisted.returning,
-    }));
-    hoisted.transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
-      callback({
-        insert: () => ({
-          values: hoisted.values,
-        }),
-      })
-    );
-    hoisted.withTenantContext.mockImplementation(
-      async (_context: unknown, callback: (tx: unknown) => unknown) =>
-        callback({
-          insert: () => ({
-            values: hoisted.values,
-          }),
-        })
-    );
-
-    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://supabase.test';
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
-    process.env.POLICY_ANALYSIS_TIMEOUT_MS = '';
   });
 
   it('refuses before protected work when acceptance is missing', async () => {
@@ -130,6 +45,44 @@ describe('POST /api/policies/analyze', () => {
     expect(res).toBeDefined();
     expect(res!.status).toBe(503);
   }, 10000);
+
+  it('preserves the rate limit refusal and retry information', async () => {
+    const body = { error: 'Too Many Requests', limit: 5, remaining: 0, reset: 1_000 };
+    hoisted.enforceRateLimit.mockResolvedValue(
+      Response.json(body, { status: 429, headers: { 'Retry-After': '60' } })
+    );
+
+    const { POST } = await import('./route');
+    const response = await POST(policyRequest());
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('60');
+    await expect(response.json()).resolves.toEqual(body);
+    expect(hoisted.upload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'No file provided'],
+    [
+      new File(['text'], 'text.txt', { type: 'text/plain' }),
+      'Only PDF and image uploads are supported (PDF, JPEG, PNG, WebP)',
+    ],
+  ])('preserves the 400 response for invalid upload input', async (file, error) => {
+    const { POST } = await import('./route');
+    const response = await POST(policyRequest(file));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error });
+    expect(hoisted.upload).not.toHaveBeenCalled();
+  });
+
+  it('preserves the 413 upload refusal', async () => {
+    const file = new File(['policy'], 'policy.pdf', { type: 'application/pdf' });
+    Object.defineProperty(file, 'size', { value: Number.MAX_SAFE_INTEGER });
+    const { POST } = await import('./route');
+    const response = await POST(policyRequest(file));
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: 'File too large' });
+    expect(hoisted.upload).not.toHaveBeenCalled();
+  });
 
   it('refuses an agent before parsing or doing work and queues the same upload for its member owner', async () => {
     const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x00]);

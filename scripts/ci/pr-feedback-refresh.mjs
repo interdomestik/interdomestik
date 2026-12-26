@@ -88,6 +88,19 @@ export function isDeferredLabel(pull, workflow, run, jobs) {
   );
 }
 
+/** A person who started the run and may still write: the only one whose run is requested again. */
+export function actorMayRerun(actor, permission) {
+  return (
+    actor?.type === 'User' &&
+    positive(actor.id) &&
+    /^[a-z0-9-]{1,39}$/iu.test(actor.login) &&
+    permission?.user?.id === actor.id &&
+    permission.user.login === actor.login &&
+    permission.user.type === 'User' &&
+    ['write', 'maintain', 'admin'].includes(permission.permission)
+  );
+}
+
 export function planRefresh({ pull, workflow, run, jobs, permission, feedback, now }) {
   const rule = WORKFLOWS[workflow?.path];
   if (!eligiblePull(pull) || !rule || workflow.state !== 'active' || !positive(workflow.id))
@@ -130,17 +143,7 @@ export function planRefresh({ pull, workflow, run, jobs, permission, feedback, n
     run.pull_requests.some(item => item.number !== identity.number)
   )
     return null;
-  const actor = run.actor;
-  if (
-    actor?.type !== 'User' ||
-    !positive(actor.id) ||
-    !/^[a-z0-9-]{1,39}$/iu.test(actor.login) ||
-    permission?.user?.id !== actor.id ||
-    permission.user.login !== actor.login ||
-    permission.user.type !== 'User' ||
-    !['write', 'maintain', 'admin'].includes(permission.permission)
-  )
-    return null;
+  if (!actorMayRerun(run.actor, permission)) return null;
   if (!Array.isArray(jobs) || jobs.length !== 1) return null;
   const job = jobs[0];
   if (
