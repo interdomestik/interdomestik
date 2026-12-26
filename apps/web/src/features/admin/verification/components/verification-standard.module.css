@@ -106,11 +106,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* The close button of the drawer lies over the corner of the first lines. */
-.record > :first-child {
-  padding-inline-end: 3rem;
-}
-
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr));
