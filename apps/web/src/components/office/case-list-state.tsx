@@ -47,6 +47,8 @@ export function CaseListState({
   return (
     <div
       className={`${styles.panel} ${styles.state}`}
+      data-slot="state-block"
+      data-kind={kind === 'failed' ? 'error' : kind}
       data-state={kind}
       data-office-list={kind === 'empty' ? '' : undefined}
       data-testid={testId}

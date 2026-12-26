@@ -11,6 +11,7 @@ import {
 } from '@interdomestik/ui';
 import type { ReactNode } from 'react';
 
+import columnStyles from './case-columns.module.css';
 import styles from './case-table.module.css';
 
 const COLUMNS = ['turn', 'updated', 'title', 'step', 'phase', 'member'] as const;
@@ -87,7 +88,7 @@ export function CaseRow({
   };
   return (
     <TableRow
-      className={styles.case}
+      className={`${styles.case} ${columnStyles.row}`}
       role="row"
       data-edge={rowEdge(namedPill)}
       data-closed={closed ? '' : undefined}
@@ -124,7 +125,7 @@ export function CaseTable({
       <Table role="table" data-with-step={columns.step === undefined ? undefined : ''}>
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader role="rowgroup">
-          <TableRow className={styles.columns} role="row">
+          <TableRow className={`${styles.columns} ${columnStyles.row}`} role="row">
             {shownColumns.map(column => (
               <TableHead key={column} role="columnheader" data-office-column={column}>
                 {columns[column]}

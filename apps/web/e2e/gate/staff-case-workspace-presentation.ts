@@ -207,3 +207,28 @@ export async function expectAnchorBelowStickyHeader(
   expect(geometry.headingTopPx ?? Infinity).toBeLessThan(geometry.dockTopPx);
   return geometry;
 }
+
+export async function expectReflow(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        document: document.documentElement.scrollWidth <= window.innerWidth,
+        body: document.body.scrollWidth <= window.innerWidth,
+      }))
+    )
+    .toEqual({ document: true, body: true });
+}
+
+/** An account entry of the open sheet leads to its page: the sheet is gone, the page has the focus. */
+export async function expectAccountEntryOpensPage(page: Page): Promise<void> {
+  const nav = page.getByTestId('role-shell-bottom-nav');
+  await nav.getByRole('button').click();
+  await page.getByRole('dialog').getByTestId('sidebar-user-menu-button').click();
+  await page.getByRole('menu').locator('a[href$="/staff/settings"]').click();
+  await expect(page).toHaveURL(/\/staff\/settings$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await nav.locator('a[href$="/staff/claims"]').click();
+  await expect(page.getByTestId('staff-claims-queue').first()).toBeVisible();
+}

@@ -91,14 +91,12 @@ function StaffCaseTitle({
   href,
   followUpId,
   myAssignment,
-  tClaims,
 }: Readonly<{
   claim: StaffClaimsListItem;
   heading: 'h2' | 'h3';
   href: string | null;
   followUpId?: string;
   myAssignment?: string;
-  tClaims: Translate;
 }>) {
   const titleText = (
     <span className="min-w-0" data-testid="staff-claim-title">
@@ -223,7 +221,6 @@ export function StaffClaimsRow({
           href={caseHref}
           followUpId={followUp?.id}
           myAssignment={mine ? assignment : undefined}
-          tClaims={tClaims}
         />
       }
       step={

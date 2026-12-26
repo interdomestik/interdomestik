@@ -7,7 +7,10 @@
   overflow-wrap: anywhere;
 }
 
-.state,
+.state {
+  position: relative;
+}
+
 .next {
   position: relative;
   display: grid;
@@ -15,8 +18,11 @@
   padding: 1.25rem;
 }
 
-.state {
+.panel.panel.state {
   justify-items: start;
+  gap: var(--sp-3);
+  max-width: none;
+  padding: 1.25rem;
 }
 
 .stateActions {
@@ -44,7 +50,7 @@
   font-size: var(--fs-14);
 }
 
-.state[data-state='failed'] {
+.panel.panel.state[data-state='failed'] {
   padding-inline-start: 1.4375rem;
   border-color: hsl(var(--destructive-edge));
   background: hsl(var(--destructive-surface));
