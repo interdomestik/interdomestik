@@ -3,11 +3,7 @@ import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
 test.describe('Sidebar Toggle', () => {
-  test('should toggle sidebar expand/collapse state', async ({
-    adminPage: page,
-    isMobile,
-  }, testInfo) => {
-    test.skip(isMobile, 'Sidebar toggle is desktop-only in responsive layout.');
+  test('should toggle sidebar expand/collapse state', async ({ adminPage: page }, testInfo) => {
     await gotoApp(page, routes.admin(testInfo), testInfo, { marker: 'admin-page-ready' });
 
     const sidebar = page.locator('div[data-collapsible="icon"]').filter({ visible: true });

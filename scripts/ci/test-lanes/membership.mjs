@@ -19,7 +19,7 @@ import {
   OTHER_TENANT,
   SET_ASIDE,
 } from './runner-lists.mjs';
-import { checkWays, recordWay } from './way.mjs';
+import { checkWays, recordWay, trackedActions } from './way.mjs';
 
 export { repoRoot };
 export const EXCLUSIONS = 'scripts/ci/test-lane-exclusions.json';
@@ -184,7 +184,7 @@ export function repositoryLanes(root = repoRoot) {
   return { exclusions, lanes: assignLanes(files, selections, exclusions), selections };
 }
 
-export function main(args, root = repoRoot, tracked) {
+export function main(args, root = repoRoot, tracked = trackedActions(root)) {
   if (args.length) {
     if (args.length !== 2 || args[0] !== '--record') throw new Error('Expected --record PATH');
     return recordWay(root, args[1], checkWays(root, undefined, tracked));

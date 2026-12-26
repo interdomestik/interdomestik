@@ -14,10 +14,8 @@ export type Actor = Readonly<{
 export const CASE_MARKER = 'WP16-EMPLOYEE-CASE-CONTENT';
 
 /**
- * One company with its billing contact and one employee. The employee owns a submitted case and a
- * draft; both are assigned to the same staff member, so only the draft rule separates them. The
- * company's contact, with the office of the other branch, and the foreign tenant each have a case of
- * their own: they read that one, so their refusal elsewhere is not an actor that reads nothing at all.
+ * The employee's submitted case and draft share one assignee, isolating the draft rule.
+ * The company contact, other branch office, and foreign tenant can each read their own case.
  */
 export function describePilotRoles(prefix: string) {
   const home = `${prefix}-home`;
@@ -239,11 +237,19 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
   await owner.insert(db.claimMessages).values(
     cases.flatMap(({ key, people, tenantId, claimId, publicMessage, internalMessage }) => [
       {
-        ...{ id: publicMessage, tenantId, claimId, senderId: people.member.id, createdAt: now },
+        id: publicMessage,
+        tenantId,
+        claimId,
+        senderId: people.member.id,
+        createdAt: now,
         content: `${CASE_MARKER} message ${key}`,
       },
       {
-        ...{ id: internalMessage, tenantId, claimId, senderId: people.staff.id, isInternal: true },
+        id: internalMessage,
+        tenantId,
+        claimId,
+        senderId: people.staff.id,
+        isInternal: true,
         content: `${CASE_MARKER} internal ${key}`,
         createdAt: new Date(now.getTime() + 1000),
       },
@@ -266,10 +272,7 @@ export async function seedPilotRoles(owner: Owner, db: typeof Database, f: Pilot
   await seedCases(owner, db, f, now);
 }
 
-/**
- * Children first. The home tenant and its legal entity stay behind: the entity opened an exchange
- * rate book, which is append-only. Their names are unique to the run, on a disposable database.
- */
+// Children first. Keep the run's home tenant and entity because of the append-only exchange rate book.
 export async function removePilotRoles(owner: Owner, db: typeof Database, f: PilotRoles) {
   const tenants = [f.home, f.foreign];
   const children = [
