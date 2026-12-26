@@ -19,7 +19,8 @@ export const NIGHTLY_PROJECTS = ['--project=ks-sq', '--project=mk-mk', '--projec
 const laneEnvironment = env => ({
   PATH: process.env.PATH,
   HOME: process.env.HOME,
-  CI: '1',
+  CI: 'true',
+  GITHUB_ACTIONS: 'true',
   DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test',
   BETTER_AUTH_SECRET: 'test-secret-for-ci-only-do-not-use-in-production',
   ...env,
@@ -67,7 +68,7 @@ export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
 // What a package may change of Vitest's own settings. None of these can leave out a case of a file
 // that Vitest lists; a name pattern, a tag filter, a shard or a setting of tomorrow is refused.
 const KNOWN_SETTINGS = new Set(
-  `api config coverage environment env exclude fileParallelism globals include maxWorkers pool
+  `api config coverage environment env exclude fileParallelism forceRerunTriggers globals include maxWorkers pool
   setupFiles testTimeout`.split(/\s+/u)
 );
 

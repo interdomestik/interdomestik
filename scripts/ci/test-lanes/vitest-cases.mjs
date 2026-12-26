@@ -12,7 +12,8 @@ const MAY_SKIP = /\b(?:skip|skipIf|runIf|todo)\b/u;
 
 const entry = createRequire(join(process.cwd(), 'package.json')).resolve('vitest/node');
 const { createVitest, parseCLI } = await import(entry);
-const { options } = parseCLI(['vitest', 'run', ...process.argv.slice(2)]);
+const { '--': rest, ...options } = parseCLI(['vitest', 'run', ...process.argv.slice(2)]).options;
+if (rest?.length) throw new Error(`unknown options: ${rest.join(' ')}`);
 const runs = module =>
   !module.errors().length &&
   [...module.children.allTests()].some(test => test.result().state !== 'skipped');

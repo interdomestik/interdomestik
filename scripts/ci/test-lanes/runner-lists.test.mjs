@@ -124,6 +124,8 @@ test('a Vitest setting that can leave out cases is refused with its name', t => 
     ['testNamePattern', "testNamePattern: 'runs'"],
     ['shard', "shard: '1/2'"],
     ['bail', 'bail: 1'],
+    ['testNamePattern', 'testNamePattern: process.env.GITHUB_ACTIONS && /^other/'],
+    ['projects', "projects: [{ test: { name: 'a', testNamePattern: /^other/ } }]"],
     ['retry', 'retry: 2'],
     ['runner', "runner: './runner.mjs'"],
     ['sequence', 'sequence: { shuffle: true }'],

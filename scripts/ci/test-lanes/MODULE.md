@@ -9,7 +9,7 @@ A file gets credit only where the lane surely runs it. Two questions decide that
 
 Judged is how a lane is wired. What a known command, a pinned action or a tool does inside is code under review, not judged here.
 
-The check therefore starts the runners and takes two to three minutes.
+The check therefore starts the runners and takes about five minutes.
 
 A file that no earlier lane selects goes to a nightly lane by itself:
 
@@ -17,6 +17,6 @@ A file that no earlier lane selects goes to a nightly lane by itself:
 - `nightly/browser-one-door`: the two specs whose cases skip themselves on every tenant host, in the lanes `front-door` and `smoke-ida` of `run-e2e-lane.mjs`, in the smoke step of `e2e-nightly.yml`.
 - `nightly/repository-tools`: the tests of `scripts/`, `tools/`, `packages/qa` and `apps/web/scripts`, in `test-lanes.yml`. Only the `.ts` files get the TypeScript loader.
 
-Two things are not seen: a single skipped case inside a running file, and a case that skips itself while it runs. For the second, `OPT_IN` names the settings known today, and the one-door specs count only in their own lane.
+Three things are not seen: a single skipped case inside a running file, a file of the Node runner whose cases are all skipped (the tool lane and the database lanes fail on it when they run), and a case that skips itself while it runs. For the last, `OPT_IN` names the settings known today, and the one-door specs count only in their own lane.
 
 The lanes and the check are advisory. Making one required is a decision under R-10, with a trial on the last twenty merges.
