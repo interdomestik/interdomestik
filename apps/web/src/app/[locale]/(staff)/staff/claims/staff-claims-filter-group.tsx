@@ -21,9 +21,7 @@ type Props = Readonly<{
 export function StaffClaimsFilterGroup({ isPending, label, onNavigate, options, testId }: Props) {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0" data-testid={testId}>
-      <legend className="mb-2 p-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </legend>
+      <legend className="type-label mb-2 p-0 min-[900px]:sr-only">{label}</legend>
       <div className={styles.tabs}>
         {options.map(option => {
           const isDisabled = isPending || option.isActive;

@@ -85,9 +85,12 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   expect(hitArea.outline).toBe('solid');
   await expect(cells).toHaveCount(desktopFacts.length);
   for (const [index, fact] of desktopFacts.entries()) {
-    if (!fact.trim()) continue;
-    await expect(cells.nth(index)).toBeVisible();
-    await expect(cells.nth(index)).toContainText(fact.trim(), { useInnerText: true });
+    // A cell's second line joins its first on the phone, so each line is its own fact.
+    for (const line of fact.split('\n').map(part => part.trim())) {
+      if (!line) continue;
+      await expect(cells.nth(index)).toBeVisible();
+      await expect(cells.nth(index)).toContainText(line, { useInnerText: true });
+    }
   }
 
   for (const width of [360, 375, 390, 430, 320]) {

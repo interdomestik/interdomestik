@@ -47,16 +47,23 @@ function TurnCell({
   overdueText: string | undefined | null;
   tClaims: Translate;
 }>) {
+  // With nothing tracked there is nobody whose turn it is: a sentence after the case, not a pill.
+  const untracked = attention?.nextActor === 'untracked';
+  const nextActor = attention && tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`);
   return (
-    <TableCell role="cell" className={styles.turn}>
+    <TableCell role="cell" className={untracked && !overdueText ? styles.step : styles.turn}>
       {attention && (
         <div data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
-          <Status
-            tone={attention.nextActor === 'staff' ? 'turn' : 'waiting'}
-            data-testid={attention.nextActor === 'staff' ? 'staff-action-cue' : undefined}
-          >
-            {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
-          </Status>
+          {untracked ? (
+            nextActor
+          ) : (
+            <Status
+              tone={attention.nextActor === 'staff' ? 'turn' : 'waiting'}
+              data-testid={attention.nextActor === 'staff' ? 'staff-action-cue' : undefined}
+            >
+              {nextActor}
+            </Status>
+          )}
         </div>
       )}
       {overdueText && (

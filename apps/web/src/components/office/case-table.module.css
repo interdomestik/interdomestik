@@ -186,18 +186,6 @@
     white-space: nowrap;
   }
 
-  :global([data-wp18-theme='staff']) .list table {
-    table-layout: fixed;
-  }
-
-  :global([data-wp18-theme='staff']) .title {
-    width: 24%;
-  }
-
-  :global([data-wp18-theme='staff']) .updated {
-    white-space: normal;
-  }
-
   .label {
     display: none;
   }
