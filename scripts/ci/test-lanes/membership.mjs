@@ -37,7 +37,7 @@ const TOOL_TEST =
   /^(?:scripts|tools\/[^/]+\/tests|packages\/qa\/src|apps\/web\/scripts)\/.+\.test\.(?:mjs|ts)$/u;
 
 export function trackedTestFiles(root) {
-  const output = execFileSync('git', ['ls-files', '--cached', '--deduplicate', '-z'], {
+  const output = execFileSync('/usr/bin/git', ['ls-files', '--cached', '--deduplicate', '-z'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 1 << 26,
@@ -267,6 +267,7 @@ export function repositoryLanes(root = repoRoot) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { exclusions, lanes } = repositoryLanes();
-  for (const [lane, files] of [...lanes].sort()) console.log(`${lane}: ${files.length}`);
+  for (const [lane, files] of [...lanes].sort(([a], [b]) => a.localeCompare(b)))
+    console.log(`${lane}: ${files.length}`);
   console.log(`listed with a reason: ${exclusions.size}`);
 }

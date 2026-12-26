@@ -261,8 +261,8 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
       value: { entries: [{ entryId: f.sponsor.entryId, firstName: 'Test', lastName: 'Employee' }] },
     });
     if (!list.roster.ok) return;
-    expect(Object.keys(list.roster.value.entries[0]!).sort()).toEqual(
-      ['email', 'entryId', 'firstName', 'lastName', 'leftCompany', 'status'].sort()
+    expect(new Set(Object.keys(list.roster.value.entries[0]!))).toEqual(
+      new Set(['email', 'entryId', 'firstName', 'lastName', 'leftCompany', 'status'])
     );
     const text = JSON.stringify(list);
     for (const secret of [CASE_MARKER, f.cases.submitted.claimId, f.cases.draft.claimId, f.usageId])

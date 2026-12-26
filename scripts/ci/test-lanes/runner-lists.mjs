@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob, relative } from 'node:path';
 import { vitestProjects } from '../db-lanes/coverage-lane.mjs';
@@ -39,12 +40,14 @@ export function runnableSpecs(report, root) {
 
 /** The browser specs that `playwright test` with these arguments would run, as Playwright lists them. */
 export function listBrowserSpecs(root, args, env = {}, project = 'apps/web') {
+  const manifest = createRequire(join(root, project, 'package.json'));
+  const playwright = manifest.resolve('@playwright/test/cli');
   const temp = mkdtempSync(join(tmpdir(), 'test-lanes-list-'));
   const file = join(temp, 'report.json');
   try {
     const { status, stdout, stderr } = spawnSync(
-      'pnpm',
-      ['exec', 'playwright', 'test', ...args, '--no-deps', '--list', '--reporter=json'],
+      process.execPath,
+      [playwright, 'test', ...args, '--no-deps', '--list', '--reporter=json'],
       {
         cwd: join(root, project),
         encoding: 'utf8',
@@ -82,15 +85,15 @@ export function listSourceTests(root, project, options = []) {
 
 /** The source tests that the invocations of the coverage gate run. */
 export function coverageFiles(root, candidates, read, invocations) {
-  const covered = new Set();
-  for (const [project, own] of vitestProjects(candidates)) {
+  const covered = [...vitestProjects(candidates)].flatMap(([project, own]) => {
     const { name, scripts } = JSON.parse(read(`${project}/package.json`));
-    for (const { filter, runner, vitestOptions } of invocations) {
-      if (!matchesGlob(name, filter)) continue;
-      if (runner === 'test:unit' && scripts?.['test:unit'] !== 'vitest run') continue;
+    const runs = ({ filter, runner }) =>
+      matchesGlob(name, filter) &&
+      (runner !== 'test:unit' || scripts?.['test:unit'] === 'vitest run');
+    return invocations.filter(runs).flatMap(({ vitestOptions }) => {
       const listed = listSourceTests(root, project, vitestOptions);
-      for (const file of own) if (listed.has(file)) covered.add(file);
-    }
-  }
-  return covered;
+      return own.filter(file => listed.has(file));
+    });
+  });
+  return new Set(covered);
 }

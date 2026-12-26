@@ -22,10 +22,15 @@ export function childExit(command, args, options) {
 export function runTools(files, root = repoRoot) {
   const loader = createRequire(join(repoRoot, 'packages/database/package.json')).resolve('tsx');
   const reporter = join(repoRoot, 'scripts/ci/db-lanes/contract-reporter.mjs');
-  const args = ['--test', '--test-concurrency=4'];
-  // The second reporter names each file with its executed cases, a file with none included.
-  args.push('--test-reporter=spec', '--test-reporter-destination=stdout');
-  args.push(`--test-reporter=${reporter}`, '--test-reporter-destination=stderr');
+  const args = [
+    '--test',
+    '--test-concurrency=4',
+    '--test-reporter=spec',
+    '--test-reporter-destination=stdout',
+    // This reporter names each file with its executed cases, a file with none included.
+    `--test-reporter=${reporter}`,
+    '--test-reporter-destination=stderr',
+  ];
   // Started from a test, a runner would report to that test instead of running.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;

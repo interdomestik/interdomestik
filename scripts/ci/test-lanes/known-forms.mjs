@@ -114,12 +114,12 @@ const BEFORE = {
   'pnpm --filter @interdomestik/web run e2e:gate': FIRST_SHARD,
 };
 // The conditions inside the repository's own actions.
-const ACTION_CONDITIONS = [
+const ACTION_CONDITIONS = new Set([
   ON_LINUX_HOST,
   "inputs.install-playwright == 'true'",
   MAIN_PUSH,
   `always() && ${MAIN_PUSH}`,
-];
+]);
 
 const isLocal = uses => /^\.\/\.github\/actions\/[\w-]+$/u.test(uses);
 function localAction(uses, read, place) {
@@ -156,7 +156,7 @@ function knownUse({ uses, with: inputs }, place, read) {
 function knownActionStep(step, place) {
   onlyKeys(step, STEP_KEYS, place);
   knownEnvironment(step.env, place);
-  if (!ran(step.if) && !ACTION_CONDITIONS.includes(oneLine(step.if)))
+  if (!ran(step.if) && !ACTION_CONDITIONS.has(oneLine(step.if)))
     refuse(place, `condition ${oneLine(step.if)}`);
   if (step['continue-on-error'] && oneLine(step.if) !== MAIN_PUSH) refuse(place, 'it may fail');
   if (step.uses ? !TOOLS.test(step.uses) && !FIXED[step.uses] : typeof step.run !== 'string')

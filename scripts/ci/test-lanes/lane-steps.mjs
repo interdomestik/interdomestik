@@ -174,8 +174,9 @@ function knownJob(read, { file, jobs }, name, stepsOf = job => job.steps) {
   knownEnvironment(job.env, place);
   if (oneLine(job.if) !== accepted.if) refuse(place, `condition ${oneLine(job.if)}`);
   if (!/^ubuntu-(?:latest|\d\d\.04)$/u.test(job['runs-on'])) refuse(place, 'runs-on');
-  if (job['timeout-minutes'] !== undefined && !(job['timeout-minutes'] >= 10))
-    refuse(place, 'timeout-minutes');
+  // GitHub's own limit is six hours.
+  const minutes = job['timeout-minutes'] ?? 360;
+  if (!Number.isInteger(minutes) || minutes < 10) refuse(place, 'timeout-minutes');
   if (job['continue-on-error'] && !accepted.advisory) refuse(place, 'it may fail');
   onlyKeys(job.strategy, ['matrix', 'fail-fast', 'max-parallel'], `${place}, strategy`);
   if (accepted.matrix ? !accepted.matrix(job.strategy?.matrix) : job.strategy)

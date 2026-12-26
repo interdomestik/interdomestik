@@ -59,7 +59,7 @@ test('one instance', () => {
   );
   const typed = body =>
     `import { test } from 'node:test';\nenum E { A }\ntest('typed', () => { ${body} });\n`;
-  const green = file('green.test.ts', typed('if (E.A !== 0) throw new Error();'));
+  const green = file('green.test.ts', typed('if (E.A !== 0) throw new Error("enum");'));
   const red = file('red.test.ts', typed("throw new Error('red');"));
   assert.equal(runTools([shared, green], root), 0);
   assert.notEqual(runTools([shared, red], root), 0);

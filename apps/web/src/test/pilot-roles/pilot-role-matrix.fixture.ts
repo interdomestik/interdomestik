@@ -192,25 +192,27 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
     neighbour: { member: companyContact, staff: staffOtherBranch, agent },
     foreign: { member: foreignMember, staff: foreignStaff, agent: foreignAgent },
   };
-  for (const key of ['submitted', 'draft', 'neighbour', 'foreign'] as const) {
+  const cases = (['submitted', 'draft', 'neighbour', 'foreign'] as const).map(key => {
     const people = peopleOf[key];
-    const { tenantId, branchId } = people.staff;
-    const { claimId, legacyDocument, sharedDocument, publicMessage, internalMessage } =
-      f.cases[key];
-    await owner.insert(db.claims).values({
+    return { key, people, tenantId: people.staff.tenantId, ...f.cases[key] };
+  });
+  await owner.insert(db.claims).values(
+    cases.map(({ key, people, tenantId, claimId }) => ({
       id: claimId,
       tenantId,
       userId: people.member.id,
       staffId: people.staff.id,
       agentId: people.agent.id,
-      branchId,
+      branchId: people.staff.branchId,
       title: `${CASE_MARKER} title ${key}`,
       description: `${CASE_MARKER} description ${key}`,
       category: 'property',
       companyName: CASE_MARKER,
-      caseLifecycleState: key === 'draft' ? 'draft' : 'submitted',
-    });
-    await owner.insert(db.claimDocuments).values({
+      caseLifecycleState: key === 'draft' ? ('draft' as const) : ('submitted' as const),
+    }))
+  );
+  await owner.insert(db.claimDocuments).values(
+    cases.map(({ people, tenantId, claimId, legacyDocument }) => ({
       id: legacyDocument,
       tenantId,
       claimId,
@@ -219,38 +221,34 @@ async function seedCases(owner: Owner, db: typeof Database, f: PilotRoles, now: 
       fileType: 'application/pdf',
       fileSize: 1,
       uploadedBy: people.member.id,
-    });
-    await owner.insert(db.documents).values({
+    }))
+  );
+  await owner.insert(db.documents).values(
+    cases.map(({ people, tenantId, claimId, sharedDocument }) => ({
       id: sharedDocument,
       tenantId,
-      entityType: 'claim',
+      entityType: 'claim' as const,
       entityId: claimId,
       fileName: `${CASE_MARKER}.pdf`,
       mimeType: 'application/pdf',
       fileSize: 1,
       storagePath: `synthetic/${sharedDocument}.pdf`,
       uploadedBy: people.member.id,
-    });
-    await owner.insert(db.claimMessages).values([
+    }))
+  );
+  await owner.insert(db.claimMessages).values(
+    cases.flatMap(({ key, people, tenantId, claimId, publicMessage, internalMessage }) => [
       {
-        id: publicMessage,
-        tenantId,
-        claimId,
-        senderId: people.member.id,
+        ...{ id: publicMessage, tenantId, claimId, senderId: people.member.id, createdAt: now },
         content: `${CASE_MARKER} message ${key}`,
-        createdAt: now,
       },
       {
-        id: internalMessage,
-        tenantId,
-        claimId,
-        senderId: people.staff.id,
+        ...{ id: internalMessage, tenantId, claimId, senderId: people.staff.id, isInternal: true },
         content: `${CASE_MARKER} internal ${key}`,
-        isInternal: true,
         createdAt: new Date(now.getTime() + 1000),
       },
-    ]);
-  }
+    ])
+  );
   await owner.insert(db.serviceUsage).values({
     id: f.usageId,
     tenantId: f.home,
@@ -274,7 +272,7 @@ export async function seedPilotRoles(owner: Owner, db: typeof Database, f: Pilot
  */
 export async function removePilotRoles(owner: Owner, db: typeof Database, f: PilotRoles) {
   const tenants = [f.home, f.foreign];
-  for (const table of [
+  const children = [
     db.serviceUsage,
     db.claimMessages,
     db.documents,
@@ -288,8 +286,10 @@ export async function removePilotRoles(owner: Owner, db: typeof Database, f: Pil
     db.memberLeads,
     db.user,
     db.branches,
-  ]) {
-    await owner.delete(table).where(inArray(table.tenantId, tenants));
-  }
+  ];
+  await children.reduce<Promise<unknown>>(
+    (done, table) => done.then(() => owner.delete(table).where(inArray(table.tenantId, tenants))),
+    Promise.resolve()
+  );
   await owner.delete(db.tenants).where(eq(db.tenants.id, f.foreign));
 }
