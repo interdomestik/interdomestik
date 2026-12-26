@@ -4,9 +4,9 @@ import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cance
 import type { ClaimStatus } from '@/lib/api/claims';
 import { cn } from '@/lib/utils';
 import { Input } from '@interdomestik/ui';
-import { Check, Search } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { useMemberClaimsSearch } from './use-member-claims-search';
 
 const MEMBER_STATUS_OPTIONS = {
@@ -51,6 +51,8 @@ export function ClaimsFilters() {
   const t = useTranslations('claims');
   const tStatus = useTranslations('claims.status');
   const searchId = useId();
+  const filtersId = `${searchId}-status`;
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const {
     currentStatus,
     searchValue,
@@ -75,9 +77,11 @@ export function ClaimsFilters() {
     })),
   ];
 
+  const activeLabel = statusOptions.find(option => option.value === currentStatus)?.label;
+
   return (
     <div
-      className="min-w-0 space-y-4 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-4 [overflow-wrap:anywhere] sm:p-6 forced-colors:border-[CanvasText]"
+      className="grid min-w-0 items-start gap-3 [overflow-wrap:anywhere] min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
       data-testid="member-claims-filter-region"
       aria-busy={isNavigationPending ? 'true' : 'false'}
     >
@@ -85,7 +89,7 @@ export function ClaimsFilters() {
         <label htmlFor={searchId} className="block text-sm font-semibold">
           {tCommon('search')}
         </label>
-        <div className="relative sm:max-w-sm">
+        <div className="relative">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/70"
@@ -104,13 +108,34 @@ export function ClaimsFilters() {
         </div>
       </div>
 
+      <button
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls={filtersId}
+        onClick={() => setFiltersOpen(open => !open)}
+        className="flex min-h-11 min-w-11 w-fit max-w-full items-center gap-2 rounded-[var(--radius)] border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[900px]:self-end min-[900px]:justify-self-end"
+      >
+        <span>
+          {tCommon('filter')}
+          {currentStatus !== 'all' && activeLabel ? ` · ${activeLabel}` : null}
+        </span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+      </button>
+
       {pendingKind ? (
-        <output data-testid="member-claims-pending" className="block text-sm text-foreground/70">
+        <output
+          data-testid="member-claims-pending"
+          className="type-small block min-[900px]:col-span-2"
+        >
           {tCommon('processing')}
         </output>
       ) : null}
 
-      <fieldset className="flex min-w-0 flex-wrap gap-2">
+      <fieldset
+        id={filtersId}
+        hidden={!filtersOpen}
+        className={cn('min-w-0 flex-wrap gap-2 min-[900px]:col-span-2', filtersOpen && 'flex')}
+      >
         <legend className="sr-only">{t('table.status')}</legend>
         {statusOptions.map(option => {
           const isActive = currentStatus === option.value;
@@ -123,9 +148,9 @@ export function ClaimsFilters() {
               aria-disabled={isInert}
               data-testid={`member-claims-status-filter-${option.value}`}
               className={cn(
-                'inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-sm font-medium sm:min-h-9 sm:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-disabled:cursor-default forced-colors:border-[CanvasText] forced-colors:focus-visible:outline',
+                'inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1.5 rounded-[var(--radius)] border px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-disabled:cursor-default forced-colors:border-[CanvasText] forced-colors:focus-visible:outline',
                 isActive
-                  ? 'border-primary bg-[hsl(var(--primary))] font-semibold text-[hsl(var(--primary-foreground))] forced-colors:border-[Highlight]'
+                  ? 'border-primary bg-primary-mark font-semibold text-primary forced-colors:border-[Highlight]'
                   : 'border-foreground/60 text-foreground hover:bg-[hsl(var(--surface-strong))]'
               )}
               onClick={() => {

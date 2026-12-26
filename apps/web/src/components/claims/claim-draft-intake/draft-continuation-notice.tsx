@@ -18,7 +18,10 @@ export function DraftContinuationNotice({
   }, [failed]);
   if (continuation.state === 'initial') return null;
   return (
-    <div data-testid="draft-continuation-notice" className="space-y-4 rounded-xl border p-5">
+    <div
+      data-testid="draft-continuation-notice"
+      className="space-y-4 rounded-[var(--radius-panel)] border border-border bg-[hsl(var(--surface))] p-5"
+    >
       {failed ? (
         <p ref={errorRef} role="alert" tabIndex={-1}>
           {copy.failed}
@@ -30,7 +33,7 @@ export function DraftContinuationNotice({
         <button
           type="button"
           onClick={() => void continuation.retry()}
-          className="min-h-11 rounded-lg bg-primary px-5 font-bold text-white"
+          className="min-h-11 rounded-[var(--radius)] bg-primary px-5 text-primary-foreground"
         >
           {copy.retry}
         </button>

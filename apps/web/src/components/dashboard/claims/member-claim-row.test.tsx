@@ -48,10 +48,11 @@ describe('member claim cards', () => {
     );
     const link = screen.getByRole('link');
     expect(link).toHaveAccessibleName('Kërkesë për dëmshpërblim – Automjet');
-    expect(link).toHaveClass('max-md:min-h-14', 'max-md:w-full', 'dark:max-md:text-foreground');
+    expect(link).toHaveClass('min-h-14', 'w-full', 'dark:text-foreground');
     expect(link).toHaveAttribute('href', '/member/claims/claim-1');
-    expect(link).toHaveClass('font-semibold', 'min-h-11', '[overflow-wrap:anywhere]');
-    expect(link).not.toHaveClass('md:truncate');
+    expect(link).toHaveClass('font-semibold', 'min-[900px]:min-h-11', '[overflow-wrap:anywhere]');
+    expect(link).not.toHaveClass('truncate');
+    expect(link).not.toHaveClass('min-[900px]:truncate');
     expect(link).not.toHaveClass('bg-[hsl(var(--primary))]');
     const cells = screen.getAllByRole('cell');
     expect(cells).toHaveLength(6);
@@ -60,11 +61,20 @@ describe('member claim cards', () => {
     ).entries()) {
       const phoneLabel = cells[i + 1]?.querySelector('[aria-hidden="true"]');
       expect(phoneLabel).toHaveTextContent(messages.claims.table[label]);
-      expect(phoneLabel).toHaveClass('md:hidden');
-      expect(cells[i + 1]).toHaveClass('flex', 'md:table-cell');
+      expect(phoneLabel).toHaveClass('min-[900px]:hidden');
+      expect(cells[i + 1]).toHaveClass('flex', 'min-[900px]:table-cell');
+      expect(cells[i + 1]).not.toHaveClass('justify-between');
     }
+    // Phone: the status leads the row and its word stands without a label.
+    expect(cells[1]).toHaveClass('order-first', 'min-[900px]:order-none');
+    expect(cells[1]?.querySelector('[aria-hidden="true"]')).toHaveClass('sr-only');
     expect(screen.getByText('Company with a long name')).toBeInTheDocument();
-    expect(screen.getByText(messages.claims.status.submitted)).toBeInTheDocument();
+    const status = screen.getByText(messages.claims.status.submitted);
+    expect(status).toBeInTheDocument();
+    expect(status.closest('[data-slot="status"]')).toHaveAttribute('data-tone', 'waiting');
+    expect(
+      status.closest('[data-slot="status"]')?.querySelector('[data-slot="status-mark"]')
+    ).toHaveAttribute('aria-hidden', 'true');
     expect(cells[4]).toHaveTextContent('-');
     expect(cells[5]).toHaveTextContent('-');
     for (const cell of [cells[4], cells[5]]) {

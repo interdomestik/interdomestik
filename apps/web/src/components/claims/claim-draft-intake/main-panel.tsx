@@ -18,7 +18,7 @@ type Props = Readonly<{ signedIn?: boolean; onContinuationRejected?: (receipt?: 
 const NEUTRAL_HOSTS = new Set(['ida.interdomestik.com', 'ida.localhost', 'ida.127.0.0.1.nip.io']);
 const INTAKE_CATEGORIES = CATEGORY_CONFIG.filter(({ id }) => isClaimCategoryOpenForIntake(id));
 const ACTION_CLASS =
-  'inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-3 max-w-full whitespace-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto sm:px-5';
+  'inline-flex min-h-14 w-full items-center justify-center rounded-[var(--radius)] bg-primary px-3 max-w-full whitespace-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring py-3 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 sm:w-auto sm:px-5';
 
 function isNeutralHost(configured?: string | null) {
   return (
@@ -38,7 +38,7 @@ export function ClaimDraftMainPanel(props: Props) {
     showAccountContext && !props.signedIn ? (
       <output
         data-testid="claim-draft-account-context"
-        className="block rounded-xl border border-amber-300 bg-amber-50 p-3 font-semibold text-amber-950"
+        className="block rounded-[var(--radius)] bg-[hsl(var(--warning-surface))] p-3 font-semibold"
       >
         {accountContext}
       </output>
@@ -69,7 +69,7 @@ export function ClaimDraftMainPanel(props: Props) {
         <button
           type="button"
           onClick={() => flow.navigate('details')}
-          className="min-h-11 w-full rounded-xl border bg-background px-3 py-2 font-bold text-foreground sm:w-auto"
+          className="min-h-11 w-full rounded-[var(--radius)] border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] px-3 py-2 text-[hsl(var(--primary))] sm:w-auto"
         >
           {copy.backToDetails}
         </button>
@@ -81,18 +81,19 @@ export function ClaimDraftMainPanel(props: Props) {
   return (
     <div
       data-testid="claim-draft-main-panel"
-      className="min-w-0 space-y-4 rounded-2xl border bg-card p-3 text-card-foreground sm:space-y-6 sm:p-7"
+      className={`min-w-0 space-y-4 sm:space-y-6 ${
+        // The category answers are panels of their own; the fields of the details step share one.
+        categoryStep
+          ? ''
+          : 'rounded-[var(--radius-panel)] border border-border bg-[hsl(var(--surface))] p-3 sm:p-6'
+      }`}
     >
       {accountContextNotice}
       <div className="space-y-2">
-        <h3
-          ref={flow.stageHeadingRef}
-          tabIndex={-1}
-          className="text-lg font-bold leading-[1.35] sm:text-2xl"
-        >
+        <h3 ref={flow.stageHeadingRef} tabIndex={-1}>
           {categoryStep ? copy.categoryHeading : tFree('details.heading')}
         </h3>
-        <p className="text-muted-foreground dark:text-muted-100">
+        <p className="text-muted-foreground">
           {categoryStep ? copy.categoryBody : tFree('details.body')}
         </p>
       </div>
@@ -109,13 +110,11 @@ export function ClaimDraftMainPanel(props: Props) {
                   aria-pressed={selected}
                   data-testid={`claim-draft-category-${category.id}`}
                   onClick={() => flow.selectCategory(category.id)}
-                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-lg border p-3 text-left text-slate-950 sm:p-4 ${selected ? 'border-primary bg-primary-soft' : 'border-input bg-white'}`}
+                  className={`grid min-h-14 min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-[var(--radius)] border p-3 text-left sm:p-4 ${selected ? 'border-primary bg-[hsl(var(--primary-soft))]' : 'border-border bg-[hsl(var(--surface))]'}`}
                 >
                   <Icon aria-hidden="true" className="size-5 text-primary" />
-                  <span className="font-bold leading-[1.35]">
-                    {tFree(`categories.${category.id}.title`)}
-                  </span>
-                  <span className="col-span-2 text-sm text-slate-600">
+                  <span className="leading-[1.35]">{tFree(`categories.${category.id}.title`)}</span>
+                  <span className="type-small col-span-2 font-normal">
                     {tFree(`categories.${category.id}.examples`)}
                   </span>
                 </button>

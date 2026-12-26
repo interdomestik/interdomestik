@@ -189,6 +189,57 @@ test.describe('Member pages reflow inside the role shell', () => {
     });
   }
 
+  test('the phone case row keeps the table facts and detail action', async ({
+    authenticatedPage: page,
+  }, info) => {
+    await initializeConsent(page);
+    await page.setViewportSize({ width: 900, height: 800 });
+    const path = routes.memberClaims(info);
+    await gotoApp(page, path, info, { marker: 'member-claims-filter-region' });
+
+    const table = page.getByTestId('member-claims-table-region').getByRole('table');
+    const row = table
+      .getByRole('row')
+      .filter({ has: page.getByRole('link') })
+      .first();
+    await expect(row).toHaveCSS('display', 'table-row');
+    const cells = row.getByRole('cell');
+    await expect(cells).toHaveCount(6);
+    const link = row.getByRole('link');
+    await expect(link).toHaveCount(1);
+    const title = await link.innerText();
+    const href = await link.getAttribute('href');
+    const facts = await Promise.all(
+      [1, 2, 3, 4, 5].map(index => cells.nth(index).locator('div').first().innerText())
+    );
+    if (!href) throw new Error('Expected the seeded case link to open its record');
+
+    await page.setViewportSize({ width: 899, height: 800 });
+    await expect(row).toHaveCSS('display', 'grid');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(row).toHaveCSS('display', 'grid');
+    await expect(cells).toHaveCount(6);
+    for (const [index, fact] of facts.entries()) {
+      const value = cells
+        .nth(index + 1)
+        .locator('div')
+        .first();
+      await expect(value).toBeVisible();
+      await expect(value).toHaveText(fact);
+    }
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAccessibleName(title);
+    await expect(link).toHaveAttribute('href', href);
+
+    // The title link's hit area extends through the facts on phones.
+    const company = cells.nth(2);
+    await company.evaluate(cell => cell.scrollIntoView({ block: 'center' }));
+    const box = await company.boundingBox();
+    if (!box) throw new Error('Expected the company fact to have a hit area');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(url => url.pathname === href);
+  });
+
   test('a member claim detail fits narrow mobile viewports', async ({
     authenticatedPage: page,
   }, info) => {

@@ -100,7 +100,9 @@ vi.mock('next/link', () => ({
     <a {...props}>{children}</a>
   ),
 }));
-vi.mock('@interdomestik/ui', () => ({
+vi.mock('@interdomestik/ui', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/ui')>()),
+
   Badge: ({ children, ...props }: { children: ReactNode; [key: string]: unknown }) => (
     <span {...props}>{children}</span>
   ),

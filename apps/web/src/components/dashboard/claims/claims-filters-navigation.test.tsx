@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advance,
   memberClaimsNav,
+  openStatusFilters,
   pushedUrls,
   resetMemberClaimsNav,
   searchInput,
@@ -51,6 +52,7 @@ describe('ClaimsFilters browser navigation cancellation', () => {
 
   it('settles a repeated own target without leaving previous pushes pending', () => {
     const { rerender } = render(<ClaimsFilters />);
+    openStatusFilters();
     for (const term of ['a', 'b', 'a']) {
       typeSearch(term);
       settleSearch();
@@ -79,6 +81,7 @@ describe('ClaimsFilters browser navigation cancellation', () => {
 
   it('keeps chips blocked until the latest search settles after prolonged typing', () => {
     render(<ClaimsFilters />);
+    openStatusFilters();
     typeSearch('term 0');
     for (let index = 1; index < 50; index += 1) {
       advance(200);
@@ -97,6 +100,7 @@ describe('ClaimsFilters browser navigation cancellation', () => {
 
   it('blocks status navigation until Back destination params catch up', () => {
     const { rerender } = render(<ClaimsFilters />);
+    openStatusFilters();
     typeSearch('alpha beta');
     browserBack('search=previous');
     const status = screen.getByTestId('member-claims-status-filter-draft');

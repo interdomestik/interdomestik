@@ -30,19 +30,19 @@ function ClaimDetailCell({
 }>) {
   return (
     <TableCell
-      className={`flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-0 text-right md:table-cell md:p-2 ${
-        column === 'created' ? 'md:text-right' : 'md:text-left'
-      }`}
+      className={`flex min-w-0 flex-wrap items-baseline gap-x-2 p-0 text-[0.9375rem] text-muted-foreground min-[900px]:table-cell min-[900px]:p-2 min-[900px]:text-base min-[900px]:text-foreground ${
+        column === 'status' ? 'order-first min-[900px]:order-none' : ''
+      } ${column === 'created' ? 'min-[900px]:text-right' : 'min-[900px]:text-left'}`}
       headers={headerIdPrefix && `${headerIdPrefix}-${column}`}
       role="cell"
     >
       <span
         aria-hidden="true"
-        className="max-w-full text-left font-medium text-muted-foreground md:hidden"
+        className={`max-w-full text-left min-[900px]:hidden ${column === 'status' ? 'sr-only' : ''}`}
       >
         {label}
       </span>
-      <div className="min-w-0 max-w-full text-left [overflow-wrap:anywhere] [&>*]:max-w-full [&>*]:whitespace-normal md:[text-align:inherit]">
+      <div className="min-w-0 max-w-full text-left [overflow-wrap:anywhere] [&>*]:max-w-full [&>*]:whitespace-normal min-[900px]:[text-align:inherit]">
         {children}
       </div>
     </TableCell>
@@ -62,7 +62,7 @@ function memberCaseSegment(id: string): string | null {
   return MEMBER_CLAIMS_STATIC_ROUTES.has(segment) ? null : segment;
 }
 
-/** One set of links and cells: member-home card styling on phones, table rows on desktop. */
+/** The title link and all five facts are shared by the phone row and desktop table. */
 export function MemberClaimRow({
   claim,
   locale,
@@ -84,7 +84,7 @@ export function MemberClaimRow({
     </>
   );
   const details: Record<DetailColumn, ReactNode> = {
-    status: <ClaimStatusBadge status={claim.status} />,
+    status: <ClaimStatusBadge status={claim.status} standard />,
     company: claim.companyName?.trim() || t('table.unavailable'),
     category: formatCategory(claim.category) || t('table.unavailable'),
     amount: amount ? <span className="font-medium">{amount}</span> : unavailable,
@@ -94,11 +94,11 @@ export function MemberClaimRow({
   const caseSegment = memberCaseSegment(claim.id);
   return (
     <TableRow
-      className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-4 [overflow-wrap:anywhere] hover:bg-[hsl(var(--surface))] md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0 md:hover:bg-muted/50 forced-colors:border-[CanvasText]"
+      className="relative grid min-w-0 grid-cols-1 gap-1 border-border p-4 [overflow-wrap:anywhere] min-[900px]:static min-[900px]:table-row min-[900px]:p-0"
       role="row"
     >
       <TableCell
-        className="block min-w-0 border-b px-0 pb-2 pt-0 md:table-cell md:border-0 md:p-2"
+        className="block min-w-0 p-0 min-[900px]:table-cell min-[900px]:p-2"
         headers={headerIdPrefix && `${headerIdPrefix}-title`}
         role="cell"
       >
@@ -107,10 +107,10 @@ export function MemberClaimRow({
         ) : (
           <Link
             href={`/member/claims/${caseSegment}`}
-            className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-between gap-2 rounded-sm font-semibold underline-offset-4 max-md:min-h-14 max-md:w-full max-md:text-base max-md:leading-[1.35] max-md:text-primary dark:max-md:text-foreground [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-6 md:min-w-6 md:underline forced-colors:underline forced-colors:focus-visible:outline"
+            className="inline-flex min-h-14 min-w-11 w-full max-w-full items-center justify-between gap-2 rounded-sm font-semibold text-primary underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-[900px]:min-h-11 min-[900px]:w-auto min-[900px]:underline min-[900px]:after:hidden dark:text-foreground forced-colors:underline forced-colors:focus-visible:outline"
           >
             <span className="min-w-0">{claim.title}</span>
-            <span aria-hidden="true" className="hidden shrink-0 text-xl max-md:inline">
+            <span aria-hidden="true" className="shrink-0 text-xl min-[900px]:hidden">
               →
             </span>
           </Link>

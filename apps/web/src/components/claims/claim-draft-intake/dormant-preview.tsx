@@ -56,7 +56,7 @@ function draftReadiness(props: Props) {
   };
 }
 const PREVIEW_ACTION =
-  'max-w-full whitespace-normal rounded-xl bg-primary px-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'max-w-full whitespace-normal rounded-[var(--radius)] bg-primary px-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function reloadAction(locale: string, props: Props): ReactNode {
   if (!props.activeDraftId) return null;
@@ -108,7 +108,7 @@ export function DormantPreview(props: Props) {
         data-testid="claim-created-success"
         data-claim-number={claim.number}
         tabIndex={-1}
-        className="block space-y-3 rounded-xl border border-[hsl(var(--success))] bg-[hsl(var(--success-soft))] p-3 text-left text-[hsl(var(--success-soft-foreground))]"
+        className="block space-y-3 rounded-[var(--radius)] border border-[hsl(var(--success))] bg-[hsl(var(--success-soft))] p-3 text-left text-[hsl(var(--success-soft-foreground))]"
       >
         <span className="block text-sm font-semibold">{submitCopy.referenceLabel}</span>
         <span className="block select-text text-xl font-bold leading-[1.35] tabular-nums [overflow-wrap:anywhere]">
@@ -147,7 +147,7 @@ export function DormantPreview(props: Props) {
         disabled
         data-testid="claim-draft-submit-disabled"
         aria-describedby="claim-draft-submit-explanation"
-        className="min-h-14 w-full cursor-not-allowed rounded-xl bg-slate-200 px-3 py-3 font-bold text-slate-700"
+        className="min-h-14 w-full cursor-not-allowed rounded-[var(--radius)] bg-[hsl(var(--muted))] px-3 py-3 text-[hsl(var(--muted-foreground))]"
       >
         {copy.submitDisabled}
       </button>
@@ -156,20 +156,18 @@ export function DormantPreview(props: Props) {
   return (
     <div
       data-testid="claim-draft-dormant-preview"
-      className="min-w-0 space-y-4 rounded-2xl border bg-card p-3 text-card-foreground [overflow-wrap:anywhere] sm:space-y-6 sm:p-7"
+      className="min-w-0 space-y-4 rounded-[var(--radius-panel)] border border-border bg-[hsl(var(--surface))] p-3 [overflow-wrap:anywhere] sm:space-y-6 sm:p-6"
     >
       <div className="space-y-2">
-        <h3 ref={headingRef} tabIndex={-1} className="text-lg font-bold leading-[1.35] sm:text-2xl">
+        <h3 ref={headingRef} tabIndex={-1}>
           {copy.previewHeading}
         </h3>
-        <p className="text-muted-foreground dark:text-muted-100">{copy.previewBody}</p>
+        <p className="text-muted-foreground">{copy.previewBody}</p>
       </div>
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
         {facts.map(([label, value]) => (
-          <div key={label} className="min-w-0 border-b py-2 sm:rounded-xl sm:border sm:p-3">
-            <dt className="text-sm font-semibold text-muted-foreground dark:text-muted-100">
-              {label}
-            </dt>
+          <div key={label} className="min-w-0 border-b border-border py-2">
+            <dt className="type-small">{label}</dt>
             <dd className="mt-1 whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">
               {value}
             </dd>
@@ -177,7 +175,7 @@ export function DormantPreview(props: Props) {
         ))}
       </dl>
       {showTruth ? (
-        <div className="rounded-2xl border border-primary/30 bg-primary-soft p-4 font-semibold leading-6 text-foreground">
+        <div className="rounded-[var(--radius)] bg-[hsl(var(--primary-soft))] p-4 font-semibold">
           {copy.truth}
         </div>
       ) : null}
@@ -185,10 +183,7 @@ export function DormantPreview(props: Props) {
         <div className="w-full min-w-0 sm:max-w-md">
           {submitAction}
           {showTruth ? (
-            <p
-              id="claim-draft-submit-explanation"
-              className="mt-2 text-sm text-muted-foreground dark:text-muted-100"
-            >
+            <p id="claim-draft-submit-explanation" className="type-small mt-2">
               {submitExplanation}
             </p>
           ) : null}
@@ -197,7 +192,7 @@ export function DormantPreview(props: Props) {
               ref={failureRef}
               role="alert"
               tabIndex={-1}
-              className="mt-2 rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-900 outline-none"
+              className="mt-2 rounded-[var(--radius)] bg-[hsl(var(--destructive-soft))] p-2 font-semibold text-[hsl(var(--destructive-soft-foreground))] outline-none"
             >
               {failure}{' '}
               <Link

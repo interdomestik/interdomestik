@@ -23,7 +23,12 @@ describe('MembershipSuccessPage access-active regression', () => {
     });
 
     expect(screen.getByText('membership.success.title')).toBeInTheDocument();
-    expect(screen.getByText('membership.success.status_active')).toBeInTheDocument();
+    const status = screen.getByText('membership.success.status_active');
+    expect(status).toBeInTheDocument();
+    expect(status.closest('[data-slot="status"]')).toHaveAttribute('data-tone', 'done');
+    expect(
+      screen.getByTestId('success-card').querySelector('[data-slot="membership-card"]')
+    ).toHaveAttribute('data-tone', 'valid');
     expect(screen.getByTestId('success-card')).toBeInTheDocument();
     expect(screen.getByTestId('membership-success-entity-disclosure')).toBeInTheDocument();
     expect(screen.getByText('membership.success.benefits_title')).toBeInTheDocument();

@@ -1,12 +1,13 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { FunnelActivationTracker } from '@/components/analytics/funnel-trackers';
+import { MemberPage } from '@/components/member-page/member-page';
 import { MockActivationTrigger } from '@/components/billing/mock-activation-trigger';
 import { isUiV2Enabled } from '@/lib/flags';
 import { isBillingTestActivationEnabled } from '@/lib/runtime-environment';
 import { getSupportContacts } from '@/lib/support-contacts';
 import { getActiveSubscription } from '@interdomestik/domain-membership-billing/subscription';
-import { CheckCircle2 } from 'lucide-react';
+import { PageHead, Status } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 
 import { SuccessAccountPanel } from './success-account-panel';
@@ -43,6 +44,7 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
     ? await getActiveSubscription(session.user.id, authority)
     : null;
   const membershipActive = Boolean(activeSubscription);
+  const cardNeedsAttention = activeSubscription?.status === 'past_due';
   const t = await getTranslations({ locale, namespace: 'membership.success' });
   const support = getSupportContacts({
     tenantId: classificationPending ? null : tenantId,
@@ -52,7 +54,7 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
   const activeTopNote = classificationPending ? t('classification_note') : t('active_note');
 
   return (
-    <div className="container min-h-svh max-w-4xl px-4 py-12" data-testid="success-page-ready">
+    <MemberPage data-testid="success-page-ready">
       {canMockActivate && planId && priceId ? (
         <MockActivationTrigger planId={planId} priceId={priceId} />
       ) : null}
@@ -64,25 +66,22 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
         planId={planId ?? null}
       />
 
-      <div className="mb-12 text-center motion-reduce:animate-none">
-        <div className="mb-6 inline-flex h-20 w-20 items-center justify-center rounded-full bg-green-50 forced-colors:border">
-          <CheckCircle2 className="h-10 w-10 text-green-600" aria-hidden="true" />
+      <PageHead
+        title={membershipActive ? t('title') : t('registered_title')}
+        status={
+          membershipActive ? (
+            <Status tone={cardNeedsAttention ? 'attention' : 'done'}>{t('status_active')}</Status>
+          ) : undefined
+        }
+        description={membershipActive ? t('subtitle') : undefined}
+      />
+
+      {membershipActive ? (
+        <div>
+          <p>{activeTopNote}</p>
+          <p className="type-small">{t('onboarding_note')}</p>
         </div>
-        <h1 className="mb-4 break-all text-4xl font-extrabold tracking-tight">
-          {membershipActive ? t('title') : t('registered_title')}
-        </h1>
-        {membershipActive ? (
-          <>
-            <p className="mx-auto max-w-2xl text-xl text-muted-foreground">{t('subtitle')}</p>
-            <p className="mx-auto mt-4 max-w-2xl rounded-2xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-              {activeTopNote}
-            </p>
-            <p className="mx-auto mt-3 max-w-2xl text-sm font-medium text-muted-foreground">
-              {t('onboarding_note')}
-            </p>
-          </>
-        ) : null}
-      </div>
+      ) : null}
 
       {membershipActive ? (
         <SuccessEntityDisclosure
@@ -92,33 +91,19 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
         />
       ) : null}
 
-      <SuccessSecondaryContent
+      <SuccessAccountPanel
         membershipActive={membershipActive}
-        accountPanel={
-          <SuccessAccountPanel
-            membershipActive={membershipActive}
-            memberName={session.user.name}
-            memberId={session.user.id}
-            memberNumber={(session.user as { memberNumber?: string | null }).memberNumber}
-            copy={{
-              registeredStatus: t('registered_status'),
-              registeredBody: t('registered_body'),
-              cardLabel: t('card_label'),
-              statusActive: t('status_active'),
-              cardIdPrefix: t('card_id_prefix'),
-              wallet: t('cta_wallet'),
-              install: t('cta_install'),
-            }}
-          />
-        }
-        support={support}
+        cardNeedsAttention={cardNeedsAttention}
+        memberName={session.user.name}
+        memberId={session.user.id}
+        memberNumber={(session.user as { memberNumber?: string | null }).memberNumber}
         copy={{
-          hotlineLabel: t('hotline_label'),
-          hotlineHint: t('hotline_hint'),
-          disclaimerTitle: t('hotline_disclaimer.title'),
-          disclaimerBody: t('hotline_disclaimer.body'),
-          benefitsTitle: t('benefits_title'),
-          benefits: membershipActive ? [1, 2, 3, 4].map(i => t(`benefits_${i}` as never)) : [],
+          registeredStatus: t('registered_status'),
+          registeredBody: t('registered_body'),
+          cardLabel: t('card_label'),
+          cardIdPrefix: t('card_id_prefix'),
+          wallet: t('cta_wallet'),
+          install: t('cta_install'),
         }}
       />
 
@@ -137,7 +122,20 @@ export default async function MembershipSuccessPage({ params, searchParams }: Su
           active: t('registered_recheck_active'),
         }}
       />
-    </div>
+
+      <SuccessSecondaryContent
+        membershipActive={membershipActive}
+        support={support}
+        copy={{
+          hotlineLabel: t('hotline_label'),
+          hotlineHint: t('hotline_hint'),
+          disclaimerTitle: t('hotline_disclaimer.title'),
+          disclaimerBody: t('hotline_disclaimer.body'),
+          benefitsTitle: t('benefits_title'),
+          benefits: membershipActive ? [1, 2, 3, 4].map(i => t(`benefits_${i}` as never)) : [],
+        }}
+      />
+    </MemberPage>
   );
 }
 

@@ -84,7 +84,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('@interdomestik/ui', () => ({
+vi.mock('@interdomestik/ui', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/ui')>()),
+
   Button: ({ children }: { children: ReactNode }) => <button>{children}</button>,
 }));
 
@@ -132,6 +134,11 @@ describe('MemberCardPage hotline disclaimer', () => {
     expect(hoisted.getSessionSafeMock).toHaveBeenCalledOnce();
     expect(screen.getByText('membership.card.hotline_disclaimer.title')).toBeInTheDocument();
     expect(screen.getByText('membership.card.hotline_disclaimer.body')).toBeInTheDocument();
+    expect(
+      screen
+        .getByTestId('member-membership-card-ready')
+        .querySelector('[data-slot="membership-card"]')
+    ).toHaveAttribute('data-tone', 'valid');
   });
 
   it('links back to the localized membership overview, not the dashboard', async () => {
@@ -156,7 +163,12 @@ describe('MemberCardPage hotline disclaimer', () => {
 
     render(tree);
 
-    expect(screen.getByTestId('member-membership-card-ready')).toBeInTheDocument();
+    const page = screen.getByTestId('member-membership-card-ready');
+    expect(page).toBeInTheDocument();
+    expect(page.querySelector('[data-slot="membership-card"]')).toHaveAttribute(
+      'data-tone',
+      'attention'
+    );
     expect(hoisted.redirectMock).not.toHaveBeenCalled();
   });
 
