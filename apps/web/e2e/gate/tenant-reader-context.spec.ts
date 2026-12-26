@@ -84,7 +84,7 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
 
     const ops = page.getByTestId('ops-center-page').filter({ visible: true });
     await expectSingleActive(ops);
-    await expect(page.getByTestId('error-boundary')).toHaveCount(0);
+    await expect(page.getByTestId('ops-center-read-failed')).toHaveCount(0);
 
     // Real KPI: total open is numeric and positive (first span is the value).
     const kpi = ops.getByTestId('kpi-total-open').filter({ visible: true });

@@ -20,20 +20,8 @@ test.describe('Ops Center Dashboard (Phase 2.7) ', () => {
 
     // Use .first() to handle occasional hydration twin-nodes in mobile-chrome
     const opsPage = page.getByTestId('ops-center-page').first();
-    const errorBoundary = page.getByTestId('error-boundary').first();
-
-    try {
-      await expect(opsPage.or(errorBoundary)).toBeVisible({ timeout: 20000 });
-    } catch (e) {
-      if (!(await page.getByTestId('ops-center-page').first().isVisible())) {
-        throw e;
-      }
-    }
-
-    if (await errorBoundary.isVisible()) {
-      const errorText = await errorBoundary.innerText();
-      throw new Error(`Ops Center Crashed: ${errorText}`);
-    }
+    await expect(opsPage).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('ops-center-read-failed')).toHaveCount(0);
   });
 
   test('1. KPI Header is visible', async ({ page }) => {

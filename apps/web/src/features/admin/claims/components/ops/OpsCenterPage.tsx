@@ -1,5 +1,7 @@
 // Phase 2.8: Ops Center Page Component (RSC)
+import { withoutParameters } from '@/actions/staff-claims/register-failure';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
 import { GlassCard } from '@/components/ui/glass-card';
 import { auth } from '@/lib/auth';
 import { getTranslations } from 'next-intl/server';
@@ -35,70 +37,76 @@ function parsePoolAnchor(
 /**
  * OpsCenterPage — Main RSC layout for Ops Center.
  * Phase 2.8 implementation with pool anchor support.
+ *
+ * `notFound()` reaches the not-found page. An unexpected error reaches the server log and the admin
+ * error page, without the query parameters its message can carry.
  */
-export default async function OpsCenterPage({ searchParams }: OpsCenterPageProps) {
-  try {
-    const t = await getTranslations('admin.claims_page');
+export default function OpsCenterPage(props: OpsCenterPageProps) {
+  return withoutParameters(renderOpsCenter(props), 'ops center page');
+}
 
-    // Auth + visibility
-    const session = await auth.api.getSession({ headers: await headers() });
-    const context = await resolveClaimsVisibility(session);
+async function renderOpsCenter({ searchParams }: OpsCenterPageProps) {
+  const t = await getTranslations('admin.claims_page');
 
-    if (!context || !canViewAdminClaims(context)) {
-      notFound();
-    }
+  // Auth + visibility
+  const session = await auth.api.getSession({ headers: await headers() });
+  const context = await resolveClaimsVisibility(session);
 
-    // Parse filters from searchParams
-    const params = await searchParams;
-    const page = Number(params?.page ?? 0);
-    const poolAnchor = parsePoolAnchor(params);
+  if (!context || !canViewAdminClaims(context)) {
+    notFound();
+  }
 
-    const filters: OpsCenterFilters = {
-      lifecycle: params?.lifecycle as OpsCenterFilters['lifecycle'],
-      priority: params?.priority as OpsCenterFilters['priority'],
-      assignee: params?.assignee as OpsCenterFilters['assignee'],
-      branch: params?.branch as string | undefined,
-      page,
-      poolAnchor,
-    };
+  // Parse filters from searchParams
+  const params = await searchParams;
+  const page = Number(params?.page ?? 0);
+  const poolAnchor = parsePoolAnchor(params);
 
-    // Fetch ops center data (KPIs + prioritized)
-    const data = await getOpsCenterData(context, filters);
+  const filters: OpsCenterFilters = {
+    lifecycle: params?.lifecycle as OpsCenterFilters['lifecycle'],
+    priority: params?.priority as OpsCenterFilters['priority'],
+    assignee: params?.assignee as OpsCenterFilters['assignee'],
+    branch: params?.branch as string | undefined,
+    page,
+    poolAnchor,
+  };
 
+  // Fetch ops center data (KPIs + prioritized)
+  const data = await getOpsCenterData(context, filters);
+  if (data.kind === 'refused') notFound();
+
+  if (data.kind === 'error') {
+    const tCommon = await getTranslations('common');
     return (
-      <div className="space-y-0 animate-in fade-in duration-500" data-testid="ops-center-page">
+      <div className="space-y-4" data-testid="ops-center-page">
         <AdminPageHeader title={t('ops_center.title')} />
-
-        {/* Sticky KPI Header with Refresh */}
-        <KPIHeader kpis={data.kpis} fetchedAt={data.fetchedAt} />
-
-        {/* 3-Pane Layout (OpsDashboard Shell) */}
-        <GlassCard className="mt-4 p-0 overflow-hidden">
-          <OpsDashboard
-            kpis={data.kpis}
-            claims={data.prioritized}
-            hasMore={data.hasMore}
-            page={page}
-            assignees={data.assignees}
-            unassignedSummary={data.unassignedSummary}
-            meSummary={data.meSummary}
-          />
-        </GlassCard>
-      </div>
-    );
-  } catch (error: unknown) {
-    console.error('OpsCenterPage Crashed:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
-    return (
-      <div
-        className="p-8 text-red-500 bg-red-500/10 rounded-lg border border-red-500/20"
-        data-testid="error-boundary"
-      >
-        <h1 className="text-xl font-bold">Ops Center Crashed</h1>
-        <pre className="mt-2 text-xs overflow-auto">{message}</pre>
-        <pre className="mt-1 text-xs opacity-50 text-muted-foreground">{stack}</pre>
+        <ReadFailedRetry
+          message={t('read_failed')}
+          retryLabel={tCommon('tryAgain')}
+          testId="ops-center-read-failed"
+        />
       </div>
     );
   }
+
+  return (
+    <div className="space-y-0 animate-in fade-in duration-500" data-testid="ops-center-page">
+      <AdminPageHeader title={t('ops_center.title')} />
+
+      {/* Sticky KPI Header with Refresh */}
+      <KPIHeader kpis={data.kpis} fetchedAt={data.fetchedAt} />
+
+      {/* 3-Pane Layout (OpsDashboard Shell) */}
+      <GlassCard className="mt-4 p-0 overflow-hidden">
+        <OpsDashboard
+          kpis={data.kpis}
+          claims={data.prioritized}
+          hasMore={data.hasMore}
+          page={page}
+          assignees={data.assignees}
+          unassignedSummary={data.unassignedSummary}
+          meSummary={data.meSummary}
+        />
+      </GlassCard>
+    </div>
+  );
 }

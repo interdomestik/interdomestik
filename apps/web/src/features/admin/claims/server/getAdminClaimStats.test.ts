@@ -249,7 +249,10 @@ describe('getAdminClaimStats', () => {
       createContext({ role: 'branch_manager', branchId: 'branch-1', userId: 'manager-1' })
     );
 
-    expect(result).toStrictEqual({ ...ZERO_STATS, intake: 2, completed: 1 });
+    expect(result).toStrictEqual({
+      kind: 'ok',
+      stats: { ...ZERO_STATS, intake: 2, completed: 1 },
+    });
     expect(hoisted.withTenantContext).toHaveBeenCalledTimes(1);
     expect(hoisted.withTenantContext.mock.calls[0]?.[0]).toStrictEqual({
       tenantId: 'tenant-A',
@@ -261,7 +264,7 @@ describe('getAdminClaimStats', () => {
     expect(hoisted.captureException).not.toHaveBeenCalled();
   });
 
-  it('returns the zero DTO and reports when the reader fails inside the transaction', async () => {
+  it('returns a failed read and reports when the reader fails inside the transaction', async () => {
     const failure = new Error('permission denied for table claim');
     const { tx } = createTx(failure);
     hoisted.withTenantContext.mockImplementation(
@@ -269,7 +272,10 @@ describe('getAdminClaimStats', () => {
         callback(tx)
     );
 
-    await expect(getAdminClaimStats(createContext())).resolves.toStrictEqual(ZERO_STATS);
+    await expect(getAdminClaimStats(createContext())).resolves.toStrictEqual({
+      kind: 'error',
+      error: 'read_failed',
+    });
 
     expect(hoisted.withTenantContext).toHaveBeenCalledTimes(1);
     expect(hoisted.captureException).toHaveBeenCalledTimes(1);
@@ -278,11 +284,14 @@ describe('getAdminClaimStats', () => {
     });
   });
 
-  it('returns the zero DTO when the tenant transaction itself fails', async () => {
+  it('returns a failed read when the tenant transaction itself fails', async () => {
     const failure = new Error('connection refused');
     hoisted.withTenantContext.mockRejectedValue(failure);
 
-    await expect(getAdminClaimStats(createContext())).resolves.toStrictEqual(ZERO_STATS);
+    await expect(getAdminClaimStats(createContext())).resolves.toStrictEqual({
+      kind: 'error',
+      error: 'read_failed',
+    });
 
     expect(hoisted.captureException).toHaveBeenCalledWith(failure, {
       extra: { tenantId: 'tenant-A', action: 'getAdminClaimStats' },
