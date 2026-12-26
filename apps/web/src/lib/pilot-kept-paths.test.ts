@@ -20,17 +20,20 @@ const intakeReaders = [
   'readPublicOffer',
 ];
 const intakeReader = new RegExp(String.raw`\b(?:${intakeReaders.join('|')})\b`, 'u');
-// The exact exports of the two modules that answer from the switch for a public page. Another
-// export, also an alias, must be added here and to the readers above, so no caller escapes the list.
-// A re-export elsewhere names the reader and is found by the list itself.
+// The exact exports of the two modules that answer from the switch for a public page, each as a type
+// or as a value. A value is there at run time: it must also be in the readers above, so no caller
+// escapes the list. A re-export elsewhere names the reader and is found by the list itself.
 const readerExports = {
-  'apps/web/src/lib/tenant/public-intake-admission.ts': [
-    'authorizeOpenPublicIntake',
-    'isPublicCheckoutOpen',
-    'isPublicIntakeOpenForTenant',
-  ],
-  'apps/web/src/lib/tenant/public-offer.ts': ['PublicOffer', 'readPublicOffer'],
+  'apps/web/src/lib/tenant/public-intake-admission.ts': {
+    types: [],
+    values: ['authorizeOpenPublicIntake', 'isPublicCheckoutOpen', 'isPublicIntakeOpenForTenant'],
+  },
+  'apps/web/src/lib/tenant/public-offer.ts': {
+    types: ['PublicOffer'],
+    values: ['readPublicOffer'],
+  },
 };
+const unsearched = (values: string[]) => values.filter(name => !intakeReaders.includes(name));
 
 // A list, not a set: a value beside a type of the same name is one export more.
 const sorted = (names: string[]) => [...names].sort((a, b) => a.localeCompare(b));
@@ -56,6 +59,28 @@ function exportedNames(file: string, text: string): string[] {
     const { name } = statement as ts.DeclarationStatement;
     return [name ? name.getText() : statement.getText()];
   });
+}
+
+/**
+ * The exports of a module, apart by what is left of them at run time. TypeScript's own JavaScript
+ * says which stay: a type leaves nothing, a name that is also a value or cannot be known stays.
+ */
+function exportsOf(file: string, text: string): { types: string[]; values: string[] } {
+  const { outputText } = ts.transpileModule(text, {
+    fileName: file,
+    compilerOptions: {
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
+      isolatedModules: true,
+    },
+  });
+  const values = exportedNames('emitted.js', outputText);
+  const types = exportedNames(file, text);
+  for (const name of values) {
+    const at = types.indexOf(name);
+    if (at >= 0) types.splice(at, 1);
+  }
+  return { types: sorted(types), values: sorted(values) };
 }
 
 const intakeCallers = [
@@ -92,25 +117,36 @@ describe('paths that stay open while the pilot switches are closed', () => {
     expect(new Set(asking)).toEqual(new Set(intakeCallers));
   });
 
-  it.each(Object.entries(readerExports))('knows every export of %s', (file, names) => {
-    const text = readSources().get(file) ?? '';
-    expect(sorted(exportedNames(file, text))).toEqual(sorted(names));
+  it.each(Object.entries(readerExports))('knows every export of %s', (file, listed) => {
+    const found = exportsOf(file, readSources().get(file) ?? '');
+    expect(found).toEqual({ types: sorted(listed.types), values: sorted(listed.values) });
+    expect(unsearched(found.values)).toEqual([]);
   });
 
-  it('sees an export in each form', () => {
-    const forms = `export const alias = readPublicOffer; export { a as b, c };
-      export default a; export * from './x'; export async function d() {} const hidden = 1;
-      export default async function e() {} export type F = 1; export const F = 1;`;
-    expect(exportedNames('forms.ts', forms)).toEqual([
-      'alias',
-      'b',
-      'c',
-      'default',
-      "export * from './x';",
-      'd',
-      'default',
-      'F',
-      'F',
-    ]);
+  it('counts a reader exported under the name of the public type as a value', () => {
+    const found = exportsOf(
+      'public-offer.ts',
+      `type OfferState = Readonly<{ intakeOpen: boolean }>;
+      export async function PublicOffer(): Promise<OfferState> { return { intakeOpen: true }; }
+      export { PublicOffer as readPublicOffer };`
+    );
+    expect(found).toEqual({ types: [], values: sorted(['PublicOffer', 'readPublicOffer']) });
+    expect(unsearched(found.values)).toEqual(['PublicOffer']);
+  });
+
+  it('knows a type from a value in each form of export', () => {
+    const forms = `import { far } from './y';
+      type Shape = 1; interface Both { a: 1 } function Both() {} function run() {}
+      export { run as alias, Shape, Both as twice, far };
+      export type { run as typed };
+      export { type Shape as inline };
+      export * from './x';
+      export default async function e() {}
+      export async function d() {}
+      export type F = 1; export const F = 1;`;
+    expect(exportsOf('forms.ts', forms)).toEqual({
+      types: sorted(['F', 'Shape', 'inline', 'typed']),
+      values: sorted(['F', 'alias', 'd', 'default', "export * from './x';", 'far', 'twice']),
+    });
   });
 });
