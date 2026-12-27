@@ -1,6 +1,6 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import styles from './public-home.module.css';
+import styles from './home-disclosure.module.css';
 
 type Props = Readonly<{
   children: ReactNode;

@@ -26,7 +26,7 @@ export function buildPricingPlans(args: {
       id: 'standard',
       priceId: priceIds.standardYear,
       name: t('standard.name'),
-      price: '€20',
+      price: t('standard.price'),
       period: t('standard.period'),
       description: t('standard.description'),
       features: [

@@ -1,7 +1,7 @@
 'use client';
 
 import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
-import { ArrowRight, Car } from 'lucide-react';
+import { Car, ChevronRight, TriangleAlert } from 'lucide-react';
 import { usePublicEntryActivation } from './public-entry-activation';
 import styles from './public-home.module.css';
 import { PublicSituationCardBody, situationCardClassName } from './public-situation-card';
@@ -29,8 +29,9 @@ export function PublicEntryVehicleAction({
     >
       {prominent ? (
         <>
+          <TriangleAlert size={20} aria-hidden="true" />
           <span>{label}</span>
-          <ArrowRight size={22} aria-hidden="true" />
+          <ChevronRight size={20} aria-hidden="true" />
         </>
       ) : (
         <PublicSituationCardBody icon={Car} label={label} />

@@ -1,4 +1,4 @@
-import styles from './public-home.module.css';
+import styles from './public-home-drawing.module.css';
 
 export function PublicHomeDrawing() {
   return (

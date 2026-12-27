@@ -19,6 +19,7 @@ describe('public home contrast', () => {
     ['text', 'ground', 7],
     ['text', 'surface', 7],
     ['text', 'incident', 7],
+    ['incident-text', 'incident', 7],
     ['primary', 'surface', 4.5],
     ['primary', 'ground', 3],
     ['primary', 'incident', 3],

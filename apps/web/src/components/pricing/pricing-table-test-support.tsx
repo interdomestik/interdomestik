@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import enPricingMessages from '@/messages/en/pricing.json';
 // Mock dependencies
 import { cloneElement, isValidElement, MouseEventHandler, ReactElement, ReactNode } from 'react';
 export const mockRouterPush = vi.fn();
@@ -75,7 +76,8 @@ vi.mock('@/i18n/routing', () => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string) =>
+    key === 'standard.price' ? enPricingMessages.pricing.standard.price : key,
   useLocale: () => localeState.value,
 }));
 

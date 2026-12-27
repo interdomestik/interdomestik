@@ -33,6 +33,7 @@ const catalogues = Object.fromEntries(
         'injuryJourney',
         'propertyJourney',
         'flightJourney',
+        'pricing',
       ].map(name => readCatalogue(locale, name))
     ),
   ])

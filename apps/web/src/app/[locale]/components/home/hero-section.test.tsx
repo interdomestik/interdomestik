@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react';
 import deHeroMessages from '@/messages/de/hero.json';
+import dePricingMessages from '@/messages/de/pricing.json';
 import enHeroMessages from '@/messages/en/hero.json';
+import enPricingMessages from '@/messages/en/pricing.json';
 import mkHeroMessages from '@/messages/mk/hero.json';
+import mkPricingMessages from '@/messages/mk/pricing.json';
 import sqHeroMessages from '@/messages/sq/hero.json';
+import sqPricingMessages from '@/messages/sq/pricing.json';
 import srHeroMessages from '@/messages/sr/hero.json';
+import srPricingMessages from '@/messages/sr/pricing.json';
 import { createUseTranslationsMock } from '@/test/next-intl-mock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroSection } from './hero-section';
+import { MEMBER_CASES } from './hero-section.test-data';
 import { takePendingPublicEntryIntent } from './public-entry-intent';
 import { PublicHomeScope } from './public-home-sales';
 
@@ -24,10 +30,19 @@ const heroMessagesByLocale = {
   de: deHeroMessages.hero,
 };
 
+const pricingMessagesByLocale = {
+  sq: sqPricingMessages.pricing,
+  en: enPricingMessages.pricing,
+  mk: mkPricingMessages.pricing,
+  sr: srPricingMessages.pricing,
+  de: dePricingMessages.pricing,
+};
+
 vi.mock('next-intl', () => ({
   useLocale: () => mockState.locale,
   useTranslations: createUseTranslationsMock(() => ({
     hero: heroMessagesByLocale[mockState.locale],
+    pricing: pricingMessagesByLocale[mockState.locale],
   })),
 }));
 
@@ -47,37 +62,6 @@ vi.mock('@/i18n/routing', () => ({
     </a>
   ),
 }));
-
-const MEMBER_CASES = [
-  {
-    locale: 'sq',
-    primaryLabel: 'Hapni hapësirën time',
-    secondaryLabel: 'Nisni një rast të ri',
-    primaryHref: '/sq/member',
-    secondaryHref: '/sq/member/claims/new',
-  },
-  {
-    locale: 'en',
-    primaryLabel: 'Open my member space',
-    secondaryLabel: 'Start a new case',
-    primaryHref: '/en/member',
-    secondaryHref: '/en/member/claims/new',
-  },
-  {
-    locale: 'mk',
-    primaryLabel: 'Отворете го мојот простор',
-    secondaryLabel: 'Започнете нов случај',
-    primaryHref: '/mk/member',
-    secondaryHref: '/mk/member/claims/new',
-  },
-  {
-    locale: 'sr',
-    primaryLabel: 'Otvorite moj prostor',
-    secondaryLabel: 'Pokrenite novi slučaj',
-    primaryHref: '/sr/member',
-    secondaryHref: '/sr/member/claims/new',
-  },
-] as const;
 
 describe('HeroSection', () => {
   beforeEach(() => {
@@ -126,7 +110,13 @@ describe('HeroSection', () => {
         within(view)
           .getAllByRole('listitem')
           .map(item => item.textContent)
-      ).toEqual([`1${copy.open}`, `2${copy.evidence}`, `3${copy.follow}`]);
+      ).toEqual([
+        `1${copy.open}${copy.openHint}`,
+        `2${copy.evidence}${copy.evidenceHint}`,
+        `3${copy.follow}${copy.followHint}`,
+      ]);
+      expect(within(view).getByText(copy.intro)).toBeVisible();
+      expect(within(view).getByText(copy.freeGuidance)).toBeVisible();
       expect(view.querySelector('svg[viewBox="0 0 336 116"]')).toHaveAttribute(
         'aria-hidden',
         'true'
@@ -198,6 +188,8 @@ describe('HeroSection', () => {
         </PublicHomeScope>
       );
       expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', plans);
+      const { name, price } = pricingMessagesByLocale.sq.standard;
+      expect(screen.getByText(`${name} · ${price}/vit`)).toBeVisible();
       const action = screen.getByTestId('public-home-accident');
       expect(action).toHaveAttribute('href', accident);
       takePendingPublicEntryIntent();
