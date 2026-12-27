@@ -25,6 +25,7 @@ export const conflict = { code: 'P1205' };
 export const badDocument = { code: 'P1203' };
 export const badEvent = { code: 'P1204' };
 export const wrongIsolation = { code: 'P1207' };
+export const filteredOwner = { code: 'P1208' };
 export const hour = (time: number) => `2020-12-27T${String(time).padStart(2, '0')}:00:00.000Z`;
 
 export function staff(tx: Tx, actor = homeActor, role = 'staff', branch = '') {
@@ -59,13 +60,14 @@ export function observe(
   kind: 'delivered' | 'acknowledged',
   eventAt: string,
   correlationId = randomUUID(),
-  evidenceDocumentId?: string
+  evidenceDocumentId?: string,
+  reference = 'EXAMPLE-RECEIPT'
 ) {
   return tx<{ id: string }[]>`insert into claim_correspondence_observations
     (tenant_id, claim_id, correspondence_id, correlation_id, kind, event_at, evidence_document_id,
       receipt_reference, attestation)
       values (${entry.tenant_id}, ${entry.claim_id}, ${entry.id}, ${correlationId}, ${kind}, ${eventAt},
-        ${evidenceDocumentId ?? null}, ${evidenceDocumentId ? null : 'EXAMPLE-RECEIPT'},
+        ${evidenceDocumentId ?? null}, ${evidenceDocumentId ? null : reference},
         'The recipient attested this event for the complete manifest') returning id`;
 }
 

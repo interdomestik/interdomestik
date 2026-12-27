@@ -39,6 +39,7 @@ import {
   proveReplayBeforeEvidence,
   proveSuppliedTimes,
 } from './claim-recipient-proof-evidence.fixture';
+import { proveFilteredOwner, proveHiddenDecision } from './claim-recipient-proof-hidden.fixture';
 import {
   proveBlankText,
   proveOfficeReceiptCommand,
@@ -204,6 +205,8 @@ test('WP-12 recipient proof under the provisioned restricted role', async t => {
           ['3 no spelling of an office receipt proves an event', proveOfficeReceiptText],
           ['3 a stored reference holds no hidden character', proveReferenceCharacters],
           ['3 text of invisible characters counts as empty', proveBlankText],
+          ['a decision hidden from the assigned staff still refuses', proveHiddenDecision],
+          ['a trigger owner bound by row rules refuses instead', proveFilteredOwner],
           ['4 an exact replay keeps its first answer', proveReplayBeforeEvidence],
         ] as const;
         for (const [name, prove] of proofs) await t.test(name, () => prove(connections));
