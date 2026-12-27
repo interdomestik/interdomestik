@@ -107,6 +107,50 @@ describe('GET /api/claims', () => {
     expect(hoisted.getClaimsListV2).not.toHaveBeenCalled();
   });
 
+  it('passes the member filter to the admitted own-case read and returns its counts', async () => {
+    hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
+    const memberCounts = { all: 19, 'your-turn': 11, office: 5, closed: 3 };
+    hoisted.getClaimsListV2.mockResolvedValue({
+      rows: [],
+      memberCounts,
+      totals: { active: 16, draft: 0, closed: 3 },
+      pagination: { page: 3, perPage: 10, totalCount: 11, totalPages: 2 },
+    });
+    const response = await GET(
+      new Request(
+        'http://localhost:3000/api/claims?memberView=1&status=your-turn&page=3&search=case&userId=foreign&tenantId=foreign'
+      )
+    );
+    expect(response.status).toBe(200);
+    expect(hoisted.getClaimsListV2).toHaveBeenCalledExactlyOnceWith(AUTHORIZED, {
+      memberView: true,
+      memberBucket: 'your-turn',
+      page: 3,
+      perPage: 10,
+      statusFilter: undefined,
+      search: 'case',
+    });
+    expect(await response.json()).toMatchObject({ memberCounts, claims: [], totalCount: 11 });
+  });
+
+  it('refuses the member projection without current acceptance', async () => {
+    hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
+    hoisted.readOwnAcceptanceState.mockResolvedValue({ accepted: false, missing: [] });
+    const response = await GET(
+      new Request('http://localhost:3000/api/claims?memberView=1&status=office')
+    );
+    expect(response.status).toBe(403);
+    expect(hoisted.getClaimsListV2).not.toHaveBeenCalled();
+  });
+
+  it('returns a failed member read without leaking database details', async () => {
+    hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
+    hoisted.getClaimsListV2.mockRejectedValueOnce(new Error('private database diagnostics'));
+    const response = await GET(new Request('http://localhost:3000/api/claims?memberView=1'));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ success: false, error: 'Internal Server Error' });
+  });
+
   it('resolves the session authority from the request headers', async () => {
     hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
     hoisted.getClaimsListV2.mockResolvedValue({

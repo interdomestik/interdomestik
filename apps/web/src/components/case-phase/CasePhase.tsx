@@ -17,8 +17,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import { formatNumber } from '@/lib/utils/number';
 
 import { CASE_PHASES, type CasePhaseName, type CasePhaseTurn } from './case-phase';
+import disclosureStyles from './case-phase-disclosure.module.css';
 import styles from './case-phase.module.css';
 import officeStyles from './case-phase-office-detail.module.css';
+import memberStyles from './member-case-phase.module.css';
 
 const MARKS = [
   { label: 'sent', Icon: Send },
@@ -31,7 +33,7 @@ const MARKS = [
 type Props = Readonly<{
   phase: CasePhaseName | null;
   turn: CasePhaseTurn;
-  size: 'large' | 'small' | 'officeList' | 'label';
+  size: 'large' | 'memberDetail' | 'small' | 'officeList' | 'label';
   showNoAction?: boolean;
   checkLabel?: string;
   hideTurn?: boolean;
@@ -78,13 +80,13 @@ export function CasePhase({
   }
   const OutcomeIcon = outcome === 'resolved' ? Check : X;
   const caption = outcome || !turnLabel ? tone && t(`memberCase.phase.${tone}`) : turnLabel;
-  if (size !== 'large') {
+  if (size === 'small' || size === 'officeList') {
     const OfficeIcon = isOfficeList
       ? phaseIcon(MARKS[current.step - 1].Icon, 'current', phase)
       : null;
     return (
       <span
-        className={styles.small}
+        className={`${styles.small} ${isOfficeList ? '' : memberStyles.memberList}`}
         data-office-list-phase={isOfficeList ? '' : undefined}
         data-tone={tone}
         data-testid="case-phase-small"
@@ -107,13 +109,56 @@ export function CasePhase({
             })}
           </span>
           {caption && (!hideTurn || outcome) && (
-            <span className={styles.pill}>
+            <span className={styles.pill} data-phase-pill="">
               {outcome && <OutcomeIcon aria-hidden="true" />}
               {caption}
             </span>
           )}
         </span>
       </span>
+    );
+  }
+
+  const memberDetail = size === 'memberDetail';
+  const phaseWords = (memberDetail || officePosition) && (
+    <ol className={memberDetail ? memberStyles.phaseWords : undefined}>
+      {MARKS.map(({ label }, index) => (
+        <li
+          key={label}
+          aria-current={memberDetail && index + 1 === current.step ? 'step' : undefined}
+        >
+          {index + 1 === current.step ? markLabel : t(`memberCase.phase.${label}`)}
+        </li>
+      ))}
+    </ol>
+  );
+
+  if (memberDetail) {
+    return (
+      <details
+        className={`${styles.large} ${memberStyles.memberDetail}`}
+        data-tone={tone}
+        data-testid="case-phase-large"
+      >
+        <summary>
+          <CasePhaseTrack
+            phase={phase}
+            step={current.step}
+            markLabel={markLabel}
+            occurred={occurred}
+            compact
+          />
+          <CasePhaseDisclosureLabel
+            position={t('memberCase.phase.step', {
+              step: formatNumber(current.step, locale) ?? '',
+              total: formatNumber(MARKS.length, locale) ?? '',
+            })}
+            markLabel={markLabel}
+            memberDetail
+          />
+        </summary>
+        {phaseWords}
+      </details>
     );
   }
 
@@ -127,17 +172,12 @@ export function CasePhase({
       {officePosition && (
         <details className={officeStyles.details}>
           <summary>
-            <span>{officePosition(current.step, MARKS.length)}</span>
-            <strong>{markLabel}</strong>
-            <ChevronDown aria-hidden="true" />
+            <CasePhaseDisclosureLabel
+              position={officePosition(current.step, MARKS.length)}
+              markLabel={markLabel}
+            />
           </summary>
-          <ol>
-            {MARKS.map(({ label }, index) => (
-              <li key={label}>
-                {index + 1 === current.step ? markLabel : t(`memberCase.phase.${label}`)}
-              </li>
-            ))}
-          </ol>
+          {phaseWords}
         </details>
       )}
       {!officePosition && caption && (
@@ -153,15 +193,40 @@ export function CasePhase({
   );
 }
 
+function CasePhaseDisclosureLabel({
+  position,
+  markLabel,
+  memberDetail,
+}: Readonly<{ position: string; markLabel: string; memberDetail?: boolean }>) {
+  return (
+    <span className={disclosureStyles.label}>
+      <span className={disclosureStyles.words}>
+        <span>{position}</span>
+        <strong data-testid={memberDetail ? 'case-phase-current' : undefined}>{markLabel}</strong>
+      </span>
+      <ChevronDown aria-hidden="true" />
+    </span>
+  );
+}
+
 function CasePhaseTrack({
   phase,
   step,
   markLabel,
   occurred,
-}: Pick<Props, 'occurred'> & Readonly<{ phase: CasePhaseName; step: number; markLabel: string }>) {
+  compact = false,
+}: Pick<Props, 'occurred'> &
+  Readonly<{ phase: CasePhaseName; step: number; markLabel: string; compact?: boolean }>) {
   const t = useTranslations('claims.memberCase.phase');
+  const Track = compact ? 'span' : 'ol';
+  const Mark = compact ? 'span' : 'li';
   return (
-    <ol className={styles.track} aria-label={t('label')}>
+    <Track
+      className={styles.track}
+      data-phase-track=""
+      aria-label={t('label')}
+      aria-hidden={compact || undefined}
+    >
       {MARKS.map(({ label, Icon }, index) => {
         const position = markState(index + 1, step);
         const past = position === 'done';
@@ -169,25 +234,33 @@ function CasePhaseTrack({
         const completed = past && name !== 'end' && occurred?.has(name);
         const state = past && occurred?.size && !completed ? 'later' : position;
         const isCurrent = position === 'current';
-        const MarkIcon = completed
-          ? Check
-          : phaseIcon(name === 'court' ? Gavel : Icon, position, phase);
+        const MarkIcon =
+          completed || (compact && state === 'done')
+            ? Check
+            : phaseIcon(name === 'court' ? Gavel : Icon, position, phase);
         return (
-          <li key={label} data-mark={state} aria-current={isCurrent ? 'step' : undefined}>
+          <Mark
+            key={label}
+            data-mark={state}
+            data-phase-step=""
+            aria-current={isCurrent ? 'step' : undefined}
+          >
             <span className={styles.mark}>
               <MarkIcon aria-hidden="true" />
             </span>
-            <span
-              className={styles.word}
-              data-testid={isCurrent ? 'case-phase-current' : undefined}
-            >
-              {isCurrent ? markLabel : t(name)}
-              {completed && <span className="sr-only">, {t('done')}</span>}
-            </span>
-          </li>
+            {!compact && (
+              <span
+                className={styles.word}
+                data-testid={isCurrent ? 'case-phase-current' : undefined}
+              >
+                {isCurrent ? markLabel : t(name)}
+                {completed && <span className="sr-only">, {t('done')}</span>}
+              </span>
+            )}
+          </Mark>
         );
       })}
-    </ol>
+    </Track>
   );
 }
 

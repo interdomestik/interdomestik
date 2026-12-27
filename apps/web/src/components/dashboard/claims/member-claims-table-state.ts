@@ -174,6 +174,7 @@ export function useMemberClaimsListState(
     queryFn: ({ signal }) =>
       fetchClaims({
         scope: 'member',
+        memberView: true,
         status: statusFilter,
         search: searchQuery,
         page,

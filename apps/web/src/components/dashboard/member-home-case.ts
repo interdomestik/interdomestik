@@ -42,6 +42,8 @@ export function officeDeadlinePassed(dueAt: string) {
 const CHASSIS_PHOTO =
   /^(?:(?:kërkohet |mungon )?foto(?:ja)? e (?:numrit të )?shasisë|(?:потребна е |недостига )?фотографија (?:од|на) бројот на шасијата|(?:a )?(?:photo|photograph) of the (?:chassis number|vin)|(?:ein )?foto der fahrgestellnummer|fotografija broja šasije)[.!]?$/iu;
 
-export function asksForChassisPhoto({ requestedInformation }: PendingRequest) {
+export function asksForChassisPhoto({
+  requestedInformation,
+}: Pick<PendingRequest, 'requestedInformation'>) {
   return CHASSIS_PHOTO.test(requestedInformation.trim().normalize('NFC'));
 }

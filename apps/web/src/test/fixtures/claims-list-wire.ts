@@ -35,6 +35,18 @@ export function wireResponse(rows: Array<Record<string, unknown>>) {
     perPage: 10,
     totalCount: rows.length,
     totalPages: 1,
+    memberCounts: {
+      all: rows.length,
+      'your-turn': rows.filter(row => typeof row.requestedInformation === 'string').length,
+      office: rows.filter(
+        row =>
+          row.status !== 'draft' &&
+          row.status !== 'resolved' &&
+          row.status !== 'rejected' &&
+          typeof row.requestedInformation !== 'string'
+      ).length,
+      closed: rows.filter(row => row.status === 'resolved' || row.status === 'rejected').length,
+    },
     totals: { active: rows.length, draft: 0, closed: 0 },
   };
 }

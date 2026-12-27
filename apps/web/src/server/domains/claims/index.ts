@@ -27,7 +27,7 @@ export async function getClaimsListV2(
   }
   return Sentry.withServerActionInstrumentation(
     'claims.list.fetch',
-    { recordResponse: true },
+    { recordResponse: !params.memberView },
     async () => {
       try {
         // 1. Guard / Permissions
@@ -44,7 +44,7 @@ export async function getClaimsListV2(
         };
 
         // 2. Query
-        const { rows, facets } = await getTenantSafeClaimsListQuery(
+        const { rows, facets, memberCounts } = await getTenantSafeClaimsListQuery(
           authorized.authority,
           filters,
           accessConfig.tenantId
@@ -57,7 +57,9 @@ export async function getClaimsListV2(
           params.page || 1,
           params.perPage || 20,
           accessConfig.role,
-          params.statusFilter
+          params.statusFilter,
+          memberCounts,
+          params.memberBucket
         );
 
         return dto;

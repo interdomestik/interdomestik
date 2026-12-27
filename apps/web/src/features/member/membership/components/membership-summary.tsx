@@ -156,10 +156,13 @@ export function MembershipRenewalNotice({ membership }: Readonly<{ membership?: 
 export function MembershipRenewalLink() {
   const t = useTranslations('membership.overview');
   return (
-    <Button asChild className="h-auto min-h-12 w-full whitespace-normal px-4 py-2 text-base">
+    <Button
+      asChild
+      className={`${styles.renewalLink} h-auto min-h-12 w-full whitespace-normal px-4 py-2 text-base`}
+    >
       <Link href="/member/help" data-testid="membership-ask-office">
-        <Undo2 aria-hidden="true" />
-        {t('renewal')}
+        <Undo2 className="shrink-0" aria-hidden="true" />
+        <span className="min-w-0">{t('renewal')}</span>
       </Link>
     </Button>
   );

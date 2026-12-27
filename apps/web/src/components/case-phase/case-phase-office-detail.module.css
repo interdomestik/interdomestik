@@ -13,32 +13,13 @@
 }
 
 .details summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.5rem;
-  min-block-size: 44px;
+  display: block;
   cursor: pointer;
-  color: hsl(var(--primary));
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-
-.details summary strong {
-  max-inline-size: 22cqi;
+  list-style: none;
 }
 
 .details summary::-webkit-details-marker {
   display: none;
-}
-
-.details summary svg {
-  inline-size: 1em;
-  block-size: 1em;
-}
-
-.details[open] summary svg {
-  transform: rotate(180deg);
 }
 
 .details ol {

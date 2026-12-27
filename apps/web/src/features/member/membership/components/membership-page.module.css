@@ -15,6 +15,7 @@
 
 .sidebar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 1rem;
 }
@@ -26,6 +27,10 @@
 .sidebar button {
   min-width: 44px;
   min-height: 44px;
+}
+
+.renewalLink {
+  gap: 8px;
 }
 
 @media (min-width: 900px) {
@@ -135,6 +140,23 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.sidebar :global([data-testid='membership-coverage-matrix'] [data-slot='card'] > div) {
+.sidebar
+  :global(
+    :is([data-testid='membership-coverage-matrix'], [data-testid='membership-scope-tree'])
+      [data-slot='card']
+      > div
+  ) {
   padding-inline: clamp(8px, 2vw, 14px);
+}
+
+.sidebar :global([data-testid='membership-coverage-matrix'] [data-slot='card'] > div > div) {
+  padding-inline: min(1rem, 8%);
+}
+
+.sidebar
+  :global(
+    [data-testid='membership-coverage-matrix'] [data-slot='card'] > div > div > span:last-child
+  ) {
+  min-width: 0;
+  padding-inline: min(0.75rem, 8%);
 }

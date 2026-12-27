@@ -16,6 +16,10 @@
       "createFirst": "Ersten Fall anlegen"
     },
     "memberList": {
+      "back": "Mitglieder-Startseite",
+      "newCase": "Neuer Fall",
+      "closedFilter": "Abgeschlossen",
+      "chassis": "Fügen Sie ein Foto der Fahrgestellnummer hinzu.",
       "searchPlaceholder": "Suchen...",
       "resultStatus": "Seite {page} von {pages}: {count, plural, one {# Fall} other {# Fälle}}",
       "updating": "Bis zur Aktualisierung werden die bisherigen Ergebnisse angezeigt…",
@@ -324,6 +328,7 @@
     },
     "memberCase": {
       "phase": {
+        "step": "Phase {step} von {total}",
         "label": "Fallphase",
         "sent": "Gesendet",
         "check": "Prüfung",
@@ -373,6 +378,11 @@
         "addAnother": "Weiteres Dokument hinzufügen"
       },
       "case": {
+        "yourDeadline": "Ihre Frist",
+        "deadlinePassed": "Die vom Büro gesetzte Frist ist abgelaufen",
+        "returned": "Ein Schritt zurück",
+        "result": "Ergebnis ansehen",
+        "history": "Verlauf",
         "addDocument": "Dokument hinzufügen",
         "askOffice": "Das Büro fragen"
       },

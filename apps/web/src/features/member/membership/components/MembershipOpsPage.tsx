@@ -139,7 +139,7 @@ export function MembershipOpsPage({
                   icon={FileText}
                   summaryTestId="membership-documents-toggle"
                 >
-                  <div className="grid min-w-0 gap-4 [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:whitespace-normal">
+                  <div className="grid min-w-0 grid-cols-1 gap-4 [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:whitespace-normal">
                     <MembershipRenewalNotice membership={selectedSubscription} />
                     {showCardLink ? (
                       <Link

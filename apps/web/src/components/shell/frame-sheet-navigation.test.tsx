@@ -1,5 +1,5 @@
 import { state } from './role-shell.mocks.setup';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +37,32 @@ const ACCOUNT_LINKS: Readonly<Record<string, readonly string[]>> = {
   member: ['/'],
 };
 
+const SHEET_LINKS: Readonly<Record<string, readonly string[]>> = {
+  staff: ['/staff/settings', '/staff/claims', '/staff/support-handoffs'],
+  agent: ['/admin/settings', '/agent/workspace'],
+  admin: [
+    '/admin/leads',
+    '/admin/branches',
+    '/admin/failed-deliveries',
+    '/admin/crm',
+    '/admin/analytics',
+    '/admin/audit-log',
+    '/admin/overview',
+    '/admin/claims',
+    '/admin/users',
+    '/admin/sponsors',
+  ],
+  member: [
+    '/member/claims/new',
+    '/member/membership',
+    '/member/settings',
+    '/member',
+    '/member/claims',
+    '/member/documents',
+    '/member/help',
+  ],
+};
+
 const more = () =>
   within(screen.getByTestId('role-shell-bottom-nav')).getByRole('button', { name: 'more' });
 async function openSheet() {
@@ -68,37 +94,35 @@ beforeEach(() => {
   state.mobile = true;
 });
 
-describe.each(Object.entries(SHELLS))('leaving the open sheet of the %s pages', (_name, shell) => {
-  it('closes it for every place and gives the page the focus', async () => {
+describe.each(Object.entries(SHELLS))('leaving the open sheet of the %s pages', (name, shell) => {
+  it.each(SHEET_LINKS[name])('closes the sheet for %s and gives the page focus', async href => {
     render(shell());
-    const { sheet } = await openSheet();
-    const count = within(sheet).getAllByRole('link').length;
-    cleanup();
-    expect(count).toBeGreaterThan(1);
-    for (let index = 0; index < count; index += 1) {
-      render(shell());
-      const opened = await openSheet();
-      await opened.action.click(within(opened.sheet).getAllByRole('link')[index]);
-      await expectPageHasFocus();
-      cleanup();
-    }
+    const { action, sheet } = await openSheet();
+    const links = within(sheet).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href')).sort()).toEqual(
+      [...SHEET_LINKS[name]].sort()
+    );
+    await action.click(links.find(link => link.getAttribute('href') === href)!);
+    await expectPageHasFocus();
   });
 
-  it.each(ACCOUNT_LINKS[_name])('closes the account for %s by pointer and by key', async href => {
-    for (const byKey of [false, true]) {
-      render(shell());
-      const { action, links } = await openAccount();
-      expect(links.map(link => link.getAttribute('href'))).toEqual(ACCOUNT_LINKS[_name]);
-      const link = links.find(entry => entry.getAttribute('href') === href)!;
-      if (byKey) {
-        link.focus();
-        await action.keyboard('{Enter}');
-      } else {
-        await action.click(link);
-      }
-      await expectPageHasFocus();
-      cleanup();
+  it.each(
+    ACCOUNT_LINKS[name].flatMap(href => [
+      { href, input: 'pointer' },
+      { href, input: 'keyboard' },
+    ])
+  )('closes the account for $href by $input', async ({ href, input }) => {
+    render(shell());
+    const { action, links } = await openAccount();
+    expect(links.map(link => link.getAttribute('href'))).toEqual(ACCOUNT_LINKS[name]);
+    const link = links.find(entry => entry.getAttribute('href') === href)!;
+    if (input === 'keyboard') {
+      link.focus();
+      await action.keyboard('{Enter}');
+    } else {
+      await action.click(link);
     }
+    await expectPageHasFocus();
   });
 });
 

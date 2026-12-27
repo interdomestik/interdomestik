@@ -23,7 +23,11 @@ export async function expectMessageScroll(
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
   try {
     renderPage();
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByText('Handling assurance', { selector: 'summary' }));
+    const message = screen.getByRole('button', { name: 'Send message' });
+    expect(message).toBeEnabled();
+    expect(message).toHaveClass('min-h-11');
+    await user.click(message);
     expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior, block: 'start' });
     expect(screen.getByTestId('member-claim-detail-messaging')).toHaveFocus();

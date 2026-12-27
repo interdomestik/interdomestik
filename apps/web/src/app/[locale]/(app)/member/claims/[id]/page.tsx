@@ -83,7 +83,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   const phase = casePhaseFromStatus(claim.status);
   let phaseTurn: CasePhaseTurn = null;
   if (turnStatus.label === 'you') phaseTurn = 'you';
-  else if (turnStatus.label !== 'unknown' && claim.caseCompanionNextStep.renderMode !== 'erased')
+  else if (turnStatus.label === 'office' && claim.caseCompanionNextStep.renderMode !== 'erased')
     phaseTurn = 'office';
 
   return (
@@ -91,7 +91,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       phase={
         <CasePhase
           phase={phase}
-          size="large"
+          size="memberDetail"
           turn={phaseTurn}
           occurred={occurredCasePhases(claim.timeline)}
         />

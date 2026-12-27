@@ -16,6 +16,10 @@
       "createFirst": "Kreiraj Prvi Zahtev"
     },
     "memberList": {
+      "back": "Početna za članove",
+      "newCase": "Novi slučaj",
+      "closedFilter": "Rešeni",
+      "chassis": "Dodajte fotografiju broja šasije.",
       "searchPlaceholder": "Pretraga...",
       "resultStatus": "Strana {page} od {pages}: {count, plural, one {# slučaj} few {# slučaja} other {# slučajeva}}",
       "updating": "Prethodni rezultati se prikazuju dok traje ažuriranje…",
@@ -324,6 +328,7 @@
     },
     "memberCase": {
       "phase": {
+        "step": "Faza {step} od {total}",
         "label": "Faza predmeta",
         "sent": "Poslato",
         "check": "Provera",
@@ -373,6 +378,11 @@
         "addAnother": "Dodajte još jedan dokument"
       },
       "case": {
+        "yourDeadline": "Vaš rok",
+        "deadlinePassed": "Rok kancelarije je istekao",
+        "returned": "Korak unazad",
+        "result": "Pogledajte ishod",
+        "history": "Istorija",
         "addDocument": "Dodajte dokument",
         "askOffice": "Pitajte kancelariju"
       },

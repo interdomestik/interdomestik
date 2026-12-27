@@ -66,7 +66,13 @@ test.describe('Member sends a document', () => {
       expect(await visibleMemberCaseWords(detail)).toBeLessThanOrEqual(70);
       // Who acts now, with the date that the office stored.
       await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.you);
+      const history = detail
+        .locator('details')
+        .filter({ has: page.getByTestId('member-claim-reference') });
+      await expect(detail.getByTestId('member-claim-reference')).toBeHidden();
+      await history.locator('summary').click();
       await expect(seen(page, 'member-claim-reference')).toHaveText(fixture.claimNumber);
+      await history.locator('summary').click();
       await expect(seen(page, 'member-case-turn-what')).toContainText('Repair estimate');
       const deadline = seen(page, 'member-case-turn-until').locator('time');
       await expect(deadline).toHaveAttribute('datetime', fixture.dueAt.toISOString());

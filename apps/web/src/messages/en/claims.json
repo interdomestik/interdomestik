@@ -16,6 +16,10 @@
       "createFirst": "Create Your First Claim"
     },
     "memberList": {
+      "back": "Member home",
+      "newCase": "New case",
+      "closedFilter": "Closed",
+      "chassis": "Add a photo of the chassis number.",
       "searchPlaceholder": "Search...",
       "resultStatus": "Page {page} of {pages}: {count, plural, one {# case} other {# cases}}",
       "updating": "Showing the previous results while updating…",
@@ -324,6 +328,7 @@
     },
     "memberCase": {
       "phase": {
+        "step": "Phase {step} of {total}",
         "label": "Case phase",
         "sent": "Sent",
         "check": "Check",
@@ -373,6 +378,11 @@
         "addAnother": "Add another document"
       },
       "case": {
+        "yourDeadline": "Your deadline",
+        "deadlinePassed": "The office deadline has passed",
+        "returned": "One step back",
+        "result": "See the result",
+        "history": "History",
         "addDocument": "Add the document",
         "askOffice": "Ask the office"
       },
