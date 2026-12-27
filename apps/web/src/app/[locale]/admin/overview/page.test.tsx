@@ -73,19 +73,20 @@ describe('AdminOverviewPage', () => {
     expect(hoisted.getAdminOverviewDataMock).not.toHaveBeenCalled();
   });
 
-  it('links only stage rows whose claims-list lifecycle filter holds exactly that status', async () => {
+  it('combines sent statuses in phase order and links only exact claims-list filters', async () => {
     hoisted.getAdminOverviewDataMock.mockResolvedValueOnce({
-      kpis: { totalMembers: 5, totalAgents: 4, totalActiveClaims: 21, claimsUpdatedLast24h: 3 },
+      kpis: { totalMembers: 5, totalAgents: 4, totalActiveClaims: 108, claimsUpdatedLast24h: 3 },
       claimsByStage: [
+        { stage: 'submitted', count: 54 },
+        { stage: 'court', count: 32 },
+        { stage: 'negotiation', count: 8 },
         { stage: 'verification', count: 7 },
         { stage: 'evaluation', count: 5 },
-        { stage: 'court', count: 2 },
-        { stage: 'submitted', count: 4 },
-        { stage: 'negotiation', count: 1 },
         { stage: 'submitted_to_airline', count: 1 },
         { stage: 'unknown', count: 1 },
       ],
       claimsByBranch: [],
+      queueCounts: { unassignedClaims: 0, paymentVerification: 0 },
     });
 
     await renderOverview();
@@ -93,44 +94,41 @@ describe('AdminOverviewPage', () => {
     const rows = screen.getAllByTestId('admin-overview-stage-row');
     const hrefs = rows.map(row => within(row).queryByRole('link')?.getAttribute('href') ?? null);
     expect(hrefs).toEqual([
+      null, // Neither intake nor negotiation matches the two sent statuses.
       '/admin/claims?lifecycle=verification',
       '/admin/claims?lifecycle=processing',
+      null, // The negotiation filter includes submitted_to_airline.
       '/admin/claims?lifecycle=legal',
-      // Safe fallback: the intake filter also lists drafts and the negotiation filter joins two
-      // statuses, so these counts would not match the queue; they stay plain text.
-      null,
-      null,
-      null,
       null,
     ]);
     expect(rows.map(row => row.lastElementChild?.textContent)).toEqual([
+      '55',
       '7',
       '5',
-      '2',
-      '4',
-      '1',
-      '1',
+      '8',
+      '32',
       '1',
     ]);
-    expect(within(rows[0]!).getByRole('link')).toHaveTextContent(
+    expect(within(rows[1]!).getByRole('link')).toHaveTextContent(
       mkClaims.claims.memberCase.phase.check
     );
-    expect(within(rows[3]!).getByText(mkClaims.claims.memberCase.phase.sent)).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(mkClaims.claims.memberCase.phase.sent)).toBeInTheDocument();
+    expect(screen.getAllByText(mkClaims.claims.memberCase.phase.sent)).toHaveLength(1);
 
     const total = rows.reduce((sum, row) => sum + Number(row.lastElementChild?.textContent), 0);
     expect(screen.getByRole('heading', { name: `Барања по фаза · ${total}` })).toBeVisible();
-    expect(total).toBe(21);
-    expect(within(rows[2]!).getByText(mkClaims.claims.memberCase.phase.court)).toBeVisible();
-    expect(within(rows[4]!).getByText(mkClaims.claims.memberCase.phase.talks)).toBeVisible();
+    expect(total).toBe(108);
+    expect(within(rows[4]!).getByText(mkClaims.claims.memberCase.phase.court)).toBeVisible();
+    expect(within(rows[3]!).getByText(mkClaims.claims.memberCase.phase.talks)).toBeVisible();
     expect(
-      within(rows[6]!).getByText(mkAdminClaims.admin.claims_page.source.unknown)
+      within(rows[5]!).getByText(mkAdminClaims.admin.claims_page.source.unknown)
     ).toBeVisible();
     for (const row of rows) {
       expect(row.querySelector('meter')).toHaveAttribute(
         'value',
         row.lastElementChild?.textContent
       );
-      expect(row.querySelector('meter')).toHaveAttribute('max', '7');
+      expect(row.querySelector('meter')).toHaveAttribute('max', '55');
     }
 
     openSummary();
@@ -140,33 +138,93 @@ describe('AdminOverviewPage', () => {
       within(screen.getByTestId('admin-overview-kpi-updated-24h')).getByText('3')
     ).toBeVisible();
     expect(
-      within(screen.getByTestId('admin-overview-kpi-active-claims')).getByText('21')
+      within(screen.getByTestId('admin-overview-kpi-active-claims')).getByText('108')
     ).toBeVisible();
   });
 
   it.each([
-    { read: { success: false }, count: '' },
-    { read: { success: true }, count: '' },
-    { read: { success: true, data: { items: [], cursor: null } }, count: '' },
-    { read: { success: true, data: { items: [{}], cursor: { id: 'next' } } }, count: '' },
-    { read: { success: true, data: { items: [{}, {}], cursor: null } }, count: '2' },
-  ])('shows a queue number only when the read proves it ($count)', async ({ read, count }) => {
-    hoisted.listFailedMock.mockResolvedValueOnce(read);
-    await renderOverview();
+    { read: { success: false }, count: '', primaryHref: '/admin/failed-deliveries' },
+    { read: { success: true }, count: '', primaryHref: '/admin/failed-deliveries' },
+    {
+      read: { success: true, data: { items: [], cursor: null } },
+      count: '0',
+      primaryHref: '/admin/claims',
+    },
+    {
+      read: { success: true, data: { items: [{}], cursor: { id: 'next' } } },
+      count: '',
+      primaryHref: '/admin/failed-deliveries',
+    },
+    {
+      read: { success: true, data: { items: [{}, {}], cursor: null } },
+      count: '2',
+      primaryHref: '/admin/failed-deliveries',
+    },
+  ])(
+    'shows a failed-message count only for a complete read ($count)',
+    async ({ read, count, primaryHref }) => {
+      hoisted.listFailedMock.mockResolvedValueOnce(read);
+      await renderOverview();
 
-    const links = screen.getAllByRole('link');
-    expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/admin/claims',
-      '/admin/claims?status=active&assigned=unassigned',
-      '/admin/leads',
-      '/admin/failed-deliveries',
-    ]);
-    expect(links.slice(1).map(link => link.querySelector('strong')?.textContent ?? '')).toEqual([
-      '',
-      '',
-      count,
-    ]);
-    expect(hoisted.listFailedMock).toHaveBeenCalledExactlyOnceWith({ limit: 50 });
+      const links = screen.getAllByRole('link');
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        primaryHref,
+        '/admin/claims?status=active&assigned=unassigned',
+        '/admin/leads',
+        '/admin/failed-deliveries',
+      ]);
+      expect(links.slice(1).map(link => link.querySelector('strong')?.textContent ?? '')).toEqual([
+        '0',
+        '0',
+        count,
+      ]);
+      const primary = within(screen.getByTestId('admin-home-primary'));
+      expect(primary.getAllByRole('link')).toHaveLength(1);
+      expect(primary.getByRole('heading').textContent).toContain(
+        primaryHref === '/admin/claims' ? 'Случаи' : 'Неуспешни пораки'
+      );
+      expect(primary.getByRole('heading').textContent?.includes(' · ')).toBe(count === '2');
+      expect(Boolean(primary.queryByText('Неуспешните пораки не можеа да се вчитаат.'))).toBe(
+        !('data' in read)
+      );
+      expect(hoisted.listFailedMock).toHaveBeenCalledExactlyOnceWith({ limit: 50 });
+    }
+  );
+
+  it.each([
+    [4, 3, '/admin/claims?status=active&assigned=unassigned', '4'],
+    [0, 3, '/admin/leads', '3'],
+    [0, '100+', '/admin/leads', '100+'],
+  ] as const)(
+    'prioritizes the first nonempty work queue with %i unassigned claims',
+    async (unassignedClaims, paymentVerification, href, count) => {
+      const overview = await hoisted.getAdminOverviewDataMock();
+      hoisted.getAdminOverviewDataMock.mockResolvedValueOnce({
+        ...overview,
+        queueCounts: { unassignedClaims, paymentVerification },
+      });
+      hoisted.listFailedMock.mockResolvedValueOnce({
+        success: true,
+        data: { items: [{}, {}], cursor: null },
+      });
+
+      await renderOverview();
+
+      const primary = within(screen.getByTestId('admin-home-primary'));
+      expect(primary.getByRole('link')).toHaveAttribute('href', href);
+      expect(primary.getByRole('heading')).toHaveTextContent(`· ${count}`);
+      const paymentRow = screen
+        .getAllByRole('link')
+        .find(link => link.getAttribute('href') === '/admin/leads' && link.closest('li'));
+      expect(paymentRow?.querySelector('strong')?.textContent).toBe(String(paymentVerification));
+    }
+  );
+
+  it('propagates an overview queue read failure', async () => {
+    const failure = new Error('Queue read failed');
+    hoisted.getAdminOverviewDataMock.mockRejectedValueOnce(failure);
+
+    await expect(renderOverview()).rejects.toBe(failure);
   });
 
   it.each([null, 'member', 'agent', 'staff'])('refuses %s before either read', async role => {

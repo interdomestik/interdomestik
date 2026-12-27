@@ -2,30 +2,57 @@ import { cashVersion } from '@interdomestik/domain-leads/cash-decision';
 import { branches, documents, user } from '@interdomestik/database/schema';
 import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema/leads';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { aliasedTable, and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  aliasedTable,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { z } from 'zod';
 import { CashVerificationRequestDTO, VerificationView } from '../types';
 import {
   canResendActivationInvite,
   resolveVerificationReadScope,
   type VerificationReadContext,
+  type VerificationReadScope,
 } from './read-access';
 
-// 1. Query: Get Verification Requests (Queue or History)
-// OPS-GRADE: Strict tenant + RBAC scoping + Search + Pagination(limit)
-export async function getVerificationRequests(
-  ctx: VerificationReadContext,
-  params: { view: VerificationView; query?: string }
-): Promise<CashVerificationRequestDTO[]> {
-  const { tenantId, userRole } = ctx;
-  const { view, query } = params;
+const VERIFICATION_QUEUE_LIMIT = 100;
+const exactVerificationQueueCount = z
+  .number()
+  .int()
+  .min(0)
+  .max(VERIFICATION_QUEUE_LIMIT)
+  .brand<'ExactVerificationQueueCount'>();
+export type VerificationQueueCount = z.infer<typeof exactVerificationQueueCount> | '100+';
+type VerificationTransaction = Parameters<Parameters<typeof withTenantAuthority>[1]>[0];
 
-  // RBAC: resource admission before any transaction (throws FORBIDDEN for other roles)
-  const readScope = resolveVerificationReadScope(ctx);
-  // Staff/BM without a branch have no scope
-  if (readScope.kind === 'none') {
-    return [];
-  }
+function verificationJoins(tenantId: string) {
+  return {
+    lead: eq(memberLeads.id, leadPaymentAttempts.leadId),
+    branch: eq(memberLeads.branchId, branches.id),
+    agent: eq(memberLeads.agentId, user.id),
+    document: and(
+      eq(documents.entityId, leadPaymentAttempts.id),
+      eq(documents.entityType, 'payment_attempt'),
+      eq(documents.tenantId, tenantId),
+      isNull(documents.deletedAt)
+    ),
+  };
+}
 
+function verificationConditions(
+  tenantId: string,
+  readScope: Exclude<VerificationReadScope, { kind: 'none' }>,
+  { view, query }: { view: VerificationView; query?: string }
+) {
   const conditions = [
     eq(leadPaymentAttempts.tenantId, tenantId),
     eq(leadPaymentAttempts.method, 'cash'),
@@ -57,6 +84,46 @@ export async function getVerificationRequests(
   if (readScope.kind === 'branch') {
     conditions.push(eq(memberLeads.branchId, readScope.branchId));
   }
+  return and(...conditions);
+}
+
+/** Counts open attempts and looks one past the list limit to detect overflow. */
+export async function countVerificationQueue(
+  tx: VerificationTransaction,
+  ctx: VerificationReadContext
+): Promise<VerificationQueueCount> {
+  const readScope = resolveVerificationReadScope(ctx);
+  if (readScope.kind === 'none') return exactVerificationQueueCount.parse(0);
+
+  const joins = verificationJoins(ctx.tenantId);
+  const queue = tx
+    .select({ id: leadPaymentAttempts.id })
+    .from(leadPaymentAttempts)
+    .innerJoin(memberLeads, joins.lead)
+    .innerJoin(branches, joins.branch)
+    .innerJoin(user, joins.agent)
+    .where(verificationConditions(ctx.tenantId, readScope, { view: 'queue' }))
+    .limit(VERIFICATION_QUEUE_LIMIT + 1)
+    .as('verification_queue');
+  const [{ value }] = await tx.select({ value: count() }).from(queue);
+  return value > VERIFICATION_QUEUE_LIMIT ? '100+' : exactVerificationQueueCount.parse(value);
+}
+
+// Query: Get Verification Requests (Queue or History)
+// OPS-GRADE: Strict tenant + RBAC scoping + Search + Pagination(limit)
+export async function getVerificationRequests(
+  ctx: VerificationReadContext,
+  params: { view: VerificationView; query?: string }
+): Promise<CashVerificationRequestDTO[]> {
+  const { tenantId, userRole } = ctx;
+  const { view } = params;
+
+  // RBAC: resource admission before any transaction (throws FORBIDDEN for other roles)
+  const readScope = resolveVerificationReadScope(ctx);
+  // Staff/BM without a branch have no scope
+  if (readScope.kind === 'none') {
+    return [];
+  }
 
   // Verifier Alias for History Join
   const verifier = aliasedTable(user, 'verifier');
@@ -74,7 +141,8 @@ export async function getVerificationRequests(
       : [desc(leadPaymentAttempts.updatedAt)];
 
   // Limit: Keep UI fast
-  const limit = view === 'history' ? 50 : 100;
+  const limit = view === 'history' ? 50 : VERIFICATION_QUEUE_LIMIT;
+  const joins = verificationJoins(tenantId);
 
   return withTenantAuthority(ctx.authority, async tx => {
     let queryBuilder = tx
@@ -108,18 +176,10 @@ export async function getVerificationRequests(
         memberEmailVerified: showActivation ? member.emailVerified : sql<null>`null`,
       })
       .from(leadPaymentAttempts)
-      .innerJoin(memberLeads, eq(memberLeads.id, leadPaymentAttempts.leadId))
-      .innerJoin(branches, eq(memberLeads.branchId, branches.id))
-      .innerJoin(user, eq(memberLeads.agentId, user.id)) // Join agent
-      .leftJoin(
-        documents,
-        and(
-          eq(documents.entityId, leadPaymentAttempts.id),
-          eq(documents.entityType, 'payment_attempt'),
-          eq(documents.tenantId, tenantId),
-          isNull(documents.deletedAt)
-        )
-      );
+      .innerJoin(memberLeads, joins.lead)
+      .innerJoin(branches, joins.branch)
+      .innerJoin(user, joins.agent)
+      .leftJoin(documents, joins.document);
 
     // Conditional Join for Verifier (Only in History)
     if (view === 'history') {
@@ -143,7 +203,7 @@ export async function getVerificationRequests(
     }
 
     const rows = await queryBuilder
-      .where(and(...conditions))
+      .where(verificationConditions(tenantId, readScope, params))
       .orderBy(...orderBy)
       .limit(limit);
 

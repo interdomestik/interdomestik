@@ -45,6 +45,7 @@ const hoisted = vi.hoisted(() => ({
     },
     claimsByStage: [{ stage: 'submitted', count: 2 }],
     claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
+    queueCounts: { unassignedClaims: 0, paymentVerification: 0 as number | '100+' },
   })),
   listFailedMock: vi.fn(),
   notFoundMock: vi.fn(() => null),

@@ -1,5 +1,10 @@
 import 'server-only';
 
+import { listControlConditions } from '@/features/admin/claims/server/getAdminClaimsV2';
+import {
+  countVerificationQueue,
+  type VerificationQueueCount,
+} from '@/features/admin/verification/server/queries/get-requests';
 import { ACTIONABLE_CLAIM_STATUSES } from '@interdomestik/domain-claims';
 import {
   claimLifecycleStatusIn,
@@ -32,6 +37,10 @@ export type AdminOverviewReadModel = {
     branchName: string;
     count: number;
   }>;
+  queueCounts: {
+    unassignedClaims: number;
+    paymentVerification: VerificationQueueCount;
+  };
 };
 
 /**
@@ -46,6 +55,7 @@ export async function getAdminOverviewData(
   if (!principal?.role || !TENANT_OVERVIEW_ROLES.has(principal.role as Role)) {
     throw new Error('Forbidden: Tenant Overview');
   }
+  const { role, branchId } = principal;
 
   const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const lifecycleStatus = claimLifecycleStatusSql();
@@ -57,6 +67,8 @@ export async function getAdminOverviewData(
     updated24hRes,
     claimsByStageRes,
     claimsByBranchRes,
+    unassignedClaimsRes,
+    paymentVerification,
   ] = await withTenantAuthority(authority, tx =>
     Promise.all([
       tx
@@ -107,6 +119,21 @@ export async function getAdminOverviewData(
         )
         .groupBy(claims.branchId, branches.name)
         .orderBy(desc(count())),
+      tx
+        .select({ value: count() })
+        .from(claims)
+        .where(
+          and(
+            eq(claims.tenantId, tenantId),
+            ...listControlConditions({ status: 'active', assigned: 'unassigned' })
+          )
+        ),
+      countVerificationQueue(tx, {
+        authority,
+        tenantId,
+        userRole: role,
+        scope: { branchId },
+      }),
     ])
   );
 
@@ -126,5 +153,9 @@ export async function getAdminOverviewData(
       branchName: row.branchName ?? 'Unassigned',
       count: Number(row.count ?? 0),
     })),
+    queueCounts: {
+      unassignedClaims: unassignedClaimsRes[0]!.value,
+      paymentVerification,
+    },
   };
 }

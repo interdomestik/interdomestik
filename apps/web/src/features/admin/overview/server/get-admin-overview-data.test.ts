@@ -1,12 +1,12 @@
+import { getAdminClaimsV2 } from '@/features/admin/claims/server/getAdminClaimsV2';
+import { getVerificationRequests } from '@/features/admin/verification/server/queries/get-requests';
+import { createRecordingTenantTransaction } from '@/test/recording-tenant-transaction';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import type { SQL } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   withTenantAuthorityMock: vi.fn(),
   withTenantContextMock: vi.fn(),
-  predicates: [] as SQL[],
 }));
 
 vi.mock('server-only', () => ({}));
@@ -18,32 +18,26 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: hoisted.withTenantAuthorityMock,
 }));
 
-import { getAdminOverviewData } from './get-admin-overview-data';
+import { getAdminOverviewData, type AdminOverviewReadModel } from './get-admin-overview-data';
 
 const RESULTS = [
+  // The verification helper awaits its count while the other query builders enter Promise.all.
+  [{ value: 2 }],
   [{ value: 5 }],
   [{ value: 4 }],
   [{ value: 2 }],
   [{ value: 1 }],
   [{ stage: 'submitted', count: 2 }],
   [{ branchId: 'branch-a', branchName: 'Branch A', count: 2 }],
+  [{ value: 1 }],
 ];
 
-/** One drizzle-shaped read whose predicates are recorded and whose rows are fixed. */
-function readOf(rows: unknown[]) {
-  const ordered = { orderBy: () => rows };
-  const builder = {
-    from: () => builder,
-    leftJoin: (_table: unknown, on: SQL) => {
-      hoisted.predicates.push(on);
-      return builder;
-    },
-    where: (predicate: SQL) => {
-      hoisted.predicates.push(predicate);
-      return Object.assign([...rows], { groupBy: () => ordered });
-    },
-  };
-  return builder;
+function recordOverview(results: Array<unknown[] | Error> = [...RESULTS]) {
+  const recording = createRecordingTenantTransaction(results);
+  hoisted.withTenantAuthorityMock.mockImplementation(
+    (_authority: unknown, run: (tx: typeof recording.tx) => unknown) => run(recording.tx)
+  );
+  return recording.executed;
 }
 
 function authorityFor(tenantId: string, role: string | null, userId: string | null = 'user-1') {
@@ -52,14 +46,8 @@ function authorityFor(tenantId: string, role: string | null, userId: string | nu
 
 describe('getAdminOverviewData tenant authority', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    hoisted.predicates = [];
-    hoisted.withTenantAuthorityMock.mockImplementation(
-      (_authority: unknown, run: (tx: unknown) => unknown) => {
-        const results = [...RESULTS];
-        return run({ select: () => readOf(results.shift() ?? []) });
-      }
-    );
+    vi.resetAllMocks();
+    recordOverview();
   });
 
   it.each(['admin', 'tenant_admin', 'super_admin'])(
@@ -71,6 +59,7 @@ describe('getAdminOverviewData tenant authority', () => {
         kpis: { totalMembers: 5, totalAgents: 4, totalActiveClaims: 2, claimsUpdatedLast24h: 1 },
         claimsByStage: [{ stage: 'submitted', count: 2 }],
         claimsByBranch: [{ branchId: 'branch-a', branchName: 'Branch A', count: 2 }],
+        queueCounts: { unassignedClaims: 1, paymentVerification: 2 },
       });
       expect(hoisted.withTenantAuthorityMock).toHaveBeenCalledExactlyOnceWith(
         authority,
@@ -84,18 +73,92 @@ describe('getAdminOverviewData tenant authority', () => {
     ['tenant-a', 'tenant-b'],
     ['tenant-b', 'tenant-a'],
   ])('scopes every predicate to %s and never to %s', async (own, foreign) => {
+    const executed = recordOverview();
     await getAdminOverviewData(authorityFor(own, 'admin'));
 
-    // Six reads plus the tenant-bound branch join.
-    expect(hoisted.predicates).toHaveLength(7);
-    for (const predicate of hoisted.predicates) {
-      const { params } = new PgDialect().sqlToQuery(predicate);
+    expect(executed).toHaveLength(8);
+    expect(executed[6]?.params.filter(param => param === own)).toHaveLength(2);
+    for (const { params } of executed) {
       expect(params).toContain(own);
       expect(params).not.toContain(foreign);
     }
   });
 
-  it.each(['branch_manager', 'staff', 'agent', 'member', null])(
+  it('uses the linked list filters and probes one extra verification attempt without joining proofs', async () => {
+    const tenantId = 'tenant-a';
+    const authority = authorityFor(tenantId, 'admin');
+    const executed = recordOverview();
+    const overview = await getAdminOverviewData(authority);
+
+    const claims = createRecordingTenantTransaction([[], [], [{ totalCount: 1 }]]);
+    hoisted.withTenantContextMock.mockImplementation(
+      (_context: unknown, run: (tx: typeof claims.tx) => unknown) => run(claims.tx)
+    );
+    const claimsList = await getAdminClaimsV2(
+      { tenantId, userId: 'user-1', role: 'admin', branchId: null },
+      { status: 'active', assigned: 'unassigned' }
+    );
+    expect(claimsList).toMatchObject({
+      kind: 'ok',
+      pagination: { totalCount: overview.queueCounts.unassignedClaims },
+    });
+    expect(executed[7]?.sql.split(' where ')[1]).toBe(claims.executed[2]?.sql.split(' where ')[1]);
+    expect(executed[7]?.params).toEqual(claims.executed[2]?.params);
+    expect(executed[7]?.sql).toContain('"claim"."staffId" is null');
+
+    const verification = createRecordingTenantTransaction([
+      [{ id: 'pending' }, { id: 'needs-info' }],
+    ]);
+    hoisted.withTenantAuthorityMock.mockImplementation(
+      (_authority: unknown, run: (tx: typeof verification.tx) => unknown) => run(verification.tx)
+    );
+    const verificationList = await getVerificationRequests(
+      { authority, tenantId, userRole: 'admin', scope: { branchId: null } },
+      { view: 'queue' }
+    );
+    expect(verificationList.length).toBe(overview.queueCounts.paymentVerification);
+    const [verificationQuery] = verification.executed;
+    const listWhere = verificationQuery!.sql.slice(
+      verificationQuery!.sql.indexOf(' where '),
+      verificationQuery!.sql.indexOf(' order by ')
+    );
+    // The list binds the proof join parameters before the shared WHERE parameters.
+    expect(executed[0]?.sql.replace(/\$\d+/g, '?')).toContain(listWhere.replace(/\$\d+/g, '?'));
+    expect(executed[0]?.sql).not.toContain('"documents"');
+    expect(executed[0]?.params).toEqual([tenantId, 'cash', 'pending', 'needs_info', 101]);
+    expect(verificationQuery?.params.slice(-5)).toEqual([
+      tenantId,
+      'cash',
+      'pending',
+      'needs_info',
+      100,
+    ]);
+  });
+
+  it.each([
+    [100, 100],
+    [101, '100+'],
+  ])('returns the display count for %i matching attempts', async (value, displayCount) => {
+    recordOverview([[{ value }], ...RESULTS.slice(1)]);
+
+    const overview = await getAdminOverviewData(authorityFor('tenant-a', 'admin'));
+
+    expectTypeOf<101>().not.toExtend<
+      AdminOverviewReadModel['queueCounts']['paymentVerification']
+    >();
+    expect(overview.queueCounts.paymentVerification).toBe(displayCount);
+  });
+
+  it.each([0, 7])('propagates queue query %i failure', async index => {
+    const failure = new Error('Queue query failed');
+    const results: Array<unknown[] | Error> = [...RESULTS];
+    results[index] = failure;
+    recordOverview(results);
+
+    await expect(getAdminOverviewData(authorityFor('tenant-a', 'admin'))).rejects.toBe(failure);
+  });
+
+  it.each(['branch_manager', 'staff', 'agent', 'member', 'auditor', 'global_support', null])(
     'refuses a %s principal before opening a tenant transaction',
     async role => {
       await expect(getAdminOverviewData(authorityFor('tenant-a', role))).rejects.toThrow(
