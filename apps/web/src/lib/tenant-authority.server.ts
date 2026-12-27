@@ -46,6 +46,34 @@ export async function authorizeSessionTenant(
 }
 
 /**
+ * The same grant for an action that declares `readOnlySession`: a session that is due for renewal
+ * stays as it is. It always reads the given request headers, because the shared per-request read
+ * renews. Its checks and its grant are those of authorizeSessionTenant; the tests compare the two.
+ */
+export async function authorizeReadOnlySessionTenant(
+  requestHeaders: Headers
+): Promise<AuthorizedSession | null> {
+  const session = await auth.api.getSession({
+    headers: requestHeaders,
+    query: { disableRefresh: true },
+  });
+  if (!session?.user) return null;
+  const tenantId = ensureTenantId(session);
+  const authority = mintTenantAuthority({
+    tenantId,
+    accessTenantId: tenantId,
+    purpose: 'session',
+    principal: {
+      userId: session.user.id,
+      role: session.user.role ?? null,
+      branchId: session.user.branchId ?? null,
+      agentId: session.user.agentId ?? null,
+    },
+  });
+  return Object.freeze({ session, authority });
+}
+
+/**
  * The authority of the request session, only when that session is the given user's: for pages that
  * already hold a session and must not read under anyone else's. Null when the request is
  * unauthenticated, has no tenant, or authenticates a different user.

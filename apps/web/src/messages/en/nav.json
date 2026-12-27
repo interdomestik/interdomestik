@@ -37,6 +37,8 @@
     "agentPortal": "Agent Portal",
     "staffPortal": "Staff Portal",
     "staffCrm": "CRM Reporting",
+    "intake": "Intake",
+    "memberImportReview": "Review",
     "memberPortal": "Member Portal",
     "memberRole": "Member",
     "myAccount": "My Account",
@@ -63,6 +65,7 @@
         "calm": "Nothing needs your attention",
         "openList": "Open list"
       }
-    }
+    },
+    "memberImport": "Member import"
   }
 }

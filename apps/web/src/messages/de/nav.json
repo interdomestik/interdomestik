@@ -37,6 +37,8 @@
     "agentPortal": "Agentenportal",
     "staffPortal": "Mitarbeiterportal",
     "staffCrm": "CRM-Berichte",
+    "intake": "Aufnahme",
+    "memberImportReview": "Prüfung",
     "memberPortal": "Mitgliederportal",
     "memberRole": "Mitglied",
     "myAccount": "Mein Konto",
@@ -63,6 +65,7 @@
         "calm": "Alles ist auf dem aktuellen Stand",
         "openList": "Liste öffnen"
       }
-    }
+    },
+    "memberImport": "Mitgliederimport"
   }
 }

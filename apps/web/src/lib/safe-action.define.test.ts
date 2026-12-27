@@ -120,6 +120,13 @@ describe('definition: name, basis, subject', () => {
 });
 
 describe('definition: accepted schema forms', () => {
+  it('admits a read-only session declaration only as the literal true', () => {
+    const input = z.strictObject({ id: z.string() });
+    expect(define(input, { readOnlySession: true })).not.toThrow();
+    for (const readOnlySession of [false, 1, 'true', null])
+      expect(define(input, { readOnlySession } as never)).toThrow(/readOnlySession/);
+  });
+
   it('accepts the catalogue form: a strict object with scalar refinements and normalizers', () => {
     const catalogue = z
       .object({

@@ -77,6 +77,273 @@
         "pending": "Checking the file…",
         "noFile": "Choose a file first.",
         "error": "The file could not be checked. Try again."
+      },
+      "picker": {
+        "none": "No file yet",
+        "choose": "Choose file",
+        "chosen": "Chosen file: {name}"
+      }
+    },
+    "memberImportStaff": {
+      "title": "Member import",
+      "backToPortal": "Work queue",
+      "intro": "Check a member list for your assigned source or company, confirm it yourself and submit it for a separate decision.",
+      "synthetic": "Synthetic test data only. Submitting does not activate a membership, send mail or take a payment.",
+      "loading": "Loading your assignments…",
+      "refreshing": "Confirming your current assignments…",
+      "loadError": "Your assignments could not be loaded.",
+      "retry": "Try again",
+      "noAssignment": "You have no current import assignment.",
+      "noAssignmentHelp": "Contact the person responsible for your branch about your assignment.",
+      "choose": {
+        "title": "Member list"
+      },
+      "entity": "Legal entity",
+      "entityFirst": "Choose the legal entity first, then the file.",
+      "file": "Choose the CSV file",
+      "fileHelp": "CSV, just under 2 MB. The file stays in memory and is not saved.",
+      "fileName": "File",
+      "chooseOther": "Choose another file",
+      "noFile": "Choose a file first.",
+      "templateFields": "Template fields",
+      "correction": "Replaces the returned list",
+      "correctionOption": "{target}, submitted {submitted}",
+      "correctionElsewhere": "A returned list that is not on this page",
+      "cancelCorrection": "Submit it as a new list instead",
+      "correct": "Submit a corrected list",
+      "check": "Check",
+      "checking": "Checking the list…",
+      "target": {
+        "direct": "Direct members",
+        "broker": "Broker members",
+        "company": "Company: {name}"
+      },
+      "blocked": {
+        "title": "Check: {file}",
+        "file": "Check the file before you continue."
+      },
+      "eligible": {
+        "title": "Ready for your confirmation",
+        "summary": "Rows: {rows}. Groups: {groups}.",
+        "caption": "Groups in this submission",
+        "position": "Order",
+        "group": "Target",
+        "rows": "Rows",
+        "expires": "Confirm before {time}.",
+        "nothing": "Nothing has been submitted yet."
+      },
+      "verify": "I have checked this list against the source records and I am responsible for it.",
+      "submit": "Submit for approval",
+      "submitting": "Submitting…",
+      "reconfirm": {
+        "title": "Confirm the same request again",
+        "text": "The earlier submission is not confirmed. It may have been recorded. Confirm the same request again; it is recorded only once.",
+        "submit": "Submit again"
+      },
+      "result": {
+        "recorded": {
+          "title": "Submission recorded",
+          "text": "The list is recorded. Its current status is shown below."
+        },
+        "existing": {
+          "title": "This list was already submitted",
+          "text": "You submitted the same content earlier. Nothing new was recorded for this attempt."
+        },
+        "unknown": {
+          "title": "The outcome is not confirmed",
+          "text": "The result could not be confirmed. The submission may have been recorded. Check the outcome before you try again."
+        },
+        "stillUnknown": {
+          "title": "The outcome is still not confirmed",
+          "text": "No receipt was found, which does not prove that nothing was recorded. You can check again, or renew the original request and confirm it again."
+        },
+        "stale": {
+          "title": "The check has expired",
+          "text": "Nothing was submitted. Check the file again before you submit it."
+        },
+        "conflict": {
+          "title": "The list cannot be submitted",
+          "text": "It conflicts with current records or with the original request. Correct the list and check it again."
+        },
+        "refused": {
+          "title": "This list is outside your current assignment",
+          "text": "Check your assignment and the selected entity, then start again."
+        },
+        "unavailable": {
+          "title": "The check is not available",
+          "text": "The records needed for a complete check are not available to you now. Nothing was submitted."
+        },
+        "invalid": {
+          "title": "The request was not accepted",
+          "text": "Check the selected file and entity, then start again."
+        },
+        "failed": {
+          "title": "The check did not finish",
+          "text": "Try again. Nothing was submitted."
+        }
+      },
+      "checkOutcome": "Check outcome",
+      "checkingOutcome": "Checking the outcome…",
+      "renew": "Renew the check",
+      "abandon": {
+        "text": "The submission may have been recorded. If so, it will appear in the history.",
+        "leave": "Continue with another file"
+      },
+      "checkAnother": "Check another list",
+      "noActivation": "The membership is not activated.",
+      "rejectedHelp": "The returned list stays closed. A new list is submitted.",
+      "note": {
+        "answerRefused": "The last attempt was not accepted. The earlier submission is still not confirmed.",
+        "checkCleared": "The check was cleared when you returned or something changed. Nothing was submitted by it. Check the file again.",
+        "correctionUsed": "This returned list has already been replaced.",
+        "correctionUnconfirmed": "The returned list could not be confirmed for this correction. Choose it again in the history below.",
+        "entityGone": "Your assignment for the selected entity has ended. The form was cleared.",
+        "fileNotTaken": "This file was chosen for another selection and was not taken. Choose the file again.",
+        "openDropped": "Your assignment has ended. The last submission may have been recorded.",
+        "renewalEnded": "The renewed check has expired or could not be confirmed again. Renew it before you confirm.",
+        "renewalInvalid": "The list no longer passes the format check, so it cannot be renewed. You can still check the outcome.",
+        "resultCleared": "The earlier result could not be confirmed for your current assignment. Check the history below.",
+        "sessionChanged": "The session changed. The form was cleared. Check the history below."
+      },
+      "history": {
+        "title": "List history",
+        "empty": "You have no submissions under your current assignments.",
+        "caption": "Your own submissions",
+        "target": "Target",
+        "rows": "Rows",
+        "submitted": "Submitted",
+        "verified": "Confirmed",
+        "status": "Current status",
+        "page": "Page {page}",
+        "previous": "Previous page",
+        "next": "Next page"
+      },
+      "status": {
+        "pending": "Awaiting approval",
+        "approved": "Approved",
+        "rejected": "Returned for correction",
+        "revoked": "Approval revoked"
+      },
+      "steps": {
+        "choose": "Choose",
+        "check": "Check",
+        "send": "Send"
+      },
+      "receipt": "View receipt"
+    },
+    "memberImportReview": {
+      "title": "Review the list",
+      "backToPortal": "Dashboard",
+      "intro": "Check a submitted member list and approve it or return it for correction. The decision is final.",
+      "synthetic": "Synthetic test data only. A decision does not activate a membership, send an invitation or take a payment.",
+      "formatCheck": "Check a CSV · read only",
+      "loading": "Loading the lists you may review…",
+      "refreshing": "Confirming your current assignments…",
+      "loadError": "The lists could not be loaded.",
+      "refused": "You cannot review member lists with your current access.",
+      "noDelegation": "You have no current assignment for decisions on member lists.",
+      "noDelegationHelp": "Contact the person responsible for your organization about your assignment.",
+      "queue": {
+        "title": "Lists awaiting a decision",
+        "empty": "There are no lists to review.",
+        "open": "Review",
+        "opening": "Opening the list…",
+        "waiting": "Waiting on this page",
+        "oldest": "Open oldest list"
+      },
+      "version": "Template version",
+      "capacity": "Seats under the company agreement",
+      "evidence": {
+        "title": "Row details",
+        "caption": "Evidence for each row",
+        "row": "Row",
+        "kind": "Evidence",
+        "receipt": "Receipt",
+        "invoice": "Invoice",
+        "other": "Not stated",
+        "paidThrough": "Paid through"
+      },
+      "approval": {
+        "changed": "The records have changed since the submission. This list cannot be approved now. You can return it for correction.",
+        "unavailable": "The records needed for an approval are not available to you now. You can return the list for correction or open it again later."
+      },
+      "expires": "Decide before {time}.",
+      "approve": "Approve the list",
+      "return": "Return for correction",
+      "back": "Back to the lists",
+      "backOpen": "Leave this decision",
+      "expired": {
+        "title": "The view has expired",
+        "text": "Nothing was recorded. Open the list again before you decide.",
+        "reload": "Open the list again"
+      },
+      "dialog": {
+        "approve": "Approve the list",
+        "approveText": "The approval does not activate a membership and does not send an invitation.",
+        "confirmApprove": "Confirm approval",
+        "return": "Return for correction",
+        "reason": "Reason for the return",
+        "chooseReason": "Choose a reason",
+        "confirmReturn": "Confirm return",
+        "cancel": "Cancel",
+        "close": "Close",
+        "sending": "Recording the decision…"
+      },
+      "reasons": {
+        "proof_invalid": "Check the proof of payment.",
+        "agreement_ended": "The agreement with the company has ended.",
+        "duplicate": "Check the existing membership."
+      },
+      "choice": "Your decision",
+      "reason": "Reason",
+      "ownReason": "Your reason (only you see it)",
+      "open": {
+        "unknown": {
+          "title": "The outcome is not confirmed",
+          "text": "The result could not be confirmed. The decision may have been recorded. Check the outcome before you try again."
+        },
+        "stillUnknown": {
+          "title": "The outcome is still not confirmed",
+          "text": "No receipt was found, which does not prove that nothing was recorded. You can check again, or renew the original request and confirm it again."
+        },
+        "checkOutcome": "Check outcome",
+        "checking": "Checking the outcome…",
+        "renew": "Renew the request",
+        "renewing": "Renewing the request…",
+        "leaveText": "The decision may have been recorded. If so, the list will appear in the history.",
+        "leave": "Continue without checking"
+      },
+      "reconfirm": {
+        "title": "Confirm the same decision again",
+        "text": "The earlier decision is not confirmed. It may have been recorded. Confirm the same decision again; it is recorded only once.",
+        "submit": "Confirm again",
+        "sending": "Recording the decision…"
+      },
+      "result": {
+        "recorded": "Decision recorded",
+        "decided": "This list has already been decided",
+        "recordedAs": "Your recorded decision",
+        "noActivation": "The membership is not activated and no invitation is sent.",
+        "next": "To the next list"
+      },
+      "note": {
+        "refusedStale": "The view had expired or the records had changed. Nothing was recorded. Check the list below and decide again.",
+        "refusedConflict": "The records changed while you were deciding. Nothing was recorded. Check the list below and decide again.",
+        "refusedUnavailable": "The records needed for the decision were not available. Nothing was recorded.",
+        "notSent": "The decision was not accepted. Nothing was recorded. Try again.",
+        "loadFailed": "The list could not be opened. Nothing was recorded. Try again.",
+        "listGone": "The list is not available.",
+        "answerRefused": "The last attempt was not accepted. The earlier decision is still not confirmed.",
+        "openDropped": "The list is no longer available to you. Your last decision may have been recorded.",
+        "renewalEnded": "The renewed request has expired or could not be confirmed again. Renew it before you confirm.",
+        "resultCleared": "The earlier result could not be confirmed for your current assignment. Check the history below.",
+        "sessionChanged": "The session changed. The open list was closed. Check the history below."
+      },
+      "history": {
+        "title": "List history",
+        "empty": "There are no decided lists under your current assignments.",
+        "caption": "Decided lists",
+        "decided": "Decided"
       }
     },
     "csvHelp": "CSV columns: firstName, lastName, email. Maximum {max} rows; no other personal information.",

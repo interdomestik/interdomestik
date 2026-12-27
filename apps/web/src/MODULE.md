@@ -21,6 +21,31 @@ Case phase marks for member and office views share the private `components/case-
 Refusals of input, rate and admission keep their responses. A failed dispatch records
 `policy_extract_dispatch_failed` with the same public message on the newly queued run.
 
+WP-18 S2b adds the assigned staff import screen `/[locale]/staff/import` and its four actions in
+`actions/member-import/staff.ts`: `listStaffImports`, `previewAssignedImport`, `submitMemberImport`
+and `getStaffImportOutcome`. All four admit primary `staff` only. `synthetic-context.server.ts`
+opens the Billing portal only in the `local-e2e` class, with two explicit disposable URLs of one
+database, a restricted tenant login that proves its posture, and a fresh session without cookie
+cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The page reads
+the session from the request headers, so a failed session read is an error and never a 404. The two staff
+file actions opt into the wrapper's `upload` bound: `safe-action.guard.ts` refuses a larger file from
+its verified metadata after admission and before any byte is copied.
+
+WP-18 S2c adds the four delegated review actions in `actions/member-import/review.ts`:
+`listReviewableImports`, `reviewMemberImport` (load, prepare or renew), `decideMemberImport` and
+`getReviewOutcome`. All four admit primary `tenant_admin` only and use the same synthetic runtime,
+session and tenant checks through `openImportReviews`. Billing owns the delegation, the separation
+from submitter and verifier, the proofs and the receipt. Answers hold facts and codes and assume no
+layout. Their screen is `/[locale]/admin/import/review` (`features/admin/member-import`), which exists
+only in the same runtime; elsewhere it answers 404. One reducer in `review/` holds its state. A
+decision that was sent stays unresolved until a receipt of the actor is found.
+
+The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
+gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
+runtime login as `DATABASE_URL_RLS`, both on one generated database of an exclusively assigned
+disposable cluster. The harness fixes the tested commit once at the start; the launched build and the
+evidence name it, and a checkout that moved fails the run. No application code knows about that run.
+
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write
 transaction. A metadata replay hint can skip object reads, and replay success still requires

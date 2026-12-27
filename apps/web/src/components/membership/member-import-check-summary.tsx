@@ -1,16 +1,10 @@
 'use client';
 
-import {
-  Alert,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui';
+import { Alert, cn } from '@interdomestik/ui';
+import { Check } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
+import { ImportNotice } from './member-import-card';
+import { MemberImportRows } from './member-import-rows';
 
 type IssueLabel = Readonly<{ key: string; text: string }>;
 
@@ -25,24 +19,29 @@ type RowIssueTable = Readonly<{
   }>[];
 }>;
 
+type MemberImportIssuesProps = Readonly<{
+  fileIssues?: Readonly<{ title: string; issues: readonly IssueLabel[] }>;
+  rowIssues?: RowIssueTable;
+  rowLayout?: 'table' | 'list';
+}>;
+
 type MemberImportCheckSummaryProps = Readonly<{
   title: string;
   summary: string;
   /** Supply a new request number when the user finishes a check and should move to its result. */
   focusRequest?: number;
 }> &
-  (
-    | { state: 'format-valid' }
-    | {
-        state: 'format-invalid';
-        fileIssues?: Readonly<{ title: string; issues: readonly IssueLabel[] }>;
-        rowIssues?: RowIssueTable;
-      }
-  );
+  ({ state: 'format-valid' } | ({ state: 'format-invalid' } & MemberImportIssuesProps));
 
 function IssueList({ issues }: Readonly<{ issues: readonly IssueLabel[] }>) {
   return (
-    <ul className="min-w-0 list-disc space-y-1 ps-5 [overflow-wrap:anywhere]">
+    <ul
+      className={cn(
+        'min-w-0 space-y-1 [overflow-wrap:anywhere]',
+        // One problem is a sentence, not a list with one dot.
+        issues.length > 1 && 'list-disc ps-5'
+      )}
+    >
       {issues.map(issue => (
         <li key={issue.key}>{issue.text}</li>
       ))}
@@ -52,27 +51,45 @@ function IssueList({ issues }: Readonly<{ issues: readonly IssueLabel[] }>) {
 
 function IssuesTable({ caption, lineHeading, issueHeading, rows }: RowIssueTable) {
   return (
-    <Table className="table-fixed [overflow-wrap:anywhere]">
-      <TableCaption className="caption-top pb-2 text-start">{caption}</TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-1/4">{lineHeading}</TableHead>
-          <TableHead>{issueHeading}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map(row => (
-          <TableRow key={row.key}>
-            <TableHead scope="row" className="h-auto p-2 align-top text-foreground">
-              {row.lineLabel}
-            </TableHead>
-            <TableCell className="align-top">
-              <IssueList issues={row.issues} />
-            </TableCell>
-          </TableRow>
+    <MemberImportRows
+      caption={caption}
+      tableClassName="table-fixed [overflow-wrap:anywhere]"
+      columns={[{ label: lineHeading, className: 'w-1/4' }, { label: issueHeading }]}
+      rows={rows.map(({ key, lineLabel, issues }) => ({
+        key,
+        cells: [lineLabel, <IssueList key="issues" issues={issues} />],
+      }))}
+    />
+  );
+}
+
+/** The cell-free file and row issues, without a heading or live region of their own. */
+export function MemberImportIssues({ fileIssues, rowIssues, rowLayout }: MemberImportIssuesProps) {
+  const id = useId();
+  return (
+    <>
+      {fileIssues && (
+        <Alert variant="destructive" role="group" aria-labelledby={`${id}-file-issues`}>
+          <h3 id={`${id}-file-issues`} className="mb-1">
+            {fileIssues.title}
+          </h3>
+          <IssueList issues={fileIssues.issues} />
+        </Alert>
+      )}
+      {rowIssues &&
+        (rowLayout === 'list' ? (
+          <div role="group" aria-label={rowIssues.caption} className="divide-y">
+            {rowIssues.rows.map(row => (
+              <div key={row.key} className="grid gap-1 py-2">
+                <strong data-testid="staff-import-issue-line">{row.lineLabel}</strong>
+                <IssueList issues={row.issues} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <IssuesTable {...rowIssues} />
         ))}
-      </TableBody>
-    </Table>
+    </>
   );
 }
 
@@ -89,35 +106,45 @@ export function MemberImportCheckSummary(props: MemberImportCheckSummaryProps) {
     }
   }, [focusRequest]);
 
-  return (
-    <section aria-labelledby={id} className="min-w-0 max-w-full space-y-3 [overflow-wrap:anywhere]">
+  const invalid = props.state === 'format-invalid';
+  const head = (
+    <>
       <h2
         id={id}
         ref={headingRef}
         tabIndex={-1}
         aria-describedby={`${id}-summary`}
-        className="scroll-mt-24 rounded-sm text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        className="scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
       >
         {title}
       </h2>
-      <p
-        id={`${id}-summary`}
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="text-sm"
-      >
+      <p id={`${id}-summary`} role="status" aria-live="polite" aria-atomic="true">
         {summary}
       </p>
-      {fileIssues && (
-        <Alert variant="destructive" role="group" aria-labelledby={`${id}-file-issues`}>
-          <h3 id={`${id}-file-issues`} className="mb-1 font-medium">
-            {fileIssues.title}
-          </h3>
-          <IssueList issues={fileIssues.issues} />
-        </Alert>
+    </>
+  );
+  return (
+    <section
+      aria-labelledby={id}
+      data-slot="card"
+      className="grid min-w-0 max-w-full gap-4 border bg-card p-5 [overflow-wrap:anywhere] min-[900px]:p-6"
+    >
+      {invalid ? (
+        <ImportNotice>{head}</ImportNotice>
+      ) : (
+        // Green means in order: the words say it too.
+        <div className="flex gap-3.5">
+          <span
+            data-slot="tile"
+            aria-hidden="true"
+            className="!bg-[hsl(var(--success-soft))] !text-[hsl(var(--success-soft-foreground))]"
+          >
+            <Check />
+          </span>
+          <div className="grid min-w-0 gap-1.5">{head}</div>
+        </div>
       )}
-      {rowIssues && <IssuesTable {...rowIssues} />}
+      <MemberImportIssues fileIssues={fileIssues} rowIssues={rowIssues} />
     </section>
   );
 }
