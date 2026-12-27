@@ -77,13 +77,10 @@ export function StaffClaimsControls({
   // The one choice on its way; every other list shows what the address says.
   const [chosen, setChosen] = useState<Readonly<{ group: string; value: string }> | null>(null);
 
-  // The router runs the navigation inside this transition, so isPending stays
-  // true until the destination tree commits (or a history traversal supersedes
-  // it). It is the only signal that releases the controls; no timer does.
+  // The controls wait for the transition to commit or be superseded by history traversal.
   const [isNavigationPending, startTransition] = useTransition();
   const [pendingKind, setPendingKind] = useState<PendingKind | null>(null);
-  // Synchronous owner claim: a duplicate activation in the same event turn runs
-  // before isPending re-renders, so it has to see the claim immediately.
+  // A synchronous guard catches duplicate activation before the next render.
   const navigationOwnerRef = useRef(false);
 
   useLayoutEffect(() => {
@@ -207,7 +204,9 @@ export function StaffClaimsControls({
                 placeholder={searchPlaceholder}
                 data-testid="staff-claims-search-input"
               />
-              <div className={`${officeStyles.searchActions} flex flex-wrap gap-2`}>
+              <div
+                className={`${officeStyles.searchActions} ${styles.searchActions} flex flex-wrap gap-2`}
+              >
                 <button
                   disabled={controlsBusy}
                   className={`${OUTLINED_LINK} scroll-my-24 disabled:cursor-not-allowed`}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { proveStaffQueue } from './staff-queue-rls.fixture';
+import { proveStaffQueue } from './__tests__/staff-queue-rls.fixture';
 
 // Explicit runner: pnpm db:rls:test:staff-detail (scripts/staff-detail-rls.md).
 const enabled =

@@ -22,7 +22,7 @@ function isActionableStatus(
   return !!value && (ACTIONABLE_CLAIM_STATUSES as readonly string[]).includes(value);
 }
 
-export function buildStaffClaimsSearchCondition(term: string) {
+function buildSearchCondition(term: string) {
   const pattern = `%${term}%`;
   return or(
     ilike(claims.title, pattern),
@@ -69,7 +69,7 @@ export function buildStaffClaimsListConditions(params: {
 
   const searchTerm = normalizeSearch(params.search);
   if (searchTerm) {
-    const searchCondition = buildStaffClaimsSearchCondition(searchTerm);
+    const searchCondition = buildSearchCondition(searchTerm);
     if (searchCondition) conditions.push(searchCondition);
   }
 

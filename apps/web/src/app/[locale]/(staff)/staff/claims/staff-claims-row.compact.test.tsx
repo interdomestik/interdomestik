@@ -140,8 +140,8 @@ it('shows the phase chip, case reference and one member name beside the task and
   expect(row).not.toHaveTextContent('MEM-66');
   expect(row.querySelector('[data-office-column="updated"]')).toBeNull();
   expect(details.getByTestId('staff-claim-deadline')).toHaveTextContent('Afati i anëtarit');
-  expect(details.getByTestId('staff-claims-task-link')).toHaveAttribute(
-    'href',
-    '/staff/claims/claim-1#staff-claim-requests'
-  );
+  const action = within(details.getByTestId('staff-claims-task-link')).getByRole('link');
+  expect(details.getAllByRole('link')).toEqual([action]);
+  expect(details.getByRole('heading', { name: 'Xham i thyer' })).not.toContainElement(action);
+  expect(action).toHaveAttribute('href', '/staff/claims/claim-1#staff-claim-requests');
 });

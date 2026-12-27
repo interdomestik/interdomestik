@@ -243,10 +243,10 @@ export async function readStaffQueueFacts(row: Locator) {
   const member = (await memberNumber.count())
     ? (await memberNumber.innerText()).replace(/^#/u, '')
     : null;
-  const date = (await updated.innerText()).trim();
-  const phase = row.getByTestId('case-phase-small');
+  const date = (await updated.count()) ? (await updated.innerText()).trim() : null;
+  const phase = row.getByTestId('staff-claim-phase');
   await expect(phase).toBeVisible();
-  const phaseLabel = await phase.locator('strong').innerText();
+  const phaseLabel = await phase.innerText();
   const cellCount = await row.locator('td').count();
   return { caseNumber, member, date, phaseLabel, cellCount };
 }
@@ -258,7 +258,7 @@ export async function expectStaffQueueDetailFacts(
 ) {
   const { caseNumber, member, date, phaseLabel, cellCount } = facts;
   await expect(row.locator('td')).toHaveCount(cellCount);
-  await expect(row.getByTestId('case-phase-small').locator('strong')).toHaveText(phaseLabel);
+  await expect(row.getByTestId('staff-claim-phase')).toHaveText(phaseLabel);
   await expect(row.getByTestId('staff-claim-reference')).toBeHidden();
   await expect(row.getByTestId('staff-claim-member-number')).toBeHidden();
   await expect(row.locator('[data-office-column="updated"]')).toBeHidden();
@@ -268,4 +268,17 @@ export async function expectStaffQueueDetailFacts(
   await expect(detail.getByTestId('staff-claim-workspace-reference')).toHaveText(caseNumber);
   if (member) await expect(detail.getByTestId('staff-claim-detail-member')).toContainText(member);
   if (date) await expect(detail.getByTestId('staff-claim-detail-claim')).toContainText(date);
+}
+
+export async function expectLastStaffActionAboveDock(page: Page, queue: Locator) {
+  const lastAction = queue.getByTestId('staff-claims-view').last();
+  await lastAction.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const dock = page.getByTestId('role-shell-bottom-nav');
+  await expect
+    .poll(async () => {
+      const action = await lastAction.boundingBox();
+      const bar = await dock.boundingBox();
+      return action && bar && action.y >= 0 && action.y + action.height <= bar.y;
+    })
+    .toBe(true);
 }

@@ -24,6 +24,22 @@
   font-weight: 650;
 }
 
+[data-picture-queue] .searchActions {
+  display: contents;
+}
+
+.workspace[data-picture-queue] .controls [data-slot='filter-search'] > input {
+  flex: 1 1 60%;
+  min-inline-size: 60%;
+}
+
+.workspace[data-picture-queue] .controls .searchActions > :is(button, a) {
+  flex: none;
+  align-self: stretch;
+  min-height: max(44px, var(--control));
+  font-size: var(--fs-body);
+}
+
 .facets {
   display: grid;
   flex: 1 0 100%;
@@ -148,28 +164,6 @@
   flex: 1 0 100%;
 }
 
-.workspace [data-with-action] [data-office-column='title'] a {
-  display: inline-flex;
-  align-items: start;
-  min-width: 44px;
-  position: relative;
-}
-
-.workspace [data-with-action] [data-office-column='title'] a::after {
-  content: '';
-  inset-block-end: auto;
-  min-height: 44px;
-  z-index: 1;
-}
-
-.workspace [data-with-action] [data-office-column='title'] a:hover {
-  text-decoration: underline;
-}
-
-.workspace [data-with-action] > [data-office-column='title'] > [data-office-phone] {
-  display: none;
-}
-
 .workspace[data-picture-queue] [data-office-list] [data-with-action][data-edge='turn'] {
   background: hsl(var(--primary-soft));
   border-inline-start: 4px solid hsl(var(--primary));
@@ -227,6 +221,10 @@
 }
 
 @media (max-width: 899.9px) {
+  .workspace[data-picture-queue] .controls .searchActions > :is(button, a) {
+    min-height: max(44px, 3.5rem);
+  }
+
   .workspace[data-picture-queue] [data-office-list] tr[data-with-action] {
     padding-block-end: var(--sp-2);
   }
@@ -235,8 +233,8 @@
     flex-basis: 100%;
   }
 
-  .workspace[data-picture-queue] [data-office-column='phase'] [data-office-desktop] {
-    display: none;
+  .workspace [data-with-action] [data-office-column='title'] > :is(h2, h3) {
+    padding-inline-end: 0;
   }
 }
 
@@ -282,7 +280,8 @@
     clip-path: inset(50%);
   }
 
-  .workspace [data-with-action] [data-office-column='title'] a::after {
-    inset-block-start: -12px;
+  .rowAction {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
   }
 }

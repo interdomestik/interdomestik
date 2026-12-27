@@ -4,6 +4,7 @@ import {
   claims,
   desc,
   eq,
+  ilike,
   inArray,
   user,
   type TenantTransaction,
@@ -11,14 +12,13 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { aliasedTable, sql } from 'drizzle-orm';
+import { aliasedTable, or, sql } from 'drizzle-orm';
 import type { DiasporaOriginFilter } from '../claims/diaspora-origin-filter';
 import { claimLifecycleStatusSql } from '../claims/lifecycle-read-sql';
 import { resolveRegisterQueueActor } from '../claims/case-register-access';
 import { buildValidDiasporaOriginNoteCondition } from './staff-claims-diaspora-origin-notes';
 import {
   buildStaffClaimsListConditions,
-  buildStaffClaimsSearchCondition,
   type StaffClaimsAssignmentFilter,
 } from './staff-claims-list-filters';
 import { mapStaffClaimsListRows, type StaffClaimsListItem } from './staff-claims-list-mapper';
@@ -120,6 +120,16 @@ export async function getStaffClaimsList(
       (actor.branchId?.trim() || null) === reader.branchId;
     return withTenantAuthority(authority, async tx => {
       const searchTerm = search?.trim();
+      const pattern = `%${searchTerm ?? ''}%`;
+      const textMatch = searchTerm
+        ? or(
+            ilike(claims.title, pattern),
+            ilike(claims.companyName, pattern),
+            ilike(claims.claimNumber, pattern),
+            ilike(user.name, pattern),
+            ilike(user.memberNumber, pattern)
+          )
+        : sql`true`;
       const scope = tx
         .select({
           tenantId: claims.tenantId,
@@ -128,10 +138,7 @@ export async function getStaffClaimsList(
           updatedAt: sql`${claims.updatedAt}`.as('updated_at'),
           claimNumber: claims.claimNumber,
           title: claims.title,
-          textMatch:
-            sql`${searchTerm ? buildStaffClaimsSearchCondition(searchTerm) : sql`true`}`.as(
-              'text_match'
-            ),
+          textMatch: sql`${textMatch}`.as('text_match'),
         })
         .from(claims)
         .leftJoin(user, eq(claims.userId, user.id))

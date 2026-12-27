@@ -14,6 +14,7 @@ import { gotoApp } from '../utils/navigation';
 import {
   activateRootFontScale,
   expectAccountEntryOpensPage,
+  expectLastStaffActionAboveDock,
   expectReflow,
   expectStaffQueueDetailFacts,
   readStaffQueueFacts,
@@ -66,15 +67,17 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(row).toHaveCSS('display', 'flex');
   await expect(row.getByRole('link')).toHaveCount(1);
+  await expect(row.getByRole('heading').getByRole('link')).toHaveCount(0);
   await expect(caseLink).toHaveAttribute('href', desktopHref);
   await page.keyboard.press('Tab');
   await caseLink.focus();
   await expect(caseLink).toBeFocused();
   const hitArea = await caseLink.evaluate(link => {
-    const style = getComputedStyle(link, '::after');
+    const style = getComputedStyle(link);
+    const { width, height } = link.getBoundingClientRect();
     return {
-      width: Number.parseFloat(style.width),
-      height: Number.parseFloat(style.height),
+      width,
+      height,
       outline: style.outlineStyle,
     };
   });
@@ -131,6 +134,9 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await filters.getByTestId('staff-claims-filters-toggle').click();
   await expect(filters.getByTestId('staff-claims-assignment-filters')).toBeVisible();
   await expectReflow(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectLastStaffActionAboveDock(page, claimsQueue);
 });
 
 test('assigned staff case stays inside the shared mobile shell', async ({

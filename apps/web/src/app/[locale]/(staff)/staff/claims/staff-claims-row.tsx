@@ -168,7 +168,8 @@ export function StaffClaimsRow({
         : attention?.nextActor === 'staff'
           ? SECTION_DOCUMENTS
           : null;
-  const taskHref = caseHref && taskSection ? `${caseHref}#${taskSection}` : caseHref;
+  const taskHref =
+    picture && !closed && caseHref ? (taskSection ? `${caseHref}#${taskSection}` : caseHref) : null;
   const taskLabel =
     taskSection === SECTION_REQUESTS
       ? 'staff_queue.picture.open_request'
@@ -179,13 +180,15 @@ export function StaffClaimsRow({
     <CaseRow
       testId="staff-claims-row"
       closed={closed}
+      cellTestIds={taskHref ? { action: 'staff-claims-task-link' } : undefined}
       action={
-        picture && !closed && taskHref ? (
+        taskHref ? (
           <Link
             className={styles.rowAction}
             href={taskHref}
             prefetch={false}
-            data-testid="staff-claims-task-link"
+            data-testid="staff-claims-view"
+            aria-describedby={followUp?.id}
           >
             <FileText aria-hidden="true" />
             <span>{tClaims(taskLabel)}</span>
@@ -211,7 +214,7 @@ export function StaffClaimsRow({
         <StaffCaseTitle
           claim={claim}
           heading={Heading}
-          href={caseHref}
+          href={taskHref ? null : caseHref}
           followUpId={followUp?.id}
           myAssignment={mine ? assignment : undefined}
         />
@@ -235,7 +238,7 @@ export function StaffClaimsRow({
       phase={
         picture ? (
           <div className={styles.rowFacts}>
-            <span className={styles.phaseChip}>
+            <span className={styles.phaseChip} data-testid="staff-claim-phase">
               <StaffPhase claim={claim} unavailable={unavailable} picture />
             </span>
             {claim.claimNumber && claim.title && (

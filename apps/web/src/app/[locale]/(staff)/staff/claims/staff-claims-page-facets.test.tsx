@@ -99,7 +99,7 @@ describe('assigned staff queue facets', () => {
       'href',
       '/staff/claims/oldest#staff-claim-case-basis'
     );
-    expect(screen.getByTestId('staff-claims-task-link')).toHaveAttribute(
+    expect(within(screen.getByTestId('staff-claims-task-link')).getByRole('link')).toHaveAttribute(
       'href',
       '/staff/claims/newer#staff-claim-case-basis'
     );
@@ -153,7 +153,7 @@ describe('assigned staff queue facets', () => {
     ).toHaveTextContent('1');
     expect(screen.getByTestId('staff-claims-group-member')).toBeInTheDocument();
     expect(screen.getByTestId('staff-claim-overdue-follow-up')).toBeInTheDocument();
-    expect(screen.getByTestId('staff-claims-task-link')).toHaveAttribute(
+    expect(within(screen.getByTestId('staff-claims-task-link')).getByRole('link')).toHaveAttribute(
       'href',
       '/staff/claims/claim-1#staff-claim-requests'
     );
