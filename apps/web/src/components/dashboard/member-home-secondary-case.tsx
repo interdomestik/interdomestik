@@ -5,14 +5,7 @@ import type { CaseSummary } from '@interdomestik/domain-member';
 import { CarFront, ChevronRight, Folder } from 'lucide-react';
 
 import { memberCaseHref } from './member-case-href';
-import {
-  caseRank,
-  caseTitle,
-  focusedCase,
-  HOME_CASE_LIMIT,
-  isOpenCase,
-  previewWords,
-} from './member-home-case';
+import { caseRank, caseTitle, focusedCase, isOpenCase, previewWords } from './member-home-case';
 import styles from './member-home.module.css';
 import type { MemberPortalCopy } from './member-portal-runtime';
 import type { MemberTurnResult } from './member-turn-region';
@@ -47,39 +40,29 @@ export async function MemberHomeSecondaryCase({ copy, promise, turnPromise }: Pr
         : labels.nextStepValue;
   const Sign = summary.caseKind === 'accident' ? CarFront : Folder;
   return (
-    <>
-      <article
-        className={`${styles.panel} ${styles.secondary}`}
-        data-testid="member-secondary-case"
-      >
-        <div className={styles.secondaryHead}>
-          <span className={styles.sign}>
-            <Sign aria-hidden="true" />
-          </span>
-          <div>
-            <h2>{previewWords(caseTitle(summary, labels.referenceFallback), 5)}</h2>
-            <p className={styles.lead}>{previewWords(line, 5)}</p>
-            <CasePhase
-              phase={casePhaseFromStatus(summary.status)}
-              turn={yourTurn ? 'you' : turn.ok ? 'office' : null}
-              size="small"
-              hideTurn
-              checkLabel={copy.home.check_phase}
-            />
-          </div>
+    <article className={`${styles.panel} ${styles.secondary}`} data-testid="member-secondary-case">
+      <div className={styles.secondaryHead}>
+        <span className={styles.sign}>
+          <Sign aria-hidden="true" />
+        </span>
+        <div>
+          <h2>{previewWords(caseTitle(summary, labels.referenceFallback), 5)}</h2>
+          <p className={styles.lead}>{previewWords(line, 5)}</p>
+          <CasePhase
+            phase={casePhaseFromStatus(summary.status)}
+            turn={yourTurn ? 'you' : turn.ok ? 'office' : null}
+            size="small"
+            hideTurn
+            checkLabel={copy.home.check_phase}
+          />
         </div>
-        {href && (
-          <Link className={styles.progress} href={href}>
-            {copy.home.view_progress}
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        )}
-      </article>
-      {summaries.length > HOME_CASE_LIMIT && (
-        <Link href="/member/claims" className={styles.progress}>
-          {copy.home.all_cases}
+      </div>
+      {href && (
+        <Link className={styles.progress} href={href}>
+          {copy.home.view_progress}
+          <ChevronRight aria-hidden="true" />
         </Link>
       )}
-    </>
+    </article>
   );
 }

@@ -1,5 +1,28 @@
 import styles from './member-home.module.css';
 
+export function OpenCasesArt() {
+  return (
+    <svg
+      aria-hidden="true"
+      className={styles.art}
+      data-testid="member-open-cases-art"
+      viewBox="0 0 212 153"
+      fill="none"
+    >
+      <ellipse cx="108" cy="79" rx="99" ry="66" fill="hsl(var(--primary-mark))" />
+      <ellipse cx="106" cy="125" rx="65" ry="5" fill="hsl(var(--primary) / .15)" />
+      <path
+        d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
+        transform="translate(34 4) scale(6)"
+        fill="hsl(var(--primary-soft))"
+        stroke="hsl(var(--primary))"
+        strokeWidth=".55"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ChassisPhotoArt() {
   return (
     <svg

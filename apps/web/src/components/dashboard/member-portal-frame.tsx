@@ -34,7 +34,12 @@ export function MemberPortalFrame({ actionsRegion, caseRegion, copy }: FrameProp
         </section>
         <QuickEntries copy={copy} />
         <details className={styles.more} data-testid="member-home-more">
-          <summary>{copy.home.more}</summary>
+          <summary
+            className={`${styles.panel} ${styles.quickLink} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+          >
+            <span>{copy.home.more}</span>
+            <ChevronRight aria-hidden="true" />
+          </summary>
           <aside data-testid="member-portal-disclaimer" className="type-small">
             {copy.disclaimer}
           </aside>

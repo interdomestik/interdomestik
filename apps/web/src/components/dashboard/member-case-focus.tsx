@@ -10,6 +10,7 @@ import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
 
 import { memberCaseHref } from './member-case-href';
+import { OpenCasesArt } from './member-home-art';
 import { caseTitle, focusedCase, isOpenCase, previewWords } from './member-home-case';
 import styles from './member-home.module.css';
 import { actionBucket, newCasePath } from './member-new-case-path';
@@ -155,10 +156,11 @@ function SingleCase({
 function SeveralCases({ copy, count }: Readonly<{ copy: MemberPortalCopy; count: string | null }>) {
   return (
     <div className={styles.panel}>
-      <div className={styles.hero}>
+      <div className={styles.hero} data-illustrated>
         <h2>
           {copy.home.several}: {count}
         </h2>
+        <OpenCasesArt />
       </div>
       <div className={styles.body}>
         <p className={styles.lead}>{copy.home.several_hint}</p>

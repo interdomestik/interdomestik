@@ -1,6 +1,6 @@
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import claims from '@/messages/sq/claims.json';
@@ -8,6 +8,7 @@ import messages from '@/messages/sq/dashboard.json';
 
 import { MemberHomeSecondaryCase } from './member-home-secondary-case';
 import { MemberPortalFrame } from './member-portal-frame';
+import { PortalCasesRegion } from './member-portal-runtime';
 import { copy, request, summaries } from './member-portal-runtime-test-support';
 import { MemberTurn } from './member-turn-region';
 
@@ -125,7 +126,7 @@ describe('member home view', () => {
     expect(screen.queryByText(home.chassis_hint)).not.toBeInTheDocument();
   });
 
-  it('shows the all-cases link at the existing threshold and labels a second pending case', async () => {
+  it('keeps the all-cases link inside More at the existing threshold and labels a second pending case', async () => {
     const turnPromise = Promise.resolve({
       ok: true as const,
       request: { ...request, waitingClaimIds: ['claim-1', 'claim-2'] },
@@ -135,27 +136,40 @@ describe('member home view', () => {
       { ...cases[0]!, id: 'claim-4' },
     ];
     for (const remainder of [otherCases.slice(0, 1), otherCases]) {
+      const props = {
+        copy: copySQ,
+        promise: Promise.resolve([...cases, ...remainder]),
+        turnPromise,
+      };
       const view = render(
         <NextIntlClientProvider locale="sq" messages={claims} timeZone="UTC">
-          {await MemberHomeSecondaryCase({
-            copy: { ...copySQ, home: { ...home, your_turn: turnCopy.title } },
-            promise: Promise.resolve([...cases, ...remainder]),
-            turnPromise,
-          })}
+          <MemberPortalFrame
+            copy={copySQ}
+            caseRegion={await MemberHomeSecondaryCase({
+              ...props,
+              copy: { ...copySQ, home: { ...home, your_turn: turnCopy.title } },
+            })}
+            actionsRegion={await PortalCasesRegion({ ...props, locale: 'sq' })}
+          />
         </NextIntlClientProvider>
       );
-      expect(screen.getByText(turnCopy.title)).toBeVisible();
-      expect(screen.getByRole('link', { name: home.view_progress })).toHaveAttribute(
+      const secondary = within(screen.getByTestId('member-secondary-case'));
+      expect(secondary.getByText(turnCopy.title)).toBeVisible();
+      expect(secondary.getByRole('link', { name: home.view_progress })).toHaveAttribute(
         'href',
         '/member/claims/claim-2'
       );
+      const more = screen.getByTestId('member-home-more');
+      fireEvent.click(within(more).getByText(home.more));
+      expect(more).toHaveAttribute('open');
       if (remainder.length === 2) {
-        expect(screen.getByRole('link', { name: home.all_cases })).toHaveAttribute(
-          'href',
-          '/member/claims'
-        );
+        const allCases = screen.getByRole('link', { name: new RegExp(home.all_cases) });
+        expect(more).toContainElement(allCases);
+        expect(allCases).toHaveAttribute('href', '/member/claims');
       } else {
-        expect(screen.queryByRole('link', { name: home.all_cases })).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('link', { name: new RegExp(home.all_cases) })
+        ).not.toBeInTheDocument();
       }
       view.unmount();
     }

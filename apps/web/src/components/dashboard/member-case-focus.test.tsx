@@ -116,6 +116,7 @@ describe('the one thing that leads the member home', () => {
     const closed: CaseSummary = { ...draft, id: 'c', status: 'resolved', nextStep: 'complete' };
     await show(Promise.resolve([submitted, { ...submitted, id: 'b' }, closed]));
     expect(screen.getByRole('heading', { level: 2, name: 'Open cases: 2' })).toBeVisible();
+    expect(screen.getByTestId('member-open-cases-art')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('link', { name: 'View your cases' })).toHaveAttribute(
       'href',
       '/member/claims'
