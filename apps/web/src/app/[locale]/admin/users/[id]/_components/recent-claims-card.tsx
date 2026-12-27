@@ -1,10 +1,11 @@
 import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
-import { OpsTable } from '@/components/ops/OpsTable';
+import { CaseListState } from '@/components/office/case-list-state';
+import { OfficeTable } from '@/components/office/office-table';
+import { OPS_TEST_IDS } from '@/components/ops/testids';
 import { toOpsBadgeVariant } from '@/components/ops/adapters/status';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { Button } from '@interdomestik/ui/components/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { getTranslations } from 'next-intl/server';
 import { formatPilotDate } from '@/lib/utils/date';
 
@@ -58,16 +59,21 @@ export async function RecentClaimsCard({
   };
 
   const columns = [
-    { key: 'title', header: tClaims('table.title') },
-    { key: 'status', header: tClaims('table.status') },
-    { key: 'created', header: tClaims('table.created') },
+    { key: 'title', label: tClaims('table.title') },
+    { key: 'status', label: tClaims('table.status') },
+    { key: 'created', label: tClaims('table.created') },
+    { key: 'action', label: t('actions.view_claim'), isAction: true },
   ];
 
   const renderClaimAction = (claim: RecentClaim) => {
     const href = claimHref(claim.id);
     if (!href) return null;
     return (
-      <Button asChild size="sm" variant="outline">
+      <Button
+        asChild
+        variant="link"
+        className="min-h-11 max-w-full whitespace-normal !px-0 underline"
+      >
         <Link href={href}>
           {t('actions.view_claim')}
           {claim.title ? <span className="sr-only">: {claim.title}</span> : null}
@@ -76,46 +82,53 @@ export async function RecentClaimsCard({
     );
   };
 
-  const rows = recentClaims.map(claim => {
-    return {
-      id: claim.id,
-      cells: [
-        <div key="title" className="max-w-[240px]">
-          <div className="truncate" title={claim.title ?? undefined}>
-            {claim.title}
-          </div>
-          <div className="text-xs text-muted-foreground">
+  const title = t('sections.recent_claims');
+  if (recentClaims.length === 0) {
+    return (
+      <section className="min-w-0 space-y-3" data-testid={OPS_TEST_IDS.TABLE.ROOT}>
+        <h2>{title}</h2>
+        <div data-testid={OPS_TEST_IDS.TABLE.EMPTY}>
+          <CaseListState kind="empty" heading="p" title={t('labels.no_claims')} />
+        </div>
+      </section>
+    );
+  }
+
+  const rows = recentClaims.map(claim => ({
+    key: claim.id,
+    cells: {
+      title: (
+        <>
+          <div className="font-semibold">{claim.title}</div>
+          <small>
             {claim.claimAmount
               ? `${claim.claimAmount} ${claim.currency || 'EUR'}`
               : tCommon('none')}
-          </div>
-        </div>,
+          </small>
+        </>
+      ),
+      status: (
         <OpsStatusBadge
-          key="status"
           variant={toOpsBadgeVariant(claim.status)}
           label={tClaims(`status.${claim.status}` as never)}
-        />,
-        <span key="created">
-          {formatPilotDate(claim.createdAt || undefined, locale, tCommon('none'))}
-        </span>,
-      ],
-      actions: renderClaimAction(claim),
-    };
-  });
+        />
+      ),
+      created: formatPilotDate(claim.createdAt || undefined, locale, tCommon('none')),
+      action: renderClaimAction(claim),
+    },
+  }));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium">{t('sections.recent_claims')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <OpsTable
-          columns={columns}
-          rows={rows}
-          emptyLabel={t('labels.no_claims')}
-          actionsHeader={t('actions.view_claim')}
-        />
-      </CardContent>
-    </Card>
+    <section className="min-w-0 space-y-3">
+      <h2>{title}</h2>
+      <OfficeTable
+        testId={OPS_TEST_IDS.TABLE.ROOT}
+        rowTestId={OPS_TEST_IDS.TABLE.ROW}
+        cellTestIds={{ action: OPS_TEST_IDS.TABLE.ACTIONS }}
+        caption={title}
+        columns={columns}
+        rows={rows}
+      />
+    </section>
   );
 }

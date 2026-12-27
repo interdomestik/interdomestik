@@ -20,6 +20,19 @@ async function expectInsideViewport(control: Locator) {
   expect(right).toBeLessThanOrEqual(width + 1);
 }
 
+async function readPersonRow(row: Locator, profileLabel: string) {
+  const profile = row.getByRole('link', { name: profileLabel });
+  await expectInsideViewport(profile);
+  await expectInsideViewport(row.getByRole('combobox'));
+  const cells = row.getByRole('cell');
+  await expect(cells).toHaveCount(5);
+  for (const cell of await cells.all()) {
+    await expectInsideViewport(cell);
+  }
+  const facts = (await cells.allInnerTexts()).map(text => text.replaceAll(/\s+/gu, ' ').trim());
+  return { facts, href: await profile.getAttribute('href') };
+}
+
 test.beforeEach(async ({}, info) => {
   const { origin } = getProjectUrlInfo(info, null);
   info.skip(
@@ -72,7 +85,14 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     );
     const row = directory.getByRole('row').filter({ hasText: email, visible: true });
     await expect(row).toHaveCount(1);
-    await row.getByRole('link', { name: catalog.users_table.view_profile }).click();
+    const profileLabel = catalog.users_table.view_profile;
+    const phone = await readPersonRow(row, profileLabel);
+    await expect(row).toHaveCSS('display', 'flex');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(row).toHaveCSS('display', 'table-row');
+    expect(await readPersonRow(row, profileLabel)).toEqual(phone);
+    await page.setViewportSize({ width: 320, height: 820 });
+    await row.getByRole('link', { name: profileLabel }).click();
     await expect(page.getByRole('heading', { name: roles.title, exact: true })).toBeVisible();
 
     const role = page.getByTestId('role-select-trigger').filter({ visible: true });

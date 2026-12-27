@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/utils/number';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { getTranslations } from 'next-intl/server';
 
@@ -13,27 +14,20 @@ export async function ClaimsStatsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium">{t('sections.claims_overview')}</CardTitle>
+        <CardTitle as="h2">{t('sections.claims_overview')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border bg-background p-4">
-            <p className="text-xs text-muted-foreground">{t('claims.total')}</p>
-            <p className="text-2xl font-semibold">{counts.total}</p>
-          </div>
-          <div className="rounded-xl border bg-background p-4">
-            <p className="text-xs text-muted-foreground">{t('claims.open')}</p>
-            <p className="text-2xl font-semibold">{counts.open}</p>
-          </div>
-          <div className="rounded-xl border bg-background p-4">
-            <p className="text-xs text-muted-foreground">{t('claims.resolved')}</p>
-            <p className="text-2xl font-semibold">{counts.resolved}</p>
-          </div>
-          <div className="rounded-xl border bg-background p-4">
-            <p className="text-xs text-muted-foreground">{t('claims.rejected')}</p>
-            <p className="text-2xl font-semibold">{counts.rejected}</p>
-          </div>
-        </div>
+        <dl className="divide-y">
+          {(['total', 'open', 'resolved', 'rejected'] as const).map(key => (
+            <div
+              key={key}
+              className="flex flex-wrap justify-between gap-2 py-2 first:pt-0 last:pb-0"
+            >
+              <dt>{t(`claims.${key}`)}</dt>
+              <dd className="font-semibold tabular-nums">{formatNumber(counts[key], locale)}</dd>
+            </div>
+          ))}
+        </dl>
       </CardContent>
     </Card>
   );

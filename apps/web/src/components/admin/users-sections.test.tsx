@@ -19,6 +19,7 @@ vi.mock('@/components/admin/users-table', () => ({
 
 // Mock next-intl
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: () => (key: string) => {
     const translations: Record<string, string> = {
       'sections.members': 'Assigned Members',
@@ -26,6 +27,7 @@ vi.mock('next-intl', () => ({
       'sections.agents': 'Agents',
       'sections.staff': 'Staff & Admins',
       no_users: 'No users found',
+      'officeList.filteredEmpty': 'No results match these filters.',
     };
     return translations[key] || key;
   },
@@ -85,6 +87,12 @@ describe('UsersSections', () => {
   it('renders empty state when no users', () => {
     render(<UsersSections users={[]} agents={mockAgents} />);
     expect(screen.getByText('No users found')).toBeInTheDocument();
+  });
+
+  it('distinguishes a filtered empty result', () => {
+    render(<UsersSections users={[]} agents={mockAgents} filtered />);
+    expect(screen.getByText('No results match these filters.')).toBeInTheDocument();
+    expect(screen.queryByText('No users found')).not.toBeInTheDocument();
   });
 
   it('renders assigned members section', () => {

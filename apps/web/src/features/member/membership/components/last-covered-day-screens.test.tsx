@@ -172,7 +172,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
           cancelAtPeriodEnd: true,
         },
         membershipStatus: 'scheduled_cancel',
-        membershipBadgeClass: '',
+        membershipTone: 'waiting',
         isMembershipProfile: true,
         role: 'member',
         currentTenantId: null,
