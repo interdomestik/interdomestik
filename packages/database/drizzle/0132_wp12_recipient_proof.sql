@@ -38,8 +38,9 @@ ALTER TABLE public.claim_documents ENABLE ALWAYS TRIGGER claim_document_stamp_up
 ALTER TABLE public.claim_document_upload_times ENABLE ALWAYS TRIGGER claim_document_upload_time_guard;
 ALTER TABLE public.claim_document_upload_times ENABLE ALWAYS TRIGGER claim_document_upload_time_no_truncate;
 --> statement-breakpoint
--- Each text needs one visible character. The first set of the checks names Unicode white space, control
--- and invisible characters. The second names the control and invisible ones, which no reference may hold.
+-- Each text needs one visible character. The first set of the checks names the listed white space,
+-- control and invisible characters. The second names the listed control and invisible ones, which no
+-- reference may hold.
 CREATE TABLE public.claim_correspondence_dispatch_proofs (
   tenant_id text NOT NULL,
   claim_id text NOT NULL,
@@ -110,14 +111,15 @@ CREATE UNIQUE INDEX claim_observations_correlation_uq
 CREATE UNIQUE INDEX claim_observations_correction_uq
   ON public.claim_correspondence_observations (corrects_id);
 --> statement-breakpoint
--- The one comparison of references. Compatibility forms are unified, every white space, control or
--- invisible character is dropped and dashes and case are folded. An office receipt is ASCII by its own
--- constraint, so ASCII case is the whole case fold. Only the owner's trigger calls it.
+-- A stated reference is refused when, after compatibility decomposition (NFKD), its ASCII letters and digits,
+-- ignoring case and every other character, equal those of an office receipt number of the same case, or when
+-- it contains that number as whole letter/digit groups and the number has at least 6 letters and digits.
+-- Look-alike letters of other scripts, changed, added or removed letters or digits, a label joined without a
+-- separator, office numbers of other cases and invented references are not claimed: the signed attestation
+-- carries those. The key is the reference as groups of ASCII letters and digits, one space between.
 CREATE FUNCTION public.claim_recipient_reference_key(p_reference text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
-  SELECT lower(regexp_replace(regexp_replace(normalize(p_reference, NFKC),
-    '[\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]+', '', 'g'),
-    '[\u2010-\u2015\u2212]', '-', 'g') COLLATE "C")
+  SELECT ' ' || btrim(regexp_replace(lower(normalize(p_reference, NFKD) COLLATE "C"), '[^a-z0-9]+', ' ', 'g'), ' ') || ' '
 $$;
 CREATE FUNCTION public.claim_recipient_proof_visible(p_tenant text, p_claim text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
@@ -327,9 +329,11 @@ BEGIN
     END IF;
   ELSIF NEW.receipt_reference IS NOT NULL AND EXISTS (
     SELECT FROM public.claim_inbound_upload_decisions d
+    CROSS JOIN LATERAL (SELECT public.claim_recipient_reference_key(d.office_receipt_ref) AS office,
+      public.claim_recipient_reference_key(NEW.receipt_reference) AS stated) k
     WHERE (d.tenant_id, d.claim_id) = (NEW.tenant_id, NEW.claim_id)
-      AND public.claim_recipient_reference_key(d.office_receipt_ref)
-        = public.claim_recipient_reference_key(NEW.receipt_reference)
+      AND (replace(k.office, ' ', '') = replace(k.stated, ' ', '')
+        OR (length(replace(k.office, ' ', '')) >= 6 AND position(k.office IN k.stated) > 0))
   ) THEN
     RAISE EXCEPTION USING ERRCODE = 'P1204', MESSAGE = 'Office receipt does not prove the recipient event';
   END IF;

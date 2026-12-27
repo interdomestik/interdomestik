@@ -37,7 +37,7 @@
     },
     {
       "key": "function [\"public\",\"claim_recipient_observation_prepare()\"]",
-      "value": "e5895039e31a811f7849dfdd2e08dd29",
+      "value": "02dae6e31733d4982a442d5b6bd3df8e",
       "migration": "0132_wp12_recipient_proof"
     },
     {
@@ -57,7 +57,7 @@
     },
     {
       "key": "function [\"public\",\"claim_recipient_reference_key(p_reference text)\"]",
-      "value": "fd32923aa4950845842ee2268402a9da",
+      "value": "46ab604a570cecbe32d913b204397d20",
       "migration": "0132_wp12_recipient_proof"
     },
     {
