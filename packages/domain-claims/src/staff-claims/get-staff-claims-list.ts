@@ -119,17 +119,24 @@ export async function getStaffClaimsList(
       actor.id === reader.staffId &&
       (actor.branchId?.trim() || null) === reader.branchId;
     return withTenantAuthority(authority, async tx => {
-      const searchTerm = search?.trim();
-      const pattern = `%${searchTerm ?? ''}%`;
-      const textMatch = searchTerm
-        ? or(
-            ilike(claims.title, pattern),
-            ilike(claims.companyName, pattern),
-            ilike(claims.claimNumber, pattern),
-            ilike(user.name, pattern),
-            ilike(user.memberNumber, pattern)
+      const pattern = `%${search?.trim() ?? ''}%`;
+      const textMatches = tx
+        .select({ match: sql`1` })
+        .from(claims)
+        .leftJoin(user, eq(claims.userId, user.id))
+        .where(
+          and(
+            eq(claims.tenantId, sql`classified.tenant_id`),
+            eq(claims.id, sql`classified.id`),
+            or(
+              ilike(claims.title, pattern),
+              ilike(claims.companyName, pattern),
+              ilike(claims.claimNumber, pattern),
+              ilike(user.name, pattern),
+              ilike(user.memberNumber, pattern)
+            )
           )
-        : sql`true`;
+        );
       const scope = tx
         .select({
           tenantId: claims.tenantId,
@@ -138,7 +145,6 @@ export async function getStaffClaimsList(
           updatedAt: sql`${claims.updatedAt}`.as('updated_at'),
           claimNumber: claims.claimNumber,
           title: claims.title,
-          textMatch: sql`${textMatch}`.as('text_match'),
         })
         .from(claims)
         .leftJoin(user, eq(claims.userId, user.id))
@@ -146,6 +152,7 @@ export async function getStaffClaimsList(
       const result = await tx.execute<StaffQueueReadRow>(
         staffQueueStatement({
           scope,
+          textMatches,
           attentionStaffId: attentionAdmitted ? reader.staffId : null,
           registerAdmitted: Boolean(resolveRegisterQueueActor(queue.session, authority)),
           queue,

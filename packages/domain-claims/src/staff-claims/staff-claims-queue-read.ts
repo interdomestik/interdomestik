@@ -84,6 +84,7 @@ function taskSearch(search: string, labels: StaffQueueOptions['taskLabels']) {
 
 export function staffQueueStatement(params: {
   scope: SQLWrapper;
+  textMatches: SQLWrapper;
   attentionStaffId: string | null;
   registerAdmitted: boolean;
   queue: StaffQueueOptions;
@@ -102,7 +103,7 @@ export function staffQueueStatement(params: {
     late: sql`is_late`,
   }[queue.view];
   const matchesSearch = search
-    ? sql`text_match or task_match or ${taskSearch(search, queue.taskLabels)}`
+    ? sql`exists (${params.textMatches}) or task_match or ${taskSearch(search, queue.taskLabels)}`
     : sql`true`;
 
   // One statement uses a single snapshot for all four counts, the two deadlines and the page.
