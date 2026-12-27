@@ -3,7 +3,7 @@
 // ("Po, autorizoj"); design approved by independent review, design round 4; code head 97468bb8c.
 const WEB = 'apps/web/src';
 
-export const SESSION_READ_FAILURE = {
+const SESSION_READ_FAILURE = {
   id: 'session-read-failure-2026-11',
   reason:
     'Reviewed session readers: Next control flow propagates, a clean absence stays null, and an ' +
@@ -42,3 +42,67 @@ export const SESSION_READ_FAILURE = {
     },
   ],
 };
+
+// Owner approval 2026-12-26 for the two admissions below ("3 yes": proposal A of the Ops Center and the
+// page links of the admin case list). They are independent: each activates only on its own bytes.
+const CLAIMS = `${WEB}/features/admin/claims`;
+const OPS_PAGE = `${CLAIMS}/components/ops/OpsCenterPage.tsx`;
+const OPS_DATA = `${CLAIMS}/server/getOpsCenterData.ts`;
+const CLAIM_STATS = `${CLAIMS}/server/getAdminClaimStats.ts`;
+
+const OPS_CENTER_READ_FAILURE = {
+  id: 'ops-center-read-failure-2026-12',
+  reason:
+    'Reviewed Ops Center readers: a failed pool read is returned as a failure instead of an ' +
+    'empty queue, a role without ops scope is refused before any read, and the page shows no error ' +
+    'text or stack. Tenant source, role checks, predicates and the order of the sequential tenant ' +
+    'transactions are unchanged.',
+  files: [
+    {
+      file: OPS_PAGE,
+      sha256: '76dc5383c67a05426edab6779eb979caf85f4db96620ec2425e970fdd3d5b914',
+      units: ['OpsCenterPage'],
+    },
+    {
+      file: OPS_DATA,
+      sha256: '795cae616fd3f5b31cc60e6d1b77f5ecd1b6f1efe7ef6627ff605faf4bd1f1a7',
+      units: ['getOpsCenterData'],
+    },
+  ],
+  sinkEdges: [
+    {
+      file: OPS_DATA,
+      unit: 'getOpsCenterData',
+      sink: `${CLAIMS}/server/loadOpsCenterPool.ts#loadOpsCenterPool`,
+    },
+    { file: OPS_DATA, unit: 'getOpsCenterData', sink: `${CLAIM_STATS}#getAdminClaimStats` },
+    { file: OPS_PAGE, unit: 'OpsCenterPage', sink: `${OPS_DATA}#getOpsCenterData` },
+  ],
+};
+
+const CLAIMS_PAGE = `${CLAIMS}/components/AdminClaimsV2Page.tsx`;
+
+const ADMIN_CASE_PAGES = {
+  id: 'admin-case-pages-2026-12',
+  reason:
+    'Admin case list gets previous and next links and answers an address beyond the end with the ' +
+    "last page. The tenant stays the session's own; the loader call, the roles and the refusal are " +
+    'unchanged.',
+  files: [
+    {
+      file: CLAIMS_PAGE,
+      sha256: '008efb83aca607e90faf52842c1f03a06294bb84754f41e17fbe44099aecc5db',
+      units: ['AdminClaimsV2Page'],
+    },
+  ],
+  sinkEdges: [
+    {
+      file: CLAIMS_PAGE,
+      unit: 'AdminClaimsV2Page',
+      sink: `${CLAIMS}/server/getAdminClaimsV2.ts#getAdminClaimsV2`,
+    },
+    { file: CLAIMS_PAGE, unit: 'AdminClaimsV2Page', sink: `${OPS_PAGE}#OpsCenterPage` },
+  ],
+};
+
+export const READ_ADMISSIONS = [SESSION_READ_FAILURE, OPS_CENTER_READ_FAILURE, ADMIN_CASE_PAGES];
