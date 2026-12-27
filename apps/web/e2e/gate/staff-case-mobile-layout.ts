@@ -1,6 +1,26 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectReflow } from './staff-case-workspace-presentation';
 
+// The assigned case has these disclosures, including the section index itself.
+const WORKSPACE_ROWS = [
+  '[data-testid="staff-claim-workspace-nav"]',
+  '#staff-case-assignment',
+  '#claim-status-select',
+  '[data-testid="staff-recovery-decision-summary"]',
+  '[data-testid="staff-escalation-agreement-summary"]',
+  '[data-testid="staff-no-fee-evidence-section"]',
+  '[data-testid="messaging-panel"]',
+  '[data-testid="internal-note-toggle"]',
+  '#staff-claim-requests',
+  '#staff-claim-documents',
+  '[data-testid="office-agent-contact-panel"]',
+  '#staff-claim-case-basis',
+  '[data-testid="staff-case-register"] > details > div > section:not([id])[aria-labelledby]',
+  '#staff-claim-procedure',
+  '#staff-claim-context',
+  '#staff-status-history',
+] as const;
+
 const WORKSPACE_SECTIONS = [
   'staff-claim-handling',
   'staff-claim-requests',
@@ -11,6 +31,27 @@ const WORKSPACE_SECTIONS = [
   'staff-claim-context',
   'staff-status-history',
 ] as const;
+
+export async function expectStaffCaseRows(page: Page, workspace: Locator) {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const summaries = workspace.locator('details[data-case-disclosure] > summary');
+  await expect(summaries).toHaveCount(WORKSPACE_ROWS.length);
+  await expectReflow(page);
+  for (const section of WORKSPACE_ROWS) {
+    const content = workspace.locator(section);
+    await expect(content).toHaveCount(1);
+    const row = content.locator('xpath=ancestor::details[@data-case-disclosure][1]');
+    const summary = row.locator(':scope > summary');
+    await expect(summary).toBeVisible();
+    await expect(row).toHaveJSProperty('open', false);
+    await summary.press('Enter');
+    await expect(row).toHaveJSProperty('open', true);
+    await expect(content).toBeVisible();
+    await expectReflow(page);
+    await summary.click();
+    await expect(row).toHaveJSProperty('open', false);
+  }
+}
 
 export async function expectStaffCaseWords(workspace: Locator) {
   const firstScreenWords = await workspace.evaluate(root => {
@@ -50,6 +91,7 @@ export async function expectStaffCaseLayout(page: Page, workspace: Locator) {
     for (const section of WORKSPACE_SECTIONS) {
       const link = sectionNav.locator(`a[href="#${section}"]`);
       await expect(link).toHaveCount(1);
+      await expect(link).toBeVisible();
       await link.click();
       const target = workspace.locator(`[id="${section}"]`);
       await expect(target).toBeVisible();

@@ -165,6 +165,11 @@ async function runScenario(
       await openFailedDetail(page, testInfo, audience, pathname, seam, expectRead);
       const recovery = visible(page, 'information-request-read-recovery');
       const region = visible(page, 'information-request-read-region');
+      const workspace = visible(
+        page,
+        audience === 'staff' ? 'staff-claim-detail-ready' : 'member-claim-detail-page'
+      );
+      await expect(workspace.getByTestId('information-request-read-recovery')).toBeVisible();
       const parts = {
         recovery,
         retry: recovery.getByRole('button', { name: RETRY_NAME }),
@@ -186,7 +191,7 @@ async function runScenario(
         cards: visible(page, 'claim-information-request'),
       };
       await expectRecovery(ctx, 'failed');
-      await expectRecoveryContained(ctx, testInfo);
+      await expectRecoveryContained({ ...ctx, workspace }, testInfo);
       const before = seam.counts();
       const isHeld = (c: ReadSeamCounts) => c.awaitingRelease;
       await startRead(ctx, { kind: 'failure', hold: true });

@@ -12,6 +12,8 @@ type LayoutContext = Readonly<{
   audience: ReadResultAudience;
   status: Locator;
   retry: Locator;
+  recovery: Locator;
+  workspace: Locator;
 }>;
 const CATALOG_LABELS = Object.entries({ en, sq, mk, sr }).map(
   ([locale, messages]) => [locale, messages.claims.informationRequests.retryRead] as const
@@ -51,6 +53,18 @@ export async function expectRecoveryContained(
     await page.setViewportSize({ width: 320, height: original.height });
     const rootPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     const scaled = await activateRootFontScale(page, await page.evaluate(rootPx));
+    await expect(ctx.recovery).toBeVisible();
+    await ctx.recovery.scrollIntoViewIfNeeded();
+    const panel = await ctx.recovery.boundingBox();
+    const workspace = await ctx.workspace.boundingBox();
+    if (!panel || !workspace) throw new Error('Expected a visible recovery panel inside the case');
+    expect(panel.width).toBeGreaterThan(0);
+    expect(panel.x).toBeGreaterThanOrEqual(Math.max(0, workspace.x));
+    expect(panel.x + panel.width).toBeLessThanOrEqual(
+      Math.min(320, workspace.x + workspace.width) + 1
+    );
+    expect(panel.y).toBeGreaterThanOrEqual(workspace.y);
+    expect(panel.y + panel.height).toBeLessThanOrEqual(workspace.y + workspace.height + 1);
     const rows = [
       { name: 'error', target: ctx.status, label: null },
       { name: 'retry-actual', target: ctx.retry, label: null },

@@ -47,21 +47,28 @@ export function useClaimSectionArrival(
 export function ClaimSectionScope({ children, ...props }: React.ComponentPropsWithoutRef<'div'>) {
   const page = useRef<HTMLDivElement>(null);
   useClaimSectionArrival(page);
+  useLayoutEffect(() => {
+    const scope = page.current;
+    if (!scope) return;
+    // Open before the anchor's native scroll, including when the hash is already current.
+    // Pointer activation and Enter on a focused anchor both dispatch a click.
+    const revealLinkedSection = (event: MouseEvent) => {
+      if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (!(event.target instanceof Element)) return;
+      const hash = event.target.closest('a[href^="#"]')?.getAttribute('href');
+      if (!hash) return;
+      const target = Array.from(scope.querySelectorAll<HTMLElement>('[id]')).find(
+        node => hash === `#${encodeURIComponent(node.id)}`
+      );
+      if (target) revealClaimSection(target);
+    };
+
+    scope.addEventListener('click', revealLinkedSection);
+    return () => scope.removeEventListener('click', revealLinkedSection);
+  }, []);
+
   return (
-    <div
-      {...props}
-      ref={page}
-      onClick={event => {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-        const link = (event.target as Element).closest('a[href^="#"]');
-        const hash = link?.getAttribute('href');
-        if (!hash) return;
-        const target = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[id]')).find(
-          node => hash === `#${encodeURIComponent(node.id)}`
-        );
-        if (target) revealClaimSection(target);
-      }}
-    >
+    <div {...props} ref={page}>
       {children}
     </div>
   );

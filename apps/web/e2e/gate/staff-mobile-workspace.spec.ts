@@ -1,4 +1,8 @@
-import { expectStaffCaseLayout, expectStaffCaseWords } from './staff-case-mobile-layout';
+import {
+  expectStaffCaseLayout,
+  expectStaffCaseRows,
+  expectStaffCaseWords,
+} from './staff-case-mobile-layout';
 import { openStaffCaseRow } from './staff-case-disclosures';
 import { E2E_CASE_FIXTURES } from '@interdomestik/database';
 import type { Page } from '@playwright/test';
@@ -148,6 +152,7 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   const workspace = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectStaffCaseWords(workspace);
+  await expectStaffCaseRows(page, workspace);
   const publicPanel = workspace.getByTestId('messaging-panel');
   const internalToggle = workspace.getByTestId('internal-note-toggle');
   for (const target of [

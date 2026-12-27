@@ -53,7 +53,7 @@ describe('case details', () => {
     expect(action.refresh).not.toHaveBeenCalled();
     submit(copy.caseFields.save);
     expect(await screen.findByText(copy.feedback.saved, {}, { timeout: 2_000 })).toBeVisible();
-    expect(action.refresh).toHaveBeenCalledOnce();
+    await waitFor(() => expect(action.refresh).toHaveBeenCalledOnce());
   });
 
   it('shows saved details without an editor for a read-only staff viewer', () => {

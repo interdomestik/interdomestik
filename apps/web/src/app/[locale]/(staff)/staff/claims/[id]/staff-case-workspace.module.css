@@ -24,6 +24,11 @@
   outline-offset: 3px;
 }
 
+/* Keep fragment destinations below the sticky shell header at phone widths as well. */
+.workspace :global(:is(section[id^='staff-'], #staff-claim-requests, #staff-claim-documents)) {
+  scroll-margin-top: 6rem;
+}
+
 .columns {
   display: grid;
   align-items: start;

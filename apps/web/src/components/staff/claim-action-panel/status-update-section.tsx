@@ -156,7 +156,7 @@ export function StatusUpdateSection({
       {statusSaveUnconfirmed && <StatusSaveRecovery onHistoryChecked={onHistoryChecked} />}
 
       <Button
-        className="h-auto min-h-14 w-full whitespace-normal py-3 text-base"
+        className="h-auto !min-h-14 w-full whitespace-normal py-3 text-base"
         onClick={onStatusUpdate}
         disabled={
           isPending ||
