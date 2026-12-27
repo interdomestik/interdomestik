@@ -2,6 +2,7 @@ import { loadMessagesForNamespaces } from '@/i18n/messages';
 import { render } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { vi } from 'vitest';
+import type { AdminOverviewReadModel } from '@/features/admin/overview/server/get-admin-overview-data';
 import AdminOverviewPage from './page';
 
 type MockSession = {
@@ -25,6 +26,7 @@ function loadOverviewMessages(locale: string) {
       'admin-leads',
       'claims',
       'common',
+      'dashboard',
       'nav',
     ],
     { strict: true }
@@ -46,6 +48,8 @@ const hoisted = vi.hoisted(() => ({
     claimsByStage: [{ stage: 'submitted', count: 2 }],
     claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
     queueCounts: { unassignedClaims: 0, paymentVerification: 0 as number | '100+' },
+    oldestUnassignedClaim: null as AdminOverviewReadModel['oldestUnassignedClaim'],
+    verificationPreview: [] as AdminOverviewReadModel['verificationPreview'],
   })),
   listFailedMock: vi.fn(),
   notFoundMock: vi.fn(() => null),

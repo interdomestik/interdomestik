@@ -149,6 +149,10 @@
         "updated": "Ажурирано",
         "cashRecorded": "Готовинската уплата ја евидентира {name}",
         "unknownActor": "Непознато"
+      },
+      "overview": {
+        "title": "Уплати за проверка",
+        "pending": "Чека проверка"
       }
     },
     "analytics": {

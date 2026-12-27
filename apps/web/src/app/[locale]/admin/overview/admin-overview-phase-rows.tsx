@@ -4,7 +4,6 @@ import {
   casePhaseFromStatus,
   type CasePhaseName,
 } from '@/components/case-phase/case-phase';
-import officeList from '@/components/ops/office-list.module.css';
 import {
   LIFECYCLE_STAGE_STATUSES,
   STATUS_TO_LIFECYCLE,
@@ -13,7 +12,8 @@ import {
 import type { AdminOverviewReadModel } from '@/features/admin/overview/server/get-admin-overview-data';
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, Clock } from 'lucide-react';
+import { AdminHomePanel } from './admin-home-parts';
 import styles from './admin-home.module.css';
 
 const PHASE_ORDER = Object.keys(CASE_PHASES);
@@ -71,14 +71,12 @@ export function AdminOverviewPhaseRows({
   const largest = phases.reduce((max, { count }) => Math.max(max, count), 1);
 
   return (
-    <section
-      className={`${officeList.panel} ${styles.phases}`}
-      aria-labelledby="admin-home-phases"
-      data-testid="admin-overview-by-stage"
+    <AdminHomePanel
+      icon={Clock}
+      title={title}
+      count={formatNumber(total, locale)}
+      testId="admin-overview-by-stage"
     >
-      <h2 id="admin-home-phases">
-        {title} · <span className="tabular-nums">{formatNumber(total, locale)}</span>
-      </h2>
       {phases.length > 0 ? (
         <ul className={styles.phaseRows}>
           {phases.map(({ key, stage, phase, count }) => {
@@ -114,6 +112,6 @@ export function AdminOverviewPhaseRows({
       ) : (
         <p data-testid="admin-overview-stage-empty">{emptyLabel}</p>
       )}
-    </section>
+    </AdminHomePanel>
   );
 }

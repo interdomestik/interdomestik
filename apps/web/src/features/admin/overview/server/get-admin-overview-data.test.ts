@@ -20,16 +20,26 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
 
 import { getAdminOverviewData, type AdminOverviewReadModel } from './get-admin-overview-data';
 
+const ATTEMPT = {
+  id: 'attempt-a',
+  firstName: 'Test',
+  lastName: 'Applicant',
+  amount: 2000,
+  currency: 'EUR',
+  status: 'pending',
+};
+const CASE = { id: 'oldest-case-a', title: 'Oldest open case' };
+
 const RESULTS = [
-  // The verification count completes before the other query builders enter Promise.all.
-  [{ value: 2 }],
+  // The verification preview completes before the other query builders enter Promise.all.
+  [{ ...ATTEMPT, total: 2 }],
   [{ value: 5 }],
   [{ value: 4 }],
   [{ value: 2 }],
   [{ value: 1 }],
   [{ stage: 'submitted', count: 2 }],
   [{ branchId: 'branch-a', branchName: 'Branch A', count: 2 }],
-  [{ value: 1 }],
+  [{ ...CASE, total: 1 }],
 ];
 
 function recordOverview(results: Array<unknown[] | Error> = [...RESULTS]) {
@@ -60,6 +70,8 @@ describe('getAdminOverviewData tenant authority', () => {
         claimsByStage: [{ stage: 'submitted', count: 2 }],
         claimsByBranch: [{ branchId: 'branch-a', branchName: 'Branch A', count: 2 }],
         queueCounts: { unassignedClaims: 1, paymentVerification: 2 },
+        oldestUnassignedClaim: CASE,
+        verificationPreview: [ATTEMPT],
       });
       expect(hoisted.withTenantAuthorityMock).toHaveBeenCalledExactlyOnceWith(
         authority,
@@ -102,8 +114,10 @@ describe('getAdminOverviewData tenant authority', () => {
       kind: 'ok',
       pagination: { totalCount: overview.queueCounts.unassignedClaims },
     });
-    expect(executed[7]?.sql.split(' where ')[1]).toBe(claims.executed[2]?.sql.split(' where ')[1]);
-    expect(executed[7]?.params).toEqual(claims.executed[2]?.params);
+    const oldestWhere = executed[7]?.sql.split(' where ')[1]?.split(' order by ')[0];
+    expect(oldestWhere).toBe(claims.executed[2]?.sql.split(' where ')[1]);
+    expect(executed[7]?.params).toEqual([...claims.executed[2]!.params, 1]);
+    expect(executed[7]?.sql).toMatch(/order by "claim"\."createdAt" asc, "claim"\."id" asc/);
     expect(executed[7]?.sql).toContain('"claim"."staffId" is null');
 
     const verification = createRecordingTenantTransaction([
@@ -125,7 +139,7 @@ describe('getAdminOverviewData tenant authority', () => {
     // The list binds the proof join parameters before the shared WHERE parameters.
     expect(executed[0]?.sql.replace(/\$\d+/g, '?')).toContain(listWhere.replace(/\$\d+/g, '?'));
     expect(executed[0]?.sql).not.toContain('"documents"');
-    expect(executed[0]?.params).toEqual([tenantId, 'cash', 'pending', 'needs_info', 101]);
+    expect(executed[0]?.params).toEqual([tenantId, 'cash', 'pending', 'needs_info', 101, 3]);
     expect(verificationQuery?.params.slice(-5)).toEqual([
       tenantId,
       'cash',
@@ -139,7 +153,7 @@ describe('getAdminOverviewData tenant authority', () => {
     [100, 100],
     [101, '100+'],
   ])('returns the display count for %i matching attempts', async (value, displayCount) => {
-    recordOverview([[{ value }], ...RESULTS.slice(1)]);
+    recordOverview([[{ ...ATTEMPT, total: value }], ...RESULTS.slice(1)]);
 
     const overview = await getAdminOverviewData(authorityFor('tenant-a', 'admin'));
 
@@ -147,6 +161,16 @@ describe('getAdminOverviewData tenant authority', () => {
       AdminOverviewReadModel['queueCounts']['paymentVerification']
     >();
     expect(overview.queueCounts.paymentVerification).toBe(displayCount);
+  });
+
+  it('returns no oldest case or payment rows for empty queues', async () => {
+    recordOverview([[], ...RESULTS.slice(1, -1), []]);
+
+    await expect(getAdminOverviewData(authorityFor('tenant-a', 'admin'))).resolves.toMatchObject({
+      queueCounts: { unassignedClaims: 0, paymentVerification: 0 },
+      oldestUnassignedClaim: null,
+      verificationPreview: [],
+    });
   });
 
   it.each([0, 7])('propagates queue query %i failure', async index => {

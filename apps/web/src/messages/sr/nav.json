@@ -55,7 +55,14 @@
       "myBranch": "Moja filijala",
       "payments": "Uplate",
       "operations": "Operacije",
-      "administration": "Administracija"
+      "administration": "Administracija",
+      "adminOverview": {
+        "title": "Administracija",
+        "byStage": "Predmeti po fazi",
+        "unassigned": "{count, plural, one {# nedodeljen predmet} few {# nedodeljena predmeta} other {# nedodeljenih predmeta}}",
+        "calm": "Nema posla na čekanju",
+        "openList": "Otvori listu"
+      }
     }
   }
 }
