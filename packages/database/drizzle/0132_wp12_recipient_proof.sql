@@ -287,6 +287,11 @@ BEGIN
 
   SELECT c.occurred_at INTO STRICT dispatch_at FROM public.claim_correspondence c
     WHERE (c.tenant_id, c.claim_id, c.id) = (NEW.tenant_id, NEW.claim_id, NEW.correspondence_id);
+  -- The evidence checks below refuse on a decision they find. An owner bound by the row rules would miss
+  -- the unpublished decision of an earlier assignee, so it may not judge evidence at all.
+  IF NEW.kind <> 'correction' AND row_security_active('public.claim_inbound_upload_decisions'::regclass) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P1208', MESSAGE = 'Recipient evidence requires an owner that sees every decision';
+  END IF;
   IF NEW.evidence_document_id IS NOT NULL THEN
     PERFORM p.claim_id FROM public.claim_inbound_pilot_cases p
       WHERE (p.tenant_id, p.claim_id) = (NEW.tenant_id, NEW.claim_id)

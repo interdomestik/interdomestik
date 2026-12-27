@@ -37,7 +37,7 @@
     },
     {
       "key": "function [\"public\",\"claim_recipient_observation_prepare()\"]",
-      "value": "2f5145cd2458108c1fafce1d64d1605d",
+      "value": "e5895039e31a811f7849dfdd2e08dd29",
       "migration": "0132_wp12_recipient_proof"
     },
     {
