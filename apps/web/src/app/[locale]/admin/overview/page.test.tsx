@@ -14,6 +14,9 @@ function openSummary() {
 }
 
 const SESSION_AUTHORITY = Object.freeze({ authority: 'session-mk' });
+const UNASSIGNED_QUEUE = '/admin/claims?status=active&assigned=unassigned';
+const PAYMENT_QUEUE = '/admin/leads';
+const FAILED_QUEUE = '/admin/failed-deliveries';
 
 describe('AdminOverviewPage', () => {
   beforeEach(() => {
@@ -143,8 +146,8 @@ describe('AdminOverviewPage', () => {
   });
 
   it.each([
-    { read: { success: false }, count: '', primaryHref: '/admin/failed-deliveries' },
-    { read: { success: true }, count: '', primaryHref: '/admin/failed-deliveries' },
+    { read: { success: false }, count: '', primaryHref: FAILED_QUEUE },
+    { read: { success: true }, count: '', primaryHref: FAILED_QUEUE },
     {
       read: { success: true, data: { items: [], cursor: null } },
       count: '0',
@@ -153,12 +156,12 @@ describe('AdminOverviewPage', () => {
     {
       read: { success: true, data: { items: [{}], cursor: { id: 'next' } } },
       count: '',
-      primaryHref: '/admin/failed-deliveries',
+      primaryHref: FAILED_QUEUE,
     },
     {
       read: { success: true, data: { items: [{}, {}], cursor: null } },
       count: '2',
-      primaryHref: '/admin/failed-deliveries',
+      primaryHref: FAILED_QUEUE,
     },
   ])(
     'shows a failed-message count only for a complete read ($count)',
@@ -166,24 +169,27 @@ describe('AdminOverviewPage', () => {
       hoisted.listFailedMock.mockResolvedValueOnce(read);
       await renderOverview();
 
-      const links = screen.getAllByRole('link');
-      expect(links.map(link => link.getAttribute('href'))).toEqual([
-        primaryHref,
-        '/admin/claims?status=active&assigned=unassigned',
-        '/admin/leads',
-        '/admin/failed-deliveries',
-      ]);
-      expect(links.slice(1).map(link => link.querySelector('strong')?.textContent ?? '')).toEqual([
-        '0',
-        '0',
-        count,
-      ]);
       const primary = within(screen.getByTestId('admin-home-primary'));
-      expect(primary.getAllByRole('link')).toHaveLength(1);
+      expect(primary.getByRole('link')).toHaveAttribute('href', primaryHref);
+      const remainingQueues = [
+        [UNASSIGNED_QUEUE, '0'],
+        [PAYMENT_QUEUE, '0'],
+        [FAILED_QUEUE, count],
+      ].filter(([href]) => href !== primaryHref);
+      expect(
+        screen
+          .getAllByRole('link')
+          .slice(1)
+          .map(link => [link.getAttribute('href'), link.querySelector('strong')?.textContent ?? ''])
+      ).toEqual(remainingQueues);
       expect(primary.getByRole('heading').textContent).toContain(
         primaryHref === '/admin/claims' ? 'Случаи' : 'Неуспешни пораки'
       );
-      expect(primary.getByRole('heading').textContent?.includes(' · ')).toBe(count === '2');
+      if (count === '2') {
+        expect(primary.getByRole('heading')).toHaveTextContent('Неуспешни пораки · 2');
+      } else {
+        expect(primary.getByRole('heading')).not.toHaveTextContent(' · ');
+      }
       expect(Boolean(primary.queryByText('Неуспешните пораки не можеа да се вчитаат.'))).toBe(
         !('data' in read)
       );
@@ -192,9 +198,9 @@ describe('AdminOverviewPage', () => {
   );
 
   it.each([
-    [4, 3, '/admin/claims?status=active&assigned=unassigned', '4'],
-    [0, 3, '/admin/leads', '3'],
-    [0, '100+', '/admin/leads', '100+'],
+    [55, 3, UNASSIGNED_QUEUE, '55'],
+    [0, 3, PAYMENT_QUEUE, '3'],
+    [0, '100+', PAYMENT_QUEUE, '100+'],
   ] as const)(
     'prioritizes the first nonempty work queue with %i unassigned claims',
     async (unassignedClaims, paymentVerification, href, count) => {
@@ -213,10 +219,17 @@ describe('AdminOverviewPage', () => {
       const primary = within(screen.getByTestId('admin-home-primary'));
       expect(primary.getByRole('link')).toHaveAttribute('href', href);
       expect(primary.getByRole('heading')).toHaveTextContent(`· ${count}`);
-      const paymentRow = screen
-        .getAllByRole('link')
-        .find(link => link.getAttribute('href') === '/admin/leads' && link.closest('li'));
-      expect(paymentRow?.querySelector('strong')?.textContent).toBe(String(paymentVerification));
+      const remainingQueues = [
+        [UNASSIGNED_QUEUE, String(unassignedClaims)],
+        [PAYMENT_QUEUE, String(paymentVerification)],
+        [FAILED_QUEUE, '2'],
+      ].filter(([queueHref]) => queueHref !== href);
+      expect(
+        screen
+          .getAllByRole('link')
+          .slice(1)
+          .map(link => [link.getAttribute('href'), link.querySelector('strong')?.textContent])
+      ).toEqual(remainingQueues);
     }
   );
 

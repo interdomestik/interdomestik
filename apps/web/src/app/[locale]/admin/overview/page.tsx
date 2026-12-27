@@ -130,15 +130,17 @@ export default async function AdminOverviewPage({
           </OfficeNextAction>
 
           <ul className={styles.work}>
-            {queues.map(({ href, label, Icon, count }) => (
-              <li className={officeList.panel} key={href}>
-                <Link href={href} className={`${styles.target} ${styles.queue}`} prefetch={false}>
-                  <Icon aria-hidden="true" />
-                  <span>{label}</span>
-                  {count !== null && <strong className={styles.figure}>{count}</strong>}
-                </Link>
-              </li>
-            ))}
+            {queues
+              .filter(queue => queue.href !== nextAction.href)
+              .map(({ href, label, Icon, count }) => (
+                <li className={officeList.panel} key={href}>
+                  <Link href={href} className={`${styles.target} ${styles.queue}`} prefetch={false}>
+                    <Icon aria-hidden="true" />
+                    <span>{label}</span>
+                    {count !== null && <strong className={styles.figure}>{count}</strong>}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </div>
 
