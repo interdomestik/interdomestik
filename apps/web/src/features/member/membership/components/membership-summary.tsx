@@ -22,8 +22,11 @@ type Summary = Pick<
   | 'grantsAccess'
   | 'provider'
   | 'sponsorCoverage'
-  | 'status'
-> & { plan?: SubscriptionRecord['plan'] };
+> & {
+  plan?: SubscriptionRecord['plan'];
+  // The display normalizer also handles labels outside the stored subscription enum.
+  status: string;
+};
 
 function summaryFacts(membership: Summary | undefined, proof: MemberCardSubscription | null) {
   const record = membership ?? proof;
