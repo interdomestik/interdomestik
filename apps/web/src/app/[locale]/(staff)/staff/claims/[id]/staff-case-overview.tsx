@@ -1,5 +1,6 @@
 import { CasePhase } from '@/components/case-phase/CasePhase';
 import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { OfficeNextAction } from '@/components/office/office-next-action';
 import { getRequestNextAction } from '@/features/member/claims/components/information-request-next-action';
 import {
   SECTION_DOCUMENTS,
@@ -111,10 +112,7 @@ export function StaffCaseOverview({
   return (
     <>
       {staff && phase !== 'draft' && (
-        <div
-          className="relative grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 rounded-[var(--radius-panel)] border border-primary/10 bg-primary/10 p-4 ps-6 before:absolute before:inset-y-3 before:start-2 before:w-1 before:rounded-full before:bg-primary"
-          data-testid="staff-case-next-action"
-        >
+        <OfficeNextAction testId="staff-case-next-action">
           {active && (
             <span data-slot="status" data-tone={lateMember && !unassigned ? 'attention' : 'turn'}>
               <step.icon aria-hidden="true" className="size-4 shrink-0" />
@@ -146,7 +144,7 @@ export function StaffCaseOverview({
               {historyLabel}
             </a>
           )}
-        </div>
+        </OfficeNextAction>
       )}
       {readOnlyLabel && (
         <p className="text-sm text-muted-foreground" data-testid="staff-claim-readonly-notice">

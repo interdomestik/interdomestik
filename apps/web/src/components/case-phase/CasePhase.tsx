@@ -20,7 +20,7 @@ const MARKS = [
 type Props = Readonly<{
   phase: CasePhaseName | null;
   turn: CasePhaseTurn;
-  size: 'large' | 'small' | 'officeList';
+  size: 'large' | 'small' | 'officeList' | 'label';
   showNoAction?: boolean;
   turnLabel?: string;
   details?: ReactNode;
@@ -50,6 +50,15 @@ export function CasePhase({
   const outcome = 'outcome' in current ? current.outcome : null;
   const tone = outcome ?? turn;
   const markLabel = t(`memberCase.phase.${current.label}`);
+  if (size === 'label') {
+    const Icon = phaseIcon(MARKS[current.step - 1].Icon, 'current', phase);
+    return (
+      <span className={styles.phaseLabel}>
+        <Icon aria-hidden="true" />
+        <span>{markLabel}</span>
+      </span>
+    );
+  }
   const OutcomeIcon = outcome === 'resolved' ? Check : X;
   const caption = outcome || !turnLabel ? tone && t(`memberCase.phase.${tone}`) : turnLabel;
   if (size !== 'large') {

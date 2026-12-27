@@ -238,6 +238,20 @@
   display: none;
 }
 
+.phaseLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.phaseLabel svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: hsl(var(--primary));
+}
+
 @media (width < 900px) {
   [data-office-list-phase] .bar {
     display: none;

@@ -52,7 +52,7 @@ export function registerNeutralCredentialEntryCases(projectInfo: ProjectInfo): v
       key: 'admin',
       identity: E2E_USERS.KS_ADMIN,
       surface: 'admin/overview',
-      marker: 'admin-overview-kpis',
+      marker: 'admin-home-ready',
     },
   ] as const;
 

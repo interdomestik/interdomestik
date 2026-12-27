@@ -1,96 +1,24 @@
-import mkAdminDashboard from '@/messages/mk/admin-dashboard.json';
+import mkAdminClaims from '@/messages/mk/admin-claims.json';
 import mkClaims from '@/messages/mk/claims.json';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hoisted, renderOverview } from './page.test-mocks';
 import AdminOverviewPage from './page';
 
-type MockSession = {
-  user: {
-    id: string;
-    role: string;
-    tenantId: string;
-    branchId?: string | null;
-  };
-};
-
-function getTranslationValue(source: unknown, key: string): string {
-  const value = key.split('.').reduce<unknown>((current, segment) => {
-    if (current && typeof current === 'object' && segment in current) {
-      return (current as Record<string, unknown>)[segment];
-    }
-
-    return undefined;
-  }, source);
-
-  return typeof value === 'string' ? value : key;
+function openSummary() {
+  const summary = screen.getByTestId('admin-home-summary');
+  expect(summary).not.toHaveAttribute('open');
+  fireEvent.click(within(summary).getByText('Преглед', { selector: 'summary span' }));
+  expect(summary).toHaveAttribute('open');
+  return summary;
 }
-
-const hoisted = vi.hoisted(() => ({
-  getSessionSafeMock: vi.fn<() => Promise<MockSession>>(async () => ({
-    user: { id: 'admin-mk', role: 'admin', tenantId: 'tenant_mk' },
-  })),
-  authorizeSessionUserTenantMock: vi.fn(),
-  getAdminOverviewDataMock: vi.fn(async () => ({
-    kpis: {
-      totalMembers: 5,
-      totalAgents: 4,
-      totalActiveClaims: 2,
-      claimsUpdatedLast24h: 2,
-    },
-    claimsByStage: [{ stage: 'submitted', count: 2 }],
-    claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
-  })),
-  notFoundMock: vi.fn(() => null),
-  redirectMock: vi.fn(() => null),
-  setRequestLocaleMock: vi.fn(),
-}));
-
-vi.mock('@/components/shell/session', () => ({
-  getSessionSafe: hoisted.getSessionSafeMock,
-}));
-
-vi.mock('@/lib/tenant-authority.server', () => ({
-  authorizeSessionUserTenant: hoisted.authorizeSessionUserTenantMock,
-}));
-
-vi.mock('@/features/admin/overview/server/get-admin-overview-data', () => ({
-  getAdminOverviewData: hoisted.getAdminOverviewDataMock,
-}));
-
-vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
-
-vi.mock('next/navigation', () => ({
-  notFound: hoisted.notFoundMock,
-  redirect: hoisted.redirectMock,
-}));
-
-vi.mock('next-intl/server', () => ({
-  getTranslations: async (options?: { locale?: 'mk'; namespace?: string } | string) => {
-    const namespace = typeof options === 'string' ? options : options?.namespace;
-
-    switch (namespace) {
-      case 'admin.dashboardOverview':
-        return (key: string) => getTranslationValue(mkAdminDashboard.admin.dashboardOverview, key);
-      case 'claims.stage':
-        return (key: string) => getTranslationValue(mkClaims.claims.stage, key);
-      default:
-        return (key: string) => key;
-    }
-  },
-  setRequestLocale: hoisted.setRequestLocaleMock,
-}));
 
 const SESSION_AUTHORITY = Object.freeze({ authority: 'session-mk' });
 
 describe('AdminOverviewPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hoisted.listFailedMock.mockResolvedValue({ success: false });
     hoisted.getSessionSafeMock.mockResolvedValue({
       user: {
         id: 'admin-mk',
@@ -102,21 +30,36 @@ describe('AdminOverviewPage', () => {
   });
 
   it('renders Macedonian copy for the MK locale route', async () => {
-    const tree = await AdminOverviewPage({
-      params: Promise.resolve({ locale: 'mk' }),
-    });
-
-    render(tree);
+    await renderOverview();
+    expect(screen.getByTestId('admin-home-ready')).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByTestId('admin-overview-kpis')).not.toBeVisible();
+    const summary = openSummary();
 
     expect(hoisted.setRequestLocaleMock).toHaveBeenCalledWith('mk');
     expect(screen.getByText('Админ преглед')).toBeInTheDocument();
-    expect(screen.getByText('Системско здравје и оперативна акумулација.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Системско здравје и оперативна акумулација.')
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Вкупно членови')).toBeInTheDocument();
-    expect(screen.getByText('Поднесено')).toBeInTheDocument();
-    expect(screen.getByText('Барања по фаза')).toBeInTheDocument();
+    expect(screen.getByText('Пратено')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Барања по фаза · 2' })).toBeInTheDocument();
     expect(screen.getByText('Барања по филијала')).toBeInTheDocument();
     expect(screen.getByText('Филијала MK A (Главна)')).toBeInTheDocument();
     expect(screen.queryByText('MK Branch A (Main)')).not.toBeInTheDocument();
+    for (const [id, value] of [
+      ['members', '5'],
+      ['agents', '4'],
+      ['active-claims', '2'],
+      ['updated-24h', '2'],
+    ]) {
+      expect(
+        within(within(summary).getByTestId(`admin-overview-kpi-${id}`)).getByText(value)
+      ).toBeVisible();
+    }
+    expect(
+      within(within(summary).getByTestId('admin-overview-branch-row')).getByText('2')
+    ).toBeVisible();
     expect(hoisted.authorizeSessionUserTenantMock).toHaveBeenCalledWith('admin-mk');
     expect(hoisted.getAdminOverviewDataMock).toHaveBeenCalledWith(SESSION_AUTHORITY);
   });
@@ -145,7 +88,7 @@ describe('AdminOverviewPage', () => {
       claimsByBranch: [],
     });
 
-    render(await AdminOverviewPage({ params: Promise.resolve({ locale: 'mk' }) }));
+    await renderOverview();
 
     const rows = screen.getAllByTestId('admin-overview-stage-row');
     const hrefs = rows.map(row => within(row).queryByRole('link')?.getAttribute('href') ?? null);
@@ -170,10 +113,27 @@ describe('AdminOverviewPage', () => {
       '1',
     ]);
     expect(within(rows[0]!).getByRole('link')).toHaveTextContent(
-      mkClaims.claims.stage.verification
+      mkClaims.claims.memberCase.phase.check
     );
-    expect(within(rows[3]!).getByText(mkClaims.claims.stage.submitted)).toBeInTheDocument();
+    expect(within(rows[3]!).getByText(mkClaims.claims.memberCase.phase.sent)).toBeInTheDocument();
 
+    const total = rows.reduce((sum, row) => sum + Number(row.lastElementChild?.textContent), 0);
+    expect(screen.getByRole('heading', { name: `Барања по фаза · ${total}` })).toBeVisible();
+    expect(total).toBe(21);
+    expect(within(rows[2]!).getByText(mkClaims.claims.memberCase.phase.court)).toBeVisible();
+    expect(within(rows[4]!).getByText(mkClaims.claims.memberCase.phase.talks)).toBeVisible();
+    expect(
+      within(rows[6]!).getByText(mkAdminClaims.admin.claims_page.source.unknown)
+    ).toBeVisible();
+    for (const row of rows) {
+      expect(row.querySelector('meter')).toHaveAttribute(
+        'value',
+        row.lastElementChild?.textContent
+      );
+      expect(row.querySelector('meter')).toHaveAttribute('max', '7');
+    }
+
+    openSummary();
     // The 24-hour window and the active total have no matching list filter: not linked.
     expect(within(screen.getByTestId('admin-overview-kpis')).queryByRole('link')).toBeNull();
     expect(
@@ -182,6 +142,42 @@ describe('AdminOverviewPage', () => {
     expect(
       within(screen.getByTestId('admin-overview-kpi-active-claims')).getByText('21')
     ).toBeVisible();
+  });
+
+  it.each([
+    { read: { success: false }, count: '' },
+    { read: { success: true }, count: '' },
+    { read: { success: true, data: { items: [], cursor: null } }, count: '' },
+    { read: { success: true, data: { items: [{}], cursor: { id: 'next' } } }, count: '' },
+    { read: { success: true, data: { items: [{}, {}], cursor: null } }, count: '2' },
+  ])('shows a queue number only when the read proves it ($count)', async ({ read, count }) => {
+    hoisted.listFailedMock.mockResolvedValueOnce(read);
+    await renderOverview();
+
+    const links = screen.getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/admin/claims',
+      '/admin/claims?status=active&assigned=unassigned',
+      '/admin/leads',
+      '/admin/failed-deliveries',
+    ]);
+    expect(links.slice(1).map(link => link.querySelector('strong')?.textContent ?? '')).toEqual([
+      '',
+      '',
+      count,
+    ]);
+    expect(hoisted.listFailedMock).toHaveBeenCalledExactlyOnceWith({ limit: 50 });
+  });
+
+  it.each([null, 'member', 'agent', 'staff'])('refuses %s before either read', async role => {
+    hoisted.getSessionSafeMock.mockResolvedValue(
+      role ? { user: { id: 'denied', role, tenantId: 'tenant_mk' } } : null
+    );
+    await AdminOverviewPage({ params: Promise.resolve({ locale: 'mk' }) });
+    expect(hoisted.notFoundMock).toHaveBeenCalledOnce();
+    expect(hoisted.authorizeSessionUserTenantMock).not.toHaveBeenCalled();
+    expect(hoisted.getAdminOverviewDataMock).not.toHaveBeenCalled();
+    expect(hoisted.listFailedMock).not.toHaveBeenCalled();
   });
 
   it('redirects a branch manager to the assigned branch without reading tenant aggregates', async () => {
@@ -198,6 +194,7 @@ describe('AdminOverviewPage', () => {
 
     expect(hoisted.redirectMock).toHaveBeenCalledWith('/mk/admin/branches/mk%20branch%2Fa');
     expect(hoisted.getAdminOverviewDataMock).not.toHaveBeenCalled();
+    expect(hoisted.listFailedMock).not.toHaveBeenCalled();
   });
 
   it.each([null, '', '   '])(

@@ -11,6 +11,9 @@ test.describe('Admin Overview MVP', () => {
     });
 
     await expect(page.getByTestId('admin-page-ready').filter({ visible: true })).toBeVisible();
+    const summary = page.getByTestId('admin-home-summary');
+    await expect(summary).not.toHaveAttribute('open', '');
+    await summary.locator('summary').click();
     const overview = page.getByTestId('admin-overview-kpis').filter({ visible: true });
     await expect(overview).toHaveCount(1);
     await expect(overview).toBeVisible();
