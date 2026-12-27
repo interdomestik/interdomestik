@@ -31,7 +31,7 @@ import { proveOfficeRelease } from './release-office-cli.proof';
 import { officeOwnerAnchor } from '../../src/release-office-owner-pins';
 import { assertRefusal, releaseFixture } from './release-migration-fixture';
 import { folder, makeJournal, policy } from './release-migration-journal.fixture';
-import { migrateJournal, scratchServerMissing } from './scratch-database';
+import { scratchServerMissing } from './scratch-database';
 
 test('K1 owner admission binds to the exact journal entry', () => {
   const { entries } = readReleaseJournal(folder, policy, {
@@ -223,7 +223,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
         } finally {
           predecessor.release();
         }
-        await migrateJournal(client, folder);
+        await migrateJournalThrough(client, folder, officeOwnerAnchor.tag);
         const catalog = await client.reserve();
         try {
           // Round-2 blocker 5: Billing's grants on K1 relations are part of the measured shape.

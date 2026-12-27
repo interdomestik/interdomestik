@@ -1,3 +1,16 @@
+import {
+  checkPrivacyOwnerAnchors,
+  checkPrivacyOwnerPrefix,
+} from '../src/release-privacy-owner-admission';
+import {
+  privacyOwnerRoutines,
+  privacyReadRightsAnchor,
+  privacyRequestsAnchor,
+} from '../src/release-privacy-owner-pins';
+import { readReleaseJournal as readStagingJournal } from '../src/release-migration-journal';
+import { readReleaseJournal } from '../src/release-runtime-grants-migrations';
+import { validatePg17FreshJournal } from '../src/staging-pg17-fresh-release';
+import { folder, policy } from './pg/release-migration-journal.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -98,4 +111,38 @@ test('every 0129 pin holds a measured md5, never a placeholder', () => {
   for (const [name, value] of pins) assert.match(value, md5, name);
   // Negative control: the former unmeasured literal never passes this check.
   assert.doesNotMatch('MEASURE_ON_Z620', md5);
+});
+
+test('0130 and 0131 require the exact privacy journal anchors and all 15 routine identities', () => {
+  const { entries } = readReleaseJournal(folder, policy, {
+    candidateRoot: folder,
+    policyRoot: folder,
+  });
+  assert.doesNotThrow(() => checkPrivacyOwnerAnchors(entries));
+  assert.equal(new Set(privacyOwnerRoutines.map(pin => pin.signature)).size, 15);
+  assert.doesNotThrow(() => checkPrivacyOwnerPrefix(0, privacyRequestsAnchor.idx));
+  for (const anchor of [privacyRequestsAnchor, privacyReadRightsAnchor]) {
+    const divergent = entries.map(entry =>
+      entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
+    );
+    assert.throws(() => checkPrivacyOwnerAnchors(divergent), /LEDGER_INCONSISTENT/u);
+    assert.throws(() => checkPrivacyOwnerPrefix(13, anchor.idx + 1), /LEDGER_INCONSISTENT/u);
+    assert.doesNotThrow(() => checkPrivacyOwnerPrefix(15, anchor.idx + 1));
+  }
+  for (const environment of ['stock', 'supabaseShaped'] as const) {
+    const catalog = {
+      environment,
+      office: true,
+      policies: k1PolicyAndPrivilegeShapeAfterOffice.policies[environment],
+      privileges: k1PolicyAndPrivilegeShapeAfterOffice.privileges,
+    };
+    assert.equal(matchesK1Catalog(catalog, privacyRequestsAnchor.idx + 1), true);
+    assert.equal(matchesK1Catalog(catalog, privacyReadRightsAnchor.idx + 1), false);
+  }
+});
+
+test('the fresh-release journal passes the pinned preflight without connecting', () => {
+  validatePg17FreshJournal(
+    readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder })
+  );
 });

@@ -206,7 +206,7 @@ test('two people with a privacy role may ask, under conditions', async t => {
   });
 });
 
-test('as the migration leaves it, the command reads no product table', async t => {
+test('at migration 0130, the command reads no product table', async t => {
   await withPrivacyBench(
     t,
     'privacy_closed',

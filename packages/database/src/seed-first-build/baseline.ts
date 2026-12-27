@@ -1,4 +1,5 @@
 import { baselineRows, freezeSnapshot } from './baseline-rows';
+import { privacyMapLinkRows, privacyMapRows } from './privacy-baseline-rows';
 
 export type PinnedTable = Readonly<{
   relkind: string;
@@ -25,6 +26,20 @@ export const firstBuildBaseline: BaselineSnapshot = freezeSnapshot({
     '17': '6b1981de0d21a4c35c54e479506db605a1770a8aca82fbbfdb0cf1395dc87e56',
   },
   tables: {
+    privacy_map_links: {
+      relkind: 'r',
+      key: ['table_name', 'column_name', 'parent_table'],
+      timestamps: [],
+      uuids: [],
+      rows: privacyMapLinkRows,
+    },
+    privacy_map: {
+      relkind: 'r',
+      key: ['table_name'],
+      timestamps: [],
+      uuids: [],
+      rows: privacyMapRows,
+    },
     tenants: {
       relkind: 'r',
       key: ['id'],

@@ -1,5 +1,5 @@
 // WP-13c slice 1 on a real database: which rows are the person's, and what the DPO must confirm.
-// The numbers are the cases of the design's tests.md. The reading rights come from the proposal.
+// The numbers are the cases of the design's tests.md. The journal installs the reading rights.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

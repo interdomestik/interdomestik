@@ -92,6 +92,11 @@ export const currentRuntimeGrantRelations = new Map([
   ['office_registration_receipts', {}],
   ['office_registration_scopes', {}],
   ['office_registrations', {}],
+  ['privacy_map', {}],
+  ['privacy_map_links', {}],
+  ['privacy_request_cases', {}],
+  ['privacy_requests', {}],
+  ['privacy_scope_rows', {}],
 ]);
 
 export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>

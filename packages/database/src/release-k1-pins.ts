@@ -141,6 +141,13 @@ export const k1PolicyAndPrivilegeShapeAfterOffice = {
   privileges: 'a1bccdef0508c93d9db8b3ac4059cdf3',
 } as const;
 
+export const k1PolicyAndPrivilegeShapeAfterPrivacyRights = {
+  // Measure on clean stock and Supabase-shaped targets with queryK1PolicyAndPrivilegeShape.
+  // A missing pin keeps 0131 closed. The predecessor fingerprints still admit 0129 and 0130.
+  policies: { stock: null, supabaseShaped: null },
+  privileges: k1PolicyAndPrivilegeShapeAfterOffice.privileges,
+} as const;
+
 function triggerPinFor<Relation extends string>(relation: Relation) {
   return <Trigger extends string, Definition extends string>(
     trigger: Trigger,

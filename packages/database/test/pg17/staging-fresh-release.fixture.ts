@@ -49,6 +49,10 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
         'interdomestik_office_billing_owner',
         'interdomestik_office_call',
         'interdomestik_office_scope_issuer',
+        'interdomestik_privacy_owner',
+        'interdomestik_privacy_lookup',
+        'interdomestik_privacy_operator',
+        'interdomestik_privacy_approver',
       ];
       const before = await admin`select oid from pg_roles where rolname in ${admin(roles)}`;
       assert.equal(before.length, 0, 'refuse a cluster with pre-existing fixture roles');

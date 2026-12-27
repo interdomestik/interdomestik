@@ -165,7 +165,7 @@ test('privacy roles see only the data they need', async t => {
       ['65: closed tables stay closed and are named', leavesClosedTablesClosed],
       ['C: all entry errors sanitize the returned driver fields', errorsDoNotReturnStoredValues],
       [
-        'D and proposal: the lookup role alone reads source values and policy subqueries retain their keys',
+        'D and 0131: the lookup role alone reads source values and policy subqueries retain their keys',
         grantsCoverOnlyReadingDependencies,
       ],
     ];

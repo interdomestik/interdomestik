@@ -11,6 +11,7 @@ import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { register } from './privacy-register.fixture';
+import { provePrivacyReadRelease } from './privacy-read-release.proof';
 import {
   openAndReview,
   openText,
@@ -251,4 +252,10 @@ test('B: pre-existing role membership is permitted only for the migration princi
       rollback
     );
   });
+});
+
+test('0131 applies as a restricted release login and rejects pre-existing excess privileges', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await withScratchDatabase('privacy_release', admin => provePrivacyReadRelease(admin, migrations));
 });

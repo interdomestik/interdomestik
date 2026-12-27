@@ -18,13 +18,13 @@ import {
 
 export type Pg17FreshJournal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
-const JOURNAL_SHA = '60926276e6bd2a2b207cd5c57cf54c21f26d5235ceee940bf9b5b4322250770c';
-const LEDGER_SHA = '1bf8e1c9601007387e03b87b88ac3d0b8a55ef3fd2e7e3d5faa1c3acde4ffc1c';
+const JOURNAL_SHA = '23de41e27555a85bd661ee214e5aaa1f8b3d30e913d7ce295b44a66549067af7';
+const LEDGER_SHA = 'db8292358632af913819d9895290265c04f80c67d7eca82f83db37e8359cfe99';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
 // Derived from the committed journal (readReleaseJournal); recompute if any SQL changes.
-const HEAD = '0129_office_registration';
-// 67 through 0128, plus the five forced office relations of 0129.
-const expectedCounts = { journalCount: 130, forceFacts: 72 } as const;
+const HEAD = '0131_wp13c_privacy_read_rights';
+// 72 through 0129, plus the five forced privacy relations of 0130.
+const expectedCounts = { journalCount: 132, forceFacts: 77 } as const;
 const PREFIX = 'STAGING_PG17_';
 const SAFE_CODES = new Set([
   'ABORTED',

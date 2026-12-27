@@ -1,18 +1,17 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 
 import { withDisposableCleanup, withDisposableClient } from '../src/disposable-client';
 import { runSequentially } from './in-order';
+import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { insertRows, seedPrivacyRights, subject, tenant } from './privacy-rights.fixture';
 import type { Row } from './privacy-rights-case.fixture';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
-const rights = readFileSync(new URL('privacy-read-rights.proposal.sql', import.meta.url), 'utf8');
 
 /** A second tenant with a person of the same name as the subject. */
 export const other = { tenant: 'privacy-test-other', user: 'privacy-test-namesake' };
@@ -199,7 +198,7 @@ async function withLogin(
   );
 }
 
-/** A migrated scratch database with two tenants. `approvedRights` false: as the migration leaves it. */
+/** A migrated scratch database with two tenants. `approvedRights` false stops at migration 0130. */
 export async function withPrivacyBench(
   t: TestContext,
   prefix: string,
@@ -209,8 +208,8 @@ export async function withPrivacyBench(
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
   await withScratchDatabase(prefix, async (admin, _, url) => {
-    await migrateJournal(admin, migrations);
-    if (approvedRights) await admin.unsafe(rights);
+    if (approvedRights) await migrateJournal(admin, migrations);
+    else await migrateJournalThrough(admin, migrations, '0130_wp13c_privacy_requests');
     await seedPrivacyRights(admin);
     const now = new Date().toISOString();
     await add(
