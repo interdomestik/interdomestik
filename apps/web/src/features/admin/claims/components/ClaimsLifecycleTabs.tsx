@@ -25,9 +25,9 @@ const LIFECYCLE_STAGES: LifecycleStage[] = [
   'completed',
 ];
 
-/** The stage filter: one list whose entries say how many cases stand in each stage. */
+/** Stage counts describe the unfiltered list. */
 export function ClaimsLifecycleTabs({ stats }: Readonly<ClaimsLifecycleTabsProps>) {
-  const { choose, shownValue } = useClaimsAddressOwner();
+  const { choose, hasOtherListFilters, shownValue } = useClaimsAddressOwner();
   const t = useTranslations('admin.claims_page');
 
   // A new filter context starts at the first page and without the pool anchor.
@@ -35,7 +35,8 @@ export function ClaimsLifecycleTabs({ stats }: Readonly<ClaimsLifecycleTabsProps
     choose({ lifecycle: stage === ALL_STAGES ? null : stage, poolAnchor: null }, 'push');
 
   const totalCount = Object.values(stats).reduce((sum, count) => sum + count, 0);
-  const counted = (name: string, count: number) => `${name} (${count})`;
+  const counted = (name: string, count: number) =>
+    hasOtherListFilters ? name : `${name} (${count})`;
 
   return (
     <div

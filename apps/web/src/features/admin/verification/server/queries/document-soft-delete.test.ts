@@ -88,11 +88,9 @@ import { getVerificationRequestDetails } from './get-details';
 import { getVerificationRequests } from './get-requests';
 function chain(result: unknown, terminalWhere = false) {
   const query = {
-    as: vi.fn(),
     from: vi.fn(),
     innerJoin: vi.fn(),
     leftJoin: vi.fn(),
-    leftJoinLateral: vi.fn(),
     limit: vi.fn().mockResolvedValue(result),
     orderBy: vi.fn().mockResolvedValue(result),
     where: vi.fn(),
@@ -100,7 +98,6 @@ function chain(result: unknown, terminalWhere = false) {
   query.from.mockReturnValue(query);
   query.innerJoin.mockReturnValue(query);
   query.leftJoin.mockReturnValue(query);
-  query.leftJoinLateral.mockReturnValue(query);
   query.where.mockReturnValue(terminalWhere ? Promise.resolve(result) : query);
   query.orderBy.mockReturnValue(query);
   return query;
@@ -121,25 +118,20 @@ describe('verification payment proof document lifecycle filters', () => {
     );
   });
 
-  it('filters soft-deleted payment proof documents before selecting the newest proof', async () => {
-    const proofQuery = chain([]);
-    const latestProof = { id: 'latest-proof.id', storagePath: 'latest-proof.path' };
-    proofQuery.limit.mockReturnValue(proofQuery);
-    proofQuery.as.mockReturnValue(latestProof);
+  it('filters soft-deleted payment proof documents from request joins', async () => {
     const requestsQuery = chain([]);
-    hoisted.select.mockReturnValueOnce(proofQuery).mockReturnValueOnce(requestsQuery);
+    hoisted.select.mockReturnValueOnce(requestsQuery);
 
     await getVerificationRequests(ctx, { view: 'queue' });
 
-    expect(proofQuery.where).toHaveBeenCalledWith(
+    expect(requestsQuery.leftJoin).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
         args: expect.arrayContaining([
           expect.objectContaining({ field: 'documents.deleted_at', op: 'isNull' }),
         ]),
       })
     );
-    expect(proofQuery.limit).toHaveBeenCalledWith(1);
-    expect(requestsQuery.leftJoinLateral).toHaveBeenCalledWith(latestProof, null);
     expect(hoisted.globalSelect).not.toHaveBeenCalled();
   });
 

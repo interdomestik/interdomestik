@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useCallback, useContext, type ReactNode } from 'react';
 
+import { isOtherCaseListFilter } from '@/features/admin/claims/lib/case-list-filters';
 import {
   useResponsiveSearch,
   type SearchNavigationHistory,
@@ -85,6 +86,13 @@ function useClaimsAddress() {
   return {
     ...search,
     choose,
+    // A filter being removed still applies to the committed list until the new address arrives.
+    hasOtherListFilters:
+      search.pendingKind === 'search' ||
+      [...searchParams.keys()].some(name =>
+        isOtherCaseListFilter([name, searchParams.get(name)])
+      ) ||
+      Object.entries(pendingUpdates ?? {}).some(isOtherCaseListFilter),
     shownValue: (name: string) =>
       pendingUpdates && Object.hasOwn(pendingUpdates, name)
         ? pendingUpdates[name]

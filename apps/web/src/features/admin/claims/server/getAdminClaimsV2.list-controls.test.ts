@@ -89,20 +89,8 @@ describe('getAdminClaimsV2 status tabs and assignment buttons', () => {
     expect(countCondition()).toEqual(listCondition());
   });
 
-  it('counts only closed cases across stages, even when Legal is selected', async () => {
-    const statuses = ['court', 'resolved'];
-    const closedFilter = expect.objectContaining(lifecycleIn('resolved', 'rejected'));
+  it('keeps every list predicate when Closed and Legal are both selected', async () => {
     mockQueryResults([], 0);
-    hoisted.readAdminClaimStats.mockImplementation(async (_tx, _context, listWhere) => {
-      const closed = listWhere?.args.some((condition: unknown) =>
-        closedFilter.asymmetricMatch(condition)
-      );
-      const matches = closed ? statuses.filter(status => status === 'resolved') : statuses;
-      return {
-        legal: matches.filter(status => status === 'court').length,
-        completed: matches.filter(status => status === 'resolved').length,
-      };
-    });
 
     const result = expectOk(
       await getAdminClaimsV2(manager, {
@@ -114,18 +102,16 @@ describe('getAdminClaimsV2 status tabs and assignment buttons', () => {
       })
     );
 
-    expect(result.stats).toMatchObject({ legal: 0, completed: 1 });
     expect(result.pagination.totalCount).toBe(0);
-    const [, , statsWhere] = hoisted.readAdminClaimStats.mock.calls[0]!;
-    expect(statsWhere.args).toEqual([
+    expect(mainConditionArgs()).toEqual([
       TENANT_A,
       'eq:claims.branchId:b1',
+      lifecycleIn('court'),
       expect.objectContaining({ type: 'or' }),
       lifecycleIn('resolved', 'rejected'),
       UNASSIGNED,
       { field: 'claims.id', values: 'diaspora-subquery' },
     ]);
-    expect(mainConditionArgs()).toContainEqual(lifecycleIn('court'));
     expect(countCondition()).toEqual(listCondition());
   });
 

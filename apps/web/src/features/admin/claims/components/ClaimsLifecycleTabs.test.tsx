@@ -45,6 +45,7 @@ afterEach(() => {
 });
 
 it('says how many cases stand in each stage and in all', () => {
+  state.query = 'view=list&lifecycle=legal&page=3';
   render(page());
   const options = within(stage()).getAllByRole('option');
   expect(options.map(option => option.textContent)).toEqual([

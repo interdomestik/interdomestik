@@ -43,7 +43,20 @@ function verificationJoins(tenantId: string) {
       eq(documents.entityId, leadPaymentAttempts.id),
       eq(documents.entityType, 'payment_attempt'),
       eq(documents.tenantId, tenantId),
-      isNull(documents.deletedAt)
+      isNull(documents.deletedAt),
+      // The queue links to one proof. The details drawer lists all admitted proofs.
+      eq(
+        documents.id,
+        sql`(
+        select proof.id from documents as proof
+        where proof.entity_id = lead_payment_attempts.id
+          and proof.entity_type = ${'payment_attempt'}
+          and proof.tenant_id = ${tenantId}
+          and proof.deleted_at is null
+        order by proof.uploaded_at desc, proof.id desc
+        limit 1
+      )`
+      )
     ),
   };
 }
@@ -163,15 +176,6 @@ export async function getVerificationRequests(
   const joins = verificationJoins(tenantId);
 
   return withTenantAuthority(ctx.authority, async tx => {
-    // The row links to the newest proof. The details drawer still lists all visible proofs.
-    const latestProof = tx
-      .select({ id: documents.id, storagePath: documents.storagePath })
-      .from(documents)
-      .where(joins.document)
-      .orderBy(desc(documents.uploadedAt), desc(documents.id))
-      .limit(1)
-      .as('latest_proof');
-
     // Resubmissions first, then oldest in the queue. History shows newest updates first.
     const orderBy =
       view === 'queue' ? verificationQueueOrder() : [desc(leadPaymentAttempts.updatedAt)];
@@ -198,8 +202,8 @@ export async function getVerificationRequests(
         agentName: user.name,
         agentEmail: user.email,
         // Document Info
-        documentId: latestProof.id,
-        documentPath: latestProof.storagePath,
+        documentId: documents.id,
+        documentPath: documents.storagePath,
         // Audit Info
         verificationNote: leadPaymentAttempts.verificationNote,
         verifierName: view === 'history' ? verifier.name : sql<null>`null`,
@@ -209,7 +213,7 @@ export async function getVerificationRequests(
       .innerJoin(memberLeads, joins.lead)
       .innerJoin(branches, joins.branch)
       .innerJoin(user, joins.agent)
-      .leftJoinLateral(latestProof, sql`true`);
+      .leftJoin(documents, joins.document);
 
     // Conditional Join for Verifier (Only in History)
     if (view === 'history') {

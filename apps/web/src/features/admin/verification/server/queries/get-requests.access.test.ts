@@ -82,10 +82,20 @@ describe('getVerificationRequests access', () => {
       await getVerificationRequests(ctx('admin'), { view });
 
       const query = executed[0]!;
-      expect(query.sql).toMatch(
-        /left join lateral \(select .* from "documents" where .*"entity_id" = "lead_payment_attempts"\."id".*"tenant_id" = \$\d+.*"deleted_at" is null.*order by "documents"\."uploaded_at" desc, "documents"\."id" desc limit \$\d+\)/
+      const sql = query.sql.replace(/\s+/g, ' ');
+      expect(sql).toContain('left join "documents" on ');
+      expect(sql).toContain(
+        '"documents"."id" = ( select proof.id from documents as proof ' +
+          'where proof.entity_id = lead_payment_attempts.id and proof.entity_type = $3 ' +
+          'and proof.tenant_id = $4 and proof.deleted_at is null ' +
+          'order by proof.uploaded_at desc, proof.id desc limit 1 )'
       );
-      expect(query.params.slice(0, 3)).toEqual(['payment_attempt', 'tenant-ks', 1]);
+      expect(query.params.slice(0, 4)).toEqual([
+        'payment_attempt',
+        'tenant-ks',
+        'payment_attempt',
+        'tenant-ks',
+      ]);
       expect(query.params.at(-1)).toBe(limit);
     }
   );

@@ -24,7 +24,7 @@ import {
 import { adminClaimsBranchCondition, type ClaimsVisibilityContext } from './claimVisibility';
 import { readAdminClaimStats } from './getAdminClaimStats';
 
-const LIFECYCLE_STATUS_MAP = LIFECYCLE_STAGE_STATUSES;
+const LIFECYCLE_STATUS_MAP: Record<LifecycleStage, string[]> = LIFECYCLE_STAGE_STATUSES;
 // The page's status tabs, with the sets the other claim lists use for the same names.
 const STATUS_TAB_STATUSES = new Map<string, typeof LIFECYCLE_ACTIVE_STATUSES>([
   ['active', LIFECYCLE_ACTIVE_STATUSES],
@@ -50,18 +50,18 @@ export function listControlConditions(
   return conditions;
 }
 
-function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV2Filters) {
+function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV2Filters): SQL[] {
   const { tenantId, role, branchId, userId } = context;
-  const scope: SQL[] = [eq(claims.tenantId, tenantId)];
+  const conditions: SQL[] = [eq(claims.tenantId, tenantId)];
 
   const branchCondition = adminClaimsBranchCondition(context);
   if (branchCondition) {
-    scope.push(branchCondition);
+    conditions.push(branchCondition);
   } else if (role === 'staff') {
     if (branchId) {
-      scope.push(or(eq(claims.branchId, branchId), eq(claims.staffId, userId))!);
+      conditions.push(or(eq(claims.branchId, branchId), eq(claims.staffId, userId))!);
     } else {
-      scope.push(eq(claims.staffId, userId));
+      conditions.push(eq(claims.staffId, userId));
     }
   }
   const lifecycleStage =
@@ -69,10 +69,13 @@ function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV
     Object.prototype.hasOwnProperty.call(LIFECYCLE_STATUS_MAP, filters.lifecycleStage)
       ? (filters.lifecycleStage as LifecycleStage)
       : undefined;
-  const statuses = lifecycleStage ? LIFECYCLE_STATUS_MAP[lifecycleStage] : [];
-  const stage = statuses.length > 0 ? [claimLifecycleStatusIn(statuses)] : [];
+  if (lifecycleStage) {
+    const statuses = LIFECYCLE_STATUS_MAP[lifecycleStage];
+    if (Array.isArray(statuses) && statuses.length > 0) {
+      conditions.push(claimLifecycleStatusIn(statuses as never));
+    }
+  }
 
-  const conditions: SQL[] = [];
   // Search filter
   const search = typeof filters.search === 'string' ? filters.search.trim() : '';
   if (search) {
@@ -88,10 +91,7 @@ function buildConditions(context: ClaimsVisibilityContext, filters: AdminClaimsV
   }
 
   conditions.push(...listControlConditions(filters));
-  if (filters.diasporaOrigin === 'diaspora') {
-    conditions.push(inArray(claims.id, buildDiasporaOriginClaimIdsSubquery(context.tenantId)));
-  }
-  return { scope, stage, conditions };
+  return conditions;
 }
 
 /**
@@ -111,8 +111,12 @@ export async function getAdminClaimsV2(
     return await withTenantContext(
       { tenantId: context.tenantId, role: context.role },
       async (tx): Promise<AdminClaimsV2Response> => {
-        const { scope, stage, conditions } = buildConditions(context, filters);
-        const listWhere = and(...scope, ...stage, ...conditions);
+        const conditions = buildConditions(context, filters);
+        if (filters.diasporaOrigin === 'diaspora') {
+          conditions.push(
+            inArray(claims.id, buildDiasporaOriginClaimIdsSubquery(context.tenantId))
+          );
+        }
         const staff = aliasedTable(user, 'staff');
 
         // db-access-guard: tenant-scoped -- reason: tenant predicate built by admin claims visibility context before this DB call
@@ -153,7 +157,7 @@ export async function getAdminClaimsV2(
           .leftJoin(user, eq(claims.userId, user.id))
           .leftJoin(staff, eq(claims.staffId, staff.id))
           .leftJoin(branches, eq(claims.branchId, branches.id))
-          .where(listWhere)
+          .where(and(...conditions))
           .orderBy(desc(claims.updatedAt), desc(claims.id))
           .limit(perPage)
           .offset(offset);
@@ -202,8 +206,8 @@ export async function getAdminClaimsV2(
         // Map to operational rows
         const rows = mapClaimsToOperationalRows(enrichedRows as RawClaimRow[]);
 
-        // Count every stage in the current list context, including the claimant search join.
-        const stats = await readAdminClaimStats(tx, context, and(...scope, ...conditions)!);
+        // Get stats (separate query for all lifecycle counts, same transaction)
+        const stats = await readAdminClaimStats(tx, context);
 
         // Total count for pagination (with filters applied)
         // db-access-guard: tenant-scoped -- reason: tenantId from validated function parameter at current DB boundary
@@ -211,7 +215,7 @@ export async function getAdminClaimsV2(
           .select({ totalCount: count() })
           .from(claims)
           .leftJoin(user, eq(claims.userId, user.id))
-          .where(listWhere);
+          .where(and(...conditions));
 
         return {
           kind: 'ok',
