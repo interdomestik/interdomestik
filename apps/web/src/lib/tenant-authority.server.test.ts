@@ -1,5 +1,5 @@
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -113,6 +113,8 @@ describe('authorizeReadOnlySessionTenant', () => {
     ['a home tenant only', { user: { id: 'user-2', tenantId: 'tenant-home' } }],
     ['an agent', { user: { ...session.user, role: 'agent', branchId: null, agentId: 'agent-1' } }],
   ])('grants the same authority as the ordinary read: %s', async (_name, found) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     hoisted.getSession.mockResolvedValue(found);
     const readOnly = await authorizeReadOnlySessionTenant(requestHeaders);
     const ordinary = await authorizeSessionTenant(requestHeaders);

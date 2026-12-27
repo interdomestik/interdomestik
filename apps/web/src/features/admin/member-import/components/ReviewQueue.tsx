@@ -87,6 +87,8 @@ export function ReviewQueue({
   const text = useReviewText();
   const items = queueOf(state);
   const oldest = items[0];
+  const page = state.scope.pages.pendingPage;
+  const more = state.scope.lists?.morePending ?? false;
   return (
     <ImportStatusCard
       testId="import-review-queue"
@@ -97,7 +99,7 @@ export function ReviewQueue({
       <OfficeNextAction testId="import-review-queue-next">
         <p className="flex flex-wrap items-baseline gap-x-2">
           <strong className="text-3xl tabular-nums">{text.number(items.length)}</strong>
-          {t('waiting')}
+          {t(page === 1 && !more ? 'waiting' : 'waitingOnPage')}
         </p>
         {oldest && (
           <Button
@@ -128,8 +130,8 @@ export function ReviewQueue({
       )}
       <MemberImportPages
         label={t('title')}
-        page={state.scope.pages.pendingPage}
-        more={state.scope.lists?.morePending ?? false}
+        page={page}
+        more={more}
         busy={state.scope.read !== 'ready'}
         onPage={pendingPage => dispatch({ type: 'page', pages: { pendingPage } })}
       />

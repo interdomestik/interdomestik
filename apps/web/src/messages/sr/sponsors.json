@@ -248,7 +248,8 @@
         "empty": "Nema lista za pregled.",
         "open": "Pregledajte",
         "opening": "Lista se otvara…",
-        "waiting": "Na čekanju na ovoj strani",
+        "waiting": "Na čekanju",
+        "waitingOnPage": "Na čekanju na ovoj strani",
         "oldest": "Otvorite najstariji spisak"
       },
       "version": "Verzija šablona",

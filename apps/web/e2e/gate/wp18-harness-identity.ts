@@ -8,7 +8,7 @@ import {
   signIn,
   type FixtureActor,
   type SeededPopulation,
-} from '../../src/actions/member-import/wp18-action.fixture';
+} from '../../src/actions/member-import/__tests__/wp18-action.fixture';
 
 // Sign-in and observation side of the managed WP-18 harness. The app reads its own sessions; this
 // process only signs the fixture actors in and answers the test runner.

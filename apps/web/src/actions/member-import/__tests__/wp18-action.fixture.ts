@@ -1,21 +1,21 @@
 import { hash } from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { DisposableClient } from '../../../../../packages/database/src/disposable-client';
-import { runSequentially } from '../../../../../packages/database/test/in-order';
+import type { DisposableClient } from '../../../../../../packages/database/src/disposable-client';
+import { runSequentially } from '../../../../../../packages/database/test/in-order';
 import {
   createSponsorScope,
   insert,
   row,
   START,
   type Scope,
-} from '../../../../../packages/database/test/sponsor-seed.test-support';
-import { insertRecord } from '../../../../../packages/database/test/wp09-import.fixture';
-import { records } from '../../../../../packages/database/test/wp09-import-records.fixture';
-import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
+} from '../../../../../../packages/database/test/sponsor-seed.test-support';
+import { insertRecord } from '../../../../../../packages/database/test/wp09-import.fixture';
+import { records } from '../../../../../../packages/database/test/wp09-import-records.fixture';
+import { grant } from '../../../../../../packages/database/test/wp18-import.fixture';
 import {
   registeredFixture,
   type ImportFixture,
-} from '../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
+} from '../../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
 
 // Seeds the registered WP-18 population on a fresh, fully migrated disposable database and signs
 // its actors in through the real Better Auth handler. Shared by the action lane and the managed

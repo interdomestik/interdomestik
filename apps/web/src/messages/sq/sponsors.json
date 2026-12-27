@@ -248,7 +248,8 @@
         "empty": "Nuk ka lista për shqyrtim.",
         "open": "Shqyrtoni",
         "opening": "Po hapet lista…",
-        "waiting": "Në pritje në këtë faqe",
+        "waiting": "Në pritje",
+        "waitingOnPage": "Në pritje në këtë faqe",
         "oldest": "Hapni listën më të vjetër"
       },
       "version": "Versioni i shabllonit",

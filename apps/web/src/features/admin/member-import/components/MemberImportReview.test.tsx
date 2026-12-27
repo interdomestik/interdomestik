@@ -33,6 +33,7 @@ describe('the queue', () => {
     await settle(answer, lists([item(), item('list-2', { label: { kind: 'direct' } })]));
     const cards = screen.getAllByTestId('import-review-queue-item');
     expect(cards).toHaveLength(2);
+    expect(screen.getByText(copy.queue.waiting)).toBeVisible();
     expect(cards[0]).toHaveTextContent(shared.target.broker);
     expect(cards[0]).toHaveTextContent('Entity');
     // The target is in the name now, with the rows and the time (ReviewQueue.names.test.tsx).
@@ -83,10 +84,15 @@ describe('the queue', () => {
   });
 
   it('pages the queue and the history apart', async () => {
-    mocks.list.mockResolvedValueOnce(
-      lists([item()], [past('approved', null, 'old')], { morePending: true, moreHistory: true })
-    );
+    const history = [past('approved', null, 'old')];
+    mocks.list
+      .mockResolvedValueOnce(lists([item()], history, { morePending: true, moreHistory: true }))
+      .mockResolvedValueOnce(lists([item()], history, { morePending: true }))
+      .mockResolvedValueOnce(
+        lists([item('last-page', { entityName: 'Last page entity' })], history)
+      );
     const user = await start();
+    expect(screen.getByText(copy.queue.waitingOnPage)).toBeVisible();
     const next = (name: string) =>
       within(screen.getByRole('navigation', { name })).getByRole('button', {
         name: shared.history.next,
@@ -95,6 +101,14 @@ describe('the queue', () => {
     await waitFor(() =>
       expect(mocks.list).toHaveBeenLastCalledWith({ pendingPage: 1, historyPage: 2 })
     );
+    await waitFor(() => expect(next(copy.queue.title)).toBeEnabled());
+    await user.click(next(copy.queue.title));
+    await waitFor(() =>
+      expect(mocks.list).toHaveBeenLastCalledWith({ pendingPage: 2, historyPage: 2 })
+    );
+    expect(await screen.findByText(/Last page entity/u)).toBeVisible();
+    expect(next(copy.queue.title)).toBeDisabled();
+    expect(screen.getByText(copy.queue.waitingOnPage)).toBeVisible();
   });
 });
 

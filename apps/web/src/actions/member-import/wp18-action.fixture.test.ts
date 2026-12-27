@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DisposableClient } from '../../../../../packages/database/src/disposable-client';
 import { registeredFixture } from '../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
-import { verifyInventory, type SeededPopulation } from './wp18-action.fixture';
+import { verifyInventory, type SeededPopulation } from './__tests__/wp18-action.fixture';
 
 // The closed-inventory check that both WP-18 lanes run before any upload, over synthetic rows. The
 // action lane repeats the writer cases against PostgreSQL.

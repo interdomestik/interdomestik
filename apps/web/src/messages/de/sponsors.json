@@ -248,7 +248,8 @@
         "empty": "Es gibt keine Listen zu prüfen.",
         "open": "Prüfen",
         "opening": "Die Liste wird geöffnet …",
-        "waiting": "Wartend auf dieser Seite",
+        "waiting": "Wartend",
+        "waitingOnPage": "Wartend auf dieser Seite",
         "oldest": "Älteste Liste öffnen"
       },
       "version": "Vorlagenversion",

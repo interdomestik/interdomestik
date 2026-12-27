@@ -24,7 +24,7 @@ import {
   effects,
   seedPopulation,
   verifyInventory,
-} from '../../src/actions/member-import/wp18-action.fixture';
+} from '../../src/actions/member-import/__tests__/wp18-action.fixture';
 import {
   assertAbsent,
   assertResultsClean,

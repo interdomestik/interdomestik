@@ -19,9 +19,9 @@ import {
   submit,
   withWorld,
   type World,
-} from './wp18-action-world.fixture';
-import { attestRestrictedLogin, rejectList } from './wp18-action-proof.fixture';
-import { effects, ROWS, verifyInventory } from './wp18-action.fixture';
+} from './__tests__/wp18-action-world.fixture';
+import { attestRestrictedLogin, rejectList } from './__tests__/wp18-action-proof.fixture';
+import { effects, ROWS, verifyInventory } from './__tests__/wp18-action.fixture';
 
 // Z620 lane (PostgreSQL 17.12): the actual staff actions with real Better Auth cookies at the Next
 // request-header boundary, the normal registrar and wrapper, the public Billing portal and the

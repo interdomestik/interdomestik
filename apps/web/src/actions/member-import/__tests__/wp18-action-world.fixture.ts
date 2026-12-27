@@ -1,15 +1,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
 import { vi } from 'vitest';
-import type { DisposableClient } from '../../../../../packages/database/src/disposable-client';
-import { closeApplicationPools } from '../../../../../packages/database/test/pool-proof.fixture';
+import type { DisposableClient } from '../../../../../../packages/database/src/disposable-client';
+import { closeApplicationPools } from '../../../../../../packages/database/test/pool-proof.fixture';
 import {
   credential,
   runtime,
   withMigrationOwner,
-} from '../../../../../packages/database/test/runtime-grants-fixture';
-import { fixtureSheet } from '../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
-import { installClock } from '../../../../../packages/domain-membership-billing/src/member-import/__tests__/synthetic.test-support';
+} from '../../../../../../packages/database/test/runtime-grants-fixture';
+import { fixtureSheet } from '../../../../../../packages/domain-membership-billing/src/member-import/fixture.server';
+import { installClock } from '../../../../../../packages/domain-membership-billing/src/member-import/__tests__/synthetic.test-support';
 import {
   ORIGIN,
   seedPopulation,
@@ -22,7 +22,7 @@ import {
 // One disposable database per case with both registered fixtures, the actual staff actions loaded
 // against it, and every request made with the actor's own Better Auth cookie.
 
-type Actions = typeof import('./staff');
+type Actions = typeof import('../staff');
 export type World = Readonly<{
   db: DisposableClient;
   ks: SeededPopulation;
@@ -63,8 +63,8 @@ export async function withWorld(
     const compose = async () => {
       vi.resetModules();
       const { auth } = await import('@/lib/auth');
-      const actions = await import('./staff');
-      const { isSyntheticImportRuntime } = await import('./synthetic-context.server');
+      const actions = await import('../staff');
+      const { isSyntheticImportRuntime } = await import('../synthetic-context.server');
       if (!isSyntheticImportRuntime()) throw new Error('WP-18 synthetic runtime was refused');
       return { auth, actions };
     };

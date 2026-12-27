@@ -248,7 +248,8 @@
         "empty": "There are no lists to review.",
         "open": "Review",
         "opening": "Opening the list…",
-        "waiting": "Waiting on this page",
+        "waiting": "Waiting",
+        "waitingOnPage": "Waiting on this page",
         "oldest": "Open oldest list"
       },
       "version": "Template version",

@@ -3,9 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
 import { atClock } from '../../../../../packages/domain-membership-billing/src/member-import/__tests__/synthetic.test-support';
-import { attestRestrictedLogin } from './wp18-action-proof.fixture';
-import { ok, prepare, submit, withWorld, type World } from './wp18-action-world.fixture';
-import { effects, ROWS, type FixtureActor, type SeededPopulation } from './wp18-action.fixture';
+import { attestRestrictedLogin } from './__tests__/wp18-action-proof.fixture';
+import { ok, prepare, submit, withWorld, type World } from './__tests__/wp18-action-world.fixture';
+import {
+  effects,
+  ROWS,
+  type FixtureActor,
+  type SeededPopulation,
+} from './__tests__/wp18-action.fixture';
 
 // Z620 lane (PostgreSQL 17.12): the actual review actions with real Better Auth cookies, the normal
 // registrar and wrapper, the public Billing portal and the restricted login. Run with

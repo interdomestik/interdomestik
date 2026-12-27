@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { runtime } from '../../../../../packages/database/test/runtime-grants-fixture';
+import { runtime } from '../../../../../../packages/database/test/runtime-grants-fixture';
 import type { World } from './wp18-action-world.fixture';
 
 /** The app's tenant login is the restricted role, with forced RLS and no identity table access. */
@@ -44,9 +44,9 @@ export async function attestRestrictedLogin(world: World) {
 /** The delegated decider rejects one list through Billing; S2b has no decision action. */
 export async function rejectList(world: World, listId: string) {
   const { executeImport } =
-    await import('../../../../../packages/domain-membership-billing/src/member-import/commands.server');
+    await import('../../../../../../packages/domain-membership-billing/src/member-import/commands.server');
   const { fixtureEvidence } =
-    await import('../../../../../packages/domain-membership-billing/src/member-import/fixture.server');
+    await import('../../../../../../packages/domain-membership-billing/src/member-import/fixture.server');
   const { mintTestTenantAuthority } =
     await import('@interdomestik/database/testing/tenant-authority');
   const { fixture } = world.ks;
