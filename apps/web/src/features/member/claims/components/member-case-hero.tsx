@@ -4,7 +4,7 @@ import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-p
 import { ChassisPhotoArt, DocumentRequestArt } from '@/components/dashboard/member-home-art';
 import { asksForChassisPhoto, previewWords } from '@/components/dashboard/member-home-case';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
-import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatPilotDate, formatPilotDateTime, formatPilotTime } from '@/lib/utils/date';
 import { Upload } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
@@ -25,15 +25,19 @@ export function CaseDocumentLink({
   const home = useTranslations('dashboard.portal.home');
   return (
     <MemberUploadLink
-      className={`${DETAIL_BUTTON} w-full`}
+      className={`${DETAIL_BUTTON} w-full min-w-0 gap-[8px]`}
       claimId={claimId}
       requestId={requestId}
       size="xl"
       testId="member-claim-upload"
       variant={requestId ? 'default' : 'secondary'}
     >
-      {photo ? home('add_photo') : t('addDocument')}
-      <Upload aria-hidden="true" data-testid="member-claim-upload-icon" />
+      <span className="min-w-0">{photo ? home('add_photo') : t('addDocument')}</span>
+      <Upload
+        aria-hidden="true"
+        className="size-5 shrink-0"
+        data-testid="member-claim-upload-icon"
+      />
     </MemberUploadLink>
   );
 }
@@ -80,6 +84,11 @@ export function MemberCaseHero({
   const state = memberCaseHeroState(claim, turn);
   const request =
     turn.kind === 'member' && (state === 'you' || state === 'returned') ? turn.request : null;
+  const explanation =
+    request?.explanationForMember ??
+    (turn.kind === 'office' && (state === 'office' || state === 'returned')
+      ? turn.request.explanationForMember
+      : null);
   const photo = request ? asksForChassisPhoto(request) : false;
   const headline = {
     you: copy('phase.you'),
@@ -116,12 +125,15 @@ export function MemberCaseHero({
           <p data-testid="member-case-turn-what">
             {photo ? home('chassis_missing') : previewWords(request.requestedInformation, 12)}
           </p>
+          {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
           <dl className={styles.deadline}>
             <div>
               <dt>{copy('case.yourDeadline')}</dt>
               <dd data-testid="member-case-turn-until">
                 <time dateTime={request.dueAt}>
-                  {formatPilotDateTime(request.dueAt, locale, '')}
+                  {formatPilotTime(request.dueAt, '') === '23:59'
+                    ? formatPilotDate(request.dueAt, locale, '')
+                    : formatPilotDateTime(request.dueAt, locale, '')}
                 </time>
               </dd>
             </div>
@@ -141,6 +153,7 @@ export function MemberCaseHero({
             turn={end || state === 'restricted' ? { kind: 'lifecycle' } : turn}
             hasPhaseLabel={hasPhaseLabel}
           />
+          {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
           {turn.kind === 'office' && <p>{copy('phase.noAction')}</p>}
           {target && (
             <a

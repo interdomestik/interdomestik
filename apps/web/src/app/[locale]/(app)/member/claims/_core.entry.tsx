@@ -42,30 +42,28 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
     newCase.kind === 'membership' ? t('gate.view_plans') : t('memberList.newCase');
 
   return (
-    <MemberPage wide data-testid="member-cases-page">
-      <div className="mx-auto grid w-full min-w-0 max-w-[800px] gap-4">
-        <PageHead
-          title={<span data-testid="page-title">{home('my_cases')}</span>}
-          back={{ href: '/member', label: t('memberList.back') }}
-          linkAs={Link}
+    <MemberPage wide className="mx-auto max-w-[800px] gap-3" data-testid="member-cases-page">
+      <PageHead
+        title={<span data-testid="page-title">{home('my_cases')}</span>}
+        back={{ href: '/member', label: t('memberList.back') }}
+        linkAs={Link}
+      />
+      <div className="min-w-0" data-testid="member-claims-body">
+        <MemberClaimsTable
+          phases={Object.fromEntries(
+            (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
+              phase,
+              {
+                neutral: <CasePhase phase={phase} size="small" turn={null} />,
+                you: <CasePhase phase={phase} size="small" turn="you" />,
+                office: <CasePhase phase={phase} size="small" turn="office" />,
+              },
+            ])
+          )}
+          newCaseHref={newCase.href}
+          newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
+          newCaseAction={newCaseLabel}
         />
-        <div className="min-w-0" data-testid="member-claims-body">
-          <MemberClaimsTable
-            phases={Object.fromEntries(
-              (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
-                phase,
-                {
-                  neutral: <CasePhase phase={phase} size="small" turn={null} />,
-                  you: <CasePhase phase={phase} size="small" turn="you" />,
-                  office: <CasePhase phase={phase} size="small" turn="office" />,
-                },
-              ])
-            )}
-            newCaseHref={newCase.href}
-            newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
-            newCaseAction={newCaseLabel}
-          />
-        </div>
       </div>
     </MemberPage>
   );

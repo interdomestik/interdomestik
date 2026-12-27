@@ -69,7 +69,7 @@ test.describe('Member sends a document', () => {
       const history = detail
         .locator('details')
         .filter({ has: page.getByTestId('member-claim-reference') });
-      await expect(page.getByTestId('member-claim-reference')).toBeHidden();
+      await expect(detail.getByTestId('member-claim-reference')).toBeHidden();
       await history.locator('summary').click();
       await expect(seen(page, 'member-claim-reference')).toHaveText(fixture.claimNumber);
       await history.locator('summary').click();

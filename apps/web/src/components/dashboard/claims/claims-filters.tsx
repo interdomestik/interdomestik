@@ -1,8 +1,11 @@
 'use client';
 
 import { useSiblingNavigationCancel } from '@/hooks/use-sibling-navigation-cancel';
-import type { ClaimStatus } from '@/lib/api/claims';
-import { MEMBER_CASE_FILTERS, type MemberCaseCounts } from '@/lib/api/member-case-filters';
+import {
+  MEMBER_CASE_FILTERS,
+  MEMBER_STATUS_OPTIONS,
+  type MemberCaseCounts,
+} from '@/lib/api/member-case-filters';
 import { formatNumber } from '@/lib/utils/number';
 import { cn } from '@/lib/utils';
 import { Input } from '@interdomestik/ui';
@@ -10,18 +13,6 @@ import { Check, ChevronDown, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { useMemberClaimsSearch } from './use-member-claims-search';
-
-const MEMBER_STATUS_OPTIONS = {
-  draft: 'draft',
-  submitted: 'submitted',
-  submitted_to_airline: 'submitted_to_airline',
-  verification: 'verification',
-  evaluation: 'evaluation',
-  negotiation: 'negotiation',
-  court: 'court',
-  resolved: 'resolved',
-  rejected: 'rejected',
-} as const satisfies { [Status in ClaimStatus]: Status };
 
 // The route mounts one filter and one list as siblings.
 const navigationListeners = new Set<() => void>();
@@ -90,6 +81,9 @@ export function ClaimsFilters({
   ];
 
   const showSearch = !compact || Boolean(searchValue) || hasManyCases;
+  const extraStatus = !MEMBER_CASE_FILTERS.some(key => key === currentStatus);
+  const showFilter = !compact || extraStatus || hasManyCases;
+  const showOptions = showFilter && filtersOpen;
   const labels = {
     all: tCommon('all'),
     'your-turn': t('memberCase.phase.you'),
@@ -151,19 +145,21 @@ export function ClaimsFilters({
         </div>
       )}
 
-      <button
-        type="button"
-        aria-expanded={filtersOpen}
-        aria-controls={filtersId}
-        onClick={() => setFiltersOpen(open => !open)}
-        className="flex min-h-11 min-w-11 w-fit max-w-full items-center gap-2 rounded-[var(--radius)] border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[900px]:self-end"
-      >
-        <span>
-          {tCommon('filter')}
-          {currentStatus !== 'all' && activeLabel ? ` · ${activeLabel}` : null}
-        </span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-      </button>
+      {showFilter && (
+        <button
+          type="button"
+          aria-expanded={showOptions}
+          aria-controls={filtersId}
+          onClick={() => setFiltersOpen(open => !open)}
+          className="flex min-h-11 min-w-11 w-fit max-w-full items-center gap-2 rounded-[var(--radius)] border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[900px]:self-end"
+        >
+          <span>
+            {tCommon('filter')}
+            {currentStatus !== 'all' && activeLabel ? ` · ${activeLabel}` : null}
+          </span>
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+        </button>
+      )}
 
       {pendingKind ? (
         <output
@@ -176,8 +172,8 @@ export function ClaimsFilters({
 
       <fieldset
         id={filtersId}
-        hidden={!filtersOpen}
-        className={cn('min-w-0 flex-wrap gap-2 min-[900px]:col-span-2', filtersOpen && 'flex')}
+        hidden={!showOptions}
+        className={cn('min-w-0 flex-wrap gap-2 min-[900px]:col-span-2', showOptions && 'flex')}
       >
         <legend className="sr-only">{t('table.status')}</legend>
         {statusOptions.map(option => {

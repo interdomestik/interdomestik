@@ -37,6 +37,7 @@
 
 .focus {
   grid-area: focus;
+  position: relative;
 }
 
 .other {

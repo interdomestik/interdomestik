@@ -6,10 +6,10 @@ import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 
 const SECTION_IDS = [
+  'member-claim-detail-history',
   'member-claim-detail-progress',
   'member-claim-detail-messaging',
   'member-claim-detail-evidence',
-  'member-claim-detail-history',
 ] as const;
 
 test.describe('Member Claim Detail Ops (Golden)', () => {
@@ -70,10 +70,10 @@ test.describe('Member Claim Detail Ops (Golden)', () => {
           exact: true,
         });
         const labels = [
+          continuity.history,
           continuity.progress,
           continuity.messages,
           continuity.evidence,
-          continuity.history,
         ];
         await expect(navigation.getByRole('link')).toHaveCount(SECTION_IDS.length);
         for (const [index, id] of SECTION_IDS.entries()) {

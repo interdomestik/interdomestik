@@ -139,6 +139,7 @@ export function MemberClaimDetailOpsPage({
             id={MEMBER_CLAIM_DETAIL_SECTION_IDS.history}
             aria-label={tContinuity('history')}
             className="min-w-0 scroll-mt-24"
+            tabIndex={-1}
           >
             {claim.reference && (
               <dl className={styles.reference}>
@@ -165,6 +166,7 @@ export function MemberClaimDetailOpsPage({
             id={MEMBER_CLAIM_DETAIL_SECTION_IDS.progress}
             aria-label={tContinuity('progress')}
             className="min-w-0 scroll-mt-24 space-y-6"
+            tabIndex={-1}
           >
             <MemberClaimProgressSummary
               latestUpdateDate={latestUpdateDate}
@@ -237,6 +239,7 @@ export function MemberClaimDetailOpsPage({
               id={MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence}
               aria-label={tContinuity('evidence')}
               className="min-w-0 scroll-mt-24"
+              tabIndex={-1}
             >
               {canUpload && turn.kind === 'member' && !requestLinksFromHero && (
                 <CaseDocumentLink

@@ -133,10 +133,10 @@ describe('MemberClaimDetailOpsPage', () => {
     await user.click(factsSummary);
     expect(screen.getByRole('link', { name: 'Back to member workspace' })).toHaveAttribute('href', '/member');
     const contracts = [
+      ['member-claim-detail-history', 'History', 'complementary'],
       ['member-claim-detail-progress', 'Progress', 'region'],
       ['member-claim-detail-messaging', 'Messages', 'region'],
       ['member-claim-detail-evidence', 'Evidence', 'region'],
-      ['member-claim-detail-history', 'History', 'complementary'],
     ] as const;
     const targets = contracts.map(([id, name, role]) => {
       const target = screen.getByRole(role, { name });
@@ -148,9 +148,9 @@ describe('MemberClaimDetailOpsPage', () => {
     const links = within(screen.getByRole('navigation', { name: 'Case sections' })).getAllByRole('link');
     expect(links.map(link => link.getAttribute('href'))).toEqual(contracts.map(([id]) => `#${id}`));
     links.forEach((link, index) => expect(link).toHaveAccessibleName(contracts[index][1]));
-    expectDocumentOrder([targets[3], ...targets.slice(0, 3)]);
-    expectDocumentOrder([targets[0], screen.getByTestId('member-claim-help-summary'), targets[1]]);
-    const progress = targets[0];
+    expectDocumentOrder(targets);
+    expectDocumentOrder([targets[1], screen.getByTestId('member-claim-help-summary'), targets[2]]);
+    const progress = targets[1];
     const summary = within(progress).getByTestId('member-claim-progress-summary');
     const companion = within(screen.getByTestId('member-claim-head')).getByTestId('member-claim-case-companion-next-step');
     expect(progress.children).toHaveLength(1);

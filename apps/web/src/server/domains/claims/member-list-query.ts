@@ -5,6 +5,7 @@ import { claimLifecycleStatusSql } from '@interdomestik/domain-claims/claims/lif
 import { memberPendingInformationRequests } from '@interdomestik/domain-claims/claims/member-pending-information-request';
 import { UnauthorizedError } from '@interdomestik/shared-auth';
 import { asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { QueryBuilder } from 'drizzle-orm/pg-core';
 import { buildClaimsQuery, type ClaimsQueryRow } from './queries';
 import {
   CLOSED_STATUSES,
@@ -23,7 +24,9 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
   return withTenantAuthority(authority, async tx => {
     const requests = memberPendingInformationRequests(tx, authority)?.as('pending_requests');
     if (!requests) throw new UnauthorizedError();
-    const nextRequest = tx
+    // Compose the CTEs without a transaction capability. Only the final statement executes.
+    const query = new QueryBuilder();
+    const nextRequest = query
       .select({
         id: requests.requestId,
         what: requests.requestedInformation,
@@ -45,9 +48,8 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
       when ${inArray(status, DRAFT_STATUSES)} then 'draft'
       when ${nextRequest.id} is not null then 'your-turn'
       else 'office' end`;
-    // db-access-guard: tenant-scoped -- reason: the existing scoped own-case predicate and request selector supply the candidates
-    const cases = tx.$with('member_cases').as(
-      tx
+    const cases = query.$with('member_cases').as(
+      query
         .select({
           id: claims.id,
           createdAt: claims.createdAt,
@@ -72,8 +74,8 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
         : statusFilter
           ? inArray(cases.status, legacyStatuses[statusFilter])
           : undefined;
-    const counts = tx.$with('member_case_counts').as(
-      tx
+    const counts = query.$with('member_case_counts').as(
+      query
         .select({
           all: count().as('all_count'),
           matching: count(sql`case when ${selectedCases ?? sql`true`} then 1 end`).as(
@@ -95,8 +97,8 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
       desc(cases.updatedAt),
       asc(cases.id),
     ];
-    const selected = tx.$with('member_case_page').as(
-      tx
+    const selected = query.$with('member_case_page').as(
+      query
         .select({
           id: cases.id,
           what: sql<

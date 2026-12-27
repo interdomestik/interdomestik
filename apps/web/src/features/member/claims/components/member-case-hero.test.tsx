@@ -88,6 +88,8 @@ describe('member case head', () => {
     const card = hero(claimFor('verification'), [request]);
     expect(card).toHaveAttribute('data-state', 'you');
     expect(within(card).getByText('Mungon fotoja e numrit të shasisë.')).toBeVisible();
+    expect(within(card).getByText(request.explanationForMember)).toBeVisible();
+    expect(screen.getByTestId('member-case-turn-until')).toHaveTextContent(/^01\.01\.2000 11:00$/u);
     expect(screen.getByTestId('member-case-turn-until').querySelector('time')).toHaveAttribute(
       'datetime',
       request.dueAt
@@ -98,6 +100,14 @@ describe('member case head', () => {
       'href',
       '/member/claims/case-1/upload?request=request-1'
     );
+  });
+
+  it('shows only the date for a deadline at the end of the office day', () => {
+    const dueAt = '2000-01-01T22:59:00.000Z';
+    hero(claimFor('verification'), [{ ...request, dueAt }]);
+    const deadline = screen.getByTestId('member-case-turn-until');
+    expect(deadline).toHaveTextContent(/^01\.01\.2000$/u);
+    expect(deadline.querySelector('time')).toHaveAttribute('datetime', dueAt);
   });
 
   it('switches to the office once evidence has been submitted, without showing a member deadline', () => {

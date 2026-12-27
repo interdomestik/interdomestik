@@ -193,9 +193,10 @@ function CasePhaseTrack({
         const completed = past && name !== 'end' && occurred?.has(name);
         const state = past && occurred?.size && !completed ? 'later' : position;
         const isCurrent = position === 'current';
-        const MarkIcon = completed
-          ? Check
-          : phaseIcon(name === 'court' ? Gavel : Icon, position, phase);
+        const MarkIcon =
+          completed || (compact && state === 'done')
+            ? Check
+            : phaseIcon(name === 'court' ? Gavel : Icon, position, phase);
         return (
           <Mark
             key={label}

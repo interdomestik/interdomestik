@@ -115,9 +115,12 @@ export function MemberClaimsTable({
     category && tCategory.has(category) ? tCategory(category) : '';
 
   return (
-    <div className="min-w-0 max-w-full space-y-4">
+    <div className="min-w-0 max-w-full space-y-2">
       {newCaseAction && (
-        <div data-testid="member-claims-filters-targets">
+        <div
+          data-testid="member-claims-filters-targets"
+          className="[&_button]:min-h-11 [&_button]:min-w-11"
+        >
           <ClaimsFilters
             compact
             locale={locale}

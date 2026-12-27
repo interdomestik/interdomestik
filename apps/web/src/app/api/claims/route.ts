@@ -1,8 +1,7 @@
-import type { MemberCaseFilter } from '@/lib/api/member-case-filters';
+import { MEMBER_STATUS_OPTIONS, type MemberCaseFilter } from '@/lib/api/member-case-filters';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { getClaimsListV2 } from '@/server/domains/claims';
 import type { ClaimStatusFilter } from '@/server/domains/claims/types';
-import { CLAIM_STATUSES } from '@interdomestik/database/constants';
 import * as Sentry from '@sentry/nextjs';
 import { UnauthorizedError } from '@interdomestik/shared-auth';
 import { NextResponse } from 'next/server';
@@ -35,7 +34,7 @@ export const GET = withMemberAcceptance(
         : undefined;
     const memberExactStatus =
       !memberBucket && !status
-        ? CLAIM_STATUSES.find(value => value === requestedStatus)
+        ? Object.values(MEMBER_STATUS_OPTIONS).find(value => value === requestedStatus)
         : undefined;
     const search = searchParams.get('search') || undefined;
 

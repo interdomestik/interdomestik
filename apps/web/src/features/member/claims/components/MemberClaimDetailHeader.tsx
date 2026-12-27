@@ -20,15 +20,15 @@ export function MemberClaimDetailHeader({
   nextStep,
 }: Readonly<{ title: string; phase: ReactNode; nextStep: ReactNode }>) {
   const t = useTranslations('claims.detail.continuity');
-  // Section links follow the task-first page reading order.
+  // Section links follow the disclosure order beneath the phase marks.
   const sectionLinks = [
+    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.history, label: t('history') },
     { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.progress, label: t('progress') },
     {
       id: MEMBER_CLAIM_DETAIL_SECTION_IDS.messaging,
       label: t('messages'),
     },
     { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence, label: t('evidence') },
-    { id: MEMBER_CLAIM_DETAIL_SECTION_IDS.history, label: t('history') },
   ];
 
   return (
@@ -47,10 +47,7 @@ export function MemberClaimDetailHeader({
         {nextStep}
         {phase}
 
-        <nav
-          aria-label={t('sectionNavigation')}
-          className="sr-only w-full focus-within:not-sr-only"
-        >
+        <nav aria-label={t('sectionNavigation')} className="sr-only focus-within:not-sr-only">
           <ul className="flex flex-wrap gap-x-5 gap-y-1 whitespace-normal">
             {sectionLinks.map(section => (
               <li key={section.id} className="min-w-0 max-w-full">
@@ -77,7 +74,10 @@ function SectionJumpLink({ href, children, ...props }: React.ComponentPropsWitho
       onClick={event => {
         const page = event.currentTarget.closest('[data-testid="member-claim-detail-page"]');
         const target = href && page?.querySelector<HTMLElement>(href);
-        if (target) revealClaimSection(target);
+        if (target) {
+          revealClaimSection(target);
+          target.focus({ preventScroll: true });
+        }
       }}
     >
       {children}

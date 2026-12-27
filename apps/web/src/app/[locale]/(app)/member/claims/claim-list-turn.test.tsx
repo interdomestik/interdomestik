@@ -6,6 +6,7 @@ import {
   rowFor,
 } from '@/components/dashboard/claims/member-claims-table-test-support';
 import { MEMBER_CASE_FILTERS } from '@/lib/api/member-case-filters';
+import common from '@/messages/sq/common.json';
 import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -123,6 +124,7 @@ describe('member claims list phases', () => {
     expect(within(rowFor('Member case')).getByText(you)).toBeVisible();
     expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent('11');
     expect(screen.getByTestId('member-claims-search-input')).toHaveValue('case');
+    expect(screen.getByRole('button', { name: common.common.filter })).toBeVisible();
     expect(screen.getByTestId('member-claims-page-previous')).toHaveAttribute(
       'href',
       '/member/claims?search=case'
@@ -155,6 +157,7 @@ describe('member claims list phases', () => {
     await renderClaims();
     await screen.findByTestId('member-claims-empty');
     expect(screen.queryByTestId('member-claims-search-input')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: common.common.filter })).not.toBeInTheDocument();
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     for (const key of MEMBER_CASE_FILTERS)
       expect(
@@ -163,5 +166,18 @@ describe('member claims list phases', () => {
     expect(screen.getByTestId('create-claim-button')).toHaveAttribute('href', '/member/claims/new');
     fireEvent.click(screen.getByTestId('member-case-filter-office'));
     expect(navigation.push).toHaveBeenCalledWith('/member/claims?status=office', { scroll: false });
+  });
+
+  it('keeps the advanced filter available on a small list with an exact status selected', async () => {
+    navigation.query = 'status=court';
+    mockFetch(wireResponse([rows[1]!]));
+    await renderClaims();
+    await screen.findByRole('link', { name: 'Office case' });
+    expect(screen.queryByTestId('member-claims-search-input')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Filtro/u }));
+    expect(screen.getByTestId('member-claims-status-filter-court')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 });
