@@ -3,6 +3,7 @@ import { validatePriorPaidFinanceProof } from '../prior-paid-import/command-cont
 import { classifyCrossSourcePreview } from '../prior-paid-import/cross-source-preview';
 import { canonicalVersion } from './mac.server';
 import {
+  Refusal,
   requireFact,
   type Scope,
   type SheetRow,
@@ -11,8 +12,9 @@ import {
 } from './protocol.server';
 import { columns, memberImportTemplate, validateMemberImportTemplate } from './template';
 
-export function groupSheet(bytes: Uint8Array, now: Date) {
-  const sheet = validateMemberImportTemplate(bytes, skopjeDate(now));
+export const groupSheet = (bytes: Uint8Array, now: Date) => groupsOn(bytes, skopjeDate(now));
+function groupsOn(bytes: Uint8Array, day: string) {
+  const sheet = validateMemberImportTemplate(bytes, day);
   requireFact(sheet.ok, 'invalid');
   const groups = new Map<string, { row: SheetRow; line: number }[]>();
   for (const [index, row] of sheet.rows.entries()) {
@@ -86,11 +88,17 @@ function checkSource(scope: Scope, row: SheetRow, source: Source, at: Date) {
   requireFact(proof.ok);
 }
 
-async function prepareRow(scope: Scope, item: { row: SheetRow; line: number }, at: Date) {
+/** Checks the source of one row. Its fields never depend on the time of the check. */
+type RowCheck = (row: SheetRow, source: Source) => void;
+async function prepareRow(
+  scope: Scope,
+  item: { row: SheetRow; line: number },
+  check: RowCheck | null
+) {
   const { row, line } = item;
   const source = await scope.provider.source(scope.tenant, scope.entity, Object.freeze(row));
   requireFact(source, 'import_unavailable');
-  checkSource(scope, row, source, at);
+  check?.(row, source);
   const { target, evidence } = source;
   const alias = scope.mac('alias', row.email);
   const spelling = { email: row.email, firstName: row.first_name, lastName: row.last_name };
@@ -123,17 +131,36 @@ async function prepareRow(scope: Scope, item: { row: SheetRow; line: number }, a
 }
 export type Group = Awaited<ReturnType<typeof prepareGroups>>[number];
 
-export async function prepareGroups(
+type Review = { position: number; total: number };
+export async function prepareGroups(scope: Scope, bytes: Uint8Array, at: Date, review?: Review) {
+  const check: RowCheck = (row, source) => checkSource(scope, row, source, at);
+  return readGroups(scope, groupSheet(bytes, at), check, review);
+}
+
+/**
+ * The digests a sheet would be recorded under, also after the sheet or its proof expired. They only
+ * find recorded content and admit nothing. A sheet that can never be recorded has none.
+ */
+export async function contentDigests(scope: Scope, bytes: Uint8Array) {
+  try {
+    const groups = await readGroups(scope, groupsOn(bytes, '0001-01-01'), null);
+    return groups.map(group => group.digest);
+  } catch (error) {
+    if (error instanceof Refusal) return [];
+    throw error;
+  }
+}
+
+async function readGroups(
   scope: Scope,
-  bytes: Uint8Array,
-  at: Date,
-  review?: { position: number; total: number }
+  sheet: ReturnType<typeof groupsOn>,
+  check: RowCheck | null,
+  review?: Review
 ) {
-  const sheet = groupSheet(bytes, at);
   if (review) requireFact(sheet.length === 1);
   return Promise.all(
     sheet.map(async (group, index) => {
-      const rows = await Promise.all(group.map(item => prepareRow(scope, item, at)));
+      const rows = await Promise.all(group.map(item => prepareRow(scope, item, check)));
       const { target, agreement } = rows[0];
       requireFact(rows.every(r => sameTarget(target, r.target)));
       const position = review?.position ?? index + 1;
@@ -166,12 +193,10 @@ export async function comparePopulation(
     exactFileMac: file,
     orderedListMacs: groups.map(g => g.digest),
   };
-  const { expected, observed } = await scope.provider.comparison(
-    scope.tenant,
-    scope.entity,
-    replay,
-    excludingList
-  );
+  // The portal compares the population its own principal transaction read after every wait.
+  const { expected, observed } = scope.portal
+    ? scope.portal.compare(replay, groups)
+    : await scope.provider.comparison(scope.tenant, scope.entity, replay, excludingList);
   const rows = groups.flatMap(group => group.rows.map(row => row.comparison));
   const result = classifyCrossSourcePreview(
     {
@@ -197,8 +222,8 @@ export function submissionMac(
   scope: Scope,
   key: string,
   file: string,
-  groups: Group[],
-  previous: (string | null)[]
+  groups: readonly Pick<Group, 'digest'>[],
+  previous: readonly (string | null)[]
 ) {
   requireFact(previous.length === groups.length, 'invalid');
   return scope.mac(
