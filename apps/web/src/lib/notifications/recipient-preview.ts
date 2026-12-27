@@ -7,9 +7,10 @@ import { getNotificationRecipientRole } from './recipient-role';
 export async function resolveRecipientPreview(
   authority: TenantAuthority,
   recipientId: string,
-  event: string
+  event: string,
+  locale?: string
 ) {
-  const copy = await getBranchManagerNotificationCopy(event).catch(() => null);
+  const copy = await getBranchManagerNotificationCopy(event, locale).catch(() => null);
   const role = await getNotificationRecipientRole(authority, recipientId).catch(() => null);
   if (!role || (deniesClaimMessageContent(role) && !copy)) return null;
   return { copy: deniesClaimMessageContent(role) ? copy : null };

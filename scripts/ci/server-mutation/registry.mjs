@@ -20,6 +20,7 @@ export const AUTHENTICATION_LABELS = Object.freeze([
   'token',
   'library',
   'closed-410',
+  'closed-switch',
 ]);
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const NAME_RE = /^[A-Za-z_$][\w$]*$/u;

@@ -17,7 +17,9 @@ describe('resolveRecipientLocale', () => {
   it.each([
     ['tenant_mk', [{ locale: 'de' }], 'de'],
     ['tenant_mk', [{ locale: null }], 'mk'],
-    ['pilot-mk', [], 'en'],
+    ['tenant_ks', [{ locale: 'mk' }], 'mk'],
+    ['tenant_ks', [{ locale: 'unsupported' }], 'sq'],
+    ['pilot-mk', [], 'mk'],
     ['tenant_ks', [{ locale: null }], 'sq'],
     ['other-tenant', [], 'sq'],
   ])('applies recipient, tenant and Albanian fallback for %s', async (tenantId, rows, locale) => {

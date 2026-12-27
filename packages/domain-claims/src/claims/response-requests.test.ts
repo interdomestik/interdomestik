@@ -31,7 +31,7 @@ describe('claim response requests in the caller transaction', () => {
     ]);
   });
 
-  it('restricts status answers and preserves the first answer when messages follow', async () => {
+  it('ignores status changes and stamps only requests without an answer message', async () => {
     const where = vi.fn();
     const set = vi.fn(
       (_patch: { answeredAt: Parameters<typeof pg.sqlToQuery>[0]; answeredBy: string }) => ({
@@ -41,6 +41,7 @@ describe('claim response requests in the caller transaction', () => {
     const update = vi.fn((_table: typeof claimResponseRequests) => ({ set }));
     const tx = { update } as unknown as TenantTransaction;
     await answerClaimResponseRequests(tx, { ...subject, actorId: 'admin', kind: 'status_change' });
+    expect(update).not.toHaveBeenCalled();
     await answerClaimResponseRequests(tx, {
       ...subject,
       actorId: 'staff',
@@ -48,11 +49,9 @@ describe('claim response requests in the caller transaction', () => {
       messageId: 'answer',
     });
 
-    const [status, message] = where.mock.calls.map(([condition]) => pg.sqlToQuery(condition));
-    expect(update.mock.calls).toEqual([[claimResponseRequests], [claimResponseRequests]]);
-    expect(status.sql).toMatch(/"answered_at" is null.*"kind" = /);
-    expect(status.params).toEqual(['tenant-1', 'claim-1', 'claim_submitted']);
-    expect(message.sql).toMatch(/"answered_at" is null/);
+    const message = pg.sqlToQuery(where.mock.calls[0][0]);
+    expect(update.mock.calls).toEqual([[claimResponseRequests]]);
+    expect(message.sql).toMatch(/"tenant_id" = .*"claim_id" = .*"answer_message_id" is null/);
     expect(message.params).toEqual(['tenant-1', 'claim-1']);
     expect(
       set.mock.calls.map(([patch]) => ({
@@ -60,12 +59,6 @@ describe('claim response requests in the caller transaction', () => {
         answeredAt: pg.sqlToQuery(patch.answeredAt).sql,
       }))
     ).toEqual([
-      {
-        answeredAt: '(select clock_timestamp())',
-        answeredBy: 'admin',
-        answerKind: 'member_visible_status_change',
-        answerMessageId: null,
-      },
       {
         answeredAt: '(select clock_timestamp())',
         answeredBy: 'staff',

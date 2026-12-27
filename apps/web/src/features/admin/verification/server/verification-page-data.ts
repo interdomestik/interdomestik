@@ -11,6 +11,7 @@ export type VerificationPageData = Readonly<{
   query: string;
   leads: CashVerificationRequestDTO[];
   viewerRole: string;
+  readFailed?: true;
 }>;
 
 /** Shared verification page gate: authorized viewer, parsed filters and the initial request list. */
@@ -37,5 +38,9 @@ export async function loadVerificationPageData(
     (result?.success ? result.data : []) as CashVerificationRequestDTO[],
     session.user.role
   );
+  // A refused or failed read shows no rows and says so; it never looks like an empty queue.
+  if (!result.success) {
+    return { view, query, leads, viewerRole: session.user.role, readFailed: true };
+  }
   return { view, query, leads, viewerRole: session.user.role };
 }

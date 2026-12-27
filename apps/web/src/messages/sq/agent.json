@@ -99,6 +99,7 @@
     "commissions": {
       "title": "Komisionet",
       "summary": "Përmbledhje Komisionesh",
+      "summaryReadFailed": "Përmbledhja e komisioneve nuk mund të ngarkohej.",
       "pending": "Në Pritje",
       "approved": "Të Aprovuara",
       "paid": "Të Paguara",
@@ -349,7 +350,7 @@
       "create": {
         "trigger": "Kontakt i ri i mundshëm",
         "title": "Kontakt i ri i mundshëm",
-        "description": "Regjistroni një person ose kompani që kërkoi të kontaktohet për anëtarësim.",
+        "description": "Regjistroni të dhënat e kontaktit të një personi që ka kërkuar të kontaktohet për anëtarësim, për vete ose për kompaninë e tij. Ky hap ruan vetëm kontaktin.",
         "kind": {
           "label": "Lloji i kontaktit të mundshëm",
           "individual": "Individ",
@@ -360,10 +361,10 @@
           "lastName": "Mbiemri",
           "email": "Adresa e email-it",
           "phone": "Telefoni",
-          "notes": "Shënime",
+          "notes": "Shënime (opsionale)",
           "companyName": "Emri i kompanisë",
-          "teamSize": "Numri i punonjësve",
-          "teamSizePlaceholder": "Zgjidhni numrin e punonjësve"
+          "teamSize": "Madhësia e ekipit (opsionale)",
+          "teamSizePlaceholder": "Zgjidhni madhësinë e ekipit"
         },
         "notice": {
           "title": "Si i përdorim këto të dhëna",
@@ -371,12 +372,13 @@
           "company": "Ky kontakt i mundshëm është personi kontaktues i kompanisë dhe mbulon vetëm të dhënat e tij. Çdo punonjës vendos vetë nëse anëtarësohet.",
           "attestation": "Ia tregova ose ia lexova këtë njoftim personit dhe ai/ajo kërkoi të kontaktohet për anëtarësim."
         },
-        "submit": "Krijo kontaktin e mundshëm",
-        "submitting": "Duke krijuar…",
-        "success": "Kontakti i mundshëm u krijua",
+        "submit": "Ruani kontaktin",
+        "submitting": "Duke ruajtur kontaktin…",
+        "success": "Kontakti u ruajt.",
         "errors": {
           "duplicate": "Ekziston tashmë një kontakt i mundshëm me këtë email. Duhet shqyrtuar para se të krijohet një i ri.",
-          "generic": "Kontakti i mundshëm nuk u krijua. Provoni përsëri."
+          "generic": "Kontakti nuk u ruajt. Kontrolloni të dhënat.",
+          "unconfirmed": "Nuk mundëm të konfirmonim ruajtjen e kontaktit. Kontrolloni listën e kontakteve."
         }
       },
       "back_to_members": "Kthehu te anëtarët",

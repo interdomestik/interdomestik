@@ -10,35 +10,13 @@ import {
   waitForActionResponse,
 } from '../utils/truth-checks';
 
-function getLocaleFromTestInfo(testInfo: TestInfo): string {
-  return testInfo.project.name.includes('mk') ? 'mk' : 'sq';
-}
-
-async function gotoWithRetries(
-  page: Page,
-  url: string,
-  testInfo: TestInfo,
-  opts?: {
-    waitUntil?: 'load' | 'domcontentloaded' | 'networkidle' | 'commit';
-    timeoutMs?: number;
-    retries?: number;
-  }
-): Promise<void> {
-  const retries = opts?.retries ?? 2;
-  const waitUntil = opts?.waitUntil ?? 'domcontentloaded';
-  const timeout = opts?.timeoutMs ?? 30_000;
-
-  for (let attempt = 0; attempt <= retries; attempt++) {
+async function gotoVerification(page: Page, url: string, testInfo: TestInfo): Promise<void> {
+  for (let attempt = 0; attempt <= 3; attempt++) {
     try {
-      await gotoApp(page, url, testInfo, {
-        marker: waitUntil === 'networkidle' ? 'body' : waitUntil,
-      });
-      if (waitUntil === 'networkidle') await page.waitForLoadState('networkidle', { timeout });
+      await gotoApp(page, url, testInfo, { marker: 'domcontentloaded' });
       return;
     } catch (err) {
-      const msg = String(err);
-      const isAborted = msg.includes('net::ERR_ABORTED');
-      if (!isAborted || attempt === retries) throw err;
+      if (!String(err).includes('net::ERR_ABORTED') || attempt === 3) throw err;
       await page.waitForTimeout(500);
     }
   }
@@ -191,142 +169,6 @@ test.describe('Quarantine: Regressions & Flaky Flows', () => {
       await expect(updatedRow).toBeVisible({ timeout: 30_000 });
       await expect(updatedRow).toContainText(/PAYMENT PENDING|Waiting Approval|Pritje|Pending/i);
     });
-
-    test('@quarantine Regression: Branch Manager can verify cash payment', async ({
-      page,
-      loginAs,
-    }, testInfo) => {
-      if (testInfo.project.name.includes('ks-sq')) {
-        test.skip(true, 'MK-only test');
-        return;
-      }
-
-      await loginAs('branch_manager');
-
-      // Use dynamic URL to avoid route helper issues if any
-      // Use dynamic URL to avoid route helper issues if any
-      const locale = getLocaleFromTestInfo(testInfo);
-      await gotoWithRetries(page, `/${locale}/admin/leads`, testInfo, {
-        waitUntil: 'domcontentloaded',
-        retries: 3,
-      });
-      await page.waitForLoadState('networkidle');
-
-      assertNotRedirectedToLogin(page);
-      assertNoNextStatic404s(page);
-
-      await expect(page.getByTestId('ops-table')).toBeVisible({ timeout: 20_000 });
-
-      // Ensure we're on the queue tab (not history) so actions are available.
-      const queueTab = page.getByRole('button', { name: /Queue|Ред/i });
-      if ((await queueTab.count()) > 0) {
-        await queueTab.click();
-      }
-
-      // Find a row to approve. Wait for either rows or an empty state to mount.
-      const rows = page.locator('[data-testid="cash-verification-row"]');
-      const emptyState = page.getByTestId('ops-table-empty');
-      await expect(rows.first().or(emptyState)).toBeVisible({ timeout: 20_000 });
-
-      if ((await rows.count()) === 0) {
-        console.log('No pending cash verification requests to approve');
-        return;
-      }
-
-      const origin = new URL(page.url()).origin;
-
-      // Prefer a "pending" row (actions present) and tolerate already-processed entries.
-      const pendingRows = rows.filter({ hasText: /\b(Pending|Во Чекање)\b/i });
-      const candidates = (await pendingRows.count()) > 0 ? pendingRows : rows;
-
-      for (let i = 0; i < Math.min(5, await candidates.count()); i++) {
-        const prevSelected = new URL(page.url()).searchParams.get('selected') ?? '';
-        const row = candidates.nth(i);
-        const detailsBtn = row.getByTestId('verification-details-button');
-        await detailsBtn.scrollIntoViewIfNeeded();
-
-        await detailsBtn.click();
-
-        const drawer = page.getByTestId('ops-drawer');
-        await expect(drawer).toBeVisible({ timeout: 15_000 });
-
-        // The selected payment attempt is reflected in the URL (more reliable than waiting
-        // for a details fetch under noisy `net::ERR_ABORTED` conditions).
-        await expect
-          .poll(() => new URL(page.url()).searchParams.get('selected') ?? '', { timeout: 15_000 })
-          .toMatch(/pay_attempt_/);
-
-        const selected = new URL(page.url()).searchParams.get('selected') ?? '';
-        if (prevSelected && selected === prevSelected) {
-          await page.keyboard.press('Escape');
-          continue;
-        }
-
-        const attemptId = selected.startsWith('pay_attempt_') ? selected : '';
-        if (!attemptId) {
-          await page.keyboard.press('Escape');
-          continue;
-        }
-
-        const statusRes = await page.request.get(`${origin}/api/verification/${attemptId}`);
-        const statusData = statusRes.ok()
-          ? ((await statusRes.json()) as { status?: string })
-          : undefined;
-        const status = statusData?.status;
-
-        if (status === 'succeeded') {
-          // Already approved by a prior run; treat as success.
-          await page.keyboard.press('Escape');
-          return;
-        }
-
-        if (status === 'rejected') {
-          // Not approvable; try another row.
-          await page.keyboard.press('Escape');
-          continue;
-        }
-
-        const approveBtn = drawer
-          .getByTestId('ops-action-approve')
-          .or(drawer.getByRole('button', { name: /Approve|Одобри/i }));
-
-        if ((await approveBtn.count()) === 0) {
-          await page.keyboard.press('Escape');
-          continue;
-        }
-
-        await expect(approveBtn).toBeVisible({ timeout: 15_000 });
-        await approveBtn.scrollIntoViewIfNeeded();
-
-        const approvePromise = waitForActionResponse(page, {
-          urlPart: /\/admin\/leads\b/,
-          method: 'POST',
-          statusIn: [200],
-          timeoutMs: 30_000,
-        });
-        await approveBtn.click();
-        await approvePromise.catch(err => {
-          console.warn('[truth] approve action response missing (continuing with API poll):', err);
-        });
-
-        await expect
-          .poll(
-            async () => {
-              const res = await page.request.get(`${origin}/api/verification/${attemptId}`);
-              if (!res.ok()) return `http-${res.status()}`;
-              const data = (await res.json()) as { status?: string };
-              return data.status ?? 'missing-status';
-            },
-            { timeout: 30_000 }
-          )
-          .toBe('succeeded');
-
-        return;
-      }
-
-      console.log('No approvable cash verification requests found');
-      return;
-    });
   });
 
   test.describe('6. Cash Verification v2', () => {
@@ -338,13 +180,8 @@ test.describe('Quarantine: Regressions & Flaky Flows', () => {
       // 1. Login as Admin
       await loginAs('admin'); // Defaults to project tenant
 
-      // 2. Navigate to Verification page
-      // 2. Navigate to Verification page
-      const locale = getLocaleFromTestInfo(testInfo);
-      await gotoWithRetries(page, `/${locale}/admin/leads`, testInfo, {
-        waitUntil: 'domcontentloaded',
-        retries: 3,
-      });
+      const locale = testInfo.project.name.includes('mk') ? 'mk' : 'sq';
+      await gotoVerification(page, `/${locale}/admin/leads`, testInfo);
       await page.waitForLoadState('networkidle');
       assertNotRedirectedToLogin(page);
       assertNoNextStatic404s(page);

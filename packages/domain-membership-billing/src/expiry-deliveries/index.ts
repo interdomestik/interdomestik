@@ -55,15 +55,13 @@ type SuccessfulClaim = {
 };
 
 export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
-  // `monotonic` (milliseconds, never steps backwards) measures elapsed time from just before the
-  // authorization write to the end of the transport call, so the commit and its response are
-  // charged to the store-derived budget. Every due, abandoned, lease and authorization decision
-  // uses the store clock read under the row lock.
+  // `monotonic` charges the authorization commit to the budget; the store clock decides all else.
   const {
     transport,
     timeoutMs,
     finishReserveMs,
     render,
+    reportError,
     monotonic = () => performance.now(),
   } = options;
   if (![timeoutMs, finishReserveMs].every(value => Number.isSafeInteger(value) && value > 0)) {
@@ -137,7 +135,8 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         };
         return result;
       });
-    } catch {
+    } catch (error) {
+      reportError?.(error);
       return refusal('expiry_operational_failure');
     }
   }
@@ -238,9 +237,8 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           code: null,
         };
       } else {
-        // The authorization is committed: whatever the provider answered, even a definite
-        // rejection, the notice is held with the code for reconciliation. Only a path outside the
-        // runtime role may requeue it; the worker never does.
+        // The authorization is committed: whatever the provider answered, the notice is held with
+        // the code for reconciliation. The worker and its runtime role never requeue it.
         next = { ...row, code: outcome.code };
       }
       if (!(await saveDeliveryInTx(tx, locked, next, context(expected.leaseToken)))) {
@@ -276,7 +274,8 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       let message: ReturnType<ExpiryDeliveryOptions['render']>;
       try {
         message = render(key.periodId, recipient);
-      } catch {
+      } catch (error) {
+        reportError?.(error);
         return await finish(authority, key, authorization, beforeSendFailure('render_failed'));
       }
       const remaining = authorization.transportDeadline - elapsed();
@@ -288,8 +287,9 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
             })
           : beforeSendFailure('transport_deadline_elapsed');
       return await finish(authority, key, authorization, outcome);
-    } catch {
+    } catch (error) {
       // An unconfirmed authorization stops before handoff. A failed finish leaves the drain intact.
+      reportError?.(error);
       return refusal('expiry_operational_failure');
     }
   }

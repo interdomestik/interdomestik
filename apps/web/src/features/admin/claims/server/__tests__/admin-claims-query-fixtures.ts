@@ -47,6 +47,7 @@ const hoisted = vi.hoisted(() => {
     or: vi.fn((...args: unknown[]) => ({ type: 'or', args })),
     ilike: vi.fn((field: unknown, pattern: unknown) => `ilike:${String(field)}:${String(pattern)}`),
     inArray: vi.fn((field: unknown, values: unknown[]) => ({ field, values })),
+    isNull: vi.fn((column: string) => `isNull:${column}`),
     count: vi.fn(() => 'count(*)'),
     sql: vi.fn((strings: TemplateStringsArray) => ({ type: 'sql', text: strings.join('') })),
     aliasedTable: vi.fn((_table: unknown, alias: string) => ({ __alias: alias })),
@@ -115,6 +116,7 @@ vi.mock('drizzle-orm', () => ({
   or: hoisted.or,
   ilike: hoisted.ilike,
   inArray: hoisted.inArray,
+  isNull: hoisted.isNull,
   count: hoisted.count,
   sql: hoisted.sql,
   aliasedTable: hoisted.aliasedTable,
@@ -135,7 +137,9 @@ vi.mock('@interdomestik/domain-claims', () => ({
   },
 }));
 
-vi.mock('@interdomestik/domain-claims/claims/lifecycle-read-sql', () => ({
+vi.mock('@interdomestik/domain-claims/claims/lifecycle-read-sql', async importOriginal => ({
+  // The status sets stay the real ones; only the SQL builders are replaced.
+  ...(await importOriginal<object>()),
   claimLifecycleStatusIn: hoisted.claimLifecycleStatusIn,
   claimLifecycleStatusSql: vi.fn(() => 'claims.lifecycleStatus'),
 }));

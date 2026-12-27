@@ -11,6 +11,7 @@
         "items": "{count} stavki"
       },
       "settings": {
+        "load_error": "Podešavanja programa preporuka nisu mogla da se učitaju.",
         "title": "Podešavanja programa preporuka članova",
         "enable_title": "Omogući nagrade za preporuke članova",
         "enable_description": "Dozvoli članovima da zarade nagrade od prvog plaćenog članstva koje preporuče.",
@@ -25,7 +26,9 @@
         "fraud_review_title": "Potrebna je provera prevare",
         "fraud_review_description": "Neka nove nagrade ostanu na čekanju dok ih administrator ne pregleda i odobri.",
         "save": "Sačuvaj podešavanja preporuka",
-        "overtaken": "Neko drugi je u međuvremenu promenio ova podešavanja. Sada su prikazane sačuvane vrednosti. Proverite svoju izmenu i unesite je ponovo."
+        "overtaken": "Neko drugi je u međuvremenu promenio ova podešavanja. Sada su prikazane sačuvane vrednosti. Proverite svoju izmenu i unesite je ponovo.",
+        "save_failed": "Podešavanja nisu sačuvana. Proverite vrednosti i pokušajte ponovo.",
+        "save_unconfirmed": "Nismo dobili odgovor. Podešavanja su možda sačuvana. Proverite vrednosti pre ponovnog čuvanja."
       },
       "reward_types": {
         "fixed": "Fiksni iznos",
@@ -43,14 +46,17 @@
         "empty": "Još nema nagrada za preporuke",
         "reward_label": "Nagrada {id} • {amount}",
         "referrer_label": "Preporučilac {id}",
-        "referred_member_label": "Preporučeni član {id}"
+        "referred_member_label": "Preporučeni član {id}",
+        "action_failed": "Promena nagrade nije sačuvana.",
+        "action_unconfirmed": "Nismo dobili odgovor. Promena je možda sačuvana. Proverite listu."
       },
       "commissions": {
         "title": "Sve provizije",
         "empty": "Još nema provizija",
         "unknown_member": "Nepoznat član",
         "bulk_approve": "Grupno odobri",
-        "action_failed": "Radnja provizije nije uspela"
+        "action_failed": "Radnja provizije nije uspela",
+        "action_unconfirmed": "Nismo dobili odgovor. Promena je možda sačuvana. Proverite listu."
       },
       "statuses": {
         "pending": "Na čekanju",

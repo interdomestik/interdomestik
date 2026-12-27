@@ -22,7 +22,7 @@ export default async function AppProtectedLayout({ children, params }: Readonly<
   }
 
   setRequestLocale(locale);
-  const allMessages = await getMessages();
+  const allMessages = await getMessages({ locale });
   const messages = {
     ...pickMessages(allMessages, BASE_NAMESPACES),
     ...pickMessages(allMessages, APP_NAMESPACES),

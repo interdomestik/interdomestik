@@ -35,6 +35,7 @@ describe('effective membership workspace', () => {
       currentPeriodEnd: coverage.windowEnd,
       canceledAt: null,
       sponsorCoverage: coverage,
+      grantsAccess: true,
       plan: { id: 'family-year', name: 'Family' },
     });
     expect(h.findPlan).toHaveBeenCalledWith({
@@ -78,6 +79,26 @@ describe('effective membership workspace', () => {
       }),
     ]);
     expect(subscription.status).toBe('active');
+  });
+  const day = 24 * 60 * 60 * 1000;
+  const at = (days: number) => new Date(args.now.getTime() + days * day);
+  it.each([
+    ['grace after the paid period', 'past_due', at(-1), at(7), true],
+    ['grace that is over', 'past_due', at(-9), at(-1), false],
+    ['past due without a stored grace period', 'past_due', at(9), null, false],
+    ['a running period', 'active', at(9), null, true],
+    ['an ended period', 'active', at(-1), null, false],
+  ])('takes the answer of the access rule for %s', async (_name, status, end, grace, access) => {
+    const subscription = {
+      ...row,
+      status,
+      currentPeriodEnd: end,
+      gracePeriodEndsAt: grace,
+      cancelAtPeriodEnd: false,
+    };
+    h.findSubscriptionMany.mockResolvedValue([subscription]);
+    h.resolve.mockResolvedValue(new Map([['member-1', { source: 'subscription', subscription }]]));
+    expect(await getMemberSubscriptionsCore(args)).toMatchObject([{ grantsAccess: access }]);
   });
   it('refuses another member in the same tenant before reading their subscription', async () => {
     expect(await getMemberSubscriptionsCore({ ...args, userId: 'member-2' })).toEqual([]);

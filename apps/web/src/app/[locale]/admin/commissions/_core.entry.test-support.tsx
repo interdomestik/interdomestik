@@ -1,3 +1,5 @@
+import type { Commission } from '@/actions/commissions.types';
+import en from '@/messages/en/common.json';
 import { beforeEach, vi } from 'vitest';
 
 const intl = vi.hoisted(() => ({ locale: 'en' }));
@@ -14,6 +16,10 @@ vi.mock('@/actions/member-referrals', () => ({
   listMemberReferralRewards: vi.fn(),
   updateMemberReferralProgramSettings: vi.fn(),
   updateMemberReferralRewardStatus: vi.fn(),
+}));
+
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 
 vi.mock('@interdomestik/ui', async importOriginal => ({
@@ -33,7 +39,27 @@ vi.mock('@interdomestik/ui', async importOriginal => ({
       {...props}
     />
   ),
-  Select: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Select: ({
+    children,
+    disabled,
+    value,
+    onValueChange,
+  }: {
+    children: React.ReactNode;
+    disabled?: boolean;
+    value: string;
+    onValueChange: (value: string) => void;
+  }) => (
+    <div>
+      <input
+        aria-label="Select value"
+        value={value}
+        disabled={disabled}
+        onChange={event => onValueChange(event.target.value)}
+      />
+      {children}
+    </div>
+  ),
   SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SelectItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SelectTrigger: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
@@ -48,6 +74,7 @@ vi.mock('lucide-react', () => ({
   Check: () => <span>Check</span>,
   Clock: () => <span>Clock</span>,
   DollarSign: () => <span>Dollar</span>,
+  PackageOpen: () => <span>Empty</span>,
 }));
 
 vi.mock('next-intl', () => ({
@@ -57,11 +84,13 @@ vi.mock('next-intl', () => ({
       title: 'Commission Management',
       'settings.title': 'Member Referral Program Settings',
       'settings.save': 'Save referral settings',
+      'settings.load_error': 'Referral program settings could not be loaded.',
       'rewards.title': 'Member Referral Rewards',
       'rewards.reward_label': 'Reward {id} • {amount}',
       'commissions.title': 'All Commissions',
       'commissions.bulk_approve': 'Bulk approve',
       'commissions.action_failed': 'Commission action failed',
+      readFailed: en.common.officeList.readFailed,
     };
 
     return Object.entries(values ?? {}).reduce(
@@ -71,6 +100,24 @@ vi.mock('next-intl', () => ({
   },
 }));
 
+export const commission: Commission = {
+  id: 'commission-1',
+  agentId: 'agent-1',
+  agentName: 'Agent Smith',
+  agentEmail: 'agent@example.com',
+  memberId: 'member-1',
+  memberName: 'Jane Member',
+  memberEmail: 'jane@example.com',
+  subscriptionId: 'sub-1',
+  type: 'renewal',
+  amount: '25.00',
+  currency: 'EUR',
+  status: 'pending',
+  earnedAt: new Date('2026-03-20T10:00:00Z'),
+  paidAt: null,
+  metadata: {},
+};
+
 beforeEach(async () => {
   vi.clearAllMocks();
   intl.locale = 'en';
@@ -78,25 +125,7 @@ beforeEach(async () => {
   const commissionsAdmin = await import('@/actions/commissions.admin');
   vi.mocked(commissionsAdmin.getAllCommissions).mockResolvedValue({
     success: true,
-    data: [
-      {
-        id: 'commission-1',
-        agentId: 'agent-1',
-        agentName: 'Agent Smith',
-        agentEmail: 'agent@example.com',
-        memberId: 'member-1',
-        memberName: 'Jane Member',
-        memberEmail: 'jane@example.com',
-        subscriptionId: 'sub-1',
-        type: 'renewal',
-        amount: '25.00',
-        currency: 'EUR',
-        status: 'pending',
-        earnedAt: new Date('2026-03-20T10:00:00Z'),
-        paidAt: null,
-        metadata: {},
-      },
-    ],
+    data: [commission],
   });
   vi.mocked(commissionsAdmin.getGlobalCommissionSummary).mockResolvedValue({
     success: true,

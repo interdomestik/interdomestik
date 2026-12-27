@@ -24,6 +24,7 @@ vi.mock('better-auth/next-js', () => ({
   toNextJsHandler: () => ({ GET: vi.fn(), POST: hoisted.handlerPOST }),
 }));
 
+import { resetMailWaitsForAnswer } from '@/lib/auth/reset-mail-timing';
 import { POST } from './route';
 
 const ENV_KEYS = [
@@ -101,6 +102,22 @@ describe('POST /api/auth/request-password-reset target on production (SEC-11)', 
 
     expect(res.status).toBe(400);
     expect(hoisted.handlerPOST).not.toHaveBeenCalled();
+  });
+
+  it('puts the answer before the mail for the public reset request and for nothing else', async () => {
+    const seen: boolean[] = [];
+    hoisted.handlerPOST.mockImplementation(() => {
+      seen.push(resetMailWaitsForAnswer());
+      return Promise.resolve(new Response('ok'));
+    });
+    await POST(productionRequest('/sq/reset-password'));
+    await POST(
+      new Request('https://ida.interdomestik.com/api/auth/sign-out', {
+        method: 'POST',
+        headers: { host: 'ida.interdomestik.com' },
+      })
+    );
+    expect(seen).toEqual([true, false]);
   });
 
   it.each([

@@ -26,7 +26,7 @@ import { activateRootFontScale, visible } from './staff-case-workspace-presentat
 // Injected serialized read-result faults over the real Next router.refresh() transport. This is
 // not a database failure: a genuinely thrown server read is covered by the page unit tests.
 const PROJECT = 'gate-ks-sq';
-const RETRY_NAME = 'Provo përsëri';
+const RETRY_NAME = 'Provoni përsëri';
 const DRAFT_PREFIX = 's7-read-recovery-draft';
 const NAV_MARK = '__s7ReadRecoveryNativeNavigation';
 const CATALOG_LABELS = Object.entries({ en, sq, mk, sr }).map(

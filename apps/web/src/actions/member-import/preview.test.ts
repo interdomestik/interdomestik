@@ -72,7 +72,7 @@ describe('memberImport.previewFormat action', () => {
     const arrayBuffer = vi.spyOn(file, 'arrayBuffer');
     const form = new FormData();
     form.set('file', file);
-    await expect(previewMemberImportFormat(form)).resolves.toMatchObject({
+    await expect(previewMemberImportFormat(undefined, form)).resolves.toMatchObject({
       success: false,
       code: 'FORBIDDEN',
     });
@@ -82,7 +82,7 @@ describe('memberImport.previewFormat action', () => {
   it.each([undefined, null])('refuses a session without tenant authority (%s)', async none => {
     mocks.authorize.mockResolvedValue(none);
     await expect(
-      previewMemberImportFormat(formWith(csv(row('a@example.invalid'))))
+      previewMemberImportFormat(undefined, formWith(csv(row('a@example.invalid'))))
     ).resolves.toMatchObject({ success: false });
     expect(mocks.transact).not.toHaveBeenCalled();
   });
@@ -90,7 +90,7 @@ describe('memberImport.previewFormat action', () => {
   it('refuses an injected tenant or identity field', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     const form = formWith(csv(row('a@example.invalid')), 'list.csv', { tenantId: 'tenant-b' });
-    await expect(previewMemberImportFormat(form)).resolves.toMatchObject({
+    await expect(previewMemberImportFormat(undefined, form)).resolves.toMatchObject({
       success: false,
       code: 'VALIDATION_ERROR',
     });
@@ -101,6 +101,7 @@ describe('memberImport.previewFormat action', () => {
     async role => {
       mocks.authorize.mockResolvedValue(authorizedSession({ ...STAFF_A, role }));
       const result = await previewMemberImportFormat(
+        undefined,
         formWith(csv(row('a@example.invalid'), row('bb@example.invalid')))
       );
       expect(result).toEqual({
@@ -114,6 +115,7 @@ describe('memberImport.previewFormat action', () => {
   it('groups issues by physical line and never returns cell values', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     const result = await previewMemberImportFormat(
+      undefined,
       formWith(
         csv(
           row('ok@example.invalid'),
@@ -140,8 +142,11 @@ describe('memberImport.previewFormat action', () => {
   it('flags a duplicate email within one sheet and treats each upload independently', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     const sheet = csv(row('same@example.invalid'), row('same@example.invalid'));
-    const first = await previewMemberImportFormat(formWith(sheet));
-    const second = await previewMemberImportFormat(formWith(csv(row('same@example.invalid'))));
+    const first = await previewMemberImportFormat(undefined, formWith(sheet));
+    const second = await previewMemberImportFormat(
+      undefined,
+      formWith(csv(row('same@example.invalid')))
+    );
     expect(first).toMatchObject({
       data: { preview: { ok: false, lines: [{ line: 3, issues: [{ code: 'duplicate' }] }] } },
     });
@@ -158,7 +163,9 @@ describe('memberImport.previewFormat action', () => {
     'reports %s as a file issue without echoing content',
     async (_name, content, issue) => {
       mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
-      await expect(previewMemberImportFormat(formWith(content as BlobPart))).resolves.toEqual({
+      await expect(
+        previewMemberImportFormat(undefined, formWith(content as BlobPart))
+      ).resolves.toEqual({
         success: true,
         data: {
           preview: { ok: false, lines: [{ line: issue.line, issues: [{ code: issue.code }] }] },
@@ -170,16 +177,18 @@ describe('memberImport.previewFormat action', () => {
   it('reports a sheet over the template size as a limit issue', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     const size = TEMPLATE_MAX_BYTES + 1;
-    await expect(previewMemberImportFormat(formWith('x'.repeat(size)))).resolves.toEqual({
-      success: true,
-      data: { preview: { ok: false, lines: [{ line: 1, issues: [{ code: 'limit' }] }] } },
-    });
+    await expect(previewMemberImportFormat(undefined, formWith('x'.repeat(size)))).resolves.toEqual(
+      {
+        success: true,
+        data: { preview: { ok: false, lines: [{ line: 1, issues: [{ code: 'limit' }] }] } },
+      }
+    );
   });
 
   it('answers a sheet over the template size without parsing it', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     await expect(
-      previewMemberImportFormat(formWith('x'.repeat(TEMPLATE_MAX_BYTES + 1)))
+      previewMemberImportFormat(undefined, formWith('x'.repeat(TEMPLATE_MAX_BYTES + 1)))
     ).resolves.toMatchObject({
       data: { preview: { ok: false, lines: [{ line: 1, issues: [{ code: 'limit' }] }] } },
     });
@@ -189,14 +198,17 @@ describe('memberImport.previewFormat action', () => {
   it('refuses a file above the hard bound before parsing it', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
     await expect(
-      previewMemberImportFormat(formWith('x'.repeat(MEMBER_IMPORT_PREVIEW_MAX_BYTES + 1)))
+      previewMemberImportFormat(
+        undefined,
+        formWith('x'.repeat(MEMBER_IMPORT_PREVIEW_MAX_BYTES + 1))
+      )
     ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
     expect(mocks.parse).not.toHaveBeenCalled();
   });
 
   it('keeps cell values out of the audit sink', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
-    await previewMemberImportFormat(formWith(csv(row('x@example.invalid'), row('bad'))));
+    await previewMemberImportFormat(undefined, formWith(csv(row('x@example.invalid'), row('bad'))));
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain('example.invalid');
   });
 
@@ -212,7 +224,7 @@ describe('memberImport.previewFormat action', () => {
     ],
   ])('refuses %s', async (_name, form) => {
     mocks.authorize.mockResolvedValue(authorizedSession(ADMIN_A));
-    await expect(previewMemberImportFormat(form)).resolves.toMatchObject({
+    await expect(previewMemberImportFormat(undefined, form)).resolves.toMatchObject({
       success: false,
       code: 'VALIDATION_ERROR',
     });

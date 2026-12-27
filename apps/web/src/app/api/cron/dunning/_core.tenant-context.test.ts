@@ -25,6 +25,9 @@ vi.mock('./dunning-suppression', () => ({
   recordDunningSuppression: vi.fn(),
 }));
 
+vi.mock('@interdomestik/domain-communications/recipient-locale', () => ({
+  resolveRecipientLocale: () => Promise.resolve('mk'),
+}));
 vi.mock('@/lib/audit', () => ({ logAuditEvent: vi.fn() }));
 vi.mock('@/lib/email', () => ({
   sendPaymentFinalWarningEmail: vi.fn().mockResolvedValue({ success: true, id: 'mail-1' }),

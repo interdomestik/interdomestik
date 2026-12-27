@@ -43,7 +43,7 @@ function renderVerificationDetail(localeCase: LocaleCase, requests: MemberReques
 
 const companionCopy = (localeCase: LocaleCase) =>
   localeCase.tracking['claims-tracking'].case_companion;
-const requestCopy = (localeCase: LocaleCase) => localeCase.claims.claims.informationRequests;
+const caseCopy = (localeCase: LocaleCase) => localeCase.claims.claims.memberCase;
 
 describe('member verification detail guidance', () => {
   it.each(locales)('stays neutral without any information request in $locale', localeCase => {
@@ -73,7 +73,7 @@ describe('member verification detail guidance', () => {
   it.each(locales)('keeps the open upload duty in the request card in $locale', localeCase => {
     renderVerificationDetail(localeCase, [request]);
     const copy = companionCopy(localeCase);
-    const requests = requestCopy(localeCase);
+    const words = caseCopy(localeCase);
 
     expect(screen.getByTestId('member-claim-next-step-action')).toHaveTextContent(
       copy.action.review_case_details
@@ -82,14 +82,9 @@ describe('member verification detail guidance', () => {
       copy.action.upload_evidence
     );
     expect(screen.getByTestId('claim-information-request')).toContainElement(
-      screen.getByRole('button', { name: requests.upload })
+      screen.getByRole('link', { name: words.case.addDocument })
     );
-    expect(screen.getByTestId('information-request-next-actor')).toHaveTextContent(
-      requests.nextActor.member
-    );
-    expect(screen.getByTestId('information-request-next-action')).toHaveTextContent(
-      requests.nextAction.uploadEvidence
-    );
+    expect(screen.getByTestId('information-request-status')).toHaveTextContent(words.turn.you);
   });
 
   it.each(locales)('stays upload-free once a request is fulfilled in $locale', localeCase => {
@@ -111,7 +106,7 @@ describe('member verification detail guidance', () => {
       },
     ]);
     const copy = companionCopy(localeCase);
-    const requests = requestCopy(localeCase);
+    const words = caseCopy(localeCase);
 
     expect(screen.getByTestId('member-claim-next-step-status')).toHaveTextContent(
       copy.status_sentence.verification
@@ -120,9 +115,9 @@ describe('member verification detail guidance', () => {
       copy.action.review_case_details
     );
     expect(screen.getByTestId('information-request-status')).toHaveTextContent(
-      requests.status.fulfilled
+      words.request.closed
     );
-    expect(screen.queryByRole('button', { name: requests.upload })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: words.case.addDocument })).not.toBeInTheDocument();
     expect(screen.getByTestId('member-claim-case-companion-next-step')).not.toHaveTextContent(
       copy.action.upload_evidence
     );

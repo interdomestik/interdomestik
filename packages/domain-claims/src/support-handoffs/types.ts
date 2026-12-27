@@ -28,6 +28,8 @@ export const MAX_PUBLIC_RESPONSE_LENGTH = 1_000;
 export const MAX_MEMBER_REPLY_LENGTH = 1_000;
 
 export type CreateSupportHandoffInput = {
+  /** Made when the draft is begun; the server stores one message for it, however often it is sent. */
+  operationId: string;
   subject: string;
   message: string;
   contactPreference?: SupportHandoffContactPreference;

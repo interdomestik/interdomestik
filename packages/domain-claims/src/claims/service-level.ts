@@ -25,18 +25,12 @@ function isWeekend(day: Date): boolean {
   return day.getUTCDay() === 0 || day.getUTCDay() === 6;
 }
 
-function advanceToNextWeekday(day: Date): void {
+export function serviceLevelDeadline(requestedAt: Date, holidays: readonly string[] = []): Date {
+  const day = skopjeWallTime(requestedAt);
+  // The arrival time never adds a second working day. Holiday keys are Skopje dates.
   do {
     day.setUTCDate(day.getUTCDate() + 1);
-  } while (isWeekend(day));
-}
-
-export function serviceLevelDeadline(requestedAt: Date): Date {
-  const day = skopjeWallTime(requestedAt);
-  if (isWeekend(day) || day.getUTCHours() >= CUTOFF_HOUR) {
-    advanceToNextWeekday(day);
-  }
-  advanceToNextWeekday(day);
+  } while (isWeekend(day) || holidays.includes(day.toISOString().slice(0, 10)));
   day.setUTCHours(CUTOFF_HOUR, 0, 0, 0);
 
   // Look up the offset at the deadline so a weekend clock change is accounted for.
@@ -44,6 +38,10 @@ export function serviceLevelDeadline(requestedAt: Date): Date {
   return new Date(day.getTime() - offsetMs);
 }
 
-export function answeredOnTime(requestedAt: Date, answeredAt: Date | null): boolean {
-  return answeredAt !== null && answeredAt.getTime() <= serviceLevelDeadline(requestedAt).getTime();
+export function answeredOnTime(
+  requestedAt: Date,
+  answeredAt: Date | null,
+  holidays: readonly string[] = []
+): boolean {
+  return answeredAt !== null && answeredAt <= serviceLevelDeadline(requestedAt, holidays);
 }

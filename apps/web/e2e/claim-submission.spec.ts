@@ -24,7 +24,9 @@ test.describe('Dormant claim draft intake', () => {
     await panel.locator('textarea').fill('Dormant submission contract facts.');
     await panel.locator('button').last().click();
 
-    await expect(intake.getByTestId('claim-draft-dormant-preview')).toBeVisible();
+    await expect(
+      intake.getByTestId('claim-draft-dormant-preview').filter({ visible: true })
+    ).toBeVisible();
     await expect(intake.getByTestId('claim-draft-submit-disabled')).toBeDisabled();
     await expect(page.getByTestId('claim-created-success')).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`${routes.memberNewClaim(testInfo)}$`));

@@ -78,14 +78,17 @@ describe('CreateLeadDialog', () => {
 
   it('shows company fields and the company notice only for a company lead', () => {
     openAndFill();
-    expect(screen.queryByTestId('lead-form-company')).toBeNull();
+    expect(screen.getByTestId('lead-form-company')).toBeDisabled();
+    expect(screen.getByTestId('lead-form-company')).not.toBeVisible();
     fireEvent.click(screen.getByTestId('lead-form-kind-company'));
     expect(screen.getByTestId('lead-form-company')).toBeRequired();
+    expect(screen.getByTestId('lead-form-company')).toBeEnabled();
+    expect(screen.getByTestId('lead-form-company')).toBeVisible();
     expect(screen.getByTestId('lead-form-notice')).toHaveTextContent('notice.company');
   });
 
-  it('sends the confirmed lead, and a resubmission after a refusal with a new key', async () => {
-    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code: 'INTERNAL' });
+  it('sends the confirmed lead, and the same lead again under the same key', async () => {
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code: 'INVALID_PAYLOAD' });
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
@@ -101,9 +104,100 @@ describe('CreateLeadDialog', () => {
       companyName: undefined,
     });
     expect(first?.[1]).toEqual(expect.any(String));
-    expect(second?.[1]).toEqual(expect.any(String));
-    expect(second?.[1]).not.toBe(first?.[1]);
+    expect(second?.[1]).toBe(first?.[1]);
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalled());
+  });
+
+  it.each(['FORBIDDEN', 'BRANCH_REQUIRED'])('shows a definite refusal for %s', async code => {
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    await waitFor(() =>
+      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.generic')
+    );
+    expect(screen.getByTestId('create-lead-form')).toBeInTheDocument();
+    expect(hoisted.refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not describe an internal server result as a definite refusal', async () => {
+    hoisted.createLeadAction.mockResolvedValueOnce({
+      success: false,
+      code: 'INTERNAL_SERVER_ERROR',
+    });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    await waitFor(() =>
+      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
+    );
+    expect(hoisted.refresh).not.toHaveBeenCalled();
+
+    // The contact may already be saved, so the retry must carry the same request key.
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
+  });
+
+  it('reports an unconfirmed save after a rejected action and retains the request key', async () => {
+    let rejectSave!: (error: Error) => void;
+    hoisted.createLeadAction.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectSave = reject;
+      })
+    );
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    expect(screen.getByTestId('lead-form-submit')).toBeDisabled();
+    submit();
+    expect(hoisted.createLeadAction).toHaveBeenCalledTimes(1);
+
+    rejectSave(new Error('transport failed'));
+    await waitFor(() =>
+      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
+    );
+    expect(screen.getByTestId('lead-form-submit')).toBeEnabled();
+    expect(hoisted.refresh).not.toHaveBeenCalled();
+
+    submit();
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(first?.[1]).toEqual(expect.any(String));
+    expect(second?.[1]).toBe(first?.[1]);
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
+  });
+
+  it('keeps the company fields through a change of kind and sends them only for a company', async () => {
+    hoisted.createLeadAction.mockResolvedValue({ success: false, code: 'FORBIDDEN' });
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-kind-company'));
+    fireEvent.change(screen.getByTestId('lead-form-company'), {
+      target: { value: 'Demo Sh.p.k.' },
+    });
+    fireEvent.change(screen.getByTestId('lead-form-team-size'), { target: { value: '11-25' } });
+    fireEvent.click(screen.getByTestId('lead-form-kind-individual'));
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledOnce());
+    expect(hoisted.createLeadAction.mock.calls[0]?.[0]).toMatchObject({
+      companyName: undefined,
+      teamSize: undefined,
+    });
+    await waitFor(() => expect(screen.getByTestId('lead-form-email')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('lead-form-kind-company'));
+    expect(screen.getByTestId('lead-form-company')).toHaveValue('Demo Sh.p.k.');
+    expect(screen.getByTestId('lead-form-team-size')).toHaveValue('11-25');
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    expect(hoisted.createLeadAction.mock.calls[1]?.[0]).toMatchObject({
+      leadKind: 'company',
+      companyName: 'Demo Sh.p.k.',
+      teamSize: '11-25',
+    });
+    await waitFor(() => expect(screen.getByTestId('lead-form-email')).toBeEnabled());
   });
 
   it('explains a possible duplicate instead of a generic error', async () => {
@@ -112,5 +206,30 @@ describe('CreateLeadDialog', () => {
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
     await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('errors.duplicate'));
+
+    // The server refers one submission once per key: a repeat must not open a second review.
+    submit();
+    await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(second?.[1]).toBe(first?.[1]);
+  });
+
+  it('keeps the form closed to edits and open on screen while the contact is being saved', async () => {
+    let finish!: (result: { success: boolean }) => void;
+    hoisted.createLeadAction.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+    openAndFill();
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    const form = screen.getByTestId('create-lead-form');
+    const fields = form.querySelectorAll('input, select, textarea, button');
+    expect(fields.length).toBeGreaterThan(8);
+    fields.forEach(field => expect(field).toBeDisabled());
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByTestId('create-lead-form')).toBeInTheDocument();
+
+    finish({ success: true });
+    await waitFor(() => expect(screen.queryByTestId('create-lead-form')).not.toBeInTheDocument());
+    expect(hoisted.refresh).toHaveBeenCalledOnce();
   });
 });

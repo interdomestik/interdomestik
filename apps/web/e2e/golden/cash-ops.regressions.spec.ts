@@ -33,6 +33,14 @@ async function attemptStatuses(leadId: string): Promise<string[]> {
   return rows.map(row => row.status);
 }
 
+async function hasConvertedMember(leadId: string): Promise<boolean> {
+  const [lead] = await db
+    .select({ status: memberLeads.status, convertedUserId: memberLeads.convertedUserId })
+    .from(memberLeads)
+    .where(eq(memberLeads.id, leadId));
+  return lead?.status === 'converted' && lead.convertedUserId !== null;
+}
+
 async function leadIdByEmail(email: string): Promise<string | null> {
   const [row] = await db
     .select({ id: memberLeads.id })
@@ -46,6 +54,25 @@ function queueRow(page: import('@playwright/test').Page, email: string) {
     .getByTestId('cash-verification-row')
     .filter({ visible: true })
     .filter({ has: page.getByText(email, { exact: true }) });
+}
+
+async function createPendingCashAttempt(ownedLead: OwnedLead) {
+  const [lead] = await db
+    .select({ tenantId: memberLeads.tenantId })
+    .from(memberLeads)
+    .where(eq(memberLeads.id, ownedLead.id));
+  await db.insert(leadPaymentAttempts).values({
+    id: `${ownedLead.id}_attempt`,
+    tenantId: lead.tenantId,
+    leadId: ownedLead.id,
+    method: 'cash',
+    status: 'pending',
+    amount: 15000,
+  });
+  await db
+    .update(memberLeads)
+    .set({ status: 'payment_pending' })
+    .where(eq(memberLeads.id, ownedLead.id));
 }
 
 test.describe('Golden Flow: Cash Operations', () => {
@@ -108,18 +135,11 @@ test.describe('Golden Flow: Cash Operations', () => {
     const row = queueRow(page, paid!.email);
     await expect(row).toHaveCount(1);
     await row.getByTestId('cash-approve').click();
+    await page.getByRole('dialog').getByTestId('verification-action-submit').click();
     await expect(row).toHaveCount(0, { timeout: 10000 });
 
     await expect.poll(() => attemptStatuses(paid!.id)).toEqual(['succeeded']);
-    await expect
-      .poll(async () => {
-        const [lead] = await db
-          .select({ status: memberLeads.status, convertedUserId: memberLeads.convertedUserId })
-          .from(memberLeads)
-          .where(eq(memberLeads.id, paid!.id));
-        return lead?.status === 'converted' && lead.convertedUserId !== null;
-      })
-      .toBe(true);
+    await expect.poll(() => hasConvertedMember(paid!.id)).toBe(true);
   });
 
   test('3. Admin: reject an owned pending cash payment', async ({ adminPage: page }, testInfo) => {
@@ -127,22 +147,7 @@ test.describe('Golden Flow: Cash Operations', () => {
     // Fixture setup: the reject decision is the regression here, not lead entry.
     const rejected = await insertOwnedMemberLead(tenant, 'e2e_cash_ops_rejected', 'Cash rejected');
     try {
-      const [lead] = await db
-        .select({ tenantId: memberLeads.tenantId })
-        .from(memberLeads)
-        .where(eq(memberLeads.id, rejected.id));
-      await db.insert(leadPaymentAttempts).values({
-        id: `${rejected.id}_attempt`,
-        tenantId: lead.tenantId,
-        leadId: rejected.id,
-        method: 'cash',
-        status: 'pending',
-        amount: 15000,
-      });
-      await db
-        .update(memberLeads)
-        .set({ status: 'payment_pending' })
-        .where(eq(memberLeads.id, rejected.id));
+      await createPendingCashAttempt(rejected);
 
       const params = new URLSearchParams({ query: rejected.email });
       await gotoApp(page, `${routes.adminLeads(testInfo)}?${params}`, testInfo, {
@@ -163,4 +168,47 @@ test.describe('Golden Flow: Cash Operations', () => {
       await removeOwnedMemberLead(rejected);
     }
   });
+});
+
+test('Branch manager confirms a cash payment from its verification details', async ({
+  branchManagerPage: page,
+}, testInfo) => {
+  const tenant = getTenantFromTestInfo(testInfo) === 'mk' ? 'mk' : 'ks';
+  const lead = await insertOwnedMemberLead(tenant, 'e2e_cash_ops_drawer', 'Drawer approval');
+  try {
+    await createPendingCashAttempt(lead);
+    const params = new URLSearchParams({ query: lead.email });
+    await gotoApp(page, `${routes.adminLeads(testInfo)}?${params}`, testInfo, {
+      marker: 'verification-ops-page',
+    });
+
+    const row = queueRow(page, lead.email);
+    await expect(row).toHaveCount(1);
+    await row.getByTestId('verification-details-button').click();
+
+    const drawer = page.getByTestId('ops-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(page).toHaveURL(url => url.searchParams.get('selected') === `${lead.id}_attempt`);
+    await drawer.getByTestId('ops-action-approve').click();
+
+    const confirm = page.getByTestId('verification-drawer-confirm-approve');
+    await expect(confirm).toBeVisible();
+    expect(await attemptStatuses(lead.id)).toEqual(['pending']);
+    await confirm.click();
+
+    await expect
+      .poll(async () => {
+        const url = new URL(`/api/verification/${lead.id}_attempt`, page.url());
+        const response = await page.request.get(url.toString());
+        if (!response.ok()) return `http-${response.status()}`;
+        const data: unknown = await response.json();
+        return data && typeof data === 'object' && 'status' in data
+          ? data.status
+          : 'missing-status';
+      })
+      .toBe('succeeded');
+    await expect.poll(() => hasConvertedMember(lead.id)).toBe(true);
+  } finally {
+    await removeOwnedMemberLead(lead);
+  }
 });

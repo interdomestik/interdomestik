@@ -230,8 +230,8 @@ describe('email delivery fallback', () => {
       automated({});
       expect(await send()).toEqual(mock);
       vi.stubEnv('E2E_SMTP_HOST', '127.0.0.1');
-      const { sendWelcomeEmail } = await import('./email');
-      expect(await sendWelcomeEmail('a@example.com', 'Member')).toEqual(mock);
+      const { sendCheckinEmail } = await import('./email');
+      expect(await sendCheckinEmail('a@example.com', 'Member')).toEqual(mock);
       expect(m.createTransport).not.toHaveBeenCalled();
       expect(m.resendConstructor).not.toHaveBeenCalled();
     });

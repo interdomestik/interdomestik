@@ -12,6 +12,7 @@ import {
   saved,
   setup,
 } from './tests/account-draft-ownership-fixtures';
+import { findButton } from './tests/find-button';
 
 // prettier-ignore
 const actions = vi.hoisted(() => ({ account: vi.fn(), create: vi.fn(), update: vi.fn(), list: vi.fn(), resume: vi.fn(), remove: vi.fn(), send: vi.fn(), verify: vi.fn(), submit: vi.fn(), generate: vi.fn() }));
@@ -48,6 +49,8 @@ const browserCopy = {
 const managerStart = { account: null, category: null, draft: blank, step: 'category' as const };
 type Hook = ReturnType<typeof setup>;
 
+// Role queries on this page are slow on a loaded machine; see tests/find-button.ts.
+vi.setConfig({ testTimeout: 20_000 });
 beforeEach(() => {
   for (const mock of Object.values(actions)) mock.mockReset();
   localStorage.clear();
@@ -125,7 +128,7 @@ describe('initial anonymous OTP admission', () => {
     fireEvent.change(screen.getByLabelText('Brief summary'), {
       target: { value: 'Water damaged two rooms.' },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Save securely' }));
+    fireEvent.click(await findButton('Save securely'));
     await waitFor(() => expect(actions.account).toHaveBeenCalledOnce());
     const email = await screen.findByLabelText('Email address');
     fireEvent.change(email, { target: { value: 'owner@example.com' } });

@@ -106,7 +106,7 @@ describe('AdminLayout i18n initialization', () => {
     });
 
     expect(hoisted.setRequestLocaleMock).toHaveBeenCalledWith('en');
-    expect(hoisted.getMessagesMock).toHaveBeenCalledTimes(1);
+    expect(hoisted.getMessagesMock).toHaveBeenCalledExactlyOnceWith({ locale: 'en' });
     expect(hoisted.setRequestLocaleMock.mock.invocationCallOrder[0]).toBeLessThan(
       hoisted.getMessagesMock.mock.invocationCallOrder[0]
     );

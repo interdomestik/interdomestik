@@ -111,7 +111,14 @@ export async function LeadDuplicateReviewPanel({
                     ) : (
                       <div className="space-y-2">
                         <Badge>{t('state_pending')}</Badge>
-                        <ResolveDuplicateActions referralId={row.referralId} />
+                        <ResolveDuplicateActions
+                          referralId={row.referralId}
+                          leadName={
+                            row.lead
+                              ? `${row.lead.firstName} ${row.lead.lastName}`.trim()
+                              : t('lead_missing')
+                          }
+                        />
                       </div>
                     )}
                   </td>

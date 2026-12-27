@@ -13,7 +13,13 @@ export function writeReport(file, report, results) {
   body.findings = Object.fromEntries(
     results.map(result => [
       result.id,
-      result.findings.map(({ id, file: at, line, message }) => ({ id, file: at, line, message })),
+      result.findings.map(({ id, file: at, line, message, binding }) => ({
+        id,
+        file: at,
+        line,
+        message,
+        binding,
+      })),
     ])
   );
   fs.mkdirSync(path.dirname(file), { recursive: true });

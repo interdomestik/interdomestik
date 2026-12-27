@@ -26,6 +26,8 @@ const hoisted = vi.hoisted(() => {
     diasporaCountry: null,
   }));
   return {
+    recordCaseOpened: vi.fn(() => Promise.resolve()),
+    recordCaseOpenRefused: vi.fn(() => Promise.resolve()),
     visibleClaimFrom,
     dbSelect,
     delegateClaimHomeTenantRead: vi.fn(),
@@ -37,6 +39,10 @@ const hoisted = vi.hoisted(() => {
     mapClaimToOperationalRow,
   };
 });
+vi.mock('@/lib/case-open-record', () => ({
+  recordCaseOpened: hoisted.recordCaseOpened,
+  recordCaseOpenRefused: hoisted.recordCaseOpenRefused,
+}));
 vi.mock('@/lib/auth', () => ({
   auth: {
     api: {

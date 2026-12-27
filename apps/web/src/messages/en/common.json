@@ -1,5 +1,12 @@
 {
   "common": {
+    "officeList": {
+      "empty": "The list is empty.",
+      "filteredEmpty": "No results match these filters.",
+      "readFailed": "The list could not be loaded.",
+      "staleAfterReadFailure": "The rows shown are from the last successful load and may be out of date.",
+      "retry": "Try again"
+    },
     "claimStatusErrors": {
       "forbidden": "You do not have permission to update this claim.",
       "notFound": "Claim not found or access denied.",

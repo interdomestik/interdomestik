@@ -21,6 +21,9 @@ export const BASE_FILES = Object.freeze({
   'apps/web/src/lib/safe-action.ts':
     'export const defineAction = (d: unknown) => d;\nexport const defineFormAction = defineAction;\n',
   'apps/web/src/lib/safe-route.ts': 'export const defineRoute = (d: unknown) => d;\n',
+  // The pinned authenticator of the cron routes.
+  'apps/web/src/app/api/cron/_auth.ts':
+    'export function authorizeCronRequest(_args: object) {\n  return null;\n}\n',
   'packages/shared-auth/package.json': '{"exports":{".":"./src/permissions.ts"}}',
   'packages/shared-auth/src/permissions.ts':
     "export const ROLES = { staff: 'staff', agent: 'agent', branch_manager: 'branch_manager' } as const;\n",

@@ -2,6 +2,7 @@ export { DEFAULT_APP_NAME, DEFAULT_APP_URL, buildEmailTemplate, joinUrl } from '
 export type { EmailTemplate, TemplateOptions } from './types';
 
 export { renderPasswordResetEmail } from './auth';
+export { renderPaymentVerificationEmail } from './payment-verification';
 export {
   renderClaimAssignedEmail,
   renderClaimSubmittedEmail,
@@ -17,11 +18,9 @@ export {
   renderEngagementDay30Email,
   renderEngagementDay60Email,
   renderEngagementDay90Email,
-  renderNewsletterEmail,
   renderNpsSurveyEmail,
   renderOnboardingEmail,
   renderSeasonalEmail,
-  renderWelcomeEmail,
 } from './engagement';
 export { renderMemberWelcomeEmail } from './membership';
 export { renderNewMessageEmail } from './messages';

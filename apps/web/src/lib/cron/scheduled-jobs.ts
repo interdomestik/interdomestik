@@ -13,8 +13,7 @@ export const scheduledJobs = Object.freeze({
     },
   ],
   inngestTimers: [
-    { id: 'daily-email-sequences', state: 'dormant' },
     { id: 'notification-deliveries', state: 'scheduled', schedule: '*/5 * * * *' },
-    { id: 'seasonal-campaigns', state: 'dormant' },
+    { id: 'membership-renewal-notices', state: 'dormant' },
   ],
 } as const);

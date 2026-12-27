@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,44 @@ function source(relativePath: string): string {
   return readFileSync(`${repoRoot}/${relativePath}`, 'utf8');
 }
 
+function productionFiles(dir: string): string[] {
+  return readdirSync(`${repoRoot}/${dir}`, { withFileTypes: true }).flatMap(entry => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : productionFiles(path);
+    return /\.tsx?$/.test(path) && !/\.(test|spec)\.|test-support/.test(path) ? [path] : [];
+  });
+}
+
+function callersOf(command: string) {
+  const call = new RegExp(`(?<!function )\\b${command}\\(`);
+  return ['apps/web/src', 'packages/domain-claims/src']
+    .flatMap(productionFiles)
+    .filter(path => call.test(source(path)))
+    .sort((a, b) => a.localeCompare(b));
+}
+
 describe('T-002b central transition writer paths', () => {
+  // WP-11: these are all the entry points whose effects the contract tests compare. A new one
+  // must join `ops-status-action.test.ts` before it may be listed here.
+  it.each([
+    [
+      'changeClaimStatus',
+      [
+        'apps/web/src/actions/staff-claims/update-status.core.ts',
+        'apps/web/src/features/admin/claims/actions/ops-status-action.ts',
+      ],
+    ],
+    [
+      'changeClaimAssignment',
+      [
+        'apps/web/src/actions/staff-claims/assign.core.ts',
+        'apps/web/src/features/admin/claims/actions/ops-assignment-action.ts',
+      ],
+    ],
+  ])('%s has no other entry point', (command, entryPoints) => {
+    expect(callersOf(command)).toEqual(entryPoints);
+  });
+
   it.each([
     [
       'admin transaction adapter',

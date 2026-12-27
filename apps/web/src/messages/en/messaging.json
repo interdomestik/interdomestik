@@ -15,7 +15,7 @@
     "yesterday": "Yesterday",
     "empty": {
       "title": "No messages yet",
-      "description": "Start the conversation here to keep claim communication in one place."
+      "description": "You can write to the office here."
     },
     "quickReplies": {
       "greeting": "Hello, how can I help you?",
@@ -24,14 +24,14 @@
       "closing": "Thank you for reaching out."
     },
     "member": {
-      "refresh": "Refresh messages",
+      "refresh": "Refresh",
       "loading": "Loading messages…",
       "loadError": "Messages could not be loaded. Retry to check for updates.",
       "readError": "Messages are shown, but their read status could not be saved. Retry to update it.",
       "sendError": "Your message could not be sent. Your draft is saved here; try sending again.",
-      "label": "Message to your case team",
+      "label": "Message to the office",
       "hint": "Up to 2,000 characters. Press Ctrl+Enter or ⌘+Enter to send.",
-      "send": "Send message",
+      "send": "Send the message",
       "read": "Read"
     },
     "read": {

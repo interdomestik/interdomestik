@@ -18,7 +18,7 @@ export const CHECKS = Object.freeze([
   Object.freeze({ id: 'CHK-15b', multiset: true }),
   Object.freeze({ id: 'CHK-15a', multiset: false }),
   Object.freeze({ id: 'CHK-09', multiset: true }),
-  Object.freeze({ id: 'CHK-22', multiset: false }),
+  Object.freeze({ id: 'CHK-22', multiset: true }),
   Object.freeze({ id: 'A11Y', multiset: true }),
 ]);
 

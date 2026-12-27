@@ -91,6 +91,11 @@ describe('the parts of design standard 1.0', () => {
     rerender(<StateBlock kind="empty" title="Asnjë rast" description="Nisni një rast." />);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+    // Where the block is the whole page it carries the title of the page.
+    rerender(
+      <StateBlock kind="empty" title="Nuk u gjet" description="Kthehuni." headingLevel={1} />
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Nuk u gjet' })).toBeVisible();
   });
 
   it('makes the whole row the target, and only when it leads somewhere', async () => {

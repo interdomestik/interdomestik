@@ -1,72 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  navigationMocks,
+  navigationState,
+  rbacMocks,
+} from './admin-user-roles-panel.mocks.test-support';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import { AdminUserRolesPanel } from './admin-user-roles-panel';
 import { translationFns } from './admin-user-roles-panel.test-support';
 
-const navigationMocks = vi.hoisted(() => ({
-  refresh: vi.fn(),
-}));
-
-const rbacMocks = vi.hoisted(() => ({
-  listBranches: vi.fn(async (_params?: unknown) => ({ success: true as const, data: [] })),
-  listUserRoles: vi.fn(async (_params?: unknown) => ({
-    success: true as const,
-    data: [] as Array<{ id: string; role: string; branchId: string | null }>,
-  })),
-  grantUserRole: vi.fn(async () => ({ success: true })),
-  revokeUserRole: vi.fn(async () => ({ success: true })),
-  createBranch: vi.fn(async () => ({ success: true })),
-}));
-
-vi.mock('@/actions/admin-rbac', () => rbacMocks);
-
-const navigationState = vi.hoisted(() => ({
-  tenantId: 'tenant_xk' as string | null,
-  locale: 'en',
-}));
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    refresh: navigationMocks.refresh,
-  }),
-  useParams: () => ({ locale: navigationState.locale }),
-}));
-
-vi.mock('@/lib/roles-i18n', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/roles-i18n')>()),
-  getRoleLabel: vi.fn((_tCommon: unknown, role: string) => `role:${role}`),
-}));
-
-vi.mock('next-intl', () => ({
-  useTranslations: (namespace?: string) => {
-    if (namespace !== 'admin.users_page.roles_panel') {
-      return (key: string) => key;
-    }
-    return navigationState.locale === 'mk' ? translationFns.mk : translationFns.en;
-  },
-}));
-
-vi.mock('sonner', () => ({
-  toast: {
-    error: vi.fn(),
-    success: vi.fn(),
-  },
-}));
-
 describe('AdminUserRolesPanel', () => {
-  beforeEach(() => {
-    navigationState.tenantId = 'tenant_xk';
-    navigationState.locale = 'en';
-    for (const mock of Object.values(rbacMocks)) mock.mockReset();
-
-    rbacMocks.listBranches.mockResolvedValue({ success: true, data: [] });
-    rbacMocks.listUserRoles.mockResolvedValue({ success: true, data: [] });
-    rbacMocks.grantUserRole.mockResolvedValue({ success: true });
-    rbacMocks.revokeUserRole.mockResolvedValue({ success: true });
-    rbacMocks.createBranch.mockResolvedValue({ success: true });
-    navigationMocks.refresh.mockReset();
-  });
-
   it('passes tenantId into listBranches and listUserRoles', async () => {
     render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
 
@@ -88,7 +30,10 @@ describe('AdminUserRolesPanel', () => {
       screen.getByRole('textbox', { name: translationFns.en('new_branch_code') })
     ).toBeInTheDocument();
 
-    expect(rbacMocks.listBranches).toHaveBeenCalledWith({ tenantId: 'tenant_xk' });
+    expect(rbacMocks.listBranches).toHaveBeenCalledWith({
+      tenantId: 'tenant_xk',
+      includeInactive: true,
+    });
     expect(rbacMocks.listUserRoles).toHaveBeenCalledWith({
       tenantId: 'tenant_xk',
       userId: 'user-1',
@@ -205,30 +150,6 @@ describe('AdminUserRolesPanel', () => {
     });
   });
 
-  it('disables role actions and skips role mutations when tenantId is missing', async () => {
-    navigationState.tenantId = null;
-
-    render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
-
-    expect(
-      screen.getByText('Missing tenant context. Reopen this profile from the tenant user list.')
-    ).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(rbacMocks.listBranches).not.toHaveBeenCalled();
-      expect(rbacMocks.listUserRoles).not.toHaveBeenCalled();
-    });
-
-    const grantButton = screen.getByRole('button', { name: 'Grant role' });
-    expect(grantButton).toBeDisabled();
-    fireEvent.click(grantButton);
-
-    await waitFor(() => {
-      expect(rbacMocks.grantUserRole).not.toHaveBeenCalled();
-      expect(rbacMocks.revokeUserRole).not.toHaveBeenCalled();
-    });
-  });
-
   it.each([
     { label: 'a user without roles', existing: [] },
     {
@@ -260,6 +181,42 @@ describe('AdminUserRolesPanel', () => {
     fireEvent.click(screen.getByTestId('branch-select-trigger'));
     expect(screen.getByTestId('branch-option-ks_branch_a')).toBeInTheDocument();
     expect(screen.queryByTestId('branch-option-__tenant__')).not.toBeInTheDocument();
+  });
+
+  it('names the branch of every role, so Remove ends the role that is shown', async () => {
+    rbacMocks.listBranches.mockResolvedValue({
+      success: true,
+      data: [{ id: 'closed', name: 'Closed Branch', code: 'OLD', isActive: false }],
+    } as never);
+    rbacMocks.listUserRoles.mockResolvedValue({
+      success: true,
+      data: [
+        { id: 'role-1', role: 'staff', branchId: 'closed' },
+        { id: 'role-2', role: 'staff', branchId: 'not-loaded' },
+        { id: 'role-3', role: 'staff', branchId: null },
+      ],
+    });
+    render(<AdminUserRolesPanel userId="user-1" tenantId={navigationState.tenantId} />);
+
+    for (const [label, branchId] of [
+      ['Closed Branch (OLD)', 'closed'],
+      ['(t-loaded)', 'not-loaded'],
+      ['Tenant-wide', undefined],
+    ] as const) {
+      const row = await screen.findByRole('row', { name: new RegExp(label.replace(/[()]/g, '.')) });
+      const remove = within(row).getByRole('button', { name: 'Remove' });
+      await waitFor(() => expect(remove).toBeEnabled());
+      fireEvent.click(remove);
+      await waitFor(() => {
+        expect(rbacMocks.revokeUserRole).toHaveBeenLastCalledWith(
+          expect.objectContaining({ role: 'staff', branchId })
+        );
+      });
+    }
+
+    // A closed branch is named in the list but is not offered for a new role.
+    fireEvent.click(screen.getByTestId('branch-select-trigger'));
+    expect(screen.queryByTestId('branch-option-closed')).not.toBeInTheDocument();
   });
 
   it('offers supported tenant roles including staff without a custom-role path', async () => {

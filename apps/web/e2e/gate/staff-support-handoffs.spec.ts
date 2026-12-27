@@ -131,7 +131,7 @@ test.describe('CRM01 staff support handoff receiving queue', () => {
         .getByTestId('member-support-handoff-contact-preference')
         .selectOption('phone');
       await supportForm.getByTestId('member-support-handoff-submit').click();
-      await expect(memberPage).toHaveURL(/\/member\/help\?support=created$/, {
+      await expect(memberPage).toHaveURL(/\/member\/help\?support=created&handoffId=[^&]+$/, {
         timeout: 15000,
       });
       await expect
@@ -199,15 +199,13 @@ test.describe('CRM01 staff support handoff receiving queue', () => {
         .fill('First advisory test handoff with enough detail for submission.');
       await supportForm().getByTestId('member-support-handoff-submit').click();
 
-      await expect(memberPage).toHaveURL(/\/member\/help\?support=created$/, {
+      await expect(memberPage).toHaveURL(/\/member\/help\?support=created&handoffId=[^&]+$/, {
         timeout: 15000,
       });
+      // The confirmation shows the stored message itself; the advisory belongs to the form.
       await expect(
         currentMemberSurface().getByTestId('member-support-handoff-created')
-      ).toBeVisible();
-      await expect(
-        currentMemberSurface().getByTestId('member-support-handoff-advisory-generic')
-      ).toBeVisible({ timeout: 15000 });
+      ).toContainText('First advisory test handoff');
 
       await gotoApp(memberPage, routes.memberHelp(testInfo), testInfo, {
         marker: 'member-page-ready',
@@ -231,7 +229,7 @@ test.describe('CRM01 staff support handoff receiving queue', () => {
         .fill('Second advisory test handoff proving the advisory remains non-blocking.');
       await supportForm().getByTestId('member-support-handoff-submit').click();
 
-      await expect(memberPage).toHaveURL(/\/member\/help\?support=created$/, {
+      await expect(memberPage).toHaveURL(/\/member\/help\?support=created&handoffId=[^&]+$/, {
         timeout: 15000,
       });
       await expect(

@@ -101,7 +101,7 @@ export function EvidenceCoach({ copy, onBundleChange }: EvidenceCoachProps) {
           );
         })}
       </div>
-      <p className="mt-4 text-xs font-semibold text-emerald-800" data-testid="help-now-local-only">
+      <p className="mt-4 text-xs font-semibold text-primary" data-testid="help-now-local-only">
         {copy.localCountLabel}: {items.length} · {copy.localCountNote}
       </p>
     </HelpNowPanel>

@@ -282,7 +282,13 @@ test('nightly runs the full suite on main with read-only checkout and no secrets
     checkout.uses,
     audit.steps.find(item => item.uses?.startsWith('actions/checkout@')).uses
   );
-  assert.deepEqual(checkout.with, { ref: 'main', 'fetch-depth': 0, 'persist-credentials': false });
+  // A checkout attached to a branch is refused by the QA contracts, so the commit is named. The job
+  // condition above keeps it a commit of main.
+  assert.deepEqual(checkout.with, {
+    ref: '${{ github.sha }}',
+    'fetch-depth': 0,
+    'persist-credentials': false,
+  });
   assert.deepEqual(setup, { uses: './.github/actions/setup' });
   assert.equal(run.run, 'pnpm test:ci:contracts:parallel');
   assert.equal(run.if, undefined);

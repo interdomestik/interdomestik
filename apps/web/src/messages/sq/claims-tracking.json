@@ -27,73 +27,75 @@
         "no_pii_notice": "Kjo është një pamje e kufizuar. Për detaje të plota, ju lutemi kyçuni."
       },
       "sla": {
-        "title": "Statusi i SLA-së",
-        "running": "Afati i përgjigjes po ecën.",
-        "incomplete": "Po presim informacionin tuaj para se të nisë SLA-ja.",
+        "title": "Çfarë presim",
+        "running": "Zyra po punon për rastin.",
+        "incomplete": "Presim të dhënat tuaja.",
         "verification": "Rasti juaj është në verifikim. Nëse na duhet diçka prej jush, shfaqet si kërkesë specifike për informacion në këtë faqe."
       },
       "assurance": {
-        "title": "Siguria e trajtimit",
-        "stateLabel": "Gjendja e SLA-së",
-        "latestUpdateLabel": "Përditësimi i fundit publik",
+        "title": "Si ecën rasti",
+        "stateLabel": "Ku është rasti",
+        "latestUpdateLabel": "Përditësimi i fundit",
         "supportLabel": "Keni nevojë për ndihmë?",
-        "supportCta": "Kontakto mbështetjen",
+        "supportCta": "Shkruajini zyrës",
         "state": {
           "member_action_required": "Në pritje të veprimit tuaj",
           "verification_in_progress": "Verifikimi i rastit",
-          "active_handling": "Afati i përgjigjes është aktiv",
-          "completed": "Rezultati final është publikuar",
-          "outside_operational_sla": "Nuk ka afat aktiv përgjigjeje"
+          "active_handling": "Zyra po punon për rastin",
+          "completed": "Rasti ka rezultat përfundimtar",
+          "outside_operational_sla": "Zyra nuk ka caktuar datë"
         },
         "body": {
-          "member_action_required": "Na duhet informacioni juaj para se afati i përgjigjes të vazhdojë. Ngarkoni provat e kërkuara ose kontaktoni mbështetjen nëse jeni të bllokuar.",
+          "member_action_required": "Na duhen të dhënat tuaja që rasti të vazhdojë. Nëse ju duhet ndihmë, shkruajini zyrës.",
           "verification_in_progress": "Rasti juaj është në verifikim. Shikoni detajet dhe përditësimet në këtë faqe dhe kontrolloni kërkesat specifike për informacion për detyrat që vlejnë për ju. Kontaktoni mbështetjen nëse ju duhet ndihmë.",
-          "active_handling": "Kërkesa juaj është në një fazë aktive trajtimi. Afati i përgjigjes është aktiv dhe përditësimet publike shfaqen këtu ndërsa ekipi e çon rastin përpara.",
-          "completed": "Kjo kërkesë ka një rezultat final. Shikoni kohështrirjen për atë që ndodhi ose kontaktoni mbështetjen nëse keni nevojë për ndihmë me rezultatin.",
-          "outside_operational_sla": "Kjo fazë nuk ka afat aktiv operacional përgjigjeje. Kohështrirja ende tregon përditësime publike që mund të ndahen në mënyrë të sigurt."
+          "active_handling": "Zyra e shqyrton rastin tuaj. Çdo ndryshim e shihni në këtë faqe.",
+          "completed": "Më poshtë shihni çfarë ka ndodhur. Nëse keni pyetje, shkruajini zyrës.",
+          "outside_operational_sla": "Për këtë hap nuk ka afat përgjigjeje. Çdo ndryshim e shihni në këtë faqe."
         }
       }
     },
     "case_companion": {
-      "title": "Ndihmësi i rastit",
-      "ownerLabel": "Përgjegjësi",
-      "statusLabel": "Hapi aktual i radhës",
-      "expectationLabel": "Afati",
+      "title": "Hapi i radhës",
+      "ownerLabel": "Kush vepron",
+      "statusLabel": "Çfarë ndodh",
+      "expectationLabel": "Deri kur",
       "dateUnavailableLabel": "Data nuk është e disponueshme.",
       "owner": {
         "member": "Ju",
-        "interdomestik": "Ekipi i rastit Interdomestik",
-        "insurer": "Pala e jashtme",
-        "court": "Gjykata"
+        "interdomestik": "Zyra",
+        "insurer": "Pala tjetër",
+        "court": "Gjykata",
+        "none": "Askush. Rasti është mbyllur."
       },
       "status_sentence": {
-        "draft": "Kërkesa juaj ende nuk është dorëzuar.",
-        "submitted": "Ekipi i rastit po kontrollon kërkesën e dorëzuar.",
-        "submitted_to_airline": "Paketa e rastit është te pala e jashtme.",
-        "verification": "Ekipi i rastit po kryen verifikimin e këtij rasti.",
-        "evaluation": "Ekipi i rastit po shqyrton detajet e sigurta të rastit.",
-        "negotiation": "Përgjigjja e palës së jashtme po ndiqet.",
-        "court": "Përditësimi i radhës varet nga orari i gjykatës.",
-        "resolved": "Ky rast ka rezultat final.",
-        "rejected": "Ky rast nuk mund të vazhdojë brenda fushës aktuale.",
+        "draft": "Rasti juaj ende nuk është dërguar.",
+        "submitted": "Kontrollon rastin që dërguat.",
+        "submitted_to_airline": "Rasti është te pala tjetër. Presim përgjigjen e saj.",
+        "verification": "Verifikon të dhënat e rastit.",
+        "evaluation": "Shqyrton rastin.",
+        "negotiation": "Presim përgjigjen e palës tjetër.",
+        "court": "Hapi i radhës varet nga gjykata.",
+        "resolved": "Rasti ka rezultat përfundimtar.",
+        "rejected": "Rasti u mbyll dhe nuk vazhdon.",
         "redacted": "Ky rast është i disponueshëm në një pamje të kufizuar të mbrojtur."
       },
       "action": {
-        "submit_claim": "Dorëzo kërkesën kur informacioni juaj është gati.",
+        "submit_claim": "Dërgojeni rastin kur t’i keni gati të dhënat.",
         "upload_evidence": "Ngarko provat e kërkuara kur janë të disponueshme.",
-        "review_case_details": "Shqyrtoni detajet dhe përditësimet e rastit tuaj në këtë faqe.",
-        "no_action": "Nuk kërkohet veprim nga ju tani.",
-        "complete": "Shqyrto përditësimin final dhe kontakto mbështetjen nëse diçka duket gabim."
+        "review_case_details": "Nëse zyrës i duhet diçka nga ju, kërkesa del në këtë faqe.",
+        "no_action": "Tani nuk keni asgjë për të bërë.",
+        "complete": "Nëse keni pyetje për rezultatin, shkruajini zyrës."
       },
       "awaiting_date": {
-        "member_action_required": "Data pret veprimin tuaj.",
-        "case_team_review": "Data pret shqyrtimin nga ekipi i rastit.",
-        "external_party": "Data pret përgjigjen e palës së jashtme.",
-        "court_schedule": "Data pret orarin e gjykatës.",
-        "outcome_recorded": "Rezultati përfundimtar është regjistruar; nuk nevojitet datë për hap tjetër.",
-        "not_recorded": "Nuk është regjistruar datë për hapin e radhës.",
+        "member_action_required": "Pa afat nga ne. Vazhdoni kur të doni.",
+        "case_team_review": "Gjatë orarit të punës. Nuk ka datë të caktuar.",
+        "external_party": "Varet nga pala tjetër. Nuk ka datë të caktuar.",
+        "court_schedule": "Datën e cakton gjykata.",
+        "outcome_recorded": "Rasti ka përfunduar.",
+        "not_recorded": "Nuk ka datë të caktuar.",
         "erased_subject": "Data është fshehur sepse të dhënat e subjektit janë fshirë."
-      }
+      },
+      "finishedLabel": "Përditësuar më"
     },
     "vault_consent": {
       "title": "Pëlqimi për nxjerrjen e të dhënave nga dokumentet me AI",

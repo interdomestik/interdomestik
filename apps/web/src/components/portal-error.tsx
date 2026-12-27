@@ -1,9 +1,10 @@
 'use client';
 
-import { Button } from '@interdomestik/ui/components/button';
+import { Button } from '@interdomestik/ui';
 import { useLocale } from 'next-intl';
 import { useEffect } from 'react';
 import { getPortalErrorCopy } from './portal-error-copy';
+import { StateScreen } from './state-screen';
 
 export type PortalErrorProps = Readonly<{
   error: Error & { digest?: string };
@@ -12,9 +13,18 @@ export type PortalErrorProps = Readonly<{
   testId?: string;
   /** Locale-relative recovery destination; defaults to the locale home. */
   homePath?: '/member';
+  /** The error replaced the frame of the page, so the screen brings its own bar. */
+  standsAlone?: boolean;
 }>;
 
-export function PortalError({ error, reset, retry = reset, testId, homePath }: PortalErrorProps) {
+export function PortalError({
+  error,
+  reset,
+  retry = reset,
+  testId,
+  homePath,
+  standsAlone,
+}: PortalErrorProps) {
   const locale = useLocale();
   const copy = getPortalErrorCopy(locale);
   useEffect(() => {
@@ -22,17 +32,20 @@ export function PortalError({ error, reset, retry = reset, testId, homePath }: P
   }, [error]);
 
   return (
-    <div role="alert" className="mx-auto max-w-lg space-y-4 p-6 text-center" data-testid={testId}>
-      <h1 className="text-2xl font-bold">{copy.title}</h1>
-      <p className="text-muted-foreground">{copy.description}</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button type="button" onClick={retry}>
-          {copy.retry}
-        </Button>
-        <Button asChild variant="outline">
-          <a href={`/${locale}${homePath ?? ''}`}>{copy.home}</a>
-        </Button>
-      </div>
-    </div>
+    <StateScreen
+      kind="error"
+      title={copy.title}
+      description={copy.description}
+      homeHref={standsAlone ? `/${locale}` : undefined}
+      as={standsAlone ? 'main' : 'div'}
+      testId={testId}
+    >
+      <Button type="button" onClick={retry}>
+        {copy.retry}
+      </Button>
+      <Button asChild variant="outline">
+        <a href={`/${locale}${homePath ?? ''}`}>{copy.home}</a>
+      </Button>
+    </StateScreen>
   );
 }

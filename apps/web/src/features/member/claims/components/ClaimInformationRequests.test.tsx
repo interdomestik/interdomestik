@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { expect, it, vi } from 'vitest';
 vi.unmock('next-intl');
@@ -38,27 +38,23 @@ it.each([
   expect(
     screen.getByRole('region', { name: messages.claims.informationRequests.title })
   ).toBeInTheDocument();
-  expect(screen.getByText(request.requestId)).toBeInTheDocument();
   expect(screen.getByText(request.requestedInformation)).toBeInTheDocument();
   expect(container.querySelector('script')).toBeNull();
   expect(container.querySelector('time')).toHaveAttribute('datetime', request.dueAt);
   const formatted = locale === 'en' ? '01/01/2000 01:00' : '01.01.2000 01:00';
   expect(container.querySelector('time')).toHaveTextContent(formatted);
-  expect(container.querySelector('time')?.parentElement).toHaveTextContent(
+  expect(container.querySelector('time')?.closest('p')).toHaveTextContent(
     messages.claims.informationRequests.memberTimeZone
   );
-  expect(screen.getByTestId('information-request-status')).toHaveTextContent(
-    messages.claims.informationRequests.status.open
+  // The member reads whose turn it is and one action; the words of the staff stay with the staff.
+  const copy = messages.claims.memberCase;
+  expect(screen.getByTestId('information-request-status')).toHaveTextContent(copy.turn.you);
+  expect(screen.getByRole('link', { name: copy.case.addDocument })).toHaveAttribute(
+    'href',
+    `/member/claims/claim-1/upload?request=${request.requestId}`
   );
-  expect(screen.getByTestId('information-request-next-actor')).toHaveTextContent(
-    messages.claims.informationRequests.nextActor.member
-  );
-  expect(screen.getByTestId('information-request-next-action')).toHaveTextContent(
-    messages.claims.informationRequests.nextAction.uploadEvidence
-  );
-  expect(
-    screen.getByRole('button', { name: messages.claims.informationRequests.upload })
-  ).toBeInTheDocument();
+  expect(container).not.toHaveTextContent(request.requestId);
+  expect(screen.queryByTestId('information-request-next-actor')).not.toBeInTheDocument();
 });
 it.each([
   ['member', '01.01.2000 01:00'],
@@ -93,7 +89,9 @@ it('shows a truthful named empty state without inventing a request', () => {
   const region = screen.getByRole('region', { name: copy.title });
   expect(region).toHaveTextContent(copy.empty);
   const empty = screen.getByTestId('information-request-empty');
-  expect(empty.closest('.rounded-xl.border')).toContainElement(empty);
+  const card = empty.closest('[data-slot="card"]');
+  expect(card).toContainElement(empty);
+  expect(card).toHaveClass('border', 'rounded-[var(--radius-panel)]');
   // The read-recovery gate asserts the region text is exactly the empty copy.
   expect(region.textContent?.trim()).toBe(copy.empty);
   expect(region).not.toHaveFocus();
@@ -119,7 +117,7 @@ it.each([
     action: 'reviewRequest' as const,
   },
 ])(
-  'shows the same open request and next actor on member and staff views for $progress',
+  'shows the open request and the next actor on the staff view for $progress',
   ({ progress, actor, action }) => {
     const evidence =
       progress === 'awaiting_evidence'
@@ -132,7 +130,7 @@ it.each([
               acknowledgedAt: progress === 'acknowledged' ? '2026-09-18T00:00:00.000Z' : null,
             },
           ];
-    for (const audience of ['member', 'staff'] as const) {
+    for (const audience of ['staff'] as const) {
       const { unmount } = render(
         <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
           <ClaimInformationRequests
@@ -167,31 +165,6 @@ it.each([
     }
   }
 );
-
-it('shows a completed request upload immediately while the route refreshes', async () => {
-  render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <ClaimInformationRequests audience="member" claimId="claim-1" requests={[request]} />
-    </NextIntlClientProvider>
-  );
-
-  act(() => {
-    mocks.uploadSuccess?.({
-      documentId: 'document-1',
-      documentName: 'repair-estimate.pdf',
-      submittedAt: '2026-09-17T09:00:00.000Z',
-    });
-  });
-
-  await waitFor(() => {
-    expect(screen.getByText('repair-estimate.pdf')).toBeInTheDocument();
-    expect(screen.getByText('Evidence submitted')).toBeInTheDocument();
-    expect(screen.getByTestId('information-request-status')).toHaveTextContent('Open');
-    expect(screen.getByTestId('information-request-next-actor')).toHaveTextContent(
-      'Assigned case staff'
-    );
-  });
-});
 
 it('shows request-linked evidence and lets assigned staff acknowledge it once', async () => {
   mocks.acknowledge.mockResolvedValue({

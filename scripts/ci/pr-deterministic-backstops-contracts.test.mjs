@@ -19,6 +19,13 @@ test('PR deterministic backstops run free scanner gates without AI review depend
   assert.deepEqual(workflow.on.pull_request.branches, ['**']);
   assert.equal(workflow.permissions.contents, 'read');
 
+  // An expression inside shell text stops Semgrep from parsing the line; pass it through env.
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    for (const step of job.steps ?? []) {
+      assert.doesNotMatch(step.run ?? '', /\$\{\{/u, `${name}: ${step.name}`);
+    }
+  }
+
   const dependencyReview = workflow.jobs['dependency-review'];
   assert.equal(dependencyReview.permissions['pull-requests'], 'read');
   assert.equal(
@@ -54,9 +61,9 @@ test('PR deterministic backstops run free scanner gates without AI review depend
     ],
     '3.14'
   );
-  assert.equal(installSemgrep.run, 'python -m pip install semgrep==1.171.0');
+  assert.equal(installSemgrep.run, 'python -m pip install --only-binary :all: semgrep==1.190.0');
   assert.doesNotMatch(installSemgrep.run, /--upgrade\s+semgrep/u);
-  assert.doesNotMatch(installSemgrep.run, /pip install semgrep(?:\s|$)/u);
+  assert.doesNotMatch(installSemgrep.run, /semgrep(?:\s|$)/u);
   assert.match(semgrepRun.run, /--baseline-commit "\$\{BASE_SHA\}"/u);
   assert.match(semgrepRun.run, /--config p\/ci/u);
   assert.match(semgrepRun.run, /--sarif/u);

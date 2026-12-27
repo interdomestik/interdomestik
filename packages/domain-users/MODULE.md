@@ -28,12 +28,14 @@ argument is replaced by audit persistence owned by the role transaction.
 A successful grant writes `user.role_granted` after the primary role and
 assignment have persisted. A successful revoke writes `user.role_revoked`
 after the scoped assignment is deleted and any primary role fallback is
-applied. `admin/role-audit.ts` inserts exactly one event in that same
+applied. A role that stands only on the locked account, without an assignment
+row, is revoked the same way when its role and branch match the request exactly;
+`member` is no such role. `admin/role-audit.ts` inserts exactly one event in that same
 transaction. The tenant comes from the verified authority, the actor ID and
 role come from the session, and the target is the user ID. Metadata contains
 the normalized assigned or revoked role and its effective branch. A
 tenant-wide assignment records a null branch. Revocation records the
-deleted assignment's branch.
+revoked role's branch.
 
 An audit insert error or an unexpected returned row count rejects the
 transaction and rolls back the role and assignment writes. The existing
@@ -50,4 +52,5 @@ cover authoritative metadata, scope, denial and audit failure.
 transaction rollback on disposable PG16 with a restricted runtime role and
 forced tenant RLS. That fixture uses a minimal schema for the columns touched
 by these commands. The ordinary database lanes retain journal and runtime
-grant coverage.
+grant coverage. `roles-account-only.postgres.test.ts` covers the removal of a
+role without an assignment row, its refusals and its race on the same fixture.

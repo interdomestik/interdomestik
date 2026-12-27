@@ -105,20 +105,23 @@ jobs:
           pnpm --filter @interdomestik/web exec playwright test e2e/golden/subscription-entry.spec.ts --project=ks-sq --project=mk-mk
           pnpm --filter @interdomestik/web exec playwright test e2e/golden/cash-ops.regressions.spec.ts e2e/golden/admin-verification-flow.spec.ts e2e/pc04-branch-cash-truth.spec.ts --project=ks-sq --project=mk-mk --workers=1
 
-      # Phase 5 deterministic batch - SHARDED, on the tenant projects that match golden specs.
-      # A sharded run passes with zero selected tests, so the unsharded --list runs first: it exits
-      # non-zero when the selection is empty. Smoke already runs separately below.
+      # Every browser spec that no other lane runs and that scripts/ci/test-lane-exclusions.json does
+      # not name with a reason (WP-16), on the tenant projects. A sharded run passes with zero selected
+      # tests, so the runner lists the unsharded selection first and fails when it is empty.
       - name: E2E Phase 5 Deterministic Batch
-        run: |
-          set -euo pipefail
-          specs=(e2e/golden/agent-pro-leads.spec.ts e2e/golden/agent-leads-drawer.spec.ts e2e/golden/verification-list-ops.spec.ts e2e/golden/verification-details-ops.spec.ts e2e/golden/agent-pro-claims.spec.ts e2e/golden/agent-pro-claims-messaging.spec.ts e2e/golden/rbac-scope.spec.ts e2e/golden/agent-pro-claims-rbac.spec.ts e2e/golden/functional-flows.spec.ts e2e/claim-resolver-isolation.spec.ts e2e/pc05-membership-lifecycle-truth.spec.ts e2e/pc07-cash-verification-states.spec.ts)
-          pnpm --filter @interdomestik/web exec playwright test "${specs[@]}" --project=ks-sq --project=mk-mk --list > /dev/null
-          pnpm --filter @interdomestik/web exec playwright test "${specs[@]}" --project=ks-sq --project=mk-mk --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        env: { SHARD: '${{ matrix.shardIndex }}/${{ matrix.shardTotal }}' }
+        run: node scripts/ci/test-lanes/run.mjs browser --shard="$SHARD"
 
-      # Smoke as final sanity
+      # Smoke as final sanity, then the two lanes of the one door (ida.*), whose cases skip themselves
+      # on the tenant hosts. A red spec above does not hide them, and each lane runs in any case.
       - name: E2E Smoke
-        if: matrix.shardIndex == 1
-        run: pnpm --filter @interdomestik/web run test:smoke
+        if: ${{ !cancelled() && matrix.shardIndex == 1 }}
+        run: |
+          failed=0
+          pnpm --filter @interdomestik/web run test:smoke || failed=1
+          node scripts/run-e2e-lane.mjs front-door || failed=1
+          node scripts/run-e2e-lane.mjs smoke-ida || failed=1
+          exit "$failed"
 
       # ---- Artifacts (always on failure; never fail pipeline on quota issues) ----
       - name: Upload Playwright Report

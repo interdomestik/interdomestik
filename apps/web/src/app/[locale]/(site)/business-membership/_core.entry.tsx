@@ -1,5 +1,6 @@
 import { CommercialDisclaimerNotice } from '@/components/commercial/commercial-disclaimer-notice';
 import { BusinessLeadForm } from '@/components/pricing/business-lead-form';
+import { readPublicContactCountry } from '@/lib/public-contact-country';
 import { getSupportContacts } from '@/lib/support-contacts';
 import {
   PUBLIC_ONBOARDING_TENANTS,
@@ -32,7 +33,7 @@ export default async function BusinessMembershipPage({
 }: BusinessMembershipPageProps) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'pricing' });
-  const contacts = getSupportContacts({ locale });
+  const contacts = getSupportContacts({ locale, tenantId: await readPublicContactCountry() });
   const admissionTenantId = resolvePublicAdmissionTenant(await headers());
   const tenant = PUBLIC_ONBOARDING_TENANTS.find(id => id === admissionTenantId);
   const tenantOptions: PublicOnboardingTenant[] =

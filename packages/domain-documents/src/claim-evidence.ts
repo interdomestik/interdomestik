@@ -2,10 +2,12 @@ import {
   and,
   claimDocumentAiExtractionConsents,
   claimDocuments,
+  claims,
   eq,
   isNull,
   type TenantTransaction,
 } from '@interdomestik/database';
+import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 type EvidenceScope = Readonly<{ tenantId: string; claimId: string; actorId: string }>;
@@ -84,25 +86,68 @@ async function matchesOriginalConsent(
   );
 }
 
+/**
+ * How much later than the signed end an upload is called expired. In between nothing is stored and
+ * nothing final is said, so a clock that steps back by no more than this cannot open an id again.
+ */
+const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
+
+/** The time of the database, read after the caller has locked this claim; so of every server alike. */
+async function timeUnderLock(
+  tx: TenantTransaction,
+  { tenantId, claimId }: EvidenceScope
+): Promise<number> {
+  const [row] = await tx
+    .select({ now: sql<number>`(extract(epoch from clock_timestamp()) * 1000)::float8` })
+    .from(claims)
+    .where(and(eq(claims.id, claimId), eq(claims.tenantId, tenantId)))
+    .for('update');
+  if (!Number.isFinite(row?.now)) throw new Error('The database gave no time');
+  return row.now;
+}
+
+/** Whether an id may still be used, is no longer used, or is closed for good. */
+async function uploadPeriod(
+  tx: TenantTransaction,
+  scope: EvidenceScope,
+  expiresAt?: number
+): Promise<'open' | 'closing' | 'expired'> {
+  if (expiresAt === undefined) return 'open';
+  const now = await timeUnderLock(tx, scope);
+  if (now <= expiresAt) return 'open';
+  return now <= expiresAt + EXPIRY_MARGIN_MS ? 'closing' : 'expired';
+}
+
+/**
+ * Decides one upload. The caller holds the lock of the claim, and the time is read under that lock:
+ * after `expiresAt` nothing is stored any more. An id with no document is `closing` at first and
+ * `expired` only after the margin: then a new upload may begin. `open` is only answered to
+ * `replayOnly`: nothing is stored, and the id may still be used.
+ */
 export async function confirmClaimEvidence(
   tx: TenantTransaction,
   {
     verifiedScope,
     verifiedUpload,
     consent,
+    expiresAt,
     replayOnly = false,
   }: {
     verifiedScope: EvidenceScope;
     verifiedUpload: VerifiedEvidenceUpload;
     consent?: EvidenceUploadConsent;
+    /** When the permission to upload under this id ends, in milliseconds. */
+    expiresAt?: number;
     replayOnly?: boolean;
   }
-): Promise<'created' | 'replayed' | 'conflict'> {
+): Promise<'created' | 'replayed' | 'conflict' | 'closing' | 'expired' | 'open'> {
   const { tenantId, claimId, actorId } = verifiedScope;
   const { fileId, originalName, storagePath, mimeType, fileSize, bucket, category } =
     verifiedUpload;
 
-  if (!replayOnly) {
+  const period = await uploadPeriod(tx, verifiedScope, expiresAt);
+
+  if (!replayOnly && period === 'open') {
     // db-access-guard: tenant-scoped -- reason: tenant, claim and uploader are from the locked scope.
     const [created] = await tx
       .insert(claimDocuments)
@@ -151,6 +196,8 @@ export async function confirmClaimEvidence(
     .from(claimDocuments)
     .where(documentWhere(verifiedScope, fileId))
     .limit(1);
+  if (!row && period !== 'open') return period;
+  if (!row && replayOnly) return 'open';
   if (
     row?.name !== originalName ||
     row.filePath !== storagePath ||

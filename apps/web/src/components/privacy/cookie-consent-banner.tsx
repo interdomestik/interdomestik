@@ -7,39 +7,26 @@ import { usePathname } from 'next/navigation';
 import { useLayoutEffect, useRef } from 'react';
 import './cookie-consent-banner.css';
 
-// The public home and the sign-in page wear the approved WP-18 design; every other page keeps the
-// product look until its own screen moves.
-const NEW_DESIGN_PATH = /^\/[a-z]{2}(?:\/login)?\/?$/;
+// A signed-in page has its own fixed bar over the whole width, so there the box stays at the bottom.
+const SIGNED_IN_PATH = /^\/[a-z]{2}\/(?:member|agent|staff|admin)(?:\/|$)/;
 
 // On a screen too short for a box at the bottom, the box stands beside the page only when the page
 // keeps enough room for the reader's text size. Otherwise it goes below the page.
 const SHORT_SCREEN_PX = 500;
 const BESIDE_FROM_REM = 48;
 
-function placeBox(root: HTMLElement, isNewDesign: boolean) {
-  const isShort = innerHeight <= SHORT_SCREEN_PX && innerWidth > innerHeight;
+function placeBox(root: HTMLElement, mayMove: boolean) {
+  const isShort = mayMove && innerHeight <= SHORT_SCREEN_PX && innerWidth > innerHeight;
   const hasRoom =
     innerWidth >= BESIDE_FROM_REM * Number.parseFloat(getComputedStyle(root).fontSize);
-  root.classList.toggle('consent-banner-beside', isNewDesign && isShort && hasRoom);
-  root.classList.toggle('consent-banner-below', isNewDesign && isShort && !hasRoom);
+  root.classList.toggle('consent-banner-beside', isShort && hasRoom);
+  root.classList.toggle('consent-banner-below', isShort && !hasRoom);
 }
 
-const BOX = 'cookie-consent-banner fixed left-4 right-4 z-50 border border-border p-4 shadow-lg';
-const LOOK = {
-  product: {
-    box: `${BOX} rounded-xl bg-background/95 backdrop-blur sm:left-auto sm:max-w-xl`,
-    actions: 'mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end',
-    text: 'text-sm text-muted-foreground',
-    details: 'text-xs text-muted-foreground',
-  },
-  // Equal buttons side by side, or one below the other when a label needs the width.
-  wp18: {
-    box: `${BOX} rounded-panel bg-card [overflow-wrap:anywhere] sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]`,
-    actions: 'mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2',
-    text: 'type-small',
-    details: 'type-small',
-  },
-};
+const BOX =
+  'cookie-consent-banner fixed left-4 right-4 z-50 rounded-panel border border-border bg-card p-4 shadow-lg [overflow-wrap:anywhere] sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]';
+// Equal buttons side by side, or one below the other when a label needs the width.
+const ACTIONS = 'mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2';
 
 export function CookieConsentBanner() {
   const { consent, ready } = useCookieConsent();
@@ -49,8 +36,7 @@ export function CookieConsentBanner() {
 
 function ConsentBox() {
   const t = useTranslations('common.cookie_consent');
-  const isNewDesign = NEW_DESIGN_PATH.test(usePathname() ?? '');
-  const look = isNewDesign ? LOOK.wp18 : LOOK.product;
+  const mayMove = !SIGNED_IN_PATH.test(usePathname() ?? '');
   const bannerRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
@@ -61,7 +47,7 @@ function ConsentBox() {
     const updateHeight = () => {
       root.style.setProperty('--consent-banner-height', `${banner.offsetHeight}px`);
     };
-    const place = () => placeBox(root, isNewDesign);
+    const place = () => placeBox(root, mayMove);
     let frame = 0;
     place();
     updateHeight();
@@ -83,7 +69,7 @@ function ConsentBox() {
       root.classList.remove('consent-banner-open', 'consent-banner-beside', 'consent-banner-below');
       root.style.removeProperty('--consent-banner-height');
     };
-  }, [isNewDesign]);
+  }, [mayMove]);
 
   const handleDecision = (value: 'accepted' | 'necessary') => {
     setCookieConsent(value);
@@ -93,14 +79,14 @@ function ConsentBox() {
     <section
       ref={bannerRef}
       data-testid="cookie-consent-banner"
-      data-wp18-theme={isNewDesign ? 'consent' : undefined}
-      className={look.box}
+      data-wp18-theme="consent"
+      className={BOX}
       aria-live="polite"
     >
       <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
-      <p className={`mt-2 ${look.text}`}>{t('description')}</p>
-      <p className={`mt-1 ${look.details}`}>{t('details')}</p>
-      <div className={look.actions}>
+      <p className="type-small mt-2">{t('description')}</p>
+      <p className="type-small mt-1">{t('details')}</p>
+      <div className={ACTIONS}>
         <Button
           variant="outline"
           data-testid="cookie-consent-decline"

@@ -23,6 +23,7 @@ export type SendPaymentFailedEmail = (
   to: string,
   params: {
     accessContinues?: boolean;
+    locale?: string;
     memberName: string;
     planName: string;
     gracePeriodDays: number;

@@ -53,7 +53,8 @@
         "resend_invite_success": "Aktivierungs-E-Mail erneut gesendet.",
         "resend_invite_cooldown": "Gerade wurde eine Aktivierungs-E-Mail gesendet. Warten Sie eine Minute, bevor Sie eine weitere senden.",
         "resend_invite_failed": "Die Aktivierungs-E-Mail konnte nicht gesendet werden. Versuchen Sie es später erneut.",
-        "resend_invite_already_active": "Dieses Mitglied hat sein Konto bereits aktiviert."
+        "resend_invite_already_active": "Dieses Mitglied hat sein Konto bereits aktiviert.",
+        "unconfirmed": "Es kam keine Antwort. Die Entscheidung ist möglicherweise gespeichert. Sie können sie erneut senden; sie wird nicht doppelt erfasst."
       },
       "actions": {
         "approve": "Genehmigen",
@@ -81,8 +82,11 @@
       },
       "dialogs": {
         "needs_info_title": "Zusätzliche Informationen anfordern",
-        "needs_info_description": "Fügen Sie eine Notiz hinzu, die beschreibt, was fehlt, bevor Sie diese Anfrage senden.",
-        "reject_description": "Fügen Sie eine Notiz hinzu, die erklärt, warum diese Zahlungsverifizierung abgelehnt wird."
+        "needs_info_description": "Eine Notiz mit den fehlenden Informationen ist erforderlich.",
+        "approve_consequence": "Die Genehmigung bestätigt die Zahlung und startet die Einrichtung der Mitgliedschaft.",
+        "reject_consequence": "Die Ablehnung hält Ihre Begründung fest. Die Zahlung bleibt unbestätigt.",
+        "needs_info_consequence": "Die Anfrage hält Ihren Hinweis für den Agenten fest. Für die Zahlung sind weitere Angaben erforderlich.",
+        "reject_description": "Eine Notiz mit dem Grund für die Ablehnung der Zahlung ist erforderlich."
       },
       "placeholders": {
         "search": "Suchen (Name, E-Mail, ID)...",
@@ -118,6 +122,8 @@
         "state": "Prüfung",
         "state_pending": "Ausstehend",
         "lead_missing": "Bestehender Lead nicht verfügbar",
+        "keep_consequence": "Die Prüfung wird abgeschlossen und der bestehende Kontakt bleibt erhalten. Kontakte werden nicht zusammengeführt. Diese Entscheidung ist endgültig.",
+        "dismiss_consequence": "Die Prüfung wird als verworfen abgeschlossen. Der bestehende Kontakt bleibt erhalten. Diese Entscheidung ist endgültig.",
         "keep_existing": "Bestehenden Lead behalten",
         "dismiss": "Verwerfen",
         "outcome_kept_existing": "Bestehender Lead behalten",
@@ -130,7 +136,8 @@
         "resolved_tab": "Erledigt",
         "resolved_empty": "Noch keine erledigten Duplikate.",
         "load_error": "Die Duplikatprüfung konnte nicht geladen werden.",
-        "retry": "Erneut versuchen"
+        "retry": "Erneut versuchen",
+        "toast_unconfirmed": "Es kam keine Antwort. Die Entscheidung ist möglicherweise gespeichert. Prüfen Sie die Liste."
       },
       "events": {
         "created": "Zahlung erfasst",

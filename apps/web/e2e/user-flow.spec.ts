@@ -7,7 +7,8 @@ test.describe('End-to-End User Journey', () => {
     page,
     loginAs,
   }, testInfo) => {
-    // 1. Guest visits Landing Page
+    // 1. Guest visits Landing Page (the tenant projects start signed in)
+    await page.context().clearCookies();
     await gotoApp(page, routes.home('en'), testInfo);
     await expect(page).toHaveTitle(/Interdomestik/);
 
@@ -23,7 +24,6 @@ test.describe('End-to-End User Journey', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     }
 
-    // 3. Navigate to Login
     // 3. Navigate to Login
     const loginLocator = page.locator('a[href*="/login"]:visible').first();
 

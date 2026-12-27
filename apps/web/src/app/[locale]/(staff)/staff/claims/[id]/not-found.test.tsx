@@ -49,9 +49,14 @@ vi.mock('@/lib/tenant-authority.server', async () => {
     },
   };
 });
+vi.mock('next/root-params', () => ({ locale: () => Promise.resolve(state.locale) }));
+// Only a named language is answered: an unnamed call here fixes the default language for the page.
 vi.mock('next-intl/server', () => ({
-  getLocale: () => Promise.resolve(state.locale),
-  getTranslations: (namespace: string) => Promise.resolve(state.translators[namespace]),
+  setRequestLocale: () => undefined,
+  getTranslations: ({ locale, namespace }: { locale: string; namespace: string }) =>
+    locale === state.locale
+      ? Promise.resolve(state.translators[namespace])
+      : Promise.reject(new Error('the language of the address is not named')),
 }));
 // Mirrors the locale-aware Link (localePrefix 'always'): the target carries the locale it was given.
 vi.mock('@/i18n/routing', () => ({
@@ -132,9 +137,10 @@ describe('staff case not-found recovery', () => {
     expect(within(staffBoundary).getByRole('heading', { level: 1 }).textContent).toBe(
       within(genericBoundary).getByRole('heading', { level: 1 }).textContent
     );
-    expect(staffBoundary.querySelector('p:not(:first-child)')?.textContent).toBe(
-      genericBoundary.querySelector('p:not(:first-child)')?.textContent
+    expect(staffBoundary.querySelector('[data-slot="state-text"]')?.textContent).toBe(
+      genericBoundary.querySelector('[data-slot="state-text"]')?.textContent
     );
+    expect(staffBoundary.querySelector('[data-slot="state-text"]')).not.toBeNull();
     expect(staffBoundary.dataset.notFoundScope).toBe(genericBoundary.dataset.notFoundScope);
     staff.unmount();
     generic.unmount();

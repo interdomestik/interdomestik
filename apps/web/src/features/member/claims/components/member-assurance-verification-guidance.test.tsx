@@ -114,6 +114,7 @@ function claim(
   const slaPhase = deriveClaimSlaPhase(status);
   return {
     id,
+    reference: 'KS-2026-000002',
     title: 'Verification Claim',
     status,
     slaPhase,
@@ -157,6 +158,7 @@ function renderAssurance(
       <MemberClaimDetailOpsPage
         currentUser={memberUser}
         claim={detail}
+        requests={requests}
         informationRequests={
           <ClaimInformationRequests audience="member" claimId={detail.id} requests={requests} />
         }
@@ -195,26 +197,18 @@ describe('neutral mounted verification handling assurance', () => {
 
     expectTaskFirstReadingOrder();
 
-    const requestCopy = locale.claims.claims.informationRequests;
-    if (locale.hasUpload) {
-      const requestCard = screen.getByTestId('claim-information-request');
-      expect(within(requestCard).getByRole('button', { name: requestCopy.upload })).toBeVisible();
-      expect(within(requestCard).getByTestId('information-request-next-actor')).toHaveTextContent(
-        requestCopy.nextActor.member
-      );
-      expect(within(requestCard).getByTestId('information-request-next-action')).toHaveTextContent(
-        requestCopy.nextAction.uploadEvidence
-      );
-    } else {
-      expect(screen.queryByRole('button', { name: requestCopy.upload })).not.toBeInTheDocument();
-      if (locale.name === 'fulfilled') {
-        expect(screen.getByTestId('information-request-status')).toHaveTextContent(
-          requestCopy.status.fulfilled
-        );
-      } else {
-        expect(screen.queryByTestId('claim-information-requests')).not.toBeInTheDocument();
-      }
+    const words = locale.claims.claims.memberCase;
+    if (locale.name === 'absent') {
+      expect(screen.queryByTestId('claim-information-requests')).not.toBeInTheDocument();
+      return;
     }
+    const card = within(screen.getByTestId('claim-information-request'));
+    expect(card.getByTestId('information-request-status')).toHaveTextContent(
+      locale.hasUpload ? words.turn.you : words.request.closed
+    );
+    expect(card.queryAllByRole('link', { name: words.case.addDocument })).toHaveLength(
+      locale.hasUpload ? 1 : 0
+    );
   });
 
   it('preserves actual draft member-action presentation', () => {
@@ -239,8 +233,8 @@ describe('real member case workspace composition', () => {
     const progress = requiredNode('#member-claim-detail-progress');
     const help = screen.getByTestId('member-claim-help-summary');
     expectDocumentOrder([
+      screen.getByTestId('member-claim-case-companion-next-step'),
       within(progress).getByTestId('member-claim-progress-summary'),
-      within(progress).getByTestId('member-claim-case-companion-next-step'),
       help,
       requiredNode('#member-claim-detail-messaging'),
       screen.getByTestId('member-claim-recovery-decision'),

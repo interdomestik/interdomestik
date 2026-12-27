@@ -3,13 +3,12 @@ import { safeExceptionType } from '@/lib/observability/sentry-error-labels';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import * as Sentry from '@sentry/nextjs';
 
+import { opaqueId } from './opaque-id';
 import { hasReadableFormDataPrototype, isOwnReadable, ownValue } from './safe-action.check-def';
 import { assertPristineObjectPrototype, checkControlFlow } from './safe-action.recheck';
 import type { FailureCode } from './safe-action.failure';
 import type { ActionSubject, RecordedSubject } from './safe-action.types';
 
-// An opaque id: no separators, no control characters, nothing a log line could be split on.
-const OPAQUE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const formGetAll = FormData.prototype.getAll;
 
 export type RefusalActor = {
@@ -65,7 +64,7 @@ export function extractSubject(
   }
   return {
     type: subject.type,
-    id: typeof value === 'string' && OPAQUE_ID.test(value) ? value : 'unknown',
+    id: opaqueId(value),
   };
 }
 

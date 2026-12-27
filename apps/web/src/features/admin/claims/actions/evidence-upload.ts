@@ -5,7 +5,7 @@ import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-
 import { parameterFreeFailure } from '@/actions/staff-claims/register-failure';
 import * as Sentry from '@sentry/nextjs';
 
-import { ClaimDocumentUploadConflictError } from '@/features/claims/upload/server/claim-document-upload-conflict';
+import { claimUploadRefusal } from '@/features/claims/upload/server/claim-document-upload-conflict';
 import { deniesClaimDocumentContent } from '@/app/api/documents/branch-manager-document-boundary';
 
 import { findAccessibleAdminUploadClaim } from '@/features/claims/upload/server/access';
@@ -230,6 +230,7 @@ export async function confirmAdminUpload(
       originalName,
       resolvedBucket,
       storagePath,
+      uploadExpiresAt: validatedUpload.uploadExpiresAt,
       authority,
       tenantId,
       userId: session.user.id,
@@ -239,13 +240,8 @@ export async function confirmAdminUpload(
     revalidateAdminEvidencePaths(claimId);
     return { success: true };
   } catch (error) {
-    if (error instanceof ClaimDocumentUploadConflictError) {
-      return {
-        success: false,
-        error: 'Upload changed. Reload the case and check its documents.',
-        status: 409,
-      };
-    }
+    const refusal = claimUploadRefusal(error);
+    if (refusal) return refusal;
     console.error('[admin/claims] confirmAdminUpload error', error);
     return { success: false, error: 'Failed to save document metadata', status: 500 };
   }

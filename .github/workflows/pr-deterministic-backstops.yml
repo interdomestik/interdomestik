@@ -32,7 +32,9 @@ jobs:
           policy-json: ${{ toJSON(steps.gate_policy.outputs) }}
       - name: Report quick draft lane
         if: steps.certification.outputs.run_broad != 'true'
-        run: echo "Deterministic backstops skipped (${{ steps.certification.outputs.certification_reason }})."
+        env:
+          CERTIFICATION_REASON: ${{ steps.certification.outputs.certification_reason }}
+        run: echo "Deterministic backstops skipped (${CERTIFICATION_REASON})."
 
   dependency-review:
     name: Dependency Review
@@ -83,12 +85,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      # semgrep 1.171.0 wheels are tagged through cp314; a floating '3.x' resolves to 3.15 and aborts semgrep-core.
+      # semgrep 1.190.0 has wheels up to cp315; the interpreter stays fixed so that a new Python cannot change the scan.
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
       - name: Install Semgrep
-        run: python -m pip install semgrep==1.171.0
+        run: 'python -m pip install --only-binary :all: semgrep==1.190.0'
       - name: Run Semgrep against new PR findings
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

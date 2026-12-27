@@ -13,7 +13,10 @@ vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: mocks.enforceRateLimit })
 vi.mock('./_core', () => ({ runNpsCronCore: mocks.runNpsCronCore }));
 
 it('returns 410 without running the nps job', async () => {
-  await expectClosedCronRoute(GET, 'http://localhost/api/cron/nps');
+  const url = 'http://localhost/api/cron/nps';
+  const response = GET(new Request(url));
+  expect(response.status).toBe(410);
+  await expectClosedCronRoute(GET, url);
   expect(mocks.authorizeCronRequest).not.toHaveBeenCalled();
   expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
   expect(mocks.runNpsCronCore).not.toHaveBeenCalled();

@@ -31,6 +31,6 @@ const previewFormat = defineFormAction({
 });
 
 /** Read-only format check of a member list. Authorizes no import, activation or payment. */
-export async function previewMemberImportFormat(formData: FormData) {
-  return previewFormat(undefined, formData);
+export async function previewMemberImportFormat(previousState: unknown, formData: FormData) {
+  return previewFormat(previousState, formData);
 }

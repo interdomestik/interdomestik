@@ -37,18 +37,17 @@ test.describe('Member Claim Detail Ops (Golden)', () => {
       if (targetLink) {
         const targetHref = await targetLink.getAttribute('href');
         if (!targetHref) throw new Error('Claim detail link is missing its href');
-        const claimId = decodeURIComponent(
-          new URL(targetHref, page.url()).pathname.split('/').at(-1)!
-        );
         await targetLink.click();
         const catalog = (routes.getLocale(testInfo) === 'mk' ? mk : sq).claims;
         const continuity = catalog.detail.continuity;
-        const back = page.getByRole('link', { name: continuity.backToWorkspace, exact: true });
+        const back = page
+          .getByTestId('member-claim-head')
+          .getByRole('link', { name: continuity.backToWorkspace, exact: true });
         await expect(back).toBeVisible();
         await expect(back).toHaveAttribute('href', routes.member(testInfo));
-        await expect(
-          back.locator('xpath=ancestor::header').getByText(claimId, { exact: true })
-        ).toBeVisible();
+        // The seeded cases carry a case number; the internal id is not for the member's eyes.
+        await expect(page.getByTestId('member-claim-reference')).toHaveText(/\S/);
+        await expect(page.getByTestId('member-claim-turn')).toBeVisible();
 
         const navigation = page.getByRole('navigation', {
           name: continuity.sectionNavigation,
@@ -68,19 +67,15 @@ test.describe('Member Claim Detail Ops (Golden)', () => {
           await expect(page.locator(`#${id}`)).toBeVisible();
         }
 
-        expect(
-          await page.locator('#member-claim-detail-progress').evaluate(progress => {
-            const summary = progress.querySelector('[data-testid="member-claim-progress-summary"]');
-            const companion = progress.querySelector(
-              '[data-testid="member-claim-case-companion-next-step"]'
-            );
-            return Boolean(
-              summary &&
-              companion &&
-              summary.compareDocumentPosition(companion) & Node.DOCUMENT_POSITION_FOLLOWING
-            );
-          })
-        ).toBe(true);
+        // Who acts now stands in the head, above the progress of the case.
+        await expect(
+          page
+            .getByTestId('member-claim-head')
+            .getByTestId(/^member-(case-turn-|claim-case-companion)/)
+        ).toHaveCount(1);
+        await expect(
+          page.locator('#member-claim-detail-progress').getByTestId('member-claim-progress-summary')
+        ).toBeVisible();
 
         await expect(page.getByTestId('ops-timeline')).toBeVisible();
         await expect(page.getByTestId('ops-documents-panel')).toBeVisible();

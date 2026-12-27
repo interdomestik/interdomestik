@@ -53,7 +53,8 @@
         "resend_invite_success": "Activation email sent again.",
         "resend_invite_cooldown": "An activation email was just sent. Wait a minute before sending another.",
         "resend_invite_failed": "The activation email could not be sent. Try again later.",
-        "resend_invite_already_active": "This member has already activated their account."
+        "resend_invite_already_active": "This member has already activated their account.",
+        "unconfirmed": "No answer came back. The decision may be saved. You can send it again; it is not recorded twice."
       },
       "actions": {
         "approve": "Approve",
@@ -81,8 +82,11 @@
       },
       "dialogs": {
         "needs_info_title": "Request Additional Info",
-        "needs_info_description": "Add a note describing what is missing before sending this request.",
-        "reject_description": "Add a note explaining why this payment verification is being rejected."
+        "needs_info_description": "A note describing what information is missing is required.",
+        "approve_consequence": "Approval verifies the payment and starts membership setup.",
+        "reject_consequence": "Rejection records your reason and leaves the payment unapproved.",
+        "needs_info_consequence": "This records your note for the agent and marks the payment as needing more information.",
+        "reject_description": "A note explaining why the payment is being rejected is required."
       },
       "placeholders": {
         "search": "Search (Name, Email, ID)...",
@@ -118,6 +122,8 @@
         "state": "Review",
         "state_pending": "Pending",
         "lead_missing": "Existing lead unavailable",
+        "keep_consequence": "This closes the review and keeps the existing lead. No leads are merged. This decision is final.",
+        "dismiss_consequence": "This closes the review as dismissed. The existing lead stays as it is. This decision is final.",
         "keep_existing": "Keep existing lead",
         "dismiss": "Dismiss",
         "outcome_kept_existing": "Existing lead kept",
@@ -130,7 +136,8 @@
         "resolved_tab": "Resolved",
         "resolved_empty": "No resolved duplicates yet.",
         "load_error": "The duplicate review could not be loaded.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "toast_unconfirmed": "No answer came back. The decision may be saved. Check the list."
       },
       "events": {
         "created": "Payment recorded",

@@ -29,6 +29,13 @@ describe('POST /api/webhooks/paddle', () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
+  it('refuses a signed delivery with 503 while Paddle is closed', async () => {
+    vi.stubEnv('PADDLE_WEBHOOK_SECRET_KEY', fixtureWebhookSecret);
+    const res = await POST(createWebhookRequest('/api/webhooks/paddle', true));
+    expect(res.status).toBe(503);
+    expect(hoisted.handlePaddleWebhookCore).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])('refuses before every effect (signed delivery: %s)', async signed => {
     vi.stubEnv('PADDLE_WEBHOOK_SECRET_KEY', signed ? fixtureWebhookSecret : undefined);
     const req = createWebhookRequest('/api/webhooks/paddle', signed);

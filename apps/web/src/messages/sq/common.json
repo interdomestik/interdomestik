@@ -1,5 +1,12 @@
 {
   "common": {
+    "officeList": {
+      "empty": "Lista është bosh.",
+      "filteredEmpty": "Nuk u gjet asnjë rezultat me këta filtra.",
+      "readFailed": "Lista nuk mund të ngarkohej.",
+      "staleAfterReadFailure": "Rreshtat e shfaqur janë nga ngarkimi i fundit i suksesshëm dhe mund të mos jenë të përditësuar.",
+      "retry": "Provoni përsëri"
+    },
     "claimStatusErrors": {
       "forbidden": "Nuk keni leje për ta përditësuar këtë kërkesë.",
       "notFound": "Kërkesa nuk u gjet ose qasja është e kufizuar.",

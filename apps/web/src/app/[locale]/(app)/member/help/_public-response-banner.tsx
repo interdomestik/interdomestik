@@ -1,7 +1,8 @@
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
+import { formatPilotDateTime } from '@/lib/utils/date';
 import { getMemberLatestPublicResponse } from '@interdomestik/domain-claims/support-handoffs/response';
 import { MessageSquareText } from 'lucide-react';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 
 import { MemberReplyForm } from './_member-reply-form';
 import { PublicResponseAcknowledgementForm } from './_public-response-acknowledgement-form';
@@ -42,17 +43,10 @@ export async function PublicResponseBanner({
     return null;
   }
 
-  const t = await getTranslations({ locale, namespace: 'help' });
-  const format = await getFormatter({ locale });
-  const updatedAt = format.dateTime(new Date(response.publicResponseAt), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const t = await getTranslations({ locale, namespace: 'claims.memberCase.office' });
+  const updatedAt = formatPilotDateTime(response.publicResponseAt, locale, '');
   const acknowledgedAt = response.publicResponseAcknowledgedAt
-    ? format.dateTime(new Date(response.publicResponseAcknowledgedAt), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
+    ? formatPilotDateTime(response.publicResponseAcknowledgedAt, locale, '')
     : null;
   const acknowledgementPermalink = `/${locale}/member/help?handoffId=${encodeURIComponent(response.handoffId)}`;
   const hasMemberReply = !!response.memberReply && response.memberReplyAt != null;
@@ -79,12 +73,12 @@ export async function PublicResponseBanner({
 
   return (
     <div
-      className="mb-4 flex gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-950"
+      className="mb-4 flex gap-3 rounded-[var(--radius-panel)] border border-[hsl(var(--info-border))] bg-[hsl(var(--primary-soft))] px-3 py-3 text-base"
       data-testid="member-support-handoff-public-response"
     >
-      <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+      <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-2 [overflow-wrap:anywhere]">
-        <div className="text-xs font-semibold uppercase text-emerald-700">
+        <div className="text-[0.9375rem] font-semibold text-primary">
           {t('publicResponse.title')}
         </div>
         <p
@@ -94,7 +88,7 @@ export async function PublicResponseBanner({
           {response.publicResponse}
         </p>
         <div
-          className="text-xs text-emerald-800"
+          className="text-[0.9375rem] text-muted-foreground"
           data-testid="member-support-handoff-public-response-updated"
         >
           {t('publicResponse.updatedAt', { date: updatedAt })}
@@ -119,7 +113,7 @@ export async function PublicResponseBanner({
         />
         {hasMemberReply ? (
           <div
-            className="mt-3 inline-flex items-center rounded-md border border-emerald-200 bg-white/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800"
+            className="mt-3 inline-flex items-center rounded-md border border-[hsl(var(--info-border))] bg-white/70 px-2.5 py-1.5 text-[0.9375rem] font-medium text-muted-foreground"
             data-testid="member-reply-success"
           >
             {t('memberReply.sent')}

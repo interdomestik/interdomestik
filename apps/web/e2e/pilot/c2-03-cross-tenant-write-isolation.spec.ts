@@ -174,7 +174,10 @@ test('C2-03: cross-tenant write attempts are denied without mutation', async ({}
   const uploadProbeName = `c2-03-cross-tenant-upload-${Date.now()}.pdf`;
   const uploadResult = await createSignedUploadCore({
     session: actorSession as AdminSession,
-    authority: mintTestTenantAuthority(actorSession.user.tenantId),
+    authority: mintTestTenantAuthority(actorSession.user.tenantId, {
+      userId: actorSession.user.id,
+      role: actorSession.user.role,
+    }),
     input: {
       fileName: uploadProbeName,
       fileType: 'application/pdf',

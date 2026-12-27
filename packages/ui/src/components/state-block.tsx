@@ -12,7 +12,8 @@ interface SettledState {
   /** One `Button`. */
   action?: React.ReactNode;
   icon?: React.ReactNode;
-  headingLevel?: 2 | 3;
+  /** 1 only where the block is the whole page. */
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }
 

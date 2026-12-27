@@ -102,7 +102,10 @@ describe('member case messages presentation', () => {
     render(<MemberCaseMessages claimId="case-a" currentUser={{ id: 'member' }} />);
 
     const refresh = await screen.findByRole('button', { name: 'member.refresh' });
-    expect(refresh).toHaveClass('text-foreground', 'hover:bg-[hsl(var(--surface-strong))]');
+    expect(refresh).toHaveClass(
+      'text-[hsl(var(--primary))]',
+      'hover:bg-[hsl(var(--primary-soft))]'
+    );
     expect(refresh).not.toHaveClass('text-slate-900');
     expect(refresh).not.toHaveClass('hover:bg-slate-100');
   });

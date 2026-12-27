@@ -33,7 +33,7 @@ describe('PipelineAmountChart', () => {
     expect(screen.getByText(/Pipeline summary/)).toHaveClass('sr-only');
     expect(screen.getByTestId('crm-chart-bar-totalAmount')).toHaveAttribute(
       'data-fill',
-      'hsl(var(--secondary))'
+      'hsl(var(--muted-500))'
     );
     expect(screen.getByTestId('crm-chart-bar-weightedAmount')).toHaveAttribute(
       'data-animation',

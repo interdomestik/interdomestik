@@ -19,8 +19,9 @@ import {
   textOf,
   unwrap,
 } from './ast.mjs';
-import { lookup, provenanceProblem } from './chk05-provenance.mjs';
-import { renewalNoticeRow } from './chk05-renewal-notice.mjs';
+import { provenanceProblem } from './chk05-provenance.mjs';
+import { isPinnedWrite, renewalNoticeRow } from './chk05-renewal-notice.mjs';
+import { explicitRowLiterals, resolveObjects } from './chk05-rows.mjs';
 import { createSchemaResolver, ZOD_SOURCES } from './chk05-schema.mjs';
 import { structuralPath } from './chk05-structural-path.mjs';
 import { createExportResolver, implementationBinding } from './units.mjs';
@@ -117,47 +118,6 @@ function upsertOf(call, table) {
   return { op: 'upsert', table, arg: ts.isPropertyAssignment(set) ? set.initializer : set.name };
 }
 
-// Check the backing binding as well as an alias to it or to one of its properties.
-function mutatedBatch(expression, depth = 0) {
-  const value = unwrap(expression);
-  if (!value) return false;
-  if (depth > 8) return true;
-  if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value))
-    return mutatedBatch(value.expression, depth + 1);
-  if (!ts.isIdentifier(value)) return false;
-  const [decl] = lexicalBindings(value);
-  if (bindingMutations(value, decl).length) return true;
-  if (!decl || !ts.isVariableDeclaration(decl)) return false;
-  return mutatedBatch(decl.initializer, depth + 1);
-}
-
-// Inspect every literal row. A mutation can change what reaches .values(), even when the
-// initializer was empty or came from a parse.
-function resolveObjects(expression, batch, depth = 0) {
-  const value = unwrap(expression);
-  if (!value || depth > 8) return { unresolved: [{ value: expression }] };
-  if (ts.isObjectLiteralExpression(value)) return { objects: [value] };
-  if (ts.isArrayLiteralExpression(value)) {
-    const parts = value.elements.map(element => resolveObjects(element, batch, depth + 1));
-    return {
-      objects: parts.flatMap(p => p.objects ?? []),
-      unresolved: parts.flatMap(p => p.unresolved ?? []),
-    };
-  }
-  if (batch && mutatedBatch(value))
-    return { unresolved: [{ value, problem: 'mutable batch provenance' }] };
-  const binding = ts.isIdentifier(value) && lookup(value);
-  const inner = binding?.kind === 'const' && !binding.key && unwrap(binding.decl.initializer);
-  if (
-    inner &&
-    (ts.isObjectLiteralExpression(inner) ||
-      ts.isArrayLiteralExpression(inner) ||
-      ts.isIdentifier(inner))
-  )
-    return resolveObjects(inner, batch, depth + 1);
-  return { unresolved: [{ value }] };
-}
-
 function writeBinding(resolver, file, node) {
   const mutations = new Map();
   const binding = implementationBinding(
@@ -188,12 +148,18 @@ function writeBinding(resolver, file, node) {
   return sha256(JSON.stringify([binding, effects.map(effect => mutations.get(effect))]));
 }
 
-function spreadProblems(property, ctx, identitySeen) {
+function spreadProblems(property, ctx, identitySeen, literals) {
   const problems = identitySeen ? [`spread after identity key ${identitySeen}`] : [];
-  const problem = provenanceProblem(property.expression, ctx);
+  const problem = literals ? null : provenanceProblem(property.expression, ctx);
   if (problem) problems.push(`spread ${textOf(property.expression).slice(0, 40)}: ${problem}`);
   return problems;
 }
+
+// The first identity key that the literals behind an accepted spread carry.
+const identityKeyOf = (literals, keys) =>
+  literals
+    ?.flatMap(literal => literal.properties.map(p => propertyKey(p.name)))
+    .find(name => keys.has(name));
 
 // The key a property name denotes: `tenantId`, 'tenantId' and ['tenantId'] are the same key.
 function propertyKey(name) {
@@ -213,11 +179,17 @@ function analyseObject(object, ctx, keys) {
       const key = property.name?.getText() ?? '?';
       order.push(key);
       const name = propertyKey(property.name);
+      if (property.name && ts.isComputedPropertyName(property.name) && name === '?') {
+        problems.push('computed key');
+        lines.push(lineOf(property));
+      }
       if (keys.has(name) && !identitySeen) identitySeen = name;
       continue;
     }
     order.push(`...${textOf(property.expression)}`);
-    const found = spreadProblems(property, ctx, identitySeen);
+    const literals = explicitRowLiterals(property.expression);
+    const found = spreadProblems(property, ctx, identitySeen, literals);
+    identitySeen ??= identityKeyOf(literals, keys) ?? null;
     problems.push(...found);
     if (found.length) lines.push(lineOf(property));
   }
@@ -229,7 +201,10 @@ const CONFIG_PROBLEM = 'onConflictDoUpdate config is not an inline object litera
 function writeFinding(node, write, ctx, keys) {
   const { objects = [], unresolved = [] } = write.configProblem
     ? { unresolved: [{ value: write.arg, problem: CONFIG_PROBLEM }] }
-    : resolveObjects(renewalNoticeRow(node, write, ctx) ?? write.arg, write.op === 'insert');
+    : resolveObjects(renewalNoticeRow(node, write, ctx) ?? write.arg, {
+        batch: write.op === 'insert',
+        pinned: isPinnedWrite(write, ctx),
+      });
   const problems = [];
   const lines = [];
   for (const { value, problem: reason } of unresolved) {
@@ -266,6 +241,7 @@ export const CHK05 = {
     'units.mjs',
     'chk05.mjs',
     'chk05-renewal-notice.mjs',
+    'chk05-rows.mjs',
     'chk05-structural-path.mjs',
     ...ZOD_SOURCES,
     'chk05-provenance.mjs',

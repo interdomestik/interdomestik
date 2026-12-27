@@ -18,6 +18,8 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { nanoid } from 'nanoid';
 
+import { lastCoveredDay, skopjeDate } from '../port/calendar';
+import { isNoticeDue } from '../renewal-notices/notice-day';
 import { type CoverageEntry, entryEnd, isEligible } from '../sponsor-coverage/evaluate';
 import { groupCoverageRows, type SubscriptionRow } from '../sponsor-coverage/resolve';
 import {
@@ -38,14 +40,18 @@ export function nonSponsorGrantsAccess(subscription: SubscriptionRow | null, now
   );
 }
 
+/**
+ * The same day as for every other membership: one calendar month before the last covered day. The
+ * key keeps its old suffix, so an entry that already has a notice never gets a second one.
+ */
 export function planRenewalNotices(entries: readonly CoverageEntry[], now: Date): DailyMail[] {
-  const horizon = new Date(now.getTime() + 30 * 86_400_000);
+  const today = skopjeDate(now);
   return entries
     .filter(
       entry =>
         isEligible(entry) &&
         entryEnd(entry) > now &&
-        entryEnd(entry) <= horizon &&
+        isNoticeDue(lastCoveredDay(entryEnd(entry)), today) &&
         !hasContinuingSuccessor(entry, entries)
     )
     .map(entry => ({

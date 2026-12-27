@@ -56,6 +56,16 @@ test('required audit enforces CHK-09 with the trusted base scanner and exact PR 
   assert.match(enforce.run, /--base "\$BASE_SHA" --head "\$MERGE_SHA"/u);
   assert.match(enforce.run, /\.checks\["CHK-09"\].*\.mode\.head == "fail"/u);
   assert.match(enforce.run, /\.checks\["A11Y"\].*\.mode\.head == "fail"/u);
+  assert.match(enforce.run, /\.checks\["CHK-22"\].*\.mode\.head == "fail"/u);
+  // New violations: the base's script on the same merge data; its exit is the step's exit.
+  assert.match(
+    enforce.run,
+    /\[\[ -f "\$new_check" \]\] \|\| new_check="\$merge_repo\/\$new_check"/u
+  );
+  assert.match(
+    enforce.run,
+    /node "\$new_check" --repo "\$merge_repo" --base "\$BASE_SHA" --head "\$MERGE_SHA" \\\n\s*--report-dir "\$RUNNER_TEMP\/new-violations"\nmv /u
+  );
 });
 
 test('advisory workflow: non-draft pull requests and pushes to main, read-only, no secrets or remote cache', () => {

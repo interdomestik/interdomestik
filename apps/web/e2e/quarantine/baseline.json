@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "updatedAt": "2026-05-06T05:08:25.870Z",
+  "updatedAt": "2026-12-25T03:54:16.648Z",
   "sha": "eb34422e1b03d8ae6495c12107a9536fe4edbd97",
   "policy": "Freeze @quarantine and @legacy marker inventory. Any marker addition, removal, or relocation must update this baseline in the same reviewed PR.",
   "tags": {
     "quarantine": {
-      "count": 6,
+      "count": 5,
       "files": [
         "apps/web/e2e/member-number.spec.ts",
         "apps/web/e2e/quarantine/regressions.spec.ts",
@@ -20,17 +20,12 @@
         },
         {
           "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-          "line": 55,
+          "line": 33,
           "text": "test('@quarantine Regression: Agent can create lead and initiate cash payment', async ({"
         },
         {
           "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-          "line": 195,
-          "text": "test('@quarantine Regression: Branch Manager can verify cash payment', async ({"
-        },
-        {
-          "file": "apps/web/e2e/quarantine/regressions.spec.ts",
-          "line": 333,
+          "line": 175,
           "text": "test('@quarantine Regression: Cash Ops: Verification queue loads and allows processing', async ({"
         },
         {
@@ -46,20 +41,9 @@
       ]
     },
     "legacy": {
-      "count": 2,
-      "files": ["apps/web/e2e/claim-routing.spec.ts", "apps/web/e2e/member-flow.spec.ts"],
-      "markers": [
-        {
-          "file": "apps/web/e2e/claim-routing.spec.ts",
-          "line": 6,
-          "text": "test.describe('@legacy Claim routing (member → staff queue)', () => {"
-        },
-        {
-          "file": "apps/web/e2e/member-flow.spec.ts",
-          "line": 37,
-          "text": "test.describe('@legacy Member User Flow', () => {"
-        }
-      ]
+      "count": 0,
+      "files": [],
+      "markers": []
     }
   }
 }

@@ -52,7 +52,7 @@ export default async function DashboardLayout({
   });
 
   // Load app-specific messages for client components
-  const allMessages = await getMessages();
+  const allMessages = await getMessages({ locale });
   const messages = pickMessages(allMessages, APP_NAMESPACES);
 
   return (

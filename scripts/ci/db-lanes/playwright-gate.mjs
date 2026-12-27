@@ -7,6 +7,9 @@ import { inLane, readLanes } from '../screen-contract/registry-lanes.mjs';
 // skips other projects, so membership in the MK selection alone cannot cover it.
 const reviewed = new Set([
   'apps/web/e2e/gate/acq3b-member-leave.spec.ts',
+  'apps/web/e2e/gate/office-commissions.spec.ts',
+  'apps/web/e2e/gate/office-dialogs.spec.ts',
+  'apps/web/e2e/gate/office-recovery.spec.ts',
   'apps/web/e2e/gate/premium-free-start-recovery-states.spec.ts',
   'apps/web/e2e/gate/verification.spec.ts',
 ]);

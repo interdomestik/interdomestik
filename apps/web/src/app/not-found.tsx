@@ -1,4 +1,5 @@
 import '@interdomestik/ui/globals.css';
+import './fonts/onest.css';
 import { BrandedNotFound } from '@/components/branded-not-found';
 import { DEFAULT_LOCALE } from '@/i18n/locales';
 import messages from '@/messages/sq/common.json';

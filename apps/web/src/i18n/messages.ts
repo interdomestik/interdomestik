@@ -97,7 +97,7 @@ export const HOME_NAMESPACES = [
   'footer',
 ] as const;
 // prettier-ignore
-export const SITE_NAMESPACES = ['about', 'pricing', 'services', 'legal', 'entityDisclosure', 'sponsorOptOut'] as const;
+export const SITE_NAMESPACES = ['about', 'pricing', 'services', 'legal', 'entityDisclosure', 'sponsorOptOut', 'nps'] as const;
 export const AUTH_NAMESPACES = ['auth'] as const;
 export const APP_NAMESPACES = [
   'entityDisclosure',
@@ -138,6 +138,7 @@ export const AGENT_NAMESPACES = [
   'notifications',
   'settings',
   'sponsors',
+  'pricing',
 ] as const;
 export const STAFF_NAMESPACES = [
   'common',
@@ -156,6 +157,8 @@ export const STAFF_NAMESPACES = [
   'staff-crm',
   'sponsors',
   'sponsorTasks',
+  'membership',
+  'pricing',
 ] as const;
 export const ADMIN_NAMESPACES = [
   'admin',
@@ -186,6 +189,9 @@ export const ADMIN_NAMESPACES = [
   'notifications',
   'sponsors',
   'sponsorTasks',
+  'membership',
+  'pricing',
+  'staff-correspondence',
 ] as const;
 import { mergeMessages } from './utils/merge';
 type LoadAllMessagesOptions = { strict?: boolean };

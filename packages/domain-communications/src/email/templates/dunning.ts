@@ -1,80 +1,38 @@
+import { recipientLocales } from '../../recipient-locales';
 import type { EmailTemplate } from './types';
 import { buildEmailTemplate, DEFAULT_APP_URL, joinUrl } from './base';
 
-export function renderPaymentFailedEmail(params: {
+type DunningParams = {
   accessContinues?: boolean;
   locale?: string;
   memberName: string;
   planName: string;
-  gracePeriodDays: number;
   gracePeriodEndDate: string;
-}): EmailTemplate {
-  if (params.accessContinues) return renderPaymentFacts(params);
-  const updatePaymentUrl = joinUrl(DEFAULT_APP_URL, '/member/membership');
-  return buildEmailTemplate({
-    title: '⚠️ Payment Failed - Action Required',
-    intro: `Hi ${params.memberName}, your payment for ${params.planName} was unsuccessful. Please update your payment method to continue enjoying your membership benefits.`,
-    details: [
-      `Plan: ${params.planName}`,
-      `Grace Period: ${params.gracePeriodDays} days`,
-      `Access expires: ${params.gracePeriodEndDate}`,
-    ],
-    ctaLabel: 'Update Payment Method',
-    ctaUrl: updatePaymentUrl,
-    footer: `Your membership benefits are still active during the grace period. Update your payment to avoid interruption.`,
-  });
+};
+
+export function renderPaymentFailedEmail(
+  params: DunningParams & { gracePeriodDays: number }
+): EmailTemplate {
+  return renderPaymentFacts(params, 'failedTitle');
 }
 
-export function renderPaymentReminderEmail(params: {
-  accessContinues?: boolean;
-  locale?: string;
-  memberName: string;
-  planName: string;
-  daysRemaining: number;
-  gracePeriodEndDate: string;
-}): EmailTemplate {
-  if (params.accessContinues) return renderPaymentFacts(params);
-  const updatePaymentUrl = joinUrl(DEFAULT_APP_URL, '/member/membership');
-  return buildEmailTemplate({
-    title: `⏰ ${params.daysRemaining} Days Left to Update Payment`,
-    intro: `Hi ${params.memberName}, this is a reminder that your payment for ${params.planName} is still pending. You have ${params.daysRemaining} days left to update your payment method before losing access.`,
-    details: [
-      `Plan: ${params.planName}`,
-      `Days Remaining: ${params.daysRemaining}`,
-      `Access expires: ${params.gracePeriodEndDate}`,
-    ],
-    ctaLabel: 'Update Payment Now',
-    ctaUrl: updatePaymentUrl,
-    footer: `Don't lose access to your 24/7 emergency hotline, legal consultations, and other benefits!`,
-  });
+export function renderPaymentReminderEmail(
+  params: DunningParams & { daysRemaining: number }
+): EmailTemplate {
+  return renderPaymentFacts(params, 'title');
 }
 
-export function renderPaymentFinalWarningEmail(params: {
-  accessContinues?: boolean;
-  locale?: string;
-  memberName: string;
-  planName: string;
-  gracePeriodEndDate: string;
-}): EmailTemplate {
-  if (params.accessContinues) return renderPaymentFacts(params);
-  const updatePaymentUrl = joinUrl(DEFAULT_APP_URL, '/member/membership');
-  return buildEmailTemplate({
-    title: '🚨 FINAL WARNING: Membership Expires Tomorrow',
-    intro: `Hi ${params.memberName}, your grace period for ${params.planName} ends TOMORROW. If payment is not updated, your membership will be suspended and you will lose access to all benefits.`,
-    details: [
-      `Plan: ${params.planName}`,
-      `⚠️ ACCESS EXPIRES: ${params.gracePeriodEndDate}`,
-      'Without membership: No emergency hotline, no legal support',
-    ],
-    ctaLabel: 'UPDATE PAYMENT NOW',
-    ctaUrl: updatePaymentUrl,
-    footer: `This is your final reminder. After tomorrow, you'll need to re-subscribe to regain access.`,
-  });
+export function renderPaymentFinalWarningEmail(params: DunningParams): EmailTemplate {
+  return renderPaymentFacts(params, 'finalTitle');
 }
 
 const PAYMENT_FACTS = {
   en: {
     title: 'Payment pending — update your payment method',
+    failedTitle: 'Payment failed — update your payment method',
+    finalTitle: 'Last reminder: update your payment method',
+    accessEnds:
+      'If the payment is not updated by the end of the grace period, your membership access ends.',
     intro: (name: string, plan: string) =>
       `Hi ${name}, your payment for ${plan} is still pending. Please review your payment method.`,
     plan: 'Plan',
@@ -85,6 +43,10 @@ const PAYMENT_FACTS = {
   },
   sq: {
     title: 'Pagesë në pritje — përditësoni mënyrën e pagesës',
+    failedTitle: 'Pagesa dështoi — përditësoni mënyrën e pagesës',
+    finalTitle: 'Rikujtimi i fundit: përditësoni mënyrën e pagesës',
+    accessEnds:
+      'Nëse pagesa nuk përditësohet deri në fund të afatit shtesë, qasja juaj si anëtar përfundon.',
     intro: (name: string, plan: string) =>
       `Përshëndetje ${name}, pagesa juaj për ${plan} është ende në pritje. Ju lutemi kontrolloni mënyrën e pagesës.`,
     plan: 'Plani',
@@ -95,6 +57,10 @@ const PAYMENT_FACTS = {
   },
   mk: {
     title: 'Плаќање на чекање — ажурирајте го начинот на плаќање',
+    failedTitle: 'Плаќањето не успеа — ажурирајте го начинот на плаќање',
+    finalTitle: 'Последен потсетник: ажурирајте го начинот на плаќање',
+    accessEnds:
+      'Ако плаќањето не се ажурира до крајот на дополнителниот рок, вашиот членски пристап престанува.',
     intro: (name: string, plan: string) =>
       `Здраво ${name}, вашето плаќање за ${plan} сè уште е на чекање. Проверете го начинот на плаќање.`,
     plan: 'План',
@@ -105,6 +71,10 @@ const PAYMENT_FACTS = {
   },
   sr: {
     title: 'Plaćanje na čekanju — ažurirajte način plaćanja',
+    failedTitle: 'Plaćanje nije uspelo — ažurirajte način plaćanja',
+    finalTitle: 'Poslednji podsetnik: ažurirajte način plaćanja',
+    accessEnds:
+      'Ako plaćanje ne bude ažurirano do kraja dodatnog roka, vaš članski pristup prestaje.',
     intro: (name: string, plan: string) =>
       `Zdravo ${name}, vaše plaćanje za ${plan} je i dalje na čekanju. Proverite način plaćanja.`,
     plan: 'Plan',
@@ -115,6 +85,10 @@ const PAYMENT_FACTS = {
   },
   de: {
     title: 'Zahlung ausstehend — Zahlungsmethode aktualisieren',
+    failedTitle: 'Zahlung fehlgeschlagen — Zahlungsmethode aktualisieren',
+    finalTitle: 'Letzte Erinnerung: Zahlungsmethode aktualisieren',
+    accessEnds:
+      'Wird die Zahlung nicht bis zum Ende der Kulanzfrist aktualisiert, endet Ihr Mitgliederzugang.',
     intro: (name: string, plan: string) =>
       `Hallo ${name}, Ihre Zahlung für ${plan} steht noch aus. Bitte überprüfen Sie Ihre Zahlungsmethode.`,
     plan: 'Tarif',
@@ -125,23 +99,19 @@ const PAYMENT_FACTS = {
   },
 };
 
-function renderPaymentFacts(params: {
-  locale?: string;
-  memberName: string;
-  planName: string;
-  gracePeriodEndDate: string;
-  daysRemaining?: number;
-  gracePeriodDays?: number;
-}): EmailTemplate {
-  const locale = params.locale;
-  const copy =
-    locale === 'sq' || locale === 'mk' || locale === 'sr' || locale === 'de'
-      ? PAYMENT_FACTS[locale]
-      : PAYMENT_FACTS.en;
+// A sponsor-covered member keeps access, so only the payment facts are written; everyone else is
+// also told that access ends with the grace period.
+function renderPaymentFacts(
+  params: DunningParams & { daysRemaining?: number; gracePeriodDays?: number },
+  titleKey: 'title' | 'failedTitle' | 'finalTitle'
+): EmailTemplate {
+  const locale = recipientLocales.find(known => known === params.locale) ?? 'en';
+  const copy = PAYMENT_FACTS[locale];
   const days = params.daysRemaining ?? params.gracePeriodDays;
+  const intro = copy.intro(params.memberName, params.planName);
   return buildEmailTemplate({
-    title: copy.title,
-    intro: copy.intro(params.memberName, params.planName),
+    title: params.accessContinues ? copy.title : copy[titleKey],
+    intro: params.accessContinues ? intro : `${intro} ${copy.accessEnds}`,
     details: [
       `${copy.plan}: ${params.planName}`,
       `${copy.end}: ${params.gracePeriodEndDate}`,
@@ -150,5 +120,6 @@ function renderPaymentFacts(params: {
     ctaLabel: copy.cta,
     ctaUrl: joinUrl(DEFAULT_APP_URL, '/member/membership'),
     footer: copy.footer,
+    locale,
   });
 }

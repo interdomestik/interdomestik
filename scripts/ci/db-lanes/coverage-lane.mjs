@@ -132,7 +132,7 @@ function hasUnconditionalCoverageSuite(file, source) {
   return Boolean(mock && registeredCases(statements, imports, mock.expression) > 0);
 }
 
-function readInvocations(coverage, scripts) {
+export function readInvocations(coverage, scripts) {
   if (coverage.run !== 'pnpm coverage:gate' || scripts['coverage:gate'] !== gateCommand) return [];
   const [cleanup, ...commands] = (scripts['test:coverage'] ?? '').split(' && ');
   if (cleanup !== cleanupCommand) return [];

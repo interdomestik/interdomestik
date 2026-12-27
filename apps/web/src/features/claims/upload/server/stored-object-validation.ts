@@ -1,4 +1,4 @@
-import type { ConfirmedUploadValidationResult } from './claim-upload-intent';
+import type { EvidenceCheckResult } from './claim-upload-intent';
 
 function numberFromMetadata(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -29,7 +29,7 @@ export async function validateStoredObject(params: {
   mimeType: string;
   storagePath: string;
   tenantId: string;
-}): Promise<ConfirmedUploadValidationResult> {
+}): Promise<EvidenceCheckResult> {
   const { bucket, fileSize, logPrefix, mimeType, storagePath, tenantId } = params;
   const lastSlashIndex = storagePath.lastIndexOf('/');
   const fileName = storagePath.slice(lastSlashIndex + 1);

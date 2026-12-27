@@ -1,3 +1,4 @@
+import { recipientLocales, type RecipientLocale } from '../../recipient-locales';
 import type { EmailTemplate, TemplateOptions } from './types';
 
 const PRODUCTION_APP_URL = 'https://www.interdomestik.com';
@@ -12,6 +13,14 @@ function resolveDefaultAppUrl() {
 
 export const DEFAULT_APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'Interdomestik';
 export const DEFAULT_APP_URL = resolveDefaultAppUrl();
+
+const TEAM: Record<RecipientLocale, string> = {
+  en: `${DEFAULT_APP_NAME} Team`,
+  sq: `Ekipi i ${DEFAULT_APP_NAME}`,
+  mk: `Тимот на ${DEFAULT_APP_NAME}`,
+  sr: `${DEFAULT_APP_NAME} tim`,
+  de: `Ihr ${DEFAULT_APP_NAME}-Team`,
+};
 
 function escapeHtml(value: string) {
   return value
@@ -34,14 +43,15 @@ export function buildEmailTemplate({
   details,
   ctaLabel,
   ctaUrl,
-  footer,
+  footer: ownFooter,
   locale,
 }: TemplateOptions): EmailTemplate {
+  const footer = ownFooter || TEAM[recipientLocales.find(known => known === locale) ?? 'en'];
   const safeTitle = escapeHtml(title);
   const safeIntro = escapeHtml(intro);
   const safeCtaLabel = escapeHtml(ctaLabel);
   const safeCtaUrl = escapeHtml(ctaUrl);
-  const safeFooter = escapeHtml(footer || `${DEFAULT_APP_NAME} Team`);
+  const safeFooter = escapeHtml(footer);
 
   const detailsHtml = (details || [])
     .map(line => `<li style="margin: 4px 0;">${escapeHtml(line)}</li>`)
@@ -72,7 +82,7 @@ export function buildEmailTemplate({
   if (details?.length) {
     textParts.push(details.join('\n'));
   }
-  textParts.push(`${ctaLabel}: ${ctaUrl}`, footer || `${DEFAULT_APP_NAME} Team`);
+  textParts.push(`${ctaLabel}: ${ctaUrl}`, footer);
 
   return {
     subject: title,

@@ -7,9 +7,14 @@ import type { runCrmForecastSnapshotSchedulerCore } from './_core';
 import { GET } from './route';
 
 const mocks = vi.hoisted(() => ({
+  record: vi.fn(() => Promise.resolve(true)),
   run: vi.fn<typeof runCrmForecastSnapshotSchedulerCore>(),
 }));
 
+vi.mock('@/lib/cron/record-scheduled-run', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/cron/record-scheduled-run')>()),
+  recordScheduledRunForAll: mocks.record,
+}));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: () => Promise.resolve(null) }));
 vi.mock('../../_auth', () => ({ authorizeCronRequest: () => ingress }));
 vi.mock('./_core', async importOriginal => ({

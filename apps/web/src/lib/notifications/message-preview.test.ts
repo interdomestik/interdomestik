@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   authority,
   claim,
@@ -93,7 +93,10 @@ describe('web notification wrapper email/push previews', () => {
       authority,
     });
     await deliver();
-    expect(mocks.verificationEmail).toHaveBeenCalledWith('verified@example.test', verification);
+    expect(mocks.verificationEmail).toHaveBeenCalledWith('verified@example.test', {
+      ...verification,
+      locale: 'mk',
+    });
     await notifyDocumentRequested(
       'recipient',
       'untrusted@example.test',
@@ -117,7 +120,9 @@ describe('web notification wrapper email/push previews', () => {
     expect(mocks.verificationEmail).toHaveBeenCalledWith('verified@example.test', {
       ...verification,
       note: 'trusted:paymentVerificationUpdate.content',
+      locale: 'mk',
     });
+    expect(mocks.translations).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'mk' }));
     await notifyDocumentRequested('recipient', '', claim, 'REQUEST-SENTINEL', { authority });
     await deliver();
     expect(mocks.template).toHaveBeenCalledWith(
@@ -143,5 +148,19 @@ describe('web notification wrapper email/push previews', () => {
     mocks.persist.mockResolvedValue({ success: false });
     expect(await notify()).toEqual({ success: false });
     expect(mocks.after).not.toHaveBeenCalled();
+  });
+  it('still mails a payment update in the tenant language when the stored language cannot be read', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mocks.locale.mockRejectedValue(new Error('PRIVATE-SENTINEL'));
+    const sent = notifyPaymentVerificationUpdate('recipient', '', verification, { authority });
+    await expect(sent).resolves.toEqual({ success: true });
+    await deliver();
+    expect(mocks.verificationEmail).toHaveBeenCalledExactlyOnceWith(
+      'verified@example.test',
+      expect.objectContaining({ locale: 'sq' })
+    );
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('PRIVATE-SENTINEL');
+    log.mockRestore();
   });
 });

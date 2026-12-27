@@ -4,6 +4,8 @@ import AgentError from '@/app/[locale]/(agent)/agent/error';
 import MemberError from '@/app/[locale]/(app)/member/error';
 import StaffError from '@/app/[locale]/(staff)/staff/error';
 import AdminError from '@/app/[locale]/admin/error';
+import DashboardError from '@/app/[locale]/dashboard/error';
+import LocaleError from '@/app/[locale]/error';
 
 const routing = vi.hoisted(() => ({ pathname: '/member/claims/claim-1' }));
 
@@ -14,7 +16,7 @@ vi.mock('next-intl', () => ({
 vi.mock('@/i18n/routing', () => ({ usePathname: () => routing.pathname }));
 
 describe('portal error recovery', () => {
-  it.each([MemberError, AgentError, StaffError, AdminError])(
+  it.each([MemberError, AgentError, StaffError, AdminError, DashboardError, LocaleError])(
     'uses localized safe copy and re-fetches server data',
     Component => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -66,4 +68,17 @@ describe('portal error recovery', () => {
       vi.restoreAllMocks();
     }
   );
+
+  it('brings its own bar only where the frame of the page is gone', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('private provider details');
+    const inShell = render(<StaffError error={error} reset={vi.fn()} />);
+    expect(screen.queryByRole('main')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Interdomestik' })).toBeNull();
+    inShell.unmount();
+    render(<LocaleError error={error} reset={vi.fn()} />);
+    expect(screen.getByTestId('not-found-page')).toBe(screen.getByRole('main'));
+    expect(screen.getByRole('link', { name: 'Interdomestik' })).toHaveAttribute('href', '/sq');
+    vi.restoreAllMocks();
+  });
 });

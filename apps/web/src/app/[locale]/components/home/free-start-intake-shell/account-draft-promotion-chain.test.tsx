@@ -1,5 +1,5 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANONYMOUS_DRAFT_KEY,
   readAnonymousDraft,
@@ -9,15 +9,14 @@ import { FreeStartIntakeShell } from './index';
 import {
   browserCopy,
   context,
-  drainMicrotasks,
   lockRequests,
-  pause,
   renderShellWith,
   resetShell,
   RESUME,
   saved,
   summaryLabel,
 } from './tests/account-draft-browser-fixtures';
+import { QUIET_MS } from './tests/account-draft-hook-fixtures';
 import { held } from './tests/terminal-draft-fixtures';
 
 vi.unmock('next-intl');
@@ -52,7 +51,11 @@ const NEXT = 'Latest acknowledged garage notes.';
 const status = () => screen.getByTestId('account-draft-status');
 const stored = () => localStorage.getItem(ANONYMOUS_DRAFT_KEY);
 
-beforeEach(() => resetShell(a));
+beforeEach(() => {
+  vi.useFakeTimers();
+  resetShell(a);
+});
+afterEach(() => vi.useRealTimers());
 
 const renderShell = () => renderShellWith(FreeStartIntakeShell);
 /** Another context changed the native browser copy and announces it to this tab. */
@@ -66,16 +69,15 @@ const lockCount = () => lockRequests().mock.calls.length;
 /** Observes real lock-guarded reads after `seen`, then settles their continuations. */
 async function settleReads(seen: number) {
   const requests = lockRequests();
-  await waitFor(() => expect(requests.mock.calls.length).toBeGreaterThan(seen));
-  async function settleLatest(): Promise<void> {
-    const settled = requests.mock.calls.length;
+  expect(requests.mock.calls.length).toBeGreaterThan(seen);
+  for (let index = seen; index < requests.mock.calls.length; index++) {
+    const read = requests.mock.results[index].value;
     await act(async () => {
-      await requests.mock.results[settled - 1]?.value;
-      await drainMicrotasks();
+      // Drive Firefox's two storage barriers on the fake clock, then await the read itself.
+      await vi.advanceTimersByTimeAsync(2);
+      await read;
     });
-    if (settled !== requests.mock.calls.length) await settleLatest();
   }
-  await settleLatest();
 }
 /**
  * Real shell and real queue: create(A) is held and B is admitted after the quiet window, so the
@@ -94,12 +96,16 @@ async function chainToB(receipt: Record<string, unknown> = {}) {
   });
   writeAnonymousDraft(localStorage, browserCopy, null);
   renderShell();
-  await waitFor(() => expect(a.list).toHaveBeenCalled());
-  fireEvent.click(await screen.findByRole('button', { name: RESUME }));
-  await waitFor(() => expect(a.create).toHaveBeenCalledOnce());
+  await settleReads(0);
+  expect(a.list).toHaveBeenCalled();
+  const seen = lockCount();
+  fireEvent.click(screen.getByRole('button', { name: RESUME }));
+  await settleReads(seen);
+  await act(async () => vi.advanceTimersByTimeAsync(QUIET_MS));
+  expect(a.create).toHaveBeenCalledOnce();
   const field = screen.getByLabelText(summaryLabel);
   fireEvent.change(field, { target: { value: NEXT } });
-  await pause(300);
+  await act(async () => vi.advanceTimersByTimeAsync(QUIET_MS));
   expect(a.update).not.toHaveBeenCalled();
   const before = readAnonymousDraft(localStorage);
   if (before.status !== 'available') throw new Error('missing real initial browser copy');
@@ -114,7 +120,7 @@ async function chainToB(receipt: Record<string, unknown> = {}) {
 type Chain = Awaited<ReturnType<typeof chainToB>>;
 async function releaseCreate(chain: Chain) {
   await act(async () => chain.create.resolve());
-  await waitFor(() => expect(a.update).toHaveBeenCalledOnce());
+  expect(a.update).toHaveBeenCalledOnce();
   expect(a.update.mock.calls[0]?.[0]).toMatchObject({
     id: saved.id,
     expectedVersion: 1,
@@ -124,8 +130,10 @@ async function releaseCreate(chain: Chain) {
   expect(status()).toHaveAttribute('data-state', 'saving');
 }
 async function releaseUpdate(chain: Chain) {
+  const seen = lockCount();
   await act(async () => chain.update.resolve());
-  await waitFor(() => expect(status()).not.toHaveAttribute('data-state', 'saving'));
+  await settleReads(seen);
+  expect(status()).not.toHaveAttribute('data-state', 'saving');
 }
 function expectOneChainedSource() {
   expect(a.create).toHaveBeenCalledOnce();
@@ -150,20 +158,20 @@ describe('one continuous chained account save and the browser copy', () => {
     expect(screen.queryByRole('button', { name: RESUME })).toBeNull();
     await releaseCreate(chain);
     await releaseUpdate(chain);
-    await waitFor(() => expect(status()).toHaveAttribute('data-state', 'saved'));
+    expect(status()).toHaveAttribute('data-state', 'saved');
     expect(chain.field).toHaveValue(NEXT);
     expectOneChainedSource();
-    await waitFor(() => expect(stored()).toBeNull());
+    expect(stored()).toBeNull();
     expectNoRecoveryHold();
   });
   it('retires the retained known A copy once current facts and the server hold B', async () => {
     const chain = await chainToB();
     await releaseCreate(chain);
     await releaseUpdate(chain);
-    await waitFor(() => expect(status()).toHaveAttribute('data-state', 'saved'));
+    expect(status()).toHaveAttribute('data-state', 'saved');
     expect(chain.field).toHaveValue(NEXT);
     expectOneChainedSource();
-    await waitFor(() => expect(stored()).toBeNull());
+    expect(stored()).toBeNull();
     expectNoRecoveryHold();
   });
   it('keeps and offers a foreign copy written while the B acknowledgement is held', async () => {
@@ -173,11 +181,11 @@ describe('one continuous chained account save and the browser copy', () => {
     const foreign = { ...browserCopy, draft: { ...browserCopy.draft, summary } };
     expect(writeAnonymousDraft(localStorage, foreign, chain.before).status).toBe('saved');
     const foreignRaw = stored();
-    announce();
-    expect(await screen.findByRole('button', { name: RESUME })).toBeInTheDocument();
     const seen = lockCount();
-    await releaseUpdate(chain);
+    announce();
     await settleReads(seen);
+    expect(screen.getByRole('button', { name: RESUME })).toBeInTheDocument();
+    await releaseUpdate(chain);
     expectOneChainedSource();
     expect(stored()).toBe(foreignRaw);
     expect(screen.getByRole('button', { name: RESUME })).toBeInTheDocument();
@@ -185,9 +193,7 @@ describe('one continuous chained account save and the browser copy', () => {
   it('retains the device copy when the final server receipt names other facts', async () => {
     const chain = await chainToB({ summary: 'Server kept different garage notes.' });
     await releaseCreate(chain);
-    const seen = lockCount();
     await releaseUpdate(chain);
-    await settleReads(seen);
     expect(a.create).toHaveBeenCalledOnce();
     expect(a.remove).not.toHaveBeenCalled();
     expect(a.submit).not.toHaveBeenCalled();
@@ -202,21 +208,25 @@ describe('one continuous chained account save and the browser copy', () => {
     const foreign = { ...browserCopy, draft: { ...browserCopy.draft, summary } };
     expect(writeAnonymousDraft(localStorage, foreign, chain.before).status).toBe('saved');
     const foreignRaw = stored();
-    await act(async () => {
-      announce();
-      await drainMicrotasks();
-    });
+    const finishRead = held<void>();
+    lockRequests().mockImplementationOnce((_name, _options, callback: () => unknown) =>
+      finishRead.promise.then(callback)
+    );
+    const seen = lockCount();
+    announce();
+    finishRead.resolve();
+    await settleReads(seen);
     expect(chain.field).toHaveValue(summary);
     expect(screen.queryByRole('button', { name: RESUME })).toBeNull();
     expect(screen.getByTestId('free-start-recovery-editor')).not.toHaveAttribute('inert');
     fireEvent.change(chain.field, { target: { value: NEXT } });
-    await pause(300);
+    await act(async () => vi.advanceTimersByTimeAsync(QUIET_MS));
     expect(a.update).toHaveBeenCalledOnce();
     await releaseUpdate(chain);
-    await waitFor(() => expect(status()).toHaveAttribute('data-state', 'saved'));
+    expect(status()).toHaveAttribute('data-state', 'saved');
     expect(chain.field).toHaveValue(NEXT);
     expectOneChainedSource();
     expect(stored()).toBe(foreignRaw);
-    await waitFor(() => expect(screen.getByRole('button', { name: RESUME })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: RESUME })).toBeInTheDocument();
   });
 });
