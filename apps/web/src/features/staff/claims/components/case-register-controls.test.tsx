@@ -1,8 +1,11 @@
 import type { ActionResult } from '@/lib/safe-action';
+import { ClaimSectionScope } from '@/features/member/claims/components/member-claim-section';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Flag } from 'lucide-react';
 import { createContext, startTransition, Suspense, use, useContext, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useRegisterMutation } from './case-register-controls';
+import { StaffClaimSection } from './staff-claim-section';
 
 const casePath = '/en/staff/claims/case-1';
 const handoffsPath = '/en/staff/support-handoffs';
@@ -50,12 +53,19 @@ function RouteHarness({
     <Suspense>
       <Pathname.Provider value={path}>
         {path === casePath ? (
-          <>
-            <Register write={write} />
+          <ClaimSectionScope>
+            <a href="#register-basis" data-claim-row-jump>
+              Open case fields
+            </a>
+            <StaffClaimSection icon={Flag} label="Case fields">
+              <div id="register-basis">
+                <Register write={write} />
+              </div>
+            </StaffClaimSection>
             <button onClick={() => go(handoffsPath)} type="button">
               Open handoffs
             </button>
-          </>
+          </ClaimSectionScope>
         ) : (
           <Handoffs ready={destination} back={() => go(casePath)} />
         )}
@@ -79,9 +89,18 @@ it('lets navigation already underway commit and refreshes the saved case when re
   const write = vi.fn(() => save.promise);
   render(<RouteHarness write={write} destination={destination.promise} />);
 
+  const url = window.location.href;
+  expect(fireEvent.click(screen.getByRole('link', { name: 'Open case fields' }))).toBe(false);
+  const row = screen.getByText('Case fields').closest('details')!;
+  expect(row.open).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  expect(screen.getByRole('button', { name: 'Saving' })).toBeVisible();
+  const saving = screen.getByRole('button', { name: 'Saving' });
+  expect(saving).toBeVisible();
   expect(write).toHaveBeenCalledOnce();
+  row.open = false;
+  fireEvent.click(screen.getByRole('link', { name: 'Open case fields' }));
+  expect(screen.getByRole('button', { name: 'Saving' })).toBe(saving);
+  expect(window.location.href).toBe(url);
   fireEvent.click(screen.getByRole('button', { name: 'Open handoffs' }));
 
   await act(async () => save.resolve({ success: true, data: undefined }));
@@ -93,6 +112,8 @@ it('lets navigation already underway commit and refreshes the saved case when re
   expect(router.refresh).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Return to case' }));
+  expect(window.location.href).toBe(url);
+  fireEvent.click(screen.getByRole('link', { name: 'Open case fields' }));
   expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
   expect(router.refresh).toHaveBeenCalledOnce();
 });

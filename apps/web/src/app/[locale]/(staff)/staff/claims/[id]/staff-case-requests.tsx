@@ -39,7 +39,7 @@ export function StaffCaseRequests({
   return (
     <section
       aria-labelledby={`${SECTION_REQUESTS}-title`}
-      className="space-y-4"
+      className="space-y-3"
       data-testid="staff-claim-requests"
     >
       <StaffClaimSection

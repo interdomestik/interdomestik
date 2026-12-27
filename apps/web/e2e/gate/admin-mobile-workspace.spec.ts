@@ -150,10 +150,12 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   ).toBeVisible();
   // The KS anchor is assigned; the MK catalogue case is unassigned. Keep the existing
   // assigned-staff evidence admission instead of turning this presentation gate into a grant.
-  await openStaffCaseRow(staffPage.getByTestId('staff-claim-documents'));
-  const staffDocuments = staffPage.getByTestId('staff-claim-documents').filter({ visible: true });
+  const staffDocuments = staffPage.getByTestId('staff-claim-documents');
   if (claim.staffId) {
-    await expect(staffDocuments.getByText(document.name, { exact: true })).toBeVisible();
+    await openStaffCaseRow(staffDocuments);
+    await expect(
+      staffDocuments.filter({ visible: true }).getByText(document.name, { exact: true })
+    ).toBeVisible();
   } else {
     await expect(staffDocuments).toHaveCount(0);
   }

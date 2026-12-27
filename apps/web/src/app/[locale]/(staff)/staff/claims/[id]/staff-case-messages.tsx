@@ -29,17 +29,15 @@ export function StaffCaseMessages({
       <h2 className={`sr-only ${SECTION_HEADING}`} id={`${SECTION_MESSAGES}-title`}>
         {title}
       </h2>
-      <div className="mt-3">
-        <MessagingPanel
-          {...panel}
-          publicLabel={publicLabel}
-          replyGuidance={
-            <p className={styles.reply} data-testid="staff-claim-reply-guidance">
-              {replyGuidance}
-            </p>
-          }
-        />
-      </div>
+      <MessagingPanel
+        {...panel}
+        publicLabel={publicLabel}
+        replyGuidance={
+          <p className={styles.reply} data-testid="staff-claim-reply-guidance">
+            {replyGuidance}
+          </p>
+        }
+      />
     </section>
   );
 }

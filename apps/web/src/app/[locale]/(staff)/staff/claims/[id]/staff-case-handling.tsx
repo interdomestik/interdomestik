@@ -27,19 +27,17 @@ export function StaffCaseHandling({
       <h2 className={`sr-only ${SECTION_HEADING}`} id={`${SECTION_HANDLING}-title`}>
         {title}
       </h2>
-      <div className="mt-3">
-        <ClaimActionPanel
-          {...panel}
-          disclosed
-          assignmentGuidance={
-            panel.assignmentOptions.length > 0 ? (
-              <p className={styles.handover} data-testid="staff-claim-reassignment-guidance">
-                {reassignmentGuidance}
-              </p>
-            ) : null
-          }
-        />
-      </div>
+      <ClaimActionPanel
+        {...panel}
+        disclosed
+        assignmentGuidance={
+          panel.assignmentOptions.length > 0 ? (
+            <p className={styles.handover} data-testid="staff-claim-reassignment-guidance">
+              {reassignmentGuidance}
+            </p>
+          ) : null
+        }
+      />
     </section>
   );
 }

@@ -32,3 +32,29 @@ it('opens a linked row, retains its draft and reveals a new failure after closin
   expect(row.querySelector('summary')).toHaveTextContent('Error');
   expect(draft).toHaveValue('Unsaved note');
 });
+
+it('carries a jump from a loading row to the streamed row without a history entry', async () => {
+  function workspace(ready: boolean) {
+    return (
+      <ClaimSectionScope>
+        <a href="#staff-claim-procedure" data-claim-row-jump>
+          Open correspondence
+        </a>
+        <StaffClaimSection key={String(ready)} icon={Flag} label="Correspondence">
+          <section id="staff-claim-procedure" data-claim-row-placeholder={ready ? undefined : ''}>
+            {ready ? 'Register entries' : 'Loading register'}
+          </section>
+        </StaffClaimSection>
+      </ClaimSectionScope>
+    );
+  }
+  const { rerender } = render(workspace(false));
+  const historySize = window.history.length;
+  const url = window.location.href;
+  expect(fireEvent.click(screen.getByRole('link'))).toBe(false);
+  expect(screen.getByText('Loading register')).toBeVisible();
+  rerender(workspace(true));
+  await waitFor(() => expect(screen.getByText('Register entries')).toBeVisible());
+  expect(window.history.length).toBe(historySize);
+  expect(window.location.href).toBe(url);
+});

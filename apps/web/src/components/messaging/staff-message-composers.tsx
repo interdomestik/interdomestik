@@ -36,14 +36,12 @@ export function StaffMessageComposers({
         className="border-s-4 border-s-amber-700"
         childErrorLabel={errorLabel}
       >
-        <div className="border-s-2 border-amber-700">
-          <MessageInput
-            allowInternal
-            audience="internal"
-            audienceGuidance={audienceGuidance}
-            onSendMessage={onSendMessage}
-          />
-        </div>
+        <MessageInput
+          allowInternal
+          audience="internal"
+          audienceGuidance={audienceGuidance}
+          onSendMessage={onSendMessage}
+        />
       </StaffClaimSection>
     </>
   );

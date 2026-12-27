@@ -158,7 +158,9 @@ test.describe('pages reached with Back after a server action', () => {
   test('a saved case detail is kept after going back', async ({ staffPage: page }, info) => {
     await withRefreshFixture(info, async ({ claimId }) => {
       await openStaffCase(page, info, claimId);
-      const field = visible(page.locator('input[name="insuranceProofReference"]'));
+      const reference = page.locator('input[name="insuranceProofReference"]');
+      await openStaffCaseRow(reference);
+      const field = visible(reference);
       const form = visible(
         page.locator('form', { has: page.locator('input[name="insuranceProofReference"]') })
       );
@@ -166,7 +168,11 @@ test.describe('pages reached with Back after a server action', () => {
       const answer = await holdActionAnswers(page);
       await form.locator('button[type="submit"]').click();
       await answer.saved;
+      const caseUrl = page.url();
+      await page.getByTestId('staff-case-next-action').getByRole('link').click();
+      await expect(page).toHaveURL(caseUrl);
       await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver, 'on the way');
+      await openStaffCaseRow(reference);
       await expect(field).toHaveValue('REFRESH-1');
     });
   });

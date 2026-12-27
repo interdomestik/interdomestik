@@ -1,47 +1,52 @@
 import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus, type CasePhaseName } from '@/components/case-phase/case-phase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { getRequestNextAction } from '@/features/member/claims/components/information-request-next-action';
+import {
+  SECTION_DOCUMENTS,
+  SECTION_HISTORY,
+  SECTION_MESSAGES,
+  SECTION_PROCEDURE,
+  SECTION_REQUESTS,
+} from '@/features/staff/claims/components/staff-claim-workspace-view';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { Button } from '@interdomestik/ui';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
-import { Clock, FileText, Flag, Inbox, Send, UserPlus } from 'lucide-react';
+import { Clock, FileText, Flag, Gavel, Inbox, Send, UserPlus } from 'lucide-react';
 import type { getTranslations } from 'next-intl/server';
 
 export function StaffCaseOverview({
   staff,
+  isAssignedStaff,
   unassigned,
   status,
+  statusLabel,
+  memberName,
   assignee,
   requests,
-  documentsEmpty,
-  history,
+  correspondenceLabel,
   readOnlyLabel,
   locale,
   tClaims,
   tEvidence,
 }: Readonly<{
   staff: boolean;
+  isAssignedStaff: boolean;
   unassigned: boolean;
   status: string;
+  statusLabel: string;
+  memberName: string;
   assignee: string | null;
-  documentsEmpty: boolean;
   requests: readonly PublicInformationRequest[] | null;
+  correspondenceLabel: string;
   readOnlyLabel?: string;
-  history: readonly { toStatus: string | null }[];
   locale: string;
   tClaims: Awaited<ReturnType<typeof getTranslations<'agent-claims.claims'>>>;
   tEvidence: Awaited<ReturnType<typeof getTranslations<'claims'>>>;
 }>) {
   const phase = casePhaseFromStatus(status);
-  const occurred = new Set<CasePhaseName>();
-  if (phase) occurred.add(phase);
-  for (const entry of history) {
-    const logged = casePhaseFromStatus(entry.toStatus);
-    if (logged) occurred.add(logged);
-  }
   const active = phase !== 'resolved' && phase !== 'rejected' && phase !== 'draft';
   const open = active ? (requests ?? []).filter(request => request.status === 'open') : [];
-  const earliest = [...open].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+  const earliest = open.sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
   const request =
     earliest.find(item => getRequestNextAction(item).actor === 'assignedStaff') ?? earliest[0];
   const next = request && getRequestNextAction(request);
@@ -53,43 +58,88 @@ export function StaffCaseOverview({
       : tEvidence('informationRequests.nextActor.assignedStaff'));
   const turnLabel = memberTurn ? tEvidence('informationRequests.nextActor.member') : officeTurn;
   const deadline = earliest[0];
-  const late = deadline && Date.parse(deadline.dueAt) < Date.now();
-  let step;
-  if (memberTurn && late) {
-    step = { icon: Send, href: '#staff-claim-messages', label: tClaims('details.messages') };
-  } else if (next) {
+  const now = Date.now();
+  const late = deadline && Date.parse(deadline.dueAt) < now;
+  const lateMember = memberTurn && !!request && Date.parse(request.dueAt) < now;
+  const historyLabel = tClaims('details.workspace.history');
+  const openLabel = tClaims('actions.open');
+  const requestLabel = tClaims('details.workspace.requests');
+  let step = {
+    icon: Flag,
+    target: 'claim-status-select',
+    chip: statusLabel,
+    summary: tClaims('staff_actions.status_update.title'),
+    action: tClaims(isAssignedStaff ? 'staff_actions.status_update.save' : 'actions.view_status'),
+  };
+  if (active && unassigned) {
     step = {
-      icon: Inbox,
-      href: '#staff-claim-requests',
-      label: memberTurn
-        ? tClaims('staff_queue.attention.next_actor.member')
-        : tEvidence(`informationRequests.nextAction.${next.action}`),
+      icon: UserPlus,
+      target: 'staff-case-assignment',
+      chip: tClaims('staff_actions.assignment.unassigned'),
+      summary: tClaims('staff_queue.assign'),
+      action: tClaims('staff_actions.assignment.assign_claim'),
     };
-  } else if (active && unassigned) {
-    step = { icon: UserPlus, href: '#staff-case-assignment', label: tClaims('staff_queue.assign') };
-  } else if (active && documentsEmpty) {
+  } else if (memberTurn) {
+    step = {
+      icon: lateMember ? Send : Inbox,
+      target: lateMember ? SECTION_MESSAGES : SECTION_REQUESTS,
+      chip: tClaims(lateMember ? 'staff_queue.turn.late' : 'staff_queue.turn.member'),
+      summary: lateMember
+        ? tClaims('details.send_message')
+        : tClaims('staff_queue.attention.next_actor.member'),
+      action: `${openLabel} ${lateMember ? tClaims('details.messages') : requestLabel}`,
+    };
+  } else if (request && next?.actor === 'assignedStaff') {
+    const reviewDocuments = next.action === 'reviewEvidence' && isAssignedStaff;
     step = {
       icon: FileText,
-      href: '#staff-claim-documents',
-      label: tEvidence('detail.documentsEmpty'),
+      target: reviewDocuments ? SECTION_DOCUMENTS : SECTION_REQUESTS,
+      chip: tEvidence(`informationRequests.progress.${request.progress}`),
+      summary: tEvidence(`informationRequests.nextAction.${next.action}`),
+      action: `${openLabel} ${reviewDocuments ? tClaims('details.documents') : requestLabel}`,
     };
-  } else if (!active && phase !== 'draft') {
+  } else if (phase === 'court') {
     step = {
-      icon: Flag,
-      href: '#staff-status-history',
-      label: tClaims('details.workspace.history'),
+      icon: Gavel,
+      target: SECTION_PROCEDURE,
+      chip: tEvidence('memberCase.phase.court'),
+      summary: correspondenceLabel,
+      action: `${openLabel} ${correspondenceLabel}`,
     };
   }
   return (
     <>
-      {staff && step && (
-        <div className="rounded-xl border border-s-4 border-s-primary bg-primary/10 p-3">
-          <Button asChild className="h-auto min-h-11 max-w-full whitespace-normal text-start">
-            <a href={step.href}>
-              <step.icon aria-hidden="true" />
-              {step.label}
+      {staff && phase !== 'draft' && (
+        <div
+          className="relative grid justify-items-start gap-3 rounded-[var(--radius-panel)] border border-primary/10 bg-primary/10 p-4 ps-6 before:absolute before:inset-y-3 before:start-2 before:w-1 before:rounded-full before:bg-primary"
+          data-testid="staff-case-next-action"
+        >
+          <span data-slot="status" data-tone={lateMember && !unassigned ? 'attention' : 'turn'}>
+            <step.icon aria-hidden="true" className="size-4 shrink-0" />
+            {step.chip}
+          </span>
+          <p className="text-lg font-semibold leading-snug">
+            {active ? step.summary : tEvidence('memberCase.turn.closed')}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {tClaims('details.staff_member.section_title')}: {memberName}
+          </p>
+          {active ? (
+            <Button asChild className="h-auto min-h-11 max-w-full whitespace-normal text-start">
+              <a href={`#${step.target}`} data-claim-row-jump>
+                <step.icon aria-hidden="true" />
+                {step.action}
+              </a>
+            </Button>
+          ) : (
+            <a
+              href={`#${SECTION_HISTORY}`}
+              data-claim-row-jump
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+            >
+              {historyLabel}
             </a>
-          </Button>
+          )}
         </div>
       )}
       {readOnlyLabel && (
@@ -99,7 +149,6 @@ export function StaffCaseOverview({
       )}
       <CasePhase
         phase={phase}
-        occurred={occurred}
         size="large"
         turn={active && (staff || next) ? (memberTurn ? 'you' : 'office') : null}
         turnLabel={staff || next ? turnLabel : undefined}

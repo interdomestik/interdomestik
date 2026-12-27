@@ -12,6 +12,7 @@ export function revealClaimSection(target: HTMLElement) {
   for (let parent: HTMLElement | null = target; parent; parent = parent.parentElement) {
     if (parent instanceof HTMLDetailsElement) parent.open = true;
   }
+  return target.closest('details') ?? firstRow;
 }
 
 export function useClaimSectionArrival(
@@ -50,21 +51,59 @@ export function ClaimSectionScope({ children, ...props }: React.ComponentPropsWi
   useLayoutEffect(() => {
     const scope = page.current;
     if (!scope) return;
+    let streamedJump: MutationObserver | undefined;
+    const findTarget = (hash: string) =>
+      Array.from(scope.querySelectorAll<HTMLElement>('[id]')).find(
+        node => hash === `#${encodeURIComponent(node.id)}`
+      );
+    const land = (target: HTMLElement, row: HTMLDetailsElement | null) => {
+      const destination = row?.querySelector('summary') ?? target;
+      if (destination === target && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+      destination.focus({ preventScroll: true });
+      destination.scrollIntoView?.({ block: 'start' });
+    };
     // Open before the anchor's native scroll, including when the hash is already current.
     // Pointer activation and Enter on a focused anchor both dispatch a click.
     const revealLinkedSection = (event: MouseEvent) => {
-      if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (
+        event.defaultPrevented ||
+        event.button ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
       if (!(event.target instanceof Element)) return;
-      const hash = event.target.closest('a[href^="#"]')?.getAttribute('href');
+      const link = event.target.closest('a[href^="#"]');
+      const hash = link?.getAttribute('href');
       if (!hash) return;
-      const target = Array.from(scope.querySelectorAll<HTMLElement>('[id]')).find(
-        node => hash === `#${encodeURIComponent(node.id)}`
-      );
-      if (target) revealClaimSection(target);
+      const target = findTarget(hash);
+      if (!target) return;
+      streamedJump?.disconnect();
+      const row = revealClaimSection(target);
+      if (link?.hasAttribute('data-claim-row-jump')) {
+        // A disclosure jump stays on the case. Keep a fragment link for direct arrivals and new tabs.
+        event.preventDefault();
+        land(target, row);
+        if (target.hasAttribute('data-claim-row-placeholder')) {
+          streamedJump = new MutationObserver(() => {
+            const ready = findTarget(hash);
+            if (!ready || ready.hasAttribute('data-claim-row-placeholder')) return;
+            streamedJump?.disconnect();
+            const readyRow = revealClaimSection(ready);
+            if (document.activeElement === document.body) land(ready, readyRow);
+          });
+          streamedJump.observe(scope, { subtree: true, childList: true });
+        }
+      }
     };
 
     scope.addEventListener('click', revealLinkedSection);
-    return () => scope.removeEventListener('click', revealLinkedSection);
+    return () => {
+      streamedJump?.disconnect();
+      scope.removeEventListener('click', revealLinkedSection);
+    };
   }, []);
 
   return (
@@ -143,6 +182,22 @@ export function MemberClaimSection({
       target.scrollIntoView?.({ block: 'start' });
     }
   }, [errorSelector]);
+  const state =
+    failed || notice ? (
+      <span
+        role="status"
+        className={`inline-flex items-center gap-1.5 ${visibleNotice ? 'text-xs font-normal' : ''} ${failed ? 'text-destructive' : ''}`}
+      >
+        {failed || alert ? (
+          <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />
+        ) : (
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
+        )}
+        <span className={visibleNotice ? undefined : 'sr-only'}>
+          {failed ? childErrorLabel : notice}
+        </span>
+      </span>
+    ) : null;
   return (
     <details
       ref={details}
@@ -154,33 +209,17 @@ export function MemberClaimSection({
         <span data-slot="tile" aria-hidden="true">
           {Icon ? <Icon /> : sign}
         </span>
-        {summaryText ? (
+        {summaryText || visibleNotice ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {label}
-            <span className="block text-sm font-normal">{summaryText}</span>
+            <span className="block">{label}</span>
+            {summaryText && <span className="block text-sm font-normal">{summaryText}</span>}
+            {visibleNotice && state}
           </span>
         ) : (
           label
         )}
-        <span className="ms-auto flex min-w-0 items-center flex-wrap justify-end gap-2">
-          <span role="status" className="inline-flex items-center gap-1">
-            {!failed && notice && (
-              <>
-                {alert ? (
-                  <CircleAlert aria-hidden="true" className="size-5 text-destructive" />
-                ) : (
-                  <span aria-hidden="true" className="block size-2 rounded-full bg-primary" />
-                )}
-                <span className={visibleNotice ? 'text-xs' : 'sr-only'}>{notice}</span>
-              </>
-            )}
-          </span>
-          {failed && (
-            <span role="status" className="inline-flex items-center gap-1 text-xs text-destructive">
-              <CircleAlert aria-hidden="true" className="size-5" />
-              {childErrorLabel}
-            </span>
-          )}
+        <span className="ms-auto flex shrink-0 items-center justify-end gap-2">
+          {!visibleNotice && state}
           {!errorSelector && childErrorLabel && (
             <span
               role="status"

@@ -1,4 +1,4 @@
-import { History, Rows3 } from 'lucide-react';
+import { History } from 'lucide-react';
 import { ClaimSectionScope } from '@/features/member/claims/components/member-claim-section';
 import { StaffClaimSection } from '@/features/staff/claims/components/staff-claim-section';
 import { staffCaseContext } from './staff-case-context';
@@ -79,6 +79,7 @@ export default async function StaffClaimDetailsPage({
   const tStatus = await getTranslations({ locale, namespace: 'claims-tracking.status' });
   const tEvidence = await getTranslations({ locale, namespace: 'claims' });
   const tCommon = await getTranslations({ locale, namespace: 'common' });
+  const tCorrespondence = await getTranslations({ locale, namespace: 'staff-correspondence.list' });
 
   const session = requireSessionOrRedirect(await getSessionSafe('StaffClaimDetailsPage'), locale);
   if (session.user.role !== 'staff' && session.user.role !== 'branch_manager') {
@@ -159,6 +160,7 @@ export default async function StaffClaimDetailsPage({
   return (
     <ClaimSectionScope
       className={`${styles.workspace} min-w-0 space-y-3 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}
+      data-wp18-theme="staff"
       data-testid="staff-claim-detail-ready"
     >
       <StaffClaimWorkspaceHeader
@@ -168,12 +170,14 @@ export default async function StaffClaimDetailsPage({
         overview={
           <StaffCaseOverview
             staff={isStaff}
+            isAssignedStaff={isAssignedStaff}
             unassigned={!detail.claim.staffId}
             readOnlyLabel={isStaff ? undefined : tClaims('details.branch_manager_readonly_notice')}
             status={claimStatus}
+            statusLabel={statusLabel}
+            memberName={detail.member.fullName}
             assignee={currentAssigneeLabel}
-            documentsEmpty={documentsEmpty}
-            history={statusHistory}
+            correspondenceLabel={tCorrespondence('title')}
             requests={informationRequests}
             locale={locale}
             tClaims={tClaims}
@@ -249,17 +253,12 @@ export default async function StaffClaimDetailsPage({
           {register}
         </div>
         <div className={styles.context}>
-          <StaffClaimSection
-            icon={Rows3}
-            label={tClaims('details.workspace.context')}
-            childErrorLabel={tCommon('errors.generic')}
-          >
-            <StaffClaimContext
-              groups={contextGroups}
-              sectionId={SECTION_CONTEXT}
-              title={tClaims('details.workspace.context')}
-            />
-          </StaffClaimSection>
+          <StaffClaimContext
+            groups={contextGroups}
+            sectionId={SECTION_CONTEXT}
+            title={tClaims('details.workspace.context')}
+            errorLabel={tCommon('errors.generic')}
+          />
           <StaffClaimSection
             icon={History}
             label={tClaims('details.workspace.history')}

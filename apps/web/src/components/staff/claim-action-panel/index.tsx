@@ -73,7 +73,11 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
   return (
     <ClaimActionPanelProvider value={model.contextValue}>
       <div
-        className={`bg-white rounded-lg border shadow-sm space-y-6 ${densityClassName}`}
+        className={
+          disclosed
+            ? 'min-w-0 space-y-3'
+            : `bg-white rounded-lg border shadow-sm space-y-6 ${densityClassName}`
+        }
         data-testid="staff-claim-action-panel"
       >
         <h3 className={disclosed ? 'sr-only' : 'font-semibold text-lg'}>
@@ -114,7 +118,7 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
         </ActionRow>
 
         <fieldset
-          className={FIELDSET_CLASSNAME}
+          className={disclosed ? 'm-0 min-w-0 space-y-3 border-0 p-0' : FIELDSET_CLASSNAME}
           data-testid="staff-assignee-case-actions"
           disabled={!isAssignee}
         >

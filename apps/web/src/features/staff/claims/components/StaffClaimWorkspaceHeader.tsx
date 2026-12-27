@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, List } from 'lucide-react';
-import { StaffClaimSection } from './staff-claim-section';
+import { ArrowLeft } from 'lucide-react';
 import styles from './staff-claim-dossier.module.css';
 import type { StaffClaimDossier } from './staff-claim-workspace-view';
 import { StaffQueueBackLink } from './staff-queue-back-link';
@@ -73,15 +72,6 @@ export function StaffClaimWorkspaceHeader({
   return (
     <header className={styles.header} data-testid="staff-claim-workspace-header">
       <div className={styles.identity}>
-        <StaffQueueBackLink
-          claimId={back.claimId}
-          className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-muted-foreground underline underline-offset-4 motion-safe:transition-colors hover:text-slate-900"
-          locale={back.locale}
-          policy={staffQueueReturnPolicy(back.role)}
-        >
-          <ArrowLeft aria-hidden="true" className="me-2 size-4 shrink-0" />
-          {backLabel}
-        </StaffQueueBackLink>
         <div className={styles.reference}>
           <p
             className={
@@ -100,15 +90,18 @@ export function StaffClaimWorkspaceHeader({
             {dossier.reference}
           </h1>
         </div>
+        <StaffQueueBackLink
+          claimId={back.claimId}
+          className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-primary underline underline-offset-4"
+          locale={back.locale}
+          policy={staffQueueReturnPolicy(back.role)}
+        >
+          <ArrowLeft aria-hidden="true" className="me-2 size-4 shrink-0" />
+          {backLabel}
+        </StaffQueueBackLink>
       </div>
       {overview}
-      {overview ? (
-        <StaffClaimSection icon={List} label={navLabel}>
-          {facts}
-        </StaffClaimSection>
-      ) : (
-        facts
-      )}
+      {overview ? <div className="sr-only w-full focus-within:not-sr-only">{facts}</div> : facts}
     </header>
   );
 }

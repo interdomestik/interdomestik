@@ -179,7 +179,7 @@ function ScopedMessagingPanel({
   const panel = (
     <Card
       aria-busy={isBusy}
-      className={`flex flex-col h-[31.25rem] shadow-sm ${publicLabel ? 'border-s-2 border-s-primary' : ''}`}
+      className={`flex flex-col h-[31.25rem] ${publicLabel ? 'border-0 shadow-none bg-transparent' : 'shadow-sm'}`}
       data-testid="messaging-panel"
     >
       <CardHeader className="flex flex-row shrink-0 items-center justify-between gap-2 py-2.5 px-4 border-b">

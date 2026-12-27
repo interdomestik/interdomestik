@@ -22,7 +22,9 @@ describe('StaffClaimDetailsPage', () => {
     const header = within(screen.getByTestId('staff-claim-workspace-header'));
     const context = within(screen.getByTestId('staff-claim-context'));
     const procedure = within(screen.getByRole('region', { name: 'Procedura e kërkesës' }));
-    for (const region of [header, context, procedure]) {
+    expect(header.getByTestId('staff-dossier-status')).toHaveTextContent(/^Negociim$/);
+    expect(header.getByTestId('staff-case-next-action')).toHaveTextContent('Negociim');
+    for (const region of [context, procedure]) {
       expect(region.getAllByText('Negociim')).toHaveLength(1);
     }
     expect(screen.getByText('Rasti')).toBeInTheDocument();

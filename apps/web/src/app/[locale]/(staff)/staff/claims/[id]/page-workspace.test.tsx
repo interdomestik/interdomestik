@@ -1,7 +1,7 @@
 import './page-vehicle-mocks.setup';
 import { ACKNOWLEDGE_MATRIX, REQUEST_MATRIX, hasFixture } from './page-workspace-request-fixture';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ACKNOWLEDGE_COPY,
@@ -46,11 +46,12 @@ describe('staff case workspace hierarchy', () => {
       claimText(locale, 'details.workspace.dossier_label')
     );
     const dossier = screen.getByTestId('staff-claim-dossier-summary');
-    const sections = dossier.closest('details');
-    expect(sections).not.toHaveAttribute('open');
-    fireEvent.click(sections!.querySelector('summary')!);
-    // jsdom does not reliably emulate the native disclosure's default action.
-    if (sections instanceof HTMLDetailsElement) sections.open = true;
+    const navigation = screen.getByTestId('staff-claim-workspace-nav');
+    expect(dossier.closest('details')).toBeNull();
+    expect(navigation.parentElement).toHaveClass('sr-only', 'focus-within:not-sr-only');
+    const firstDestination = within(navigation).getAllByRole('link')[0];
+    firstDestination.focus();
+    expect(firstDestination).toHaveFocus();
     const summary = within(dossier);
     expect(summary.getByText(claimText(locale, 'details.staff_claim.status'))).toBeVisible();
     expect(

@@ -159,7 +159,6 @@ test('assigned staff case stays inside the shared mobile shell', async ({
     publicPanel,
     workspace.getByTestId('staff-update-claim-button'),
     workspace.getByTestId('staff-assign-claim-button'),
-    workspace.getByTestId('staff-claim-workspace-nav'),
   ]) {
     await openStaffCaseRow(target);
   }

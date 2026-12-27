@@ -1,9 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectReflow } from './staff-case-workspace-presentation';
 
-// The assigned case has these disclosures, including the section index itself.
+// The section index is a focus-revealed nav, separate from the case disclosures.
 const WORKSPACE_ROWS = [
-  '[data-testid="staff-claim-workspace-nav"]',
   '#staff-case-assignment',
   '#claim-status-select',
   '[data-testid="staff-recovery-decision-summary"]',
@@ -91,8 +90,10 @@ export async function expectStaffCaseLayout(page: Page, workspace: Locator) {
     for (const section of WORKSPACE_SECTIONS) {
       const link = sectionNav.locator(`a[href="#${section}"]`);
       await expect(link).toHaveCount(1);
+      await link.focus();
+      await expect(link).toBeFocused();
       await expect(link).toBeVisible();
-      await link.click();
+      await link.press('Enter');
       const target = workspace.locator(`[id="${section}"]`);
       await expect(target).toBeVisible();
       await expect
