@@ -4,7 +4,14 @@
       "home": "Startseite",
       "question": "Welcher Tarif passt zu Ihnen?",
       "compare": "Tarife vergleichen",
-      "conditions": "Bedingungen"
+      "conditions": "Bedingungen",
+      "free": "Kostenlos",
+      "freeSummary": "Leitfäden und Formulare",
+      "standardSummary": "Dokumentenprüfung",
+      "familySummary": "Familie mit bis zu {limit} Personen",
+      "businessSummary": "Bis zu {limit} Fahrzeuge oder Immobilien",
+      "annual": "pro Jahr",
+      "explainer": "Sehen Sie, was jeder Tarif umfasst."
     },
     "CLOSED": "Der Kauf von Mitgliedschaften ist derzeit geschlossen.",
     "title": "Mitgliedschaft mit Fokus auf Schadensfälle",
@@ -19,7 +26,6 @@
     "billedMonthly": "Monatliche Abrechnung",
     "basic": {
       "name": "Basis",
-      "price": "15 €",
       "period": "/Jahr",
       "description": "Grundschutz für Einzelpersonen",
       "features": [
@@ -32,8 +38,6 @@
     },
     "standard": {
       "name": "Asistenca",
-      "price": "20 €",
-      "monthlyPrice": "2 €",
       "period": "/Jahr",
       "description": "Umfassende Beratung & Erstattung für Einzelpersonen",
       "features": [
@@ -48,26 +52,22 @@
     },
     "family": {
       "name": "Asistenca+",
-      "price": "35 €",
-      "monthlyPrice": "4 €",
       "period": "/Jahr",
       "description": "Premium-Mitgliedschaft für den gesamten Haushalt",
       "features": [
         "Alles aus Asistenca",
-        "Schützt bis zu 5 Familienmitglieder",
+        "Schützt bis zu {limit} Familienmitglieder",
         "Gemeinsamer Zugang über die IDA-App",
         "Digitale IDA-Karten für Haushaltsmitglieder"
       ]
     },
     "business": {
-      "name": "Business",
-      "price": "95 €",
-      "monthlyPrice": "10 €",
+      "name": "Unternehmen",
       "period": "/Jahr",
       "description": "Professioneller Schutz für Unternehmen",
       "features": [
         "Alles aus Familie",
-        "Bis zu 10 Fahrzeuge/Objekte",
+        "Bis zu {limit} Fahrzeuge/Objekte",
         "Persönliche Ansprechperson",
         "Gewerbliche Rechtsvermittlung",
         "Einbindung von Mitarbeitenden"

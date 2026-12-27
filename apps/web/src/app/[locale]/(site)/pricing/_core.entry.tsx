@@ -168,7 +168,7 @@ function renderPricingPage({
 }>) {
   return (
     <main
-      className="bg-muted/40 px-4 pb-16 pt-5 sm:px-5 md:pt-9 [overflow-wrap:anywhere]"
+      className="bg-muted/40 px-4 pb-16 pt-5 min-[390px]:px-5 md:pt-9 [overflow-wrap:anywhere]"
       data-wp18-theme="public"
       data-testid="pricing-page-ready"
       data-billing-test-mode={billingTestMode ? '1' : '0'}
@@ -199,8 +199,8 @@ function renderPricingPage({
         />
       ) : (
         <>
+          <PricingPlanPreview contact={closedContact} freeStartAvailable={Boolean(authority)} />
           <PricingClosedNotice contact={closedContact} notice={t('CLOSED')} />
-          <PricingPlanPreview />
         </>
       )}
     </main>

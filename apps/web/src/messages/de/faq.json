@@ -9,7 +9,7 @@
       },
       {
         "question": "Worin unterscheidet sich Interdomestik von einer Versicherung?",
-        "answer": "Wir sind keine Versicherung. Wir sind Ihr Schutzclub – Rechts- und Technikexperten, die für Sie arbeiten, nicht für den Versicherer. Sie zahlen nur 20 €/Jahr und ein Erfolgshonorar nur, wenn Sie gewinnen."
+        "answer": "Wir sind keine Versicherung. Wir sind Ihr Schutzclub – Rechts- und Technikexperten, die für Sie arbeiten, nicht für den Versicherer. Sie zahlen nur {price}/Jahr und ein Erfolgshonorar nur, wenn Sie gewinnen."
       },
       {
         "question": "Wie schnell kann ich einen Schadensfall melden?",

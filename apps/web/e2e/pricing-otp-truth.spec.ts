@@ -1,3 +1,4 @@
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { routes } from './routes';
@@ -7,7 +8,7 @@ import { gotoApp } from './utils/navigation';
 const localeMatrix = [
   {
     locale: 'sq',
-    plan: 'Plani Asistenca',
+    plan: 'Asistenca',
     notice: 'Blerja e anëtarësive është përkohësisht e mbyllur.',
   },
   {
@@ -17,7 +18,7 @@ const localeMatrix = [
   },
   {
     locale: 'sr',
-    plan: 'Asistenca (Standard)',
+    plan: 'Asistenca',
     notice: 'Kupovina članstva trenutno je zatvorena.',
   },
   {
@@ -81,7 +82,9 @@ test.describe('Truthful pricing with checkout closed', () => {
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(standardPlan.getByRole('heading', { name: plan, exact: true })).toBeVisible();
-        await expect(standardPlan.getByText('€20')).toBeVisible();
+        await expect(
+          standardPlan.getByText(formatPublicPlanPrice('standard', locale), { exact: true })
+        ).toBeVisible();
         await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
         await expect(closedNotice).toHaveText(notice);
         await expect(closedNotice).toBeVisible();

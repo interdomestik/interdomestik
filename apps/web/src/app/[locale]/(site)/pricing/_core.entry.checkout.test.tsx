@@ -84,6 +84,17 @@ describe('PricingPage server shell', () => {
         getSupportContacts({ locale: 'sq', tenantId: 'tenant_ks' }).telHref
       );
       expect(screen.getByTestId('plan-card-family')).toBeVisible();
+      expect(screen.getByTestId('pricing-plan-card').children).toHaveLength(4);
+      expect(screen.getByTestId('pricing-free-start')).toHaveAttribute(
+        'href',
+        '/#free-start-intake'
+      );
+      for (const id of ['standard', 'family', 'business']) {
+        expect(screen.getByTestId(`plan-office-${id}`)).toHaveAttribute(
+          'href',
+          getSupportContacts({ locale: 'sq', tenantId: 'tenant_ks' }).telHref
+        );
+      }
       expect(screen.queryByTestId('plan-cta-family')).not.toBeInTheDocument();
       expect(hoisted.pricingPageRuntimeMock).not.toHaveBeenCalled();
       expect(hoisted.getPublicBillingCheckoutConfigMock).not.toHaveBeenCalled();

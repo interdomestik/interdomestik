@@ -4,7 +4,14 @@
       "home": "Početna stranica",
       "question": "Koji plan vam odgovara?",
       "compare": "Uporedite planove",
-      "conditions": "Uslovi"
+      "conditions": "Uslovi",
+      "free": "Besplatno",
+      "freeSummary": "Uputstva i obrasci",
+      "standardSummary": "Provera dokumenata",
+      "familySummary": "Porodica do {limit} članova",
+      "businessSummary": "Do {limit} vozila ili nekretnina",
+      "annual": "godišnje",
+      "explainer": "Pogledajte šta uključuje svaki plan."
     },
     "CLOSED": "Kupovina članstva trenutno je zatvorena.",
     "title": "Članstvo fokusirano na zahteve",
@@ -19,7 +26,6 @@
     "billedMonthly": "Naplaćuje se mesečno",
     "basic": {
       "name": "Osnovni",
-      "price": "15 €",
       "period": "/godišnje",
       "description": "Osnovna zaštita za pojedince",
       "features": [
@@ -31,9 +37,7 @@
       ]
     },
     "standard": {
-      "name": "Asistenca (Standard)",
-      "price": "20 €",
-      "monthlyPrice": "2 €",
+      "name": "Asistenca",
       "period": "/godišnje",
       "description": "Kompletna zaštita za pojedince",
       "features": [
@@ -47,27 +51,23 @@
       "popular": "Najpopularnije"
     },
     "family": {
-      "name": "Asistenca+ (Porodični)",
-      "price": "35 €",
-      "monthlyPrice": "4 €",
+      "name": "Asistenca+",
       "period": "/godišnje",
       "description": "Zaštita za celo domaćinstvo",
       "features": [
         "Sve iz Asistence",
-        "Pokriva do 5 članova porodice",
+        "Pokriva do {limit} članova porodice",
         "Asistenca kartice za sve članove",
         "Zajednička kontrolna tabla"
       ]
     },
     "business": {
       "name": "Biznis",
-      "price": "95 €",
-      "monthlyPrice": "10 €",
       "period": "/godišnje",
       "description": "Profesionalna zaštita za firme",
       "features": [
         "Sve iz Porodičnog plana",
-        "Do 10 vozila/nekretnina",
+        "Do {limit} vozila/nekretnina",
         "Posvećeni menadžer naloga",
         "Komercijalna pravna medijacija",
         "Onboarding zaposlenih"

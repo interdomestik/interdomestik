@@ -1,7 +1,6 @@
 'use client';
 import { CommercialFunnelEvents } from '@/lib/analytics';
 import { useRouter } from '@/i18n/routing';
-import { Badge } from '@interdomestik/ui';
 import { useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { FALLBACK_CHECKOUT_PRICE_IDS, hasUsablePaddleClientToken } from './checkout-helpers';
@@ -107,16 +106,8 @@ export function PricingTable({
   return (
     <div
       data-testid="pricing-table-root"
-      className="space-y-12 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+      className="space-y-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
     >
-      <div className="flex flex-col items-center gap-4">
-        <Badge
-          variant="secondary"
-          className="border-green-200 bg-green-50 px-4 py-1 font-bold text-green-700"
-        >
-          {t('billedAnnually')}
-        </Badge>
-      </div>
       {sponsor.notice ? (
         <SponsorCheckoutNotice
           ref={sponsorNoticeRef}
@@ -131,6 +122,8 @@ export function PricingTable({
         loadingPriceId={view.loading}
         isPilotMode={isPilotMode}
         isSessionPending={isSessionPending}
+        freeStartAvailable
+        locale={locale}
         t={t}
         onPlanCtaClick={handlePlanCtaClick}
       />

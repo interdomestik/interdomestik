@@ -1,6 +1,7 @@
 'use client';
 
 import { Link } from '@/i18n/routing';
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import {
   PUBLIC_MEMBERSHIP_ENTRY_HREF,
   isPublicMembershipEntryHref,
@@ -33,26 +34,15 @@ function isPublicMembershipEntry(startClaimHref: string): boolean {
   return startClaimHref === '#free-start-intake' || isPublicMembershipEntryHref(startClaimHref);
 }
 
-function getMembershipPriceChip(params: { ctaLabel: string; subtitle: string }): string {
-  const { ctaLabel, subtitle } = params;
-  const subtitleMatch = subtitle.match(/\((€20\/[^)]+)\)/u);
-
-  if (subtitleMatch) {
-    return subtitleMatch[1].replace('/', ' / ');
-  }
-
-  const ctaMatch = ctaLabel.match(/(€20\/\S+)/u);
-  return ctaMatch?.[1].replace('/', ' / ') ?? '€20';
-}
-
 function getHeroV2Content(params: {
   isMembershipEntry: boolean;
+  locale: string;
   proofChips: string[];
   steps: string[];
   t: ReturnType<typeof useTranslations>;
   trustCues: string[];
 }): HeroV2Content {
-  const { isMembershipEntry, proofChips, steps, t, trustCues } = params;
+  const { isMembershipEntry, locale, proofChips, steps, t, trustCues } = params;
 
   if (isMembershipEntry) {
     const ctaLabel = t('cta');
@@ -68,7 +58,7 @@ function getHeroV2Content(params: {
       subtitle,
       supportEyebrow: t('badge'),
       supportLabel: t('callNow'),
-      topStats: [t('badge'), getMembershipPriceChip({ ctaLabel, subtitle }), t('rating')].filter(
+      topStats: [t('badge'), formatPublicPlanPrice('standard', locale), t('rating')].filter(
         Boolean
       ),
       whatsappLabel: t('whatsappCta'),
@@ -116,7 +106,7 @@ export function HeroV2({ locale, startClaimHref, tenantId }: HeroV2Props) {
     : [];
   const trustCues = Array.isArray(t.raw('v2.trustCues')) ? (t.raw('v2.trustCues') as string[]) : [];
   const isMembershipEntry = isPublicMembershipEntry(startClaimHref);
-  const content = getHeroV2Content({ isMembershipEntry, proofChips, steps, t, trustCues });
+  const content = getHeroV2Content({ isMembershipEntry, locale, proofChips, steps, t, trustCues });
 
   return (
     <section className="relative overflow-hidden border-b border-slate-200/80 bg-[linear-gradient(180deg,#f4f8fb_0%,#ffffff_22%,#eef6f3_100%)]">

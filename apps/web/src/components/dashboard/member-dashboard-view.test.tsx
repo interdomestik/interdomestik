@@ -83,7 +83,7 @@ describe('MemberDashboardView assistance dashboard', () => {
     expect(byId('member-welcome-status')).toHaveTextContent('Посетител / неактивно');
     expectHeroState('visitor_general');
     expectHref('hero-cta-visitor_general', '/mk/member/membership');
-    expect(byId('member-hero-value-row')).toHaveTextContent('20 EUR/год.');
+    expect(byId('member-hero-value-row')).toHaveTextContent('20 €/год.');
     expect(byId('member-inactive-boundary')).toHaveTextContent(
       'Што е бесплатно и што бара членство'
     );

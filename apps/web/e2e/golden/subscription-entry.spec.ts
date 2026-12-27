@@ -1,3 +1,4 @@
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { withAnonymousPage } from '../utils/anonymous-context';
@@ -23,8 +24,15 @@ test.describe('Golden Flow: Subscription Entry', () => {
       });
       await page.waitForLoadState('load');
 
-      await expect(page.getByTestId('plan-card-standard').getByText('€20')).toBeVisible();
-      await expect(page.getByTestId('plan-card-family').getByText('€35')).toBeVisible();
+      const locale = await page.locator('html').getAttribute('lang');
+      expect(locale).toBeTruthy();
+      for (const id of ['standard', 'family'] as const) {
+        await expect(
+          page
+            .getByTestId(`plan-card-${id}`)
+            .getByText(formatPublicPlanPrice(id, locale ?? 'en'), { exact: true })
+        ).toBeVisible();
+      }
       await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
       await expect(page.getByTestId(/^plan-cta-/)).toHaveCount(0);
       await expect(page.getByTestId('pricing-precheckout-confirmation')).toHaveCount(0);

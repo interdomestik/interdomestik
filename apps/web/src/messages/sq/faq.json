@@ -9,7 +9,7 @@
       },
       {
         "question": "Si ndryshon Interdomestik nga sigurimi?",
-        "answer": "Ne nuk jemi sigurim. Ne jemi klubi juaj i mbrojtjes - ekspertë ligjorë dhe teknikë që punojnë për ju, jo për siguruesin. Paguani vetëm €20/vit dhe tarifa suksesi vetëm kur fitoni."
+        "answer": "Ne nuk jemi sigurim. Ne jemi klubi juaj i mbrojtjes - ekspertë ligjorë dhe teknikë që punojnë për ju, jo për siguruesin. Paguani vetëm {price}/vit dhe tarifa suksesi vetëm kur fitoni."
       },
       {
         "question": "Sa shpejt mund të paraqes një kërkesë?",

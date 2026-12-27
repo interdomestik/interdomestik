@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import enPricingMessages from '@/messages/en/pricing.json';
 // Mock dependencies
 import { cloneElement, isValidElement, MouseEventHandler, ReactElement, ReactNode } from 'react';
 export const mockRouterPush = vi.fn();
@@ -61,6 +60,9 @@ vi.mock('lucide-react', () => ({
   ShieldCheck: () => <span>🛡️</span>,
   Users: () => <span>👥</span>,
   Building2: () => <span>🏢</span>,
+  ChevronRight: () => <span>›</span>,
+  FileCheck2: () => <span>✓</span>,
+  MessageSquareText: () => <span>□</span>,
 }));
 
 vi.mock('@/i18n/routing', () => ({
@@ -76,8 +78,7 @@ vi.mock('@/i18n/routing', () => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) =>
-    key === 'standard.price' ? enPricingMessages.pricing.standard.price : key,
+  useTranslations: () => (key: string) => key,
   useLocale: () => localeState.value,
 }));
 

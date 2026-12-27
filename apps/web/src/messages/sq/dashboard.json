@@ -247,7 +247,7 @@
       },
       "membershipValue": {
         "label": "Vlera e anëtarësisë IDA",
-        "price": "Vetëm 20€/vit",
+        "price": "Vetëm {price}/vit",
         "cardTitle": "Anëtar",
         "cardSubtitle": "Asistencë 24/7",
         "benefits": {
@@ -265,7 +265,7 @@
             "highlight": "Dije hapin tjetër.",
             "body": "Merrni ndihmë të udhëzuar pas një aksidenti, mbajini dokumentet të organizuara dhe hapni rast kur anëtarësia është aktive.",
             "valueLabel": "Anëtarësia",
-            "value": "20 EUR/vit",
+            "value": "{price}/vit",
             "cta": "Aktivizo asistencën"
           },
           "visitor_broker_tpl": {
@@ -274,7 +274,7 @@
             "highlight": "Mbaje rastin të organizuar.",
             "body": "Përdor IDA për të dokumentuar çfarë ndodhi, ruajtur dosjet dhe vazhduar me rrjedhën e rastit me anëtarësi.",
             "valueLabel": "Anëtarësia",
-            "value": "20 EUR/vit",
+            "value": "{price}/vit",
             "cta": "Aktivizo asistencën"
           },
           "visitor_diaspora": {
@@ -283,7 +283,7 @@
             "highlight": "Fillo me IDA.",
             "body": "Përdor asistencën për orientim pas aksidentit, kontekst të Green Card, dokumente dhe hapa të qartë vijues.",
             "valueLabel": "Anëtarësia",
-            "value": "20 EUR/vit",
+            "value": "{price}/vit",
             "cta": "Aktivizo asistencën për diasporë"
           },
           "member_active_no_case": {

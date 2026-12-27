@@ -1,16 +1,26 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import { useState } from 'react';
 
 export function FAQSection() {
   const t = useTranslations('faq');
+  const price = formatPublicPlanPrice('standard', useLocale());
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const questions = [
-    { id: 'hotline', question: t('questions.0.question'), answer: t('questions.0.answer') },
-    { id: 'process', question: t('questions.1.question'), answer: t('questions.1.answer') },
+    {
+      id: 'hotline',
+      question: t('questions.0.question'),
+      answer: t('questions.0.answer', { price }),
+    },
+    {
+      id: 'process',
+      question: t('questions.1.question'),
+      answer: t('questions.1.answer', { price }),
+    },
     { id: 'timing', question: t('questions.2.question'), answer: t('questions.2.answer') },
     { id: 'fees', question: t('questions.3.question'), answer: t('questions.3.answer') },
     { id: 'documents', question: t('questions.4.question'), answer: t('questions.4.answer') },

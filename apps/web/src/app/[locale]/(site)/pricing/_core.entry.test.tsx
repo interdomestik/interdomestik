@@ -4,9 +4,14 @@ import { expectCoverageMatrix } from '@/test/coverage-matrix-test-utils';
 import { expectCommercialTerms } from '@/test/commercial-terms-test-utils';
 import { expectSuccessFeeCalculator } from '@/test/success-fee-calculator-test-utils';
 import { LOCALES } from '@/i18n/locales';
+import { formatPublicPlanPrice, PUBLIC_PLAN_ORDER } from '@/lib/public-plans';
 import { hoisted, installPricingPageHooks } from './_core.entry.test-support';
 import PricingPage from './_core.entry';
 import { PricingPageInformation } from './pricing-page-information';
+
+type TranslationMessages = NonNullable<
+  Parameters<typeof import('next-intl').createTranslator>[0]['messages']
+>;
 
 const pricingCatalogues = import.meta.glob<typeof import('@/messages/en/pricing.json')>(
   '/src/messages/*/pricing.json',
@@ -136,12 +141,12 @@ describe('PricingPage server shell', () => {
     const coverage = coverageCatalogues[`/src/messages/${locale}/coverageMatrix.json`];
     render(
       <PricingPageInformation
-        commercialTerms={createTranslator({
+        commercialTerms={createTranslator<TranslationMessages, 'commercialTerms'>({
           locale,
           messages: terms,
           namespace: 'commercialTerms',
         })}
-        coverageMatrix={createTranslator({
+        coverageMatrix={createTranslator<TranslationMessages, 'coverageMatrix'>({
           locale,
           messages: coverage,
           namespace: 'coverageMatrix',
@@ -149,13 +154,22 @@ describe('PricingPage server shell', () => {
         locale={locale}
         registerEntry={false}
         title={messages.pricing.title}
-        t={createTranslator({ locale, messages, namespace: 'pricing' })}
+        t={createTranslator<TranslationMessages, 'pricing'>({
+          locale,
+          messages,
+          namespace: 'pricing',
+        })}
       />
     );
 
-    expect(screen.getByTestId('pricing-comparison-toggle')).toHaveTextContent(
-      messages.pricing.page.compare
-    );
+    const compare = screen.getByTestId('pricing-comparison-toggle');
+    expect(compare).toHaveTextContent(messages.pricing.page.compare);
+    fireEvent.click(compare);
+    for (const id of PUBLIC_PLAN_ORDER) {
+      const price = formatPublicPlanPrice(id, locale).replace(/\u00a0/g, ' ');
+      expect(within(screen.getByTestId(`pricing-comparison-${id}`)).getByText(price)).toBeVisible();
+    }
+    fireEvent.click(compare);
     const conditions = screen.getByTestId('pricing-conditions-toggle');
     expect(conditions).toHaveTextContent(messages.pricing.page.conditions);
     fireEvent.click(conditions);

@@ -30,8 +30,8 @@
           "submit": "Registruj člana"
         },
         "plans": {
-          "standard": "Standard (€ 20/godišnje)",
-          "family": "Porodični (€ 35/godišnje)"
+          "standard": "Standard",
+          "family": "Porodični"
         }
       },
       "panel": {

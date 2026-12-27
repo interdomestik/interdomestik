@@ -20,13 +20,7 @@ const plan = {
   id: 'standard',
   priceId: 'price-standard',
   name: 'Asistenca',
-  price: 'EUR 20',
-  period: '/year',
   description: 'Membership',
-  features: [] as string[],
-  popular: false,
-  icon: (() => null) as never,
-  color: 'indigo',
 } as const;
 
 describe('PrecheckoutConfirmation', () => {

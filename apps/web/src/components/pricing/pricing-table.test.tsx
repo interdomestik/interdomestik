@@ -84,6 +84,8 @@ describe('PricingTable', () => {
     expect(screen.getByText('business.name')).toBeDefined();
     expect(screen.getAllByText('€20').length).toBeGreaterThan(0);
     expect(screen.getAllByText('€95').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('pricing-free-start')).toHaveAttribute('href', '/#free-start-intake');
+    expect(screen.getByTestId('plan-cta-business')).toHaveAttribute('href', '/business-membership');
   });
 
   it('opens checkout only after the signed-in member reviews the plan', async () => {
@@ -226,7 +228,8 @@ describe('PricingTable', () => {
 
     const confirmation = screen.getByTestId('pricing-precheckout-confirmation');
     expect(confirmation).toBeInTheDocument();
-    for (const text of ['joinSecurely', 'standard.name', '€20', 'preCheckout.responsePromise']) {
+    expect(within(confirmation).queryByText('€20')).not.toBeInTheDocument();
+    for (const text of ['joinSecurely', 'standard.name', 'preCheckout.responsePromise']) {
       expect(within(confirmation).getByText(text)).toBeInTheDocument();
     }
 
