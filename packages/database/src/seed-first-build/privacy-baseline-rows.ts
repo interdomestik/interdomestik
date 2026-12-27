@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CANONICAL_ROOT } from '../migration-corpus-root';
 import { sha256 } from '../release-migration-journal';
 import { privacyRequestsAnchor } from '../release-privacy-owner-pins';
 import { freezeSnapshot } from './baseline-rows';
 
-const migration = readFileSync(
-  new URL(`../../drizzle/${privacyRequestsAnchor.tag}.sql`, import.meta.url),
-  'utf8'
-);
+const migration = readFileSync(join(CANONICAL_ROOT, '0130_wp13c_privacy_requests.sql'), 'utf8');
 if (sha256(migration) !== privacyRequestsAnchor.hash) {
   throw new Error('Privacy baseline migration does not match its release anchor');
 }

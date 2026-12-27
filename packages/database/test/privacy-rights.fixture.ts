@@ -268,7 +268,7 @@ async function seedPerson(admin: postgres.Sql, person: Person) {
     ...rows,
     ...contactRows(person),
     ...caseRows(person),
-    ...accountRows(person),
+    ...accountRows(admin, person),
   ]);
 }
 

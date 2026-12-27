@@ -1,4 +1,5 @@
 // Rows of two persons, and the rows of one account that need the case or the sales contact first.
+import type postgres from 'postgres';
 import {
   agent,
   branch,
@@ -82,7 +83,7 @@ const eventRows = (id: string, subjectType: string, subjectId: string): [string,
   ],
 ];
 
-export function accountRows(person: Person): [string, Row][] {
+export function accountRows(admin: Pick<postgres.Sql, 'json'>, person: Person): [string, Row][] {
   const id = (part: string) => `${person.user}-${part}`;
   const text = `${person.name} wrote this`;
   const listed = { tenant_id: tenant, file_name: `${person.name} paid.pdf`, description: text };
@@ -121,7 +122,7 @@ export function accountRows(person: Person): [string, Row][] {
         channel: 'email',
         recipient_user_id: person.user,
         claim_id: person.case,
-        facts: '{}',
+        facts: admin.json({}),
         state: 'failed',
         attempts: 1,
         terminal_at: now,

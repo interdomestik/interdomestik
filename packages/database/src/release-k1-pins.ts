@@ -142,9 +142,11 @@ export const k1PolicyAndPrivilegeShapeAfterOffice = {
 } as const;
 
 export const k1PolicyAndPrivilegeShapeAfterPrivacyRights = {
-  // Measure on clean stock and Supabase-shaped targets with queryK1PolicyAndPrivilegeShape.
-  // A missing pin keeps 0131 closed. The predecessor fingerprints still admit 0129 and 0130.
-  policies: { stock: null, supabaseShaped: null },
+  // Clean stock and Supabase-shaped targets, measured with queryK1PolicyAndPrivilegeShape.
+  policies: {
+    stock: '99ece9305ce6b6cb54f3c3641bf7b4c9',
+    supabaseShaped: '372f4e52647f11cfb56ff5285dda6efe',
+  },
   privileges: k1PolicyAndPrivilegeShapeAfterOffice.privileges,
 } as const;
 

@@ -116,9 +116,9 @@ async function sameIdIsNotSamePerson(bench: Bench) {
     ] as [string, Record<string, unknown>];
   await add(bench.admin, event('key-user', 'user'), event('key-claim', 'claim'));
   const { number } = await openAndReview(bench);
-  assert.deepEqual(await scopeRows(bench.admin, number, 'domain_event_keys'), [
-    'key-user record',
-    `${subject.user}-key record`,
+  assert.deepEqual(await scopeRows(bench.admin, number, 'domain_event_keys'), ['key-user record']);
+  assert.deepEqual(await scopeRows(bench.admin, number, 'event_pii_keys'), [
+    `${subject.user}-key destroy`,
   ]);
 }
 
@@ -229,7 +229,7 @@ async function approvedCaseDecides(bench: Bench) {
   assert.deepEqual(await scopeRows(bench.admin, approved.number, 'share_packs'), [
     'pack-case end',
     'pack-own keep',
-    `${subject.user}-pack end`,
+    `${subject.case}-pack end`,
   ]);
   const documents = await scopeRows(bench.admin, approved.number, 'documents');
   assert.ok(documents.includes('pack-case-file erase') && documents.includes('pack-own-file keep'));
