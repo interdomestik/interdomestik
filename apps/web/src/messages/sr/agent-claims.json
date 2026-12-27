@@ -197,7 +197,7 @@
           "office": "Kancelarija",
           "phase": "Faza {step} od {total}",
           "request": "Zahtev za dokaze",
-          "status": "Status",
+          "status": "Status predmeta",
           "agreement": "Sporazum",
           "court": "Sud",
           "message": "Poruka za člana",

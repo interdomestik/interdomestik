@@ -175,8 +175,10 @@ export default async function StaffClaimDetailsPage({
     />
   ) : null;
   const latest = statusHistory[0];
+  const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
   const publicNote =
-    latest?.note || (latest?.toStatus ? tStatus(toClaimStatus(latest.toStatus)) : statusLabel);
+    latest?.note ||
+    (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus));
   return (
     <ClaimSectionScope
       className={`${styles.workspace} min-w-0 space-y-3 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}

@@ -178,8 +178,12 @@ export function StaffCaseOverview({
           testId={staff ? 'staff-case-next-action' : 'staff-case-readonly-action'}
           tone={overdue ? 'warning' : 'primary'}
         >
-          <span className={styles.heroState} data-testid="staff-case-state">
-            <action.icon aria-hidden="true" />
+          <span
+            className={styles.heroState}
+            data-testid="staff-case-state"
+            data-tone={overdue ? 'late' : undefined}
+          >
+            {overdue ? <Clock aria-hidden="true" /> : <action.icon aria-hidden="true" />}
             {state}
           </span>
           <div className={styles.heroContent}>
@@ -202,7 +206,8 @@ export function StaffCaseOverview({
           )}
           {staff && closed && (
             <a className={styles.historyLink} href={`#${SECTION_HISTORY}`} data-claim-row-jump>
-              {action.label}
+              <action.icon aria-hidden="true" />
+              <span>{action.label}</span>
             </a>
           )}
           {readOnlyLabel && (

@@ -54,11 +54,6 @@
   flex: none;
 }
 
-.pill[data-tone='late'] {
-  background: hsl(var(--warning-surface));
-  color: hsl(var(--warning-foreground));
-}
-
 .due {
   display: flex;
   flex-wrap: wrap;
@@ -144,8 +139,15 @@
   font-weight: 650;
 }
 
+.pill[data-tone='late'],
+.heroState[data-tone='late'] {
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
+}
+
 .heroState svg,
-.heroLink svg {
+.heroLink svg,
+.historyLink svg {
   flex: none;
   inline-size: 1em;
   block-size: 1em;
@@ -171,6 +173,7 @@
 
 .hero .heroLink,
 .historyLink {
+  gap: 8px;
   min-block-size: max(44px, 3rem);
   block-size: auto;
   white-space: normal;

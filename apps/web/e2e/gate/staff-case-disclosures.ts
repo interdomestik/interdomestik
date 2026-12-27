@@ -1,12 +1,19 @@
 import { expect, type Locator } from '@playwright/test';
 
 export async function openStaffCaseRow(target: Locator, open = true) {
-  const row = target
-    .locator('xpath=ancestor::details[@data-case-disclosure][1]')
+  const outer = target
+    .locator('xpath=ancestor::details[@data-case-disclosure][last()]')
     .filter({ visible: true });
-  await expect(row).toHaveCount(1);
-  if (((await row.getAttribute('open')) !== null) !== open) {
-    await row.locator(':scope > summary').click();
+  await expect(outer).toHaveCount(1);
+  const content = target.and(outer.locator('*'));
+  const rows = open
+    ? await content.locator('xpath=ancestor::details[@data-case-disclosure]').all()
+    : [content.locator('xpath=ancestor::details[@data-case-disclosure][1]')];
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    if (((await row.getAttribute('open')) !== null) !== open) {
+      await row.locator(':scope > summary').click();
+    }
+    await expect(row).toHaveJSProperty('open', open);
   }
-  await expect(row).toHaveJSProperty('open', open);
 }

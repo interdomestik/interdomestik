@@ -312,7 +312,7 @@
           "office": "Geschäftsstelle",
           "phase": "Phase {step} von {total}",
           "request": "Nachweise anfordern",
-          "status": "Status",
+          "status": "Fallstatus",
           "agreement": "Vereinbarung",
           "court": "Gericht",
           "message": "Nachricht an das Mitglied",

@@ -112,7 +112,14 @@ it.each([
   [waiting, 'details.picture.valid', '01/01/2099'],
   [overdue, 'staff_queue.picture.late', '01/01/2000'],
 ] as const)('shows a recorded deadline and its status', async (attention, label, date) => {
-  await show({ attention });
+  const card = await show({ attention });
+  const overdueState = card.queryByText('staff_queue.picture.late');
+  if (attention.overdueFollowUpDueAt) {
+    expect(overdueState).toHaveAttribute('data-tone', 'late');
+    expect(overdueState?.querySelector('svg.lucide-clock')).toHaveAttribute('aria-hidden', 'true');
+  } else {
+    expect(card.getByTestId('staff-case-state')).not.toHaveAttribute('data-tone');
+  }
   const deadline = screen.getByTestId('staff-claim-deadline');
   expect(deadline).toHaveTextContent(label);
   expect(within(deadline).getByText(date)).toHaveAttribute('datetime', attention.deadline.dueAt);
