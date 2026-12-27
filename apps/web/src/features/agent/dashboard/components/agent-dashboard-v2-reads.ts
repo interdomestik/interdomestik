@@ -1,8 +1,6 @@
-import { getAgentLeadDetailsCore } from '@/app/[locale]/(agent)/agent/leads/[id]/_core';
-import { getAgentCrmStatsCore } from '@/app/[locale]/(agent)/agent/crm/_core';
+import { readAgentHomeCrmContact } from '@/adapters/crm/agent-home-contact-repository';
 import { getAgentLeadsCore } from '@/app/[locale]/(agent)/agent/leads/_core';
 import { getAgentMemberCount } from '@interdomestik/domain-agent';
-import type { CrmActorContext } from '@interdomestik/domain-crm/context';
 import { getAgentDashboardV2StatsCore } from '@/app/[locale]/(agent)/agent/_core';
 
 import {
@@ -49,7 +47,7 @@ export function readAgentDashboardBranch(args: { branchId: string; authority: Te
   );
 }
 
-/** Compose the same reads already admitted by the agent's lead list and CRM dashboard. */
+/** Read the CRM choice and the enrollment list under the agent's existing scope. */
 export async function readAgentHomeContacts(args: {
   agentId: string;
   branchId: string;
@@ -65,38 +63,27 @@ export async function readAgentHomeContacts(args: {
     throw new Error('Agent contact read requires matching session authority');
   }
 
-  const actor = {
-    actorId: agentId,
-    role: principal.role,
-    tenantId,
-    scope: { agentId, branchId },
-  } satisfies CrmActorContext;
-  const [crm, leads] = await Promise.all([
-    getAgentCrmStatsCore({ actor, authority }),
-    withTenantAuthority(authority, tx =>
-      getAgentLeadsCore({ tenantId, agentId, branchId }, { db: tx })
-    ),
-  ]);
-
-  for (const candidate of crm.dueFollowUps) {
-    const detail = await getAgentLeadDetailsCore({ actor, authority, leadId: candidate.leadId });
-    if (detail.kind === 'not_found') continue;
-    const { lead } = detail;
-    if (lead.agentId !== agentId || lead.tenantId !== tenantId || lead.branchId !== branchId) {
+  const crm = await readAgentHomeCrmContact(authority);
+  if (crm) {
+    if (crm.agentId !== agentId || crm.tenantId !== tenantId || crm.branchId !== branchId) {
       throw new Error('Agent contact read returned a lead outside its scope');
     }
-    if (lead.stage !== 'won' && lead.stage !== 'lost') {
-      return {
-        due: { leadId: lead.id, leadName: lead.fullName || lead.companyName },
-        hasContacts: true,
-      };
-    }
+    return {
+      contact: { kind: 'crm' as const, leadId: crm.leadId, name: crm.fullName || crm.companyName },
+      hasContacts: true,
+    };
   }
 
-  // The enrollment list is authoritative for the existing create form. The CRM dashboard read
-  // carries due follow-ups but does not carry the last-note clock for open contacts.
+  const leads = await withTenantAuthority(authority, tx =>
+    getAgentLeadsCore({ tenantId, agentId, branchId }, { db: tx })
+  );
+  const lead = leads.find(
+    ({ status }) => status === 'new' || status === 'contacted' || status === 'payment_pending'
+  );
   return {
-    due: null,
-    hasContacts: leads.length > 0 || crm.newLeadsCount > 0 || crm.contactedLeadsCount > 0,
+    contact: lead
+      ? { kind: 'enrollment' as const, leadId: lead.id, name: `${lead.firstName} ${lead.lastName}` }
+      : null,
+    hasContacts: leads.length > 0,
   };
 }

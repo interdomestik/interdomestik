@@ -37,7 +37,7 @@ export function AgentPhoneArt() {
       />
       <path
         d="M46 71h7M57 22h42q6 0 6 6v20q0 6-6 6H82L68 65V54H57q-6 0-6-6V28q0-6 6-6Z"
-        fill="hsl(var(--primary-soft))"
+        fill="hsl(var(--primary-mark))"
         stroke="hsl(var(--foreground))"
         strokeWidth="2"
         strokeLinecap="round"
@@ -105,7 +105,7 @@ export function AgentHomeMembersList({
   return (
     <>
       {members.length === 0 && <p>{emptyLabel}</p>}
-      <RowList data-testid="agent-home-members-list">
+      <RowList className={styles.membersList} data-testid="agent-home-members-list">
         {members.map(member => (
           <Row key={member.id} title={member.name ?? emptyLabel} href={member.href} linkAs={Link} />
         ))}

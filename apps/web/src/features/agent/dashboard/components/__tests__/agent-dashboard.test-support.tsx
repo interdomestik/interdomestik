@@ -8,9 +8,8 @@ const hoisted = vi.hoisted(() => ({
   ensureTenantIdMock: vi.fn(() => 'tenant-1'),
   getAgentLeaderboardCoreMock: vi.fn(),
   getAgentUsersCore: vi.fn(),
-  getAgentCrmStatsCore: vi.fn(),
+  readAgentHomeCrmContact: vi.fn(),
   getAgentLeadsCore: vi.fn(),
-  getAgentLeadDetailsCore: vi.fn(),
   getSessionMock: vi.fn(),
   getTranslationsMock: vi.fn(async () => (key: string) => key),
   headersMock: vi.fn(async () => new Headers()),
@@ -36,7 +35,6 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next-intl/server', () => ({
   getTranslations: hoisted.getTranslationsMock,
-  getFormatter: async () => ({ number: String }),
   setRequestLocale: hoisted.setRequestLocaleMock,
 }));
 
@@ -78,14 +76,24 @@ vi.mock('@/actions/leaderboard/get', () => ({
 }));
 
 vi.mock('@/actions/agent-users/get', () => ({ getAgentUsersCore: hoisted.getAgentUsersCore }));
-vi.mock('@/app/[locale]/(agent)/agent/crm/_core', () => ({
-  getAgentCrmStatsCore: hoisted.getAgentCrmStatsCore,
+vi.mock('@/adapters/crm/agent-home-contact-repository', () => ({
+  readAgentHomeCrmContact: hoisted.readAgentHomeCrmContact,
 }));
 vi.mock('@/app/[locale]/(agent)/agent/leads/_core', () => ({
   getAgentLeadsCore: hoisted.getAgentLeadsCore,
 }));
-vi.mock('@/app/[locale]/(agent)/agent/leads/[id]/_core', () => ({
-  getAgentLeadDetailsCore: hoisted.getAgentLeadDetailsCore,
+vi.mock('@/components/crm/log-activity-dialog', () => ({
+  LogActivityDialog: ({
+    entityId,
+    homeTriggerLabel,
+  }: {
+    entityId: string;
+    homeTriggerLabel: string;
+  }) => (
+    <button type="button" data-lead={entityId}>
+      {homeTriggerLabel}
+    </button>
+  ),
 }));
 vi.mock('@/features/agent/leads/components/CreateLeadDialog', () => ({
   CreateLeadDialog: ({ inline }: { inline: boolean }) =>
@@ -109,7 +117,20 @@ vi.mock('@/components/dashboard/matte-anchor-card', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: (props: ComponentProps<'a'>) => <a {...props} />,
+  Link: ({
+    children,
+    href,
+    ...props
+  }: Omit<ComponentProps<'a'>, 'href'> & {
+    href: string | { pathname: string; query: Record<string, string> };
+  }) => (
+    <a
+      {...props}
+      href={typeof href === 'string' ? href : `${href.pathname}?${new URLSearchParams(href.query)}`}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('@/lib/localize-seeded-branch-name', () => ({
@@ -146,11 +167,7 @@ beforeEach(() => {
   hoisted.branchFindFirstMock.mockResolvedValue({ name: 'Prishtina' });
   hoisted.getAgentUsersCore.mockResolvedValue([]);
   hoisted.getAgentLeadsCore.mockResolvedValue([]);
-  hoisted.getAgentCrmStatsCore.mockResolvedValue({
-    dueFollowUps: [],
-    newLeadsCount: 0,
-    contactedLeadsCount: 0,
-  });
+  hoisted.readAgentHomeCrmContact.mockResolvedValue(null);
   hoisted.getAgentLeaderboardCoreMock.mockResolvedValue({
     success: true,
     data: {

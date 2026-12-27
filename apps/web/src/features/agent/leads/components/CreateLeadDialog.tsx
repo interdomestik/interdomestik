@@ -232,10 +232,15 @@ export function CreateLeadDialog({
       <DialogTrigger asChild>
         <Button
           variant={triggerLabel ? 'outline' : 'default'}
-          className={`h-auto min-h-11 max-w-full whitespace-normal py-2 ${triggerLabel ? 'w-full' : ''}`}
+          className={
+            triggerLabel
+              ? 'h-auto min-h-12 w-full max-w-full gap-2.5 whitespace-normal py-2 text-base font-semibold'
+              : 'h-auto min-h-11 max-w-full whitespace-normal py-2'
+          }
           data-testid="new-lead-button"
         >
-          <Plus className="w-4 h-4 mr-2" aria-hidden="true" /> {triggerLabel ?? t('trigger')}
+          <Plus className={triggerLabel ? 'size-4 shrink-0' : 'mr-2 size-4'} aria-hidden="true" />
+          {triggerLabel ?? t('trigger')}
         </Button>
       </DialogTrigger>
       <DialogContent

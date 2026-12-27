@@ -1,14 +1,16 @@
 import { getActionContext } from '@/actions/commissions/context';
 import { getAgentUsersCore } from '@/actions/agent-users/get';
+import { LogActivityDialog } from '@/components/crm/log-activity-dialog';
 import { canOpenAgentClientDetail } from '@/features/agent/clients/client-detail-access';
 import { CreateLeadDialog } from '@/features/agent/leads/components/CreateLeadDialog';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { isMember } from '@/lib/roles';
+import { formatNumber } from '@/lib/utils/number';
 import { ensureTenantId } from '@interdomestik/shared-auth';
-import { Button, PageHead } from '@interdomestik/ui';
+import { Button, PageHead, Row, RowList } from '@interdomestik/ui';
 import { ArrowRight, Plus, UsersRound } from 'lucide-react';
-import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
 import { readAgentHomeContacts } from './agent-dashboard-v2-reads';
@@ -34,7 +36,6 @@ export async function AgentDashboardV2Page({
   const tNav = await getTranslations('nav');
   const tDock = await getTranslations('dashboard.member_assistance.bottomNav');
   const tMembers = await getTranslations('agent-members.members.table');
-  const format = await getFormatter();
   const { session, authority } = await getActionContext();
   if (!session?.user || !authority) redirect('/auth/login');
   ensureTenantId(session);
@@ -58,7 +59,7 @@ export async function AgentDashboardV2Page({
       ? await AgentHomeReadError({ locale })
       : null;
 
-  const contact = contacts.status === 'fulfilled' ? contacts.value?.due : null;
+  const contact = contacts.status === 'fulfilled' ? contacts.value?.contact : null;
   const isEmpty =
     contacts.status === 'fulfilled' && contacts.value?.hasContacts === false && !contact;
   const members =
@@ -75,17 +76,26 @@ export async function AgentDashboardV2Page({
             <section className={styles.hero} data-testid="agent-home-selected-contact">
               <p>{t('home.selectedContact')}</p>
               <div className={styles.artRow}>
-                <h2 className="text-xl">
-                  {contact.leadName || t('leads_page.detailTitleFallback')}
-                </h2>
+                <h2 className="text-xl">{contact.name || t('leads_page.detailTitleFallback')}</h2>
                 <AgentPhoneArt />
               </div>
-              <Button asChild className="min-h-11 w-full whitespace-normal">
-                <Link href={`/agent/leads/${encodeURIComponent(contact.leadId)}`}>
-                  {t('followUps.openLead')}
-                  <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-                </Link>
-              </Button>
+              {contact.kind === 'crm' ? (
+                <LogActivityDialog
+                  entityId={contact.leadId}
+                  entityType="lead"
+                  homeTriggerLabel={t('home.logConversation')}
+                />
+              ) : (
+                <Button
+                  asChild
+                  className="h-auto min-h-[51px] w-full gap-2.5 whitespace-normal py-2 text-base font-semibold"
+                >
+                  <Link href={{ pathname: '/agent/leads', query: { selected: contact.leadId } }}>
+                    {t('followUps.openLead')}
+                    <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                  </Link>
+                </Button>
+              )}
             </section>
           )}
           {isEmpty && (
@@ -119,7 +129,7 @@ export async function AgentDashboardV2Page({
           {roster.status === 'rejected' && readError}
           {members && (
             <AgentHomeDisclosure
-              count={format.number(members.length)}
+              count={formatNumber(members.length, locale) ?? undefined}
               icon={UsersRound}
               label={t('home.myMembers')}
               testId="agent-home-members"
@@ -139,6 +149,15 @@ export async function AgentDashboardV2Page({
             </AgentHomeDisclosure>
           )}
           <AgentHomeDisclosure label={tDock('more')} testId="agent-home-more">
+            {contact?.kind === 'crm' && (
+              <RowList>
+                <Row
+                  title={t('followUps.openLead')}
+                  href={`/agent/leads/${encodeURIComponent(contact.leadId)}`}
+                  linkAs={Link}
+                />
+              </RowList>
+            )}
             {tools}
           </AgentHomeDisclosure>
         </div>

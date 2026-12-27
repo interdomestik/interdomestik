@@ -2,7 +2,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { hoisted, sessionAuthority } from './agent-dashboard.test-support';
+import { hoisted, sessionAuthority } from './__tests__/agent-dashboard.test-support';
 import { AgentDashboardV2Page } from './AgentDashboardV2Page';
 
 describe('AgentDashboardV2Page tenant boundary', () => {
@@ -97,27 +97,25 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     });
   });
 
-  it('uses the first due CRM follow-up and shows only the verified lead', async () => {
-    hoisted.getAgentCrmStatsCore.mockResolvedValue({
-      dueFollowUps: [{ leadId: 'overdue' }, { leadId: 'due' }],
-    });
-    hoisted.getAgentLeadDetailsCore.mockResolvedValue({
-      kind: 'ok',
-      deals: [],
-      lead: {
-        id: 'overdue',
-        fullName: 'Mimoza Mula',
-        agentId: 'agent-1',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
-        stage: 'new',
-      },
+  it('shows the CRM choice and opens its note dialog, with detail in More', async () => {
+    hoisted.readAgentHomeCrmContact.mockResolvedValue({
+      leadId: 'overdue',
+      fullName: 'Mimoza Mula',
+      agentId: 'agent-1',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
     });
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
     const card = screen.getByTestId('agent-home-selected-contact');
     expect(within(card).getByText('Mimoza Mula')).toBeInTheDocument();
-    expect(within(card).getByRole('link')).toHaveAttribute('href', '/agent/leads/overdue');
-    expect(hoisted.getAgentLeadDetailsCore).toHaveBeenCalledTimes(1);
+    expect(within(card).getByRole('button', { name: 'home.logConversation' })).toHaveAttribute(
+      'data-lead',
+      'overdue'
+    );
+    expect(
+      screen.getByTestId('agent-home-more').querySelector('a[href="/agent/leads/overdue"]')
+    ).toBeInTheDocument();
+    expect(hoisted.readAgentHomeCrmContact).toHaveBeenCalledExactlyOnceWith(sessionAuthority);
   });
 
   it.each([
@@ -125,23 +123,34 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     ['tenantId', 'other-tenant'],
     ['branchId', 'other-branch'],
   ])('rejects a contact with a foreign %s', async (property, value) => {
-    hoisted.getAgentCrmStatsCore.mockResolvedValue({ dueFollowUps: [{ leadId: 'foreign' }] });
-    hoisted.getAgentLeadDetailsCore.mockResolvedValue({
-      kind: 'ok',
-      deals: [],
-      lead: {
-        id: 'foreign',
-        fullName: 'Foreign Name',
-        agentId: 'agent-1',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
-        [property]: value,
-      },
+    hoisted.readAgentHomeCrmContact.mockResolvedValue({
+      leadId: 'foreign',
+      fullName: 'Foreign Name',
+      agentId: 'agent-1',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+      [property]: value,
     });
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
     expect(screen.queryByText('Foreign Name')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-selected-contact')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('readFailed');
+  });
+
+  it('opens the newest open enrollment contact in the existing leads drawer', async () => {
+    hoisted.getAgentLeadsCore.mockResolvedValue([
+      { id: 'closed', status: 'lost', firstName: 'Closed', lastName: 'Contact' },
+      { id: 'new a', status: 'new', firstName: 'New', lastName: 'Contact' },
+      { id: 'older', status: 'contacted', firstName: 'Older', lastName: 'Contact' },
+    ]);
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    const card = screen.getByTestId('agent-home-selected-contact');
+    expect(within(card).getByText('New Contact')).toBeVisible();
+    expect(within(card).getByRole('link', { name: 'followUps.openLead' })).toHaveAttribute(
+      'href',
+      '/agent/leads?selected=new+a'
+    );
+    expect(within(card).queryByRole('button', { name: 'home.logConversation' })).toBeNull();
   });
 
   it('uses one open create form when contact reads are empty and offers no sale', async () => {
@@ -180,7 +189,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(screen.queryByRole('button', { name: 'Add contact' })).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
-    expect(hoisted.getAgentCrmStatsCore).not.toHaveBeenCalled();
+    expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
     expect(hoisted.getAgentLeadsCore).not.toHaveBeenCalled();
   });
 
@@ -191,12 +200,12 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
     expect(screen.queryByTestId('agent-home-members')).not.toBeInTheDocument();
     expect(hoisted.getAgentUsersCore).not.toHaveBeenCalled();
-    expect(hoisted.getAgentCrmStatsCore).not.toHaveBeenCalled();
+    expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
   });
 
   it('keeps a failed roster or contacts read distinct from empty', async () => {
     hoisted.getAgentUsersCore.mockRejectedValueOnce(new Error('Roster unavailable'));
-    hoisted.getAgentCrmStatsCore.mockRejectedValueOnce(new Error('CRM unavailable'));
+    hoisted.readAgentHomeCrmContact.mockRejectedValueOnce(new Error('CRM unavailable'));
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
     expect(screen.queryByTestId('agent-home-empty')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-member-count')).not.toBeInTheDocument();

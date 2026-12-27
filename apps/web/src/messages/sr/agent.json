@@ -1,7 +1,8 @@
 {
   "agent": {
     "home": {
-      "title": "Agent",
+      "title": "Prodajni predstavnik",
+      "logConversation": "Zabeleži razgovor",
       "selectedContact": "Izabrani kontakt",
       "addContact": "Dodaj kontakt",
       "firstContact": "Dodajte prvi kontakt",
@@ -272,7 +273,7 @@
       "noClientsYet": "Još nema klijenata. Počnite da prodajete članstva!",
       "addYourFirstLead": "Dodajte prvog potencijalnog klijenta",
       "startRapidPosSale": "Pokreni brzu POS prodaju",
-      "viewAllClients": "Pogledaj sve klijente"
+      "viewAllClients": "Prikaži sve"
     },
     "workspace": {
       "contactRequests": {

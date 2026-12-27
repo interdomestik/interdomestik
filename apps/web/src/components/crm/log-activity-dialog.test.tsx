@@ -90,6 +90,28 @@ describe('LogActivityDialog', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
+  it('logs the selected CRM lead from the home and refreshes after success', async () => {
+    hoisted.logLeadActivity.mockResolvedValue({ success: true, error: undefined });
+    render(
+      <LogActivityDialog entityId="lead-a" entityType="lead" homeTriggerLabel="Shëno bisedën" />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Shëno bisedën' }));
+    fireEvent.change(await screen.findByPlaceholderText('t:fields.subject.placeholder'), {
+      target: { value: 'Synthetic conversation' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 't:save' }));
+
+    await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledTimes(1));
+    expect(hoisted.logLeadActivity).toHaveBeenCalledWith({
+      leadId: 'lead-a',
+      subject: 'Synthetic conversation',
+      type: 'call',
+      description: '',
+    });
+    expect(hoisted.logActivity).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('shows the localized error instead of the raw server text and keeps the dialog open', async () => {
     hoisted.logActivity.mockResolvedValue({ success: false, error: 'Member access denied' });
     await submitActivity();

@@ -2,6 +2,7 @@
   "agent": {
     "home": {
       "title": "Agent",
+      "logConversation": "Log conversation",
       "selectedContact": "Selected contact",
       "addContact": "Add contact",
       "firstContact": "Add your first contact",
@@ -221,7 +222,7 @@
       "noClientsYet": "No clients yet. Start selling memberships!",
       "addYourFirstLead": "Add Your First Lead",
       "startRapidPosSale": "Start Rapid POS Sale",
-      "viewAllClients": "View All Clients"
+      "viewAllClients": "View all"
     },
     "leads_page": {
       "backToLeads": "Back to Leads",
