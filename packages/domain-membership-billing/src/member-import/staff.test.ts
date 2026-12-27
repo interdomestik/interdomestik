@@ -3,14 +3,12 @@ import { fixtureSheet } from './fixture.server';
 import {
   at,
   authorityOf,
-  code,
   context,
   DIRECT,
   entity,
   fixture,
   installPortalEnvironment,
   peer,
-  request,
   staff,
   tenant,
 } from './portal-unit.test-support';
