@@ -32,7 +32,7 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
     await admin`INSERT INTO user_roles (id, tenant_id, user_id, role)
       VALUES ('k1-fixture-extra-admin', ${ids.pilot}, ${ids.clerk}, 'tenant_admin')`;
     await migrateJournal(admin, migrations);
-    await proveK1Catalog(admin, 130);
+    await proveK1Catalog(admin, 132);
 
     await withK1Login(admin, url, 'runtime', async (runtime, runtimeRole) =>
       withK1Login(admin, url, 'role_call', async command =>
