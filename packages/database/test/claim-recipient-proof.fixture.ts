@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
+import { ROLES } from '../../shared-auth';
 import { actor, importDomain, withDomainPools } from './claim-correspondence-domain.fixture';
 import {
   approve,
@@ -206,12 +207,12 @@ export async function proveCommands(connections: Connection) {
       { ok: true, state: 'unknown', correspondenceId: legacy.correspondenceId }
     );
     for (const role of [
-      'admin',
-      'super_admin',
-      'tenant_admin',
-      'branch_manager',
-      'agent',
-      'member',
+      ROLES.admin,
+      ROLES.super_admin,
+      ROLES.tenant_admin,
+      ROLES.branch_manager,
+      ROLES.agent,
+      ROLES.member,
     ]) {
       const blocked = actor(homeActor, role, claim.tenant, null);
       const forbidden = { ok: false, code: 'forbidden' };

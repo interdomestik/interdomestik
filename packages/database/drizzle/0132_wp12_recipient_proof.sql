@@ -468,6 +468,8 @@ DECLARE
   before_routine pg_proc%ROWTYPE;
   after_routine pg_proc%ROWTYPE;
   definition text;
+  grant_offset integer;
+  declarations text;
   anchor text;
 BEGIN
   SELECT * INTO STRICT before_routine FROM pg_proc WHERE oid = provisioner;
@@ -485,13 +487,20 @@ BEGIN
     RAISE EXCEPTION 'Existing runtime provisioner posture rejected';
   END IF;
   definition := pg_get_functiondef(provisioner);
-  FOREACH anchor IN ARRAY ARRAY[forced_anchor, grant_anchor, routine_anchor] LOOP
-    IF length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN
+  IF length(definition) - length(replace(definition, grant_anchor, '')) <> length(grant_anchor) THEN
+    RAISE EXCEPTION 'Recipient proof runtime provisioner preimage rejected';
+  END IF;
+  -- WP-18 repeats the declarations in its audience validator after the grant block.
+  grant_offset := strpos(definition, grant_anchor);
+  declarations := left(definition, grant_offset - 1);
+  FOREACH anchor IN ARRAY ARRAY[forced_anchor, routine_anchor] LOOP
+    IF length(declarations) - length(replace(declarations, anchor, '')) <> length(anchor) THEN
       RAISE EXCEPTION 'Recipient proof runtime provisioner preimage rejected';
     END IF;
   END LOOP;
-  definition := replace(replace(replace(definition, forced_anchor, forced_anchor || new_forced),
-    grant_anchor, grant_anchor || new_grants), routine_anchor, routine_anchor || new_routines);
+  definition := replace(replace(declarations, forced_anchor, forced_anchor || new_forced),
+    routine_anchor, routine_anchor || new_routines) || grant_anchor || new_grants
+    || substring(definition FROM grant_offset + length(grant_anchor));
   EXECUTE definition;
   SELECT * INTO STRICT after_routine FROM pg_proc WHERE oid = provisioner;
   IF ROW(after_routine.oid, after_routine.proowner, after_routine.proacl,
@@ -511,6 +520,7 @@ DO $policy$ BEGIN
   EXECUTE format('CREATE POLICY privacy_recipient_map_install ON public.privacy_map FOR INSERT TO %I WITH CHECK (true)', current_user);
 END; $policy$;
 --> statement-breakpoint
+-- Inventory all text-like columns, including staff IDs and bounded codes. Upload times are timestamps.
 INSERT INTO public.privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns) VALUES
   ('claim_correspondence_dispatch_files', 'member', 'keep', false, true, 4, '{correspondence_id,document_id}', '{}', '{tenant_id,claim_id,document_id}'),
   ('claim_correspondence_dispatch_proofs', 'member', 'keep', false, true, 3, '{correspondence_id}', '{}', '{tenant_id,claim_id,destination,address_source,source_reference,recorded_by}'),

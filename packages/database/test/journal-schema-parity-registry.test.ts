@@ -241,6 +241,14 @@ test('0129 checks ownership before locking and reads the target and ACLs under t
   assert.ok(migration.includes('body := replace(body, entry_anchor, acquire || entry_anchor)'));
   assert.ok(migration.includes('body := replace(body, exit_anchor, exit_anchor || update_roles'));
   assert.match(migration, /IF previous_roles IS DISTINCT FROM expected THEN[^]*?ALTER POLICY/u);
+});
+
+test('0132 owns the current runtime provisioner and scopes its changes to the outer grant block', () => {
+  const tag = '0132_wp12_recipient_proof';
+  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
+  const runtime = migration.split('$runtime$')[1];
+  assert.match(runtime, /declarations := left\(definition, grant_offset - 1\)/u);
+  assert.match(runtime, /substring\(definition FROM grant_offset \+ length\(grant_anchor\)\)/u);
   const entry = registry.objects.find(
     item =>
       item.key === key('function', 'public', 'interdomestik_apply_runtime_grants(target name)')

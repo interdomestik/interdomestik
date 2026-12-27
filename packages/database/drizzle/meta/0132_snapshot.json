@@ -1,5 +1,5 @@
 {
-  "id": "7a16eb2b-3004-406d-9816-3ea334647f85",
+  "id": "21abcb12-626a-449e-9825-51a954d85f44",
   "prevId": "ec8ed2e8-eb2c-42f7-b252-9b08a4fa3055",
   "version": "7",
   "dialect": "postgresql",
@@ -29115,25 +29115,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "claim_dispatch_proofs_entry_fk": {
-          "name": "claim_dispatch_proofs_entry_fk",
-          "tableFrom": "claim_correspondence_dispatch_proofs",
-          "tableTo": "claim_correspondence",
-          "columnsFrom": [
-            "tenant_id",
-            "claim_id",
-            "correspondence_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "claim_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
@@ -29147,7 +29129,24 @@
           "using": "public.claim_recipient_proof_visible(\"claim_correspondence_dispatch_proofs\".\"tenant_id\", \"claim_correspondence_dispatch_proofs\".\"claim_id\")"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "claim_correspondence_dispatch_proofs_destination_check": {
+          "name": "claim_correspondence_dispatch_proofs_destination_check",
+          "value": "length(btrim(\"claim_correspondence_dispatch_proofs\".\"destination\")) between 1 and 500"
+        },
+        "claim_correspondence_dispatch_proofs_address_source_check": {
+          "name": "claim_correspondence_dispatch_proofs_address_source_check",
+          "value": "\"claim_correspondence_dispatch_proofs\".\"address_source\" in ('policy_or_contract', 'official_register', 'earlier_reply')"
+        },
+        "claim_correspondence_dispatch_proofs_source_reference_check": {
+          "name": "claim_correspondence_dispatch_proofs_source_reference_check",
+          "value": "length(btrim(\"claim_correspondence_dispatch_proofs\".\"source_reference\")) between 1 and 1000"
+        },
+        "claim_correspondence_dispatch_proofs_version_check": {
+          "name": "claim_correspondence_dispatch_proofs_version_check",
+          "value": "\"claim_correspondence_dispatch_proofs\".\"version\" >= 0"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.claim_correspondence_observations": {
@@ -29338,7 +29337,16 @@
           "using": "public.claim_recipient_proof_visible(\"claim_correspondence_observations\".\"tenant_id\", \"claim_correspondence_observations\".\"claim_id\")"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "claim_correspondence_observations_kind_check": {
+          "name": "claim_correspondence_observations_kind_check",
+          "value": "\"claim_correspondence_observations\".\"kind\" in ('delivered', 'acknowledged', 'correction')"
+        },
+        "claim_observations_shape": {
+          "name": "claim_observations_shape",
+          "value": "(\"claim_correspondence_observations\".\"kind\" = 'correction' and \"claim_correspondence_observations\".\"corrects_id\" is not null\n        and coalesce(length(btrim(\"claim_correspondence_observations\".\"correction_reason\")), 0) between 1 and 2000\n        and \"claim_correspondence_observations\".\"evidence_document_id\" is null and \"claim_correspondence_observations\".\"receipt_reference\" is null and \"claim_correspondence_observations\".\"attestation\" is null)\n      or\n      (\"claim_correspondence_observations\".\"kind\" in ('delivered', 'acknowledged') and \"claim_correspondence_observations\".\"corrects_id\" is null and \"claim_correspondence_observations\".\"correction_reason\" is null\n        and (\"claim_correspondence_observations\".\"evidence_document_id\" is null) <> (\"claim_correspondence_observations\".\"receipt_reference\" is null)\n        and (\"claim_correspondence_observations\".\"receipt_reference\" is null or length(btrim(\"claim_correspondence_observations\".\"receipt_reference\")) between 1 and 200)\n        and coalesce(length(btrim(\"claim_correspondence_observations\".\"attestation\")), 0) between 1 and 4000)"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.claim_document_upload_times": {

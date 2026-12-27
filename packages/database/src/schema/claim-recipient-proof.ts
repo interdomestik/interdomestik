@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  check,
   foreignKey,
   index,
   integer,
@@ -10,7 +11,6 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { claimCorrespondence } from './claim-correspondence';
 
 // Migration 0132 manages the deferred cascading upload-time FK and its paired document index.
 export const claimDocumentUploadTimes = pgTable('claim_document_upload_times', {
@@ -38,15 +38,20 @@ export const claimCorrespondenceDispatchProofs = pgTable(
   },
   t => [
     uniqueIndex('claim_dispatch_proofs_case_id_uq').on(t.tenantId, t.claimId, t.correspondenceId),
-    foreignKey({
-      name: 'claim_dispatch_proofs_entry_fk',
-      columns: [t.tenantId, t.claimId, t.correspondenceId],
-      foreignColumns: [
-        claimCorrespondence.tenantId,
-        claimCorrespondence.claimId,
-        claimCorrespondence.id,
-      ],
-    }),
+    // Migration 0132 manages the deferred correspondence FK.
+    check(
+      'claim_correspondence_dispatch_proofs_destination_check',
+      sql`length(btrim(${t.destination})) between 1 and 500`
+    ),
+    check(
+      'claim_correspondence_dispatch_proofs_address_source_check',
+      sql`${t.addressSource} in ('policy_or_contract', 'official_register', 'earlier_reply')`
+    ),
+    check(
+      'claim_correspondence_dispatch_proofs_source_reference_check',
+      sql`length(btrim(${t.sourceReference})) between 1 and 1000`
+    ),
+    check('claim_correspondence_dispatch_proofs_version_check', sql`${t.version} >= 0`),
     pgPolicy('claim_dispatch_proofs_staff', {
       as: 'restrictive',
       for: 'select',
@@ -107,6 +112,21 @@ export const claimCorrespondenceObservations = pgTable(
     index('claim_observations_history_idx').on(t.correspondenceId, t.recordedAt, t.id),
     uniqueIndex('claim_observations_correlation_uq').on(t.tenantId, t.correlationId),
     uniqueIndex('claim_observations_correction_uq').on(t.correctsId),
+    check(
+      'claim_correspondence_observations_kind_check',
+      sql`${t.kind} in ('delivered', 'acknowledged', 'correction')`
+    ),
+    check(
+      'claim_observations_shape',
+      sql`(${t.kind} = 'correction' and ${t.correctsId} is not null
+        and coalesce(length(btrim(${t.correctionReason})), 0) between 1 and 2000
+        and ${t.evidenceDocumentId} is null and ${t.receiptReference} is null and ${t.attestation} is null)
+      or
+      (${t.kind} in ('delivered', 'acknowledged') and ${t.correctsId} is null and ${t.correctionReason} is null
+        and (${t.evidenceDocumentId} is null) <> (${t.receiptReference} is null)
+        and (${t.receiptReference} is null or length(btrim(${t.receiptReference})) between 1 and 200)
+        and coalesce(length(btrim(${t.attestation})), 0) between 1 and 4000)`
+    ),
     foreignKey({
       name: 'claim_observations_proof_fk',
       columns: [t.tenantId, t.claimId, t.correspondenceId],
