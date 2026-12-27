@@ -15,7 +15,7 @@ import {
   tenant,
 } from './portal-unit.test-support';
 import { decisionMac } from './protocol.server';
-import type { MatrixCell } from './recovery-matrix.test-support';
+import type { MatrixCell } from './__tests__/recovery-matrix.test-support';
 import { openImportReviewPortal } from './review.server';
 import { openStaffImportPortal } from './staff.server';
 

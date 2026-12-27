@@ -1,4 +1,4 @@
-import type { MatrixStep } from './recovery-matrix.test-support';
+import type { MatrixStep } from './__tests__/recovery-matrix.test-support';
 
 // Where a scheduled change commits: before a statement by its number in the request, or before a
 // named statement of the attempt. A name is recognised while the request runs, so a change that

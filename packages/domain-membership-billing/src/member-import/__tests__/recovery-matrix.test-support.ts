@@ -1,5 +1,5 @@
-import { runSequentially } from '../../../database/test/in-order';
-import { placeName, type Mark, type Place } from './matrix-boundaries.test-support';
+import { runSequentially } from '../../../../database/test/in-order';
+import { placeName, type Mark, type Place } from '../matrix-boundaries.test-support';
 
 // One matrix for both portals, in memory and on PostgreSQL: a change commits before every statement
 // of every operation. Statements are counted while an operation runs, so a new one adds its cells.

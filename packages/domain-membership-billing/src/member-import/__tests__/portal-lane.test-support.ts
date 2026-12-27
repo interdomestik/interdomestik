@@ -1,19 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { runSequentially } from '../../../database/test/in-order';
-import { insert, type Scope } from '../../../database/test/sponsor-seed.test-support';
-import { asPrincipal } from '../../../database/test/wp09-import.fixture';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { runSequentially } from '../../../../database/test/in-order';
+import { insert, type Scope } from '../../../../database/test/sponsor-seed.test-support';
+import { asPrincipal } from '../../../../database/test/wp09-import.fixture';
 import {
   addActor,
   directList,
   grant,
   seedImport,
-} from '../../../database/test/wp18-import.fixture';
-import { skopjeDate } from '../port/calendar';
-import { fixtureSheet, importFixture, type ImportFixture } from './fixture.server';
-import type { StaffImportPreview, StaffImportResult } from './staff-contract.server';
+} from '../../../../database/test/wp18-import.fixture';
+import { skopjeDate } from '../../port/calendar';
+import { fixtureSheet, importFixture, type ImportFixture } from '../fixture.server';
+import type { StaffImportPreview, StaffImportResult } from '../staff-contract.server';
 import { synthetic } from './synthetic.test-support';
 
 export const session = (s: Scope, userId = s.staff, role = 'staff'): TenantAuthority =>
@@ -34,7 +34,7 @@ export async function counts(db: DisposableClient) {
   return result;
 }
 
-export type Portal = typeof import('./staff.server');
+export type Portal = typeof import('../staff.server');
 export const [DIRECT, FINAL_DAY, SPARE_DIRECT, LATER_DIRECT, BROKER] = [0, 1, 2, 3, 4];
 export const [SPARE_BROKER, COMPANY, RIVAL, LAST_SEAT] = [5, 6, 7, 8];
 

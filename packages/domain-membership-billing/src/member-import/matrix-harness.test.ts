@@ -11,7 +11,11 @@ import {
 import { reviewCell, staffCell } from './matrix-cells.test-support';
 import { store } from './matrix-store.test-support';
 import { DIRECT, installPortalEnvironment } from './portal-unit.test-support';
-import { runMatrix, type MatrixCell, type Scenario } from './recovery-matrix.test-support';
+import {
+  runMatrix,
+  type MatrixCell,
+  type Scenario,
+} from './__tests__/recovery-matrix.test-support';
 
 // The recovery matrix proves only what its store and its oracle can refuse. These cases show that
 // each of them refuses a wrong commit and a wrong answer; `live-reads.test.ts` does it for a statement.

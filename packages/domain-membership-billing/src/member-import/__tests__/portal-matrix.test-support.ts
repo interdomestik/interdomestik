@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
-import { runSequentially } from '../../../database/test/in-order';
-import { asPrincipal } from '../../../database/test/wp09-import.fixture';
+import { runSequentially } from '../../../../database/test/in-order';
+import { asPrincipal } from '../../../../database/test/wp09-import.fixture';
 import {
   CHECK,
   COMMAND,
@@ -10,7 +10,7 @@ import {
   UPLOAD,
   type Boundary,
   type Mark,
-} from './matrix-boundaries.test-support';
+} from '../matrix-boundaries.test-support';
 import { namedPairs } from './matrix-pairs.test-support';
 import {
   gate,

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { runSequentially } from '../../../database/test/in-order';
-import { digest, ref } from '../../../database/test/wp09-import-records.fixture';
-import { asPrincipal } from '../../../database/test/wp09-import.fixture';
-import { directList, grant } from '../../../database/test/wp18-import.fixture';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { runSequentially } from '../../../../database/test/in-order';
+import { digest, ref } from '../../../../database/test/wp09-import-records.fixture';
+import { asPrincipal } from '../../../../database/test/wp09-import.fixture';
+import { directList, grant } from '../../../../database/test/wp18-import.fixture';
 import {
   BROKER,
   COMPANY,
@@ -25,7 +25,7 @@ import {
   type ReviewWorld,
   type Target,
 } from './portal-review-fixture.test-support';
-import type { ImportReviewPortal } from './review.server';
+import type { ImportReviewPortal } from '../review.server';
 import { atClock } from './synthetic.test-support';
 
 /** Scope, one approval, one controlled rejection, private receipts and zero-write recovery. */

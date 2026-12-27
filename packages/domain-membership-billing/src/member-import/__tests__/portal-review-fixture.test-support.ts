@@ -1,12 +1,12 @@
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { runSequentially } from '../../../database/test/in-order';
-import { addActor, grant } from '../../../database/test/wp18-import.fixture';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { runSequentially } from '../../../../database/test/in-order';
+import { addActor, grant } from '../../../../database/test/wp18-import.fixture';
 import { portalFixture, session, value, type Portal } from './portal-lane.test-support';
-import type { ImportReview, ReviewItem } from './review-contract.server';
-import type { ImportReviewPortal } from './review.server';
-import type { StaffImportResult } from './staff-contract.server';
+import type { ImportReview, ReviewItem } from '../review-contract.server';
+import type { ImportReviewPortal } from '../review.server';
+import type { StaffImportResult } from '../staff-contract.server';
 
-export type ReviewModule = typeof import('./review.server');
+export type ReviewModule = typeof import('../review.server');
 type Choice = { choice: 'approved' } | { choice: 'rejected'; reason: string };
 export const APPROVE: Choice = { choice: 'approved' };
 export const REJECT: Choice = { choice: 'rejected', reason: 'agreement_ended' };

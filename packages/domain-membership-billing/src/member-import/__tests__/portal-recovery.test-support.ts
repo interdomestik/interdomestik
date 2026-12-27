@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { runSequentially } from '../../../database/test/in-order';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { runSequentially } from '../../../../database/test/in-order';
 import {
   COMPANY,
   counts,
@@ -11,7 +11,6 @@ import {
   LATER_DIRECT,
   portalFixture,
   RIVAL,
-  session,
   value,
   type Portal,
 } from './portal-lane.test-support';

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reviewCell, staffCell } from './matrix-cells.test-support';
-import { namedPairs } from './matrix-pairs.test-support';
+import { namedPairs } from './__tests__/matrix-pairs.test-support';
 import { BROKER, DIRECT, installPortalEnvironment } from './portal-unit.test-support';
 import {
   runMatrix,
@@ -9,7 +9,7 @@ import {
   type MatrixStep,
   type Operation,
   type Scenario,
-} from './recovery-matrix.test-support';
+} from './__tests__/recovery-matrix.test-support';
 
 vi.mock('@interdomestik/database/free-start-drafts', () => ({
   withPrincipalTenantContext: async (

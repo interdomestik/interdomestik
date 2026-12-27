@@ -1,8 +1,8 @@
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { fixtureSource } from './fixture-facts.server';
-import type { SyntheticEvidence, Target } from './protocol.server';
-import { memberImportTemplate } from './template';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { fixtureSource } from '../fixture-facts.server';
+import type { SyntheticEvidence, Target } from '../protocol.server';
+import { memberImportTemplate } from '../template';
 
 export const vectorKey = Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString('hex');
 export const direct =

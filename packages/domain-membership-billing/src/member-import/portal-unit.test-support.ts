@@ -5,7 +5,7 @@ import { fixtureEvidence, registeredFixture } from './fixture.server';
 import { importMac } from './mac.server';
 import { Refusal, type Population, type Scope, type SyntheticEvidence } from './protocol.server';
 import type { PortalContext } from './staff-contract.server';
-import { vectorKey } from './synthetic.test-support';
+import { vectorKey } from './__tests__/synthetic.test-support';
 
 // Shared facts of the portal unit tests: the registered KS fixture and one complete population.
 export const tenant = 'tenant_ks';

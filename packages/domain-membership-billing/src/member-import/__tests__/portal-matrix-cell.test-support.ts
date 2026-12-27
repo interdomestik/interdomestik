@@ -1,22 +1,22 @@
 import { PostgresJsPreparedQuery } from 'drizzle-orm/postgres-js';
 import { expect, vi } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { runSequentially } from '../../../database/test/in-order';
-import { asPrincipal } from '../../../database/test/wp09-import.fixture';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { runSequentially } from '../../../../database/test/in-order';
+import { asPrincipal } from '../../../../database/test/wp09-import.fixture';
 import {
   audit,
   decideDirect,
   directList,
   grant,
   insertTimedEvidence,
-} from '../../../database/test/wp18-import.fixture';
-import { prepareGroups, submissionMac } from './evidence.server';
-import { fixtureEvidence } from './fixture.server';
-import { importMac } from './mac.server';
-import { follow, type Boundary, type Mark } from './matrix-boundaries.test-support';
+} from '../../../../database/test/wp18-import.fixture';
+import { prepareGroups, submissionMac } from '../evidence.server';
+import { fixtureEvidence } from '../fixture.server';
+import { importMac } from '../mac.server';
+import { follow, type Boundary, type Mark } from '../matrix-boundaries.test-support';
 import { DIRECT, session, type Portal } from './portal-lane.test-support';
 import { APPROVE, reviewFixture, type ReviewModule } from './portal-review-fixture.test-support';
-import { decisionMac, type Scope } from './protocol.server';
+import { decisionMac, type Scope } from '../protocol.server';
 import type { MatrixCell, MatrixStep } from './recovery-matrix.test-support';
 
 // One request on real PostgreSQL, with changes that commit on a second connection while it runs.

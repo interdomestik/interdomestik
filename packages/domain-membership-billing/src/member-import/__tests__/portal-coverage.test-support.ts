@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
-import { asPrincipal, staffOf } from '../../../database/test/wp09-import.fixture';
-import { audit, grant, insertTimedEvidence } from '../../../database/test/wp18-import.fixture';
-import { prepareGroups, submissionMac } from './evidence.server';
-import { fixtureEvidence, fixtureSheet } from './fixture.server';
-import { importMac } from './mac.server';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { waitForLockWaiters } from '../../../../database/test/exchange-rates-lock.fixture';
+import { asPrincipal, staffOf } from '../../../../database/test/wp09-import.fixture';
+import { audit, grant, insertTimedEvidence } from '../../../../database/test/wp18-import.fixture';
+import { prepareGroups, submissionMac } from '../evidence.server';
+import { fixtureEvidence, fixtureSheet } from '../fixture.server';
+import { importMac } from '../mac.server';
 import {
   BROKER,
   COMPANY,

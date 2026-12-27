@@ -10,7 +10,14 @@ import {
   type PortalCheck,
   type Scope,
 } from './protocol.server';
-import { broker, company, direct, sheet, synthetic, vectorKey } from './synthetic.test-support';
+import {
+  broker,
+  company,
+  direct,
+  sheet,
+  synthetic,
+  vectorKey,
+} from './__tests__/synthetic.test-support';
 
 const tenant = 'tenant';
 const authority = mintTestTenantAuthority(tenant, {

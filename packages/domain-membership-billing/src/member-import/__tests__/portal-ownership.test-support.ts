@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { runSequentially } from '../../../database/test/in-order';
-import { grant } from '../../../database/test/wp18-import.fixture';
-import { fixtureEvidence } from './fixture.server';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { runSequentially } from '../../../../database/test/in-order';
+import { grant } from '../../../../database/test/wp18-import.fixture';
+import { fixtureEvidence } from '../fixture.server';
 import {
   BROKER,
   counts,
@@ -24,7 +24,7 @@ export async function portalOwnership(
   db: DisposableClient,
   observer: DisposableClient,
   module: Portal,
-  { executeImport }: Pick<typeof import('./commands.server'), 'executeImport'>
+  { executeImport }: Pick<typeof import('../commands.server'), 'executeImport'>
 ) {
   const { s, broker, peer, as, upload, prepare, fixture, live } = await portalFixture(db, module);
   const [mine, theirs] = [as(s.staff), as(peer)];

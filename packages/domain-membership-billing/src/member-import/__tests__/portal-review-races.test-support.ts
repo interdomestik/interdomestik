@@ -1,9 +1,9 @@
 import { expect } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
-import { runSequentially } from '../../../database/test/in-order';
-import { asPrincipal } from '../../../database/test/wp09-import.fixture';
-import { decideDirect, grant } from '../../../database/test/wp18-import.fixture';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { waitForLockWaiters } from '../../../../database/test/exchange-rates-lock.fixture';
+import { runSequentially } from '../../../../database/test/in-order';
+import { asPrincipal } from '../../../../database/test/wp09-import.fixture';
+import { decideDirect, grant } from '../../../../database/test/wp18-import.fixture';
 import { BROKER, COMPANY, counts, DIRECT, type Portal } from './portal-lane.test-support';
 import {
   APPROVE,

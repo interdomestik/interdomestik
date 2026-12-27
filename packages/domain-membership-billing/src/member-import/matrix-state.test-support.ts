@@ -1,6 +1,6 @@
 import { follow } from './matrix-boundaries.test-support';
 import { at } from './portal-unit.test-support';
-import type { MatrixStep } from './recovery-matrix.test-support';
+import type { MatrixStep } from './__tests__/recovery-matrix.test-support';
 
 // What the store behind the in-memory matrix holds: the lists with their receipts, the live
 // assignments, and the locks of the one open transaction. `matrix-store` answers from it.

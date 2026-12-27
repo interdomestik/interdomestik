@@ -1,6 +1,6 @@
-import { runSequentially } from '../../../database/test/in-order';
+import { runSequentially } from '../../../../database/test/in-order';
 import { expect } from 'vitest';
-import { COMMAND } from './matrix-boundaries.test-support';
+import { COMMAND } from '../matrix-boundaries.test-support';
 import { runMatrix, type MatrixCell, type MatrixStep } from './recovery-matrix.test-support';
 
 // Two changes at two named boundaries of each command, the same in memory and on PostgreSQL. The
