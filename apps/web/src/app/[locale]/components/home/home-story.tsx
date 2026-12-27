@@ -4,9 +4,11 @@ import { PublicMembership, PublicTrust } from '@interdomestik/ui';
 import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { forwardRef, type AnchorHTMLAttributes } from 'react';
+import { HomeDisclosure } from './home-disclosure';
 import { HomeQuestions } from './home-questions';
 import { HomeServices } from './home-services';
 import { HomeSteps } from './home-steps';
+import { PublicOfferCard } from './public-offer-card';
 import { PublicStepLink } from './public-step';
 
 /** While sales are closed the membership action is a question to the office, not a price page. */
@@ -70,47 +72,55 @@ export function HomeStory({ salesOpen }: Readonly<{ salesOpen: boolean }>) {
       data-testid="home-story"
       data-state={salesOpen ? 'open' : 'closed'}
       data-wp18-theme="public"
-      className="bg-card"
     >
-      <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-10 px-[16px] py-10 [overflow-wrap:anywhere] sm:px-6 min-[900px]:gap-16 min-[900px]:py-16">
-        <HomeServices />
-        <div className="min-w-0">
-          <PublicMembership
-            id={MEMBERSHIP_STORY_ID}
-            className="scroll-mt-24"
-            title={t('membership.title')}
-            facts={[
-              t('membership.facts.orientation'),
-              t('membership.facts.compare'),
-              t('membership.facts.updates'),
-              t('membership.facts.together'),
-            ]}
-            card={{
-              label: t('membership.card.label'),
-              sampleLabel: t('membership.card.sample'),
-              title: t('membership.card.name'),
-              detail: t('membership.card.detail'),
-            }}
-            {...membership}
-          />
-          <p className="mt-2">
-            <Link href="/login" prefetch={false} className={linkClassName}>
-              {t('membership.memberAction')}
-            </Link>
-          </p>
-        </div>
-        <FreeForEveryone />
-        <HomeSteps />
-        <PublicTrust
-          title={t('trust.title')}
-          facts={[
-            item('trust.items.side'),
-            item('trust.items.costs'),
-            item('trust.items.language'),
-            item('trust.items.company'),
-          ]}
-        />
-        <HomeQuestions />
+      <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-3 px-[20px] pt-3 [overflow-wrap:anywhere] max-[355px]:px-[12px]">
+        <HomeDisclosure label={t('services.title')} summaryTestId="public-home-services">
+          <div className="grid min-w-0 gap-6">
+            <PublicOfferCard />
+            <HomeServices />
+          </div>
+        </HomeDisclosure>
+        <HomeDisclosure label={t('membership.title')} summaryTestId="public-home-membership">
+          <div className="grid min-w-0 gap-6">
+            <div className="min-w-0">
+              <PublicMembership
+                id={MEMBERSHIP_STORY_ID}
+                className="scroll-mt-24"
+                title={t('membership.title')}
+                facts={[
+                  t('membership.facts.orientation'),
+                  t('membership.facts.compare'),
+                  t('membership.facts.updates'),
+                  t('membership.facts.together'),
+                ]}
+                card={{
+                  label: t('membership.card.label'),
+                  sampleLabel: t('membership.card.sample'),
+                  title: t('membership.card.name'),
+                  detail: t('membership.card.detail'),
+                }}
+                {...membership}
+              />
+              <p className="mt-2">
+                <Link href="/login" prefetch={false} className={linkClassName}>
+                  {t('membership.memberAction')}
+                </Link>
+              </p>
+            </div>
+            <FreeForEveryone />
+            <HomeSteps />
+            <PublicTrust
+              title={t('trust.title')}
+              facts={[
+                item('trust.items.side'),
+                item('trust.items.costs'),
+                item('trust.items.language'),
+                item('trust.items.company'),
+              ]}
+            />
+            <HomeQuestions />
+          </div>
+        </HomeDisclosure>
       </div>
     </div>
   );

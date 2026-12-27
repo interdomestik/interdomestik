@@ -64,6 +64,20 @@
         "Objavljen claim-first opseg"
       ]
     },
+    "publicHome": {
+      "title": "Pomoć nakon štete",
+      "stepsTitle": "Tri koraka",
+      "open": "Otvorite slučaj",
+      "evidence": "Dodajte dokaze",
+      "follow": "Pratite napredak",
+      "plans": "Planovi i cene",
+      "incident": "Imali ste nezgodu?",
+      "report": "Prijavite nezgodu",
+      "examples": "Primeri štete",
+      "damage": "Šteta na vozilu ili imovini.",
+      "review": "Kako se slučaj razmatra",
+      "reviewBody": "Kancelarija proverava dokaze. Odlučuje da li plan obuhvata slučaj."
+    },
     "publicEntry": {
       "eyebrow": "Članstvo u IDA",
       "title": "Uz vas,",

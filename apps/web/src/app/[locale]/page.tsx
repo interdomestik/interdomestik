@@ -14,6 +14,7 @@ import { Footer } from './components/home/footer';
 import { Header } from './components/home/header';
 import { HomePageRuntime } from './components/home/home-page-runtime';
 import { HomeStory } from './components/home/home-story';
+import { PublicHomeScope } from './components/home/public-home-sales';
 export { generateLocaleStaticParams as generateStaticParams } from '@/app/_locale-static-params';
 
 export const instant = false;
@@ -64,16 +65,18 @@ export default async function HomePage({ params }: Props) {
       >
         <div data-testid="page-ready" className="sr-only" aria-hidden="true" />
         <Header />
-        <HomePageRuntime
-          countryTenantId={countryTenantId}
-          defaultPublicTenantId={defaultPublicTenantId}
-          locale={locale}
-          neutralOtpHost={neutralOtpHost}
-          publicIntakeOpen={publicIntakeOpen}
-          salesOpen={salesOpen}
-          story={<HomeStory salesOpen={salesOpen} />}
-          uiV2Enabled={true}
-        />
+        <PublicHomeScope salesOpen={salesOpen}>
+          <HomePageRuntime
+            countryTenantId={countryTenantId}
+            defaultPublicTenantId={defaultPublicTenantId}
+            locale={locale}
+            neutralOtpHost={neutralOtpHost}
+            publicIntakeOpen={publicIntakeOpen}
+            salesOpen={salesOpen}
+            story={<HomeStory salesOpen={salesOpen} />}
+            uiV2Enabled={true}
+          />
+        </PublicHomeScope>
         <Footer tenantId={countryTenantId} />
       </main>
     </NextIntlClientProvider>

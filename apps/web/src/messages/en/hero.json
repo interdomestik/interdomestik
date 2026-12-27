@@ -60,6 +60,20 @@
       ],
       "trustCues": ["Shqip / English support", "Hotline + WhatsApp", "Claim-first scope published"]
     },
+    "publicHome": {
+      "title": "Help after damage",
+      "stepsTitle": "Three steps",
+      "open": "Open a case",
+      "evidence": "Add evidence",
+      "follow": "Track progress",
+      "plans": "Plans and prices",
+      "incident": "Had an accident?",
+      "report": "Report an accident",
+      "examples": "Damage examples",
+      "damage": "Damage to a vehicle or property.",
+      "review": "How review works",
+      "reviewBody": "The office checks the evidence. It decides whether the plan covers the case."
+    },
     "publicEntry": {
       "eyebrow": "IDA membership",
       "title": "On your side,",

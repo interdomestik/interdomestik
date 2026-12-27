@@ -64,6 +64,20 @@
         "Fusha claim-first e publikuar"
       ]
     },
+    "publicHome": {
+      "title": "Ndihmë pas një dëmi",
+      "stepsTitle": "Tre hapa",
+      "open": "Hapni rastin",
+      "evidence": "Shtoni provat",
+      "follow": "Ndiqni ecurinë",
+      "plans": "Planet dhe çmimet",
+      "incident": "Keni pasur aksident?",
+      "report": "Raporto aksidentin",
+      "examples": "Shembuj dëmesh",
+      "damage": "Dëme në automjet ose në pronë.",
+      "review": "Si funksionon shqyrtimi",
+      "reviewBody": "Zyra kontrollon provat dhe vendos nëse rasti hyn në fushën e planit."
+    },
     "publicEntry": {
       "eyebrow": "Anëtarësimi në IDA",
       "title": "Në krahun tuaj,",

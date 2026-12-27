@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from './fixtures/public-home-rows';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import mkHero from '../src/messages/mk/hero.json';
 import mkFlight from '../src/messages/mk/flightJourney.json';
@@ -45,6 +46,7 @@ async function withVisitor(
 
 async function openClosedHome(page: Page, info: TestInfo) {
   await gotoApp(page, routes.home(info), info, { marker: 'public-entry-hero' });
+  await openPublicHomeRow(page, 'public-entry-after-shortcut');
   await expect(page.getByTestId('free-start-intake-shell')).toHaveCount(0);
   for (const situation of SITUATIONS) {
     await expect(

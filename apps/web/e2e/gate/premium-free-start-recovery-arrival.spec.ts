@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test, type TestInfo } from '@playwright/test';
 
 import { routes } from '../routes';
@@ -79,6 +80,7 @@ for (const locale of ['en', 'sq', 'mk', 'sr', 'de'] as const) {
         await page.evaluate(async () => {
           await document.fonts.ready;
         });
+        await openPublicHomeRow(page, 'public-entry-after-shortcut');
         await hero.click();
 
         const copy = catalogs[locale].freeStart;
@@ -201,6 +203,7 @@ test('entry changes the fragment once without moving the viewport while recovery
     url.hash = '#free-start-intake';
     const intake = page.getByTestId('free-start-intake-shell');
     for (const category of ['vehicle', 'property'] as const) {
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       const action = page.getByTestId(`public-entry-${category}`);
       await expect(action).toHaveAttribute('data-public-entry-ready', 'true');
       await action.scrollIntoViewIfNeeded();

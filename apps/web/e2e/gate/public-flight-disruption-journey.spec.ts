@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { routes, type Locale } from '../routes';
@@ -14,6 +15,7 @@ const localeMatrix = [
 
 async function openJourney(page: Page, info: TestInfo, locale: Locale = 'sq') {
   await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
+  await openPublicHomeRow(page, 'public-entry-after-shortcut');
   const flight = page.getByTestId('public-entry-flight');
   const journey = page.getByTestId('flight-disruption-journey');
   await expect(async () => {

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import mkHero from '../src/messages/mk/hero.json';
 import sqHero from '../src/messages/sq/hero.json';
 import { declineCookies } from './fixtures/cookie-choice';
+import { openPublicHomeRow } from './fixtures/public-home-rows';
 import { routes, type Locale } from './routes';
 import { withAnonymousPage } from './utils/anonymous-context';
 import { gotoApp } from './utils/navigation';
@@ -76,11 +77,12 @@ test.describe('Help Now public entry', () => {
         await expect(card).toHaveCount(1);
         await expect(card.locator('a[href^="https://wa.me/"]')).toHaveCount(1);
         await expect(hero.locator('a[href^="https://wa.me/"]')).toHaveCount(0);
-        const retired = hero.locator('[data-testid="public-entry-membership"],a[href*="/pricing"]');
+        const retired = hero.getByTestId('public-entry-membership');
         await expect(retired).toHaveCount(0);
-        // The offer comes first, then what follows an accident, then the member.
+        await expect(hero.locator('a[href*="/pricing"]')).toHaveCount(1);
+        // The approved first view shows the steps, accident and damage examples.
         await expect(hero.getByRole('heading', { level: 2 })).toHaveCount(3);
-        await expect(hero.getByRole('heading', { level: 2 }).first()).toHaveText(/\?$/);
+        await expect(hero.getByRole('heading', { level: 2 }).nth(1)).toHaveText(/\?$/);
         await expect(hero).not.toContainText(/4\.9|8[.,]500|100\s?%|24\/7|guarantee|garant/i);
         await expectFits(hero);
       }
@@ -95,6 +97,7 @@ test.describe('Help Now public entry', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       const hero = await openHero(page, info, isMk ? 'mk' : 'sq');
       await expect(hero).toBeVisible();
+      await openPublicHomeRow(page, 'public-home-contact');
       const card = page.getByTestId('public-help-card');
       const whatsapp = card.getByTestId('public-help-whatsapp');
       const viber = card.getByTestId('public-help-viber');
@@ -129,7 +132,7 @@ test.describe('Help Now public entry', () => {
     });
   });
 
-  test('opens with the offer and reaches every choice and the emergency advice in one tap', async ({
+  test('opens with the plans action and reaches every choice and the emergency advice', async ({
     browser,
   }, info) => {
     await withAnonymousPage(browser, info, async page => {
@@ -138,13 +141,21 @@ test.describe('Help Now public entry', () => {
       await declineCookies(page);
       const shortcut = hero.getByTestId('public-entry-after-shortcut');
       await expect(hero.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
-      await expect(shortcut).toBeInViewport({ ratio: 1 });
-      await expect(hero.getByTestId('public-offer-action')).toBeInViewport({ ratio: 1 });
+      await expect(hero.getByTestId('public-home-plans')).toBeInViewport({ ratio: 1 });
+      await expect(hero.getByTestId('public-entry-emergency')).toBeHidden();
       await shortcut.click();
       for (const id of ['vehicle', 'injury', 'property', 'flight'] as const) {
-        await expect(hero.getByTestId(`public-entry-${id}`)).toBeInViewport({ ratio: 1 });
+        const entry = hero.getByTestId(`public-entry-${id}`);
+        await entry.scrollIntoViewIfNeeded();
+        await expect(entry).toBeInViewport({ ratio: 1 });
       }
-      await expect(hero.getByTestId('public-entry-emergency')).toBeInViewport({ ratio: 1 });
+      const emergency = hero.getByTestId('public-entry-emergency');
+      await emergency.scrollIntoViewIfNeeded();
+      await expect(emergency).toBeInViewport({ ratio: 1 });
+      await openPublicHomeRow(page, 'public-home-services');
+      const offer = page.getByTestId('public-offer-action');
+      await offer.scrollIntoViewIfNeeded();
+      await expect(offer).toBeInViewport({ ratio: 1 });
     });
   });
 
@@ -153,9 +164,10 @@ test.describe('Help Now public entry', () => {
       await page.setViewportSize({ width: 320, height: 720 });
       const isMk = routes.getLocale(info) === 'mk';
       const copy = (isMk ? mkHero : sqHero).hero.publicEntry.step.offer;
-      const hero = await openHero(page, info, isMk ? 'mk' : 'sq');
+      await openHero(page, info, isMk ? 'mk' : 'sq');
       await declineCookies(page);
-      const action = hero.getByTestId('public-offer-action');
+      await openPublicHomeRow(page, 'public-home-services');
+      const action = page.getByTestId('public-offer-action');
       await action.click();
       const step = page.getByRole('dialog', { name: copy.title });
       await expect(step.getByTestId('public-step-not-open')).toHaveText(copy.notOpen);
@@ -191,6 +203,8 @@ test.describe('Help Now public entry', () => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 320, height: 720 });
       const hero = await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
+      await declineCookies(page);
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       await hero.getByTestId('public-entry-property').click();
       await expect(
         page.getByTestId('free-start-intake-shell').filter({ visible: true })
@@ -210,7 +224,7 @@ test.describe('Help Now public entry', () => {
       await expect(page.getByTestId('public-locale-option')).toHaveCount(5);
       await language.press('Escape');
 
-      const vehicle = hero.getByTestId('public-entry-vehicle');
+      const vehicle = hero.getByTestId('public-home-accident');
       await vehicle.focus();
       await expect(vehicle).toBeFocused();
       await vehicle.press('Enter');
@@ -227,13 +241,15 @@ test.describe('Help Now public entry', () => {
         const hero = await openHero(page, info, locale);
         await expectFits(page.locator('html'));
         await expectFits(hero);
-        for (const action of await hero.locator('a:visible, button:visible').all()) {
+        for (const action of await hero
+          .locator('a:visible, button:visible, summary:visible')
+          .all()) {
           const box = await action.boundingBox();
           expect(box?.height).toBeGreaterThanOrEqual(44);
           expect(box?.width).toBeGreaterThanOrEqual(44);
         }
         await expectContrast(hero);
-        const duration = await hero
+        const duration = await page
           .getByTestId('public-offer-action')
           .locator('svg:last-child')
           .evaluate(element => Number.parseFloat(getComputedStyle(element).transitionDuration));

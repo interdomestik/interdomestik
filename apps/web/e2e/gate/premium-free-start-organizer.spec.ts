@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expectNoOverflow, expectReadableControls } from '../fixtures/public-intake-arrival';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
@@ -47,6 +48,7 @@ test.describe('premium Free Start organizer', () => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 390, height: 844 });
       await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       const propertyAction = page.getByTestId('public-entry-property');
       const organizer = page.getByTestId('premium-free-start-organizer');
       const advice = organizer.getByTestId('free-start-urgent-advice');

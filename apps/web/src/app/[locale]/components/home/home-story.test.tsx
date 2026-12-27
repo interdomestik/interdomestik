@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -31,6 +31,12 @@ const CASES = LOCALES.flatMap(locale => STATES.map(salesOpen => ({ locale, sales
 function renderStory(locale: Locale, salesOpen: boolean) {
   active.locale = locale;
   render(<HomeStory salesOpen={salesOpen} />);
+  for (const id of ['public-home-services', 'public-home-membership']) {
+    const summary = screen.getByTestId(id);
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(summary);
+    expect(summary.closest('details')).toHaveAttribute('open');
+  }
   return { copy: catalogs[locale].hero.story, story: screen.getByTestId('home-story') };
 }
 
@@ -44,6 +50,7 @@ describe('HomeStory', () => {
     const { copy, story } = renderStory(args.locale, args.salesOpen);
     const headings = within(story).getAllByRole('heading', { level: 2 });
     expect(headings.map(heading => heading.textContent)).toEqual([
+      catalogs[args.locale].hero.publicEntry.offer.title,
       copy.services.title,
       copy.membership.title,
       copy.free.title,
@@ -51,6 +58,17 @@ describe('HomeStory', () => {
       copy.trust.title,
       copy.questions.title,
     ]);
+  });
+
+  it('keeps the first look free for everyone, with a written request that sends nothing', () => {
+    const { story } = renderStory('sq', false);
+    const offer = within(story).getByTestId('public-offer');
+    expect(offer).toHaveTextContent('Shikimi i parë është falas për të gjithë');
+    expect(offer).toHaveTextContent('Për anëtarët: krahasim i plotë');
+    expect(offer).toHaveTextContent('Shumë apo rezultat nuk premtohet.');
+    expect(offer).toHaveTextContent('Na shkruani për ofertën.');
+    expect(offer).not.toHaveTextContent('Dërgoni');
+    expect(within(offer).getByTestId('public-offer-action')).toHaveAttribute('href', '#contact-us');
   });
 
   it.each(CASES)('puts the legal basis before the other services: $locale $salesOpen', args => {
@@ -75,6 +93,7 @@ describe('HomeStory', () => {
   it('offers a question, sign-in and the guidance while sales are closed', () => {
     const { copy, story } = renderStory('mk', false);
     expect(links(story)).toEqual([
+      [mk.hero.publicEntry.offer.action, '#contact-us'],
       [copy.services.legal.action, '#contact-us'],
       [copy.membership.askAction, '#contact-us'],
       [copy.membership.memberAction, '/login'],

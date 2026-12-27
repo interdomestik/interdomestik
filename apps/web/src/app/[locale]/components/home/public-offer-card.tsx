@@ -19,7 +19,6 @@ export function PublicOfferCard() {
           alt=""
           className="object-cover object-[30%_22%] min-[900px]:object-[27%_50%]"
           fill
-          priority
           sizes="(min-width: 1184px) 520px, (min-width: 900px) 45vw, 100vw"
           src={vehicleDamagePhoto}
         />
@@ -53,7 +52,7 @@ export function PublicOfferCard() {
             className="h-[20px] w-[20px] shrink-0 transition-transform motion-reduce:transition-none"
           />
         </PublicStepLink>
-        <div className="order-3 space-y-1 text-sm text-[#d5e3f5] min-[900px]:order-none">
+        <div className="order-3 space-y-1 text-sm text-white/90 min-[900px]:order-none">
           <p>{t('warning')}</p>
           <p>{t('limit')}</p>
         </div>

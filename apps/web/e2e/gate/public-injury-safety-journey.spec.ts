@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { routes, type Locale } from '../routes';
@@ -14,6 +15,7 @@ const localeMatrix = [
 
 async function openJourney(page: Page, info: TestInfo, locale: Locale = 'sq') {
   await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
+  await openPublicHomeRow(page, 'public-entry-after-shortcut');
   const injury = page.getByTestId('public-entry-injury');
   const journey = page.getByTestId('injury-safety-journey');
   await expect(async () => {
@@ -74,6 +76,7 @@ test.describe('public injury safety journey', () => {
       await gotoApp(page, `${home}/#free-start-intake`, info, { marker: 'public-entry-hero' });
       await expect(page).toHaveURL(expectedUrl.href);
 
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       const injury = page.getByTestId('public-entry-injury');
       const journey = page.getByTestId('injury-safety-journey');
       await expect(async () => {

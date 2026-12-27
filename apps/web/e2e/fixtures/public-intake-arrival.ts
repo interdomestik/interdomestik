@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from './public-home-rows';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { routes, type Locale } from '../routes';
 import { gotoApp } from '../utils/navigation';
@@ -32,6 +33,7 @@ async function openPublicFacts(
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
+  await openPublicHomeRow(page, 'public-entry-after-shortcut');
   if (keyboard) {
     await action.focus();
     await page.keyboard.press('Enter');

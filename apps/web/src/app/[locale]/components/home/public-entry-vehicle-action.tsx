@@ -1,27 +1,40 @@
 'use client';
 
 import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
-import { Car } from 'lucide-react';
+import { ArrowRight, Car } from 'lucide-react';
 import { usePublicEntryActivation } from './public-entry-activation';
+import styles from './public-home.module.css';
 import { PublicSituationCardBody, situationCardClassName } from './public-situation-card';
 
 type PublicEntryVehicleActionProps = Readonly<{
   /** Guidance on this page while the public intake is closed. */
   closedHref?: string;
   label: string;
+  prominent?: boolean;
 }>;
 
-export function PublicEntryVehicleAction({ closedHref, label }: PublicEntryVehicleActionProps) {
+export function PublicEntryVehicleAction({
+  closedHref,
+  label,
+  prominent,
+}: PublicEntryVehicleActionProps) {
   const activation = usePublicEntryActivation('vehicle');
   return (
     <a
-      data-testid="public-entry-vehicle"
+      data-testid={prominent ? 'public-home-accident' : 'public-entry-vehicle'}
       href={closedHref ?? PUBLIC_FREE_START_ANCHOR_HREF}
       data-public-entry-ready={activation.ready}
       onClick={closedHref ? undefined : activation.onClick}
-      className={situationCardClassName}
+      className={prominent ? styles.accident : situationCardClassName}
     >
-      <PublicSituationCardBody icon={Car} label={label} />
+      {prominent ? (
+        <>
+          <span>{label}</span>
+          <ArrowRight size={22} aria-hidden="true" />
+        </>
+      ) : (
+        <PublicSituationCardBody icon={Car} label={label} />
+      )}
     </a>
   );
 }

@@ -64,6 +64,20 @@
         "Veröffentlichter Umfang mit Fokus auf Schadensfälle"
       ]
     },
+    "publicHome": {
+      "title": "Hilfe nach einem Schaden",
+      "stepsTitle": "Drei Schritte",
+      "open": "Fall eröffnen",
+      "evidence": "Nachweise hinzufügen",
+      "follow": "Fortschritt verfolgen",
+      "plans": "Pläne und Preise",
+      "incident": "Hatten Sie einen Unfall?",
+      "report": "Unfall melden",
+      "examples": "Schadensbeispiele",
+      "damage": "Schäden am Fahrzeug oder am Eigentum.",
+      "review": "So läuft die Prüfung",
+      "reviewBody": "Das Büro prüft die Nachweise. Es entscheidet, ob der Plan den Fall abdeckt."
+    },
     "publicEntry": {
       "eyebrow": "IDA-Mitgliedschaft",
       "title": "An Ihrer Seite,",
