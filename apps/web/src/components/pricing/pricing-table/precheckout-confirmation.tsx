@@ -36,6 +36,12 @@ export const PrecheckoutConfirmation = forwardRef<HTMLElement, PrecheckoutConfir
             <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
               {t('preCheckout.planSummary')}
             </p>
+            <div className="mt-3 flex items-baseline gap-1">
+              <span className="text-4xl font-black tracking-tighter text-slate-950">
+                {plan.price}
+              </span>
+              <span className="text-sm font-bold text-slate-500">{plan.period}</span>
+            </div>
             <p className="mt-3 text-sm font-semibold text-emerald-700">
               {t('preCheckout.responsePromise')}
             </p>

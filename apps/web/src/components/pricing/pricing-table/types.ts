@@ -25,6 +25,8 @@ export type PricingPlan = {
   id: PlanId;
   priceId: string | null;
   name: string;
+  price: string;
+  period: string;
   description: string;
 };
 

@@ -2,15 +2,18 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { LOCALES } from '@/i18n/locales';
 import sq from '@/messages/sq/pricing.json';
 import { checkPublicPlanCheckoutQuote, PUBLIC_PLANS, PUBLIC_PLAN_ORDER } from './public-plans';
 
 const sources = join(__dirname, '..');
+const faqFiles = LOCALES.map(locale => join(locale, 'faq.json'));
 const euro = '(?:€|EUR|euros?|евра|евро)';
+const euroAmount = '(\\d+(?:[.,]\\d+)?)';
 const annualPeriod =
   '(?:\\s*/\\s*(?:year|yr|vit|Jahr|год(?:ишно)?|god(?:išnje)?)|\\s+(?:per year|a year|annually|në vit|годишно|pro Jahr|godišnje))';
 const annualPrice = new RegExp(
-  `(?:${euro}\\s*\\d+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?\\s*${euro})${annualPeriod}`,
+  `(?:${euro}\\s*${euroAmount}|${euroAmount}\\s*${euro})${annualPeriod}`,
   'iu'
 );
 const quotedPrice = new RegExp(
@@ -37,11 +40,25 @@ describe('public membership prices', () => {
     ]);
   });
 
-  it('keeps plan prices out of production components and copy', () => {
+  it.each(faqFiles)('matches the annual standard price in %s', file => {
+    const { faq }: { faq: { questions: { answer: string }[] } } = JSON.parse(
+      readFileSync(join(sources, 'messages', file), 'utf8')
+    );
+    const amounts = faq.questions.flatMap(({ answer }) =>
+      Array.from(
+        answer.matchAll(new RegExp(annualPrice, 'giu')),
+        ([, prefixAmount, suffixAmount]) => Number((prefixAmount ?? suffixAmount).replace(',', '.'))
+      )
+    );
+    expect(amounts).toEqual([PUBLIC_PLANS.standard.annualPriceCents / 100]);
+  });
+
+  it('keeps literal plan prices out of production components and other copy', () => {
     const matches = ['app', 'components', 'messages'].flatMap(directory => {
       const root = join(sources, directory);
       return readdirSync(root, { recursive: true, encoding: 'utf8' })
         .filter(file => /\.(tsx?|json)$/.test(file) && !/(?:\.test[.-]|__tests__\/)/.test(file))
+        .filter(file => directory !== 'messages' || !faqFiles.includes(file))
         .flatMap(file => {
           const source = readFileSync(join(root, file), 'utf8');
           return source.split('\n').flatMap((line, index) => {

@@ -36,7 +36,7 @@ export function PricingTable({
     familyYear: checkoutConfig?.priceIds.familyYear ?? FALLBACK_CHECKOUT_PRICE_IDS.familyYear,
     businessYear: checkoutConfig?.priceIds.businessYear ?? null,
   } as const;
-  const plans = buildPricingPlans({ t, priceIds });
+  const plans = buildPricingPlans({ t, priceIds, locale });
   const isPilotMode = process.env.NEXT_PUBLIC_PILOT_MODE === 'true';
   const isBillingTestMode = billingTestMode ?? process.env.NEXT_PUBLIC_BILLING_TEST_MODE === '1';
   const shouldUseDevCheckoutFallback =

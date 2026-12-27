@@ -1,3 +1,7 @@
+/**
+ * Checkout quote handoff follow-up. Sales stay closed until checkout verifies that its
+ * actual total matches the displayed annual price.
+ */
 import { formatEuro } from '@/lib/utils/currency';
 
 type PublicPlan = Readonly<{

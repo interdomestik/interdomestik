@@ -1,3 +1,4 @@
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,11 +21,13 @@ const plan = {
   id: 'standard',
   priceId: 'price-standard',
   name: 'Asistenca',
+  price: formatPublicPlanPrice('standard', 'en'),
+  period: '/year',
   description: 'Membership',
 } as const;
 
 describe('PrecheckoutConfirmation', () => {
-  it('renders entity disclosure before checkout continuation', () => {
+  it('renders the plan, annual price and entity disclosure before checkout continuation', () => {
     const onContinue = vi.fn();
 
     render(
@@ -42,6 +45,9 @@ describe('PrecheckoutConfirmation', () => {
       />
     );
 
+    expect(screen.getByRole('heading', { name: plan.name })).toBeVisible();
+    expect(screen.getByText(plan.price)).toBeVisible();
+    expect(screen.getByText(plan.period)).toBeVisible();
     expect(screen.getByTestId('pricing-entity-disclosure')).toHaveTextContent(
       'Interdomestik KS LLC'
     );
