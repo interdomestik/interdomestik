@@ -26,11 +26,13 @@ export type VerificationQueueRow = Pick<
   'id' | 'firstName' | 'lastName' | 'amount' | 'currency' | 'status'
 >;
 
-const verificationQueueOrder = [
-  desc(leadPaymentAttempts.isResubmission),
-  asc(leadPaymentAttempts.createdAt),
-  asc(leadPaymentAttempts.id),
-];
+function verificationQueueOrder() {
+  return [
+    desc(leadPaymentAttempts.isResubmission),
+    asc(leadPaymentAttempts.createdAt),
+    asc(leadPaymentAttempts.id),
+  ];
+}
 
 function verificationJoins(tenantId: string) {
   return {
@@ -85,7 +87,7 @@ function verificationConditions(
   return and(...conditions);
 }
 
-/** The queue preview and its count share the same capped set of distinct attempts. */
+/** The preview joins only single rows by primary key, so each attempt counts once. */
 export async function readVerificationQueuePreview(
   tx: VerificationTransaction,
   ctx: VerificationReadContext
@@ -110,7 +112,7 @@ export async function readVerificationQueuePreview(
     .innerJoin(branches, joins.branch)
     .innerJoin(user, joins.agent)
     .where(verificationConditions(ctx.tenantId, readScope, { view: 'queue' }))
-    .orderBy(...verificationQueueOrder)
+    .orderBy(...verificationQueueOrder())
     .limit(VERIFICATION_QUEUE_LIMIT + 1)
     .as('verification_queue');
   const { id, firstName, lastName, amount, currency, status } = queue;
@@ -156,17 +158,14 @@ export async function getVerificationRequests(
   const member = aliasedTable(user, 'member');
   const showActivation = view === 'history' && canResendActivationInvite(userRole);
 
-  // Sorting: Queue = FIFO (Oldest First), History = LIFO (Newest First)
-  // For Resubmission: Should bubble to top?
-  // Usually Queue is FIFO. But Resubmitted items are "urgent".
-  // If we want Resubmitted at top, we sort by isResubmission DESC, then createdAt ASC.
-  const orderBy = view === 'queue' ? verificationQueueOrder : [desc(leadPaymentAttempts.updatedAt)];
-
   // Limit: Keep UI fast
   const limit = view === 'history' ? 50 : VERIFICATION_QUEUE_LIMIT;
   const joins = verificationJoins(tenantId);
 
   return withTenantAuthority(ctx.authority, async tx => {
+    // Resubmissions first, then oldest in the queue. History shows newest updates first.
+    const orderBy =
+      view === 'queue' ? verificationQueueOrder() : [desc(leadPaymentAttempts.updatedAt)];
     let queryBuilder = tx
       .select({
         id: leadPaymentAttempts.id,

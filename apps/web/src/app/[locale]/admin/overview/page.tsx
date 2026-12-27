@@ -61,9 +61,13 @@ export default async function AdminOverviewPage({
   // Only the first page without a next cursor proves the total of the failed queue.
   const deliveries = failedDeliveries.success ? failedDeliveries.data : undefined;
   const failedLabel = copy('admin.failedDeliveries.title');
-  const failedCount =
-    deliveries?.cursor === null ? formatNumber(deliveries.items.length, locale) : null;
-  const failedError = deliveries ? undefined : copy('admin.failedDeliveries.load_error');
+  const failedTotal = deliveries?.cursor === null ? deliveries.items.length : null;
+  const failedCount = failedTotal === null ? null : formatNumber(failedTotal, locale);
+  const failedMessage = !deliveries
+    ? copy('admin.failedDeliveries.load_error')
+    : failedTotal === 0
+      ? copy('admin.failedDeliveries.empty')
+      : undefined;
   const paymentLabel = copy('admin.leads.overview.title');
   const { unassignedClaims, paymentVerification } = overview.queueCounts;
   const oldest = overview.oldestUnassignedClaim;
@@ -82,7 +86,7 @@ export default async function AdminOverviewPage({
             title: failedLabel,
             href: FAILED_QUEUE,
             label: copy('common.view'),
-            message: failedError,
+            message: failedMessage,
           }
         : {
             title: copy('nav.office.adminOverview.calm'),
@@ -119,7 +123,7 @@ export default async function AdminOverviewPage({
             count={failedCount}
             testId="admin-home-failed"
           >
-            {failedError && <p>{failedError}</p>}
+            {failedMessage && <p>{failedMessage}</p>}
             <Link href={FAILED_QUEUE} prefetch={false} className={styles.listLink}>
               {copy('nav.office.adminOverview.openList')}
             </Link>
@@ -139,7 +143,7 @@ export default async function AdminOverviewPage({
         t={t}
         locale={locale}
         label={copy('nav.overview')}
-        unassignedLabel={copy('admin.claims_page.case_list.turn.unassigned')}
+        unassignedLabel={oldest ? undefined : copy('admin.claims_page.case_list.turn.unassigned')}
       />
     </div>
   );
@@ -158,7 +162,7 @@ function OverviewSummary({
   t: OverviewT;
   locale: string;
   label: string;
-  unassignedLabel: string;
+  unassignedLabel?: string;
 }>) {
   const kpis = [
     { id: 'members', label: t('kpis.members'), count: overview.kpis.totalMembers },
@@ -174,9 +178,11 @@ function OverviewSummary({
         <ChevronDown aria-hidden="true" />
       </summary>
       <div className={styles.summaryContent}>
-        <Link href={UNASSIGNED_QUEUE} className={styles.listLink} prefetch={false}>
-          {unassignedLabel}
-        </Link>
+        {unassignedLabel && (
+          <Link href={UNASSIGNED_QUEUE} className={styles.listLink} prefetch={false}>
+            {unassignedLabel}
+          </Link>
+        )}
         <div className={styles.kpis} data-testid="admin-overview-kpis">
           {kpis.map(({ id, label, count }) => (
             <article key={id} data-testid={`admin-overview-kpi-${id}`}>
