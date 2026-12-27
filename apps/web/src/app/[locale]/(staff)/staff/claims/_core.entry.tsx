@@ -5,8 +5,8 @@ import officeStyles from '@/components/office/office-form.module.css';
 import { PageHead } from '@interdomestik/ui';
 import {
   countStaffClaims,
-  getAssignedStaffClaimAttention,
   getStaffClaimsList,
+  type StaffClaimsListItem,
 } from '@interdomestik/domain-claims';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -15,7 +15,8 @@ import { buildStaffClaimsFilterOptions } from './staff-claims-filter-options';
 import { StaffClaimsControls } from './staff-claims-controls';
 import { StaffClaimsPagination } from './staff-claims-pagination';
 import { StaffClaimsOverview } from './staff-claims-overview';
-import { getStaffClaimsPageView } from './staff-claims-page-filters';
+import { staffQueueView } from './staff-claims-page-filters';
+import { staffTaskLabels } from './staff-case-next-step';
 import { StaffClaimsQueue } from './staff-claims-queue';
 import { buildResultsSummary } from './staff-claims-results-summary';
 import { StaffClaimsRow } from './staff-claims-row';
@@ -72,60 +73,52 @@ export default async function StaffClaimsPage({
     status: currentStatus,
     authority,
   };
-  // The true total comes from the list's own scope; a page past the end falls back to the last.
-  const total = await countStaffClaims(queueFilters);
-  if (total === null) return notFound();
-  const pageCount = Math.max(1, Math.ceil(total / STAFF_CLAIMS_PAGE_SIZE));
-  const currentPage = Math.min(parseStaffClaimsPage(resolvedSearchParams.page), pageCount);
-
-  const claims = await getStaffClaimsList({
-    ...queueFilters,
-    limit: STAFF_CLAIMS_PAGE_SIZE,
-    offset: (currentPage - 1) * STAFF_CLAIMS_PAGE_SIZE,
-  });
-  if (!claims) return notFound();
-
-  const attention =
-    session.user.role === 'staff'
-      ? await getAssignedStaffClaimAttention(
-          session,
-          authority,
-          claims.filter(claim => claim.staffId === session.user.id).map(claim => claim.id)
-        )
-      : {};
-  const queueGroup = (
-    claim: (typeof claims)[number]
-  ): 'staff' | 'member' | 'untracked' | 'unassigned' | null => {
-    if (session.user.role !== 'staff') return null;
-    if (claim.staffId !== session.user.id) return 'unassigned';
-    return attention[claim.id]?.nextActor ?? 'untracked';
-  };
-  const groupOrder = { staff: 0, member: 1, untracked: 2, unassigned: 3 } as const;
-  const displayedClaims =
-    session.user.role === 'staff'
-      ? [...claims].sort(
-          (left, right) =>
-            (groupOrder[queueGroup(left)!] ?? 3) - (groupOrder[queueGroup(right)!] ?? 3)
-        )
-      : claims;
+  const requestedPage = parseStaffClaimsPage(resolvedSearchParams.page);
   const view =
     session.user.role === 'staff'
-      ? getStaffClaimsPageView(
-          displayedClaims,
-          attention,
-          queueGroup,
-          getSingleParam(resolvedSearchParams.view)
-        )
-      : null;
+      ? staffQueueView(getSingleParam(resolvedSearchParams.view))
+      : undefined;
+  const queue = view
+    ? await getStaffClaimsList({
+        ...queueFilters,
+        limit: STAFF_CLAIMS_PAGE_SIZE,
+        queue: { session, page: requestedPage, view, taskLabels: staffTaskLabels(tClaims) },
+      })
+    : null;
+  const total = view ? queue?.counts[view] : await countStaffClaims(queueFilters);
+  if (total == null) return notFound();
+  const pageCount = Math.max(1, Math.ceil(total / STAFF_CLAIMS_PAGE_SIZE));
+  const currentPage = queue ? queue.page : Math.min(requestedPage, pageCount);
+  const claims =
+    queue?.claims ??
+    (await getStaffClaimsList({
+      ...queueFilters,
+      limit: STAFF_CLAIMS_PAGE_SIZE,
+      offset: (currentPage - 1) * STAFF_CLAIMS_PAGE_SIZE,
+    }));
+  if (!claims) return notFound();
+
+  const attention = queue?.attention ?? {};
+  const queueGroup = (claim: StaffClaimsListItem) => {
+    if (!view) return null;
+    return attention[claim.id]?.nextActor === 'member' ? 'member' : 'staff';
+  };
+  const displayedClaims = view
+    ? [
+        ...claims.filter(claim => queueGroup(claim) === 'staff'),
+        ...claims.filter(claim => queueGroup(claim) === 'member'),
+      ]
+    : claims;
   const hrefFilters = {
     assigned: currentAssignment,
     diasporaOrigin: currentDiasporaOrigin,
     search: currentSearch,
     status: currentStatus,
+    view,
   };
   const paginationHref = (page: number) =>
-    `/${locale}${buildStaffClaimsHref({ ...hrefFilters, view: view?.active, page })}`;
-  const shown = view && tClaims('staff_queue.picture.results', { count: view.claims.length });
+    `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page })}`;
+  const shown = view && tClaims('staff_queue.picture.results', { count: total });
   const hasActiveFilters =
     !!currentSearch ||
     !!currentStatus ||
@@ -143,6 +136,7 @@ export default async function StaffClaimsPage({
       currentDiasporaOrigin,
       currentSearch,
       currentStatus,
+      view,
       role: session.user.role,
       tClaims,
       tStatus,
@@ -187,13 +181,13 @@ export default async function StaffClaimsPage({
         formAction={`/${locale}/staff/claims`}
         hiddenFields={hiddenFields}
         overview={
+          queue &&
           view && (
             <StaffClaimsOverview
               view={view}
-              filters={{ ...hrefFilters, page: currentPage }}
+              queue={queue}
+              filters={hrefFilters}
               locale={locale}
-              paged={pageCount > 1}
-              dueAt={view.oldest && attention[view.oldest.id]?.overdueFollowUpDueAt}
               tClaims={tClaims}
             />
           )
@@ -201,9 +195,13 @@ export default async function StaffClaimsPage({
         visibleResults={shown}
         pendingFilterLabel={tClaims('staff_queue.pending_filter')}
         pendingSearchLabel={tClaims('staff_queue.pending_search')}
-        searchInputLabel={tClaims('staff_queue.search_label')}
+        searchInputLabel={tClaims(
+          view ? 'staff_queue.picture.search_label' : 'staff_queue.search_label'
+        )}
         searchLabel={tClaims('staff_queue.search')}
-        searchPlaceholder={tClaims('staff_queue.search_placeholder')}
+        searchPlaceholder={tClaims(
+          view ? 'staff_queue.picture.search_placeholder' : 'staff_queue.search_placeholder'
+        )}
         statusFilterLabel={tClaims('staff_queue.status_filter_label')}
         statusOptions={statusFilterOptions}
         showDefaultAssignment={session.user.role === 'staff'}
@@ -214,16 +212,16 @@ export default async function StaffClaimsPage({
           {view && (
             <>
               {' '}
-              {shown} {tClaims(`staff_queue.picture.filter.${view.active}`)}
+              {shown} {tClaims(`staff_queue.picture.filter.${view}`)}
             </>
           )}
         </output>
 
         <StaffClaimsQueue
-          claims={view?.claims ?? displayedClaims}
+          claims={displayedClaims}
           getGroup={queueGroup}
-          hasActiveFilters={hasActiveFilters || (view !== null && view.active !== 'all')}
-          picture={view !== null}
+          hasActiveFilters={hasActiveFilters || (view !== undefined && view !== 'all')}
+          picture={!!view}
           locale={locale}
           renderRow={(claim, heading) => (
             <StaffClaimsRow
@@ -231,7 +229,7 @@ export default async function StaffClaimsPage({
               claim={claim}
               currentStaffId={session.user.id}
               heading={heading}
-              picture={view !== null}
+              picture={!!view}
               locale={locale}
               attention={
                 session.user.role === 'staff' && claim.staffId === session.user.id

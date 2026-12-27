@@ -18,7 +18,7 @@ export type StaffClaimsListItem = {
   diasporaCountry: string | null;
 };
 
-type ClaimRow = {
+export type ClaimRow = {
   id: string;
   claimNumber: string | null;
   companyName: string | null;

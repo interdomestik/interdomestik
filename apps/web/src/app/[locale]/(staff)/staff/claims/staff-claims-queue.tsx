@@ -65,9 +65,9 @@ export function StaffClaimsQueue({
             step: groups.has(null) ? undefined : tClaims('staff_queue.table.next_step'),
             turn: tClaims('staff_queue.table.turn'),
             phase: tClaims('staff_queue.table.stage'),
-            member: tClaims('staff_queue.table.member'),
+            member: picture ? undefined : tClaims('staff_queue.table.member'),
             action: picture ? tClaims('staff_queue.table.action') : undefined,
-            updated: tClaims('staff_queue.table.updated'),
+            updated: picture ? undefined : tClaims('staff_queue.table.updated'),
           }}
           groups={Array.from(groups, ([group, rows]) => ({
             key: group ?? 'manager',

@@ -36,6 +36,8 @@
       },
       "staff_queue": {
         "picture": {
+          "search_label": "Search by case or task",
+          "search_placeholder": "E.g. glass or water",
           "title": "Staff cases",
           "filter": {
             "all": "All",
@@ -44,7 +46,6 @@
             "late": "Overdue"
           },
           "results": "Cases shown · {count, number}",
-          "page_counts": "Counts for this page",
           "group": {
             "staff": "Office is working",
             "member": "Awaiting member"

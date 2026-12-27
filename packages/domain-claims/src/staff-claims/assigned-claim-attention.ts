@@ -23,7 +23,27 @@ export type AssignedClaimAttention = {
   overdueFollowUpDueAt: string | null;
   /** Set when the earliest overdue date is a case or correspondence follow-up of the register. */
   overdueFollowUpSource?: 'case_register';
+  deadline?: StaffClaimDeadline;
+  task?: StaffClaimTask;
 };
+
+export type StaffClaimDeadline = {
+  dueAt: string;
+  source: 'case_register' | 'correspondence' | 'member_request';
+};
+
+export type StaffClaimTask = 'register' | 'review' | 'await' | 'contact' | 'assign';
+
+// Also used by the queue's set-based read. Answered correspondence has no pending follow-up.
+export const unansweredOutbound = () => sql`outbound.direction = 'outbound'
+  and outbound.follow_up_at is not null
+  and not exists (
+    select 1 from "claim_correspondence" as correspondence_reply
+    where correspondence_reply.tenant_id = outbound.tenant_id
+      and correspondence_reply.claim_id = outbound.claim_id
+      and correspondence_reply.in_reply_to_id = outbound.id
+      and correspondence_reply.direction = 'inbound'
+  )`;
 
 type RequestProgressRow = {
   claimId: string;
@@ -84,15 +104,7 @@ function readCaseFollowUps(
         select min(outbound.follow_up_at) from "claim_correspondence" as outbound
         where outbound.tenant_id = "claim"."tenant_id"
           and outbound.claim_id = "claim"."id"
-          and outbound.direction = 'outbound'
-          and outbound.follow_up_at is not null
-          and not exists (
-            select 1 from "claim_correspondence" as correspondence_reply
-            where correspondence_reply.tenant_id = outbound.tenant_id
-              and correspondence_reply.claim_id = outbound.claim_id
-              and correspondence_reply.in_reply_to_id = outbound.id
-              and correspondence_reply.direction = 'inbound'
-          )
+          and ${unansweredOutbound()}
       )`.mapWith((value: string | Date) => new Date(value)),
     })
     .from(claims)

@@ -7,10 +7,6 @@
   overflow-wrap: anywhere;
 }
 
-.workspace [data-slot='filter-bar'] {
-  margin-bottom: 0;
-}
-
 .workspace[data-picture-queue] {
   width: 100%;
   max-width: 50rem;
@@ -19,10 +15,6 @@
 
 .workspace[data-picture-queue] .controls [data-slot='filter-bar'] {
   display: flex;
-}
-
-.workspace[data-picture-queue] .controls [data-slot='filter-bar']:has(~ .board [data-office-list]) {
-  margin-block-end: calc(-1 * var(--sp-3));
 }
 
 .searchLabel {
@@ -61,16 +53,11 @@
   color: hsl(var(--primary-foreground));
 }
 
-.pageCounts,
 .visibleResults {
   flex-basis: 100%;
   margin: 0;
   color: hsl(var(--muted-foreground));
   font-variant-numeric: tabular-nums;
-}
-
-.pageCounts {
-  font-size: var(--fs-14);
 }
 
 .late {
@@ -157,23 +144,22 @@
   outline-offset: -3px;
 }
 
-.workspace [data-office-column='action']:empty {
-  display: none;
-}
-
 .workspace [data-with-action] > [data-office-column='action'] {
   flex: 1 0 100%;
 }
 
 .workspace [data-with-action] [data-office-column='title'] a {
   display: inline-flex;
-  align-items: center;
+  align-items: start;
   min-width: 44px;
-  min-height: 44px;
+  position: relative;
 }
 
 .workspace [data-with-action] [data-office-column='title'] a::after {
-  content: none;
+  content: '';
+  inset-block-end: auto;
+  min-height: 44px;
+  z-index: 1;
 }
 
 .workspace [data-with-action] [data-office-column='title'] a:hover {
@@ -211,6 +197,49 @@
   }
 }
 
+[data-picture-queue] .controls [data-slot='filter-group']:not([data-open]) {
+  display: none;
+}
+
+[data-picture-queue] .controls button[data-slot='filter-toggle'] {
+  display: inline-flex;
+  min-height: 44px;
+}
+
+.controls form a {
+  min-height: max(44px, var(--control));
+}
+
+.phaseChip {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
+  padding: 0.125em 0.65em;
+  background: hsl(var(--primary-mark));
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.rowFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+@media (max-width: 899.9px) {
+  .workspace[data-picture-queue] [data-office-list] tr[data-with-action] {
+    padding-block-end: var(--sp-2);
+  }
+
+  .workspace[data-picture-queue] [data-office-column='phase'] {
+    flex-basis: 100%;
+  }
+
+  .workspace[data-picture-queue] [data-office-column='phase'] [data-office-desktop] {
+    display: none;
+  }
+}
+
 @media (min-width: 900px) {
   .workspace[data-picture-queue] [data-office-list] thead {
     position: absolute;
@@ -220,26 +249,40 @@
     clip-path: inset(50%);
   }
 
-  /* The shared table gives rows with a next step six columns. Staff task rows use three. */
-  .workspace.workspace[data-picture-queue] [data-office-list] tr[data-with-action] {
+  .workspace.workspace[data-picture-queue] [data-office-list] tr[data-testid='staff-claims-row'] {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 0.9fr);
     grid-template-areas:
       'title step action'
       'phase step action'
-      'detail member action'
-      'turn updated action';
-    gap: var(--sp-1) var(--sp-2);
+      'turn step action';
+    gap: var(--sp-1) var(--sp-3);
   }
 
-  .workspace[data-picture-queue]
-    [data-office-list]
-    tr[data-with-action]
-    > [data-office-column='title'] {
+  .workspace[data-picture-queue] [data-office-list] tr > [data-office-column='title'] {
     grid-row: title;
-    align-self: center;
+    align-self: end;
   }
 
-  .workspace [data-with-action] > [data-office-column='action'] {
+  .workspace[data-picture-queue] [data-office-column='step'] {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .workspace[data-picture-queue] [data-office-column='action'] {
     grid-area: action;
+  }
+
+  .workspace[data-picture-queue] [data-office-column='turn'] > [data-tone='turn'],
+  .workspace[data-picture-queue]
+    [data-office-column='turn']
+    > [data-office-desktop]:not([data-tone='attention']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .workspace [data-with-action] [data-office-column='title'] a::after {
+    inset-block-start: -12px;
   }
 }

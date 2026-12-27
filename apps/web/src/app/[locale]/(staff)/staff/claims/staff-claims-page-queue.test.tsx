@@ -3,7 +3,7 @@ import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
+import { pageMocks as mocks, queueFixture, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/en/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
@@ -61,7 +61,6 @@ describe('StaffClaimsPage queue wiring', () => {
     mocks.getSession.mockReset().mockResolvedValue(sessionFor('branch_manager'));
     mocks.getClaims.mockReset().mockResolvedValue([]);
     mocks.countClaims.mockReset().mockResolvedValue(0);
-    mocks.getAttention.mockReset().mockResolvedValue({});
   });
 
   it('treats a search alone as filtered: filtered empty copy and a Clear filters link', async () => {
@@ -84,12 +83,17 @@ describe('StaffClaimsPage queue wiring', () => {
 
   it('groups the staff queue: group h2 and claim h3', async () => {
     mocks.getSession.mockResolvedValueOnce(sessionFor('staff'));
-    mocks.getClaims.mockResolvedValueOnce([queueClaim]);
+    mocks.getClaims.mockResolvedValueOnce(
+      queueFixture({
+        claims: [queueClaim],
+        counts: { all: 1, office: 1, member: 0, late: 0 },
+      })
+    );
     await renderPage();
 
-    const group = screen.getByRole('rowgroup', { name: 'Unassigned cases' });
+    const group = screen.getByRole('rowgroup', { name: 'Office is working' });
     expect(within(group).getByRole('heading', { level: 2 })).toBe(
-      screen.getByTestId('staff-claims-group-unassigned')
+      screen.getByTestId('staff-claims-group-staff')
     );
     expect(within(group).getByRole('heading', { level: 3, name: 'Rast' })).toBeVisible();
   });
@@ -106,67 +110,9 @@ describe('StaffClaimsPage queue wiring', () => {
     expect(screen.queryByTestId('staff-claims-page-filters')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claims-late-case')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claims-task-link')).not.toBeInTheDocument();
-    expect(mocks.getAttention).not.toHaveBeenCalled();
-  });
-
-  it('shows the oldest office deadline and keeps the search and page in the filter address', async () => {
-    mocks.getSession.mockResolvedValueOnce(sessionFor('staff'));
-    mocks.countClaims.mockResolvedValueOnce(25);
-    mocks.getClaims.mockResolvedValueOnce([
-      { ...queueClaim, id: 'newer', staffId: 'user-1' },
-      { ...queueClaim, id: 'oldest', staffId: 'user-1', claimNumber: 'CLM-KS-2026-000004' },
-    ]);
-    mocks.getAttention.mockResolvedValueOnce({
-      newer: {
-        nextActor: 'staff',
-        overdueFollowUpDueAt: '2026-09-28T09:00:00.000Z',
-        overdueFollowUpSource: 'case_register',
-      },
-      oldest: {
-        nextActor: 'staff',
-        overdueFollowUpDueAt: '2026-09-25T09:00:00.000Z',
-        overdueFollowUpSource: 'case_register',
-      },
-    });
-    await renderPage({ page: '2', search: 'Case', view: 'late' });
-
-    const facet = screen.getByTestId('staff-claims-page-filter-late');
-    expect(screen.getByTestId('staff-claims-page-filters').firstElementChild).toBe(facet);
-    expect(facet).toHaveAttribute('aria-current', 'true');
-    expect(facet).toHaveAttribute('href', '/staff/claims?search=Case&view=late&page=2');
-    expect(facet.querySelector('b')).toHaveTextContent('2');
-    const late = within(screen.getByTestId('staff-claims-late-case'));
-    expect(late.getByRole('heading')).toHaveTextContent('Rast · 04');
-    expect(late.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getAllByTestId('staff-claims-task-link')[0]).toHaveAttribute(
-      'href',
-      '/staff/claims/oldest#staff-claim-documents'
+    expect(mocks.getClaims).toHaveBeenCalledExactlyOnceWith(
+      expect.not.objectContaining({ queue: expect.anything() })
     );
-    expect(mocks.getAttention).toHaveBeenCalledTimes(1);
-  });
-
-  it('omits the late office card when only the member deadline has passed', async () => {
-    mocks.getSession.mockResolvedValueOnce(sessionFor('staff'));
-    mocks.countClaims.mockResolvedValueOnce(1);
-    mocks.getClaims.mockResolvedValueOnce([{ ...queueClaim, staffId: 'user-1' }]);
-    mocks.getAttention.mockResolvedValueOnce({
-      'claim-1': { nextActor: 'member', overdueFollowUpDueAt: '2026-09-28T09:00:00.000Z' },
-    });
-    await renderPage();
-    expect(screen.queryByTestId('staff-claims-late-case')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('staff-claims-page-filter-late')).not.toBeInTheDocument();
-    expect(screen.getByTestId('staff-claim-overdue-follow-up')).toBeInTheDocument();
-    expect(screen.getByTestId('staff-claims-task-link')).toHaveAttribute(
-      'href',
-      '/staff/claims/claim-1#staff-claim-requests'
-    );
-  });
-
-  it('propagates a failed staff list read without constructing the page counts', async () => {
-    mocks.getSession.mockResolvedValueOnce(sessionFor('staff'));
-    mocks.getClaims.mockRejectedValueOnce(new Error('queue read failed'));
-    await expect(renderPage()).rejects.toThrow('queue read failed');
-    expect(mocks.getAttention).not.toHaveBeenCalled();
   });
 
   it('names every active filter and the search in the settled status', async () => {

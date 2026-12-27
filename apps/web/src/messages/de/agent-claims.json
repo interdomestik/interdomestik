@@ -36,6 +36,8 @@
       },
       "staff_queue": {
         "picture": {
+          "search_label": "Nach Fall oder Aufgabe suchen",
+          "search_placeholder": "Z. B. Glas oder Wasser",
           "title": "Fälle des Teams",
           "filter": {
             "all": "Alle",
@@ -44,7 +46,6 @@
             "late": "Überfällig"
           },
           "results": "Angezeigte Fälle · {count, number}",
-          "page_counts": "Anzahlen auf dieser Seite",
           "group": {
             "staff": "Büro bearbeitet",
             "member": "Wartet auf Mitglied"

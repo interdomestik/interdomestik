@@ -19,7 +19,8 @@ const COLUMNS = ['title', 'phase', 'turn', 'member', 'step', 'updated', 'action'
 type Column = (typeof COLUMNS)[number];
 type CaseGroup = Readonly<{ key: string; label?: string; headingId?: string; rows: ReactNode }>;
 type Columns = Readonly<
-  Record<Exclude<Column, 'step' | 'action'>, string> & { step?: string; action?: string }
+  Record<Exclude<Column, 'step' | 'action' | 'updated' | 'member'>, string> &
+    Partial<Record<'step' | 'action' | 'updated' | 'member', string>>
 >;
 type Pill = Readonly<{
   tone: StatusTone;
@@ -36,7 +37,7 @@ type RowProps = Readonly<{
   detail?: ReactNode;
   phase: ReactNode;
   member: ReactNode;
-  updated: string;
+  updated?: string;
   pill?: Pill | null;
   turnDetail?: ReactNode;
   closed?: boolean;
@@ -113,9 +114,7 @@ export function CaseRow({
       data-closed={closed ? '' : undefined}
       data-testid={testId}
     >
-      {COLUMNS.filter(column =>
-        column === 'step' || column === 'action' ? cells[column] !== undefined : true
-      ).map(column => (
+      {COLUMNS.filter(column => cells[column] !== undefined).map(column => (
         <TableCell
           key={column}
           role="cell"

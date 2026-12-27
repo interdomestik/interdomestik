@@ -36,6 +36,8 @@
       },
       "staff_queue": {
         "picture": {
+          "search_label": "Pretraži po predmetu ili zadatku",
+          "search_placeholder": "Npr. staklo ili voda",
           "title": "Predmeti osoblja",
           "filter": {
             "all": "Svi",
@@ -44,7 +46,6 @@
             "late": "Zakasneli"
           },
           "results": "Prikazani predmeti · {count, number}",
-          "page_counts": "Brojevi za ovu stranicu",
           "group": {
             "staff": "Kancelarija radi",
             "member": "Čeka se član"

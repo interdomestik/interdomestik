@@ -3,9 +3,14 @@ import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
-import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
+import type {
+  StaffQueueDeadline,
+  StaffQueuePage,
+  StaffQueueView,
+} from '@interdomestik/domain-claims';
+import { staffQueueFacets } from './staff-claims-page-filters';
+import { staffDeadlineSection } from './staff-case-next-step';
 import { buildStaffClaimsHref } from './_claims-href';
-import type { getStaffClaimsPageView } from './staff-claims-page-filters';
 import styles from './staff-queue-workspace.module.css';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -15,32 +20,28 @@ export function StaffClaimsOverview({
   filters,
   locale,
   tClaims,
-  dueAt,
-  paged,
+  queue,
 }: Readonly<{
-  view: ReturnType<typeof getStaffClaimsPageView>;
+  view: StaffQueueView;
+  queue: StaffQueuePage;
   filters: Parameters<typeof buildStaffClaimsHref>[0];
   locale: string;
   tClaims: Translate;
-  dueAt?: string | null;
-  paged: boolean;
 }>) {
   return (
     <>
-      {view.oldest && dueAt && (
-        <LateCase claim={view.oldest} dueAt={dueAt} locale={locale} tClaims={tClaims} />
-      )}
+      {queue.oldestLate && <LateCase claim={queue.oldestLate} locale={locale} tClaims={tClaims} />}
       <nav
         className={styles.facets}
         aria-label={tClaims('staff_queue.filters_label')}
         data-testid="staff-claims-page-filters"
       >
-        {view.counts.map(({ value, count }) => (
+        {staffQueueFacets(queue.counts, view).map(({ value, count }) => (
           <Link
             key={value}
             href={buildStaffClaimsHref({ ...filters, view: value })}
             prefetch={false}
-            aria-current={view.active === value ? 'true' : undefined}
+            aria-current={view === value ? 'true' : undefined}
             data-testid={`staff-claims-page-filter-${value}`}
           >
             <span>{tClaims(`staff_queue.picture.filter.${value}`)}</span>
@@ -48,22 +49,21 @@ export function StaffClaimsOverview({
           </Link>
         ))}
       </nav>
-      {paged && <p className={styles.pageCounts}>{tClaims('staff_queue.picture.page_counts')}</p>}
     </>
   );
 }
 
 function LateCase({
   claim,
-  dueAt,
   locale,
   tClaims,
 }: Readonly<{
-  claim: StaffClaimsListItem;
-  dueAt: string;
+  claim: StaffQueueDeadline;
   locale: string;
   tClaims: Translate;
 }>) {
+  const { dueAt, source } = claim;
+  const member = source === 'member_request';
   const title = claim.title || claim.claimNumber || claim.id;
   const reference = claim.claimNumber?.replace(/^CLM-[A-Z0-9]{2,10}-\d{4}-0*(\d{2,6})$/i, '$1');
   const caseSegment = toLinkPathSegment(claim.id);
@@ -79,9 +79,15 @@ function LateCase({
           {title}
           {reference && reference !== title && <> · {reference}</>}
         </h2>
-        <p data-testid="staff-claims-late-task">{tClaims('staff_queue.picture.register_task')}</p>
+        <p data-testid="staff-claims-late-task">
+          {tClaims(
+            member ? 'staff_queue.picture.contact_member' : 'staff_queue.picture.register_task'
+          )}
+        </p>
         <p data-testid="staff-claims-late-deadline">
-          {tClaims('staff_queue.picture.office_deadline')}{' '}
+          {tClaims(
+            member ? 'staff_queue.picture.member_deadline' : 'staff_queue.picture.office_deadline'
+          )}{' '}
           <time dateTime={dueAt}>{formatPilotDate(dueAt, locale, '')}</time>
         </p>
       </div>
@@ -99,7 +105,10 @@ function LateCase({
       </svg>
       {caseSegment !== null && (
         <Button asChild className={styles.lateAction}>
-          <Link href={`/staff/claims/${caseSegment}`} prefetch={false}>
+          <Link
+            href={`/staff/claims/${caseSegment}#${staffDeadlineSection(source)}`}
+            prefetch={false}
+          >
             {tClaims('staff_queue.picture.open_follow_up')}
           </Link>
         </Button>

@@ -14,13 +14,22 @@ import { withTenant } from '@interdomestik/database/tenant-security';
 import { aliasedTable, sql } from 'drizzle-orm';
 import type { DiasporaOriginFilter } from '../claims/diaspora-origin-filter';
 import { claimLifecycleStatusSql } from '../claims/lifecycle-read-sql';
+import { resolveRegisterQueueActor } from '../claims/case-register-access';
 import { buildValidDiasporaOriginNoteCondition } from './staff-claims-diaspora-origin-notes';
 import {
   buildStaffClaimsListConditions,
+  buildStaffClaimsSearchCondition,
   type StaffClaimsAssignmentFilter,
 } from './staff-claims-list-filters';
 import { mapStaffClaimsListRows, type StaffClaimsListItem } from './staff-claims-list-mapper';
 import { resolveStaffClaimReader } from './reader-policy';
+import {
+  mapStaffQueuePage,
+  staffQueueStatement,
+  type StaffQueueReadRow,
+  type StaffQueueOptions,
+  type StaffQueuePage,
+} from './staff-claims-queue-read';
 
 export type { StaffClaimsAssignmentFilter, StaffClaimsListItem };
 
@@ -75,15 +84,20 @@ export async function countStaffClaims(filters: StaffClaimsQueueFilters): Promis
  * The staff queue for the reader the authority grants. Null when the authority grants no staff
  * claim reader; no query runs then. Filters only narrow the reader's queue.
  */
-export async function getStaffClaimsList(params: {
-  authority: TenantAuthority;
-  assignment?: StaffClaimsAssignmentFilter;
-  diasporaOrigin?: DiasporaOriginFilter;
+type StaffClaimsListParams = StaffClaimsQueueFilters & {
   limit: number;
   offset?: number;
-  search?: string;
-  status?: string;
-}): Promise<StaffClaimsListItem[] | null> {
+};
+
+export function getStaffClaimsList(
+  params: StaffClaimsListParams & { queue: StaffQueueOptions }
+): Promise<StaffQueuePage | null>;
+export function getStaffClaimsList(
+  params: StaffClaimsListParams
+): Promise<StaffClaimsListItem[] | null>;
+export async function getStaffClaimsList(
+  params: StaffClaimsListParams & { queue?: StaffQueueOptions }
+): Promise<StaffClaimsListItem[] | StaffQueuePage | null> {
   const {
     authority,
     assignment = 'all',
@@ -96,6 +110,51 @@ export async function getStaffClaimsList(params: {
   const reader = resolveStaffClaimReader(authority);
   if (!reader) return null;
   const { tenantId } = reader;
+  if (params.queue) {
+    if (reader.role !== 'staff') return null;
+    const { queue } = params;
+    const actor = queue.session.user;
+    const attentionAdmitted =
+      actor.role === reader.role &&
+      actor.id === reader.staffId &&
+      (actor.branchId?.trim() || null) === reader.branchId;
+    return withTenantAuthority(authority, async tx => {
+      const searchTerm = search?.trim();
+      const scope = tx
+        .select({
+          tenantId: claims.tenantId,
+          id: claims.id,
+          staffId: sql`${claims.staffId}`.as('staff_id'),
+          updatedAt: sql`${claims.updatedAt}`.as('updated_at'),
+          claimNumber: claims.claimNumber,
+          title: claims.title,
+          textMatch:
+            sql`${searchTerm ? buildStaffClaimsSearchCondition(searchTerm) : sql`true`}`.as(
+              'text_match'
+            ),
+        })
+        .from(claims)
+        .leftJoin(user, eq(claims.userId, user.id))
+        .where(buildQueueScope({ ...params, search: undefined }, tenantId, tx));
+      const result = await tx.execute<StaffQueueReadRow>(
+        staffQueueStatement({
+          scope,
+          attentionStaffId: attentionAdmitted ? reader.staffId : null,
+          registerAdmitted: Boolean(resolveRegisterQueueActor(queue.session, authority)),
+          queue,
+          limit,
+          search,
+        })
+      );
+      const { rows, ...page } = mapStaffQueuePage(result);
+      const history = await readQueueOrigins(
+        tx,
+        tenantId,
+        rows.map(row => row.id)
+      );
+      return { ...page, claims: mapStaffClaimsListRows(rows, history) };
+    });
+  }
   const assignee = aliasedTable(user, 'assignee');
 
   const { rows, historyRows } = await withTenantAuthority(authority, async tx => {
@@ -129,34 +188,39 @@ export async function getStaffClaimsList(params: {
       .offset(offset)
       .limit(limit);
 
-    const claimIds = rows.map(row => row.id);
-    if (claimIds.length === 0) return { rows, historyRows: [] };
-
-    // db-access-guard: tenant-scoped -- reason: scoped by tenant + the page's claim ids under RLS context
-    const historyRows = await tx
-      .selectDistinctOn([claimStageHistory.claimId], {
-        claimId: claimStageHistory.claimId,
-        note: claimStageHistory.note,
-      })
-      .from(claimStageHistory)
-      .where(
-        withTenant(
-          tenantId,
-          claimStageHistory.tenantId,
-          and(
-            inArray(claimStageHistory.claimId, claimIds),
-            buildValidDiasporaOriginNoteCondition(claimStageHistory.note)
-          )
-        )
-      )
-      .orderBy(
-        claimStageHistory.claimId,
-        desc(claimStageHistory.createdAt),
-        desc(claimStageHistory.id)
-      );
-
+    const historyRows = await readQueueOrigins(
+      tx,
+      tenantId,
+      rows.map(row => row.id)
+    );
     return { rows, historyRows };
   });
 
   return mapStaffClaimsListRows(rows, historyRows);
+}
+
+async function readQueueOrigins(tx: TenantTransaction, tenantId: string, claimIds: string[]) {
+  if (claimIds.length === 0) return [];
+  // db-access-guard: tenant-scoped -- reason: scoped by tenant + the page's claim ids under RLS context
+  return tx
+    .selectDistinctOn([claimStageHistory.claimId], {
+      claimId: claimStageHistory.claimId,
+      note: claimStageHistory.note,
+    })
+    .from(claimStageHistory)
+    .where(
+      withTenant(
+        tenantId,
+        claimStageHistory.tenantId,
+        and(
+          inArray(claimStageHistory.claimId, claimIds),
+          buildValidDiasporaOriginNoteCondition(claimStageHistory.note)
+        )
+      )
+    )
+    .orderBy(
+      claimStageHistory.claimId,
+      desc(claimStageHistory.createdAt),
+      desc(claimStageHistory.id)
+    );
 }

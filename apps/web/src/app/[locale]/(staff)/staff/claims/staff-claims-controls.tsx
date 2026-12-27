@@ -207,7 +207,7 @@ export function StaffClaimsControls({
                 placeholder={searchPlaceholder}
                 data-testid="staff-claims-search-input"
               />
-              <div className={`${officeStyles.searchActions} flex flex-wrap`}>
+              <div className={`${officeStyles.searchActions} flex flex-wrap gap-2`}>
                 <button
                   disabled={controlsBusy}
                   className={`${OUTLINED_LINK} scroll-my-24 disabled:cursor-not-allowed`}
@@ -216,20 +216,20 @@ export function StaffClaimsControls({
                 >
                   {searchLabel}
                 </button>
+                {currentSearch && clearSearchHref && (
+                  <Link
+                    href={clearSearchHref}
+                    aria-disabled={controlsBusy ? 'true' : undefined}
+                    className={`${OUTLINED_LINK} scroll-my-24`}
+                    onClick={event => handleClearSearch(event, clearSearchHref)}
+                    prefetch={false}
+                    tabIndex={controlsBusy ? -1 : undefined}
+                  >
+                    {clearSearchLabel}
+                  </Link>
+                )}
               </div>
             </CaseFilterSearch>
-            {currentSearch && clearSearchHref && (
-              <Link
-                href={clearSearchHref}
-                aria-disabled={controlsBusy ? 'true' : undefined}
-                className={`${OUTLINED_LINK} scroll-my-24`}
-                onClick={event => handleClearSearch(event, clearSearchHref)}
-                prefetch={false}
-                tabIndex={controlsBusy ? -1 : undefined}
-              >
-                {clearSearchLabel}
-              </Link>
-            )}
           </div>
         </form>
         {visibleResults && (

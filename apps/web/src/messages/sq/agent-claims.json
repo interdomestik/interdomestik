@@ -36,6 +36,8 @@
       },
       "staff_queue": {
         "picture": {
+          "search_label": "Kërko sipas rastit ose detyrës",
+          "search_placeholder": "P.sh. xham ose ujë",
           "title": "Rastet e stafit",
           "filter": {
             "all": "Të gjitha",
@@ -44,7 +46,6 @@
             "late": "Të vonuara"
           },
           "results": "Raste të shfaqura · {count, number}",
-          "page_counts": "Numërimet për këtë faqe",
           "group": {
             "staff": "Punon zyra",
             "member": "Pritet anëtari"

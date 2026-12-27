@@ -4,19 +4,20 @@ import {
   SECTION_REQUESTS,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
 import styles from './staff-queue-workspace.module.css';
-import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { useTranslations } from 'next-intl';
-import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
 import { CaseRow } from '@/components/office/case-table';
 import type { StatusTone } from '@interdomestik/ui';
-import { Fragment } from 'react';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
 
-import { getOverdueFollowUp, StaffCaseNextStep } from './staff-case-next-step';
+import {
+  getOverdueFollowUp,
+  StaffCaseNextStep,
+  staffDeadlineSection,
+} from './staff-case-next-step';
+import { caseDetail, StaffPhase } from './staff-claims-row-facts';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -95,35 +96,6 @@ function StaffCaseTitle({
   );
 }
 
-/** Number, company and origin, only what is there. */
-function caseDetail(claim: StaffClaimsListItem, tClaims: Translate) {
-  const facts = [
-    claim.claimNumber && (
-      <span key="number" data-office-desktop="">
-        <span className="sr-only">{tClaims('staff_queue.table.reference')} </span>
-        <span data-testid="staff-claim-reference">{claim.claimNumber}</span>
-      </span>
-    ),
-    claim.companyName && (
-      <span key="company" data-office-desktop="">
-        {claim.companyName}
-      </span>
-    ),
-    claim.isDiasporaOrigin && (
-      <span key="origin" data-office-desktop="" data-testid="staff-claim-origin-badge">
-        {tClaims('staff_queue.origin_badge')}
-      </span>
-    ),
-  ].filter(fact => typeof fact === 'object' && fact !== null);
-  if (facts.length === 0) return null;
-  return facts.map((fact, index) => (
-    <Fragment key={fact.key}>
-      {index > 0 && <span data-office-desktop=""> · </span>}
-      {fact}
-    </Fragment>
-  ));
-}
-
 function getTurnPill(turn: Turn | null, unassigned: boolean, t: Translate) {
   if (!turn) return null;
   return {
@@ -161,16 +133,6 @@ function StaffAssignment({
   );
 }
 
-function StaffPhase({
-  claim,
-  unavailable,
-}: Readonly<{ claim: StaffClaimsListItem; unavailable: string }>) {
-  const phase = casePhaseFromStatus(claim.status);
-  if (phase) return <CasePhase phase={phase} turn={null} size="officeList" />;
-  if (claim.status) return <ClaimStatusBadge status={claim.status} plain />;
-  return <span>{claim.stageLabel || unavailable}</span>;
-}
-
 export function StaffClaimsRow({
   attention,
   claim,
@@ -195,38 +157,49 @@ export function StaffClaimsRow({
   const memberTurn = attention?.nextActor === 'member';
   const assignment = getAssignmentStateLabel(claim, currentStaffId, tClaims);
   const closed = claim.status === 'resolved' || claim.status === 'rejected';
-  const taskTarget =
-    picture && mine && !closed && caseHref && attention && attention.nextActor !== 'untracked'
-      ? {
-          section: memberTurn ? SECTION_REQUESTS : SECTION_DOCUMENTS,
-          label: tClaims(
-            memberTurn ? 'staff_queue.picture.open_request' : 'staff_queue.picture.open_documents'
-          ),
-        }
-      : null;
+  const memberName = claim.memberName || unavailable;
+  const registerTask = attention?.task === 'register';
+  const taskSection = !mine
+    ? null
+    : registerTask
+      ? staffDeadlineSection(attention?.deadline?.source ?? 'case_register')
+      : memberTurn
+        ? SECTION_REQUESTS
+        : attention?.nextActor === 'staff'
+          ? SECTION_DOCUMENTS
+          : null;
+  const taskHref = caseHref && taskSection ? `${caseHref}#${taskSection}` : caseHref;
+  const taskLabel =
+    taskSection === SECTION_REQUESTS
+      ? 'staff_queue.picture.open_request'
+      : taskSection === SECTION_DOCUMENTS
+        ? 'staff_queue.picture.open_documents'
+        : 'staff_queue.picture.open_follow_up';
   return (
     <CaseRow
       testId="staff-claims-row"
       closed={closed}
       action={
-        picture
-          ? taskTarget && (
-              <Link
-                className={styles.rowAction}
-                href={`${caseHref}#${taskTarget.section}`}
-                prefetch={false}
-                data-testid="staff-claims-task-link"
-              >
-                <FileText aria-hidden="true" />
-                <span>{taskTarget.label}</span>
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            )
-          : undefined
+        picture && !closed && taskHref ? (
+          <Link
+            className={styles.rowAction}
+            href={taskHref}
+            prefetch={false}
+            data-testid="staff-claims-task-link"
+          >
+            <FileText aria-hidden="true" />
+            <span>{tClaims(taskLabel)}</span>
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        ) : undefined
       }
       pill={getTurnPill(turn, unassigned, tClaims)}
       turnDetail={
-        mine && !memberTurn ? (
+        picture ? (
+          !mine && (
+            <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
+          )
+        ) : mine && !memberTurn ? (
           <span data-office-phone="">
             {attention?.nextActor === 'staff' ? tClaims('staff_queue.turn.staff') : assignment}
           </span>
@@ -248,7 +221,8 @@ export function StaffClaimsRow({
           <StaffCaseNextStep
             attention={attention}
             followUp={followUp}
-            picture={picture && Boolean(taskTarget)}
+            picture={picture}
+            locale={locale}
             deadlineOwner={`${tDetail('informationRequests.dueAt')} · ${tRole(
               attention?.overdueFollowUpSource === 'case_register' ? 'staff' : 'member'
             )}`}
@@ -257,21 +231,42 @@ export function StaffClaimsRow({
           />
         ) : undefined
       }
-      detail={caseDetail(claim, tClaims)}
-      phase={<StaffPhase claim={claim} unavailable={unavailable} />}
-      member={
-        <>
-          <span data-office-desktop={memberTurn ? undefined : ''}>
-            {claim.memberName || unavailable}
-          </span>
-          {claim.memberNumber && (
-            <small data-office-desktop="" data-testid="staff-claim-member-number">
-              #{claim.memberNumber}
-            </small>
-          )}
-        </>
+      detail={picture ? undefined : caseDetail(claim, tClaims)}
+      phase={
+        picture ? (
+          <div className={styles.rowFacts}>
+            <span className={styles.phaseChip}>
+              <StaffPhase claim={claim} unavailable={unavailable} picture />
+            </span>
+            {claim.claimNumber && claim.title && (
+              <small data-office-desktop="" data-testid="staff-claim-reference">
+                {claim.claimNumber}
+              </small>
+            )}
+            <small>{memberName}</small>
+            {claim.isDiasporaOrigin && (
+              <small data-office-desktop="" data-testid="staff-claim-origin-badge">
+                {tClaims('staff_queue.origin_badge')}
+              </small>
+            )}
+          </div>
+        ) : (
+          <StaffPhase claim={claim} unavailable={unavailable} />
+        )
       }
-      updated={formatPilotDate(claim.updatedAt, locale, unavailable)}
+      member={
+        picture ? undefined : (
+          <>
+            <span data-office-desktop={memberTurn ? undefined : ''}>{memberName}</span>
+            {claim.memberNumber && (
+              <small data-office-desktop="" data-testid="staff-claim-member-number">
+                #{claim.memberNumber}
+              </small>
+            )}
+          </>
+        )
+      }
+      updated={picture ? undefined : formatPilotDate(claim.updatedAt, locale, unavailable)}
     />
   );
 }
