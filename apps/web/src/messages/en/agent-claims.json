@@ -35,6 +35,31 @@
         "failed": "The request could not be confirmed. Retry with the same details."
       },
       "staff_queue": {
+        "picture": {
+          "title": "Staff cases",
+          "filter": {
+            "all": "All",
+            "office": "For the office",
+            "member": "Awaiting member",
+            "late": "Overdue"
+          },
+          "results": "Cases shown · {count, number}",
+          "page_counts": "Counts for this page",
+          "group": {
+            "staff": "Office is working",
+            "member": "Awaiting member"
+          },
+          "late": "Overdue",
+          "register_task": "Review the case register",
+          "office_deadline": "Office deadline",
+          "contact_member": "Contact the member",
+          "member_deadline": "Member deadline",
+          "review_evidence": "Review evidence",
+          "await_information": "Waiting for information",
+          "open_follow_up": "Open case",
+          "open_documents": "View documents",
+          "open_request": "View request"
+        },
         "subtitle": "What needs action today.",
         "results_count": "{count, plural, one {# claim} other {# claims}}",
         "results_count_search": "{count, plural, one {# claim} other {# claims}} for “{search}”",

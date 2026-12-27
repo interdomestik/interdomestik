@@ -223,8 +223,12 @@ describe('staff claim attention', () => {
       );
       expect(document.querySelectorAll('[data-slot="status"]')).toHaveLength(3);
       const copy = catalog['agent-claims'].claims.staff_queue.attention;
-      expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(copy.group.staff);
-      expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(copy.group.member);
+      expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(
+        queue.picture.group.staff
+      );
+      expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(
+        queue.picture.group.member
+      );
       expect(screen.getByTestId('staff-claims-group-untracked')).toHaveTextContent(
         copy.group.untracked
       );

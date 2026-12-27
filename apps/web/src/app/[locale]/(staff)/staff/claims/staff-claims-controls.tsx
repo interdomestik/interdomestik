@@ -28,6 +28,8 @@ type Props = Readonly<{
   filtersLabel: string;
   formAction: string;
   hiddenFields: readonly HiddenField[];
+  overview?: ReactNode;
+  visibleResults?: ReactNode;
   pendingFilterLabel: string;
   pendingSearchLabel: string;
   searchInputLabel: string;
@@ -52,6 +54,8 @@ export function StaffClaimsControls({
   filtersLabel,
   formAction,
   hiddenFields,
+  overview,
+  visibleResults,
   pendingFilterLabel,
   pendingSearchLabel,
   searchInputLabel,
@@ -176,6 +180,7 @@ export function StaffClaimsControls({
       data-testid="staff-claims-filters"
     >
       <div data-slot="filter-bar" className={`${officeStyles.bar} ${officeStyles.joined}`}>
+        {overview}
         <form
           action={formAction}
           data-testid="staff-claims-search-form"
@@ -186,7 +191,7 @@ export function StaffClaimsControls({
           {hiddenFields.map(field => (
             <input key={field.name} type="hidden" name={field.name} value={field.value} />
           ))}
-          <label className="sr-only" htmlFor={searchId}>
+          <label className={overview ? styles.searchLabel : 'sr-only'} htmlFor={searchId}>
             {searchInputLabel}
           </label>
           <div
@@ -227,6 +232,11 @@ export function StaffClaimsControls({
             )}
           </div>
         </form>
+        {visibleResults && (
+          <p className={styles.visibleResults} aria-hidden="true">
+            {visibleResults}
+          </p>
+        )}
         <button
           type="button"
           data-slot="filter-toggle"
@@ -268,13 +278,11 @@ export function StaffClaimsControls({
           />
         </div>
       </div>
-
       {controlsBusy && (
         <output className="type-label" data-testid="staff-claims-pending">
           {pendingLabel}
         </output>
       )}
-
       <div className={styles.board}>{children}</div>
     </section>
   );

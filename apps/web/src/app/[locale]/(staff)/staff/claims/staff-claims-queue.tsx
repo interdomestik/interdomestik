@@ -11,6 +11,7 @@ type Props = Readonly<{
   getGroup: (claim: StaffClaimsListItem) => QueueGroup;
   hasActiveFilters: boolean;
   locale: string;
+  picture?: boolean;
   renderRow: (claim: StaffClaimsListItem, heading: 'h2' | 'h3') => ReactNode;
   tClaims: (key: string) => string;
 }>;
@@ -20,6 +21,7 @@ export function StaffClaimsQueue({
   getGroup,
   hasActiveFilters,
   locale,
+  picture,
   renderRow,
   tClaims,
 }: Props) {
@@ -64,11 +66,18 @@ export function StaffClaimsQueue({
             turn: tClaims('staff_queue.table.turn'),
             phase: tClaims('staff_queue.table.stage'),
             member: tClaims('staff_queue.table.member'),
+            action: picture ? tClaims('staff_queue.table.action') : undefined,
             updated: tClaims('staff_queue.table.updated'),
           }}
           groups={Array.from(groups, ([group, rows]) => ({
             key: group ?? 'manager',
-            label: group ? tClaims(`staff_queue.attention.group.${group}`) : undefined,
+            label: group
+              ? tClaims(
+                  picture && (group === 'staff' || group === 'member')
+                    ? `staff_queue.picture.group.${group}`
+                    : `staff_queue.attention.group.${group}`
+                )
+              : undefined,
             headingId: group ? `staff-claims-group-${group}` : undefined,
             rows: rows.map(claim => renderRow(claim, group ? 'h3' : 'h2')),
           }))}

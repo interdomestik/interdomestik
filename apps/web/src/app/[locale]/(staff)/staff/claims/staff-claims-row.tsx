@@ -1,3 +1,9 @@
+import { ArrowRight, FileText } from 'lucide-react';
+import {
+  SECTION_DOCUMENTS,
+  SECTION_REQUESTS,
+} from '@/features/staff/claims/components/staff-claim-workspace-view';
+import styles from './staff-queue-workspace.module.css';
 import { CasePhase } from '@/components/case-phase/CasePhase';
 import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { useTranslations } from 'next-intl';
@@ -19,6 +25,7 @@ type Props = Readonly<{
   currentStaffId: string;
   heading: 'h2' | 'h3';
   locale: string;
+  picture?: boolean;
   attention: AssignedClaimAttention | null;
   tClaims: Translate;
 }>;
@@ -170,6 +177,7 @@ export function StaffClaimsRow({
   currentStaffId,
   heading: Heading,
   locale,
+  picture,
   tClaims,
 }: Props) {
   const tRole = useTranslations('common.roles');
@@ -186,10 +194,36 @@ export function StaffClaimsRow({
   const followUp = getOverdueFollowUp(attention, caseSegment, locale, tClaims);
   const memberTurn = attention?.nextActor === 'member';
   const assignment = getAssignmentStateLabel(claim, currentStaffId, tClaims);
+  const closed = claim.status === 'resolved' || claim.status === 'rejected';
+  const taskTarget =
+    picture && mine && !closed && caseHref && attention && attention.nextActor !== 'untracked'
+      ? {
+          section: memberTurn ? SECTION_REQUESTS : SECTION_DOCUMENTS,
+          label: tClaims(
+            memberTurn ? 'staff_queue.picture.open_request' : 'staff_queue.picture.open_documents'
+          ),
+        }
+      : null;
   return (
     <CaseRow
       testId="staff-claims-row"
-      closed={claim.status === 'resolved' || claim.status === 'rejected'}
+      closed={closed}
+      action={
+        picture
+          ? taskTarget && (
+              <Link
+                className={styles.rowAction}
+                href={`${caseHref}#${taskTarget.section}`}
+                prefetch={false}
+                data-testid="staff-claims-task-link"
+              >
+                <FileText aria-hidden="true" />
+                <span>{taskTarget.label}</span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            )
+          : undefined
+      }
       pill={getTurnPill(turn, unassigned, tClaims)}
       turnDetail={
         mine && !memberTurn ? (
@@ -214,6 +248,7 @@ export function StaffClaimsRow({
           <StaffCaseNextStep
             attention={attention}
             followUp={followUp}
+            picture={picture && Boolean(taskTarget)}
             deadlineOwner={`${tDetail('informationRequests.dueAt')} · ${tRole(
               attention?.overdueFollowUpSource === 'case_register' ? 'staff' : 'member'
             )}`}

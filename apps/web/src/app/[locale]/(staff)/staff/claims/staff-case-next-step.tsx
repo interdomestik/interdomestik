@@ -7,16 +7,43 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 export function StaffCaseNextStep({
   attention,
   followUp,
+  picture = false,
   deadlineOwner,
   unassigned,
   tClaims,
 }: Readonly<{
   attention: AssignedClaimAttention | null;
   followUp: { text: string; date: string; id?: string } | null;
+  picture?: boolean;
   deadlineOwner: string;
   unassigned: boolean;
   tClaims: Translate;
 }>) {
+  if (followUp && picture) {
+    const register = attention?.overdueFollowUpSource === 'case_register';
+    return (
+      <span data-testid="staff-claim-overdue-follow-up">
+        <span
+          id={followUp.id}
+          className="sr-only"
+          data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
+        >
+          {followUp.text}
+        </span>
+        <span className="block">
+          {tClaims(
+            register ? 'staff_queue.picture.register_task' : 'staff_queue.picture.contact_member'
+          )}
+        </span>
+        <span className="block" data-testid="staff-claim-deadline">
+          {tClaims(
+            register ? 'staff_queue.picture.office_deadline' : 'staff_queue.picture.member_deadline'
+          )}{' '}
+          <time dateTime={attention?.overdueFollowUpDueAt ?? undefined}>{followUp.date}</time>
+        </span>
+      </span>
+    );
+  }
   if (followUp) {
     return (
       <span data-testid="staff-claim-overdue-follow-up">
@@ -46,7 +73,22 @@ export function StaffCaseNextStep({
   if (attention && attention.nextActor !== 'untracked') {
     return (
       <span data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
-        {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+        {picture ? (
+          <>
+            <span className="sr-only">
+              {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+            </span>
+            <span aria-hidden="true">
+              {tClaims(
+                attention.nextActor === 'staff'
+                  ? 'staff_queue.picture.review_evidence'
+                  : 'staff_queue.picture.await_information'
+              )}
+            </span>
+          </>
+        ) : (
+          tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)
+        )}
       </span>
     );
   }

@@ -4,12 +4,9 @@ import { STAFF_OFFICE_FORM } from '@/components/office/office-form';
 import officeStyles from '@/components/office/office-form.module.css';
 import { PageHead } from '@interdomestik/ui';
 import {
-  ACTIONABLE_CLAIM_STATUSES,
   countStaffClaims,
   getAssignedStaffClaimAttention,
   getStaffClaimsList,
-  parseDiasporaOriginFilter,
-  type DiasporaOriginFilter,
 } from '@interdomestik/domain-claims';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -17,6 +14,8 @@ import { notFound } from 'next/navigation';
 import { buildStaffClaimsFilterOptions } from './staff-claims-filter-options';
 import { StaffClaimsControls } from './staff-claims-controls';
 import { StaffClaimsPagination } from './staff-claims-pagination';
+import { StaffClaimsOverview } from './staff-claims-overview';
+import { getStaffClaimsPageView } from './staff-claims-page-filters';
 import { StaffClaimsQueue } from './staff-claims-queue';
 import { buildResultsSummary } from './staff-claims-results-summary';
 import { StaffClaimsRow } from './staff-claims-row';
@@ -24,35 +23,19 @@ import styles from './staff-queue-workspace.module.css';
 import {
   STAFF_CLAIMS_PAGE_SIZE,
   buildStaffClaimsHref,
+  buildStaffClaimsQuery,
   getSingleParam,
   parseStaffAssignmentFilter,
   parseStaffClaimsPage,
+  parseStaffStatusFilter,
+  parseSearchTerm,
+  parseDiasporaFilter,
 } from './_claims-href';
 
 type Props = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-
-export type SearchParamValue = string | string[] | undefined;
-
-export type StaffAssignmentFilter = 'all' | 'mine' | 'unassigned';
-
-function parseStaffStatusFilter(value: SearchParamValue) {
-  const filter = getSingleParam(value);
-  return (ACTIONABLE_CLAIM_STATUSES as readonly string[]).includes(filter ?? '')
-    ? (filter as (typeof ACTIONABLE_CLAIM_STATUSES)[number])
-    : undefined;
-}
-
-function parseSearchTerm(value: SearchParamValue) {
-  const normalized = getSingleParam(value)?.trim();
-  return normalized || undefined;
-}
-
-function parseDiasporaFilter(value: SearchParamValue): DiasporaOriginFilter {
-  return parseDiasporaOriginFilter(getSingleParam(value));
-}
 
 export default async function StaffClaimsPage({
   params,
@@ -125,34 +108,35 @@ export default async function StaffClaimsPage({
             (groupOrder[queueGroup(left)!] ?? 3) - (groupOrder[queueGroup(right)!] ?? 3)
         )
       : claims;
+  const view =
+    session.user.role === 'staff'
+      ? getStaffClaimsPageView(
+          displayedClaims,
+          attention,
+          queueGroup,
+          getSingleParam(resolvedSearchParams.view)
+        )
+      : null;
   const hrefFilters = {
     assigned: currentAssignment,
     diasporaOrigin: currentDiasporaOrigin,
     search: currentSearch,
     status: currentStatus,
   };
+  const paginationHref = (page: number) =>
+    `/${locale}${buildStaffClaimsHref({ ...hrefFilters, view: view?.active, page })}`;
+  const shown = view && tClaims('staff_queue.picture.results', { count: view.claims.length });
   const hasActiveFilters =
     !!currentSearch ||
     !!currentStatus ||
     currentAssignment !== 'all' ||
     currentDiasporaOrigin !== 'all';
-  const hiddenFields: Array<{ name: string; value: string }> = [];
-  if (currentAssignment === 'mine' || currentAssignment === 'unassigned') {
-    hiddenFields.push({ name: 'assigned', value: currentAssignment });
-  }
-  if (currentStatus) {
-    hiddenFields.push({ name: 'status', value: currentStatus });
-  }
-  if (currentDiasporaOrigin === 'diaspora') {
-    hiddenFields.push({ name: 'diaspora', value: currentDiasporaOrigin });
-  }
-  const clearSearchHref = currentSearch
-    ? buildStaffClaimsHref({
-        assigned: currentAssignment,
-        diasporaOrigin: currentDiasporaOrigin,
-        status: currentStatus,
-      })
-    : undefined;
+  const clearSearchFilters = { ...hrefFilters, search: undefined };
+  const hiddenFields = Array.from(buildStaffClaimsQuery(clearSearchFilters), ([name, value]) => ({
+    name,
+    value,
+  }));
+  const clearSearchHref = currentSearch ? buildStaffClaimsHref(clearSearchFilters) : undefined;
   const { assignmentFilterOptions, statusFilterOptions, diasporaFilterOptions } =
     buildStaffClaimsFilterOptions({
       currentAssignment,
@@ -172,12 +156,21 @@ export default async function StaffClaimsPage({
   });
 
   return (
-    <div {...STAFF_OFFICE_FORM} className={styles.workspace} data-testid="staff-page-ready">
+    <div
+      {...STAFF_OFFICE_FORM}
+      className={styles.workspace}
+      data-picture-queue={view ? '' : undefined}
+      data-testid="staff-page-ready"
+    >
       <header className={officeStyles.head}>
         <PageHead
-          title={<span data-testid="page-title">{tClaims('staff_queue.title')}</span>}
+          title={
+            <span data-testid="page-title">
+              {tClaims(view ? 'staff_queue.picture.title' : 'staff_queue.title')}
+            </span>
+          }
           titleId="staff-claims-title"
-          description={tClaims('staff_queue.found', { count: total })}
+          description={view ? undefined : tClaims('staff_queue.found', { count: total })}
           className="max-[899.9px]:[&>p]:hidden"
         />
       </header>
@@ -193,6 +186,19 @@ export default async function StaffClaimsPage({
         filtersLabel={tClaims('staff_queue.filters_label')}
         formAction={`/${locale}/staff/claims`}
         hiddenFields={hiddenFields}
+        overview={
+          view && (
+            <StaffClaimsOverview
+              view={view}
+              filters={{ ...hrefFilters, page: currentPage }}
+              locale={locale}
+              paged={pageCount > 1}
+              dueAt={view.oldest && attention[view.oldest.id]?.overdueFollowUpDueAt}
+              tClaims={tClaims}
+            />
+          )
+        }
+        visibleResults={shown}
         pendingFilterLabel={tClaims('staff_queue.pending_filter')}
         pendingSearchLabel={tClaims('staff_queue.pending_search')}
         searchInputLabel={tClaims('staff_queue.search_label')}
@@ -205,12 +211,19 @@ export default async function StaffClaimsPage({
         <output className="sr-only" data-testid="staff-claims-results-count">
           {resultsCount}
           {resultsFilters && <> {resultsFilters}</>}
+          {view && (
+            <>
+              {' '}
+              {shown} {tClaims(`staff_queue.picture.filter.${view.active}`)}
+            </>
+          )}
         </output>
 
         <StaffClaimsQueue
-          claims={displayedClaims}
+          claims={view?.claims ?? displayedClaims}
           getGroup={queueGroup}
-          hasActiveFilters={hasActiveFilters}
+          hasActiveFilters={hasActiveFilters || (view !== null && view.active !== 'all')}
+          picture={view !== null}
           locale={locale}
           renderRow={(claim, heading) => (
             <StaffClaimsRow
@@ -218,6 +231,7 @@ export default async function StaffClaimsPage({
               claim={claim}
               currentStaffId={session.user.id}
               heading={heading}
+              picture={view !== null}
               locale={locale}
               attention={
                 session.user.role === 'staff' && claim.staffId === session.user.id
@@ -235,7 +249,7 @@ export default async function StaffClaimsPage({
           next={
             currentPage < pageCount
               ? {
-                  href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage + 1 })}`,
+                  href: paginationHref(currentPage + 1),
                   label: tClaims('staff_queue.pagination.next'),
                 }
               : undefined
@@ -243,7 +257,7 @@ export default async function StaffClaimsPage({
           previous={
             currentPage > 1
               ? {
-                  href: `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page: currentPage - 1 })}`,
+                  href: paginationHref(currentPage - 1),
                   label: tClaims('staff_queue.pagination.previous'),
                 }
               : undefined
