@@ -71,6 +71,25 @@ describe('getVerificationRequests access', () => {
     }
   );
 
+  it.each([
+    ['queue', 100],
+    ['history', 50],
+  ] as const)(
+    'limits %s attempts only after selecting at most one proof per attempt',
+    async (view, limit) => {
+      const { executed } = createRecordingTx([[]]);
+
+      await getVerificationRequests(ctx('admin'), { view });
+
+      const query = executed[0]!;
+      expect(query.sql).toMatch(
+        /left join lateral \(select .* from "documents" where .*"entity_id" = "lead_payment_attempts"\."id".*"tenant_id" = \$\d+.*"deleted_at" is null.*order by "documents"\."uploaded_at" desc, "documents"\."id" desc limit \$\d+\)/
+      );
+      expect(query.params.slice(0, 3)).toEqual(['payment_attempt', 'tenant-ks', 1]);
+      expect(query.params.at(-1)).toBe(limit);
+    }
+  );
+
   it('propagates read failures from the transaction', async () => {
     const failure = new Error('permission denied for table lead_payment_attempts');
     createRecordingTx([failure]);

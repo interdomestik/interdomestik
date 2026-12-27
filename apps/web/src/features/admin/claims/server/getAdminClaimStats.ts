@@ -1,9 +1,9 @@
 // v2.0.2-admin-claims-ops — Lifecycle Stats Query
 import { withTenantContext, type TenantTransaction } from '@interdomestik/database';
-import { claims } from '@interdomestik/database/schema';
+import { claims, user } from '@interdomestik/database/schema';
 import { claimLifecycleStatusIn } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 import * as Sentry from '@sentry/nextjs';
-import { and, count, sql } from 'drizzle-orm';
+import { and, count, eq, sql, type SQL } from 'drizzle-orm';
 
 import { matchesAccessTenant } from '@/lib/db/access-tenant-predicate';
 
@@ -21,15 +21,17 @@ const {
 
 /**
  * Reads claim counts per lifecycle stage inside the caller's tenant transaction.
- * Claims are scoped by effective access tenant (home tenant only when access is unset).
+ * Stage tabs supply the list's scope and other filters. Standalone totals keep their
+ * effective access tenant and branch scope.
  * Errors propagate to the caller.
  */
 export async function readAdminClaimStats(
   tx: TenantTransaction,
-  context: ClaimsVisibilityContext
+  context: ClaimsVisibilityContext,
+  listWhere?: SQL
 ): Promise<LifecycleStats> {
-  // db-access-guard: tenant-scoped -- reason: explicit access-tenant and branch predicates; callers supply their withTenantContext transaction
-  const [result] = await tx
+  // db-access-guard: tenant-scoped -- reason: explicit list or access-tenant and branch predicates; callers supply their withTenantContext transaction
+  const query = tx
     .select({
       intake: count(sql`CASE WHEN ${claimLifecycleStatusIn(INTAKE_STATUSES)} THEN 1 END`),
       verification: count(
@@ -40,8 +42,12 @@ export async function readAdminClaimStats(
       legal: count(sql`CASE WHEN ${claimLifecycleStatusIn(LEGAL_STATUSES)} THEN 1 END`),
       completed: count(sql`CASE WHEN ${claimLifecycleStatusIn(COMPLETED_STATUSES)} THEN 1 END`),
     })
-    .from(claims)
-    .where(and(matchesAccessTenant(claims, context.tenantId), adminClaimsBranchCondition(context)));
+    .from(claims);
+  const [result] = listWhere
+    ? await query.leftJoin(user, eq(claims.userId, user.id)).where(listWhere)
+    : await query.where(
+        and(matchesAccessTenant(claims, context.tenantId), adminClaimsBranchCondition(context))
+      );
 
   return {
     intake: Number(result?.intake ?? 0),
