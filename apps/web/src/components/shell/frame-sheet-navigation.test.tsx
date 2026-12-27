@@ -30,6 +30,13 @@ const SHELLS: Readonly<Record<string, () => ReactElement>> = {
   member: () => <MemberRoleShell user={user('member')}>Page</MemberRoleShell>,
 };
 
+const ACCOUNT_LINKS: Readonly<Record<string, readonly string[]>> = {
+  staff: ['/agent/settings', '/admin/overview', '/agent/members', '/'],
+  agent: ['/admin/account', '/admin/overview', '/'],
+  admin: ['/admin/account', '/'],
+  member: ['/'],
+};
+
 const more = () =>
   within(screen.getByTestId('role-shell-bottom-nav')).getByRole('button', { name: 'more' });
 async function openSheet() {
@@ -77,24 +84,20 @@ describe.each(Object.entries(SHELLS))('leaving the open sheet of the %s pages', 
     }
   });
 
-  it('does the same for every entry of the account, by pointer and by key', async () => {
-    render(shell());
-    const count = (await openAccount()).links.length;
-    cleanup();
-    expect(count).toBeGreaterThan(0);
-    for (let index = 0; index < count; index += 1) {
-      for (const byKey of [false, true]) {
-        render(shell());
-        const { action, links } = await openAccount();
-        if (byKey) {
-          links[index].focus();
-          await action.keyboard('{Enter}');
-        } else {
-          await action.click(links[index]);
-        }
-        await expectPageHasFocus();
-        cleanup();
+  it.each(ACCOUNT_LINKS[_name])('closes the account for %s by pointer and by key', async href => {
+    for (const byKey of [false, true]) {
+      render(shell());
+      const { action, links } = await openAccount();
+      expect(links.map(link => link.getAttribute('href'))).toEqual(ACCOUNT_LINKS[_name]);
+      const link = links.find(entry => entry.getAttribute('href') === href)!;
+      if (byKey) {
+        link.focus();
+        await action.keyboard('{Enter}');
+      } else {
+        await action.click(link);
       }
+      await expectPageHasFocus();
+      cleanup();
     }
   });
 });

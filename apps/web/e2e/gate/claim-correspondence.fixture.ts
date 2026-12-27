@@ -153,7 +153,9 @@ function describeCopies({ kind, text, anchor, contains }: CopyQuery) {
     if (kind === 'queueRow') {
       return (
         exact(node.querySelector('[data-testid="staff-claim-title"]')) ||
-        node.querySelector(`a[href$="/staff/claims/${text}"]`) !== null
+        node.querySelector(
+          `a[href$="/staff/claims/${text}"], a[href*="/staff/claims/${text}#"]`
+        ) !== null
       );
     }
     return true;
@@ -263,7 +265,9 @@ export async function openQueue(
   const row = page.getByTestId('staff-claims-row').filter({
     has: page
       .getByTestId('staff-claims-view')
-      .and(page.locator(`a[href$="/staff/claims/${claimId}"]`)),
+      .and(
+        page.locator(`a[href$="/staff/claims/${claimId}"], a[href*="/staff/claims/${claimId}#"]`)
+      ),
   });
   const shellRow = page.getByTestId('role-shell').getByTestId('staff-claims-row').and(row);
   await expect(shellRow).toBeVisible();

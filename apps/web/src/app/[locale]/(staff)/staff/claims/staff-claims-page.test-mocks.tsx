@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { StaffQueuePage } from '@interdomestik/domain-claims';
 
 // Shared module mocks for the mounted staff claims page tests. Importing this module registers
 // them (Vitest hoists these vi.mock calls within this module, ahead of the page import that
@@ -8,7 +9,6 @@ const hoisted = vi.hoisted(() => ({
   authorize: vi.fn(),
   getSession: vi.fn(),
   getClaims: vi.fn(),
-  getAttention: vi.fn(),
   countClaims: vi.fn(),
   copy: { locale: 'en', messages: {} as Record<string, unknown> },
 }));
@@ -30,7 +30,6 @@ vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
   countStaffClaims: hoisted.countClaims,
   getStaffClaimsList: hoisted.getClaims,
-  getAssignedStaffClaimAttention: hoisted.getAttention,
   parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
 }));
 vi.mock('@/components/dashboard/claims/claim-status-badge', () => ({
@@ -50,3 +49,17 @@ vi.mock('next/navigation', () => ({
     throw new Error('notFound');
   },
 }));
+
+export function queueFixture(page: Partial<StaffQueuePage> = {}): StaffQueuePage {
+  return {
+    claims: [],
+    attention: {},
+    counts: { all: 0, office: 0, member: 0, late: 0 },
+    capped: false,
+    assignedCap: null,
+    page: 1,
+    oldestLate: null,
+    nextDeadline: null,
+    ...page,
+  };
+}

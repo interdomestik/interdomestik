@@ -11,9 +11,19 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { aliasedTable, sql } from 'drizzle-orm';
+import { aliasedTable, sql, type SQL } from 'drizzle-orm';
 import type { DiasporaOriginFilter } from '../claims/diaspora-origin-filter';
 import { claimLifecycleStatusSql } from '../claims/lifecycle-read-sql';
+import {
+  readAssignedAttentionInputs,
+  resolveAssignedAttentionReader,
+} from './assigned-claim-attention';
+import {
+  deriveStaffQueuePage,
+  matchingStaffQueueTasks,
+  STAFF_QUEUE_LIMIT,
+  type StaffQueueAttentionDates,
+} from './derive-staff-queue-page';
 import { buildValidDiasporaOriginNoteCondition } from './staff-claims-diaspora-origin-notes';
 import {
   buildStaffClaimsListConditions,
@@ -21,6 +31,11 @@ import {
 } from './staff-claims-list-filters';
 import { mapStaffClaimsListRows, type StaffClaimsListItem } from './staff-claims-list-mapper';
 import { resolveStaffClaimReader } from './reader-policy';
+import {
+  readStaffQueueCandidates,
+  type StaffQueueOptions,
+  type StaffQueuePage,
+} from './staff-claims-queue-read';
 
 export type { StaffClaimsAssignmentFilter, StaffClaimsListItem };
 
@@ -75,15 +90,20 @@ export async function countStaffClaims(filters: StaffClaimsQueueFilters): Promis
  * The staff queue for the reader the authority grants. Null when the authority grants no staff
  * claim reader; no query runs then. Filters only narrow the reader's queue.
  */
-export async function getStaffClaimsList(params: {
-  authority: TenantAuthority;
-  assignment?: StaffClaimsAssignmentFilter;
-  diasporaOrigin?: DiasporaOriginFilter;
+type StaffClaimsListParams = StaffClaimsQueueFilters & {
   limit: number;
   offset?: number;
-  search?: string;
-  status?: string;
-}): Promise<StaffClaimsListItem[] | null> {
+};
+
+export function getStaffClaimsList(
+  params: StaffClaimsListParams & { queue: StaffQueueOptions }
+): Promise<StaffQueuePage | null>;
+export function getStaffClaimsList(
+  params: StaffClaimsListParams
+): Promise<StaffClaimsListItem[] | null>;
+export async function getStaffClaimsList(
+  params: StaffClaimsListParams & { queue?: StaffQueueOptions }
+): Promise<StaffClaimsListItem[] | StaffQueuePage | null> {
   const {
     authority,
     assignment = 'all',
@@ -96,7 +116,76 @@ export async function getStaffClaimsList(params: {
   const reader = resolveStaffClaimReader(authority);
   if (!reader) return null;
   const { tenantId } = reader;
-  const assignee = aliasedTable(user, 'assignee');
+  const { queue } = params;
+  if (queue) {
+    if (reader.role !== 'staff') return null;
+    return withTenantAuthority(authority, async tx => {
+      const scopeFilters = { ...params, search: undefined };
+      const attentionReader = resolveAssignedAttentionReader(queue.session, authority);
+      const matchingTasks = matchingStaffQueueTasks(search, queue.taskLabels);
+      const now = queue.now ?? new Date();
+      const candidates = await readStaffQueueCandidates(
+        tx,
+        buildQueueScope(scopeFilters, tenantId, tx),
+        search,
+        reader.staffId,
+        attentionReader?.staffId,
+        matchingTasks
+      );
+      const datesByClaim = new Map<string, StaffQueueAttentionDates>();
+      if (attentionReader) {
+        const ownIds = candidates
+          .slice(0, STAFF_QUEUE_LIMIT)
+          .filter(claim => claim.staffId === attentionReader.staffId)
+          .map(claim => claim.id);
+        const { requests, followUps } = await readAssignedAttentionInputs(
+          tx,
+          attentionReader,
+          queue.session,
+          authority,
+          ownIds,
+          now
+        );
+        for (const request of requests) datesByClaim.set(request.claimId, { request });
+        for (const { claimId, ...dates } of followUps) {
+          datesByClaim.set(claimId, { ...datesByClaim.get(claimId), ...dates });
+        }
+      }
+      const { pageIds, ...page } = deriveStaffQueuePage({
+        candidates,
+        datesByClaim,
+        matchingTasks,
+        staffId: reader.staffId,
+        page: queue.page,
+        view: queue.view,
+        limit,
+        now,
+      });
+      if (pageIds.length === 0) return { ...page, claims: [] };
+
+      const rows = await selectStaffClaimsRows(
+        tx,
+        and(buildQueueScope(scopeFilters, tenantId, tx), inArray(claims.id, pageIds)),
+        true
+      );
+      const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
+      if (
+        rows.length !== pageIds.length ||
+        rows.some(row => {
+          const candidate = byId.get(row.id);
+          return (
+            !candidate ||
+            row.staffId !== candidate.staffId ||
+            row.updatedAt?.getTime() !== candidate.updatedAt?.getTime()
+          );
+        })
+      ) {
+        throw new Error('Staff claim queue changed while reading its page');
+      }
+      const history = await readQueueOrigins(tx, tenantId, pageIds);
+      return { ...page, claims: mapStaffClaimsListRows(rows, history) };
+    });
+  }
 
   const { rows, historyRows } = await withTenantAuthority(authority, async tx => {
     const scopedWhere = buildQueueScope(
@@ -104,59 +193,80 @@ export async function getStaffClaimsList(params: {
       tenantId,
       tx
     );
-    // db-access-guard: tenant-scoped -- reason: scopedWhere is consumed under RLS context
-    const rows = await tx
-      .select({
-        id: claims.id,
-        claimNumber: claims.claimNumber,
-        companyName: claims.companyName,
-        title: claims.title,
-        status: claimLifecycleStatusSql(),
-        caseLifecycleState: claims.caseLifecycleState,
-        recoveryLifecycleState: claims.recoveryLifecycleState,
-        staffId: claims.staffId,
-        assigneeName: assignee.name,
-        assigneeEmail: assignee.email,
-        updatedAt: claims.updatedAt,
-        memberName: user.name,
-        memberNumber: user.memberNumber,
-      })
-      .from(claims)
-      .leftJoin(user, eq(claims.userId, user.id))
-      .leftJoin(assignee, eq(claims.staffId, assignee.id))
-      .where(scopedWhere)
-      .orderBy(desc(claims.updatedAt), desc(claims.id))
-      .offset(offset)
-      .limit(limit);
+    const rows = await selectStaffClaimsRows(tx, scopedWhere).offset(offset).limit(limit);
 
-    const claimIds = rows.map(row => row.id);
-    if (claimIds.length === 0) return { rows, historyRows: [] };
-
-    // db-access-guard: tenant-scoped -- reason: scoped by tenant + the page's claim ids under RLS context
-    const historyRows = await tx
-      .selectDistinctOn([claimStageHistory.claimId], {
-        claimId: claimStageHistory.claimId,
-        note: claimStageHistory.note,
-      })
-      .from(claimStageHistory)
-      .where(
-        withTenant(
-          tenantId,
-          claimStageHistory.tenantId,
-          and(
-            inArray(claimStageHistory.claimId, claimIds),
-            buildValidDiasporaOriginNoteCondition(claimStageHistory.note)
-          )
-        )
-      )
-      .orderBy(
-        claimStageHistory.claimId,
-        desc(claimStageHistory.createdAt),
-        desc(claimStageHistory.id)
-      );
-
+    const historyRows = await readQueueOrigins(
+      tx,
+      tenantId,
+      rows.map(row => row.id)
+    );
     return { rows, historyRows };
   });
 
   return mapStaffClaimsListRows(rows, historyRows);
+}
+
+function selectStaffClaimsRows(
+  tx: TenantTransaction,
+  scopedWhere: SQL | undefined,
+  scopeJoinedUsers = false
+) {
+  const assignee = aliasedTable(user, 'assignee');
+  return tx
+    .select({
+      id: claims.id,
+      claimNumber: claims.claimNumber,
+      companyName: claims.companyName,
+      title: claims.title,
+      status: claimLifecycleStatusSql(),
+      caseLifecycleState: claims.caseLifecycleState,
+      recoveryLifecycleState: claims.recoveryLifecycleState,
+      staffId: claims.staffId,
+      assigneeName: assignee.name,
+      assigneeEmail: assignee.email,
+      updatedAt: claims.updatedAt,
+      memberName: user.name,
+      memberNumber: user.memberNumber,
+    })
+    .from(claims)
+    .leftJoin(
+      user,
+      scopeJoinedUsers
+        ? and(eq(claims.userId, user.id), eq(user.tenantId, claims.tenantId))
+        : eq(claims.userId, user.id)
+    )
+    .leftJoin(
+      assignee,
+      scopeJoinedUsers
+        ? and(eq(claims.staffId, assignee.id), eq(assignee.tenantId, claims.tenantId))
+        : eq(claims.staffId, assignee.id)
+    )
+    .where(scopedWhere)
+    .orderBy(desc(claims.updatedAt), desc(claims.id));
+}
+
+async function readQueueOrigins(tx: TenantTransaction, tenantId: string, claimIds: string[]) {
+  if (claimIds.length === 0) return [];
+  // db-access-guard: tenant-scoped -- reason: scoped by tenant + the page's claim ids under RLS context
+  return tx
+    .selectDistinctOn([claimStageHistory.claimId], {
+      claimId: claimStageHistory.claimId,
+      note: claimStageHistory.note,
+    })
+    .from(claimStageHistory)
+    .where(
+      withTenant(
+        tenantId,
+        claimStageHistory.tenantId,
+        and(
+          inArray(claimStageHistory.claimId, claimIds),
+          buildValidDiasporaOriginNoteCondition(claimStageHistory.note)
+        )
+      )
+    )
+    .orderBy(
+      claimStageHistory.claimId,
+      desc(claimStageHistory.createdAt),
+      desc(claimStageHistory.id)
+    );
 }

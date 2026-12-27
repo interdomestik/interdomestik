@@ -8,6 +8,18 @@ Owns the claim case: its lifecycle state and the guarded transition between stat
 
 ## Public API
 
+The staff page can pass a `queue` option to `getStaffClaimsList` for a filtered page,
+counts across that same searchable queue, and the earliest overdue and upcoming deadlines.
+The result's `capped` flag identifies a search window with more than 2,000 candidates. The read
+takes the reader's assigned cases first, then unassigned cases, newest first in each set. The
+retained cases are paged newest first. When `assignedCap` is non-null, it gives the assigned-case
+scan limit. The late count then covers only retained cases and neither queue-wide deadline is
+reported. A localized task-label search checks the derived task or the unassigned state within
+those candidates.
+The existing tenant, branch and assignment scope applies to every result. Request and register
+attention is available only for the assigned staff member under the existing read admissions.
+The branch manager uses the plain list and count.
+
 `listClaims` refuses an agent session, an agent authority, or the retired `agent_queue` scope before opening a transaction. Claims listing for other roles continues through the existing tenant and caller scope.
 
 The claim message write command refuses an agent principal before reading the claim or opening a transaction.

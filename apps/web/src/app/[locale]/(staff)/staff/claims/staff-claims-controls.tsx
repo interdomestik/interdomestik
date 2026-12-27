@@ -28,6 +28,8 @@ type Props = Readonly<{
   filtersLabel: string;
   formAction: string;
   hiddenFields: readonly HiddenField[];
+  overview?: ReactNode;
+  visibleResults?: ReactNode;
   pendingFilterLabel: string;
   pendingSearchLabel: string;
   searchInputLabel: string;
@@ -52,6 +54,8 @@ export function StaffClaimsControls({
   filtersLabel,
   formAction,
   hiddenFields,
+  overview,
+  visibleResults,
   pendingFilterLabel,
   pendingSearchLabel,
   searchInputLabel,
@@ -73,13 +77,10 @@ export function StaffClaimsControls({
   // The one choice on its way; every other list shows what the address says.
   const [chosen, setChosen] = useState<Readonly<{ group: string; value: string }> | null>(null);
 
-  // The router runs the navigation inside this transition, so isPending stays
-  // true until the destination tree commits (or a history traversal supersedes
-  // it). It is the only signal that releases the controls; no timer does.
+  // The controls wait for the transition to commit or be superseded by history traversal.
   const [isNavigationPending, startTransition] = useTransition();
   const [pendingKind, setPendingKind] = useState<PendingKind | null>(null);
-  // Synchronous owner claim: a duplicate activation in the same event turn runs
-  // before isPending re-renders, so it has to see the claim immediately.
+  // A synchronous guard catches duplicate activation before the next render.
   const navigationOwnerRef = useRef(false);
 
   useLayoutEffect(() => {
@@ -176,6 +177,7 @@ export function StaffClaimsControls({
       data-testid="staff-claims-filters"
     >
       <div data-slot="filter-bar" className={`${officeStyles.bar} ${officeStyles.joined}`}>
+        {overview}
         <form
           action={formAction}
           data-testid="staff-claims-search-form"
@@ -186,7 +188,7 @@ export function StaffClaimsControls({
           {hiddenFields.map(field => (
             <input key={field.name} type="hidden" name={field.name} value={field.value} />
           ))}
-          <label className="sr-only" htmlFor={searchId}>
+          <label className={overview ? styles.searchLabel : 'sr-only'} htmlFor={searchId}>
             {searchInputLabel}
           </label>
           <div
@@ -202,7 +204,9 @@ export function StaffClaimsControls({
                 placeholder={searchPlaceholder}
                 data-testid="staff-claims-search-input"
               />
-              <div className={`${officeStyles.searchActions} flex flex-wrap`}>
+              <div
+                className={`${officeStyles.searchActions} ${styles.searchActions} flex flex-wrap gap-2`}
+              >
                 <button
                   disabled={controlsBusy}
                   className={`${OUTLINED_LINK} scroll-my-24 disabled:cursor-not-allowed`}
@@ -211,22 +215,27 @@ export function StaffClaimsControls({
                 >
                   {searchLabel}
                 </button>
+                {currentSearch && clearSearchHref && (
+                  <Link
+                    href={clearSearchHref}
+                    aria-disabled={controlsBusy ? 'true' : undefined}
+                    className={`${OUTLINED_LINK} scroll-my-24`}
+                    onClick={event => handleClearSearch(event, clearSearchHref)}
+                    prefetch={false}
+                    tabIndex={controlsBusy ? -1 : undefined}
+                  >
+                    {clearSearchLabel}
+                  </Link>
+                )}
               </div>
             </CaseFilterSearch>
-            {currentSearch && clearSearchHref && (
-              <Link
-                href={clearSearchHref}
-                aria-disabled={controlsBusy ? 'true' : undefined}
-                className={`${OUTLINED_LINK} scroll-my-24`}
-                onClick={event => handleClearSearch(event, clearSearchHref)}
-                prefetch={false}
-                tabIndex={controlsBusy ? -1 : undefined}
-              >
-                {clearSearchLabel}
-              </Link>
-            )}
           </div>
         </form>
+        {visibleResults && (
+          <p className={styles.visibleResults} aria-hidden="true">
+            {visibleResults}
+          </p>
+        )}
         <button
           type="button"
           data-slot="filter-toggle"
@@ -268,13 +277,11 @@ export function StaffClaimsControls({
           />
         </div>
       </div>
-
       {controlsBusy && (
         <output className="type-label" data-testid="staff-claims-pending">
           {pendingLabel}
         </output>
       )}
-
       <div className={styles.board}>{children}</div>
     </section>
   );

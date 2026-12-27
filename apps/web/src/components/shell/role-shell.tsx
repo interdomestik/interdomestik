@@ -117,6 +117,7 @@ function RoleShellDesktopSidebar({
 /** Presentation only: callers supply admitted destinations, context and account controls. */
 export function RoleShell(props: RoleShellProps): ReactNode {
   const { children, context, tools, account, mobileNavigation = 'bottom', labels, theme } = props;
+  const staffDockInFlow = mobileNavigation === 'bottom' && theme === 'staff';
   const { moreSheet, topNavigation } = props;
   const [mobilePanel, setMobilePanel] = useState<'more' | 'sidebar'>('more');
   const pendingOpener = useRef<PendingSheetOpener | null>(null);
@@ -202,8 +203,9 @@ export function RoleShell(props: RoleShellProps): ReactNode {
         >
           {children}
         </main>
+        {staffDockInFlow && mobileNavigationControl}
       </div>
-      {mobileNavigation === 'bottom' && mobileNavigationControl}
+      {mobileNavigation === 'bottom' && !staffDockInFlow && mobileNavigationControl}
     </SidebarProvider>
   );
 }

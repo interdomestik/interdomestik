@@ -10,6 +10,7 @@ export function buildStaffClaimsFilterOptions({
   currentDiasporaOrigin,
   currentSearch,
   currentStatus,
+  view,
   role,
   tClaims,
   tStatus,
@@ -18,6 +19,7 @@ export function buildStaffClaimsFilterOptions({
   currentDiasporaOrigin: QueueFilters['diasporaOrigin'];
   currentSearch?: string;
   currentStatus: QueueFilters['status'];
+  view?: QueueFilters['view'];
   role: string | null | undefined;
   tClaims: Translator;
   tStatus: (key: string) => string;
@@ -45,6 +47,7 @@ export function buildStaffClaimsFilterOptions({
       assigned: option.value,
       diasporaOrigin: currentDiasporaOrigin,
       search: currentSearch,
+      view,
       status: currentStatus,
     }),
     isActive: currentAssignment === option.value,
@@ -56,6 +59,7 @@ export function buildStaffClaimsFilterOptions({
         assigned: currentAssignment,
         diasporaOrigin: currentDiasporaOrigin,
         search: currentSearch,
+        view,
       }),
       isActive: !currentStatus,
       label: tClaims('staff_queue.all_actionable'),
@@ -67,6 +71,7 @@ export function buildStaffClaimsFilterOptions({
         assigned: currentAssignment,
         diasporaOrigin: currentDiasporaOrigin,
         search: currentSearch,
+        view,
         status,
       }),
       isActive: currentStatus === status,
@@ -81,6 +86,7 @@ export function buildStaffClaimsFilterOptions({
         assigned: currentAssignment,
         diasporaOrigin: 'all',
         search: currentSearch,
+        view,
         status: currentStatus,
       }),
       isActive: currentDiasporaOrigin === 'all',
@@ -93,6 +99,7 @@ export function buildStaffClaimsFilterOptions({
         assigned: currentAssignment,
         diasporaOrigin: 'diaspora',
         search: currentSearch,
+        view,
         status: currentStatus,
       }),
       isActive: currentDiasporaOrigin === 'diaspora',

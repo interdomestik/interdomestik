@@ -7,6 +7,281 @@
   overflow-wrap: anywhere;
 }
 
-.workspace [data-slot='filter-bar'] {
-  margin-bottom: 0;
+.workspace[data-picture-queue] {
+  width: 100%;
+  max-width: 50rem;
+  margin-inline: auto;
+}
+
+.workspace[data-picture-queue] .controls [data-slot='filter-bar'] {
+  display: flex;
+}
+
+.searchLabel {
+  display: block;
+  margin-block-end: var(--sp-2);
+  font-size: var(--fs-14);
+  font-weight: 650;
+}
+
+[data-picture-queue] .searchActions {
+  display: contents;
+}
+
+.workspace[data-picture-queue] .controls [data-slot='filter-search'] > input {
+  flex: 1 1 60%;
+  min-inline-size: 60%;
+}
+
+.workspace[data-picture-queue] .controls .searchActions > :is(button, a) {
+  flex: none;
+  align-self: stretch;
+  min-height: max(44px, var(--control));
+  font-size: var(--fs-body);
+}
+
+.facets {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.facets a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: max(44px, var(--control));
+  padding: var(--sp-2);
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: var(--radius);
+  color: hsl(var(--primary));
+  font-size: var(--fs-14);
+  font-weight: 650;
+}
+
+.facets a[aria-current] {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.visibleResults {
+  flex-basis: 100%;
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+.late {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 23%);
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-4);
+  border: 1px solid hsl(var(--warning-border));
+  border-inline-start-color: hsl(var(--warning));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--warning-surface));
+}
+
+.lateCopy {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--sp-2);
+}
+
+.lateCopy h2 {
+  font-size: var(--fs-18);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.lateCopy p:last-child {
+  color: hsl(var(--warning-soft-foreground));
+  font-size: var(--fs-14);
+  font-weight: 600;
+}
+
+.lateFlag {
+  border-radius: var(--radius);
+  padding: 0.125em 0.55em;
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
+  font-weight: 700;
+}
+
+.clock {
+  width: 100%;
+  max-width: 6.5rem;
+  justify-self: center;
+}
+
+.late .lateAction {
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: max(44px, var(--control));
+  height: auto;
+  white-space: normal;
+  text-align: center;
+  padding-block: var(--sp-2);
+}
+
+.rowAction {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-inline: var(--sp-3);
+  min-height: max(44px, var(--control));
+  color: hsl(var(--primary));
+  font-weight: 650;
+}
+
+.rowAction svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.rowAction svg:last-child {
+  margin-inline-start: auto;
+}
+
+.rowAction:focus-visible,
+.facets a:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: -3px;
+}
+
+.workspace [data-with-action] > [data-office-column='action'] {
+  flex: 1 0 100%;
+}
+
+.workspace[data-picture-queue] [data-office-list] [data-with-action][data-edge='turn'] {
+  background: hsl(var(--primary-soft));
+  border-inline-start: 4px solid hsl(var(--primary));
+}
+
+.workspace [data-with-action][data-edge='turn']::before {
+  content: none;
+}
+
+@media (min-width: 700px) {
+  .facets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .facets:has([data-testid='staff-claims-page-filter-late']) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .late {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) minmax(0, 34%);
+  }
+
+  .late .lateAction {
+    grid-column: auto;
+  }
+}
+
+[data-picture-queue] .controls [data-slot='filter-group']:not([data-open]) {
+  display: none;
+}
+
+[data-picture-queue] .controls button[data-slot='filter-toggle'] {
+  display: inline-flex;
+  min-height: 44px;
+}
+
+.controls form a {
+  min-height: max(44px, var(--control));
+}
+
+.phaseChip {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
+  padding: 0.125em 0.65em;
+  background: hsl(var(--primary-mark));
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.rowFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+@media (max-width: 899.9px) {
+  .workspace[data-picture-queue] .controls .searchActions > :is(button, a) {
+    min-height: max(44px, 3.5rem);
+  }
+
+  .workspace[data-picture-queue] [data-office-list] tr[data-with-action] {
+    padding-block-end: var(--sp-2);
+  }
+
+  .workspace[data-picture-queue] [data-office-column='phase'] {
+    flex-basis: 100%;
+  }
+
+  .workspace [data-with-action] [data-office-column='title'] > :is(h2, h3) {
+    padding-inline-end: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .workspace[data-picture-queue] [data-office-list] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .workspace.workspace[data-picture-queue] [data-office-list] tr[data-testid='staff-claims-row'] {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-areas:
+      'title step action'
+      'phase step action'
+      'turn step action';
+    gap: var(--sp-1) var(--sp-3);
+  }
+
+  .workspace[data-picture-queue] [data-office-list] tr > [data-office-column='title'] {
+    grid-row: title;
+    align-self: end;
+  }
+
+  .workspace[data-picture-queue] [data-office-column='step'] {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .workspace[data-picture-queue] [data-office-column='action'] {
+    grid-area: action;
+  }
+
+  .workspace[data-picture-queue] [data-office-column='turn'] > [data-tone='turn'],
+  .workspace[data-picture-queue]
+    [data-office-column='turn']
+    > [data-office-desktop]:not([data-tone='attention']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .rowAction {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
 }

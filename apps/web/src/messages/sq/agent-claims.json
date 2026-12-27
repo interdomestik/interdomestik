@@ -35,6 +35,35 @@
         "failed": "Kërkesa nuk mund të konfirmohej. Provo sërish me të njëjtat të dhëna."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Kërko sipas rastit ose detyrës",
+          "search_placeholder": "P.sh. xham ose ujë",
+          "title": "Rastet e stafit",
+          "filter": {
+            "all": "Të gjitha",
+            "office": "Për zyrën",
+            "member": "Pritet anëtari",
+            "late": "Të vonuara"
+          },
+          "results": "Raste të shfaqura · {count, number}",
+          "capped_results": "Rastet e shfaqura · {count, number}+",
+          "cap_notice": "Janë kontrolluar deri në 2 000 raste. Ngushtoni listën me kërkim ose filtra.",
+          "late_incomplete": "Kontrolli i vonesave nuk ka përfunduar",
+          "group": {
+            "staff": "Punon zyra",
+            "member": "Pritet anëtari"
+          },
+          "late": "Vonuar",
+          "register_task": "Kontrollo regjistrin e rastit",
+          "office_deadline": "Afati i zyrës",
+          "contact_member": "Kontakto anëtarin",
+          "member_deadline": "Afati i anëtarit",
+          "review_evidence": "Kontrollo provat",
+          "await_information": "Pritet informacioni",
+          "open_follow_up": "Hap rastin",
+          "open_documents": "Shih dokumentet",
+          "open_request": "Shih kërkesën"
+        },
         "subtitle": "Çfarë ka nevojë për veprim sot.",
         "results_count": "{count, plural, one {# rast} other {# raste}}",
         "results_count_search": "{count, plural, one {# rast} other {# raste}} për “{search}”",

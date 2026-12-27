@@ -1,22 +1,114 @@
+import {
+  SECTION_CASE_BASIS,
+  SECTION_PROCEDURE,
+  SECTION_REQUESTS,
+} from '@/features/staff/claims/components/staff-claim-workspace-view';
 import { formatPilotDateTime } from '@/lib/utils/date';
-import type { AssignedClaimAttention } from '@interdomestik/domain-claims';
+import type { AssignedClaimAttention, StaffClaimTask } from '@interdomestik/domain-claims';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+const TASK_KEYS = {
+  register: 'staff_queue.picture.register_task',
+  review: 'staff_queue.picture.review_evidence',
+  await: 'staff_queue.picture.await_information',
+  contact: 'staff_queue.picture.contact_member',
+  assign: 'staff_queue.assign',
+} satisfies Record<StaffClaimTask, string>;
+
+const DEADLINE_SECTIONS = {
+  case_register: SECTION_CASE_BASIS,
+  correspondence: SECTION_PROCEDURE,
+  member_request: SECTION_REQUESTS,
+} as const;
+
+export function staffDeadlineSection(source: keyof typeof DEADLINE_SECTIONS) {
+  return DEADLINE_SECTIONS[source];
+}
+
+export function staffTaskLabels(t: Translate) {
+  return {
+    register: [t(TASK_KEYS.register), t('staff_queue.picture.open_follow_up')],
+    review: [t(TASK_KEYS.review), t('staff_queue.picture.open_documents')],
+    await: [t(TASK_KEYS.await), t('staff_queue.picture.open_request')],
+    contact: [t(TASK_KEYS.contact), t('staff_queue.picture.open_request')],
+    assign: [t(TASK_KEYS.assign)],
+  };
+}
 
 /** What to do next, only where the reads know it: nothing is written about nothing. */
 export function StaffCaseNextStep({
   attention,
   followUp,
+  picture = false,
   deadlineOwner,
-  unassigned,
+  locale,
   tClaims,
 }: Readonly<{
   attention: AssignedClaimAttention | null;
   followUp: { text: string; date: string; id?: string } | null;
+  picture?: boolean;
   deadlineOwner: string;
-  unassigned: boolean;
+  locale?: string;
   tClaims: Translate;
 }>) {
+  if (picture && attention && (attention.task || attention.deadline)) {
+    const { task, deadline } = attention;
+    return (
+      <span
+        data-testid={followUp ? 'staff-claim-overdue-follow-up' : 'staff-claim-next-actor'}
+        data-actor={attention.nextActor}
+      >
+        {followUp && (
+          <span
+            id={followUp.id}
+            className="sr-only"
+            data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
+          >
+            {followUp.text}
+          </span>
+        )}
+        <span className="block">{tClaims(TASK_KEYS[task ?? 'register'])}</span>
+        {deadline && (
+          <span className="block" data-testid="staff-claim-deadline">
+            {tClaims(
+              deadline.source === 'member_request'
+                ? 'staff_queue.picture.member_deadline'
+                : 'staff_queue.picture.office_deadline'
+            )}{' '}
+            <time dateTime={deadline.dueAt}>
+              {formatPilotDateTime(deadline.dueAt, locale ?? 'en', deadline.dueAt)}
+            </time>
+          </span>
+        )}
+      </span>
+    );
+  }
+  if (followUp && picture) {
+    const register = attention?.overdueFollowUpSource === 'case_register';
+    return (
+      <span data-testid="staff-claim-overdue-follow-up">
+        <span
+          id={followUp.id}
+          className="sr-only"
+          data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
+        >
+          {followUp.text}
+        </span>
+        <span className="block">
+          {tClaims(
+            register ? 'staff_queue.picture.register_task' : 'staff_queue.picture.contact_member'
+          )}
+        </span>
+        <span className="block" data-testid="staff-claim-deadline">
+          {tClaims(
+            register ? 'staff_queue.picture.office_deadline' : 'staff_queue.picture.member_deadline'
+          )}{' '}
+          <time dateTime={attention?.overdueFollowUpDueAt ?? undefined}>{followUp.date}</time>
+        </span>
+      </span>
+    );
+  }
   if (followUp) {
     return (
       <span data-testid="staff-claim-overdue-follow-up">
@@ -46,11 +138,26 @@ export function StaffCaseNextStep({
   if (attention && attention.nextActor !== 'untracked') {
     return (
       <span data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
-        {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+        {picture ? (
+          <>
+            <span className="sr-only">
+              {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
+            </span>
+            <span aria-hidden="true">
+              {tClaims(
+                attention.nextActor === 'staff'
+                  ? 'staff_queue.picture.review_evidence'
+                  : 'staff_queue.picture.await_information'
+              )}
+            </span>
+          </>
+        ) : (
+          tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)
+        )}
       </span>
     );
   }
-  return unassigned ? tClaims('staff_queue.assign') : null;
+  return null;
 }
 
 export function getOverdueFollowUp(

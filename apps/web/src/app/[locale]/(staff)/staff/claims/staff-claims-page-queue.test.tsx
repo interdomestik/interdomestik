@@ -3,7 +3,7 @@ import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
+import { pageMocks as mocks, queueFixture, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/en/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
@@ -46,7 +46,6 @@ const queueClaim: StaffClaimsListItem = {
 function sessionFor(role: 'staff' | 'branch_manager') {
   return { user: { id: 'user-1', role, tenantId: 'tenant-ks', branchId: 'branch-1' } };
 }
-
 async function renderPage(searchParams: Record<string, string> = {}) {
   render(
     await StaffClaimsPage({
@@ -62,7 +61,6 @@ describe('StaffClaimsPage queue wiring', () => {
     mocks.getSession.mockReset().mockResolvedValue(sessionFor('branch_manager'));
     mocks.getClaims.mockReset().mockResolvedValue([]);
     mocks.countClaims.mockReset().mockResolvedValue(0);
-    mocks.getAttention.mockReset().mockResolvedValue({});
   });
 
   it('treats a search alone as filtered: filtered empty copy and a Clear filters link', async () => {
@@ -85,12 +83,17 @@ describe('StaffClaimsPage queue wiring', () => {
 
   it('groups the staff queue: group h2 and claim h3', async () => {
     mocks.getSession.mockResolvedValueOnce(sessionFor('staff'));
-    mocks.getClaims.mockResolvedValueOnce([queueClaim]);
+    mocks.getClaims.mockResolvedValueOnce(
+      queueFixture({
+        claims: [queueClaim],
+        counts: { all: 1, office: 1, member: 0, late: 0 },
+      })
+    );
     await renderPage();
 
-    const group = screen.getByRole('rowgroup', { name: 'Unassigned cases' });
+    const group = screen.getByRole('rowgroup', { name: 'Office is working' });
     expect(within(group).getByRole('heading', { level: 2 })).toBe(
-      screen.getByTestId('staff-claims-group-unassigned')
+      screen.getByTestId('staff-claims-group-staff')
     );
     expect(within(group).getByRole('heading', { level: 3, name: 'Rast' })).toBeVisible();
   });
@@ -104,6 +107,12 @@ describe('StaffClaimsPage queue wiring', () => {
       queue.getByRole('heading', { level: 2, name: 'Rast' }),
     ]);
     expect(queue.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claims-page-filters')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claims-late-case')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claims-task-link')).not.toBeInTheDocument();
+    expect(mocks.getClaims).toHaveBeenCalledExactlyOnceWith(
+      expect.not.objectContaining({ queue: expect.anything() })
+    );
   });
 
   it('names every active filter and the search in the settled status', async () => {

@@ -54,7 +54,16 @@ export { canStaffChangeCase } from './staff-claims/case-change-access';
 export { STAFF_SCOPE_ACCESS_DENIED_ERROR } from './staff-claims/scope';
 export { countStaffClaims, getStaffClaimsList } from './staff-claims/get-staff-claims-list';
 export { getAssignedStaffClaimAttention } from './staff-claims/assigned-claim-attention';
-export type { AssignedClaimAttention } from './staff-claims/assigned-claim-attention';
+export type {
+  AssignedClaimAttention,
+  StaffClaimTask,
+} from './staff-claims/assigned-claim-attention';
+export type {
+  StaffQueueDeadline,
+  StaffQueueOptions,
+  StaffQueuePage,
+  StaffQueueView,
+} from './staff-claims/staff-claims-queue-read';
 export type { StaffClaimsListItem } from './staff-claims/get-staff-claims-list';
 export { getStaffClaimDetail } from './staff-claims/get-staff-claim-detail';
 export { resolveStaffClaimReader } from './staff-claims/reader-policy';

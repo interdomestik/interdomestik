@@ -15,10 +15,13 @@ import type { ReactNode } from 'react';
 import columnStyles from './case-columns.module.css';
 import styles from './case-table.module.css';
 
-const COLUMNS = ['title', 'phase', 'turn', 'member', 'step', 'updated'] as const;
+const COLUMNS = ['title', 'phase', 'turn', 'member', 'step', 'updated', 'action'] as const;
 type Column = (typeof COLUMNS)[number];
 type CaseGroup = Readonly<{ key: string; label?: string; headingId?: string; rows: ReactNode }>;
-type Columns = Readonly<Record<Exclude<Column, 'step'>, string> & { step?: string }>;
+type Columns = Readonly<
+  Record<Exclude<Column, 'step' | 'action' | 'updated' | 'member'>, string> &
+    Partial<Record<'step' | 'action' | 'updated' | 'member', string>>
+>;
 type Pill = Readonly<{
   tone: StatusTone;
   word: string;
@@ -29,11 +32,12 @@ type Pill = Readonly<{
 type RowProps = Readonly<{
   title: ReactNode;
   step?: ReactNode;
+  action?: ReactNode;
   /** Small facts of the case: under the title in the table, hidden on the phone. */
   detail?: ReactNode;
   phase: ReactNode;
   member: ReactNode;
-  updated: string;
+  updated?: string;
   pill?: Pill | null;
   turnDetail?: ReactNode;
   closed?: boolean;
@@ -51,6 +55,7 @@ function rowEdge(pill: Pill | null | undefined) {
 export function CaseRow({
   title,
   step,
+  action,
   detail,
   phase,
   member,
@@ -89,6 +94,7 @@ export function CaseRow({
       </>
     ),
     step,
+    action,
     phase: (
       <>
         {detail && <small data-office-detail="">{detail}</small>}
@@ -104,10 +110,11 @@ export function CaseRow({
       className={`${styles.case} ${columnStyles.row}`}
       role="row"
       data-edge={rowEdge(namedPill)}
+      data-with-action={action ? '' : undefined}
       data-closed={closed ? '' : undefined}
       data-testid={testId}
     >
-      {COLUMNS.filter(column => column !== 'step' || step !== undefined).map(column => (
+      {COLUMNS.filter(column => cells[column] !== undefined).map(column => (
         <TableCell
           key={column}
           role="cell"

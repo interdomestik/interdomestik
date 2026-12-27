@@ -35,6 +35,35 @@
         "failed": "Die Anfrage konnte nicht bestätigt werden. Versuchen Sie es mit denselben Angaben erneut."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Nach Fall oder Aufgabe suchen",
+          "search_placeholder": "Z. B. Glas oder Wasser",
+          "title": "Fälle des Teams",
+          "filter": {
+            "all": "Alle",
+            "office": "Für das Büro",
+            "member": "Wartet auf Mitglied",
+            "late": "Überfällig"
+          },
+          "results": "Angezeigte Fälle · {count, number}",
+          "capped_results": "Angezeigte Fälle · {count, number}+",
+          "cap_notice": "Bis zu 2.000 Fälle geprüft. Grenzen Sie die Liste per Suche oder Filter ein.",
+          "late_incomplete": "Prüfung auf überfällige Fälle unvollständig",
+          "group": {
+            "staff": "Büro bearbeitet",
+            "member": "Wartet auf Mitglied"
+          },
+          "late": "Überfällig",
+          "register_task": "Fallregister prüfen",
+          "office_deadline": "Frist des Büros",
+          "contact_member": "Mitglied kontaktieren",
+          "member_deadline": "Frist des Mitglieds",
+          "review_evidence": "Nachweise prüfen",
+          "await_information": "Wartet auf Informationen",
+          "open_follow_up": "Fall öffnen",
+          "open_documents": "Dokumente ansehen",
+          "open_request": "Anfrage ansehen"
+        },
         "subtitle": "Was heute bearbeitet werden muss.",
         "results_count": "{count, plural, one {# Fall} other {# Fälle}}",
         "results_count_search": "{count, plural, one {# Fall} other {# Fälle}} für „{search}“",

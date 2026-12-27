@@ -10,17 +10,20 @@ import enCatalog from '@/messages/en/agent-claims.json';
 import mkCatalog from '@/messages/mk/agent-claims.json';
 import sqCatalog from '@/messages/sq/agent-claims.json';
 import srCatalog from '@/messages/sr/agent-claims.json';
+import deTracking from '@/messages/de/claims-tracking.json';
+import enTracking from '@/messages/en/claims-tracking.json';
+import mkTracking from '@/messages/mk/claims-tracking.json';
+import sqTracking from '@/messages/sq/claims-tracking.json';
+import srTracking from '@/messages/sr/claims-tracking.json';
+import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
 
-const mocks = vi.hoisted(() => ({
-  authorize: vi.fn(),
-  locale: 'en',
-  getSession: vi.fn(async () => ({
-    user: { id: 'manager-1', role: 'branch_manager', tenantId: 'tenant-ks', branchId: 'branch-1' },
-  })),
-  getClaims: vi.fn<() => Promise<StaffClaimsListItem[]>>(() => Promise.resolve([])),
-  getAttention: vi.fn(async () => ({})),
-  countClaims: vi.fn(async () => 0),
-}));
+const catalogs = {
+  de: [deCatalog, deTracking],
+  en: [enCatalog, enTracking],
+  mk: [mkCatalog, mkTracking],
+  sq: [sqCatalog, sqTracking],
+  sr: [srCatalog, srTracking],
+} as const;
 
 vi.mock('@/i18n/routing', () => ({
   Link: ({
@@ -39,73 +42,6 @@ vi.mock('@/i18n/routing', () => ({
   ),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', () => ({
-  authorizeStaffClaimPage: mocks.authorize,
-}));
-vi.mock('@/components/shell/session', () => ({
-  getSessionSafe: mocks.getSession,
-  requireSessionOrRedirect: (session: unknown) => session,
-}));
-vi.mock('@interdomestik/domain-claims', () => ({
-  ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
-  countStaffClaims: mocks.countClaims,
-  getStaffClaimsList: mocks.getClaims,
-  getAssignedStaffClaimAttention: mocks.getAttention,
-  parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
-}));
-vi.mock('next-intl/server', () => ({
-  setRequestLocale: vi.fn((locale: string) => {
-    mocks.locale = locale;
-  }),
-  getTranslations: vi.fn(
-    async (namespace?: string | { locale: string; namespace?: string }) =>
-      (key: string, values?: Record<string, string | number>) => {
-        const ns = typeof namespace === 'string' ? namespace : namespace?.namespace;
-        if (ns === 'claims-tracking.status') {
-          const sqStatus: Record<string, string> = {
-            submitted: 'Dorëzuar',
-            verification: 'Verifikim',
-            evaluation: 'Vlerësim',
-            negotiation: 'Negociim',
-            court: 'Gjykatë',
-          };
-          return mocks.locale === 'sq' ? (sqStatus[key] ?? key) : key;
-        }
-        if (key === 'staff_queue.results_count') {
-          const count = values?.count ?? 0;
-          return mocks.locale === 'sq'
-            ? `${count} ${count === 1 ? 'rast' : 'raste'}`
-            : `${count} ${count === 1 ? 'claim' : 'claims'}`;
-        }
-        const catalogs = {
-          de: deCatalog,
-          en: enCatalog,
-          mk: mkCatalog,
-          sq: sqCatalog,
-          sr: srCatalog,
-        };
-        const catalog = catalogs[mocks.locale as keyof typeof catalogs];
-        const value = key
-          .split('.')
-          .reduce<unknown>(
-            (current, part) =>
-              current && typeof current === 'object'
-                ? (current as Record<string, unknown>)[part]
-                : undefined,
-            catalog?.['agent-claims'].claims
-          );
-        return typeof value === 'string'
-          ? value.replace(/\{(name|date)\}/g, (_, field: string) => String(values?.[field] ?? ''))
-          : key;
-      }
-  ),
-}));
-vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('notFound');
-  },
-}));
-
 import StaffClaimsPage from './_core.entry';
 
 const authority = mintTestTenantAuthority('tenant-ks');
@@ -127,7 +63,7 @@ const queueClaim: StaffClaimsListItem = {
 describe('staff claim attention', () => {
   beforeEach(() => {
     mocks.authorize.mockReset().mockResolvedValue(authority);
-    mocks.locale = 'en';
+    setPageCopy('en', { ...enCatalog, ...enTracking });
     mocks.getSession.mockReset().mockResolvedValue({
       user: {
         id: 'manager-1',
@@ -138,10 +74,10 @@ describe('staff claim attention', () => {
     });
     mocks.getClaims.mockReset().mockResolvedValue([]);
     mocks.countClaims.mockReset().mockResolvedValue(0);
-    mocks.getAttention.mockReset().mockResolvedValue({});
   });
 
   it('preserves localized branch-manager queue copy without assigned-staff request progress', async () => {
+    setPageCopy('sq', { ...sqCatalog, ...sqTracking });
     mocks.getClaims.mockResolvedValueOnce([queueClaim]);
     render(
       await StaffClaimsPage({
@@ -171,29 +107,46 @@ describe('staff claim attention', () => {
     expect(detailLink).toHaveTextContent(/^Rast$/);
     expect(row.getAllByRole('link')).toEqual([detailLink]);
     expect(screen.queryByTestId('staff-action-cue')).not.toBeInTheDocument();
-    expect(mocks.getAttention).not.toHaveBeenCalled();
+    expect(mocks.getClaims).toHaveBeenCalledExactlyOnceWith(
+      expect.not.objectContaining({ queue: expect.anything() })
+    );
     expect(screen.queryByTestId('staff-claim-next-actor')).not.toBeInTheDocument();
   });
 
   it.each(['en', 'sq', 'mk', 'sr', 'de'])(
     'groups assigned work and saved-date follow-ups in %s',
     async locale => {
+      const [catalog, tracking] = catalogs[locale as keyof typeof catalogs];
+      setPageCopy(locale, { ...catalog, ...tracking });
       mocks.getSession.mockResolvedValueOnce({
         user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-ks', branchId: 'branch-1' },
       });
-      mocks.getClaims.mockResolvedValueOnce([
-        { id: 'claim-member', title: 'Member wait', status: 'verification', staffId: 'staff-1' },
-        { id: 'claim-staff', title: 'Staff review', status: 'verification', staffId: 'staff-1' },
-        { id: 'claim-no-request', title: 'No request', status: 'verification', staffId: 'staff-1' },
-      ] as never);
-      mocks.getAttention.mockResolvedValueOnce({
-        'claim-member': { nextActor: 'member', overdueFollowUpDueAt: '2026-09-28T09:00:00.000Z' },
-        'claim-staff': { nextActor: 'staff', overdueFollowUpDueAt: null },
-        'claim-no-request': {
-          nextActor: 'untracked',
-          // 22:30 UTC is 00:30 the next day in Skopje (CEST): the pilot-time date, not UTC's.
-          overdueFollowUpDueAt: '2026-09-27T22:30:00.000Z',
-          overdueFollowUpSource: 'case_register',
+      mocks.getClaims.mockResolvedValueOnce({
+        claims: [
+          { id: 'claim-member', title: 'Member wait', status: 'verification', staffId: 'staff-1' },
+          { id: 'claim-staff', title: 'Staff review', status: 'verification', staffId: 'staff-1' },
+          {
+            id: 'claim-no-request',
+            title: 'No request',
+            status: 'verification',
+            staffId: 'staff-1',
+          },
+        ] as StaffClaimsListItem[],
+        page: 1,
+        capped: false,
+        assignedCap: null,
+        oldestLate: null,
+        nextDeadline: null,
+        counts: { all: 3, office: 2, member: 1, late: 2 },
+        attention: {
+          'claim-member': { nextActor: 'member', overdueFollowUpDueAt: '2026-09-28T09:00:00.000Z' },
+          'claim-staff': { nextActor: 'staff', overdueFollowUpDueAt: null },
+          'claim-no-request': {
+            nextActor: 'untracked',
+            // 22:30 UTC is 00:30 the next day in Skopje (CEST): the pilot-time date, not UTC's.
+            overdueFollowUpDueAt: '2026-09-27T22:30:00.000Z',
+            overdueFollowUpSource: 'case_register',
+          },
         },
       });
       render(
@@ -203,17 +156,10 @@ describe('staff claim attention', () => {
         })
       );
 
-      const catalog = {
-        de: deCatalog,
-        en: enCatalog,
-        mk: mkCatalog,
-        sq: sqCatalog,
-        sr: srCatalog,
-      }[locale as 'de' | 'en' | 'mk' | 'sq' | 'sr'];
       const queue = catalog['agent-claims'].claims.staff_queue;
-      expect(screen.getByLabelText(queue.search_label)).toHaveAttribute(
+      expect(screen.getByLabelText(queue.picture.search_label)).toHaveAttribute(
         'placeholder',
-        queue.search_placeholder
+        queue.picture.search_placeholder
       );
       const cue = screen.getByTestId('staff-action-cue');
       expect(cue.querySelector('[data-slot="status-mark"]')).toHaveAttribute('aria-hidden', 'true');
@@ -223,17 +169,23 @@ describe('staff claim attention', () => {
       );
       expect(document.querySelectorAll('[data-slot="status"]')).toHaveLength(3);
       const copy = catalog['agent-claims'].claims.staff_queue.attention;
-      expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(copy.group.staff);
-      expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(copy.group.member);
-      expect(screen.getByTestId('staff-claims-group-untracked')).toHaveTextContent(
-        copy.group.untracked
+      expect(screen.getByTestId('staff-claims-group-staff')).toHaveTextContent(
+        queue.picture.group.staff
       );
+      expect(screen.getByTestId('staff-claims-group-member')).toHaveTextContent(
+        queue.picture.group.member
+      );
+      expect(
+        within(screen.getByTestId('staff-claims-group-staff').closest('tbody')!).getByText(
+          'No request'
+        )
+      ).toBeInTheDocument();
       expect(
         screen
           .getAllByTestId('staff-claims-row')
           .map(row => row.querySelector('[data-testid="staff-claim-title"]')?.textContent)
-      ).toEqual(['Staff review', 'Member wait', 'No request']);
-      const [requestFollowUp, registerFollowUp] = screen.getAllByTestId(
+      ).toEqual(['Staff review', 'No request', 'Member wait']);
+      const [registerFollowUp, requestFollowUp] = screen.getAllByTestId(
         'staff-claim-overdue-follow-up'
       );
       expect(requestFollowUp).toHaveTextContent(copy.overdue_follow_up.split('{date}')[0]);
@@ -245,12 +197,16 @@ describe('staff claim attention', () => {
         formatPilotDateTime('2026-09-27T22:30:00.000Z', locale, '')
       );
       expect(registerFollowUp).toHaveTextContent('00:30');
-      expect(mocks.getAttention).toHaveBeenCalledWith(
-        expect.objectContaining({ user: expect.objectContaining({ id: 'staff-1' }) }),
-        authority,
-        ['claim-member', 'claim-staff', 'claim-no-request']
+      expect(mocks.getClaims).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          authority,
+          assignment: 'mine',
+          queue: expect.objectContaining({
+            session: expect.objectContaining({ user: expect.objectContaining({ id: 'staff-1' }) }),
+          }),
+        })
       );
-      expect((mocks.getAttention.mock.calls[0] as unknown as unknown[])[1]).toBe(authority);
+      expect(mocks.countClaims).not.toHaveBeenCalled();
     }
   );
 
@@ -263,17 +219,14 @@ describe('staff claim attention', () => {
       })
     ).rejects.toThrow('notFound');
     expect(mocks.getClaims).not.toHaveBeenCalled();
-    expect(mocks.getAttention).not.toHaveBeenCalled();
+    expect(mocks.countClaims).not.toHaveBeenCalled();
   });
 
   it('propagates an assigned-request read failure instead of showing an empty queue', async () => {
     mocks.getSession.mockResolvedValueOnce({
       user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-ks', branchId: 'branch-1' },
     });
-    mocks.getClaims.mockResolvedValueOnce([
-      { id: 'claim-1', staffId: 'staff-1', status: 'verification' },
-    ] as never);
-    mocks.getAttention.mockRejectedValueOnce(new Error('request read failed'));
+    mocks.getClaims.mockRejectedValueOnce(new Error('request read failed'));
     await expect(
       StaffClaimsPage({
         params: Promise.resolve({ locale: 'en' }),

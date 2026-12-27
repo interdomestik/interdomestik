@@ -35,6 +35,35 @@
         "failed": "Барањето не можеше да се потврди. Обидете се повторно со истите податоци."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Пребарајте по случај или задача",
+          "search_placeholder": "На пр. стакло или вода",
+          "title": "Случаи на персоналот",
+          "filter": {
+            "all": "Сите",
+            "office": "За канцеларијата",
+            "member": "Се чека членот",
+            "late": "Задоцнети"
+          },
+          "results": "Прикажани случаи · {count, number}",
+          "capped_results": "Прикажани случаи · {count, number}+",
+          "cap_notice": "Проверени се до 2 000 случаи. Стеснете го списокот со пребарување или филтри.",
+          "late_incomplete": "Проверката на доцнењата е нецелосна",
+          "group": {
+            "staff": "Работи канцеларијата",
+            "member": "Се чека членот"
+          },
+          "late": "Задоцнето",
+          "register_task": "Проверете го регистарот на случајот",
+          "office_deadline": "Рок на канцеларијата",
+          "contact_member": "Контактирајте го членот",
+          "member_deadline": "Рок на членот",
+          "review_evidence": "Проверете ги доказите",
+          "await_information": "Се чекаат информации",
+          "open_follow_up": "Отвори го случајот",
+          "open_documents": "Види документи",
+          "open_request": "Види го барањето"
+        },
         "subtitle": "Што бара дејство денес.",
         "results_count": "{count, plural, one {# барање} other {# барања}}",
         "results_count_search": "{count, plural, one {# барање} other {# барања}} за „{search}“",
