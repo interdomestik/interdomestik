@@ -1,6 +1,7 @@
 import {
   checkPrivacyOwnerAnchors,
   checkPrivacyOwnerPrefix,
+  verifyPrivacyOwnerRights,
 } from '../src/release-privacy-owner-admission';
 import {
   privacyOwnerRoutines,
@@ -42,6 +43,20 @@ const inconsistent = /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u;
 const priorOwnerPrefixes = ['wp08', 'k1', 'office'] as const;
 const combinedOwnerPrefixes = [...priorOwnerPrefixes, 'privacy'] as const;
 const pid = 42;
+
+test('privacy rights admission refuses unexpected roles, fingerprints and later ledgers', async () => {
+  const unadmitted = { message: 'PUBLIC_FOREIGN_OWNER_UNADMITTED' };
+  const verify = (ledger: number, role_count: number, rights = 'e'.repeat(32)) => {
+    const sql = (() =>
+      Promise.resolve([{ role_count, rights }])) as unknown as MigrationExecutionSql;
+    return verifyPrivacyOwnerRights(sql, ledger);
+  };
+  await verify(130, 0);
+  await assert.rejects(verify(130, 1), unadmitted);
+  await assert.rejects(verify(131, 4), unadmitted);
+  await assert.rejects(verify(132, 4), unadmitted);
+  await assert.rejects(verify(133, 4), inconsistent);
+});
 
 // Inject the combined catalog row at the SQL seam. Live catalog predicate proofs run in the PG lane.
 function observeWith(patch: Readonly<Record<string, unknown>> = {}) {

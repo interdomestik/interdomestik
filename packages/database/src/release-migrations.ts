@@ -9,6 +9,7 @@ import { verifyK1Ledger } from './release-k1-owner-admission';
 import { consumeReleaseAttempt, verifyBackend } from './release-migration-catalog';
 import { sha256, type JournalEntry } from './release-migration-journal';
 import { verifyReleaseShape } from './release-migration-shape';
+import { verifyPrivacyOwnerRights } from './release-privacy-owner-admission';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { isReleasePostgresVersion } from './release-postgres-version';
 import { assertTransactionalMigration } from './release-migration-sql';
@@ -23,9 +24,7 @@ import {
   readReleaseJournal,
   unregisteredRuntimeGrantsBoundary,
 } from './release-runtime-grants-migrations';
-
 export { readReleaseJournal, sha256 };
-
 type Plan = {
   backendMarkerSha256: string;
   journalSha256: string;
@@ -38,7 +37,6 @@ type Plan = {
   expand: JournalEntry | null;
   contract: JournalEntry | null;
 };
-
 type Request =
   | { mode: 'expand'; sponsor?: SponsorExpandOptions; runtimeGrants?: RuntimeGrantsExpandOptions }
   | { mode: 'recover'; plan: Plan }
@@ -177,7 +175,6 @@ export async function runReleaseMigrations(
     (!plan?.contract || JSON.stringify(request.plan) !== JSON.stringify(plan))
   )
     throw new Error('MANIFEST_PLAN_MISMATCH');
-
   // The same session lock covers the attempt reservation and migration transactions.
   // Recovery must acquire it too. The admin preflight closes the session after its final probe.
   await sql`SET lock_timeout = '15s'`;
@@ -198,6 +195,7 @@ export async function runReleaseMigrations(
     const identities = await verifyAuthority();
     const ledger = await readLedger(sql, journal.entries, readOnly);
     checkReleaseOwnerPrefixes(identities, ledger.count);
+    await verifyPrivacyOwnerRights(sql, ledger.count);
     await verifyK1Ledger(sql, identities.k1, ledger.count, request.k1BindingSha256, readOnly);
     return ledger;
   };

@@ -11,7 +11,7 @@ import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { register } from './privacy-register.fixture';
-import { provePrivacyReadRelease } from './privacy-read-release.proof';
+import { provePrivacyReadRelease } from './pg/privacy-read-release.proof';
 import {
   openAndReview,
   openText,

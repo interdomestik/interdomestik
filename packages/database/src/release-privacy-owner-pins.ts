@@ -13,6 +13,9 @@ export const privacyReadRightsAnchor = {
   hash: 'e28816772fd7fc84cd364505bd6bffc4516633909189924219288e4267e31a86',
 } satisfies JournalEntry;
 
+export const privacyRightsAfter0130 = '0'.repeat(32);
+export const privacyRightsAfter0131 = '0'.repeat(32);
+
 export const privacyOwner = 'interdomestik_privacy_owner';
 export const privacyLookup = 'interdomestik_privacy_lookup';
 export const privacyCapabilityRoles = [
