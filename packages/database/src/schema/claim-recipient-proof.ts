@@ -12,6 +12,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+// White space, control and invisible characters. Text of these alone counts as empty.
+const visible = sql.raw(
+  String.raw`'[^\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'`
+);
+// The control and invisible ones among them. No stored reference may hold one.
+const hidden = sql.raw(
+  String.raw`'[\u0001-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'`
+);
+
 // Migration 0132 manages the deferred cascading upload-time FK and its paired document index.
 export const claimDocumentUploadTimes = pgTable('claim_document_upload_times', {
   tenantId: text('tenant_id').notNull(),
@@ -41,7 +50,7 @@ export const claimCorrespondenceDispatchProofs = pgTable(
     // Migration 0132 manages the deferred correspondence FK.
     check(
       'claim_correspondence_dispatch_proofs_destination_check',
-      sql`length(btrim(${t.destination})) between 1 and 500`
+      sql`length(${t.destination}) <= 500 and ${t.destination} ~ ${visible}`
     ),
     check(
       'claim_correspondence_dispatch_proofs_address_source_check',
@@ -49,7 +58,8 @@ export const claimCorrespondenceDispatchProofs = pgTable(
     ),
     check(
       'claim_correspondence_dispatch_proofs_source_reference_check',
-      sql`length(btrim(${t.sourceReference})) between 1 and 1000`
+      sql`length(${t.sourceReference}) <= 1000 and ${t.sourceReference} ~ ${visible}
+        and ${t.sourceReference} !~ ${hidden}`
     ),
     check('claim_correspondence_dispatch_proofs_version_check', sql`${t.version} >= 0`),
     pgPolicy('claim_dispatch_proofs_staff', {
@@ -119,13 +129,16 @@ export const claimCorrespondenceObservations = pgTable(
     check(
       'claim_observations_shape',
       sql`(${t.kind} = 'correction' and ${t.correctsId} is not null
-        and coalesce(length(btrim(${t.correctionReason})), 0) between 1 and 2000
+        and ${t.correctionReason} is not null and length(${t.correctionReason}) <= 2000
+        and ${t.correctionReason} ~ ${visible}
         and ${t.evidenceDocumentId} is null and ${t.receiptReference} is null and ${t.attestation} is null)
       or
       (${t.kind} in ('delivered', 'acknowledged') and ${t.correctsId} is null and ${t.correctionReason} is null
         and (${t.evidenceDocumentId} is null) <> (${t.receiptReference} is null)
-        and (${t.receiptReference} is null or length(btrim(${t.receiptReference})) between 1 and 200)
-        and coalesce(length(btrim(${t.attestation})), 0) between 1 and 4000)`
+        and (${t.receiptReference} is null or (length(${t.receiptReference}) <= 200
+          and ${t.receiptReference} ~ ${visible} and ${t.receiptReference} !~ ${hidden}))
+        and ${t.attestation} is not null and length(${t.attestation}) <= 4000
+        and ${t.attestation} ~ ${visible})`
     ),
     foreignKey({
       name: 'claim_observations_proof_fk',

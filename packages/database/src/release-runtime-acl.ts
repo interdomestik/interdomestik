@@ -13,6 +13,7 @@ const guardRoutines = [
   'public.claim_recipient_observation_prepare()',
   'public.claim_recipient_observation_audit()',
   'public.claim_recipient_proof_immutable()',
+  'public.claim_recipient_reference_key(text)',
 ];
 
 const routines = [

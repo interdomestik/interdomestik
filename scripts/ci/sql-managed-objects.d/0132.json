@@ -32,12 +32,12 @@
     },
     {
       "key": "function [\"public\",\"claim_recipient_observation_audit()\"]",
-      "value": "84ac9d0410d79c102f6470a0ad0934b1",
+      "value": "6daef16f0354fabc1394d220911303ce",
       "migration": "0132_wp12_recipient_proof"
     },
     {
       "key": "function [\"public\",\"claim_recipient_observation_prepare()\"]",
-      "value": "c0f95a3fa4b1eb950381fc784fd77dd2",
+      "value": "2f5145cd2458108c1fafce1d64d1605d",
       "migration": "0132_wp12_recipient_proof"
     },
     {
@@ -47,12 +47,17 @@
     },
     {
       "key": "function [\"public\",\"claim_recipient_proof_lock(p_tenant text, p_claim text)\"]",
-      "value": "24686036efdd9843bb6df3e1c0c55b69",
+      "value": "5716c170930025161ec038e6207362c1",
       "migration": "0132_wp12_recipient_proof"
     },
     {
       "key": "function [\"public\",\"claim_recipient_proof_visible(p_tenant text, p_claim text)\"]",
       "value": "34494b169dc573467376f3cc3d88a403",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_reference_key(p_reference text)\"]",
+      "value": "fd32923aa4950845842ee2268402a9da",
       "migration": "0132_wp12_recipient_proof"
     },
     {

@@ -38,13 +38,18 @@ ALTER TABLE public.claim_documents ENABLE ALWAYS TRIGGER claim_document_stamp_up
 ALTER TABLE public.claim_document_upload_times ENABLE ALWAYS TRIGGER claim_document_upload_time_guard;
 ALTER TABLE public.claim_document_upload_times ENABLE ALWAYS TRIGGER claim_document_upload_time_no_truncate;
 --> statement-breakpoint
+-- Each text needs one visible character. The first set of the checks names Unicode white space, control
+-- and invisible characters. The second names the control and invisible ones, which no reference may hold.
 CREATE TABLE public.claim_correspondence_dispatch_proofs (
   tenant_id text NOT NULL,
   claim_id text NOT NULL,
   correspondence_id uuid PRIMARY KEY,
-  destination text NOT NULL CHECK (length(btrim(destination)) BETWEEN 1 AND 500),
+  destination text NOT NULL CHECK (length(destination) <= 500
+    AND destination ~ '[^\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'),
   address_source text NOT NULL CHECK (address_source IN ('policy_or_contract', 'official_register', 'earlier_reply')),
-  source_reference text NOT NULL CHECK (length(btrim(source_reference)) BETWEEN 1 AND 1000),
+  source_reference text NOT NULL CHECK (length(source_reference) <= 1000
+    AND source_reference ~ '[^\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'
+    AND source_reference !~ '[\u0001-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'),
   recorded_by text NOT NULL,
   recorded_at timestamptz(3) NOT NULL DEFAULT now(),
   active_delivered_id uuid,
@@ -83,13 +88,17 @@ CREATE TABLE public.claim_correspondence_observations (
   recorded_at timestamptz(3) NOT NULL DEFAULT now(),
   CONSTRAINT claim_observations_shape CHECK (
     (kind = 'correction' AND corrects_id IS NOT NULL
-      AND coalesce(length(btrim(correction_reason)), 0) BETWEEN 1 AND 2000
+      AND correction_reason IS NOT NULL AND length(correction_reason) <= 2000
+      AND correction_reason ~ '[^\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'
       AND evidence_document_id IS NULL AND receipt_reference IS NULL AND attestation IS NULL)
     OR
     (kind IN ('delivered', 'acknowledged') AND corrects_id IS NULL AND correction_reason IS NULL
       AND (evidence_document_id IS NULL) <> (receipt_reference IS NULL)
-      AND (receipt_reference IS NULL OR length(btrim(receipt_reference)) BETWEEN 1 AND 200)
-      AND coalesce(length(btrim(attestation)), 0) BETWEEN 1 AND 4000)
+      AND (receipt_reference IS NULL OR (length(receipt_reference) <= 200
+        AND receipt_reference ~ '[^\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'
+        AND receipt_reference !~ '[\u0001-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]'))
+      AND attestation IS NOT NULL AND length(attestation) <= 4000
+      AND attestation ~ '[^\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]')
   ),
   CONSTRAINT claim_observations_proof_fk FOREIGN KEY (tenant_id, claim_id, correspondence_id)
     REFERENCES public.claim_correspondence_dispatch_proofs (tenant_id, claim_id, correspondence_id)
@@ -101,6 +110,15 @@ CREATE UNIQUE INDEX claim_observations_correlation_uq
 CREATE UNIQUE INDEX claim_observations_correction_uq
   ON public.claim_correspondence_observations (corrects_id);
 --> statement-breakpoint
+-- The one comparison of references. Compatibility forms are unified, every white space, control or
+-- invisible character is dropped and dashes and case are folded. An office receipt is ASCII by its own
+-- constraint, so ASCII case is the whole case fold. Only the owner's trigger calls it.
+CREATE FUNCTION public.claim_recipient_reference_key(p_reference text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT lower(regexp_replace(regexp_replace(normalize(p_reference, NFKC),
+    '[\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E0FFF]+', '', 'g'),
+    '[\u2010-\u2015\u2212]', '-', 'g') COLLATE "C")
+$$;
 CREATE FUNCTION public.claim_recipient_proof_visible(p_tenant text, p_claim text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
   SELECT EXISTS (
@@ -115,6 +133,11 @@ LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   case_branch text;
 BEGIN
+  -- Every trigger that decides on other rows calls this before its first read. Under read committed
+  -- each later statement sees what the previous holder of the case lock committed.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION USING ERRCODE = 'P1207', MESSAGE = 'Recipient proof requires read committed';
+  END IF;
   SELECT c.branch_id INTO case_branch FROM public.claim c
     WHERE c.tenant_id = p_tenant AND c.id = p_claim AND coalesce(c.access_tenant_id, c.tenant_id) = p_tenant
       AND c.case_lifecycle_state <> 'draft' AND c."staffId" = current_setting('app.current_actor_id', true)
@@ -236,6 +259,7 @@ DECLARE
   proof public.claim_correspondence_dispatch_proofs%ROWTYPE;
   prior public.claim_correspondence_observations%ROWTYPE;
   dispatch_at timestamptz;
+  held_until timestamptz;
   final_at timestamptz;
 BEGIN
   PERFORM public.claim_recipient_proof_lock(NEW.tenant_id, NEW.claim_id);
@@ -247,41 +271,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P1206', MESSAGE = 'Assigned staff access to a dispatch proof is required';
   END IF;
-  SELECT c.occurred_at INTO STRICT dispatch_at FROM public.claim_correspondence c
-    WHERE (c.tenant_id, c.claim_id, c.id) = (NEW.tenant_id, NEW.claim_id, NEW.correspondence_id);
-  IF NEW.evidence_document_id IS NOT NULL THEN
-    PERFORM p.claim_id FROM public.claim_inbound_pilot_cases p
-      WHERE (p.tenant_id, p.claim_id) = (NEW.tenant_id, NEW.claim_id)
-        AND p.enrolled_at IS NOT NULL AND NOT p.paused FOR SHARE;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION USING ERRCODE = 'P1203', MESSAGE = 'Received evidence is unavailable';
-    END IF;
-    PERFORM d.id FROM public.claim_correspondence_received_documents r
-      JOIN public.claim_correspondence c ON (c.tenant_id, c.claim_id, c.id) = (r.tenant_id, r.claim_id, r.correspondence_id)
-      JOIN public.claim_documents d ON (d.tenant_id, d.claim_id, d.id) = (r.tenant_id, r.claim_id, r.claim_document_id)
-      WHERE (r.tenant_id, r.claim_id, r.claim_document_id) = (NEW.tenant_id, NEW.claim_id, NEW.evidence_document_id)
-        AND c.direction = 'inbound' AND c.occurred_at BETWEEN dispatch_at AND NEW.event_at
-        AND c.created_at >= dispatch_at
-        AND NOT EXISTS (
-          SELECT FROM public.claim_correspondence_received_documents older
-          JOIN public.claim_correspondence receipt ON
-            (receipt.tenant_id, receipt.claim_id, receipt.id) = (older.tenant_id, older.claim_id, older.correspondence_id)
-          WHERE (older.tenant_id, older.claim_id, older.claim_document_id) =
-            (r.tenant_id, r.claim_id, r.claim_document_id)
-            AND (receipt.occurred_at < dispatch_at OR receipt.created_at < dispatch_at)
-        )
-      LIMIT 1 FOR SHARE OF d;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION USING ERRCODE = 'P1203', MESSAGE = 'Evidence must be a received case file registered after dispatch';
-    END IF;
-  ELSIF NEW.receipt_reference IS NOT NULL AND EXISTS (
-    SELECT FROM public.claim_inbound_upload_decisions d
-    WHERE (d.tenant_id, d.claim_id) = (NEW.tenant_id, NEW.claim_id)
-      AND lower(btrim(d.office_receipt_ref)) = lower(btrim(NEW.receipt_reference))
-  ) THEN
-    RAISE EXCEPTION USING ERRCODE = 'P1204', MESSAGE = 'Office receipt does not prove the recipient event';
-  END IF;
-
+  -- Access is settled. A repeated request keeps its first answer before any evidence is judged.
   SELECT * INTO prior FROM public.claim_correspondence_observations o
     WHERE (o.tenant_id, o.correlation_id) = (NEW.tenant_id, NEW.correlation_id);
   IF FOUND THEN
@@ -293,6 +283,50 @@ BEGIN
       RETURN NULL;
     END IF;
     RAISE EXCEPTION USING ERRCODE = 'P1205', MESSAGE = 'Recipient observation replay differs';
+  END IF;
+
+  SELECT c.occurred_at INTO STRICT dispatch_at FROM public.claim_correspondence c
+    WHERE (c.tenant_id, c.claim_id, c.id) = (NEW.tenant_id, NEW.claim_id, NEW.correspondence_id);
+  IF NEW.evidence_document_id IS NOT NULL THEN
+    PERFORM p.claim_id FROM public.claim_inbound_pilot_cases p
+      WHERE (p.tenant_id, p.claim_id) = (NEW.tenant_id, NEW.claim_id)
+        AND p.enrolled_at IS NOT NULL AND NOT p.paused FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION USING ERRCODE = 'P1203', MESSAGE = 'Received evidence is unavailable';
+    END IF;
+    -- Only times the database wrote put the file after the dispatch. The link time is rounded and the
+    -- proof time is cut to milliseconds, so the order is proven only beyond that millisecond.
+    held_until := proof.recorded_at + interval '1 millisecond';
+    PERFORM d.id FROM public.claim_correspondence_received_documents r
+      JOIN public.claim_correspondence c ON (c.tenant_id, c.claim_id, c.id) = (r.tenant_id, r.claim_id, r.correspondence_id)
+      JOIN public.claim_documents d ON (d.tenant_id, d.claim_id, d.id) = (r.tenant_id, r.claim_id, r.claim_document_id)
+      JOIN public.claim_inbound_upload_decisions own ON
+        (own.tenant_id, own.claim_id, own.document_id) = (d.tenant_id, d.claim_id, d.id)
+      WHERE (r.tenant_id, r.claim_id, r.claim_document_id) = (NEW.tenant_id, NEW.claim_id, NEW.evidence_document_id)
+        AND r.created_at > held_until AND c.direction = 'inbound'
+        -- Stated times can only refuse. They never stand in for the database times.
+        AND c.occurred_at BETWEEN dispatch_at AND NEW.event_at
+        AND NOT EXISTS (
+          -- The same bytes under any document id: held, linked or stated as received before the dispatch.
+          SELECT FROM public.claim_inbound_upload_decisions same
+          LEFT JOIN public.claim_correspondence_received_documents older ON
+            (older.tenant_id, older.claim_id, older.claim_document_id) = (same.tenant_id, same.claim_id, same.document_id)
+          LEFT JOIN public.claim_correspondence receipt ON
+            (receipt.tenant_id, receipt.claim_id, receipt.id) = (older.tenant_id, older.claim_id, older.correspondence_id)
+          WHERE (same.tenant_id, same.claim_id, same.sha256) = (own.tenant_id, own.claim_id, own.sha256)
+            AND (same.decided_at <= held_until OR older.created_at <= held_until OR receipt.occurred_at < dispatch_at)
+        )
+      LIMIT 1 FOR SHARE OF d;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION USING ERRCODE = 'P1203', MESSAGE = 'Evidence must be a received case file registered after dispatch';
+    END IF;
+  ELSIF NEW.receipt_reference IS NOT NULL AND EXISTS (
+    SELECT FROM public.claim_inbound_upload_decisions d
+    WHERE (d.tenant_id, d.claim_id) = (NEW.tenant_id, NEW.claim_id)
+      AND public.claim_recipient_reference_key(d.office_receipt_ref)
+        = public.claim_recipient_reference_key(NEW.receipt_reference)
+  ) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P1204', MESSAGE = 'Office receipt does not prove the recipient event';
   END IF;
 
   final_at := clock_timestamp();
@@ -310,6 +344,7 @@ DECLARE
   prior public.claim_correspondence_observations%ROWTYPE;
   opposite_at timestamptz;
 BEGIN
+  PERFORM public.claim_recipient_proof_lock(NEW.tenant_id, NEW.claim_id);
   SELECT * INTO STRICT proof FROM public.claim_correspondence_dispatch_proofs p
     WHERE (p.tenant_id, p.claim_id, p.correspondence_id) = (NEW.tenant_id, NEW.claim_id, NEW.correspondence_id)
     FOR UPDATE;
@@ -434,7 +469,7 @@ BEGIN
     FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
     WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN (
       'claim_document_upload_time', 'claim_document_upload_time_guard', 'claim_recipient_proof_visible',
-      'claim_recipient_proof_lock', 'claim_dispatch_proof_reserve', 'claim_dispatch_proof_complete',
+      'claim_recipient_proof_lock', 'claim_recipient_reference_key', 'claim_dispatch_proof_reserve', 'claim_dispatch_proof_complete',
       'claim_recipient_observation_prepare', 'claim_recipient_observation_audit', 'claim_recipient_proof_immutable')
       AND a.grantee <> p.proowner
   LOOP

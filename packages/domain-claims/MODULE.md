@@ -4,7 +4,7 @@
 
 The `./claims/correspondence` API exports `recordOutboundCorrespondenceWithProof` for a new outbound entry with recipient proof. The existing outbound schema and writer still take ordinary correspondence. Proof-aware commands and the case reader require the assigned staff principal. The writer reserves the proof before the register insert and seals the manifest after the existing register links and audit. The SQL routines check live assignment and the applicable authority at the final write.
 
-`recordCorrespondenceObservation` records delivery or acknowledgment. `correctCorrespondenceObservation` appends a reason and releases the corrected pointer. `readCorrespondenceRecipientProof` returns unknown, sent, delivered or acknowledged for one outbound entry, with the manifest and observation history available to assigned staff. The existing reply and branch summaries keep their established inputs. An exact replay returns the original ID after checking present access.
+`recordCorrespondenceObservation` records delivery or acknowledgment. `correctCorrespondenceObservation` appends a reason and releases the corrected pointer. `readCorrespondenceRecipientProof` returns unknown, sent, delivered or acknowledged for one outbound entry, with the manifest and observation history available to assigned staff. The existing reply and branch summaries keep their established inputs. An exact replay returns the original ID after checking present access, also when later facts would refuse a new request. A reference with a control or invisible character, and text without a visible one, is `invalid`.
 
 ## Responsibility
 

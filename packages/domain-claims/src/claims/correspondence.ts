@@ -35,9 +35,9 @@ import {
   lockRecipientProofCase,
   readDispatchProof,
   recipientProofFailure,
-  recipientProofInput,
   resolveRecipientProofActor,
 } from './correspondence-recipient-proof';
+import { recipientProofInput } from './correspondence-recipient-proof-input';
 import {
   lockOutboundAuthorities,
   outboundAuthorityFields,
@@ -59,11 +59,13 @@ export {
 
 export {
   correctCorrespondenceObservation,
-  correctCorrespondenceObservationInputSchema,
   readCorrespondenceRecipientProof,
   recordCorrespondenceObservation,
-  recordCorrespondenceObservationInputSchema,
 } from './correspondence-recipient-proof';
+export {
+  correctCorrespondenceObservationInputSchema,
+  recordCorrespondenceObservationInputSchema,
+} from './correspondence-recipient-proof-input';
 
 export const recordOutboundCorrespondenceInputSchema = correspondenceInput.extend(
   outboundAuthorityFields.shape

@@ -6,6 +6,10 @@ Claims owns four forced-RLS relations. `claim_document_upload_times` stamps the 
 
 Dispatch proof is reserved before the outbound insert under the case and live staff locks. A deferred check requires the dispatch and its exact manifest to belong to that transaction. The reserve step refuses any existing outbound ID, including a row just touched by a follow-up edit. Observation history is append-only. The two active pointers and version on the dispatch row serialize observations and corrections.
 
+A received file counts as evidence only by database times: its link and its approval must both lie after the recorded time of the dispatch proof, and so must every copy with the same digest in the case. Stated times stay statements. They can refuse a proof and never carry one. Each proof trigger takes the case lock before its first read and refuses any isolation level but read committed with `P1207`. Registration of a received file takes the same lock. A repeated observation returns its first ID after the access check and before evidence is judged.
+
+`claim_recipient_reference_key` is the one comparison of a receipt reference with an office receipt. Table checks demand a visible character in every text and refuse control and invisible characters in both stored references.
+
 Restrictive policies and column-scoped insert grants admit proof and observation requests. Fixed triggers owned by the migration owner validate them and write the manifest and state. The runtime has no write access to upload times or manifests, no UPDATE access to state, and no executable SECURITY DEFINER routine. Insert triggers replace supplied recorder, record time, observation ID and initial state values. Privacy inventory classifies the four relations with the case and grants the privacy roles no reads. This side-table form implements owner item 147(3) and the Lead 66 decision after Astra's design 3 YES. Include the form and its cascade in the T5 code review.
 
 ## Member sign-in fence

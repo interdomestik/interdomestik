@@ -15,45 +15,23 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
-  registerClaimInput,
   registerFailure,
   registerForbidden,
-  registerId,
-  registerText,
-  registerTimestamp,
-  registerUuid,
   resolveRegisterQueueActor,
   retryRegisterDeadlock,
   type LockedRegister,
   type RegisterActor,
 } from './case-register-access';
+import {
+  correctCorrespondenceObservationInputSchema,
+  recipientProofQuery,
+  recordCorrespondenceObservationInputSchema,
+  type Correction,
+  type Observation,
+} from './correspondence-recipient-proof-input';
 import type { ClaimsSession } from './types';
-
-export const recipientProofInput = z.strictObject({
-  destination: registerText(500),
-  addressSource: z.enum(['policy_or_contract', 'official_register', 'earlier_reply']),
-  sourceReference: registerText(1000),
-});
-
-const proofQuery = registerClaimInput.extend({ correspondenceId: registerUuid }).strict();
-const eventInput = proofQuery.extend({ correlationId: registerUuid, eventAt: registerTimestamp });
-const evidenceInput = z.union([
-  z.strictObject({ documentId: registerId }),
-  z.strictObject({ receiptReference: registerText(200) }),
-]);
-
-export const recordCorrespondenceObservationInputSchema = eventInput.extend({
-  kind: z.enum(['delivered', 'acknowledged']),
-  evidence: evidenceInput,
-  attestation: registerText(4000),
-});
-
-export const correctCorrespondenceObservationInputSchema = eventInput.extend({
-  correctsId: registerUuid,
-  reason: registerText(2000),
-});
 
 export function resolveRecipientProofActor(
   session: ClaimsSession | null,
@@ -116,9 +94,6 @@ export async function readDispatchProof(
     );
   return proof;
 }
-
-type Observation = z.infer<typeof recordCorrespondenceObservationInputSchema>;
-type Correction = z.infer<typeof correctCorrespondenceObservationInputSchema>;
 
 async function appendObservation(
   { tx, tenantId, actorId }: LockedRegister,
@@ -214,7 +189,7 @@ export async function readCorrespondenceRecipientProof(
 ) {
   const access = resolveRecipientProofActor(session, authority);
   if (!access) return registerForbidden;
-  const parsed = proofQuery.safeParse(input);
+  const parsed = recipientProofQuery.safeParse(input);
   if (!parsed.success) return { ok: false, code: 'invalid' } as const;
   const { claimId, correspondenceId } = parsed.data;
   const { tenantId } = access;
