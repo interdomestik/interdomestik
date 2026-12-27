@@ -1,5 +1,3 @@
-import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { Link } from '@/i18n/routing';
 import type { CaseSummary } from '@interdomestik/domain-member';
 import { CarFront, ChevronRight, Folder } from 'lucide-react';
@@ -48,13 +46,6 @@ export async function MemberHomeSecondaryCase({ copy, promise, turnPromise }: Pr
         <div>
           <h2>{previewWords(caseTitle(summary, labels.referenceFallback), 5)}</h2>
           <p className={styles.lead}>{previewWords(line, 5)}</p>
-          <CasePhase
-            phase={casePhaseFromStatus(summary.status)}
-            turn={yourTurn ? 'you' : turn.ok ? 'office' : null}
-            size="small"
-            hideTurn
-            checkLabel={copy.home.check_phase}
-          />
         </div>
       </div>
       {href && (

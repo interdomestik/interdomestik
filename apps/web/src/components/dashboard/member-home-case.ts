@@ -1,5 +1,7 @@
 import type { CaseSummary } from '@interdomestik/domain-member';
 
+import { toPilotDateTimeAttribute } from '@/lib/utils/date';
+
 import type { PendingRequest } from './member-turn-region';
 
 export const HOME_CASE_LIMIT = 3;
@@ -28,6 +30,11 @@ export function caseTitle(summary: CaseSummary, fallback: string) {
 export function previewWords(text: string, limit: number) {
   const words = text.trim().split(/\s+/u);
   return words.length > limit ? `${words.slice(0, limit).join(' ')}…` : text;
+}
+
+export function officeDeadlinePassed(dueAt: string) {
+  const instant = toPilotDateTimeAttribute(dueAt);
+  return instant !== undefined && Date.parse(instant) < Date.now();
 }
 
 // Requests have free text only. Match complete, explicit photo requests, never a mention

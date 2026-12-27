@@ -1,0 +1,43 @@
+.more > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  min-width: 44px;
+  list-style: none;
+  color: hsl(var(--primary));
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more > summary svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+}
+
+.more[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.more > :not(summary) + *,
+.deadlines dt:not(:first-child) {
+  margin-top: 0.75rem;
+}
+
+.deadlines {
+  color: hsl(var(--muted-foreground));
+}
+
+.late {
+  color: hsl(var(--warning-soft-foreground));
+  background: hsl(var(--warning-surface));
+  border-radius: var(--radius);
+  padding: 0.5rem;
+}

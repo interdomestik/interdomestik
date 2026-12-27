@@ -1,4 +1,27 @@
-import styles from './member-home.module.css';
+import styles from './member-home-hero.module.css';
+
+export function DocumentRequestArt() {
+  return (
+    <svg
+      aria-hidden="true"
+      className={styles.art}
+      data-testid="member-document-art"
+      viewBox="0 0 212 153"
+      fill="none"
+    >
+      <ellipse cx="108" cy="79" rx="99" ry="66" fill="hsl(var(--primary-mark))" />
+      <ellipse cx="106" cy="126" rx="60" ry="5" fill="hsl(var(--primary) / .15)" />
+      <g stroke="hsl(var(--primary))" strokeWidth="2.5" strokeLinejoin="round">
+        <path
+          d="M75 24h44l28 28v68H75a9 9 0 0 1-9-9V33a9 9 0 0 1 9-9Z"
+          fill="hsl(var(--surface))"
+        />
+        <path d="M119 24v28h28Z" fill="hsl(var(--primary-soft))" />
+        <path d="M84 65h44m-44 14h44m-44 14h30" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
 
 export function OpenCasesArt() {
   return (

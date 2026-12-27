@@ -45,7 +45,7 @@ const cases = [
 const withTitle = (requestedInformation: string) =>
   Promise.resolve({
     ok: true as const,
-    request: { ...request, requestedInformation },
+    request: { ...request, requestedInformation, dueAt: '2096-12-05T23:30:00.000Z' },
   });
 
 describe('member home view', () => {
@@ -91,7 +91,8 @@ describe('member home view', () => {
     const second = within(screen.getByTestId('member-secondary-case'));
     expect(second.getByRole('heading')).toHaveTextContent('Dëm nga uji në banesë');
     expect(second.getByText(home.office_assessment)).toBeVisible();
-    expect(second.getByTestId('case-phase-small').querySelectorAll('[data-mark]')).toHaveLength(5);
+    expect(second.queryByTestId('case-phase-small')).not.toBeInTheDocument();
+    expect(second.queryByText(claims.claims.memberCase.phase.assessment)).not.toBeInTheDocument();
     expect(second.getByRole('link', { name: home.view_progress })).toHaveAttribute(
       'href',
       '/member/claims/claim-2'
@@ -123,6 +124,7 @@ describe('member home view', () => {
     expect(screen.getByText(pending.requestedInformation)).toBeVisible();
     expect(screen.getByText(pending.explanationForMember)).toBeVisible();
     expect(screen.queryByTestId('member-chassis-art')).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-document-art')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByText(home.chassis_hint)).not.toBeInTheDocument();
   });
 
@@ -162,6 +164,9 @@ describe('member home view', () => {
       const more = screen.getByTestId('member-home-more');
       fireEvent.click(within(more).getByText(home.more));
       expect(more).toHaveAttribute('open');
+      expect(
+        within(more).getAllByTestId('case-phase-small')[0]?.querySelectorAll('[data-mark]')
+      ).toHaveLength(5);
       if (remainder.length === 2) {
         const allCases = screen.getByRole('link', { name: new RegExp(home.all_cases) });
         expect(more).toContainElement(allCases);

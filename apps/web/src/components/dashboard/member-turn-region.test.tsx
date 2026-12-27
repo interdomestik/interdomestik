@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import mk from '@/messages/mk/dashboard.json';
@@ -38,7 +38,8 @@ const renderTurn = (value = request) =>
 function openDeadlines(card: HTMLElement) {
   const details = card.querySelector('details')!;
   expect(details).not.toHaveAttribute('open');
-  details.open = true;
+  fireEvent.click(within(details).getByText(portal.home.more));
+  expect(details).toHaveAttribute('open');
 }
 
 describe('member turn', () => {
@@ -52,6 +53,16 @@ describe('member turn', () => {
     expect(headings.map(heading => heading.textContent)).toEqual([request.requestedInformation]);
     expect(card).toHaveTextContent(request.explanationForMember);
     expect(screen.queryByTestId('member-chassis-art')).not.toBeInTheDocument();
+    const summary = card.querySelector('summary');
+    expect(summary?.parentElement?.previousElementSibling).toBe(
+      within(card).getByRole('link', { name: copy.open_request })
+    );
+    expect(summary?.querySelector('svg.lucide-chevron-right')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+    expect(within(card).getByText(request.explanationForMember)).toBeVisible();
+    expect(within(card).getByText('06.12.2026 00:30')).not.toBeVisible();
     openDeadlines(card);
     const officeTime = within(card).getByText('06.12.2026 00:30');
     expect(officeTime).toHaveAttribute('datetime', request.dueAt);
@@ -125,8 +136,15 @@ describe('member turn', () => {
   it('keeps an overdue request actionable', () => {
     vi.setSystemTime(new Date('2026-12-06T00:00:00.000Z'));
     renderTurn();
-    openDeadlines(screen.getByRole('region', { name: copy.title }));
+    const region = screen.getByRole('region', { name: copy.title });
     expect(screen.getByText(copy.late_upload)).toBeVisible();
     expect(screen.getByRole('link', { name: copy.open_request })).toBeVisible();
+    expect(screen.getByText('06.12.2026 00:30')).toBeVisible();
+    expect(region.querySelector('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(copy.insurer_unconfirmed)).not.toBeVisible();
+    expect(screen.getByText(request.explanationForMember)).not.toBeVisible();
+    openDeadlines(region);
+    expect(screen.getByText(copy.late_upload)).toBeVisible();
+    expect(screen.getByText(request.explanationForMember)).toBeVisible();
   });
 });

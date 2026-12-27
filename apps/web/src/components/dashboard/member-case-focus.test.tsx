@@ -80,9 +80,21 @@ describe('the one thing that leads the member home', () => {
 
   it('adds the phase to the leading request when its case summary is ready', async () => {
     await show(Promise.resolve([submitted]), { turnPromise: WITH_REQUEST }, true);
-    expect(screen.getByTestId('case-phase-small')).toHaveTextContent('Sent');
-    expect(screen.getByTestId('case-phase-small')).toHaveAttribute('data-tone', 'you');
+    expect(screen.getByTestId('member-home-phase').textContent).toBe('Sent');
+    expect(screen.getByText(turnCopy.title)).toBeVisible();
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
+  });
+
+  it('uses the approved check label for a request in verification', async () => {
+    await show(
+      Promise.resolve([{ ...submitted, status: 'verification' }]),
+      {
+        turnPromise: WITH_REQUEST,
+      },
+      true
+    );
+    expect(screen.getByTestId('member-home-phase').textContent).toBe(copy.home.check_phase);
   });
 
   it('shows the only open case with its status and next step', async () => {
@@ -90,11 +102,12 @@ describe('the one thing that leads the member home', () => {
       Promise.resolve([submitted, { ...draft, status: 'rejected', nextStep: 'complete' }])
     );
     expect(screen.getByRole('heading', { level: 2, name: 'CLM-001' })).toBeVisible();
-    // Someone else acts: not the tone of the member's turn.
-    expect(screen.getByTestId('case-phase-small')).toHaveAttribute('data-tone', 'office');
-    expect(screen.getByTestId('case-phase-small')).toHaveTextContent('Sent');
+    expect(screen.queryByText(turnCopy.title)).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-home-phase').textContent).toBe('Sent');
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByText('CLM-001')).toBeVisible();
     expect(screen.getByText(copy.home.quiet)).toBeVisible();
+    expect(screen.getByTestId('member-open-cases-art')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByTestId('member-chassis-art')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View the case' })).toHaveAttribute(
       'href',

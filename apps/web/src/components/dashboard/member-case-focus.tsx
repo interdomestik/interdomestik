@@ -1,9 +1,9 @@
-import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { Suspense } from 'react';
 import type * as Member from '@interdomestik/domain-member';
 import { Button } from '@interdomestik/ui';
 import { ArrowRight, FileText } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
@@ -11,7 +11,14 @@ import { formatNumber } from '@/lib/utils/number';
 
 import { memberCaseHref } from './member-case-href';
 import { OpenCasesArt } from './member-home-art';
-import { caseTitle, focusedCase, isOpenCase, previewWords } from './member-home-case';
+import {
+  caseTitle,
+  focusedCase,
+  isOpenCase,
+  officeDeadlinePassed,
+  previewWords,
+} from './member-home-case';
+import hero from './member-home-hero.module.css';
 import styles from './member-home.module.css';
 import { actionBucket, newCasePath } from './member-new-case-path';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
@@ -38,16 +45,23 @@ export async function MemberCaseFocus(props: Props) {
   const turn = await turnPromise;
   if (turn.ok && turn.request) {
     const { request } = turn;
+    const overdue = officeDeadlinePassed(request.dueAt);
     const fallback = <h2>{copy.home.open_case}</h2>;
     return (
       <MemberTurn
         copy={turnCopy}
         locale={locale}
         request={request}
+        overdue={overdue}
         home={copy.home}
         caseHeading={
           <Suspense fallback={fallback}>
-            <RequestCaseHeading claimId={request.claimId} promise={promise} copy={copy} />
+            <RequestCaseHeading
+              claimId={request.claimId}
+              promise={promise}
+              copy={copy}
+              titleWords={overdue ? 4 : 5}
+            />
           </Suspense>
         }
       />
@@ -84,21 +98,41 @@ async function RequestCaseHeading({
   claimId,
   promise,
   copy,
-}: Readonly<{ claimId: string; promise: Props['promise']; copy: MemberPortalCopy }>) {
+  titleWords,
+}: Readonly<{
+  claimId: string;
+  promise: Props['promise'];
+  copy: MemberPortalCopy;
+  titleWords: number;
+}>) {
   const summaries = await promise.catch(() => null);
   const summary = summaries?.find(item => item.id === claimId);
   if (!summary) return <h2>{copy.home.open_case}</h2>;
   return (
     <>
-      <h2>{previewWords(caseTitle(summary, copy.caseLabels(summary).referenceFallback), 5)}</h2>
-      <CasePhase
-        phase={casePhaseFromStatus(summary.status)}
-        turn="you"
-        size="small"
-        hideTurn
-        checkLabel={copy.home.check_phase}
-      />
+      <h2>
+        {previewWords(caseTitle(summary, copy.caseLabels(summary).referenceFallback), titleWords)}
+      </h2>
+      <HomePhase phase={casePhaseFromStatus(summary.status)} checkLabel={copy.home.check_phase} />
     </>
+  );
+}
+
+function HomePhase({
+  phase,
+  checkLabel,
+}: Readonly<{ phase: ReturnType<typeof casePhaseFromStatus>; checkLabel: string }>) {
+  const t = useTranslations('claims');
+  if (phase === null) return null;
+  const current = CASE_PHASES[phase];
+  const label =
+    current.step === null
+      ? t('status.draft')
+      : (phase === 'check' && checkLabel) || t(`memberCase.phase.${current.label}`);
+  return (
+    <p className={hero.phase} data-testid="member-home-phase">
+      {label}
+    </p>
   );
 }
 
@@ -119,23 +153,18 @@ function SingleCase({
       : labels.nextStepValue;
   return (
     <div className={styles.panel}>
-      <div className={styles.hero}>
-        <div className={styles.heroText}>
+      <div className={hero.hero} data-illustrated>
+        <div className={hero.heroText}>
           {isTurn && (
-            <p className={styles.eyebrow}>
+            <p className={hero.eyebrow}>
               <FileText aria-hidden="true" />
               {turnTitle}
             </p>
           )}
           <h2>{previewWords(title, 5)}</h2>
-          <CasePhase
-            phase={phase}
-            turn={isTurn ? 'you' : 'office'}
-            size="small"
-            hideTurn={isTurn}
-            checkLabel={copy.home.check_phase}
-          />
+          <HomePhase phase={phase} checkLabel={copy.home.check_phase} />
         </div>
+        <OpenCasesArt />
       </div>
       <div className={styles.body}>
         {summary.status === 'submitted_to_airline' && <p>{labels.statusValue}</p>}
@@ -156,7 +185,7 @@ function SingleCase({
 function SeveralCases({ copy, count }: Readonly<{ copy: MemberPortalCopy; count: string | null }>) {
   return (
     <div className={styles.panel}>
-      <div className={styles.hero} data-illustrated>
+      <div className={hero.hero} data-illustrated>
         <h2>
           {copy.home.several}: {count}
         </h2>
@@ -189,7 +218,7 @@ async function NothingOpen({ canDraft, copy, locale, membershipPromise }: Props)
     };
   return (
     <div className={styles.panel}>
-      <div className={styles.hero}>
+      <div className={hero.hero}>
         <h2>{copy.home.none}</h2>
       </div>
       {start && (
