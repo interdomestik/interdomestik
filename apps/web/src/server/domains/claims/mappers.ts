@@ -1,4 +1,4 @@
-import type { MemberCaseCounts } from '@/lib/api/member-case-filters';
+import type { MemberCaseCounts, MemberCaseFilter } from '@/lib/api/member-case-filters';
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
 // v2.0.0-ops — Admin Claims lifecycle hardening
 import type { ClaimStatus } from '@interdomestik/database/constants';
@@ -83,7 +83,7 @@ export function mapClaimsToDto(
   role?: string,
   statusFilter?: ClaimStatusFilter,
   memberCounts?: MemberCaseCounts,
-  memberBucket?: keyof MemberCaseCounts
+  memberBucket?: MemberCaseFilter
 ): ClaimsListV2Dto {
   const canViewOperations = isStaffOrHigher(role);
   const mappedRows: ClaimsListV2Row[] = rows.map(row => {

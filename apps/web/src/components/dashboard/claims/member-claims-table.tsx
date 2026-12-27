@@ -77,6 +77,7 @@ export function MemberClaimsTable({
   const showsLoading =
     !showsError && !keepsEmptyPage && (!data || (isPlaceholderData && !showsUpdating));
   const showsSettledEmpty = !showsError && !isPlaceholderData && data?.claims.length === 0;
+  const showsCapped = !showsError && !isPlaceholderData && data?.memberCounts?.capped;
   const hasRows = !showsError && !showsLoading && Boolean(data?.claims.length);
   // Keep the retained rows' links mounted at their original pagination endpoints.
   const controlPage = data?.page ?? effectivePage;
@@ -172,7 +173,13 @@ export function MemberClaimsTable({
           </div>
         )}
 
-        {(showsSettledEmpty || keepsEmptyPage) && (
+        {showsCapped && (
+          <output className="block text-sm text-foreground/70">
+            {t('showing')} {formatNumber(data.totalCount, locale)}+
+          </output>
+        )}
+
+        {((showsSettledEmpty && (!showsCapped || effectivePage > 1)) || keepsEmptyPage) && (
           <MemberClaimsEmptyCard
             effectivePage={effectivePage}
             getPageLinkProps={getPageLinkProps}

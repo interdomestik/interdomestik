@@ -109,6 +109,7 @@ function parseMemberCaseCounts(value: unknown): MemberCaseCounts {
     'your-turn': count(waiting),
     office: count(office),
     closed: count(closed),
+    ...(value.capped === true && { capped: true }),
   };
 }
 

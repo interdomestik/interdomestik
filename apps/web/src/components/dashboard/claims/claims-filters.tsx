@@ -115,7 +115,12 @@ export function ClaimsFilters({
               className="flex min-h-12 min-w-11 flex-wrap items-center justify-between gap-x-2 rounded-[var(--radius)] border border-[hsl(var(--border-strong))] bg-card px-3 py-2 text-start text-[0.9375rem] font-semibold text-primary aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             >
               <span className="min-w-0">{labels[key]}</span>
-              {counts && locale && <strong>{formatNumber(counts[key], locale)}</strong>}
+              {counts && locale && (
+                <strong>
+                  {formatNumber(counts[key], locale)}
+                  {counts.capped && '+'}
+                </strong>
+              )}
             </button>
           ))}
         </fieldset>

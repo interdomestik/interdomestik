@@ -200,7 +200,8 @@ builders validate their effective settings in the Next preflight after environme
 
 The member cases page uses the existing `GET /api/claims` admission with the optional
 `memberView=1` projection. Its own-case search and pagination feed the four member filters in one
-read. `status=your-turn`, `office`, or `closed` selects that bucket. The existing status URLs
-remain usable. Filter counts include all matching pages. Drafts are visible under All and Draft,
-and the closed bucket shows each case's recorded outcome. A failed read returns the existing error
-response without case rows or counts.
+tenant transaction. `status=your-turn`, `office`, or `closed` selects that bucket. The existing
+status URLs remain usable. Counts cover all matching pages among the newest 2,000 own cases. When
+more exist, `memberCounts.capped` is `true` and the page shows counts with a plus. Drafts remain
+visible under All and Draft. A failed read returns the existing error response without case rows
+or counts.

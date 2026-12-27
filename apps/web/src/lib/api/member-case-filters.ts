@@ -2,7 +2,7 @@ import type { ClaimStatus } from './claims.core';
 
 export const MEMBER_CASE_FILTERS = ['all', 'your-turn', 'office', 'closed'] as const;
 export type MemberCaseFilter = (typeof MEMBER_CASE_FILTERS)[number];
-export type MemberCaseCounts = Record<MemberCaseFilter, number>;
+export type MemberCaseCounts = Record<MemberCaseFilter, number> & { capped?: true };
 
 export const MEMBER_STATUS_OPTIONS = {
   draft: 'draft',
