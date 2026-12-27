@@ -54,6 +54,7 @@ export { canStaffChangeCase } from './staff-claims/case-change-access';
 export { STAFF_SCOPE_ACCESS_DENIED_ERROR } from './staff-claims/scope';
 export { countStaffClaims, getStaffClaimsList } from './staff-claims/get-staff-claims-list';
 export { getAssignedStaffClaimAttention } from './staff-claims/assigned-claim-attention';
+export { readStaffCaseQueueAttention } from './staff-claims/read-staff-case-queue-attention';
 export type {
   AssignedClaimAttention,
   StaffClaimTask,

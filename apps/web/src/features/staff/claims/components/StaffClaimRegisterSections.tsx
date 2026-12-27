@@ -17,10 +17,11 @@ export type RegisterPresentation = Readonly<{
   statusLabel: string;
   status: string;
   links: readonly StaffClaimSectionLink[];
+  courtLabel?: string;
 }>;
 
 export function StaffClaimRegisterSections({
-  presentation: { basisLabel, errorLabel, procedureLabel, statusLabel, status, links },
+  presentation: { basisLabel, errorLabel, procedureLabel, statusLabel, status, links, courtLabel },
   fields,
   authorities,
   children,
@@ -34,7 +35,30 @@ export function StaffClaimRegisterSections({
   const actions = links.filter(
     link => link.id === SECTION_HANDLING || link.id === SECTION_REQUESTS
   );
-  return (
+  const procedure = (
+    <section
+      id={SECTION_PROCEDURE}
+      aria-labelledby={`${SECTION_PROCEDURE}-title`}
+      data-claim-row-placeholder={children === undefined ? '' : undefined}
+    >
+      <h2 id={`${SECTION_PROCEDURE}-title`}>{procedureLabel}</h2>
+      <dl>
+        <div>
+          <dt>{statusLabel}</dt>
+          <dd>{status}</dd>
+        </div>
+      </dl>
+      <ul>
+        {actions.map(action => (
+          <li key={action.id}>
+            <a href={`#${action.id}`}>{action.label}</a>
+          </li>
+        ))}
+      </ul>
+      {children}
+    </section>
+  );
+  const record = (
     <>
       <StaffClaimSection icon={FileText} label={basisLabel} childErrorLabel={errorLabel}>
         <section id={SECTION_CASE_BASIS} aria-labelledby={`${SECTION_CASE_BASIS}-title`}>
@@ -44,29 +68,25 @@ export function StaffClaimRegisterSections({
         </section>
       </StaffClaimSection>
       {authorities}
-      <StaffClaimSection icon={Landmark} label={procedureLabel} childErrorLabel={errorLabel}>
-        <section
-          id={SECTION_PROCEDURE}
-          aria-labelledby={`${SECTION_PROCEDURE}-title`}
-          data-claim-row-placeholder={children === undefined ? '' : undefined}
-        >
-          <h2 id={`${SECTION_PROCEDURE}-title`}>{procedureLabel}</h2>
-          <dl>
-            <div>
-              <dt>{statusLabel}</dt>
-              <dd>{status}</dd>
-            </div>
-          </dl>
-          <ul>
-            {actions.map(action => (
-              <li key={action.id}>
-                <a href={`#${action.id}`}>{action.label}</a>
-              </li>
-            ))}
-          </ul>
-          {children}
-        </section>
-      </StaffClaimSection>
+    </>
+  );
+
+  const procedureRow = (
+    <StaffClaimSection
+      icon={Landmark}
+      label={courtLabel ?? procedureLabel}
+      childErrorLabel={errorLabel}
+    >
+      {procedure}
+      {courtLabel && <div className="mt-3 space-y-3">{record}</div>}
+    </StaffClaimSection>
+  );
+  return courtLabel ? (
+    procedureRow
+  ) : (
+    <>
+      {record}
+      {procedureRow}
     </>
   );
 }

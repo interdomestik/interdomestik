@@ -3,12 +3,8 @@ import { render, screen, within } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
-
 import { IntlHarness, message } from './page-workspace-request-fixture';
-
-// Locale acceptance needs the real translator, not a global key-echo stub.
 vi.unmock('next-intl');
-
 /** Workspace section ids, in the order the mounted staff route is expected to render them. */
 export const WORKSPACE_REGIONS = [
   'staff-claim-handling',
@@ -18,7 +14,6 @@ export const WORKSPACE_REGIONS = [
   'staff-status-history',
 ] as const;
 export type WorkspaceRegionId = (typeof WORKSPACE_REGIONS)[number];
-
 const hoisted = vi.hoisted(() => ({
   readNoFeeEvidenceMock: vi.fn(
     (
@@ -48,6 +43,7 @@ const hoisted = vi.hoisted(() => ({
         claim: {
           id: 'claim-1',
           claimNumber: 'KS-0001',
+          title: 'Broken windscreen',
           status: 'negotiation',
           staffId: 'staff-1',
           submittedAt: '2026-01-01T00:00:00.000Z',
@@ -90,9 +86,6 @@ const hoisted = vi.hoisted(() => ({
   ),
 }));
 
-// Server translation seam: `getTranslations` has no request scope under vitest, so this reads the
-// real shipped catalogs for the locale the route set, including claim status copy.
-
 vi.mock('@/components/crm/office-member-history', () => ({
   OfficeMemberHistory: ({ member }: { member: { id: string } }) =>
     `office-member-history:${member.id}`,
@@ -125,7 +118,6 @@ vi.mock('next-intl/server', async () => {
         if (typeof namespace !== 'string') expect(namespace?.locale).toBe(hoisted.locale);
         const path = [...(ns ? ns.split('.') : []), ...key.split('.')];
         const value = read(hoisted.locale, path);
-        // Keys outside these catalogs stay visible as keys, as next-intl itself falls back.
         return typeof value === 'string' ? value : path.join('.');
       })
     ),
@@ -169,6 +161,10 @@ vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
+  readStaffCaseQueueAttention: vi.fn(async () => ({
+    nextActor: 'untracked',
+    overdueFollowUpDueAt: null,
+  })),
   readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,
 }));
 
@@ -184,11 +180,16 @@ vi.mock('@/actions/messages/get.core', () => ({
   getMessagesForClaimCore: hoisted.getMessagesForClaimCoreMock,
 }));
 
-// Action/messaging composition only; their writers are proven by their own suites. The request
-// card itself stays real, so its localized duty copy is exercised here.
 vi.mock('@/components/staff/claim-action-panel', () => ({
-  ClaimActionPanel: ({ assignmentGuidance }: { assignmentGuidance?: React.ReactNode }) => (
-    <div data-testid="staff-claim-action-panel">{assignmentGuidance}</div>
+  ClaimActionPanel: ({
+    assignmentGuidance,
+    workspace,
+  }: import('@/components/staff/claim-action-panel/types').ClaimActionPanelProps) => (
+    <div data-testid="staff-claim-action-panel">
+      {assignmentGuidance}
+      {workspace?.afterStatus}
+      {workspace?.afterAgreement}
+    </div>
   ),
 }));
 

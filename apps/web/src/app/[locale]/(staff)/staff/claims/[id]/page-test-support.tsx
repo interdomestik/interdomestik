@@ -26,11 +26,16 @@ const hoisted = vi.hoisted(() => ({
       },
     })
   ),
+  readStaffCaseQueueAttentionMock: vi.fn(async () => ({
+    nextActor: 'untracked' as const,
+    overdueFollowUpDueAt: null,
+  })),
   getStaffClaimDetailMock: vi.fn(() =>
     Promise.resolve({
       claim: {
         id: 'claim-1',
         claimNumber: 'KS-0001',
+        title: 'Broken windscreen',
         status: 'negotiation',
         staffId: 'staff-1',
         stageLabel: 'Negotiation',
@@ -151,6 +156,7 @@ vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
+  readStaffCaseQueueAttention: hoisted.readStaffCaseQueueAttentionMock,
   readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,
 }));
 
@@ -172,9 +178,16 @@ vi.mock('@/actions/messages/get.core', () => ({
 }));
 
 vi.mock('@/components/staff/claim-action-panel', () => ({
-  ClaimActionPanel: (props: unknown) => {
+  ClaimActionPanel: (
+    props: import('@/components/staff/claim-action-panel/types').ClaimActionPanelProps
+  ) => {
     hoisted.claimActionPanelMock(props);
-    return <div data-testid="staff-claim-action-panel" />;
+    return (
+      <div data-testid="staff-claim-action-panel">
+        {props.workspace?.afterStatus}
+        {props.workspace?.afterAgreement}
+      </div>
+    );
   },
 }));
 

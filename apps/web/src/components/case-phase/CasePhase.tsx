@@ -1,6 +1,16 @@
 import 'server-only';
 
-import { Check, Flag, Gavel, MessagesSquare, Scale, Search, Send, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Flag,
+  Gavel,
+  MessagesSquare,
+  Scale,
+  Search,
+  Send,
+  X,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -8,6 +18,7 @@ import { formatNumber } from '@/lib/utils/number';
 
 import { CASE_PHASES, type CasePhaseName, type CasePhaseTurn } from './case-phase';
 import styles from './case-phase.module.css';
+import officeStyles from './case-phase-office-detail.module.css';
 
 const MARKS = [
   { label: 'sent', Icon: Send },
@@ -27,6 +38,7 @@ type Props = Readonly<{
   turnLabel?: string;
   details?: ReactNode;
   occurred?: ReadonlySet<CasePhaseName>;
+  officePosition?: (step: number, total: number) => string;
 }>;
 
 export function CasePhase({
@@ -39,6 +51,7 @@ export function CasePhase({
   occurred,
   turnLabel,
   details,
+  officePosition,
 }: Props) {
   const t = useTranslations('claims');
   const locale = useLocale();
@@ -105,9 +118,29 @@ export function CasePhase({
   }
 
   return (
-    <div className={styles.large} data-tone={tone} data-testid="case-phase-large">
+    <div
+      className={officePosition ? `${styles.large} ${officeStyles.detail}` : styles.large}
+      data-tone={tone}
+      data-testid="case-phase-large"
+    >
       <CasePhaseTrack phase={phase} step={current.step} markLabel={markLabel} occurred={occurred} />
-      {caption && (
+      {officePosition && (
+        <details className={officeStyles.details}>
+          <summary>
+            <span>{officePosition(current.step, MARKS.length)}</span>
+            <strong>{markLabel}</strong>
+            <ChevronDown aria-hidden="true" />
+          </summary>
+          <ol>
+            {MARKS.map(({ label }, index) => (
+              <li key={label}>
+                {index + 1 === current.step ? markLabel : t(`memberCase.phase.${label}`)}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {!officePosition && caption && (
         <p className={styles.caption} data-testid="member-claim-turn">
           {caption}
         </p>

@@ -20,6 +20,11 @@ The existing tenant, branch and assignment scope applies to every result. Reques
 attention is available only for the assigned staff member under the existing read admissions.
 The branch manager uses the plain list and count.
 
+`getStaffClaimDetail` includes the case title in the admitted case projection.
+`readStaffCaseQueueAttention(session, authority, claimId)` provides the assigned queue’s
+task and deadline for one case. The existing queue reader and scoped inputs enforce the staff
+identity, tenant, branch and current assignment. Read failures propagate.
+
 `listClaims` refuses an agent session, an agent authority, or the retired `agent_queue` scope before opening a transaction. Claims listing for other roles continues through the existing tenant and caller scope.
 
 The claim message write command refuses an agent principal before reading the claim or opening a transaction.

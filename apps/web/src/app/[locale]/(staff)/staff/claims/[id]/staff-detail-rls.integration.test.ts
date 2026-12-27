@@ -182,6 +182,7 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
       // The reader's actor, role and branch come from the authority's principal.
       const detail = await getStaffClaimDetail({ claimId: assignedClaimId, authority: staffKs });
       expect(detail?.member).toMatchObject({ id: memberId, fullName: 'Fixture Member' });
+      expect(detail?.claim.title).toBe('Assigned fixture');
 
       const mountedDetail = await getStaffClaimDetailsCore({
         claimId: assignedClaimId,
