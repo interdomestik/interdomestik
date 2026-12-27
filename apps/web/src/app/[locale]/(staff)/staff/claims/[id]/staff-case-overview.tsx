@@ -1,5 +1,5 @@
 import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { getRequestNextAction } from '@/features/member/claims/components/information-request-next-action';
 import {
   SECTION_DOCUMENTS,
@@ -64,10 +64,15 @@ export function StaffCaseOverview({
   const historyLabel = tClaims('details.workspace.history');
   const openLabel = tClaims('actions.open');
   const requestLabel = tClaims('details.workspace.requests');
+  const chip =
+    memberTurn && !unassigned
+      ? tClaims(lateMember ? 'staff_queue.turn.late' : 'staff_queue.turn.member')
+      : active && phase
+        ? tEvidence(`memberCase.phase.${CASE_PHASES[phase].label}`)
+        : statusLabel;
   let step = {
     icon: Flag,
     target: 'claim-status-select',
-    chip: statusLabel,
     summary: tClaims('staff_actions.status_update.title'),
     action: tClaims(isAssignedStaff ? 'staff_actions.status_update.save' : 'actions.view_status'),
   };
@@ -75,7 +80,6 @@ export function StaffCaseOverview({
     step = {
       icon: UserPlus,
       target: 'staff-case-assignment',
-      chip: tClaims('staff_actions.assignment.unassigned'),
       summary: tClaims('staff_queue.assign'),
       action: tClaims('staff_actions.assignment.assign_claim'),
     };
@@ -83,7 +87,6 @@ export function StaffCaseOverview({
     step = {
       icon: lateMember ? Send : Inbox,
       target: lateMember ? SECTION_MESSAGES : SECTION_REQUESTS,
-      chip: tClaims(lateMember ? 'staff_queue.turn.late' : 'staff_queue.turn.member'),
       summary: lateMember
         ? tClaims('details.send_message')
         : tClaims('staff_queue.attention.next_actor.member'),
@@ -94,7 +97,6 @@ export function StaffCaseOverview({
     step = {
       icon: FileText,
       target: reviewDocuments ? SECTION_DOCUMENTS : SECTION_REQUESTS,
-      chip: tEvidence(`informationRequests.progress.${request.progress}`),
       summary: tEvidence(`informationRequests.nextAction.${next.action}`),
       action: `${openLabel} ${reviewDocuments ? tClaims('details.documents') : requestLabel}`,
     };
@@ -102,7 +104,6 @@ export function StaffCaseOverview({
     step = {
       icon: Gavel,
       target: SECTION_PROCEDURE,
-      chip: tEvidence('memberCase.phase.court'),
       summary: correspondenceLabel,
       action: `${openLabel} ${correspondenceLabel}`,
     };
@@ -111,13 +112,15 @@ export function StaffCaseOverview({
     <>
       {staff && phase !== 'draft' && (
         <div
-          className="relative grid justify-items-start gap-3 rounded-[var(--radius-panel)] border border-primary/10 bg-primary/10 p-4 ps-6 before:absolute before:inset-y-3 before:start-2 before:w-1 before:rounded-full before:bg-primary"
+          className="relative grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 rounded-[var(--radius-panel)] border border-primary/10 bg-primary/10 p-4 ps-6 before:absolute before:inset-y-3 before:start-2 before:w-1 before:rounded-full before:bg-primary"
           data-testid="staff-case-next-action"
         >
-          <span data-slot="status" data-tone={lateMember && !unassigned ? 'attention' : 'turn'}>
-            <step.icon aria-hidden="true" className="size-4 shrink-0" />
-            {step.chip}
-          </span>
+          {active && (
+            <span data-slot="status" data-tone={lateMember && !unassigned ? 'attention' : 'turn'}>
+              <step.icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0">{chip}</span>
+            </span>
+          )}
           <p className="text-lg font-semibold leading-snug">
             {active ? step.summary : tEvidence('memberCase.turn.closed')}
           </p>
@@ -125,10 +128,13 @@ export function StaffCaseOverview({
             {tClaims('details.staff_member.section_title')}: {memberName}
           </p>
           {active ? (
-            <Button asChild className="h-auto min-h-11 max-w-full whitespace-normal text-start">
+            <Button
+              asChild
+              className="h-auto min-h-11 max-w-full gap-2 whitespace-normal text-start"
+            >
               <a href={`#${step.target}`} data-claim-row-jump>
-                <step.icon aria-hidden="true" />
-                {step.action}
+                <step.icon aria-hidden="true" className="shrink-0" />
+                <span className="min-w-0">{step.action}</span>
               </a>
             </Button>
           ) : (

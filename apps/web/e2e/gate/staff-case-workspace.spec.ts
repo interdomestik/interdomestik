@@ -10,6 +10,7 @@ import {
   expectAnchorBelowStickyHeader,
   expectNoHorizontalOverflow,
   navLink,
+  presentationMetrics,
   recordPresentation,
   regionOrder,
   visible,
@@ -117,6 +118,9 @@ test.describe('Staff case workspace', () => {
       await expectAnchorBelowStickyHeader(page, testInfo, section, 'desktop');
     }
 
+    await page.setViewportSize({ width: 390, height: 844 });
+    expectNoHorizontalOverflow(await presentationMetrics(page));
+
     await page.setViewportSize({ width: 320, height: 720 });
     await expect(visible(page, 'staff-claim-detail-ready')).toHaveCount(1);
     expect(await regionOrder(page, WORKSPACE_REGIONS)).toEqual([...WORKSPACE_REGIONS]);
@@ -156,6 +160,10 @@ test.describe('Staff case workspace', () => {
     }
     await expect(visible(page, 'staff-claim-workspace-nav')).toHaveCount(1);
     expectNoHorizontalOverflow(enlarged);
+    const handlingLink = navLink(page, 'staff-claim-handling');
+    await handlingLink.focus();
+    await expect(handlingLink).toBeFocused();
+    expectNoHorizontalOverflow(await presentationMetrics(page));
     await openStaffCaseRow(page.getByTestId('staff-assignment-select'));
     const assignment = visible(page, 'staff-assignment-select');
     if ((await assignment.inputValue()) === '') {
@@ -212,6 +220,7 @@ test.describe('Staff case workspace', () => {
 
     await expect(visible(page, 'staff-claim-detail-ready')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-readonly-notice')).toHaveCount(1);
+    await expect(page.getByTestId('staff-case-next-action')).toHaveCount(0);
     await expect(navLink(page, 'staff-claim-handling')).toHaveCount(0);
     await expect(navLink(page, 'staff-claim-messages')).toHaveCount(0);
     await expect(page.getByTestId('staff-claim-detail-actions')).toHaveCount(0);

@@ -60,6 +60,8 @@ it.each<[Partial<OverviewProps>, string, string]>([
 
 it('offers a quiet history link and retains phase icons with no verified transitions', async () => {
   const card = await show({ status: 'resolved', statusLabel: 'Resolved' });
+  expect(card.getByText('memberCase.turn.closed')).toBeVisible();
+  expect(card.queryByText('Resolved')).not.toBeInTheDocument();
   expect(card.getAllByRole('link')).toHaveLength(1);
   const history = card.getByRole('link', { name: 'details.workspace.history' });
   expect(history).toHaveAttribute('href', '#staff-status-history');
@@ -69,4 +71,13 @@ it('offers a quiet history link and retains phase icons with no verified transit
     expect(step).toHaveAttribute('data-mark', 'done');
     expect(step.querySelector('svg.lucide-check')).toBeNull();
   }
+});
+
+it.each([
+  ['submitted', [], 'memberCase.phase.sent'],
+  ['submitted_to_airline', [], 'memberCase.phase.sent'],
+  ['verification', [{ ...openRequest, dueAt: '2099-01-01T12:00:00Z' }], 'staff_queue.turn.member'],
+] as const)('shows the phase or member turn for %s', async (status, requests, label) => {
+  const card = await show({ status, requests });
+  expect(card.getByText(label)).toBeVisible();
 });

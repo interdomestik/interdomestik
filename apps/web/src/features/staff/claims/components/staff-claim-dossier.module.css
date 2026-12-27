@@ -1,8 +1,21 @@
 .header {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+/* Keep the keyboard index inside the header without shifting the rows when it loses focus. */
+.header > .index:focus-within {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  max-block-size: 100%;
+  overflow: auto;
+  padding: 0.375rem;
+  border-radius: 0.625rem;
+  background: hsl(var(--background));
 }
 
 .identity {

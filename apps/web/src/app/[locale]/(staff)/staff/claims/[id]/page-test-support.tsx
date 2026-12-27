@@ -180,6 +180,7 @@ vi.mock('next-intl/server', () => ({
           'details.workspace.history': 'Status history',
         },
         sq: {
+          'memberCase.phase.talks': 'Bisedime',
           'details.sla_status_label': 'Statusi i SLA-së',
           'details.sla_phase.running': 'Në rrjedhë',
           'details.sla_phase.incomplete': 'Në pritje të informacionit nga anëtari',

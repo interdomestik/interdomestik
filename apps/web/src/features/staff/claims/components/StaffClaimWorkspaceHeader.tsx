@@ -101,7 +101,11 @@ export function StaffClaimWorkspaceHeader({
         </StaffQueueBackLink>
       </div>
       {overview}
-      {overview ? <div className="sr-only w-full focus-within:not-sr-only">{facts}</div> : facts}
+      {overview ? (
+        <div className={`${styles.index} sr-only focus-within:not-sr-only`}>{facts}</div>
+      ) : (
+        facts
+      )}
     </header>
   );
 }
