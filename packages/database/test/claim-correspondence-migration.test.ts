@@ -14,6 +14,7 @@ import {
   restricted,
   seedActors,
   withRuntime,
+  type Case,
   type Connection,
 } from './claim-correspondence.fixture';
 import {
@@ -35,9 +36,50 @@ test('WP-12 journal cutover preserves legacy cases and closes intake', async t =
   if (missing) return t.skip(missing);
   await withScratchDatabase('wp12_legacy', async admin => {
     const legacy = await proveJournal(t, admin);
-    await withRuntime(admin, connections => proveIntake(t, connections, legacy));
+    await withRuntime(admin, async connections => {
+      await proveIntake(t, connections, legacy);
+      await t.test('0132 stamps the upload in every writer and reader time zone pairing', () =>
+        proveUploadClock(connections, legacy.retail)
+      );
+    });
   });
 });
+
+const zones = ['UTC', 'Europe/Skopje', 'America/New_York'] as const;
+
+async function proveUploadClock({ runtime, peer }: Connection, claim: Case) {
+  for (const writerZone of zones) {
+    const document = documentInput(claim);
+    const expected = await restricted(runtime, async tx => {
+      await tx`select set_config('TimeZone', ${writerZone}, true)`;
+      const [{ before }] = await tx`select date_trunc('milliseconds', clock_timestamp()) as before`;
+      await tx`insert into claim_documents ${tx({
+        ...document,
+        uploaded_at: '2020-12-27T05:00:00-05:00',
+      })}`;
+      const [row] = await tx`select uploaded_at, clock_timestamp() as after
+        from claim_documents where id = ${document.id}`;
+      assert.ok(row.uploaded_at >= before && row.uploaded_at <= row.after);
+      return row.uploaded_at;
+    });
+
+    for (const readerZone of zones) {
+      await restricted(peer, async tx => {
+        await tx`select set_config('TimeZone', ${readerZone}, true)`;
+        const [row] = await tx`select uploaded_at from claim_documents where id = ${document.id}`;
+        assert.deepEqual(row.uploaded_at, expected, `${writerZone} → ${readerZone}`);
+      });
+    }
+
+    await assert.rejects(
+      restricted(runtime, async tx => {
+        await tx`update claim_documents set uploaded_at = uploaded_at - interval '1 second'
+          where id = ${document.id}`;
+      }),
+      { code: 'P1205', message: 'Document upload time is immutable' }
+    );
+  }
+}
 
 function journalThrough(t: TestContext, stop: 'prior' | 'register' | 'before-inbound') {
   const journal = JSON.parse(readFileSync(join(migrations, 'meta/_journal.json'), 'utf8'));
@@ -148,9 +190,22 @@ async function proveJournal(t: TestContext, admin: ScratchClient) {
   await migrateJournal(admin, migrations);
   assert.deepEqual(
     await snapshot(),
-    before,
-    'WP-12.1 keeps duplicate and long legacy paths intact'
+    {
+      ...before,
+      documents: before.documents.map(({ version, row }) => ({
+        version,
+        row: { ...row, uploaded_at: null },
+      })),
+    },
+    'WP-12.1 keeps legacy paths intact and 0132 leaves legacy upload times unknown'
   );
+  const [privacy] = await admin`select count(*)::int as roles,
+    count(*) filter (where has_column_privilege(oid, 'public.claim_documents', 'uploaded_at', 'SELECT'))::int as readers
+    from pg_roles
+    where rolname in ('interdomestik_privacy_owner', 'interdomestik_privacy_lookup',
+      'interdomestik_privacy_operator', 'interdomestik_privacy_approver')`;
+  assert.deepEqual(privacy, { roles: 4, readers: 0 });
+  assert.deepEqual([...(await admin`select * from public.privacy_map_gaps()`)], []);
   const [pilot] = await admin`select count(*)::int as count from claim_inbound_pilot_cases`;
   assert.equal(pilot.count, 0);
   return { retail, injury, draft, closedDrafts };

@@ -86,6 +86,11 @@
       "migration": "0130_wp13c_privacy_requests"
     },
     {
+      "key": "function [\"public\",\"claim_document_upload_time()\"]",
+      "value": "6b1a424bbe3e1c456d73c0ab46cee8bb",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
       "key": "function [\"public\",\"k1_provision_member_core(pilot_tenant text, roster_id text, approval_id uuid, target_id text, member_name text, member_email text, office_source boolean)\"]",
       "value": "c5b0038a3a13ec87ec9aae464811a8f7",
       "migration": "0129_office_registration"
@@ -1759,6 +1764,16 @@
       "key": "trigger [\"public\",\"audit_log\",\"office_role_version_capture\"]",
       "value": "CREATE TRIGGER office_role_version_capture AFTER INSERT ON public.audit_log FOR EACH ROW WHEN (((CURRENT_USER = 'interdomestik_k1_role_owner'::name) AND (new.entity_type = 'user'::text) AND (new.action = ANY (ARRAY['user.role_granted'::text, 'user.role_revoked'::text])))) EXECUTE FUNCTION office_role_version_capture() enabled=A",
       "migration": "0129_office_registration"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_documents\",\"claim_document_freeze_upload\"]",
+      "value": "CREATE TRIGGER claim_document_freeze_upload AFTER UPDATE ON public.claim_documents FOR EACH ROW EXECUTE FUNCTION claim_document_upload_time() enabled=A",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_documents\",\"claim_document_stamp_upload\"]",
+      "value": "CREATE TRIGGER claim_document_stamp_upload BEFORE INSERT ON public.claim_documents FOR EACH ROW EXECUTE FUNCTION claim_document_upload_time() enabled=A",
+      "migration": "0132_wp12_recipient_proof"
     },
     {
       "key": "trigger [\"public\",\"membership_import_lists\",\"wp18_decision_complete\"]",

@@ -20,6 +20,8 @@ The reading command checks its inventory against the database catalogue, includi
 
 A file named by a run in the account’s policy or unassigned claim folder appears by digest. The holder’s in-scope marker still depends on a proven row link. The family comes from a fixed list and the data protection officer checks the result before any later use.
 
+`claim_documents.uploaded_at` is member case-document time under K5. It is retained with the document. Existing rows with no recorded upload instant have a null value. The privacy lookup keeps its existing column grants.
+
 ## Columns that are erased
 
 The row stays, and these columns are emptied, replaced or stamped with the time. The rehearsal compares each of them on its own, except those of `office_registrations`: block 4 stops for these persons, so a statement there that keeps a value is not noticed. A column that is missing here or in the statements turns the check red. A value that a statement writes into a new row, such as `erased_at` of block 7, is not on this list, and no check notices when it is missing. The procedure is a rehearsal text: see the box at the top of the [statements](privacy-rights-statements.md).

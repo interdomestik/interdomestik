@@ -1,5 +1,11 @@
 # MODULE — `packages/database`
 
+## WP-12 recipient proof prerequisite (0132 draft)
+
+Case document metadata gains a nullable `uploaded_at` instant. The insert trigger takes the database clock and ignores supplied values. Updates cannot change the instant. Existing rows keep `NULL` and are ineligible for a dispatch manifest. Existing upload writers use the same insert contract.
+
+The privacy inventory classifies the instant as member case-document time retained with the document. Privacy roles retain their current column grants.
+
 ## Member sign-in fence
 
 Auth owns the forced-RLS `member_sign_in_fences` relation. Presence closes one Better Auth ID.

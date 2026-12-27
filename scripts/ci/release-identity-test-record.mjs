@@ -115,16 +115,16 @@ export const testLedgerDigest = entries => sha256(JSON.stringify(entries));
 
 function a1Journal() {
   const path = new URL('../../packages/database/drizzle/', import.meta.url);
-  const { entries } = JSON.parse(readFileSync(new URL('meta/_journal.json', path), 'utf8'));
+  const journal = readFileSync(new URL('meta/_journal.json', path), 'utf8');
   return {
-    entries: entries.map(({ tag, idx, when }) => ({
+    entries: JSON.parse(journal).entries.map(({ tag, idx, when }) => ({
       tag,
       idx,
       when,
       hash: sha256(readFileSync(new URL(`${tag}.sql`, path))),
     })),
     contracts: [113],
-    journalSha256: '23de41e27555a85bd661ee214e5aaa1f8b3d30e913d7ce295b44a66549067af7',
+    journalSha256: sha256(journal),
     registrySha256: 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca',
   };
 }
