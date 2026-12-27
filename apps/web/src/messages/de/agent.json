@@ -1,5 +1,13 @@
 {
   "agent": {
+    "home": {
+      "title": "Vertriebsagent",
+      "logConversation": "Gespräch festhalten",
+      "selectedContact": "Ausgewählter Kontakt",
+      "addContact": "Kontakt hinzufügen",
+      "firstContact": "Ersten Kontakt hinzufügen",
+      "myMembers": "Meine Mitglieder"
+    },
     "title": "Agenten-Arbeitsbereich",
     "crm": "CRM-Übersicht",
     "dashboard": "Übersicht",
@@ -214,7 +222,7 @@
       "noClientsYet": "Noch keine Kunden. Beginnen Sie mit dem Verkauf von Mitgliedschaften!",
       "addYourFirstLead": "Ersten Lead hinzufügen",
       "startRapidPosSale": "Schnellen POS-Verkauf starten",
-      "viewAllClients": "Alle Kunden ansehen"
+      "viewAllClients": "Alle anzeigen"
     },
     "leads_page": {
       "backToLeads": "Zurück zu den Leads",

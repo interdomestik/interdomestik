@@ -1,181 +1,11 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import type { ComponentProps, ReactNode } from 'react';
-import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({
-  membersMock: vi.fn(),
-  branchFindFirstMock: vi.fn(),
-  ensureTenantIdMock: vi.fn(() => 'tenant-1'),
-  getAgentLeaderboardCoreMock: vi.fn(),
-  getAgentReferralLinkCoreMock: vi.fn(),
-  getMyCommissionSummaryMock: vi.fn(),
-  getSessionMock: vi.fn(),
-  getTranslationsMock: vi.fn(async () => (key: string) => key),
-  headersMock: vi.fn(async () => new Headers()),
-  redirectMock: vi.fn((url: string) => {
-    throw new Error(`redirect:${url}`);
-  }),
-  setRequestLocaleMock: vi.fn(),
-  statsCoreMock: vi.fn(),
-  withTenantContextMock: vi.fn(),
-}));
-
-vi.mock('@interdomestik/domain-agent', () => ({
-  getAgentMemberCount: hoisted.membersMock,
-}));
-
-vi.mock('next/headers', () => ({
-  headers: hoisted.headersMock,
-}));
-
-vi.mock('next/navigation', () => ({
-  redirect: hoisted.redirectMock,
-}));
-
-vi.mock('next-intl/server', () => ({
-  getTranslations: hoisted.getTranslationsMock,
-  setRequestLocale: hoisted.setRequestLocaleMock,
-}));
-
-vi.mock('@/lib/auth', () => ({
-  auth: {
-    api: {
-      getSession: hoisted.getSessionMock,
-    },
-  },
-}));
-
-const sessionAuthority = mintTestTenantAuthority('tenant-1');
-
-vi.mock('@/actions/commissions/context', () => ({
-  getActionContext: async () => ({
-    session: await hoisted.getSessionMock(),
-    authority: sessionAuthority,
-  }),
-}));
-
-vi.mock('@interdomestik/shared-auth', () => ({
-  ensureTenantId: hoisted.ensureTenantIdMock,
-}));
-
-vi.mock('@interdomestik/database', () => ({
-  withTenantContext: hoisted.withTenantContextMock,
-}));
-
-vi.mock('@/app/[locale]/(agent)/agent/_core', () => ({
-  getAgentDashboardV2StatsCore: hoisted.statsCoreMock,
-}));
-
-vi.mock('@/actions/leaderboard/get', () => ({
-  getAgentLeaderboardCore: hoisted.getAgentLeaderboardCoreMock,
-}));
-
-vi.mock('@interdomestik/domain-membership-billing/commissions/summary', () => ({
-  getMyCommissionSummaryCore: hoisted.getMyCommissionSummaryMock,
-}));
-
-vi.mock('@interdomestik/domain-referrals/referrals/get-agent-link', () => ({
-  getAgentReferralLinkCore: hoisted.getAgentReferralLinkCoreMock,
-}));
-
-vi.mock('@/components/agent/agent-verified-id', () => ({
-  AgentVerifiedID: () => null,
-}));
-
-vi.mock('@/components/agent/leaderboard-card', () => ({
-  LeaderboardCard: () => null,
-}));
-
-vi.mock('@/components/agent/pipeline-chart', () => ({
-  PipelineChart: () => null,
-}));
-
-vi.mock('@/components/agent/referral-link-card', () => ({
-  ReferralLinkCard: () => null,
-}));
-
-vi.mock('@/components/dashboard/matte-anchor-card', () => ({
-  MatteAnchorCard: () => null,
-}));
-
-vi.mock('@/i18n/routing', () => ({
-  Link: (props: ComponentProps<'a'>) => <a {...props} />,
-}));
-
-vi.mock('@/lib/localize-seeded-branch-name', () => ({
-  localizeSeededBranchName: (name: string) => name,
-}));
-
-vi.mock('@interdomestik/ui', () => {
-  const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
-  return {
-    Button: passthrough,
-    Card: passthrough,
-    CardContent: passthrough,
-    CardDescription: passthrough,
-    CardHeader: passthrough,
-    CardTitle: passthrough,
-  };
-});
-
+import { hoisted, sessionAuthority } from './__tests__/agent-dashboard.test-support';
 import { AgentDashboardV2Page } from './AgentDashboardV2Page';
 
 describe('AgentDashboardV2Page tenant boundary', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    hoisted.withTenantContextMock.mockImplementation(
-      async (_context: unknown, callback: (tx: unknown) => unknown) =>
-        callback({
-          query: { branches: { findFirst: hoisted.branchFindFirstMock } },
-        })
-    );
-    hoisted.ensureTenantIdMock.mockReturnValue('tenant-1');
-    hoisted.getSessionMock.mockResolvedValue({
-      user: {
-        id: 'agent-1',
-        tenantId: 'tenant-1',
-        branchId: 'branch-1',
-        name: 'Agent One',
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
-    });
-    hoisted.membersMock.mockResolvedValue(3);
-    hoisted.statsCoreMock.mockResolvedValue({
-      newLeads: 1,
-      contactedLeads: 2,
-      wonDeals: 3,
-      totalPaidCommission: 4,
-      clientCount: 5,
-    });
-    hoisted.branchFindFirstMock.mockResolvedValue({ name: 'Prishtina' });
-    hoisted.getMyCommissionSummaryMock.mockResolvedValue({
-      success: true,
-      data: {
-        totalPaid: 0,
-        totalPending: 0,
-        totalApproved: 0,
-      },
-    });
-    hoisted.getAgentReferralLinkCoreMock.mockResolvedValue({
-      success: true,
-      data: {
-        code: 'AGENT-1',
-        link: 'http://localhost:3000?ref=AGENT-1',
-      },
-      error: undefined,
-      fieldErrors: undefined,
-    });
-    hoisted.getAgentLeaderboardCoreMock.mockResolvedValue({
-      success: true,
-      data: {
-        topAgents: [],
-        currentUserRank: null,
-        period: 'month',
-      },
-    });
-  });
-
   it('uses a shrinkable single-column mobile grid and preserves the desktop spans', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
     const columns = container.querySelector('.lg\\:grid-cols-12');
@@ -185,12 +15,15 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(columns?.children[2]).toHaveClass('min-w-0', 'lg:col-span-12');
   });
 
-  it('links directly to the agent workspace with the existing workspace label', async () => {
-    const { getByRole } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
-    expect(getByRole('link', { name: 'workspace.title' })).toHaveAttribute(
-      'href',
-      '/agent/workspace'
-    );
+  it('keeps campaign, guides, leaderboard, branch and verified card in a closed disclosure', async () => {
+    const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
+    const more = screen.getByTestId('agent-home-more');
+    expect(more).not.toHaveAttribute('open');
+    expect(more.querySelector('a[href="/agent/toolkit/campaign"]')).toBeInTheDocument();
+    expect(more.querySelector('a[href="/agent/toolkit/guides"]')).toBeInTheDocument();
+    for (const id of ['agent-leaderboard', 'agent-branch', 'agent-verification']) {
+      expect(container.querySelector(`#${id}`)?.closest('details')).toBe(more);
+    }
   });
 
   it('rejects missing tenant identity before loading dashboard stats', async () => {
@@ -240,13 +73,10 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       sessionAuthority,
       expect.any(Function)
     );
-    expect(hoisted.getAgentReferralLinkCoreMock).toHaveBeenCalledWith({
+    expect(hoisted.getAgentLeaderboardCoreMock).toHaveBeenCalledWith({
       session: expect.anything(),
       authority: sessionAuthority,
-    });
-    expect(hoisted.getMyCommissionSummaryMock).toHaveBeenCalledWith({
-      session: expect.anything(),
-      authority: expect.anything(),
+      period: 'month',
     });
     expect(hoisted.statsCoreMock).toHaveBeenCalledWith(
       { agentId: 'agent-1', tenantId: 'tenant-1' },
@@ -265,5 +95,124 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     ).toEqual({
       and: [{ eq: ['branches.id', 'branch-1'] }, { eq: ['branches.tenantId', 'tenant-1'] }],
     });
+  });
+
+  it('shows the CRM choice and opens its note dialog, with detail in More', async () => {
+    hoisted.readAgentHomeCrmContact.mockResolvedValue({
+      leadId: 'overdue',
+      fullName: 'Mimoza Mula',
+      agentId: 'agent-1',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+    });
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    const card = screen.getByTestId('agent-home-selected-contact');
+    expect(within(card).getByText('Mimoza Mula')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'home.logConversation' })).toHaveAttribute(
+      'data-lead',
+      'overdue'
+    );
+    expect(within(card).getByRole('button', { name: 'home.logConversation' })).toHaveAttribute(
+      'data-contact-name',
+      'Mimoza Mula'
+    );
+    expect(
+      screen.getByTestId('agent-home-more').querySelector('a[href="/agent/leads/overdue"]')
+    ).toBeInTheDocument();
+    expect(hoisted.readAgentHomeCrmContact).toHaveBeenCalledExactlyOnceWith(sessionAuthority);
+  });
+
+  it.each([
+    ['agentId', 'other-agent'],
+    ['tenantId', 'other-tenant'],
+    ['branchId', 'other-branch'],
+  ])('rejects a contact with a foreign %s', async (property, value) => {
+    hoisted.readAgentHomeCrmContact.mockResolvedValue({
+      leadId: 'foreign',
+      fullName: 'Foreign Name',
+      agentId: 'agent-1',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+      [property]: value,
+    });
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(screen.queryByText('Foreign Name')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agent-home-selected-contact')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('readFailed');
+  });
+
+  it('opens the newest open enrollment contact in the existing leads drawer', async () => {
+    hoisted.getAgentLeadsCore.mockResolvedValue([
+      { id: 'closed', status: 'lost', firstName: 'Closed', lastName: 'Contact' },
+      { id: 'new a', status: 'new', firstName: 'New', lastName: 'Contact' },
+      { id: 'older', status: 'contacted', firstName: 'Older', lastName: 'Contact' },
+    ]);
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    const card = screen.getByTestId('agent-home-selected-contact');
+    expect(within(card).getByText('New Contact')).toBeVisible();
+    expect(within(card).getByRole('link', { name: 'followUps.openLead' })).toHaveAttribute(
+      'href',
+      '/agent/leads?selected=new+a'
+    );
+    expect(within(card).queryByRole('button', { name: 'home.logConversation' })).toBeNull();
+  });
+
+  it('uses one open create form when contact reads are empty and offers no sale', async () => {
+    const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(screen.getByTestId('agent-home-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-home-add')).toHaveAttribute('open');
+    expect(screen.getAllByRole('form', { name: 'New contact' })).toHaveLength(1);
+    expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
+  });
+
+  it.each([0, 1, 5])('counts %s members and previews at most three', async count => {
+    hoisted.getAgentUsersCore.mockResolvedValue(
+      Array.from({ length: count }, (_, i) => ({
+        id: `member-${i}`,
+        name: `Member ${i}`,
+        role: 'member',
+      }))
+    );
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'standard' }));
+    const members = screen.getByTestId('agent-home-members');
+    expect(members).not.toHaveAttribute('open');
+    expect(screen.getByTestId('agent-home-member-count')).toHaveTextContent(String(count));
+    expect(screen.getByTestId('agent-home-members-list').children).toHaveLength(
+      Math.min(count, 3) + 1
+    );
+    expect(members.querySelector('a[href="/agent/clients"]')).toBeInTheDocument();
+    expect(hoisted.getAgentUsersCore).toHaveBeenCalledWith({
+      session: expect.anything(),
+      authority: sessionAuthority,
+    });
+  });
+
+  it('offers members and no contact or sale control at standard tier', async () => {
+    const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'standard' }));
+    expect(screen.getByTestId('agent-home-members')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add contact' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
+    expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
+    expect(hoisted.getAgentLeadsCore).not.toHaveBeenCalled();
+  });
+
+  it('leaves a grant session outside the own-contacts and own-members reads', async () => {
+    hoisted.getSessionMock.mockResolvedValue({
+      user: { id: 'staff-1', role: 'staff', branchId: 'branch-1' },
+    });
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(screen.queryByTestId('agent-home-members')).not.toBeInTheDocument();
+    expect(hoisted.getAgentUsersCore).not.toHaveBeenCalled();
+    expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed roster or contacts read distinct from empty', async () => {
+    hoisted.getAgentUsersCore.mockRejectedValueOnce(new Error('Roster unavailable'));
+    hoisted.readAgentHomeCrmContact.mockRejectedValueOnce(new Error('CRM unavailable'));
+    render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(screen.queryByTestId('agent-home-empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agent-home-member-count')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
   });
 });

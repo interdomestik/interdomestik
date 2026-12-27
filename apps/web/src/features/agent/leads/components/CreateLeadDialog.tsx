@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
+import type { ReactNode } from 'react';
 
 import { leadContent, newLeadRequestKey } from './lead-request-key';
 
@@ -37,7 +38,11 @@ function readOptional(formData: FormData, key: string): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => void }>) {
+export function CreateLeadDialog({
+  onSuccess,
+  inline = false,
+  triggerLabel,
+}: Readonly<{ onSuccess?: () => void; inline?: boolean; triggerLabel?: ReactNode }>) {
   const t = useTranslations('agent.leads_pro.create');
   const tAgent = useTranslations('agent');
   const router = useRouter();
@@ -91,6 +96,129 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
     else toast.error(t('errors.unconfirmed'));
   };
 
+  const form = (
+    <form
+      className={inline ? officeList.targets : undefined}
+      onSubmit={handleSubmit}
+      data-testid="create-lead-form"
+    >
+      <fieldset disabled={pending} className="m-0 min-w-0 space-y-4 border-0 p-0 py-2">
+        <fieldset className="grid grid-cols-2 gap-2" data-testid="lead-form-kind">
+          <legend className="mb-2 text-sm font-medium">{t('kind.label')}</legend>
+          {(['individual', 'company'] as const).map(option => (
+            <label
+              key={option}
+              className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary"
+            >
+              <input
+                type="radio"
+                name="leadKind"
+                value={option}
+                checked={kind === option}
+                onChange={() => setKind(option)}
+                data-testid={`lead-form-kind-${option}`}
+              />
+              {t(`kind.${option}`)}
+            </label>
+          ))}
+        </fieldset>
+        {/* Kept in the form, so switching the kind and back loses nothing. */}
+        <fieldset
+          disabled={kind !== 'company'}
+          hidden={kind !== 'company'}
+          className="m-0 min-w-0 border-0 p-0"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="companyName">{t('fields.companyName')}</Label>
+              <Input id="companyName" name="companyName" required data-testid="lead-form-company" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="teamSize">{t('fields.teamSize')}</Label>
+              <select
+                id="teamSize"
+                name="teamSize"
+                defaultValue=""
+                className="flex min-h-[44px] w-full rounded-md border bg-background px-3 text-sm"
+                data-testid="lead-form-team-size"
+              >
+                <option value="">{t('fields.teamSizePlaceholder')}</option>
+                {TEAM_SIZES.map(size => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="firstName">{t('fields.firstName')}</Label>
+            <Input id="firstName" name="firstName" required data-testid="lead-form-firstname" />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="lastName">{t('fields.lastName')}</Label>
+            <Input id="lastName" name="lastName" required data-testid="lead-form-lastname" />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="email">{t('fields.email')}</Label>
+            <Input id="email" name="email" type="email" required data-testid="lead-form-email" />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="phone">{t('fields.phone')}</Label>
+            <Input id="phone" name="phone" type="tel" required data-testid="lead-form-phone" />
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="notes">{t('fields.notes')}</Label>
+          <Input id="notes" name="notes" data-testid="lead-form-notes" />
+        </div>
+        <section
+          aria-labelledby="lead-notice-title"
+          className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm"
+          data-testid="lead-form-notice"
+        >
+          <h3 id="lead-notice-title" className="font-medium">
+            {t('notice.title')}
+          </h3>
+          <p id="lead-notice-body">{t('notice.body')}</p>
+          <a
+            href="mailto:privacy@interdomestik.com"
+            className="inline-flex min-h-11 items-center break-all underline"
+          >
+            privacy@interdomestik.com
+          </a>
+          {kind === 'company' && <p>{t('notice.company')}</p>}
+        </section>
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="leadConsent"
+            className="size-11 shrink-0"
+            checked={consent}
+            onCheckedChange={value => setConsent(value === true)}
+            aria-required="true"
+            aria-describedby="lead-notice-body"
+            data-testid="lead-form-consent"
+          />
+          <Label htmlFor="leadConsent" className="text-sm leading-snug">
+            {t('notice.attestation')}
+          </Label>
+        </div>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={!consent || pending}
+          data-testid="lead-form-submit"
+        >
+          {pending ? t('submitting') : t('submit')}
+        </Button>
+      </fieldset>
+    </form>
+  );
+
+  if (inline) return form;
+
   return (
     <Dialog
       open={open}
@@ -103,10 +231,16 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
     >
       <DialogTrigger asChild>
         <Button
-          className="h-auto min-h-11 max-w-full whitespace-normal py-2"
+          variant={triggerLabel ? 'outline' : 'default'}
+          className={
+            triggerLabel
+              ? 'h-auto min-h-12 w-full max-w-full gap-2.5 whitespace-normal py-2 text-base font-semibold'
+              : 'h-auto min-h-11 max-w-full whitespace-normal py-2'
+          }
           data-testid="new-lead-button"
         >
-          <Plus className="w-4 h-4 mr-2" aria-hidden="true" /> {t('trigger')}
+          <Plus className={triggerLabel ? 'size-4 shrink-0' : 'mr-2 size-4'} aria-hidden="true" />
+          {triggerLabel ?? t('trigger')}
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -117,131 +251,7 @@ export function CreateLeadDialog({ onSuccess }: Readonly<{ onSuccess?: () => voi
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} data-testid="create-lead-form">
-          <fieldset disabled={pending} className="m-0 min-w-0 space-y-4 border-0 p-0 py-2">
-            <fieldset className="grid grid-cols-2 gap-2" data-testid="lead-form-kind">
-              <legend className="mb-2 text-sm font-medium">{t('kind.label')}</legend>
-              {(['individual', 'company'] as const).map(option => (
-                <label
-                  key={option}
-                  className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:checked]:border-primary"
-                >
-                  <input
-                    type="radio"
-                    name="leadKind"
-                    value={option}
-                    checked={kind === option}
-                    onChange={() => setKind(option)}
-                    data-testid={`lead-form-kind-${option}`}
-                  />
-                  {t(`kind.${option}`)}
-                </label>
-              ))}
-            </fieldset>
-            {/* Kept in the form, so switching the kind and back loses nothing. */}
-            <fieldset
-              disabled={kind !== 'company'}
-              hidden={kind !== 'company'}
-              className="m-0 min-w-0 border-0 p-0"
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-2">
-                  <Label htmlFor="companyName">{t('fields.companyName')}</Label>
-                  <Input
-                    id="companyName"
-                    name="companyName"
-                    required
-                    data-testid="lead-form-company"
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="teamSize">{t('fields.teamSize')}</Label>
-                  <select
-                    id="teamSize"
-                    name="teamSize"
-                    defaultValue=""
-                    className="flex min-h-[44px] w-full rounded-md border bg-background px-3 text-sm"
-                    data-testid="lead-form-team-size"
-                  >
-                    <option value="">{t('fields.teamSizePlaceholder')}</option>
-                    {TEAM_SIZES.map(size => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor="firstName">{t('fields.firstName')}</Label>
-                <Input id="firstName" name="firstName" required data-testid="lead-form-firstname" />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="lastName">{t('fields.lastName')}</Label>
-                <Input id="lastName" name="lastName" required data-testid="lead-form-lastname" />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="email">{t('fields.email')}</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  data-testid="lead-form-email"
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="phone">{t('fields.phone')}</Label>
-                <Input id="phone" name="phone" type="tel" required data-testid="lead-form-phone" />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="notes">{t('fields.notes')}</Label>
-              <Input id="notes" name="notes" data-testid="lead-form-notes" />
-            </div>
-            <section
-              aria-labelledby="lead-notice-title"
-              className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm"
-              data-testid="lead-form-notice"
-            >
-              <h3 id="lead-notice-title" className="font-medium">
-                {t('notice.title')}
-              </h3>
-              <p id="lead-notice-body">{t('notice.body')}</p>
-              <a
-                href="mailto:privacy@interdomestik.com"
-                className="inline-flex items-center underline"
-              >
-                privacy@interdomestik.com
-              </a>
-              {kind === 'company' && <p>{t('notice.company')}</p>}
-            </section>
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="leadConsent"
-                className="size-11 shrink-0"
-                checked={consent}
-                onCheckedChange={value => setConsent(value === true)}
-                aria-required="true"
-                aria-describedby="lead-notice-body"
-                data-testid="lead-form-consent"
-              />
-              <Label htmlFor="leadConsent" className="text-sm leading-snug">
-                {t('notice.attestation')}
-              </Label>
-            </div>
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={!consent || pending}
-              data-testid="lead-form-submit"
-            >
-              {pending ? t('submitting') : t('submit')}
-            </Button>
-          </fieldset>
-        </form>
+        {form}
       </DialogContent>
     </Dialog>
   );

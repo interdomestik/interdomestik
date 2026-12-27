@@ -3,8 +3,13 @@ import test from 'node:test';
 
 import { and, eq, sql } from 'drizzle-orm';
 
-import { crmLeads } from '../src/schema';
-import { grantTablePrivileges, ksActor, raceAgainstHeldWrite } from './activity-access-rls.support';
+import { crmActivities, crmLeads, crmTasks } from '../src/schema';
+import {
+  actorIn,
+  grantTablePrivileges,
+  ksActor,
+  raceAgainstHeldWrite,
+} from './activity-access-rls.support';
 import { withLeads } from './lead-activities-rls.support';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
@@ -41,8 +46,10 @@ test('the restricted role logs lead activities only for an allowed role on an ac
       await t.test('refused writes leave every activity unchanged', async () => {
         const before = await snapshot();
         for (const [actor, leadId, error] of [
-          [ksActor(ids.agentA, 'agent'), ids.leadB, 'Lead access denied'],
-          [ksActor(ids.agentA, 'agent'), ids.leadMk, 'Lead access denied'],
+          [ksActor(ids.agentA, 'agent', ids.branch), ids.leadB, 'Lead access denied'],
+          [ksActor(ids.agentA, 'agent', ids.branch), ids.leadMk, 'Lead access denied'],
+          [ksActor(ids.agentA, 'agent', ids.otherBranch), ids.leadA, 'Lead access denied'],
+          [ksActor(ids.agentA, 'agent'), ids.leadA, 'Lead access denied'],
           [ksActor(ids.staff, 'staff'), ids.leadMk, 'Lead access denied'],
           [ksActor(ids.staff, 'staff'), `${ids.leadA}_unknown`, 'Lead access denied'],
           ...['member', 'user', 'branch_manager', 'tenant_admin', 'auditor'].map(
@@ -57,8 +64,12 @@ test('the restricted role logs lead activities only for an allowed role on an ac
           assert.deepEqual(await log(actor, { leadId }), { success: false, error }, `${leadId}`);
         }
         // An input naming the tenant or the author is refused, not silently corrected.
-        for (const injected of [{ tenantId: MK_TENANT_ID }, { agentId: ids.agentB }]) {
-          const result = await log(ksActor(ids.agentA, 'agent'), {
+        for (const injected of [
+          { tenantId: MK_TENANT_ID },
+          { agentId: ids.agentB },
+          { branchId: ids.otherBranch },
+        ]) {
+          const result = await log(ksActor(ids.agentA, 'agent', ids.branch), {
             leadId: ids.leadA,
             ...injected,
           });
@@ -68,13 +79,113 @@ test('the restricted role logs lead activities only for an allowed role on an ac
         assert.deepEqual(await snapshot(), before);
       });
 
+      await t.test(
+        'the home prompt rotates after a note appears in the same agent’s history',
+        async () => {
+          const { getAgentCrmLeadActivities } =
+            await import('../../domain-crm/src/lead-activities');
+          const { createCrmLeadActivityRepository } =
+            await import('../../../apps/web/src/adapters/crm/lead-activity-repository');
+          const { readAgentHomeCrmContact } =
+            await import('../../../apps/web/src/adapters/crm/agent-home-contact-repository');
+          const own = ksActor(ids.agentA, 'agent', ids.branch);
+          const history = (caller: Actor) => {
+            const { id, tenantId, branchId } = caller.session.user;
+            return getAgentCrmLeadActivities(
+              {
+                leadId: ids.leadA,
+                actor: {
+                  actorId: id,
+                  tenantId,
+                  role: 'agent',
+                  scope: { agentId: id, branchId },
+                },
+              },
+              createCrmLeadActivityRepository(caller.authority)
+            );
+          };
+          // The alternate own lead is older, but the overdue follow-up takes precedence.
+          await adminDb.insert(crmLeads).values({
+            id: ids.nextLead,
+            tenantId: KS_TENANT_ID,
+            agentId: ids.agentA,
+            branchId: ids.branch,
+            type: 'individual',
+            stage: 'qualified',
+            createdAt: new Date(Date.now() - 86_400_000),
+          });
+          assert.equal((await readAgentHomeCrmContact(own.authority))?.leadId, ids.nextLead);
+          await adminDb.insert(crmTasks).values({
+            id: ids.nextTask,
+            tenantId: KS_TENANT_ID,
+            branchId: ids.branch,
+            subjectKind: 'lead',
+            subjectId: ids.nextLead,
+            assignedKind: 'actor',
+            assignedActorId: ids.agentA,
+            assignedRole: 'agent',
+            assignedBranchId: ids.branch,
+            assignedTenantId: KS_TENANT_ID,
+            status: 'pending',
+            priority: 'normal',
+            dueAt: new Date(Date.now() - 60_000),
+            createdById: ids.agentA,
+            createdByRole: 'agent',
+            createdByBranchId: ids.branch,
+            createReasonCode: 'follow_up',
+          });
+          const followUpId = fixture.newId('lead_rls_follow_up');
+          await adminDb.insert(crmActivities).values({
+            id: followUpId,
+            tenantId: KS_TENANT_ID,
+            agentId: ids.agentA,
+            branchId: ids.branch,
+            leadId: ids.leadA,
+            type: 'follow_up',
+            summary: 'Synthetic follow-up',
+            scheduledAt: new Date(Date.now() - 120_000),
+          });
+          assert.equal((await readAgentHomeCrmContact(own.authority))?.leadId, ids.leadA);
+          for (const [caller, expectedLead] of [
+            [ksActor(ids.agentB, 'agent', ids.branch), ids.leadB],
+            [ksActor(ids.agentA, 'agent', ids.otherBranch), null],
+            [actorIn(MK_TENANT_ID, ids.agentMk, 'agent', ids.mkBranch), ids.leadMk],
+          ] as const) {
+            const contact = await readAgentHomeCrmContact(caller.authority);
+            assert.equal(contact?.leadId ?? null, expectedLead);
+          }
+
+          const subject = 'New note in the agent home';
+          assert.deepEqual(await log(own, { leadId: ids.leadA, subject }), {
+            success: true,
+            error: undefined,
+          });
+          const result = await history(own);
+          assert.ok(result.success);
+          assert.ok(
+            result.activities.some(note => note.subject === subject && note.branchId === ids.branch)
+          );
+          for (const caller of [
+            ksActor(ids.agentB, 'agent', ids.branch),
+            ksActor(ids.agentA, 'agent', ids.otherBranch),
+            actorIn(MK_TENANT_ID, ids.agentMk, 'agent', ids.mkBranch),
+          ]) {
+            assert.deepEqual(await history(caller), { success: false, error: 'not_found' });
+          }
+          assert.equal((await readAgentHomeCrmContact(own.authority))?.leadId, ids.nextLead);
+        }
+      );
+
       await t.test('allowed writes store the tenant and author of the authority', async () => {
         const before = await snapshot();
         // The agent on its own lead, and staff on another agent's lead of the tenant.
-        assert.deepEqual(await log(ksActor(ids.agentA, 'agent'), { leadId: ids.leadA }), {
-          success: true,
-          error: undefined,
-        });
+        assert.deepEqual(
+          await log(ksActor(ids.agentA, 'agent', ids.branch), { leadId: ids.leadA }),
+          {
+            success: true,
+            error: undefined,
+          }
+        );
         assert.deepEqual(await log(ksActor(ids.staff, 'staff'), { leadId: ids.leadB }), {
           success: true,
           error: undefined,
@@ -91,7 +202,7 @@ test('the restricted role logs lead activities only for an allowed role on an ac
 
       await t.test('a lead reassigned while its agent logs refuses the write (R-17)', async () => {
         const before = await activitiesOf(ids.leadA);
-        const agentA = ksActor(ids.agentA, 'agent');
+        const agentA = ksActor(ids.agentA, 'agent', ids.branch);
         const result = await raceAgainstHeldWrite({
           adminDb,
           probe: agentA.authority,

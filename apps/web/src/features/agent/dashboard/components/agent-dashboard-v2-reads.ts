@@ -1,3 +1,5 @@
+import { readAgentHomeCrmContact } from '@/adapters/crm/agent-home-contact-repository';
+import { getAgentLeadsCore } from '@/app/[locale]/(agent)/agent/leads/_core';
 import { getAgentMemberCount } from '@interdomestik/domain-agent';
 import { getAgentDashboardV2StatsCore } from '@/app/[locale]/(agent)/agent/_core';
 
@@ -43,4 +45,45 @@ export function readAgentDashboardBranch(args: { branchId: string; authority: Te
       columns: { name: true },
     })
   );
+}
+
+/** Read the CRM choice and the enrollment list under the agent's existing scope. */
+export async function readAgentHomeContacts(args: {
+  agentId: string;
+  branchId: string;
+  authority: TenantAuthority;
+}) {
+  const { agentId, branchId, authority } = args;
+  const { tenantId, principal } = readTenantAuthority(authority);
+  if (
+    principal?.userId !== agentId ||
+    principal.role !== 'agent' ||
+    principal.branchId !== branchId
+  ) {
+    throw new Error('Agent contact read requires matching session authority');
+  }
+
+  const crm = await readAgentHomeCrmContact(authority);
+  if (crm) {
+    if (crm.agentId !== agentId || crm.tenantId !== tenantId || crm.branchId !== branchId) {
+      throw new Error('Agent contact read returned a lead outside its scope');
+    }
+    return {
+      contact: { kind: 'crm' as const, leadId: crm.leadId, name: crm.fullName || crm.companyName },
+      hasContacts: true,
+    };
+  }
+
+  const leads = await withTenantAuthority(authority, tx =>
+    getAgentLeadsCore({ tenantId, agentId, branchId }, { db: tx })
+  );
+  const lead = leads.find(
+    ({ status }) => status === 'new' || status === 'contacted' || status === 'payment_pending'
+  );
+  return {
+    contact: lead
+      ? { kind: 'enrollment' as const, leadId: lead.id, name: `${lead.firstName} ${lead.lastName}` }
+      : null,
+    hasContacts: leads.length > 0,
+  };
 }

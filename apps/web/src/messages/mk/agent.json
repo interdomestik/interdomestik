@@ -1,5 +1,13 @@
 {
   "agent": {
+    "home": {
+      "title": "Агент",
+      "logConversation": "Запиши разговор",
+      "selectedContact": "Избран контакт",
+      "addContact": "Додај контакт",
+      "firstContact": "Додајте го првиот контакт",
+      "myMembers": "Мои членови"
+    },
     "title": "Работен простор на агент",
     "crm": "Преглед на CRM",
     "dashboard": "Контролна табла",
@@ -265,7 +273,7 @@
       "noClientsYet": "Сè уште нема клиенти. Почнете со продажба на членства!",
       "addYourFirstLead": "Додајте го првиот потенцијален клиент",
       "startRapidPosSale": "Започни брза POS продажба",
-      "viewAllClients": "Види ги сите клиенти"
+      "viewAllClients": "Види ги сите"
     },
     "workspace": {
       "contactRequests": {

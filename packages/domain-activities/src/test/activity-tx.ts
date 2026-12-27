@@ -23,7 +23,7 @@ export const databaseMock = {
   eq,
   desc: (column: unknown) => ({ op: 'desc', column }),
   db: { execute: (...args: unknown[]) => execute(...args) },
-  crmLeads: table('crmLeads', ['id', 'tenantId', 'agentId']),
+  crmLeads: table('crmLeads', ['id', 'tenantId', 'agentId', 'branchId']),
   crmActivities: table('crmActivities', ['id', 'leadId', 'tenantId', 'createdAt']),
   user: table('user', ['id', 'tenantId', 'agentId']),
   agentClients: table('agentClients', ['id', 'tenantId', 'agentId', 'memberId', 'status']),

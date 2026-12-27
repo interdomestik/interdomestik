@@ -1,6 +1,7 @@
 'use client';
 
 import { logActivity, logLeadActivity } from '@/actions/activities';
+import officeList from '@/components/ops/office-list.module.css';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@interdomestik/ui/components/button';
 import {
@@ -29,7 +30,7 @@ import {
   SelectValue,
 } from '@interdomestik/ui/components/select';
 import { Textarea } from '@interdomestik/ui/components/textarea';
-import { Plus } from 'lucide-react';
+import { Plus, SquarePen } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -45,16 +46,21 @@ const formSchema = z.object({
 
 interface LogActivityDialogProps {
   entityId: string;
+  entityName?: string;
   office?: boolean;
   entityType?: 'member' | 'lead';
+  homeTriggerLabel?: string;
 }
 
 export function LogActivityDialog({
   entityId,
+  entityName,
   entityType = 'member',
   office = false,
+  homeTriggerLabel,
 }: Readonly<LogActivityDialogProps>) {
   const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState({ entityId, entityName, entityType });
   const router = useRouter();
   const t = useTranslations('agent.activity_dialog');
 
@@ -67,17 +73,26 @@ export function LogActivityDialog({
     },
   });
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      if (form.formState.isSubmitting) return;
+      if (target.entityId !== entityId || target.entityType !== entityType) form.reset();
+      setTarget({ entityId, entityName, entityType });
+    }
+    setOpen(nextOpen);
+  }
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     let result;
 
-    if (entityType === 'member') {
+    if (target.entityType === 'member') {
       result = await logActivity({
-        memberId: entityId,
+        memberId: target.entityId,
         ...values,
       });
     } else {
       result = await logLeadActivity({
-        leadId: entityId,
+        leadId: target.entityId,
         ...values,
       });
     }
@@ -94,38 +109,65 @@ export function LogActivityDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
-          size="sm"
+          size={homeTriggerLabel ? 'default' : 'sm'}
+          data-testid={homeTriggerLabel ? 'agent-home-log-conversation' : undefined}
           className={
-            office ? 'h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start' : undefined
+            homeTriggerLabel
+              ? 'h-auto min-h-[51px] w-full gap-2.5 whitespace-normal py-2 text-base font-semibold'
+              : office
+                ? 'h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start'
+                : undefined
           }
         >
-          <Plus className="mr-2 h-4 w-4 shrink-0" />
-          <span className="min-w-0 break-words">{t('trigger')}</span>
+          {homeTriggerLabel ? (
+            <SquarePen aria-hidden="true" className="size-4 shrink-0" />
+          ) : (
+            <Plus aria-hidden="true" className="mr-2 size-4 shrink-0" />
+          )}
+          <span className="min-w-0 break-words">{homeTriggerLabel ?? t('trigger')}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent closeLabel={t('close')}>
+      <DialogContent
+        closeLabel={t('close')}
+        className={
+          homeTriggerLabel
+            ? `${officeList.targets} max-h-[calc(100dvh_-_2rem)] max-w-[min(32rem,calc(100%_-_1rem))] overflow-y-auto rounded-lg p-4 [overflow-wrap:anywhere]`
+            : undefined
+        }
+      >
         <DialogHeader>
-          <DialogTitle>{t('title')}</DialogTitle>
+          <DialogTitle>{homeTriggerLabel ?? t('title')}</DialogTitle>
           <DialogDescription>
+            {target.entityName && (
+              <>
+                <strong className="mb-1 block pt-2 text-base font-bold text-foreground [overflow-wrap:anywhere]">
+                  {target.entityName}
+                </strong>{' '}
+              </>
+            )}
             {office
               ? t('officeHint')
-              : t('description', { entityType: t(`entity_type.${entityType}`) })}
+              : t('description', { entityType: t(`entity_type.${target.entityType}`) })}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div
+              className={
+                homeTriggerLabel ? 'grid min-w-0 gap-4 sm:grid-cols-2' : 'grid grid-cols-2 gap-4'
+              }
+            >
               <FormField
                 control={form.control}
                 name="type"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('fields.type.label')}</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder={t('fields.type.placeholder')} />

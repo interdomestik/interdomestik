@@ -1,5 +1,9 @@
 import { crmActivities, crmLeads } from '@interdomestik/database';
-import { type TenantAuthority } from '@interdomestik/database/tenant-authority';
+import {
+  readTenantAuthority,
+  type TenantAuthority,
+} from '@interdomestik/database/tenant-authority';
+import { ROLES } from '@interdomestik/shared-auth';
 import { and, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 
@@ -37,6 +41,7 @@ export async function logLeadActivityCore(params: {
   if (!actor) {
     return { success: false, error: 'Unauthorized' };
   }
+  const actorBranchId = readTenantAuthority(authority).principal?.branchId;
 
   const parsed = leadActivitySchema.safeParse(data);
   if (!parsed.success) {
@@ -52,12 +57,20 @@ export async function logLeadActivityCore(params: {
     // the check saw holds until the insert commits (R-17).
     return await withTenantAuthority(authority, async tx => {
       const [lead] = await tx
-        .select({ agentId: crmLeads.agentId })
+        .select({ agentId: crmLeads.agentId, branchId: crmLeads.branchId })
         .from(crmLeads)
         .where(and(eq(crmLeads.id, leadId), eq(crmLeads.tenantId, actor.tenantId)))
         .for('share');
 
       if (!lead || !canAccessLead({ id: actor.userId, role: actor.role }, lead.agentId)) {
+        return LEAD_ACCESS_DENIED;
+      }
+      const branchId = lead.branchId ?? actorBranchId;
+      if (
+        !branchId ||
+        (actor.role === ROLES.agent &&
+          (!actorBranchId || (lead.branchId !== null && lead.branchId !== actorBranchId)))
+      ) {
         return LEAD_ACCESS_DENIED;
       }
 
@@ -66,6 +79,7 @@ export async function logLeadActivityCore(params: {
         id: nanoid(),
         tenantId: actor.tenantId,
         agentId: actor.userId,
+        branchId,
         leadId,
         type: type === 'other' ? 'note' : type,
         summary: subject,

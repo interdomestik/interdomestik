@@ -1,5 +1,13 @@
 {
   "agent": {
+    "home": {
+      "title": "Agjenti",
+      "logConversation": "Shëno bisedën",
+      "selectedContact": "Kontakti i zgjedhur",
+      "addContact": "Shto kontakt",
+      "firstContact": "Shtoni kontaktin e parë",
+      "myMembers": "Anëtarët e mi"
+    },
     "title": "Hapësira e Agjentit",
     "crm": "Pasqyra CRM",
     "dashboard": "Paneli",
@@ -214,7 +222,7 @@
       "noClientsYet": "Ende nuk keni klientë. Filloni të shisni anëtarësime!",
       "addYourFirstLead": "Shtoni kontaktin tuaj të parë të mundshëm",
       "startRapidPosSale": "Fillo shitjen e shpejtë POS",
-      "viewAllClients": "Shih të gjithë klientët"
+      "viewAllClients": "Shih të gjithë"
     },
     "leads_page": {
       "backToLeads": "Kthehu te kontaktet e mundshme",
