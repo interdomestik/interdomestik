@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-
 import { buildCommercialHandlingScopeSnapshot } from './commercial-handling-scope';
 import { createClaimRow } from './get-staff-claim-detail.test-support';
 
@@ -57,7 +56,6 @@ import { getStaffClaimDetail as readStaffClaimDetail } from './get-staff-claim-d
 import { grantedStaffReader } from './staff-claim-reader.test-support';
 
 const getStaffClaimDetail = grantedStaffReader(resolveStaffClaimReader, readStaffClaimDetail);
-
 const authorities = {
   'tenant-ks': mintTestTenantAuthority('tenant-ks'),
   'tenant-mk': mintTestTenantAuthority('tenant-mk'),
@@ -131,6 +129,11 @@ describe('getStaffClaimDetail', () => {
       expect.any(Object)
     );
     expect(result?.claim.claimNumber).toBe('KS-0001');
+    expect(result?.claim.title).toBe('Broken windscreen');
+    expect(mocks.db.select).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ title: mocks.claims.title })
+    );
     expect(result?.member.membershipNumber).toBe('MEM-001');
     expect(result?.agent?.name).toBe('Agent One');
     expect(mocks.getMatterAllowanceVisibility).toHaveBeenCalledWith({

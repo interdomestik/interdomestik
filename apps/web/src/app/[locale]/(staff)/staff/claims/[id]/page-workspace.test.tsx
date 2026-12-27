@@ -35,13 +35,12 @@ describe('staff case workspace hierarchy', () => {
     await renderWorkspacePage(locale);
 
     expect(screen.getByTestId('staff-claim-detail-ready')).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Broken windscreen' });
+    expect(heading).toBeVisible();
     expect(screen.getByTestId('staff-claim-workspace-reference')).toHaveTextContent(/^KS-0001$/);
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: `${claimText(locale, 'details.workspace.reference_label')} KS-0001`,
-      })
-    ).toBeVisible();
+    expect(heading).toHaveAccessibleDescription(
+      `${claimText(locale, 'details.workspace.reference_label')} KS-0001`
+    );
     expect(screen.getByTestId('staff-claim-workspace-header')).toHaveTextContent(
       claimText(locale, 'details.workspace.dossier_label')
     );

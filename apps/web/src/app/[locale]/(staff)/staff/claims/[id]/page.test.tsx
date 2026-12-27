@@ -23,7 +23,7 @@ describe('StaffClaimDetailsPage', () => {
     const context = within(screen.getByTestId('staff-claim-context'));
     const procedure = within(screen.getByRole('region', { name: 'Procedura e kërkesës' }));
     expect(header.getByTestId('staff-dossier-status')).toHaveTextContent(/^Negociim$/);
-    expect(header.getByTestId('staff-case-next-action')).toHaveTextContent('Bisedime');
+    expect(screen.getByTestId('staff-case-next-action')).toHaveTextContent('Bisedime');
     for (const region of [context, procedure]) {
       expect(region.getAllByText('Negociim')).toHaveLength(1);
     }
@@ -63,7 +63,9 @@ describe('StaffClaimDetailsPage', () => {
 
     // The section headings keep their own localized copy under the shipped section markers.
     expect(
-      within(screen.getByTestId('staff-claim-detail-actions')).getByText('Veprimet e trajtimit')
+      within(screen.getByTestId('staff-claim-detail-actions')).getByRole('heading', {
+        name: 'Veprimet e trajtimit',
+      })
     ).toBeInTheDocument();
     expect(
       within(screen.getByTestId('staff-claim-context')).getByText('Konteksti i rastit')

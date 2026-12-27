@@ -31,6 +31,7 @@ interface MessagingPanelProps {
   readonly allowInternal?: boolean;
   readonly replyGuidance?: ReactNode;
   readonly publicLabel?: string;
+  readonly internalLabel?: string;
   readonly audienceGuidance?: AudienceGuidance;
   readonly initialCanAcknowledge?: boolean;
   readonly initialMessages?: MessageWithSender[];
@@ -46,7 +47,6 @@ interface MessagingPanelProps {
  */
 export function MessagingPanel(props: MessagingPanelProps) {
   const { claimId, currentUser } = props;
-
   return (
     <ScopedMessagingPanel key={`${claimId}|${currentUser.id}|${currentUser.role}`} {...props} />
   );
@@ -59,6 +59,7 @@ function ScopedMessagingPanel({
   allowInternal = false,
   audienceGuidance,
   publicLabel,
+  internalLabel,
   replyGuidance,
   initialMessages = NO_MESSAGES,
   initialCanAcknowledge = false,
@@ -274,14 +275,13 @@ function ScopedMessagingPanel({
     </Card>
   );
   if (!publicLabel || !allowInternal || readOnly) return panel;
-
   return (
     <StaffMessageComposers
       panel={panel}
       replyGuidance={replyGuidance}
       audienceGuidance={audienceGuidance}
       publicLabel={publicLabel}
-      internalLabel={audienceGuidance?.internal ?? t('internalNote')}
+      internalLabel={internalLabel ?? audienceGuidance?.internal ?? t('internalNote')}
       errorLabel={t('sendError')}
       onSendMessage={handleSendMessage}
     />

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { StaffQueueOptions } from '@interdomestik/domain-claims';
 import { expect } from 'vitest';
-import { assertStaffQueueReadCounts } from './staff-queue-read-counts';
-
+import { assertAttentionParity, assertStaffQueueReadCounts } from './staff-queue-read-counts';
 export async function proveStaffQueue({
   prefix,
   homeTenantId,
@@ -25,8 +24,8 @@ export async function proveStaffQueue({
     await import('@interdomestik/database');
   const { mintTestTenantAuthority } =
     await import('@interdomestik/database/testing/tenant-authority');
-  const { getStaffClaimsList } = await import('@interdomestik/domain-claims');
-
+  const { getStaffClaimsList, readStaffCaseQueueAttention } =
+    await import('@interdomestik/domain-claims');
   const branchId = `${prefix}-queue-main`;
   const secondBranch = `${prefix}-queue-second`;
   const foreignStaff = `${prefix}-queue-foreign`;
@@ -67,7 +66,6 @@ export async function proveStaffQueue({
       search,
       queue: { session, page, view, now },
     });
-
   try {
     await dbAdmin.insert(branches).values([
       { id: branchId, tenantId: homeTenantId, name: 'Fixture office', slug: branchId },
@@ -182,7 +180,6 @@ export async function proveStaffQueue({
         caseFollowUpAt: new Date('2026-03-03T10:00:00Z'),
       },
     ]);
-
     await assertStaffQueueReadCounts(read, { first, late, free });
     const pageOne = await read('all');
     const pageTwo = await read('all', 2);
@@ -201,6 +198,11 @@ export async function proveStaffQueue({
     }
     expect(pageTwo?.attention[late]).toMatchObject({ nextActor: 'staff', task: 'register' });
     expect(pageThree?.attention[free]?.deadline).toBeUndefined();
+    await assertAttentionParity(
+      id => readStaffCaseQueueAttention(session, authority, id, now),
+      [pageOne?.attention, pageTwo?.attention, pageThree?.attention],
+      { first, late, free, hidden: [colleague, otherOffice, otherTenant] }
+    );
     expect((await read('office'))?.claims.map(row => row.id)).toEqual([late]);
     expect((await read('office', 2))?.claims.map(row => row.id)).toEqual([free]);
     expect((await read('member'))?.claims.map(row => row.id)).toEqual([first]);
@@ -223,9 +225,7 @@ export async function proveStaffQueue({
       oldestLate: null,
       nextDeadline: null,
     });
-
     const branchless = mintTestTenantAuthority(homeTenantId, { userId: staffId, role: 'staff' });
-    // The parent fixture assigns the other tenant's "Foreign fixture" to this same staff id.
     expect(
       await getStaffClaimsList({
         authority: branchless,
@@ -239,7 +239,6 @@ export async function proveStaffQueue({
         },
       })
     ).toMatchObject({ claims: [], counts: { all: 0, office: 0, member: 0, late: 0 } });
-
     const unassignedAuthority = mintTestTenantAuthority(homeTenantId, {
       userId: noAssignment,
       role: 'staff',

@@ -1,6 +1,8 @@
 .workspace {
   min-inline-size: 0;
   overflow-wrap: anywhere;
+  max-inline-size: 50rem;
+  margin-inline: auto;
 }
 
 .workspace > header {
@@ -56,12 +58,12 @@
 }
 
 .record,
-.context {
+.overview {
   min-inline-size: 0;
 }
 
 .record > * + *,
-.context > * + * {
+.overview > * + * {
   margin-block-start: 0.75rem;
 }
 
@@ -140,14 +142,10 @@
   text-underline-offset: 0.2em;
 }
 
-.context dl {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 @media (min-width: 900px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.47fr);
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 1.25rem;
   }
 }
 
@@ -180,5 +178,44 @@
 @media (max-width: 639px) {
   .workspace :global([data-testid='staff-case-register']) fieldset {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.workspace :global(details[data-case-disclosure]) {
+  border-radius: var(--radius-panel);
+}
+
+.workspace :global(details[data-case-disclosure] > summary) {
+  border-radius: inherit;
+  min-block-size: 4.75rem;
+}
+
+.workspace :global(details[data-case-disclosure] > summary [data-slot='tile']) {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  background: transparent;
+  flex: none;
+}
+
+.workspace :global(details[data-case-disclosure] > summary [data-slot='tile'] svg) {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.workspace :global(details[data-case-disclosure]:not([open]) > summary > span:last-child > svg) {
+  transform: rotate(90deg);
+}
+
+.workspace :global(details[data-case-disclosure][open] > summary > span:last-child > svg) {
+  transform: rotate(-90deg);
+}
+
+@media (min-width: 900px) {
+  .workspace :global(details[data-case-disclosure] > summary) {
+    min-block-size: 3rem;
+  }
+
+  .overview > * + * {
+    margin-block-start: 1.25rem;
   }
 }
