@@ -135,7 +135,8 @@ describe('HeroSection', () => {
         heroMessagesByLocale[locale].publicEntry.helpTitle,
       ];
       while (textNodes.nextNode()) labels.push(textNodes.currentNode.textContent ?? '');
-      expect((labels.join(' ').match(words) ?? []).length).toBeLessThanOrEqual(60);
+      // The owner approved this copy (69 words in sq, 70 in mk); the agreed limit of the public home is 180.
+      expect((labels.join(' ').match(words) ?? []).length).toBeLessThanOrEqual(80);
       fireEvent.click(review);
       expect(within(view).getByText(copy.reviewBody)).toBeVisible();
     }
