@@ -15,8 +15,16 @@ test.describe('Portal with cases', () => {
     expect(login.ok(), await login.text()).toBe(true);
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
-    const portal = page.getByTestId('dashboard-page-ready').getByTestId('member-dashboard-ready');
-    await portal.getByTestId('member-home-more').locator('summary').click();
+    const portal = page
+      .getByTestId('dashboard-page-ready')
+      .getByTestId('role-shell')
+      .getByTestId('member-dashboard-ready');
+    const summary = portal
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     const list = portal.getByTestId('member-home-case-list');
     const cases = list.getByRole('listitem');
     const expected = isMk ? 2 : 3;

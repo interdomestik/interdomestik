@@ -155,7 +155,10 @@ test.describe('Member pages reflow inside the role shell', () => {
     await gotoApp(page, path, info, { marker: 'member-dashboard-ready' });
     const home = memberContent(page).getByTestId('member-dashboard-ready');
     await expect(home.locator('section[aria-label]')).toHaveCount(2);
-    await home.getByTestId('member-home-more').locator('summary').click();
+    const more = home.getByTestId('member-home-more');
+    const summary = more.locator('summary').filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     const action = home.getByTestId('member-start').getByRole('link');
     await expect(action).toBeVisible();
     await expectReflow(page, path, action);
@@ -189,8 +192,6 @@ test.describe('Member pages reflow inside the role shell', () => {
     await page.setViewportSize({ width: 900, height: 800 });
     const path = routes.memberClaims(info);
     await gotoApp(page, path, info, { marker: 'member-claims-filter-region' });
-
-    // Scope to the mounted shell: streamed SSR chunks can briefly hold a hidden copy outside it.
     const content = memberContent(page);
     const table = content.getByTestId('member-claims-table-region').getByRole('table');
     const row = table
@@ -276,7 +277,6 @@ test.describe('Member pages reflow inside the role shell', () => {
     for (const locale of ['sq', 'de']) {
       const path = `${routes.member(locale)}/membership/success`;
       await gotoApp(page, path, info, { marker: 'success-page-ready' });
-      // Scope to the mounted shell: streamed SSR chunks can briefly hold a hidden copy outside it.
       const success = memberContent(page).getByTestId('success-page-ready');
       await expect(success.getByTestId('success-account-neutral')).toBeVisible();
       const recheck = success.locator('a[aria-describedby="membership-status-helper"]');

@@ -41,6 +41,16 @@ async function expectBranchTitle(page: Page, name: string): Promise<void> {
   ).toHaveText(name);
 }
 
+async function clickDisclosure(page: Page, testId: string): Promise<void> {
+  const summary = page
+    .getByTestId('role-shell')
+    .getByTestId(testId)
+    .locator('summary')
+    .filter({ visible: true });
+  await expect(summary).toHaveCount(1);
+  await summary.click();
+}
+
 function profilePath(info: TestInfo, id: string, tenantId?: string): string {
   const url = `${routes.adminUsers(info)}/${encodeURIComponent(id)}`;
   return tenantId ? `${url}?${new URLSearchParams({ tenantId })}` : url;
@@ -89,15 +99,15 @@ test.describe('S2 branch overview scope protection', () => {
       await expectKpi(page, 'branch-kpi-open-claims', 1);
       await expectKpi(page, 'branch-kpi-cash-pending', 0);
       await expectKpi(page, 'branch-kpi-sla-breaches', 1);
-      await page.getByTestId('branch-home-operational').locator('summary').click();
+      await clickDisclosure(page, 'branch-home-operational');
       await expectKpi(page, 'branch-kpi-total-agents', 1);
       await expectKpi(page, 'branch-kpi-total-members', 1);
-      await page.getByTestId('branch-home-pipeline').locator('summary').click();
+      await clickDisclosure(page, 'branch-home-pipeline');
       await expect(
         page.locator('[data-testid="branch-pipeline-submitted"]:visible').locator('span').last()
       ).toHaveText('1');
 
-      await page.getByTestId('branch-home-agent-health').locator('summary').click();
+      await clickDisclosure(page, 'branch-home-agent-health');
       const agentRow = page.locator('tr:visible').filter({
         has: page.getByText(fixture.agent.name, { exact: true }),
       });
@@ -139,13 +149,7 @@ test.describe('S2 branch overview scope protection', () => {
       await gotoApp(page, routes.admin(info), info, { marker: 'admin-home-ready' });
       await expect(page).toHaveURL(/\/admin\/overview$/);
 
-      await page
-        .getByTestId('role-shell')
-        .getByTestId('admin-home-summary')
-        .locator('summary')
-        .filter({ visible: true })
-        .first()
-        .click();
+      await clickDisclosure(page, 'admin-home-summary');
       const visibleBranchRows = page.locator('[data-testid="admin-overview-branch-row"]:visible');
       const ownBranchRow = visibleBranchRows.filter({
         has: page.getByText(fixture.branches.own.name, { exact: true }),

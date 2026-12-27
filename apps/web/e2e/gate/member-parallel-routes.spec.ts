@@ -32,8 +32,10 @@ async function expectHome(page: Page, info: TestInfo) {
   const regions = portal(page).locator('section[aria-label]');
   await expect(regions).toHaveCount(2);
   await expect(portal(page).getByTestId('member-portal-disclaimer')).toHaveText(copy.disclaimer);
-  const more = portal(page).getByTestId('member-home-more');
-  await more.locator('summary').click();
+  const more = page.getByTestId('role-shell').getByTestId('member-home-more');
+  const summary = more.locator('summary').filter({ visible: true });
+  await expect(summary).toHaveCount(1);
+  await summary.click();
   for (const [index, key] of (['case', 'actions'] as const).entries()) {
     const region = regions.nth(index);
     await expect(region).toHaveAccessibleName(copy.regions[key].label);
@@ -45,7 +47,8 @@ async function expectHome(page: Page, info: TestInfo) {
         : more.getByTestId('member-home-case-list').locator('li,[role="alert"]');
     await expect(settled.first()).toBeVisible();
   }
-  await more.locator('summary').click();
+  await expect(summary).toHaveCount(1);
+  await summary.click();
 }
 
 async function expectChild(page: Page, info: TestInfo, path: string, marker: string) {

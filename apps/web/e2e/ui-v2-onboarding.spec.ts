@@ -12,12 +12,17 @@ test.describe('Member portal intake', () => {
   test('keeps portal regions and routes', async ({ authenticatedPage: page }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
-    const portal = page.getByTestId('member-dashboard-ready');
+    const portal = page.getByTestId('role-shell').getByTestId('member-dashboard-ready');
     const copy = CATALOGS[routes.getLocale(testInfo)].dashboard.portal;
     await expect(portal.getByRole('heading', { level: 1 })).toContainText(
       copy.home.greeting.split('{name}')[0]!.trim()
     );
-    await portal.getByTestId('member-home-more').locator('summary').click();
+    const summary = portal
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     await expect(portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)).toBeVisible();
     await expect(portal.locator('section[aria-label]').nth(1)).toHaveAccessibleName(
       copy.regions.actions.label
@@ -27,8 +32,13 @@ test.describe('Member portal intake', () => {
   test('reaches dormant claim intake', async ({ authenticatedPage: page }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
-    const portal = page.getByTestId('member-dashboard-ready');
-    await portal.getByTestId('member-home-more').locator('summary').click();
+    const portal = page.getByTestId('role-shell').getByTestId('member-dashboard-ready');
+    const summary = portal
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     const actions = portal.getByTestId('member-start');
     const caseAction = actions.getByRole('link').first();
     await expect(caseAction).toBeVisible();

@@ -23,12 +23,17 @@ test.describe('Member and agent portal separation', () => {
   }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
-    const portal = page.getByTestId('member-dashboard-ready');
+    const portal = page.getByTestId('role-shell').getByTestId('member-dashboard-ready');
     await expect(portal.locator('section[aria-label]')).toHaveCount(2);
     await expect(
       portal.locator(`a[href="${routes.memberMembership(testInfo)}"]:visible`)
     ).toBeVisible();
-    await portal.getByTestId('member-home-more').locator('summary').click();
+    const summary = portal
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     await expect(portal.getByTestId('member-start').getByRole('link')).toHaveAttribute(
       'href',
       routes.memberNewClaim(testInfo)

@@ -42,7 +42,13 @@ test.describe('Unified Member Portal', () => {
     const heading = portal.getByRole('heading', { level: 1 });
     await expect(heading).toHaveCount(1);
     await expect(heading).toContainText(greeting[0]!.trim());
-    await portal.getByTestId('member-home-more').locator('summary').click();
+    const summary = page
+      .getByTestId('role-shell')
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     await expect(regions.nth(0)).toHaveAccessibleName(copy.regions.case.label);
     await expect(regions.nth(1)).toHaveAccessibleName(copy.regions.actions.label);
     expect(
@@ -129,9 +135,13 @@ test.describe('Unified Member Portal', () => {
     test(`keeps reflow and targets: ${width}`, async ({ authenticatedPage: page }, testInfo) => {
       await page.setViewportSize({ width, height });
       await openPortal(page, testInfo);
-      const portal = page.getByTestId('member-dashboard-ready').first();
+      const portal = page
+        .getByTestId('role-shell')
+        .getByTestId('member-dashboard-ready')
+        .filter({ visible: true });
       const more = portal.getByTestId('member-home-more');
-      const summary = more.locator(':scope > summary');
+      const summary = more.locator(':scope > summary').filter({ visible: true });
+      await expect(summary).toHaveCount(1);
       await summary.click();
       const cases = more.getByTestId('member-home-case-list');
       const start = more.getByTestId('member-start').getByRole('link');
