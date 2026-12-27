@@ -49,18 +49,29 @@ function MessageAudienceControls({
   return (
     <>
       <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
-        {/* The pseudo-element widens the 16px box to a 44px hit area; the label fills the row. */}
-        <Checkbox
-          id={toggleId}
-          data-testid="internal-note-toggle"
-          className="relative after:absolute after:-inset-3.5 after:content-['']"
-          checked={isInternal}
-          onCheckedChange={checked => onInternalChange(checked === true)}
-          disabled={isSending}
-        />
+        {dedicatedInternal ? (
+          <input
+            id={toggleId}
+            type="checkbox"
+            data-testid="internal-note-toggle"
+            className="size-4 shrink-0 accent-primary"
+            checked={isInternal}
+            onChange={event => onInternalChange(event.currentTarget.checked)}
+            disabled={isSending}
+          />
+        ) : (
+          <Checkbox
+            id={toggleId}
+            data-testid="internal-note-toggle"
+            className="relative after:absolute after:-inset-3.5 after:content-['']"
+            checked={isInternal}
+            onCheckedChange={checked => onInternalChange(checked === true)}
+            disabled={isSending}
+          />
+        )}
         <Label
           htmlFor={toggleId}
-          className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+          className="flex min-h-11 min-w-11 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
         >
           <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
           {t('internalNoteLabel')}

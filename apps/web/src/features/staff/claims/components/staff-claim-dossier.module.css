@@ -168,6 +168,10 @@
   min-height: 44px;
 }
 
+.communication form[data-internal] button[data-testid='send-message-button'] {
+  min-height: 56px;
+}
+
 .handling :is(fieldset, select, textarea),
 .communication :is(form, textarea) {
   min-width: 0;

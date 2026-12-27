@@ -165,7 +165,9 @@ describe('MessageInput', () => {
 
   it('keeps the dedicated internal composer private even when its audience is unchecked', async () => {
     const send = vi.fn().mockResolvedValue(true);
-    render(<MessageInput audience="internal" allowInternal onSendMessage={send} />);
+    const { container } = render(
+      <MessageInput audience="internal" allowInternal onSendMessage={send} />
+    );
     const input = screen.getByTestId('message-input');
     const toggle = screen.getByTestId('internal-note-toggle');
     fireEvent.change(input, { target: { value: 'Office note' } });
@@ -173,7 +175,11 @@ describe('MessageInput', () => {
     expect(screen.queryByTestId('messaging-public-audience')).not.toBeInTheDocument();
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
     expect(send).not.toHaveBeenCalled();
-    fireEvent.click(toggle);
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    const label = screen.getByText('Internal note (only visible to staff)');
+    expect(label).toHaveClass('min-h-11', 'min-w-11');
+    fireEvent.click(label);
+    expect(toggle).toBeChecked();
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(input).toHaveValue(''));
     expect(send).toHaveBeenCalledExactlyOnceWith('Office note', true, expect.any(String));

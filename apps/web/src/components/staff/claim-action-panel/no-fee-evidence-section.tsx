@@ -102,7 +102,7 @@ export function NoFeeEvidenceSection({ canRecord, recordedEvidence }: NoFeeEvide
             </select>
           </div>
 
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex min-h-11 min-w-11 cursor-pointer items-start gap-2 text-sm">
             <input
               type="checkbox"
               className="mt-1"

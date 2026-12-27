@@ -24,6 +24,18 @@
   outline-offset: 3px;
 }
 
+.workspace a:has(> svg:only-child) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.workspace input:global(#request-due-at) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
 /* Keep both a fragment and a disclosure summary below the sticky shell header. */
 .workspace
   :global(
