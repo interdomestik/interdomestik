@@ -115,9 +115,12 @@ test.describe('S2 branch overview scope protection', () => {
       await expect(agentRow.getByRole('cell').nth(3)).toHaveText('-');
       await expect(agentRow.getByRole('cell').nth(4)).toHaveText('1');
 
-      const staffRow = page.getByTestId('branch-home-person').filter({
-        has: page.getByText(fixture.staffName, { exact: true }),
-      });
+      const staffRow = page
+        .getByTestId('role-shell')
+        .getByTestId('branch-home-person')
+        .filter({
+          has: page.getByText(fixture.staffName, { exact: true }),
+        });
       await expect(staffRow.getByTestId('branch-home-person-load')).toHaveText('1');
 
       for (const deniedBranch of [fixture.branches.sibling, fixture.branches.foreign]) {
