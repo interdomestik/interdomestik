@@ -99,7 +99,7 @@ if (managedRun) {
       await expect(staff.locator('body')).not.toContainText(reason);
       await screen
         .getByTestId('staff-import-history-row')
-        .filter({ has: screen.getByTestId('staff-import-correct') })
+        .filter({ has: staff.getByTestId('staff-import-correct') })
         .locator('summary')
         .click();
       await screen.getByTestId('staff-import-correct').click();

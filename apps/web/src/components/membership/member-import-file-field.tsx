@@ -34,28 +34,33 @@ export function MemberImportFileField({
   const t = useTranslations('sponsors.memberImportTemplate.picker');
   const described = [describedBy, error && `${id}-error`, `${id}-help`].filter(Boolean).join(' ');
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <Label htmlFor={id}>{label}</Label>
       <div
         className={cn(
-          'relative flex min-h-[3.125rem] min-w-0 items-center gap-3 rounded-[var(--radius)] border border-input bg-card px-3.5 py-2.5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-ring',
+          'relative flex min-h-[3.125rem] min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius)] border border-input bg-card px-3.5 py-2.5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-ring',
           error && 'border-destructive',
           input.disabled && 'border-transparent bg-muted text-muted-foreground'
         )}
       >
-        <FileUp aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-        {fileName ? (
-          <span data-testid={chosenTestId} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-            {t('chosen', { name: fileName })}
-          </span>
-        ) : (
-          <span aria-hidden="true" className="min-w-0 flex-1 text-muted-foreground">
-            {t('none')}
-          </span>
-        )}
+        <div className="flex min-w-0 max-w-full flex-auto items-center gap-3">
+          <FileUp aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          {fileName ? (
+            <span data-testid={chosenTestId} className="min-w-0 [overflow-wrap:anywhere]">
+              {t('chosen', { name: fileName })}
+            </span>
+          ) : (
+            <span aria-hidden="true" className="min-w-0 text-muted-foreground">
+              {t('none')}
+            </span>
+          )}
+        </div>
         <span
           aria-hidden="true"
-          className={cn('shrink-0 font-semibold', !input.disabled && 'text-primary')}
+          className={cn(
+            'min-w-0 max-w-full font-semibold [overflow-wrap:anywhere]',
+            !input.disabled && 'text-primary'
+          )}
         >
           {t('choose')}
         </span>
@@ -66,7 +71,7 @@ export function MemberImportFileField({
           accept=".csv,text/csv"
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
-          className="absolute inset-0 !h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          className="absolute inset-0 !h-full w-full min-w-0 cursor-pointer overflow-hidden opacity-0 disabled:cursor-not-allowed"
         />
       </div>
       {error && (
