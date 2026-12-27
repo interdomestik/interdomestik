@@ -68,12 +68,15 @@ export function VerificationNoteField({
   onNoteChange,
   pending,
   testId,
+  children,
 }: Readonly<{
   decision: 'reject' | 'needs_info';
   note: string;
   onNoteChange: (note: string) => void;
   pending?: boolean;
   testId?: string;
+  /** The buttons of a confirmation that stands in the page stay beside their field. */
+  children?: ReactNode;
 }>) {
   const t = useTranslations('admin.leads');
   const noteId = useId();
@@ -94,6 +97,7 @@ export function VerificationNoteField({
         data-testid={testId}
         disabled={pending}
       />
+      {children}
     </div>
   );
 }

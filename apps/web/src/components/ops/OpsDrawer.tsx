@@ -148,7 +148,12 @@ export function OpsDrawer({
         <SheetHeader className={headingHidden ? 'sr-only' : 'min-w-0 pr-10'}>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-4 space-y-6">{children}</div>
+        {/* Without a heading the body starts under the close button, so nothing scrolls over it. */}
+        <div
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto py-4 space-y-6 ${headingHidden ? 'mt-8' : ''}`}
+        >
+          {children}
+        </div>
         {footer}
       </SheetContent>
     </Sheet>

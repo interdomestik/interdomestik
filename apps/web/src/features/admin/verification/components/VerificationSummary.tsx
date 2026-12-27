@@ -8,7 +8,11 @@ export function VerificationSummary({ data }: Readonly<{ data: CashVerificationD
         <h3 className="min-w-0">
           {data.firstName} {data.lastName}
         </h3>
-        <VerificationStatusSpine status={data.status} testId={null} />
+        <VerificationStatusSpine
+          status={data.status}
+          isResubmission={data.isResubmission}
+          testId={null}
+        />
       </div>
       <p className="text-sm text-muted-foreground">{data.email}</p>
     </div>

@@ -28,6 +28,14 @@
   gap: var(--sp-2);
 }
 
+.actions.actions > button {
+  height: auto;
+  min-height: var(--control);
+  overflow-wrap: normal;
+  white-space: normal;
+  word-break: normal;
+}
+
 .dialog.dialog {
   width: min(calc(100% - 1.5rem), 26.5rem);
   gap: var(--sp-4);
@@ -47,13 +55,8 @@
   font-size: var(--fs-lg);
 }
 
-.dialog .footer {
-  display: flex;
-  flex-flow: row wrap;
-}
-
+/* The order of Cancel and Confirm stays the dialog's own: stacked on a phone, in a row above it. */
 .dialog .footer > button {
-  flex: 1 1 7em;
   overflow-wrap: normal;
   word-break: normal;
 }

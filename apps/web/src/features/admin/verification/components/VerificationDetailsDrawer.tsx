@@ -9,6 +9,7 @@ import { OpsActionBar, OpsDrawer, OpsQueryState } from '@/components/ops';
 import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
 import { CaseNextStepPanel } from '@/components/office/case-record-panels';
 import { FormPanel } from '@/components/office/form-panel';
+import formStyles from '@/components/office/form-panel.module.css';
 import styles from './verification-standard.module.css';
 import { getVerificationActions } from '@/components/ops/adapters/verification';
 import { useCashDecision } from './use-cash-decision';
@@ -182,7 +183,11 @@ export function VerificationDetailsDrawer({
               step={t('drawer.description')}
               action={
                 actions && (
-                  <OpsActionBar primary={actions.primary} secondary={actions.secondary}>
+                  <OpsActionBar
+                    primary={actions.primary}
+                    secondary={actions.secondary}
+                    className="[&_button]:min-h-11"
+                  >
                     {showNoteInput && pendingDecision && (
                       <VerificationNoteConfirmation
                         decision={pendingDecision}
@@ -265,9 +270,15 @@ function VerificationNoteConfirmation({
 }>) {
   const t = useTranslations('admin.leads');
   return (
-    <FormPanel
-      actions={
-        <>
+    <FormPanel>
+      <p>{t(`dialogs.${decision}_consequence`)}</p>
+      <VerificationNoteField
+        decision={decision}
+        note={note}
+        onNoteChange={onNoteChange}
+        pending={pending}
+      >
+        <div className={formStyles.actions}>
           <Button variant="outline" disabled={pending} onClick={onCancel}>
             {t('actions.cancel')}
           </Button>
@@ -278,16 +289,8 @@ function VerificationNoteConfirmation({
           >
             {t(decision === 'reject' ? 'actions.reject' : 'actions.submit')}
           </Button>
-        </>
-      }
-    >
-      <p>{t(`dialogs.${decision}_consequence`)}</p>
-      <VerificationNoteField
-        decision={decision}
-        note={note}
-        onNoteChange={onNoteChange}
-        pending={pending}
-      />
+        </div>
+      </VerificationNoteField>
     </FormPanel>
   );
 }

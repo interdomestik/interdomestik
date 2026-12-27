@@ -6,13 +6,11 @@ import styles from './form-panel.module.css';
 export function FormPanel({
   summary,
   children,
-  actions,
-}: Readonly<{ summary?: ReactNode; children?: ReactNode; actions?: ReactNode }>) {
+}: Readonly<{ summary?: ReactNode; children?: ReactNode }>) {
   return (
     <div className={styles.fields}>
       {summary && <div className={styles.summary}>{summary}</div>}
       {children}
-      {actions && <div className={styles.actions}>{actions}</div>}
     </div>
   );
 }
