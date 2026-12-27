@@ -1,3 +1,4 @@
+import { renderSponsorMail } from '@interdomestik/domain-communications/sponsor-mail';
 import { describe, expect, it, vi } from 'vitest';
 import { deps, fake, getAuthority, mail, now } from './mail-sender.test-support';
 import { deliverSponsorMail, runSponsorMailOutbox } from './mail-sender';
@@ -38,7 +39,7 @@ describe('language of the company mails', () => {
       ).map(([kind, pages]) => ({ locale, kind, pages }))
     )
   )("links the $kind mail to pages in the recipient's language: $locale", async row => {
-    const d = deps();
+    const d = { ...deps(), locale: 'sq' as const };
     expect(await deliverSponsorMail(mail({ kind: row.kind, locale: row.locale }), d)).toEqual({
       state: 'sent',
     });
@@ -52,6 +53,31 @@ describe('language of the company mails', () => {
     );
     links.sort((a, b) => a.localeCompare(b));
     expect(links).toEqual(expected);
+    const rendered = renderSponsorMail(input);
+    expect(rendered.html).toContain(`<html lang="${row.locale}">`);
+    if (row.locale === 'mk') {
+      expect(rendered.subject).toMatch(/\p{Script=Cyrillic}/u);
+      expect(rendered.text.split('\n\n').slice(2).join('\n\n')).toMatch(/\p{Script=Cyrillic}/u);
+    }
+  });
+
+  it('reads a separate preference for each recipient in one dispatch run', async () => {
+    const targets = [
+      { id: 'm1', locale: 'mk', email: 'mk@example.test' },
+      { id: 'm2', locale: 'sq', email: 'sq@example.test' },
+    ];
+    fake.rows.push(targets.map(({ id }) => ({ id })));
+    for (const { id, locale, email } of targets) {
+      const row = { id, userId: id, kind: 'membership_end_offer', attempts: 1 };
+      fake.rows.push([row], [{ email }], [], [{ locale }], [row]);
+    }
+    const d = { ...deps(), locale: 'sq' as const };
+    expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 2 })).toEqual({
+      claimed: 2,
+      outcomes: { sent: 2 },
+    });
+    const sent = vi.mocked(d.sendMail).mock.calls.map(([to, input]) => [to, input.locale]);
+    expect(sent).toEqual(targets.map(({ email, locale }) => [email, locale]));
   });
 
   it("writes to an address without an account in the tenant's language", async () => {

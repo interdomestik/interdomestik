@@ -6,11 +6,14 @@ import { expect, test } from '@playwright/test';
 import path from 'path';
 import { gotoApp } from './utils/navigation';
 
-const ADMIN_MK_STATE = path.join(__dirname, '.auth', 'mk', 'admin.json');
+const adminState = (projectName: string) =>
+  path.join(__dirname, '.auth', projectName.includes('mk') ? 'mk' : 'ks', 'admin.json');
 
 test.describe('Ops Center Dashboard (Phase 2.7) ', () => {
-  // Inject storage state for all tests in this block
-  test.use({ storageState: ADMIN_MK_STATE });
+  // The administrator of the project's own tenant.
+  test.use({
+    storageState: async ({}, use, testInfo) => use(adminState(testInfo.project.name)),
+  });
 
   test.beforeEach(async ({ page }, testInfo) => {
     // Navigate directly to the Ops Center
@@ -22,6 +25,7 @@ test.describe('Ops Center Dashboard (Phase 2.7) ', () => {
     const opsPage = page.getByTestId('ops-center-page').first();
     await expect(opsPage).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId('ops-center-read-failed')).toHaveCount(0);
+    await expect(page.locator('[data-wp18-theme="state"] [data-kind="error"]')).toHaveCount(0);
   });
 
   test('1. KPI Header is visible', async ({ page }) => {

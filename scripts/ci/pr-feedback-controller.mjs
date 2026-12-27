@@ -1,20 +1,31 @@
 import { isDirectInvocation } from './pr-delivery-api.mjs';
 import { createRefreshClient } from './pr-feedback-budget.mjs';
+import { openPullNumbers } from './pr-feedback-inventory.mjs';
 import {
+  actorMayRerun,
   eligiblePull,
   isDeferredLabel,
   parseFeedbackMarker,
   planRefresh,
 } from './pr-feedback-refresh.mjs';
-import { captureFeedback } from './pr-feedback-snapshot.mjs';
+import {
+  feedbackSummary,
+  summaryText,
+  refreshFailure,
+  unread,
+  INCOMPLETE_SELECTION,
+  UNCHANGED,
+  NOT_ADMITTED,
+} from './pr-feedback-report.mjs';
+import { captureFeedback, FEEDBACK_MOVED, pagesOnce } from './pr-feedback-snapshot.mjs';
 
 const REPOSITORY = 'interdomestik/interdomestik';
 const WORKFLOW_FILES = ['pr-delivery-gate.yml'];
 const RUN_SELECTION_LIMIT = 20;
-const INCOMPLETE_SELECTION = 'refresh run selection incomplete; native source refresh required';
+const MOVED_DURING_RUN = 'changed during the run, nothing dispatched';
 
 async function completePages(client, endpoint, key) {
-  const result = await client.pages(endpoint, key);
+  const result = await pagesOnce(client, endpoint, key);
   if (!result.complete) throw new Error('refresh pagination incomplete');
   return result.values;
 }
@@ -30,6 +41,9 @@ async function latestAuthoritative(client, pull, workflow) {
     if (!Number.isSafeInteger(summary?.id) || summary.id < 1) return null;
     const run = await client.request(`${prefix}/actions/runs/${summary.id}`);
     if (run.id !== summary.id) return null;
+    // Two answers about one run that disagree: one of them is old, and neither is picked.
+    if (run.run_attempt !== summary.run_attempt || run.status !== summary.status)
+      throw new Error(FEEDBACK_MOVED);
     if (run.status !== 'completed' || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1)
       return run;
     const jobs = await completePages(
@@ -46,7 +60,8 @@ async function latestAuthoritative(client, pull, workflow) {
 async function inspect(client, number, workflow, now) {
   const prefix = `repos/${REPOSITORY}`;
   const pull = await client.request(`${prefix}/pulls/${number}`);
-  if (!eligiblePull(pull) || pull.number !== number) return null;
+  if (!eligiblePull(pull) || pull.number !== number)
+    return unread('not eligible: closed, draft, fork, other base or no merge commit');
   if (!Number.isSafeInteger(workflow?.id) || workflow.id < 1)
     throw new Error('invalid refresh workflow');
   const run = await latestAuthoritative(client, pull, workflow);
@@ -54,29 +69,48 @@ async function inspect(client, number, workflow, now) {
     run?.status !== 'completed' ||
     !['success', 'failure'].includes(run.conclusion) ||
     !Number.isSafeInteger(run.run_attempt) ||
-    run.run_attempt < 1 ||
-    run.run_attempt >= 50 ||
-    run.actor?.type !== 'User' ||
-    !/^[a-z0-9-]{1,39}$/iu.test(run.actor.login)
+    run.run_attempt < 1
   )
-    return null;
+    return unread('no completed gate run for this head');
+  if (run.run_attempt >= 50) return unread('gate run attempts exhausted');
+  if (run.actor?.type !== 'User' || !/^[a-z0-9-]{1,39}$/iu.test(run.actor.login))
+    return unread('gate run was not started by a person');
   const jobs = await completePages(
     client,
     `${prefix}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
     'jobs'
   );
-  if (jobs.length !== 1 || !jobs[0].steps?.some(step => parseFeedbackMarker(step.name)))
-    return null;
+  const marker =
+    jobs.length === 1 && jobs[0].steps?.map(step => parseFeedbackMarker(step.name)).find(Boolean);
+  if (!marker) return unread('gate run recorded no feedback marker');
+  if (marker.number !== number || marker.base !== pull.base.sha || marker.head !== pull.head.sha)
+    return unread('gate run recorded another head or base');
+  // A rerun tests the recorded merge with its own old scripts. Behind main, scripts from before this
+  // rule record nothing again, so one recovery rerun is the limit.
+  const behind = marker.testedMerge !== pull.merge_commit_sha;
+  if (behind && marker.digest === 'unavailable' && run.run_attempt > 1)
+    return unread('behind main and unread by the gate run: update the branch');
   const permission = await client.request(`${prefix}/collaborators/${run.actor.login}/permission`);
-  const feedback = await captureFeedback(client, number, {
-    base: pull.base.sha,
-    head: pull.head.sha,
-    testedMerge: pull.merge_commit_sha,
-  });
-  const evidence = { pull, workflow, run, jobs, permission, feedback, now };
+  if (!actorMayRerun(run.actor, permission))
+    return unread('the person who started the gate run may not rerun it');
+  const feedback = await captureFeedback(client, number, marker, pull.merge_commit_sha);
+  // Judge the pull request on the merge that the gate run tested and will test again.
+  const judged = { ...pull, merge_commit_sha: marker.testedMerge };
+  const evidence = { pull: judged, workflow, run, jobs, permission, feedback, now };
   const plan = planRefresh(evidence);
-  return plan ? { plan, digest: feedback.digest, evidence } : null;
+  if (plan) return { plan, currentMerge: pull.merge_commit_sha, evidence };
+  const reason = marker.digest === feedback.digest ? UNCHANGED : NOT_ADMITTED;
+  return { skipped: { feedback: 'read', reason } };
 }
+
+// GitHub moved during a read: nothing is read again in this run, because a second reading forgets
+// what the first one saw. The pull request is named as not read and the next run reads it.
+const ifMoved = fallback => error => {
+  if (error.message !== FEEDBACK_MOVED) throw error;
+  return fallback;
+};
+const inspectOnce = (client, number, workflow, now) =>
+  inspect(client, number, workflow, now).catch(ifMoved(unread(MOVED_DURING_RUN)));
 
 async function stillCurrent(client, current, now) {
   const { run, pull, workflow, jobs, feedback } = current.evidence;
@@ -86,11 +120,11 @@ async function stillCurrent(client, current, now) {
     client.request(`${prefix}/actions/workflows/${workflow.id}`),
     client.request(`${prefix}/collaborators/${run.actor.login}/permission`),
   ]);
-  if (!eligiblePull(freshPull)) return false;
+  if (!eligiblePull(freshPull) || freshPull.merge_commit_sha !== current.currentMerge) return false;
   const latest = await latestAuthoritative(client, freshPull, freshWorkflow);
   if (latest?.id !== run.id) return false;
   const plan = planRefresh({
-    pull: freshPull,
+    pull: { ...freshPull, merge_commit_sha: feedback.testedMerge },
     run: latest,
     workflow: freshWorkflow,
     jobs,
@@ -109,20 +143,27 @@ export async function refreshOne(
 ) {
   if (client.repository !== REPOSITORY || !Number.isSafeInteger(number) || number < 1)
     throw new Error('refresh runtime mismatch');
-  const first = await inspect(client, number, workflow, now);
-  if (!first) return { status: 'no-refresh' };
-  if (!apply) return { status: 'would-refresh', ...first.plan };
+  const first = await inspectOnce(client, number, workflow, now);
+  if (!first.plan) return { status: 'no-refresh', ...first.skipped };
+  if (!apply) return { status: 'would-refresh', feedback: 'read', ...first.plan };
   // Re-read every mutable selection input; no cache may authorize the POST.
-  const current = await inspect(client, number, workflow, now);
-  if (!current || JSON.stringify(first) !== JSON.stringify(current))
-    return { status: 'selection-changed' };
-  if (!(await stillCurrent(client, current, now))) return { status: 'selection-changed' };
+  const current = await inspectOnce(client, number, workflow, now);
+  if (
+    !current.plan ||
+    JSON.stringify(first) !== JSON.stringify(current) ||
+    !(await stillCurrent(client, current, now).catch(ifMoved(false)))
+  ) {
+    // Nothing is dispatched and nothing counts as judged, whatever the second read said.
+    const { skipped } = current;
+    const reason = skipped?.feedback === 'not-read' ? skipped.reason : MOVED_DURING_RUN;
+    return { status: 'selection-changed', ...unread(reason).skipped };
+  }
   // This is the only write. Never approve a workflow or manufacture a check result.
   // A transport error is surfaced, not retried: the server may have accepted it.
   await client.response(`repos/${REPOSITORY}/actions/runs/${current.plan.runId}/rerun`, {
     method: 'POST',
   });
-  return { status: 'refresh-requested', ...current.plan };
+  return { status: 'refresh-requested', feedback: 'read', ...current.plan };
 }
 
 export function validateControllerEnvironment(env) {
@@ -140,52 +181,6 @@ export function validateControllerEnvironment(env) {
   )
     throw new Error('trusted refresh runtime mismatch');
   return env.REFRESH_APPLY === 'true';
-}
-
-async function openPullNumbers(client) {
-  const numbers = new Set();
-  const cursors = new Set();
-  let cursor = null;
-  for (let page = 0; page < 100; page++) {
-    const data = await client.graphql(
-      `query($cursor:String) { repository(owner:"interdomestik",name:"interdomestik") {
-        pullRequests(first:100,after:$cursor,states:OPEN,baseRefName:"main") {
-          nodes { number } pageInfo { hasNextPage endCursor }
-        }
-      } }`,
-      { cursor }
-    );
-    const pulls = data?.repository?.pullRequests;
-    if (
-      !Array.isArray(pulls?.nodes) ||
-      pulls.nodes.length > 100 ||
-      typeof pulls.pageInfo?.hasNextPage !== 'boolean'
-    )
-      throw new Error('refresh inventory malformed');
-    for (const item of pulls.nodes) {
-      if (!Number.isSafeInteger(item?.number) || item.number < 1 || numbers.has(item.number))
-        throw new Error('refresh inventory PR identity invalid or repeated');
-      numbers.add(item.number);
-    }
-    if (!pulls.pageInfo.hasNextPage) return [...numbers];
-    cursor = pulls.pageInfo.endCursor;
-    if (typeof cursor !== 'string' || !cursor || cursors.has(cursor))
-      throw new Error('refresh inventory cursor missing or repeated');
-    cursors.add(cursor);
-  }
-  throw new Error('refresh inventory bound exceeded; action required');
-}
-
-function refreshFailure(client, error) {
-  // Classify failures without exposing remote error bodies.
-  if (client.budget?.reason) return { status: 'deferred-budget', reason: client.budget.reason };
-  return {
-    status: 'refresh-failed',
-    reason:
-      error.message === INCOMPLETE_SELECTION
-        ? INCOMPLETE_SELECTION
-        : 'inspection or dispatch failed',
-  };
 }
 
 export async function refreshRepository(
@@ -247,10 +242,16 @@ export async function refreshRepository(
 async function main() {
   const apply = validateControllerEnvironment(process.env);
   const client = createRefreshClient(process.env.GITHUB_TOKEN);
+  const items = [];
   const result = await refreshRepository(client, {
     apply,
-    report: item => process.stdout.write(`${JSON.stringify(item)}\n`),
+    report: item => {
+      items.push(item);
+      process.stdout.write(`${JSON.stringify(item)}\n`);
+    },
   });
+  const summary = summaryText(feedbackSummary(items));
+  process.stdout.write(summary);
   if (result.failed) process.exitCode = 1;
 }
 

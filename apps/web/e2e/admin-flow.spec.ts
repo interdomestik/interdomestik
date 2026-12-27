@@ -43,7 +43,7 @@ test.describe('Admin User Flow', () => {
       await expect(page.locator('main').first()).toBeVisible();
 
       // Check for Ops Center queue sidebar and "All" item (verifies the new UI structure)
-      const queueAll = page.getByTestId('queue-all');
+      const queueAll = page.getByTestId('queue-all').filter({ visible: true });
       await expect(queueAll).toBeVisible({ timeout: 10000 });
       await expect(queueAll).toContainText(/Të gjitha|All|Сите/i);
     });

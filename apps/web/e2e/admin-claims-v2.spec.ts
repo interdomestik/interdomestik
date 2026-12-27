@@ -4,11 +4,19 @@
  * Verifies new columns, filtering, and assignment logic.
  */
 
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
-// Stabilization needed for v2 features
+/** Waits until the streamed list shows cards or its empty state, and says which one it is. */
+async function listIsEmpty(page: Page): Promise<boolean> {
+  const cards = page.getByTestId('claim-operational-card').filter({ visible: true });
+  const empty = page.getByTestId('ops-table-empty').filter({ visible: true });
+  await expect(cards.first().or(empty.first())).toBeVisible({ timeout: 15000 });
+  return (await cards.count()) === 0;
+}
+
 test.describe('Admin Claims V2', () => {
   test.beforeEach(async ({ adminPage }, testInfo) => {
     // Diagnostics: Console & Network (with noise filtering)
@@ -35,7 +43,9 @@ test.describe('Admin Claims V2', () => {
   test('1. UI: Table has new columns and filters', async ({ adminPage }) => {
     // Verify Filters UI
     // Verify Filters UI with longer timeout for slow loads
-    await expect(adminPage.getByTestId('admin-claims-v2-ready')).toBeVisible({ timeout: 30000 });
+    await expect(
+      adminPage.getByTestId('admin-claims-v2-ready').filter({ visible: true })
+    ).toBeVisible({ timeout: 30000 });
 
     // Verify list renders (cards) or shows the empty state.
     const cards = adminPage.getByTestId('claim-operational-card');
@@ -44,7 +54,8 @@ test.describe('Admin Claims V2', () => {
   });
 
   test('2. Filters: Assignment Toggle works', async ({ adminPage }) => {
-    await adminPage.getByTestId('assigned-filter').first().selectOption('unassigned');
+    const assignment = adminPage.getByTestId('assigned-filter').filter({ visible: true });
+    await assignment.selectOption('unassigned');
     await expect(adminPage).toHaveURL(/assigned=unassigned/, { timeout: 15000 });
 
     // Check list updates (cards) or empty state.
@@ -57,13 +68,13 @@ test.describe('Admin Claims V2', () => {
     // Some builds treat "active" as the default view and may not encode it in the URL.
     // Prove wiring by switching to a different tab, then back, and asserting URL changes.
 
-    const draftStatus = adminPage.getByTestId('claims-tab-draft').first();
+    const draftStatus = adminPage.getByTestId('claims-tab-draft').filter({ visible: true });
     await draftStatus.scrollIntoViewIfNeeded();
     await adminPage.evaluate(() => window.scrollBy(0, -100)); // Clear sticky header
     await draftStatus.click({ force: true });
     await expect(adminPage).toHaveURL(/status=draft/, { timeout: 15000 });
 
-    const activeStatus = adminPage.getByTestId('claims-tab-active').first();
+    const activeStatus = adminPage.getByTestId('claims-tab-active').filter({ visible: true });
     await activeStatus.scrollIntoViewIfNeeded();
     await adminPage.evaluate(() => window.scrollBy(0, -100)); // Clear sticky header
     await activeStatus.click({ force: true });
@@ -78,12 +89,10 @@ test.describe('Admin Claims V2', () => {
   });
 
   test('4. Phase 2.5: OperationalCard structure exists', async ({ adminPage }) => {
+    await adminPage.setViewportSize({ width: 1280, height: 900 });
     // If there are no operational claims for this tenant, assert empty state and exit.
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     await expect(cards.first()).toBeVisible({ timeout: 15000 });
 
@@ -106,11 +115,9 @@ test.describe('Admin Claims V2', () => {
   test('5. Design standard 1.0: the case comes first, then its next step', async ({
     adminPage,
   }) => {
+    await adminPage.setViewportSize({ width: 1280, height: 900 });
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     const card = cards.first();
     await expect(card).toBeVisible({ timeout: 15000 });
@@ -122,25 +129,19 @@ test.describe('Admin Claims V2', () => {
     const directiveBox = await directive.boundingBox();
     const identityBox = await identity.boundingBox();
 
-    if (directiveBox && identityBox) {
-      expect(directiveBox.x).toBeGreaterThan(identityBox.x);
-    }
+    expect(directiveBox?.x).toBeGreaterThan(identityBox!.x);
   });
 
   test('6. Phase 2.5: View button accessibility and navigation', async ({ adminPage }) => {
-    const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
-    const link = adminPage.getByTestId('view-claim').first();
+    const row = adminPage.getByTestId('claim-operational-card').filter({ visible: true }).first();
+    const link = row.getByTestId('view-claim');
     await expect(link).toBeVisible({ timeout: 15000 });
     // 6a. The link is named by the case
-    await expect(link).toHaveText(/\S/);
+    await expect(link).toHaveAccessibleName(/\S/u);
 
     // 6b. Its target is the whole row, at least 44x44: whatever stands at a point is that link
-    const row = cards.first();
     await row.scrollIntoViewIfNeeded();
     const box = (await row.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
@@ -183,11 +184,9 @@ test.describe('Admin Claims V2', () => {
 
   test('8. Phase 2.6.1: Two-part directive DOM structure', async ({ adminPage }) => {
     // Wait for at least one card to be visible
+    await adminPage.setViewportSize({ width: 1280, height: 900 });
     const cards = adminPage.getByTestId('claim-operational-card');
-    if ((await cards.count()) === 0) {
-      await expect(adminPage.getByTestId('ops-table-empty')).toBeVisible({ timeout: 15000 });
-      return;
-    }
+    if (await listIsEmpty(adminPage)) return;
 
     await expect(cards.first()).toBeVisible({ timeout: 15000 });
 
@@ -201,9 +200,9 @@ test.describe('Admin Claims V2', () => {
       const primaryDirective = card.locator('[data-testid^="primary-directive"]');
       await expect(primaryDirective).toHaveCount(1);
 
-      // 8b. Each row has at most 1 unassigned badge (Strict Contract)
-      const unassignedBadge = card.getByTestId('unassigned-badge');
-      const badgeCount = await unassignedBadge.count();
+      // 8b. Each row has at most one turn badge, including the unassigned state.
+      const turnBadge = card.locator('[data-office-column="turn"] [data-slot="status"]');
+      const badgeCount = await turnBadge.count();
       expect(badgeCount).toBeLessThanOrEqual(1);
 
       // 8c. On a computer the directive stands beside the title, in the next column
@@ -211,9 +210,7 @@ test.describe('Admin Claims V2', () => {
       const primaryBox = await primaryDirective.boundingBox();
       const titleBox = await title.boundingBox();
 
-      if (primaryBox && titleBox) {
-        expect(primaryBox.x).toBeGreaterThan(titleBox.x);
-      }
+      expect(primaryBox?.x).toBeGreaterThan(titleBox!.x);
     }
   });
   test.fixme('9. Phase 2.7: Assignment Flow updates KPIs', async ({ adminPage }) => {

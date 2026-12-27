@@ -2,37 +2,27 @@ import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
-// The side bar and its toggle are gone (design standard 1.0, section 4). What the toggle gave a
-// person stays under test: one control opens the rest of the menu, says so, and closes it again.
-test.describe('Menu control', () => {
-  test('opens and closes the rest of the menu and says which', async ({
-    adminPage: page,
-  }, testInfo) => {
-    // The row is the computer's; the phone's sheet is in the gate specs.
-    await page.setViewportSize({ width: 1280, height: 900 });
+test.describe('Sidebar Toggle', () => {
+  test('should toggle sidebar expand/collapse state', async ({ adminPage: page }, testInfo) => {
     await gotoApp(page, routes.admin(testInfo), testInfo, { marker: 'admin-page-ready' });
-    await expect(page.locator('button[data-sidebar="trigger"]')).toHaveCount(0);
 
-    const row = page.getByTestId('admin-top-navigation');
-    const more = row.locator('button[aria-haspopup="menu"]');
-    const menu = page.getByRole('menu');
-    await expect(row.getByRole('link')).toHaveCount(4);
-    await expect(more).toHaveAttribute('data-state', 'closed');
+    const sidebar = page.locator('div[data-collapsible="icon"]').filter({ visible: true });
+    const trigger = page.locator('button[data-sidebar="trigger"]').filter({ visible: true });
+    const before = await sidebar.getAttribute('data-state');
+    expect(['expanded', 'collapsed']).toContain(before);
+    const toggled = before === 'expanded' ? 'collapsed' : 'expanded';
 
-    await expect(async () => {
-      await more.click();
-      await expect(menu).toBeVisible({ timeout: 1_000 });
-    }).toPass({ timeout: 10_000 });
-    await expect(more).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu.locator('a[href$="/admin/branches"]')).toBeVisible();
+    const width = async () => (await sidebar.locator('> div').first().boundingBox())?.width ?? 0;
+    const startWidth = await width();
+    await trigger.click();
+    await expect(sidebar).toHaveAttribute('data-state', toggled);
+    // The state is only a label unless the rail also changes its width.
+    await expect
+      .poll(async () => Math.sign((await width()) - startWidth))
+      .toBe(toggled === 'expanded' ? 1 : -1);
 
-    await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
-    await expect(more).toHaveAttribute('aria-expanded', 'false');
-    await expect(more).toBeFocused();
-    await expect(page.locator('[data-role-shell-header]')).toContainText('Interdomestik');
-    await expect(
-      page.locator('[data-role-shell-header]').getByTestId('sidebar-user-menu-button')
-    ).toBeVisible();
+    await trigger.click();
+    await expect(sidebar).toHaveAttribute('data-state', before!);
+    await expect.poll(width).toBe(startWidth);
   });
 });

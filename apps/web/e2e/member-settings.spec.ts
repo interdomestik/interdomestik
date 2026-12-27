@@ -13,6 +13,8 @@ test.describe('Settings Page', () => {
 
   test.describe('Navigation', () => {
     test('should redirect to login when not authenticated', async ({ page }, testInfo) => {
+      // The tenant projects start signed in.
+      await page.context().clearCookies();
       await gotoApp(page, routes.memberSettings('en'), testInfo, { marker: 'auth-ready' });
 
       // Should be redirected to login
@@ -27,7 +29,9 @@ test.describe('Settings Page', () => {
       await authenticatedPage.waitForLoadState('domcontentloaded');
 
       // Check for settings page title
-      await expect(authenticatedPage.locator('h2')).toContainText('Settings');
+      await expect(
+        authenticatedPage.getByRole('heading', { level: 1, name: 'Settings' })
+      ).toBeVisible();
     });
   });
 

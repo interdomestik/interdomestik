@@ -1,28 +1,30 @@
-// The written procedure for the two kinds of member of the pilot, each made by its real command.
+// A rehearsal of the statements for the two kinds of member of the pilot, made by createPilotAccounts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { createPilotAccounts, type CreatedAccount } from './pilot-accounts.fixture';
-import { erase, open, search, undone } from './privacy-procedure.fixture';
+import { erase, filesToDelete, open, run, search, undone } from './privacy-procedure.fixture';
+import { createStorage } from './privacy-rights-persons.fixture';
 import { procedureBlock } from './privacy-rights.fixture';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 
-test('the procedure serves an imported member and stops at an office member', async t => {
+test('rehearsal: the statements run for an imported member and stop at an office member', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
   await withScratchDatabase('privacy_pilot', async (admin, _, url) => {
     await migrateJournal(admin, migrations);
+    await createStorage(admin);
     const [office, imported] = await createPilotAccounts(admin, url);
     const requestOf = async ({ tenant, email }: CreatedAccount) => {
       const [{ id }] = await admin<{ id: string }[]>`select id from "user" where email = ${email}`;
       return { TENANT_ID: tenant, EMAIL: email, USER_ID: id };
     };
 
-    await t.test('an office member: a copy, and a clear stop of the erasure', async () => {
+    await t.test('office member: e-mail update fails, export runs, block 4 stops', async () => {
       const values = await requestOf(office);
       await assert.rejects(
         admin.begin(
@@ -44,7 +46,7 @@ test('the procedure serves an imported member and stops at an office member', as
       );
     });
 
-    await t.test('an imported member: a running period stops, then the erasure ends', async () => {
+    await t.test('imported member: period stops; once ended, name and e-mail change', async () => {
       const values = await requestOf(imported);
       const { TENANT_ID, USER_ID } = values;
       await admin`update "user" set name = 'Synthetic Importedperson' where id = ${USER_ID}`;
@@ -59,6 +61,8 @@ test('the procedure serves an imported member and stops at an office member', as
       await admin.begin(async tx => {
         await erase(tx, '', values);
         assert.deepEqual(await search(tx), []);
+        assert.deepEqual(await filesToDelete(tx), []);
+        await run(tx, 'last-check');
       });
       const [person] = await admin`select name, email from "user" where id = ${USER_ID}`;
       assert.deepEqual(

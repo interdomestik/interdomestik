@@ -38,7 +38,7 @@ test.describe('Branch Dashboard RBAC', () => {
   test('Agent cannot access branch dashboard', async ({ agentPage: page }, testInfo) => {
     // Try to access admin branches directly
     await gotoApp(page, `${routes.adminBranches(testInfo)}/test-branch`, testInfo, {
-      marker: 'page-ready',
+      marker: 'not-found-page',
     });
 
     // Should see 404 (Strict Isolation)
@@ -71,19 +71,20 @@ test.describe('Branch Dashboard Navigation Smoke', () => {
     await expect(page).toHaveURL(/\/admin\/branches\/[a-zA-Z0-9-]+/);
 
     // Verify key UI elements render
-    await expect(page.getByTestId('branches-back-link')).toBeVisible();
+    await expect(page.getByTestId('branches-back-link').filter({ visible: true })).toBeVisible();
 
     const heading = page.locator('h1, h2').first();
     await expect(heading).toBeVisible();
 
-    const statsSection = page.locator('[class*="grid"]').first();
-    await expect(statsSection).toBeVisible();
+    // The branch figures and at least one staff row, not just any grid of the shell.
+    const main = page.getByRole('main');
+    await expect(main.getByRole('table').first()).toBeVisible();
+    await expect(main.getByRole('table').first().getByRole('row').nth(1)).toBeVisible();
   });
 
-  test('Staff can access branches list', async ({ staffPage: page }, testInfo) => {
-    await gotoApp(page, routes.adminBranches(testInfo), testInfo, { marker: 'page-ready' });
-
-    // Staff should have access to branches
-    await expect(page).toHaveURL(/\/admin\/branches/);
+  test('Staff cannot access the branches list', async ({ staffPage: page }, testInfo) => {
+    // The administration portal admits administrators and branch managers only.
+    await gotoApp(page, routes.adminBranches(testInfo), testInfo, { marker: 'not-found-page' });
+    await expect(page.locator('[data-testid^="branch-card-"]')).toHaveCount(0);
   });
 });

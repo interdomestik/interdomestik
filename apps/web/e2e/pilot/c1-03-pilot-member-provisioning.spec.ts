@@ -34,7 +34,7 @@ test.describe('C1 Pilot: Agent Member Provisioning', () => {
     await gotoApp(agentPage, '/agent/clients/new', testInfo, { marker: 'agent-leads-pro' });
     await expect(agentPage).toHaveURL(/\/agent\/leads$/);
 
-    await agentPage.getByTestId('new-lead-button').click();
+    await agentPage.getByTestId('new-lead-button').filter({ visible: true }).click();
     await agentPage.getByTestId('lead-form-firstname').fill('Pilot');
     await agentPage.getByTestId('lead-form-lastname').fill('Member');
     await agentPage.getByTestId('lead-form-email').fill(email);

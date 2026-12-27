@@ -107,6 +107,7 @@ async function expectMenu(page: Page, branchManager: boolean): Promise<void> {
   const header = page.locator('[data-role-shell-header]');
   // The page owns the h1; the bar has none.
   await expect(header.getByRole('heading')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
   const dock = page.getByTestId('role-shell-bottom-nav');
   await expect(dock).toBeVisible();
   // The bar stays one line on a phone: the account is in the sheet.

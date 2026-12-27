@@ -10,7 +10,7 @@ test.describe('Admin Overview MVP', () => {
       marker: 'admin-page-ready',
     });
 
-    await expect(page.getByTestId('admin-page-ready')).toBeVisible();
+    await expect(page.getByTestId('admin-page-ready').filter({ visible: true })).toBeVisible();
     const overview = page.getByTestId('admin-overview-kpis').filter({ visible: true });
     await expect(overview).toHaveCount(1);
     await expect(overview).toBeVisible();

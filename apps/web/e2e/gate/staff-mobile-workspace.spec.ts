@@ -47,6 +47,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await initializeConsent(page);
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
   const shellMain = page.getByTestId('role-shell').getByRole('main');
+  const visibleQueue = page.getByTestId('staff-claims-queue').filter({ visible: true });
   const claimsQueue = shellMain.getByTestId('staff-claims-queue').filter({ visible: true });
   // Both widths offer the same case action. The table keeps the detail facts.
   await page.setViewportSize({ width: 900, height: 844 });
@@ -87,6 +88,8 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   expect(hitArea.outline).toBe('solid');
   await expectStaffQueueDetailFacts(page, row, facts);
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
+  await expect(page).toHaveURL(/\/staff\/claims$/);
+  await expect(claimsQueue).toBeVisible();
 
   for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -117,8 +120,9 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await expectReflow(page);
     await nav.locator('a[href$="/staff/claims"]').click();
     // React can briefly retain a hidden streamed copy outside the shell.
-    await expect(claimsQueue).toHaveCount(1);
-    await expect(shellMain.locator(claimsQueue)).toBeVisible();
+    await expect(page).toHaveURL(/\/staff\/claims$/);
+    await expect(visibleQueue).toHaveCount(1);
+    await expect(claimsQueue).toBeVisible();
     await expectReflow(page);
   }
   await expectAccountEntryOpensPage(page);

@@ -19,6 +19,7 @@ const mockFile = (name: string, type: string, size = 1000) => {
 };
 
 const mockBuffer = Buffer.from('mock');
+const requestId = 'request-1';
 const authority = mintTestTenantAuthority('t1', {
   purpose: 'session',
   userId: 'u1',
@@ -36,6 +37,7 @@ describe('analyzePolicyCore', () => {
     const result = await analyzePolicyCore({
       file: mockFile('policy.pdf', 'application/pdf'),
       buffer: mockBuffer,
+      requestId,
       session: {
         userId: 'u1',
         authority: mintTestTenantAuthority('t1', { purpose: 'session', userId, role }),
@@ -52,6 +54,7 @@ describe('analyzePolicyCore', () => {
     const result = await analyzePolicyCore({
       file: mockFile('test.exe', 'application/x-msdownload'),
       buffer: mockBuffer,
+      requestId,
       session: mockSession,
       deps: mockDeps,
     });
@@ -66,6 +69,7 @@ describe('analyzePolicyCore', () => {
     const result = await analyzePolicyCore({
       file: mockFile('large.pdf', 'application/pdf', 999_999_999),
       buffer: mockBuffer,
+      requestId,
       session: mockSession,
       deps: mockDeps,
     });
@@ -76,6 +80,7 @@ describe('analyzePolicyCore', () => {
     const result = await analyzePolicyCore({
       file: mockFile('policy.jpg', 'image/jpeg'),
       buffer: mockBuffer,
+      requestId,
       session: mockSession,
       deps: mockDeps,
     });
@@ -115,6 +120,7 @@ describe('analyzePolicyCore', () => {
     const result = await analyzePolicyCore({
       file: mockFile('policy.jpg', 'image/jpeg'),
       buffer: mockBuffer,
+      requestId,
       session: mockSession,
       deps: mockDeps,
     });
@@ -122,13 +128,12 @@ describe('analyzePolicyCore', () => {
     expect(mockDeps.markRunDispatchFailed).toHaveBeenCalledWith({
       authority,
       runId: 'run-1',
-      message: 'Inngest unavailable',
     });
     expect(vi.mocked(mockDeps.markRunDispatchFailed).mock.calls[0]?.[0].authority).toBe(authority);
     expect(result).toEqual({
       ok: false,
       code: 'INTERNAL_ERROR',
-      message: 'Failed to queue policy analysis: Inngest unavailable',
+      message: 'Server error',
     });
   });
 
@@ -138,16 +143,15 @@ describe('analyzePolicyCore', () => {
     const result = await analyzePolicyCore({
       file: mockFile('policy.pdf', 'application/pdf'),
       buffer: mockBuffer,
+      requestId,
       session: mockSession,
       deps: mockDeps,
     });
 
-    expect(result).toEqual(
-      expect.objectContaining({
-        ok: false,
-        code: 'INTERNAL_ERROR',
-        message: 'Internal error while analyzing policy: storage offline',
-      })
-    );
+    expect(result).toEqual({
+      ok: false,
+      code: 'INTERNAL_ERROR',
+      message: 'Server error',
+    });
   });
 });

@@ -7,8 +7,10 @@ import type { StatusTone } from '@interdomestik/ui';
 import { Fragment } from 'react';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
-import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
+import { formatPilotDate } from '@/lib/utils/date';
 import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik/domain-claims';
+
+import { getOverdueFollowUp, StaffCaseNextStep } from './staff-case-next-step';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -41,56 +43,6 @@ function rowTurn(
   if (attention?.nextActor === 'staff') return { tone: 'turn', key: 'staff' };
   if (attention?.nextActor === 'member') return { tone: 'waiting', key: 'member' };
   return claim.staffId == null ? { tone: 'waiting', key: 'unassigned' } : null;
-}
-
-/** What to do next, only where the reads know it: nothing is written about nothing. */
-function NextStep({
-  attention,
-  followUp,
-  deadlineOwner,
-  unassigned,
-  tClaims,
-}: Readonly<{
-  attention: AssignedClaimAttention | null;
-  followUp: { text: string; date: string; id?: string } | null;
-  deadlineOwner: string;
-  unassigned: boolean;
-  tClaims: Translate;
-}>) {
-  if (followUp) {
-    return (
-      <span data-testid="staff-claim-overdue-follow-up">
-        <span
-          id={followUp.id}
-          data-office-desktop=""
-          data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
-        >
-          {followUp.text}
-        </span>
-        {attention?.nextActor === 'member' && !attention.overdueFollowUpSource && (
-          <span className="block" data-office-phone="">
-            {tClaims('informationRequest.requestedInformation')}
-          </span>
-        )}
-        {attention?.nextActor === 'staff' && (
-          <span className="block" data-office-phone="">
-            {tClaims('staff_queue.attention.next_actor.staff')}
-          </span>
-        )}
-        <span className="block mt-1" data-office-phone="" data-testid="staff-claim-deadline">
-          {deadlineOwner} · {followUp.date}
-        </span>
-      </span>
-    );
-  }
-  if (attention && attention.nextActor !== 'untracked') {
-    return (
-      <span data-testid="staff-claim-next-actor" data-actor={attention.nextActor}>
-        {tClaims(`staff_queue.attention.next_actor.${attention.nextActor}`)}
-      </span>
-    );
-  }
-  return unassigned ? tClaims('staff_queue.assign') : null;
 }
 
 function StaffCaseTitle({
@@ -163,27 +115,6 @@ function caseDetail(claim: StaffClaimsListItem, tClaims: Translate) {
       {fact}
     </Fragment>
   ));
-}
-
-function getOverdueFollowUp(
-  attention: AssignedClaimAttention | null,
-  caseSegment: string | null,
-  locale: string,
-  tClaims: Translate
-) {
-  const dueAt = attention?.overdueFollowUpDueAt;
-  if (!dueAt) return null;
-
-  const isRegister = attention?.overdueFollowUpSource === 'case_register';
-  const copy = isRegister
-    ? 'staff_queue.attention.overdue_register_follow_up'
-    : 'staff_queue.attention.overdue_follow_up';
-  const date = formatPilotDateTime(dueAt, locale, dueAt);
-  const text = tClaims(copy, { date });
-  // The register entry lives on the case page the row already opens: the link is described by it.
-  const id =
-    isRegister && caseSegment !== null && text ? `staff-follow-up-${caseSegment}` : undefined;
-  return { text, date, id };
 }
 
 function getTurnPill(turn: Turn | null, unassigned: boolean, t: Translate) {
@@ -280,7 +211,7 @@ export function StaffClaimsRow({
       }
       step={
         grouped ? (
-          <NextStep
+          <StaffCaseNextStep
             attention={attention}
             followUp={followUp}
             deadlineOwner={`${tDetail('informationRequests.dueAt')} · ${tRole(

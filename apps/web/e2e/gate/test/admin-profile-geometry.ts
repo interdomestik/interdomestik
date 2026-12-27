@@ -27,18 +27,22 @@ function expectWithinViewport(rect: ElementRect, width: number): void {
 }
 
 function profileGeometry(page: Page, memberName: string) {
-  const heading = page.getByRole('heading', { level: 1, name: memberName, exact: true });
-  const recentClaimsCard = page.locator(
-    'xpath=//div[./div/h3 and parent::div[count(div)=2] and .//*[@data-testid="ops-table"]]'
-  );
-  const opsTable = recentClaimsCard.getByTestId('ops-table');
-  const lowerGrid = recentClaimsCard.locator('xpath=parent::div');
+  const heading = page
+    .getByTestId('user-profile-header')
+    .getByRole('heading', { level: 1, name: memberName, exact: true });
+  const opsTable = page
+    .locator('section[data-testid="ops-table"], section > [data-testid="ops-table"]')
+    .filter({ visible: true });
+  const recentClaimsCard = opsTable.locator('xpath=ancestor-or-self::section[1]');
+  const claimsColumn = recentClaimsCard.locator('xpath=parent::div');
+  const lowerGrid = claimsColumn.locator('xpath=parent::div');
   const claimsStatsCard = recentClaimsCard.locator('xpath=preceding-sibling::div[1]');
 
   return {
     heading,
     opsTable,
     recentClaimsCard,
+    claimsColumn,
     lowerGrid,
     claimsStatsCard,
     claimsStatsTitle: claimsStatsCard.getByRole('heading').first(),
@@ -55,6 +59,7 @@ async function expectResponsiveProfileShell(
     heading,
     opsTable,
     recentClaimsCard,
+    claimsColumn,
     lowerGrid,
     claimsStatsCard,
     claimsStatsTitle,
@@ -63,6 +68,7 @@ async function expectResponsiveProfileShell(
 
   await expect(recentClaimsCard).toHaveCount(1);
   await expect(lowerGrid).toHaveCount(1);
+  await expect(claimsColumn).toHaveCount(1);
   await expect(claimsStatsCard).toHaveCount(1);
   await expect(opsTable).toHaveCount(1);
 
@@ -83,7 +89,7 @@ async function expectResponsiveProfileShell(
       }));
       expect(documentWidth.scrollWidth).toBeLessThanOrEqual(documentWidth.clientWidth + 1);
 
-      for (const panel of [lowerGrid, claimsStatsCard, recentClaimsCard, opsTable]) {
+      for (const panel of [lowerGrid, claimsColumn, claimsStatsCard, recentClaimsCard, opsTable]) {
         expectWithinViewport(await elementRect(panel), viewport.width);
       }
 
@@ -91,7 +97,7 @@ async function expectResponsiveProfileShell(
     });
   }
 
-  await test.step('profile preserves the desktop two-card row', async () => {
+  await test.step('profile preserves both desktop columns and stacks its claims panels', async () => {
     const viewport = { width: 1280, height: 900 };
     await page.setViewportSize(viewport);
     const documentWidth = await page.evaluate(() => ({
@@ -100,21 +106,26 @@ async function expectResponsiveProfileShell(
     }));
     expect(documentWidth.scrollWidth).toBeLessThanOrEqual(documentWidth.clientWidth + 1);
 
-    // Compare siblings in one browser task: separate evaluations can sample a
-    // moving shared parent in different animation frames after viewport changes.
-    const { statsRect, recentRect } = await lowerGrid.evaluate(element => {
-      const cards = [...element.children].filter(child => child.tagName === 'DIV');
-      if (cards.length !== 2) throw new Error('profile desktop row must contain two cards');
-      const rects = cards.map(card => {
-        const rect = card.getBoundingClientRect();
-        return { bottom: rect.bottom, left: rect.left, right: rect.right, top: rect.top };
+    const { left, right } = await lowerGrid.evaluate(element => {
+      const columns = [...element.children];
+      if (columns.length !== 2) throw new Error('profile desktop grid must contain two columns');
+      const [left, right] = columns.map(column => {
+        const { bottom, left, right, top } = column.getBoundingClientRect();
+        return { bottom, left, right, top };
       });
-      return { statsRect: rects[0], recentRect: rects[1] };
+      return { left, right };
     });
-    expectWithinViewport(statsRect, viewport.width);
-    expectWithinViewport(recentRect, viewport.width);
-    expect(Math.abs(statsRect.top - recentRect.top)).toBeLessThanOrEqual(1);
-    expect(statsRect.right).toBeLessThanOrEqual(recentRect.left + 1);
+    expectWithinViewport(left, viewport.width);
+    expectWithinViewport(right, viewport.width);
+    expect(Math.abs(left.top - right.top)).toBeLessThanOrEqual(1);
+    expect(left.right).toBeLessThanOrEqual(right.left + 1);
+
+    const stats = await elementRect(claimsStatsCard);
+    const recent = await elementRect(recentClaimsCard);
+    expectWithinViewport(stats, viewport.width);
+    expectWithinViewport(recent, viewport.width);
+    expect(Math.abs(stats.left - recent.left)).toBeLessThanOrEqual(1);
+    expect(stats.bottom).toBeLessThanOrEqual(recent.top + 1);
   });
 }
 
@@ -127,28 +138,17 @@ export async function expectMemberProfileResponsiveGeometry(
   const tableScroller = opsTable.locator('table').locator('..');
   const action = opsTable.locator(`a[href*="/admin/claims/${seed.id}"]`);
 
-  await expect(opsTable.getByTestId('ops-table-row')).not.toHaveCount(0);
+  const dataRows = opsTable.getByRole('table').locator('tbody').getByRole('row');
+  await expect(dataRows.first()).toBeVisible();
   await expect(action).toHaveCount(1);
   await expect(action).toHaveAttribute('href', new RegExp(`/admin/claims/${seed.id}(?:\\?.*)?$`));
 
   await expectResponsiveProfileShell(page, geometry, async viewportWidth => {
-    await tableScroller.evaluate(element => {
-      element.scrollLeft = 0;
-    });
     await expect
-      .poll(async () =>
-        tableScroller.evaluate(element => element.scrollWidth > element.clientWidth + 1)
-      )
-      .toBe(true);
+      .poll(() => tableScroller.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
 
-    await tableScroller.evaluate(element => {
-      element.scrollLeft = element.scrollWidth;
-    });
-    await expect
-      .poll(async () => tableScroller.evaluate(element => element.scrollLeft))
-      .toBeGreaterThan(0);
-
-    await action.scrollIntoViewIfNeeded();
+    await action.evaluate(element => element.scrollIntoView({ block: 'center' }));
     await expect(action).toBeVisible();
     await expect
       .poll(async () => {

@@ -102,9 +102,10 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     await page.setViewportSize({ width: 320, height: 820 });
     await row.getByRole('link', { name: profileLabel }).click();
     await expect(page.getByRole('heading', { name: roles.title, exact: true })).toBeVisible();
-    await expect(page.getByText(email, { exact: true })).toBeVisible();
-    await expect(page.getByText(id, { exact: true })).toBeVisible();
-    await expect(page.getByText(desktop.facts[4], { exact: true }).first()).toBeVisible();
+    const profile = page.getByTestId('user-profile-header').filter({ visible: true });
+    await expect(profile.getByText(email, { exact: true })).toBeVisible();
+    await expect(profile.getByText(id, { exact: true })).toBeVisible();
+    await expect(profile.getByText(desktop.facts[4], { exact: true })).toBeVisible();
 
     const role = page.getByTestId('role-select-trigger').filter({ visible: true });
     const branch = page.getByTestId('branch-select-trigger').filter({ visible: true });

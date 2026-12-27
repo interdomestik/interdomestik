@@ -30,11 +30,17 @@ test.describe('Agent Member Detail', () => {
       marker: 'agent-members-list',
     });
 
-    const row = page.getByTestId('agent-member-row').first();
+    const row = page
+      .getByTestId('agent-members-list')
+      .filter({ visible: true })
+      .getByTestId('agent-member-row')
+      .first();
     await expect(row.getByRole('link')).toHaveCount(1);
     await row.getByTestId('agent-member-link').click();
 
-    await expect(page.getByTestId('agent-member-detail-ready')).toBeVisible();
+    await expect(
+      page.getByTestId('agent-member-detail-ready').filter({ visible: true })
+    ).toBeVisible();
     const header = page.getByTestId('agent-member-detail-header');
     await expect(header).toBeVisible();
     await expect(header).toHaveText(/.+/);
@@ -59,6 +65,6 @@ test.describe('Agent Member Detail', () => {
       marker: 'not-found-page',
     });
 
-    await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await expect(page.getByTestId('not-found-page').filter({ visible: true })).toBeVisible();
   });
 });

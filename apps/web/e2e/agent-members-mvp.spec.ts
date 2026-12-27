@@ -10,12 +10,15 @@ test.describe('Agent My Members MVP', () => {
       marker: 'agent-members-ready',
     });
 
-    await expect(page.getByTestId('agent-members-list')).toBeVisible();
-    const row = page.getByTestId('agent-member-row').first();
+    const list = page.getByTestId('agent-members-list').filter({ visible: true });
+    await expect(list).toBeVisible();
+    const row = list.getByTestId('agent-member-row').first();
     await expect(row).toBeVisible();
     const viewLink = row.getByTestId('agent-member-link');
     await expect(row.getByRole('link')).toHaveCount(1);
     await expect(viewLink).toHaveAccessibleName(/\S/u);
+    const memberName = (await viewLink.innerText()).trim();
+    await expect(viewLink).toHaveAccessibleName(memberName);
     const memberHref = await viewLink.getAttribute('href');
     expect(memberHref).toMatch(/\/agent\/members\/[^/]+$/);
 
@@ -30,6 +33,8 @@ test.describe('Agent My Members MVP', () => {
       });
       await expect(page).toHaveURL(/\/agent\/members\/[^/]+$/);
     }
-    await expect(page.getByTestId('agent-member-detail-ready')).toBeVisible();
+    const detail = page.getByTestId('agent-member-detail-ready').filter({ visible: true });
+    await expect(detail).toBeVisible();
+    await expect(detail.getByTestId('agent-member-detail-header')).toHaveText(memberName);
   });
 });
