@@ -1,5 +1,6 @@
 // v2.0.0-ops — Admin Claims lifecycle hardening
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import { MissingTenantError } from '@interdomestik/shared-auth';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { GET } from './route';
@@ -53,8 +54,12 @@ vi.mock('@sentry/nextjs', () => ({
 describe('GET /api/claims', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
     hoisted.enforceRateLimit.mockResolvedValue(null);
     hoisted.readOwnAcceptanceState.mockResolvedValue({ accepted: true });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('applies rate limits before resolving session or acceptance', async () => {
@@ -107,7 +112,7 @@ describe('GET /api/claims', () => {
     expect(hoisted.getClaimsListV2).not.toHaveBeenCalled();
   });
 
-  it('passes the member filter to the admitted own-case read and returns its counts', async () => {
+  it('returns the admitted viewer even for an empty filtered page with injected identity', async () => {
     hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
     const memberCounts = { all: 19, 'your-turn': 11, office: 5, closed: 3 };
     hoisted.getClaimsListV2.mockResolvedValue({
@@ -116,11 +121,15 @@ describe('GET /api/claims', () => {
       totals: { active: 16, draft: 0, closed: 3 },
       pagination: { page: 3, perPage: 10, totalCount: 11, totalPages: 2 },
     });
-    const response = await GET(
-      new Request(
-        'http://localhost:3000/api/claims?memberView=1&status=your-turn&page=3&search=case&userId=foreign&tenantId=foreign'
-      )
+    const url = new URL(
+      'http://localhost:3000/api/claims?memberView=1&status=your-turn&page=3&search=case'
     );
+    const foreign = { id: 'foreign-user', tenantId: 'foreign-tenant' };
+    const foreignViewer = memberListViewer(foreign);
+    url.searchParams.set('userId', foreign.id);
+    url.searchParams.set('tenantId', foreign.tenantId);
+    url.searchParams.set('viewer', foreignViewer);
+    const response = await GET(new Request(url, { headers: { 'x-viewer': foreignViewer } }));
     expect(response.status).toBe(200);
     expect(hoisted.getClaimsListV2).toHaveBeenCalledExactlyOnceWith(AUTHORIZED, {
       memberView: true,
@@ -130,7 +139,12 @@ describe('GET /api/claims', () => {
       statusFilter: undefined,
       search: 'case',
     });
-    expect(await response.json()).toMatchObject({ memberCounts, claims: [], totalCount: 11 });
+    expect(await response.json()).toMatchObject({
+      viewer: memberListViewer(user),
+      memberCounts,
+      claims: [],
+      totalCount: 11,
+    });
   });
 
   it('refuses the member projection without current acceptance', async () => {

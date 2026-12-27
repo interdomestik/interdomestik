@@ -1,6 +1,7 @@
 import { MEMBER_STATUS_OPTIONS, type MemberCaseFilter } from '@/lib/api/member-case-filters';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { getClaimsListV2 } from '@/server/domains/claims';
+import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import type { ClaimStatusFilter } from '@/server/domains/claims/types';
 import * as Sentry from '@sentry/nextjs';
 import { UnauthorizedError } from '@interdomestik/shared-auth';
@@ -39,6 +40,7 @@ export const GET = withMemberAcceptance(
     const search = searchParams.get('search') || undefined;
 
     try {
+      const viewer = memberView ? memberListViewer(authorized.session.user) : undefined;
       const result = await getClaimsListV2(authorized, {
         page,
         perPage: 10,
@@ -53,17 +55,23 @@ export const GET = withMemberAcceptance(
 
       return NextResponse.json({
         success: true,
-        claims: result.rows.map(c => ({
-          ...c,
-          createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
-          updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null,
-        })),
+        claims: result.rows.map(c => {
+          const row = {
+            ...c,
+            createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
+            updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null,
+          };
+          if (!memberView) return row;
+
+          const { requestedInformation, ...memberRow } = row;
+          return { ...memberRow, waitingForMember: typeof requestedInformation === 'string' };
+        }),
         page: result.pagination.page,
         perPage: result.pagination.perPage,
         totalCount: result.pagination.totalCount,
         totalPages: result.pagination.totalPages,
         totals: result.totals,
-        ...(memberView && { memberCounts: result.memberCounts }),
+        ...(memberView && { viewer, memberCounts: result.memberCounts }),
       });
     } catch (error: unknown) {
       if (error instanceof UnauthorizedError) {

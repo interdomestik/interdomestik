@@ -7,7 +7,8 @@ import {
 } from '@/components/dashboard/claims/member-claims-table-test-support';
 import { MEMBER_CASE_FILTERS } from '@/lib/api/member-case-filters';
 import common from '@/messages/sq/common.json';
-import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
+import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
+import { wireResponse as claimsWireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -34,9 +35,14 @@ vi.mock('next-intl/server', () => ({
 }));
 
 const authority = Object.freeze({ fixture: 'admitted-member-authority' });
+const user = { role: 'member', id: 'member-1', tenantId: 'tenant-1' };
 const params = Promise.resolve({ locale: 'sq' });
 const you = 'Radha juaj';
 const office = 'Punon zyra';
+
+function wireResponse(rows: Parameters<typeof claimsWireResponse>[0]) {
+  return claimsWireResponse(rows, memberListViewer(user));
+}
 
 async function renderClaims() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -56,35 +62,41 @@ async function renderClaims() {
 }
 
 const rows = [
-  wireRow({ title: 'Member case', requestedInformation: 'Repair estimate' }),
-  wireRow({ id: 'court', status: 'court', title: 'Office case', requestedInformation: null }),
-  wireRow({ id: 'paid', status: 'resolved', title: 'Solved case', requestedInformation: null }),
-  wireRow({ id: 'refused', status: 'rejected', title: 'Refused case', requestedInformation: null }),
+  wireRow({ title: 'Member case', waitingForMember: true }),
+  wireRow({ id: 'court', status: 'court', title: 'Office case', waitingForMember: false }),
+  wireRow({ id: 'paid', status: 'resolved', title: 'Solved case', waitingForMember: false }),
+  wireRow({ id: 'refused', status: 'rejected', title: 'Refused case', waitingForMember: false }),
 ];
 
 describe('member claims list phases', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
     navigation.query = '';
     admit.mockResolvedValue({
       ok: true,
       authorized: {
         authority,
-        session: { user: { role: 'member', id: 'member-1', tenantId: 'tenant-1' } },
+        session: { user },
       },
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
-  it('puts the waiting case first with its request and the true end words', async () => {
-    mockFetch(wireResponse(rows));
+  it('puts the waiting case first with its turn and the true end words, without a request preview', async () => {
+    mockFetch(
+      wireResponse([{ ...rows[0], requestedInformation: 'Repair estimate' }, ...rows.slice(1)])
+    );
     await renderClaims();
 
     await screen.findByRole('link', { name: 'Member case' }, { timeout: 5_000 });
     expect(screen.getAllByTestId('member-case-row')[0]).toBe(rowFor('Member case'));
     expect(rowFor('Member case')).toHaveAttribute('data-case-waiting', 'true');
     expect(within(rowFor('Member case')).getByText(you)).toBeVisible();
-    expect(within(rowFor('Member case')).getByText('Repair estimate')).toBeVisible();
+    expect(within(rowFor('Member case')).queryByText('Repair estimate')).not.toBeInTheDocument();
     expect(within(rowFor('Office case')).getByText(office)).toBeVisible();
     expect(within(rowFor('Solved case')).getByText('Zgjidhur')).toBeVisible();
     expect(within(rowFor('Refused case')).getByText('Refuzuar')).toBeVisible();

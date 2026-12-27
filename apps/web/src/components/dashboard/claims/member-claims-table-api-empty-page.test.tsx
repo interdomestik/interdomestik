@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
+import { FIXTURE_MEMBER_VIEWER, wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import claims from '@/messages/en/claims.json';
 import common from '@/messages/en/common.json';
 import {
@@ -127,7 +127,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     fireEvent.click(previous);
 
     // A background refresh adds a row to page 3 in the same render as the commit to page 1.
-    const pageThreeKey = ['claims', 'member', { page: 3 }];
+    const pageThreeKey = ['claims', 'member', FIXTURE_MEMBER_VIEWER, { page: 3 }];
     act(() => {
       queryClient.setQueryData(pageThreeKey, {
         ...queryClient.getQueryData<Record<string, unknown>>(pageThreeKey),

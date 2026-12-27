@@ -205,3 +205,9 @@ status URLs remain usable. Counts cover all matching pages among the newest 2,00
 more exist, `memberCounts.capped` is `true` and the page shows counts with a plus. Drafts remain
 visible under All and Draft. A failed read returns the existing error response without case rows
 or counts.
+
+Successful member-view responses, including empty pages, carry an opaque `viewer` derived from
+the admitted session's tenant and user. The page keys its list by this viewer and rejects a
+response with a missing or different viewer before caching it. A rejection clears cached member
+lists and replaces the current URL with the locale's member landing. List rows report
+`waitingForMember` for the turn indicator. The pending request text is on the case detail page.

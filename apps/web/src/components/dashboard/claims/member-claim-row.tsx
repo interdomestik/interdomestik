@@ -1,4 +1,4 @@
-import { asksForChassisPhoto, previewWords } from '@/components/dashboard/member-home-case';
+import { previewWords } from '@/components/dashboard/member-home-case';
 import { Link } from '@/i18n/routing';
 import type { ClaimsListItem } from '@/lib/api/claims';
 import { formatClaimAmount } from '@/lib/utils/currency';
@@ -90,13 +90,6 @@ export function MemberClaimRow({
     status: (
       <>
         {phase}
-        {waiting && claim.requestedInformation ? (
-          <p className="mt-2 text-muted-foreground" data-testid="member-case-row-note">
-            {asksForChassisPhoto({ requestedInformation: claim.requestedInformation })
-              ? t('memberList.chassis')
-              : previewWords(claim.requestedInformation, 12)}
-          </p>
-        ) : null}
         {waiting === false && claim.status && step.has(claim.status) ? (
           <p className="mt-2 text-muted-foreground" data-testid="member-case-row-note">
             {step(claim.status)}

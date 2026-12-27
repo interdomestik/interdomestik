@@ -2,7 +2,7 @@ import { refuseAcceptance } from '@/test/member-acceptance.test-support';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTranslations } from 'next-intl/server';
 
 const h = vi.hoisted(() => ({
@@ -82,6 +82,13 @@ import DashboardLayout from './_core.entry';
 import ClaimsPage from './claims/_core.entry';
 
 describe('MemberDashboard layout role handling', () => {
+  beforeEach(() => {
+    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('refuses before protected work when acceptance is missing', async () => {
     refuseAcceptance();
     h.session.mockResolvedValueOnce({

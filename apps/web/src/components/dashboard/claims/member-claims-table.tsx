@@ -15,6 +15,7 @@ import { useMemberClaimsListState } from './member-claims-table-state';
 type PhaseViews = Readonly<{ neutral: ReactNode; you: ReactNode; office: ReactNode }>;
 
 type MemberClaimsTableProps = Readonly<{
+  viewer: string;
   /** Server-resolved entry matching the intake admission; defaults to the plain intake. */
   newCaseHref?: string;
   /** Replaces the "first case" label when the entry leads to the membership instead. */
@@ -23,7 +24,12 @@ type MemberClaimsTableProps = Readonly<{
   newCaseAction?: string;
 }>;
 
-export function MemberClaimsTable({
+export function MemberClaimsTable(props: MemberClaimsTableProps) {
+  return <MemberClaimsViewerTable key={props.viewer} {...props} />;
+}
+
+function MemberClaimsViewerTable({
+  viewer,
   newCaseHref = '/member/claims/new',
   newCaseLabel,
   phases,
@@ -52,7 +58,8 @@ export function MemberClaimsTable({
     showsError,
     totalPages,
     totalPagesLabel,
-  } = useMemberClaimsListState(locale, t);
+    viewerRejected,
+  } = useMemberClaimsListState(viewer, locale, t);
 
   const regionRef = useRef<HTMLElement>(null);
   const removedFocusedControl = useRef<HTMLElement>(null);
@@ -71,6 +78,8 @@ export function MemberClaimsTable({
     }
     removedFocusedControl.current = null;
   });
+
+  if (viewerRejected) return null;
 
   // A retained empty-page card already carries the updating copy; show it only once.
   const showsUpdating = !keepsEmptyPage && Boolean(retainedResult?.data.claims.length);
@@ -220,7 +229,7 @@ export function MemberClaimsTable({
                 {data.claims.map(claim => {
                   const phase = casePhaseFromStatus(claim.status);
                   const views = phase && phases[phase];
-                  const waiting = typeof claim.requestedInformation === 'string';
+                  const waiting = claim.waitingForMember === true;
                   const office = data.memberCounts && phase !== 'draft' && phase !== null;
                   return (
                     <MemberClaimRow

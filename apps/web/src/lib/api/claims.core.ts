@@ -31,6 +31,7 @@ export type ClaimsListItem = {
   branchCode?: string | null;
   unreadCount?: number;
   requestedInformation?: string | null;
+  waitingForMember?: boolean;
 };
 
 export type ClaimsFacets = {
@@ -59,8 +60,13 @@ type FetchClaimsParams = {
   page?: number;
   perPage?: number;
   signal?: AbortSignal;
-  memberView?: boolean;
-};
+} & ({ memberView: true; viewer: string } | { memberView?: false; viewer?: never });
+
+export class MemberClaimsViewerMismatch extends Error {
+  constructor() {
+    super('Member claims viewer mismatch');
+  }
+}
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -122,13 +128,14 @@ function paginationValue(value: unknown, minimum: number): number {
 
 // The mounted V2 row exposes the stored amount as `amount`; adapt it onto the
 // client's existing `claimAmount` field so member and agent views stay compatible.
-function parseClaimsListItem(value: unknown): ClaimsListItem {
+function parseClaimsListItem(value: unknown, memberView: boolean): ClaimsListItem {
   if (!isRecord(value) || typeof value.id !== 'string' || value.id.length === 0) {
     throw new Error('Failed to fetch claims');
   }
 
+  const { requestedInformation, ...fields } = value;
   return {
-    ...value,
+    ...fields,
     id: value.id,
     title: typeof value.title === 'string' ? value.title : '',
     status: asNullableString(value.status),
@@ -144,8 +151,12 @@ function parseClaimsListItem(value: unknown): ClaimsListItem {
     branchName: asNullableString(value.branchName),
     branchCode: asNullableString(value.branchCode),
     unreadCount: asOptionalNumber(value.unreadCount),
-    requestedInformation:
-      value.requestedInformation === null ? null : asOptionalString(value.requestedInformation),
+    ...(memberView
+      ? { waitingForMember: value.waitingForMember === true }
+      : {
+          requestedInformation:
+            requestedInformation === null ? null : asOptionalString(requestedInformation),
+        }),
   };
 }
 
@@ -160,7 +171,7 @@ function parseClaimsListResponse(value: unknown, memberView: boolean): ClaimsLis
   }
 
   if (!Array.isArray(value.claims)) throw new Error('Failed to fetch claims');
-  const claims = value.claims.map(parseClaimsListItem);
+  const claims = value.claims.map(row => parseClaimsListItem(row, memberView));
 
   return {
     ...value,
@@ -183,6 +194,7 @@ export async function fetchClaims({
   perPage,
   signal,
   memberView = false,
+  viewer,
 }: FetchClaimsParams): Promise<ClaimsListResponse> {
   const params = new URLSearchParams();
   params.set('scope', scope);
@@ -203,5 +215,11 @@ export async function fetchClaims({
   }
 
   const raw: unknown = await response.json();
+  if (memberView) {
+    signal?.throwIfAborted();
+    if (!viewer || !isRecord(raw) || raw.viewer !== viewer) {
+      throw new MemberClaimsViewerMismatch();
+    }
+  }
   return parseClaimsListResponse(raw, memberView);
 }

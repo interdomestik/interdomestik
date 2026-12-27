@@ -27,9 +27,12 @@ export function wireRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-export function wireResponse(rows: Array<Record<string, unknown>>) {
+export const FIXTURE_MEMBER_VIEWER = '000000000000000000000001';
+
+export function wireResponse(rows: Array<Record<string, unknown>>, viewer = FIXTURE_MEMBER_VIEWER) {
   return {
     success: true,
+    viewer,
     claims: rows,
     page: 1,
     perPage: 10,
@@ -37,13 +40,13 @@ export function wireResponse(rows: Array<Record<string, unknown>>) {
     totalPages: 1,
     memberCounts: {
       all: rows.length,
-      'your-turn': rows.filter(row => typeof row.requestedInformation === 'string').length,
+      'your-turn': rows.filter(row => row.waitingForMember === true).length,
       office: rows.filter(
         row =>
           row.status !== 'draft' &&
           row.status !== 'resolved' &&
           row.status !== 'rejected' &&
-          typeof row.requestedInformation !== 'string'
+          row.waitingForMember !== true
       ).length,
       closed: rows.filter(row => row.status === 'resolved' || row.status === 'rejected').length,
     },

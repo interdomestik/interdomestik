@@ -1,3 +1,4 @@
+import { FIXTURE_MEMBER_VIEWER } from '@/test/fixtures/claims-list-wire';
 import { useQuery } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,7 +26,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
     const status = screen.getByRole('status');
     const region = screen.getByRole('region');
     expect(status).toHaveTextContent('Loading...');
@@ -47,7 +48,7 @@ describe('MemberClaimsTable', () => {
       refetch,
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
     expect(screen.getByText('An error occurred')).toBeInTheDocument();
     expect(screen.getByText('Try Again')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('An error occurred');
@@ -67,7 +68,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    const { unmount } = render(<MemberClaimsTable phases={{}} />);
+    const { unmount } = render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
     expect(screen.getByText('No claims yet')).toBeInTheDocument();
     expect(screen.getByText('Start by creating your first claim')).toBeInTheDocument();
     expect(screen.getByTestId('member-claims-empty')).toHaveClass('rounded-[var(--radius-panel)]');
@@ -79,7 +80,12 @@ describe('MemberClaimsTable', () => {
 
     // The server-resolved entry replaces the dead-end intake for members without access.
     render(
-      <MemberClaimsTable phases={{}} newCaseHref="/member/membership" newCaseLabel="View Plans" />
+      <MemberClaimsTable
+        viewer={FIXTURE_MEMBER_VIEWER}
+        phases={{}}
+        newCaseHref="/member/membership"
+        newCaseLabel="View Plans"
+      />
     );
     expect(screen.getByRole('link', { name: 'View Plans' })).toHaveAttribute(
       'href',
@@ -95,7 +101,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
     await waitFor(() => {
       expect(screen.getByText('Car Accident')).toBeInTheDocument();
@@ -128,7 +134,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
     const headers = screen.getAllByRole('columnheader');
     expect(headers.map(header => header.textContent)).toEqual([
@@ -156,7 +162,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
     await waitFor(() => {
       expect(screen.getByText('Flight Delay')).toBeInTheDocument();

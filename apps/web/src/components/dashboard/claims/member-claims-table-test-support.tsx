@@ -4,6 +4,7 @@ import claimsSq from '@/messages/sq/claims.json';
 import commonSq from '@/messages/sq/common.json';
 import trackingEn from '@/messages/en/claims-tracking.json';
 import trackingSq from '@/messages/sq/claims-tracking.json';
+import { FIXTURE_MEMBER_VIEWER } from '@/test/fixtures/claims-list-wire';
 import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -113,10 +114,15 @@ export async function setupApiTable() {
     vi.unstubAllGlobals();
   });
 
-  return function renderTable(locale: keyof typeof catalogues = 'en', withFilters = false) {
+  return function renderTable(
+    locale: keyof typeof catalogues = 'en',
+    withFilters: boolean | 'compact' = false,
+    staleTime = 0
+  ) {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+      defaultOptions: { queries: { retry: false, staleTime } },
     });
+    let viewer = FIXTURE_MEMBER_VIEWER;
     const phases = Object.fromEntries(
       (['sent', 'draft'] as const).map(phase => [
         phase,
@@ -130,16 +136,23 @@ export async function setupApiTable() {
     const tree = () => (
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale={locale} messages={catalogues[locale]}>
-          {withFilters ? <ClaimsFilters /> : null}
-          <MemberClaimsTable phases={phases} />
+          {withFilters === true ? <ClaimsFilters /> : null}
+          <MemberClaimsTable
+            phases={phases}
+            viewer={viewer}
+            newCaseAction={
+              withFilters === 'compact' ? catalogues[locale].claims.memberList.newCase : undefined
+            }
+          />
         </NextIntlClientProvider>
       </QueryClientProvider>
     );
     const view = render(tree());
     return {
       queryClient,
-      commit(query: string) {
+      commit(query: string, nextViewer = viewer) {
         navigation.query = query;
+        viewer = nextViewer;
         view.rerender(tree());
       },
     };

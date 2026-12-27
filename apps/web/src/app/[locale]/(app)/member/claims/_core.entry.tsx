@@ -5,6 +5,7 @@ import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-accept
 import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-table';
 import { MemberPage } from '@/components/member-page/member-page';
 import { Link, redirect } from '@/i18n/routing';
+import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import { PageHead } from '@interdomestik/ui';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../actor-role-on-session';
@@ -50,6 +51,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
       />
       <div className="min-w-0" data-testid="member-claims-body">
         <MemberClaimsTable
+          viewer={memberListViewer(session.user)}
           phases={Object.fromEntries(
             (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
               phase,
