@@ -92,6 +92,9 @@ test.describe('Truthful pricing with checkout closed', () => {
 
         await page.getByTestId('pricing-conditions-toggle').click();
         const calculator = page.getByTestId('pricing-success-fee-calculator');
+        await expect(calculator).toBeHidden();
+        await page.getByTestId('pricing-calculator-toggle').press('Enter');
+        await expect(calculator).toBeVisible();
         const calculatorOptions = calculator.locator('fieldset').getByRole('button');
         const standard = calculatorOptions.first();
         const family = calculatorOptions.last();

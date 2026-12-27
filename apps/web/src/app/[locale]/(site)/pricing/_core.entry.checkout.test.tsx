@@ -49,6 +49,13 @@ describe('PricingPage server shell', () => {
 
       expect(screen.getByText('pricing.CLOSED')).toBeVisible();
       expect(screen.getByTestId('plan-card-family')).toBeVisible();
+      if (blockedBy === 'public_intake') {
+        expect(screen.queryByTestId('pricing-free-start')).not.toBeInTheDocument();
+        expect(screen.getByTestId('plan-office-free')).toHaveAttribute(
+          'href',
+          getSupportContacts({ locale: 'sq', tenantId: 'tenant_ks' }).telHref
+        );
+      }
       expect(screen.queryByTestId('plan-cta-family')).not.toBeInTheDocument();
       expect(hoisted.pricingPageRuntimeMock).not.toHaveBeenCalled();
       expect(hoisted.getPublicBillingCheckoutConfigMock).not.toHaveBeenCalled();
@@ -86,9 +93,10 @@ describe('PricingPage server shell', () => {
       expect(screen.getByTestId('plan-card-family')).toBeVisible();
       expect(screen.getByTestId('pricing-plan-card').children).toHaveLength(4);
       const freeRow = screen.getByTestId('plan-card-free');
-      expect(within(freeRow).getByText('callNow')).toBeVisible();
-      const freeStart = within(freeRow).getByTestId('pricing-free-start');
-      expect(freeStart).toHaveAccessibleName('callNow page.free');
+      expect(within(freeRow).queryByText(/(?:hero\.)?callNow/)).not.toBeInTheDocument();
+      const freeStart = within(freeRow).getByRole('link', { name: 'page.free' });
+      expect(freeStart).toHaveAttribute('data-testid', 'pricing-free-start');
+      expect(within(freeRow).getAllByRole('link')).toEqual([freeStart]);
       expect(freeStart).toHaveAttribute('href', '/#free-start-intake');
       for (const id of ['standard', 'family', 'business']) {
         expect(screen.getByTestId(`plan-office-${id}`)).toHaveAttribute(

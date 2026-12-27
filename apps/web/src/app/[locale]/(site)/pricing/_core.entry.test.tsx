@@ -54,6 +54,14 @@ describe('PricingPage server shell', () => {
 
     fireEvent.click(screen.getByTestId('pricing-comparison-toggle'));
     fireEvent.click(screen.getByTestId('pricing-conditions-toggle'));
+    openRule(
+      screen.getByTestId('pricing-comparison-toggle').closest('details')!,
+      'pricing.scope.eyebrow'
+    );
+    openRule(
+      screen.getByTestId('pricing-conditions-toggle').closest('details')!,
+      'pricing.successFeeCalculator.eyebrow'
+    );
 
     expectPricingCoverage();
     expect(screen.queryByTestId('register-success-fee-calculator')).not.toBeInTheDocument();
@@ -96,6 +104,10 @@ describe('PricingPage server shell', () => {
 
     fireEvent.click(screen.getByTestId('pricing-comparison-toggle'));
     fireEvent.click(screen.getByTestId('pricing-conditions-toggle'));
+    openRule(
+      screen.getByTestId('pricing-conditions-toggle').closest('details')!,
+      'pricing.successFeeCalculator.eyebrow'
+    );
 
     expectSuccessFeeCalculator({ sectionTestId: 'pricing-success-fee-calculator' });
     expectCommercialTerms({ sectionTestId: 'pricing-billing-terms' });
@@ -193,7 +205,8 @@ describe('PricingPage server shell', () => {
     fireEvent.click(conditions);
     const termsSection = screen.getByTestId('pricing-billing-terms');
     const billingTerms = within(termsSection);
-    expect(termsSection.firstElementChild).toHaveTextContent(messages.pricing.page.allPlansTerms);
+    expect(messages.pricing.page).not.toHaveProperty('allPlansTerms');
+    expect(termsSection.firstElementChild).toHaveTextContent(terms.commercialTerms.eyebrow);
     for (const section of Object.values(terms.commercialTerms.sections)) {
       openRule(termsSection, section.title);
       expect(billingTerms.getByText(section.body, { exact: true })).toBeVisible();

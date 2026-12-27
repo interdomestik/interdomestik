@@ -69,7 +69,11 @@ export function PricingPageInformation({
               {...buildCoverageMatrixProps(coverageMatrix, 'pricing-coverage-matrix')}
             />
           </div>
-          <ClaimScopeTree {...buildClaimScopeTreeProps(t, 'pricing-scope-tree')} />
+          <div className="border-t border-border">
+            <HomeDisclosure label={t('scope.eyebrow')} plain summaryTestId="pricing-scope-toggle">
+              <ClaimScopeTree {...buildClaimScopeTreeProps(t, 'pricing-scope-tree')} plain />
+            </HomeDisclosure>
+          </div>
         </HomeDisclosure>
         <HomeDisclosure
           icon={Info}
@@ -80,7 +84,6 @@ export function PricingPageInformation({
             <div data-testid={registerEntry ? 'register-billing-terms' : undefined}>
               <PricingTermRows
                 {...buildCommercialTermsProps(commercialTerms, 'pricing-billing-terms')}
-                allPlans={t('page.allPlansTerms')}
               />
             </div>
             <div className="border-y border-border">
@@ -100,13 +103,21 @@ export function PricingPageInformation({
                 ))}
               </div>
             </section>
-            <SuccessFeeCalculatorSurface
-              entity={entity}
-              locale={locale}
-              registerEntry={registerEntry}
-              surface="pricing"
-              t={t}
-            />
+            <div className="border-t border-border">
+              <HomeDisclosure
+                label={t('successFeeCalculator.eyebrow')}
+                plain
+                summaryTestId="pricing-calculator-toggle"
+              >
+                <SuccessFeeCalculatorSurface
+                  entity={entity}
+                  locale={locale}
+                  registerEntry={registerEntry}
+                  surface="pricing"
+                  t={t}
+                />
+              </HomeDisclosure>
+            </div>
           </div>
         </HomeDisclosure>
       </div>

@@ -48,12 +48,11 @@ export function PlanCard({
   const Icon = icons[id];
   const titleId = `pricing-plan-${id}`;
   const actionLabel = action?.kind === 'button' ? ctaLabel : action?.label;
-  const showActionLabel = id === 'free' && action?.kind === 'link';
   const labelId = `${titleId}-action`;
   const actionName = actionLabel ? `${labelId} ${titleId}` : titleId;
   const actionContent = (
     <>
-      {actionLabel && !showActionLabel && (
+      {actionLabel && (
         <span id={labelId} className="sr-only">
           {actionLabel}
         </span>
@@ -82,11 +81,6 @@ export function PlanCard({
           {display.name}
         </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">{display.summary}</p>
-        {actionLabel && showActionLabel && (
-          <span id={labelId} className="mt-1 block text-sm font-semibold text-primary">
-            {actionLabel}
-          </span>
-        )}
       </div>
       <div className="max-w-[34%] shrink-0 text-end">
         <p className="text-lg font-semibold leading-tight text-primary">{display.price}</p>

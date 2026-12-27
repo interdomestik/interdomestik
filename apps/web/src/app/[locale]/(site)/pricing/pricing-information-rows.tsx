@@ -64,7 +64,6 @@ export function PricingCoverageRows({
 }
 
 export function PricingTermRows({
-  allPlans,
   eyebrow,
   footerBody,
   footerTitle,
@@ -72,10 +71,9 @@ export function PricingTermRows({
   sections,
   subtitle,
   title,
-}: CommercialBillingTermsProps & Readonly<{ allPlans: string }>) {
+}: CommercialBillingTermsProps) {
   return (
     <section className="space-y-2" data-testid={sectionTestId}>
-      <p className="text-sm font-semibold">{allPlans}</p>
       {eyebrow && <p className="text-sm text-muted-foreground">{eyebrow}</p>}
       <h2>{title}</h2>
       <p className="text-sm text-muted-foreground">{subtitle}</p>
