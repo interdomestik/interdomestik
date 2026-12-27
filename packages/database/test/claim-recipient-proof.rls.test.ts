@@ -42,9 +42,13 @@ import {
 import { proveFilteredOwner, proveHiddenDecision } from './claim-recipient-proof-hidden.fixture';
 import {
   proveBlankText,
+  proveEveryCodePoint,
   proveOfficeReceiptCommand,
   proveOfficeReceiptText,
+  proveOtherReferences,
+  proveReferenceBoundary,
   proveReferenceCharacters,
+  proveShortOfficeReceipts,
 } from './claim-recipient-proof-text.fixture';
 import {
   proveCommands,
@@ -203,6 +207,10 @@ test('WP-12 recipient proof under the provisioned restricted role', async t => {
           ['2 registration and acknowledgment wait for each other', proveEvidenceRace],
           ['3 an office receipt with a trailing tab is refused', proveOfficeReceiptCommand],
           ['3 no spelling of an office receipt proves an event', proveOfficeReceiptText],
+          ['3 no code point hides the letters and digits of the number', proveEveryCodePoint],
+          ['3 another reference stays valid beside an office receipt', proveOtherReferences],
+          ['3 outside the boundary: look-alike, joined label, added digit', proveReferenceBoundary],
+          ['3 a short office receipt is refused only as a whole', proveShortOfficeReceipts],
           ['3 a stored reference holds no hidden character', proveReferenceCharacters],
           ['3 text of invisible characters counts as empty', proveBlankText],
           ['a decision hidden from the assigned staff still refuses', proveHiddenDecision],
