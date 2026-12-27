@@ -3,6 +3,7 @@ import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getBranchCashPendingCount } from '@/features/admin/branches/server/branch-cash-metrics';
 import { computeHealthScore } from '@/features/admin/health/health-model';
 import { getOpenClaimsFilter, getSlaBreachesFilter } from '@/features/admin/kpis/kpi-definitions';
+import { getOldestBranchLateCase } from '@/server/domains/claims/oldest-branch-late-case';
 import { delegateSuperAdminBranchOwner } from '@interdomestik/database';
 import {
   readTenantAuthority,
@@ -15,11 +16,7 @@ import { ROLES, scopeFilter } from '@interdomestik/shared-auth';
 import * as Sentry from '@sentry/nextjs';
 import { and, count, eq, inArray, or } from 'drizzle-orm';
 
-import {
-  getAgentMetrics,
-  getOldestBranchLateCase,
-  getStaffLoad,
-} from './branch-dashboard-v2-metrics';
+import { getAgentMetrics, getStaffLoad } from './branch-dashboard-v2-metrics';
 import type { BranchDashboardV2Data } from './branch-dashboard-v2-types';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';

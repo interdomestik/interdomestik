@@ -6,7 +6,7 @@ import {
   hoisted,
   makeTx,
   tenantOf,
-} from './getBranchDashboardV2Data.test-support';
+} from './__tests__/getBranchDashboardV2Data.test-support';
 import { getBranchDashboardV2Data } from './getBranchDashboardV2Data';
 
 describe('getBranchDashboardV2Data branch-manager guard', () => {

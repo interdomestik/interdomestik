@@ -1,4 +1,4 @@
-import { cn } from '@interdomestik/ui/lib/utils';
+import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 
 export function OfficeNextAction({

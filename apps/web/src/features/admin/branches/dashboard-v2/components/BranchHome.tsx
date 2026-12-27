@@ -50,7 +50,10 @@ export function BranchHome({
         <div className={styles.stack}>
           {oldestLateCase ? (
             <OfficeNextAction tone="warning" className={styles.hero} testId="branch-home-late">
-              <Status tone="turn">{t('home.deadline_passed')}</Status>
+              <Status tone="turn" className={styles.deadlineStatus}>
+                <Clock aria-hidden="true" />
+                {t('home.deadline_passed')}
+              </Status>
               <div className={styles.heroBody}>
                 <h2>{oldestLateCase.title}</h2>
                 <DeadlineArt />
@@ -129,7 +132,7 @@ function TeamLoad({ staff }: Readonly<{ staff: BranchDashboardV2Data['staffLoad'
       ) : (
         <>
           {highest === 0 && <p className={styles.caption}>{t('home.no_load')}</p>}
-          <ul className={styles.rows} role="list" aria-labelledby="branch-team-title">
+          <ul className={styles.rows} aria-labelledby="branch-team-title">
             {sorted.map(person => (
               <li className={styles.person} key={person.id} data-testid="branch-home-person">
                 <div className={styles.personLabel}>
