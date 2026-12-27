@@ -16,6 +16,19 @@ html.consent-banner-open body {
   overflow-y: auto;
 }
 
+.cookie-consent-choices {
+  --choice-gap: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--choice-gap);
+}
+
+.cookie-consent-banner .cookie-consent-choices > .cookie-consent-choice {
+  /* Wrap to separate rows when a label's longest word needs more than half the row. */
+  flex: 1 1 calc((100% - var(--choice-gap)) / 2);
+  overflow-wrap: normal;
+}
+
 /* On a phone held sideways the box never covers a form field. It stands beside the page, or below it
    when the page would be left too narrow for the text size. */
 html:is(.consent-banner-beside, .consent-banner-below) {

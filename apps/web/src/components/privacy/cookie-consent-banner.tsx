@@ -2,6 +2,7 @@
 
 import { setCookieConsent, useCookieConsent } from '@/lib/cookie-consent';
 import { Button } from '@interdomestik/ui/components/button';
+import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useLayoutEffect, useRef } from 'react';
@@ -25,7 +26,7 @@ function placeBox(root: HTMLElement, mayMove: boolean) {
 
 const BOX =
   'cookie-consent-banner fixed left-4 right-4 z-50 rounded-panel border border-border bg-card p-2 shadow-lg [overflow-wrap:anywhere] sm:left-auto sm:w-[22rem] sm:max-w-[calc(100%-2rem)]';
-const CHOICE = 'h-auto min-h-11 min-w-0 whitespace-normal px-2 text-center';
+const CHOICE = 'cookie-consent-choice h-auto min-h-11 whitespace-normal px-2 text-center';
 
 export function CookieConsentBanner() {
   const { consent, ready } = useCookieConsent();
@@ -83,7 +84,22 @@ function ConsentBox() {
       className={BOX}
       aria-live="polite"
     >
-      <div className="grid grid-cols-2 gap-2">
+      <details className="group open:pb-2">
+        <summary
+          ref={summaryRef}
+          className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-foreground [&::-webkit-details-marker]:hidden"
+        >
+          <h2 className="text-sm font-semibold">{t('title')}</h2>
+          <ChevronDown
+            size={18}
+            aria-hidden="true"
+            className="ms-auto shrink-0 text-primary group-open:rotate-180"
+          />
+        </summary>
+        <p className="type-small mt-2">{t('description')}</p>
+        <p className="type-small mt-1">{t('details')}</p>
+      </details>
+      <div className="cookie-consent-choices">
         <Button
           variant="outline"
           className={CHOICE}
@@ -101,13 +117,6 @@ function ConsentBox() {
           {t('accept')}
         </Button>
       </div>
-      <details className="mt-1">
-        <summary ref={summaryRef} className="min-h-6 cursor-pointer text-sm text-foreground">
-          <h2 className="inline text-sm font-semibold">{t('title')}</h2>
-        </summary>
-        <p className="type-small mt-2">{t('description')}</p>
-        <p className="type-small mt-1">{t('details')}</p>
-      </details>
     </section>
   );
 }

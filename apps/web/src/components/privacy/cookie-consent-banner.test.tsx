@@ -43,7 +43,7 @@ describe('CookieConsentBanner', () => {
     expect(screen.getByRole('button', { name: 'Necessary Only' })).toBeInTheDocument();
   });
 
-  it('keeps the choices first in tab order and reveals the full existing copy on demand', async () => {
+  it('puts cookie settings before the choices and reveals the full existing copy on demand', async () => {
     const user = userEvent.setup();
     render(<CookieConsentBanner />);
 
@@ -53,13 +53,13 @@ describe('CookieConsentBanner', () => {
     expect(disclosure).not.toHaveAttribute('open');
 
     await user.tab();
+    expect(summary).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Necessary Only' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Accept All' })).toHaveFocus();
-    await user.tab();
-    expect(summary).toHaveFocus();
-    await user.click(screen.getByText('Cookie Settings'));
 
+    await user.click(screen.getByText('Cookie Settings'));
     expect(disclosure).toHaveAttribute('open');
     expect(disclosure).toHaveTextContent('We use cookies to improve your experience.');
     expect(disclosure).toHaveTextContent(
