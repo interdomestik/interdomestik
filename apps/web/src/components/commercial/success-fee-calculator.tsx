@@ -36,7 +36,8 @@ export function SuccessFeeCalculator({
   subtitle,
   title,
   eyebrow,
-}: SuccessFeeCalculatorProps) {
+  plain = false,
+}: SuccessFeeCalculatorProps & Readonly<{ plain?: boolean }>) {
   const [selectedPlanKey, setSelectedPlanKey] = useState<SuccessFeePlanKey>(
     planOptions[0]?.key ?? 'standard'
   );
@@ -55,18 +56,38 @@ export function SuccessFeeCalculator({
 
   return (
     <section
-      className="rounded-[2rem] border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-100/80 p-6 shadow-sm md:p-8"
+      className={
+        plain
+          ? 'min-w-0'
+          : 'rounded-[2rem] border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-100/80 p-6 shadow-sm md:p-8'
+      }
       data-testid={sectionTestId}
     >
-      <div className="mx-auto max-w-4xl text-center">
-        {eyebrow ? (
+      <div className={plain ? 'space-y-2' : 'mx-auto max-w-4xl text-center'}>
+        {eyebrow && !plain ? (
           <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-500">{eyebrow}</p>
         ) : null}
-        <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950">{title}</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-600 md:text-base">{subtitle}</p>
+        <h2
+          className={
+            plain ? 'font-semibold' : 'mt-3 text-3xl font-black tracking-tight text-slate-950'
+          }
+        >
+          {title}
+        </h2>
+        <p
+          className={
+            plain
+              ? 'text-sm text-muted-foreground'
+              : 'mt-3 text-sm leading-6 text-slate-600 md:text-base'
+          }
+        >
+          {subtitle}
+        </p>
       </div>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <div
+        className={`${plain ? 'mt-4' : 'mt-8'} grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]`}
+      >
         <Card className="rounded-[1.75rem] border border-slate-200 bg-white/90 shadow-none">
           <CardHeader className="space-y-3 pb-4">
             <div className="flex items-center gap-3">

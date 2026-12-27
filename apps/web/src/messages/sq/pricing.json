@@ -1,5 +1,18 @@
 {
   "pricing": {
+    "page": {
+      "home": "Faqja publike",
+      "question": "Cili plan ju përshtatet?",
+      "compare": "Krahasoni planet",
+      "conditions": "Kushtet",
+      "free": "Falas",
+      "freeSummary": "Udhëzime e formularë",
+      "standardSummary": "Kontroll dokumentesh",
+      "familySummary": "Familje deri në {limit} veta",
+      "businessSummary": "Deri në {limit} automjete ose prona",
+      "annual": "në vit",
+      "explainer": "Shihni çfarë përfshihet në secilin plan."
+    },
     "CLOSED": "Blerja e anëtarësive është përkohësisht e mbyllur.",
     "title": "Anëtarësi e fokusuar te rastet",
     "subtitle": "Filloni me rastet e automjeteve, pronës dhe lëndimeve. Rastet vetëm për udhëzim mbeten këshilluese, ndërsa rastet jashtë fushës referohen.",
@@ -13,11 +26,9 @@
     "billedMonthly": "Faturuar çdo muaj",
     "basic": {
       "name": "Bazë",
-      "price": "15 €",
       "period": "/viti",
       "description": "Mbrojtje bazë për individë",
       "features": [
-        "Linja e Urgjencës 24/7",
         "2 Konsulta Ligjore në vit",
         "Qasje në Kalkulatorin e Dëmit",
         "Udhëzues & Checklists",
@@ -25,14 +36,11 @@
       ]
     },
     "standard": {
-      "name": "Plani Asistenca",
-      "price": "20 €",
-      "monthlyPrice": "2 €",
+      "name": "Asistenca",
       "period": "/vit",
       "description": "Udhëzim dhe rikuperim i plotë për individë",
       "features": [
-        "Linja emergjente 24/7",
-        "Konsulta ligjore pa kufi",
+        "Udhëzim për rastin tuaj",
         "Gjurmimi i rastit përmes aplikacionit IDA",
         "Karta IDA për vërtetim të menjëhershëm",
         "50% zbritje në ndërmjetësim",
@@ -41,27 +49,23 @@
       "popular": "Më i zgjedhuri"
     },
     "family": {
-      "name": "Plani Familjar Asistenca+",
-      "price": "35 €",
-      "monthlyPrice": "4 €",
+      "name": "Asistenca+",
       "period": "/vit",
       "description": "Anëtarësim premium për gjithë shtëpinë",
       "features": [
         "Gjithçka në Asistenca",
-        "Mbulon deri në 5 anëtarë të familjes",
+        "Mbulon deri në {limit} anëtarë të familjes",
         "Akses i përbashkët përmes aplikacionit IDA",
         "Karta IDA për të gjithë anëtarët"
       ]
     },
     "business": {
       "name": "Biznesi",
-      "price": "95 €",
-      "monthlyPrice": "10 €",
       "period": "/vit",
       "description": "Mbrojtje profesionale për bizneset",
       "features": [
         "Gjithçka në Familja",
-        "Deri në 10 Automjete/Prona",
+        "Deri në {limit} Automjete/Prona",
         "Menaxher i Dedikuar",
         "Ndërmjetësim Ligjor Komercial",
         "Trajnim për Punonjësit"

@@ -3,7 +3,8 @@
 import { Link } from '@/i18n/routing';
 import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { ArrowRight, Search } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
 import { useContext } from 'react';
 import { closedSituationHref } from './closed-situation-guidance';
 import { HomeDisclosure } from './home-disclosure';
@@ -15,7 +16,8 @@ import { PublicStepLink } from './public-step';
 
 export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen: boolean }>) {
   const t = useTranslations('hero.publicHome');
-  const standard = useTranslations('pricing.standard');
+  const pricing = useTranslations('pricing');
+  const locale = useLocale();
   const salesOpen = useContext(PublicHomeSales);
   const plans = (
     <>
@@ -37,7 +39,12 @@ export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen
         <div className={styles.introBody}>
           <div className={styles.offers}>
             <span>{t('freeGuidance')}</span>
-            <strong>{t('annualPlan', { name: standard('name'), price: standard('price') })}</strong>
+            <strong>
+              {t('annualPlan', {
+                name: pricing(PUBLIC_PLANS.standard.nameKey),
+                price: formatPublicPlanPrice('standard', locale),
+              })}
+            </strong>
           </div>
           {salesOpen ? (
             <Link

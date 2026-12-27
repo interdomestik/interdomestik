@@ -256,7 +256,7 @@
       },
       "membershipValue": {
         "label": "Vrednost IDA članstva",
-        "price": "Samo 20€/god.",
+        "price": "Samo {price}/god.",
         "cardTitle": "Član",
         "cardSubtitle": "24/7 asistencija",
         "benefits": {
@@ -274,7 +274,7 @@
             "highlight": "Znajte sledeći korak.",
             "body": "Dobijte vođenu pomoć posle nezgode, držite dokumenta organizovanim i otvorite slučaj kada je članstvo aktivno.",
             "valueLabel": "Članstvo",
-            "value": "20 EUR/god.",
+            "value": "{price}/god.",
             "cta": "Aktiviraj asistenciju"
           },
           "visitor_broker_tpl": {
@@ -283,7 +283,7 @@
             "highlight": "Držite slučaj organizovanim.",
             "body": "Koristite IDA da dokumentujete šta se dogodilo, sačuvate dosije i nastavite kroz članski tok slučaja.",
             "valueLabel": "Članstvo",
-            "value": "20 EUR/god.",
+            "value": "{price}/god.",
             "cta": "Aktiviraj asistenciju"
           },
           "visitor_diaspora": {
@@ -292,7 +292,7 @@
             "highlight": "Počnite sa IDA.",
             "body": "Koristite asistenciju za orijentaciju posle nezgode, Green Card kontekst, dokumenta i jasne sledeće korake.",
             "valueLabel": "Članstvo",
-            "value": "20 EUR/god.",
+            "value": "{price}/god.",
             "cta": "Aktiviraj dijaspora asistenciju"
           },
           "member_active_no_case": {

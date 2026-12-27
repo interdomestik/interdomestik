@@ -74,10 +74,11 @@ export function SuccessFeeCalculatorSurface({
 }: SuccessFeeCalculatorSurfaceProps) {
   return (
     <div
-      className="mt-16"
+      className={surface === 'home' ? 'mt-16' : undefined}
       data-testid={registerEntry ? 'register-success-fee-calculator' : undefined}
     >
       <SuccessFeeCalculator
+        plain={surface === 'pricing'}
         {...buildSuccessFeeCalculatorProps(t, SURFACE_TEST_IDS[surface], locale, {
           entityDisclosure: entity,
           entityDisclosureLabels: entityLabelsFor(locale),

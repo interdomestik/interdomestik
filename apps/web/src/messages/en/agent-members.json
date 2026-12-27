@@ -30,8 +30,8 @@
           "submit": "Register Member"
         },
         "plans": {
-          "standard": "Standard (€ 20/year)",
-          "family": "Family (€ 35/year)"
+          "standard": "Standard",
+          "family": "Family"
         }
       },
       "panel": {

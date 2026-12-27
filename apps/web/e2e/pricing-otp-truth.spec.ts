@@ -1,3 +1,4 @@
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { routes } from './routes';
@@ -7,17 +8,17 @@ import { gotoApp } from './utils/navigation';
 const localeMatrix = [
   {
     locale: 'sq',
-    plan: 'Plani Asistenca',
+    plan: 'Asistenca',
     notice: 'Blerja e anëtarësive është përkohësisht e mbyllur.',
   },
   {
     locale: 'en',
-    plan: 'Asistenca',
+    plan: 'Asistenca Individual',
     notice: 'Membership purchases are currently closed.',
   },
   {
     locale: 'sr',
-    plan: 'Asistenca (Standard)',
+    plan: 'Asistenca',
     notice: 'Kupovina članstva trenutno je zatvorena.',
   },
   {
@@ -81,13 +82,19 @@ test.describe('Truthful pricing with checkout closed', () => {
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(standardPlan.getByRole('heading', { name: plan, exact: true })).toBeVisible();
-        await expect(standardPlan.getByText('€20')).toBeVisible();
+        await expect(
+          standardPlan.getByText(formatPublicPlanPrice('standard', locale), { exact: true })
+        ).toBeVisible();
         await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
         await expect(closedNotice).toHaveText(notice);
         await expect(closedNotice).toBeVisible();
         await expectNoticeFits(closedNotice);
 
+        await page.getByTestId('pricing-conditions-toggle').click();
         const calculator = page.getByTestId('pricing-success-fee-calculator');
+        await expect(calculator).toBeHidden();
+        await page.getByTestId('pricing-calculator-toggle').press('Enter');
+        await expect(calculator).toBeVisible();
         const calculatorOptions = calculator.locator('fieldset').getByRole('button');
         const standard = calculatorOptions.first();
         const family = calculatorOptions.last();
@@ -142,6 +149,8 @@ test.describe('Truthful pricing with checkout closed', () => {
         ).toBeVisible();
         await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
         await expect(page.getByTestId('pricing-checkout-closed')).toHaveText(notice);
+        await page.getByTestId('pricing-comparison-toggle').click();
+        await page.getByTestId('pricing-conditions-toggle').click();
         await expect(
           page.getByTestId('pricing-commercial-disclaimers').filter({ visible: true })
         ).toBeVisible();
@@ -151,6 +160,16 @@ test.describe('Truthful pricing with checkout closed', () => {
         await expect(
           page.getByTestId('pricing-coverage-matrix').filter({ visible: true })
         ).toBeVisible();
+        const coverageRows = page.getByTestId('pricing-coverage-rows');
+        await expect(coverageRows.locator(':scope > details')).toHaveCount(5);
+        const caseRow = coverageRows.locator(':scope > details').first();
+        await expect(caseRow.getByRole('definition')).toHaveCount(0);
+        await caseRow.locator('summary').press('Space');
+        await expect(caseRow.getByRole('definition')).toHaveCount(3);
+        const termRow = page.getByTestId('pricing-billing-terms').locator('details').first();
+        await expect(termRow.locator('p')).toBeHidden();
+        await termRow.locator('summary').press('Space');
+        await expect(termRow.locator('p')).toBeVisible();
         await expectNoCheckout(page);
         await expect(page.getByRole('status')).toHaveCount(0);
         expect(paddleRequests).toEqual([]);

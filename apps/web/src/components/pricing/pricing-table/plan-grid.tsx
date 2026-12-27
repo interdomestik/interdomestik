@@ -1,44 +1,97 @@
 'use client';
 
+import { PUBLIC_FREE_START_ENTRY_HREF } from '@/lib/public-membership-entry';
+import { PUBLIC_PLANS, PUBLIC_PLAN_ORDER } from '@/lib/public-plans';
+import type { MouseEvent } from 'react';
+import { PlanCard, type PlanAction } from './plan-card';
+import { getPublicPlanDisplay } from './plan-model';
 import { shouldRenderBusinessMembershipLink } from './pricing-decisions';
-import { getPlanColorClass } from './plan-model';
-import { PlanCard } from './plan-card';
-import type { PricingPlanGridProps } from './types';
+import type { PricingPlan, TranslateFn } from './types';
+
+type OfficeContact = { href: string; label: string };
 
 export function PricingPlanGrid({
-  plans,
-  selectedPlanId,
-  loadingPriceId,
-  isPilotMode,
-  isSessionPending,
+  plans = [],
+  selectedPlanId = null,
+  loadingPriceId = null,
+  isPilotMode = false,
+  isSessionPending = false,
+  freeStartAvailable,
+  officeContact,
+  locale,
   t,
   onPlanCtaClick,
-}: PricingPlanGridProps) {
+}: Readonly<{
+  plans?: readonly PricingPlan[];
+  selectedPlanId?: string | null;
+  loadingPriceId?: string | null;
+  isPilotMode?: boolean;
+  isSessionPending?: boolean;
+  freeStartAvailable: boolean;
+  officeContact?: OfficeContact | null;
+  locale: string;
+  t: TranslateFn;
+  onPlanCtaClick?: (plan: PricingPlan, trigger: HTMLButtonElement) => void;
+}>) {
+  const disabled = isPilotMode || isSessionPending || loadingPriceId !== null;
+  const officeAction = officeContact && { kind: 'phone' as const, ...officeContact };
+  const freeAction = freeStartAvailable
+    ? {
+        kind: 'link' as const,
+        href: PUBLIC_FREE_START_ENTRY_HREF,
+        testId: 'pricing-free-start',
+      }
+    : officeAction && { ...officeAction, testId: 'plan-office-free' };
+
   return (
-    <div className="grid gap-10 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto px-4">
-      {plans.map(plan => {
-        const renderBusinessMembershipLink = shouldRenderBusinessMembershipLink({
-          planId: plan.id,
-          isPilotMode,
-          isSessionPending: isSessionPending || loadingPriceId !== null,
-        });
+    <ul
+      data-testid="pricing-plan-card"
+      className="mx-auto max-w-[46rem] rounded-[1.25rem] border border-primary/20 bg-card px-3 text-card-foreground shadow-sm sm:px-4"
+    >
+      {PUBLIC_PLAN_ORDER.map(id => {
+        const plan = plans.find(entry => entry.id === id);
+        const businessLink =
+          id !== 'free' &&
+          PUBLIC_PLANS[id].choice === 'business-request' &&
+          shouldRenderBusinessMembershipLink({
+            planId: id,
+            isPilotMode,
+            isSessionPending: isSessionPending || loadingPriceId !== null,
+          });
+
+        let action: PlanAction | undefined;
+        if (PUBLIC_PLANS[id].choice === 'free-start') {
+          action = freeAction ?? undefined;
+        } else if (officeAction) {
+          action = { ...officeAction, testId: `plan-office-${id}` };
+        } else if (plan && onPlanCtaClick) {
+          action = businessLink
+            ? {
+                kind: 'link' as const,
+                href: '/business-membership',
+                testId: 'plan-cta-business',
+                label: t('cta'),
+              }
+            : {
+                kind: 'button' as const,
+                disabled,
+                loading: loadingPriceId !== null && loadingPriceId === plan.priceId,
+                onClick: (event: MouseEvent<HTMLButtonElement>) =>
+                  onPlanCtaClick(plan, event.currentTarget),
+              };
+        }
 
         return (
           <PlanCard
-            key={plan.id}
-            plan={plan}
-            selected={selectedPlanId === plan.id}
-            loading={loadingPriceId === plan.priceId}
-            disabled={isPilotMode || isSessionPending || loadingPriceId !== null}
-            renderBusinessMembershipLink={renderBusinessMembershipLink}
-            colorClass={getPlanColorClass(plan.color)}
-            billedAnnuallyLabel={t('billedAnnually')}
-            popularLabel={t('standard.popular')}
+            key={id}
+            id={id}
+            display={getPublicPlanDisplay(id, t, locale)}
+            selected={selectedPlanId === id}
+            action={action}
             ctaLabel={t('cta')}
-            onClick={onPlanCtaClick && (event => onPlanCtaClick(plan, event.currentTarget))}
           />
         );
       })}
-    </div>
+    </ul>
   );
 }

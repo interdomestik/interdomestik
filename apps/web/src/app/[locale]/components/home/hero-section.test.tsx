@@ -189,8 +189,9 @@ describe('HeroSection', () => {
         </PublicHomeScope>
       );
       expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', plans);
-      const { name, price } = pricingMessagesByLocale.sq.standard;
-      expect(screen.getByText(`${name} · ${price}/vit`)).toBeVisible();
+      const { name } = pricingMessagesByLocale.sq.standard;
+      expect(screen.getByText(`${name} · 20 €/vit`)).toBeVisible();
+      expect(screen.getByTestId('public-home-view')).not.toHaveTextContent(/undefined\s*\/vit/);
       const action = screen.getByTestId('public-home-accident');
       expect(action).toHaveAttribute('href', accident);
       takePendingPublicEntryIntent();

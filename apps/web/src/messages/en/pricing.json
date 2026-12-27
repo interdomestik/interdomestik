@@ -1,5 +1,18 @@
 {
   "pricing": {
+    "page": {
+      "home": "Home",
+      "question": "Which plan suits you?",
+      "compare": "Compare plans",
+      "conditions": "Terms",
+      "free": "Free",
+      "freeSummary": "Guides and forms",
+      "standardSummary": "Document review",
+      "familySummary": "Family of up to {limit} people",
+      "businessSummary": "Up to {limit} vehicles or properties",
+      "annual": "per year",
+      "explainer": "See what each plan includes."
+    },
     "CLOSED": "Membership purchases are currently closed.",
     "title": "Claims-first membership",
     "subtitle": "Start with vehicle, property, and injury matters. Guidance-only cases stay advisory, and out-of-scope matters are referred out.",
@@ -13,11 +26,9 @@
     "billedMonthly": "Billed monthly",
     "basic": {
       "name": "Bazik",
-      "price": "€15",
       "period": "/year",
       "description": "Essential protection for individuals",
       "features": [
-        "24/7 Emergency Hotline",
         "2 Legal Consultations per year",
         "Damage Calculator Access",
         "Expert Guides & Checklists",
@@ -25,14 +36,11 @@
       ]
     },
     "standard": {
-      "name": "Asistenca",
-      "price": "€20",
-      "monthlyPrice": "€2",
+      "name": "Asistenca Individual",
       "period": "/year",
       "description": "Complete guidance & recovery for individuals",
       "features": [
-        "24/7 Emergency support line",
-        "Unlimited legal consultations",
+        "Guidance for your case",
         "Case tracking via IDA App",
         "Digital IDA Card for instant proof",
         "50% mediation fee discount",
@@ -41,27 +49,23 @@
       "popular": "Most Popular"
     },
     "family": {
-      "name": "Asistenca+",
-      "price": "€35",
-      "monthlyPrice": "€4",
+      "name": "Asistenca+ Family",
       "period": "/year",
       "description": "Premium membership for the whole household",
       "features": [
         "Everything in Asistenca",
-        "Covers up to 5 family members",
+        "Covers up to {limit} family members",
         "Shared access via IDA App",
         "Digital IDA Cards for household members"
       ]
     },
     "business": {
       "name": "Business",
-      "price": "€95",
-      "monthlyPrice": "€10",
       "period": "/year",
       "description": "Professional protection for businesses",
       "features": [
         "Everything in Family",
-        "Up to 10 Vehicles/Properties",
+        "Up to {limit} Vehicles/Properties",
         "Dedicated Account Manager",
         "Commercial Legal Mediation",
         "Employee Onboarding"

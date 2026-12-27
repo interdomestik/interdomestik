@@ -1,3 +1,4 @@
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 import { Check } from 'lucide-react';
 import type { DashboardTranslator } from './types';
 
@@ -23,7 +24,7 @@ export function PrimaryActionPanel({ locale, t }: PrimaryActionPanelProps) {
       <div className="contents" data-testid="member-primary-action-panel">
         <div className="flex min-w-0 flex-col gap-1.5">
           <h2 className="text-base font-extrabold tracking-tight text-[#0e5c2b] md:text-2xl">
-            {t('membershipValue.price')}
+            {t('membershipValue.price', { price: formatPublicPlanPrice('standard', locale) })}
           </h2>
           <ul className="mt-0.5 flex flex-col gap-1">
             {benefits.map(item => (
