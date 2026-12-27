@@ -1,36 +1,26 @@
 import mkAdminClaims from '@/messages/mk/admin-claims.json';
 import mkClaims from '@/messages/mk/claims.json';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hoisted, renderOverview } from './page.test-mocks';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  hoisted,
+  openSummary,
+  renderOverview,
+  resetOverviewMocks,
+  SESSION_AUTHORITY,
+} from './page.test-mocks';
 import AdminOverviewPage from './page';
 
-function openSummary() {
-  const summary = screen.getByTestId('admin-home-summary');
-  expect(summary).not.toHaveAttribute('open');
-  fireEvent.click(within(summary).getByText('Преглед', { selector: 'summary span' }));
-  expect(summary).toHaveAttribute('open');
-  return summary;
+function openPhases() {
+  const panel = screen.getByTestId('admin-overview-by-stage');
+  expect(panel).not.toHaveAttribute('open');
+  fireEvent.click(panel.querySelector('summary')!);
+  expect(panel).toHaveAttribute('open');
+  return panel;
 }
 
-const SESSION_AUTHORITY = Object.freeze({ authority: 'session-mk' });
-const UNASSIGNED_QUEUE = '/admin/claims?status=active&assigned=unassigned';
-const PAYMENT_QUEUE = '/admin/leads';
-const FAILED_QUEUE = '/admin/failed-deliveries';
-
 describe('AdminOverviewPage', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    hoisted.listFailedMock.mockResolvedValue({ success: false });
-    hoisted.getSessionSafeMock.mockResolvedValue({
-      user: {
-        id: 'admin-mk',
-        role: 'admin',
-        tenantId: 'tenant_mk',
-      },
-    });
-    hoisted.authorizeSessionUserTenantMock.mockResolvedValue(SESSION_AUTHORITY);
-  });
+  beforeEach(resetOverviewMocks);
 
   it('renders Macedonian copy for the MK locale route', async () => {
     await renderOverview();
@@ -38,15 +28,16 @@ describe('AdminOverviewPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByTestId('admin-overview-kpis')).not.toBeVisible();
     const summary = openSummary();
+    const phases = openPhases();
 
     expect(hoisted.setRequestLocaleMock).toHaveBeenCalledWith('mk');
-    expect(screen.getByText('Админ преглед')).toBeInTheDocument();
+    expect(screen.getByText('Администрација')).toBeInTheDocument();
     expect(
       screen.queryByText('Системско здравје и оперативна акумулација.')
     ).not.toBeInTheDocument();
     expect(screen.getByText('Вкупно членови')).toBeInTheDocument();
     expect(screen.getByText('Пратено')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Барања по фаза · 2' })).toBeInTheDocument();
+    expect(phases.querySelector('summary')).toHaveTextContent('Случаи по фаза 2');
     expect(screen.getByText('Барања по филијала')).toBeInTheDocument();
     expect(screen.getByText('Филијала MK A (Главна)')).toBeInTheDocument();
     expect(screen.queryByText('MK Branch A (Main)')).not.toBeInTheDocument();
@@ -69,7 +60,6 @@ describe('AdminOverviewPage', () => {
 
   it('fails closed without reading aggregates when the request session grants no authority', async () => {
     hoisted.authorizeSessionUserTenantMock.mockResolvedValue(null);
-
     await AdminOverviewPage({ params: Promise.resolve({ locale: 'mk' }) });
 
     expect(hoisted.notFoundMock).toHaveBeenCalledOnce();
@@ -90,11 +80,13 @@ describe('AdminOverviewPage', () => {
       ],
       claimsByBranch: [],
       queueCounts: { unassignedClaims: 0, paymentVerification: 0 },
+      oldestUnassignedClaim: null,
+      verificationPreview: [],
     });
 
     await renderOverview();
-
-    const rows = screen.getAllByTestId('admin-overview-stage-row');
+    const phases = openPhases();
+    const rows = within(phases).getAllByTestId('admin-overview-stage-row');
     const hrefs = rows.map(row => within(row).queryByRole('link')?.getAttribute('href') ?? null);
     expect(hrefs).toEqual([
       null, // Neither intake nor negotiation matches the two sent statuses.
@@ -119,7 +111,7 @@ describe('AdminOverviewPage', () => {
     expect(screen.getAllByText(mkClaims.claims.memberCase.phase.sent)).toHaveLength(1);
 
     const total = rows.reduce((sum, row) => sum + Number(row.lastElementChild?.textContent), 0);
-    expect(screen.getByRole('heading', { name: `Барања по фаза · ${total}` })).toBeVisible();
+    expect(phases.querySelector('summary')).toHaveTextContent(`Случаи по фаза ${total}`);
     expect(total).toBe(108);
     expect(within(rows[4]!).getByText(mkClaims.claims.memberCase.phase.court)).toBeVisible();
     expect(within(rows[3]!).getByText(mkClaims.claims.memberCase.phase.talks)).toBeVisible();
@@ -145,98 +137,9 @@ describe('AdminOverviewPage', () => {
     ).toBeVisible();
   });
 
-  it.each([
-    { read: { success: false }, count: '', primaryHref: FAILED_QUEUE },
-    { read: { success: true }, count: '', primaryHref: FAILED_QUEUE },
-    {
-      read: { success: true, data: { items: [], cursor: null } },
-      count: '0',
-      primaryHref: '/admin/claims',
-    },
-    {
-      read: { success: true, data: { items: [{}], cursor: { id: 'next' } } },
-      count: '',
-      primaryHref: FAILED_QUEUE,
-    },
-    {
-      read: { success: true, data: { items: [{}, {}], cursor: null } },
-      count: '2',
-      primaryHref: FAILED_QUEUE,
-    },
-  ])(
-    'shows a failed-message count only for a complete read ($count)',
-    async ({ read, count, primaryHref }) => {
-      hoisted.listFailedMock.mockResolvedValueOnce(read);
-      await renderOverview();
-
-      const primary = within(screen.getByTestId('admin-home-primary'));
-      expect(primary.getByRole('link')).toHaveAttribute('href', primaryHref);
-      const remainingQueues = [
-        [UNASSIGNED_QUEUE, '0'],
-        [PAYMENT_QUEUE, '0'],
-        [FAILED_QUEUE, count],
-      ].filter(([href]) => href !== primaryHref);
-      expect(
-        screen
-          .getAllByRole('link')
-          .slice(1)
-          .map(link => [link.getAttribute('href'), link.querySelector('strong')?.textContent ?? ''])
-      ).toEqual(remainingQueues);
-      expect(primary.getByRole('heading').textContent).toContain(
-        primaryHref === '/admin/claims' ? 'Случаи' : 'Неуспешни пораки'
-      );
-      if (count === '2') {
-        expect(primary.getByRole('heading')).toHaveTextContent('Неуспешни пораки · 2');
-      } else {
-        expect(primary.getByRole('heading')).not.toHaveTextContent(' · ');
-      }
-      expect(Boolean(primary.queryByText('Неуспешните пораки не можеа да се вчитаат.'))).toBe(
-        !('data' in read)
-      );
-      expect(hoisted.listFailedMock).toHaveBeenCalledExactlyOnceWith({ limit: 50 });
-    }
-  );
-
-  it.each([
-    [55, 3, UNASSIGNED_QUEUE, '55'],
-    [0, 3, PAYMENT_QUEUE, '3'],
-    [0, '100+', PAYMENT_QUEUE, '100+'],
-  ] as const)(
-    'prioritizes the first nonempty work queue with %i unassigned claims',
-    async (unassignedClaims, paymentVerification, href, count) => {
-      const overview = await hoisted.getAdminOverviewDataMock();
-      hoisted.getAdminOverviewDataMock.mockResolvedValueOnce({
-        ...overview,
-        queueCounts: { unassignedClaims, paymentVerification },
-      });
-      hoisted.listFailedMock.mockResolvedValueOnce({
-        success: true,
-        data: { items: [{}, {}], cursor: null },
-      });
-
-      await renderOverview();
-
-      const primary = within(screen.getByTestId('admin-home-primary'));
-      expect(primary.getByRole('link')).toHaveAttribute('href', href);
-      expect(primary.getByRole('heading')).toHaveTextContent(`· ${count}`);
-      const remainingQueues = [
-        [UNASSIGNED_QUEUE, String(unassignedClaims)],
-        [PAYMENT_QUEUE, String(paymentVerification)],
-        [FAILED_QUEUE, '2'],
-      ].filter(([queueHref]) => queueHref !== href);
-      expect(
-        screen
-          .getAllByRole('link')
-          .slice(1)
-          .map(link => [link.getAttribute('href'), link.querySelector('strong')?.textContent])
-      ).toEqual(remainingQueues);
-    }
-  );
-
   it('propagates an overview queue read failure', async () => {
     const failure = new Error('Queue read failed');
     hoisted.getAdminOverviewDataMock.mockRejectedValueOnce(failure);
-
     await expect(renderOverview()).rejects.toBe(failure);
   });
 

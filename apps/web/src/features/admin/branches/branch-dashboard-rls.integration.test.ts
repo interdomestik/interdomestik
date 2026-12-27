@@ -251,7 +251,7 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
                   { branchId: home.siblingBranch, branchName: home.siblingBranch, count: 1 },
                 ])
               );
-              await assertOverviewQueueCounts(home, actor, overview.queueCounts);
+              await assertOverviewQueueCounts(home, actor, overview);
             }
 
             for (const role of ['staff', 'agent', 'member', 'auditor', 'global_support'] as const) {

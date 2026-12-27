@@ -136,7 +136,13 @@ test.describe('S2 branch overview scope protection', () => {
       await gotoApp(page, routes.admin(info), info, { marker: 'admin-home-ready' });
       await expect(page).toHaveURL(/\/admin\/overview$/);
 
-      await page.getByTestId('admin-home-summary').locator('summary').click();
+      await page
+        .getByTestId('role-shell')
+        .getByTestId('admin-home-summary')
+        .locator('summary')
+        .filter({ visible: true })
+        .first()
+        .click();
       const visibleBranchRows = page.locator('[data-testid="admin-overview-branch-row"]:visible');
       const ownBranchRow = visibleBranchRows.filter({
         has: page.getByText(fixture.branches.own.name, { exact: true }),

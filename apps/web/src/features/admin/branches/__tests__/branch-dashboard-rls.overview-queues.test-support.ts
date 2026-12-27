@@ -53,9 +53,10 @@ export async function assertOfficeRestrictedRole(
 export async function assertOverviewQueueCounts(
   home: OfficeTenant,
   actor: OfficeActor,
-  counts: AdminOverviewReadModel['queueCounts']
+  overview: AdminOverviewReadModel
 ) {
   const { tenantId } = home;
+  const { queueCounts: counts, oldestUnassignedClaim, verificationPreview } = overview;
   const { authority, id: userId, role, branchId } = actor;
   const claimsList = await getAdminClaimsV2(
     { tenantId, userId, role, branchId },
@@ -82,6 +83,20 @@ export async function assertOverviewQueueCounts(
     );
     expect(proofs).toHaveLength(2);
   }
+  expect(oldestUnassignedClaim).toEqual({
+    id: `${tenantId}-claim-${home.claimCount}`,
+    title: 'Office access proof',
+  });
+  expect(verificationPreview).toEqual(
+    Array.from({ length: home.claimCount }, (_, index) => ({
+      id: `${tenantId}-verification-lead-${index}-attempt`,
+      firstName: 'Synthetic',
+      lastName: 'Lead',
+      amount: 1000,
+      currency: 'EUR',
+      status: index === 0 ? 'pending' : 'needs_info',
+    }))
+  );
   expect(counts).toEqual({
     unassignedClaims: home.claimCount + 1,
     paymentVerification: home.claimCount,
@@ -113,7 +128,12 @@ export async function assertOverviewVerificationLimit(
   expect((await getAdminOverviewData(authority)).queueCounts.paymentVerification).toBe(100);
 
   await addPendingAttempts(home, 100 - home.claimCount, 1);
-  expect((await getAdminOverviewData(authority)).queueCounts.paymentVerification).toBe('100+');
+  const overview = await getAdminOverviewData(authority);
+  expect(overview.queueCounts.paymentVerification).toBe('100+');
+  expect(overview.verificationPreview).toHaveLength(3);
+  expect(overview.verificationPreview.every(({ id }) => id.startsWith(`${home.tenantId}-`))).toBe(
+    true
+  );
   const verificationList = await getVerificationRequests(
     { authority, tenantId: home.tenantId, userRole: role, scope: { branchId } },
     { view: 'queue' }

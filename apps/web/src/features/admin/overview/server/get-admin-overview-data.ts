@@ -2,8 +2,9 @@ import 'server-only';
 
 import { listControlConditions } from '@/features/admin/claims/server/getAdminClaimsV2';
 import {
-  countVerificationQueue,
+  readVerificationQueuePreview,
   type VerificationQueueCount,
+  type VerificationQueueRow,
 } from '@/features/admin/verification/server/queries/get-requests';
 import { ACTIONABLE_CLAIM_STATUSES } from '@interdomestik/domain-claims';
 import {
@@ -17,7 +18,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ROLES, type Role } from '@interdomestik/shared-auth';
-import { and, count, desc, eq, gte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, sql } from 'drizzle-orm';
 
 const TENANT_OVERVIEW_ROLES = new Set<Role>([ROLES.admin, ROLES.super_admin, ROLES.tenant_admin]);
 
@@ -41,6 +42,8 @@ export type AdminOverviewReadModel = {
     unassignedClaims: number;
     paymentVerification: VerificationQueueCount;
   };
+  oldestUnassignedClaim: { id: string; title: string } | null;
+  verificationPreview: VerificationQueueRow[];
 };
 
 /**
@@ -120,15 +123,21 @@ export async function getAdminOverviewData(
         .groupBy(claims.branchId, branches.name)
         .orderBy(desc(count())),
       tx
-        .select({ value: count() })
+        .select({
+          id: claims.id,
+          title: claims.title,
+          total: sql<number>`count(*) over ()`.mapWith(Number),
+        })
         .from(claims)
         .where(
           and(
             eq(claims.tenantId, tenantId),
             ...listControlConditions({ status: 'active', assigned: 'unassigned' })
           )
-        ),
-      await countVerificationQueue(tx, {
+        )
+        .orderBy(asc(claims.createdAt), asc(claims.id))
+        .limit(1),
+      await readVerificationQueuePreview(tx, {
         authority,
         tenantId,
         userRole: role,
@@ -137,6 +146,7 @@ export async function getAdminOverviewData(
     ])
   );
 
+  const oldest = unassignedClaimsRes[0];
   return {
     kpis: {
       totalMembers: Number(membersRes[0]?.value ?? 0),
@@ -154,8 +164,10 @@ export async function getAdminOverviewData(
       count: Number(row.count ?? 0),
     })),
     queueCounts: {
-      unassignedClaims: unassignedClaimsRes[0]!.value,
-      paymentVerification,
+      unassignedClaims: oldest?.total ?? 0,
+      paymentVerification: paymentVerification.count,
     },
+    oldestUnassignedClaim: oldest ? { id: oldest.id, title: oldest.title } : null,
+    verificationPreview: paymentVerification.rows,
   };
 }

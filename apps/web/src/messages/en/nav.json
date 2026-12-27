@@ -55,7 +55,14 @@
       "myBranch": "My branch",
       "payments": "Payments",
       "operations": "Operations",
-      "administration": "Administration"
+      "administration": "Administration",
+      "adminOverview": {
+        "title": "Administration",
+        "byStage": "Cases by stage",
+        "unassigned": "{count, plural, one {# unassigned case} other {# unassigned cases}}",
+        "calm": "Nothing needs your attention",
+        "openList": "Open list"
+      }
     }
   }
 }

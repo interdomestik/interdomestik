@@ -1,7 +1,8 @@
 import { loadMessagesForNamespaces } from '@/i18n/messages';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
+import type { AdminOverviewReadModel } from '@/features/admin/overview/server/get-admin-overview-data';
 import AdminOverviewPage from './page';
 
 type MockSession = {
@@ -25,6 +26,7 @@ function loadOverviewMessages(locale: string) {
       'admin-leads',
       'claims',
       'common',
+      'dashboard',
       'nav',
     ],
     { strict: true }
@@ -46,6 +48,8 @@ const hoisted = vi.hoisted(() => ({
     claimsByStage: [{ stage: 'submitted', count: 2 }],
     claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
     queueCounts: { unassignedClaims: 0, paymentVerification: 0 as number | '100+' },
+    oldestUnassignedClaim: null as AdminOverviewReadModel['oldestUnassignedClaim'],
+    verificationPreview: [] as AdminOverviewReadModel['verificationPreview'],
   })),
   listFailedMock: vi.fn(),
   notFoundMock: vi.fn(() => null),
@@ -54,6 +58,21 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 export { hoisted };
+
+export const SESSION_AUTHORITY = Object.freeze({ authority: 'session-mk' });
+
+export function resetOverviewMocks() {
+  vi.clearAllMocks();
+  hoisted.listFailedMock.mockResolvedValue({ success: false });
+  hoisted.getSessionSafeMock.mockResolvedValue({
+    user: {
+      id: 'admin-mk',
+      role: 'admin',
+      tenantId: 'tenant_mk',
+    },
+  });
+  hoisted.authorizeSessionUserTenantMock.mockResolvedValue(SESSION_AUTHORITY);
+}
 
 vi.mock('@/actions/notification-deliveries', () => ({
   listFailedNotificationDeliveries: hoisted.listFailedMock,
@@ -99,6 +118,14 @@ vi.mock('next-intl/server', () => ({
     createTranslator({ locale, namespace, messages: await loadOverviewMessages(locale) }),
   setRequestLocale: hoisted.setRequestLocaleMock,
 }));
+
+export function openSummary() {
+  const summary = screen.getByTestId('admin-home-summary');
+  expect(summary).not.toHaveAttribute('open');
+  fireEvent.click(within(summary).getByText('Преглед', { selector: 'summary span' }));
+  expect(summary).toHaveAttribute('open');
+  return summary;
+}
 
 export async function renderOverview(locale = 'mk') {
   const tree = await AdminOverviewPage({ params: Promise.resolve({ locale }) });

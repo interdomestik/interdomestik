@@ -133,6 +133,7 @@ async function seedOfficeTenant(writer: OfficeFixtureWriter, tenant: OfficeTenan
         agentId: own ? agent : null,
         caseLifecycleState: 'submitted' as const,
         recoveryLifecycleState: 'not_started' as const,
+        createdAt: new Date(own ? '2026-02-01' : '2026-01-01'),
         updatedAt: new Date(),
       };
     })

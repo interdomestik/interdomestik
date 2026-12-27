@@ -55,7 +55,14 @@
       "myBranch": "Мојата филијала",
       "payments": "Уплати",
       "operations": "Операции",
-      "administration": "Администрација"
+      "administration": "Администрација",
+      "adminOverview": {
+        "title": "Администрација",
+        "byStage": "Случаи по фаза",
+        "unassigned": "{count, plural, one {# недоделен случај} other {# недоделени случаи}}",
+        "calm": "Нема работа на чекање",
+        "openList": "Отвори список"
+      }
     }
   }
 }

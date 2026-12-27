@@ -55,7 +55,14 @@
       "myBranch": "Dega ime",
       "payments": "Pagesat",
       "operations": "Operacione",
-      "administration": "Administrim"
+      "administration": "Administrim",
+      "adminOverview": {
+        "title": "Administrimi",
+        "byStage": "Raste sipas fazës",
+        "unassigned": "{count, plural, one {# rast pa përgjegjës} other {# raste pa përgjegjës}}",
+        "calm": "Nuk ka punë në pritje",
+        "openList": "Hap listën"
+      }
     }
   }
 }
