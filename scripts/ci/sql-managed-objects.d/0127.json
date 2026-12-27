@@ -186,8 +186,13 @@
       "migration": "0129_office_registration"
     },
     {
+      "key": "function [\"public\",\"privacy_entry_failure(p_code text)\"]",
+      "value": "828c3de0df8ec8d0e3ae0712f6cb566a",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
       "key": "function [\"public\",\"privacy_file_holders(p_request text)\"]",
-      "value": "c8da8ff6174ea6e4540c1b054c28bbf4",
+      "value": "d811f60c4a683593d71f9939717d4da8",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
@@ -197,12 +202,12 @@
     },
     {
       "key": "function [\"public\",\"privacy_map_gaps()\"]",
-      "value": "58405c8b07de19601ab628b01f62497c",
+      "value": "ea77da8c71e5a032d52133788054e1c9",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
       "key": "function [\"public\",\"privacy_open(p_request text, p_tenant text, p_user text, p_kind text, p_cases text[], p_proof text)\"]",
-      "value": "6db5cb3ea4489898b7db513b30c2713b",
+      "value": "eef7b3c90746882967e001ac608e3812",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
@@ -212,17 +217,17 @@
     },
     {
       "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer)\"]",
-      "value": "bbfd9deb4647a402e675eeb94c824028",
+      "value": "2a37139c5b105febf2c6a7b17674a68f",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
       "key": "function [\"public\",\"privacy_review(p_request text)\"]",
-      "value": "19d3a680ace3db9b88721343a1d1e12b",
+      "value": "6cf0164223b36fb9a83ae65ce18e9693",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
       "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
-      "value": "d741f5e624b3c8a10241eca9dc11eea1",
+      "value": "545632dd109b5e5602b491229aad0c50",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
@@ -242,12 +247,17 @@
     },
     {
       "key": "function [\"public\",\"privacy_unproven(p_request text)\"]",
-      "value": "b72ee30123eb8f02d4c4467aa43692a9",
+      "value": "259dae17fe22d6d1ed85d8ca3a5d1792",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
       "key": "function [\"public\",\"privacy_use_role_check(p_request text)\"]",
       "value": "6ba5170a720801df79934c59e25bc7d7",
+      "migration": "0130_wp13c_privacy_requests"
+    },
+    {
+      "key": "function [\"public\",\"privacy_verification_keys(p_user text)\"]",
+      "value": "3cb76da6343dd4c9f12c1b7c54bc69df",
       "migration": "0130_wp13c_privacy_requests"
     },
     {

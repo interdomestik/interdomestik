@@ -136,9 +136,9 @@ async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
       ['member foreign key'],
     ],
     [
-      'alter table member_sign_in_fences add column private_note text',
-      'alter table member_sign_in_fences drop column private_note',
-      'member_sign_in_fences',
+      'alter table claim_inbound_object_verifications add column private_note text',
+      'alter table claim_inbound_object_verifications drop column private_note',
+      'claim_inbound_object_verifications',
       ['text column'],
     ],
   ];
