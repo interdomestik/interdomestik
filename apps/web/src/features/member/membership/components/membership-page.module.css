@@ -1,0 +1,140 @@
+.page {
+  --home-edge: hsl(var(--border));
+  --home-primary: var(--primary);
+  --home-surface: var(--surface);
+  --home-shadow: 0 3px 10px hsl(var(--foreground) / 0.04);
+  overflow-wrap: anywhere;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.sidebar {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.sidebar > details > summary {
+  min-height: 5rem;
+}
+
+.sidebar button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.19fr) minmax(0, 1fr);
+  }
+
+  .sidebar {
+    gap: 1.25rem;
+  }
+
+  .sidebar > details > summary {
+    min-height: 3rem;
+  }
+}
+
+.page .card[data-slot='membership-card'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+.page .card :global([data-slot='membership-card-head']) {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 0.8125rem;
+}
+
+.page .card :global([data-slot='membership-card-title']) {
+  display: contents;
+}
+
+.page .card :global([data-slot='membership-card-detail']) {
+  grid-column: 1 / -1;
+  font-size: 1rem;
+}
+
+.status {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  justify-self: end;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 2rem;
+  padding: 0.1875rem 0.5rem;
+  background: hsl(var(--surface-strong));
+  color: hsl(var(--foreground));
+  font-size: 0.8125rem;
+  letter-spacing: normal;
+}
+
+.status svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+.card[data-tone='valid'] .status {
+  background: hsl(var(--success-soft));
+  color: hsl(var(--success-soft-foreground));
+}
+
+.card[data-tone='attention'] .status {
+  background: hsl(var(--warning-border));
+  color: hsl(var(--warning-soft-foreground));
+}
+
+.status[data-failed] {
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+}
+
+.name {
+  grid-column: 1 / -1;
+  margin-block: 0.875rem 0.25rem;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+}
+
+.day {
+  display: block;
+  margin-top: 1.375rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+  font-size: 0.8125rem;
+}
+
+/* The scope stays in the narrow column even on desktop. Use the shared matrix's card layout. */
+.sidebar
+  :global(:is([data-testid='membership-coverage-matrix'], [data-testid='membership-scope-tree'])) {
+  padding: clamp(10px, 3vw, 18px);
+}
+
+.sidebar :global([data-testid='membership-coverage-matrix']) > div:has(> table) {
+  display: none;
+}
+
+.sidebar :global([data-testid='membership-coverage-matrix']) > div:has(> table) + div {
+  display: grid;
+}
+
+.sidebar :global([data-testid='membership-scope-tree']) > div:nth-child(2) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sidebar :global([data-testid='membership-coverage-matrix'] [data-slot='card'] > div) {
+  padding-inline: clamp(8px, 2vw, 14px);
+}

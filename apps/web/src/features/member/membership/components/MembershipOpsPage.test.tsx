@@ -7,6 +7,7 @@ import {
   routerMocks,
   originalConfirm,
   setupMembershipOpsPageHarness,
+  openMembershipDetails,
 } from './__tests__/membership-ops-page-harness';
 
 describe('MembershipOpsPage', () => {
@@ -27,6 +28,7 @@ describe('MembershipOpsPage', () => {
   it('shows a choose-plan acquisition CTA when the member has no subscriptions', () => {
     render(<MembershipOpsPage subscriptions={[]} documents={[]} />);
 
+    openMembershipDetails();
     const link = screen.getByRole('link', { name: 'ops.choose_plan' });
     expect(link).toHaveAttribute('href', '/pricing');
     expect(screen.getByText('ops.no_membership_title')).toBeInTheDocument();
@@ -38,6 +40,7 @@ describe('MembershipOpsPage', () => {
     const leave = { name: 'sponsorCoverage.leave' };
     expect(screen.queryByRole('button', leave)).not.toBeInTheDocument();
     rerender(<MembershipOpsPage subscriptions={[]} documents={[]} leaveEntryId="entry-future" />);
+    openMembershipDetails();
     expect(screen.getByRole('button', leave)).toHaveAttribute('data-entry-id', 'entry-future');
   });
 
@@ -135,6 +138,7 @@ describe('MembershipOpsPage', () => {
       />
     );
 
+    openMembershipDetails();
     fireEvent.click(screen.getByRole('button', { name: 'Complete membership' }));
 
     expect(routerMocks.push).toHaveBeenCalledWith('/pricing?plan=standard');

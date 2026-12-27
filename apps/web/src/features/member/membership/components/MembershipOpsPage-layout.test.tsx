@@ -5,6 +5,7 @@ import {
   actionMocks,
   selectionMocks,
   setupMembershipOpsPageHarness,
+  openMembershipDetails,
 } from './__tests__/membership-ops-page-harness';
 
 function subscription(overrides: Record<string, unknown> = {}) {
@@ -29,13 +30,24 @@ describe('MembershipOpsPage concept A layout', () => {
     render(<MembershipOpsPage subscriptions={[subscription()]} documents={[]} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'page.title' })).toBeInTheDocument();
+    expect(screen.getByTestId('membership-scope-toggle').closest('details')).not.toHaveAttribute(
+      'open'
+    );
+    expect(
+      screen.getByTestId('membership-documents-toggle').closest('details')
+    ).not.toHaveAttribute('open');
+    openMembershipDetails();
     const status = screen.getByRole('region', { name: 'Standard' });
     expect(within(status).getByText('plan.status_label')).toBeInTheDocument();
     expect(within(status).getByTestId('membership-current-period-end')).toBeInTheDocument();
     expect(screen.queryByTestId('membership-subscription-list')).not.toBeInTheDocument();
-    // The scope facts follow the status, in their own labelled section.
+    // The scope facts follow the summary, in their own labelled section.
+    openMembershipDetails('scope');
     const about = screen.getByRole('region', { name: 'ops.about_title' });
-    expect(status.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      screen.getByTestId('membership-summary').compareDocumentPosition(about) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(within(about).getByTestId('membership-commercial-disclaimers')).toBeInTheDocument();
   });
 
@@ -48,12 +60,53 @@ describe('MembershipOpsPage concept A layout', () => {
       />
     );
 
+    openMembershipDetails();
+    openMembershipDetails('scope');
     const about = screen.getByRole('region', { name: 'ops.about_title' });
     expect(within(about).getByTestId('coverage-slot')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'ops.no_membership_title' })).toHaveAttribute(
       'data-testid',
       'membership-empty'
     );
+  });
+
+  it('shows only the verified current plan’s three benefits', () => {
+    actionMocks.getMembershipActions.mockReturnValue({ primary: undefined, secondary: [] });
+    const records = [subscription({ grantsAccess: true })];
+    const view = render(<MembershipOpsPage subscriptions={records} documents={[]} />);
+    expect(screen.queryByTestId('membership-benefits')).not.toBeInTheDocument();
+    view.rerender(
+      <MembershipOpsPage
+        subscriptions={records}
+        documents={[]}
+        publicOffer={{
+          subscriptionId: 'sub-1',
+          name: 'Assistance',
+          price: '€20',
+          period: 'per year',
+        }}
+      />
+    );
+    const benefits = within(screen.getByTestId('membership-benefits')).getAllByRole('listitem');
+    expect(benefits).toHaveLength(3);
+    expect(benefits.map(item => item.querySelector('svg')?.getAttribute('aria-hidden'))).toEqual([
+      'true',
+      'true',
+      'true',
+    ]);
+    view.rerender(
+      <MembershipOpsPage
+        subscriptions={[subscription({ grantsAccess: false })]}
+        documents={[]}
+        publicOffer={{
+          subscriptionId: 'sub-1',
+          name: 'Assistance',
+          price: '€20',
+          period: 'per year',
+        }}
+      />
+    );
+    expect(screen.queryByTestId('membership-benefits')).not.toBeInTheDocument();
   });
 
   it('opens the first of several records and selects another by keyboard-operable button', () => {
@@ -64,6 +117,7 @@ describe('MembershipOpsPage concept A layout', () => {
     ];
     render(<MembershipOpsPage subscriptions={records} documents={[]} />);
 
+    openMembershipDetails();
     const items = screen.getAllByTestId('subscription-item');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAttribute('aria-pressed', 'true');
@@ -84,6 +138,7 @@ describe('MembershipOpsPage concept A layout', () => {
     ];
     render(<MembershipOpsPage subscriptions={records} documents={[]} />);
 
+    openMembershipDetails();
     expect(screen.getByRole('region', { name: 'Family' })).toBeInTheDocument();
     expect(screen.getAllByTestId('subscription-item')[1]).toHaveAttribute('aria-pressed', 'true');
   });
@@ -141,6 +196,9 @@ describe('MembershipOpsPage concept A layout', () => {
 
     const row = screen.getByTestId('membership-actions');
     expect(row).toHaveClass('flex-wrap');
+    expect(screen.getByTestId('membership-documents-toggle')).toHaveTextContent('actions.cancel');
+    expect(row.closest('details')).not.toHaveAttribute('open');
+    openMembershipDetails();
     const buttons = within(row).getAllByRole('button');
     expect(buttons.map(button => button.textContent)).toEqual([
       'Cancel membership',
@@ -166,6 +224,7 @@ describe('MembershipOpsPage concept A layout', () => {
     view.rerender(
       <MembershipOpsPage subscriptions={[]} documents={[]} leaveEntryId="entry-future" />
     );
+    openMembershipDetails();
     expect(screen.getByTestId('membership-empty')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'sponsorCoverage.leave' })).toHaveAttribute(
       'data-entry-id',

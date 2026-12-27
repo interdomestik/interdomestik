@@ -4,6 +4,7 @@ import {
   MembershipOpsPage,
   actionMocks,
   setupMembershipOpsPageHarness,
+  openMembershipDetails,
 } from './__tests__/membership-ops-page-harness';
 
 const record = {
@@ -54,6 +55,7 @@ describe('MembershipOpsPage cancellation pending state', () => {
     );
     render(<MembershipOpsPage subscriptions={[record]} documents={[]} />);
 
+    openMembershipDetails();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel membership' }));
     const pending = await screen.findByRole('button', { name: 'actions.cancel_pending' });
     expect(pending).toBeDisabled();
@@ -71,6 +73,7 @@ describe('MembershipOpsPage cancellation pending state', () => {
     const consoleError = arrangeKeyCreationFailure();
     render(<MembershipOpsPage subscriptions={[record]} documents={[]} />);
 
+    openMembershipDetails();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel membership' }));
 
     expect(await screen.findByRole('button', { name: 'Cancel membership' })).toBeEnabled();
@@ -85,6 +88,7 @@ describe('MembershipOpsPage cancellation pending state', () => {
     const { toast } = await import('sonner');
     const view = render(<MembershipOpsPage subscriptions={[record]} documents={[]} />);
 
+    openMembershipDetails();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel membership' }));
     view.unmount();
 

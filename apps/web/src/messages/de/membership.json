@@ -12,6 +12,28 @@
       "title": "Mitgliedschaft",
       "description": "Status Ihrer Mitgliedschaft, der aktuelle Zeitraum und was die Mitgliedschaft umfasst."
     },
+    "overview": {
+      "home": "Mitgliederübersicht",
+      "benefitsTitle": "Ihre Vorteile",
+      "scope": "Was enthalten ist",
+      "documents": "Mitgliedschaftsunterlagen",
+      "renewal": "Verlängerung ansehen",
+      "unknownPlan": "Unbekannter Tarif",
+      "benefits": {
+        "guidance": {
+          "title": "Orientierung",
+          "line": "So können Sie Ihren Fall beginnen."
+        },
+        "documents": {
+          "title": "Dokumentenprüfung",
+          "line": "Wir sagen Ihnen, was fehlt."
+        },
+        "review": {
+          "title": "Erste Einschätzung",
+          "line": "Wir prüfen, ob der Fall weiterverfolgt werden kann."
+        }
+      }
+    },
     "scope": {
       "eyebrow": "Umfang des Plans",
       "title": "Umfang Ihres Plans und Grenzen der Weiterleitung",

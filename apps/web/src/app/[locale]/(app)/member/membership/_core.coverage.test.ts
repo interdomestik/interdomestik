@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { getMembershipCoreMocks } from './membership-core-test-support';
-import { getMemberLeavableSponsorEntryCore, getMemberSubscriptionsCore } from './_core';
+import {
+  getMemberLeavableSponsorEntryCore,
+  getMemberMembershipOverviewCore,
+  getMemberSubscriptionsCore,
+} from './_core';
 
 const h = getMembershipCoreMocks();
 const row = { id: 'sub-1', provider: 'paddle', status: 'canceled', planId: 'old', plan: null };
@@ -66,6 +70,39 @@ describe('effective membership workspace', () => {
     ]);
     expect(h.sponsorDisclosure).not.toHaveBeenCalled();
   });
+  it.each([
+    ['EUR', '20.00', 'year', 'standard', 'standard'],
+    ['EUR', '120.00', 'year', 'standard', undefined],
+    ['MKD', '20.00', 'year', 'standard', undefined],
+    ['EUR', '20.00', 'month', 'standard', undefined],
+    ['EUR', '20.00', 'year', 'legacy-standard', undefined],
+  ])(
+    'requires a linked public offer for %s %s/%s on %s',
+    async (currency, price, interval, planId, expected) => {
+      const plan = {
+        id: 'plan-linked',
+        name: 'Recorded plan',
+        tier: 'standard',
+        tenantId: args.tenantId,
+        isActive: true,
+        currency,
+        price,
+        interval,
+      };
+      const direct = { ...row, tenantId: args.tenantId, planId, planKey: plan.id };
+      h.findSubscriptionMany.mockResolvedValue([{ ...direct, plan }]);
+      h.resolve.mockResolvedValue(
+        new Map([['member-1', { source: 'subscription', subscription: direct }]])
+      );
+      const overview = await getMemberMembershipOverviewCore(args);
+      expect(overview.publicOffer?.planId).toBe(expected);
+      expect(overview.subscriptions[0]?.plan).toEqual({
+        kind: 'membership_workspace_plan',
+        id: plan.id,
+        name: plan.name,
+      });
+    }
+  );
   it('shows an ended direct membership as expired while keeping its historic subscription', async () => {
     const subscription = { ...row, status: 'active', currentPeriodEnd: args.now };
     h.findSubscriptionMany.mockResolvedValue([subscription]);
