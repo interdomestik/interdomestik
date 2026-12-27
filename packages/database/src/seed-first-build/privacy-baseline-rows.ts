@@ -23,7 +23,7 @@ function readRows(table: string, columns: readonly string[], keyLength: number) 
   const values = statements[0].slice(header.length).split('\n');
   const rows = values.map((line, index) => {
     const match = /^ {2}\((.+)\)([,;])$/u.exec(line);
-    if (!match || match[2] !== (index === values.length - 1 ? ';' : ',')) {
+    if (match?.[2] !== (index === values.length - 1 ? ';' : ',')) {
       throw new Error(`Invalid privacy baseline tuple for ${table}`);
     }
     const fields = match[1].split(', ');
@@ -43,7 +43,12 @@ function readRows(table: string, columns: readonly string[], keyLength: number) 
 
   // Key fields are ASCII in the journal; NUL sorts before any character in a key field.
   const key = (fields: (typeof rows)[number]) => fields.slice(0, keyLength).join('\0');
-  rows.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  rows.sort((a, b) => {
+    const left = key(a);
+    const right = key(b);
+    if (left < right) return -1;
+    return left > right ? 1 : 0;
+  });
   return freezeSnapshot(
     rows.map(fields => Object.fromEntries(columns.map((column, index) => [column, fields[index]])))
   );

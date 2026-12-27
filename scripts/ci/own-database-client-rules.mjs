@@ -178,17 +178,17 @@ export const PINNED_READ_PROBES = Object.freeze({
     '8a0d0ab5980d59a056e3cfc3073a49f46eff4a3df30d9a78d08492a3d59f88d5',
 });
 
-// Adapters pinned the same way: each uses the guarded client it is given and opens none.
-// Drizzle's string and config overloads would connect, so the reviewed text is the promise.
+// Pin adapters to prove they only use guarded clients, since Drizzle overloads can connect.
 export const PINNED_ADAPTERS = Object.freeze({
   'packages/database/test/pg/journal-migrator.ts':
     '2fca263a0d67cf0b779f76ed6679c71f32ea5cace4e31c6611f4633b995d5ad4',
+  'packages/database/test/pg/privacy-read-release.proof.ts':
+    '093992d1e93e60c2e43204f0c1c6a4ae70157f28fc1ec6e0f9d224ca6e5ea461',
   'packages/database/test/pg/wp16-1-runtime-grants-access.ts':
     '5023ed4339cc37852841cdec8b069b55c5c4ab21fa728dfedcc6f4093f82c9a1',
   'packages/database/test/pg/wp16-1-runtime-grants-rollback.ts':
     '854f4bd7fe285d119b1b4fa7de41d98356053b73809f5941d7a0355a5ed30deb',
 });
-
 const SEED_ADMISSION = 'packages/database/test/pg/seed-golden-first-build-admission.test.ts';
 const PINNED_GUARDED = Object.freeze({
   [SEED_ADMISSION]: 'a3ea98aaa3dc068fe1b6a693f7e56f87dec96609bdde32231a8bb027cdd219f7',

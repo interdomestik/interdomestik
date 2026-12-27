@@ -62,7 +62,7 @@ control(k1, [12, 17], 'release-journal-ledger', 'inReleaseTransaction', 'K1 cata
 control(k1, [14, 20], 'release-k1-owner-admission', 'verifyK1ExpandShape', 'K1 catalog inspection');
 // WP-13c checks admission, rolls back injected drift, and measures rights on
 // reserved scratch sessions. These calls do not supply an application transaction.
-const privacy = database + 'pg/privacy-read-release.proof.ts';
+const privacy = 'packages/database/test/pg/privacy-read-release.proof.ts';
 control(
   privacy,
   [120, 141],
