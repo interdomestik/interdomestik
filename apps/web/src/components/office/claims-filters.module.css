@@ -52,6 +52,22 @@
   outline-offset: -3px;
 }
 
+@media (max-width: 360px) {
+  .tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .tabs .tab.tab {
+    max-width: 100%;
+    height: auto;
+    min-height: max(44px, var(--control));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+}
+
 /* The top of the panel of the list: the search, one button for the lists, then the lists. */
 .bar.bar {
   display: flex;

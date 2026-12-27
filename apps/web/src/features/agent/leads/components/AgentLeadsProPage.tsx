@@ -156,7 +156,12 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
         <ArrowLeft aria-hidden="true" className="size-4" />
         {t('back_to_members')}
       </Link>
-      <PageHead title={t('title')} description={t('subtitle')} action={<CreateLeadDialog />} />
+      <PageHead
+        title={t('title')}
+        description={t('subtitle')}
+        action={<CreateLeadDialog />}
+        className="max-[899.9px]:[&>p]:hidden"
+      />
 
       <OpsFiltersBar
         appearance="office"

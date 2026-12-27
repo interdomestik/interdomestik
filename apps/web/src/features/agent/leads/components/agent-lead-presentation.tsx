@@ -3,6 +3,7 @@
 import { Status, type StatusTone } from '@interdomestik/ui';
 import { OpsTimeline } from '@/components/ops/OpsTimeline';
 import { toOpsStatus, toOpsTimelineEvents } from '@/components/ops/adapters/leads';
+import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPilotDate } from '@/lib/utils/date';
 
@@ -46,8 +47,30 @@ export function useAgentLeadRows(
     { key: 'meta', header: t('columns.meta') },
   ];
   const tableRows = leads.map(lead => {
+    const name = [lead.firstName, lead.lastName].filter(Boolean).join(' ');
+    const status = (
+      <Status tone={leadTones[toOpsStatus(lead.status).variant]} data-testid="ops-status-badge">
+        {localizeLeadStatus(lead.status)}
+      </Status>
+    );
+
     return {
       id: lead.id,
+      mobileSummary: (
+        <span className="grid min-w-0 justify-items-start gap-1">
+          <span className="flex w-full items-start justify-between gap-2 font-semibold">
+            <span>{name || lead.email || t('details')}</span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          </span>
+          {status}
+          {lead.phone && (
+            <span className="text-muted-foreground">
+              <span className="sr-only">{t('fields.phone')} </span>
+              {lead.phone}
+            </span>
+          )}
+        </span>
+      ),
       cells: [
         <div key="lead" className="flex flex-col py-1">
           <span className="font-medium text-foreground">
@@ -55,11 +78,7 @@ export function useAgentLeadRows(
           </span>
           <span className="text-sm text-muted-foreground">{lead.email}</span>
         </div>,
-        <div key="status">
-          <Status tone={leadTones[toOpsStatus(lead.status).variant]} data-testid="ops-status-badge">
-            {localizeLeadStatus(lead.status)}
-          </Status>
-        </div>,
+        <div key="status">{status}</div>,
         <div key="details" className="flex flex-col text-sm">
           <span>{lead.phone || '-'}</span>
           <span className="text-xs text-muted-foreground">

@@ -67,10 +67,17 @@ function NextStep({
         >
           {followUp.text}
         </span>
-        <span data-office-phone="">
-          {attention?.nextActor === 'member' && !attention.overdueFollowUpSource && (
-            <>{tClaims('informationRequest.requestedInformation')} · </>
-          )}
+        {attention?.nextActor === 'member' && !attention.overdueFollowUpSource && (
+          <span className="block" data-office-phone="">
+            {tClaims('informationRequest.requestedInformation')}
+          </span>
+        )}
+        {attention?.nextActor === 'staff' && (
+          <span className="block" data-office-phone="">
+            {tClaims('staff_queue.attention.next_actor.staff')}
+          </span>
+        )}
+        <span className="block mt-1" data-office-phone="" data-testid="staff-claim-deadline">
           {deadlineOwner} · {followUp.date}
         </span>
       </span>
@@ -185,7 +192,7 @@ function getTurnPill(turn: Turn | null, unassigned: boolean, t: Translate) {
     tone: turn.tone,
     word: t(`staff_queue.turn.${turn.key}`),
     late: turn.key === 'late',
-    desktopOnly: turn.key === 'member',
+    desktopOnly: turn.key === 'member' || turn.key === 'staff',
     testId: unassigned
       ? 'staff-claim-assignment-state'
       : turn.key === 'staff'
@@ -221,7 +228,7 @@ function StaffPhase({
   unavailable,
 }: Readonly<{ claim: StaffClaimsListItem; unavailable: string }>) {
   const phase = casePhaseFromStatus(claim.status);
-  if (phase) return <CasePhase phase={phase} turn={null} size="small" />;
+  if (phase) return <CasePhase phase={phase} turn={null} size="small" officeList />;
   if (claim.status) return <ClaimStatusBadge status={claim.status} plain />;
   return <span>{claim.stageLabel || unavailable}</span>;
 }
@@ -235,6 +242,7 @@ export function StaffClaimsRow({
   tClaims,
 }: Props) {
   const tRole = useTranslations('common.roles');
+  const tDetail = useTranslations('claims');
   const unavailable = tClaims('staff_queue.table.unavailable');
   // Staff see their queue in groups with a next step; a branch manager reads one plain list.
   const grouped = Heading === 'h3' || attention != null;
@@ -253,7 +261,13 @@ export function StaffClaimsRow({
       closed={claim.status === 'resolved' || claim.status === 'rejected'}
       pill={getTurnPill(turn, unassigned, tClaims)}
       turnDetail={
-        <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
+        mine && !memberTurn ? (
+          <span data-office-phone="">
+            {attention?.nextActor === 'staff' ? tClaims('staff_queue.turn.staff') : assignment}
+          </span>
+        ) : (
+          <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
+        )
       }
       title={
         <StaffCaseTitle
@@ -269,9 +283,9 @@ export function StaffClaimsRow({
           <NextStep
             attention={attention}
             followUp={followUp}
-            deadlineOwner={tRole(
+            deadlineOwner={`${tDetail('informationRequests.dueAt')} · ${tRole(
               attention?.overdueFollowUpSource === 'case_register' ? 'staff' : 'member'
-            )}
+            )}`}
             unassigned={unassigned}
             tClaims={tClaims}
           />
@@ -284,10 +298,9 @@ export function StaffClaimsRow({
           <span data-office-desktop={memberTurn ? undefined : ''}>
             {claim.memberName || unavailable}
           </span>
-          {claim.memberNumber && <small data-office-desktop="">#{claim.memberNumber}</small>}
-          {claim.companyName && (
-            <small className="block" data-office-phone="">
-              {claim.companyName}
+          {claim.memberNumber && (
+            <small data-office-desktop="" data-testid="staff-claim-member-number">
+              #{claim.memberNumber}
             </small>
           )}
         </>

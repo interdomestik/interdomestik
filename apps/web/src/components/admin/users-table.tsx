@@ -11,6 +11,7 @@ import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
 import { Button } from '@interdomestik/ui/components/button';
 import { formatPilotDate } from '@/lib/utils/date';
+import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -70,11 +71,12 @@ export function UsersTable({
       <Button
         asChild
         variant="link"
-        className="min-h-11 max-w-full whitespace-normal !px-0 underline"
+        className="min-h-11 max-w-full whitespace-normal !px-0 min-[900px]:underline max-[899.9px]:flex max-[899.9px]:w-full max-[899.9px]:justify-between max-[899.9px]:text-start"
       >
         <Link href={withUsersListContext(`/admin/users/${segment}`)}>
-          <span>{name || t('view_profile')}</span>
+          <span className="min-w-0">{name || t('view_profile')}</span>
           {name && <span className="sr-only"> {t('view_profile')}</span>}
+          <ChevronRight className="shrink-0 min-[900px]:hidden" aria-hidden="true" />
         </Link>
       </Button>
     );
@@ -172,7 +174,7 @@ export function UsersTable({
     { key: 'user', label: t('headers.user') },
     { key: 'role', label: t('headers.role'), isAction: true },
     { key: 'identity', label: t('headers.identity_id'), desktopOnly: true },
-    { key: 'agent', label: t('headers.assigned_agent'), isAction: true },
+    { key: 'agent', label: t('headers.assigned_agent') },
     { key: 'joined', label: t('headers.joined'), desktopOnly: true },
   ];
 
@@ -181,11 +183,17 @@ export function UsersTable({
     cells: {
       user: (
         <div className="flex min-w-0 items-start gap-3">
-          <Avatar className="size-10 shrink-0">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-muted min-[900px]:hidden"
+          >
+            {user.name?.[0]?.toUpperCase() || 'U'}
+          </span>
+          <Avatar className="hidden size-10 shrink-0 min-[900px]:flex">
             <AvatarImage src={user.image || ''} />
             <AvatarFallback>{user.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {renderProfileLink(user.id, user.name ?? '')}
             <div className="hidden min-[900px]:block">
               <small>{user.email}</small>
@@ -193,13 +201,19 @@ export function UsersTable({
             <div className="flex flex-wrap items-center gap-x-3">
               {renderAlertLink(user)}
               {user.tenantClassificationPending && (
-                <Status tone="attention">{t('tenant_classification_pending')}</Status>
+                <Status tone="attention" className="hidden min-[900px]:inline-flex">
+                  {t('tenant_classification_pending')}
+                </Status>
               )}
             </div>
           </div>
         </div>
       ),
-      role: <span>{getRoleLabel(tCommon, user.role)}</span>,
+      role: (
+        <span className="max-[899.9px]:!ms-0 max-[899.9px]:rounded-full max-[899.9px]:bg-muted max-[899.9px]:px-2.5 max-[899.9px]:py-0.5 max-[899.9px]:text-[length:var(--fs-sm)] max-[899.9px]:font-semibold">
+          {getRoleLabel(tCommon, user.role)}
+        </span>
+      ),
       identity: <span>{getIdentityValue(user) ?? '-'}</span>,
       agent: isMember(user.role) ? (
         <UsersAssignmentSelect

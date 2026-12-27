@@ -75,7 +75,7 @@ function CaseStage({ claim }: Readonly<{ claim: ClaimOperationalRow }>) {
       <strong data-office-desktop={phase ? '' : undefined}>
         {t(`lifecycle_tabs.${claim.lifecycleStage}`)}
       </strong>
-      {phase && <CasePhase phase={phase} turn={null} size="small" />}
+      {phase && <CasePhase phase={phase} turn={null} size="small" officeList />}
       {claim.daysInStage > 0 && (
         <span data-office-desktop="">
           <Facts facts={[t('case_list.days_in_stage', { days: claim.daysInStage })]} />
@@ -117,10 +117,18 @@ export function CaseTableRow({ claim, turn }: CaseTableRowProps) {
         tone: turn.tone,
         word: t(turn.turnKey),
         late: turn.turnKey === 'case_list.turn.late',
-        desktopOnly:
-          turn.turnKey === 'case_list.turn.member' || turn.turnKey === 'case_list.turn.staff',
+        desktopOnly: turn.turnKey !== 'case_list.turn.late' && turn.group !== 'unassigned',
       }}
-      turnDetail={claim.ownerName && <span className="block font-medium">{claim.ownerName}</span>}
+      turnDetail={
+        claim.ownerName && (
+          <span
+            className="block font-medium"
+            data-office-desktop={turn.group === 'staff' ? undefined : ''}
+          >
+            {claim.ownerName}
+          </span>
+        )
+      }
       title={
         <>
           <h3>

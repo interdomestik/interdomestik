@@ -178,6 +178,7 @@ export default async function StaffClaimsPage({
           title={<span data-testid="page-title">{tClaims('staff_queue.title')}</span>}
           titleId="staff-claims-title"
           description={tClaims('staff_queue.found', { count: total })}
+          className="max-[899.9px]:[&>p]:hidden"
         />
       </header>
 

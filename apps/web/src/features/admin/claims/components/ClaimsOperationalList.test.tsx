@@ -154,8 +154,8 @@ describe('ClaimsOperationalList', () => {
       'title',
       'phase',
       'turn',
-      'step',
       'member',
+      'step',
       'updated',
     ]);
     expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim');
@@ -167,7 +167,7 @@ describe('ClaimsOperationalList', () => {
     expect(row.getAllByRole('link')).toEqual([row.getByRole('link', { name: 'Dëm nga uji' })]);
   });
 
-  it('keeps the case, phase, waiting person and handler in the compact row', () => {
+  it('keeps the case, phase and current actor in the compact row', () => {
     show(
       claim({
         status: 'verification',
@@ -188,7 +188,7 @@ describe('ClaimsOperationalList', () => {
       'Në pritje të anëtarit'
     );
     expect(compact).toHaveTextContent('Arta Demo');
-    expect(compact).toHaveTextContent('Drita Demo');
+    expect(compact).not.toHaveTextContent('Drita Demo');
     expect(compact).not.toHaveTextContent(/CLM-0001|MEM-123|23\.12\.2026/);
     const facts = Array.from(compact.querySelectorAll('td'), cell => cell.textContent);
     expect(facts.join(' ').match(/[\p{L}\p{N}][^\s]*/gu)?.length).toBeLessThanOrEqual(12);

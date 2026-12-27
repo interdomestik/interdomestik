@@ -31,7 +31,7 @@ export async function UserProfileHeader({
   const tCommon = await getTranslations({ locale, namespace: 'common' });
 
   return (
-    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]" data-testid="user-profile-header">
       <PageHead
         className="!mb-0"
         title={member.name || t('labels.unknown')}

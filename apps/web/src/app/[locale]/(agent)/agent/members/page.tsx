@@ -1,7 +1,8 @@
 import { CaseListState } from '@/components/office/case-list-state';
 import filters from '@/components/office/claims-filters.module.css';
 import { AGENT_OFFICE_FORM } from '@/components/office/office-form';
-import { OpsTable } from '@/components/ops/OpsTable';
+import { OfficeTable } from '@/components/office/office-table';
+import { ChevronRight } from 'lucide-react';
 import { Button, PageHead } from '@interdomestik/ui';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -43,50 +44,25 @@ export default async function AgentMembersPage({
     const memberSegment = toLinkPathSegment(member.memberId);
     const href = memberSegment ? `/agent/members/${memberSegment}` : null;
     return {
-      id: member.memberId,
-      cells: [
-        href ? (
-          <div key="name" className="font-medium">
-            <span className="min-[900px]:hidden">{member.name}</span>
-            <Link
-              href={href}
-              data-testid="agent-member-link"
-              className="hidden min-h-11 items-center underline-offset-4 hover:underline min-[900px]:inline-flex"
-            >
-              {member.name}
-            </Link>
-          </div>
+      key: member.memberId,
+      cells: {
+        name: href ? (
+          <Link
+            href={href}
+            data-testid="agent-member-link"
+            data-office-row-link=""
+            className="flex min-h-11 min-w-0 items-center justify-between gap-2 font-semibold"
+          >
+            <span>{member.name}</span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          </Link>
         ) : (
-          <span key="name" data-testid="agent-member-name" className="font-medium">
+          <span data-testid="agent-member-name" className="font-semibold">
             {member.name}
           </span>
         ),
-        member.memberNumber ?? '—',
-      ],
-      actions: (
-        <div data-testid="agent-member-view-cell">
-          {href ? (
-            <Button asChild variant="outline" className="min-h-11">
-              <Link
-                href={href}
-                data-testid="agent-member-view-link"
-                aria-label={
-                  member.memberNumber
-                    ? t('members.list.viewMemberNumber', {
-                        name: member.name,
-                        number: member.memberNumber,
-                      })
-                    : t('members.list.viewMember', { name: member.name })
-                }
-              >
-                {t('members.list.view')}
-              </Link>
-            </Button>
-          ) : (
-            '—'
-          )}
-        </div>
-      ),
+        number: member.memberNumber ?? '—',
+      },
     };
   });
 
@@ -96,6 +72,7 @@ export default async function AgentMembersPage({
         <PageHead
           title={t('members.cockpit.title')}
           description={t('members.cockpit.description')}
+          className="max-[899.9px]:[&>p]:hidden"
           action={
             <div data-testid="agent-primary-actions">
               <Button asChild>
@@ -116,15 +93,13 @@ export default async function AgentMembersPage({
         </div>
         {rows.length ? (
           <div data-testid="agent-members-list">
-            <OpsTable
-              rowLayout="amount-actions"
+            <OfficeTable
+              caption={t('members.cockpit.my_members_cta')}
               columns={[
-                { key: 'lead', header: t('members.table.headers.user') },
-                { key: 'number', header: t('members.list.memberNumber') },
+                { key: 'name', label: t('members.table.headers.user') },
+                { key: 'number', label: t('members.list.memberNumber'), desktopOnly: true },
               ]}
               rows={rows}
-              emptyLabel={t('members.panel.empty')}
-              actionsHeader={t('members.list.view')}
               rowTestId="agent-member-row"
             />
           </div>

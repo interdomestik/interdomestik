@@ -167,6 +167,11 @@
     display: none;
   }
 
+  .case[data-edge]::before {
+    display: none;
+  }
+
+  .case > [data-office-column='turn'],
   .case > [data-office-column='phase'] {
     display: flex;
     flex-wrap: wrap;
@@ -182,9 +187,8 @@
     display: none;
   }
 
-  .list.list .case > :is([data-office-column='step'], [data-office-column='member']) {
+  .list.list .case > [data-office-column='step'] {
     color: hsl(var(--muted-foreground));
-    font-size: var(--fs-sm);
   }
 }
 

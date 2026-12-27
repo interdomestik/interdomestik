@@ -64,6 +64,7 @@ it('lists the person, amount, state and decisions on the phone', () => {
   ]) {
     expect(facts.getByTestId(id)).toBeInTheDocument();
   }
+  expect(facts.getByTestId('verification-details-button')).toHaveTextContent('details');
   expect(facts.queryByText('B-01')).not.toBeInTheDocument();
   expect(facts.queryByText('view_proof')).not.toBeInTheDocument();
   expect(facts.queryByRole('link', { name: 'actions.view_proof' })).not.toBeInTheDocument();

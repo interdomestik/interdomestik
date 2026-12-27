@@ -235,7 +235,7 @@ export async function expectAccountEntryOpensPage(page: Page): Promise<void> {
 
 export async function readStaffQueueFacts(row: Locator) {
   const reference = row.getByTestId('staff-claim-reference');
-  const memberNumber = row.locator('[data-office-column="member"] small');
+  const memberNumber = row.getByTestId('staff-claim-member-number');
   const updated = row.locator('[data-office-column="updated"]');
   await expect(reference).toBeVisible();
   const caseNumber = (await reference.innerText()).trim();
@@ -259,7 +259,7 @@ export async function expectStaffQueueDetailFacts(
   await expect(row.locator('td')).toHaveCount(cellCount);
   await expect(row.getByTestId('case-phase-small').locator('strong')).toHaveText(phaseLabel);
   await expect(row.getByTestId('staff-claim-reference')).toBeHidden();
-  await expect(row.locator('[data-office-column="member"] small')).toBeHidden();
+  await expect(row.getByTestId('staff-claim-member-number')).toBeHidden();
   await expect(row.locator('[data-office-column="updated"]')).toBeHidden();
   await row.getByTestId('staff-claims-view').click();
   const detail = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });

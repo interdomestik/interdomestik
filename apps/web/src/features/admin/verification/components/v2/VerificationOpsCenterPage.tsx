@@ -19,7 +19,12 @@ export default async function VerificationOpsCenterPage({
 
   return (
     <div className={styles.page} data-testid="verification-ops-page">
-      <AdminPageHeader appearance="office" title={t('title')} subtitle={t('subtitle')} />
+      <AdminPageHeader
+        appearance="office"
+        title={t('title')}
+        subtitle={t('subtitle')}
+        className="max-[899.9px]:[&>p]:hidden"
+      />
 
       <VerificationOpsCenterClient
         initialData={leads}

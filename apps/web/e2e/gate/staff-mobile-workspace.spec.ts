@@ -46,11 +46,17 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   test.setTimeout(180_000);
   await initializeConsent(page);
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
-  const claimsQueue = page.getByTestId('staff-claims-queue');
   const shellMain = page.getByTestId('role-shell').getByRole('main');
+  const claimsQueue = shellMain.getByTestId('staff-claims-queue').filter({ visible: true });
   // Both widths offer the same case action. The table keeps the detail facts.
   await page.setViewportSize({ width: 900, height: 844 });
-  const row = claimsQueue.getByTestId('staff-claims-row').first();
+  const row = claimsQueue
+    .getByTestId('staff-claims-row')
+    .filter({
+      has: page.getByTestId('staff-claim-reference'),
+      visible: true,
+    })
+    .first();
   const caseLink = row.getByTestId('staff-claims-view');
   await expect(row.getByRole('link')).toHaveCount(1);
   // The cells stand in the reading order of the phone; the row keeps its role for assistive tools.

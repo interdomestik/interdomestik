@@ -29,7 +29,7 @@ export function DetailsButton({
       className={`${styles.decision} ${className}`}
     >
       <Eye className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-      <span className="hidden min-[900px]:inline">{t('details')}</span>
+      <span>{t('details')}</span>
     </Button>
   );
 }

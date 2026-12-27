@@ -137,12 +137,14 @@ export default async function AdminUsersPage({
       <AdminUsersReadRecovery officeForm message={recoveryMessage}>
         {usersResult.success && (
           <>
-            <p
-              data-testid="admin-users-classification-summary"
-              className="type-small [overflow-wrap:anywhere]"
-            >
-              {t('pending_classification_in_results', { count: pendingClassificationCount })}
-            </p>
+            {pendingClassificationCount > 0 && (
+              <p
+                data-testid="admin-users-classification-summary"
+                className="type-small [overflow-wrap:anywhere]"
+              >
+                {t('pending_classification_in_results', { count: pendingClassificationCount })}
+              </p>
+            )}
             <UsersSections
               users={users}
               agents={agents}

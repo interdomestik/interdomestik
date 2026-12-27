@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import columnStyles from './case-columns.module.css';
 import styles from './case-table.module.css';
 
-const COLUMNS = ['title', 'phase', 'turn', 'step', 'member', 'updated'] as const;
+const COLUMNS = ['title', 'phase', 'turn', 'member', 'step', 'updated'] as const;
 type Column = (typeof COLUMNS)[number];
 type CaseGroup = Readonly<{ key: string; label?: string; headingId?: string; rows: ReactNode }>;
 type Columns = Readonly<Record<Exclude<Column, 'step'>, string> & { step?: string }>;
@@ -29,7 +29,7 @@ type Pill = Readonly<{
 type RowProps = Readonly<{
   title: ReactNode;
   step?: ReactNode;
-  /** Small facts of the case: under the title in the table, before the phase on the phone. */
+  /** Small facts of the case: under the title in the table, hidden on the phone. */
   detail?: ReactNode;
   phase: ReactNode;
   member: ReactNode;

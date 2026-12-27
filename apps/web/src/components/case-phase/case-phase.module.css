@@ -233,3 +233,37 @@
     border: 1px solid CanvasText;
   }
 }
+
+.officeIcon {
+  display: none;
+}
+
+@media (width < 900px) {
+  [data-office-list-phase] .bar {
+    display: none;
+  }
+
+  [data-office-list-phase] .legend {
+    margin: 0;
+  }
+
+  .officePhase {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    max-width: 100%;
+    padding: 0.125rem 0.625rem;
+    border-radius: var(--radius-pill);
+    background: var(--phase-tint, hsl(var(--muted)));
+    color: var(--phase-ink, hsl(var(--foreground)));
+    font-size: var(--fs-sm);
+    font-weight: 630;
+  }
+
+  .officeIcon {
+    display: block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+  }
+}

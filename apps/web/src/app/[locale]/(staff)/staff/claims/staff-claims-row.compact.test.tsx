@@ -20,7 +20,7 @@ const dueAt = '2026-09-28T09:00:00.000Z';
 const messages = { ...claims, ...common, ...agent };
 const tClaims = createTranslator({ locale, messages, namespace: 'agent-claims.claims' });
 
-it('keeps the case, phase, person, awaited information and deadline on the phone, with the insurer last', () => {
+it('keeps the case, phase, person, awaited information and deadline on the phone', () => {
   render(
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Skopje">
       <table>
@@ -75,15 +75,18 @@ it('keeps the case, phase, person, awaited information and deadline on the phone
   );
   expect(within(compact).getByTestId('case-phase-small')).toHaveTextContent('Kontroll');
   expect(compact).toHaveTextContent('Arta Demo');
-  expect(within(compact).getByTestId('staff-claim-overdue-follow-up')).toHaveTextContent(
-    `Informacioni i nevojshëm · Anëtar · ${formatPilotDateTime(dueAt, locale, '')}`
+  expect(compact).toContainElement(within(compact).getByText('Informacioni i nevojshëm'));
+  expect(within(compact).getByTestId('staff-claim-deadline')).toHaveTextContent(
+    `Afati i regjistruar · Anëtar · ${formatPilotDateTime(dueAt, locale, '')}`
   );
   expect(compact).not.toHaveTextContent(/CLM-77|MEM-66|Pa përgjegjës/);
   expect(compact).not.toHaveTextContent('handler@example.test');
   expect(within(compact).queryByTestId('staff-claim-origin-badge')).not.toBeInTheDocument();
   expect(compact.querySelector('[data-office-column="updated"]')).toBeNull();
-  expect(within(compact).getByText('Sigurimi Demo').tagName).toBe('SMALL');
-  expect(compact).toHaveTextContent(/Sigurimi Demo$/);
+  expect(within(compact).queryByText('Sigurimi Demo')).not.toBeInTheDocument();
+  expect(compact).toContainElement(
+    within(compact).getByTestId('case-phase-small').querySelector('strong > svg')
+  );
   const facts = Array.from(compact.querySelectorAll('td'), cell =>
     Array.from(cell.childNodes, fact => fact.textContent).join(' ')
   );

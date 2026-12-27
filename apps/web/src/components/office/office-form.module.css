@@ -54,6 +54,15 @@ div:has(> .region.region.region) {
 
 /* On the phone the stage belongs to the lists behind the one button "Filters". */
 @media (max-width: 899.9px) {
+  .region.region > output:not(:empty) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .region:has([data-slot='filter-toggle'][aria-expanded='false']) [data-office-stage] {
     display: none;
   }

@@ -11,9 +11,11 @@ test.describe('Agent My Members MVP', () => {
     });
 
     await expect(page.getByTestId('agent-members-list')).toBeVisible();
-    await expect(page.getByTestId('agent-member-row').first()).toBeVisible();
-    const viewLink = page.getByTestId('agent-member-view-link').first();
-    await expect(viewLink).toHaveText('View member');
+    const row = page.getByTestId('agent-member-row').first();
+    await expect(row).toBeVisible();
+    const viewLink = row.getByTestId('agent-member-link');
+    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(viewLink).toHaveAccessibleName(/\S/u);
     const memberHref = await viewLink.getAttribute('href');
     expect(memberHref).toMatch(/\/agent\/members\/[^/]+$/);
 

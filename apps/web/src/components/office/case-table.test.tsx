@@ -54,13 +54,13 @@ describe('CaseRow', () => {
       within(table)
         .getAllByRole('columnheader')
         .map(cell => cell.textContent)
-    ).toEqual(['Case', 'Phase', 'Turn', 'Next step', 'Member', 'Updated']);
+    ).toEqual(['Case', 'Phase', 'Turn', 'Member', 'Next step', 'Updated']);
     expect(row.getAllByRole('cell').map(cell => cell.textContent)).toEqual([
       'Case one',
       'C-1 · MotorVerification · 3 days',
       'Your turn',
-      'Reply',
       'Demo Member · Branch A',
+      'Reply',
       '26.12.2026',
     ]);
     const link = row.getByRole('link', { name: 'Case one' });

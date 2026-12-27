@@ -20,16 +20,19 @@ type Props = Readonly<{
   phase: CasePhaseName | null;
   turn: CasePhaseTurn;
   size: 'large' | 'small';
+  officeList?: boolean;
   showNoAction?: boolean;
   occurred?: ReadonlySet<CasePhaseName>;
 }>;
 
-export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) {
+export function CasePhase({ phase, turn, size, officeList, showNoAction, occurred }: Props) {
   const t = useTranslations('claims');
   const locale = useLocale();
   if (phase === null) return null;
   const current = CASE_PHASES[phase];
-  if (current.step === null) return <span className="text-sm">{t('status.draft')}</span>;
+  if (current.step === null) {
+    return <span className={officeList ? styles.officePhase : 'text-sm'}>{t('status.draft')}</span>;
+  }
 
   const outcome = 'outcome' in current ? current.outcome : null;
   const tone = outcome ?? turn;
@@ -37,15 +40,24 @@ export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) 
   const OutcomeIcon = outcome === 'resolved' ? Check : X;
   const caption = tone && t(`memberCase.phase.${tone}`);
   if (size === 'small') {
+    const Icon = phaseIcon(MARKS[current.step - 1].Icon, 'current', phase);
     return (
-      <span className={styles.small} data-tone={tone} data-testid="case-phase-small">
+      <span
+        data-office-list-phase={officeList ? '' : undefined}
+        className={styles.small}
+        data-tone={tone}
+        data-testid="case-phase-small"
+      >
         <span className={styles.bar} aria-hidden="true">
           {MARKS.map(({ label }, index) => (
             <span key={label} data-mark={markState(index + 1, current.step)} />
           ))}
         </span>
         <span className={styles.legend}>
-          <strong aria-hidden="true">{markLabel}</strong>
+          <strong aria-hidden="true" className={officeList ? styles.officePhase : undefined}>
+            {officeList && <Icon className={styles.officeIcon} aria-hidden="true" />}
+            {markLabel}
+          </strong>
           <span className="sr-only">
             {t('memberCase.phase.position', {
               phase: markLabel,

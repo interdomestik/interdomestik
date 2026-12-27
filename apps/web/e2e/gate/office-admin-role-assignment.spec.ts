@@ -24,7 +24,11 @@ async function readPersonRow(row: Locator, profileLabel: string, phone: boolean)
   const profile = row.getByRole('link', { name: profileLabel });
   await expectInsideViewport(profile);
   await expectInsideViewport(row.getByRole('combobox'));
-  const cells = row.getByRole('cell');
+  const cells = row.getByRole('cell').filter({ visible: true });
+  for (const field of await row.locator('td[data-office-desktop]').all()) {
+    if (phone) await expect(field).toBeHidden();
+    else await expectInsideViewport(field);
+  }
   await expect(cells).toHaveCount(phone ? 3 : 5);
   for (const cell of await cells.all()) {
     await expectInsideViewport(cell);

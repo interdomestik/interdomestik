@@ -59,7 +59,7 @@
     padding: 0;
   }
 
-  .list.list.list.list .row > td:not(:first-child) {
+  .list.list.list.list .row > td:not(:first-child, [data-office-desktop]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -124,4 +124,19 @@
   .list .row:hover {
     background: hsl(var(--background));
   }
+}
+
+.list .row:has([data-office-row-link]) {
+  position: relative;
+}
+
+.list [data-office-row-link]::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.list [data-office-row-link]:focus-visible::after {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: -3px;
 }

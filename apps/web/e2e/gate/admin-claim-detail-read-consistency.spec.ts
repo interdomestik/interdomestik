@@ -158,10 +158,14 @@ async function expectMemberProfile(
   await expect(page).toHaveURL(url);
   await expect(page.getByTestId('not-found-page')).toHaveCount(0);
   // UserProfileHeader: the member's name is the page heading, the email sits beneath it.
-  const heading = page.getByRole('heading', { level: 1, name: seed.memberName, exact: true });
+  const identityGroup = page.getByTestId('user-profile-header').filter({ visible: true });
+  const heading = identityGroup.getByRole('heading', {
+    level: 1,
+    name: seed.memberName,
+    exact: true,
+  });
   await expect(heading).toHaveCount(1);
   // The heading's identity group also owns this profile's contact row.
-  const identityGroup = heading.locator('xpath=../..');
   const email = identityGroup.getByText(seed.memberEmail, { exact: true });
   await expect(email).toHaveCount(1);
   await expect(email).toBeVisible();

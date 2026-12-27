@@ -29,6 +29,7 @@ export type OpsTableColumn = {
 export type OpsTableRow = {
   id: string;
   cells: ReactNode[];
+  mobileSummary?: ReactNode;
   actions?: ReactNode;
   onClick?: () => void;
   className?: string;
