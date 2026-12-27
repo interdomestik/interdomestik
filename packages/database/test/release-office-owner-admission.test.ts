@@ -246,7 +246,6 @@ test('0130 and 0131 require the exact privacy journal anchors and all 15 routine
 });
 
 test('the fresh-release journal passes the pinned preflight without connecting', () => {
-  validatePg17FreshJournal(
-    readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder })
-  );
+  const journal = readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder });
+  assert.doesNotThrow(() => validatePg17FreshJournal(journal));
 });
