@@ -13,21 +13,35 @@ test.describe('Staff Claim Management', () => {
     const locale = getLocaleForProject(testInfo.project.name);
     await gotoApp(page, routes.staff(locale), testInfo, { marker: 'staff-page-ready' });
 
-    await expect(page.getByTestId('staff-page-ready')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('page-title')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('staff-claims-queue')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('staff-page-ready').filter({ visible: true })).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.getByTestId('page-title').filter({ visible: true })).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.getByTestId('staff-claims-queue').filter({ visible: true })).toBeVisible({
+      timeout: 15000,
+    });
   });
 
   test('Staff can view and navigate claims queue', async ({ staffPage: page }, testInfo) => {
     const locale = getLocaleForProject(testInfo.project.name);
     await gotoApp(page, routes.staffClaims(locale), testInfo, { marker: 'staff-page-ready' });
 
-    await expect(page.getByTestId('page-title')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('staff-claims-queue')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('staff-claims-assignment-filters')).toBeVisible({
+    await expect(page.getByTestId('page-title').filter({ visible: true })).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByTestId('staff-claims-status-filters')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('staff-claims-queue').filter({ visible: true })).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(
+      page.getByTestId('staff-claims-assignment-filters').filter({ visible: true })
+    ).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(
+      page.getByTestId('staff-claims-status-filters').filter({ visible: true })
+    ).toBeVisible({ timeout: 15000 });
 
     // Seeded data can be empty in some environments; accept either rows or empty state.
     const rowOrEmpty = page
@@ -41,11 +55,15 @@ test.describe('Staff Claim Management', () => {
     const locale = getLocaleForProject(testInfo.project.name);
     await gotoApp(page, routes.staffClaims(locale), testInfo, { marker: 'staff-page-ready' });
 
-    await expect(page.getByTestId('staff-claims-queue')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('staff-claims-queue').filter({ visible: true })).toBeVisible({
+      timeout: 15000,
+    });
 
     // If there are no claims, assert empty and exit.
     if (await page.getByTestId('staff-claims-empty').isVisible()) {
-      await expect(page.getByTestId('staff-claims-empty')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('staff-claims-empty').filter({ visible: true })).toBeVisible({
+        timeout: 15000,
+      });
       return;
     }
 
@@ -59,9 +77,15 @@ test.describe('Staff Claim Management', () => {
     await expect(page).toHaveURL(/\/staff\/claims\//, { timeout: 15000 });
 
     await expect(page.locator('a[href$="/staff/claims"]').first()).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('staff-claim-detail-ready')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('staff-claim-detail-member')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('staff-claim-detail-agent')).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
+    ).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByTestId('staff-claim-detail-member').filter({ visible: true })
+    ).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByTestId('staff-claim-detail-agent').filter({ visible: true })
+    ).toBeVisible({ timeout: 15000 });
   });
 
   // Skip this test - it modifies data and may fail due to toast timing

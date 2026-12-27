@@ -13,7 +13,9 @@ test.describe('Pricing Page', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Asistenca', exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Asistenca+', exact: true })).toBeVisible();
-      await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+      await expect(
+        page.getByTestId('pricing-checkout-closed').filter({ visible: true })
+      ).toBeVisible();
       await expect(page.getByTestId(/^plan-cta-/)).toHaveCount(0);
     });
   });
@@ -23,9 +25,11 @@ test.describe('Pricing Page', () => {
   }, testInfo) => {
     await gotoApp(page, routes.pricing('en'), testInfo, { marker: 'pricing-page-ready' });
 
-    await expect(page.getByTestId('plan-card-standard')).toBeVisible();
-    await expect(page.getByTestId('plan-card-family')).toBeVisible();
-    await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+    await expect(page.getByTestId('plan-card-standard').filter({ visible: true })).toBeVisible();
+    await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
+    await expect(
+      page.getByTestId('pricing-checkout-closed').filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByTestId(/^plan-cta-/)).toHaveCount(0);
   });
 
@@ -42,7 +46,9 @@ test.describe('Pricing Page', () => {
     });
     await page.waitForLoadState('load');
 
-    await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+    await expect(
+      page.getByTestId('pricing-checkout-closed').filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByTestId('pricing-precheckout-confirmation')).toHaveCount(0);
     await expect(page.getByTestId('pricing-otp-step')).toHaveCount(0);
     await expect(page.locator('script[src*="paddle.com"]')).toHaveCount(0);

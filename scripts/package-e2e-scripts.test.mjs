@@ -74,7 +74,13 @@ test('web package exposes full and PR gate lanes separately', () => {
 });
 
 test('root package exposes the scripts/ci contract suite', () => {
-  assert.equal(packageJson.scripts['test:ci:contracts'].includes('--test-concurrency=1'), true);
+  assert.equal(
+    packageJson.scripts['test:ci:contracts'],
+    'node scripts/ci/contract-test-shards.mjs all'
+  );
+  // The shard runner starts every suite; one file at a time is its rule now.
+  const runner = readFileSync(new URL('./ci/contract-test-scratch.mjs', import.meta.url), 'utf8');
+  assert.match(runner, /NODE_TEST_ARGS = Object\.freeze\(\['--test', '--test-concurrency=1'\]\)/u);
 });
 
 test('pilot readiness commands keep local verification and production proof distinct', () => {
@@ -115,7 +121,10 @@ test('pilot readiness commands keep local verification and production proof dist
     pilotFlow,
     'node scripts/run-with-dotenv.mjs bash scripts/pilot-verify.sh --print-ranked-flow'
   );
-  assert.equal(releaseGateProd, 'pnpm release:evidence:check && node scripts/run-with-dotenv.mjs pnpm -s release:gate:prod:raw');
+  assert.equal(
+    releaseGateProd,
+    'pnpm release:evidence:check && node scripts/run-with-dotenv.mjs pnpm -s release:gate:prod:raw'
+  );
   assert.equal(
     releaseGateProdRaw,
     'tsx scripts/release-gate/run.ts --envName production --suite all'

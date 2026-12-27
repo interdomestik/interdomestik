@@ -49,7 +49,7 @@ async function expectNavigationFeedbackForSidebarLink({
     await click;
 
     await expect(page).toHaveURL(new RegExp(`${targetPathSuffix}(?:[?#].*)?$`));
-    await expect(page.getByTestId('dashboard-page-ready')).toBeVisible();
+    await expect(page.getByTestId('dashboard-page-ready').filter({ visible: true })).toBeVisible();
     await expect(progress).toHaveCount(0, { timeout: 10_000 });
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });

@@ -14,8 +14,9 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { expect, test } from '../fixtures/auth.fixture';
 
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
+import { MK_ACTOR_HOST } from './_host';
 
-const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? process.env.MK_HOST ?? 'mk.127.0.0.1.nip.io:3000';
+const ACTOR_HOST = MK_ACTOR_HOST;
 const ACTOR_LOCALE = process.env.C2_ACTOR_LOCALE ?? 'mk';
 const ACTOR_LOGIN_PATH = process.env.C2_ACTOR_LOGIN_PATH ?? localePath('/login');
 const ACTOR_ADMIN_OVERVIEW_PATH =
@@ -213,7 +214,10 @@ test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({ bro
 
     const uploadResult = await createSignedUploadCore({
       session: mkSession,
-      authority: mintTestTenantAuthority(mkSession.user.tenantId),
+      authority: mintTestTenantAuthority(mkSession.user.tenantId, {
+        userId: mkSession.user.id,
+        role: mkSession.user.role,
+      }),
       input: {
         fileName: 'c2-02-proof.pdf',
         fileType: 'application/pdf',
@@ -231,7 +235,10 @@ test('C2-02: cross-tenant IDs denied for claim/doc/upload/message', async ({ bro
 
     const messageReadResult = await getMessagesForClaimCore({
       session: mkSession as { user: SessionUser },
-      authority: mintTestTenantAuthority(mkSession.user.tenantId),
+      authority: mintTestTenantAuthority(mkSession.user.tenantId, {
+        userId: mkSession.user.id,
+        role: mkSession.user.role,
+      }),
       claimId: ksClaim.id,
     });
     expect(messageReadResult.success).toBe(false);

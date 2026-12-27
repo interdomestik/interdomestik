@@ -192,7 +192,9 @@ test.describe('Help Now public entry', () => {
       await page.setViewportSize({ width: 320, height: 720 });
       const hero = await openHero(page, info, routes.getLocale(info) === 'mk' ? 'mk' : 'sq');
       await hero.getByTestId('public-entry-property').click();
-      await expect(page.getByTestId('free-start-intake-shell')).toBeVisible();
+      await expect(
+        page.getByTestId('free-start-intake-shell').filter({ visible: true })
+      ).toBeVisible();
       await page.addStyleTag({ content: 'html{font-size:200%!important}' });
       await expectFits(page.locator('html'));
     });

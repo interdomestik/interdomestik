@@ -36,15 +36,17 @@ test.describe('Claims Flow', () => {
   });
 
   test.describe('Claim Draft Intake', () => {
-    test('shows the dormant intake with honest account context', async ({
+    test('shows a signed-in member the dormant intake without the no-account notice', async ({
       authenticatedPage,
     }, testInfo) => {
       await gotoApp(authenticatedPage, routes.memberNewClaim(), testInfo);
       const intake = visibleIntake(authenticatedPage);
 
       await expect(intake).toBeVisible();
-      await expect(intake.getByTestId('claim-draft-main-panel')).toBeVisible();
-      await expect(intake.getByTestId('claim-draft-account-context')).toBeVisible();
+      await expect(
+        intake.getByTestId('claim-draft-main-panel').filter({ visible: true })
+      ).toBeVisible();
+      await expect(intake.getByTestId('claim-draft-account-context')).toHaveCount(0);
       await expect(intake.getByTestId('claim-draft-submit-disabled')).toHaveCount(0);
     });
 
@@ -78,13 +80,17 @@ test.describe('Claims Flow', () => {
     }, testInfo) => {
       await gotoApp(authenticatedPage, routes.memberClaims(), testInfo);
 
-      await expect(authenticatedPage.getByTestId('page-title')).toBeVisible();
+      await expect(
+        authenticatedPage.getByTestId('page-title').filter({ visible: true })
+      ).toBeVisible();
     });
 
     test('should have link to create new claim', async ({ authenticatedPage }, testInfo) => {
       await gotoApp(authenticatedPage, routes.memberClaims(), testInfo);
 
-      const newClaimLink = authenticatedPage.getByTestId('create-claim-button');
+      const newClaimLink = authenticatedPage
+        .getByTestId('create-claim-button')
+        .filter({ visible: true });
       await expect(newClaimLink).toBeVisible();
     });
   });
@@ -113,10 +119,11 @@ test.describe('Claims Flow', () => {
       await claimLink.click();
       await authenticatedPage.waitForLoadState('domcontentloaded');
 
-      const statusBadge = authenticatedPage.locator(
-        '[data-testid="claim-status"], .status-badge, .badge, [class*="badge"]'
-      );
-      await expect(statusBadge.first()).toBeVisible();
+      const detail = authenticatedPage
+        .getByTestId('member-claim-detail-page')
+        .filter({ visible: true });
+      // Reference first, then the status with a value.
+      await expect(detail.getByRole('definition').nth(1)).toHaveText(/\S/);
     });
 
     test('should show claim timeline', async ({ authenticatedPage }, testInfo) => {

@@ -37,14 +37,14 @@ test.describe('Member portal intake', () => {
     await expect(claimsNav).toBeVisible();
     await claimsNav.click();
     await expect(page).toHaveURL(new URL(memberClaims, page.url()).pathname);
-    await expect(page.getByTestId('page-title')).toBeVisible();
+    await expect(page.getByTestId('page-title').filter({ visible: true })).toBeVisible();
 
     const memberNewClaim = routes.memberNewClaim(testInfo);
-    const newClaimCta = page.getByTestId('create-claim-button');
+    const newClaimCta = page.getByTestId('create-claim-button').filter({ visible: true });
     await expect(newClaimCta).toHaveAttribute('href', memberNewClaim);
     await newClaimCta.click();
     await expect(page).toHaveURL(new URL(memberNewClaim, page.url()).pathname);
-    await expect(page.getByTestId('new-claim-page-ready')).toBeVisible();
+    await expect(page.getByTestId('new-claim-page-ready').filter({ visible: true })).toBeVisible();
     const cookieBanner = page.getByTestId('cookie-consent-banner');
     if (await cookieBanner.isVisible().catch(() => false)) {
       await page.getByTestId('cookie-consent-accept').click();
@@ -64,7 +64,9 @@ test.describe('Member portal intake', () => {
     await panel.locator('textarea').fill('Dormant intake stays preparation-only.');
     await panel.locator('button').last().click();
 
-    await expect(intake.getByTestId('claim-draft-dormant-preview')).toBeVisible();
+    await expect(
+      intake.getByTestId('claim-draft-dormant-preview').filter({ visible: true })
+    ).toBeVisible();
     const submit = intake.getByTestId('claim-draft-submit-disabled');
     await expect(submit).toBeDisabled();
     await expect(submit).toHaveAttribute('aria-describedby', 'claim-draft-submit-explanation');
