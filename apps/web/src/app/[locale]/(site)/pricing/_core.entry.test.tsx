@@ -153,6 +153,16 @@ describe('PricingPage server shell', () => {
     expect(conditions.closest('details')).not.toHaveAttribute('open');
   });
 
+  it.each(LOCALES)('omits 24/7 and unlimited advice promises from %s plan copy', locale => {
+    const { page, basic, standard, family, business } =
+      pricingCatalogues[`/src/messages/${locale}/pricing.json`].pricing;
+    const planCopy = JSON.stringify([page, basic, standard, family, business]);
+    expect
+      .soft(planCopy)
+      .not.toMatch(/24\s*[/×x]\s*7|round.the.clock|rund um die Uhr|деноноќ|danonoć/i);
+    expect.soft(planCopy).not.toMatch(/pa\s*kufi|unlimited|unbegrenzt|неогранич|neogranič/i);
+  });
+
   it.each(LOCALES)('shows complete annual conditions from the %s catalogue', async locale => {
     const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
     const messages = pricingCatalogues[`/src/messages/${locale}/pricing.json`];
@@ -186,7 +196,14 @@ describe('PricingPage server shell', () => {
     fireEvent.click(compare);
     for (const id of PUBLIC_PLAN_ORDER) {
       const price = formatPublicPlanPrice(id, locale).replace(/\u00a0/g, ' ');
-      expect(within(screen.getByTestId(`pricing-comparison-${id}`)).getByText(price)).toBeVisible();
+      const plan = within(screen.getByTestId(`pricing-comparison-${id}`));
+      expect(plan.getByText(price)).toBeVisible();
+      const features = plan.queryAllByRole('listitem');
+      expect(features).toHaveLength(id === 'free' ? 0 : messages.pricing[id].features.length);
+      for (const feature of features) {
+        expect(feature).toHaveTextContent(/\S/);
+        expect(feature).not.toHaveTextContent(/\.features\.\d+$/);
+      }
     }
     const rows = screen.getByTestId('pricing-coverage-rows');
     for (const row of Object.values(coverage.coverageMatrix.rows)) {

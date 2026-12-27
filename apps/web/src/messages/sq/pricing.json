@@ -29,7 +29,6 @@
       "period": "/viti",
       "description": "Mbrojtje bazë për individë",
       "features": [
-        "Linja e Urgjencës 24/7",
         "2 Konsulta Ligjore në vit",
         "Qasje në Kalkulatorin e Dëmit",
         "Udhëzues & Checklists",
@@ -41,8 +40,7 @@
       "period": "/vit",
       "description": "Udhëzim dhe rikuperim i plotë për individë",
       "features": [
-        "Linja emergjente 24/7",
-        "Konsulta ligjore pa kufi",
+        "Udhëzim për rastin tuaj",
         "Gjurmimi i rastit përmes aplikacionit IDA",
         "Karta IDA për vërtetim të menjëhershëm",
         "50% zbritje në ndërmjetësim",

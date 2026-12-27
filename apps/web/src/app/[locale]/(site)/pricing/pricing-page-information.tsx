@@ -125,7 +125,7 @@ export function PricingPageInformation({
   );
 }
 
-const featureCounts = { standard: 6, family: 4, business: 5 } as const;
+const featureCounts = { standard: 5, family: 4, business: 5 } as const;
 
 function PlanComparison({ locale, t }: Pick<PricingPageInformationProps, 'locale' | 't'>) {
   return (
