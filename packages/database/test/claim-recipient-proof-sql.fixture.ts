@@ -24,6 +24,7 @@ export const refusal = { code: 'P1206' };
 export const conflict = { code: 'P1205' };
 export const badDocument = { code: 'P1203' };
 export const badEvent = { code: 'P1204' };
+export const wrongIsolation = { code: 'P1207' };
 export const hour = (time: number) => `2020-12-27T${String(time).padStart(2, '0')}:00:00.000Z`;
 
 export function staff(tx: Tx, actor = homeActor, role = 'staff', branch = '') {
@@ -68,11 +69,17 @@ export function observe(
         'The recipient attested this event for the complete manifest') returning id`;
 }
 
-export function correct(tx: Tx, entry: Entry, observationId: string, correlationId = randomUUID()) {
+export function correct(
+  tx: Tx,
+  entry: Entry,
+  observationId: string,
+  correlationId = randomUUID(),
+  reason = 'The recipient supplied a corrected receipt'
+) {
   return tx<{ id: string }[]>`insert into claim_correspondence_observations
     (tenant_id, claim_id, correspondence_id, correlation_id, kind, event_at, corrects_id, correction_reason)
     values (${entry.tenant_id}, ${entry.claim_id}, ${entry.id}, ${correlationId}, 'correction',
-      ${hour(13)}, ${observationId}, 'The recipient supplied a corrected receipt') returning id`;
+      ${hour(13)}, ${observationId}, ${reason}) returning id`;
 }
 
 export async function mark(admin: postgres.Sql, id: string) {
@@ -101,4 +108,39 @@ export async function proveUncitedReplacement(
   await admin`select pg_sleep(0.01)`;
   await restricted(runtime, tx => insertDocument(tx, documentInput(claim, uncited.id)));
   assert.ok(Date.parse(await mark(admin, uncited.id)) > Date.parse(first));
+}
+
+/** Every writer and reader time zone pairing keeps the same upload time. */
+export async function proveZonePairs(connections: Connection) {
+  const { admin, runtime } = connections;
+  const { claim, bases } = await fixture(connections);
+  const zones = ['UTC', 'Europe/Skopje', 'America/New_York'];
+  for (const writerZone of zones) {
+    const document = await restricted(runtime, async tx => {
+      await staff(tx);
+      await tx`select set_config('TimeZone', ${writerZone}, true)`;
+      return insertDocument(tx, documentInput(claim));
+    });
+    const time = await mark(admin, document.id);
+    const entry = { ...outboundInput(claim, bases, 1), occurred_at: time };
+    await restricted(runtime, async tx => {
+      await staff(tx);
+      await tx`select set_config('TimeZone', ${writerZone}, true)`;
+      await dispatch(tx, entry, [document]);
+    });
+    for (const readerZone of zones) {
+      await restricted(runtime, async tx => {
+        await staff(tx);
+        await tx`select set_config('TimeZone', ${readerZone}, true)`;
+        const [file] = await tx`
+          select document_id, uploaded_at = ${time}::timestamptz as same_upload_time
+          from claim_correspondence_dispatch_files where correspondence_id = ${entry.id}`;
+        assert.deepEqual(
+          file,
+          { document_id: document.id, same_upload_time: true },
+          writerZone + ' → ' + readerZone
+        );
+      });
+    }
+  }
 }

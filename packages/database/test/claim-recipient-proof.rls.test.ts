@@ -28,10 +28,29 @@ import {
   staff,
 } from './claim-recipient-proof-sql.fixture';
 import {
+  proveCorrectionRace,
+  proveEvidenceRace,
+  proveIsolationRefused,
+  proveRepeatableRead,
+  proveStaleSnapshot,
+} from './claim-recipient-proof-races.fixture';
+import {
+  proveDatabaseOrder,
+  proveReplayBeforeEvidence,
+  proveSuppliedTimes,
+} from './claim-recipient-proof-evidence.fixture';
+import {
+  proveBlankText,
+  proveOfficeReceiptCommand,
+  proveOfficeReceiptText,
+  proveReferenceCharacters,
+} from './claim-recipient-proof-text.fixture';
+import {
   proveCommands,
   proveEarlierReceivedEvidence,
   proveReplyFollowUp,
 } from './claim-recipient-proof.fixture';
+import { setup } from './claim-correspondence-inbound-pilot.fixture';
 import { overlap } from './pool-proof.fixture';
 
 async function proveObservations(t: TestContext, connections: Connection) {
@@ -163,102 +182,6 @@ async function proveObservations(t: TestContext, connections: Connection) {
   );
 }
 
-async function proveRepeatableRead(t: TestContext, connections: Connection) {
-  const { runtime } = connections;
-  for (const first of ['acknowledged', 'delivered'] as const) {
-    await t.test(
-      `repeatable-read snapshot refuses stale ${first === 'acknowledged' ? 'delivery' : 'acknowledgment'}`,
-      async () => {
-        const { claim, bases } = await fixture(connections);
-        const entry = { ...outboundInput(claim, bases), occurred_at: hour(9) };
-        await restricted(runtime, async tx => {
-          await staff(tx);
-          await dispatch(tx, entry);
-        });
-        const second = first === 'acknowledged' ? 'delivered' : 'acknowledged';
-        const firstTime = first === 'acknowledged' ? 10 : 11;
-        const secondTime = first === 'acknowledged' ? 11 : 10;
-        await assert.rejects(
-          restricted(
-            runtime,
-            async stale => {
-              await staff(stale);
-              const [before] = await stale`select version from claim_correspondence_dispatch_proofs
-            where correspondence_id = ${entry.id}`;
-              assert.equal(before.version, 0);
-              await restricted(runtime, async fresh => {
-                await staff(fresh);
-                const [firstPid] = await stale`select pg_backend_pid() as pid`;
-                const [secondPid] = await fresh`select pg_backend_pid() as pid`;
-                assert.notEqual(firstPid.pid, secondPid.pid);
-                await observe(fresh, entry, first, hour(firstTime));
-              });
-              await observe(stale, entry, second, hour(secondTime));
-            },
-            { isolation: 'repeatable read' }
-          ),
-          { code: '40001' }
-        );
-        await assert.rejects(
-          restricted(runtime, async tx => {
-            await staff(tx);
-            await observe(tx, entry, second, hour(secondTime));
-          }),
-          badEvent
-        );
-        await restricted(runtime, async tx => {
-          await staff(tx);
-          const valid = first === 'acknowledged' ? 9 : 12;
-          await observe(tx, entry, second, hour(valid));
-        });
-      }
-    );
-  }
-}
-
-async function proveCorrectionRace(connections: Connection) {
-  const { runtime } = connections;
-  const { claim, bases } = await fixture(connections);
-  const entry = { ...outboundInput(claim, bases), occurred_at: hour(9) };
-  const first = await restricted(runtime, async tx => {
-    await staff(tx);
-    await dispatch(tx, entry);
-    const [delivery] = await observe(tx, entry, 'delivered', hour(10));
-    return delivery.id;
-  });
-  const correctionKey = randomUUID();
-  await assert.rejects(
-    restricted(
-      runtime,
-      async old => {
-        await staff(old);
-        const [snapshot] =
-          await old`select active_delivered_id from claim_correspondence_dispatch_proofs
-      where correspondence_id = ${entry.id}`;
-        assert.equal(snapshot.active_delivered_id, first);
-        await restricted(runtime, async fresh => {
-          await staff(fresh);
-          await correct(fresh, entry, first, correctionKey);
-          await observe(fresh, entry, 'delivered', hour(11));
-        });
-        await correct(old, entry, first);
-      },
-      { isolation: 'repeatable read' }
-    ),
-    { code: '40001' }
-  );
-  await restricted(runtime, async tx => {
-    await staff(tx);
-    assert.equal((await correct(tx, entry, first, correctionKey)).length, 0);
-    const [state] =
-      await tx`select active_delivered_id, version from claim_correspondence_dispatch_proofs
-      where correspondence_id = ${entry.id}`;
-    assert.ok(state.active_delivered_id);
-    assert.notEqual(state.active_delivered_id, first);
-    assert.equal(state.version, 3);
-  });
-}
-
 test('WP-12 recipient proof under the provisioned restricted role', async t => {
   await withRegisterDb(
     t,
@@ -269,7 +192,21 @@ test('WP-12 recipient proof under the provisioned restricted role', async t => {
         'a stale correction cannot clear its replacement through another connection',
         () => proveCorrectionRace(connections)
       );
+      await setup(connections);
       await withDomainPools(connections.admin, connections.runtime, async () => {
+        const proofs = [
+          ['1 a pre-dispatch PDF with supplied later times proves nothing', proveSuppliedTimes],
+          ['1 database times alone put a file after its dispatch', proveDatabaseOrder],
+          ['2 a stale snapshot cannot miss contradictory evidence', proveStaleSnapshot],
+          ['2 every write of the proof refuses repeatable read', proveIsolationRefused],
+          ['2 registration and acknowledgment wait for each other', proveEvidenceRace],
+          ['3 an office receipt with a trailing tab is refused', proveOfficeReceiptCommand],
+          ['3 no spelling of an office receipt proves an event', proveOfficeReceiptText],
+          ['3 a stored reference holds no hidden character', proveReferenceCharacters],
+          ['3 text of invisible characters counts as empty', proveBlankText],
+          ['4 an exact replay keeps its first answer', proveReplayBeforeEvidence],
+        ] as const;
+        for (const [name, prove] of proofs) await t.test(name, () => prove(connections));
         await t.test(
           'a sealed pre-dispatch PDF and an office receipt cannot prove acknowledgment',
           () => proveEarlierReceivedEvidence(connections)

@@ -3,25 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { ROLES } from '../../shared-auth';
 import { actor, importDomain } from './claim-correspondence-domain.fixture';
 import {
-  approve,
-  attest,
-  enrolledCase,
-  ownerA,
-  publish,
-  setActor,
-  setup,
-} from './claim-correspondence-inbound-pilot.fixture';
-import {
-  createBases,
-  documentInput,
   homeActor,
   inboundInput,
-  insertDocument,
   insertEntry,
   outboundInput,
   restricted,
   type Connection,
 } from './claim-correspondence.fixture';
+import { approvedPdf, receivedCase } from './claim-recipient-proof-evidence.fixture';
 import { dispatch, fixture, hour, observe, staff } from './claim-recipient-proof-sql.fixture';
 
 type Correspondence = typeof import('../../domain-claims/src/claims/correspondence');
@@ -192,23 +181,9 @@ export async function proveReplyFollowUp(connections: Connection) {
 }
 
 export async function proveEarlierReceivedEvidence(connections: Connection) {
-  const { admin, runtime } = connections;
-  await setup(connections);
-  const claim = await enrolledCase(admin);
-  const document = await approve(connections, claim, 'intended-for-member');
-  assert.equal(await attest(admin, document), true);
-  await restricted(runtime, async tx => {
-    await staff(tx);
-    await publish(tx, document);
-  });
-  const basisFile = await restricted(runtime, async tx => {
-    await setActor(tx, ownerA, 'member');
-    return insertDocument(tx, { ...documentInput(claim), uploaded_by: ownerA });
-  });
-  const bases = await restricted(runtime, async tx => {
-    await staff(tx);
-    return createBases(tx, claim, basisFile);
-  });
+  const { runtime } = connections;
+  const { claim, bases } = await receivedCase(connections);
+  const document = await approvedPdf(connections, claim);
   const dispatchEntry = { ...outboundInput(claim, bases), occurred_at: hour(9) };
   const { session, authority } = actor(homeActor, 'staff', claim.tenant, null);
   const api = await importDomain<Correspondence>('/claims/correspondence');

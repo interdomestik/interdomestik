@@ -27,6 +27,7 @@ import {
   fixture,
   hour,
   mark,
+  proveZonePairs,
   reserve,
   staff,
 } from './claim-recipient-proof-sql.fixture';
@@ -262,37 +263,7 @@ test('WP-12 the exact proof manifest under the provisioned restricted role', asy
     t,
     async connections => {
       await proveManifest(t, connections);
-      const { admin, runtime } = connections;
-      const { claim, bases } = await fixture(connections);
-      const zones = ['UTC', 'Europe/Skopje', 'America/New_York'];
-      for (const writerZone of zones) {
-        const document = await restricted(runtime, async tx => {
-          await staff(tx);
-          await tx`select set_config('TimeZone', ${writerZone}, true)`;
-          return insertDocument(tx, documentInput(claim));
-        });
-        const time = await mark(admin, document.id);
-        const entry = { ...outboundInput(claim, bases, 1), occurred_at: time };
-        await restricted(runtime, async tx => {
-          await staff(tx);
-          await tx`select set_config('TimeZone', ${writerZone}, true)`;
-          await dispatch(tx, entry, [document]);
-        });
-        for (const readerZone of zones) {
-          await restricted(runtime, async tx => {
-            await staff(tx);
-            await tx`select set_config('TimeZone', ${readerZone}, true)`;
-            const [file] = await tx`
-              select document_id, uploaded_at = ${time}::timestamptz as same_upload_time
-              from claim_correspondence_dispatch_files where correspondence_id = ${entry.id}`;
-            assert.deepEqual(
-              file,
-              { document_id: document.id, same_upload_time: true },
-              writerZone + ' → ' + readerZone
-            );
-          });
-        }
-      }
+      await proveZonePairs(connections);
     },
     1,
     true
