@@ -1,10 +1,12 @@
 import { membershipTone, type MembershipTone } from '@/components/dashboard/membership-tone';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
+import { AccountTabGuard } from '@/components/shell/account-tab-guard';
 import { MemberRoleShell } from '@/components/shell/member-role-shell';
 import { toClientShellUser } from '@/components/shell/client-shell-user';
 import { NavigationFeedback } from '@/components/shell/navigation-feedback';
 import { APP_NAMESPACES, pickMessages } from '@/i18n/messages';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { getMemberPortalMembership } from '@interdomestik/domain-member';
 import * as Sentry from '@sentry/nextjs';
@@ -56,15 +58,17 @@ export default async function DashboardLayout({
   const messages = pickMessages(allMessages, APP_NAMESPACES);
 
   return (
-    <NextIntlClientProvider messages={messages} locale={locale}>
-      <NavigationFeedback>
-        <div data-testid="dashboard-page-ready">
-          <MemberRoleShell user={shellUser} membership={membership}>
-            {children}
-          </MemberRoleShell>
-        </div>
-      </NavigationFeedback>
-    </NextIntlClientProvider>
+    <AccountTabGuard viewer={accountTabViewer(sessionNonNull.user)} landing={`/${locale}`}>
+      <NextIntlClientProvider messages={messages} locale={locale}>
+        <NavigationFeedback>
+          <div data-testid="dashboard-page-ready">
+            <MemberRoleShell user={shellUser} membership={membership}>
+              {children}
+            </MemberRoleShell>
+          </div>
+        </NavigationFeedback>
+      </NextIntlClientProvider>
+    </AccountTabGuard>
   );
 }
 

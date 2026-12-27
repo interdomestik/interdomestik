@@ -1,9 +1,25 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AccountTabGuard } from '@/components/shell/account-tab-guard';
+import { ACCOUNT_TAB_MARKER } from '@/lib/account-tab-browser';
+import common from '@/messages/sq/common.json';
 import evidence from '@/messages/sq/evidence.json';
 import claims from '@/messages/sq/claims.json';
-import { button, copy, fileField, mocks, open, page, toCheck } from './member-upload.test-support';
+import {
+  button,
+  copy,
+  element,
+  fileField,
+  mocks,
+  open,
+  page,
+  toCheck,
+} from './member-upload.test-support';
+
+vi.unmock('next-intl');
 
 describe('member upload, step 1', () => {
   it('sends nothing before the check and asks for the missing file', async () => {
@@ -205,5 +221,58 @@ describe('member upload, step 2', () => {
     await user.click(button(copy.send));
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
     expect(leave()).toBe(false);
+  });
+});
+
+describe('account change with a chosen file', () => {
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
+    document.documentElement.removeAttribute('data-account-tab-leaving');
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['same person keeps the file and the unload warning', false],
+    ['different account hides the file and leaves without an unload warning', true],
+  ])('%s', async (_name, changed) => {
+    const viewer = 'a'.repeat(24);
+    const current = changed ? 'b'.repeat(24) : viewer;
+    const unloadWarned = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const replace = vi.fn(() => expect(unloadWarned()).toBe(false));
+    vi.stubGlobal('location', { replace });
+    const fetchViewer = vi.fn(async () => Response.json({ viewer: current }));
+    vi.stubGlobal('fetch', fetchViewer);
+    window.localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);
+    render(
+      <NextIntlClientProvider locale="sq" messages={common}>
+        <QueryClientProvider client={new QueryClient()}>
+          <AccountTabGuard viewer={viewer} landing="/sq">
+            {element(open)}
+          </AccountTabGuard>
+        </QueryClientProvider>
+      </NextIntlClientProvider>
+    );
+    await toCheck();
+    expect(unloadWarned()).toBe(true);
+    const file = screen.getByText('preventivi.pdf');
+    window.localStorage.setItem(ACCOUNT_TAB_MARKER, current);
+    await act(async () =>
+      fireEvent(window, new StorageEvent('storage', { key: ACCOUNT_TAB_MARKER }))
+    );
+    expect(fetchViewer).toHaveBeenCalledOnce();
+    if (changed) {
+      expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
+      expect(file).not.toBeVisible();
+      expect(unloadWarned()).toBe(false);
+    } else {
+      expect(replace).not.toHaveBeenCalled();
+      expect(file).toBeVisible();
+      expect(unloadWarned()).toBe(true);
+    }
   });
 });

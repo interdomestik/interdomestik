@@ -61,6 +61,7 @@ vi.mock('@tanstack/react-query', async importOriginal => ({
   useQuery: () => ({}),
 }));
 vi.mock('@/components/shell/navigation-feedback', () => ({ NavigationFeedback: h.pass }));
+vi.mock('@/components/shell/account-tab-guard', () => ({ AccountTabGuard: h.pass }));
 vi.mock('@/i18n/messages', () => ({ APP_NAMESPACES: [], pickMessages: h.pick }));
 vi.mock('@/components/shell/member-role-shell', () => ({
   MemberRoleShell: ({ children, ...props }: { children: React.ReactNode }) => {

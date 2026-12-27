@@ -16,6 +16,14 @@ Case phase marks for member and office views share the private `components/case-
 
 ## Public API
 
+`GET /api/account-tab` returns only `{ viewer }` for the current Better Auth session, an empty
+401 without a session, or an empty 503 if the session check fails. Responses are private and
+no-store. The check uses the existing session reader with cookie caching and refresh disabled.
+Better Auth can still remove an expired session row during its lookup.
+Role layouts use the same opaque tenant, user and session-role viewer. The browser marker is
+advisory. With storage blocked, tabs rely on checks on mount, focus, visibility and page restore.
+An offline or frozen tab depends on a later event to observe an account change.
+
 `POST /api/policies/analyze` answers an internal failure with status 500 and the fixed text
 `Server error`; the server log names the cause by labels only (stage, kind, class, code, status, run).
 Refusals of input, rate and admission keep their responses. A failed dispatch records

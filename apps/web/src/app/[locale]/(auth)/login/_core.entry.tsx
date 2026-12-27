@@ -3,6 +3,7 @@ import 'server-only';
 // The neutral entry reuses the single exact host-admission authority that the sign-in route uses;
 // this pure module derives no tenant and owns no routing.
 import { resolveNeutralEmailSignInHost } from '@/app/api/auth/[...all]/neutral-email-sign-in-admission';
+import { ClearAccountTabMarker } from '@/components/auth/clear-account-tab-marker';
 import { LoginForm } from '@/components/auth/login-form';
 import { resolveSafeNextPath } from '@/components/auth/login-next-path';
 import { getSessionSafe } from '@/components/shell/session';
@@ -117,6 +118,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
 
     const page = (
       <AuthPortalShell locale={locale} formRegionLabel={portalCopy.formRegionLabel}>
+        {!session && <ClearAccountTabMarker />}
         <SavedDraftSignInEntry locale={locale} />
         <LoginForm
           githubOAuthEnabled={hasGitHubOAuthCredentials()}

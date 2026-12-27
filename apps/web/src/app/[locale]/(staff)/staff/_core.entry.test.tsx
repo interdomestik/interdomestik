@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  session: { user: { id: 'staff-1', role: 'staff', secret: 'server-only' } },
+  session: {
+    user: { id: 'staff-1', role: 'staff', tenantId: 'fixture-tenant', secret: 'server-only' },
+  },
   getSession: vi.fn(),
   requireSession: vi.fn(),
   admitPortal: vi.fn(),
@@ -37,6 +39,9 @@ vi.mock('@interdomestik/domain-users/admin/access', () => ({
 vi.mock('@/components/shell/authenticated-shell', () => ({
   AuthenticatedShell: ({ children }: Readonly<{ children: ReactNode }>) => <>{children}</>,
 }));
+vi.mock('@/components/shell/account-tab-guard', () => ({
+  AccountTabGuard: ({ children }: Readonly<{ children: ReactNode }>) => children,
+}));
 vi.mock('@/components/shell/staff-role-shell', () => ({
   StaffRoleShell: (props: Readonly<{ children: ReactNode }>) => {
     state.shell(props);
@@ -47,6 +52,7 @@ vi.mock('@/components/shell/staff-role-shell', () => ({
 import StaffLayout from './_core.entry';
 
 beforeEach(() => {
+  vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-account-tab-key');
   vi.clearAllMocks();
   state.getSession.mockResolvedValue(state.session);
   state.requireSession.mockReturnValue(state.session);
@@ -54,6 +60,7 @@ beforeEach(() => {
   state.authorizeTenant.mockResolvedValue({ authority: 'existing-authority' });
   state.requireAdmin.mockResolvedValue(undefined);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe('StaffLayout shared shell composition', () => {
   it('never mounts staff chrome for a denied portal entry', async () => {

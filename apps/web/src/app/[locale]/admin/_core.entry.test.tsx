@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   getMessagesMock: vi.fn(() =>
@@ -59,6 +59,9 @@ vi.mock('@/components/shell/authenticated-shell', () => ({
 vi.mock('@/components/shell/navigation-feedback', () => ({
   NavigationFeedback: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock('@/components/shell/account-tab-guard', () => ({
+  AccountTabGuard: ({ children }: Readonly<{ children: ReactNode }>) => children,
+}));
 
 vi.mock('@/components/shell/admin-role-shell', () => ({
   AdminRoleShell: (props: Readonly<{ children: ReactNode; tenantSelector: ReactNode }>) => {
@@ -90,6 +93,7 @@ vi.mock('@interdomestik/database', () => ({
 import AdminLayout from './_core.entry';
 
 beforeEach(() => {
+  vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-account-tab-key');
   vi.clearAllMocks();
   hoisted.hasPortalAccessMock.mockResolvedValue(true);
   hoisted.session = {
@@ -97,6 +101,7 @@ beforeEach(() => {
   };
   hoisted.shellProps.length = 0;
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe('AdminLayout i18n initialization', () => {
   it('sets request locale before loading messages', async () => {
@@ -179,7 +184,7 @@ describe('AdminLayout super-admin tenant selector', () => {
     const authority = mintTestTenantAuthority('t1');
     const options = [{ id: 'tenant_ks', name: 'Kosovo', countryCode: 'XK' }];
     hoisted.session = {
-      user: { role: 'super_admin', tenantId: 't1', email: 'sa@example.com', name: 'SA' },
+      user: { id: 'sa1', role: 'super_admin', tenantId: 't1', email: 'sa@example.com', name: 'SA' },
     };
     hoisted.authorizeSessionTenantMock.mockResolvedValue({ session: hoisted.session, authority });
     hoisted.listSuperAdminTenantOptionsMock.mockResolvedValue(options);
@@ -197,7 +202,14 @@ describe('AdminLayout super-admin tenant selector', () => {
 
   it('keeps branch-manager scope and omits the restricted tenant selector', async () => {
     hoisted.session = {
-      user: { role: 'branch_manager', branchId: 'branch-a', email: 'bm@example.com', name: 'BM' },
+      user: {
+        id: 'bm1',
+        role: 'branch_manager',
+        tenantId: 't1',
+        branchId: 'branch-a',
+        email: 'bm@example.com',
+        name: 'BM',
+      },
     };
     hoisted.shellProps.length = 0;
     hoisted.listSuperAdminTenantOptionsMock.mockClear();
@@ -216,13 +228,13 @@ describe('AdminLayout super-admin tenant selector', () => {
   it('never lists tenants for a non-super-admin and degrades to none on failure', async () => {
     hoisted.listSuperAdminTenantOptionsMock.mockClear();
     hoisted.session = {
-      user: { role: 'admin', tenantId: 't1', email: 'admin@example.com', name: 'Admin' },
+      user: { id: 'u1', role: 'admin', tenantId: 't1', email: 'admin@example.com', name: 'Admin' },
     };
     await AdminLayout({ children: null, params: Promise.resolve({ locale: 'en' }) });
     expect(hoisted.listSuperAdminTenantOptionsMock).not.toHaveBeenCalled();
 
     hoisted.session = {
-      user: { role: 'super_admin', tenantId: 't1', email: 'sa@example.com', name: 'SA' },
+      user: { id: 'sa1', role: 'super_admin', tenantId: 't1', email: 'sa@example.com', name: 'SA' },
     };
     hoisted.authorizeSessionTenantMock.mockResolvedValue(null);
     await expect(
