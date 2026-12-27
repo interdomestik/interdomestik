@@ -10,6 +10,9 @@ Owns the claim case: its lifecycle state and the guarded transition between stat
 
 The staff page can pass a `queue` option to `getStaffClaimsList` for a filtered page,
 counts across that same searchable queue, and the earliest overdue and upcoming deadlines.
+The result's `capped` flag identifies a search window with more than 2,000 candidates. Only the
+newest 2,000 can contribute rows, counts or deadlines in that window. A localized task-label
+search checks the derived task within those candidates.
 The existing tenant, branch and assignment scope applies to every result. Request and register
 attention is available only for the assigned staff member under the existing read admissions.
 The branch manager uses the plain list and count.

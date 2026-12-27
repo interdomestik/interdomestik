@@ -46,6 +46,8 @@
             "late": "Überfällig"
           },
           "results": "Angezeigte Fälle · {count, number}",
+          "capped_results": "Angezeigte Fälle · {count, number}+",
+          "cap_notice": "Die Zahlen beziehen sich auf die 2.000 neuesten geprüften Fälle. Grenzen Sie die Liste mit der Suche oder Filtern ein.",
           "group": {
             "staff": "Büro bearbeitet",
             "member": "Wartet auf Mitglied"

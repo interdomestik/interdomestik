@@ -146,6 +146,7 @@ describe('StaffClaimsPage', () => {
     hoisted.getStaffClaimsListMock.mockResolvedValueOnce({
       page: 1,
       attention: {},
+      capped: false,
       oldestLate: null,
       nextDeadline: null,
       counts: { all: 3, office: 3, member: 0, late: 0 },

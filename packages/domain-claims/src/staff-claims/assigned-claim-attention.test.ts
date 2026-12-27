@@ -37,6 +37,8 @@ vi.mock('@interdomestik/database', () => ({
   claimCorrespondence: {
     tenantId: 'correspondence.tenant_id',
     claimId: 'correspondence.claim_id',
+    id: 'correspondence.id',
+    inReplyToId: 'correspondence.in_reply_to_id',
     direction: 'correspondence.direction',
     followUpAt: 'correspondence.follow_up_at',
   },
@@ -93,7 +95,7 @@ describe('getAssignedStaffClaimAttention', () => {
     mocks.query.from.mockReturnValue(mocks.query);
     mocks.query.innerJoin.mockReturnValue(mocks.query);
     mocks.query.leftJoin.mockReturnValue(mocks.query);
-    mocks.query.where.mockReset().mockReturnValueOnce(mocks.query).mockResolvedValue([]);
+    mocks.query.where.mockReset().mockReturnValue(mocks.query);
     mocks.query.groupBy.mockReset().mockResolvedValue([]);
   });
 
@@ -184,16 +186,13 @@ describe('getAssignedStaffClaimAttention', () => {
         hasEvidence: false,
       },
     ]);
-    mocks.query.where
-      .mockReset()
-      .mockReturnValueOnce(mocks.query)
-      .mockResolvedValueOnce([
-        {
-          claimId: 'claim-1',
-          caseDueAt: new Date('2026-09-28T12:00:00.000Z'),
-          outboundDueAt: null,
-        },
-      ]);
+    mocks.query.groupBy.mockResolvedValueOnce([
+      {
+        claimId: 'claim-1',
+        caseDueAt: new Date('2026-09-28T12:00:00.000Z'),
+        outboundDueAt: null,
+      },
+    ]);
     const result = await getAssignedStaffClaimAttention(
       staffSession,
       registerAuthority,
@@ -208,16 +207,13 @@ describe('getAssignedStaffClaimAttention', () => {
   });
 
   it('includes the earliest past case or unanswered outbound follow-up for the assigned claim', async () => {
-    mocks.query.where
-      .mockReset()
-      .mockReturnValueOnce(mocks.query)
-      .mockResolvedValueOnce([
-        {
-          claimId: 'claim-1',
-          caseDueAt: new Date('2026-09-28T12:00:00.000Z'),
-          outboundDueAt: new Date('2026-09-27T12:00:00.000Z'),
-        },
-      ]);
+    mocks.query.groupBy.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      {
+        claimId: 'claim-1',
+        caseDueAt: new Date('2026-09-28T12:00:00.000Z'),
+        outboundDueAt: new Date('2026-09-27T12:00:00.000Z'),
+      },
+    ]);
     await expect(
       getAssignedStaffClaimAttention(staffSession, registerAuthority, ['claim-1'], now)
     ).resolves.toEqual({
@@ -261,7 +257,6 @@ describe('getAssignedStaffClaimAttention', () => {
     const branchSession = {
       user: { ...staffSession.user, branchId: 'branch-1' },
     } as ClaimsSession;
-    mocks.query.where.mockReset().mockReturnValueOnce(mocks.query).mockResolvedValueOnce([]);
     await getAssignedStaffClaimAttention(branchSession, branchAuthority, ['claim-1'], now);
     expect(mocks.query.where).toHaveBeenNthCalledWith(
       1,

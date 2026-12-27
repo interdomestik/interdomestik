@@ -46,6 +46,8 @@
             "late": "Zakasneli"
           },
           "results": "Prikazani predmeti · {count, number}",
+          "capped_results": "Prikazani predmeti · {count, number}+",
+          "cap_notice": "Brojevi obuhvataju najnovijih 2.000 pregledanih predmeta. Suzite listu pretragom ili filterima.",
           "group": {
             "staff": "Kancelarija radi",
             "member": "Čeka se član"

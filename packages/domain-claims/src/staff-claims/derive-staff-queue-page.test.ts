@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import {
+  deriveStaffQueuePage,
+  matchingStaffQueueTasks,
+  type StaffQueueAttentionDates,
+  type StaffQueueCandidate,
+} from './derive-staff-queue-page';
+
+const now = new Date('2026-03-15T10:00:00Z');
+const past = new Date('2026-03-10T10:00:00Z');
+const older = new Date('2026-03-09T10:00:00Z');
+const future = new Date('2026-03-16T10:00:00Z');
+
+function candidate(id: string, overrides: Partial<StaffQueueCandidate> = {}): StaffQueueCandidate {
+  return { id, title: id, claimNumber: null, staffId: 'staff', matchesText: true, ...overrides };
+}
+
+const candidates = [candidate('member'), candidate('office'), candidate('free', { staffId: null })];
+const datesByClaim = new Map<string, StaffQueueAttentionDates>([
+  ['member', { request: { hasEvidence: false, memberDueAt: past, upcomingDueAt: future } }],
+  ['office', { caseDueAt: older, outboundDueAt: older, outboundUpcomingAt: now }],
+]);
+
+const defaults = {
+  candidates,
+  datesByClaim,
+  now,
+  matchingTasks: new Set<string>(),
+  limit: 1,
+  page: 1,
+};
+
+describe('deriveStaffQueuePage', () => {
+  it('counts each case in one group, with a late view across both groups', () => {
+    const first = deriveStaffQueuePage({ ...defaults, view: 'late' });
+    const second = deriveStaffQueuePage({ ...defaults, view: 'late', page: 2 });
+    expect(first.counts).toEqual({ all: 3, office: 2, member: 1, late: 2 });
+    expect(second.counts).toEqual(first.counts);
+    expect(first.pageIds).toEqual(['member']);
+    expect(first.attention.member).toMatchObject({ nextActor: 'member', task: 'contact' });
+    expect(second.pageIds).toEqual(['office']);
+    expect(second.attention.office).toMatchObject({ nextActor: 'staff', task: 'register' });
+    expect(first.oldestLate).toMatchObject({
+      id: 'office',
+      dueAt: older.toISOString(),
+      source: 'case_register',
+    });
+    expect(first.nextDeadline).toMatchObject({
+      id: 'office',
+      dueAt: now.toISOString(),
+      source: 'correspondence',
+    });
+  });
+
+  it('searches localized task labels and recomputes the view and deadlines over the matches', () => {
+    const result = deriveStaffQueuePage({
+      ...defaults,
+      candidates: candidates.map(claim => ({ ...claim, matchesText: false })),
+      matchingTasks: matchingStaffQueueTasks('  KONTAKTO ', { contact: ['Kontakto anëtarin'] }),
+      view: 'member',
+      page: 9,
+    });
+    expect(result.counts).toEqual({ all: 1, office: 0, member: 1, late: 1 });
+    expect(result.pageIds).toEqual(['member']);
+    expect(result.page).toBe(1);
+    expect(result.oldestLate).toMatchObject({ id: 'member', source: 'member_request' });
+    expect(result.nextDeadline).toMatchObject({ id: 'member', source: 'member_request' });
+  });
+
+  it('keeps an overdue register task ahead of evidence and preserves both deadline sources', () => {
+    const result = deriveStaffQueuePage({
+      ...defaults,
+      candidates: [candidate('mixed')],
+      datesByClaim: new Map([
+        [
+          'mixed',
+          {
+            request: { hasEvidence: true, memberDueAt: older, upcomingDueAt: future },
+            outboundDueAt: past,
+            outboundUpcomingAt: future,
+            caseDueAt: future,
+          },
+        ],
+      ]),
+      view: 'office',
+    });
+    expect(result.attention.mixed).toMatchObject({
+      nextActor: 'staff',
+      task: 'register',
+      deadline: { dueAt: past.toISOString(), source: 'correspondence' },
+    });
+    expect(result.oldestLate).toMatchObject({
+      dueAt: older.toISOString(),
+      source: 'member_request',
+    });
+    expect(result.nextDeadline).toMatchObject({
+      dueAt: future.toISOString(),
+      source: 'case_register',
+    });
+  });
+
+  it.each([2000, 2001])(
+    'pages through at most 2000 newest cases when there are %s candidates',
+    count => {
+      const result = deriveStaffQueuePage({
+        ...defaults,
+        candidates: Array.from({ length: count }, (_, index) => candidate(`case-${index}`)),
+        view: 'all',
+        page: 101,
+        limit: 20,
+      });
+      expect(result.capped).toBe(count === 2001);
+      expect(result.page).toBe(100);
+      expect(result.counts).toEqual({ all: 2000, office: 2000, member: 0, late: 0 });
+      expect(result.pageIds).toEqual(
+        Array.from({ length: 20 }, (_, index) => `case-${1980 + index}`)
+      );
+    }
+  );
+});

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { StaffQueueOptions } from '@interdomestik/domain-claims';
 import { expect } from 'vitest';
+import { assertStaffQueueReadCounts } from './staff-queue-read-counts';
 
 export async function proveStaffQueue({
   prefix,
@@ -59,10 +60,10 @@ export async function proveStaffQueue({
     role: 'staff',
     branchId,
   });
-  const read = (view: StaffQueueOptions['view'], page = 1, search?: string) =>
+  const read = (view: StaffQueueOptions['view'], page = 1, search?: string, limit = 1) =>
     getStaffClaimsList({
       authority,
-      limit: 1,
+      limit,
       search,
       queue: { session, page, view, now },
     });
@@ -182,6 +183,7 @@ export async function proveStaffQueue({
       },
     ]);
 
+    await assertStaffQueueReadCounts(read, { first, late, free });
     const pageOne = await read('all');
     const pageTwo = await read('all', 2);
     const pageThree = await read('all', 3);

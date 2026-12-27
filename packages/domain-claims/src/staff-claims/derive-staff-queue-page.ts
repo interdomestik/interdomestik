@@ -1,0 +1,158 @@
+import type { AssignedClaimAttention, StaffClaimDeadline } from './assigned-claim-attention';
+import type {
+  StaffQueueDeadline,
+  StaffQueueOptions,
+  StaffQueuePage,
+} from './staff-claims-queue-read';
+
+export const STAFF_QUEUE_LIMIT = 2000;
+
+export type StaffQueueCandidate = {
+  id: string;
+  title: string | null;
+  claimNumber: string | null;
+  staffId: string | null;
+  matchesText: boolean | null;
+};
+
+export type StaffQueueAttentionDates = {
+  request?: { hasEvidence: boolean; memberDueAt: Date | null; upcomingDueAt: Date | null };
+  caseDueAt?: Date | null;
+  outboundDueAt?: Date | null;
+  outboundUpcomingAt?: Date | null;
+};
+
+function queueDeadline(
+  claim: StaffQueueCandidate,
+  dates: readonly (readonly [Date | null | undefined, StaffClaimDeadline['source']])[],
+  notBefore?: Date
+): StaffQueueDeadline | null {
+  let first: StaffQueueDeadline | null = null;
+  for (const [date, source] of dates) {
+    if (!date || (notBefore && date < notBefore)) continue;
+    const dueAt = date.toISOString();
+    if (!first || dueAt < first.dueAt) {
+      first = { id: claim.id, title: claim.title, claimNumber: claim.claimNumber, dueAt, source };
+    }
+  }
+  return first;
+}
+
+function earlier(first: StaffQueueDeadline | null, second: StaffQueueDeadline | null) {
+  if (!first) return second;
+  if (!second) return first;
+  if (second.dueAt === first.dueAt) return second.id < first.id ? second : first;
+  return second.dueAt < first.dueAt ? second : first;
+}
+
+export function matchingStaffQueueTasks(
+  search: string | undefined,
+  labels: StaffQueueOptions['taskLabels']
+) {
+  const term = search?.trim().toLowerCase();
+  return new Set(
+    Object.entries(labels ?? {})
+      .filter(([, words]) => term && words.some(word => word.toLowerCase().includes(term)))
+      .map(([task]) => task)
+  );
+}
+
+/** The candidates arrive newest first. The extra row detects an incomplete search window. */
+export function deriveStaffQueuePage({
+  candidates,
+  datesByClaim,
+  matchingTasks,
+  page,
+  view,
+  limit,
+  now,
+}: {
+  candidates: readonly StaffQueueCandidate[];
+  datesByClaim: ReadonlyMap<string, StaffQueueAttentionDates>;
+  matchingTasks: ReadonlySet<string>;
+  page: number;
+  view: StaffQueueOptions['view'];
+  limit: number;
+  now: Date;
+}): Omit<StaffQueuePage, 'claims'> & { capped: boolean; pageIds: string[] } {
+  const capped = candidates.length > STAFF_QUEUE_LIMIT;
+  const counts = { all: 0, office: 0, member: 0, late: 0 };
+  const selected: { id: string; attention: AssignedClaimAttention }[] = [];
+  const nowIso = now.toISOString();
+  let oldestLate: StaffQueueDeadline | null = null;
+  let nextDeadline: StaffQueueDeadline | null = null;
+
+  for (const claim of candidates.slice(0, STAFF_QUEUE_LIMIT)) {
+    const { request, caseDueAt, outboundDueAt, outboundUpcomingAt } =
+      datesByClaim.get(claim.id) ?? {};
+    const officeDue = queueDeadline(claim, [
+      [caseDueAt, 'case_register'],
+      [outboundDueAt, 'correspondence'],
+    ]);
+    const officeLate = officeDue !== null && officeDue.dueAt < nowIso;
+    const memberLate = !!request?.memberDueAt && request.memberDueAt < now;
+    const nextActor =
+      officeLate || request?.hasEvidence ? 'staff' : request ? 'member' : 'untracked';
+    let task: AssignedClaimAttention['task'];
+    if (officeLate) task = 'register';
+    else if (request?.hasEvidence) task = 'review';
+    else if (memberLate) task = 'contact';
+    else if (request) task = 'await';
+    else if (officeDue) task = 'register';
+    else if (claim.staffId === null) task = 'assign';
+    if (!claim.matchesText && (!task || !matchingTasks.has(task))) continue;
+
+    const group = nextActor === 'member' ? 'member' : 'office';
+    counts.all += 1;
+    counts[group] += 1;
+    const earliestDue = earlier(
+      officeDue,
+      queueDeadline(claim, [[request?.memberDueAt, 'member_request']])
+    );
+    const late = earliestDue !== null && (officeLate || memberLate);
+    if (late) {
+      counts.late += 1;
+      oldestLate = earlier(oldestLate, earliestDue);
+    }
+    nextDeadline = earlier(
+      nextDeadline,
+      queueDeadline(
+        claim,
+        [
+          [caseDueAt, 'case_register'],
+          [outboundUpcomingAt, 'correspondence'],
+          [request?.upcomingDueAt, 'member_request'],
+        ],
+        now
+      )
+    );
+
+    if (view === 'all' || view === group || (view === 'late' && late)) {
+      const deadline = task === 'register' ? officeDue : earliestDue;
+      selected.push({
+        id: claim.id,
+        attention: {
+          nextActor,
+          task,
+          deadline: deadline ? { dueAt: deadline.dueAt, source: deadline.source } : undefined,
+          overdueFollowUpDueAt: late ? (deadline?.dueAt ?? null) : null,
+          overdueFollowUpSource:
+            late && deadline?.source !== 'member_request' ? 'case_register' : undefined,
+        },
+      });
+    }
+  }
+
+  const selectedPage = Math.min(page, Math.max(1, Math.ceil(selected.length / limit)));
+  const offset = (selectedPage - 1) * limit;
+  const rows = selected.slice(offset, offset + limit);
+  return {
+    counts,
+    capped,
+    page: selectedPage,
+    pageIds: rows.map(row => row.id),
+    attention: Object.fromEntries(rows.map(row => [row.id, row.attention])),
+    oldestLate,
+    nextDeadline,
+  };
+}

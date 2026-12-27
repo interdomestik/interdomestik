@@ -164,4 +164,21 @@ describe('assigned staff queue facets', () => {
     await expect(renderPage()).rejects.toThrow('queue read failed');
     expect(mocks.countClaims).not.toHaveBeenCalled();
   });
+
+  it('qualifies capped counts and stops pagination at the last scanned page', async () => {
+    mocks.getClaims.mockResolvedValueOnce(
+      queueFixture({
+        capped: true,
+        page: 100,
+        counts: { all: 2000, office: 1995, member: 5, late: 0 },
+        claims: [queueClaim],
+      })
+    );
+    await renderPage({ page: '101' });
+    expect(screen.getByTestId('staff-claims-page-filter-all')).toHaveTextContent('2,000+');
+    expect(screen.getByTestId('staff-claims-page-filter-member')).toHaveTextContent('5+');
+    expect(screen.getByRole('status')).toHaveTextContent('2,000+');
+    expect(screen.getByText(/Search or use filters to narrow/)).toBeVisible();
+    expect(screen.queryByTestId('staff-claims-page-next')).not.toBeInTheDocument();
+  });
 });

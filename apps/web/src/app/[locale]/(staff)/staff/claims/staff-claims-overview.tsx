@@ -45,7 +45,10 @@ export function StaffClaimsOverview({
             data-testid={`staff-claims-page-filter-${value}`}
           >
             <span>{tClaims(`staff_queue.picture.filter.${value}`)}</span>
-            <b>{formatNumber(count, locale)}</b>
+            <b>
+              {formatNumber(count, locale)}
+              {queue.capped && '+'}
+            </b>
           </Link>
         ))}
       </nav>

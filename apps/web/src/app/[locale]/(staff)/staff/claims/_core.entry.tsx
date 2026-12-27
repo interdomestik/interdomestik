@@ -118,7 +118,11 @@ export default async function StaffClaimsPage({
   };
   const paginationHref = (page: number) =>
     `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page })}`;
-  const shown = view && tClaims('staff_queue.picture.results', { count: total });
+  const shown =
+    view &&
+    tClaims(queue?.capped ? 'staff_queue.picture.capped_results' : 'staff_queue.picture.results', {
+      count: total,
+    });
   const hasActiveFilters =
     !!currentSearch ||
     !!currentStatus ||
@@ -206,8 +210,9 @@ export default async function StaffClaimsPage({
         statusOptions={statusFilterOptions}
         showDefaultAssignment={session.user.role === 'staff'}
       >
+        {queue?.capped && <p>{tClaims('staff_queue.picture.cap_notice')}</p>}
         <output className="sr-only" data-testid="staff-claims-results-count">
-          {resultsCount}
+          {!queue?.capped && resultsCount}
           {resultsFilters && <> {resultsFilters}</>}
           {view && (
             <>

@@ -46,6 +46,8 @@
             "late": "Overdue"
           },
           "results": "Cases shown · {count, number}",
+          "capped_results": "Cases shown · {count, number}+",
+          "cap_notice": "Counts cover the newest 2,000 cases checked. Search or use filters to narrow the list.",
           "group": {
             "staff": "Office is working",
             "member": "Awaiting member"

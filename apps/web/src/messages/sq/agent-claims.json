@@ -46,6 +46,8 @@
             "late": "Të vonuara"
           },
           "results": "Raste të shfaqura · {count, number}",
+          "capped_results": "Rastet e shfaqura · {count, number}+",
+          "cap_notice": "Numrat mbulojnë 2 000 rastet më të fundit të kontrolluara. Kërkoni ose përdorni filtrat për ta ngushtuar listën.",
           "group": {
             "staff": "Punon zyra",
             "member": "Pritet anëtari"

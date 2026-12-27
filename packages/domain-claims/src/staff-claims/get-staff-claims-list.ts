@@ -4,7 +4,6 @@ import {
   claims,
   desc,
   eq,
-  ilike,
   inArray,
   user,
   type TenantTransaction,
@@ -12,10 +11,19 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { aliasedTable, or, sql } from 'drizzle-orm';
+import { aliasedTable, sql, type SQL } from 'drizzle-orm';
 import type { DiasporaOriginFilter } from '../claims/diaspora-origin-filter';
 import { claimLifecycleStatusSql } from '../claims/lifecycle-read-sql';
-import { resolveRegisterQueueActor } from '../claims/case-register-access';
+import {
+  readAssignedAttentionInputs,
+  resolveAssignedAttentionReader,
+} from './assigned-claim-attention';
+import {
+  deriveStaffQueuePage,
+  matchingStaffQueueTasks,
+  STAFF_QUEUE_LIMIT,
+  type StaffQueueAttentionDates,
+} from './derive-staff-queue-page';
 import { buildValidDiasporaOriginNoteCondition } from './staff-claims-diaspora-origin-notes';
 import {
   buildStaffClaimsListConditions,
@@ -24,9 +32,7 @@ import {
 import { mapStaffClaimsListRows, type StaffClaimsListItem } from './staff-claims-list-mapper';
 import { resolveStaffClaimReader } from './reader-policy';
 import {
-  mapStaffQueuePage,
-  staffQueueStatement,
-  type StaffQueueReadRow,
+  readStaffQueueCandidates,
   type StaffQueueOptions,
   type StaffQueuePage,
 } from './staff-claims-queue-read';
@@ -110,66 +116,74 @@ export async function getStaffClaimsList(
   const reader = resolveStaffClaimReader(authority);
   if (!reader) return null;
   const { tenantId } = reader;
-  if (params.queue) {
+  const { queue } = params;
+  if (queue) {
     if (reader.role !== 'staff') return null;
-    const { queue } = params;
-    const actor = queue.session.user;
-    const attentionAdmitted =
-      actor.role === reader.role &&
-      actor.id === reader.staffId &&
-      (actor.branchId?.trim() || null) === reader.branchId;
     return withTenantAuthority(authority, async tx => {
-      const pattern = `%${search?.trim() ?? ''}%`;
-      const textMatches = tx
-        .select({ match: sql`1` })
-        .from(claims)
-        .leftJoin(user, eq(claims.userId, user.id))
-        .where(
-          and(
-            eq(claims.tenantId, sql`classified.tenant_id`),
-            eq(claims.id, sql`classified.id`),
-            or(
-              ilike(claims.title, pattern),
-              ilike(claims.companyName, pattern),
-              ilike(claims.claimNumber, pattern),
-              ilike(user.name, pattern),
-              ilike(user.memberNumber, pattern)
-            )
-          )
-        );
-      const scope = tx
-        .select({
-          tenantId: claims.tenantId,
-          id: claims.id,
-          staffId: sql`${claims.staffId}`.as('staff_id'),
-          updatedAt: sql`${claims.updatedAt}`.as('updated_at'),
-          claimNumber: claims.claimNumber,
-          title: claims.title,
-        })
-        .from(claims)
-        .leftJoin(user, eq(claims.userId, user.id))
-        .where(buildQueueScope({ ...params, search: undefined }, tenantId, tx));
-      const result = await tx.execute<StaffQueueReadRow>(
-        staffQueueStatement({
-          scope,
-          textMatches,
-          attentionStaffId: attentionAdmitted ? reader.staffId : null,
-          registerAdmitted: Boolean(resolveRegisterQueueActor(queue.session, authority)),
-          queue,
-          limit,
-          search,
-        })
-      );
-      const { rows, ...page } = mapStaffQueuePage(result);
-      const history = await readQueueOrigins(
+      const scopeFilters = { ...params, search: undefined };
+      const attentionReader = resolveAssignedAttentionReader(queue.session, authority);
+      const matchingTasks = matchingStaffQueueTasks(search, queue.taskLabels);
+      const now = queue.now ?? new Date();
+      const candidates = await readStaffQueueCandidates(
         tx,
-        tenantId,
-        rows.map(row => row.id)
+        buildQueueScope(scopeFilters, tenantId, tx),
+        search,
+        attentionReader?.staffId,
+        matchingTasks
       );
+      const datesByClaim = new Map<string, StaffQueueAttentionDates>();
+      if (attentionReader) {
+        const ownIds = candidates
+          .slice(0, STAFF_QUEUE_LIMIT)
+          .filter(claim => claim.staffId === attentionReader.staffId)
+          .map(claim => claim.id);
+        const { requests, followUps } = await readAssignedAttentionInputs(
+          tx,
+          attentionReader,
+          queue.session,
+          authority,
+          ownIds,
+          now
+        );
+        for (const request of requests) datesByClaim.set(request.claimId, { request });
+        for (const { claimId, ...dates } of followUps) {
+          datesByClaim.set(claimId, { ...datesByClaim.get(claimId), ...dates });
+        }
+      }
+      const { pageIds, ...page } = deriveStaffQueuePage({
+        candidates,
+        datesByClaim,
+        matchingTasks,
+        page: queue.page,
+        view: queue.view,
+        limit,
+        now,
+      });
+      if (pageIds.length === 0) return { ...page, claims: [] };
+
+      const rows = await selectStaffClaimsRows(
+        tx,
+        and(buildQueueScope(scopeFilters, tenantId, tx), inArray(claims.id, pageIds)),
+        true
+      );
+      const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
+      if (
+        rows.length !== pageIds.length ||
+        rows.some(row => {
+          const candidate = byId.get(row.id);
+          return (
+            !candidate ||
+            row.staffId !== candidate.staffId ||
+            row.updatedAt?.getTime() !== candidate.updatedAt?.getTime()
+          );
+        })
+      ) {
+        throw new Error('Staff claim queue changed while reading its page');
+      }
+      const history = await readQueueOrigins(tx, tenantId, pageIds);
       return { ...page, claims: mapStaffClaimsListRows(rows, history) };
     });
   }
-  const assignee = aliasedTable(user, 'assignee');
 
   const { rows, historyRows } = await withTenantAuthority(authority, async tx => {
     const scopedWhere = buildQueueScope(
@@ -177,30 +191,7 @@ export async function getStaffClaimsList(
       tenantId,
       tx
     );
-    // db-access-guard: tenant-scoped -- reason: scopedWhere is consumed under RLS context
-    const rows = await tx
-      .select({
-        id: claims.id,
-        claimNumber: claims.claimNumber,
-        companyName: claims.companyName,
-        title: claims.title,
-        status: claimLifecycleStatusSql(),
-        caseLifecycleState: claims.caseLifecycleState,
-        recoveryLifecycleState: claims.recoveryLifecycleState,
-        staffId: claims.staffId,
-        assigneeName: assignee.name,
-        assigneeEmail: assignee.email,
-        updatedAt: claims.updatedAt,
-        memberName: user.name,
-        memberNumber: user.memberNumber,
-      })
-      .from(claims)
-      .leftJoin(user, eq(claims.userId, user.id))
-      .leftJoin(assignee, eq(claims.staffId, assignee.id))
-      .where(scopedWhere)
-      .orderBy(desc(claims.updatedAt), desc(claims.id))
-      .offset(offset)
-      .limit(limit);
+    const rows = await selectStaffClaimsRows(tx, scopedWhere).offset(offset).limit(limit);
 
     const historyRows = await readQueueOrigins(
       tx,
@@ -211,6 +202,45 @@ export async function getStaffClaimsList(
   });
 
   return mapStaffClaimsListRows(rows, historyRows);
+}
+
+function selectStaffClaimsRows(
+  tx: TenantTransaction,
+  scopedWhere: SQL | undefined,
+  scopeJoinedUsers = false
+) {
+  const assignee = aliasedTable(user, 'assignee');
+  return tx
+    .select({
+      id: claims.id,
+      claimNumber: claims.claimNumber,
+      companyName: claims.companyName,
+      title: claims.title,
+      status: claimLifecycleStatusSql(),
+      caseLifecycleState: claims.caseLifecycleState,
+      recoveryLifecycleState: claims.recoveryLifecycleState,
+      staffId: claims.staffId,
+      assigneeName: assignee.name,
+      assigneeEmail: assignee.email,
+      updatedAt: claims.updatedAt,
+      memberName: user.name,
+      memberNumber: user.memberNumber,
+    })
+    .from(claims)
+    .leftJoin(
+      user,
+      scopeJoinedUsers
+        ? and(eq(claims.userId, user.id), eq(user.tenantId, claims.tenantId))
+        : eq(claims.userId, user.id)
+    )
+    .leftJoin(
+      assignee,
+      scopeJoinedUsers
+        ? and(eq(claims.staffId, assignee.id), eq(assignee.tenantId, claims.tenantId))
+        : eq(claims.staffId, assignee.id)
+    )
+    .where(scopedWhere)
+    .orderBy(desc(claims.updatedAt), desc(claims.id));
 }
 
 async function readQueueOrigins(tx: TenantTransaction, tenantId: string, claimIds: string[]) {
