@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { expect } from 'vitest';
-import type { DisposableClient } from '../../../database/src/disposable-client';
-import { waitForLockWaiters } from '../../../database/test/exchange-rates-lock.fixture';
+import type { DisposableClient } from '../../../../database/src/disposable-client';
+import { waitForLockWaiters } from '../../../../database/test/exchange-rates-lock.fixture';
 import {
   insert,
   serial,
   type Scope as Seed,
-} from '../../../database/test/sponsor-seed.test-support';
-import { asPrincipal, staffOf } from '../../../database/test/wp09-import.fixture';
+} from '../../../../database/test/sponsor-seed.test-support';
+import { asPrincipal, staffOf } from '../../../../database/test/wp09-import.fixture';
 import {
   addActor,
   audit,
@@ -16,13 +16,13 @@ import {
   grant,
   insertTimedEvidence,
   seedImport,
-} from '../../../database/test/wp18-import.fixture';
-import { prepareGroups, submissionMac } from './evidence.server';
-import { importMac } from './mac.server';
-import type { Scope } from './protocol.server';
+} from '../../../../database/test/wp18-import.fixture';
+import { prepareGroups, submissionMac } from '../evidence.server';
+import { importMac } from '../mac.server';
+import type { Scope } from '../protocol.server';
 import { company, direct, sheet, synthetic } from './synthetic.test-support';
 
-type Execute = typeof import('./commands.server').executeImport;
+type Execute = typeof import('../commands.server').executeImport;
 type Race = 'duplicate' | 'hidden' | 'last-seat';
 
 async function prepareRace(db: DisposableClient, kind: Race) {
