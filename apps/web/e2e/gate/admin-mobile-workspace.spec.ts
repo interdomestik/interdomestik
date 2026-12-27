@@ -13,6 +13,7 @@ import sq from '../../src/messages/sq/admin-claims.json';
 import mk from '../../src/messages/mk/admin-claims.json';
 import sr from '../../src/messages/sr/admin-claims.json';
 import de from '../../src/messages/de/admin-claims.json';
+import { expectGeometricallyUncovered } from './admin-mobile-workspace.fixture';
 
 const catalogs = { en, sq, mk, sr, de };
 const widths = [360, 390, 430, 320];
@@ -54,41 +55,6 @@ async function expectUncovered(control: Locator): Promise<void> {
 async function expectEnabledAndUncovered(control: Locator): Promise<void> {
   await expect(control).toBeEnabled();
   await expectUncovered(control);
-}
-
-async function expectGeometricallyUncovered(control: Locator): Promise<void> {
-  await control.scrollIntoViewIfNeeded();
-  await expect(control).toBeVisible();
-  await expect
-    .poll(() =>
-      control.evaluate(element => {
-        const box = element.getBoundingClientRect();
-        if (
-          box.left < 0 ||
-          box.top < 0 ||
-          box.right > window.innerWidth ||
-          box.bottom > window.innerHeight
-        ) {
-          return false;
-        }
-        const shellParts = document.querySelectorAll(
-          '[data-role-shell-header], [data-role-shell-bottom-navigation]'
-        );
-        for (const part of shellParts) {
-          const shell = part.getBoundingClientRect();
-          if (
-            box.left < shell.right &&
-            box.right > shell.left &&
-            box.top < shell.bottom &&
-            box.bottom > shell.top
-          ) {
-            return false;
-          }
-        }
-        return true;
-      })
-    )
-    .toBe(true);
 }
 
 /** Puts the control where the dock covers it; scrolling to it must bring it clear of the dock. */
