@@ -24,9 +24,8 @@ function placeBox(root: HTMLElement, mayMove: boolean) {
 }
 
 const BOX =
-  'cookie-consent-banner fixed left-4 right-4 z-50 rounded-panel border border-border bg-card p-4 shadow-lg [overflow-wrap:anywhere] sm:left-auto sm:max-w-xl sm:p-5 xl:max-w-[23rem]';
-// Equal buttons side by side, or one below the other when a label needs the width.
-const ACTIONS = 'mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2';
+  'cookie-consent-banner fixed left-4 right-4 z-50 rounded-panel border border-border bg-card p-2 shadow-lg [overflow-wrap:anywhere] sm:left-auto sm:w-[22rem] sm:max-w-[calc(100%-2rem)]';
+const CHOICE = 'h-auto min-h-11 min-w-0 whitespace-normal px-2 text-center';
 
 export function CookieConsentBanner() {
   const { consent, ready } = useCookieConsent();
@@ -38,6 +37,7 @@ function ConsentBox() {
   const t = useTranslations('common.cookie_consent');
   const mayMove = !SIGNED_IN_PATH.test(usePathname() ?? '');
   const bannerRef = useRef<HTMLElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
     const banner = bannerRef.current;
@@ -58,8 +58,8 @@ function ConsentBox() {
       frame = requestAnimationFrame(place);
     });
     observer.observe(banner, { box: 'border-box' });
-    // The heading changes size with the reader's text size even while the box itself does not.
-    if (banner.firstElementChild) observer.observe(banner.firstElementChild);
+    // The summary can change size with the reader's text while the box is height-limited.
+    if (summaryRef.current) observer.observe(summaryRef.current);
     window.addEventListener('resize', place);
 
     return () => {
@@ -83,21 +83,31 @@ function ConsentBox() {
       className={BOX}
       aria-live="polite"
     >
-      <h2 className="text-base font-semibold text-foreground">{t('title')}</h2>
-      <p className="type-small mt-2">{t('description')}</p>
-      <p className="type-small mt-1">{t('details')}</p>
-      <div className={ACTIONS}>
+      <div className="grid grid-cols-2 gap-2">
         <Button
           variant="outline"
+          className={CHOICE}
           data-testid="cookie-consent-decline"
           onClick={() => handleDecision('necessary')}
         >
           {t('decline')}
         </Button>
-        <Button data-testid="cookie-consent-accept" onClick={() => handleDecision('accepted')}>
+        <Button
+          variant="outline"
+          className={CHOICE}
+          data-testid="cookie-consent-accept"
+          onClick={() => handleDecision('accepted')}
+        >
           {t('accept')}
         </Button>
       </div>
+      <details className="mt-1">
+        <summary ref={summaryRef} className="min-h-6 cursor-pointer text-sm text-foreground">
+          <h2 className="inline text-sm font-semibold">{t('title')}</h2>
+        </summary>
+        <p className="type-small mt-2">{t('description')}</p>
+        <p className="type-small mt-1">{t('details')}</p>
+      </details>
     </section>
   );
 }

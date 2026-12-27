@@ -11,8 +11,8 @@ html.consent-banner-open body {
 
 .cookie-consent-banner {
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-  /* Enlarged text scrolls inside the box instead of leaving the screen. */
-  max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom, 0px));
+  /* Expanded details and large text scroll inside the box, leaving room to read the page. */
+  max-height: 50dvh;
   overflow-y: auto;
 }
 
@@ -42,6 +42,7 @@ html.consent-banner-beside .cookie-consent-banner {
 
 html.consent-banner-below .cookie-consent-banner {
   position: static;
+  width: auto;
   max-width: none;
   max-height: none;
   margin: 1rem calc(1rem + env(safe-area-inset-right, 0px))
