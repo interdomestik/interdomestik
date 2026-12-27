@@ -32,14 +32,20 @@ async function expectHome(page: Page, info: TestInfo) {
   const regions = portal(page).locator('section[aria-label]');
   await expect(regions).toHaveCount(2);
   await expect(portal(page).getByTestId('member-portal-disclaimer')).toHaveText(copy.disclaimer);
+  const more = portal(page).getByTestId('member-home-more');
+  await more.locator('summary').click();
   for (const [index, key] of (['case', 'actions'] as const).entries()) {
     const region = regions.nth(index);
     await expect(region).toHaveAccessibleName(copy.regions[key].label);
     await expect(region).toBeVisible();
     // Regions must settle beyond structural loading.
-    const settled = key === 'actions' ? 'a' : 'li,[role="alert"]';
-    await expect(region.locator(settled).first()).toBeVisible();
+    const settled =
+      key === 'actions'
+        ? region.locator('a')
+        : more.getByTestId('member-home-case-list').locator('li,[role="alert"]');
+    await expect(settled.first()).toBeVisible();
   }
+  await more.locator('summary').click();
 }
 
 async function expectChild(page: Page, info: TestInfo, path: string, marker: string) {

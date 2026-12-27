@@ -1,14 +1,19 @@
 import type { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { Button } from '@interdomestik/ui';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Camera, ChevronRight, FileText } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
 import { memberCaseHref } from './member-case-href';
-import { headlineClass } from './member-headline';
+import { ChassisPhotoArt, DocumentRequestArt } from './member-home-art';
+import { asksForChassisPhoto, officeDeadlinePassed, previewWords } from './member-home-case';
+import hero from './member-home-hero.module.css';
 import styles from './member-home.module.css';
+import type { MemberPortalCopy } from './member-portal-runtime';
+import requestStyles from './member-turn-region.module.css';
 
 export type PendingRequest = NonNullable<
   Awaited<ReturnType<typeof getMemberPendingInformationRequest>>
@@ -30,55 +35,91 @@ export type MemberTurnCopy = Readonly<{
 
 type Props = Readonly<{
   copy: MemberTurnCopy;
+  home: MemberPortalCopy['home'];
   locale: AppLocale;
   request: PendingRequest;
-  phase?: React.ReactNode;
+  overdue?: boolean;
+  caseHeading?: ReactNode;
 }>;
 
-/** The open document request with the earliest deadline: what, until when, and one action. */
-export function MemberTurn({ copy, locale, request, phase }: Props) {
-  const officeDeadline = formatPilotDateTime(request.dueAt, locale, '');
-  const overdue = Date.parse(request.dueAt) < Date.now();
-  // A claim id without an addressable detail URL keeps the request content but gets no link.
+/** Shows the existing earliest request, with its original link and deadline details. */
+export function MemberTurn({
+  copy,
+  home,
+  locale,
+  request,
+  overdue = officeDeadlinePassed(request.dueAt),
+  caseHeading,
+}: Props) {
   const caseHref = memberCaseHref(request.claimId);
-  // The case page keeps the full request and explanation.
-  const short = caseHref ? styles.short : '';
+  const photo = asksForChassisPhoto(request);
+  const Icon = photo ? Camera : FileText;
+  const what = photo
+    ? home.chassis_missing
+    : previewWords(request.requestedInformation, overdue ? 3 : 7);
+  const hint = photo ? home.chassis_hint : previewWords(request.explanationForMember, 5);
+  const officeTime = (
+    <>
+      <time dateTime={request.dueAt}>{formatPilotDateTime(request.dueAt, locale, '')}</time> (
+      {copy.office_time_zone})
+    </>
+  );
   return (
-    <section aria-label={copy.title} data-testid="member-turn">
-      {phase ?? <p className={styles.eyebrow}>{copy.title}</p>}
-      <h2 className={`${headlineClass(request.requestedInformation)} ${short}`}>
-        {request.requestedInformation}
-      </h2>
-      {!caseHref && <p className={`type-lead ${styles.lead}`}>{request.explanationForMember}</p>}
-      <dl className={styles.due}>
-        <dt className="type-small">{copy.office_deadline}</dt>
-        <dd>
-          <time dateTime={request.dueAt}>{officeDeadline}</time>{' '}
-          <span className="type-small">({copy.office_time_zone})</span>
-          {overdue && (
-            <p
-              className={`rounded-lg bg-[hsl(var(--warning-soft))] px-4 py-3 font-semibold text-[hsl(var(--warning-soft-foreground))] ${styles.late}`}
+    <section aria-label={copy.title} className={styles.panel} data-testid="member-turn">
+      <div className={hero.hero} data-illustrated>
+        <div className={hero.heroText}>
+          <p className={hero.eyebrow}>
+            <Icon aria-hidden="true" />
+            {copy.title}
+          </p>
+          {caseHeading}
+        </div>
+        {photo ? <ChassisPhotoArt /> : <DocumentRequestArt />}
+      </div>
+      <div className={styles.body}>
+        <h3 className={styles.what}>{what}</h3>
+        {!overdue && <p className={styles.lead}>{hint}</p>}
+        {overdue && (
+          <dl className={requestStyles.late}>
+            <dt className="sr-only">{copy.office_deadline}</dt>
+            <dd>{officeTime}</dd>
+            <dd>{copy.late_upload}</dd>
+          </dl>
+        )}
+        {caseHref && (
+          <Button asChild size="xl" className={styles.main}>
+            <Link
+              href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
+              prefetch={false}
             >
-              {copy.late_upload}
-            </p>
+              {photo && <Camera aria-hidden="true" />}
+              {photo ? home.add_photo : copy.open_request}
+              {!photo && <ArrowRight aria-hidden="true" />}
+            </Link>
+          </Button>
+        )}
+        <details className={requestStyles.more}>
+          <summary>
+            <span>{home.more}</span>
+            <ChevronRight aria-hidden="true" />
+          </summary>
+          {overdue && photo && <p>{home.chassis_hint}</p>}
+          {what !== request.requestedInformation && <p>{request.requestedInformation}</p>}
+          {(overdue || hint !== request.explanationForMember) && (
+            <p>{request.explanationForMember}</p>
           )}
-        </dd>
-      </dl>
-      {caseHref && (
-        <Button asChild size="xl" className={styles.main}>
-          <Link
-            href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
-            prefetch={false}
-          >
-            {copy.open_request}
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
-      )}
-      <dl className={`type-small ${styles.insurer}`}>
-        <dt>{copy.insurer_deadline}:</dt>
-        <dd>{copy.insurer_unconfirmed}</dd>
-      </dl>
+          <dl className={requestStyles.deadlines}>
+            {!overdue && (
+              <>
+                <dt>{copy.office_deadline}</dt>
+                <dd>{officeTime}</dd>
+              </>
+            )}
+            <dt>{copy.insurer_deadline}:</dt>
+            <dd>{copy.insurer_unconfirmed}</dd>
+          </dl>
+        </details>
+      </div>
     </section>
   );
 }

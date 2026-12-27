@@ -22,6 +22,8 @@ type Props = Readonly<{
   turn: CasePhaseTurn;
   size: 'large' | 'small' | 'officeList' | 'label';
   showNoAction?: boolean;
+  checkLabel?: string;
+  hideTurn?: boolean;
   turnLabel?: string;
   details?: ReactNode;
   occurred?: ReadonlySet<CasePhaseName>;
@@ -32,6 +34,8 @@ export function CasePhase({
   turn,
   size,
   showNoAction,
+  checkLabel,
+  hideTurn,
   occurred,
   turnLabel,
   details,
@@ -49,7 +53,7 @@ export function CasePhase({
 
   const outcome = 'outcome' in current ? current.outcome : null;
   const tone = outcome ?? turn;
-  const markLabel = t(`memberCase.phase.${current.label}`);
+  const markLabel = (phase === 'check' && checkLabel) || t(`memberCase.phase.${current.label}`);
   if (size === 'label') {
     const Icon = phaseIcon(MARKS[current.step - 1].Icon, 'current', phase);
     return (
@@ -89,7 +93,7 @@ export function CasePhase({
               total: formatNumber(MARKS.length, locale) ?? '',
             })}
           </span>
-          {caption && (
+          {caption && (!hideTurn || outcome) && (
             <span className={styles.pill}>
               {outcome && <OutcomeIcon aria-hidden="true" />}
               {caption}

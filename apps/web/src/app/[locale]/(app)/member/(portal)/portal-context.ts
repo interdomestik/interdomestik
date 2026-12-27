@@ -131,6 +131,9 @@ export function getMemberPortalContext(requestedLocale: string): Promise<PortalC
       disclaimer: portal.disclaimer,
       home: {
         ...portal.home,
+        more: dashboard('member_assistance.bottomNav.more'),
+        quiet: t('memberCase.phase.noAction'),
+        your_turn: memberTurnCopy.title,
         greeting: name
           ? dashboard('portal.home.greeting', { name })
           : dashboard('portal.home.greeting_plain'),
