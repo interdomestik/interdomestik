@@ -111,7 +111,7 @@ it.each(['reject', 'needs_info'])(
     });
     renderDrawer();
 
-    const action = await screen.findByRole('button', { name: decision, exact: true });
+    const action = await screen.findByRole('button', { name: decision });
     expect(within(action.parentElement!.parentElement!).getByText('Ana Doe')).toBeVisible();
     fireEvent.click(action);
     const note = screen.getByRole('textbox', { name: 'admin.leads.labels.note' });

@@ -62,15 +62,16 @@ function NextStep({
       <span data-testid="staff-claim-overdue-follow-up">
         <span
           id={followUp.id}
+          data-office-desktop=""
           data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
         >
-          <span data-office-desktop="">{followUp.text}</span>
-          <span data-office-phone="">
-            {attention?.nextActor === 'member' && !attention.overdueFollowUpSource && (
-              <>{tClaims('informationRequest.requestedInformation')} · </>
-            )}
-            {deadlineOwner} · {followUp.date}
-          </span>
+          {followUp.text}
+        </span>
+        <span data-office-phone="">
+          {attention?.nextActor === 'member' && !attention.overdueFollowUpSource && (
+            <>{tClaims('informationRequest.requestedInformation')} · </>
+          )}
+          {deadlineOwner} · {followUp.date}
         </span>
       </span>
     );
@@ -137,7 +138,11 @@ function caseDetail(claim: StaffClaimsListItem, tClaims: Translate) {
         <span data-testid="staff-claim-reference">{claim.claimNumber}</span>
       </span>
     ),
-    claim.companyName && <span key="company">{claim.companyName}</span>,
+    claim.companyName && (
+      <span key="company" data-office-desktop="">
+        {claim.companyName}
+      </span>
+    ),
     claim.isDiasporaOrigin && (
       <span key="origin" data-office-desktop="" data-testid="staff-claim-origin-badge">
         {tClaims('staff_queue.origin_badge')}
@@ -280,6 +285,11 @@ export function StaffClaimsRow({
             {claim.memberName || unavailable}
           </span>
           {claim.memberNumber && <small data-office-desktop="">#{claim.memberNumber}</small>}
+          {claim.companyName && (
+            <small className="block" data-office-phone="">
+              {claim.companyName}
+            </small>
+          )}
         </>
       }
       updated={formatPilotDate(claim.updatedAt, locale, unavailable)}

@@ -1,4 +1,4 @@
-import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import agent from '@/messages/sq/agent-claims.json';
 import claims from '@/messages/sq/claims.json';
 import common from '@/messages/sq/common.json';
@@ -20,7 +20,7 @@ const dueAt = '2026-09-28T09:00:00.000Z';
 const messages = { ...claims, ...common, ...agent };
 const tClaims = createTranslator({ locale, messages, namespace: 'agent-claims.claims' });
 
-it('keeps the case, phase, person, awaited information and deadline on the phone', () => {
+it('keeps the case, phase, person, awaited information and deadline on the phone, with the insurer last', () => {
   render(
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Skopje">
       <table>
@@ -30,11 +30,12 @@ it('keeps the case, phase, person, awaited information and deadline on the phone
               id: 'claim-1',
               title: 'Xham i thyer',
               claimNumber: 'CLM-77',
-              staffId: 'staff-1',
+              staffId: 'staff-2',
+              assigneeEmail: 'handler@example.test',
               status: 'verification',
               stageLabel: 'Verification',
-              companyName: null,
-              isDiasporaOrigin: false,
+              companyName: 'Sigurimi Demo',
+              isDiasporaOrigin: true,
               diasporaCountry: null,
               memberNumber: 'MEM-66',
               memberName: 'Arta Demo',
@@ -52,8 +53,20 @@ it('keeps the case, phase, person, awaited information and deadline on the phone
   );
 
   const row = screen.getByTestId('staff-claims-row');
-  expect(row).toHaveTextContent('CLM-77');
-  expect(row).toHaveTextContent('MEM-66');
+  const desktop = row.cloneNode(true) as HTMLElement;
+  desktop.querySelectorAll('[data-office-phone]').forEach(fact => fact.remove());
+  expect(within(desktop).getByTestId('staff-claim-reference')).toHaveTextContent('CLM-77');
+  expect(within(desktop).getByText('#MEM-66')).toHaveAttribute('data-office-desktop');
+  expect(within(desktop).getByTestId('staff-claim-assignment-state')).toHaveTextContent(
+    'handler@example.test'
+  );
+  expect(within(desktop).getByTestId('staff-claim-origin-badge')).toHaveTextContent(
+    tClaims('staff_queue.origin_badge')
+  );
+  expect(desktop.querySelector('[data-office-column="updated"]')).toHaveTextContent(
+    formatPilotDate(dueAt, locale, '')
+  );
+  expect(desktop.querySelector('[data-office-column="phase"]')).toHaveTextContent('Sigurimi Demo');
   const compact = row.cloneNode(true) as HTMLElement;
   compact.querySelectorAll('[data-office-desktop], .sr-only').forEach(fact => fact.remove());
   expect(within(compact).getByRole('link', { name: 'Xham i thyer' })).toHaveAttribute(
@@ -66,6 +79,13 @@ it('keeps the case, phase, person, awaited information and deadline on the phone
     `Informacioni i nevojshëm · Anëtar · ${formatPilotDateTime(dueAt, locale, '')}`
   );
   expect(compact).not.toHaveTextContent(/CLM-77|MEM-66|Pa përgjegjës/);
-  const facts = Array.from(compact.querySelectorAll('td'), cell => cell.textContent);
+  expect(compact).not.toHaveTextContent('handler@example.test');
+  expect(within(compact).queryByTestId('staff-claim-origin-badge')).not.toBeInTheDocument();
+  expect(compact.querySelector('[data-office-column="updated"]')).toBeNull();
+  expect(within(compact).getByText('Sigurimi Demo').tagName).toBe('SMALL');
+  expect(compact).toHaveTextContent(/Sigurimi Demo$/);
+  const facts = Array.from(compact.querySelectorAll('td'), cell =>
+    Array.from(cell.childNodes, fact => fact.textContent).join(' ')
+  );
   expect(facts.join(' ').match(/[\p{L}\p{N}][^\s]*/gu)?.length).toBeLessThanOrEqual(18);
 });

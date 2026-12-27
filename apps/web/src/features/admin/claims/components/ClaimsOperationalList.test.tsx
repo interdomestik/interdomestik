@@ -126,6 +126,7 @@ describe('ClaimsOperationalList', () => {
         daysInStage: 9,
         hasSlaBreach: true,
         branchCode: 'KS-D',
+        memberNumber: 'MEM-123',
         diasporaCountry: 'DE',
         category: 'vehicle',
       })
@@ -141,6 +142,7 @@ describe('ClaimsOperationalList', () => {
       'Procesim',
       '9 ditë në këtë fazë',
       'Anëtar Demo',
+      'MEM-123',
       'KS-D · Portali · Diaspora / Kartoni i Gjelbër (DE)',
       '23.12.2026',
     ]) {
@@ -158,6 +160,10 @@ describe('ClaimsOperationalList', () => {
     ]);
     expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim');
     expect(row.getByTestId('state-spine')).toHaveTextContent('9 ditë në këtë fazë');
+    expect(row.getByTestId('claim-metadata')).toHaveTextContent('MEM-123');
+    expect(cards()[0].querySelector('[data-office-column="updated"]')).toHaveTextContent(
+      '23.12.2026'
+    );
     expect(row.getAllByRole('link')).toEqual([row.getByRole('link', { name: 'Dëm nga uji' })]);
   });
 

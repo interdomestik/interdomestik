@@ -1,3 +1,4 @@
+import { formatPilotDate } from '@/lib/utils/date';
 import { render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { mockAgents, mockUsers } from './__tests__/users-table-fixtures';
@@ -17,8 +18,20 @@ it('keeps the name, role and assigned agent in the compact directory row', () =>
   expect(within(row).getByRole('combobox')).toHaveTextContent(mockAgents[0].name);
   expect(within(row).getByText('Member').closest('td')).not.toHaveAttribute('data-office-desktop');
   expect(within(row).getByText('john@example.com').parentElement).toHaveClass('hidden');
-  for (const cell of [2, 4]) {
-    expect(within(row).getAllByRole('cell')[cell]).toHaveAttribute('data-office-desktop');
+});
+
+it('keeps directory email, member and account numbers, and join dates in the desktop table', () => {
+  render(<UsersTable users={mockUsers} agents={mockAgents} />);
+  for (const [user, identity] of [
+    [mockUsers[0], 'MEM-2026-000001'],
+    [mockUsers[1], 'user-2'],
+  ] as const) {
+    const row = screen.getByRole('row', { name: new RegExp(user.name) });
+    const facts = within(row);
+    expect(facts.getByText(user.email).parentElement).toHaveClass('hidden', 'min-[900px]:block');
+    expect(facts.getByText(identity).closest('td')).toHaveAttribute('data-office-desktop');
+    const joined = formatPilotDate(user.createdAt, 'sq', '');
+    expect(facts.getByText(joined).closest('td')).toHaveAttribute('data-office-desktop');
   }
 });
 
