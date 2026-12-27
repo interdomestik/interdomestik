@@ -16,6 +16,11 @@ test.describe('Member membership screen on concept A', () => {
     await gotoApp(page, path, info, { marker: 'membership-page-ready' });
     const screen = visible(page.getByTestId('membership-page-ready'));
     await expect(screen.getByRole('heading', { level: 1, name: text('page.title') })).toBeVisible();
+    const documentsToggle = screen.getByTestId('membership-documents-toggle');
+    const scopeToggle = screen.getByTestId('membership-scope-toggle');
+    await expect(documentsToggle.locator('..')).not.toHaveAttribute('open', '');
+    await expect(scopeToggle.locator('..')).not.toHaveAttribute('open', '');
+    await documentsToggle.click();
 
     const status = visible(page.getByTestId('membership-status-region'));
     await expect(status.getByRole('heading', { level: 2 })).toHaveText(/Golden Basic/);
@@ -34,6 +39,7 @@ test.describe('Member membership screen on concept A', () => {
     await expect(visible(page.getByTestId('ops-timeline'))).toBeVisible();
     await expect(visible(page.getByTestId('ops-documents-panel'))).toBeVisible();
 
+    await scopeToggle.click();
     const about = visible(page.getByRole('region', { name: text('ops.about_title') }));
     await expect(about.getByTestId('membership-coverage-matrix')).toBeVisible();
 
@@ -45,6 +51,7 @@ test.describe('Member membership screen on concept A', () => {
     await expect(page.getByTestId('membership-status-region')).toHaveCount(0);
     await stale.getByRole('button', { name: text('ops.open_current') }).click();
     await expect(page).not.toHaveURL(/selected=/);
+    await documentsToggle.click();
     await expect(visible(page.getByTestId('membership-status-region'))).toBeVisible();
   });
 });

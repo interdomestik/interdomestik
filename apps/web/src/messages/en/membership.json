@@ -12,6 +12,28 @@
       "title": "Membership",
       "description": "Your membership status, current period and what the membership covers."
     },
+    "overview": {
+      "home": "Member home",
+      "benefitsTitle": "Your benefits",
+      "scope": "What’s included",
+      "documents": "Membership documents",
+      "renewal": "View renewal options",
+      "unknownPlan": "Unknown plan",
+      "benefits": {
+        "guidance": {
+          "title": "Guidance",
+          "line": "See how to start your case."
+        },
+        "documents": {
+          "title": "Document review",
+          "line": "We tell you what’s missing."
+        },
+        "review": {
+          "title": "Preliminary assessment",
+          "line": "We assess whether the case can proceed."
+        }
+      }
+    },
     "scope": {
       "eyebrow": "Plan scope",
       "title": "Your plan scope and referral boundaries",

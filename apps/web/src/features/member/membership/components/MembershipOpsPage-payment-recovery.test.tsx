@@ -5,6 +5,7 @@ import {
   actionMocks,
   selectionMocks,
   setupMembershipOpsPageHarness,
+  openMembershipDetails,
 } from './__tests__/membership-ops-page-harness';
 
 describe('MembershipOpsPage', () => {
@@ -38,6 +39,7 @@ describe('MembershipOpsPage', () => {
         />
       );
 
+      openMembershipDetails();
       return screen.getByRole('button', { name: 'dunning.update_payment_button' });
     }
 

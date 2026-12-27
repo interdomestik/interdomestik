@@ -12,6 +12,28 @@
       "title": "Članstvo",
       "description": "Status vašeg članstva, trenutni period i šta članstvo obuhvata."
     },
+    "overview": {
+      "home": "Početna stranica člana",
+      "benefitsTitle": "Vaše pogodnosti",
+      "scope": "Šta je uključeno",
+      "documents": "Dokumenti o članstvu",
+      "renewal": "Pogledajte obnovu",
+      "unknownPlan": "Nepoznat plan",
+      "benefits": {
+        "guidance": {
+          "title": "Smernice",
+          "line": "Saznajte kako da pokrenete slučaj."
+        },
+        "documents": {
+          "title": "Pregled dokumenata",
+          "line": "Reći ćemo vam šta nedostaje."
+        },
+        "review": {
+          "title": "Preliminarna procena",
+          "line": "Procenjujemo da li se slučaj može nastaviti."
+        }
+      }
+    },
     "scope": {
       "eyebrow": "Opseg plana",
       "title": "Opseg vašeg plana i granice upućivanja",

@@ -19,18 +19,20 @@ type CoverageMatrixAssertion = Readonly<{
   columnKey: string;
   rowKey: string;
   sectionTestId: string;
+  rowCount?: number;
 }>;
 
 export function expectCoverageMatrix({
   columnKey,
   rowKey,
   sectionTestId,
+  rowCount = 5,
 }: CoverageMatrixAssertion) {
   const coverageMatrix = screen.getByTestId(sectionTestId);
 
   expect(within(coverageMatrix).getByText('coverageMatrix.title')).toBeInTheDocument();
   expect(within(coverageMatrix).getAllByText(rowKey)).toHaveLength(2);
-  expect(within(coverageMatrix).getAllByText(columnKey)).toHaveLength(6);
+  expect(within(coverageMatrix).getAllByText(columnKey)).toHaveLength(rowCount + 1);
 
   return coverageMatrix;
 }
