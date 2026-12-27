@@ -133,6 +133,8 @@ async function seedOfficeTenant(writer: OfficeFixtureWriter, tenant: OfficeTenan
         agentId: own ? agent : null,
         caseLifecycleState: 'submitted' as const,
         recoveryLifecycleState: 'not_started' as const,
+        // Two different ages put the later-inserted case first. The older sibling is out of scope.
+        createdAt: new Date(Date.now() - (40 + index) * 86_400_000),
         updatedAt: new Date(),
       };
     })

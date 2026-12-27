@@ -89,12 +89,15 @@ test.describe('S2 branch overview scope protection', () => {
       await expectKpi(page, 'branch-kpi-open-claims', 1);
       await expectKpi(page, 'branch-kpi-cash-pending', 0);
       await expectKpi(page, 'branch-kpi-sla-breaches', 1);
+      await page.getByTestId('branch-home-operational').locator('summary').click();
       await expectKpi(page, 'branch-kpi-total-agents', 1);
       await expectKpi(page, 'branch-kpi-total-members', 1);
+      await page.getByTestId('branch-home-pipeline').locator('summary').click();
       await expect(
         page.locator('[data-testid="branch-pipeline-submitted"]:visible').locator('span').last()
       ).toHaveText('1');
 
+      await page.getByTestId('branch-home-agent-health').locator('summary').click();
       const agentRow = page.locator('tr:visible').filter({
         has: page.getByText(fixture.agent.name, { exact: true }),
       });
@@ -102,10 +105,10 @@ test.describe('S2 branch overview scope protection', () => {
       await expect(agentRow.getByRole('cell').nth(3)).toHaveText('-');
       await expect(agentRow.getByRole('cell').nth(4)).toHaveText('1');
 
-      const staffRow = page.locator('tr:visible').filter({
+      const staffRow = page.getByTestId('branch-home-person').filter({
         has: page.getByText(fixture.staffName, { exact: true }),
       });
-      await expect(staffRow.getByRole('cell').nth(1)).toHaveText('1');
+      await expect(staffRow.getByTestId('branch-home-person-load')).toHaveText('1');
 
       for (const deniedBranch of [fixture.branches.sibling, fixture.branches.foreign]) {
         await gotoApp(page, routes.adminBranchDetail(deniedBranch.id, info), info, {

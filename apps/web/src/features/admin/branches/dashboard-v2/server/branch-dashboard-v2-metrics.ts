@@ -7,8 +7,36 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { claims, user } from '@interdomestik/database/schema';
 import * as lifecycleSql from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
-import { and, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, or } from 'drizzle-orm';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { withAccessTenant } from '@interdomestik/database/tenant-security';
+
+export async function getOldestBranchLateCase(
+  branchId: string,
+  authority: TenantAuthority,
+  lateFilter: ReturnType<typeof getSlaBreachesFilter>
+) {
+  const { accessTenantId, principal, tenantId } = readTenantAuthority(authority);
+  if (accessTenantId !== tenantId || principal?.branchId !== branchId) return null;
+
+  const [oldest] = await withTenantAuthority(authority, tx =>
+    tx
+      .select({ id: claims.id, title: claims.title })
+      .from(claims)
+      .where(
+        and(
+          eq(claims.tenantId, tenantId),
+          eq(claims.branchId, branchId),
+          // The case-detail link uses the access tenant, with the owner as fallback for legacy rows.
+          or(withAccessTenant({ accessTenantId }, claims), isNull(claims.accessTenantId)),
+          lateFilter
+        )
+      )
+      .orderBy(asc(claims.createdAt), asc(claims.id))
+      .limit(1)
+  );
+  return oldest ?? null;
+}
 
 // Helper: Agent Metrics derivation
 export async function getAgentMetrics(branchId: string, authority: TenantAuthority) {

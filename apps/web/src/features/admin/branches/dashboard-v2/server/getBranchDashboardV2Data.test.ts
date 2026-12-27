@@ -1,87 +1,13 @@
-import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const hoisted = vi.hoisted(() => ({
-  captureExceptionMock: vi.fn(),
-  authorizeSessionTenantMock: vi.fn(),
-  scopeFilterMock: vi.fn(),
-  delegateBranchOwnerMock: vi.fn(),
-  readTenantCurrencyMock: vi.fn(),
-  withTenantContextMock: vi.fn(),
-  branchFindFirstMock: vi.fn(),
-}));
-
-vi.mock('@/lib/tenant-authority.server', () => ({
-  authorizeSessionTenant: hoisted.authorizeSessionTenantMock,
-}));
-vi.mock('@/features/admin/branches/server/branch-cash-metrics', () => ({
-  getBranchCashPendingByAgent: vi.fn(),
-  getBranchCashPendingCount: vi.fn(),
-}));
-vi.mock('@interdomestik/database/tenant-authority-context', async () => {
-  const { isTenantAuthority } = await import('@interdomestik/database/tenant-authority');
-  return {
-    withTenantAuthority: (authority: unknown, callback: (tx: never) => unknown) => {
-      if (!isTenantAuthority(authority)) throw new Error('Unrecognized tenant authority');
-      return hoisted.withTenantContextMock(authority, callback);
-    },
-  };
-});
-vi.mock('@interdomestik/database/db', () => ({ db: {} }));
-vi.mock('@interdomestik/database', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  withTenantContext: hoisted.withTenantContextMock,
-  delegateSuperAdminBranchOwner: hoisted.delegateBranchOwnerMock,
-}));
-
-vi.mock('@interdomestik/database/tenant-directory', () => ({
-  readTenantCurrency: hoisted.readTenantCurrencyMock,
-}));
-vi.mock('@interdomestik/shared-auth', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/shared-auth')>()),
-  ROLES: { agent: 'agent', branch_manager: 'branch_manager' },
-  scopeFilter: hoisted.scopeFilterMock,
-}));
-vi.mock('@sentry/nextjs', () => ({
-  captureException: hoisted.captureExceptionMock,
-  withServerActionInstrumentation: vi.fn(
-    async (_name: string, _options: unknown, action: () => Promise<unknown>) => action()
-  ),
-}));
-
-import { PgDialect } from 'drizzle-orm/pg-core';
+import {
+  authorizeAs,
+  compile,
+  hoisted,
+  makeTx,
+  tenantOf,
+} from './getBranchDashboardV2Data.test-support';
 import { getBranchDashboardV2Data } from './getBranchDashboardV2Data';
-
-function compile(where: unknown) {
-  const dialect = new PgDialect();
-  return dialect.sqlToQuery(where as Parameters<typeof dialect.sqlToQuery>[0]);
-}
-
-// What the session producer returns for a given role and tenant.
-function authorizeAs(user: { role: string; tenantId: string; branchId?: unknown }) {
-  const authority = mintTestTenantAuthority(user.tenantId, { userId: 'user-1', role: user.role });
-  hoisted.authorizeSessionTenantMock.mockResolvedValue({ session: { user }, authority });
-  return authority;
-}
-
-const tenantOf = (ctx: unknown) => readTenantAuthority(ctx as never).tenantId;
-
-function makeTx() {
-  const result = [{ count: 0 }];
-  const chain: Record<string, unknown> = {};
-  chain.from = () => chain;
-  chain.where = () => chain;
-  chain.groupBy = () => chain;
-  chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
-  return {
-    select: () => chain,
-    query: {
-      branches: { findFirst: hoisted.branchFindFirstMock },
-      user: { findMany: vi.fn().mockResolvedValue([]) },
-    },
-  };
-}
 
 describe('getBranchDashboardV2Data branch-manager guard', () => {
   beforeEach(() => {
@@ -133,6 +59,9 @@ describe('getBranchDashboardV2Data tenant scoping', () => {
     );
     hoisted.branchFindFirstMock.mockResolvedValue(branch);
     hoisted.readTenantCurrencyMock.mockResolvedValue('MKD');
+    hoisted.lateWhere.mockReturnValue({ orderBy: hoisted.lateOrderBy });
+    hoisted.lateOrderBy.mockReturnValue({ limit: hoisted.lateLimit });
+    hoisted.lateLimit.mockResolvedValue([]);
   });
 
   function sessionAs(role: string, tenantId = 'tenant-session') {
@@ -227,6 +156,53 @@ describe('getBranchDashboardV2Data tenant scoping', () => {
     expect(compiled.sql).not.toContain(' or ');
     expect(compiled.sql).not.toContain('"code"');
     expect(compiled.params).toEqual(['tenant-session', 'branch-id-1']);
+    expect(data?.oldestLateCase).toBeNull();
+  });
+
+  it('asks for one late case, in deadline order with a stable tie-break', async () => {
+    authorizeAs({ role: 'branch_manager', branchId: 'branch-id-1', tenantId: 'tenant-session' });
+    hoisted.scopeFilterMock.mockReturnValue({
+      tenantId: 'tenant-session',
+      isCrossTenantScope: false,
+    });
+    const oldest = { id: 'case-old', title: 'Oldest case' };
+    hoisted.lateLimit.mockResolvedValue([oldest]);
+
+    await expect(getBranchDashboardV2Data('branch-id-1')).resolves.toMatchObject({
+      oldestLateCase: oldest,
+    });
+    const { sql, params } = compile(hoisted.lateWhere.mock.calls[0][0]);
+    expect(sql).toContain('"claim"."tenant_id" =');
+    expect(sql).toContain('"claim"."branch_id" =');
+    expect(sql).toContain('"claim"."access_tenant_id" is null');
+    expect(sql).toContain('"claim"."createdAt" <');
+    expect(params).toEqual([
+      'tenant-session',
+      'branch-id-1',
+      'tenant-session',
+      'submitted',
+      expect.any(String),
+    ]);
+    const order = hoisted.lateOrderBy.mock.calls[0].map(condition => compile(condition).sql);
+    expect(order).toEqual(['"claim"."createdAt" asc', '"claim"."id" asc']);
+    expect(hoisted.lateLimit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('sends a failed late-case read on a verified branch to recovery', async () => {
+    authorizeAs({ role: 'branch_manager', branchId: 'branch-id-1', tenantId: 'tenant-session' });
+    hoisted.scopeFilterMock.mockReturnValue({
+      tenantId: 'tenant-session',
+      isCrossTenantScope: false,
+    });
+    const error = new Error('Read interrupted');
+    hoisted.lateLimit.mockRejectedValue(error);
+
+    await expect(getBranchDashboardV2Data('branch-id-1')).rejects.toThrow(
+      'Branch dashboard read failed'
+    );
+    expect(hoisted.captureExceptionMock).toHaveBeenCalledWith(error, {
+      extra: { branchId: 'branch-id-1' },
+    });
   });
 
   it('returns null when the branch is not found inside the tenant context', async () => {
