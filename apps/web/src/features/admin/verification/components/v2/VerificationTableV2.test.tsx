@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { VerificationTableV2 } from './VerificationTableV2';
 import { createRequest } from './verification-search.fixture';
+
+vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: () => true }));
 
 const request = createRequest({
   documentId: 'synthetic-proof',
@@ -37,3 +39,28 @@ it.each([true, false])(
     expect(screen.getByText('empty_state')).toBeInTheDocument();
   }
 );
+
+it('lists the person, amount, state and decisions on the phone', () => {
+  render(table('admin'));
+  const row = screen.getByTestId('cash-verification-row');
+  const facts = within(row);
+  expect(Array.from(row.children, cell => cell.getAttribute('data-office-cell'))).toEqual([
+    'status',
+    'lead',
+    'amount',
+    'actions',
+  ]);
+  expect(facts.getByText('Ana Doe')).toBeInTheDocument();
+  expect(row.querySelector('[data-office-cell="amount"]')).toHaveTextContent(/25/);
+  expect(facts.getByTestId('verification-status')).toHaveAttribute('data-status', 'pending');
+  for (const id of [
+    'cash-approve',
+    'cash-needs-info',
+    'cash-reject',
+    'verification-details-button',
+  ]) {
+    expect(facts.getByTestId(id)).toBeInTheDocument();
+  }
+  expect(facts.queryByText('B-01')).not.toBeInTheDocument();
+  expect(facts.queryByText('view_proof')).not.toBeInTheDocument();
+});

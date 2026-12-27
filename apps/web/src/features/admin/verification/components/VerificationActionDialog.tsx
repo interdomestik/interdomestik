@@ -1,6 +1,9 @@
+import formStyles from '@/components/office/form-panel.module.css';
+import type { CashVerificationRequestDTO } from '../server/types';
+import { PaymentIdentity } from './v2/VerificationRowCells';
 import { FormPanel } from '@/components/office/form-panel';
 import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
-import { Label, Textarea } from '@interdomestik/ui';
+import { Button, Label, Textarea } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 
@@ -99,5 +102,49 @@ export function VerificationNoteField({
       />
       {children}
     </div>
+  );
+}
+
+export function VerificationNoteConfirmation({
+  request,
+  decision,
+  note,
+  onNoteChange,
+  pending,
+  onCancel,
+  onConfirm,
+}: Readonly<{
+  request: CashVerificationRequestDTO;
+  decision: 'reject' | 'needs_info';
+  note: string;
+  onNoteChange: (note: string) => void;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}>) {
+  const t = useTranslations('admin.leads');
+  return (
+    <FormPanel summary={<PaymentIdentity request={request} />}>
+      <p>{t(`dialogs.${decision}_consequence`)}</p>
+      <VerificationNoteField
+        decision={decision}
+        note={note}
+        onNoteChange={onNoteChange}
+        pending={pending}
+      >
+        <div className={formStyles.actions}>
+          <Button variant="outline" disabled={pending} onClick={onCancel}>
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            variant={decision === 'reject' ? 'destructive' : 'default'}
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            {t(decision === 'reject' ? 'actions.reject' : 'actions.submit')}
+          </Button>
+        </div>
+      </VerificationNoteField>
+    </FormPanel>
   );
 }

@@ -258,10 +258,9 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
     await expect(row).toHaveCount(1);
     await expect(row).toBeVisible();
 
-    // Row click is the supported details contract (VerificationTableV2 onClick).
     const [openResponse] = await Promise.all([
       page.waitForResponse(isDetailsGet),
-      row.getByText(lead.email, { exact: true }).click(),
+      row.getByTestId('verification-details-button').click(),
     ]);
     await expectDetailsResponse(openResponse);
     await expect(page).toHaveURL(url => url.searchParams.get('selected') === lead.attemptId);

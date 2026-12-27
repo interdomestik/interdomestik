@@ -38,6 +38,7 @@ import { Button } from '@interdomestik/ui';
 
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
+  phase?: ReactNode;
   /** The office's requests as read for this page; null when the read failed. */
   requests?: readonly PublicInformationRequest[] | null;
   claim: MemberClaimDetailOpsClaim;
@@ -53,6 +54,7 @@ export function MemberClaimDetailOpsPage({
   claim,
   currentUser,
   informationRequests,
+  phase,
   requests = [],
 }: Readonly<MemberClaimDetailOpsPageProps>) {
   const messagingSectionRef = useRef<HTMLElement | null>(null);
@@ -130,6 +132,7 @@ export function MemberClaimDetailOpsPage({
       <MemberClaimDetailHeader
         claimId={claim.id}
         localizedStatusLabel={localizedStatusLabel}
+        phase={phase}
         reference={claim.reference}
         turn={{ label: tTurn(turnStatus.label), tone: turnStatus.tone }}
         nextStep={<MemberCaseTurnBox nextStep={claim.caseCompanionNextStep} turn={turn} />}

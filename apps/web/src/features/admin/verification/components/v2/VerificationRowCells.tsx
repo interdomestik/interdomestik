@@ -27,7 +27,7 @@ export function LeadCell({ request }: Readonly<VerificationRowCellsProps>) {
       <strong className="block font-semibold">
         {request.firstName} {request.lastName}
       </strong>
-      <div className="text-[length:var(--fs-sm)] text-muted-foreground">
+      <div className="hidden text-[length:var(--fs-sm)] text-muted-foreground min-[900px]:block">
         <span>{request.email}</span>
         {request.agentName && (
           <>
@@ -48,6 +48,17 @@ export function AmountCell({ request }: Readonly<VerificationRowCellsProps>) {
   return (
     <span className="font-bold text-base tabular-nums tracking-tight">
       {formatClaimAmount(String(request.amount / 100), request.currency, locale) ?? '—'}
+    </span>
+  );
+}
+
+export function PaymentIdentity({ request }: Readonly<{ request: CashVerificationRequestDTO }>) {
+  return (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-semibold">
+      <span>
+        {request.firstName} {request.lastName}
+      </span>
+      <AmountCell request={request} />
     </span>
   );
 }

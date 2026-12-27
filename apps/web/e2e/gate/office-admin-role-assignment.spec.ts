@@ -20,12 +20,12 @@ async function expectInsideViewport(control: Locator) {
   expect(right).toBeLessThanOrEqual(width + 1);
 }
 
-async function readPersonRow(row: Locator, profileLabel: string) {
+async function readPersonRow(row: Locator, profileLabel: string, phone: boolean) {
   const profile = row.getByRole('link', { name: profileLabel });
   await expectInsideViewport(profile);
   await expectInsideViewport(row.getByRole('combobox'));
   const cells = row.getByRole('cell');
-  await expect(cells).toHaveCount(5);
+  await expect(cells).toHaveCount(phone ? 3 : 5);
   for (const cell of await cells.all()) {
     await expectInsideViewport(cell);
   }
@@ -86,14 +86,21 @@ test('tenant-scoped admin can assign a role from the office directory at 320px',
     const row = directory.getByRole('row').filter({ hasText: email, visible: true });
     await expect(row).toHaveCount(1);
     const profileLabel = catalog.users_table.view_profile;
-    const phone = await readPersonRow(row, profileLabel);
+    const phone = await readPersonRow(row, profileLabel, true);
     await expect(row).toHaveCSS('display', 'flex');
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(row).toHaveCSS('display', 'table-row');
-    expect(await readPersonRow(row, profileLabel)).toEqual(phone);
+    const desktop = await readPersonRow(row, profileLabel, false);
+    expect(desktop.href).toBe(phone.href);
+    expect(desktop.facts[0]).toContain(email);
+    expect(desktop.facts[0]).toContain(phone.facts[0].split(profileLabel)[0].trim());
+    expect([desktop.facts[1], desktop.facts[3]]).toEqual(phone.facts.slice(1));
     await page.setViewportSize({ width: 320, height: 820 });
     await row.getByRole('link', { name: profileLabel }).click();
     await expect(page.getByRole('heading', { name: roles.title, exact: true })).toBeVisible();
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
+    await expect(page.getByText(id, { exact: true })).toBeVisible();
+    await expect(page.getByText(desktop.facts[4], { exact: true }).first()).toBeVisible();
 
     const role = page.getByTestId('role-select-trigger').filter({ visible: true });
     const branch = page.getByTestId('branch-select-trigger').filter({ visible: true });

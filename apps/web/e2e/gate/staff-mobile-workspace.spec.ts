@@ -9,6 +9,8 @@ import {
   activateRootFontScale,
   expectAccountEntryOpensPage,
   expectReflow,
+  expectStaffQueueDetailFacts,
+  readStaffQueueFacts,
 } from './staff-case-workspace-presentation';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -46,7 +48,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
   const claimsQueue = page.getByTestId('staff-claims-queue');
   const shellMain = page.getByTestId('role-shell').getByRole('main');
-  // The same results must show their facts and offer one case action at both widths.
+  // Both widths offer the same case action. The table keeps the detail facts.
   await page.setViewportSize({ width: 900, height: 844 });
   const row = claimsQueue.getByTestId('staff-claims-row').first();
   const caseLink = row.getByTestId('staff-claims-view');
@@ -57,8 +59,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   await expect(caseLink).toHaveCSS('text-decoration-line', 'underline');
   const desktopHref = await caseLink.getAttribute('href');
   if (!desktopHref) throw new Error('Expected an addressable seeded staff case');
-  const cells = row.locator('td');
-  const desktopFacts = await cells.allInnerTexts();
+  const facts = await readStaffQueueFacts(row);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(row).toHaveCSS('display', 'flex');
@@ -78,15 +79,8 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
   expect(hitArea.width).toBeGreaterThanOrEqual(44);
   expect(hitArea.height).toBeGreaterThanOrEqual(44);
   expect(hitArea.outline).toBe('solid');
-  await expect(cells).toHaveCount(desktopFacts.length);
-  for (const [index, fact] of desktopFacts.entries()) {
-    // A cell's second line joins its first on the phone, so each line is its own fact.
-    for (const line of fact.split('\n').map(part => part.trim())) {
-      if (!line) continue;
-      await expect(cells.nth(index)).toBeVisible();
-      await expect(cells.nth(index)).toContainText(line, { useInnerText: true });
-    }
-  }
+  await expectStaffQueueDetailFacts(page, row, facts);
+  await gotoApp(page, routes.staffClaims(info), info, { marker: 'staff-page-ready' });
 
   for (const width of [360, 375, 390, 430, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -109,7 +103,7 @@ test('staff queues stay inside the shared mobile shell', async ({ staffPage: pag
     await expect(input).toHaveAccessibleName(await label.innerText());
     const submit = await search.getByTestId('staff-claims-search-submit').boundingBox();
     expect(submit?.height).toBeGreaterThanOrEqual(56);
-    await expect(claimsQueue.getByTestId('staff-claim-reference').first()).toBeVisible();
+    await expect(claimsQueue.getByTestId('staff-claim-reference').first()).toBeHidden();
     await expectReflow(page);
     await expectMoreFocusReturn(page, true);
     await nav.locator('a[href$="/staff/support-handoffs"]').click();

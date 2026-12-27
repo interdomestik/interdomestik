@@ -153,51 +153,38 @@
     clip-path: inset(50%);
   }
 
-  .list .case > td:empty {
+  .list.list .case [data-office-desktop],
+  .list .case > td:empty,
+  .list .case > td:has(> [data-office-desktop]):not(:has(> :not([data-office-desktop]))) {
     display: none;
   }
 
-  .list [data-office-phase],
-  .list [data-office-phase] > * {
-    display: inline;
-    font-weight: 500;
-  }
-
-  .list.list .case > :is([data-office-column='phase'], [data-office-column='member']) {
-    color: hsl(var(--muted-foreground));
-    font-size: var(--fs-sm);
-    font-weight: 500;
-  }
-
-  .list.list .case > [data-office-column='step'] {
-    font-size: var(--fs-14);
-    font-weight: 630;
-  }
-
-  .case
-    > :is(
-      [data-office-column='title'],
-      [data-office-column='step'],
-      [data-office-column='phase'],
-      [data-office-column='member']
-    ) {
+  .case > :is([data-office-column='title'], [data-office-column='step']) {
     flex-basis: 100%;
   }
 
-  .case > [data-office-column='turn'] {
-    flex: 0 1 auto;
+  .case small[data-office-detail]:not(:has(> :not([data-office-desktop]))) {
+    display: none;
   }
 
-  .case [data-office-column='title'] > small + small::before,
-  .case [data-office-phase] > small:not(:first-child)::before,
-  .case > [data-office-column='member'] > small::before,
-  .case [data-office-detail]::after {
-    content: ' · ';
+  .case > [data-office-column='phase'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-2);
   }
 
-  .case:has([data-office-column='turn']:not(:empty)) [data-office-column='updated'] {
-    margin-inline-start: auto;
-    text-align: end;
+  .case [data-office-column='title'] :is(h2, h3) {
+    padding-inline-end: 1.25rem;
+  }
+
+  .case [data-office-column='title']:not(:has(a)) [data-office-phone] {
+    display: none;
+  }
+
+  .list.list .case > :is([data-office-column='step'], [data-office-column='member']) {
+    color: hsl(var(--muted-foreground));
+    font-size: var(--fs-sm);
   }
 }
 
@@ -239,7 +226,7 @@
     text-underline-offset: 0.25em;
   }
 
-  .updatedLabel {
+  .list.list .case [data-office-phone] {
     display: none;
   }
 }

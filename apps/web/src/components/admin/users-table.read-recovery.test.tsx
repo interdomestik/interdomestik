@@ -39,7 +39,7 @@ describe('UsersTable unavailable assignment choices', () => {
     });
     expect(updateUserAgent).not.toHaveBeenCalled();
     expect(renders.at(-1)?.value).toBe('agent-1');
-    expect(screen.getByRole('link', { name: 'View Profile' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /View Profile/ })).toHaveAttribute(
       'href',
       expect.stringContaining('page=2')
     );

@@ -205,6 +205,9 @@ test.describe('Admin claim detail read consistency', () => {
       });
       await expect(ready.getByTestId('claim-operational-card')).toHaveCount(1);
       await expect(row).toHaveCount(1);
+      const viewport = page.viewportSize();
+      const phone = viewport !== null && viewport.width < 900;
+      if (phone) await page.setViewportSize({ width: 900, height: viewport.height });
       const identity = row.getByTestId('claim-identity');
       const listed = {
         title: (await identity.getByRole('heading', { level: 3 }).innerText()).trim(),
@@ -214,6 +217,10 @@ test.describe('Admin claim detail read consistency', () => {
       expect(listed.title).toBe(seed.title);
       expect(listed.code).toBe(seed.claimNumber);
       await expect(row.getByTestId('claim-metadata')).toContainText(seed.memberName);
+      if (phone) {
+        await page.setViewportSize(viewport);
+        await expect(identity.getByText(seed.claimNumber, { exact: true })).toBeHidden();
+      }
 
       await eye.click();
       await expect(page).toHaveURL(`${origin}/${locale}/admin/claims/${seed.id}`);

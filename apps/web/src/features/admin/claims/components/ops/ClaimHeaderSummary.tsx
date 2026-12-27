@@ -6,6 +6,7 @@ import type { ClaimOpsDetail } from '../../types';
 import { ClaimOriginBadges } from '../shared/ClaimOriginBadges';
 import { InfoPill } from '../shared/InfoPill';
 import { formatClaimCreatedDate } from './claim-header-date';
+import { formatPilotDate } from '@/lib/utils/date';
 
 interface ClaimHeaderSummaryProps {
   claim: ClaimOpsDetail;
@@ -24,6 +25,7 @@ export function ClaimHeaderSummary({
   const tBadge = useTranslations('admin.claims_page.next_actions.risk');
   const tSource = useTranslations('admin.claims_page.source');
   const tLifecycle = useTranslations('admin.claims_page.lifecycle_tabs');
+  const tTable = useTranslations('admin.claims_page.table.headers');
   const tFilters = useTranslations('admin.claims_page.filters');
 
   return (
@@ -130,6 +132,12 @@ export function ClaimHeaderSummary({
 
           <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-medium opacity-70 pl-0.5">
             {tSource('created')} {formatClaimCreatedDate(claim.createdAt, activeLocale)}
+            {claim.updatedAt && (
+              <>
+                {' '}
+                · {tTable('updated')} {formatPilotDate(claim.updatedAt, activeLocale, '')}
+              </>
+            )}
           </span>
         </div>
       </div>

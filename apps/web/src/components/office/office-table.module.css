@@ -67,6 +67,11 @@
     gap: 0 var(--sp-2);
   }
 
+  .list thead [data-office-desktop],
+  .list.list.list.list .row > [data-office-desktop] {
+    display: none;
+  }
+
   .list .row > td:not(:first-child) > :last-child {
     margin-inline-start: auto;
   }

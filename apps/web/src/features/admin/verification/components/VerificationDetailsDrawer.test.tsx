@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VerificationDetailsDrawer } from './VerificationDetailsDrawer';
+import { createRequest } from './v2/verification-search.fixture';
 
 const mocks = vi.hoisted(() => ({
   fetchVerificationDetails: vi.fn(),
@@ -13,13 +14,42 @@ vi.mock('./verification-details-fetch', () => ({
 }));
 vi.mock('../actions/verification', () => ({ verifyCashAttemptAction: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }));
-vi.mock('next-intl', () => ({
-  useLocale: () => 'en',
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
-}));
+vi.mock('next-intl', () => {
+  const namespaces = new Map<string, (key: string) => string>();
+  return {
+    useLocale: () => 'en',
+    useTranslations: (namespace: string) => {
+      const translate = namespaces.get(namespace) ?? ((key: string) => `${namespace}.${key}`);
+      namespaces.set(namespace, translate);
+      return translate;
+    },
+  };
+});
 vi.mock('@/components/ops', async () => ({
   ...(await import('@/components/ops/OpsQueryState')),
-  OpsActionBar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  OpsDocumentsPanel: () => null,
+  OpsTimeline: () => null,
+  OpsActionBar: ({
+    children,
+    primary,
+    secondary,
+  }: Readonly<{
+    children: ReactNode;
+    primary: { onClick: () => void };
+    secondary: { id: string; onClick: () => void }[];
+  }>) => (
+    <div>
+      <button type="button" onClick={primary.onClick}>
+        approve payment
+      </button>
+      {secondary.map(action => (
+        <button key={action.id} type="button" onClick={action.onClick}>
+          {action.id}
+        </button>
+      ))}
+      {children}
+    </div>
+  ),
   OpsDrawer: ({ open, children }: { open: boolean; children: ReactNode }) =>
     open ? <div data-testid="ops-drawer">{children}</div> : null,
 }));
@@ -70,3 +100,24 @@ describe('VerificationDetailsDrawer load states', () => {
     expect(screen.queryByText('Loading details...')).not.toBeInTheDocument();
   });
 });
+
+it.each(['reject', 'needs_info'])(
+  'keeps the payment identity beside the %s confirmation',
+  async decision => {
+    const payment = createRequest({ id: 'qa2-nonexistent' });
+    mocks.fetchVerificationDetails.mockResolvedValue({
+      kind: 'ok',
+      data: { ...payment, documents: [], timeline: [] },
+    });
+    renderDrawer();
+
+    const action = await screen.findByRole('button', { name: decision, exact: true });
+    expect(within(action.parentElement!.parentElement!).getByText('Ana Doe')).toBeVisible();
+    fireEvent.click(action);
+    const note = screen.getByRole('textbox', { name: 'admin.leads.labels.note' });
+    const confirmation = within(note.parentElement!.parentElement!);
+    expect(confirmation.getByText('Ana Doe')).toBeVisible();
+    expect(confirmation.getByText('€25.00')).toBeVisible();
+    expect(note).toBeRequired();
+  }
+);

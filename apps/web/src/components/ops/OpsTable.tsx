@@ -23,6 +23,7 @@ export type OpsTableColumn = {
   key: string;
   header: ReactNode;
   className?: string;
+  desktopOnly?: boolean;
 };
 
 export type OpsTableRow = {
@@ -52,38 +53,20 @@ export interface OpsTableProps {
   rowLayout?: 'amount-actions';
 }
 
-export function OpsTable({
-  columns,
-  rows,
-  emptyLabel,
-  emptySubtitle,
-  loading,
-  loadingLabel,
-  error,
-  onRetry,
-  actionsHeader,
-  rowTestId,
-  containerClassName,
-  mobileCards = false,
-  scrollLabel,
-  rowLayout,
-}: Readonly<OpsTableProps>) {
-  const amountLayout = rowLayout === 'amount-actions';
+export function OpsTable(props: Readonly<OpsTableProps>) {
+  const { columns, rows, loading, error, emptyLabel, emptySubtitle, rowTestId, mobileCards } =
+    props;
+  const amountLayout = props.rowLayout === 'amount-actions';
   const isMobile = useIsMobile(amountLayout ? 900 : undefined);
-  const colCount = columns.length + (actionsHeader ? 1 : 0);
-  const ScrollContainer = scrollLabel ? 'section' : 'div';
-  // Only a labelled region takes over scrolling from the table's own wrapper.
-  const scrollClasses = scrollLabel
-    ? 'max-w-full overflow-x-auto [&>div]:overflow-visible'
-    : 'overflow-x-auto';
+  const showMobile = isMobile && !loading && !error;
   const containerClasses = [
     amountLayout ? amountStyles.list : 'rounded-md border bg-card/50 backdrop-blur-sm',
-    containerClassName,
+    props.containerClassName,
   ]
     .filter(Boolean)
     .join(' ');
 
-  if (mobileCards && isMobile && !loading && !error) {
+  if (mobileCards && showMobile) {
     if (rows.length === 0) {
       return (
         <div className={containerClasses} data-testid={OPS_TEST_IDS.TABLE.ROOT}>
@@ -107,7 +90,7 @@ export function OpsTable({
     );
   }
 
-  if (amountLayout && isMobile && !loading && !error && rows.length > 0) {
+  if (amountLayout && showMobile && rows.length > 0) {
     return (
       <OpsAmountRows
         columns={columns}
@@ -117,6 +100,32 @@ export function OpsTable({
       />
     );
   }
+
+  return (
+    <OpsDesktopTable {...props} amountLayout={amountLayout} containerClasses={containerClasses} />
+  );
+}
+
+function OpsDesktopTable({
+  columns,
+  rows,
+  emptyLabel,
+  emptySubtitle,
+  loading,
+  loadingLabel,
+  error,
+  onRetry,
+  actionsHeader,
+  rowTestId,
+  scrollLabel,
+  amountLayout,
+  containerClasses,
+}: Readonly<OpsTableProps & { amountLayout: boolean; containerClasses: string }>) {
+  const colCount = columns.length + (actionsHeader ? 1 : 0);
+  const ScrollContainer = scrollLabel ? 'section' : 'div';
+  const scrollClasses = scrollLabel
+    ? 'max-w-full overflow-x-auto [&>div]:overflow-visible'
+    : 'overflow-x-auto';
 
   return (
     <div
@@ -197,6 +206,16 @@ export function OpsTable({
   );
 }
 
+function isInteractiveChild(target: EventTarget, row: HTMLElement) {
+  if (!(target instanceof Element)) return false;
+  const control = target.closest(
+    'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], ' +
+      '[role="checkbox"], [role="switch"], [role="combobox"], [role="menuitem"], [role="radio"], ' +
+      '[role="tab"], [role="option"], [role="slider"], [contenteditable]:not([contenteditable="false"])'
+  );
+  return control !== row && row.contains(control);
+}
+
 function OpsDataRow({
   row,
   columns,
@@ -230,7 +249,7 @@ function OpsDataRow({
       onClick={event => {
         if (!handleClick) return;
         // Keyboard activation of a child can also bubble as a click.
-        if (event.detail === 0 && event.target !== event.currentTarget) return;
+        if (event.detail === 0 && isInteractiveChild(event.target, event.currentTarget)) return;
         event.currentTarget.focus();
         handleClick();
       }}

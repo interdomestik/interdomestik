@@ -35,14 +35,14 @@ export function VerificationTableV2({
 
   const columns = [
     { key: 'status', header: t('table.status') },
-    { key: 'branch', header: t('table.branch') },
+    { key: 'branch', header: t('table.branch'), desktopOnly: true },
     { key: 'lead', header: t('table.lead') },
-    { key: 'proof', header: t('table.proof') },
+    { key: 'proof', header: t('table.proof'), desktopOnly: true },
     { key: 'amount', header: t('table.amount') },
   ];
 
   if (historyMode) {
-    columns.push({ key: 'verifier', header: t('table.verifier') });
+    columns.push({ key: 'verifier', header: t('table.verifier'), desktopOnly: true });
   }
 
   // History rows have details and, when still pending, the activation resend.

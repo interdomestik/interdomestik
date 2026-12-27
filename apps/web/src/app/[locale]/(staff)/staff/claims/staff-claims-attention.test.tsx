@@ -9,7 +9,6 @@ import deCatalog from '@/messages/de/agent-claims.json';
 import enCatalog from '@/messages/en/agent-claims.json';
 import mkCatalog from '@/messages/mk/agent-claims.json';
 import sqCatalog from '@/messages/sq/agent-claims.json';
-import sqClaimsCatalog from '@/messages/sq/claims.json';
 import srCatalog from '@/messages/sr/agent-claims.json';
 
 const mocks = vi.hoisted(() => ({
@@ -53,17 +52,6 @@ vi.mock('@interdomestik/domain-claims', () => ({
   getStaffClaimsList: mocks.getClaims,
   getAssignedStaffClaimAttention: mocks.getAttention,
   parseDiasporaOriginFilter: (value?: string | null) => (value === 'diaspora' ? 'diaspora' : 'all'),
-}));
-vi.mock('@/components/dashboard/claims/claim-status-badge', () => ({
-  ClaimStatusBadge: ({ status }: Readonly<{ status: string | null }>) => {
-    const labels: Readonly<Record<string, string>> = sqClaimsCatalog.claims.status;
-    const key = status ?? 'Unknown';
-    return (
-      <span data-testid="claim-status-badge">
-        {mocks.locale === 'sq' ? (labels[key] ?? key) : key}
-      </span>
-    );
-  },
 }));
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn((locale: string) => {
@@ -172,7 +160,7 @@ describe('staff claim attention', () => {
     expect(screen.getAllByText('Verifikim').length).toBeGreaterThan(0);
     expect(screen.queryByText('Verification')).not.toBeInTheDocument();
     const row = within(screen.getByTestId('staff-claims-row'));
-    expect(row.getByTestId('claim-status-badge')).toHaveTextContent('Në Verifikim');
+    expect(row.getByTestId('case-phase-small')).toHaveTextContent('memberCase.phase.check');
     expect(row.queryByText('Verifikim')).not.toBeInTheDocument();
     expect(
       screen.queryAllByText(/Pa numër|Referenca e rastit|Nuk ka kompani të dhënë/)

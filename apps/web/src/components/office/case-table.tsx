@@ -9,16 +9,23 @@ import {
   TableHeader,
   TableRow,
 } from '@interdomestik/ui';
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import columnStyles from './case-columns.module.css';
 import styles from './case-table.module.css';
 
-const COLUMNS = ['turn', 'updated', 'title', 'step', 'phase', 'member'] as const;
+const COLUMNS = ['title', 'phase', 'turn', 'step', 'member', 'updated'] as const;
 type Column = (typeof COLUMNS)[number];
 type CaseGroup = Readonly<{ key: string; label?: string; headingId?: string; rows: ReactNode }>;
 type Columns = Readonly<Record<Exclude<Column, 'step'>, string> & { step?: string }>;
-type Pill = Readonly<{ tone: StatusTone; word: string; late?: boolean; testId?: string }>;
+type Pill = Readonly<{
+  tone: StatusTone;
+  word: string;
+  late?: boolean;
+  desktopOnly?: boolean;
+  testId?: string;
+}>;
 type RowProps = Readonly<{
   title: ReactNode;
   step?: ReactNode;
@@ -27,7 +34,6 @@ type RowProps = Readonly<{
   phase: ReactNode;
   member: ReactNode;
   updated: string;
-  updatedLabel: string;
   pill?: Pill | null;
   turnDetail?: ReactNode;
   closed?: boolean;
@@ -49,7 +55,6 @@ export function CaseRow({
   phase,
   member,
   updated,
-  updatedLabel,
   pill,
   turnDetail,
   closed,
@@ -61,20 +66,28 @@ export function CaseRow({
     turn: (
       <>
         {namedPill && (
-          <Status tone={namedPill.tone} data-testid={namedPill.testId}>
+          <Status
+            tone={namedPill.tone}
+            data-office-desktop={namedPill.desktopOnly ? '' : undefined}
+            data-testid={namedPill.testId}
+          >
             {namedPill.word}
           </Status>
         )}
         {turnDetail}
       </>
     ),
-    updated: updated && (
+    updated,
+    title: (
       <>
-        <span className={styles.updatedLabel}>{updatedLabel} </span>
-        {updated}
+        {title}
+        <ChevronRight
+          className="pointer-events-none absolute end-4 top-4 size-4 text-primary"
+          data-office-phone=""
+          aria-hidden="true"
+        />
       </>
     ),
-    title,
     step,
     phase: (
       <>
@@ -99,6 +112,7 @@ export function CaseRow({
           key={column}
           role="cell"
           data-office-column={column}
+          data-office-desktop={column === 'updated' ? '' : undefined}
           data-testid={column === 'phase' ? undefined : cellTestIds?.[column]}
         >
           {cells[column]}

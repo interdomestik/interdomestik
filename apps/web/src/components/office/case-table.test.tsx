@@ -36,7 +36,6 @@ function show(pill: ComponentProps<typeof CaseRow>['pill'], step: string | null 
               member="Demo Member · Branch A"
               pill={pill}
               updated="26.12.2026"
-              updatedLabel="Updated"
               testId="case-row"
             />
           ),
@@ -55,14 +54,14 @@ describe('CaseRow', () => {
       within(table)
         .getAllByRole('columnheader')
         .map(cell => cell.textContent)
-    ).toEqual(['Turn', 'Updated', 'Case', 'Next step', 'Phase', 'Member']);
+    ).toEqual(['Case', 'Phase', 'Turn', 'Next step', 'Member', 'Updated']);
     expect(row.getAllByRole('cell').map(cell => cell.textContent)).toEqual([
-      'Your turn',
-      'Updated 26.12.2026',
       'Case one',
-      'Reply',
       'C-1 · MotorVerification · 3 days',
+      'Your turn',
+      'Reply',
       'Demo Member · Branch A',
+      '26.12.2026',
     ]);
     const link = row.getByRole('link', { name: 'Case one' });
     expect(link).toHaveAttribute('href', '/staff/claims/one');

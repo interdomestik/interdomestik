@@ -135,29 +135,57 @@ describe('ClaimsOperationalList', () => {
     for (const fact of [
       'CLM-0001',
       'Automjet',
-      'Veprim stafi — Drita Demo',
+      'Kërkohet veprim nga stafi',
+      'Drita Demo',
       'Me vonesë',
       'Procesim',
       '9 ditë në këtë fazë',
       'Anëtar Demo',
       'KS-D · Portali · Diaspora / Kartoni i Gjelbër (DE)',
-      'Përditësuar 23.12.2026',
+      '23.12.2026',
     ]) {
       expect(text.split(fact), fact).toHaveLength(2);
     }
     const row = within(cards()[0]);
     expect(row.getByTestId('claim-identity')).toHaveTextContent('CLM-0001 · Automjet');
     expect(row.getAllByRole('cell').map(cell => cell.dataset.officeColumn)).toEqual([
-      'turn',
-      'updated',
       'title',
-      'step',
       'phase',
+      'turn',
+      'step',
       'member',
+      'updated',
     ]);
-    expect(row.getAllByRole('cell')[4]).toHaveTextContent('Procesim9 ditë në këtë fazë');
-    expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim9 ditë në këtë fazë');
+    expect(row.getByTestId('state-spine')).toHaveTextContent('Procesim');
+    expect(row.getByTestId('state-spine')).toHaveTextContent('9 ditë në këtë fazë');
     expect(row.getAllByRole('link')).toEqual([row.getByRole('link', { name: 'Dëm nga uji' })]);
+  });
+
+  it('keeps the case, phase, waiting person and handler in the compact row', () => {
+    show(
+      claim({
+        status: 'verification',
+        ownerName: 'Drita Demo',
+        memberName: 'Arta Demo',
+        memberNumber: 'MEM-123',
+      })
+    );
+
+    const compact = cards()[0].cloneNode(true) as HTMLElement;
+    compact.querySelectorAll('[data-office-desktop], .sr-only').forEach(fact => fact.remove());
+    expect(within(compact).getByRole('link', { name: 'Dëm nga uji' })).toHaveAttribute(
+      'href',
+      '/admin/claims/claim-1'
+    );
+    expect(within(compact).getByTestId('case-phase-small')).toHaveTextContent('Kontroll');
+    expect(within(compact).getByTestId('primary-directive')).toHaveTextContent(
+      'Në pritje të anëtarit'
+    );
+    expect(compact).toHaveTextContent('Arta Demo');
+    expect(compact).toHaveTextContent('Drita Demo');
+    expect(compact).not.toHaveTextContent(/CLM-0001|MEM-123|23\.12\.2026/);
+    const facts = Array.from(compact.querySelectorAll('td'), cell => cell.textContent);
+    expect(facts.join(' ').match(/[\p{L}\p{N}][^\s]*/gu)?.length).toBeLessThanOrEqual(12);
   });
 
   it('puts the cases under who acts now', () => {

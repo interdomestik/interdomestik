@@ -25,6 +25,7 @@ interface MemberClaimDetailHeaderProps {
   reference: string | null;
   title: string;
   localizedStatusLabel: string;
+  phase?: ReactNode;
   /** Whose turn it is, in one word with its tone. */
   turn: Readonly<{ label: string; tone: StatusTone }>;
   /** Who acts, what happens, until when. */
@@ -40,6 +41,7 @@ export function MemberClaimDetailHeader({
   reference,
   title,
   localizedStatusLabel,
+  phase,
   turn,
   nextStep,
   requestId,
@@ -78,6 +80,7 @@ export function MemberClaimDetailHeader({
             {turn.label}
           </Status>
         </div>
+        {phase}
         <dl className={styles.facts}>
           {reference ? (
             <div>

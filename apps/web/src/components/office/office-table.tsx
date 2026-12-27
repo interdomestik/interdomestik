@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import styles from './office-table.module.css';
 
 /** `isAction`: the cell already says what its column says, so the phone does not repeat it. */
-type Column = Readonly<{ key: string; label: string; isAction?: boolean }>;
+type Column = Readonly<{ key: string; label: string; isAction?: boolean; desktopOnly?: boolean }>;
 type Row = Readonly<{ key: string; cells: Readonly<Record<string, ReactNode>> }>;
 
 /** Records with more than one action in a row. The first column names the record; on the phone every
@@ -38,8 +38,12 @@ export function OfficeTable({
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader role="rowgroup">
           <TableRow role="row">
-            {columns.map(({ key, label }) => (
-              <TableHead key={key} role="columnheader">
+            {columns.map(({ key, label, desktopOnly }) => (
+              <TableHead
+                key={key}
+                role="columnheader"
+                data-office-desktop={desktopOnly ? '' : undefined}
+              >
                 {label}
               </TableHead>
             ))}
@@ -48,10 +52,11 @@ export function OfficeTable({
         <TableBody role="rowgroup">
           {rows.map(row => (
             <TableRow key={row.key} className={styles.row} role="row" data-testid={rowTestId}>
-              {columns.map(({ key, label, isAction }) => (
+              {columns.map(({ key, label, isAction, desktopOnly }) => (
                 <TableCell
                   key={key}
                   role="cell"
+                  data-office-desktop={desktopOnly ? '' : undefined}
                   data-label={isAction ? undefined : label}
                   data-testid={cellTestIds?.[key]}
                 >

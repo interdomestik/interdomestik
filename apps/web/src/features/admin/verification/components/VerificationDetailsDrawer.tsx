@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@interdomestik/ui';
 import { Check, HelpCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -9,7 +8,6 @@ import { OpsActionBar, OpsDrawer, OpsQueryState } from '@/components/ops';
 import { OfficeDecisionDialog } from '@/components/ops/OfficeDecisionDialog';
 import { CaseNextStepPanel } from '@/components/office/case-record-panels';
 import { FormPanel } from '@/components/office/form-panel';
-import formStyles from '@/components/office/form-panel.module.css';
 import styles from './verification-standard.module.css';
 import { getVerificationActions } from '@/components/ops/adapters/verification';
 import { useCashDecision } from './use-cash-decision';
@@ -17,9 +15,10 @@ import { type CashVerificationDetailsDTO } from '../server/types';
 import { VerificationDocuments } from './VerificationDocuments';
 import { VerificationSummary } from './VerificationSummary';
 import { VerificationTimeline } from './VerificationTimeline';
-import { AmountCell } from './v2/VerificationRowCells';
+import { AmountCell, BranchCell, PaymentIdentity } from './v2/VerificationRowCells';
+import { VerifierCell } from './v2/VerifierCell';
 
-import { VerificationNoteField } from './VerificationActionDialog';
+import { VerificationNoteConfirmation } from './VerificationActionDialog';
 import { fetchVerificationDetails } from './verification-details-fetch';
 
 interface VerificationDetailsDrawerProps {
@@ -183,25 +182,29 @@ export function VerificationDetailsDrawer({
               step={t('drawer.description')}
               action={
                 actions && (
-                  <OpsActionBar
-                    primary={actions.primary}
-                    secondary={actions.secondary}
-                    className="[&_button]:min-h-11"
-                  >
-                    {showNoteInput && pendingDecision && (
-                      <VerificationNoteConfirmation
-                        decision={pendingDecision}
-                        note={note}
-                        onNoteChange={setNote}
-                        pending={actionPending}
-                        onCancel={() => {
-                          setShowNoteInput(false);
-                          setNote('');
-                        }}
-                        onConfirm={() => executeVerify(pendingDecision)}
-                      />
-                    )}
-                  </OpsActionBar>
+                  <div className="space-y-2">
+                    <PaymentIdentity request={data} />
+                    <OpsActionBar
+                      primary={actions.primary}
+                      secondary={actions.secondary}
+                      className="[&_button]:min-h-11"
+                    >
+                      {showNoteInput && pendingDecision && (
+                        <VerificationNoteConfirmation
+                          request={data}
+                          decision={pendingDecision}
+                          note={note}
+                          onNoteChange={setNote}
+                          pending={actionPending}
+                          onCancel={() => {
+                            setShowNoteInput(false);
+                            setNote('');
+                          }}
+                          onConfirm={() => executeVerify(pendingDecision)}
+                        />
+                      )}
+                    </OpsActionBar>
+                  </div>
                 )
               }
             />
@@ -214,7 +217,19 @@ export function VerificationDetailsDrawer({
               </div>
               <div>
                 <dt className="text-sm text-muted-foreground">{t('table.branch')}</dt>
-                <dd className="font-semibold">{data.branchName}</dd>
+                <dd>
+                  <BranchCell request={data} />
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted-foreground">{t('table.agent')}</dt>
+                <dd>{data.agentName}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted-foreground">{t('table.verifier')}</dt>
+                <dd>
+                  <VerifierCell request={data} viewerRole={viewerRole} />
+                </dd>
               </div>
             </dl>
             <VerificationDocuments documents={data.documents} viewerRole={viewerRole} />
@@ -234,63 +249,12 @@ export function VerificationDetailsDrawer({
                 onClose={() => setApproveOpen(false)}
                 onConfirm={() => executeVerify('approve')}
               >
-                <FormPanel
-                  summary={
-                    <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-semibold">
-                      <span>
-                        {data.firstName} {data.lastName}
-                      </span>
-                      <AmountCell request={data} />
-                    </p>
-                  }
-                />
+                <FormPanel summary={<PaymentIdentity request={data} />} />
               </OfficeDecisionDialog>
             )}
           </div>
         )}
       </OpsQueryState>
     </OpsDrawer>
-  );
-}
-
-function VerificationNoteConfirmation({
-  decision,
-  note,
-  onNoteChange,
-  pending,
-  onCancel,
-  onConfirm,
-}: Readonly<{
-  decision: 'reject' | 'needs_info';
-  note: string;
-  onNoteChange: (note: string) => void;
-  pending: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}>) {
-  const t = useTranslations('admin.leads');
-  return (
-    <FormPanel>
-      <p>{t(`dialogs.${decision}_consequence`)}</p>
-      <VerificationNoteField
-        decision={decision}
-        note={note}
-        onNoteChange={onNoteChange}
-        pending={pending}
-      >
-        <div className={formStyles.actions}>
-          <Button variant="outline" disabled={pending} onClick={onCancel}>
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            variant={decision === 'reject' ? 'destructive' : 'default'}
-            disabled={pending}
-            onClick={onConfirm}
-          >
-            {t(decision === 'reject' ? 'actions.reject' : 'actions.submit')}
-          </Button>
-        </div>
-      </VerificationNoteField>
-    </FormPanel>
   );
 }

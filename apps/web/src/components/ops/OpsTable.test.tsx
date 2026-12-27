@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -123,6 +123,56 @@ describe('OpsTable desktop row keyboard activation', () => {
     expect(screen.getByRole('button', { name: 'Decide' })).toHaveFocus();
     await user.keyboard(key);
     expect(decide).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens details on a detail-zero click inside a plain cell', () => {
+    const open = vi.fn();
+    render(
+      <OpsTable
+        columns={columns}
+        rows={[
+          {
+            id: 'payment',
+            cells: [
+              <span key="value" tabIndex={-1}>
+                Pending
+              </span>,
+            ],
+            onClick: open,
+          },
+        ]}
+        emptyLabel="Nothing yet"
+      />
+    );
+
+    fireEvent.click(screen.getByText('Pending'), { detail: 0 });
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('gives a detail-zero click on a nested control to that control', () => {
+    const open = vi.fn();
+    const press = vi.fn();
+    render(
+      <OpsTable
+        columns={columns}
+        rows={[
+          {
+            id: 'payment',
+            cells: [
+              <button key="control" type="button" onClick={press}>
+                <span>Proof</span>
+              </button>,
+            ],
+            onClick: open,
+          },
+        ]}
+        emptyLabel="Nothing yet"
+      />
+    );
+
+    fireEvent.click(screen.getByText('Proof'), { detail: 0 });
+    expect(press).toHaveBeenCalledOnce();
     expect(open).not.toHaveBeenCalled();
   });
 

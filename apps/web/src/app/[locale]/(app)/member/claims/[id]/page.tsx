@@ -1,3 +1,5 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import * as Sentry from '@sentry/nextjs';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
@@ -73,6 +75,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       informationRequests={
         <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
       }
+      phase={<CasePhase phase={casePhaseFromStatus(claim.status)} turn={null} size="small" />}
       requests={informationRequests}
       claim={serializedClaim}
       currentUser={{

@@ -1,3 +1,6 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { useTranslations } from 'next-intl';
 import { ClaimStatusBadge } from '@/components/dashboard/claims/claim-status-badge';
 import { CaseRow } from '@/components/office/case-table';
 import type { StatusTone } from '@interdomestik/ui';
@@ -18,22 +21,13 @@ type Props = Readonly<{
   tClaims: Translate;
 }>;
 
-function getAssignmentStateLabel(
-  args: Readonly<{
-    assigneeId: string | null;
-    assigneeName?: string | null;
-    assigneeEmail?: string | null;
-    currentStaffId: string;
-    t: Translate;
-  }>
-): string {
-  if (args.assigneeId == null) return args.t('staff_queue.assignment_state.unassigned');
-  if (args.assigneeId === args.currentStaffId)
-    return args.t('staff_queue.assignment_state.assigned_to_you');
-  const assigneeLabel = args.assigneeName || args.assigneeEmail;
-  return assigneeLabel
-    ? args.t('staff_queue.assignment_state.assigned_to_named', { name: assigneeLabel })
-    : args.t('staff_queue.assignment_state.assigned');
+function getAssignmentStateLabel(claim: StaffClaimsListItem, currentStaffId: string, t: Translate) {
+  if (claim.staffId == null) return t('staff_queue.assignment_state.unassigned');
+  if (claim.staffId === currentStaffId) return t('staff_queue.assignment_state.assigned_to_you');
+  const name = claim.assigneeName || claim.assigneeEmail;
+  return name
+    ? t('staff_queue.assignment_state.assigned_to_named', { name })
+    : t('staff_queue.assignment_state.assigned');
 }
 
 type Turn = Readonly<{ tone: StatusTone; key: 'late' | 'staff' | 'member' | 'unassigned' }>;
@@ -52,25 +46,31 @@ function rowTurn(
 /** What to do next, only where the reads know it: nothing is written about nothing. */
 function NextStep({
   attention,
-  followUpId,
-  overdueText,
+  followUp,
+  deadlineOwner,
   unassigned,
   tClaims,
 }: Readonly<{
   attention: AssignedClaimAttention | null;
-  followUpId: string | undefined;
-  overdueText: string | undefined | null;
+  followUp: { text: string; date: string; id?: string } | null;
+  deadlineOwner: string;
   unassigned: boolean;
   tClaims: Translate;
 }>) {
-  if (overdueText) {
+  if (followUp) {
     return (
       <span data-testid="staff-claim-overdue-follow-up">
         <span
-          id={followUpId}
-          data-testid={followUpId ? 'staff-claim-register-follow-up' : undefined}
+          id={followUp.id}
+          data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
         >
-          {overdueText}
+          <span data-office-desktop="">{followUp.text}</span>
+          <span data-office-phone="">
+            {attention?.nextActor === 'member' && !attention.overdueFollowUpSource && (
+              <>{tClaims('informationRequest.requestedInformation')} · </>
+            )}
+            {deadlineOwner} · {followUp.date}
+          </span>
         </span>
       </span>
     );
@@ -132,14 +132,14 @@ function StaffCaseTitle({
 function caseDetail(claim: StaffClaimsListItem, tClaims: Translate) {
   const facts = [
     claim.claimNumber && (
-      <Fragment key="number">
+      <span key="number" data-office-desktop="">
         <span className="sr-only">{tClaims('staff_queue.table.reference')} </span>
         <span data-testid="staff-claim-reference">{claim.claimNumber}</span>
-      </Fragment>
+      </span>
     ),
     claim.companyName && <span key="company">{claim.companyName}</span>,
     claim.isDiasporaOrigin && (
-      <span key="origin" data-testid="staff-claim-origin-badge">
+      <span key="origin" data-office-desktop="" data-testid="staff-claim-origin-badge">
         {tClaims('staff_queue.origin_badge')}
       </span>
     ),
@@ -147,7 +147,7 @@ function caseDetail(claim: StaffClaimsListItem, tClaims: Translate) {
   if (facts.length === 0) return null;
   return facts.map((fact, index) => (
     <Fragment key={fact.key}>
-      {index > 0 && ' · '}
+      {index > 0 && <span data-office-desktop=""> · </span>}
       {fact}
     </Fragment>
   ));
@@ -166,11 +166,59 @@ function getOverdueFollowUp(
   const copy = isRegister
     ? 'staff_queue.attention.overdue_register_follow_up'
     : 'staff_queue.attention.overdue_follow_up';
-  const text = tClaims(copy, { date: formatPilotDateTime(dueAt, locale, dueAt) });
+  const date = formatPilotDateTime(dueAt, locale, dueAt);
+  const text = tClaims(copy, { date });
   // The register entry lives on the case page the row already opens: the link is described by it.
   const id =
     isRegister && caseSegment !== null && text ? `staff-follow-up-${caseSegment}` : undefined;
-  return { text, id };
+  return { text, date, id };
+}
+
+function getTurnPill(turn: Turn | null, unassigned: boolean, t: Translate) {
+  if (!turn) return null;
+  return {
+    tone: turn.tone,
+    word: t(`staff_queue.turn.${turn.key}`),
+    late: turn.key === 'late',
+    desktopOnly: turn.key === 'member',
+    testId: unassigned
+      ? 'staff-claim-assignment-state'
+      : turn.key === 'staff'
+        ? 'staff-action-cue'
+        : undefined,
+  };
+}
+
+function StaffAssignment({
+  claim,
+  mine,
+  memberTurn,
+  label,
+}: Readonly<{
+  claim: StaffClaimsListItem;
+  mine: boolean;
+  memberTurn: boolean;
+  label: string;
+}>) {
+  if (mine || claim.staffId == null) return null;
+  return (
+    <span
+      data-office-desktop={memberTurn ? '' : undefined}
+      data-testid="staff-claim-assignment-state"
+    >
+      {label}
+    </span>
+  );
+}
+
+function StaffPhase({
+  claim,
+  unavailable,
+}: Readonly<{ claim: StaffClaimsListItem; unavailable: string }>) {
+  const phase = casePhaseFromStatus(claim.status);
+  if (phase) return <CasePhase phase={phase} turn={null} size="small" />;
+  if (claim.status) return <ClaimStatusBadge status={claim.status} plain />;
+  return <span>{claim.stageLabel || unavailable}</span>;
 }
 
 export function StaffClaimsRow({
@@ -181,38 +229,26 @@ export function StaffClaimsRow({
   locale,
   tClaims,
 }: Props) {
+  const tRole = useTranslations('common.roles');
   const unavailable = tClaims('staff_queue.table.unavailable');
   // Staff see their queue in groups with a next step; a branch manager reads one plain list.
   const grouped = Heading === 'h3' || attention != null;
   const unassigned = claim.staffId == null;
   const mine = claim.staffId === currentStaffId;
   const turn = rowTurn(claim, attention);
-  const cueTestId = turn?.key === 'staff' ? 'staff-action-cue' : undefined;
   // Staff claims has only the [id] child route; an id with no addressable URL gets no link.
   const caseSegment = toLinkPathSegment(claim.id);
   const caseHref = caseSegment === null ? null : `/staff/claims/${caseSegment}`;
   const followUp = getOverdueFollowUp(attention, caseSegment, locale, tClaims);
-  const assignment = getAssignmentStateLabel({
-    assigneeId: claim.staffId,
-    assigneeName: claim.assigneeName,
-    assigneeEmail: claim.assigneeEmail,
-    currentStaffId,
-    t: tClaims,
-  });
+  const memberTurn = attention?.nextActor === 'member';
+  const assignment = getAssignmentStateLabel(claim, currentStaffId, tClaims);
   return (
     <CaseRow
       testId="staff-claims-row"
       closed={claim.status === 'resolved' || claim.status === 'rejected'}
-      pill={
-        turn && {
-          tone: turn.tone,
-          word: tClaims(`staff_queue.turn.${turn.key}`),
-          late: turn.key === 'late',
-          testId: unassigned ? 'staff-claim-assignment-state' : cueTestId,
-        }
-      }
+      pill={getTurnPill(turn, unassigned, tClaims)}
       turnDetail={
-        !mine && !unassigned && <span data-testid="staff-claim-assignment-state">{assignment}</span>
+        <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
       }
       title={
         <StaffCaseTitle
@@ -227,29 +263,26 @@ export function StaffClaimsRow({
         grouped ? (
           <NextStep
             attention={attention}
-            followUpId={followUp?.id}
-            overdueText={followUp?.text}
+            followUp={followUp}
+            deadlineOwner={tRole(
+              attention?.overdueFollowUpSource === 'case_register' ? 'staff' : 'member'
+            )}
             unassigned={unassigned}
             tClaims={tClaims}
           />
         ) : undefined
       }
       detail={caseDetail(claim, tClaims)}
-      phase={
-        claim.status ? (
-          <ClaimStatusBadge status={claim.status} plain />
-        ) : (
-          <span>{claim.stageLabel || unavailable}</span>
-        )
-      }
+      phase={<StaffPhase claim={claim} unavailable={unavailable} />}
       member={
         <>
-          {claim.memberName || unavailable}
-          {claim.memberNumber && <small>#{claim.memberNumber}</small>}
+          <span data-office-desktop={memberTurn ? undefined : ''}>
+            {claim.memberName || unavailable}
+          </span>
+          {claim.memberNumber && <small data-office-desktop="">#{claim.memberNumber}</small>}
         </>
       }
       updated={formatPilotDate(claim.updatedAt, locale, unavailable)}
-      updatedLabel={tClaims('staff_queue.table.updated')}
     />
   );
 }

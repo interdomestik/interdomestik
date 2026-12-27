@@ -28,11 +28,13 @@ export function OpsAmountRows({
             className={amountStyles.row}
             data-testid={row.testId ?? rowTestId ?? OPS_TEST_IDS.TABLE.ROW}
           >
-            {columns.map((column, index) => (
-              <div key={column.key} data-office-cell={column.key}>
-                {row.cells[index]}
-              </div>
-            ))}
+            {columns.map((column, index) =>
+              column.desktopOnly ? null : (
+                <div key={column.key} data-office-cell={column.key}>
+                  {row.cells[index]}
+                </div>
+              )
+            )}
             {row.actions && (
               <div data-office-cell="actions" data-testid={OPS_TEST_IDS.TABLE.ACTIONS}>
                 {row.actions}

@@ -63,16 +63,19 @@ export function UsersTable({
   const tenantIdFromQuery = searchParams.get('tenantId');
 
   // A dot-segment id ('.', '..') has no reachable profile URL, so it gets no link (1a w50).
-  const renderProfileLink = (id: string) => {
+  const renderProfileLink = (id: string, name: string) => {
     const segment = toLinkPathSegment(id, STATIC_CHILD_SEGMENTS.adminUsers);
-    if (!segment) return null;
+    if (!segment) return <span className="font-semibold">{name}</span>;
     return (
       <Button
         asChild
         variant="link"
         className="min-h-11 max-w-full whitespace-normal !px-0 underline"
       >
-        <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
+        <Link href={withUsersListContext(`/admin/users/${segment}`)}>
+          <span>{name || t('view_profile')}</span>
+          {name && <span className="sr-only"> {t('view_profile')}</span>}
+        </Link>
       </Button>
     );
   };
@@ -167,10 +170,10 @@ export function UsersTable({
 
   const columns = [
     { key: 'user', label: t('headers.user') },
-    { key: 'role', label: t('headers.role') },
-    { key: 'identity', label: t('headers.identity_id') },
-    { key: 'agent', label: t('headers.assigned_agent') },
-    { key: 'joined', label: t('headers.joined') },
+    { key: 'role', label: t('headers.role'), isAction: true },
+    { key: 'identity', label: t('headers.identity_id'), desktopOnly: true },
+    { key: 'agent', label: t('headers.assigned_agent'), isAction: true },
+    { key: 'joined', label: t('headers.joined'), desktopOnly: true },
   ];
 
   const rows = users.map(user => ({
@@ -183,10 +186,11 @@ export function UsersTable({
             <AvatarFallback>{user.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <span className="font-semibold">{user.name}</span>
-            <small>{user.email}</small>
+            {renderProfileLink(user.id, user.name ?? '')}
+            <div className="hidden min-[900px]:block">
+              <small>{user.email}</small>
+            </div>
             <div className="flex flex-wrap items-center gap-x-3">
-              {renderProfileLink(user.id)}
               {renderAlertLink(user)}
               {user.tenantClassificationPending && (
                 <Status tone="attention">{t('tenant_classification_pending')}</Status>

@@ -12,6 +12,7 @@ The admin claim detail `ClaimHeader` composes private breadcrumb and summary com
 
 The private `components/office` presentation parts compose the case table, filters, pagination,
 list states and record panels. Callers supply display facts, translated copy and links.
+Case phase marks for member and office views share the private `components/case-phase` module.
 
 ## Public API
 

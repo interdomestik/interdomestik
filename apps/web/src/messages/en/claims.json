@@ -323,6 +323,22 @@
       }
     },
     "memberCase": {
+      "phase": {
+        "label": "Case phase",
+        "sent": "Sent",
+        "check": "Check",
+        "assessment": "Assessment",
+        "talks": "Talks",
+        "court": "Court",
+        "end": "End",
+        "you": "Your turn",
+        "office": "The office is working",
+        "resolved": "Resolved",
+        "rejected": "Rejected",
+        "noAction": "You have nothing to do right now",
+        "done": "Completed",
+        "position": "{phase}, {step} of {total}"
+      },
       "next": {
         "label": "Next step",
         "who": "Who acts",

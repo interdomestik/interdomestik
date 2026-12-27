@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 export type PresentationMetrics = {
   rootFontSizePx: number;
@@ -231,4 +231,39 @@ export async function expectAccountEntryOpensPage(page: Page): Promise<void> {
   await expect(page.getByRole('main')).toBeFocused();
   await nav.locator('a[href$="/staff/claims"]').click();
   await expect(page.getByTestId('staff-claims-queue').first()).toBeVisible();
+}
+
+export async function readStaffQueueFacts(row: Locator) {
+  const reference = row.getByTestId('staff-claim-reference');
+  const memberNumber = row.locator('[data-office-column="member"] small');
+  const updated = row.locator('[data-office-column="updated"]');
+  await expect(reference).toBeVisible();
+  const caseNumber = (await reference.innerText()).trim();
+  const member = (await memberNumber.count())
+    ? (await memberNumber.innerText()).replace(/^#/u, '')
+    : null;
+  const date = (await updated.innerText()).trim();
+  const phase = row.getByTestId('case-phase-small');
+  await expect(phase).toBeVisible();
+  const phaseLabel = await phase.locator('strong').innerText();
+  const cellCount = await row.locator('td').count();
+  return { caseNumber, member, date, phaseLabel, cellCount };
+}
+
+export async function expectStaffQueueDetailFacts(
+  page: Page,
+  row: Locator,
+  facts: Awaited<ReturnType<typeof readStaffQueueFacts>>
+) {
+  const { caseNumber, member, date, phaseLabel, cellCount } = facts;
+  await expect(row.locator('td')).toHaveCount(cellCount);
+  await expect(row.getByTestId('case-phase-small').locator('strong')).toHaveText(phaseLabel);
+  await expect(row.getByTestId('staff-claim-reference')).toBeHidden();
+  await expect(row.locator('[data-office-column="member"] small')).toBeHidden();
+  await expect(row.locator('[data-office-column="updated"]')).toBeHidden();
+  await row.getByTestId('staff-claims-view').click();
+  const detail = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
+  await expect(detail.getByTestId('staff-claim-workspace-reference')).toHaveText(caseNumber);
+  if (member) await expect(detail.getByTestId('staff-claim-detail-member')).toContainText(member);
+  if (date) await expect(detail.getByTestId('staff-claim-detail-claim')).toContainText(date);
 }
