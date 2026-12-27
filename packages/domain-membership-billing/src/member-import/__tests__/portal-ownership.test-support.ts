@@ -26,8 +26,17 @@ export async function portalOwnership(
   module: Portal,
   { executeImport }: Pick<typeof import('../commands.server'), 'executeImport'>
 ) {
-  const { s, broker, peer, as, upload, prepare, fixture, live } = await portalFixture(db, module);
-  const [mine, theirs] = [as(s.staff), as(peer)];
+  const {
+    s,
+    broker,
+    peer,
+    as: actAs,
+    upload,
+    prepare,
+    fixture,
+    live,
+  } = await portalFixture(db, module);
+  const [mine, theirs] = [actAs(s.staff), actAs(peer)];
   const send = async (portal: typeof mine, input: ReturnType<typeof upload>) => {
     const { retained, proof } = await prepare(portal, input);
     const { lists } = value(await portal.submit({ ...retained, proof, verified: true }));
@@ -75,7 +84,7 @@ export async function portalOwnership(
     [pending.listId, refused.listId].sort((a, b) => Number(a > b) - Number(a < b))
   );
   expect(value(await theirs.list({ page: 1 })).submissions).toEqual([]);
-  expect(await as(peer, `session-${s.staff}`).outcome(pending.retained)).toMatchObject({
+  expect(await actAs(peer, `session-${s.staff}`).outcome(pending.retained)).toMatchObject({
     code: 'conflict',
   });
   const correction = { ...upload(SPARE_DIRECT), predecessor: refused.listId };

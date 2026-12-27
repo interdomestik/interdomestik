@@ -24,8 +24,8 @@ export async function portalRecovery(
   /** The end of the Finance designation behind every fixture row; null keeps the registered one. */
   finance: { designationEnds: string | null }
 ) {
-  const { s, as, upload, prepare } = await portalFixture(db, module);
-  const portal = as(s.staff);
+  const { s, as: actAs, upload, prepare } = await portalFixture(db, module);
+  const portal = actAs(s.staff);
   const before = await counts(observer);
   const { retained, proof } = await prepare(portal, upload(FINAL_DAY, COMPANY));
   expect(await counts(observer)).toEqual(before);
@@ -94,7 +94,7 @@ export async function portalRecovery(
   await runSequentially(requests, async changed => {
     expect(await portal.outcome(changed)).toEqual({ ok: false, code: 'conflict' });
   });
-  expect(await as(s.staff, 'another-session').outcome(retained)).toMatchObject({
+  expect(await actAs(s.staff, 'another-session').outcome(retained)).toMatchObject({
     code: 'conflict',
   });
   expect(await counts(observer)).toEqual(effects);
