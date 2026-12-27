@@ -1,12 +1,10 @@
 # MODULE — `packages/domain-claims`
 
-## WP-12 recipient proof contract (pending implementation)
+## WP-12 recipient proof (0132)
 
-A dispatch proof accompanies a new outbound record in the same transaction. Each manifest entry uses the immutable database upload instant for that document. An unproved dispatch has unknown status. A proved dispatch starts as sent and may gain active delivery and acknowledgment observations. A correction appends a reason, clears the exact active observation and advances the proof version. Observation records are separate from correspondence replies and follow-up.
+The `./claims/correspondence` API exports `recordOutboundCorrespondenceWithProof` for a new outbound entry with recipient proof. The existing outbound schema and writer still take ordinary correspondence. Proof-aware commands and the case reader require the assigned staff principal. The writer reserves the proof before the register insert and seals the manifest after the existing register links and audit. The SQL routines check live assignment and the applicable authority at the final write.
 
-The proof commands and reader admit only live assigned staff for the home case. Exact correlation retries reauthorize and return the original identity. Changed inputs conflict. The existing outbound command supports writing an ordinary dispatch. Branch managers use the existing correspondence summary.
-
-Module contract, adopted from the review of 2026-11-13 (run A). Paths that begin with `A/` or `inputs/` cite the review record, which is kept outside this repository. Written by a helper on Opus 5.5 from the R1 reports and the code at `ef1bd0ef5`; reviewed by the main session on Fable 5.2, which re-read: nothing line by line: this file rests on R1's case-handoff report. The severities were set from the finding records, and the work packages were named. Rules of `AGENTS.md` that bind this area: R-08, R-11, R-16, R-17. Line numbers into `docs/engineering/DIRECTION.md` are those of 2026-11-17, 01:00Z; the work-package numbers are the stable reference. **Corrected in R3 (2026-11-17)** after the independent review of R2b (comment R2b-C03): every statement of this file was checked against the pinned commit and the active finding records by a helper on Opus 5.5 (`A/raw/R3/modules/modcheck.md`), and the main session re-read the lines behind each correction it took. "Owned" means the package whose exported commands should write a table; `packages/database` declares every table and owns none (R-16).
+`recordCorrespondenceObservation` records delivery or acknowledgment. `correctCorrespondenceObservation` appends a reason and releases the corrected pointer. `readCorrespondenceRecipientProof` returns unknown, sent, delivered or acknowledged for one outbound entry, with the manifest and observation history available to assigned staff. The existing reply and branch summaries keep their established inputs. An exact replay returns the original ID after checking present access.
 
 ## Responsibility
 

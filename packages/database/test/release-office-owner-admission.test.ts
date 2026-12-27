@@ -6,6 +6,7 @@ import {
   privacyOwnerRoutines,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
+  recipientProofAnchor,
 } from '../src/release-privacy-owner-pins';
 import { readReleaseJournal as readStagingJournal } from '../src/release-migration-journal';
 import { readReleaseJournal } from '../src/release-runtime-grants-migrations';
@@ -66,6 +67,7 @@ function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
     ownership_rejected: false,
     role_rejected: false,
     definition_rejected: false,
+    privacy_recipient_map: false,
     ...patch,
   };
   const sql = (() => Promise.resolve([row])) as unknown as MigrationExecutionSql;
@@ -73,7 +75,14 @@ function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
 }
 
 test('combined catalog admission preserves each legacy refusal', async t => {
-  assert.deepEqual(await observeWith(), { wp12: 0, wp08: 1, k1: 1, office: 1, privacy: 1 });
+  assert.deepEqual(await observeWith(), {
+    wp12: 0,
+    wp08: 1,
+    k1: 1,
+    office: 1,
+    privacy: 1,
+    privacyRecipientMap: false,
+  });
   for (const prefix of priorOwnerPrefixes) {
     await t.test(prefix, async () => {
       const refusals = [
@@ -103,6 +112,7 @@ test('release admission still refuses legacy journal anchor and prefix drift', (
     k1: k1Routines.length + k1OfficeRoutines.length,
     office: officeOwnerRoutines.length,
     privacy: privacyOwnerRoutines.length,
+    privacyRecipientMap: true,
   };
   assert.doesNotThrow(() => checkReleaseOwnerAnchors(entries));
   assert.doesNotThrow(() => checkReleaseOwnerPrefixes(identities, entries.length));
@@ -202,21 +212,29 @@ test('every 0129 pin holds a measured md5, never a placeholder', () => {
   assert.doesNotMatch('MEASURE_ON_Z620', md5);
 });
 
-test('0130 and 0131 require the exact privacy journal anchors and all 15 routine identities', () => {
+test('privacy admission requires exact journal anchors, identities and the recipient classifier version', () => {
   const { entries } = readReleaseJournal(folder, policy, {
     candidateRoot: folder,
     policyRoot: folder,
   });
   assert.doesNotThrow(() => checkPrivacyOwnerAnchors(entries));
   assert.equal(new Set(privacyOwnerRoutines.map(pin => pin.signature)).size, 15);
-  assert.doesNotThrow(() => checkPrivacyOwnerPrefix(0, privacyRequestsAnchor.idx));
-  for (const anchor of [privacyRequestsAnchor, privacyReadRightsAnchor]) {
+  assert.doesNotThrow(() => checkPrivacyOwnerPrefix(0, privacyRequestsAnchor.idx, false));
+  for (const anchor of [privacyRequestsAnchor, privacyReadRightsAnchor, recipientProofAnchor]) {
     const divergent = entries.map(entry =>
       entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
     );
     assert.throws(() => checkPrivacyOwnerAnchors(divergent), /LEDGER_INCONSISTENT/u);
-    assert.throws(() => checkPrivacyOwnerPrefix(13, anchor.idx + 1), /LEDGER_INCONSISTENT/u);
-    assert.doesNotThrow(() => checkPrivacyOwnerPrefix(15, anchor.idx + 1));
+    const hasRecipientMap = anchor.idx === recipientProofAnchor.idx;
+    assert.throws(
+      () => checkPrivacyOwnerPrefix(13, anchor.idx + 1, hasRecipientMap),
+      /LEDGER_INCONSISTENT/u
+    );
+    assert.doesNotThrow(() => checkPrivacyOwnerPrefix(15, anchor.idx + 1, hasRecipientMap));
+    assert.throws(
+      () => checkPrivacyOwnerPrefix(15, anchor.idx + 1, !hasRecipientMap),
+      /LEDGER_INCONSISTENT/u
+    );
   }
   for (const environment of ['stock', 'supabaseShaped'] as const) {
     const catalog = {

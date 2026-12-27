@@ -57,17 +57,29 @@ async function sameAsTheRegister(admin: postgres.Sql) {
   }
   assert.equal(map.find(({ name }) => name === fence)?.readable, false);
   const members = map.filter(({ holds }) => holds === 'member');
-  assert.equal(members.length, 108);
-  // 48 are listed on every request, the 49th is one of the closed tables.
-  assert.equal(members.filter(({ no_key }) => no_key).length, 49);
+  assert.equal(members.length, 112);
+  // The existing readable entries keep their count. The four proof relations are closed here.
+  assert.equal(members.filter(({ no_key }) => no_key).length, 53);
   assert.deepEqual(
     members.filter(({ name, readable }) => !readable && name !== fence).map(({ name }) => name),
     [
+      'claim_correspondence_dispatch_files',
+      'claim_correspondence_dispatch_proofs',
+      'claim_correspondence_observations',
+      'claim_document_upload_times',
       'claim_inbound_object_verifications',
       'claim_inbound_upload_decisions',
       'pilot_role_roster_approvals',
     ]
   );
+  const exposed = await admin`
+    select r.rolname, t.name from pg_roles r
+    cross join unnest(array['claim_correspondence_dispatch_files', 'claim_correspondence_dispatch_proofs',
+      'claim_correspondence_observations', 'claim_document_upload_times']) as t(name)
+    where r.rolname in ('interdomestik_privacy_owner', 'interdomestik_privacy_lookup',
+      'interdomestik_privacy_operator', 'interdomestik_privacy_approver')
+      and has_any_column_privilege(r.oid, to_regclass('public.' || t.name), 'SELECT')`;
+  assert.deepEqual([...exposed], []);
 }
 
 async function keysAndStepsHold(admin: postgres.Sql) {

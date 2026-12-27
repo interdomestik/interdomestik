@@ -5,12 +5,17 @@ import {
   privacyOwnerRoutines,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
+  recipientProofAnchor,
 } from './release-privacy-owner-pins';
 
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
 
 export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
-  for (const { idx, tag, when, hash } of [privacyRequestsAnchor, privacyReadRightsAnchor]) {
+  for (const { idx, tag, when, hash } of [
+    privacyRequestsAnchor,
+    privacyReadRightsAnchor,
+    recipientProofAnchor,
+  ]) {
     if (entries.length <= idx) return;
     const entry = entries[idx];
     if (entry?.idx !== idx || entry.tag !== tag || entry.when !== when || entry.hash !== hash)
@@ -18,9 +23,10 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
   }
 }
 
-export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number) {
+export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number, recipientMap: boolean) {
   const expected = ledgerCount <= privacyRequestsAnchor.idx ? 0 : privacyOwnerRoutines.length;
-  if (count !== expected) throw new Error(inconsistent);
+  if (count !== expected || recipientMap !== ledgerCount > recipientProofAnchor.idx)
+    throw new Error(inconsistent);
 }
 
 export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
@@ -34,8 +40,13 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
       SELECT p.oid, p.proowner, p.proacl,
         p.proowner = c.oid AS owner_ok,
         p.prokind = 'f' AND p.prosupport = 0::oid AND NOT p.proleakproof
-          AND expected.definition = pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid))
+          AND (expected.definition = pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid))
+            OR (expected.signature = 'public.privacy_map_gaps()' AND
+              pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) = ${recipientProofAnchor.gapClassifierDefinition}))
           AS definition_ok,
+        expected.signature = 'public.privacy_map_gaps()' AND
+          pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) = ${recipientProofAnchor.gapClassifierDefinition}
+          AS recipient_map,
         expected.executors
       FROM expected JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(expected.signature)
       LEFT JOIN capabilities c ON c.rolname = expected.owner
@@ -48,7 +59,8 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
       FROM routines p CROSS JOIN pg_catalog.pg_database db
       WHERE p.owner_ok AND db.datname = pg_catalog.current_database()
     )
-    SELECT (SELECT count(*)::int FROM routines) AS privacy_identity_count,
+    SELECT EXISTS (SELECT FROM routines WHERE recipient_map) AS privacy_recipient_map,
+      (SELECT count(*)::int FROM routines) AS privacy_identity_count,
       (SELECT count(*)::int FROM routines WHERE owner_ok AND definition_ok) AS privacy_foreign_count,
       EXISTS (SELECT * FROM owned EXCEPT ALL SELECT * FROM allowed_owned)
         OR EXISTS (SELECT * FROM allowed_owned EXCEPT ALL SELECT * FROM owned)

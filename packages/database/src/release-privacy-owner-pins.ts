@@ -13,7 +13,15 @@ export const privacyReadRightsAnchor = {
   hash: 'e28816772fd7fc84cd364505bd6bffc4516633909189924219288e4267e31a86',
 } satisfies JournalEntry;
 
-export const privacyOwner = 'interdomestik_privacy_owner';
+export const recipientProofAnchor = {
+  idx: 132,
+  tag: '0132_wp12_recipient_proof',
+  when: 1798375596892,
+  hash: '4b2ee65f8238b3010c33149c9c02518549d75375ad1b992982fa17759b477e10',
+  gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
+} as const;
+
+const privacyOwner = 'interdomestik_privacy_owner';
 export const privacyLookup = 'interdomestik_privacy_lookup';
 export const privacyCapabilityRoles = [
   privacyOwner,

@@ -47,36 +47,43 @@ test('WP-12 journal cutover preserves legacy cases and closes intake', async t =
 
 const zones = ['UTC', 'Europe/Skopje', 'America/New_York'] as const;
 
-async function proveUploadClock({ runtime, peer }: Connection, claim: Case) {
+async function proveUploadClock({ admin, runtime }: Connection, claim: Case) {
   for (const writerZone of zones) {
     const document = documentInput(claim);
-    const expected = await restricted(runtime, async tx => {
+    const clocks = await restricted(runtime, async tx => {
       await tx`select set_config('TimeZone', ${writerZone}, true)`;
-      const [{ before }] = await tx`select date_trunc('milliseconds', clock_timestamp()) as before`;
-      await tx`insert into claim_documents ${tx({
-        ...document,
-        uploaded_at: '2020-12-27T05:00:00-05:00',
-      })}`;
-      const [row] = await tx`select uploaded_at, clock_timestamp() as after
-        from claim_documents where id = ${document.id}`;
-      assert.ok(row.uploaded_at >= before && row.uploaded_at <= row.after);
-      return row.uploaded_at;
+      const [start] = await tx`select date_trunc('milliseconds', clock_timestamp()) as instant`;
+      await tx`insert into claim_documents ${tx({ ...document, created_at: '2020-12-27 05:00:00' })}`;
+      const [end] = await tx`select clock_timestamp() as instant`;
+      return { start: start.instant, end: end.instant };
     });
-
+    const [expected] = await admin`select uploaded_at from claim_document_upload_times
+      where document_id = ${document.id}`;
+    assert.ok(expected.uploaded_at >= clocks.start && expected.uploaded_at <= clocks.end);
     for (const readerZone of zones) {
-      await restricted(peer, async tx => {
+      await admin.begin(async tx => {
         await tx`select set_config('TimeZone', ${readerZone}, true)`;
-        const [row] = await tx`select uploaded_at from claim_documents where id = ${document.id}`;
-        assert.deepEqual(row.uploaded_at, expected, `${writerZone} → ${readerZone}`);
+        const [row] = await tx`select uploaded_at from claim_document_upload_times
+          where document_id = ${document.id}`;
+        assert.deepEqual(row, expected, `${writerZone} → ${readerZone}`);
       });
     }
-
     await assert.rejects(
-      restricted(runtime, async tx => {
-        await tx`update claim_documents set uploaded_at = uploaded_at - interval '1 second'
-          where id = ${document.id}`;
-      }),
-      { code: 'P1205', message: 'Document upload time is immutable' }
+      admin`update claim_document_upload_times set uploaded_at = uploaded_at - interval '1 second'
+        where document_id = ${document.id}`,
+      { code: 'P1205' }
+    );
+    await assert.rejects(
+      admin`delete from claim_document_upload_times where document_id = ${document.id}`,
+      { code: 'P1205' }
+    );
+    await assert.rejects(
+      restricted(
+        runtime,
+        tx => tx`insert into claim_document_upload_times
+        values (${document.tenant_id}, ${document.id}, '2020-12-27T05:00:00-05:00')`
+      ),
+      { code: '42501' }
     );
   }
 }
@@ -188,19 +195,10 @@ async function proveJournal(t: TestContext, admin: ScratchClient) {
   await migrateJournal(admin, journalThrough(t, 'before-inbound'));
   await proveInboundOccupancy(admin, retail);
   await migrateJournal(admin, migrations);
-  assert.deepEqual(
-    await snapshot(),
-    {
-      ...before,
-      documents: before.documents.map(({ version, row }) => ({
-        version,
-        row: { ...row, uploaded_at: null },
-      })),
-    },
-    'WP-12.1 keeps legacy paths intact and 0132 leaves legacy upload times unknown'
-  );
+  assert.deepEqual(await snapshot(), before, '0132 leaves existing uploads and rows untouched');
+  assert.deepEqual([...(await admin`select document_id from claim_document_upload_times`)], []);
   const [privacy] = await admin`select count(*)::int as roles,
-    count(*) filter (where has_column_privilege(oid, 'public.claim_documents', 'uploaded_at', 'SELECT'))::int as readers
+    count(*) filter (where has_any_column_privilege(oid, 'public.claim_document_upload_times', 'SELECT'))::int as readers
     from pg_roles
     where rolname in ('interdomestik_privacy_owner', 'interdomestik_privacy_lookup',
       'interdomestik_privacy_operator', 'interdomestik_privacy_approver')`;

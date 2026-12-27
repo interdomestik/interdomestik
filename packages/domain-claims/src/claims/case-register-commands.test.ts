@@ -257,7 +257,7 @@ describe('correspondence decisions', () => {
   });
 
   it('replays outbound after a follow-up change and distinguishes a later request with a different payload', async () => {
-    db.results = [admitted, [recorded], admitted, [recorded]];
+    db.results = [admitted, [recorded], [], admitted, [recorded]];
     const session = caller();
     expect(await recordOutboundCorrespondence(session, authority, outboundInput)).toEqual({
       ok: true,
@@ -269,6 +269,6 @@ describe('correspondence decisions', () => {
         body: 'Another contact',
       })
     ).toEqual(conflict);
-    expect(db.statements).toHaveLength(4);
+    expect(db.statements).toHaveLength(5);
   });
 });

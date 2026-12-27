@@ -1,10 +1,12 @@
 # MODULE — `packages/database`
 
-## WP-12 recipient proof prerequisite (0132 draft)
+## WP-12 recipient proof (0132)
 
-Case document metadata gains a nullable `uploaded_at` instant. The insert trigger takes the database clock and ignores supplied values. Updates cannot change the instant. Existing rows keep `NULL` and are ineligible for a dispatch manifest. Existing upload writers use the same insert contract.
+Claims owns four forced-RLS relations. `claim_document_upload_times` stamps the database clock after a document insert. Its tenant/document foreign key cascades on deletion, so reusing an uncited ID starts a new upload time. The side relation keeps `claimDocuments` byte-identical to main for existing readers and leaves pre-0132 documents without a proven time. A sealed dispatch manifest keeps its own copy.
 
-The privacy inventory classifies the instant as member case-document time retained with the document. Privacy roles retain their current column grants.
+Dispatch proof is reserved before the outbound insert under the case and live staff locks. A deferred check requires the dispatch and its exact manifest to belong to that transaction. The reserve step refuses any existing outbound ID, including a row just touched by a follow-up edit. Observation history is append-only. The two active pointers and version on the dispatch row serialize observations and corrections.
+
+Restrictive policies and column-scoped insert grants admit proof and observation requests. Fixed triggers owned by the migration owner validate them and write the manifest and state. The runtime has no write access to upload times or manifests, no UPDATE access to state, and no executable SECURITY DEFINER routine. Insert triggers replace supplied recorder, record time, observation ID and initial state values. Privacy inventory classifies the four relations with the case and grants the privacy roles no reads. This side-table form implements owner item 147(3) and the Lead 66 decision after Astra's design 3 YES. Include the form and its cascade in the T5 code review.
 
 ## Member sign-in fence
 

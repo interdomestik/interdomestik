@@ -276,7 +276,7 @@ test('A1 disposable transaction on PG17.12', async t => {
         assert.equal(result.status, 'RESET_COMMITTED');
         assert.equal(result.journalCount, 133);
         assert.equal(result.schemaFingerprint, expectedFingerprint);
-        assert.equal(result.forceFacts, 77);
+        assert.equal(result.forceFacts, 81);
         await connect(async client => {
           await assertJournalDependencyPlan(client);
           assert.equal(

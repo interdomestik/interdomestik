@@ -22,6 +22,8 @@ import {
   withRegisterDb,
 } from './claim-correspondence.fixture';
 
+import { proveUncitedReplacement } from './claim-recipient-proof.fixture';
+
 const frozen = { code: 'P1203' };
 const evidenceFk = 'claim_authorities_evidence_document_fk';
 const sentFk = 'claim_correspondence_documents_document_fk';
@@ -60,6 +62,7 @@ async function proveCitations(t: TestContext, connections: Connection) {
           row.on_update,
         ]),
         [
+          ['claim_document_stamp_upload', 'A', true, true, true, false],
           ['claim_documents_coordinates_frozen', 'O', true, true, false, true],
           ['claim_inbound_document_home_guard', 'O', true, true, true, false],
           ['claim_inbound_document_publication_guard', 'O', true, true, true, false],
@@ -232,12 +235,7 @@ async function proveRestrictedIdentity(t: TestContext, { admin, runtime }: Conne
       assert.deepEqual([...kept], [{ file_path: document.file_path }]);
     }
 
-    // Positive control: an uncited document can still be deleted where the grants allow it.
-    const removed = await restricted(
-      runtime,
-      tx => tx`delete from claim_documents where id = ${uncited.id} returning id`
-    );
-    assert.deepEqual([...removed], [{ id: uncited.id }]);
+    await proveUncitedReplacement(admin, runtime, claim, uncited);
   });
 }
 

@@ -145,6 +145,15 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
       ...fenceRoutines,
       ...lockGuardRoutines,
       ...vehicleGuardRoutines,
+      'public.claim_document_upload_time()',
+      'public.claim_document_upload_time_guard()',
+      'public.claim_dispatch_proof_reserve()',
+      'public.claim_dispatch_proof_complete()',
+      'public.claim_recipient_observation_prepare()',
+      'public.claim_recipient_observation_audit()',
+      'public.claim_recipient_proof_immutable()',
+      'public.claim_recipient_proof_visible(text, text)',
+      'public.claim_recipient_proof_lock(text, text)',
       'public.interdomestik_apply_runtime_grants(name)',
     ].sort(compareCodeUnits)
   );

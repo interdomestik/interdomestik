@@ -34,7 +34,6 @@ export const claimDocuments = pgTable(
       .notNull()
       .references(() => user.id),
     createdAt: timestamp('created_at').defaultNow(),
-    uploadedAt: timestamp('uploaded_at', { withTimezone: true, precision: 3 }),
   },
   table => [
     index('claim_documents_access_tenant_idx').on(table.accessTenantId),
