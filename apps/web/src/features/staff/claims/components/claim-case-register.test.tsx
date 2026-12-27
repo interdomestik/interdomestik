@@ -1,5 +1,5 @@
 import { action, copy, set, show, submit } from './claim-case-register.test-support';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaimAuthoritiesPanel } from './ClaimAuthoritiesPanel';
 import { ClaimCaseFieldsPanel } from './ClaimCaseFieldsPanel';
@@ -70,7 +70,7 @@ describe('case details', () => {
     expect(await screen.findByRole('alert', {}, { timeout: 2_000 })).toHaveTextContent(
       copy.feedback.conflict
     );
-    expect(action.refresh).toHaveBeenCalledOnce();
+    await waitFor(() => expect(action.refresh).toHaveBeenCalledOnce());
     expect(action.fields).toHaveBeenNthCalledWith(1, {
       claimId,
       ...fields,

@@ -4,8 +4,15 @@ import { createClientUuidV4 } from '@/lib/client-request-id';
 import type { ActionResult } from '@/lib/safe-action';
 import { Button, Input } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition, type ComponentProps, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 
 export type RegisterDocument = { id: string; name: string };
 
@@ -22,11 +29,21 @@ const errorKeys: Readonly<Record<string, string>> = {
   conflict: 'conflict',
 };
 
+// A case can be restored from browser history after its form unmounts.
+const pathsNeedingRefresh = new Set<string>();
+
 export function useRegisterMutation() {
   const router = useRouter();
+  const pathname = usePathname();
   const inFlight = useRef(false);
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ failed: boolean; key: string } | null>(null);
+
+  useEffect(() => {
+    // Wait for the save transition to commit. A navigation started during the save can unmount
+    // this form in that commit, leaving the refresh for the next visit to the case.
+    if (!pending && pathsNeedingRefresh.delete(pathname)) router.refresh();
+  }, [pathname, pending, router]);
 
   function run(write: () => ActionResult<unknown>, onSaved?: () => void) {
     if (inFlight.current || pending) return;
@@ -38,13 +55,13 @@ export function useRegisterMutation() {
         if (!result.success) {
           const code = result.code ?? '';
           const key = code.startsWith('FORBIDDEN') ? 'forbidden' : errorKeys[code];
-          if (code === 'conflict') router.refresh();
+          if (code === 'conflict') pathsNeedingRefresh.add(pathname);
           setFeedback({ failed: true, key: key ?? 'failed' });
           return;
         }
         onSaved?.();
         setFeedback({ failed: false, key: 'saved' });
-        router.refresh();
+        pathsNeedingRefresh.add(pathname);
       } catch {
         setFeedback({ failed: true, key: 'failed' });
       } finally {
