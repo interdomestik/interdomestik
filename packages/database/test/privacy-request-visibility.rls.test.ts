@@ -34,9 +34,9 @@ async function leavesClosedTablesClosed(bench: Bench) {
   assert.deepEqual(
     named
       .filter(({ name }) => closed.includes(name))
-      .map(({ name, n }) => [name, n])
-      .sort(),
-    closed.map(name => [name, null]).sort()
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(({ name, n }) => [name, n]),
+    [...closed].sort((a, b) => a.localeCompare(b)).map(name => [name, null])
   );
   const refs = await bench.admin<{ name: string }[]>`
     select distinct m.table_name as name from public.privacy_map m
@@ -45,8 +45,8 @@ async function leavesClosedTablesClosed(bench: Bench) {
       and k.confrelid = 'public."user"'::regclass order by 1`;
   assert.deepEqual(
     // PostgreSQL sorts names under the database collation. Compare both lists in the same order.
-    named.map(({ name }) => name).sort(),
-    [...new Set([...closed, ...refs.map(row => row.name)])].sort()
+    named.map(({ name }) => name).sort((a, b) => a.localeCompare(b)),
+    [...new Set([...closed, ...refs.map(row => row.name)])].sort((a, b) => a.localeCompare(b))
   );
   assert.ok(named.every(({ n, facts }) => n === null && facts === null));
   const reach = await bench.admin<{ relname: string }[]>`
