@@ -1,10 +1,8 @@
-import { AccountTabGuard } from '@/components/shell/account-tab-guard';
 import { AgentRoleShell } from '@/components/shell/agent-role-shell';
 import { AuthenticatedShell } from '@/components/shell/authenticated-shell';
 import { toClientShellUser } from '@/components/shell/client-shell-user';
-import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
+import { getSessionSafe, requireSessionOrRedirect, SignedInTab } from '@/components/shell/session';
 import { AGENT_NAMESPACES, pickMessages } from '@/i18n/messages';
-import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { requireEffectivePortalAccessOrNotFound } from '@/server/auth/effective-portal-access';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -38,7 +36,7 @@ export default async function AgentLayout({
   const messages = pickMessages(allMessages, AGENT_NAMESPACES);
 
   return (
-    <AccountTabGuard viewer={accountTabViewer(sessionNonNull.user)} landing={`/${locale}`}>
+    <SignedInTab user={sessionNonNull.user} locale={locale}>
       <div className="min-h-screen" data-testid="agent-page-ready">
         <AuthenticatedShell locale={locale} messages={messages}>
           <AgentRoleShell agentTier={agentTier} user={shellUser}>
@@ -46,6 +44,6 @@ export default async function AgentLayout({
           </AgentRoleShell>
         </AuthenticatedShell>
       </div>
-    </AccountTabGuard>
+    </SignedInTab>
   );
 }

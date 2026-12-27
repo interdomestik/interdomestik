@@ -35,7 +35,8 @@ vi.mock('@/i18n/messages', () => ({
   pickMessages: (messages: Record<string, unknown>) => messages,
 }));
 
-vi.mock('@/components/shell/session', () => ({
+vi.mock('@/components/shell/session', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/components/shell/session')>()),
   getSessionSafe: vi.fn(() => Promise.resolve(hoisted.session)),
   requireSessionOrRedirect: vi.fn((session: unknown) => session),
 }));

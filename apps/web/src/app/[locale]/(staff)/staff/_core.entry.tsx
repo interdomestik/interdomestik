@@ -1,11 +1,9 @@
 import { requireTenantAdminSession } from '@interdomestik/domain-users/admin/access';
-import { AccountTabGuard } from '@/components/shell/account-tab-guard';
 import { AuthenticatedShell } from '@/components/shell/authenticated-shell';
 import { StaffRoleShell } from '@/components/shell/staff-role-shell';
 import { toClientShellUser } from '@/components/shell/client-shell-user';
-import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
+import { getSessionSafe, requireSessionOrRedirect, SignedInTab } from '@/components/shell/session';
 import { BASE_NAMESPACES, STAFF_NAMESPACES, pickMessages } from '@/i18n/messages';
-import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { requireEffectivePortalAccessOrNotFound } from '@/server/auth/effective-portal-access';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -41,12 +39,12 @@ export default async function StaffLayout({
     .catch(() => false);
 
   return (
-    <AccountTabGuard viewer={accountTabViewer(sessionNonNull.user)} landing={`/${locale}`}>
+    <SignedInTab user={sessionNonNull.user} locale={locale}>
       <AuthenticatedShell locale={locale} messages={messages}>
         <StaffRoleShell user={shellUser} adminAccess={adminAccess}>
           {children}
         </StaffRoleShell>
       </AuthenticatedShell>
-    </AccountTabGuard>
+    </SignedInTab>
   );
 }

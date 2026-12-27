@@ -10,16 +10,17 @@ import {
 import { Button } from '@interdomestik/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import styles from './account-tab-guard.module.css';
+import { focusPageRegion } from './page-focus';
 
 const CHECK_INTERVAL_MS = 30_000;
 
 async function readPresentViewer(signal: AbortSignal): Promise<string | null> {
   const response = await fetch('/api/account-tab', { cache: 'no-store', signal });
   if (response.status === 401) return null;
-  if (!response.ok) throw new Error('Account check failed');
+  if (response.status !== 200) throw new Error('Account check failed');
   const result: unknown = await response.json();
   if (
     typeof result !== 'object' ||
@@ -37,13 +38,35 @@ type Props = Readonly<{ viewer: string; landing: string; children: ReactNode }>;
 type View =
   'pending' | 'ready' | 'restoring' | 'retry' | 'restore-retry' | 'leaving-hidden' | 'left';
 
-function hasMountedContent(view: View): boolean {
+function wasConfirmed(view: View): boolean {
   return (
     view === 'ready' ||
     view === 'restoring' ||
     view === 'restore-retry' ||
     view === 'leaving-hidden'
   );
+}
+
+function revealFragment(content: HTMLDivElement | null) {
+  const fragment = window.location.hash.slice(1);
+  if (!fragment) return;
+  let id = fragment;
+  try {
+    id = decodeURIComponent(fragment);
+  } catch {
+    // A fragment with invalid percent escapes may still match a literal ID.
+  }
+  const target = document.getElementById(id);
+  if (!target || !content?.contains(target)) return;
+  target.focus({ preventScroll: true });
+  if (
+    document.activeElement !== target &&
+    target.tabIndex === -1 &&
+    !target.hasAttribute('tabindex')
+  ) {
+    focusPageRegion(target);
+  }
+  target.scrollIntoView();
 }
 
 export function AccountTabGuard(props: Props) {
@@ -56,8 +79,10 @@ function AccountTabContent({ viewer, landing, children }: Props) {
   const [view, setView] = useState<View>('pending');
   const retry = useRef<() => void>(null);
   const leaving = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
+  const revealed = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let current: View = 'pending';
     let controller: AbortController | undefined;
     let lastCheck = -Infinity;
@@ -69,7 +94,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
 
     function leave(destination: 'login' | 'dashboard') {
       leaving.current = true;
-      flushSync(() => show(hasMountedContent(current) ? 'leaving-hidden' : 'left'));
+      flushSync(() => show(wasConfirmed(current) ? 'leaving-hidden' : 'left'));
       disarmAccountTabUnloadWarning();
       queryClient.clear();
       globalThis.location.replace(`${landing}/${destination}`);
@@ -147,11 +172,23 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     };
   }, [landing, queryClient, viewer]);
 
-  const hideMounted = hasMountedContent(view) && view !== 'ready';
+  useLayoutEffect(() => {
+    if (view !== 'ready' || revealed.current) return;
+    revealed.current = true;
+    // The browser could not scroll to the fragment while the server HTML was hidden.
+    revealFragment(content.current);
+  }, [view]);
+
+  const hideContent = view !== 'ready';
   return (
-    <div className={hideMounted ? `contents ${styles.concealed}` : 'contents'}>
-      {hasMountedContent(view) ? (
-        <div className={hideMounted ? 'hidden' : 'contents'} hidden={hideMounted}>
+    <div className={hideContent ? `contents ${styles.concealed}` : 'contents'}>
+      {view !== 'left' ? (
+        <div
+          ref={content}
+          className={hideContent ? 'hidden' : 'contents'}
+          hidden={hideContent}
+          inert={hideContent}
+        >
           {children}
         </div>
       ) : null}

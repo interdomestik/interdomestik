@@ -1,13 +1,11 @@
-import { AccountTabGuard } from '@/components/shell/account-tab-guard';
 import { AdminRoleShell } from '@/components/shell/admin-role-shell';
 import type { AdminTenantOption } from '@/components/admin/admin-tenant-selector';
 import { AdminTenantSelector } from '@/components/admin/admin-tenant-selector';
 import { AuthenticatedShell } from '@/components/shell/authenticated-shell';
 import { NavigationFeedback } from '@/components/shell/navigation-feedback';
-import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
+import { getSessionSafe, requireSessionOrRedirect, SignedInTab } from '@/components/shell/session';
 import { resolveAdminNavigationCapabilities } from '@/features/admin/access/admin-navigation-capabilities.server';
 import { ADMIN_NAMESPACES, BASE_NAMESPACES, pickMessages } from '@/i18n/messages';
-import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { requireEffectivePortalAccessOrNotFound } from '@/server/auth/effective-portal-access';
 import { listSuperAdminTenantOptions } from '@interdomestik/database';
@@ -55,7 +53,7 @@ export default async function AdminLayout({
   }
 
   return (
-    <AccountTabGuard viewer={accountTabViewer(sessionNonNull.user)} landing={`/${locale}`}>
+    <SignedInTab user={sessionNonNull.user} locale={locale}>
       <div data-testid="admin-page-ready">
         <AuthenticatedShell locale={locale} messages={messages} enableNavigationFeedback={false}>
           <NavigationFeedback>
@@ -81,6 +79,6 @@ export default async function AdminLayout({
           </NavigationFeedback>
         </AuthenticatedShell>
       </div>
-    </AccountTabGuard>
+    </SignedInTab>
   );
 }

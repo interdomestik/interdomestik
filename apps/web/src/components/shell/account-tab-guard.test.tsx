@@ -2,7 +2,7 @@ import { ClearAccountTabMarker } from '@/components/auth/clear-account-tab-marke
 import { ACCOUNT_TAB_MARKER } from '@/lib/account-tab-browser';
 import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AccountTabGuard } from './account-tab-guard';
 
@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.stubGlobal('location', {
     replace,
     href: 'http://localhost/sq/member?search=Synthetic+Person',
+    hash: '',
   });
 });
 afterEach(() => {
@@ -118,10 +119,12 @@ it('keeps a late A page hidden after B closes and never overwrites B', async () 
   marker(otherMember);
   const settle = holdResponse();
   openTab();
-  expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
+  expect(screen.getByText('Synthetic case')).not.toBeVisible();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBe(accountTabViewer(otherMember));
   await settle(response(otherMember));
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
+  expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBe(accountTabViewer(otherMember));
 });
 
@@ -169,10 +172,11 @@ it('clears the marker on login and ends an older tab after sign-out only', async
 it('does not show a late A page after sign-out with an absent marker', async () => {
   const settle = holdResponse();
   openTab();
-  expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
+  expect(screen.getByText('Synthetic case')).not.toBeVisible();
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
   await settle(new Response(null, { status: 401 }));
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/login');
+  expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
 });
 
@@ -231,20 +235,23 @@ it('keeps an unconfirmed tab hidden on endpoint failure and offers retry', async
   fetchViewer.mockRejectedValue(new TypeError('Offline'));
   openTab();
   const button = await screen.findByRole('button', { name: 'tryAgain' });
-  expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
+  const concealed = screen.getByText('Synthetic case');
+  expect(concealed).not.toBeVisible();
   expect(replace).not.toHaveBeenCalled();
   fetchViewer.mockResolvedValue(response(member));
   fireEvent.click(button);
-  expect(await screen.findByText('Synthetic case')).toBeVisible();
+  await waitFor(() => expect(concealed).toBeVisible());
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBe(accountTabViewer(member));
 });
 
-it('keeps a confirmed open form on endpoint failure', async () => {
+it.each([201, 403, 429, 503])('keeps a confirmed open form on HTTP %s', async status => {
   marker(member);
   openTab();
   const input = screen.getByRole('textbox');
   fireEvent.change(input, { target: { value: 'Unsent text' } });
-  fetchViewer.mockResolvedValue(new Response(null, { status: 503 }));
+  fetchViewer.mockResolvedValue(
+    Response.json({ viewer: accountTabViewer(otherMember) }, { status })
+  );
   await act(async () => fireEvent.focus(window));
   expect(input).toBeVisible();
   expect(input).toHaveValue('Unsent text');

@@ -244,7 +244,7 @@ describe('account change with a chosen file', () => {
       return event.defaultPrevented;
     };
     const replace = vi.fn(() => expect(unloadWarned()).toBe(false));
-    vi.stubGlobal('location', { replace });
+    vi.stubGlobal('location', { replace, hash: '' });
     const fetchViewer = vi.fn(async () => Response.json({ viewer: current }));
     vi.stubGlobal('fetch', fetchViewer);
     window.localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);

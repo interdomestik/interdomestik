@@ -25,7 +25,8 @@ vi.mock('@/i18n/messages', () => ({
   STAFF_NAMESPACES: ['agent-claims'],
   pickMessages: (messages: Record<string, unknown>) => messages,
 }));
-vi.mock('@/components/shell/session', () => ({
+vi.mock(import('@/components/shell/session'), async importOriginal => ({
+  ...(await importOriginal()),
   getSessionSafe: state.getSession,
   requireSessionOrRedirect: state.requireSession,
 }));

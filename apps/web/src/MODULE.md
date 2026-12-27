@@ -19,7 +19,8 @@ Case phase marks for member and office views share the private `components/case-
 `GET /api/account-tab` returns only `{ viewer }` for the current Better Auth session, an empty
 401 without a session, or an empty 503 if the session check fails. Responses are private and
 no-store. The check uses the existing session reader with cookie caching and refresh disabled.
-Better Auth can still remove an expired session row during its lookup.
+Better Auth's existing expired-session cleanup is outside the tab guard and can remove an expired session row during lookup.
+The pre-acceptance legal step is outside the tab guard. It displays pending legal texts and no personal fields. Its signed browser form token includes the member's user ID.
 Role layouts use the same opaque tenant, user and session-role viewer. The browser marker is
 advisory. With storage blocked, tabs rely on checks on mount, focus, visibility and page restore.
 An offline or frozen tab depends on a later event to observe an account change.

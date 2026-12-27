@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+export { SignedInTab } from './signed-in-tab';
+
 type SessionResult = Awaited<ReturnType<typeof auth.api.getSession>> | null;
 
 const SESSION_CACHE_TTL_MS = 2000;
