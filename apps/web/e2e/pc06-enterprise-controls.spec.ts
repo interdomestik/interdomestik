@@ -92,7 +92,9 @@ test.describe('PC06 enterprise-safe controls', () => {
         timeout: 30_000,
       }
     );
-    await expect(page.getByTestId(`commission-row-${PC06_COMMISSION_ID}`)).toBeVisible({
+    await expect(
+      page.getByTestId(`commission-row-${PC06_COMMISSION_ID}`).filter({ visible: true })
+    ).toBeVisible({
       timeout: 30_000,
     });
 

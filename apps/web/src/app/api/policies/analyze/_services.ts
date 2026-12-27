@@ -28,6 +28,7 @@ import { getResponsesWorkflowConfig } from '@interdomestik/domain-ai/models';
 import { policyExtractSchema } from '@interdomestik/domain-ai/schemas/policy-extract';
 import { nanoid } from 'nanoid';
 
+import { POLICY_UPLOAD_SERVER_ERROR } from './_errors';
 import { extractPolicyCandidate, loadPolicyInput } from './_pipeline-file';
 import { claimPolicyExtractionRun, type PolicyExtractionDeps } from './_pipeline-input';
 import { markPolicyExtractionRunFailed, persistPolicyExtraction } from './_pipeline-persist';
@@ -96,8 +97,7 @@ export async function uploadPolicyFileService(args: {
   });
 
   if (error) {
-    console.error('Supabase policy upload error:', error);
-    return { ok: false as const, error: 'Failed to upload policy file' };
+    return { ok: false as const, error };
   }
 
   return { ok: true as const, filePath };
@@ -209,13 +209,12 @@ export async function emitPolicyExtractionRequestedService(args: PolicyExtractRe
 export async function markPolicyAnalysisRunDispatchFailedService(args: {
   authority: TenantAuthority;
   runId: string;
-  message: string;
 }) {
   await markAiRunDispatchFailedWithTenantContext({
     authority: args.authority,
     entityType: 'policy',
     errorCode: 'policy_extract_dispatch_failed',
-    message: args.message,
+    message: POLICY_UPLOAD_SERVER_ERROR,
     runId: args.runId,
     workflow: POLICY_EXTRACT_WORKFLOW,
   });

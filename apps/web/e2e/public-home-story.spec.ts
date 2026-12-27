@@ -92,7 +92,7 @@ async function openStory(page: Page, info: TestInfo, state: State) {
 const noOverflow = (page: Page) =>
   page.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth);
 
-test.describe('the rest of the public home follows the switches', () => {
+test.describe('the rest of the public home follows the switches', { tag: '@closes-switch' }, () => {
   // The switches belong to the whole tenant, so these tests never run side by side.
   test.describe.configure({ mode: 'serial' });
 

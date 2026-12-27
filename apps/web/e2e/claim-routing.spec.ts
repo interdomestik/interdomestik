@@ -3,7 +3,7 @@ import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
 
 // Legacy inventory marker retained while the contract proves dormant routing.
-test.describe('@legacy Claim routing (member → staff queue)', () => {
+test.describe('Claim routing (member → staff queue)', () => {
   test('prepared facts never enter the staff claims queue', async ({
     authenticatedPage: memberPage,
     staffPage,

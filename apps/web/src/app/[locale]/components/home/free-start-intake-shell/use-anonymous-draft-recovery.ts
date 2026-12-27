@@ -4,15 +4,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ANONYMOUS_DRAFT_KEY, createAnonymousDraftSnapshot, getAnonymousDraftStorage, readAnonymousDraft, removeAnonymousDraft, runAnonymousDraftLocked, sameAnonymousDraftRecord, writeAnonymousDraft, type AnonymousDraftRecord, type AnonymousDraftSnapshot, type LockedResult, type ReadResult } from './anonymous-draft-recovery';
 import { EMPTY_DRAFT } from './constants';
 import type { DraftRestorationLease } from './draft-lifecycle-restoration';
-import type { CategoryId, DraftSaveState, DraftState, StepId } from './types';
+import {
+  draftFingerprint,
+  type CategoryId,
+  type DraftSaveState,
+  type DraftState,
+  type StepId,
+} from './types';
 // prettier-ignore
 type RecoveryState = 'idle' | 'saved' | 'offer' | 'conflict' | 'retained' | 'unavailable' | 'discarded' | 'secure';
 // prettier-ignore
 type Args = Readonly<{ activeFingerprint?: string | null; activeId: string | null; allowWrites: boolean; category: CategoryId | null; draft: DraftState; lifecycleState: DraftSaveState; neutralHost?: string | null; onExternalChange?: () => void; onReset: (beforeReset?: () => Promise<boolean> | boolean) => void | boolean | Promise<void | boolean>; onRestore: (draft: AnonymousDraftSnapshot, lease?: DraftRestorationLease) => unknown; onRestoreReset?: () => Promise<DraftRestorationLease | null> | DraftRestorationLease | null; resetCategory: CategoryId | null; step: StepId }>;
 // prettier-ignore
 function isNeutralHost(configured?: string | null) { return typeof location !== 'undefined' && (location.hostname.toLowerCase() === 'ida.localhost' || configured?.toLowerCase() === location.host.toLowerCase()); }
-// prettier-ignore
-function recordFingerprint(value: AnonymousDraftSnapshot) { const { draft } = value; return JSON.stringify([value.category, draft.counterparty, draft.desiredOutcome, draft.incidentDate, draft.issueType, value.resumeStep, draft.summary]); }
+function recordFingerprint(value: AnonymousDraftSnapshot) {
+  return draftFingerprint(value.category, value.draft, value.resumeStep);
+}
 // prettier-ignore
 function fingerprint(category: CategoryId | null, draft: DraftState, step: StepId) { const value = category ? createAnonymousDraftSnapshot(category, draft, step) : null; return value ? recordFingerprint(value) : JSON.stringify([category, draft, step]); }
 // prettier-ignore
@@ -35,11 +42,21 @@ export function useAnonymousDraftRecovery(args: Args) {
   const [busy, setBusy] = useState(false), [enabled, setEnabled] = useState(false), [offer, setOffer] = useState<AnonymousDraftRecord | null>(null), [ready, setReady] = useState(false), [retry, setRetry] = useState(0), [state, setState] = useState<RecoveryState>('idle');
   // prettier-ignore
   const abortRef = useRef<AbortController | null>(null), actionBusy = useRef(false), activeIdRef = useRef(args.activeId), contextEpoch = useRef(0), contextValueRef = useRef(''), currentContextRef = useRef(''), currentFingerprintRef = useRef(''), currentSnapshotRef = useRef<AnonymousDraftSnapshot | null>(null), generation = useRef(0), interaction = useRef(false), invalidated = useRef(false), knownRecord = useRef<AnonymousDraftRecord | null>(null), localWrites = useRef(0), mounted = useRef(true), offerRequired = useRef(false), promotionFingerprint = useRef<Promotion | null>(null), reconcileAbortRef = useRef<AbortController | null>(null), reconciliation = useRef(false), suppression = useRef<{ from: string; to: string } | null>(null), terminalInvalidation = useRef(false), previousLifecycle = useRef(args.lifecycleState);
+  const offeredRecord = useRef<AnonymousDraftRecord | null>(null);
+  const writtenRecord = useRef<AnonymousDraftRecord | null>(null);
+  const clearRecords = useCallback(() => {
+    knownRecord.current = null;
+    offeredRecord.current = null;
+    writtenRecord.current = null;
+  }, []);
+  useEffect(() => {
+    if (offer) offeredRecord.current = offer;
+  }, [offer]);
   const neutralHost = isNeutralHost(args.neutralHost), currentSnapshot = args.category ? createAnonymousDraftSnapshot(args.category, args.draft, args.step) : null, currentFingerprint = currentSnapshot ? recordFingerprint(currentSnapshot) : fingerprint(args.category, args.draft, args.step), contextValue = JSON.stringify([currentFingerprint, args.activeId, args.lifecycleState]); if (contextValueRef.current !== contextValue) { contextValueRef.current = contextValue; contextEpoch.current += 1; } const currentContext = JSON.stringify([contextEpoch.current, contextValue]); activeIdRef.current = args.activeId; currentContextRef.current = currentContext; currentFingerprintRef.current = currentFingerprint; currentSnapshotRef.current = currentSnapshot;
   // prettier-ignore
   const resetFingerprint = fingerprint(args.resetCategory, EMPTY_DRAFT, args.resetCategory ? 'details' : 'category'), pending = args.lifecycleState === 'saving' || args.lifecycleState === 'loading', promotion = promotionFingerprint.current, copyCurrent = Boolean(knownRecord.current && recordFingerprint(knownRecord.current) === currentFingerprint), activeCopyCurrent = Boolean(args.activeId && ((args.lifecycleState === 'saved' && promotion && (!promotion.targetId || promotion.targetId === args.activeId)) || (!knownRecord.current && args.lifecycleState === 'saved') || copyCurrent));
   // prettier-ignore
-  const markUnavailable = useCallback((retainKnown = true) => { if (terminalInvalidation.current) { reconciliation.current = false; setEnabled(false); setOffer(null); setState('discarded'); return; } reconciliation.current = true; setEnabled(false); setOffer(null); if (!retainKnown) { knownRecord.current = null; } setState(retainKnown && knownRecord.current ? 'retained' : 'unavailable'); }, []);
+  const markUnavailable = useCallback((retainKnown = true) => { if (terminalInvalidation.current) { reconciliation.current = false; setEnabled(false); setOffer(null); setState('discarded'); return; } reconciliation.current = true; setEnabled(false); setOffer(null); if (!retainKnown) { clearRecords(); } setState(retainKnown && knownRecord.current ? 'retained' : 'unavailable'); }, [clearRecords]);
   // prettier-ignore
   const markRetained = useCallback(() => { reconciliation.current = true; setEnabled(false); setOffer(null); setState('retained'); }, []);
   // prettier-ignore
@@ -51,7 +68,7 @@ export function useAnonymousDraftRecovery(args: Args) {
   // prettier-ignore
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; supersede(); }; }, [supersede]);
   // prettier-ignore
-  const applyRead = useCallback((result: ReadResult, fromEvent = false) => { if (result.status === 'unavailable' || result.status === 'invalid') { return markUnavailable(result.status !== 'invalid'); } reconciliation.current = false; setEnabled(true); if (result.status === 'none') { terminalInvalidation.current = fromEvent; offerRequired.current = false; knownRecord.current = null; setOffer(null); if (fromEvent) { invalidated.current = true; setEnabled(false); } setState(fromEvent ? 'discarded' : 'idle'); return; } terminalInvalidation.current = false; const matches = recordFingerprint(result.record) === currentFingerprintRef.current; offerRequired.current = !fromEvent || !matches; knownRecord.current = result.record; if (fromEvent && matches) { invalidated.current = false; } setOffer(fromEvent && matches ? null : result.record); setState(readState(fromEvent, matches)); }, [markUnavailable]);
+  const applyRead = useCallback((result: ReadResult, fromEvent = false) => { if (result.status === 'unavailable' || result.status === 'invalid') { return markUnavailable(result.status !== 'invalid'); } reconciliation.current = false; setEnabled(true); if (result.status === 'none') { terminalInvalidation.current = fromEvent; offerRequired.current = false; clearRecords(); setOffer(null); if (fromEvent) { invalidated.current = true; setEnabled(false); } setState(fromEvent ? 'discarded' : 'idle'); return; } terminalInvalidation.current = false; const matches = recordFingerprint(result.record) === currentFingerprintRef.current; offerRequired.current = !fromEvent || !matches; knownRecord.current = result.record; if (fromEvent && matches) { invalidated.current = false; } setOffer(fromEvent && matches ? null : result.record); setState(readState(fromEvent, matches)); }, [clearRecords, markUnavailable]);
   // prettier-ignore
   useEffect(() => { if (!neutralHost) { supersede(); setEnabled(false); setOffer(null); setReady(true); setState('idle'); return; } void runLocked((current, now) => current() ? readAnonymousDraft(getAnonymousDraftStorage(), now) : null).then(({ current, result }) => { if (!current) { return; } if (result.status === 'unavailable' || !result.value) { markUnavailable(); } else { applyRead(result.value); } setReady(true); }); }, [applyRead, markUnavailable, neutralHost, runLocked, supersede]);
   useEffect(() => {
@@ -85,13 +102,18 @@ export function useAnonymousDraftRecovery(args: Args) {
       suppression.current = null;
     }
     if (reconciliation.current) {
-      void runLocked((current, now) => current() ? readAnonymousDraft(getAnonymousDraftStorage(), now) : null).then(({ current, result }) => { if (!current) { return; } if (result.status === 'unavailable' || !result.value) { return markUnavailable(); } const value = result.value; if (value.status === 'available' && offerRequired.current) { applyRead(value); } else if (value.status === 'none' || (value.status === 'available' && knownRecord.current && sameAnonymousDraftRecord(value.record, knownRecord.current))) { reconciliation.current = false; invalidated.current = false; knownRecord.current = value.status === 'available' ? value.record : null; setEnabled(true); setOffer(null); setState('idle'); setRetry(count => count + 1); } else { applyRead(value, true); } });
+      void runLocked((current, now) => current() ? readAnonymousDraft(getAnonymousDraftStorage(), now) : null).then(({ current, result }) => { if (!current) { return; } if (result.status === 'unavailable' || !result.value) { return markUnavailable(); } const value = result.value; if (value.status === 'available' && offerRequired.current) { applyRead(value); } else if (value.status === 'none' || (value.status === 'available' && knownRecord.current && sameAnonymousDraftRecord(value.record, knownRecord.current))) { reconciliation.current = false; invalidated.current = false; if (value.status === 'available') { knownRecord.current = value.record; } else { clearRecords(); } setEnabled(true); setOffer(null); setState('idle'); setRetry(count => count + 1); } else { applyRead(value, true); } });
       return;
     }
     const expected = knownRecord.current, now = captureTime(); if (now === null) return markUnavailable();
     setState(value => value === 'saved' ? 'idle' : value);
     localWrites.current += 1;
-    void runLocked((current, executionNow) => current() ? writeAnonymousDraft(getAnonymousDraftStorage(), snapshot, expected, now, executionNow) : null, currentContext).then(({ current, result }) => {
+    void runLocked((current, executionNow) => {
+      if (!current()) return null;
+      const value = writeAnonymousDraft(getAnonymousDraftStorage(), snapshot, expected, now, executionNow);
+      if (value.status === 'saved') writtenRecord.current = value.record;
+      return value;
+    }, currentContext).then(({ current, result }) => {
       if (!current) return;
       if (result.status === 'unavailable') return markUnavailable();
       if (!result.value) return;
@@ -103,7 +125,7 @@ export function useAnonymousDraftRecovery(args: Args) {
       else if (value.status === 'conflict') { offerRequired.current = true; knownRecord.current = value.record; setOffer(value.record); setState('conflict'); }
       else { invalidated.current = true; if (expected) markRetained(); else markUnavailable(); }
     }).finally(() => { localWrites.current -= 1; });
-  }, [activeCopyCurrent, applyRead, args.allowWrites, args.category, args.draft, args.step, copyCurrent, currentContext, currentFingerprint, markUnavailable, neutralHost, offer, pending, ready, retry, runLocked, supersede]);
+  }, [activeCopyCurrent, applyRead, args.allowWrites, args.category, args.draft, args.step, clearRecords, copyCurrent, currentContext, currentFingerprint, markUnavailable, neutralHost, offer, pending, ready, retry, runLocked, supersede]);
   useEffect(() => {
     const previous = previousLifecycle.current; previousLifecycle.current = args.lifecycleState;
     if (previous !== 'saving' && args.lifecycleState === 'saving') {
@@ -122,9 +144,25 @@ export function useAnonymousDraftRecovery(args: Args) {
       const orderingNow = captureTime(); if (orderingNow === null) { if (promotionFingerprint.current === activePromotion) { promotionFingerprint.current = null; } return markUnavailable(); }
       const output = await runLocked((current, executionNow) => {
         if (!current() || activeIdRef.current !== promotedId) { return null; } const storage = getAnonymousDraftStorage(), stored = readAnonymousDraft(storage, executionNow), latest = currentSnapshotRef.current;
-        if (serverMismatch) return stored.status === 'available' ? { status: 'changed' as const, record: stored.record } : stored;
-        if (stored.status !== 'available' || recordFingerprint(stored.record) !== savedFingerprint) { if (stored.status !== 'available') { return stored; } if (latest && recordFingerprint(latest) === savedFingerprint && knownRecord.current && !offerRequired.current && sameAnonymousDraftRecord(stored.record, knownRecord.current)) { return removeAnonymousDraft(storage, stored.record, executionNow); } return { status: 'changed' as const, record: stored.record }; }
-        return latest && recordFingerprint(latest) !== savedFingerprint && args.allowWrites ? writeAnonymousDraft(storage, latest, stored.record, orderingNow, executionNow) : removeAnonymousDraft(storage, stored.record, executionNow);
+        if (stored.status !== 'available') return stored;
+        const matchesReceipt = recordFingerprint(stored.record) === savedFingerprint;
+        const latestMatches = latest && recordFingerprint(latest) === savedFingerprint;
+        // A storage event can match a temporary edit without ever offering that revision.
+        const shown = offeredRecord.current;
+        const written = writtenRecord.current;
+        const canRetirePredecessor = latestMatches && !offerRequired.current && (
+          (shown && sameAnonymousDraftRecord(stored.record, shown)) ||
+          (written && sameAnonymousDraftRecord(stored.record, written))
+        );
+        if (serverMismatch || (!matchesReceipt && !canRetirePredecessor)) {
+          return { status: 'changed' as const, record: stored.record };
+        }
+        if (matchesReceipt && latest && !latestMatches && args.allowWrites) {
+          const value = writeAnonymousDraft(storage, latest, stored.record, orderingNow, executionNow);
+          if (value.status === 'saved') writtenRecord.current = value.record;
+          return value;
+        }
+        return removeAnonymousDraft(storage, stored.record, executionNow);
       }); if (promotionFingerprint.current === activePromotion) promotionFingerprint.current = null;
       if (!output.current || activeIdRef.current !== promotedId) return;
       if (output.result.status === 'unavailable' || !output.result.value || output.result.value.status === 'unavailable') return knownRecord.current ? markRetained() : markUnavailable();
@@ -133,11 +171,11 @@ export function useAnonymousDraftRecovery(args: Args) {
       if (value.status === 'changed' || value.status === 'conflict') { offerRequired.current = true; knownRecord.current = value.record; setOffer(value.record); setState('conflict'); }
       else if (value.status === 'saved') { offerRequired.current = false; knownRecord.current = value.record; setOffer(null); setState('saved'); }
       else if (value.status === 'stale') { invalidated.current = true; if (knownRecord.current) markRetained(); else markUnavailable(); }
-      else { offerRequired.current = false; knownRecord.current = null; setOffer(null); setState('secure'); }
+      else { offerRequired.current = false; clearRecords(); setOffer(null); setState('secure'); }
     })();
-  }, [args.activeFingerprint, args.activeId, args.allowWrites, args.lifecycleState, currentFingerprint, markRetained, markUnavailable, offer, runLocked, state]);
+  }, [args.activeFingerprint, args.activeId, args.allowWrites, args.lifecycleState, clearRecords, currentFingerprint, markRetained, markUnavailable, offer, runLocked, state]);
   // prettier-ignore
-  const clearDeviceCopy = useCallback(async () => { if (!neutralHost) { return true; } const expected = offer ?? knownRecord.current; const output = await runLocked((current, executionNow) => { if (!current()) { return null; } if (expected) { return removeAnonymousDraft(getAnonymousDraftStorage(), expected, executionNow); } const value = readAnonymousDraft(getAnonymousDraftStorage(), executionNow); return value.status === 'available' ? { status: 'changed' as const, record: value.record } : value; }, currentContext); if (!output.current) { return false; } if (output.result.status === 'unavailable' || !output.result.value) { if (expected) { markRetained(); } else { markUnavailable(); } return false; } const value = output.result.value; if (value.status === 'invalid') { markUnavailable(false); return false; } if (value.status === 'unavailable') { if (expected) { markRetained(); } else { markUnavailable(); } return false; } if (value.status === 'changed') { offerRequired.current = true; knownRecord.current = value.record; setOffer(value.record); setState('conflict'); return false; } terminalInvalidation.current = false; offerRequired.current = false; invalidated.current = false; reconciliation.current = false; promotionFingerprint.current = null; knownRecord.current = null; setEnabled(true); setOffer(null); return true; }, [currentContext, markRetained, markUnavailable, neutralHost, offer, runLocked]);
+  const clearDeviceCopy = useCallback(async () => { if (!neutralHost) { return true; } const expected = offer ?? knownRecord.current; const output = await runLocked((current, executionNow) => { if (!current()) { return null; } if (expected) { return removeAnonymousDraft(getAnonymousDraftStorage(), expected, executionNow); } const value = readAnonymousDraft(getAnonymousDraftStorage(), executionNow); return value.status === 'available' ? { status: 'changed' as const, record: value.record } : value; }, currentContext); if (!output.current) { return false; } if (output.result.status === 'unavailable' || !output.result.value) { if (expected) { markRetained(); } else { markUnavailable(); } return false; } const value = output.result.value; if (value.status === 'invalid') { markUnavailable(false); return false; } if (value.status === 'unavailable') { if (expected) { markRetained(); } else { markUnavailable(); } return false; } if (value.status === 'changed') { offerRequired.current = true; knownRecord.current = value.record; setOffer(value.record); setState('conflict'); return false; } terminalInvalidation.current = false; offerRequired.current = false; invalidated.current = false; reconciliation.current = false; promotionFingerprint.current = null; clearRecords(); setEnabled(true); setOffer(null); return true; }, [clearRecords, currentContext, markRetained, markUnavailable, neutralHost, offer, runLocked]);
   const clearBeforeReset = useCallback(async () => {
     if (pending || actionBusy.current) { return false; } actionBusy.current = true; setBusy(true);
     try { if (!(await clearDeviceCopy())) { return false; } invalidated.current = false; suppression.current = { from: currentFingerprint, to: resetFingerprint }; setState('discarded'); return true; }
@@ -188,7 +226,7 @@ export function useAnonymousDraftRecovery(args: Args) {
       if (!current) return;
       if (result.status === 'unavailable' || !result.value || result.value.status === 'unavailable') return markUnavailable();
       if (result.value.status === 'invalid') return markUnavailable(false);
-      if (result.value.status === 'none') { terminalInvalidation.current = true; invalidated.current = true; knownRecord.current = null; setEnabled(false); setOffer(null); setState('discarded'); }
+      if (result.value.status === 'none') { terminalInvalidation.current = true; invalidated.current = true; clearRecords(); setEnabled(false); setOffer(null); setState('discarded'); }
       else if (!sameAnonymousDraftRecord(result.value.record, offer)) { offerRequired.current = true; knownRecord.current = result.value.record; setOffer(result.value.record); setState('conflict'); }
       else await restoreOffered(result.value.record);
     }).catch(() => {
@@ -196,6 +234,6 @@ export function useAnonymousDraftRecovery(args: Args) {
       const latest = readAnonymousDraft(getAnonymousDraftStorage());
       if (latest.status === 'available' && sameAnonymousDraftRecord(latest.record, offer)) markRetained();
     }).finally(() => { interaction.current = false; actionBusy.current = false; if (mounted.current) setBusy(false); });
-  }, [currentContext, markRetained, markUnavailable, offer, pending, restoreOffered, runLocked]);
+  }, [clearRecords, currentContext, markRetained, markUnavailable, offer, pending, restoreOffered, runLocked]);
   return { busy, clearBeforeReset, clearDeviceCopy, discard, enabled: enabled && args.allowWrites, neutralHost, offer, pending: pending || busy, ready, resume, state };
 }

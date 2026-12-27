@@ -1,0 +1,314 @@
+[
+  {
+    "file": "apps/web/src/features/admin/claims/actions/ops-actions-test-setup.spec.ts",
+    "reason": "A mock module of the unit tests that the individual cases import; it holds no case of its own.",
+    "owner": "Web",
+    "removeWhen": "The module is renamed to a test-support file."
+  },
+  {
+    "file": "apps/web/src/features/member/claims/actions-mocks.spec.ts",
+    "reason": "A mock module of the unit tests that the individual cases import; it holds no case of its own.",
+    "owner": "Web",
+    "removeWhen": "The module is renamed to a test-support file."
+  },
+  {
+    "file": "scripts/ci/db-access-protected-bootstrap.test.mjs",
+    "reason": "Retired with the switch to the tenant guard (owner, 2026-11-02): it exercises a ci.yml step that no longer exists. contract-test-shards.mjs names it, and its bytes are hashed.",
+    "owner": "Delivery",
+    "removeWhen": "The hashed historical guard files are removed."
+  },
+  {
+    "file": "scripts/ci/db-access-protected-route.test.mjs",
+    "reason": "Retired with the switch to the tenant guard (owner, 2026-11-02): it exercises a ci.yml step that no longer exists. contract-test-shards.mjs names it, and its bytes are hashed.",
+    "owner": "Delivery",
+    "removeWhen": "The hashed historical guard files are removed."
+  },
+  {
+    "file": "scripts/ci/db-access-resolver-transition-ci.test.mjs",
+    "reason": "Retired with the switch to the tenant guard (owner, 2026-11-02): it exercises a ci.yml step that no longer exists. contract-test-shards.mjs names it, and its bytes are hashed.",
+    "owner": "Delivery",
+    "removeWhen": "The hashed historical guard files are removed."
+  },
+  {
+    "file": "apps/web/e2e-mac/closed-services.spec.ts",
+    "reason": "Needs a web server built with public services closed and a mail catcher; run by hand with pnpm e2e:mac:closed-services.",
+    "owner": "Web E2E",
+    "removeWhen": "A lane starts a second server with the services closed."
+  },
+  {
+    "file": "apps/web/e2e/door-7b/case-handling.evidence.ts",
+    "reason": "Evidence run for a release candidate against a named door with its own configuration; it is started by an operator and refuses to run without that target.",
+    "owner": "Release",
+    "removeWhen": "The door evidence is produced by the release pipeline."
+  },
+  {
+    "file": "apps/web/e2e/door-7b/documents.evidence.ts",
+    "reason": "Evidence run for a release candidate against a named door with its own configuration; it is started by an operator and refuses to run without that target.",
+    "owner": "Release",
+    "removeWhen": "The door evidence is produced by the release pipeline."
+  },
+  {
+    "file": "apps/web/e2e/door-7b/member-access.evidence.ts",
+    "reason": "Evidence run for a release candidate against a named door with its own configuration; it is started by an operator and refuses to run without that target.",
+    "owner": "Release",
+    "removeWhen": "The door evidence is produced by the release pipeline."
+  },
+  {
+    "file": "apps/web/e2e/door-7b/member-intake.evidence.ts",
+    "reason": "Evidence run for a release candidate against a named door with its own configuration; it is started by an operator and refuses to run without that target.",
+    "owner": "Release",
+    "removeWhen": "The door evidence is produced by the release pipeline."
+  },
+  {
+    "file": "apps/web/e2e/door-7b/tracking.evidence.ts",
+    "reason": "Evidence run for a release candidate against a named door with its own configuration; it is started by an operator and refuses to run without that target.",
+    "owner": "Release",
+    "removeWhen": "The door evidence is produced by the release pipeline."
+  },
+  {
+    "file": "apps/web/e2e/door-7b/credential-artifact.witness.ts",
+    "reason": "Started by credential-artifacts.test.mjs as its child process, which runs with the browser guards.",
+    "owner": "Release",
+    "removeWhen": "The witness is folded into the test that starts it."
+  },
+  {
+    "file": "apps/web/e2e/evidence/public-accident-safety-cross-browser.evidence.ts",
+    "reason": "Needs Firefox and WebKit; the runners install Chromium only. Run by hand with playwright.public-entry-cross-browser.config.ts before a release.",
+    "owner": "Web E2E",
+    "removeWhen": "A nightly job installs the three browsers."
+  },
+  {
+    "file": "apps/web/e2e/evidence/public-flight-disruption-cross-browser.evidence.ts",
+    "reason": "Needs Firefox and WebKit; the runners install Chromium only. Run by hand with playwright.public-entry-cross-browser.config.ts before a release.",
+    "owner": "Web E2E",
+    "removeWhen": "A nightly job installs the three browsers."
+  },
+  {
+    "file": "apps/web/e2e/evidence/public-injury-safety-cross-browser.evidence.ts",
+    "reason": "Needs Firefox and WebKit; the runners install Chromium only. Run by hand with playwright.public-entry-cross-browser.config.ts before a release.",
+    "owner": "Web E2E",
+    "removeWhen": "A nightly job installs the three browsers."
+  },
+  {
+    "file": "apps/web/e2e/evidence/public-property-safety-cross-browser.evidence.ts",
+    "reason": "Needs Firefox and WebKit; the runners install Chromium only. Run by hand with playwright.public-entry-cross-browser.config.ts before a release.",
+    "owner": "Web E2E",
+    "removeWhen": "A nightly job installs the three browsers."
+  },
+  {
+    "file": "apps/web/e2e/TEMPLATE.strict.spec.ts",
+    "reason": "A template to copy for a new spec: its cases are skipped and test nothing.",
+    "owner": "Web E2E",
+    "removeWhen": "The template moves out of the spec name pattern."
+  },
+  {
+    "file": "apps/web/e2e/live/temp-check-claims.spec.ts",
+    "reason": "Reads a running deployment with a real staff sign-in that an operator supplies.",
+    "owner": "Operations",
+    "removeWhen": "The check is replaced by the release gate."
+  },
+  {
+    "file": "tools/review-evidence-console/tests/fixture-browser.spec.mjs",
+    "reason": "Browser cases of the private review console, a tool outside the product that was last changed on 2026-07-13. Its own configuration runs them: pnpm run test:browser in tools/review-evidence-console.",
+    "owner": "Delivery",
+    "removeWhen": "The console changes again, or it is removed."
+  },
+  {
+    "file": "tools/review-evidence-console/tests/fixture-leakage-browser.spec.mjs",
+    "reason": "Browser cases of the private review console, a tool outside the product that was last changed on 2026-07-13. Its own configuration runs them: pnpm run test:browser in tools/review-evidence-console.",
+    "owner": "Delivery",
+    "removeWhen": "The console changes again, or it is removed."
+  },
+  {
+    "file": "tools/review-evidence-console/tests/named-access-browser.spec.mjs",
+    "reason": "Browser cases of the private review console, a tool outside the product that was last changed on 2026-07-13. Its own configuration runs them: pnpm run test:browser in tools/review-evidence-console.",
+    "owner": "Delivery",
+    "removeWhen": "The console changes again, or it is removed."
+  },
+  {
+    "file": "tools/review-evidence-console/tests/receipt-directory-browser.spec.mjs",
+    "reason": "Browser cases of the private review console, a tool outside the product that was last changed on 2026-07-13. Its own configuration runs them: pnpm run test:browser in tools/review-evidence-console.",
+    "owner": "Delivery",
+    "removeWhen": "The console changes again, or it is removed."
+  },
+  {
+    "file": "tools/review-evidence-console/tests/receipt-signing-browser.spec.mjs",
+    "reason": "Browser cases of the private review console, a tool outside the product that was last changed on 2026-07-13. Its own configuration runs them: pnpm run test:browser in tools/review-evidence-console.",
+    "owner": "Delivery",
+    "removeWhen": "The console changes again, or it is removed."
+  },
+  {
+    "file": "scripts/pilot/admin-users-unread.test.ts",
+    "reason": "A database proof that skips itself unless an operator gives it an owned database on port 55432 and the role records_search_rls; the database lanes own neither.",
+    "owner": "Database",
+    "removeWhen": "The proof moves into packages/domain-users with the restricted fixture of the database lanes."
+  },
+  {
+    "file": "apps/web/e2e/member-number.spec.ts",
+    "reason": "Set aside with @quarantine: it registers over the public address of a country, which the closed pilot refuses (401, wrong tenant context). Run on 2026-12-24: red for that reason.",
+    "owner": "Web E2E",
+    "removeWhen": "Registration on the one door has a browser case that reads the issued member number."
+  },
+  {
+    "file": "apps/web/e2e/quarantine/regressions.spec.ts",
+    "reason": "Set aside with @quarantine: two old cases, a lead with a cash payment and the cash queue. The nightly run covers the flows in golden/cash-ops.regressions and golden/admin-verification-flow.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/quarantine/ui-overlays.spec.ts",
+    "reason": "Set aside with @quarantine, and its one case is switched off with test.fixme: the branch menu was unreliable in the browser run.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/visual/claims-dashboard.visual.spec.ts",
+    "reason": "Set aside with @quarantine, and its picture baseline shows a dashboard that no longer exists.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/visual/crm-reporting.visual.spec.ts",
+    "reason": "Compares pictures that are recorded on one machine; a hosted runner draws text differently. Run by hand with pnpm --filter @interdomestik/web run e2e:crm:visual.",
+    "owner": "Web E2E",
+    "removeWhen": "Picture baselines are recorded on the hosted runner."
+  },
+  {
+    "file": "apps/web/e2e/dashboard-stats.spec.ts",
+    "reason": "Its whole block is skipped: it reads the figures of a member home that was replaced (#1675, #2474).",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/full-seed.spec.ts",
+    "reason": "Its whole block is skipped: it signs in with addresses that the seed no longer has. The nine-role specs of the gate hold the same rules.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/seeded-data.spec.ts",
+    "reason": "Runs only with RUN_SEEDED_DATA_TESTS=1 and names cases of a seed that no longer exists. gate/seed-contract holds the present seed.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/messaging.spec.ts",
+    "reason": "Runs only with RUN_SEEDED_DATA_TESTS=1, which no workflow sets. gate/member-case-messages and gate/nine-role-message-access hold the present messaging.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/gate/claim-correspondence-cutover.spec.ts",
+    "reason": "Selected by the browser gate, but its case skips itself without WP12_1_M5_CUTOVER=1, which no workflow sets: it needs real local storage and waits for the expiry of an upload credential.",
+    "owner": "Web E2E",
+    "removeWhen": "The cutover of the correspondence provider is finished, or a lane supplies local storage."
+  },
+  {
+    "file": "apps/web/e2e/gate/claim-correspondence-inbound.spec.ts",
+    "reason": "Selected by the browser gate, but its cases skip themselves without WP12_1_M5_PRECHECK=1, which no workflow sets: they need an external server and real local storage.",
+    "owner": "Web E2E",
+    "removeWhen": "The cutover of the correspondence provider is finished, or a lane supplies local storage."
+  },
+  {
+    "file": "apps/web/e2e/gate/pilot-day1-notify.spec.ts",
+    "reason": "Selected by the browser gate, but its case skips itself without PILOT_DB_MUTATION_TESTS, which no workflow sets: it writes messages directly to the database. gate/member-case-messages holds the messages through the product.",
+    "owner": "Web E2E",
+    "removeWhen": "The lead decides to delete the file, or it is rewritten for the present product."
+  },
+  {
+    "file": "apps/web/e2e/security/csp-report-only-scripts.spec.ts",
+    "reason": "Selected by the browser gate, but its cases skip themselves unless the server is built with CSP_NONCE_MODE=report; the gate builds without it.",
+    "owner": "Web E2E",
+    "removeWhen": "A lane builds the server in the report mode."
+  },
+  {
+    "file": "apps/web/src/features/admin/lead-duplicates/server/lead-duplicates.integration.test.ts",
+    "reason": "The coverage run selects it, but its case skips itself without CRM003_DUPLICATE_DB_PROOF=1 and two database addresses, which no workflow gives.",
+    "owner": "Database",
+    "removeWhen": "The database lanes give the proof its two addresses."
+  },
+  {
+    "file": "apps/web/src/lib/auth/better-auth-authority.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_BETTER_AUTH_AUTHORITY_CONTRACT=1, which no workflow gives: they write users and sessions through a database client of their own.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind that client to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/better-auth-email-otp.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_BETTER_AUTH_OTP_CONTRACT=1, which no workflow gives: they write users and sessions through a database client of their own.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind that client to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/different-email-recovery-reset.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_DIFFERENT_EMAIL_RECOVERY_CONTRACT=1, which no workflow gives: they write through a recovery client of their own beside the client of the product.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind both clients to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/different-email-recovery-session.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_DIFFERENT_EMAIL_RECOVERY_CONTRACT=1, which no workflow gives: they write through a recovery client of their own beside the client of the product.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind both clients to their disposable database."
+  },
+  {
+    "file": "apps/web/src/lib/auth/different-email-recovery-store.contract.test.ts",
+    "reason": "The coverage run selects it, but its cases skip themselves without REQUIRE_DIFFERENT_EMAIL_RECOVERY_CONTRACT=1, which no workflow gives: they write through a recovery client of their own beside the client of the product.",
+    "owner": "Database",
+    "removeWhen": "The database lanes bind both clients to their disposable database."
+  },
+  {
+    "file": "packages/database/test/admin-connection-preflight.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-execution-boundary.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-execution-faults.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-execution-kernel.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-ledger-inspection.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/migration-ledger-lock-order.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/pg/migration-runtime-role-fixture.test.ts",
+    "reason": "Starts and removes a PostgreSQL container of its own, which the database lanes do not provide. It can be run by hand with Docker.",
+    "owner": "Database",
+    "removeWhen": "A database lane allows a test its own container."
+  },
+  {
+    "file": "packages/database/test/pg/office-posture-pg16.test.ts",
+    "reason": "Needs a PostgreSQL 16 cluster of its own and refuses the 17.12 service of the database lanes. It is run by hand for each candidate of the office posture.",
+    "owner": "Database",
+    "removeWhen": "A lane provides a disposable PostgreSQL 16 cluster."
+  },
+  {
+    "file": "packages/domain-membership-billing/test/exchange-rates-upgrade.test.ts",
+    "reason": "Needs an old checkout and a database of its own. The release candidate workflow runs it through scripts/ci/rc-wp07-legacy-upgrade.sh; no pull request or nightly lane does.",
+    "owner": "Database",
+    "removeWhen": "A nightly lane prepares the old checkout, or the WP-07 upgrade proof is retired."
+  }
+]
