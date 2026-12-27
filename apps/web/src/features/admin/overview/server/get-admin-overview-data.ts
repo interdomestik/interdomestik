@@ -69,7 +69,7 @@ export async function getAdminOverviewData(
     claimsByBranchRes,
     unassignedClaimsRes,
     paymentVerification,
-  ] = await withTenantAuthority(authority, tx =>
+  ] = await withTenantAuthority(authority, async tx =>
     Promise.all([
       tx
         .select({ value: count() })
@@ -128,7 +128,7 @@ export async function getAdminOverviewData(
             ...listControlConditions({ status: 'active', assigned: 'unassigned' })
           )
         ),
-      countVerificationQueue(tx, {
+      await countVerificationQueue(tx, {
         authority,
         tenantId,
         userRole: role,

@@ -21,7 +21,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
 import { getAdminOverviewData, type AdminOverviewReadModel } from './get-admin-overview-data';
 
 const RESULTS = [
-  // The verification helper awaits its count while the other query builders enter Promise.all.
+  // The verification count completes before the other query builders enter Promise.all.
   [{ value: 2 }],
   [{ value: 5 }],
   [{ value: 4 }],
