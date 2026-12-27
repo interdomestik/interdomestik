@@ -127,7 +127,7 @@ export function LogActivityDialog({
         }
       >
         <DialogHeader>
-          <DialogTitle>{t('title')}</DialogTitle>
+          <DialogTitle>{homeTriggerLabel ?? t('title')}</DialogTitle>
           <DialogDescription>
             {office
               ? t('officeHint')

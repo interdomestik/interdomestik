@@ -96,6 +96,7 @@ describe('LogActivityDialog', () => {
       <LogActivityDialog entityId="lead-a" entityType="lead" homeTriggerLabel="Shëno bisedën" />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Shëno bisedën' }));
+    expect(await screen.findByRole('dialog', { name: 'Shëno bisedën' })).toBeVisible();
     fireEvent.change(await screen.findByPlaceholderText('t:fields.subject.placeholder'), {
       target: { value: 'Synthetic conversation' },
     });

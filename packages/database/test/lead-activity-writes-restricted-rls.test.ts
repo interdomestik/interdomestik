@@ -146,6 +146,14 @@ test('the restricted role logs lead activities only for an allowed role on an ac
             scheduledAt: new Date(Date.now() - 120_000),
           });
           assert.equal((await readAgentHomeCrmContact(own.authority))?.leadId, ids.leadA);
+          for (const [caller, expectedLead] of [
+            [ksActor(ids.agentB, 'agent', ids.branch), ids.leadB],
+            [ksActor(ids.agentA, 'agent', ids.otherBranch), null],
+            [actorIn(MK_TENANT_ID, ids.agentMk, 'agent', ids.mkBranch), ids.leadMk],
+          ] as const) {
+            const contact = await readAgentHomeCrmContact(caller.authority);
+            assert.equal(contact?.leadId ?? null, expectedLead);
+          }
 
           const subject = 'New note in the agent home';
           assert.deepEqual(await log(own, { leadId: ids.leadA, subject }), {

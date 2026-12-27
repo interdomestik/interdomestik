@@ -5,7 +5,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { CRM_LEAD_FOLLOW_UP_ACTIVITY_TYPE } from '@interdomestik/domain-crm/dashboards';
-import { and, eq, gt, inArray, isNull, lte, min, max, notInArray, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lte, max, min, notInArray, or, sql } from 'drizzle-orm';
 
 export function readAgentHomeCrmContact(authority: TenantAuthority, now = new Date()) {
   const { principal, tenantId } = readTenantAuthority(authority);
@@ -18,11 +18,13 @@ export function readAgentHomeCrmContact(authority: TenantAuthority, now = new Da
     const activityScope = and(
       eq(crmActivities.tenantId, tenantId),
       eq(crmActivities.agentId, agentId),
-      eq(crmActivities.branchId, branchId),
-      eq(crmActivities.leadId, crmLeads.id)
+      eq(crmActivities.branchId, branchId)
     );
     const lastNote = tx
-      .select({ at: max(crmActivities.occurredAt).as('last_note_at') })
+      .select({
+        leadId: crmActivities.leadId,
+        at: max(crmActivities.occurredAt).as('last_note_at'),
+      })
       .from(crmActivities)
       .where(
         and(
@@ -32,6 +34,7 @@ export function readAgentHomeCrmContact(authority: TenantAuthority, now = new Da
           lte(crmActivities.occurredAt, now)
         )
       )
+      .groupBy(crmActivities.leadId)
       .as('last_note');
 
     // A conversation at or after the deadline clears that prompt on the home only.
@@ -41,6 +44,7 @@ export function readAgentHomeCrmContact(authority: TenantAuthority, now = new Da
       .where(
         and(
           activityScope,
+          eq(crmActivities.leadId, crmLeads.id),
           eq(crmActivities.type, CRM_LEAD_FOLLOW_UP_ACTIVITY_TYPE),
           isNull(crmActivities.completedAt),
           lte(crmActivities.scheduledAt, now),
@@ -77,7 +81,7 @@ export function readAgentHomeCrmContact(authority: TenantAuthority, now = new Da
         agentId: crmLeads.agentId,
       })
       .from(crmLeads)
-      .leftJoinLateral(lastNote, sql`true`)
+      .leftJoin(lastNote, eq(lastNote.leadId, crmLeads.id))
       .where(
         and(
           eq(crmLeads.tenantId, tenantId),
