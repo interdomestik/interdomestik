@@ -17,14 +17,23 @@ type Named = Readonly<{
 }>;
 /** A replaced assignment stops a submission at its next check, or at its receipt. */
 const SUBMIT_REPLACED = [
-  ...['lock/list', 'lock/receipt', 'lock/check'],
-  ...['upload/check', 'list/check', 'receipt/check'],
+  'lock/list',
+  'lock/receipt',
+  'lock/check',
+  'upload/check',
+  'list/check',
+  'receipt/check',
 ];
 /** A decision checks its assignment once more after it locked the list. */
 const DECIDE_REPLACED = [
-  ...['lock/decision', 'lock/receipt', 'lock/check'],
-  ...['target/decision', 'target/receipt', 'target/check'],
-  ...['decision/check', 'receipt/check'],
+  'lock/decision',
+  'lock/receipt',
+  'lock/check',
+  'target/decision',
+  'target/receipt',
+  'target/check',
+  'decision/check',
+  'receipt/check',
 ];
 /** After its insert or its lock a command holds up every other write of the same content. */
 const SUBMIT_HELD = ['upload/receipt', 'list/receipt'];

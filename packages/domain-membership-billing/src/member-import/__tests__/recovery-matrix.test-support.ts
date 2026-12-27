@@ -41,8 +41,18 @@ export type Operation = Readonly<{
 const UNKNOWN = '{"ok":false,"code":"unknown"}';
 const WRITES = new Set<MatrixStep>(['own', 'peer']);
 const HIDDEN = new Set([
-  ...['key', 'intent', 'proof', 'view', 'viewer', 'expiresAt', 'listId'],
-  ...['submittedAt', 'verifiedAt', 'decidedAt', 'entity', 'id'],
+  'key',
+  'intent',
+  'proof',
+  'view',
+  'viewer',
+  'expiresAt',
+  'listId',
+  'submittedAt',
+  'verifiedAt',
+  'decidedAt',
+  'entity',
+  'id',
 ]);
 /** The answer without tokens and identifiers, which differ between two runs. */
 const plain = (answer: Answer) =>
