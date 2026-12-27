@@ -12,7 +12,7 @@ test.describe('UI_V2 landing funnel continuity', () => {
       await expect(landing).toHaveAttribute('data-experiment', 'home-funnel');
       const variant = await landing.getAttribute('data-variant');
       expect(variant === 'hero_v1' || variant === 'hero_v2').toBeTruthy();
-      await expect(page.getByTestId('public-entry-hero')).toBeVisible();
+      await expect(page.getByTestId('public-entry-hero').filter({ visible: true })).toBeVisible();
     });
   });
 });

@@ -31,9 +31,11 @@ test.describe('Agent Member Detail', () => {
     });
 
     const viewCell = page.getByTestId('agent-member-view-cell').first();
-    await viewCell.getByRole('link', { name: 'View member' }).click();
+    await viewCell.getByTestId('agent-member-view-link').click();
 
-    await expect(page.getByTestId('agent-member-detail-ready')).toBeVisible();
+    await expect(
+      page.getByTestId('agent-member-detail-ready').filter({ visible: true })
+    ).toBeVisible();
     const header = page.getByTestId('agent-member-detail-header');
     await expect(header).toBeVisible();
     await expect(header).toHaveText(/.+/);
@@ -58,6 +60,6 @@ test.describe('Agent Member Detail', () => {
       marker: 'not-found-page',
     });
 
-    await expect(page.getByTestId('not-found-page')).toBeVisible();
+    await expect(page.getByTestId('not-found-page').filter({ visible: true })).toBeVisible();
   });
 });

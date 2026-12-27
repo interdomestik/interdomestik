@@ -36,9 +36,9 @@ async function watchCheckoutRequests(page: Page) {
 }
 
 async function expectClosedPricing(page: Page) {
-  await expect(page.getByTestId('plan-card-standard')).toBeVisible();
-  await expect(page.getByTestId('plan-card-family')).toBeVisible();
-  await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+  await expect(page.getByTestId('plan-card-standard').filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId('pricing-checkout-closed').filter({ visible: true })).toBeVisible();
   await expect(page.getByTestId(/^plan-cta-/)).toHaveCount(0);
   await expect(page.getByTestId('pricing-precheckout-confirmation')).toHaveCount(0);
   await expect(page.getByTestId('precheckout-continue-cta')).toHaveCount(0);
@@ -220,7 +220,11 @@ test.describe('Closed pricing and the door OTP boundary', () => {
   }, info) => {
     const tenantOrigin = new URL(String(info.project.use.baseURL)).origin;
     const idaOrigin = getIdaOrigin();
-    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    // The project's forwarded tenant host would turn every door request into a tenant request.
+    const context = await browser.newContext({
+      extraHTTPHeaders: {},
+      storageState: { cookies: [], origins: [] },
+    });
     try {
       const email = 'not-an-account@example.test';
       const cases = [

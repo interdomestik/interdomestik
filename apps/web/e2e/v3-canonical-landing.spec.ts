@@ -10,8 +10,8 @@ const canonicalCases = [
   },
   {
     role: 'agent' as const,
-    target: (info: Parameters<typeof routes.agentMembers>[0]) => routes.agentMembers(info),
-    marker: 'agent-members-ready',
+    target: (info: Parameters<typeof routes.getLocale>[0]) => `/${routes.getLocale(info)}/agent`,
+    marker: 'agent-page-ready',
   },
   {
     role: 'staff' as const,
@@ -34,21 +34,28 @@ test.describe('V3 Canonical Landing', () => {
       await gotoApp(page, routes.login(testInfo), testInfo, { marker: scenario.marker });
 
       await expect(page).toHaveURL(new RegExp(`${target}$`));
-      await expect(page.getByTestId(scenario.marker)).toBeVisible();
+      await expect(page.getByTestId(scenario.marker).filter({ visible: true })).toBeVisible();
 
       if (scenario.role === 'agent') {
-        await expect(page.getByTestId('dashboard-page-ready')).toBeVisible();
+        await expect(
+          page.getByTestId('agent-pulse-active').filter({ visible: true })
+        ).toBeVisible();
         await expect(page.getByTestId('legacy-banner')).toHaveCount(0);
       }
     });
   }
-  test('agent root redirects to canonical members list', async ({ page, loginAs }, testInfo) => {
+  test('the agent root stays the agent home and leads to the members', async ({
+    page,
+    loginAs,
+  }, testInfo) => {
     await loginAs('agent');
+    const root = `/${routes.getLocale(testInfo)}/agent`;
+    await gotoApp(page, root, testInfo, { marker: 'agent-page-ready' });
+    await expect(page).toHaveURL(new RegExp(`${root}$`));
 
-    const locale = routes.getLocale(testInfo);
-    await gotoApp(page, `/${locale}/agent`, testInfo, { marker: 'agent-members-ready' });
-
-    await expect(page).toHaveURL(new RegExp(`${routes.agentMembers(testInfo)}$`));
-    await expect(page.getByTestId('agent-members-ready')).toBeVisible();
+    const members = routes.agentMembers(testInfo);
+    await page.locator(`a[href="${members}"]:visible`).first().click();
+    await expect(page).toHaveURL(new RegExp(`${members}$`));
+    await expect(page.getByTestId('agent-members-ready').filter({ visible: true })).toBeVisible();
   });
 });

@@ -47,7 +47,9 @@ async function openClosedHome(page: Page, info: TestInfo) {
   await gotoApp(page, routes.home(info), info, { marker: 'public-entry-hero' });
   await expect(page.getByTestId('free-start-intake-shell')).toHaveCount(0);
   for (const situation of SITUATIONS) {
-    await expect(page.getByTestId(`public-entry-${situation}`)).toBeVisible();
+    await expect(
+      page.getByTestId(`public-entry-${situation}`).filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByTestId(`closed-situation-${situation}`)).toBeHidden();
   }
 }
@@ -73,7 +75,7 @@ async function expectGuidance(page: Page, info: TestInfo, chosen: (typeof SITUAT
   await expect(page.locator('a[href^="https://wa.me/"]').first()).toBeVisible();
 }
 
-test.describe('public home while the public intake is closed', () => {
+test.describe('public home while the public intake is closed', { tag: '@closes-switch' }, () => {
   test('gives all four choices a visible and truthful outcome', async ({ browser }, info) => {
     await withClosedPublicIntake(market(info).tenant, async () => {
       const options = { javaScriptEnabled: true, viewport: { width: 390, height: 844 } };

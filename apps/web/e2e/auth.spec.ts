@@ -150,8 +150,12 @@ test.describe('Authentication', () => {
             url.pathname === routes.publicMembershipEntry(testInfo) &&
             url.searchParams.get('entry') === 'register'
         );
-        await expect(page.getByTestId('plan-card-standard')).toBeVisible();
-        await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+        await expect(
+          page.getByTestId('plan-card-standard').filter({ visible: true })
+        ).toBeVisible();
+        await expect(
+          page.getByTestId('pricing-checkout-closed').filter({ visible: true })
+        ).toBeVisible();
       });
     });
   });
@@ -172,7 +176,9 @@ test.describe('Authentication', () => {
         await page.waitForLoadState('load');
 
         await expect(page.getByTestId('plan-card-standard').getByRole('heading')).toBeVisible();
-        await expect(page.getByTestId('pricing-checkout-closed')).toBeVisible();
+        await expect(
+          page.getByTestId('pricing-checkout-closed').filter({ visible: true })
+        ).toBeVisible();
         await expect(page.getByTestId(/^plan-cta-/)).toHaveCount(0);
         await expect(page.getByTestId('pricing-precheckout-confirmation')).toHaveCount(0);
         await expect(page.getByTestId('precheckout-continue-cta')).toHaveCount(0);

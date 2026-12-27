@@ -19,10 +19,21 @@ test.describe('Portal with cases', () => {
     const regions = portal.locator('section[aria-label]');
     const cases = regions.nth(0).getByRole('listitem');
     const expected = isMk ? 2 : 3;
-    // prettier-ignore
-    const raw = [email, ...(isMk ? ['Rear ended in Skopje (Baseline)', 'MK Deterministic Claim', 'Test Insurer', 'MK Auto Osiguruvanje', '500.00', '300.00'] : ['Aksident i lehtë – Demo Tracking', 'Vonesë në shqyrtim – SLA Demo', 'E përfunduar – Demo', 'KS Insurance Co', '250.00', '120.00', '90.00'])];
+    const titles = isMk
+      ? ['Rear ended in Skopje (Baseline)', 'MK Deterministic Claim']
+      : [
+          'Aksident i lehtë – Demo Tracking',
+          'Vonesë në shqyrtim – SLA Demo',
+          'E përfunduar – Demo',
+        ];
+    // The other party, the amounts and the address stay on the case and account pages.
+    const raw = isMk
+      ? [email, 'Test Insurer', 'MK Auto Osiguruvanje', '500.00', '300.00']
+      : [email, 'KS Insurance Co', '250.00', '120.00', '90.00'];
 
     await expect(cases).toHaveCount(expected);
+    // A row names the case with the member's own words (the page the owner chose, #2474).
+    for (const title of titles) await expect(regions.nth(0)).toContainText(title);
     // prettier-ignore
     const references = isMk ? ['CLM-MK-2026-000001', 'CLM-MK-2026-900001'] : ['CLM-XK-2026-800001'];
     for (const reference of references) await expect(portal).toContainText(reference);

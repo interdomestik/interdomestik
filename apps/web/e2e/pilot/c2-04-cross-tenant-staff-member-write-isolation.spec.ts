@@ -14,8 +14,9 @@ import { changeClaimStatus } from '@interdomestik/domain-claims/claims/change-st
 import { updateDraftClaimCore } from '@interdomestik/domain-claims/claims/draft';
 import { changeClaimAssignment } from '@interdomestik/domain-claims/staff-claims/assign';
 import { expect, test } from '../fixtures/auth.fixture';
+import { MK_ACTOR_HOST } from './_host';
 
-const ACTOR_HOST = process.env.C2_ACTOR_HOST ?? process.env.MK_HOST ?? 'mk.127.0.0.1.nip.io:3000';
+const ACTOR_HOST = MK_ACTOR_HOST;
 const ACTOR_STAFF_EMAIL = process.env.C2_STAFF_EMAIL ?? E2E_USERS.MK_STAFF.email;
 const ACTOR_MEMBER_EMAIL = process.env.C2_MEMBER_EMAIL ?? E2E_USERS.MK_MEMBER.email;
 const ACTOR_STAFF_TENANT_ID = process.env.C2_STAFF_TENANT_ID ?? E2E_USERS.MK_STAFF.tenantId;

@@ -82,7 +82,7 @@ test.describe('Truthful pricing with checkout closed', () => {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(standardPlan.getByRole('heading', { name: plan, exact: true })).toBeVisible();
         await expect(standardPlan.getByText('€20')).toBeVisible();
-        await expect(page.getByTestId('plan-card-family')).toBeVisible();
+        await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
         await expect(closedNotice).toHaveText(notice);
         await expect(closedNotice).toBeVisible();
         await expectNoticeFits(closedNotice);
@@ -137,12 +137,20 @@ test.describe('Truthful pricing with checkout closed', () => {
       for (const { locale, notice } of localeMatrix) {
         await gotoApp(page, routes.pricing(locale), info, { marker: 'pricing-page-ready' });
         await page.waitForLoadState('load');
-        await expect(page.getByTestId('plan-card-standard')).toBeVisible();
-        await expect(page.getByTestId('plan-card-family')).toBeVisible();
+        await expect(
+          page.getByTestId('plan-card-standard').filter({ visible: true })
+        ).toBeVisible();
+        await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
         await expect(page.getByTestId('pricing-checkout-closed')).toHaveText(notice);
-        await expect(page.getByTestId('pricing-commercial-disclaimers')).toBeVisible();
-        await expect(page.getByTestId('pricing-billing-terms')).toBeVisible();
-        await expect(page.getByTestId('pricing-coverage-matrix')).toBeVisible();
+        await expect(
+          page.getByTestId('pricing-commercial-disclaimers').filter({ visible: true })
+        ).toBeVisible();
+        await expect(
+          page.getByTestId('pricing-billing-terms').filter({ visible: true })
+        ).toBeVisible();
+        await expect(
+          page.getByTestId('pricing-coverage-matrix').filter({ visible: true })
+        ).toBeVisible();
         await expectNoCheckout(page);
         await expect(page.getByRole('status')).toHaveCount(0);
         expect(paddleRequests).toEqual([]);

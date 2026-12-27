@@ -18,7 +18,9 @@ async function setSwitch(tenantId: PublicTenant, key: PublicSwitch, enabled: boo
 
 /**
  * The switches belong to the whole tenant. A spec that closes one holds the lock alone; specs that
- * need them open share it. The lock has its own connection, so it never waits for the pool.
+ * need them open share it. The lock has its own connection, so it never waits for the pool. Specs
+ * without this fixture do not know the lock: a describe block that closes a switch carries the tag
+ * `@closes-switch`, and scripts/ci/test-lanes runs those blocks after all others, one at a time.
  */
 async function holdSwitches(
   tenantId: PublicTenant,

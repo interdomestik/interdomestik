@@ -34,7 +34,7 @@ async function isUserNavVisible(page: Page): Promise<boolean> {
 }
 
 // TODO: Legacy tests - superseded by golden-flows.spec.ts
-test.describe('@legacy Member User Flow', () => {
+test.describe('Member User Flow', () => {
   test.describe('Dashboard', () => {
     test('Member can access dashboard after login', async ({
       authenticatedPage: page,
