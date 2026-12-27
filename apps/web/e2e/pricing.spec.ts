@@ -11,8 +11,12 @@ test.describe('Pricing Page', () => {
       await gotoApp(page, routes.pricing('en'), testInfo, { marker: 'pricing-page-ready' });
 
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Asistenca', exact: true })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Asistenca+', exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Asistenca Individual', exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Asistenca+ Family', exact: true })
+      ).toBeVisible();
       await expect(
         page.getByTestId('pricing-checkout-closed').filter({ visible: true })
       ).toBeVisible();

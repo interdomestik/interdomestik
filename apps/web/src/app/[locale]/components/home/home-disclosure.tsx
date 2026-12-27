@@ -6,12 +6,13 @@ type Props = Readonly<{
   children: ReactNode;
   icon?: LucideIcon;
   label: string;
+  plain?: boolean;
   summaryTestId?: string;
 }>;
 
-export function HomeDisclosure({ children, icon: Icon, label, summaryTestId }: Props) {
+export function HomeDisclosure({ children, icon: Icon, label, plain, summaryTestId }: Props) {
   return (
-    <details className={styles.disclosure}>
+    <details className={plain ? `${styles.disclosure} ${styles.plain}` : styles.disclosure}>
       <summary data-testid={summaryTestId} className={styles.summary}>
         {Icon ? <Icon size={18} aria-hidden="true" /> : null}
         <span>{label}</span>

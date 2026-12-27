@@ -168,7 +168,7 @@ function renderPricingPage({
 }>) {
   return (
     <main
-      className="bg-muted/40 px-4 pb-16 pt-5 min-[390px]:px-5 md:pt-9 [overflow-wrap:anywhere]"
+      className="bg-background px-4 pb-16 pt-3 min-[390px]:px-5 md:pt-7 [overflow-wrap:anywhere]"
       data-wp18-theme="public"
       data-testid="pricing-page-ready"
       data-billing-test-mode={billingTestMode ? '1' : '0'}
@@ -182,7 +182,6 @@ function renderPricingPage({
         commercialTerms={commercialTerms}
         coverageMatrix={coverageMatrix}
         entity={checkoutConfig?.entityDisclosure}
-        freeStart={authority ? hero('callNow') : undefined}
         locale={locale}
         registerEntry={isRegisterEntry}
         title={hero('publicHome.plans')}

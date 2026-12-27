@@ -43,6 +43,27 @@
   padding: 0 16px 16px;
 }
 
+.plain {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.plain > .summary {
+  min-height: 44px;
+  padding: 0.625rem 0;
+  color: hsl(var(--foreground));
+}
+
+.plain > .summary .chevron {
+  color: hsl(var(--primary));
+}
+
+.plain > .disclosureBody {
+  padding: 0 0 0.75rem;
+}
+
 .summary:focus-visible {
   outline: 3px solid hsl(var(--home-primary));
   outline-offset: -4px;

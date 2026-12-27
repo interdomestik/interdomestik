@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { hoisted, installPricingPageHooks } from './_core.entry.test-support';
 import PricingPage from './_core.entry';
@@ -85,10 +85,11 @@ describe('PricingPage server shell', () => {
       );
       expect(screen.getByTestId('plan-card-family')).toBeVisible();
       expect(screen.getByTestId('pricing-plan-card').children).toHaveLength(4);
-      expect(screen.getByTestId('pricing-free-start')).toHaveAttribute(
-        'href',
-        '/#free-start-intake'
-      );
+      const freeRow = screen.getByTestId('plan-card-free');
+      expect(within(freeRow).getByText('callNow')).toBeVisible();
+      const freeStart = within(freeRow).getByTestId('pricing-free-start');
+      expect(freeStart).toHaveAccessibleName('callNow page.free');
+      expect(freeStart).toHaveAttribute('href', '/#free-start-intake');
       for (const id of ['standard', 'family', 'business']) {
         expect(screen.getByTestId(`plan-office-${id}`)).toHaveAttribute(
           'href',

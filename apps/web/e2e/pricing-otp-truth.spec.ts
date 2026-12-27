@@ -13,7 +13,7 @@ const localeMatrix = [
   },
   {
     locale: 'en',
-    plan: 'Asistenca',
+    plan: 'Asistenca Individual',
     notice: 'Membership purchases are currently closed.',
   },
   {
@@ -157,6 +157,16 @@ test.describe('Truthful pricing with checkout closed', () => {
         await expect(
           page.getByTestId('pricing-coverage-matrix').filter({ visible: true })
         ).toBeVisible();
+        const coverageRows = page.getByTestId('pricing-coverage-rows');
+        await expect(coverageRows.locator(':scope > details')).toHaveCount(5);
+        const caseRow = coverageRows.locator(':scope > details').first();
+        await expect(caseRow.getByRole('definition')).toHaveCount(0);
+        await caseRow.locator('summary').press('Space');
+        await expect(caseRow.getByRole('definition')).toHaveCount(3);
+        const termRow = page.getByTestId('pricing-billing-terms').locator('details').first();
+        await expect(termRow.locator('p')).toBeHidden();
+        await termRow.locator('summary').press('Space');
+        await expect(termRow.locator('p')).toBeVisible();
         await expectNoCheckout(page);
         await expect(page.getByRole('status')).toHaveCount(0);
         expect(paddleRequests).toEqual([]);

@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { expectCoverageMatrix } from '@/test/coverage-matrix-test-utils';
 import { expectCommercialTerms } from '@/test/commercial-terms-test-utils';
 import { expectSuccessFeeCalculator } from '@/test/success-fee-calculator-test-utils';
 import { LOCALES } from '@/i18n/locales';
@@ -26,6 +25,20 @@ const coverageCatalogues = import.meta.glob<typeof import('@/messages/en/coverag
   { eager: true, import: 'default' }
 );
 
+function expectPricingCoverage() {
+  const matrix = within(screen.getByTestId('pricing-coverage-matrix'));
+  expect(matrix.getByText('coverageMatrix.title')).toBeInTheDocument();
+  expect(matrix.getAllByText('coverageMatrix.rows.vehicle.title')).toHaveLength(1);
+  expect(matrix.getAllByText('coverageMatrix.columns.included')).toHaveLength(5);
+}
+
+function openRule(container: HTMLElement, title: string) {
+  const summary = within(container).getByText(title, { selector: 'summary > span', exact: true });
+  expect(summary.closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(summary.closest('details')).toHaveAttribute('open');
+}
+
 describe('PricingPage server shell', () => {
   installPricingPageHooks();
 
@@ -42,11 +55,7 @@ describe('PricingPage server shell', () => {
     fireEvent.click(screen.getByTestId('pricing-comparison-toggle'));
     fireEvent.click(screen.getByTestId('pricing-conditions-toggle'));
 
-    expectCoverageMatrix({
-      columnKey: 'coverageMatrix.columns.included',
-      rowKey: 'coverageMatrix.rows.vehicle.title',
-      sectionTestId: 'pricing-coverage-matrix',
-    });
+    expectPricingCoverage();
     expect(screen.queryByTestId('register-success-fee-calculator')).not.toBeInTheDocument();
     expect(screen.queryByTestId('register-billing-terms')).not.toBeInTheDocument();
     expect(screen.queryByTestId('register-coverage-matrix')).not.toBeInTheDocument();
@@ -54,15 +63,13 @@ describe('PricingPage server shell', () => {
     expectSuccessFeeCalculator({ sectionTestId: 'pricing-success-fee-calculator' });
     expectCommercialTerms({ sectionTestId: 'pricing-billing-terms' });
     expect(screen.getByText('pricing.disclaimers.freeStart.title')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'hero.callNow' })).toHaveAttribute(
-      'href',
-      '/#free-start-intake'
-    );
     expect(screen.getByText('pricing.disclaimers.hotline.title')).toBeInTheDocument();
     expect(screen.getByText('pricing.scope.title')).toBeInTheDocument();
     expect(screen.getByText('pricing.scope.guidance.title')).toBeInTheDocument();
     expect(screen.getByText('pricing.scope.outOfScope.title')).toBeInTheDocument();
-    expect(screen.getByText('pricing.scope.boundary.title')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('pricing-scope-tree')).getByText('pricing.scope.boundary.title')
+    ).toBeInTheDocument();
     expect(hoisted.pricingPageRuntimeMock).toHaveBeenCalledWith({
       billingTestMode: false,
       billingTenantId: 'tenant_ks',
@@ -92,11 +99,7 @@ describe('PricingPage server shell', () => {
 
     expectSuccessFeeCalculator({ sectionTestId: 'pricing-success-fee-calculator' });
     expectCommercialTerms({ sectionTestId: 'pricing-billing-terms' });
-    expectCoverageMatrix({
-      columnKey: 'coverageMatrix.columns.included',
-      rowKey: 'coverageMatrix.rows.vehicle.title',
-      sectionTestId: 'pricing-coverage-matrix',
-    });
+    expectPricingCoverage();
     expect(screen.getByTestId('register-success-fee-calculator')).toBeVisible();
     expect(screen.getByTestId('register-billing-terms')).toBeVisible();
     expect(screen.getByTestId('register-coverage-matrix')).toBeVisible();
@@ -123,9 +126,13 @@ describe('PricingPage server shell', () => {
 
     fireEvent.click(conditions);
     expect(conditions.closest('details')).toHaveAttribute('open');
+    openRule(terms, 'commercialTerms.sections.annualBilling.title');
     expect(within(terms).getByText('commercialTerms.sections.annualBilling.body')).toBeVisible();
+    openRule(terms, 'commercialTerms.sections.cancellation.title');
     expect(within(terms).getByText('commercialTerms.sections.cancellation.body')).toBeVisible();
+    openRule(terms, 'commercialTerms.footer.title');
     expect(within(terms).getByText('commercialTerms.footer.body')).toBeVisible();
+    openRule(conditions.closest('details')!, 'pricing.scope.boundary.title');
     expect(
       within(conditions.closest('details')!).getByText('pricing.scope.boundary.items.0')
     ).toBeVisible();
@@ -169,14 +176,29 @@ describe('PricingPage server shell', () => {
       const price = formatPublicPlanPrice(id, locale).replace(/\u00a0/g, ' ');
       expect(within(screen.getByTestId(`pricing-comparison-${id}`)).getByText(price)).toBeVisible();
     }
+    const rows = screen.getByTestId('pricing-coverage-rows');
+    for (const row of Object.values(coverage.coverageMatrix.rows)) {
+      openRule(rows, row.title);
+      const details = within(within(rows).getByText(row.title).closest('details')!);
+      expect(details.getByText(row.description, { exact: true })).toBeVisible();
+      const answers = details.getAllByRole('definition');
+      expect(answers).toHaveLength(3);
+      expect(answers[0]).toHaveTextContent(row.included);
+      expect(answers[1]).toHaveTextContent(row.escalation);
+      expect(answers[2]).toHaveTextContent(row.referral);
+    }
     fireEvent.click(compare);
     const conditions = screen.getByTestId('pricing-conditions-toggle');
     expect(conditions).toHaveTextContent(messages.pricing.page.conditions);
     fireEvent.click(conditions);
-    const billingTerms = within(screen.getByTestId('pricing-billing-terms'));
+    const termsSection = screen.getByTestId('pricing-billing-terms');
+    const billingTerms = within(termsSection);
+    expect(termsSection.firstElementChild).toHaveTextContent(messages.pricing.page.allPlansTerms);
     for (const section of Object.values(terms.commercialTerms.sections)) {
+      openRule(termsSection, section.title);
       expect(billingTerms.getByText(section.body, { exact: true })).toBeVisible();
     }
+    openRule(termsSection, terms.commercialTerms.footer.title);
     expect(
       billingTerms.getByText(terms.commercialTerms.footer.body, { exact: true })
     ).toBeVisible();

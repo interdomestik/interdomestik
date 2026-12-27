@@ -1,20 +1,17 @@
 import { HomeDisclosure } from '@/app/[locale]/components/home/home-disclosure';
-import { CommercialBillingTerms } from '@/components/commercial/billing-terms';
 import { buildCommercialTermsProps } from '@/components/commercial/billing-terms-content';
 import { ClaimScopeTree } from '@/components/commercial/claim-scope-tree';
 import { buildClaimScopeTreeProps } from '@/components/commercial/claim-scope-tree-content';
-import { CommercialDisclaimerNotice } from '@/components/commercial/commercial-disclaimer-notice';
-import { CoverageMatrix } from '@/components/commercial/coverage-matrix';
 import { buildCoverageMatrixProps } from '@/components/commercial/coverage-matrix-content';
 import type { EntityDisclosureNoticeModel } from '@/components/commercial/entity-disclosure-notice';
 import { SuccessFeeCalculatorSurface } from '@/components/commercial/success-fee-calculator-surface';
 import { getPublicPlanDisplay } from '@/components/pricing/pricing-table/plan-model';
 import { Link } from '@/i18n/routing';
 import { PUBLIC_PLANS, PUBLIC_PLAN_ORDER } from '@/lib/public-plans';
-import { PUBLIC_FREE_START_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { Card } from '@interdomestik/ui';
 import { ArrowLeft, Columns2, Info, Phone } from 'lucide-react';
 import type { getTranslations } from 'next-intl/server';
+import { PricingCoverageRows, PricingTermRows } from './pricing-information-rows';
 
 const actionClass =
   'inline-flex min-h-11 min-w-11 max-w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -23,7 +20,6 @@ type PricingPageInformationProps = Readonly<{
   commercialTerms: Awaited<ReturnType<typeof getTranslations<'commercialTerms'>>>;
   coverageMatrix: Awaited<ReturnType<typeof getTranslations<'coverageMatrix'>>>;
   entity?: EntityDisclosureNoticeModel | null;
-  freeStart?: string;
   locale: string;
   registerEntry: boolean;
   title: string;
@@ -34,20 +30,19 @@ export function PricingPageInformation({
   commercialTerms,
   coverageMatrix,
   entity,
-  freeStart,
   locale,
   registerEntry,
   title,
   t,
 }: PricingPageInformationProps) {
   return (
-    <div className="mx-auto mb-3 max-w-[46rem] space-y-2">
-      <Link href="/" className={actionClass}>
+    <div className="mx-auto mb-3 max-w-[46rem]">
+      <Link href="/" className={`${actionClass} !px-0`}>
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
         {t('page.home')}
       </Link>
-      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-      <Card className="flex min-h-[4.5rem] flex-row items-center justify-between gap-2 overflow-hidden rounded-2xl border-0 bg-primary/10 py-0 pl-4 shadow-none md:min-h-[6.75rem]">
+      <h1 className="mt-2 mb-3 !max-w-none !text-xl md:!text-3xl">{title}</h1>
+      <Card className="mb-2 flex min-h-[4.5rem] flex-row items-center justify-between gap-2 overflow-hidden rounded-2xl border-0 bg-[hsl(var(--primary-soft))] py-0 pl-4 shadow-none md:min-h-[6.75rem]">
         <div className="min-w-0 py-2">
           <p className="max-w-[12ch] text-lg leading-tight font-semibold tracking-tight md:max-w-none md:text-2xl">
             {t('page.question')}
@@ -70,7 +65,7 @@ export function PricingPageInformation({
             className="mb-4"
             data-testid={registerEntry ? 'register-coverage-matrix' : undefined}
           >
-            <CoverageMatrix
+            <PricingCoverageRows
               {...buildCoverageMatrixProps(coverageMatrix, 'pricing-coverage-matrix')}
             />
           </div>
@@ -81,28 +76,30 @@ export function PricingPageInformation({
           label={t('page.conditions')}
           summaryTestId="pricing-conditions-toggle"
         >
-          <div className="space-y-4">
-            {freeStart && (
-              <Link href={PUBLIC_FREE_START_ENTRY_HREF} className={actionClass}>
-                {freeStart}
-              </Link>
-            )}
+          <div>
             <div data-testid={registerEntry ? 'register-billing-terms' : undefined}>
-              <CommercialBillingTerms
+              <PricingTermRows
                 {...buildCommercialTermsProps(commercialTerms, 'pricing-billing-terms')}
+                allPlans={t('page.allPlansTerms')}
               />
             </div>
-            <p className="rounded-xl border border-border bg-card p-4 text-sm text-card-foreground">
-              {t('scope.boundary.items.0')}
-            </p>
-            <CommercialDisclaimerNotice
-              sectionTestId="pricing-commercial-disclaimers"
-              eyebrow={t('disclaimers.eyebrow')}
-              items={[
-                { title: t('disclaimers.freeStart.title'), body: t('disclaimers.freeStart.body') },
-                { title: t('disclaimers.hotline.title'), body: t('disclaimers.hotline.body') },
-              ]}
-            />
+            <div className="border-y border-border">
+              <HomeDisclosure label={t('scope.boundary.title')} plain>
+                <p className="text-sm">{t('scope.boundary.items.0')}</p>
+              </HomeDisclosure>
+            </div>
+            <section className="mt-3" data-testid="pricing-commercial-disclaimers">
+              <p className="text-sm font-semibold text-muted-foreground">
+                {t('disclaimers.eyebrow')}
+              </p>
+              <div className="divide-y divide-border">
+                {(['freeStart', 'hotline'] as const).map(rule => (
+                  <HomeDisclosure key={rule} label={t(`disclaimers.${rule}.title`)} plain>
+                    <p className="text-sm">{t(`disclaimers.${rule}.body`)}</p>
+                  </HomeDisclosure>
+                ))}
+              </div>
+            </section>
             <SuccessFeeCalculatorSurface
               entity={entity}
               locale={locale}
@@ -165,9 +162,12 @@ function PricingFolder() {
       viewBox="0 0 132 90"
       className="h-[72px] w-[96px] shrink-0 text-primary min-[390px]:w-[112px] md:h-[108px] md:w-[144px]"
     >
-      <path d="M48 0h84v90H28C15 63 22 29 48 0Z" className="fill-primary/10" />
-      <circle cx="90" cy="32" r="22" className="fill-accent" />
-      <ellipse cx="67" cy="74" rx="44" ry="8" className="fill-primary/20" />
+      <path d="M34 0h98v90H8C4 61 12 26 34 0Z" className="fill-[hsl(var(--primary-mark))]" />
+      <circle cx="90" cy="30" r="22" className="fill-[hsl(var(--warning-border))]" />
+      <path
+        d="M14 73q24-20 51-6 26-12 52 6-51 23-103 0Z"
+        className="fill-[hsl(var(--success-border))]"
+      />
       <g stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
         <path d="M29 61V29q0-4 4-4h23l9 8h40v34H29Z" className="fill-primary/30" />
         <rect x="46" y="17" width="48" height="46" rx="4" className="fill-card" />

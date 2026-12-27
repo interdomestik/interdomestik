@@ -2,6 +2,7 @@
 
 import { PUBLIC_FREE_START_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { PUBLIC_PLANS, PUBLIC_PLAN_ORDER } from '@/lib/public-plans';
+import { useTranslations } from 'next-intl';
 import type { MouseEvent } from 'react';
 import { PlanCard, type PlanAction } from './plan-card';
 import { getPublicPlanDisplay } from './plan-model';
@@ -33,6 +34,7 @@ export function PricingPlanGrid({
   t: TranslateFn;
   onPlanCtaClick?: (plan: PricingPlan, trigger: HTMLButtonElement) => void;
 }>) {
+  const hero = useTranslations('hero');
   const disabled = isPilotMode || isSessionPending || loadingPriceId !== null;
   const officeAction = officeContact && { kind: 'phone' as const, ...officeContact };
   const freeAction = freeStartAvailable
@@ -40,6 +42,7 @@ export function PricingPlanGrid({
         kind: 'link' as const,
         href: PUBLIC_FREE_START_ENTRY_HREF,
         testId: 'pricing-free-start',
+        label: hero('callNow'),
       }
     : officeAction && { ...officeAction, testId: 'plan-office-free' };
 
