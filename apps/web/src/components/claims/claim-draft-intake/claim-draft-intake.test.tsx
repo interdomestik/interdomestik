@@ -128,8 +128,10 @@ describe('ClaimDraftIntake', () => {
     expect(screen.getByText(claimCopy.truth)).toBeVisible();
     expect(screen.queryByTestId('claim-draft-category-injury')).not.toBeInTheDocument();
     expect(screen.queryByTestId('claim-draft-category-invalidity')).not.toBeInTheDocument();
+    expect(screen.getByTestId('claim-draft-main-panel')).not.toHaveClass('border'); // no box in box
     fireEvent.click(screen.getByTestId('claim-draft-category-vehicle'));
     fireEvent.click(screen.getByRole('button', { name: 'Continue to details' }));
+    expect(screen.getByTestId('claim-draft-main-panel')).toHaveClass('border');
     enter('details.issueType', 'collision');
     enter('details.incidentDate', '2026-07-20');
     enter('details.counterparty', 'Operator');

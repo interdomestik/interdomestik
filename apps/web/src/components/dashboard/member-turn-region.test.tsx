@@ -44,14 +44,14 @@ describe('member turn', () => {
     const card = screen.getByRole('region', { name: copy.title });
     const headings = within(card).getAllByRole('heading');
     expect(headings.map(heading => heading.textContent)).toEqual([request.requestedInformation]);
-    expect(card).toHaveTextContent(request.explanationForMember);
+    expect(card).not.toHaveTextContent(request.explanationForMember);
     const officeTime = within(card).getByText('06.12.2026 00:30');
     expect(officeTime).toHaveAttribute('datetime', request.dueAt);
     expect(card).toHaveTextContent(copy.office_time_zone);
     const insurerDeadline = within(card).getByText(`${copy.insurer_deadline}:`);
     expect(insurerDeadline.nextElementSibling).toHaveTextContent(copy.insurer_unconfirmed);
     expect(card.querySelectorAll('time')).toHaveLength(1);
-    expect(card.querySelectorAll(`.${styles.short}`)).toHaveLength(2);
+    expect(card.querySelectorAll(`.${styles.short}`)).toHaveLength(1);
     expect(within(card).queryByText(copy.late_upload)).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
@@ -73,9 +73,9 @@ describe('member turn', () => {
     const card = within(screen.getByRole('region', { name: 'Ваш ред' }));
     const action = card.getByRole('link', { name: labels.open_request });
     expect(action).toHaveAttribute('href', '/member/claims/claim-a#information-request-request-a');
+    expect(card.queryByText(explanationForMember)).not.toBeInTheDocument();
     const order = [
       card.getByText(requestedInformation),
-      card.getByText(explanationForMember),
       card.getByText(labels.office_deadline),
       action,
       card.getByText(labels.insurer_unconfirmed),

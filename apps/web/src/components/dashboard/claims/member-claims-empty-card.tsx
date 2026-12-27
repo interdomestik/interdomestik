@@ -2,8 +2,9 @@
 
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
+import { StateBlock } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { CARD, PAGE_LINK, PRIMARY_CONTROL } from './member-claims-table-styles';
+import { PAGE_LINK, STATE_PANEL } from './member-claims-table-styles';
 import type { useMemberClaimsListState } from './member-claims-table-state';
 
 type MemberClaimsEmptyCardProps = Readonly<{
@@ -37,42 +38,53 @@ export function MemberClaimsEmptyCard({
   const tCommon = useTranslations('common');
   // The empty later page's only action opens page one, not the page before it; say so once settled.
   const showsPageOneGuidance = Boolean(pageEmptyMessage) && !keepsEmptyPage;
+  const description = showsPageOneGuidance ? (
+    <p id={guidanceId}>
+      {t('memberList.pageEmptyReturn', {
+        filtered: hasFilters ? 'yes' : 'no',
+        page: formatNumber(1, locale) ?? '',
+      })}
+    </p>
+  ) : null;
+  const canStart = showsSettledEmpty && effectivePage === 1 && !hasFilters;
+
+  let action = null;
+  if (pageEmptyMessage) {
+    action = (
+      <Link
+        {...getPageLinkProps(1)}
+        aria-describedby={showsPageOneGuidance ? guidanceId : undefined}
+        className={PAGE_LINK}
+        ref={watchControl}
+      >
+        {tCommon('previous')}
+      </Link>
+    );
+  } else if (canStart) {
+    action = (
+      <Link className={PAGE_LINK} href={newCaseHref}>
+        {newCaseLabel ?? t('empty.createFirst')}
+      </Link>
+    );
+  }
+
   return (
     <div
-      className={`${CARD} space-y-4 p-5 sm:p-6`}
+      className={STATE_PANEL}
       data-testid={showsSettledEmpty ? 'member-claims-empty' : undefined}
     >
-      <div className="space-y-2">
-        <h3 className="text-lg font-semibold">{pageEmptyMessage ?? t('empty.title')}</h3>
-        {!pageEmptyMessage && (
-          <output className="block max-w-prose text-sm leading-6 text-foreground/70">
-            {t(hasFilters ? 'empty.filtered' : 'empty.description')}
-          </output>
-        )}
-        {showsPageOneGuidance && (
-          <p className="max-w-prose text-sm leading-6 text-foreground/70" id={guidanceId}>
-            {t('memberList.pageEmptyReturn', {
-              filtered: hasFilters ? 'yes' : 'no',
-              page: formatNumber(1, locale) ?? '',
-            })}
-          </p>
-        )}
-      </div>
-      {pageEmptyMessage && (
-        <Link
-          {...getPageLinkProps(1)}
-          aria-describedby={showsPageOneGuidance ? guidanceId : undefined}
-          className={PAGE_LINK}
-          ref={watchControl}
-        >
-          {tCommon('previous')}
-        </Link>
-      )}
-      {showsSettledEmpty && effectivePage === 1 && !hasFilters && (
-        <Link className={`${PRIMARY_CONTROL} hover:underline`} href={newCaseHref}>
-          {newCaseLabel ?? t('empty.createFirst')}
-        </Link>
-      )}
+      <StateBlock
+        kind="empty"
+        title={pageEmptyMessage ?? t('empty.title')}
+        description={
+          pageEmptyMessage ? (
+            description
+          ) : (
+            <output>{t(hasFilters ? 'empty.filtered' : 'empty.description')}</output>
+          )
+        }
+        action={action}
+      />
     </div>
   );
 }

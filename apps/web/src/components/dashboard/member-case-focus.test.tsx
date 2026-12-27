@@ -1,3 +1,5 @@
+import { NextIntlClientProvider } from 'next-intl';
+import messages from '@/messages/en/claims.json';
 import type { ComponentProps } from 'react';
 import type { CaseSummary } from '@interdomestik/domain-member';
 import { render, screen } from '@testing-library/react';
@@ -16,6 +18,7 @@ import {
   WITH_REQUEST,
 } from './member-portal-runtime-test-support';
 
+vi.unmock('next-intl');
 vi.mock('@/i18n/routing', () => ({
   Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
     <a {...props} />
@@ -26,7 +29,7 @@ const [submitted, draft] = summaries as [CaseSummary, CaseSummary];
 const failure = () => Promise.reject(new Error('private failure'));
 type Focus = Parameters<typeof MemberCaseFocus>[0];
 
-async function show(cases: Focus['promise'], rest: Partial<Focus> = {}) {
+async function show(cases: Focus['promise'], rest: Partial<Focus> = {}, readPhase = false) {
   const view = await MemberCaseFocus({
     canDraft: false,
     copy,
@@ -37,23 +40,33 @@ async function show(cases: Focus['promise'], rest: Partial<Focus> = {}) {
     turnPromise: NO_REQUEST,
     ...rest,
   });
-  return render(await settle(view));
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      {await settle(view, readPhase)}
+    </NextIntlClientProvider>
+  );
 }
 
 /** Awaits the async server components inside the tree, which the test renderer cannot. */
-async function settle(node: React.ReactNode): Promise<React.ReactNode> {
-  if (Array.isArray(node)) return Promise.all(node.map(settle));
+async function settle(node: React.ReactNode, readPhase: boolean): Promise<React.ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(child => settle(child, readPhase)));
   if (!isElement(node)) return node;
   if (typeof node.type === 'function' && node.type.constructor.name === 'AsyncFunction')
-    return settle(await (node.type as (props: unknown) => Promise<React.ReactNode>)(node.props));
+    return settle(
+      await (node.type as (props: unknown) => Promise<React.ReactNode>)(node.props),
+      readPhase
+    );
+  if (readPhase && node.props.phase) {
+    return { ...node, props: { ...node.props, phase: await settle(node.props.phase, readPhase) } };
+  }
   const { children } = node.props;
   return children === undefined
     ? node
-    : { ...node, props: { ...node.props, children: await settle(children) } };
+    : { ...node, props: { ...node.props, children: await settle(children, readPhase) } };
 }
 const isElement = (
   node: React.ReactNode
-): node is React.ReactElement<{ children?: React.ReactNode }> =>
+): node is React.ReactElement<{ children?: React.ReactNode; phase?: React.ReactNode }> =>
   typeof node === 'object' && node !== null && 'type' in node && 'props' in node;
 
 describe('the one thing that leads the member home', () => {
@@ -62,13 +75,21 @@ describe('the one thing that leads the member home', () => {
     expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
   });
 
+  it('adds the phase to the leading request when its case summary is ready', async () => {
+    await show(Promise.resolve([submitted]), { turnPromise: WITH_REQUEST }, true);
+    expect(screen.getByTestId('case-phase-current')).toHaveTextContent('Sent');
+    expect(screen.getByTestId('case-phase-large')).toHaveAttribute('data-tone', 'you');
+    expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
+  });
+
   it('shows the only open case with its status and next step', async () => {
     await show(
       Promise.resolve([submitted, { ...draft, status: 'rejected', nextStep: 'complete' }])
     );
-    expect(screen.getByRole('heading', { level: 2, name: 'Team review' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'CLM-001' })).toBeVisible();
     // Someone else acts: not the tone of the member's turn.
-    expect(screen.getByText('Submitted').parentElement).toHaveAttribute('data-tone', 'waiting');
+    expect(screen.getByTestId('case-phase-large')).toHaveAttribute('data-tone', 'office');
+    expect(screen.getByTestId('case-phase-current')).toHaveTextContent('Sent');
     expect(screen.getByText('CLM-001')).toBeVisible();
     expect(screen.getByRole('link', { name: 'View the case' })).toHaveAttribute(
       'href',
@@ -79,8 +100,10 @@ describe('the one thing that leads the member home', () => {
 
   it('prefers the case that waits for the member', async () => {
     await show(Promise.resolve([submitted, draft]));
-    expect(screen.getByRole('heading', { level: 2, name: 'Member action' })).toBeVisible();
-    expect(screen.getByText('Draft').parentElement).toHaveAttribute('data-tone', 'turn');
+    expect(screen.getByRole('heading', { level: 2, name: 'Property damage case' })).toBeVisible();
+    expect(screen.getByText('Member action')).toBeVisible();
+    expect(screen.getByText(messages.claims.status.draft)).toBeVisible();
+    expect(screen.queryByTestId('case-phase-large')).not.toBeInTheDocument();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/member/claims/claim-2');
   });
 
@@ -96,7 +119,7 @@ describe('the one thing that leads the member home', () => {
 
   it('gives an unaddressable case no link', async () => {
     await show(Promise.resolve([{ ...submitted, id: 'new' }]));
-    expect(screen.getByRole('heading', { level: 2, name: 'Team review' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'CLM-001' })).toBeVisible();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 

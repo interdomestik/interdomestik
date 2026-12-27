@@ -44,7 +44,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
       const empty = await screen.findByTestId('member-claims-empty');
       const pageEmpty = messages.claims.memberList.pageEmpty;
       expect(empty).toHaveTextContent(pageEmpty);
-      expect(within(empty).getByRole('heading', { level: 3, name: pageEmpty })).toBeVisible();
+      expect(within(empty).getByRole('heading', { level: 2, name: pageEmpty })).toBeVisible();
       expect(empty).not.toHaveTextContent(messages.claims.empty.title);
       expect(empty).not.toHaveTextContent(messages.claims.empty.description);
       expect(within(empty).queryByRole('status')).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
       const messages = catalogues[locale];
       const empty = await screen.findByTestId('member-claims-empty');
       expect(
-        within(empty).getByRole('heading', { level: 3, name: messages.claims.empty.title })
+        within(empty).getByRole('heading', { level: 2, name: messages.claims.empty.title })
       ).toBeVisible();
       expect(empty).toHaveTextContent(messages.claims.empty.description);
       expect(

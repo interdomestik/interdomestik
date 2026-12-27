@@ -11,11 +11,15 @@ import {
 import type { MemberCaseTurn } from './member-case-turn';
 import { MemberNextStep } from './member-next-step';
 
+export function hasOfficeDeadlinePassed(dueAt: string) {
+  return Date.parse(dueAt) < Date.now();
+}
+
 /** The stored date of the office's request, never a calculated one; a passed date says so. */
 export function OfficeDeadline({ dueAt }: Readonly<{ dueAt: string }>) {
   const t = useTranslations('claims.memberCase.request');
   const locale = useLocale();
-  const late = Date.parse(dueAt) < Date.now();
+  const late = hasOfficeDeadlinePassed(dueAt);
   return (
     <>
       <time dateTime={dueAt}>{formatPilotDateTime(dueAt, locale, '')}</time>, {t('deadline')}
@@ -43,19 +47,23 @@ export function RequestedDocument({
 export function MemberCaseTurnBox({
   nextStep,
   turn,
-}: Readonly<{ nextStep: SerializedCaseCompanionNextStep; turn: MemberCaseTurn }>) {
+  hasPhaseLabel,
+}: Readonly<{
+  nextStep: SerializedCaseCompanionNextStep;
+  turn: MemberCaseTurn;
+  hasPhaseLabel: boolean;
+}>) {
   const t = useTranslations('claims.memberCase');
-  if (turn.kind === 'lifecycle') return <CaseCompanionNextStepCard nextStep={nextStep} />;
+  if (turn.kind === 'lifecycle') {
+    return <CaseCompanionNextStepCard nextStep={nextStep} hasPhaseLabel={hasPhaseLabel} />;
+  }
 
-  let who = t('who.unknown');
   let what: React.ReactNode = t('request.unread');
   let until: React.ReactNode = t('request.unreadUntil');
   if (turn.kind === 'member') {
-    who = t('who.you');
-    what = <RequestedDocument request={turn.request} />;
+    what = turn.request.requestedInformation;
     until = <OfficeDeadline dueAt={turn.request.dueAt} />;
   } else if (turn.kind === 'office') {
-    who = t('who.office');
     what = t('request.officeReviews');
     until = t('request.officeHours');
   }
@@ -64,7 +72,6 @@ export function MemberCaseTurnBox({
       label={t('next.label')}
       testId={`member-case-turn-${turn.kind}`}
       facts={[
-        { term: t('next.who'), value: who, testId: 'member-case-turn-who' },
         { term: t('next.what'), value: what, testId: 'member-case-turn-what' },
         { term: t('next.until'), value: until, testId: 'member-case-turn-until' },
       ]}

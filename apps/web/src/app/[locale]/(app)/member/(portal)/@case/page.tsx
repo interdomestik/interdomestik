@@ -10,7 +10,7 @@ import { PortalCasesRegion } from '@/components/dashboard/member-portal-runtime'
 
 import { getMemberPortalContext } from '../portal-context';
 
-const REQUESTS_UNREAD = Promise.resolve({ ok: true, request: null } as const);
+const REQUESTS_UNREAD = Promise.resolve({ ok: false } as const);
 
 export default async function MemberCaseSlot({
   params,

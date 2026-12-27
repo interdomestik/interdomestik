@@ -1,26 +1,47 @@
 'use client';
 
+import { casePhaseFromStatus, type CasePhaseName } from '@/components/case-phase/case-phase';
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
-import { TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
+import { StateBlock, TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId, useLayoutEffect, useRef } from 'react';
+import { Suspense, use, useCallback, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MEMBER_CLAIM_DETAIL_COLUMNS, MemberClaimRow } from './member-claim-row';
 import { MemberClaimsEmptyCard } from './member-claims-empty-card';
-import { CARD, PAGE_LINK, PRIMARY_CONTROL } from './member-claims-table-styles';
+import { CARD, PAGE_LINK, STATE_PANEL } from './member-claims-table-styles';
 import { useMemberClaimsListState } from './member-claims-table-state';
+
+type PhaseViews = Readonly<{ neutral: ReactNode; you: ReactNode; office: ReactNode }>;
 
 type MemberClaimsTableProps = Readonly<{
   /** Server-resolved entry matching the intake admission; defaults to the plain intake. */
   newCaseHref?: string;
   /** Replaces the "first case" label when the entry leads to the membership instead. */
   newCaseLabel?: string;
+  phases: Readonly<Partial<Record<CasePhaseName, PhaseViews>>>;
+  waitingClaimIds?: Promise<readonly string[] | null>;
 }>;
+
+function SettledClaimPhase({
+  claimId,
+  views,
+  waitingClaimIds,
+}: Readonly<{
+  claimId: string;
+  views: PhaseViews;
+  waitingClaimIds: NonNullable<MemberClaimsTableProps['waitingClaimIds']>;
+}>) {
+  const waiting = use(waitingClaimIds);
+  if (waiting === null) return views.neutral;
+  return waiting.includes(claimId) ? views.you : views.office;
+}
 
 export function MemberClaimsTable({
   newCaseHref = '/member/claims/new',
   newCaseLabel,
-}: MemberClaimsTableProps = {}) {
+  phases,
+  waitingClaimIds,
+}: MemberClaimsTableProps) {
   const locale = useLocale();
   const t = useTranslations('claims');
   const tCategory = useTranslations('claims.category');
@@ -117,31 +138,30 @@ export function MemberClaimsTable({
         tabIndex={-1}
       >
         {showsLoading && (
-          <div className={`${CARD} space-y-3 p-6 text-sm text-foreground/70`}>
-            <output className="block">{tCommon('loading')}</output>
-            <div aria-hidden="true" className="space-y-2 motion-safe:animate-pulse">
-              <div className="h-6 rounded-lg bg-[hsl(var(--surface-strong))]" />
-              <div className="h-6 rounded-lg bg-[hsl(var(--surface-strong))]" />
-              <div className="h-6 rounded-lg bg-[hsl(var(--surface-strong))]" />
-            </div>
+          <div className={STATE_PANEL}>
+            <StateBlock kind="waiting" title={tCommon('loading')} />
           </div>
         )}
 
         {showsError && (
-          <div className={`${CARD} flex flex-col items-start gap-4 p-5 sm:p-6`}>
-            <p className="text-sm text-foreground/70" role="alert">
-              {tCommon('errors.generic')}
-            </p>
-            <button
-              aria-busy={isRetrying || undefined}
-              aria-disabled={isRetrying || undefined}
-              className={`${PRIMARY_CONTROL} hover:underline aria-disabled:cursor-wait`}
-              onClick={retry}
-              ref={watchControl}
-              type="button"
-            >
-              {isRetrying ? tCommon('processing') : tCommon('tryAgain')}
-            </button>
+          <div className={STATE_PANEL}>
+            <StateBlock
+              kind="error"
+              title={tCommon('errors.generic')}
+              description={null}
+              action={
+                <button
+                  aria-busy={isRetrying || undefined}
+                  aria-disabled={isRetrying || undefined}
+                  className={`${PAGE_LINK} aria-disabled:cursor-wait`}
+                  onClick={retry}
+                  ref={watchControl}
+                  type="button"
+                >
+                  {isRetrying ? tCommon('processing') : tCommon('tryAgain')}
+                </button>
+              }
+            />
           </div>
         )}
 
@@ -165,25 +185,32 @@ export function MemberClaimsTable({
         )}
 
         {hasRows && data && (
-          <div className={`${CARD} p-3 md:p-0`}>
+          <div className={CARD}>
             <table
               aria-label={t('title')}
-              className="block w-full text-sm md:table md:table-fixed"
+              className="block w-full min-[900px]:table min-[900px]:table-fixed"
               role="table"
             >
-              <TableHeader className="sr-only md:not-sr-only md:table-header-group" role="rowgroup">
+              <TableHeader
+                className="sr-only bg-background min-[900px]:not-sr-only min-[900px]:table-header-group"
+                role="rowgroup"
+              >
                 <TableRow
-                  className="block border-[hsl(var(--border-strong))] hover:bg-transparent md:table-row [&_th]:block [&_th]:py-3 [&_th]:font-semibold [&_th]:text-foreground md:[&_th]:table-cell"
+                  className="block border-[hsl(var(--border-strong))] hover:bg-transparent min-[900px]:table-row [&_th]:block [&_th]:py-3 [&_th]:font-semibold [&_th]:text-foreground min-[900px]:[&_th]:table-cell min-[900px]:[&_th:last-child]:text-right"
                   role="row"
                 >
-                  <TableHead id={`${headerId}-title`} className="md:w-1/4" role="columnheader">
+                  <TableHead
+                    id={`${headerId}-title`}
+                    className="min-[900px]:w-1/4"
+                    role="columnheader"
+                  >
                     {t('detail.continuity.caseLabel')}
                   </TableHead>
                   {MEMBER_CLAIM_DETAIL_COLUMNS.map(column => (
                     <TableHead
                       key={column}
                       id={`${headerId}-${column}`}
-                      className={column === 'created' ? 'text-right' : undefined}
+                      className={column === 'status' ? 'min-[900px]:w-1/5' : undefined}
                       role="columnheader"
                     >
                       {t(`table.${column}`)}
@@ -191,26 +218,40 @@ export function MemberClaimsTable({
                   ))}
                 </TableRow>
               </TableHeader>
-              <TableBody
-                className="block space-y-3 [&_tr:last-child]:border md:table-row-group md:space-y-0 md:[&_tr:last-child]:border-0"
-                role="rowgroup"
-              >
-                {data.claims.map(claim => (
-                  <MemberClaimRow
-                    key={claim.id}
-                    claim={claim}
-                    locale={locale}
-                    formatCategory={formatCategory}
-                    headerIdPrefix={headerId}
-                  />
-                ))}
+              <TableBody className="block min-[900px]:table-row-group" role="rowgroup">
+                {data.claims.map(claim => {
+                  const phase = casePhaseFromStatus(claim.status);
+                  const views = phase && phases[phase];
+                  return (
+                    <MemberClaimRow
+                      key={claim.id}
+                      claim={claim}
+                      phase={
+                        views && waitingClaimIds ? (
+                          <Suspense fallback={views.neutral}>
+                            <SettledClaimPhase
+                              claimId={claim.id}
+                              views={views}
+                              waitingClaimIds={waitingClaimIds}
+                            />
+                          </Suspense>
+                        ) : (
+                          views && views.neutral
+                        )
+                      }
+                      locale={locale}
+                      formatCategory={formatCategory}
+                      headerIdPrefix={headerId}
+                    />
+                  );
+                })}
               </TableBody>
             </table>
           </div>
         )}
 
         {hasRows && totalPages > 1 && (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 [overflow-wrap:anywhere]">
             {pageControl('previous', controlPage - 1, controlPage <= 1)}
             <span className="min-w-0 text-sm text-foreground/70">
               {tCommon('pagination.pageOf', { page: controlPageLabel, total: totalPagesLabel })}

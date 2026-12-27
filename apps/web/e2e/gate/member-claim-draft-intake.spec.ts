@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import type { Page, TestInfo } from '@playwright/test';
 import sq from '../../src/messages/sq/claims.json';
@@ -173,6 +174,7 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
         );
         await expectMobileReceipt(resumedPage, claimNumber);
         await claimLink.click();
+        await openMemberCaseSection(resumedPage, '[data-testid="member-claim-progress-summary"]');
         await expect(resumedPage.getByTestId('member-claim-progress-summary')).toBeVisible();
         await gotoApp(resumedPage, routes.memberNewClaim(ida.testInfo), ida.testInfo, {
           marker: 'new-claim-page-ready',

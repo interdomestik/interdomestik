@@ -1,3 +1,5 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import type * as Member from '@interdomestik/domain-member';
 import { Row, RowList } from '@interdomestik/ui';
 
@@ -51,8 +53,6 @@ export type MemberPortalCopy = Readonly<{
     case: MemberPortalRegionCopy & Readonly<{ label: string }>;
   }>;
   title: string;
-  /** "Your turn", as over the task. */
-  turn: string;
 }>;
 
 type CaseProps = Readonly<{
@@ -88,6 +88,7 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
   if (summaries.length === 0) return null;
 
   const waiting = new Set(request?.waitingClaimIds);
+  const otherTurn = turn.ok ? 'office' : null;
   const names = summaries.map(({ title }) => title?.trim() ?? '');
   const uses = new Map<string, number>();
   for (const name of names) uses.set(name, (uses.get(name) ?? 0) + 1);
@@ -106,10 +107,22 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
     const row = {
       detail: (
         <>
-          {isTurn ? `${labels.statusValue} · ${copy.turn}` : labels.statusValue}
-          {mark && ' · '}
+          <CasePhase
+            phase={casePhaseFromStatus(summary.status)}
+            size="small"
+            turn={isTurn ? 'you' : otherTurn}
+          />
+          {summary.status === 'submitted_to_airline' && (
+            <span className="block">{labels.statusValue}</span>
+          )}
+
           {/* A number that no longer fits goes to the next line as a whole. */}
-          {mark && <span className="inline-block">{mark}</span>}
+          {mark && (
+            <>
+              {' '}
+              <span className="inline-block">{mark}</span>
+            </>
+          )}
         </>
       ),
       href: memberCaseHref(summary.id),

@@ -19,19 +19,21 @@ const MARKS = [
 type Props = Readonly<{
   phase: CasePhaseName | null;
   turn: CasePhaseTurn;
-  size: 'large' | 'small';
-  officeList?: boolean;
+  size: 'large' | 'small' | 'officeList';
   showNoAction?: boolean;
   occurred?: ReadonlySet<CasePhaseName>;
 }>;
 
-export function CasePhase({ phase, turn, size, officeList, showNoAction, occurred }: Props) {
+export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) {
   const t = useTranslations('claims');
   const locale = useLocale();
   if (phase === null) return null;
   const current = CASE_PHASES[phase];
+  const isOfficeList = size === 'officeList';
   if (current.step === null) {
-    return <span className={officeList ? styles.officePhase : 'text-sm'}>{t('status.draft')}</span>;
+    return (
+      <span className={isOfficeList ? styles.officePhase : 'text-sm'}>{t('status.draft')}</span>
+    );
   }
 
   const outcome = 'outcome' in current ? current.outcome : null;
@@ -39,12 +41,14 @@ export function CasePhase({ phase, turn, size, officeList, showNoAction, occurre
   const markLabel = t(`memberCase.phase.${current.label}`);
   const OutcomeIcon = outcome === 'resolved' ? Check : X;
   const caption = tone && t(`memberCase.phase.${tone}`);
-  if (size === 'small') {
-    const Icon = phaseIcon(MARKS[current.step - 1].Icon, 'current', phase);
+  if (size !== 'large') {
+    const OfficeIcon = isOfficeList
+      ? phaseIcon(MARKS[current.step - 1].Icon, 'current', phase)
+      : null;
     return (
       <span
-        data-office-list-phase={officeList ? '' : undefined}
         className={styles.small}
+        data-office-list-phase={isOfficeList ? '' : undefined}
         data-tone={tone}
         data-testid="case-phase-small"
       >
@@ -54,8 +58,8 @@ export function CasePhase({ phase, turn, size, officeList, showNoAction, occurre
           ))}
         </span>
         <span className={styles.legend}>
-          <strong aria-hidden="true" className={officeList ? styles.officePhase : undefined}>
-            {officeList && <Icon className={styles.officeIcon} aria-hidden="true" />}
+          <strong aria-hidden="true" className={isOfficeList ? styles.officePhase : undefined}>
+            {OfficeIcon && <OfficeIcon className={styles.officeIcon} aria-hidden="true" />}
             {markLabel}
           </strong>
           <span className="sr-only">

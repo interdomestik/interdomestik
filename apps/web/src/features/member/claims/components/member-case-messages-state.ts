@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClientMessageId } from '@/components/messaging/client-message-id';
 
 /** Mounted only within a keyed case panel: drafts and acknowledgements never cross cases. */
-export function useMemberCaseMessages(claimId: string, userId: string) {
+export function useMemberCaseMessages(claimId: string, userId: string, onUnread: () => void) {
   const [messages, setMessages] = useState<MessageWithSender[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -58,6 +58,7 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
       );
       const unread = visible.filter(message => message.senderId !== userId && !message.readAt);
       if (unread.length) {
+        onUnread();
         try {
           const read = await markMessagesAsRead(unread.map(message => message.id));
           if (current()) setReadError(!read.success);
@@ -73,7 +74,7 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
         setLoading(false);
       }
     }
-  }, [claimId, publicMessage, userId]);
+  }, [claimId, onUnread, publicMessage, userId]);
 
   useEffect(() => {
     mounted.current = true;

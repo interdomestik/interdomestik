@@ -84,10 +84,6 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('@interdomestik/ui', () => ({
-  Button: ({ children }: { children: ReactNode }) => <button>{children}</button>,
-}));
-
 import MemberCardPage from './page';
 
 describe('MemberCardPage hotline disclaimer', () => {
@@ -132,6 +128,11 @@ describe('MemberCardPage hotline disclaimer', () => {
     expect(hoisted.getSessionSafeMock).toHaveBeenCalledOnce();
     expect(screen.getByText('membership.card.hotline_disclaimer.title')).toBeInTheDocument();
     expect(screen.getByText('membership.card.hotline_disclaimer.body')).toBeInTheDocument();
+    expect(
+      screen
+        .getByTestId('member-membership-card-ready')
+        .querySelector('[data-slot="membership-card"]')
+    ).toHaveAttribute('data-tone', 'valid');
   });
 
   it('links back to the localized membership overview, not the dashboard', async () => {
@@ -140,6 +141,26 @@ describe('MemberCardPage hotline disclaimer', () => {
     const back = screen.getByRole('link', { name: 'membership.card.back_to_membership' });
     expect(back).toHaveAttribute('href', '/sq/member/membership');
     expect(screen.queryByRole('link', { name: /back_to_dashboard/ })).not.toBeInTheDocument();
+  });
+
+  it('has no plain buttons on the card', async () => {
+    render(await MemberCardPage({ params: Promise.resolve({ locale: 'sq' }) }));
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it.each([
+    ['tenant_ks', 'mk', 'tel:+38349900600'],
+    ['tenant_mk', 'sq', 'tel:+38970337140'],
+    ['tenant_al', 'sq', undefined],
+  ])('uses only the confirmed office for %s in %s', async (tenantId, locale, expected) => {
+    const session = await hoisted.getSessionSafeMock();
+    hoisted.getSessionSafeMock.mockResolvedValueOnce({ user: { ...session.user, tenantId } });
+
+    render(await MemberCardPage({ params: Promise.resolve({ locale }) }));
+
+    const call = screen.queryByRole('link', { name: 'claims.memberCase.help.call' });
+    if (expected) expect(call).toHaveAttribute('href', expected);
+    else expect(call).not.toBeInTheDocument();
   });
 
   it('renders the card for a past_due subscription still inside its grace period', async () => {
@@ -156,7 +177,12 @@ describe('MemberCardPage hotline disclaimer', () => {
 
     render(tree);
 
-    expect(screen.getByTestId('member-membership-card-ready')).toBeInTheDocument();
+    const page = screen.getByTestId('member-membership-card-ready');
+    expect(page).toBeInTheDocument();
+    expect(page.querySelector('[data-slot="membership-card"]')).toHaveAttribute(
+      'data-tone',
+      'attention'
+    );
     expect(hoisted.redirectMock).not.toHaveBeenCalled();
   });
 

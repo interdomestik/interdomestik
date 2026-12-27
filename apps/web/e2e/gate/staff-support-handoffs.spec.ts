@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { claims, db, eq, supportHandoffs } from '@interdomestik/database';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
@@ -96,8 +97,9 @@ test.describe('CRM01 staff support handoff receiving queue', () => {
 
     try {
       await gotoApp(memberPage, routes.memberClaimDetail(claimId, testInfo), testInfo, {
-        marker: 'member-claim-trust-sla-panel',
+        marker: 'member-claim-detail-page',
       });
+      await openMemberCaseSection(memberPage, '[data-testid="member-claim-trust-sla-panel"]');
 
       const supportLink = memberPage
         .locator('[data-testid="member-claim-trust-sla-support-link"]:visible')

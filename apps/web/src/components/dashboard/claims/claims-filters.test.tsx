@@ -25,6 +25,7 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => {
     const translations: Record<string, string> = {
       all: 'All',
+      filter: 'Filter',
       processing: 'Processing...',
       search: 'Search',
       'memberList.searchPlaceholder': 'Search...',
@@ -80,6 +81,7 @@ describe('ClaimsFilters', () => {
 
   it('renders all status filter badges', () => {
     render(<ClaimsFilters />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
 
     expect(screen.getByText('All')).toBeInTheDocument();
     expect(screen.getByText('Draft')).toBeInTheDocument();
@@ -94,6 +96,11 @@ describe('ClaimsFilters', () => {
 
   it('renders all ten status options as a named group of pressed-state buttons', () => {
     render(<ClaimsFilters />);
+
+    const filter = screen.getByRole('button', { name: 'Filter' });
+    expect(filter).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(filter);
+    expect(filter).toHaveAttribute('aria-expanded', 'true');
 
     const group = within(screen.getByRole('group', { name: 'Status' }));
     expect(group.getAllByRole('button', { pressed: true })).toEqual([
@@ -168,11 +175,12 @@ describe('ClaimsFilters', () => {
 
     render(<ClaimsFilters />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter · Submitted' }));
     const activeStatus = screen.getByTestId('member-claims-status-filter-submitted');
     expect(activeStatus).toHaveAttribute('aria-disabled', 'true');
     expect(activeStatus).not.toBeDisabled();
     expect(activeStatus.querySelector('[aria-hidden="true"]')).toBeVisible();
-    expect(activeStatus).toHaveClass('bg-[hsl(var(--primary))]', 'border');
+    expect(activeStatus).toHaveClass('bg-primary-mark', 'border');
     fireEvent.click(activeStatus);
     expect(hoisted.push).not.toHaveBeenCalled();
 
@@ -195,6 +203,7 @@ describe('ClaimsFilters', () => {
 
   it('blocks overlapping filter navigation while a status update is pending', () => {
     render(<ClaimsFilters />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
 
     fireEvent.click(screen.getByTestId('member-claims-status-filter-draft'));
     fireEvent.click(screen.getByTestId('member-claims-status-filter-submitted'));

@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   ),
   required: vi.fn(value => value),
   membership: vi.fn(),
+  pending: vi.fn(async () => null),
   capture: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
@@ -55,8 +56,14 @@ vi.mock('@/components/shell/member-role-shell', () => ({
   },
 }));
 vi.mock('@interdomestik/domain-member', () => ({ getMemberPortalMembership: h.membership }));
+vi.mock('@interdomestik/domain-claims', () => ({
+  getMemberPendingInformationRequest: h.pending,
+}));
 vi.mock('@sentry/nextjs', () => ({ captureException: h.capture }));
-vi.mock('@interdomestik/ui', () => ({ Button: h.pass }));
+vi.mock('@interdomestik/ui', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/ui')>()),
+  Button: h.pass,
+}));
 
 import DashboardLayout from './_core.entry';
 import ClaimsPage from './claims/_core.entry';
@@ -72,25 +79,27 @@ describe('MemberDashboard layout role handling', () => {
       refusal: { ok: false, failure: { code: 'acceptance_required' } },
     });
     expect(getTranslations).not.toHaveBeenCalled();
+    expect(h.pending).not.toHaveBeenCalled();
   });
 
-  it('gives claims titles the mobile side gutter without doubling desktop padding', async () => {
-    const { container } = render(await ClaimsPage({ params: Promise.resolve({ locale: 'sq' }) }));
-    expect(container.querySelector('h2')?.parentElement?.parentElement).toHaveClass(
-      'px-4',
-      'md:px-0'
-    );
-  });
-
-  it('gives the claims filters, phone cards and result count the same gutter', async () => {
+  it('gives the claims title and list the same phone gutter without doubling desktop padding', async () => {
     const { getByTestId } = render(await ClaimsPage({ params: Promise.resolve({ locale: 'sq' }) }));
-    expect(getByTestId('member-claims-body')).toHaveClass('px-4', 'md:px-0');
-    // Status chips reach 44px on phones from the wrapper, so the guarded filter unit stays unchanged.
+    const heading = getByTestId('page-title').closest('h1');
+    const head = heading?.closest('[data-slot="page-head"]');
+    const body = getByTestId('member-claims-body');
+    expect(head?.parentElement).toBe(body.parentElement);
+    expect(body.parentElement).toHaveAttribute('data-wp18-theme', 'member');
+
+    expect(body.parentElement).toHaveClass('px-[var(--gutter,1.25rem)]', 'md:px-0');
+    // A list takes the frame's width.
+    expect(body.parentElement).not.toHaveClass('max-w-5xl', 'max-w-[40rem]');
+  });
+
+  it('keeps the status filter buttons at least 44 pixels in both dimensions', async () => {
+    const { getByTestId } = render(await ClaimsPage({ params: Promise.resolve({ locale: 'sq' }) }));
     expect(getByTestId('member-claims-filters-targets')).toHaveClass(
       '[&_button]:min-h-11',
-      '[&_button]:min-w-11',
-      'sm:[&_button]:min-h-0',
-      'sm:[&_button]:min-w-0'
+      '[&_button]:min-w-11'
     );
   });
 

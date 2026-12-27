@@ -1,5 +1,8 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { Suspense } from 'react';
 import type * as Member from '@interdomestik/domain-member';
-import { Button, Status } from '@interdomestik/ui';
+import { Button } from '@interdomestik/ui';
 import { ArrowRight } from 'lucide-react';
 
 import type { AppLocale } from '@/i18n/locales';
@@ -35,8 +38,22 @@ export const isOpenCase = ({ status }: Member.CaseSummary) => !CLOSED.has(status
 export async function MemberCaseFocus(props: Props) {
   const { copy, locale, promise, turnCopy, turnPromise } = props;
   const turn = await turnPromise;
-  if (turn.ok && turn.request)
-    return <MemberTurn copy={turnCopy} locale={locale} request={turn.request} />;
+  if (turn.ok && turn.request) {
+    const { request } = turn;
+    const fallback = <p className={styles.eyebrow}>{turnCopy.title}</p>;
+    return (
+      <MemberTurn
+        copy={turnCopy}
+        locale={locale}
+        request={request}
+        phase={
+          <Suspense fallback={fallback}>
+            <RequestCasePhase claimId={request.claimId} promise={promise} fallback={fallback} />
+          </Suspense>
+        }
+      />
+    );
+  }
 
   const summaries = await promise.catch(() => null);
   if (!turn.ok || !summaries)
@@ -66,21 +83,40 @@ export async function MemberCaseFocus(props: Props) {
   );
 }
 
+async function RequestCasePhase({
+  claimId,
+  promise,
+  fallback,
+}: Readonly<{ claimId: string; promise: Props['promise']; fallback: React.ReactNode }>) {
+  const summaries = await promise.catch(() => null);
+  const summary = summaries?.find(item => item.id === claimId);
+  const phase = summary && casePhaseFromStatus(summary.status);
+  return phase && phase !== 'draft' ? (
+    <CasePhase phase={phase} turn="you" size="large" />
+  ) : (
+    fallback
+  );
+}
+
 function SingleCase({
   copy,
   summary,
 }: Readonly<{ copy: MemberPortalCopy; summary: Member.CaseSummary }>) {
   const labels = copy.caseLabels(summary);
   const href = memberCaseHref(summary.id);
+  const phase = casePhaseFromStatus(summary.status);
+  const turn = summary.nextStep === 'member_action' ? 'you' : 'office';
+  const isRepeated = phase === 'court' && summary.nextStep === 'court_schedule';
+  const showNoAction = summary.nextStep === 'team_review' && phase && phase !== 'draft';
+  const title = summary.title?.trim() || summary.reference?.trim() || labels.referenceFallback;
   return (
     <>
-      <Status tone={summary.nextStep === 'member_action' ? 'turn' : 'waiting'}>
-        {labels.statusValue}
-      </Status>
-      <h2 className={headlineClass(labels.nextStepValue)}>{labels.nextStepValue}</h2>
-      <p className={`type-lead ${styles.lead}`}>
-        {summary.title?.trim() || summary.reference?.trim() || labels.referenceFallback}
-      </p>
+      <h2 className={headlineClass(title)}>{title}</h2>
+      <CasePhase phase={phase} turn={turn} size="large" showNoAction={Boolean(showNoAction)} />
+      {summary.status === 'submitted_to_airline' && <p>{labels.statusValue}</p>}
+      {!isRepeated && !showNoAction && (
+        <p className={`type-lead ${styles.lead}`}>{labels.nextStepValue}</p>
+      )}
       {href && (
         <Button asChild size="xl" className={styles.main}>
           <Link href={href}>

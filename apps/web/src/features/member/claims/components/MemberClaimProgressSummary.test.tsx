@@ -19,7 +19,11 @@ const summary = (patch: Partial<Summary> = {}): Summary => ({
 describe('MemberClaimProgressSummary', () => {
   it('pairs each progress fact with its term and a machine-readable update time', () => {
     render(
-      <MemberClaimProgressSummary latestUpdateDate="15.04.2026 14:30" progressSummary={summary()} />
+      <MemberClaimProgressSummary
+        hasPhaseLabel={false}
+        latestUpdateDate="15.04.2026 14:30"
+        progressSummary={summary()}
+      />
     );
 
     const root = screen.getByTestId('member-claim-progress-summary');
@@ -43,6 +47,7 @@ describe('MemberClaimProgressSummary', () => {
   it('shows the public note and localizes the sensitive decline note', () => {
     const { rerender } = render(
       <MemberClaimProgressSummary
+        hasPhaseLabel={false}
         latestUpdateDate="15.04.2026 14:30"
         progressSummary={summary({ latestUpdateNote: 'Your case moved into specialist review.' })}
       />
@@ -53,6 +58,7 @@ describe('MemberClaimProgressSummary', () => {
 
     rerender(
       <MemberClaimProgressSummary
+        hasPhaseLabel={false}
         latestUpdateDate="15.04.2026 14:30"
         progressSummary={summary({
           latestUpdateNote: 'We cannot accept this matter for staff-led recovery.',
@@ -67,6 +73,7 @@ describe('MemberClaimProgressSummary', () => {
   it('omits the dateTime attribute when the update time cannot be read', () => {
     render(
       <MemberClaimProgressSummary
+        hasPhaseLabel={false}
         latestUpdateDate="unknown"
         progressSummary={summary({ latestUpdateAt: 'unknown' })}
       />
@@ -77,6 +84,7 @@ describe('MemberClaimProgressSummary', () => {
   it('reads an offsetless update time as UTC, as the shared formatter does', () => {
     render(
       <MemberClaimProgressSummary
+        hasPhaseLabel={false}
         latestUpdateDate="14.04.2026 02:30"
         progressSummary={summary({ latestUpdateAt: '2026-04-14T00:30:00' })}
       />

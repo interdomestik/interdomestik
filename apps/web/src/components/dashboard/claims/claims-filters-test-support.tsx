@@ -31,6 +31,10 @@ export function searchInput(): HTMLInputElement {
   return screen.getByTestId<HTMLInputElement>('member-claims-search-input');
 }
 
+export function openStatusFilters(): void {
+  fireEvent.click(screen.getByRole('button', { name: /^Filter(?: · .+)?$/, expanded: false }));
+}
+
 export function typeSearch(value: string): void {
   fireEvent.change(searchInput(), { target: { value } });
 }
@@ -69,6 +73,7 @@ export function navigationModule() {
 export function intlModule() {
   const translations: Record<string, string> = {
     all: 'All',
+    filter: 'Filter',
     processing: 'Processing...',
     search: 'Search',
     draft: 'Draft',

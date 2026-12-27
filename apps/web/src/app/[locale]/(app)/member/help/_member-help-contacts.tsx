@@ -1,5 +1,4 @@
-import { formatSafeContactPhone, resolveSafeContactPhone } from '@/lib/safe-contact-hrefs';
-import type { SupportContacts } from '@/lib/support-contacts';
+import type { getMemberSupportContacts } from '@/lib/support-contacts';
 import { Card, Row, RowList } from '@interdomestik/ui';
 import { MessageCircle, Phone } from 'lucide-react';
 
@@ -9,7 +8,12 @@ import styles from './member-help.module.css';
 export function MemberHelpContacts({
   contacts,
   t,
-}: Readonly<{ contacts: SupportContacts; t: (key: string) => string }>) {
+}: Readonly<{
+  contacts: ReturnType<typeof getMemberSupportContacts>;
+  t: (key: string) => string;
+}>) {
+  if (!contacts || !(contacts.phone || contacts.whatsappHref || contacts.viberDisplay)) return null;
+
   return (
     <section
       aria-labelledby="member-help-contacts"
@@ -30,12 +34,14 @@ export function MemberHelpContacts({
           {contacts.viberDisplay ? (
             <Row detail={contacts.viberDisplay} icon={<MessageCircle />} title="Viber" />
           ) : null}
-          <Row
-            detail={formatSafeContactPhone(resolveSafeContactPhone(contacts.phoneE164))}
-            href={contacts.telHref}
-            icon={<Phone />}
-            title={t('help.call')}
-          />
+          {contacts.phone ? (
+            <Row
+              detail={contacts.phone.phoneDisplay}
+              href={contacts.phone.telHref}
+              icon={<Phone />}
+              title={t('help.call')}
+            />
+          ) : null}
         </RowList>
       </Card>
       <p className="type-small">{t('help.contactsHint')}</p>

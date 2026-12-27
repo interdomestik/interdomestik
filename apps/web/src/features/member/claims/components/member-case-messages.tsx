@@ -1,9 +1,12 @@
 'use client';
 
+import { MessageCircle } from 'lucide-react';
+
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { Button, Textarea } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useCallback, useId, useState, type RefObject } from 'react';
+import { MemberClaimSection } from './member-claim-section';
 import { useMemberCaseMessagesScroll } from './member-case-messages-scroll';
 import { useMemberCaseMessages } from './member-case-messages-state';
 import {
@@ -17,24 +20,35 @@ import {
 interface MemberCaseMessagesProps {
   readonly claimId: string;
   readonly currentUser: { id: string };
+  readonly disclosure?: {
+    id: string;
+    label: string;
+    sectionRef: RefObject<HTMLElement | null>;
+  };
 }
 
 export function MemberCaseMessages(props: MemberCaseMessagesProps) {
   return <CaseMessages key={`${props.claimId}:${props.currentUser.id}`} {...props} />;
 }
 
-function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
+function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesProps) {
   const t = useTranslations('messaging');
   const locale = useLocale();
   const inputId = useId();
-  const state = useMemberCaseMessages(claimId, currentUser.id);
+  const tNotifications = useTranslations('notifications.types');
+  const [unseen, setUnseen] = useState(false);
+  const sectionRef = disclosure?.sectionRef;
+  const onUnread = useCallback(() => {
+    if (sectionRef?.current?.closest('details:not([open])')) setUnseen(true);
+  }, [sectionRef]);
+  const state = useMemberCaseMessages(claimId, currentUser.id, onUnread);
   const scroll = useMemberCaseMessagesScroll(state.messages, state.sentCount);
   let statusMessage = '';
   if (state.sending) statusMessage = t('sending');
   else if (state.sendStatus === 'sent') statusMessage = t('sent');
   else if (state.loading) statusMessage = t('member.loading');
 
-  return (
+  const panel = (
     <div className={`${DETAIL_CARD} space-y-4 max-sm:p-3`} data-testid="messaging-panel">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 className={DETAIL_HEADING}>{t('title')}</h2>
@@ -144,5 +158,31 @@ function CaseMessages({ claimId, currentUser }: MemberCaseMessagesProps) {
         </form>
       </div>
     </div>
+  );
+  if (!disclosure) return panel;
+
+  const error = state.loadError || state.readError || state.sendStatus === 'error';
+  const notice = error ? t('retry') : unseen ? tNotifications('newMessage') : undefined;
+  return (
+    <MemberClaimSection
+      label={disclosure.label}
+      icon={MessageCircle}
+      notice={notice}
+      alert={error}
+      onToggle={open => {
+        if (open) setUnseen(false);
+      }}
+    >
+      <section
+        ref={sectionRef}
+        id={disclosure.id}
+        aria-label={disclosure.label}
+        className="min-w-0 scroll-mt-24"
+        data-testid="member-claim-detail-messaging"
+        tabIndex={-1}
+      >
+        {panel}
+      </section>
+    </MemberClaimSection>
   );
 }

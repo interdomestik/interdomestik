@@ -18,7 +18,7 @@ vi.mock('next-intl', () => ({
         'The final outcome has been recorded.',
       'claims-tracking.case_companion.status_sentence.redacted':
         'This case is available in a protected limited view.',
-      'claims-tracking.case_companion.action.no_action': 'No action is needed from you right now.',
+      'claims.memberCase.phase.noAction': 'No action is needed from you right now.',
       'claims-tracking.case_companion.awaiting_date.case_team_review':
         'Date awaiting case-team review.',
       'claims-tracking.case_companion.awaiting_date.outcome_recorded':
@@ -35,6 +35,7 @@ describe('CaseCompanionNextStepCard', () => {
   it('renders one read-only next step with case-team language', () => {
     render(
       <CaseCompanionNextStepCard
+        hasPhaseLabel
         nextStep={{
           owner: 'interdomestik',
           statusSentenceKey: 'claims-tracking.case_companion.status_sentence.evaluation',
@@ -48,18 +49,10 @@ describe('CaseCompanionNextStepCard', () => {
     );
 
     expect(screen.getAllByTestId('member-claim-case-companion-next-step')).toHaveLength(1);
-    expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual([
-      'Owner',
-      'Status',
-      'Expected timing',
-    ]);
-    expect(screen.getAllByRole('definition')).toHaveLength(3);
-    expect(screen.getByTestId('member-claim-next-step-owner')).toHaveTextContent(
-      'Interdomestik case team'
-    );
-    expect(screen.getByTestId('member-claim-next-step-status')).toHaveTextContent(
-      'The case team is reviewing the safe case details.'
-    );
+    expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual(['Expected timing']);
+    expect(screen.getAllByRole('definition')).toHaveLength(1);
+    expect(screen.queryByTestId('member-claim-next-step-owner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('member-claim-next-step-status')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-claim-next-step-expectation')).toHaveTextContent(
       'Date awaiting case-team review.'
     );
@@ -72,6 +65,7 @@ describe('CaseCompanionNextStepCard', () => {
   it('renders a serialized outcome date without exposing the raw ISO value', () => {
     render(
       <CaseCompanionNextStepCard
+        hasPhaseLabel
         nextStep={{
           owner: 'interdomestik',
           statusSentenceKey: 'claims-tracking.case_companion.status_sentence.resolved',
@@ -93,6 +87,7 @@ describe('CaseCompanionNextStepCard', () => {
   it('uses a neutral fallback when a serialized outcome date is invalid', () => {
     render(
       <CaseCompanionNextStepCard
+        hasPhaseLabel
         nextStep={{
           owner: 'interdomestik',
           statusSentenceKey: 'claims-tracking.case_companion.status_sentence.resolved',
@@ -116,6 +111,7 @@ describe('CaseCompanionNextStepCard', () => {
   it('renders erased state without subject detail', () => {
     render(
       <CaseCompanionNextStepCard
+        hasPhaseLabel
         nextStep={{
           owner: 'interdomestik',
           statusSentenceKey: 'claims-tracking.case_companion.status_sentence.redacted',

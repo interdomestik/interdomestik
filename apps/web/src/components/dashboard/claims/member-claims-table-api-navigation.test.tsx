@@ -77,6 +77,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
     const { commit } = renderTable('en', true);
     await screen.findByRole('link', { name: 'Flight Delay' });
+    fireEvent.click(screen.getByRole('button', { name: common.common.filter }));
     const draft = screen.getByTestId('member-claims-status-filter-draft');
     draft.focus();
     fireEvent.click(draft);

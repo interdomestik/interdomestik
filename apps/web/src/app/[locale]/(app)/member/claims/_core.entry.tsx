@@ -1,16 +1,18 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { CASE_PHASES, type CasePhaseName } from '@/components/case-phase/case-phase';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { ClaimsFilters } from '@/components/dashboard/claims/claims-filters';
 import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-table';
+import { MemberPage } from '@/components/member-page/member-page';
 import { Link, redirect } from '@/i18n/routing';
-import { Button } from '@interdomestik/ui';
+import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
+import { Button, PageHead } from '@interdomestik/ui';
+import * as Sentry from '@sentry/nextjs';
 import { Plus } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../actor-role-on-session';
 import { resolveMemberNewCaseEntry } from './new-case-entry.server';
-
-const STATUS_CHIP_PHONE_TARGETS =
-  '[&_button]:min-h-11 [&_button]:min-w-11 [&_button]:justify-center sm:[&_button]:min-h-0 sm:[&_button]:min-w-0';
 
 export default async function ClaimsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -18,7 +20,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
 
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
-  const { session } = admission.authorized;
+  const { session, authority } = admission.authorized;
   const memberSession = withMemberActorRoleOnSession(session);
 
   // The member surface maps agent/user sessions to the exercised member role.
@@ -35,6 +37,13 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
     return null;
   }
 
+  const waitingClaimIds = getMemberPendingInformationRequest(authority).then(
+    request => request?.waitingClaimIds ?? [],
+    error => {
+      Sentry.captureException(error);
+      return null;
+    }
+  );
   const [t, portal, newCase] = await Promise.all([
     getTranslations({ locale, namespace: 'claims' }),
     getTranslations({ locale, namespace: 'dashboard.portal' }),
@@ -43,42 +52,47 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
   const newCaseLabel = newCase.kind === 'membership' ? t('gate.view_plans') : t('new');
 
   return (
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere] sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-0">
-        <div className="min-w-0">
-          <h2
-            className="text-2xl font-bold leading-[1.35] tracking-tight sm:text-3xl"
-            data-testid="page-title"
+    <MemberPage wide>
+      <PageHead
+        title={<span data-testid="page-title">{portal('regions.case.label')}</span>}
+        action={
+          <Button
+            asChild
+            size="lg"
+            className="h-auto min-h-14 max-w-full whitespace-normal px-4 py-3"
           >
-            {portal('regions.case.label')}
-          </h2>
-          <p className="text-muted-foreground mt-1">{t('description')}</p>
-        </div>
-        <Button
-          asChild
-          className="h-auto min-h-14 w-full max-w-full scroll-my-32 whitespace-normal rounded-xl py-3 text-center text-base sm:w-auto focus-visible:ring-inset focus-visible:ring-primary-foreground focus-visible:ring-offset-0 [@media(any-pointer:coarse)]:min-h-14"
-        >
-          <Link href={newCase.href} data-testid="create-claim-button">
-            <Plus className="mr-2 h-4 w-4 shrink-0" />
-            {newCaseLabel}
-          </Link>
-        </Button>
-      </div>
+            <Link href={newCase.href} data-testid="create-claim-button">
+              <Plus aria-hidden="true" className="size-5 shrink-0" />
+              {newCaseLabel}
+            </Link>
+          </Button>
+        }
+      />
 
-      {/* Filters, phone cards and the result count share the title's 16px phone gutter. */}
-      <div className="space-y-4 px-4 sm:space-y-6 md:px-0" data-testid="member-claims-body">
-        {/* Status chips get a 44px phone target; desktop keeps the compact chip. */}
-        <div className={STATUS_CHIP_PHONE_TARGETS} data-testid="member-claims-filters-targets">
+      <div className="min-w-0 space-y-4" data-testid="member-claims-body">
+        <div
+          className="[&_button]:min-h-11 [&_button]:min-w-11"
+          data-testid="member-claims-filters-targets"
+        >
           <ClaimsFilters />
         </div>
-
         <MemberClaimsTable
+          phases={Object.fromEntries(
+            (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
+              phase,
+              {
+                neutral: <CasePhase phase={phase} size="small" turn={null} />,
+                you: <CasePhase phase={phase} size="small" turn="you" />,
+                office: <CasePhase phase={phase} size="small" turn="office" />,
+              },
+            ])
+          )}
+          waitingClaimIds={waitingClaimIds}
           newCaseHref={newCase.href}
           newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
         />
       </div>
-    </div>
+    </MemberPage>
   );
 }
 

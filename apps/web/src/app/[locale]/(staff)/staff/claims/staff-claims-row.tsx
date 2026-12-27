@@ -159,7 +159,7 @@ function StaffPhase({
   unavailable,
 }: Readonly<{ claim: StaffClaimsListItem; unavailable: string }>) {
   const phase = casePhaseFromStatus(claim.status);
-  if (phase) return <CasePhase phase={phase} turn={null} size="small" officeList />;
+  if (phase) return <CasePhase phase={phase} turn={null} size="officeList" />;
   if (claim.status) return <ClaimStatusBadge status={claim.status} plain />;
   return <span>{claim.stageLabel || unavailable}</span>;
 }

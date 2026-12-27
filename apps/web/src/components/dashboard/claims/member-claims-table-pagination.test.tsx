@@ -26,7 +26,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable />);
+    render(<MemberClaimsTable phases={{}} />);
 
     fireEvent.click(screen.getByTestId('member-claims-page-next'));
 
@@ -46,7 +46,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable />);
+    render(<MemberClaimsTable phases={{}} />);
 
     fireEvent.click(screen.getByTestId('member-claims-page-next'));
     const previous = screen.getByTestId('member-claims-page-previous');
@@ -73,7 +73,7 @@ describe('MemberClaimsTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useQuery>;
       mockUseQuery.mockReturnValue(settled);
-      const view = render(<MemberClaimsTable />);
+      const view = render(<MemberClaimsTable phases={{}} />);
       const next = screen.getByTestId('member-claims-page-next');
       fireEvent.click(next);
       act(() => vi.advanceTimersByTime(10_000));
@@ -84,7 +84,7 @@ describe('MemberClaimsTable', () => {
       mockUseQuery.mockReturnValue({ ...settled, isPlaceholderData: true } as ReturnType<
         typeof useQuery
       >);
-      view.rerender(<MemberClaimsTable />);
+      view.rerender(<MemberClaimsTable phases={{}} />);
       act(() => vi.advanceTimersByTime(10_000));
       expect(next).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByText('memberList.updating')).toBeVisible();

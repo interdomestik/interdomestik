@@ -75,7 +75,7 @@ function CaseStage({ claim }: Readonly<{ claim: ClaimOperationalRow }>) {
       <strong data-office-desktop={phase ? '' : undefined}>
         {t(`lifecycle_tabs.${claim.lifecycleStage}`)}
       </strong>
-      {phase && <CasePhase phase={phase} turn={null} size="small" officeList />}
+      {phase && <CasePhase phase={phase} turn={null} size="officeList" />}
       {claim.daysInStage > 0 && (
         <span data-office-desktop="">
           <Facts facts={[t('case_list.days_in_stage', { days: claim.daysInStage })]} />

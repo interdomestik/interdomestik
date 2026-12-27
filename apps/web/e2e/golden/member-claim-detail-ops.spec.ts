@@ -47,7 +47,13 @@ test.describe('Member Claim Detail Ops (Golden)', () => {
         await expect(back).toHaveAttribute('href', routes.member(testInfo));
         // The seeded cases carry a case number; the internal id is not for the member's eyes.
         await expect(page.getByTestId('member-claim-reference')).toHaveText(/\S/);
-        await expect(page.getByTestId('member-claim-turn')).toBeVisible();
+        await expect(
+          page
+            .getByTestId('member-claim-turn')
+            .or(
+              page.getByTestId('member-claim-head').getByText(catalog.status.draft, { exact: true })
+            )
+        ).toBeVisible();
 
         const navigation = page.getByRole('navigation', {
           name: continuity.sectionNavigation,

@@ -28,25 +28,28 @@ export type MemberTurnCopy = Readonly<{
   error: string;
 }>;
 
-type Props = Readonly<{ copy: MemberTurnCopy; locale: AppLocale; request: PendingRequest }>;
+type Props = Readonly<{
+  copy: MemberTurnCopy;
+  locale: AppLocale;
+  request: PendingRequest;
+  phase?: React.ReactNode;
+}>;
 
-/** The open document request with the earliest deadline: what, why, until when, and one action. */
-export function MemberTurn({ copy, locale, request }: Props) {
+/** The open document request with the earliest deadline: what, until when, and one action. */
+export function MemberTurn({ copy, locale, request, phase }: Props) {
   const officeDeadline = formatPilotDateTime(request.dueAt, locale, '');
   const overdue = Date.parse(request.dueAt) < Date.now();
   // A claim id without an addressable detail URL keeps the request content but gets no link.
   const caseHref = memberCaseHref(request.claimId);
-  // The page of the request shows both texts in full; here the action stays in the first screen.
+  // The case page keeps the full request and explanation.
   const short = caseHref ? styles.short : '';
   return (
-    <section aria-labelledby="member-turn-title" data-testid="member-turn">
-      <p id="member-turn-title" className={styles.eyebrow}>
-        {copy.title}
-      </p>
+    <section aria-label={copy.title} data-testid="member-turn">
+      {phase ?? <p className={styles.eyebrow}>{copy.title}</p>}
       <h2 className={`${headlineClass(request.requestedInformation)} ${short}`}>
         {request.requestedInformation}
       </h2>
-      <p className={`type-lead ${styles.lead} ${short}`}>{request.explanationForMember}</p>
+      {!caseHref && <p className={`type-lead ${styles.lead}`}>{request.explanationForMember}</p>}
       <dl className={styles.due}>
         <dt className="type-small">{copy.office_deadline}</dt>
         <dd>

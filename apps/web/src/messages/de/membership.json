@@ -92,7 +92,7 @@
       "title": "Nutzung & Leistungen",
       "description_active": "Ihre Mitgliedschaftsleistungen",
       "description_inactive": "Treten Sie bei, um Leistungen zu nutzen",
-      "hotline": "24/7-Notfall-Hotline",
+      "hotline": "Telefon der Geschäftsstelle",
       "voice_claim": "Schadensmeldung per Sprache",
       "legal": "Rechtsberatungen",
       "discounts": "Partnerrabatte",
@@ -187,16 +187,14 @@
       "activation_pending_body": "Ihre Zahlung ist eingegangen und wir schließen die Kontoaktivierung ab. Sie können Ihr Dashboard jetzt öffnen; der Zugang zu Schadensfällen erscheint, sobald die Aktivierung abgeschlossen ist.",
       "status_active": "Aktiv",
       "status_pending": "Ausstehend",
-      "hotline_label": "Support-Hotline",
+      "hotline_label": "Telefon der Geschäftsstelle",
       "hotline_disclaimer": {
         "title": "Nur Weiterleitung und Unterstützung",
         "body": "Nutzen Sie die Hotline für dringende Weiterleitung, Unterstützung und Hinweise zum nächsten Schritt. Sie bedeutet keine sofortige rechtliche Prüfung und keine automatische Annahme des Falls."
       },
-      "hotline_number": "+383 49 123 456",
       "hotline_hint": "Speichern Sie diese Nummer jetzt in Ihrem Telefon",
       "card_label": "Ihre digitale Schutzkarte",
       "card_id_prefix": "MITGLIEDS-ID:",
-      "cta_wallet": "Zu Apple/Google Wallet hinzufügen",
       "cta_install": "App installieren",
       "cta_save_contact": "Hotline in Kontakten speichern",
       "cta_dashboard": "Zum Dashboard",
@@ -206,10 +204,8 @@
       "cta_helper": "Öffnen Sie Ihr Dashboard, um den Mitgliedschaftsstatus zu prüfen, oder starten Sie einen Schadensfall, sobald die Aktivierung abgeschlossen ist.",
       "cta_helper_pending": "Öffnen Sie jetzt Ihr Dashboard und aktualisieren Sie dann diese Seite, um zu prüfen, ob die Aktivierung abgeschlossen ist.",
       "benefits_title": "Erste Schritte",
-      "benefits_1": "Jederzeit Zugang zu Rechtsberatungen",
-      "benefits_2": "Schäden in 60 Sekunden berechnen",
-      "benefits_3": "Unfall-Checklisten herunterladen",
-      "benefits_4": "Schadensmeldung per Sprache mit einem Anruf"
+      "benefits_3": "Lesen Sie die Checkliste für die Zeit nach einem Unfall.",
+      "benefits_4": "Eröffnen Sie im Portal einen Fall."
     },
     "card": {
       "title": "Digitaler Ausweis",
@@ -221,7 +217,6 @@
       },
       "member_since": "Mitglied seit",
       "valid_thru": "Gültig bis",
-      "emergency_hotline": "Notfall-Hotline",
       "back_to_membership": "Zurück zur Mitgliedschaft"
     },
     "sponsorCoverage": {

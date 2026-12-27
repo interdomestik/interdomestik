@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import en from '../../src/messages/en/claims.json';
 import mk from '../../src/messages/mk/claims.json';
 import sq from '../../src/messages/sq/claims.json';
@@ -25,8 +26,9 @@ test.describe('Vault consent', () => {
     test.setTimeout(90_000);
     await F(n, async u => {
       const isMk = P(n.project.name);
-      await gotoApp(p, routes.memberClaimDetail(u.claimId, n), n, { marker: isMk ? A : M });
-      const v = p.locator(`[data-testid="${M}"]:visible`).last().locator('xpath=../..').getByTestId(A);
+      await gotoApp(p, routes.memberClaimDetail(u.claimId, n), n, { marker: 'member-claim-detail-page' });
+      await openMemberCaseSection(p, '#member-claim-detail-evidence');
+      const v = p.getByTestId('member-claim-detail-page').filter({ visible: true }).getByTestId(A);
       if (!isMk) { await E(v).toHaveCount(0); return; }
       await E(v).toBeVisible();
       await E(v.getByRole('heading', { name: VC.title })).toBeVisible();
@@ -55,7 +57,7 @@ test.describe('Vault consent', () => {
       await p.route('**/api/claims/evidence-upload', route => route.abort());
       for (const l of ls) {
         const c = C[l].claims, x = c.detail.continuity, L = [x.progress, x.messages, x.evidence, x.history], h = routes.member(l);
-        await p.emulateMedia({ reducedMotion: 'no-preference' }); await gotoApp(p, routes.memberClaimDetail(u.claimId, l), n, { marker: M });
+        await p.emulateMedia({ reducedMotion: 'no-preference' }); await gotoApp(p, routes.memberClaimDetail(u.claimId, l), n, { marker: 'member-claim-detail-page' });
 
         const b = p.getByTestId('member-claim-head').filter({ visible: true }).getByRole('link', { name: x.backToWorkspace, exact: true }), k = b.locator('xpath=ancestor::div[@data-testid="member-claim-head"][1]'), r = k.locator('xpath=..'), nav = r.getByRole('navigation', { name: x.sectionNavigation, exact: true }), a = nav.getByRole('link'), q = S.map(s => `#member-claim-detail-${s}`).join(','), N = r.locator(`header:has(a[href="${h}"]),nav[aria-label="${x.sectionNavigation}"],${q}`);
         await E(b).toBeVisible(); await E(b).toHaveAttribute('href', h);

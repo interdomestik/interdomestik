@@ -66,7 +66,6 @@ export const copy: MemberPortalCopy = {
     case: { error: 'Case unavailable', label: 'Case', loading: 'Loading case' },
   },
   title: 'My cases',
-  turn: 'Your turn',
 };
 
 export const turnCopy: MemberTurnCopy = {

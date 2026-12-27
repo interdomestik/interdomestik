@@ -1,5 +1,13 @@
 import { CasePhase } from '@/components/case-phase/CasePhase';
-import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import {
+  casePhaseFromStatus,
+  occurredCasePhases,
+  type CasePhaseTurn,
+} from '@/components/case-phase/case-phase';
+import {
+  memberCaseTurnStatus,
+  resolveMemberCaseTurn,
+} from '@/features/member/claims/components/member-case-turn';
 import * as Sentry from '@sentry/nextjs';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
@@ -43,7 +51,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   // Serialize dates for Client Component
   const serializedClaim = {
     ...claim,
-    createdAt: claim.createdAt.toISOString(),
+    createdAt: claim.createdAt?.toISOString() ?? null,
     updatedAt: claim.updatedAt?.toISOString() ?? null,
     matterAllowance: claim.matterAllowance
       ? {
@@ -70,13 +78,32 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
     vaultConsentDisplay: serializeMemberVaultConsentDisplay(claim.vaultConsentDisplay),
   };
 
+  const turn = resolveMemberCaseTurn(informationRequests);
+  const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
+  const phase = casePhaseFromStatus(claim.status);
+  let phaseTurn: CasePhaseTurn = null;
+  if (turnStatus.label === 'you') phaseTurn = 'you';
+  else if (turnStatus.label !== 'unknown' && claim.caseCompanionNextStep.renderMode !== 'erased')
+    phaseTurn = 'office';
+
   return (
     <MemberClaimDetailOpsPage
+      phase={
+        <CasePhase
+          phase={phase}
+          size="large"
+          turn={phaseTurn}
+          occurred={occurredCasePhases(claim.timeline)}
+        />
+      }
+      hasPhaseLabel={phase !== null}
       informationRequests={
         <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
       }
-      phase={<CasePhase phase={casePhaseFromStatus(claim.status)} turn={null} size="small" />}
-      requests={informationRequests}
+      hasSeenRequestEvidence={informationRequests?.some(request =>
+        request.evidence.some(evidence => Boolean(evidence.acknowledgedAt))
+      )}
+      turn={turn}
       claim={serializedClaim}
       currentUser={{
         id: memberSession.user.id,

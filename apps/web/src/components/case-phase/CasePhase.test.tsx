@@ -39,7 +39,7 @@ describe('case phase from the current status', () => {
 function show(
   status: string,
   turn: CasePhaseTurn,
-  size: 'small' | 'large',
+  size: 'small' | 'large' | 'officeList',
   history?: Parameters<typeof occurredCasePhases>[0]
 ) {
   return render(
@@ -129,6 +129,17 @@ describe('case phase presentation', () => {
     expect(screen.getByText('Kontroll')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('Radha juaj')).toBeVisible();
     expect(screen.queryByText('Përfunduar')).toBeNull();
+  });
+
+  it('uses the court icon and label in the office list', () => {
+    show('court', null, 'officeList');
+    const phase = screen.getByTestId('case-phase-small');
+    expect(phase).toHaveAttribute('data-office-list-phase');
+    expect(within(phase).getByText('Gjyq').querySelector('svg.lucide-gavel')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+    expect(within(phase).getByText('Gjyq, 4 nga 5')).not.toHaveAttribute('aria-hidden');
   });
 
   it.each([

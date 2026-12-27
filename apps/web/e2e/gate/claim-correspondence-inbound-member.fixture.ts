@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { randomUUID } from 'node:crypto';
 import { and, dbAdmin, E2E_PASSWORD, E2E_USER_IDS, eq, sql, user } from '@interdomestik/database';
 import { claimInboundPilotCases } from '@interdomestik/database/schema';
@@ -143,9 +144,11 @@ export async function expectMemberOpensPdf(
   const storage = requireLocalPilotProof(origin);
   await gotoApp(page, `/${locale}/member/claims/${claim.id}`, info, {
     baseURL: origin,
-    marker: 'member-claim-progress-summary',
+    marker: 'member-claim-detail-page',
   });
+  await openMemberCaseSection(page, '[data-testid="member-claim-progress-summary"]');
   const [signedPath, downloadPath] = documentPaths(document.id);
+  await openMemberCaseSection(page, '#member-claim-detail-evidence');
   const row = page.getByTestId('ops-document-row').filter({ hasText: fileName });
   const inlinePath = `${downloadPath}?disposition=inline`;
   await expect(row.getByRole('link')).toHaveAttribute('href', inlinePath);
