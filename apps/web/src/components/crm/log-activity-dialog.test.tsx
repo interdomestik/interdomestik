@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -121,5 +121,71 @@ describe('LogActivityDialog', () => {
     expect(hoisted.toastSuccess).not.toHaveBeenCalled();
     expect(hoisted.refresh).not.toHaveBeenCalled();
     expect(screen.getByPlaceholderText('t:fields.subject.placeholder')).toBeVisible();
+  });
+
+  it('keeps the open home dialog on its contact and uses the new choice on the next open', async () => {
+    hoisted.logLeadActivity.mockResolvedValue({ success: true });
+    const first = { entityId: 'lead-a', entityName: 'Mimoza Mula' };
+    const second = { entityId: 'lead-b', entityName: 'Arta Dema' };
+    const home = { entityType: 'lead', homeTriggerLabel: 'Shëno bisedën' } as const;
+    const { rerender } = render(<LogActivityDialog {...home} {...first} />);
+    const openDialog = () => {
+      fireEvent.click(screen.getByRole('button', { name: home.homeTriggerLabel }));
+      return screen.getByRole('dialog', { name: home.homeTriggerLabel });
+    };
+
+    const firstDialog = openDialog();
+    expect(within(firstDialog).getByText(first.entityName)).toBeVisible();
+    expect(firstDialog).toHaveAccessibleDescription(`${first.entityName} t:description`);
+    fireEvent.change(within(firstDialog).getByPlaceholderText('t:fields.subject.placeholder'), {
+      target: { value: 'First conversation' },
+    });
+
+    rerender(<LogActivityDialog {...home} {...second} />);
+    expect(within(firstDialog).getByText(first.entityName)).toBeVisible();
+    expect(within(firstDialog).queryByText(second.entityName)).not.toBeInTheDocument();
+    expect(firstDialog).toHaveAccessibleDescription(`${first.entityName} t:description`);
+    fireEvent.click(within(firstDialog).getByRole('button', { name: 't:save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const secondDialog = openDialog();
+    expect(within(secondDialog).getByText(second.entityName)).toBeVisible();
+    expect(secondDialog).toHaveAccessibleDescription(`${second.entityName} t:description`);
+    fireEvent.change(within(secondDialog).getByPlaceholderText('t:fields.subject.placeholder'), {
+      target: { value: 'Second conversation' },
+    });
+    fireEvent.click(within(secondDialog).getByRole('button', { name: 't:save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(hoisted.logLeadActivity).toHaveBeenCalledTimes(2);
+    expect(hoisted.logLeadActivity).toHaveBeenNthCalledWith(1, {
+      leadId: first.entityId,
+      subject: 'First conversation',
+      type: 'call',
+      description: '',
+    });
+    expect(hoisted.logLeadActivity).toHaveBeenNthCalledWith(2, {
+      leadId: second.entityId,
+      subject: 'Second conversation',
+      type: 'call',
+      description: '',
+    });
+  });
+
+  it('clears the previous contact’s draft when opening for a different contact', () => {
+    const home = { entityType: 'lead', homeTriggerLabel: 'Shëno bisedën' } as const;
+    const { rerender } = render(
+      <LogActivityDialog {...home} entityId="lead-a" entityName="Mimoza Mula" />
+    );
+    fireEvent.click(screen.getByRole('button', { name: home.homeTriggerLabel }));
+    fireEvent.change(screen.getByPlaceholderText('t:fields.subject.placeholder'), {
+      target: { value: 'First contact draft' },
+    });
+    rerender(<LogActivityDialog {...home} entityId="lead-b" entityName="Arta Dema" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 't:close' }));
+    fireEvent.click(screen.getByRole('button', { name: home.homeTriggerLabel }));
+
+    expect(screen.getByPlaceholderText('t:fields.subject.placeholder')).toHaveValue('');
   });
 });

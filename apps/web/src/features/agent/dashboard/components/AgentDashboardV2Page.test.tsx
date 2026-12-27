@@ -112,6 +112,10 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       'data-lead',
       'overdue'
     );
+    expect(within(card).getByRole('button', { name: 'home.logConversation' })).toHaveAttribute(
+      'data-contact-name',
+      'Mimoza Mula'
+    );
     expect(
       screen.getByTestId('agent-home-more').querySelector('a[href="/agent/leads/overdue"]')
     ).toBeInTheDocument();

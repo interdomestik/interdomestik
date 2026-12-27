@@ -46,6 +46,7 @@ const formSchema = z.object({
 
 interface LogActivityDialogProps {
   entityId: string;
+  entityName?: string;
   office?: boolean;
   entityType?: 'member' | 'lead';
   homeTriggerLabel?: string;
@@ -53,11 +54,13 @@ interface LogActivityDialogProps {
 
 export function LogActivityDialog({
   entityId,
+  entityName,
   entityType = 'member',
   office = false,
   homeTriggerLabel,
 }: Readonly<LogActivityDialogProps>) {
   const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState({ entityId, entityName, entityType });
   const router = useRouter();
   const t = useTranslations('agent.activity_dialog');
 
@@ -70,17 +73,26 @@ export function LogActivityDialog({
     },
   });
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      if (form.formState.isSubmitting) return;
+      if (target.entityId !== entityId || target.entityType !== entityType) form.reset();
+      setTarget({ entityId, entityName, entityType });
+    }
+    setOpen(nextOpen);
+  }
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     let result;
 
-    if (entityType === 'member') {
+    if (target.entityType === 'member') {
       result = await logActivity({
-        memberId: entityId,
+        memberId: target.entityId,
         ...values,
       });
     } else {
       result = await logLeadActivity({
-        leadId: entityId,
+        leadId: target.entityId,
         ...values,
       });
     }
@@ -97,7 +109,7 @@ export function LogActivityDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           size={homeTriggerLabel ? 'default' : 'sm'}
@@ -129,9 +141,16 @@ export function LogActivityDialog({
         <DialogHeader>
           <DialogTitle>{homeTriggerLabel ?? t('title')}</DialogTitle>
           <DialogDescription>
+            {target.entityName && (
+              <>
+                <strong className="mb-1 block pt-2 text-base font-bold text-foreground [overflow-wrap:anywhere]">
+                  {target.entityName}
+                </strong>{' '}
+              </>
+            )}
             {office
               ? t('officeHint')
-              : t('description', { entityType: t(`entity_type.${entityType}`) })}
+              : t('description', { entityType: t(`entity_type.${target.entityType}`) })}
           </DialogDescription>
         </DialogHeader>
 
@@ -148,7 +167,7 @@ export function LogActivityDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('fields.type.label')}</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder={t('fields.type.placeholder')} />

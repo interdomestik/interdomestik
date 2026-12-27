@@ -60,6 +60,7 @@ export async function AgentDashboardV2Page({
       : null;
 
   const contact = contacts.status === 'fulfilled' ? contacts.value?.contact : null;
+  const contactName = contact?.name || t('leads_page.detailTitleFallback');
   const isEmpty =
     contacts.status === 'fulfilled' && contacts.value?.hasContacts === false && !contact;
   const members =
@@ -76,12 +77,13 @@ export async function AgentDashboardV2Page({
             <section className={styles.hero} data-testid="agent-home-selected-contact">
               <p>{t('home.selectedContact')}</p>
               <div className={styles.artRow}>
-                <h2 className="text-xl">{contact.name || t('leads_page.detailTitleFallback')}</h2>
+                <h2 className="text-xl">{contactName}</h2>
                 <AgentPhoneArt />
               </div>
               {contact.kind === 'crm' ? (
                 <LogActivityDialog
                   entityId={contact.leadId}
+                  entityName={contactName}
                   entityType="lead"
                   homeTriggerLabel={t('home.logConversation')}
                 />

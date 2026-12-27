@@ -85,12 +85,14 @@ vi.mock('@/app/[locale]/(agent)/agent/leads/_core', () => ({
 vi.mock('@/components/crm/log-activity-dialog', () => ({
   LogActivityDialog: ({
     entityId,
+    entityName,
     homeTriggerLabel,
   }: {
     entityId: string;
+    entityName?: string;
     homeTriggerLabel: string;
   }) => (
-    <button type="button" data-lead={entityId}>
+    <button type="button" data-lead={entityId} data-contact-name={entityName}>
       {homeTriggerLabel}
     </button>
   ),
