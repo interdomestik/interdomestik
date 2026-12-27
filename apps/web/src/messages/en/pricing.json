@@ -37,7 +37,7 @@
       ]
     },
     "standard": {
-      "name": "Asistenca",
+      "name": "Asistenca Individual",
       "period": "/year",
       "description": "Complete guidance & recovery for individuals",
       "features": [
@@ -51,7 +51,7 @@
       "popular": "Most Popular"
     },
     "family": {
-      "name": "Asistenca+",
+      "name": "Asistenca+ Family",
       "period": "/year",
       "description": "Premium membership for the whole household",
       "features": [

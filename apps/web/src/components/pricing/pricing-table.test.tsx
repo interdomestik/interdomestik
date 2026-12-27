@@ -220,21 +220,17 @@ describe('PricingTable', () => {
     const navigateTopLevel = vi.fn();
     const neutralPricingEntryUrl = 'https://ida.interdomestik.test/en/pricing';
     render(<PricingTable {...{ checkoutConfig, navigateTopLevel, neutralPricingEntryUrl }} />);
-
     const standardCta = screen.getByTestId('plan-cta-standard');
     expect(standardCta.tagName).toBe('BUTTON');
-
     fireEvent.click(standardCta);
-
     const confirmation = screen.getByTestId('pricing-precheckout-confirmation');
     expect(confirmation).toBeInTheDocument();
-    expect(within(confirmation).queryByText('€20')).not.toBeInTheDocument();
+    expect(within(confirmation).getByText('€20')).toBeVisible();
+    expect(within(confirmation).getByText('standard.period')).toBeVisible();
     for (const text of ['joinSecurely', 'standard.name', 'preCheckout.responsePromise']) {
       expect(within(confirmation).getByText(text)).toBeInTheDocument();
     }
-
     fireEvent.click(screen.getByTestId('precheckout-continue-cta'));
-
     expect(navigateTopLevel).toHaveBeenCalledOnce();
     expect(navigateTopLevel).toHaveBeenCalledWith(`${neutralPricingEntryUrl}?plan=standard`);
     expect(screen.queryByTestId('pricing-otp-step')).not.toBeInTheDocument();

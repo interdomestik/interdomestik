@@ -51,6 +51,7 @@ export function PricingPlanGrid({
       {PUBLIC_PLAN_ORDER.map(id => {
         const plan = plans.find(entry => entry.id === id);
         const businessLink =
+          id !== 'free' &&
           PUBLIC_PLANS[id].choice === 'business-request' &&
           shouldRenderBusinessMembershipLink({
             planId: id,

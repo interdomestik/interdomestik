@@ -93,7 +93,7 @@ vi.mock('@/components/pricing/pricing-table', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: (props: ComponentProps<'a'>) => <a {...props} />,
+  Link: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 
 function installPricingPageHooks() {
