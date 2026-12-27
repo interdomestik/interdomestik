@@ -1,6 +1,8 @@
+import type { MemberCaseFilter } from '@/lib/api/member-case-filters';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { getClaimsListV2 } from '@/server/domains/claims';
 import type { ClaimStatusFilter } from '@/server/domains/claims/types';
+import { CLAIM_STATUSES } from '@interdomestik/database/constants';
 import * as Sentry from '@sentry/nextjs';
 import { UnauthorizedError } from '@interdomestik/shared-auth';
 import { NextResponse } from 'next/server';
@@ -22,7 +24,19 @@ export const GET = withMemberAcceptance(
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
     }
     const page = Number(searchParams.get('page')) || 1;
-    const status = parseStatusFilter(searchParams.get('status'));
+    const requestedStatus = searchParams.get('status');
+    const status = parseStatusFilter(requestedStatus);
+    const memberView = searchParams.get('memberView') === '1';
+    const memberBucket: Exclude<MemberCaseFilter, 'all'> | undefined =
+      requestedStatus === 'your-turn' ||
+      requestedStatus === 'office' ||
+      requestedStatus === 'closed'
+        ? requestedStatus
+        : undefined;
+    const memberExactStatus =
+      !memberBucket && !status
+        ? CLAIM_STATUSES.find(value => value === requestedStatus)
+        : undefined;
     const search = searchParams.get('search') || undefined;
 
     try {
@@ -31,6 +45,11 @@ export const GET = withMemberAcceptance(
         perPage: 10,
         statusFilter: status,
         search,
+        ...(memberView && {
+          memberView,
+          memberBucket,
+          ...(memberExactStatus && { memberExactStatus }),
+        }),
       });
 
       return NextResponse.json({
@@ -45,13 +64,15 @@ export const GET = withMemberAcceptance(
         totalCount: result.pagination.totalCount,
         totalPages: result.pagination.totalPages,
         totals: result.totals,
+        ...(memberView && { memberCounts: result.memberCounts }),
       });
     } catch (error: unknown) {
       if (error instanceof UnauthorizedError) {
         return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
       }
-      console.error('Claims V2 API Error:', error);
-      const message = error instanceof Error ? error.message : 'Internal Server Error';
+      if (!memberView) console.error('Claims V2 API Error:', error);
+      const message =
+        !memberView && error instanceof Error ? error.message : 'Internal Server Error';
       return NextResponse.json(
         {
           success: false,

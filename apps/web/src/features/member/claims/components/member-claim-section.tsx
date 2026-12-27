@@ -186,7 +186,7 @@ export function MemberClaimSection({
     failed || notice ? (
       <span
         role="status"
-        className={`inline-flex items-center gap-1.5 ${visibleNotice ? 'text-xs font-normal' : ''} ${failed ? 'text-destructive' : ''}`}
+        className={`inline-flex items-center gap-1.5 ${visibleNotice ? 'text-sm font-normal' : ''} ${failed ? 'text-destructive' : ''}`}
       >
         {failed || alert ? (
           <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />

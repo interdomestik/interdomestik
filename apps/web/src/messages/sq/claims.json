@@ -16,6 +16,10 @@
       "createFirst": "Hap Kërkesën e Parë"
     },
     "memberList": {
+      "back": "Ballina e anëtarit",
+      "newCase": "Rast i ri",
+      "closedFilter": "Zgjidhur",
+      "chassis": "Shtoni foton e numrit të shasisë.",
       "searchPlaceholder": "Kërko...",
       "resultStatus": "Faqja {page} nga {pages}: {count, plural, one {# rast} other {# raste}}",
       "updating": "Rastet e mëparshme shfaqen derisa të përditësohen rezultatet…",
@@ -324,6 +328,7 @@
     },
     "memberCase": {
       "phase": {
+        "step": "Faza {step} nga {total}",
         "label": "Faza e rastit",
         "sent": "Dërguar",
         "check": "Kontroll",
@@ -373,6 +378,11 @@
         "addAnother": "Shtoni edhe një dokument"
       },
       "case": {
+        "yourDeadline": "Afati juaj",
+        "deadlinePassed": "Afati i zyrës ka kaluar",
+        "returned": "Një hap pas",
+        "result": "Shikoni rezultatin",
+        "history": "Historiku",
         "addDocument": "Shtoni dokumentin",
         "askOffice": "Pyetni zyrën"
       },

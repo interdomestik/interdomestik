@@ -101,33 +101,20 @@ describe('MemberClaimsTable', () => {
       expect(screen.getByText('Car Accident')).toBeInTheDocument();
       expect(screen.getByText('State Farm')).toBeInTheDocument();
     });
-    expect(screen.getByRole('table')).toHaveClass('block', 'min-[900px]:table');
-    expect(screen.getByRole('table').querySelector('thead')).toHaveClass(
-      'sr-only',
-      'min-[900px]:not-sr-only'
-    );
+    expect(screen.getByRole('table')).toHaveClass('block');
+    expect(screen.getByRole('table').querySelector('thead')).toHaveClass('sr-only');
     // Phone reflow: the clipped header row and its cells must be blocks, so they shrink into the
     // 1px sr-only box instead of laying out at table width (member-mobile-reflow gate).
     const headerRow = screen.getByRole('table').querySelector('thead tr');
-    expect(headerRow).toHaveClass(
-      'block',
-      'min-[900px]:table-row',
-      '[&_th]:block',
-      'min-[900px]:[&_th]:table-cell'
-    );
-    expect(screen.getByRole('table').querySelector('tbody')).toHaveClass(
-      'block',
-      'min-[900px]:table-row-group'
-    );
+    expect(headerRow).toHaveClass('block', '[&_th]:block');
+    expect(screen.getByRole('table').querySelector('tbody')).toHaveClass('block');
     const row = screen.getByRole('link', { name: 'Car Accident' }).closest('tr');
-    expect(row).toHaveClass('grid', 'p-4', 'min-[900px]:table-row', 'min-[900px]:p-0');
+    expect(row).toHaveClass('grid', 'py-2');
     const phoneLabels = Array.from(row?.querySelectorAll('td:not(:first-child) > span') ?? []);
     expect(phoneLabels).toHaveLength(5);
     expect(
       phoneLabels.every(
-        label =>
-          label.classList.contains('min-[900px]:hidden') &&
-          label.getAttribute('aria-hidden') === 'true'
+        label => label.classList.contains('sr-only') && label.getAttribute('aria-hidden') === 'true'
       )
     ).toBe(true);
     expect(screen.getByText('memberList.resultStatus')).toHaveAttribute('aria-live', 'polite');

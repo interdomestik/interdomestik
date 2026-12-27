@@ -197,3 +197,10 @@ The preparation build generates the typed release stamp only in disposable conte
 service prefers its compiled commit and environment and retains the public build metadata shape.
 The checked-in null stamp selects the existing runtime metadata fallback. Both preparation
 builders validate their effective settings in the Next preflight after environment loading.
+
+The member cases page uses the existing `GET /api/claims` admission with the optional
+`memberView=1` projection. Its own-case search and pagination feed the four member filters in one
+read. `status=your-turn`, `office`, or `closed` selects that bucket. The existing status URLs
+remain usable. Filter counts include all matching pages. Drafts are visible under All and Draft,
+and the closed bucket shows each case's recorded outcome. A failed read returns the existing error
+response without case rows or counts.

@@ -1,0 +1,84 @@
+.memberDetail {
+  padding: 0;
+  text-align: start;
+}
+
+.memberDetail > summary {
+  display: block;
+  cursor: pointer;
+  list-style: none;
+  padding: 0.875rem clamp(0.75rem, 5cqi, 1.375rem) 0.5rem;
+  border-radius: inherit;
+}
+
+.memberDetail > summary::-webkit-details-marker {
+  display: none;
+}
+
+.memberDetail > summary:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.memberDetail :global([data-phase-track]) {
+  --current-size: min(88%, 2.375rem);
+  margin: 0;
+}
+
+.memberDetail :global([data-phase-track]) [data-phase-step] {
+  grid-template-rows: min(10cqi, 2.5rem);
+}
+
+.memberDetail :global([data-phase-track]) [data-phase-step]:not(:first-child)::before {
+  top: calc(min(5cqi, 1.25rem) - 1px);
+  border-top-width: 3px;
+}
+
+.disclosureLabel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 44px;
+  gap: 0.5rem;
+  color: hsl(var(--primary));
+}
+
+.disclosureLabel strong {
+  margin-inline-start: auto;
+}
+
+.disclosureLabel svg {
+  width: 1rem;
+  flex: none;
+}
+
+.memberDetail[open] .disclosureLabel svg {
+  rotate: 180deg;
+}
+
+.phaseWords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1rem 1rem;
+}
+
+.phaseWords [aria-current] {
+  color: hsl(var(--primary));
+  font-weight: 700;
+}
+
+.memberList :global([data-mark='later']) {
+  border-color: transparent;
+}
+
+.memberList[data-tone='you'] :global([data-phase-pill]) {
+  background: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
+}
+
+@media (forced-colors: active) {
+  .memberList :global([data-mark='later']) {
+    border-color: CanvasText;
+  }
+}

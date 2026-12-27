@@ -168,6 +168,7 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
       label={disclosure.label}
       icon={MessageCircle}
       notice={notice}
+      visibleNotice
       alert={error}
       onToggle={open => {
         if (open) setUnseen(false);

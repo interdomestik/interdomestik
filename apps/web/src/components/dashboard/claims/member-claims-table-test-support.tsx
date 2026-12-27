@@ -2,13 +2,15 @@ import claims from '@/messages/en/claims.json';
 import common from '@/messages/en/common.json';
 import claimsSq from '@/messages/sq/claims.json';
 import commonSq from '@/messages/sq/common.json';
+import trackingEn from '@/messages/en/claims-tracking.json';
+import trackingSq from '@/messages/sq/claims-tracking.json';
 import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 export const catalogues = {
-  en: { ...claims, ...common },
-  sq: { ...claimsSq, ...commonSq },
+  en: { ...claims, ...common, ...trackingEn },
+  sq: { ...claimsSq, ...commonSq, ...trackingSq },
 };
 
 export const navigation = {
@@ -125,12 +127,11 @@ export async function setupApiTable() {
         },
       ])
     );
-    const waitingClaimIds = Promise.resolve([]);
     const tree = () => (
       <QueryClientProvider client={queryClient}>
         <NextIntlClientProvider locale={locale} messages={catalogues[locale]}>
           {withFilters ? <ClaimsFilters /> : null}
-          <MemberClaimsTable phases={phases} waitingClaimIds={waitingClaimIds} />
+          <MemberClaimsTable phases={phases} />
         </NextIntlClientProvider>
       </QueryClientProvider>
     );

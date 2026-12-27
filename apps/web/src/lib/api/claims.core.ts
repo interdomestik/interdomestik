@@ -1,3 +1,5 @@
+import { MEMBER_CASE_FILTERS, type MemberCaseCounts } from './member-case-filters';
+
 export type ClaimsScope =
   'member' | 'admin' | 'staff_queue' | 'staff_all' | 'staff_unassigned' | 'agent_queue';
 
@@ -28,6 +30,7 @@ export type ClaimsListItem = {
   branchName?: string | null;
   branchCode?: string | null;
   unreadCount?: number;
+  requestedInformation?: string | null;
 };
 
 export type ClaimsFacets = {
@@ -46,6 +49,7 @@ export type ClaimsListResponse = {
   totalPages: number;
   error?: string;
   facets?: ClaimsFacets;
+  memberCounts?: MemberCaseCounts;
 };
 
 type FetchClaimsParams = {
@@ -55,6 +59,7 @@ type FetchClaimsParams = {
   page?: number;
   perPage?: number;
   signal?: AbortSignal;
+  memberView?: boolean;
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -91,6 +96,22 @@ function parseFacets(value: unknown): ClaimsFacets | undefined {
   return { activeCount, draftCount, closedCount, byStatus };
 }
 
+function parseMemberCaseCounts(value: unknown): MemberCaseCounts {
+  if (!isRecord(value)) throw new Error('Failed to fetch member case counts');
+  const [all, waiting, office, closed] = MEMBER_CASE_FILTERS.map(key => value[key]);
+  function count(entry: unknown) {
+    if (typeof entry !== 'number' || !Number.isSafeInteger(entry) || entry < 0)
+      throw new Error('Invalid member case count');
+    return entry;
+  }
+  return {
+    all: count(all),
+    'your-turn': count(waiting),
+    office: count(office),
+    closed: count(closed),
+  };
+}
+
 function paginationValue(value: unknown, minimum: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum) {
     throw new Error('Failed to fetch claims');
@@ -122,10 +143,12 @@ function parseClaimsListItem(value: unknown): ClaimsListItem {
     branchName: asNullableString(value.branchName),
     branchCode: asNullableString(value.branchCode),
     unreadCount: asOptionalNumber(value.unreadCount),
+    requestedInformation:
+      value.requestedInformation === null ? null : asOptionalString(value.requestedInformation),
   };
 }
 
-function parseClaimsListResponse(value: unknown): ClaimsListResponse {
+function parseClaimsListResponse(value: unknown, memberView: boolean): ClaimsListResponse {
   if (!isRecord(value)) {
     throw new Error('Failed to fetch claims');
   }
@@ -147,6 +170,7 @@ function parseClaimsListResponse(value: unknown): ClaimsListResponse {
     totalCount: paginationValue(value.totalCount, 0),
     totalPages: paginationValue(value.totalPages, 0),
     facets: parseFacets(value.facets),
+    ...(memberView && { memberCounts: parseMemberCaseCounts(value.memberCounts) }),
   };
 }
 
@@ -157,9 +181,11 @@ export async function fetchClaims({
   page = 1,
   perPage,
   signal,
+  memberView = false,
 }: FetchClaimsParams): Promise<ClaimsListResponse> {
   const params = new URLSearchParams();
   params.set('scope', scope);
+  if (memberView) params.set('memberView', '1');
   params.set('page', String(page));
   if (perPage) params.set('perPage', String(perPage));
   if (status) params.set('status', status);
@@ -176,5 +202,5 @@ export async function fetchClaims({
   }
 
   const raw: unknown = await response.json();
-  return parseClaimsListResponse(raw);
+  return parseClaimsListResponse(raw, memberView);
 }

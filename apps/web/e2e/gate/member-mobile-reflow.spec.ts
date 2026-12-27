@@ -182,65 +182,66 @@ test.describe('Member pages reflow inside the role shell', () => {
     });
   }
 
-  test('the phone case row keeps four facts and the full table starts at 900px', async ({
+  test('keeps the compact case row and its facts at narrow and wide viewports', async ({
     authenticatedPage: page,
   }, info) => {
     await initializeConsent(page);
     await page.setViewportSize({ width: 900, height: 800 });
     const path = routes.memberClaims(info);
     await gotoApp(page, path, info, { marker: 'member-claims-filter-region' });
-
-    // Scope to the mounted shell: streamed SSR chunks can briefly hold a hidden copy outside it.
-    const content = memberContent(page);
-    const table = content.getByTestId('member-claims-table-region').getByRole('table');
+    const table = memberContent(page).getByTestId('member-claims-table-region').getByRole('table');
     const row = table
       .getByRole('row')
       .filter({ has: page.getByRole('link') })
       .first();
-    await expect(row).toHaveCSS('display', 'table-row');
+    await expect(row).toHaveCSS('display', 'grid');
     const cells = row.getByRole('cell');
     await expect(cells).toHaveCount(6);
     const link = row.getByRole('link');
     await expect(link).toHaveCount(1);
-    const title = await link.innerText();
+    const title = await link.evaluate(
+      node => (node.querySelector('.sr-only') ?? node.querySelector('span'))?.textContent
+    );
     const href = await link.getAttribute('href');
     const facts = await Promise.all(
       [1, 2, 3, 4, 5].map(index => cells.nth(index).locator('div').first().innerText())
     );
     if (!href) throw new Error('Expected the seeded case link to open its record');
-
     for (const [index, fact] of facts.entries()) {
       const value = cells
         .nth(index + 1)
         .locator('div')
         .first();
-      await expect(value).toBeVisible();
+      if (index > 0) await expect(cells.nth(index + 1)).toHaveClass(/sr-only/);
       await expect(value).toHaveText(fact, { useInnerText: true });
     }
-
     await page.setViewportSize({ width: 899, height: 800 });
     await expect(row).toHaveCSS('display', 'grid');
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(row).toHaveCSS('display', 'grid');
-    await expect(cells).toHaveCount(2);
+    await expect(cells).toHaveCount(6);
     await expect(cells.nth(1).getByTestId('case-phase-small')).toBeVisible();
-    const visibleWords = (await row.innerText()).trim().split(/\s+/u);
+    const visibleWords = (await cells.nth(1).getByTestId('case-phase-small').innerText())
+      .trim()
+      .split(/\s+/u);
     expect(visibleWords).not.toContain('-');
-    const phoneWords = await visibleMemberCaseWords(row);
+    const phoneWords =
+      (await visibleMemberCaseWords(link)) +
+      (await visibleMemberCaseWords(cells.nth(1).getByTestId('case-phase-small')));
     expect(phoneWords).toBeLessThanOrEqual(12);
     await expect(link).toHaveCount(1);
-    await expect(link).toHaveAccessibleName(title);
+    await expect(link).toHaveAccessibleName(title ?? '');
     await expect(link).toHaveAttribute('href', href);
-
-    // The title link's hit area extends through the phase on phones.
     const phase = cells.nth(1);
     await phase.evaluate(cell => cell.scrollIntoView({ block: 'center' }));
     const box = await phase.boundingBox();
     if (!box) throw new Error('Expected the phase to have a hit area');
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page).toHaveURL(url => url.pathname === href);
+    const caseFacts = page.getByTestId('member-claim-case-details');
+    await caseFacts.locator('xpath=ancestor::details[1]').locator('summary').click();
+    await expect(caseFacts).toBeVisible();
   });
-
   test('a member claim detail fits narrow mobile viewports', async ({
     authenticatedPage: page,
   }, info) => {
@@ -262,7 +263,6 @@ test.describe('Member pages reflow inside the role shell', () => {
       await expectReflow(page, href);
     }
   });
-
   test('the neutral membership success recheck fits narrow mobile viewports', async ({
     loginAs,
     page,

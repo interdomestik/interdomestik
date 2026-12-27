@@ -38,14 +38,13 @@ const hoisted = vi.hoisted(() => ({
     'claims.detail.matterAllowance.title=Matter allowance|claims.detail.matterAllowance.used=Used this year|claims.detail.matterAllowance.remaining=Remaining this year|claims.detail.matterAllowance.total=Plan allowance|claims.detail.caseDetails=Case details|claims.detail.evidence=Evidence|claims.detail.documentsEmpty=No documents uploaded yet|claims.detail.viewDocument=View document',
     'claims.detail.recoveryDecision.acceptedTitle=Accepted for staff-led recovery|claims.detail.recoveryDecision.acceptedDescription=We accepted this matter for staff-led recovery.|claims.detail.recoveryDecision.reasons.other.description=Localized safe decline',
     'claims.timeline.title=Timeline|claims.timeline.empty=No updates yet|claims.claimsPro.actions.uploadEvidence=Upload evidence|claims.claimsPro.actions.sendMessage=Send message|claims.detail.progress.title=Progress summary|claims.detail.progress.currentState=Current state|claims.detail.progress.latestUpdate=Latest update|claims.table.amount=Amount',
-    'claims.memberCase.phase.assessment=Assessment',
+    'claims.memberCase.phase.assessment=Assessment|claims.memberCase.case.history=History',
     'claims.status.evaluation=Evaluation|claims.status.verification=Verification',
   ].flatMap(group => group.split('|')).map(entry => entry.split('='))) as Record<string, string>,
 }));
 
-vi.mock('./member-case-messages', () => ({
-  MemberCaseMessages: (props: unknown) => hoisted.messagingPanelMock(props as never),
-}));
+// prettier-ignore
+vi.mock('./member-case-messages', () => ({ MemberCaseMessages: (props: unknown) => hoisted.messagingPanelMock(props as never) }));
 vi.mock('./CaseCompanionNextStepCard', () => ({
   CaseCompanionNextStepCard: () => hoisted.caseCompanionNextStepCardMock(),
 }));
@@ -105,7 +104,7 @@ function buildClaim(overrides: Partial<TestClaim> = {}): TestClaim {
 function renderPage(overrides: Partial<TestClaim> = {}) {
   const claim = buildClaim(overrides);
   const phase = casePhaseFromStatus(claim.status);
-  const phaseView = <CasePhase phase={phase} turn="office" size="large" />;
+  const phaseView = <CasePhase phase={phase} turn="office" size="memberDetail" />;
   // prettier-ignore
   render(<MemberClaimDetailOpsPage currentUser={memberUser} claim={claim} turn={{ kind: 'lifecycle' }} phase={phaseView} hasPhaseLabel={phase !== null} />);
 }
@@ -128,6 +127,10 @@ describe('MemberClaimDetailOpsPage', () => {
     const nav = screen.getByRole('navigation', { name: 'Case sections' });
     for (const link of within(nav).getAllByRole('link')) await user.click(link);
     expect(screen.getByRole('link', { name: 'Back to your cases' })).toHaveAttribute('href', '/member/claims');
+    const home = document.querySelector('a[href="/member"]');
+    const factsSummary = home?.closest('details')?.querySelector('summary');
+    if (!factsSummary) throw new Error('Missing facts disclosure');
+    await user.click(factsSummary);
     expect(screen.getByRole('link', { name: 'Back to member workspace' })).toHaveAttribute('href', '/member');
     const contracts = [
       ['member-claim-detail-progress', 'Progress', 'region'],
@@ -145,18 +148,16 @@ describe('MemberClaimDetailOpsPage', () => {
     const links = within(screen.getByRole('navigation', { name: 'Case sections' })).getAllByRole('link');
     expect(links.map(link => link.getAttribute('href'))).toEqual(contracts.map(([id]) => `#${id}`));
     links.forEach((link, index) => expect(link).toHaveAccessibleName(contracts[index][1]));
-    expectDocumentOrder(targets);
+    expectDocumentOrder([targets[3], ...targets.slice(0, 3)]);
     expectDocumentOrder([targets[0], screen.getByTestId('member-claim-help-summary'), targets[1]]);
     const progress = targets[0];
     const summary = within(progress).getByTestId('member-claim-progress-summary');
-    // Who acts now stands in the head, before every other fact of the case.
     const companion = within(screen.getByTestId('member-claim-head')).getByTestId('member-claim-case-companion-next-step');
     expect(progress.children).toHaveLength(1);
     window.history.replaceState(null, '', '/');
     expect(companion.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getAllByTestId('member-claim-case-companion-next-step')).toHaveLength(1);
   });
-
   it('preserves populated member case detail content and action contracts', async () => {
     const claimId = 'CASE / 2026 # 001';
     const supportHref = '/member/help?case=1';
@@ -187,7 +188,11 @@ describe('MemberClaimDetailOpsPage', () => {
       matterAllowance: { allowanceTotal: 2, consumedCount: 1, remainingCount: 1,
         windowStart: '2026-01-01T00:00:00', windowEnd: '2026-12-31T23:59:59' },
     });
-    expect(screen.getByTestId('member-claim-reference')).toHaveTextContent('KS-2026-000777');
+    const reference = screen.getByTestId('member-claim-reference');
+    expect(reference).toHaveTextContent('KS-2026-000777');
+    expect(reference).not.toBeVisible();
+    await userEvent.click(screen.getByText('History', { selector: 'summary' }));
+    expect(reference).toBeVisible();
     expect(screen.queryByText(claimId)).not.toBeInTheDocument();
     expect(screen.queryByTestId('ops-status-badge')).not.toBeInTheDocument();
     expect(screen.queryByTestId('member-claim-current-state')).not.toBeInTheDocument();
@@ -221,12 +226,11 @@ describe('MemberClaimDetailOpsPage', () => {
     await userEvent.click(evidenceSummary);
     const uploads = screen.getAllByRole('link', { name: 'claims.memberCase.case.addDocument' });
     expect(uploads.map(link => link.getAttribute('href'))).toEqual(
-      Array(2).fill(`/member/claims/${encodeURIComponent(claimId)}/upload`));
+      [`/member/claims/${encodeURIComponent(claimId)}/upload`]);
     expect(hoisted.messagingPanelMock).toHaveBeenCalledWith(expect.objectContaining({
       claimId, currentUser: expect.objectContaining({ role: 'member' }),
     }));
   });
-
   it('hides optional content and actions for terminal claims', () => {
     renderPage({ status: 'paid' as never, slaPhase: 'not_applicable' });
     ['member-claim-recovery-decision', 'member-claim-matter-allowance',
@@ -234,9 +238,8 @@ describe('MemberClaimDetailOpsPage', () => {
       expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Send message' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'claims.memberCase.case.addDocument' })).toHaveLength(1);
+    expect(screen.getByTestId('member-claim-detail-page').querySelectorAll('a[href$="/upload"]')).toHaveLength(1);
   });
-
   it('translates claim timeline status keys without using the claims namespace', async () => {
     renderPage({ timeline: [timelineItem('t1', testNow, 'submitted', 'evaluation',
       'claims-tracking.status.evaluation', 'We cannot accept this matter for staff-led recovery.')] });
@@ -244,7 +247,6 @@ describe('MemberClaimDetailOpsPage', () => {
     await userEvent.click(screen.getByText('History', { selector: 'summary' }));
     expect(screen.getByText('Localized safe decline')).toBeVisible();
   });
-
   it('keeps the supplied trust copy while showing neutral verification SLA copy', async () => {
     renderPage({
       id: 'claim-2', title: 'Verification Claim', status: 'verification', slaPhase: 'incomplete',
@@ -270,20 +272,17 @@ describe('MemberClaimDetailOpsPage', () => {
     await userEvent.click(screen.getByText('Handling assurance', { selector: 'summary' }));
     expect(screen.getByRole('link', { name: /Contact support/ })).toHaveAttribute('href', '/member/help');
   });
-
   it('keeps the member information SLA phase copy for incomplete claims outside verification', () => {
     renderPage({ status: 'draft' as never, slaPhase: 'incomplete' });
     expectTestIdText([
       ['member-claim-sla-status-phase', 'Waiting for your information before the SLA starts.'],
     ]);
   });
-
   it('scrolls to the existing messaging panel when the header send message action is used', async () => {
     await expectMessageScroll(() => renderPage({
       id: 'claim-7', title: 'Message Claim', description: 'Claim details', amount: '120',
     }), false, 'smooth');
   });
-
   it('uses instant message scrolling while reduced motion is preferred', async () => {
     await expectMessageScroll(renderPage, true, 'auto');
   });

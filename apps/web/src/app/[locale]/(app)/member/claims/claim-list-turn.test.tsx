@@ -1,21 +1,19 @@
 import {
   catalogues,
+  deferFetch,
   mockFetch,
   navigation,
   rowFor,
 } from '@/components/dashboard/claims/member-claims-table-test-support';
+import { MEMBER_CASE_FILTERS } from '@/lib/api/member-case-filters';
 import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClaimsPage from './_core.entry';
 
-const mocks = vi.hoisted(() => ({
-  admit: vi.fn(),
-  pending: vi.fn(),
-  capture: vi.fn(),
-}));
+const admit = vi.hoisted(() => vi.fn());
 const loadTableMocks = vi.hoisted(
   () => () => import('@/components/dashboard/claims/member-claims-table-test-support')
 );
@@ -23,19 +21,12 @@ const loadTableMocks = vi.hoisted(
 vi.unmock('next-intl');
 vi.mock('next/navigation', async () => (await loadTableMocks()).nextNavigationMock());
 vi.mock('@/i18n/routing', async () => (await loadTableMocks()).routingMock());
-vi.mock('@/components/privacy/member-acceptance-step', () => ({
-  MemberAcceptanceStep: () => null,
-}));
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({
-  requireMemberAcceptancePage: mocks.admit,
+  requireMemberAcceptancePage: admit,
 }));
 vi.mock('./new-case-entry.server', () => ({
   resolveMemberNewCaseEntry: async () => ({ href: '/member/claims/new', kind: 'case' }),
 }));
-vi.mock('@interdomestik/domain-claims', () => ({
-  getMemberPendingInformationRequest: mocks.pending,
-}));
-vi.mock('@sentry/nextjs', () => ({ captureException: mocks.capture }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
   setRequestLocale: vi.fn(),
@@ -46,34 +37,35 @@ const params = Promise.resolve({ locale: 'sq' });
 const you = 'Radha juaj';
 const office = 'Punon zyra';
 
-function pendingRequest(claimId: string, ...otherIds: string[]) {
-  return {
-    claimId,
-    requestId: 'request-1',
-    requestedInformation: 'Repair estimate',
-    explanationForMember: 'For comparison',
-    dueAt: '2096-12-29T11:00:00.000Z',
-    waitingClaimIds: [claimId, ...otherIds],
-  };
-}
-
 async function renderClaims() {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const page = await ClaimsPage({ params });
-  render(
+  const tree = () => (
     <QueryClientProvider client={query}>
       <NextIntlClientProvider locale="sq" messages={catalogues.sq} timeZone="Europe/Skopje">
         {page}
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
+  const view = render(tree());
+  return (search: string) => {
+    navigation.query = search;
+    view.rerender(tree());
+  };
 }
+
+const rows = [
+  wireRow({ title: 'Member case', requestedInformation: 'Repair estimate' }),
+  wireRow({ id: 'court', status: 'court', title: 'Office case', requestedInformation: null }),
+  wireRow({ id: 'paid', status: 'resolved', title: 'Solved case', requestedInformation: null }),
+  wireRow({ id: 'refused', status: 'rejected', title: 'Refused case', requestedInformation: null }),
+];
 
 describe('member claims list phases', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     navigation.query = '';
-    mocks.admit.mockResolvedValue({
+    admit.mockResolvedValue({
       ok: true,
       authorized: {
         authority,
@@ -83,79 +75,93 @@ describe('member claims list phases', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the member and office turns on their own rows using the admitted authority', async () => {
-    mocks.pending.mockResolvedValue(pendingRequest('off-list', 'claim-1'));
-    mockFetch(wireResponse([wireRow(), wireRow({ id: 'claim-2', title: 'Office case' })]));
-
+  it('puts the waiting case first with its request and the true end words', async () => {
+    mockFetch(wireResponse(rows));
     await renderClaims();
 
-    await screen.findByRole('link', { name: 'Flight Delay' });
-    expect(await within(rowFor('Flight Delay')).findByText(you)).toBeVisible();
-    expect(await within(rowFor('Office case')).findByText(office)).toBeVisible();
-    expect(mocks.pending).toHaveBeenCalledExactlyOnceWith(authority);
+    await screen.findByRole('link', { name: 'Member case' }, { timeout: 5_000 });
+    expect(screen.getAllByTestId('member-case-row')[0]).toBe(rowFor('Member case'));
+    expect(rowFor('Member case')).toHaveAttribute('data-case-waiting', 'true');
+    expect(within(rowFor('Member case')).getByText(you)).toBeVisible();
+    expect(within(rowFor('Member case')).getByText('Repair estimate')).toBeVisible();
+    expect(within(rowFor('Office case')).getByText(office)).toBeVisible();
+    expect(within(rowFor('Solved case')).getByText('Zgjidhur')).toBeVisible();
+    expect(within(rowFor('Refused case')).getByText('Refuzuar')).toBeVisible();
+    expect(admit).toHaveBeenCalledOnce();
   });
 
-  it('keeps the phase and names neither turn when the read fails', async () => {
-    const error = new Error('Request read failed');
-    mocks.pending.mockRejectedValue(error);
-    mockFetch(wireResponse([wireRow()]));
-
+  it('suppresses counts and rows on a failed read', async () => {
+    mockFetch({ success: false, error: 'Request read failed' }, { ok: false });
     await renderClaims();
-
-    await screen.findByRole('link', { name: 'Flight Delay' });
-    const phase = await within(rowFor('Flight Delay')).findByTestId('case-phase-small');
-    expect(phase).not.toHaveTextContent(you);
-    expect(phase).not.toHaveTextContent(office);
-    expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(error);
+    await screen.findByRole('alert');
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent(/^Radha juaj$/);
+    expect(screen.getByTestId('member-case-filter-office')).toHaveTextContent(/^Punon zyra$/);
   });
 
-  it('shows the list without turn words while requests load and adds the turn on completion', async () => {
-    let finish!: (request: ReturnType<typeof pendingRequest>) => void;
-    mocks.pending.mockReturnValue(
-      new Promise<ReturnType<typeof pendingRequest>>(resolve => {
-        finish = resolve;
-      })
-    );
-    mockFetch(wireResponse([wireRow()]));
+  it('waits for the single read before naming turns', async () => {
+    mockFetch({});
+    const finish = deferFetch();
     await renderClaims();
-
-    await screen.findByRole('link', { name: 'Flight Delay' });
-    expect(await within(rowFor('Flight Delay')).findByTestId('case-phase-small')).toBeVisible();
-    expect(screen.queryByText(office)).not.toBeInTheDocument();
-    expect(screen.queryByText(you)).not.toBeInTheDocument();
-
-    await act(async () => finish(pendingRequest('off-list')));
-    expect(await within(rowFor('Flight Delay')).findByText(office)).toBeVisible();
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
+    await act(async () => finish({ ok: true, json: async () => wireResponse(rows) } as Response));
+    await screen.findByRole('link', { name: 'Office case' });
+    expect(within(rowFor('Office case')).getByText(office)).toBeVisible();
   });
 
-  it('labels the waiting case when the URL opens page two', async () => {
-    navigation.query = 'page=2';
-    mocks.pending.mockResolvedValue(pendingRequest('page-two'));
+  it('uses full-scope counts while retaining page two and the search address', async () => {
+    navigation.query = 'page=2&search=case';
     mockFetch({
-      ...wireResponse([wireRow({ id: 'page-two', title: 'Second-page case' })]),
+      ...wireResponse([rows[0]!]),
       page: 2,
+      totalCount: 12,
       totalPages: 2,
+      memberCounts: { all: 12, 'your-turn': 11, office: 1, closed: 0 },
     });
     await renderClaims();
-    await screen.findByRole('link', { name: 'Second-page case' });
-    expect(await within(rowFor('Second-page case')).findByText(you)).toBeVisible();
+    await screen.findByRole('link', { name: 'Member case' }, { timeout: 5_000 });
+    expect(within(rowFor('Member case')).getByText(you)).toBeVisible();
+    expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent('11');
+    expect(screen.getByTestId('member-claims-search-input')).toHaveValue('case');
+    expect(screen.getByTestId('member-claims-page-previous')).toHaveAttribute(
+      'href',
+      '/member/claims?search=case'
+    );
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('page=2'), expect.anything());
-    expect(mocks.pending).toHaveBeenCalledOnce();
   });
 
-  it.each([null, pendingRequest('off-list')])(
-    'labels the visible case as the office turn when no request targets it (%j)',
-    async request => {
-      mocks.pending.mockResolvedValue(request);
-      mockFetch(wireResponse([wireRow()]));
+  it.each([
+    ['all', rows],
+    ['your-turn', rows.slice(0, 1)],
+    ['office', rows.slice(1, 2)],
+    ['closed', rows.slice(2)],
+  ] as const)('matches the %s count to the matching cases', async (key, matches) => {
+    const counts = wireResponse(rows).memberCounts;
+    mockFetch({ ...wireResponse([...matches]), memberCounts: counts });
+    navigation.query = key === 'all' ? '' : `status=${key}`;
+    await renderClaims();
+    await screen.findByTestId('member-claims-table-region');
+    const filter = screen.getByTestId(`member-case-filter-${key}`);
+    expect(filter).toHaveAttribute('aria-pressed', 'true');
+    expect(filter.querySelector('strong')).toHaveTextContent(String(matches.length));
+    expect(screen.getAllByTestId('member-case-row')).toHaveLength(matches.length);
+    for (const row of matches)
+      expect(screen.getByRole('link', { name: String(row.title) })).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('memberView=1'), expect.anything());
+  });
 
-      await renderClaims();
-
-      await screen.findByRole('link', { name: 'Flight Delay' });
-      expect(await within(rowFor('Flight Delay')).findByText(office)).toBeVisible();
-      expect(screen.queryByText(you)).not.toBeInTheDocument();
-      expect(screen.getAllByTestId('case-phase-small')).toHaveLength(1);
-      expect(mocks.pending).toHaveBeenCalledExactlyOnceWith(authority);
-    }
-  );
+  it('keeps the intake and filters with no cases and omits the unused search', async () => {
+    mockFetch(wireResponse([]));
+    await renderClaims();
+    await screen.findByTestId('member-claims-empty');
+    expect(screen.queryByTestId('member-claims-search-input')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
+    for (const key of MEMBER_CASE_FILTERS)
+      expect(
+        screen.getByTestId(`member-case-filter-${key}`).querySelector('strong')
+      ).toHaveTextContent('0');
+    expect(screen.getByTestId('create-claim-button')).toHaveAttribute('href', '/member/claims/new');
+    fireEvent.click(screen.getByTestId('member-case-filter-office'));
+    expect(navigation.push).toHaveBeenCalledWith('/member/claims?status=office', { scroll: false });
+  });
 });
