@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import {
   E2E_USERS,
@@ -43,7 +44,6 @@ import {
 
 import { teardown } from './s5-saved-draft.fixture';
 import { signalTest } from './signal-wait.fixture';
-
 const test = mergeTests(closedServicesTest, signalTest);
 
 test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
@@ -107,7 +107,6 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
     );
     await residue.memberSession.context.close();
     residue.memberSession = null;
-
     await expect
       .poll(async () => {
         const row = await db.query.claims.findFirst({
@@ -123,12 +122,11 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
         return row ? claimStatusFromLifecycleFields(row) : null;
       })
       .toBe('submitted');
-
     const unauthorizedNotes = await verifyOtherRolesCannotChangeStatus(submitted.claimId);
-
     await gotoApp(staffPage, routes.staffClaimDetail(submitted.claimId, testInfo), testInfo, {
       marker: 'staff-claim-detail-ready',
     });
+    await openStaffCaseRow(staffPage.getByTestId('staff-update-claim-button'));
     const staffDetail = staffPage.getByTestId('staff-claim-detail-ready').first();
     await expect(staffDetail).toContainText(submitted.claimNumber);
     await staffDetail.locator('#claim-status-select').click();
@@ -203,7 +201,6 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
         privateLeak: false,
         types: ['claim_status_changed', 'claim_submitted'],
       });
-
     const persistedClaim = await db.query.claims.findFirst({
       where: and(
         eq(claims.id, submitted.claimId),
@@ -221,7 +218,6 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
       'verification'
     );
     expect(persistedClaim?.staffId).toBe(staffActor.id);
-
     const histories = await db.query.claimStageHistory.findMany({
       where: and(
         eq(claimStageHistory.claimId, submitted.claimId),
@@ -253,7 +249,6 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
         expect.arrayContaining([expect.objectContaining({ note: unauthorizedNote })])
       );
     }
-
     const events = await db.query.domainEvents.findMany({
       where: and(
         eq(domainEvents.entityId, submitted.claimId),
@@ -275,7 +270,6 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
       columns: { action: true },
     });
     expect(audits.filter(audit => audit.action === 'claim.status_changed')).toHaveLength(1);
-
     residue.memberSession = await openMemberContext(browser, memberBaseURL);
     await establishDraftTenantContext(residue.memberSession.page, memberBaseURL, locale);
     await gotoApp(residue.memberSession.page, submitted.claimHref, testInfo, {
@@ -287,7 +281,6 @@ test.describe('S3 member-to-staff evidence journey bounded prefix', () => {
       '[data-testid="member-claim-progress-summary"]'
     );
     await expectMemberClaimContinuity(residue.memberSession.page, publicNote, privateNote);
-
     testInfo.annotations.push({
       type: 'isolated-task-db-cleanup',
       description: `S3 canonical claim ${submitted.claimNumber}; afterEach removes exact rows and the isolated task database is dropped after verification.`,

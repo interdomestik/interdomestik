@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { readFile } from 'node:fs/promises';
 import {
@@ -135,6 +136,7 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('staff-claim-documents'));
       const panel = staffPage.getByTestId('staff-claim-documents').filter({ visible: true });
       await expect(panel).toHaveCount(1);
       await expect(panel.getByTestId('ops-document-row')).toHaveCount(1);
@@ -153,6 +155,7 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
         : Buffer.from('deterministic-e2e-storage-object');
       expect(await readFile(path!)).toEqual(expectedBytes);
       await staffPage.reload();
+      await openStaffCaseRow(staffPage.getByTestId('staff-claim-documents'));
       await expect(panel).toContainText(fileName);
       await expect(panel.getByTestId('ops-document-row')).toHaveCount(1);
 

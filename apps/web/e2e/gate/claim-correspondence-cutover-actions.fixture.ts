@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { dbAdmin, eq, sql } from '@interdomestik/database';
 import { claimInboundPilotCases } from '@interdomestik/database/schema';
 import type { Page, Request, Route, TestInfo } from '@playwright/test';
@@ -21,6 +22,9 @@ export async function captureLegacyActions(
   const pagePath = `/${locale}/staff/claims/${claim.id}`;
   await gotoApp(staff, pagePath, info, { baseURL: origin, marker: 'staff-claim-detail-ready' });
   const label = mkCopy.documents.upload;
+  await openStaffCaseRow(
+    staff.getByRole('button', { name: label, exact: true, includeHidden: true })
+  );
   const trigger = staff
     .getByTestId('staff-case-register')
     .getByRole('button', { name: label, exact: true });

@@ -12,8 +12,8 @@ vi.unmock('next-intl');
 /** Workspace section ids, in the order the mounted staff route is expected to render them. */
 export const WORKSPACE_REGIONS = [
   'staff-claim-handling',
-  'staff-claim-requests',
   'staff-claim-messages',
+  'staff-claim-requests',
   'staff-claim-context',
   'staff-status-history',
 ] as const;
@@ -187,15 +187,19 @@ vi.mock('@/actions/messages/get.core', () => ({
 // Action/messaging composition only; their writers are proven by their own suites. The request
 // card itself stays real, so its localized duty copy is exercised here.
 vi.mock('@/components/staff/claim-action-panel', () => ({
-  ClaimActionPanel: () => <div data-testid="staff-claim-action-panel" />,
+  ClaimActionPanel: ({ assignmentGuidance }: { assignmentGuidance?: React.ReactNode }) => (
+    <div data-testid="staff-claim-action-panel">{assignmentGuidance}</div>
+  ),
 }));
 
 vi.mock('@/components/messaging/messaging-panel', () => ({
   MessagingPanel: ({
     allowInternal,
     audienceGuidance,
+    replyGuidance,
   }: {
     allowInternal?: boolean;
+    replyGuidance?: React.ReactNode;
     audienceGuidance?: import('@/components/messaging/message-input').AudienceGuidance;
   }) => (
     <div
@@ -203,7 +207,9 @@ vi.mock('@/components/messaging/messaging-panel', () => ({
       data-public={audienceGuidance?.public}
       data-internal={audienceGuidance?.internal}
       data-allow-internal={String(Boolean(allowInternal))}
-    />
+    >
+      {replyGuidance}
+    </div>
   ),
 }));
 

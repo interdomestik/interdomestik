@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import {
@@ -131,6 +132,9 @@ export async function staffPilotForm(
     baseURL: origin,
     marker: 'staff-claim-detail-ready',
   });
+  await openStaffCaseRow(
+    page.getByRole('form', { name: mkCopy.inbound.title, includeHidden: true })
+  );
   const form = page.getByRole('form', { name: mkCopy.inbound.title });
   await expect(form).toBeVisible();
   return form;
@@ -159,6 +163,7 @@ export function documentPaths(id: string) {
 }
 
 export async function recordReceivedPdf(page: Page, documentId: string) {
+  await openStaffCaseRow(page.getByRole('form', { name: mkCopy.entry.title, includeHidden: true }));
   const form = page.getByRole('form', { name: mkCopy.entry.title });
   const summary = 'Synthetic insurer PDF received';
   await form.getByLabel(mkCopy.entry.directionLabel).selectOption('inbound');

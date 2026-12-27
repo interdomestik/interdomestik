@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 export type PresentationMetrics = {
@@ -263,6 +264,7 @@ export async function expectStaffQueueDetailFacts(
   await expect(row.locator('[data-office-column="updated"]')).toBeHidden();
   await row.getByTestId('staff-claims-view').click();
   const detail = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
+  await openStaffCaseRow(detail.getByTestId('staff-claim-detail-member'));
   await expect(detail.getByTestId('staff-claim-workspace-reference')).toHaveText(caseNumber);
   if (member) await expect(detail.getByTestId('staff-claim-detail-member')).toContainText(member);
   if (date) await expect(detail.getByTestId('staff-claim-detail-claim')).toContainText(date);

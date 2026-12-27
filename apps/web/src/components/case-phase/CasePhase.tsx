@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Check, Flag, Gavel, MessagesSquare, Scale, Search, Send, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { formatNumber } from '@/lib/utils/number';
@@ -21,10 +22,20 @@ type Props = Readonly<{
   turn: CasePhaseTurn;
   size: 'large' | 'small' | 'officeList';
   showNoAction?: boolean;
+  turnLabel?: string;
+  details?: ReactNode;
   occurred?: ReadonlySet<CasePhaseName>;
 }>;
 
-export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) {
+export function CasePhase({
+  phase,
+  turn,
+  size,
+  showNoAction,
+  occurred,
+  turnLabel,
+  details,
+}: Props) {
   const t = useTranslations('claims');
   const locale = useLocale();
   if (phase === null) return null;
@@ -40,7 +51,7 @@ export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) 
   const tone = outcome ?? turn;
   const markLabel = t(`memberCase.phase.${current.label}`);
   const OutcomeIcon = outcome === 'resolved' ? Check : X;
-  const caption = tone && t(`memberCase.phase.${tone}`);
+  const caption = outcome || !turnLabel ? tone && t(`memberCase.phase.${tone}`) : turnLabel;
   if (size !== 'large') {
     const OfficeIcon = isOfficeList
       ? phaseIcon(MARKS[current.step - 1].Icon, 'current', phase)
@@ -88,6 +99,7 @@ export function CasePhase({ phase, turn, size, showNoAction, occurred }: Props) 
           {caption}
         </p>
       )}
+      {details}
       {tone === 'office' && showNoAction && (
         <p className={styles.note}>{t('memberCase.phase.noAction')}</p>
       )}

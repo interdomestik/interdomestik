@@ -93,6 +93,7 @@ export async function prepareStaffClaimRegister({
       correspondencePage,
       evidencePage: evidenceResult?.page ?? evidencePage,
       presentation: {
+        errorLabel: t('staff_actions.error.title'),
         basisLabel: t('details.workspace.basis'),
         procedureLabel: t('details.workspace.procedure'),
         statusLabel: t('details.staff_claim.status'),
@@ -141,5 +142,5 @@ export async function prepareStaffClaimRegister({
     );
   }
 
-  return { readRegister, renderEvidence };
+  return { readRegister, renderEvidence, documentsEmpty: evidenceResult?.documents.length === 0 };
 }

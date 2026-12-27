@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { claimMessages, db } from '@interdomestik/database';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
@@ -129,6 +130,7 @@ test.describe('Member case communication', () => {
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, info), info, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('messaging-panel'));
       const staffPanel = staffPage
         .locator('[data-testid="staff-claim-detail-ready"]:visible')
         .last()

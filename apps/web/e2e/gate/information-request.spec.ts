@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection, visibleMemberCaseWords } from './member-case-section.fixture';
 import {
   and,
@@ -32,6 +33,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
     await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
       marker: 'staff-claim-detail-ready',
     });
+    await openStaffCaseRow(staffPage.getByTestId('staff-information-request-form'));
     const form = staffPage.getByTestId('staff-information-request-form').filter({ visible: true });
     await expect(form).toHaveCount(1);
     await expect(form).toBeVisible();
@@ -170,6 +172,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('claim-information-request'));
       const staffCard = staffPage
         .getByTestId('claim-information-request')
         .filter({ visible: true });
@@ -228,6 +231,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         marker: 'staff-claim-detail-ready',
       });
       await expect(staffCard).toContainText('Konfirmuar nga stafi');
+      await openStaffCaseRow(staffPage.getByTestId('claim-information-request'));
       await staffCard.getByRole('checkbox', { name: /request-evidence\.pdf/u }).check();
       await staffCard
         .getByRole('button', { name: 'Shëno kërkesën të përmbushur me këtë dokument' })

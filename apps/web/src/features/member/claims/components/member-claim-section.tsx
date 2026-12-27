@@ -1,26 +1,39 @@
 'use client';
 
 import { ChevronRight, CircleAlert, type LucideIcon } from 'lucide-react';
-import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 export function revealClaimSection(target: HTMLElement) {
+  const firstRow =
+    target.closest('[data-claim-first-row]') === target
+      ? target.querySelector<HTMLDetailsElement>('details[data-case-disclosure]')
+      : null;
+  if (firstRow) firstRow.open = true;
   for (let parent: HTMLElement | null = target; parent; parent = parent.parentElement) {
     if (parent instanceof HTMLDetailsElement) parent.open = true;
   }
 }
 
-export function useClaimSectionArrival(page: RefObject<HTMLDivElement | null>, progressId: string) {
+export function useClaimSectionArrival(
+  page: RefObject<HTMLDivElement | null>,
+  progressId?: string
+) {
   useLayoutEffect(() => {
     function reveal() {
       const hash = window.location.hash;
       const anchored = Array.from(page.current?.querySelectorAll<HTMLElement>('[id]') ?? []).find(
         element => hash === `#${encodeURIComponent(element.id)}`
       );
-      const progress = hash.startsWith('#information-request-')
-        ? page.current?.querySelector<HTMLElement>(`#${progressId}`)
-        : null;
-      const target = anchored ?? progress;
-      if (!target?.closest('details:not([open])')) return;
+      const progress =
+        progressId && hash.startsWith('#information-request-')
+          ? page.current?.querySelector<HTMLElement>(`#${progressId}`)
+          : null;
+      const target = anchored || progress;
+      if (
+        !target ||
+        (!target.closest('details:not([open])') && !target.hasAttribute('data-claim-first-row'))
+      )
+        return;
       revealClaimSection(target);
       target.scrollIntoView?.({ block: 'start' });
     }
@@ -31,9 +44,36 @@ export function useClaimSectionArrival(page: RefObject<HTMLDivElement | null>, p
   }, [page, progressId]);
 }
 
+export function ClaimSectionScope({ children, ...props }: React.ComponentPropsWithoutRef<'div'>) {
+  const page = useRef<HTMLDivElement>(null);
+  useClaimSectionArrival(page);
+  return (
+    <div
+      {...props}
+      ref={page}
+      onClick={event => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        const link = (event.target as Element).closest('a[href^="#"]');
+        const hash = link?.getAttribute('href');
+        if (!hash) return;
+        const target = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[id]')).find(
+          node => hash === `#${encodeURIComponent(node.id)}`
+        );
+        if (target) revealClaimSection(target);
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function MemberClaimSection({
   label,
   icon: Icon,
+  sign,
+  className,
+  visibleNotice,
+  errorSelector,
   children,
   notice,
   summaryText,
@@ -42,7 +82,11 @@ export function MemberClaimSection({
   onToggle,
 }: Readonly<{
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  sign?: ReactNode;
+  className?: string;
+  visibleNotice?: boolean;
+  errorSelector?: string;
   children: ReactNode;
   notice?: string;
   summaryText?: ReactNode;
@@ -50,14 +94,58 @@ export function MemberClaimSection({
   childErrorLabel?: string;
   onToggle?: (open: boolean) => void;
 }>) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => {
+    const row = details.current;
+    if (!row || !errorSelector) return;
+    const selector = errorSelector;
+    let previous = new Map<Element, string>();
+    const update = () => {
+      const errors = new Map<Element, string>();
+      for (const node of row.querySelectorAll(selector)) {
+        const message = node.textContent?.trim();
+        if (message) errors.set(node, message);
+      }
+      if ([...errors].some(([node, message]) => previous.get(node) !== message)) {
+        revealClaimSection(row);
+      }
+      previous = errors;
+      setFailed(errors.size > 0);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(row, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['data-section-failed'],
+    });
+    return () => observer.disconnect();
+  }, [errorSelector]);
+  useLayoutEffect(() => {
+    const row = details.current;
+    if (!errorSelector || !row || row.open) return;
+    // A streamed row can mount after the scope processed the original fragment.
+    const target = Array.from(row.querySelectorAll<HTMLElement>('[id]')).find(
+      node => window.location.hash === `#${encodeURIComponent(node.id)}`
+    );
+    if (target) {
+      revealClaimSection(target);
+      target.scrollIntoView?.({ block: 'start' });
+    }
+  }, [errorSelector]);
   return (
     <details
-      className="group min-w-0 rounded-xl border border-border bg-card"
+      ref={details}
+      data-case-disclosure={errorSelector ? '' : undefined}
+      className={`group min-w-0 rounded-xl border border-border bg-card ${className ?? ''}`}
       onToggle={onToggle && (event => onToggle(event.currentTarget.open))}
     >
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span data-slot="tile" aria-hidden="true">
-          <Icon />
+          {Icon ? <Icon /> : sign}
         </span>
         {summaryText ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -67,20 +155,26 @@ export function MemberClaimSection({
         ) : (
           label
         )}
-        <span className="ms-auto flex shrink-0 items-center gap-2">
-          <span role="status">
-            {notice && (
+        <span className="ms-auto flex min-w-0 items-center flex-wrap justify-end gap-2">
+          <span role="status" className="inline-flex items-center gap-1">
+            {!failed && notice && (
               <>
                 {alert ? (
                   <CircleAlert aria-hidden="true" className="size-5 text-destructive" />
                 ) : (
                   <span aria-hidden="true" className="block size-2 rounded-full bg-primary" />
                 )}
-                <span className="sr-only">{notice}</span>
+                <span className={visibleNotice ? 'text-xs' : 'sr-only'}>{notice}</span>
               </>
             )}
           </span>
-          {childErrorLabel && (
+          {failed && (
+            <span role="status" className="inline-flex items-center gap-1 text-xs text-destructive">
+              <CircleAlert aria-hidden="true" className="size-5" />
+              {childErrorLabel}
+            </span>
+          )}
+          {!errorSelector && childErrorLabel && (
             <span
               role="status"
               className="hidden group-has-[[data-member-section-error]]:inline-flex"

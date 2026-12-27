@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { randomUUID } from 'node:crypto';
 import { claims, db } from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
@@ -45,6 +46,9 @@ export async function createCorrespondenceCase() {
 }
 
 export async function uploadCasePdf(page: Page, name: string) {
+  await openStaffCaseRow(
+    page.getByRole('button', { name: copy.documents.upload, exact: true, includeHidden: true })
+  );
   const upload = page.getByRole('button', { name: copy.documents.upload, exact: true });
   await upload.click();
   const dialog = page.getByRole('dialog', { name: copy.documents.upload });
@@ -56,6 +60,7 @@ export async function uploadCasePdf(page: Page, name: string) {
     buffer: pdf,
   });
   await dialog.getByRole('button', { name: copy.documents.upload, exact: true }).click();
+  await openStaffCaseRow(page.getByTestId('staff-claim-documents'));
   await expect(dialog).toBeHidden();
   await expect(
     page
@@ -66,6 +71,9 @@ export async function uploadCasePdf(page: Page, name: string) {
 }
 
 export async function recordBasis(page: Page, instrument: (typeof instruments)[number]) {
+  await openStaffCaseRow(
+    page.getByRole('region', { name: copy.authorities.title, includeHidden: true })
+  );
   const panel = page.getByRole('region', { name: copy.authorities.title });
   const form = panel.getByRole('form', { name: copy.authorities.record });
   await form.getByLabel(copy.authorities.kind).selectOption(instrument.kind);
@@ -219,6 +227,8 @@ export async function expectSingle(page: Page, query: CopyQuery, label: string) 
 }
 
 export async function expectRegisterSectionsOnce(page: Page, listText: string) {
+  await openStaffCaseRow(page.getByTestId('staff-correspondence-list'));
+  await openStaffCaseRow(page.locator('#staff-claim-case-basis'));
   const anchor = 'staff-case-register';
   await expectSingle(
     page,

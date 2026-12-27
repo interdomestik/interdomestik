@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { claimEscalationAgreements, db, eq } from '@interdomestik/database';
 import { and } from 'drizzle-orm';
@@ -69,9 +70,10 @@ test.describe('Recovery decision visibility', () => {
       await expect(memberPage.getByText(internalExplanation)).toHaveCount(0);
 
       await gotoApp(staffPage, routes.staffClaimDetail(claimId, testInfo), testInfo, {
-        marker: 'staff-recovery-decision-summary',
+        marker: 'staff-claim-detail-ready',
       });
 
+      await openStaffCaseRow(staffPage.getByTestId('staff-recovery-decision-summary'));
       const staffDecisionSummary = staffPage.locator(
         '[data-testid="staff-recovery-decision-summary"]:visible'
       );
@@ -100,6 +102,7 @@ test.describe('Recovery decision visibility', () => {
       await expect(memberPage.getByText(/conflict of interest|integrity concern/i)).toHaveCount(0);
 
       await staffPage.reload();
+      await openStaffCaseRow(staffPage.getByTestId('staff-recovery-decision-summary'));
       await expect(staffDecisionSummary.getByText(internalExplanation)).toBeVisible();
     } finally {
       if (existingDecision?.id) {

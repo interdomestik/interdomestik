@@ -18,21 +18,27 @@ export function StaffCaseHandling({
 }>) {
   return (
     <section
+      data-claim-first-row
       aria-labelledby={`${SECTION_HANDLING}-title`}
       className={styles.handling}
       data-testid="staff-claim-detail-actions"
       id={SECTION_HANDLING}
     >
-      <h2 className={SECTION_HEADING} id={`${SECTION_HANDLING}-title`}>
+      <h2 className={`sr-only ${SECTION_HEADING}`} id={`${SECTION_HANDLING}-title`}>
         {title}
       </h2>
-      {panel.assignmentOptions.length > 0 ? (
-        <p className={styles.handover} data-testid="staff-claim-reassignment-guidance">
-          {reassignmentGuidance}
-        </p>
-      ) : null}
       <div className="mt-3">
-        <ClaimActionPanel {...panel} />
+        <ClaimActionPanel
+          {...panel}
+          disclosed
+          assignmentGuidance={
+            panel.assignmentOptions.length > 0 ? (
+              <p className={styles.handover} data-testid="staff-claim-reassignment-guidance">
+                {reassignmentGuidance}
+              </p>
+            ) : null
+          }
+        />
       </div>
     </section>
   );

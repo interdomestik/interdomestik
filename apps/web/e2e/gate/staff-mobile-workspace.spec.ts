@@ -1,3 +1,5 @@
+import { expectStaffCaseLayout, expectStaffCaseWords } from './staff-case-mobile-layout';
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { E2E_CASE_FIXTURES } from '@interdomestik/database';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
@@ -14,17 +16,6 @@ import {
 } from './staff-case-workspace-presentation';
 
 test.use({ viewport: { width: 390, height: 844 } });
-
-const WORKSPACE_SECTIONS = [
-  'staff-claim-handling',
-  'staff-claim-requests',
-  'staff-claim-documents',
-  'staff-claim-messages',
-  'staff-claim-case-basis',
-  'staff-claim-procedure',
-  'staff-claim-context',
-  'staff-status-history',
-] as const;
 
 async function expectMoreFocusReturn(page: Page, staff: boolean): Promise<void> {
   const nav = page.getByTestId('role-shell-bottom-nav');
@@ -155,49 +146,32 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   });
   // Cached routes stay mounted but hidden, so only the visible workspace is the page under test.
   const workspace = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
-  await expect(workspace.getByTestId('messaging-panel')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectStaffCaseWords(workspace);
+  const publicPanel = workspace.getByTestId('messaging-panel');
+  const internalToggle = workspace.getByTestId('internal-note-toggle');
+  for (const target of [
+    publicPanel,
+    workspace.getByTestId('staff-update-claim-button'),
+    workspace.getByTestId('staff-assign-claim-button'),
+    workspace.getByTestId('staff-claim-workspace-nav'),
+  ]) {
+    await openStaffCaseRow(target);
+  }
+  await expect(publicPanel).toBeVisible();
   await expect(workspace.getByTestId('staff-claim-reply-guidance')).toBeVisible();
-  const audience = workspace.getByTestId('messaging-public-audience');
+  const audience = workspace.getByTestId('messaging-public-audience').filter({ visible: true });
   const toggle = workspace.getByTestId('internal-note-toggle');
-  const privateGuidance = workspace.getByTestId('staff-claim-internal-note-guidance');
+  const privateGuidance = workspace
+    .getByTestId('staff-claim-internal-note-guidance')
+    .filter({ visible: true });
   await expect(privateGuidance).toHaveCount(0);
   await expect(audience).toBeVisible();
-  for (const width of [360, 375, 390, 430, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    await expectReflow(page);
-    const picker = await workspace.locator('#claim-status-select').boundingBox();
-    expect(picker?.height).toBeGreaterThanOrEqual(44);
-    expect(picker?.width).toBeGreaterThanOrEqual(44);
-    for (const control of [
-      'staff-assign-claim-button',
-      'staff-update-claim-button',
-      'send-message-button',
-    ]) {
-      const box = await workspace.getByTestId(control).boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(56);
-    }
-    const sectionNav = workspace.getByTestId('staff-claim-workspace-nav');
-    await expect(sectionNav.getByRole('link')).toHaveCount(WORKSPACE_SECTIONS.length);
-    for (const section of WORKSPACE_SECTIONS) {
-      const link = sectionNav.locator(`a[href="#${section}"]`);
-      await expect(link).toHaveCount(1);
-      await link.click();
-      const target = workspace.locator(`[id="${section}"]`);
-      await expect(target).toBeVisible();
-      await expect
-        .poll(() =>
-          target.evaluate(element => {
-            const header = document.querySelector('[data-testid="role-shell"] > div > header');
-            return (
-              element.getBoundingClientRect().top - (header?.getBoundingClientRect().bottom ?? 0)
-            );
-          })
-        )
-        .toBeGreaterThanOrEqual(0);
-    }
-  }
+  await expectStaffCaseLayout(page, workspace);
 
   // At 320px, change only the audience of an empty draft. Status notes stay public.
+  await openStaffCaseRow(publicPanel, false);
+  await openStaffCaseRow(internalToggle);
   await toggle.click();
   await expect(audience).toHaveCount(0);
   await expect(workspace.getByTestId('messaging-internal-audience')).toBeVisible();
@@ -205,6 +179,8 @@ test('assigned staff case stays inside the shared mobile shell', async ({
   await expect(workspace.getByTestId('staff-status-note-audience')).toBeVisible();
   await expectReflow(page);
   await toggle.click();
+  await openStaffCaseRow(internalToggle, false);
+  await openStaffCaseRow(publicPanel);
   await expect(audience).toBeVisible();
 
   await expect(privateGuidance).toHaveCount(0);

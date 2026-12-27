@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import {
   claims,
@@ -110,6 +111,7 @@ test.describe('nine-role claim access matrix', () => {
     await gotoApp(page, routes.staffClaimDetail(caseId, info), info, {
       marker: ALLOWED_MARKERS.staff,
     });
+    await openStaffCaseRow(page.getByTestId('messaging-panel'));
     await expect(page.getByText(publicMessage.content).first()).toBeVisible();
     await expect(page.getByText(internalMessage.content).first()).toBeVisible();
 
@@ -118,6 +120,7 @@ test.describe('nine-role claim access matrix', () => {
       marker: 'member-claim-detail-page',
     });
     await openMemberCaseSection(page, '[data-testid="member-claim-detail-messaging"]');
+    await openStaffCaseRow(page.getByTestId('messaging-panel'));
     await expect(page.getByText(publicMessage.content).first()).toBeVisible();
     await expect(page.getByText(internalMessage.content)).toHaveCount(0);
   });

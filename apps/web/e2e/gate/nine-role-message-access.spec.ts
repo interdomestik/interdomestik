@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import {
   E2E_CASE_FIXTURES,
   E2E_DISCOVERY_THREADS,
@@ -148,6 +149,7 @@ async function expectManagerSurface(
       await expectBodyOmitsSentinels(page, sentinels);
       return;
     }
+    if (surface === 'staff') await openStaffCaseRow(page.getByTestId('claim-message-summary'));
     await expect(card).toBeVisible();
     await expect(card.getByTestId('claim-message-summary-count')).toHaveText(/^\d+$/);
     await expect(card.getByTestId('claim-message-summary-count')).toHaveText(

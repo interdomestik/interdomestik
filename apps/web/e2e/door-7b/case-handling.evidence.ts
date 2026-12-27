@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from '../gate/staff-case-disclosures';
 import { randomUUID } from 'node:crypto';
 import type { Locator } from '@playwright/test';
 import { routes } from '../routes';
@@ -37,6 +38,7 @@ test('the owning member and assigned staff exchange public messages with staff-o
   const staff = await openDoor();
   const staffActor = await staff.login('KS_STAFF', 'sq');
   await staff.visit(routes.staffClaimDetail(anchor.id, 'sq'), 'staff-claim-detail-ready');
+  await openStaffCaseRow(staff.page.getByTestId('messaging-panel'));
   const staffPanel = staff.page
     .getByTestId('staff-claim-detail-messaging')
     .getByTestId('messaging-panel');
@@ -106,6 +108,7 @@ test('assigned staff updates the seeded case and a branch manager has read-only 
 
   const note = `WP-19 staff verification ${randomUUID()}`;
   const handling = staff.page.getByTestId('staff-claim-detail-actions');
+  await openStaffCaseRow(handling.getByTestId('staff-update-claim-button'));
   await handling.locator('#claim-status-select').click();
   await staff.page.getByRole('option', { name: 'Verifikim', exact: true }).click();
   await handling.getByLabel('Shënim statusi').fill(note);

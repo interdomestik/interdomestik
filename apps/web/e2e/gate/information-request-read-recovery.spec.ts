@@ -1,12 +1,10 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
-import en from '../../src/messages/en/claims.json';
-import mk from '../../src/messages/mk/claims.json';
 import sq from '../../src/messages/sq/claims.json';
-import sr from '../../src/messages/sr/claims.json';
 import { withInformationRequestFixture } from './information-request.fixture';
 import {
   READ_RECOVERY_TIMEOUT_MS,
@@ -22,7 +20,8 @@ import {
   type ReadSeamCounts,
   type ReadSeamMode,
 } from './information-request-read-result.fixture';
-import { activateRootFontScale, visible } from './staff-case-workspace-presentation';
+import { expectRecoveryContained } from './information-request-read-layout';
+import { visible } from './staff-case-workspace-presentation';
 
 // Injected serialized read-result faults over the real Next router.refresh() transport. This is
 // not a database failure: a genuinely thrown server read is covered by the page unit tests.
@@ -30,10 +29,6 @@ const PROJECT = 'gate-ks-sq';
 const RETRY_NAME = 'Provoni përsëri';
 const DRAFT_PREFIX = 's7-read-recovery-draft';
 const NAV_MARK = '__s7ReadRecoveryNativeNavigation';
-const CATALOG_LABELS = Object.entries({ en, sq, mk, sr }).map(
-  ([locale, messages]) => [locale, messages.claims.informationRequests.retryRead] as const
-);
-const LAYOUT_SCOPE = 'layout-only catalog label substitution on the rendered retry button';
 type Draft = { field: Locator; value: string };
 type Scenario = {
   queue: (testInfo: TestInfo) => string;
@@ -65,17 +60,19 @@ const SCENARIOS: Record<ReadResultAudience, Scenario> = {
     queue: info => routes.staffClaims(info),
     detail: (claimId, info) => routes.staffClaimDetail(claimId, info),
     ready: page => visible(page, 'staff-claim-detail-ready'),
-    messaging: page => visible(page, 'staff-claim-detail-messaging'),
+    messaging: page => visible(page, 'messaging-panel'),
   },
 };
 
 async function fillDrafts(page: Page, audience: ReadResultAudience): Promise<Draft[]> {
+  if (audience === 'staff') await openStaffCaseRow(page.getByTestId('messaging-panel'));
   const messaging = SCENARIOS[audience].messaging(page);
   await expect(messaging).toHaveCount(1);
   const textbox = messaging.getByRole('textbox');
   await expect(textbox).toHaveCount(1);
   const drafts: Draft[] = [{ field: textbox, value: `${DRAFT_PREFIX}-${audience}-message` }];
   if (audience === 'staff') {
+    await openStaffCaseRow(page.getByTestId('staff-information-request-form'));
     const form = visible(page, 'staff-information-request-form');
     await expect(form).toHaveCount(1);
     for (const name of ['requestedInformation', 'explanationForMember', 'dueAt']) {
@@ -149,63 +146,6 @@ async function openFailedDetail(
   await seam.finishInitial();
   const quiet = { initialNavigation: 1, backgroundInitial: 0, initialOutstanding: 0, errors: 0 };
   expect(seam.counts()).toMatchObject(quiet);
-}
-
-// Page-side: measures in the same task as an optional swap of the single label text node (React
-// keeps the node identity) and restores the original data before returning.
-function measureFit(node: Element, label: string | null) {
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-  const texts: Text[] = [];
-  for (let next = walker.nextNode(); next; next = walker.nextNode()) {
-    if (next instanceof Text && next.data.trim() !== '') texts.push(next);
-  }
-  const [text] = texts;
-  if (texts.length !== 1 || !text) throw new Error('S7 layout measurement expected one label');
-  const original = text.data;
-  if (label !== null) text.data = label;
-  try {
-    const { left, right, width } = node.getBoundingClientRect();
-    const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const { scrollWidth, clientWidth } = node;
-    return { left, right, width, scrollWidth, clientWidth, rootPx, viewport: window.innerWidth };
-  } finally {
-    text.data = original;
-  }
-}
-
-// Doubled root text at 320px: the error, the actual button and all four catalog labels must fit.
-async function expectRecoveryContained(ctx: Context, testInfo: TestInfo): Promise<void> {
-  const { page } = ctx;
-  const original = page.viewportSize();
-  if (!original) throw new Error('Gate project must define a viewport');
-  try {
-    await page.setViewportSize({ width: 320, height: original.height });
-    const rootPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const scaled = await activateRootFontScale(page, await page.evaluate(rootPx));
-    const rows = [
-      { name: 'error', target: ctx.status, label: null },
-      { name: 'retry-actual', target: ctx.retry, label: null },
-      ...CATALOG_LABELS.map(([locale, label]) => ({ name: locale, target: ctx.retry, label })),
-    ];
-    const table: ({ name: string } & ReturnType<typeof measureFit>)[] = [];
-    for (const { name, target, label } of rows) {
-      await target.scrollIntoViewIfNeeded();
-      table.push({ name, ...(await target.evaluate(measureFit, label)) });
-    }
-    const body = JSON.stringify({ scope: LAYOUT_SCOPE, rootFontPx: scaled, rows: table });
-    const artifact = `information-request-read-recovery-${ctx.audience}-fit`;
-    await testInfo.attach(artifact, { body, contentType: 'application/json' });
-    for (const fit of table) {
-      expect(fit.rootPx, fit.name).toBe(scaled);
-      expect(fit.width, fit.name).toBeGreaterThan(0);
-      expect(fit.left, fit.name).toBeGreaterThanOrEqual(0);
-      expect(fit.right, fit.name).toBeLessThanOrEqual(fit.viewport + 1);
-      expect(fit.scrollWidth, fit.name).toBeLessThanOrEqual(fit.clientWidth + 1);
-    }
-  } finally {
-    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
-    await page.setViewportSize(original);
-  }
 }
 
 async function runScenario(

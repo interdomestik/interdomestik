@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
@@ -31,8 +32,9 @@ test.describe('Matter allowance visibility', () => {
     ).toHaveText('2');
 
     await gotoApp(staffPage, routes.staffClaimDetail(claimId, testInfo), testInfo, {
-      marker: 'staff-claim-detail-matter-allowance',
+      marker: 'staff-claim-detail-ready',
     });
+    await openStaffCaseRow(staffPage.getByTestId('staff-claim-detail-matter-allowance'));
 
     const staffMatterAllowance = staffPage
       .locator('[data-testid="staff-claim-detail-matter-allowance"]:visible')

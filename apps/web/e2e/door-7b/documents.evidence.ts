@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from '../gate/staff-case-disclosures';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { routes } from '../routes';
@@ -158,6 +159,7 @@ test('member evidence reaches assigned staff and both document GETs enforce acce
   const staff = await openDoor();
   await staff.login('KS_STAFF', 'sq');
   await staff.visit(routes.staffClaimDetail(anchor.id, 'sq'), 'staff-claim-detail-ready');
+  await openStaffCaseRow(staff.page.getByTestId('staff-claim-documents'));
   const staffRow = staff.page
     .getByTestId('staff-claim-documents')
     .getByTestId('ops-document-row')

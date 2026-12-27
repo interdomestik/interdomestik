@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import type { TestInfo } from '@playwright/test';
 
 import mkAgent from '../../src/messages/mk/agent.json';
@@ -96,6 +97,7 @@ test.describe('pages reached with Back after a server action', () => {
       const contents = [`${memberId} deleted note`, `${memberId} kept note`] as const;
       await addMemberNotes(member, contents);
       await openStaffCase(page, info, claimId);
+      await openStaffCaseRow(page.getByText(contents[0], { exact: true }));
       const note = (content: string) => visible(page.getByText(content, { exact: true }));
       await note(contents[0]).locator('..').getByRole('button').click();
       const answer = await holdActionAnswers(page);
@@ -104,6 +106,7 @@ test.describe('pages reached with Back after a server action', () => {
         .click();
       await answer.saved;
       await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver, 'on the way');
+      await openStaffCaseRow(page.getByText(contents[1], { exact: true }));
       await expect(note(contents[1])).toHaveCount(1);
       await expect(note(contents[0])).toHaveCount(0);
     });
@@ -116,6 +119,7 @@ test.describe('pages reached with Back after a server action', () => {
     await withRefreshFixture(info, async ({ claimId, memberId }) => {
       await provideRandomUuid(staffPage);
       await openStaffCase(staffPage, info, claimId);
+      await openStaffCaseRow(staffPage.getByTestId('office-agent-contact-panel'));
       const create = staffPage.getByRole('button', {
         name: copy(info).claims.claims.officeContact.create,
         exact: true,
@@ -128,6 +132,7 @@ test.describe('pages reached with Back after a server action', () => {
       await create.click();
       await second.saved;
       await leaveAndComeBack(staffPage, info, STAFF_PAGES, second.deliver);
+      await openStaffCaseRow(staffPage.getByTestId('office-agent-contact-panel'));
       await expect(requests).toHaveCount(2);
 
       await initializeConsent(agentPage);

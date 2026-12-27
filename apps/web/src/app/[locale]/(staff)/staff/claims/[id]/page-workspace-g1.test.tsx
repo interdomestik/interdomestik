@@ -3,7 +3,6 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   LOCALES,
-  WORKSPACE_REGIONS,
   claimText,
   hoisted,
   mockClaimOnce,
@@ -13,21 +12,24 @@ import {
 
 vi.unmock('next-intl');
 
-const STAFF_REGIONS = [...WORKSPACE_REGIONS];
-
 describe('G1 staff claim basis and procedure', () => {
   it.each(LOCALES)('preserves the section order and case destinations (%s)', async locale => {
     await mockClaimOnce({ status: 'verification' });
     await renderWorkspacePage(locale);
 
     expect(sectionLinks()).toEqual([
-      ...STAFF_REGIONS.slice(0, 2),
+      'staff-claim-handling',
+      'staff-claim-requests',
       'staff-claim-documents',
-      STAFF_REGIONS[2],
+      'staff-claim-messages',
       'staff-claim-case-basis',
       'staff-claim-procedure',
-      ...STAFF_REGIONS.slice(3),
+      'staff-claim-context',
+      'staff-status-history',
     ]);
+    for (const id of ['staff-claim-case-basis', 'staff-claim-procedure']) {
+      document.getElementById(id)?.closest('details')?.querySelector('summary')?.click();
+    }
     const basis = screen.getByRole('region', {
       name: claimText(locale, 'details.workspace.basis'),
     });

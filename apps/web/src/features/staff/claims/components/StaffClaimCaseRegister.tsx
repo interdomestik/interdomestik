@@ -1,3 +1,5 @@
+import { FileText, Landmark, ShieldCheck } from 'lucide-react';
+import { StaffClaimSection } from './staff-claim-section';
 import { InboundEvidenceUploadForm } from '@/features/claims/components/InboundEvidenceUploadForm';
 import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-upload';
 import {
@@ -24,55 +26,64 @@ import {
   SECTION_PROCEDURE,
   SECTION_REQUESTS,
 } from './staff-claim-workspace-view';
-
 type RegisterPresentation = Readonly<{
   basisLabel: string;
+  errorLabel: string;
   procedureLabel: string;
   statusLabel: string;
   status: string;
   links: readonly StaffClaimSectionLink[];
 }>;
-
 type RegisterOptions = Readonly<{
   correspondencePage?: number;
   evidencePage?: number;
   adminQuery?: AdminCorrespondenceQuery;
   presentation?: RegisterPresentation;
 }>;
-
 function RegisterPanels({
-  presentation: { basisLabel, procedureLabel, statusLabel, status, links },
+  presentation: { basisLabel, errorLabel, procedureLabel, statusLabel, status, links },
   fields,
-  details,
-}: Readonly<{ presentation: RegisterPresentation; fields: ReactNode; details?: ReactNode }>) {
+  authorities,
+  children,
+}: Readonly<{
+  presentation: RegisterPresentation;
+  fields: ReactNode;
+  authorities?: ReactNode;
+  children?: ReactNode;
+}>) {
   const evidence = links.find(link => link.id === SECTION_DOCUMENTS);
   const actions = links.filter(
     link => link.id === SECTION_HANDLING || link.id === SECTION_REQUESTS
   );
   return (
     <>
-      <section id={SECTION_CASE_BASIS} aria-labelledby={`${SECTION_CASE_BASIS}-title`}>
-        <h2 id={`${SECTION_CASE_BASIS}-title`}>{basisLabel}</h2>
-        {fields}
-        {evidence && <a href={`#${evidence.id}`}>{evidence.label}</a>}
-      </section>
-      <section id={SECTION_PROCEDURE} aria-labelledby={`${SECTION_PROCEDURE}-title`}>
-        <h2 id={`${SECTION_PROCEDURE}-title`}>{procedureLabel}</h2>
-        <dl>
-          <div>
-            <dt>{statusLabel}</dt>
-            <dd>{status}</dd>
-          </div>
-        </dl>
-        <ul>
-          {actions.map(action => (
-            <li key={action.id}>
-              <a href={`#${action.id}`}>{action.label}</a>
-            </li>
-          ))}
-        </ul>
-        {details}
-      </section>
+      <StaffClaimSection icon={FileText} label={basisLabel} childErrorLabel={errorLabel}>
+        <section id={SECTION_CASE_BASIS} aria-labelledby={`${SECTION_CASE_BASIS}-title`}>
+          <h2 id={`${SECTION_CASE_BASIS}-title`}>{basisLabel}</h2>
+          {fields}
+          {evidence && <a href={`#${evidence.id}`}>{evidence.label}</a>}
+        </section>
+      </StaffClaimSection>
+      {authorities}
+      <StaffClaimSection icon={Landmark} label={procedureLabel} childErrorLabel={errorLabel}>
+        <section id={SECTION_PROCEDURE} aria-labelledby={`${SECTION_PROCEDURE}-title`}>
+          <h2 id={`${SECTION_PROCEDURE}-title`}>{procedureLabel}</h2>
+          <dl>
+            <div>
+              <dt>{statusLabel}</dt>
+              <dd>{status}</dd>
+            </div>
+          </dl>
+          <ul>
+            {actions.map(action => (
+              <li key={action.id}>
+                <a href={`#${action.id}`}>{action.label}</a>
+              </li>
+            ))}
+          </ul>
+          {children}
+        </section>
+      </StaffClaimSection>
     </>
   );
 }
@@ -96,7 +107,6 @@ async function BranchSummary({ claimId, locale, session, authority }: RegisterPr
     readBranchCorrespondenceSummary(session, authority, claimId),
     getTranslations({ locale, namespace: 'staff-correspondence.summary' }),
   ]);
-
   return (
     <section
       aria-labelledby="staff-correspondence-summary"
@@ -139,6 +149,7 @@ async function StaffRegister({
   documents,
   correspondencePage,
   evidencePage,
+  locale,
   adminQuery,
   presentation,
 }: RegisterProps) {
@@ -157,7 +168,7 @@ async function StaffRegister({
   ) : (
     <RegisterReadError code={caseFields.code} />
   );
-  const details = (
+  const authorityControls = (
     <>
       {!citationNames.ok && <RegisterReadError code={citationNames.code} />}
       {canWrite && documents === null && <RegisterReadError code="INTERNAL_SERVER_ERROR" />}
@@ -179,6 +190,10 @@ async function StaffRegister({
       ) : (
         <RegisterReadError code={authorities.code} />
       )}
+    </>
+  );
+  const details = (
+    <>
       {correspondence.ok ? (
         <ClaimCorrespondenceList
           claimId={claimId}
@@ -207,13 +222,31 @@ async function StaffRegister({
       )}
     </>
   );
-  return presentation ? (
-    <RegisterPanels presentation={presentation} fields={fields} details={details} />
-  ) : (
-    <>
-      {fields}
+  if (!presentation)
+    return (
+      <>
+        {fields}
+        {authorityControls}
+        {details}
+      </>
+    );
+  const t = await getTranslations({ locale, namespace: 'staff-correspondence.authorities' });
+  return (
+    <RegisterPanels
+      presentation={presentation}
+      fields={fields}
+      authorities={
+        <StaffClaimSection
+          icon={ShieldCheck}
+          label={t('title')}
+          childErrorLabel={presentation.errorLabel}
+        >
+          {authorityControls}
+        </StaffClaimSection>
+      }
+    >
       {details}
-    </>
+    </RegisterPanels>
   );
 }
 

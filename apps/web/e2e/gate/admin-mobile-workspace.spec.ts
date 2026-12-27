@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import {
   E2E_CASE_FIXTURES,
   E2E_DISCOVERY_THREADS,
@@ -139,6 +140,7 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   await gotoApp(staffPage, routes.staffClaimDetail(claim.id, info), info, {
     marker: 'staff-claim-detail-ready',
   });
+  await openStaffCaseRow(staffPage.getByTestId('messaging-panel'));
   const staffMessages = staffPage.getByTestId('messaging-panel').filter({ visible: true });
   for (const content of expectedMessages) {
     await expect(staffMessages.getByText(content, { exact: true })).toBeVisible();
@@ -148,6 +150,7 @@ test('admin drawer, claims list and same-case detail reflow without covering con
   ).toBeVisible();
   // The KS anchor is assigned; the MK catalogue case is unassigned. Keep the existing
   // assigned-staff evidence admission instead of turning this presentation gate into a grant.
+  await openStaffCaseRow(staffPage.getByTestId('staff-claim-documents'));
   const staffDocuments = staffPage.getByTestId('staff-claim-documents').filter({ visible: true });
   if (claim.staffId) {
     await expect(staffDocuments.getByText(document.name, { exact: true })).toBeVisible();

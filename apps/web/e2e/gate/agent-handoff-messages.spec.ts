@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { auditLog, claimMessages, claims, dbAdmin, notifications } from '@interdomestik/database';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -88,6 +89,7 @@ test('synthetic member message reaches assigned staff, whose public acknowledgem
       await gotoApp(staffPage, routes.staffClaimDetail(claimId, info), info, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('messaging-panel'));
       const staffPanel = staffPage
         .locator('[data-testid="staff-claim-detail-ready"]:visible')
         .last()

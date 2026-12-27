@@ -163,6 +163,22 @@ describe('MessageInput', () => {
     expect(send).toHaveBeenLastCalledWith('P3 will review the case.', false, expect.any(String));
   });
 
+  it('keeps the dedicated internal composer private even when its audience is unchecked', async () => {
+    const send = vi.fn().mockResolvedValue(true);
+    render(<MessageInput audience="internal" allowInternal onSendMessage={send} />);
+    const input = screen.getByTestId('message-input');
+    const toggle = screen.getByTestId('internal-note-toggle');
+    fireEvent.change(input, { target: { value: 'Office note' } });
+    expect(input).toHaveAccessibleDescription('Internal note');
+    expect(screen.queryByTestId('messaging-public-audience')).not.toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(toggle);
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(input).toHaveValue(''));
+    expect(send).toHaveBeenCalledExactlyOnceWith('Office note', true, expect.any(String));
+  });
+
   it('clears input after successful send', async () => {
     const onSendMessage = vi.fn().mockResolvedValue(true);
 

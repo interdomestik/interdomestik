@@ -33,7 +33,7 @@ export async function saveStaffAssignment({
   const result = await assignClaim(claimId, nextAssigneeId);
   if (!result.success) {
     toast.error(t('staff_actions.error.title'), { description: result.error });
-    return;
+    return result.error ?? t('staff_actions.error.title');
   }
   toast.success(t('staff_actions.success.title'), { description: successDescription });
   if (assignmentExitHref && nextAssigneeId !== null && nextAssigneeId !== staffId) {

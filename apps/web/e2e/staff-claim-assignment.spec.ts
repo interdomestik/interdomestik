@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './gate/staff-case-disclosures';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
@@ -25,6 +26,7 @@ test.describe('Staff Claim Assignment MVP', () => {
       await page.goto(detailHref);
       await expect(page).toHaveURL(/\/staff\/claims\/[^/]+$/);
       await expect(visible('staff-claim-detail-ready')).toBeVisible();
+      await openStaffCaseRow(page.getByTestId('staff-assignment-select'));
       const select = visible('staff-assignment-select');
       if (
         (await select.isEnabled()) &&
