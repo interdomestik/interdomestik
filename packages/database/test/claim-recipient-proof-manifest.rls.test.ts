@@ -29,7 +29,7 @@ import {
   mark,
   reserve,
   staff,
-} from './claim-recipient-proof.fixture';
+} from './claim-recipient-proof-sql.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
@@ -187,20 +187,25 @@ async function proveManifest(t: TestContext, connections: Connection) {
       { access: foreignTenant }
     );
     await assert.rejects(mismatchedScope, { code: 'P1206' });
+    const [clock] =
+      await admin`select date_trunc('milliseconds', clock_timestamp())::text as started_at`;
     await restricted(runtime, async tx => {
       await staff(tx);
       await tx`insert into claim_correspondence_dispatch_proofs
         (tenant_id, claim_id, correspondence_id, destination, address_source, source_reference,
-          recorded_by, recorded_at, active_delivered_id, version)
+          recorded_by, recorded_at, active_delivered_id, active_acknowledged_id, version)
         values (${entry.tenant_id}, ${entry.claim_id}, ${entry.id}, 'recipient@example.test',
-          'official_register', 'Directory', ${foreignActor}, ${hour(8)}, ${entry.id}, 99)`;
+          'official_register', 'Directory', ${foreignActor}, ${hour(8)}, ${entry.id}, ${entry.id}, 99)`;
       await insertEntry(tx, entry);
     });
-    const [row] = await admin`select recorded_by, recorded_at, active_delivered_id, version
+    const [row] =
+      await admin`select recorded_by, active_delivered_id, active_acknowledged_id, version,
+        recorded_at between ${clock.started_at}::timestamptz and clock_timestamp() as used_db_clock
       from claim_correspondence_dispatch_proofs where correspondence_id = ${entry.id}`;
     assert.equal(row.recorded_by, homeActor);
-    assert.ok(row.recorded_at > new Date(hour(8)));
+    assert.equal(row.used_db_clock, true);
     assert.equal(row.active_delivered_id, null);
+    assert.equal(row.active_acknowledged_id, null);
     assert.equal(row.version, 0);
   });
 

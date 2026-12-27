@@ -76,7 +76,8 @@ export function recipientProofFailure(error: unknown) {
         cause.code === '40001' ||
         (cause.code === '23505' &&
           'constraint_name' in cause &&
-          cause.constraint_name === 'claim_observations_correlation_uq')
+          (cause.constraint_name === 'claim_observations_correlation_uq' ||
+            cause.constraint_name === 'claim_observations_correction_uq'))
       )
         return { ok: false, code: 'conflict' } as const;
     }

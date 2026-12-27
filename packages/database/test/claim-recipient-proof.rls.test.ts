@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import type { TransactionSql } from 'postgres';
 
+import { withDomainPools } from './claim-correspondence-domain.fixture';
 import {
   foreignActor,
   homeActor,
-  inboundInput,
-  insertEntry,
   outboundInput,
   restricted,
+  unique,
   withRegisterDb,
   type Connection,
 } from './claim-correspondence.fixture';
@@ -23,12 +23,16 @@ import {
   fixture,
   hour,
   observe,
-  proveCommands,
-  proveEarlierReceivedEvidence,
   refusal,
   reserve,
   staff,
+} from './claim-recipient-proof-sql.fixture';
+import {
+  proveCommands,
+  proveEarlierReceivedEvidence,
+  proveReplyFollowUp,
 } from './claim-recipient-proof.fixture';
+import { overlap } from './pool-proof.fixture';
 
 async function proveObservations(t: TestContext, connections: Connection) {
   const { admin, runtime } = connections;
@@ -59,7 +63,7 @@ async function proveObservations(t: TestContext, connections: Connection) {
     const [c1] = await command(tx => correct(tx, entry, d1.id));
     await assert.rejects(
       command(tx => correct(tx, entry, d1.id)),
-      conflict
+      unique('claim_observations_correction_uq')
     );
     await assert.rejects(
       command(tx => correct(tx, entry, c1.id)),
@@ -76,24 +80,13 @@ async function proveObservations(t: TestContext, connections: Connection) {
         .length,
       3
     );
+    await command(tx => correct(tx, entry, d2.id));
+    const [correctedState] = await command(
+      tx => tx`select active_delivered_id, version
+      from claim_correspondence_dispatch_proofs where correspondence_id = ${entry.id}`
+    );
+    assert.deepEqual(correctedState, { active_delivered_id: null, version: 4 });
   });
-
-  await t.test(
-    'only real replies affect follow-up and an automated receipt is never a reply',
-    async () => {
-      const [original] =
-        await admin`select follow_up_at, (select count(*)::int from claim_correspondence
-        where in_reply_to_id = ${entry.id}) as replies from claim_correspondence where id = ${entry.id}`;
-      assert.deepEqual(original, { follow_up_at: new Date(hour(10)), replies: 0 });
-      const reply = { ...inboundInput(claim), in_reply_to_id: entry.id };
-      await restricted(runtime, tx => insertEntry(tx, reply));
-      const [state] = await command(
-        tx => tx`select active_acknowledged_id from claim_correspondence_dispatch_proofs
-      where correspondence_id = ${entry.id}`
-      );
-      assert.equal(state.active_acknowledged_id, null);
-    }
-  );
 
   await t.test('refuses before-dispatch receipt evidence and a future observation', async () => {
     await assert.rejects(
@@ -276,16 +269,22 @@ test('WP-12 recipient proof under the provisioned restricted role', async t => {
         'a stale correction cannot clear its replacement through another connection',
         () => proveCorrectionRace(connections)
       );
-      await t.test(
-        'a sealed pre-dispatch PDF and an office receipt cannot prove acknowledgment',
-        () => proveEarlierReceivedEvidence(connections)
-      );
-      await t.test(
-        'proof and observation commands replay exactly through the restricted pool',
-        () => proveCommands(connections)
-      );
+      await withDomainPools(connections.admin, connections.runtime, async () => {
+        await t.test(
+          'a sealed pre-dispatch PDF and an office receipt cannot prove acknowledgment',
+          () => proveEarlierReceivedEvidence(connections)
+        );
+        await t.test(
+          'only real replies affect follow-up and an automated receipt is never a reply',
+          () => proveReplyFollowUp(connections)
+        );
+        await t.test(
+          'proof and observation commands replay exactly through the restricted pool',
+          () => proveCommands(connections)
+        );
+      });
     },
-    2,
+    overlap('claim-recipient-proof', 2),
     true
   );
 });

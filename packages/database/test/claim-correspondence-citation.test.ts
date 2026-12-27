@@ -22,7 +22,7 @@ import {
   withRegisterDb,
 } from './claim-correspondence.fixture';
 
-import { proveUncitedReplacement } from './claim-recipient-proof.fixture';
+import { proveUncitedReplacement } from './claim-recipient-proof-sql.fixture';
 
 const frozen = { code: 'P1203' };
 const evidenceFk = 'claim_authorities_evidence_document_fk';
