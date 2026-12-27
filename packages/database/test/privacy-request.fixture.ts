@@ -8,13 +8,13 @@ import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { insertRows, seedPrivacyRights, subject, tenant } from './privacy-rights.fixture';
-import type { Row } from './privacy-rights-case.fixture';
+import { otherTenant, type Row } from './privacy-rights-persons.fixture';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 
 /** A second tenant with a person of the same name as the subject. */
-export const other = { tenant: 'privacy-test-other', user: 'privacy-test-namesake' };
+export const other = { tenant: otherTenant, user: 'privacy-test-namesake' };
 
 export type Line = Readonly<{
   item: string;
@@ -212,23 +212,19 @@ export async function withPrivacyBench(
     else await migrateJournalThrough(admin, migrations, '0130_wp13c_privacy_requests');
     await seedPrivacyRights(admin);
     const now = new Date().toISOString();
-    await add(
-      admin,
-      ['tenants', { id: other.tenant, name: 'Other', legal_name: 'Other', country_code: 'XK' }],
-      [
-        'user',
-        {
-          id: other.user,
-          tenant_id: other.tenant,
-          name: subject.name,
-          email: 'namesake@example.invalid',
-          emailVerified: true,
-          role: 'member',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ]
-    );
+    await add(admin, [
+      'user',
+      {
+        id: other.user,
+        tenant_id: other.tenant,
+        name: subject.name,
+        email: 'namesake@example.invalid',
+        emailVerified: true,
+        role: 'member',
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
     await withLogin(admin, url, 'operator', operator =>
       withLogin(admin, url, 'approver', approver =>
         withDisposableClient(url.toString(), { applicationName: 'privacy_second' }, second =>

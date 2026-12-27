@@ -1,5 +1,5 @@
 // Rows that several tests of the privacy request need. Synthetic persons only (R-26).
-import { staff, tenant, type Row } from './privacy-rights-case.fixture';
+import { staff, tenant, type Row } from './privacy-rights-persons.fixture';
 
 type Named = [string, Row];
 const later = new Date(Date.now() + 86_400_000).toISOString();

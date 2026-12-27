@@ -19,7 +19,7 @@ import {
   type Bench,
 } from './privacy-request.fixture';
 import { attachment, pack, run } from './privacy-request-rows.fixture';
-import { staff } from './privacy-rights-case.fixture';
+import { staff } from './privacy-rights-persons.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
 
 async function analysisRunsHoldFiles(bench: Bench) {
@@ -89,7 +89,8 @@ async function packDocumentsAreKept(bench: Bench) {
   const documents = await scopeRows(bench.admin, number, 'documents');
   assert.ok(documents.includes('pack-own-file keep'), String(documents));
   assert.ok(!documents.some(row => row.includes('pack-neighbour')));
-  assert.equal(countOf(lines, 'keep', 'share_packs'), 1);
+  // The case fixture's pack also stays because this request approves no case.
+  assert.equal(countOf(lines, 'keep', 'share_packs'), 2);
   const name = (names: string) =>
     `update privacy_map set entity_names = '{${names}}' where table_name = 'share_packs'`;
   await changed(bench.admin, name(''), name('share_pack'), async () => {

@@ -17,7 +17,8 @@ import {
 } from './privacy-request.fixture';
 import { attachment, pack } from './privacy-request-rows.fixture';
 import { register } from './privacy-register.fixture';
-import { agent, branch } from './privacy-rights-case.fixture';
+import { agent, branch } from './privacy-rights-persons.fixture';
+import { ownEntryElsewhere, sharedPrefix } from './privacy-rights-shared.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
 
 const now = new Date().toISOString();
@@ -66,7 +67,8 @@ async function namedContactsAreNotTaken(bench: Bench) {
     'contact-open confirm named',
     `${subject.user}-lead erase`,
   ]);
-  assert.equal(countOf(lines, 'other_account', 'member_leads'), 1);
+  // The shared fixture adds the neighbour's converted lead with the subject's email.
+  assert.equal(countOf(lines, 'other_account', 'member_leads'), 2);
   assert.deepEqual(await scopeRows(bench.admin, number, 'lead_payment_attempts'), [
     `${subject.user}-cash erase`,
   ]);
@@ -95,9 +97,12 @@ async function familyBelongsToItsAccount(bench: Bench) {
   const holder = await openAndReview(bench);
   assert.deepEqual(await scopeRows(bench.admin, holder.number, 'membership_family_members'), [
     'family-with-account keep named',
+    `${ownEntryElsewhere} delete`,
+    `${sharedPrefix}family keep named`,
     `${subject.user}-family confirm named`,
   ]);
-  assert.equal(countOf(holder.lines, 'other_account', 'membership_family_members'), 1);
+  // The shared fixture adds another row on this subscription linked to the neighbour.
+  assert.equal(countOf(holder.lines, 'other_account', 'membership_family_members'), 2);
   const relative = await openAndReview(bench, { user: neighbour.user, email: neighbour.email });
   const entries = await scopeRows(bench.admin, relative.number, 'membership_family_members');
   assert.ok(entries.includes('family-with-account delete'), String(entries));
@@ -111,7 +116,10 @@ async function sameIdIsNotSamePerson(bench: Bench) {
     ] as [string, Record<string, unknown>];
   await add(bench.admin, event('key-user', 'user'), event('key-claim', 'claim'));
   const { number } = await openAndReview(bench);
-  assert.deepEqual(await scopeRows(bench.admin, number, 'domain_event_keys'), ['key-user record']);
+  assert.deepEqual(await scopeRows(bench.admin, number, 'domain_event_keys'), [
+    'key-user record',
+    `${subject.user}-key record`,
+  ]);
 }
 
 async function verificationMatchesCompleteIdentifiers(bench: Bench) {
@@ -217,10 +225,11 @@ async function approvedCaseDecides(bench: Bench) {
   ]);
   assert.equal(countOf(approved.lines, 'erase', 'claim_messages'), 1);
   assert.equal(countOf(approved.lines, 'delete', 'claim_tracking_tokens'), 1);
-  // Case 67: the pack of the approved case ends once, the pack without a case stays.
+  // Both packs linked to the approved case end. The pack without a case stays.
   assert.deepEqual(await scopeRows(bench.admin, approved.number, 'share_packs'), [
     'pack-case end',
     'pack-own keep',
+    `${subject.user}-pack end`,
   ]);
   const documents = await scopeRows(bench.admin, approved.number, 'documents');
   assert.ok(documents.includes('pack-case-file erase') && documents.includes('pack-own-file keep'));

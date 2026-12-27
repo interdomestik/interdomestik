@@ -14,6 +14,12 @@ import { folder, policy } from './pg/release-migration-journal.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { MigrationExecutionSql } from '../src/migration-execution-contracts';
+import {
+  checkReleaseOwnerAnchors,
+  checkReleaseOwnerPrefixes,
+  observeReleasePublicSchema,
+} from '../src/release-foreign-owner-admissions';
 import { matchesK1Catalog } from '../src/release-k1-catalog';
 import { checkK1OwnerPrefix } from '../src/release-k1-owner-admission';
 import {
@@ -29,8 +35,91 @@ import {
   checkOfficeOwnerPrefix,
 } from '../src/release-office-owner-admission';
 import { officeOwnerAnchor, officeOwnerRoutines } from '../src/release-office-owner-pins';
+import { wp08OwnerAnchor, wp08OwnerRoutines } from '../src/release-wp08-owner-pins';
 
 const inconsistent = /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u;
+
+const priorOwnerPrefixes = ['wp08', 'k1', 'office'] as const;
+const combinedOwnerPrefixes = [...priorOwnerPrefixes, 'privacy'] as const;
+const pid = 42;
+
+// Inject the combined catalog row at the SQL seam. Live catalog predicate proofs run in the PG lane.
+function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
+  const groupFields = combinedOwnerPrefixes.flatMap(prefix => [
+    [`${prefix}_identity_count`, 1],
+    [`${prefix}_foreign_count`, 1],
+    ...['ownership', 'role', 'definition', 'acl'].map(flag => [
+      `${prefix}_${flag}_rejected`,
+      false,
+    ]),
+  ]);
+  const row = {
+    ...Object.fromEntries(groupFields),
+    pid,
+    public_count: 1,
+    owner_ok: true,
+    acl_ok: true,
+    foreign_nonroutine_count: 0,
+    foreign_routine_count: 4,
+    collision_count: 0,
+    identity_count: 0,
+    ownership_rejected: false,
+    role_rejected: false,
+    definition_rejected: false,
+    ...patch,
+  };
+  const sql = (() => Promise.resolve([row])) as unknown as MigrationExecutionSql;
+  return observeReleasePublicSchema(sql, pid);
+}
+
+test('combined catalog admission preserves each legacy refusal', async t => {
+  assert.deepEqual(await observeWith(), { wp12: 0, wp08: 1, k1: 1, office: 1, privacy: 1 });
+  for (const prefix of priorOwnerPrefixes) {
+    await t.test(prefix, async () => {
+      const refusals = [
+        ['ownership_rejected', true, 'PUBLIC_FOREIGN_OWNER_UNADMITTED'],
+        ['role_rejected', true, 'PUBLIC_FOREIGN_OWNER_ROLE_POSTURE'],
+        ['definition_rejected', true, 'PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH'],
+        ['acl_rejected', true, 'PUBLIC_FOREIGN_OWNER_UNADMITTED'],
+        ['identity_count', '1', 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED'],
+        ['foreign_count', 2, 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED'],
+        ['foreign_count', 0, 'PUBLIC_FOREIGN_OWNER_UNADMITTED'],
+      ] as const;
+      for (const [field, value, message] of refusals) {
+        await assert.rejects(observeWith({ [`${prefix}_${field}`]: value }), { message });
+      }
+    });
+  }
+});
+
+test('release admission still refuses legacy journal anchor and prefix drift', () => {
+  const { entries } = readReleaseJournal(folder, policy, {
+    candidateRoot: folder,
+    policyRoot: folder,
+  });
+  const identities = {
+    wp12: 7,
+    wp08: wp08OwnerRoutines.length,
+    k1: k1Routines.length + k1OfficeRoutines.length,
+    office: officeOwnerRoutines.length,
+    privacy: privacyOwnerRoutines.length,
+  };
+  assert.doesNotThrow(() => checkReleaseOwnerAnchors(entries));
+  assert.doesNotThrow(() => checkReleaseOwnerPrefixes(identities, entries.length));
+  for (const anchor of [wp08OwnerAnchor, k1Anchor, officeOwnerAnchor]) {
+    const divergent = entries.map(entry =>
+      entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
+    );
+    assert.throws(() => checkReleaseOwnerAnchors(divergent), inconsistent);
+  }
+  for (const prefix of ['wp08', 'office'] as const) {
+    const divergent = { ...identities, [prefix]: identities[prefix] - 1 };
+    assert.throws(() => checkReleaseOwnerPrefixes(divergent, entries.length), inconsistent);
+  }
+  // The release ledger delegates this group's count to the K1 verifier.
+  assert.doesNotThrow(() => checkK1OwnerPrefix(identities.k1, entries.length));
+  assert.throws(() => checkK1OwnerPrefix(identities.k1 - 1, entries.length), inconsistent);
+});
 
 test('Billing owns no routine before 0129 and exactly the pinned routines after it', () => {
   assert.doesNotThrow(() => checkOfficeOwnerPrefix(0, officeOwnerAnchor.idx));

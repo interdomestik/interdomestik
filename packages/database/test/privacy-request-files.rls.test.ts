@@ -15,7 +15,7 @@ import {
   type Bench,
   type Line,
 } from './privacy-request.fixture';
-import { staff } from './privacy-rights-case.fixture';
+import { staff } from './privacy-rights-persons.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
 
 const files = `pii/tenants/${tenant}`;
