@@ -52,20 +52,24 @@ async function proveUploadClock({ admin, runtime }: Connection, claim: Case) {
     const document = documentInput(claim);
     const clocks = await restricted(runtime, async tx => {
       await tx`select set_config('TimeZone', ${writerZone}, true)`;
-      const [start] = await tx`select date_trunc('milliseconds', clock_timestamp()) as instant`;
+      const [start] = await tx<{ instant: string }[]>`
+        select date_trunc('milliseconds', clock_timestamp())::text as instant`;
       await tx`insert into claim_documents ${tx({ ...document, created_at: '2020-12-27 05:00:00' })}`;
-      const [end] = await tx`select clock_timestamp() as instant`;
-      return { start: start.instant, end: end.instant };
+      const [end] = await tx<{ instant: string }[]>`select clock_timestamp()::text as instant`;
+      return { start: Date.parse(start.instant), end: Date.parse(end.instant) };
     });
-    const [expected] = await admin`select uploaded_at from claim_document_upload_times
-      where document_id = ${document.id}`;
-    assert.ok(expected.uploaded_at >= clocks.start && expected.uploaded_at <= clocks.end);
+    const [expected] = await admin<{ uploaded_at: string; zoned: boolean }[]>`
+      select uploaded_at::text, pg_typeof(uploaded_at) = 'timestamptz'::regtype as zoned
+      from claim_document_upload_times where document_id = ${document.id}`;
+    assert.equal(expected.zoned, true);
+    const stamp = Date.parse(expected.uploaded_at);
+    assert.ok(stamp >= clocks.start && stamp <= clocks.end, `${writerZone}: database clock window`);
     for (const readerZone of zones) {
       await admin.begin(async tx => {
         await tx`select set_config('TimeZone', ${readerZone}, true)`;
-        const [row] = await tx`select uploaded_at from claim_document_upload_times
-          where document_id = ${document.id}`;
-        assert.deepEqual(row, expected, `${writerZone} → ${readerZone}`);
+        const [row] = await tx<{ uploaded_at: string }[]>`
+          select uploaded_at::text from claim_document_upload_times where document_id = ${document.id}`;
+        assert.equal(Date.parse(row.uploaded_at), stamp, `${writerZone} → ${readerZone}`);
       });
     }
     await assert.rejects(

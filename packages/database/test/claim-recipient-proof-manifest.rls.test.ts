@@ -53,10 +53,11 @@ async function proveManifest(t: TestContext, connections: Connection) {
     });
     const files = await restricted(runtime, async tx => {
       await staff(tx);
-      return tx`select document_id, uploaded_at from claim_correspondence_dispatch_files
+      return tx`select document_id, uploaded_at = ${uploadedAt}::timestamptz as same_upload_time
+        from claim_correspondence_dispatch_files
         where correspondence_id = ${entry.id}`;
     });
-    assert.deepEqual([...files], [{ document_id: good.id, uploaded_at: new Date(uploadedAt) }]);
+    assert.deepEqual([...files], [{ document_id: good.id, same_upload_time: true }]);
   });
 
   await t.test(
@@ -276,12 +277,12 @@ test('WP-12 the exact proof manifest under the provisioned restricted role', asy
           await restricted(runtime, async tx => {
             await staff(tx);
             await tx`select set_config('TimeZone', ${readerZone}, true)`;
-            const [file] =
-              await tx`select document_id, uploaded_at from claim_correspondence_dispatch_files
-            where correspondence_id = ${entry.id}`;
+            const [file] = await tx`
+              select document_id, uploaded_at = ${time}::timestamptz as same_upload_time
+              from claim_correspondence_dispatch_files where correspondence_id = ${entry.id}`;
             assert.deepEqual(
               file,
-              { document_id: document.id, uploaded_at: new Date(time) },
+              { document_id: document.id, same_upload_time: true },
               writerZone + ' → ' + readerZone
             );
           });

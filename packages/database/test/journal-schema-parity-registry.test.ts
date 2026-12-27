@@ -26,7 +26,8 @@ const registry: Registry = loadSqlManagedObjects();
 const snapshot = JSON.parse(
   readFileSync(path.resolve(here, '../drizzle/meta/0100_snapshot.json'), 'utf8')
 ) as DrizzleSnapshot;
-
+const readMigration = (tag: string) =>
+  readFileSync(path.resolve(here, `../drizzle/${tag}.sql`), 'utf8');
 const key = (kind: string, ...parts: unknown[]) => factKey(kind, parts);
 const SQL_INDEX = key('index', 'public', 'claim_messages', 'idx_claim_messages_tenant_id');
 const UNIQUE_INDEX = 'agent_commissions_tenant_subscription_type_uq';
@@ -147,10 +148,7 @@ test('A1 reset and recovery use the reviewed WP18 audience and dependency SQL', 
 
 test('0129 confines the four PUBLIC policy overlaps to the Billing owner in SQL and parity', () => {
   const tag = '0129_office_registration';
-  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8').replace(
-    /\s+/gu,
-    ' '
-  );
+  const migration = readMigration(tag).replace(/\s+/gu, ' ');
   const owner = 'interdomestik_office_billing_owner';
   for (const [table, policy, command] of [
     ['membership_import_lists', 'office_list_only', 'all'],
@@ -197,8 +195,7 @@ test('0129 confines the four PUBLIC policy overlaps to the Billing owner in SQL 
 
 test('0129 restricts Billing to pilot reads and locks on all three identity tables', () => {
   const migration = '0129_office_registration';
-  const file = path.resolve(here, '../drizzle', migration + '.sql');
-  const sql = readFileSync(file, 'utf8').replace(/\s+/gu, ' ');
+  const sql = readMigration(migration).replace(/\s+/gu, ' ');
   const owner = 'interdomestik_office_billing_owner';
   const clause =
     'USING (tenant_id IN (SELECT tenant_id FROM public.pilot_role_binding)) WITH CHECK (false);';
@@ -220,9 +217,8 @@ test('0129 restricts Billing to pilot reads and locks on all three identity tabl
   }
 });
 
-test('0129 checks ownership before locking and reads the target and ACLs under the lock', () => {
-  const tag = '0129_office_registration';
-  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
+test('0129 locks the target and ACLs after checking ownership, and 0132 changes only outer grants', () => {
+  const migration = readMigration('0129_office_registration');
   const acquire = migration.split('$lock$')[1];
   assert.match(
     acquire,
@@ -241,12 +237,8 @@ test('0129 checks ownership before locking and reads the target and ACLs under t
   assert.ok(migration.includes('body := replace(body, entry_anchor, acquire || entry_anchor)'));
   assert.ok(migration.includes('body := replace(body, exit_anchor, exit_anchor || update_roles'));
   assert.match(migration, /IF previous_roles IS DISTINCT FROM expected THEN[^]*?ALTER POLICY/u);
-});
-
-test('0132 owns the current runtime provisioner and scopes its changes to the outer grant block', () => {
   const tag = '0132_wp12_recipient_proof';
-  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
-  const runtime = migration.split('$runtime$')[1];
+  const runtime = readMigration(tag).split('$runtime$')[1];
   assert.match(runtime, /declarations := left\(definition, grant_offset - 1\)/u);
   assert.match(runtime, /substring\(definition FROM grant_offset \+ length\(grant_anchor\)\)/u);
   const entry = registry.objects.find(
@@ -258,8 +250,7 @@ test('0132 owns the current runtime provisioner and scopes its changes to the ou
 
 test('0129 preserves all ten office tenant references outside the declaration snapshot', () => {
   const tag = '0129_office_registration';
-  const migration = readFileSync(path.resolve(here, '../drizzle', tag + '.sql'), 'utf8');
-  const [generated, custom] = migration.split('-- Staff-intake PR 3 (custom SQL)');
+  const [generated, custom] = readMigration(tag).split('-- Staff-intake PR 3 (custom SQL)');
   const declared = structuralFacts(
     JSON.parse(readFileSync(path.resolve(here, '../drizzle/meta/0129_snapshot.json'), 'utf8'))
   );

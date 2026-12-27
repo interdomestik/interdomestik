@@ -28,6 +28,7 @@ import {
 
 type Tx = postgres.TransactionSql;
 type Entry = ReturnType<typeof outboundInput>;
+type Correspondence = typeof import('../../domain-claims/src/claims/correspondence');
 export const refusal = { code: 'P1206' };
 export const conflict = { code: 'P1205' };
 export const badDocument = { code: 'P1203' };
@@ -84,9 +85,9 @@ export function correct(tx: Tx, entry: Entry, observationId: string, correlation
 }
 
 export async function mark(admin: postgres.Sql, id: string) {
-  const [row] = await admin<{ uploaded_at: Date }[]>`
-    select uploaded_at from claim_document_upload_times where document_id = ${id}`;
-  return row.uploaded_at.toISOString();
+  const [row] = await admin<{ uploaded_at: string }[]>`
+    select uploaded_at::text from claim_document_upload_times where document_id = ${id}`;
+  return new Date(row.uploaded_at).toISOString();
 }
 
 export async function proveUncitedReplacement(
@@ -106,6 +107,7 @@ export async function proveUncitedReplacement(
     (await admin`select from claim_document_upload_times where document_id = ${uncited.id}`).length,
     0
   );
+  await admin`select pg_sleep(0.01)`;
   await restricted(runtime, tx => insertDocument(tx, documentInput(claim, uncited.id)));
   assert.ok(Date.parse(await mark(admin, uncited.id)) > Date.parse(first));
 }
@@ -113,7 +115,6 @@ export async function proveUncitedReplacement(
 export async function proveCommands(connections: Connection) {
   const { admin, runtime } = connections;
   const { claim, bases } = await fixture(connections);
-  type Correspondence = typeof import('@interdomestik/domain-claims/claims/correspondence');
   const staffActor = actor(homeActor, 'staff', claim.tenant, null);
   const payload = {
     claimId: claim.id,
@@ -253,7 +254,6 @@ export async function proveEarlierReceivedEvidence(connections: Connection) {
   const basisFile = await restricted(runtime, tx => insertDocument(tx, documentInput(claim)));
   const bases = await restricted(runtime, tx => createBases(tx, claim, basisFile));
   const dispatchEntry = { ...outboundInput(claim, bases), occurred_at: hour(9) };
-  type Correspondence = typeof import('@interdomestik/domain-claims/claims/correspondence');
   const { session, authority } = actor(homeActor, 'staff', claim.tenant, null);
   await withDomainPools(admin, runtime, async () => {
     const api = await importDomain<Correspondence>('/claims/correspondence');

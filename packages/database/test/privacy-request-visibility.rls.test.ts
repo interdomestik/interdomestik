@@ -17,6 +17,10 @@ import {
 import { quoteSqlLiteral } from './rls-test-connection';
 
 const closed = [
+  'claim_correspondence_dispatch_files',
+  'claim_correspondence_dispatch_proofs',
+  'claim_correspondence_observations',
+  'claim_document_upload_times',
   'claim_inbound_object_verifications',
   'claim_inbound_upload_decisions',
   // The sign-in block, by the name that the register gives it.
