@@ -26,6 +26,7 @@ const defaults = {
   datesByClaim,
   now,
   matchingTasks: new Set<string>(),
+  staffId: 'staff',
   limit: 1,
   page: 1,
 };
@@ -110,6 +111,7 @@ describe('deriveStaffQueuePage', () => {
         limit: 20,
       });
       expect(result.capped).toBe(count === 2001);
+      expect(result.assignedCap).toBe(count === 2001 ? 2000 : null);
       expect(result.page).toBe(100);
       expect(result.counts).toEqual({ all: 2000, office: 2000, member: 0, late: 0 });
       expect(result.pageIds).toEqual(
@@ -117,4 +119,36 @@ describe('deriveStaffQueuePage', () => {
       );
     }
   );
+
+  it('keeps the late count exact when only an unassigned candidate is omitted', () => {
+    const result = deriveStaffQueuePage({
+      ...defaults,
+      candidates: [
+        ...Array.from({ length: 1999 }, (_, index) =>
+          candidate(`free-${index}`, { staffId: null })
+        ),
+        candidate('office'),
+        candidate('omitted', { staffId: null }),
+      ],
+      view: 'late',
+    });
+    expect(result.capped).toBe(true);
+    expect(result.assignedCap).toBeNull();
+    expect(result.counts.late).toBe(1);
+    expect(result.oldestLate).toMatchObject({ id: 'office' });
+    expect(result.pageIds).toEqual(['office']);
+  });
+
+  it('recognizes an unassigned case in search without returning an attention task', () => {
+    const result = deriveStaffQueuePage({
+      ...defaults,
+      candidates: [candidate('free', { staffId: null, matchesText: false })],
+      datesByClaim: new Map([['free', { caseDueAt: past }]]),
+      matchingTasks: new Set(['assign']),
+      view: 'office',
+    });
+    expect(result.pageIds).toEqual(['free']);
+    expect(result.attention.free).toMatchObject({ task: undefined, deadline: undefined });
+    expect(result.counts.late).toBe(0);
+  });
 });

@@ -134,6 +134,7 @@ describe('staff claim attention', () => {
         ] as StaffClaimsListItem[],
         page: 1,
         capped: false,
+        assignedCap: null,
         oldestLate: null,
         nextDeadline: null,
         counts: { all: 3, office: 2, member: 1, late: 2 },

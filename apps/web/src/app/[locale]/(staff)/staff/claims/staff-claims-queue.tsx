@@ -8,6 +8,7 @@ type QueueGroup = 'staff' | 'member' | 'untracked' | 'unassigned' | null;
 
 type Props = Readonly<{
   claims: readonly StaffClaimsListItem[];
+  emptyTitle?: string;
   getGroup: (claim: StaffClaimsListItem) => QueueGroup;
   hasActiveFilters: boolean;
   locale: string;
@@ -18,6 +19,7 @@ type Props = Readonly<{
 
 export function StaffClaimsQueue({
   claims,
+  emptyTitle,
   getGroup,
   hasActiveFilters,
   locale,
@@ -44,9 +46,10 @@ export function StaffClaimsQueue({
           <CaseListState
             testId="staff-claims-empty"
             kind="empty"
-            title={tClaims(
-              hasActiveFilters ? 'staff_queue.empty_filtered' : 'staff_queue.empty_default'
-            )}
+            title={
+              emptyTitle ??
+              tClaims(hasActiveFilters ? 'staff_queue.empty_filtered' : 'staff_queue.empty_default')
+            }
             action={
               hasActiveFilters && (
                 // A full navigation resets the search draft along with the filters.

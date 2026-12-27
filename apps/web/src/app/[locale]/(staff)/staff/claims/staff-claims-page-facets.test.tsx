@@ -180,5 +180,56 @@ describe('assigned staff queue facets', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2,000+');
     expect(screen.getByText(/Search or use filters to narrow/)).toBeVisible();
     expect(screen.queryByTestId('staff-claims-page-next')).not.toBeInTheDocument();
+    const unassigned = within(screen.getByTestId('staff-claims-row'));
+    expect(unassigned.queryByText('Assign someone responsible')).not.toBeInTheDocument();
+    expect(unassigned.getByRole('link', { name: 'Open case' })).toHaveAttribute(
+      'href',
+      '/staff/claims/claim-1'
+    );
+  });
+
+  it.each([undefined, 'Oldest fixture'])(
+    'shows the only overdue case with search %s',
+    async search => {
+      const oldest = { ...queueClaim, id: 'oldest', title: 'Oldest fixture', staffId: 'user-1' };
+      mocks.getClaims.mockResolvedValueOnce(
+        queueFixture({
+          capped: !search,
+          counts: { all: search ? 1 : 2000, office: search ? 1 : 2000, member: 0, late: 1 },
+          oldestLate: { ...oldest, dueAt: '2026-03-08T10:00:00.000Z', source: 'case_register' },
+          claims: [oldest],
+        })
+      );
+      await renderPage({ view: 'late', search });
+      const card = within(screen.getByTestId('staff-claims-late-case'));
+      expect(card.getByRole('heading')).toHaveTextContent('Oldest fixture');
+      expect(card.getByRole('link')).toHaveAttribute(
+        'href',
+        '/staff/claims/oldest#staff-claim-case-basis'
+      );
+      expect(
+        screen.getByTestId('staff-claims-page-filter-late').querySelector('b')?.textContent
+      ).toBe('1');
+      expect(mocks.getClaims).toHaveBeenCalledWith(expect.objectContaining({ search }));
+    }
+  );
+
+  it('shows an incomplete overdue check when the assigned queue exceeds the limit', async () => {
+    mocks.getClaims.mockResolvedValueOnce(
+      queueFixture({
+        capped: true,
+        assignedCap: 2000,
+        counts: { all: 2000, office: 2000, member: 0, late: 0 },
+      })
+    );
+    await renderPage({ view: 'late' });
+    expect(
+      screen.getByTestId('staff-claims-page-filter-late').querySelector('b')?.textContent
+    ).toBe('2,000+');
+    const card = within(screen.getByTestId('staff-claims-late-case'));
+    expect(card.getByRole('heading')).toHaveTextContent('Overdue check incomplete');
+    expect(card.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText('No claims match the current filters')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-claims-results-count')).not.toHaveTextContent('0+');
   });
 });

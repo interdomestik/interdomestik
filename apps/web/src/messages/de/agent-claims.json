@@ -47,7 +47,8 @@
           },
           "results": "Angezeigte Fälle · {count, number}",
           "capped_results": "Angezeigte Fälle · {count, number}+",
-          "cap_notice": "Die Zahlen beziehen sich auf die 2.000 neuesten geprüften Fälle. Grenzen Sie die Liste mit der Suche oder Filtern ein.",
+          "cap_notice": "Bis zu 2.000 Fälle geprüft. Grenzen Sie die Liste per Suche oder Filter ein.",
+          "late_incomplete": "Prüfung auf überfällige Fälle unvollständig",
           "group": {
             "staff": "Büro bearbeitet",
             "member": "Wartet auf Mitglied"

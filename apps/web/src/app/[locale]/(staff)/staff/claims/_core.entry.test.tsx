@@ -147,6 +147,7 @@ describe('StaffClaimsPage', () => {
       page: 1,
       attention: {},
       capped: false,
+      assignedCap: null,
       oldestLate: null,
       nextDeadline: null,
       counts: { all: 3, office: 3, member: 0, late: 0 },

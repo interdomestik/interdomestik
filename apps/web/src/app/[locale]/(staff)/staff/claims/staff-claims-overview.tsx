@@ -30,7 +30,19 @@ export function StaffClaimsOverview({
 }>) {
   return (
     <>
-      {queue.oldestLate && <LateCase claim={queue.oldestLate} locale={locale} tClaims={tClaims} />}
+      {queue.assignedCap ? (
+        <section
+          className={styles.late}
+          aria-labelledby="staff-late-title"
+          data-testid="staff-claims-late-case"
+        >
+          <div className={styles.lateCopy}>
+            <h2 id="staff-late-title">{tClaims('staff_queue.picture.late_incomplete')}</h2>
+          </div>
+        </section>
+      ) : (
+        queue.oldestLate && <LateCase claim={queue.oldestLate} locale={locale} tClaims={tClaims} />
+      )}
       <nav
         className={styles.facets}
         aria-label={tClaims('staff_queue.filters_label')}
@@ -42,12 +54,15 @@ export function StaffClaimsOverview({
             href={buildStaffClaimsHref({ ...filters, view: value })}
             prefetch={false}
             aria-current={view === value ? 'true' : undefined}
+            aria-describedby={
+              value === 'late' && queue.assignedCap ? 'staff-late-title' : undefined
+            }
             data-testid={`staff-claims-page-filter-${value}`}
           >
             <span>{tClaims(`staff_queue.picture.filter.${value}`)}</span>
             <b>
-              {formatNumber(count, locale)}
-              {queue.capped && '+'}
+              {formatNumber(value === 'late' ? (queue.assignedCap ?? count) : count, locale)}
+              {(value === 'late' ? queue.assignedCap !== null : queue.capped) && '+'}
             </b>
           </Link>
         ))}

@@ -43,7 +43,6 @@ export function StaffCaseNextStep({
   picture = false,
   deadlineOwner,
   locale,
-  unassigned,
   tClaims,
 }: Readonly<{
   attention: AssignedClaimAttention | null;
@@ -51,7 +50,6 @@ export function StaffCaseNextStep({
   picture?: boolean;
   deadlineOwner: string;
   locale?: string;
-  unassigned: boolean;
   tClaims: Translate;
 }>) {
   if (picture && attention && (attention.task || attention.deadline)) {
@@ -159,7 +157,7 @@ export function StaffCaseNextStep({
       </span>
     );
   }
-  return unassigned ? tClaims('staff_queue.assign') : null;
+  return null;
 }
 
 export function getOverdueFollowUp(

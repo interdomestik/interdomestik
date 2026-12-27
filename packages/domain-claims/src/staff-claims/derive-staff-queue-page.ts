@@ -57,11 +57,12 @@ export function matchingStaffQueueTasks(
   );
 }
 
-/** The candidates arrive newest first. The extra row detects an incomplete search window. */
+/** The retained candidates arrive newest first, followed by the first omitted case. */
 export function deriveStaffQueuePage({
   candidates,
   datesByClaim,
   matchingTasks,
+  staffId,
   page,
   view,
   limit,
@@ -70,12 +71,14 @@ export function deriveStaffQueuePage({
   candidates: readonly StaffQueueCandidate[];
   datesByClaim: ReadonlyMap<string, StaffQueueAttentionDates>;
   matchingTasks: ReadonlySet<string>;
+  staffId: string;
   page: number;
   view: StaffQueueOptions['view'];
   limit: number;
   now: Date;
-}): Omit<StaffQueuePage, 'claims'> & { capped: boolean; pageIds: string[] } {
+}): Omit<StaffQueuePage, 'claims'> & { pageIds: string[] } {
   const capped = candidates.length > STAFF_QUEUE_LIMIT;
+  const assignedCap = candidates[STAFF_QUEUE_LIMIT]?.staffId === staffId ? STAFF_QUEUE_LIMIT : null;
   const counts = { all: 0, office: 0, member: 0, late: 0 };
   const selected: { id: string; attention: AssignedClaimAttention }[] = [];
   const nowIso = now.toISOString();
@@ -84,7 +87,7 @@ export function deriveStaffQueuePage({
 
   for (const claim of candidates.slice(0, STAFF_QUEUE_LIMIT)) {
     const { request, caseDueAt, outboundDueAt, outboundUpcomingAt } =
-      datesByClaim.get(claim.id) ?? {};
+      (claim.staffId === staffId ? datesByClaim.get(claim.id) : undefined) ?? {};
     const officeDue = queueDeadline(claim, [
       [caseDueAt, 'case_register'],
       [outboundDueAt, 'correspondence'],
@@ -99,8 +102,10 @@ export function deriveStaffQueuePage({
     else if (memberLate) task = 'contact';
     else if (request) task = 'await';
     else if (officeDue) task = 'register';
-    else if (claim.staffId === null) task = 'assign';
-    if (!claim.matchesText && (!task || !matchingTasks.has(task))) continue;
+    const matchesTask = task
+      ? matchingTasks.has(task)
+      : claim.staffId === null && matchingTasks.has('assign');
+    if (!claim.matchesText && !matchesTask) continue;
 
     const group = nextActor === 'member' ? 'member' : 'office';
     counts.all += 1;
@@ -149,10 +154,11 @@ export function deriveStaffQueuePage({
   return {
     counts,
     capped,
+    assignedCap,
     page: selectedPage,
     pageIds: rows.map(row => row.id),
     attention: Object.fromEntries(rows.map(row => [row.id, row.attention])),
-    oldestLate,
-    nextDeadline,
+    oldestLate: assignedCap ? null : oldestLate,
+    nextDeadline: assignedCap ? null : nextDeadline,
   };
 }

@@ -220,7 +220,7 @@ export function StaffClaimsRow({
         />
       }
       step={
-        grouped ? (
+        grouped && mine ? (
           <StaffCaseNextStep
             attention={attention}
             followUp={followUp}
@@ -229,7 +229,6 @@ export function StaffClaimsRow({
             deadlineOwner={`${tDetail('informationRequests.dueAt')} · ${tRole(
               attention?.overdueFollowUpSource === 'case_register' ? 'staff' : 'member'
             )}`}
-            unassigned={unassigned}
             tClaims={tClaims}
           />
         ) : undefined

@@ -39,6 +39,7 @@ export type StaffQueuePage = {
   attention: Record<string, AssignedClaimAttention>;
   counts: Record<StaffQueueView, number>;
   capped: boolean;
+  assignedCap: number | null;
   page: number;
   oldestLate: StaffQueueDeadline | null;
   nextDeadline: StaffQueueDeadline | null;
@@ -48,6 +49,7 @@ export function readStaffQueueCandidates(
   tx: TenantTransaction,
   scopedWhere: SQL,
   search: string | undefined,
+  readerStaffId: string,
   attentionStaffId: string | undefined,
   matchingTasks: ReadonlySet<string>
 ) {
@@ -83,17 +85,21 @@ export function readStaffQueueCandidates(
       )
     : undefined;
 
-  // Translated tasks are derived from attention after this read. Keep only the potential
-  // task matches in the search window, then check the actual task when deriving the page.
+  // Keep potential task matches in the search window and check them when deriving the page.
   const assignedTaskCanMatch = matchingTasks.size > (matchingTasks.has('assign') ? 1 : 0);
-  return tx
+  const assignmentPriority =
+    sql<number>`case when ${eq(claims.staffId, readerStaffId)} then 0 else 1 end`.as(
+      'assignment_priority'
+    );
+  const bounded = tx
     .select({
       id: claims.id,
       title: claims.title,
       claimNumber: claims.claimNumber,
       updatedAt: claims.updatedAt,
       staffId: claims.staffId,
-      matchesText: textMatch ? textMatch.mapWith(Boolean) : sql<boolean>`true`,
+      matchesText: (textMatch ? textMatch.mapWith(Boolean) : sql<boolean>`true`).as('matches_text'),
+      assignmentPriority,
     })
     .from(claims)
     .leftJoin(user, and(eq(user.id, claims.userId), eq(user.tenantId, claims.tenantId)))
@@ -109,6 +115,24 @@ export function readStaffQueueCandidates(
         )
       )
     )
-    .orderBy(desc(claims.updatedAt), desc(claims.id))
-    .limit(STAFF_QUEUE_LIMIT + 1);
+    .orderBy(assignmentPriority, desc(claims.updatedAt), desc(claims.id))
+    .limit(STAFF_QUEUE_LIMIT + 1)
+    .as('bounded_staff_queue');
+
+  // Keep the overflow row last while restoring newest-first order before pagination.
+  const newestFirst = [desc(bounded.updatedAt), desc(bounded.id)] as const;
+  return tx
+    .select({
+      id: bounded.id,
+      title: bounded.title,
+      claimNumber: bounded.claimNumber,
+      updatedAt: bounded.updatedAt,
+      staffId: bounded.staffId,
+      matchesText: bounded.matchesText,
+    })
+    .from(bounded)
+    .orderBy(
+      sql`row_number() over (order by ${bounded.assignmentPriority}, ${newestFirst[0]}, ${newestFirst[1]}) > ${STAFF_QUEUE_LIMIT}`,
+      ...newestFirst
+    );
 }

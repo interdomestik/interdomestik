@@ -56,6 +56,7 @@ export function queueFixture(page: Partial<StaffQueuePage> = {}): StaffQueuePage
     attention: {},
     counts: { all: 0, office: 0, member: 0, late: 0 },
     capped: false,
+    assignedCap: null,
     page: 1,
     oldestLate: null,
     nextDeadline: null,

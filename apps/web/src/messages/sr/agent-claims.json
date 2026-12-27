@@ -47,7 +47,8 @@
           },
           "results": "Prikazani predmeti · {count, number}",
           "capped_results": "Prikazani predmeti · {count, number}+",
-          "cap_notice": "Brojevi obuhvataju najnovijih 2.000 pregledanih predmeta. Suzite listu pretragom ili filterima.",
+          "cap_notice": "Provereno je do 2.000 predmeta. Suzite listu pretragom ili filterima.",
+          "late_incomplete": "Provera kašnjenja je nepotpuna",
           "group": {
             "staff": "Kancelarija radi",
             "member": "Čeka se član"

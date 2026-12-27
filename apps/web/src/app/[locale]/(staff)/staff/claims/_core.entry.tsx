@@ -118,11 +118,20 @@ export default async function StaffClaimsPage({
   };
   const paginationHref = (page: number) =>
     `/${locale}${buildStaffClaimsHref({ ...hrefFilters, page })}`;
+  const lateCheckIncomplete = view === 'late' && queue?.assignedCap != null;
   const shown =
     view &&
-    tClaims(queue?.capped ? 'staff_queue.picture.capped_results' : 'staff_queue.picture.results', {
-      count: total,
-    });
+    !lateCheckIncomplete &&
+    tClaims(
+      queue?.capped && view !== 'late'
+        ? 'staff_queue.picture.capped_results'
+        : 'staff_queue.picture.results',
+      {
+        count: total,
+      }
+    );
+  const capNotice = queue?.capped ? tClaims('staff_queue.picture.cap_notice') : undefined;
+  const incompleteEmpty = lateCheckIncomplete && claims.length === 0;
   const hasActiveFilters =
     !!currentSearch ||
     !!currentStatus ||
@@ -210,11 +219,12 @@ export default async function StaffClaimsPage({
         statusOptions={statusFilterOptions}
         showDefaultAssignment={session.user.role === 'staff'}
       >
-        {queue?.capped && <p>{tClaims('staff_queue.picture.cap_notice')}</p>}
+        {capNotice && !incompleteEmpty && <p>{capNotice}</p>}
         <output className="sr-only" data-testid="staff-claims-results-count">
           {!queue?.capped && resultsCount}
           {resultsFilters && <> {resultsFilters}</>}
-          {view && (
+          {lateCheckIncomplete && tClaims('staff_queue.picture.late_incomplete')}
+          {view && shown && (
             <>
               {' '}
               {shown} {tClaims(`staff_queue.picture.filter.${view}`)}
@@ -224,6 +234,7 @@ export default async function StaffClaimsPage({
 
         <StaffClaimsQueue
           claims={displayedClaims}
+          emptyTitle={incompleteEmpty ? capNotice : undefined}
           getGroup={queueGroup}
           hasActiveFilters={hasActiveFilters || (view !== undefined && view !== 'all')}
           picture={!!view}

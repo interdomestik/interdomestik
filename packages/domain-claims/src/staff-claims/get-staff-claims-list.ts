@@ -128,6 +128,7 @@ export async function getStaffClaimsList(
         tx,
         buildQueueScope(scopeFilters, tenantId, tx),
         search,
+        reader.staffId,
         attentionReader?.staffId,
         matchingTasks
       );
@@ -154,6 +155,7 @@ export async function getStaffClaimsList(
         candidates,
         datesByClaim,
         matchingTasks,
+        staffId: reader.staffId,
         page: queue.page,
         view: queue.view,
         limit,

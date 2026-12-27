@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { proveStaffQueueBound } from './__tests__/staff-queue-bound.fixture';
 import { proveStaffQueue } from './__tests__/staff-queue-rls.fixture';
 
 // Explicit runner: pnpm db:rls:test:staff-detail (scripts/staff-detail-rls.md).
@@ -265,6 +266,7 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
         memberId,
         foreignMemberId,
       });
+      await proveStaffQueueBound({ prefix, homeTenantId, staffId, memberId });
 
       const after = await dbRls.execute<{ tenant: string | null }>(
         sql`select nullif(current_setting('app.current_tenant_id', true), '') as tenant`

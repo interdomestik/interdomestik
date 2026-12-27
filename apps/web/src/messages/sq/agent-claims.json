@@ -47,7 +47,8 @@
           },
           "results": "Raste të shfaqura · {count, number}",
           "capped_results": "Rastet e shfaqura · {count, number}+",
-          "cap_notice": "Numrat mbulojnë 2 000 rastet më të fundit të kontrolluara. Kërkoni ose përdorni filtrat për ta ngushtuar listën.",
+          "cap_notice": "Janë kontrolluar deri në 2 000 raste. Ngushtoni listën me kërkim ose filtra.",
+          "late_incomplete": "Kontrolli i vonesave nuk ka përfunduar",
           "group": {
             "staff": "Punon zyra",
             "member": "Pritet anëtari"
