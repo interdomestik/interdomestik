@@ -172,9 +172,10 @@ export async function decideDirect(
   actor: string,
   assignment: string,
   choice: string,
-  key = uid(),
-  mac = digest(key)
+  request: string | { key: string; mac: string } = uid()
 ) {
+  const { key, mac } =
+    typeof request === 'string' ? { key: request, mac: digest(request) } : request;
   const [list] = await tx<{ digest: string; at: string }[]>`update public.membership_import_lists
     set decision=${choice},decided_by=${actor},decided_digest=digest,decided_at=clock_timestamp()
     where tenant_id=${s.tenant} and legal_entity_id=${s.entity} and id=${id} and decision is null

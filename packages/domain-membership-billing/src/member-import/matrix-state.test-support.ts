@@ -101,8 +101,8 @@ export const shown = (list: StoredList, receipt: Receipt | null) =>
  * the same key, a list this transaction inserted with the same digest, or one it holds for update.
  */
 function waits(held: Held, { lock, digests }: Claim) {
-  const taken = [...held.rows, ...held.lists.map(list => list.digest)];
-  return held.locks.includes(lock) || digests.some(digest => taken.includes(digest));
+  const taken = new Set([...held.rows, ...held.lists.map(list => list.digest)]);
+  return held.locks.includes(lock) || digests.some(digest => taken.has(digest));
 }
 export function change(step: MatrixStep) {
   const { held } = store;

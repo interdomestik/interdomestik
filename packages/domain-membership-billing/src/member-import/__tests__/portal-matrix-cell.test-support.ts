@@ -126,7 +126,7 @@ export async function openCell(world: World, portal: 'staff' | 'review', name: s
         const { entity } = s;
         const request = { operation: 'decide', entity, listId, key: used, digest } as const;
         const mac = decisionMac(scopeOf(by), { ...request, choice: 'approved' });
-        if (!(await decideDirect(tx, s, listId, by, assignment, 'approved', used, mac)))
+        if (!(await decideDirect(tx, s, listId, by, assignment, 'approved', { key: used, mac })))
           waited.push('decided');
         return;
       }

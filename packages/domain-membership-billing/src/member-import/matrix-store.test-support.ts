@@ -90,7 +90,7 @@ function assignmentRows(text: string, params: unknown[]) {
   const review = /^select [^)]*?"membership_import_lists"."id"/u.test(text.split(' from ')[0]);
   return grants.flatMap(({ scope, row }) => {
     const claims = readable().filter(list => list.scope === scope);
-    if (claims.length === 0) return [[...row, ...Array(review ? 9 : 8).fill(null)]];
+    if (claims.length === 0) return [[...row, ...new Array(review ? 9 : 8).fill(null)]];
     return claims.map(list => {
       const { origin, year } = place(list);
       return review

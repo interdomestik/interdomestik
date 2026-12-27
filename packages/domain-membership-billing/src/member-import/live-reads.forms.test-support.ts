@@ -86,7 +86,7 @@ const PLACE = `select "membership_import_lists"."id", "membership_import_lists".
  "membership_import_lists"."sponsor_id", "membership_import_lists"."contract_year_id",`;
 const TIMES = `extract(epoch from "membership_import_lists"."submitted_at")*1000,
  extract(epoch from "membership_import_lists"."verified_at")*1000,`;
-const anyOf = (count: number, target: string) => `(${Array(count).fill(target).join(' or ')})`;
+const anyOf = (count: number, target: string) => `(${new Array(count).fill(target).join(' or ')})`;
 
 /** The history of the staff member, limited to this number of targets. */
 const history = (targets: number) => `${PLACE} "membership_import_lists"."upload_position",
