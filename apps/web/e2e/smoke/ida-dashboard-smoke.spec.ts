@@ -119,12 +119,12 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
       await gotoApp(p2, routes.member('en'), testInfo, { marker: 'member-dashboard-ready' });
       await p2.getByTestId('cookie-consent-accept').click();
       const portal = p2.getByTestId('role-shell').getByTestId('member-dashboard-ready');
-      const summary = portal
+      const disclosure = portal
         .getByTestId('member-home-more')
         .locator('summary')
         .filter({ visible: true });
-      await expect(summary).toHaveCount(1);
-      await summary.click();
+      await expect(disclosure).toHaveCount(1);
+      await disclosure.click();
       const actions = portal.getByTestId('member-start');
       const entry = actions.getByRole('link').first();
       const u = `${routes.memberNewClaim('en')}?mode=drafts`;
