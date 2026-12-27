@@ -166,6 +166,17 @@
         },
         "no_agents": "No agents found"
       },
+      "home": {
+        "deadline_passed": "Deadline passed",
+        "view_late_case": "View the overdue case",
+        "no_late_cases": "No overdue cases",
+        "summary": "Branch summary",
+        "open_cases": "Open cases",
+        "cash_waiting": "Waiting at the cash desk",
+        "late_cases": "Overdue cases",
+        "team_load": "Team workload",
+        "no_load": "No workload"
+      },
       "staff_load": {
         "title": "Staff Load",
         "name": "Staff Member",

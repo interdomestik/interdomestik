@@ -14,9 +14,14 @@ interface BranchDashboardHeaderProps {
     isActive: boolean;
   };
   health: HealthProfile;
+  showTitle?: boolean;
 }
 
-export function BranchDashboardHeader({ branch, health }: BranchDashboardHeaderProps) {
+export function BranchDashboardHeader({
+  branch,
+  health,
+  showTitle = true,
+}: BranchDashboardHeaderProps) {
   const t = useTranslations('admin.branches');
   const styles = severityStyles(health.severity);
 
@@ -28,10 +33,12 @@ export function BranchDashboardHeader({ branch, health }: BranchDashboardHeaderP
       )}
     >
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight" data-testid="branch-dashboard-title">
-            {branch.name}
-          </h1>
+        <div className="flex flex-wrap items-center gap-3">
+          {showTitle && (
+            <h1 className="text-2xl font-bold tracking-tight" data-testid="branch-dashboard-title">
+              {branch.name}
+            </h1>
+          )}
           <Badge
             variant="outline"
             className="shrink-0 whitespace-nowrap font-mono text-xs opacity-70"

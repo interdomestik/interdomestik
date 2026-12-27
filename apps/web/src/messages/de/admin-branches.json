@@ -166,6 +166,17 @@
         },
         "no_agents": "Keine Agenten gefunden"
       },
+      "home": {
+        "deadline_passed": "Frist abgelaufen",
+        "view_late_case": "Überfälligen Fall ansehen",
+        "no_late_cases": "Keine überfälligen Fälle",
+        "summary": "Filialübersicht",
+        "open_cases": "Offene Fälle",
+        "cash_waiting": "An der Kasse ausstehend",
+        "late_cases": "Überfällige Fälle",
+        "team_load": "Arbeitslast des Teams",
+        "no_load": "Keine Arbeitslast"
+      },
       "staff_load": {
         "title": "Auslastung des Teams",
         "name": "Mitarbeiter/in",

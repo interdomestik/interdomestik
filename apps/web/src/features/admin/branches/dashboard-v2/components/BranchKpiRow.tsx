@@ -14,36 +14,41 @@ interface BranchKpiRowProps {
     totalMembers: number;
     totalAgents: number;
   };
+  totalsOnly?: boolean;
 }
 
-export function BranchKpiRow({ kpis }: BranchKpiRowProps) {
+export function BranchKpiRow({ kpis, totalsOnly = false }: BranchKpiRowProps) {
   const t = useTranslations('admin.branches.kpis');
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-      <KpiCard
-        testId="branch-kpi-open-claims"
-        label={t('open_claims')}
-        value={kpis.openClaims}
-        icon={FileText}
-        alert={kpis.openClaims > 20}
-        warning={kpis.openClaims > 10}
-      />
-      <KpiCard
-        testId="branch-kpi-cash-pending"
-        label={t('cash_pending')}
-        value={kpis.cashPending}
-        icon={Banknote}
-        alert={kpis.cashPending > 0}
-        // Any cash pending is bad practice, usually implies risk
-      />
-      <KpiCard
-        testId="branch-kpi-sla-breaches"
-        label={t('sla_breaches')}
-        value={kpis.slaBreaches}
-        icon={AlertOctagon}
-        alert={kpis.slaBreaches > 0} // Zero tolerance
-      />
+    <div className={cn('grid grid-cols-2 gap-4', !totalsOnly && 'lg:grid-cols-5')}>
+      {!totalsOnly && (
+        <>
+          <KpiCard
+            testId="branch-kpi-open-claims"
+            label={t('open_claims')}
+            value={kpis.openClaims}
+            icon={FileText}
+            alert={kpis.openClaims > 20}
+            warning={kpis.openClaims > 10}
+          />
+          <KpiCard
+            testId="branch-kpi-cash-pending"
+            label={t('cash_pending')}
+            value={kpis.cashPending}
+            icon={Banknote}
+            alert={kpis.cashPending > 0}
+            // Any cash pending is bad practice, usually implies risk
+          />
+          <KpiCard
+            testId="branch-kpi-sla-breaches"
+            label={t('sla_breaches')}
+            value={kpis.slaBreaches}
+            icon={AlertOctagon}
+            alert={kpis.slaBreaches > 0} // Zero tolerance
+          />
+        </>
+      )}
       <KpiCard
         testId="branch-kpi-total-agents"
         label={t('total_agents')}

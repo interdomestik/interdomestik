@@ -9,6 +9,7 @@ export interface BranchDashboardV2Data {
     currency: string;
   };
   health: HealthProfile;
+  oldestLateCase?: { id: string; title: string } | null;
   kpis: {
     openClaims: number;
     cashPending: number;

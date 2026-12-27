@@ -33,6 +33,9 @@ vi.mock('@/features/admin/branches/dashboard-v2/server/getBranchDashboardV2Data'
 vi.mock('@/features/admin/branches/dashboard-v2/components/BranchDashboardV2', () => ({
   BranchDashboardV2: vi.fn(() => null),
 }));
+vi.mock('@/features/admin/branches/dashboard-v2/components/BranchHome', () => ({
+  BranchHome: vi.fn(() => null),
+}));
 vi.mock('@/i18n/routing', () => ({ Link: vi.fn(() => null) }));
 vi.mock('@interdomestik/ui/components/button', () => ({ Button: vi.fn(() => null) }));
 vi.mock('lucide-react', () => ({ ArrowLeft: vi.fn(() => null) }));
@@ -79,5 +82,16 @@ describe('BranchDashboardV2Page branch-manager guard', () => {
     );
 
     expect(hoisted.getBranchDashboardV2DataMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refused read on the not-found surface', async () => {
+    hoisted.getSessionMock.mockResolvedValue({
+      user: { role: 'branch_manager', branchId: 'branch-a' },
+    });
+    hoisted.getBranchDashboardV2DataMock.mockResolvedValue(null);
+
+    await expect(BranchDashboardV2Page({ branchId: 'branch-a', locale: 'mk' })).rejects.toThrow(
+      'NEXT_NOT_FOUND'
+    );
   });
 });

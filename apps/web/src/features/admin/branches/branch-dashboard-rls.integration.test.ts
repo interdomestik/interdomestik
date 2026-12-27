@@ -210,6 +210,10 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
             await expect(getBranchDashboardV2Data(home.ownBranch)).resolves.toMatchObject({
               branch: { id: home.ownBranch },
               kpis: { openClaims: home.claimCount, totalMembers: 3, totalAgents: 2 },
+              oldestLateCase: {
+                id: `${home.tenantId}-claim-${home.claimCount - 1}`,
+                title: 'Office access proof',
+              },
             });
             expect(mocks.captureException).not.toHaveBeenCalled();
             for (const branchId of [home.siblingBranch, foreign.ownBranch]) {
@@ -224,6 +228,12 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
                 { extra: { assignedBranchId: home.ownBranch, branchId } }
               );
             }
+
+            // The requested id also matches the branch assignment, but the row is foreign.
+            mocks.authorize.mockResolvedValue(
+              officeActor(home, 'branch_manager', foreign.ownBranch)
+            );
+            await expect(getBranchDashboardV2Data(foreign.ownBranch)).resolves.toBeNull();
 
             for (const role of ['admin', 'tenant_admin'] as const) {
               mocks.captureException.mockClear();

@@ -166,6 +166,17 @@
         },
         "no_agents": "Nuk u gjetën agjentë"
       },
+      "home": {
+        "deadline_passed": "Afati ka kaluar",
+        "view_late_case": "Shih rastin e vonuar",
+        "no_late_cases": "Nuk ka raste të vonuara",
+        "summary": "Përmbledhja e degës",
+        "open_cases": "Raste të hapura",
+        "cash_waiting": "Në pritje në arkë",
+        "late_cases": "Raste të vonuara",
+        "team_load": "Ngarkesa e ekipit",
+        "no_load": "Pa ngarkesë"
+      },
       "staff_load": {
         "title": "Ngarkesa e Stafit",
         "name": "Anëtar Stafi",
