@@ -38,7 +38,11 @@ test.describe('Unified Member Portal', () => {
     await expect(regions).toHaveCount(2);
     await expect(portal.getByTestId('member-portal-disclaimer')).toHaveCount(1);
     await expect(portal.getByTestId('member-portal-disclaimer')).toHaveText(copy.disclaimer);
-    await expect(portal.getByRole('heading', { level: 1 })).toHaveText(copy.title);
+    const greeting = copy.home.greeting.split('{name}');
+    const heading = portal.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveCount(1);
+    await expect(heading).toContainText(greeting[0]!.trim());
+    await portal.getByTestId('member-home-more').locator('summary').click();
     await expect(regions.nth(0)).toHaveAccessibleName(copy.regions.case.label);
     await expect(regions.nth(1)).toHaveAccessibleName(copy.regions.actions.label);
     expect(
@@ -48,11 +52,11 @@ test.describe('Unified Member Portal', () => {
         return Boolean(
           disclaimer &&
           firstRegion &&
-          disclaimer.compareDocumentPosition(firstRegion) & Node.DOCUMENT_POSITION_FOLLOWING
+          disclaimer.compareDocumentPosition(firstRegion) & Node.DOCUMENT_POSITION_PRECEDING
         );
       })
     ).toBe(true);
-    // The frame's navigation replaces the page's own shortcut row; immediate help stays on the page.
+    // The shell navigation and the quick entries both keep their destinations.
     await expect(portal.getByRole('navigation')).toHaveCount(0);
     const navigation = page.getByTestId('role-shell').locator('nav');
     for (const path of ['claims', 'documents', 'membership']) {

@@ -1,14 +1,17 @@
 import type { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import { Button } from '@interdomestik/ui';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Camera, FileText } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
 import { memberCaseHref } from './member-case-href';
-import { headlineClass } from './member-headline';
+import { ChassisPhotoArt } from './member-home-art';
+import { asksForChassisPhoto, previewWords } from './member-home-case';
 import styles from './member-home.module.css';
+import type { MemberPortalCopy } from './member-portal-runtime';
 
 export type PendingRequest = NonNullable<
   Awaited<ReturnType<typeof getMemberPendingInformationRequest>>
@@ -30,55 +33,73 @@ export type MemberTurnCopy = Readonly<{
 
 type Props = Readonly<{
   copy: MemberTurnCopy;
+  home: MemberPortalCopy['home'];
   locale: AppLocale;
   request: PendingRequest;
-  phase?: React.ReactNode;
+  caseHeading?: ReactNode;
 }>;
 
-/** The open document request with the earliest deadline: what, until when, and one action. */
-export function MemberTurn({ copy, locale, request, phase }: Props) {
-  const officeDeadline = formatPilotDateTime(request.dueAt, locale, '');
-  const overdue = Date.parse(request.dueAt) < Date.now();
-  // A claim id without an addressable detail URL keeps the request content but gets no link.
+/** Shows the existing earliest request, with its original link and deadline details. */
+export function MemberTurn({ copy, home, locale, request, caseHeading }: Props) {
   const caseHref = memberCaseHref(request.claimId);
-  // The case page keeps the full request and explanation.
-  const short = caseHref ? styles.short : '';
+  const photo = asksForChassisPhoto(request);
+  const Icon = photo ? Camera : FileText;
+  const what = photo ? home.chassis_missing : previewWords(request.requestedInformation, 7);
+  const hint = photo ? home.chassis_hint : previewWords(request.explanationForMember, 5);
   return (
-    <section aria-label={copy.title} data-testid="member-turn">
-      {phase ?? <p className={styles.eyebrow}>{copy.title}</p>}
-      <h2 className={`${headlineClass(request.requestedInformation)} ${short}`}>
-        {request.requestedInformation}
-      </h2>
-      {!caseHref && <p className={`type-lead ${styles.lead}`}>{request.explanationForMember}</p>}
-      <dl className={styles.due}>
-        <dt className="type-small">{copy.office_deadline}</dt>
-        <dd>
-          <time dateTime={request.dueAt}>{officeDeadline}</time>{' '}
-          <span className="type-small">({copy.office_time_zone})</span>
-          {overdue && (
-            <p
-              className={`rounded-lg bg-[hsl(var(--warning-soft))] px-4 py-3 font-semibold text-[hsl(var(--warning-soft-foreground))] ${styles.late}`}
+    <section aria-label={copy.title} className={styles.panel} data-testid="member-turn">
+      <div className={styles.hero} data-illustrated={photo || undefined}>
+        <div className={styles.heroText}>
+          <p className={styles.eyebrow}>
+            <Icon aria-hidden="true" />
+            {copy.title}
+          </p>
+          {caseHeading}
+        </div>
+        {photo && <ChassisPhotoArt />}
+      </div>
+      <div className={styles.body}>
+        <h3 className={styles.what}>{what}</h3>
+        <p className={styles.lead}>{hint}</p>
+        {caseHref && (
+          <Button asChild size="xl" className={styles.main}>
+            <Link
+              href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
+              prefetch={false}
             >
-              {copy.late_upload}
-            </p>
-          )}
-        </dd>
-      </dl>
-      {caseHref && (
-        <Button asChild size="xl" className={styles.main}>
-          <Link
-            href={`${caseHref}#information-request-${encodeURIComponent(request.requestId)}`}
-            prefetch={false}
-          >
-            {copy.open_request}
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
-      )}
-      <dl className={`type-small ${styles.insurer}`}>
-        <dt>{copy.insurer_deadline}:</dt>
-        <dd>{copy.insurer_unconfirmed}</dd>
-      </dl>
+              {photo && <Camera aria-hidden="true" />}
+              {photo ? home.add_photo : copy.open_request}
+              {!photo && <ArrowRight aria-hidden="true" />}
+            </Link>
+          </Button>
+        )}
+        <details className={styles.requestDetails}>
+          <summary>{home.more}</summary>
+          {what !== request.requestedInformation && <p>{request.requestedInformation}</p>}
+          {hint !== request.explanationForMember && <p>{request.explanationForMember}</p>}
+          <RequestDeadlines copy={copy} locale={locale} dueAt={request.dueAt} />
+        </details>
+      </div>
     </section>
+  );
+}
+
+function RequestDeadlines({
+  copy,
+  locale,
+  dueAt,
+}: Readonly<{ copy: MemberTurnCopy; locale: AppLocale; dueAt: string }>) {
+  const officeDeadline = formatPilotDateTime(dueAt, locale, '');
+  const overdue = Date.parse(dueAt) < Date.now();
+  return (
+    <dl className={styles.deadlines}>
+      <dt>{copy.office_deadline}</dt>
+      <dd>
+        <time dateTime={dueAt}>{officeDeadline}</time> ({copy.office_time_zone})
+        {overdue && <p className={styles.late}>{copy.late_upload}</p>}
+      </dd>
+      <dt>{copy.insurer_deadline}:</dt>
+      <dd>{copy.insurer_unconfirmed}</dd>
+    </dl>
   );
 }

@@ -157,7 +157,7 @@ describe('member portal request context', () => {
     const layout = await PortalLayout({ params, case: cases, actions, children: PortalPage() });
     const context = admitted(await getMemberPortalContext('sq'));
     if (!cases || !actions) throw new Error('Expected both admitted regions');
-    const [focus, card, list] = cases.props.children.map(
+    const [focus, secondary] = cases.props.children.map(
       (block: { props: { children: { props: { children: { props: unknown } } } } }) =>
         block.props.children.props.children.props
     );
@@ -168,12 +168,15 @@ describe('member portal request context', () => {
       turnPromise: memberTurnTask,
     };
     expect(focus).toMatchObject({ ...tasks, canDraft: true });
-    expect(card.promise).toBe(membershipTask);
+    const [card, caseList, start] = actions.props.children;
+    const list = caseList.props.children.props.children.props;
+    expect(secondary).toMatchObject({ promise: caseTask, turnPromise: memberTurnTask });
+    expect(card.props.children.props.promise).toBe(membershipTask);
     // The cases stand there at once; whose turn it is follows when the requests are read.
     expect(list.children.props).toMatchObject({ promise: caseTask, turnPromise: memberTurnTask });
     expect(list.fallback.props.promise).toBe(caseTask);
     await expect(list.fallback.props.turnPromise).resolves.toEqual({ ok: false });
-    expect(actions.props.children.props).toMatchObject({ ...tasks, canDraft: true });
+    expect(start.props.children.props).toMatchObject({ ...tasks, canDraft: true });
     expect(layout.type).toBe(PortalPage);
     const ready = layout.props.content;
     expect(ready.props['data-testid']).toBe('member-dashboard-ready');
