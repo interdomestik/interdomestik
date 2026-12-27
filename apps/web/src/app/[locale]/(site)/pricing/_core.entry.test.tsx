@@ -1,10 +1,25 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectCoverageMatrix } from '@/test/coverage-matrix-test-utils';
 import { expectCommercialTerms } from '@/test/commercial-terms-test-utils';
 import { expectSuccessFeeCalculator } from '@/test/success-fee-calculator-test-utils';
+import { LOCALES } from '@/i18n/locales';
 import { hoisted, installPricingPageHooks } from './_core.entry.test-support';
 import PricingPage from './_core.entry';
+import { PricingPageInformation } from './pricing-page-information';
+
+const pricingCatalogues = import.meta.glob<typeof import('@/messages/en/pricing.json')>(
+  '/src/messages/*/pricing.json',
+  { eager: true, import: 'default' }
+);
+const termsCatalogues = import.meta.glob<typeof import('@/messages/en/commercialTerms.json')>(
+  '/src/messages/*/commercialTerms.json',
+  { eager: true, import: 'default' }
+);
+const coverageCatalogues = import.meta.glob<typeof import('@/messages/en/coverageMatrix.json')>(
+  '/src/messages/*/coverageMatrix.json',
+  { eager: true, import: 'default' }
+);
 
 describe('PricingPage server shell', () => {
   installPricingPageHooks();
@@ -18,6 +33,9 @@ describe('PricingPage server shell', () => {
 
     expect(tree).toBeTruthy();
     render(tree);
+
+    fireEvent.click(screen.getByTestId('pricing-comparison-toggle'));
+    fireEvent.click(screen.getByTestId('pricing-conditions-toggle'));
 
     expectCoverageMatrix({
       columnKey: 'coverageMatrix.columns.included',
@@ -64,6 +82,9 @@ describe('PricingPage server shell', () => {
 
     render(tree);
 
+    fireEvent.click(screen.getByTestId('pricing-comparison-toggle'));
+    fireEvent.click(screen.getByTestId('pricing-conditions-toggle'));
+
     expectSuccessFeeCalculator({ sectionTestId: 'pricing-success-fee-calculator' });
     expectCommercialTerms({ sectionTestId: 'pricing-billing-terms' });
     expectCoverageMatrix({
@@ -74,6 +95,77 @@ describe('PricingPage server shell', () => {
     expect(screen.getByTestId('register-success-fee-calculator')).toBeVisible();
     expect(screen.getByTestId('register-billing-terms')).toBeVisible();
     expect(screen.getByTestId('register-coverage-matrix')).toBeVisible();
+  });
+
+  it('opens comparison and all billing terms before a plan is chosen', async () => {
+    hoisted.keepParkedPath = true;
+    render(await PricingPage({ params: Promise.resolve({ locale: 'sq' }) }));
+
+    const comparison = screen.getByTestId('pricing-comparison-toggle');
+    const conditions = screen.getByTestId('pricing-conditions-toggle');
+    const terms = screen.getByTestId('pricing-billing-terms');
+    const matrix = screen.getByTestId('pricing-coverage-matrix');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(comparison.closest('details')).not.toHaveAttribute('open');
+    expect(conditions.closest('details')).not.toHaveAttribute('open');
+    expect(screen.queryByTestId('pricing-office-contact')).not.toBeInTheDocument();
+
+    fireEvent.click(comparison);
+    expect(comparison.closest('details')).toHaveAttribute('open');
+    expect(matrix).toBeVisible();
+    fireEvent.click(comparison);
+    expect(comparison.closest('details')).not.toHaveAttribute('open');
+
+    fireEvent.click(conditions);
+    expect(conditions.closest('details')).toHaveAttribute('open');
+    expect(within(terms).getByText('commercialTerms.sections.annualBilling.body')).toBeVisible();
+    expect(within(terms).getByText('commercialTerms.sections.cancellation.body')).toBeVisible();
+    expect(within(terms).getByText('commercialTerms.footer.body')).toBeVisible();
+    expect(
+      within(conditions.closest('details')!).getByText('pricing.scope.boundary.items.0')
+    ).toBeVisible();
+    expect(screen.queryByTestId('pricing-precheckout-confirmation')).not.toBeInTheDocument();
+    fireEvent.click(conditions);
+    expect(conditions.closest('details')).not.toHaveAttribute('open');
+  });
+
+  it.each(LOCALES)('shows complete annual conditions from the %s catalogue', async locale => {
+    const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
+    const messages = pricingCatalogues[`/src/messages/${locale}/pricing.json`];
+    const terms = termsCatalogues[`/src/messages/${locale}/commercialTerms.json`];
+    const coverage = coverageCatalogues[`/src/messages/${locale}/coverageMatrix.json`];
+    render(
+      <PricingPageInformation
+        commercialTerms={createTranslator({
+          locale,
+          messages: terms,
+          namespace: 'commercialTerms',
+        })}
+        coverageMatrix={createTranslator({
+          locale,
+          messages: coverage,
+          namespace: 'coverageMatrix',
+        })}
+        locale={locale}
+        registerEntry={false}
+        title={messages.pricing.title}
+        t={createTranslator({ locale, messages, namespace: 'pricing' })}
+      />
+    );
+
+    expect(screen.getByTestId('pricing-comparison-toggle')).toHaveTextContent(
+      messages.pricing.page.compare
+    );
+    const conditions = screen.getByTestId('pricing-conditions-toggle');
+    expect(conditions).toHaveTextContent(messages.pricing.page.conditions);
+    fireEvent.click(conditions);
+    const billingTerms = within(screen.getByTestId('pricing-billing-terms'));
+    for (const section of Object.values(terms.commercialTerms.sections)) {
+      expect(billingTerms.getByText(section.body, { exact: true })).toBeVisible();
+    }
+    expect(
+      billingTerms.getByText(terms.commercialTerms.footer.body, { exact: true })
+    ).toBeVisible();
   });
 
   it('keeps rendering the pricing shell during local sandbox builds when checkout config is unavailable', async () => {

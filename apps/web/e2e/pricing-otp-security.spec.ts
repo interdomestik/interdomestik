@@ -111,6 +111,7 @@ test.describe('Closed pricing and the door OTP boundary', () => {
           await cookieDecline.press('Space');
           await expect(cookieDecline).toHaveCount(0);
         }
+        await page.getByTestId('pricing-conditions-toggle').press('Space');
         await expect(options).toHaveCount(2);
         const family = options.last();
         await options.first().focus();

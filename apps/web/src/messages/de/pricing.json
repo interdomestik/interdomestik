@@ -1,5 +1,11 @@
 {
   "pricing": {
+    "page": {
+      "home": "Startseite",
+      "question": "Welcher Tarif passt zu Ihnen?",
+      "compare": "Tarife vergleichen",
+      "conditions": "Bedingungen"
+    },
     "CLOSED": "Der Kauf von Mitgliedschaften ist derzeit geschlossen.",
     "title": "Mitgliedschaft mit Fokus auf Schadensfälle",
     "subtitle": "Beginnen Sie mit Fahrzeug-, Sach- und Personenschäden. Reine Beratungsfälle bleiben beratend, und Angelegenheiten außerhalb des Umfangs werden weitergeleitet.",

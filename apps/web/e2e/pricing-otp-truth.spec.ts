@@ -87,6 +87,7 @@ test.describe('Truthful pricing with checkout closed', () => {
         await expect(closedNotice).toBeVisible();
         await expectNoticeFits(closedNotice);
 
+        await page.getByTestId('pricing-conditions-toggle').click();
         const calculator = page.getByTestId('pricing-success-fee-calculator');
         const calculatorOptions = calculator.locator('fieldset').getByRole('button');
         const standard = calculatorOptions.first();
@@ -142,6 +143,8 @@ test.describe('Truthful pricing with checkout closed', () => {
         ).toBeVisible();
         await expect(page.getByTestId('plan-card-family').filter({ visible: true })).toBeVisible();
         await expect(page.getByTestId('pricing-checkout-closed')).toHaveText(notice);
+        await page.getByTestId('pricing-comparison-toggle').click();
+        await page.getByTestId('pricing-conditions-toggle').click();
         await expect(
           page.getByTestId('pricing-commercial-disclaimers').filter({ visible: true })
         ).toBeVisible();

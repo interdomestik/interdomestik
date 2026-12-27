@@ -1,5 +1,11 @@
 {
   "pricing": {
+    "page": {
+      "home": "Početna stranica",
+      "question": "Koji plan vam odgovara?",
+      "compare": "Uporedite planove",
+      "conditions": "Uslovi"
+    },
     "CLOSED": "Kupovina članstva trenutno je zatvorena.",
     "title": "Članstvo fokusirano na zahteve",
     "subtitle": "Počnite sa slučajevima vozila, imovine i povreda. Slučajevi samo za smernice ostaju savetodavni, a predmeti van opsega se upućuju dalje.",

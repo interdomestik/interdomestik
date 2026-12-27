@@ -1,5 +1,11 @@
 {
   "pricing": {
+    "page": {
+      "home": "Faqja publike",
+      "question": "Cili plan ju përshtatet?",
+      "compare": "Krahasoni planet",
+      "conditions": "Kushtet"
+    },
     "CLOSED": "Blerja e anëtarësive është përkohësisht e mbyllur.",
     "title": "Anëtarësi e fokusuar te rastet",
     "subtitle": "Filloni me rastet e automjeteve, pronës dhe lëndimeve. Rastet vetëm për udhëzim mbeten këshilluese, ndërsa rastet jashtë fushës referohen.",

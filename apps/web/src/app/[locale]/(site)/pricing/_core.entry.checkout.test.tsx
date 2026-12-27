@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { hoisted, installPricingPageHooks } from './_core.entry.test-support';
 import PricingPage from './_core.entry';
+import { getSupportContacts } from '@/lib/support-contacts';
 
 describe('PricingPage server shell', () => {
   installPricingPageHooks();
@@ -78,6 +79,10 @@ describe('PricingPage server shell', () => {
       );
 
       expect(screen.getByTestId('pricing-checkout-closed')).toHaveTextContent('pricing.CLOSED');
+      expect(screen.getByTestId('pricing-office-contact')).toHaveAttribute(
+        'href',
+        getSupportContacts({ locale: 'sq', tenantId: 'tenant_ks' }).telHref
+      );
       expect(screen.getByTestId('plan-card-family')).toBeVisible();
       expect(screen.queryByTestId('plan-cta-family')).not.toBeInTheDocument();
       expect(hoisted.pricingPageRuntimeMock).not.toHaveBeenCalled();

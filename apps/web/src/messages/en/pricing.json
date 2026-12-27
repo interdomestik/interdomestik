@@ -1,5 +1,11 @@
 {
   "pricing": {
+    "page": {
+      "home": "Home",
+      "question": "Which plan suits you?",
+      "compare": "Compare plans",
+      "conditions": "Terms"
+    },
     "CLOSED": "Membership purchases are currently closed.",
     "title": "Claims-first membership",
     "subtitle": "Start with vehicle, property, and injury matters. Guidance-only cases stay advisory, and out-of-scope matters are referred out.",
