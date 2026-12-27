@@ -163,6 +163,35 @@ describe('deriveStaffQueuePage', () => {
     expect(result.pageIds).toEqual(['office']);
   });
 
+  it.each([{ lateIds: [] }, { lateIds: ['office'] }])(
+    'counts only the late cases found among 2001 assigned candidates ($lateIds)',
+    ({ lateIds }) => {
+      const datesByClaim = new Map<string, StaffQueueAttentionDates>([
+        ['upcoming', { caseDueAt: future }],
+        ['omitted', { caseDueAt: older }],
+      ]);
+      for (const id of lateIds) datesByClaim.set(id, { caseDueAt: past });
+      const result = deriveStaffQueuePage({
+        ...defaults,
+        candidates: [
+          candidate('office'),
+          candidate('upcoming'),
+          ...Array.from({ length: STAFF_QUEUE_LIMIT - 2 }, (_, index) =>
+            candidate(`assigned-${index}`)
+          ),
+          candidate('omitted'),
+        ],
+        datesByClaim,
+        view: 'late',
+      });
+      expect(result.assignedCap).toBe(STAFF_QUEUE_LIMIT);
+      expect(result.counts.late).toBe(lateIds.length);
+      expect(result.pageIds).toEqual(lateIds);
+      expect(result.oldestLate).toBeNull();
+      expect(result.nextDeadline).toBeNull();
+    }
+  );
+
   it('recognizes an unassigned case in search without returning an attention task', () => {
     const result = deriveStaffQueuePage({
       ...defaults,

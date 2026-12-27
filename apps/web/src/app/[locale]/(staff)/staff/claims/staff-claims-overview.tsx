@@ -61,7 +61,7 @@ export function StaffClaimsOverview({
           >
             <span>{tClaims(`staff_queue.picture.filter.${value}`)}</span>
             <b>
-              {formatNumber(value === 'late' ? (queue.assignedCap ?? count) : count, locale)}
+              {formatNumber(count, locale)}
               {(value === 'late' ? queue.assignedCap !== null : queue.capped) && '+'}
             </b>
           </Link>

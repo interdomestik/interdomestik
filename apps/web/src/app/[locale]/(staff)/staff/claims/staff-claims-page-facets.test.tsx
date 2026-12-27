@@ -214,22 +214,35 @@ describe('assigned staff queue facets', () => {
     }
   );
 
-  it('shows an incomplete overdue check when the assigned queue exceeds the limit', async () => {
+  it.each([0, 1])('shows %s overdue cases found when 2001 cases are assigned', async lateCount => {
+    const casesScanned = 2000;
     mocks.getClaims.mockResolvedValueOnce(
       queueFixture({
         capped: true,
-        assignedCap: 2000,
-        counts: { all: 2000, office: 2000, member: 0, late: 0 },
+        assignedCap: casesScanned,
+        counts: { all: casesScanned, office: casesScanned, member: 0, late: lateCount },
+        claims: lateCount === 0 ? [] : [{ ...queueClaim, staffId: 'user-1' }],
       })
     );
     await renderPage({ view: 'late' });
     expect(
       screen.getByTestId('staff-claims-page-filter-late').querySelector('b')?.textContent
-    ).toBe('2,000+');
+    ).toBe(`${lateCount}+`);
     const card = within(screen.getByTestId('staff-claims-late-case'));
     expect(card.getByRole('heading')).toHaveTextContent('Overdue check incomplete');
     expect(card.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('page-title')).toHaveTextContent(/^Staff cases$/);
     expect(screen.queryByText('No claims match the current filters')).not.toBeInTheDocument();
+    expect(screen.queryAllByTestId('staff-claims-row')).toHaveLength(lateCount);
+    if (lateCount === 0) {
+      expect(screen.getByTestId('staff-claims-empty')).toHaveTextContent(
+        'Up to 2,000 cases checked. Search or use filters to narrow the list.'
+      );
+    }
+    expect(screen.queryByText(/Cases shown/)).not.toBeInTheDocument();
     expect(screen.getByTestId('staff-claims-results-count')).not.toHaveTextContent('0+');
+    expect(screen.getByTestId('staff-claims-results-count')).toHaveTextContent(
+      /^Overdue check incomplete$/
+    );
   });
 });

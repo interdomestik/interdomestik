@@ -16,10 +16,10 @@ export type StaffQueueCandidate = {
 };
 
 /** Keep the database's newest-first order and append the first omitted case for the cap check. */
-export function joinStaffQueueCandidates(
-  newestFirst: StaffQueueCandidate[],
+export function joinStaffQueueCandidates<T extends Pick<StaffQueueCandidate, 'staffId'>>(
+  newestFirst: T[],
   staffId: string
-): StaffQueueCandidate[] {
+): T[] {
   if (newestFirst.length <= STAFF_QUEUE_LIMIT) return newestFirst;
 
   // The bounded read prefers the reader's cases, then unassigned cases, then colleagues' cases.
