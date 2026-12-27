@@ -108,6 +108,7 @@ test('all shards equal the full glob minus retired files, with no overlap', () =
     expected.filter(file => !RETIRED_FILES.includes(file))
   );
   assert.ok(assigned.includes('scripts/ci/contract-test-shards.test.mjs'));
+  assert.ok([...first, ...second].includes('scripts/ci/tenant-guard.a1-privacy-reset.test.mjs'));
 });
 
 test('new contract files alternate by code-unit filename order', t => {

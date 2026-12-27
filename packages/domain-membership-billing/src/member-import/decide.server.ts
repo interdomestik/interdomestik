@@ -22,7 +22,7 @@ function pendingList(s: Scope, q: Decide) {
   return withTenant(s.tenant, lists.tenantId, pending);
 }
 
-async function parent(tx: TenantTransaction, s: Scope, q: Decide, lock: boolean) {
+export async function parent(tx: TenantTransaction, s: Scope, q: Decide, lock: boolean) {
   const query = tx
     .select({
       origin: lists.origin,
@@ -55,7 +55,13 @@ async function parent(tx: TenantTransaction, s: Scope, q: Decide, lock: boolean)
 
 type Parent = Awaited<ReturnType<typeof parent>>;
 
-async function checkRows(tx: TenantTransaction, s: Scope, q: Decide, list: Parent, at: Date) {
+export async function checkRows(
+  tx: TenantTransaction,
+  s: Scope,
+  q: Decide,
+  list: Parent,
+  at: Date
+) {
   const pending = and(
     eq(imports.legalEntityId, s.entity),
     eq(imports.listId, q.listId),
@@ -91,7 +97,7 @@ async function checkRows(tx: TenantTransaction, s: Scope, q: Decide, list: Paren
     rows.length === list.count &&
       rows.every((r, i) => r.position === i + 1 && (r.slot === null) === (list.year === null))
   );
-  if (q.choice === 'rejected') return;
+  if (q.choice === 'rejected') return rows;
   const bytes = await s.provider.review(s.tenant, s.entity, q.listId);
   requireFact(bytes, 'import_unavailable');
   const [group] = await prepareGroups(s, new Uint8Array(bytes), at, list);
@@ -112,6 +118,7 @@ async function checkRows(tx: TenantTransaction, s: Scope, q: Decide, list: Paren
     })
   );
   await comparePopulation(s, [group], q.key, list.file, q.listId);
+  return rows;
 }
 
 export async function decide(tx: TenantTransaction, s: Scope, q: Decide, write: boolean) {
@@ -123,6 +130,7 @@ export async function decide(tx: TenantTransaction, s: Scope, q: Decide, write: 
   const list = await parent(tx, s, q, true);
   const { at } = await principal(tx, s);
   requireFact(grant === (await assignment(tx, s, list)), 'forbidden');
+  await s.provider.decision?.confirm(tx, s, at);
   await checkRows(tx, s, q, list, at);
   const { instant } = await principal(tx, s);
   const changed = await tx
@@ -145,6 +153,10 @@ export async function decide(tx: TenantTransaction, s: Scope, q: Decide, write: 
     instant,
     mac,
   });
-  if (q.choice === 'approved') await checkRows(tx, s, q, list, (await principal(tx, s)).at);
+  if (q.choice === 'approved') {
+    const { at: written } = await principal(tx, s);
+    await s.provider.decision?.refresh(tx, s, written);
+    await checkRows(tx, s, q, list, written);
+  }
   return outcome(await receipts(tx, s, 'decide', q.key), mac);
 }
