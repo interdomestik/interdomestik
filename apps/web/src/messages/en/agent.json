@@ -1,5 +1,12 @@
 {
   "agent": {
+    "home": {
+      "title": "Agent",
+      "selectedContact": "Selected contact",
+      "addContact": "Add contact",
+      "firstContact": "Add your first contact",
+      "myMembers": "My members"
+    },
     "title": "Agent Workspace",
     "crm": "CRM Overview",
     "dashboard": "Dashboard",

@@ -1,0 +1,164 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import type { ComponentProps } from 'react';
+import { beforeEach, vi } from 'vitest';
+
+const hoisted = vi.hoisted(() => ({
+  membersMock: vi.fn(),
+  branchFindFirstMock: vi.fn(),
+  ensureTenantIdMock: vi.fn(() => 'tenant-1'),
+  getAgentLeaderboardCoreMock: vi.fn(),
+  getAgentUsersCore: vi.fn(),
+  getAgentCrmStatsCore: vi.fn(),
+  getAgentLeadsCore: vi.fn(),
+  getAgentLeadDetailsCore: vi.fn(),
+  getSessionMock: vi.fn(),
+  getTranslationsMock: vi.fn(async () => (key: string) => key),
+  headersMock: vi.fn(async () => new Headers()),
+  redirectMock: vi.fn((url: string) => {
+    throw new Error(`redirect:${url}`);
+  }),
+  setRequestLocaleMock: vi.fn(),
+  statsCoreMock: vi.fn(),
+  withTenantContextMock: vi.fn(),
+}));
+
+vi.mock('@interdomestik/domain-agent', () => ({
+  getAgentMemberCount: hoisted.membersMock,
+}));
+
+vi.mock('next/headers', () => ({
+  headers: hoisted.headersMock,
+}));
+
+vi.mock('next/navigation', () => ({
+  redirect: hoisted.redirectMock,
+}));
+
+vi.mock('next-intl/server', () => ({
+  getTranslations: hoisted.getTranslationsMock,
+  getFormatter: async () => ({ number: String }),
+  setRequestLocale: hoisted.setRequestLocaleMock,
+}));
+
+vi.mock('@/lib/auth', () => ({
+  auth: {
+    api: {
+      getSession: hoisted.getSessionMock,
+    },
+  },
+}));
+
+export const sessionAuthority = mintTestTenantAuthority('tenant-1', {
+  userId: 'agent-1',
+  role: 'agent',
+  branchId: 'branch-1',
+});
+
+vi.mock('@/actions/commissions/context', () => ({
+  getActionContext: async () => ({
+    session: await hoisted.getSessionMock(),
+    authority: sessionAuthority,
+  }),
+}));
+
+vi.mock('@interdomestik/shared-auth', () => ({
+  ensureTenantId: hoisted.ensureTenantIdMock,
+}));
+
+vi.mock('@interdomestik/database', () => ({
+  withTenantContext: hoisted.withTenantContextMock,
+}));
+
+vi.mock('@/app/[locale]/(agent)/agent/_core', () => ({
+  getAgentDashboardV2StatsCore: hoisted.statsCoreMock,
+}));
+
+vi.mock('@/actions/leaderboard/get', () => ({
+  getAgentLeaderboardCore: hoisted.getAgentLeaderboardCoreMock,
+}));
+
+vi.mock('@/actions/agent-users/get', () => ({ getAgentUsersCore: hoisted.getAgentUsersCore }));
+vi.mock('@/app/[locale]/(agent)/agent/crm/_core', () => ({
+  getAgentCrmStatsCore: hoisted.getAgentCrmStatsCore,
+}));
+vi.mock('@/app/[locale]/(agent)/agent/leads/_core', () => ({
+  getAgentLeadsCore: hoisted.getAgentLeadsCore,
+}));
+vi.mock('@/app/[locale]/(agent)/agent/leads/[id]/_core', () => ({
+  getAgentLeadDetailsCore: hoisted.getAgentLeadDetailsCore,
+}));
+vi.mock('@/features/agent/leads/components/CreateLeadDialog', () => ({
+  CreateLeadDialog: ({ inline }: { inline: boolean }) =>
+    inline ? <form aria-label="New contact" /> : <button type="button">Add contact</button>,
+}));
+
+vi.mock('@/components/agent/agent-verified-id', () => ({
+  AgentVerifiedID: () => null,
+}));
+
+vi.mock('@/components/agent/leaderboard-card', () => ({
+  LeaderboardCard: () => null,
+}));
+
+vi.mock('@/components/agent/pipeline-chart', () => ({
+  PipelineChart: () => null,
+}));
+
+vi.mock('@/components/dashboard/matte-anchor-card', () => ({
+  MatteAnchorCard: ({ href }: { href: string }) => <a href={href}>{href}</a>,
+}));
+
+vi.mock('@/i18n/routing', () => ({
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
+}));
+
+vi.mock('@/lib/localize-seeded-branch-name', () => ({
+  localizeSeededBranchName: (name: string) => name,
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  hoisted.withTenantContextMock.mockImplementation(
+    async (_context: unknown, callback: (tx: unknown) => unknown) =>
+      callback({
+        query: { branches: { findFirst: hoisted.branchFindFirstMock } },
+      })
+  );
+  hoisted.ensureTenantIdMock.mockReturnValue('tenant-1');
+  hoisted.getSessionMock.mockResolvedValue({
+    user: {
+      id: 'agent-1',
+      role: 'agent',
+      tenantId: 'tenant-1',
+      branchId: 'branch-1',
+      name: 'Agent One',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    },
+  });
+  hoisted.membersMock.mockResolvedValue(3);
+  hoisted.statsCoreMock.mockResolvedValue({
+    newLeads: 1,
+    contactedLeads: 2,
+    wonDeals: 3,
+    totalPaidCommission: 4,
+    clientCount: 5,
+  });
+  hoisted.branchFindFirstMock.mockResolvedValue({ name: 'Prishtina' });
+  hoisted.getAgentUsersCore.mockResolvedValue([]);
+  hoisted.getAgentLeadsCore.mockResolvedValue([]);
+  hoisted.getAgentCrmStatsCore.mockResolvedValue({
+    dueFollowUps: [],
+    newLeadsCount: 0,
+    contactedLeadsCount: 0,
+  });
+  hoisted.getAgentLeaderboardCoreMock.mockResolvedValue({
+    success: true,
+    data: {
+      topAgents: [],
+      currentUserRank: null,
+      period: 'month',
+    },
+  });
+});
+
+export { hoisted };

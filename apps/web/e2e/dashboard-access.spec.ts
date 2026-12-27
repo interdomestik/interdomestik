@@ -33,9 +33,16 @@ test.describe('Dashboard Access Verification', () => {
     // Dashboard markers
     await expect(page.getByTestId('dashboard-page-ready').filter({ visible: true })).toBeVisible();
 
+    await page.getByTestId('agent-home-more').filter({ visible: true }).locator('summary').click();
     // Check for agent-specific elements using more specific locators
     await expect(page.getByTestId('agent-pulse-active').filter({ visible: true })).toBeVisible();
-    await expect(page.getByTestId('action-commissions').filter({ visible: true })).toBeVisible();
+    const menuNav = page
+      .getByTestId('agent-top-navigation')
+      .or(page.getByTestId('role-shell-bottom-nav'));
+    await menuNav.filter({ visible: true }).getByRole('button').click();
+    await expect(
+      page.locator('a[href$="/agent/commissions"]').filter({ visible: true })
+    ).toBeVisible();
   });
 
   test('Member should not be able to access /agent area', async ({

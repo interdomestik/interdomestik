@@ -1,5 +1,12 @@
 {
   "agent": {
+    "home": {
+      "title": "Agent",
+      "selectedContact": "Ausgewählter Kontakt",
+      "addContact": "Kontakt hinzufügen",
+      "firstContact": "Ersten Kontakt hinzufügen",
+      "myMembers": "Meine Mitglieder"
+    },
     "title": "Agenten-Arbeitsbereich",
     "crm": "CRM-Übersicht",
     "dashboard": "Übersicht",

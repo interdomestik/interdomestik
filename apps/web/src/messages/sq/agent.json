@@ -1,5 +1,12 @@
 {
   "agent": {
+    "home": {
+      "title": "Agjenti",
+      "selectedContact": "Kontakti i zgjedhur",
+      "addContact": "Shto kontakt",
+      "firstContact": "Shtoni kontaktin e parë",
+      "myMembers": "Anëtarët e mi"
+    },
     "title": "Hapësira e Agjentit",
     "crm": "Pasqyra CRM",
     "dashboard": "Paneli",

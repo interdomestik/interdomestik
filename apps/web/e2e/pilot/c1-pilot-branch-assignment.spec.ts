@@ -143,6 +143,11 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     console.log(`[Test] Agent logged in successfully. URL: ${agentPage.url()}`);
 
     // Verify they see the branch name in their context (using the data-testid I added)
+    await agentPage
+      .getByTestId('agent-home-more')
+      .filter({ visible: true })
+      .locator('summary')
+      .click();
     const branchContext = agentPage.getByTestId('agent-branch-context');
     await expect(branchContext).toBeVisible({ timeout: 10000 });
     await expect(branchContext).toHaveText(branchName);

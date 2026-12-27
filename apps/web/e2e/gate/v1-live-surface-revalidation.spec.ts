@@ -169,7 +169,11 @@ test.describe('P21-QA01 v1.0.0 live surface revalidation', () => {
       marker: 'dashboard-page-ready',
     });
 
-    const workspaceLink = visibleReady('agent-workspace-cta');
+    const workspaceLink = page
+      .getByTestId('agent-top-navigation')
+      .or(page.getByTestId('role-shell-bottom-nav'))
+      .filter({ visible: true })
+      .locator('a[href$="/agent/workspace"]');
     await expect(workspaceLink).toHaveAttribute('href', routes.agentWorkspace(testInfo));
     await workspaceLink.click();
     await expect(page).toHaveURL(url => url.pathname === routes.agentWorkspace(testInfo));

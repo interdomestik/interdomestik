@@ -1,5 +1,12 @@
 {
   "agent": {
+    "home": {
+      "title": "Agent",
+      "selectedContact": "Izabrani kontakt",
+      "addContact": "Dodaj kontakt",
+      "firstContact": "Dodajte prvi kontakt",
+      "myMembers": "Moji članovi"
+    },
     "title": "Radni prostor agenta",
     "crm": "Pregled CRM-a",
     "dashboard": "Kontrolna tabla",
