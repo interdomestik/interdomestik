@@ -15,6 +15,30 @@ export type StaffQueueCandidate = {
   matchesText: boolean | null;
 };
 
+/** Keep the database's newest-first order and append the first omitted case for the cap check. */
+export function joinStaffQueueCandidates(
+  newestFirst: StaffQueueCandidate[],
+  staffId: string
+): StaffQueueCandidate[] {
+  if (newestFirst.length <= STAFF_QUEUE_LIMIT) return newestFirst;
+
+  // The bounded read prefers the reader's cases, then unassigned cases, then colleagues' cases.
+  let lastColleague = -1;
+  let lastUnassigned = -1;
+  for (const [index, claim] of newestFirst.entries()) {
+    if (claim.staffId === null) lastUnassigned = index;
+    else if (claim.staffId !== staffId) lastColleague = index;
+  }
+  const overflow = lastColleague >= 0 ? lastColleague : lastUnassigned;
+  if (overflow < 0) return newestFirst;
+
+  return [
+    ...newestFirst.slice(0, overflow),
+    ...newestFirst.slice(overflow + 1),
+    ...newestFirst.slice(overflow, overflow + 1),
+  ];
+}
+
 export type StaffQueueAttentionDates = {
   request?: { hasEvidence: boolean; memberDueAt: Date | null; upcomingDueAt: Date | null };
   caseDueAt?: Date | null;

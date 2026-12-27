@@ -159,15 +159,13 @@ export function StaffClaimsRow({
   const closed = claim.status === 'resolved' || claim.status === 'rejected';
   const memberName = claim.memberName || unavailable;
   const registerTask = attention?.task === 'register';
-  const taskSection = !mine
-    ? null
-    : registerTask
-      ? staffDeadlineSection(attention?.deadline?.source ?? 'case_register')
-      : memberTurn
-        ? SECTION_REQUESTS
-        : attention?.nextActor === 'staff'
-          ? SECTION_DOCUMENTS
-          : null;
+  const taskSection = registerTask
+    ? staffDeadlineSection(attention?.deadline?.source ?? 'case_register')
+    : memberTurn
+      ? SECTION_REQUESTS
+      : attention?.nextActor === 'staff'
+        ? SECTION_DOCUMENTS
+        : null;
   const taskHref =
     picture && !closed && caseHref ? (taskSection ? `${caseHref}#${taskSection}` : caseHref) : null;
   const taskLabel =
@@ -220,7 +218,7 @@ export function StaffClaimsRow({
         />
       }
       step={
-        grouped && mine ? (
+        grouped ? (
           <StaffCaseNextStep
             attention={attention}
             followUp={followUp}

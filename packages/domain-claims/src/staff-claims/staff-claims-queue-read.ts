@@ -11,14 +11,14 @@ import {
   user,
   type TenantTransaction,
 } from '@interdomestik/database';
-import { exists, type SQL } from 'drizzle-orm';
+import { exists, isNotNull, type SQL } from 'drizzle-orm';
 import type { ClaimsSession } from '../claims/types';
 import type {
   AssignedClaimAttention,
   StaffClaimDeadline,
   StaffClaimTask,
 } from './assigned-claim-attention';
-import { STAFF_QUEUE_LIMIT } from './derive-staff-queue-page';
+import { joinStaffQueueCandidates, STAFF_QUEUE_LIMIT } from './derive-staff-queue-page';
 import type { StaffClaimsListItem } from './staff-claims-list-mapper';
 
 export type StaffQueueView = 'all' | 'office' | 'member' | 'late';
@@ -45,7 +45,7 @@ export type StaffQueuePage = {
   nextDeadline: StaffQueueDeadline | null;
 };
 
-export function readStaffQueueCandidates(
+export async function readStaffQueueCandidates(
   tx: TenantTransaction,
   scopedWhere: SQL,
   search: string | undefined,
@@ -87,10 +87,8 @@ export function readStaffQueueCandidates(
 
   // Keep potential task matches in the search window and check them when deriving the page.
   const assignedTaskCanMatch = matchingTasks.size > (matchingTasks.has('assign') ? 1 : 0);
-  const assignmentPriority =
-    sql<number>`case when ${eq(claims.staffId, readerStaffId)} then 0 else 1 end`.as(
-      'assignment_priority'
-    );
+  const assignedToReader = and(isNotNull(claims.staffId), eq(claims.staffId, readerStaffId))!;
+  // Fill the window in one statement so all assignment groups share a snapshot.
   const bounded = tx
     .select({
       id: claims.id,
@@ -99,7 +97,6 @@ export function readStaffQueueCandidates(
       updatedAt: claims.updatedAt,
       staffId: claims.staffId,
       matchesText: (textMatch ? textMatch.mapWith(Boolean) : sql<boolean>`true`).as('matches_text'),
-      assignmentPriority,
     })
     .from(claims)
     .leftJoin(user, and(eq(user.id, claims.userId), eq(user.tenantId, claims.tenantId)))
@@ -115,13 +112,16 @@ export function readStaffQueueCandidates(
         )
       )
     )
-    .orderBy(assignmentPriority, desc(claims.updatedAt), desc(claims.id))
+    .orderBy(
+      desc(assignedToReader),
+      desc(isNull(claims.staffId)),
+      desc(claims.updatedAt),
+      desc(claims.id)
+    )
     .limit(STAFF_QUEUE_LIMIT + 1)
     .as('bounded_staff_queue');
 
-  // Keep the overflow row last while restoring newest-first order before pagination.
-  const newestFirst = [desc(bounded.updatedAt), desc(bounded.id)] as const;
-  return tx
+  const newestFirst = await tx
     .select({
       id: bounded.id,
       title: bounded.title,
@@ -131,8 +131,6 @@ export function readStaffQueueCandidates(
       matchesText: bounded.matchesText,
     })
     .from(bounded)
-    .orderBy(
-      sql`row_number() over (order by ${bounded.assignmentPriority}, ${newestFirst[0]}, ${newestFirst[1]}) > ${STAFF_QUEUE_LIMIT}`,
-      ...newestFirst
-    );
+    .orderBy(desc(bounded.updatedAt), desc(bounded.id));
+  return joinStaffQueueCandidates(newestFirst, readerStaffId);
 }

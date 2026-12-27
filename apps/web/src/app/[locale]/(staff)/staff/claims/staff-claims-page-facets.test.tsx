@@ -200,7 +200,7 @@ describe('assigned staff queue facets', () => {
           claims: [oldest],
         })
       );
-      await renderPage({ view: 'late', search });
+      await renderPage(search === undefined ? { view: 'late' } : { view: 'late', search });
       const card = within(screen.getByTestId('staff-claims-late-case'));
       expect(card.getByRole('heading')).toHaveTextContent('Oldest fixture');
       expect(card.getByRole('link')).toHaveAttribute(

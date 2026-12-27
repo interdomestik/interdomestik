@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveStaffQueuePage,
+  joinStaffQueueCandidates,
   matchingStaffQueueTasks,
+  STAFF_QUEUE_LIMIT,
   type StaffQueueAttentionDates,
   type StaffQueueCandidate,
 } from './derive-staff-queue-page';
@@ -30,6 +32,28 @@ const defaults = {
   limit: 1,
   page: 1,
 };
+
+describe('joinStaffQueueCandidates', () => {
+  it.each([
+    { overflowStaffId: 'colleague', retainedStaffId: null, position: 0 },
+    { overflowStaffId: null, retainedStaffId: null, position: 1 },
+    { overflowStaffId: 'staff', retainedStaffId: 'staff', position: STAFF_QUEUE_LIMIT },
+  ])('fills the window once per case with overflow assigned to $overflowStaffId', params => {
+    const retained = [
+      candidate('retained', { staffId: params.retainedStaffId }),
+      ...Array.from({ length: STAFF_QUEUE_LIMIT - 1 }, (_, index) =>
+        candidate(`assigned-${index}`)
+      ),
+    ];
+    const overflow = candidate('overflow', { staffId: params.overflowStaffId });
+    const newestFirst = [...retained];
+    newestFirst.splice(params.position, 0, overflow);
+    const joined = joinStaffQueueCandidates(newestFirst, 'staff');
+    expect(joined).toEqual([...retained, overflow]);
+    expect(new Set(joined.map(claim => claim.id)).size).toBe(STAFF_QUEUE_LIMIT + 1);
+    expect(joinStaffQueueCandidates(retained, 'staff')).toEqual(retained);
+  });
+});
 
 describe('deriveStaffQueuePage', () => {
   it('counts each case in one group, with a late view across both groups', () => {

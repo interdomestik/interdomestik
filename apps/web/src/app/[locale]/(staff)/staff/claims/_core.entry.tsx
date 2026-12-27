@@ -247,11 +247,7 @@ export default async function StaffClaimsPage({
               heading={heading}
               picture={!!view}
               locale={locale}
-              attention={
-                session.user.role === 'staff' && claim.staffId === session.user.id
-                  ? (attention[claim.id] ?? { nextActor: 'untracked', overdueFollowUpDueAt: null })
-                  : null
-              }
+              attention={attention[claim.id] ?? null}
               tClaims={tClaims}
             />
           )}
