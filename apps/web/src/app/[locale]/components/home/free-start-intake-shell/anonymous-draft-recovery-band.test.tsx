@@ -72,8 +72,65 @@ describe('anonymous recovery race contracts', () => {
   it('keeps a retained same-page copy current until the next secure save', async () => { writeAnonymousDraft(localStorage, snapshot, null); const hook = setupRecovery(); await waitFor(() => expect(hook.result.current.state).toBe('offer')); act(() => hook.result.current.resume()); await waitFor(() => expect(hook.onRestore).toHaveBeenCalled()); const restored = { ...hook.props, category: 'property' as const, step: 'preview' as const }, during = { ...snapshot.draft, summary: 'Edit during save.' }, later = { ...snapshot.draft, summary: 'Later edit after save.' }; hook.rerender(restored); hook.rerender({ ...restored, activeId: 'server', lifecycleState: 'saving' }); let grant!: () => void; const held = vi.fn((_name, _options, callback) => new Promise(resolve => { grant = () => resolve(callback()); })); Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: held } }); hook.rerender({ ...restored, activeFingerprint: fp(), activeId: 'server', lifecycleState: 'saved' }); await waitFor(() => expect(held).toHaveBeenCalledOnce()); hook.rerender({ ...restored, activeFingerprint: fp(), activeId: 'server', draft: during, lifecycleState: 'saved' }); act(() => grant()); await waitFor(() => expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toContain('Edit during save.')); Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: vi.fn(async (_name, _options, callback) => callback()) } }); hook.rerender({ ...restored, activeFingerprint: fp(), activeId: 'server', draft: later, lifecycleState: 'dirty' }); await waitFor(() => expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toContain('Later edit after save.')); hook.rerender({ ...restored, activeFingerprint: fp(later), activeId: 'server', draft: later, lifecycleState: 'saving' }); hook.rerender({ ...restored, activeFingerprint: fp(later), activeId: 'server', draft: later, lifecycleState: 'saved' }); await waitFor(() => expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toBeNull()); });
   // prettier-ignore
   it('never relabels an unrelated browser copy as the resumed server draft', async () => { const browserCopy = { ...snapshot, draft: { ...snapshot.draft, summary: 'Browser copy B.' } }; writeAnonymousDraft(localStorage, browserCopy, null); const hook = setupRecovery('loading'); await waitFor(() => expect(hook.result.current.state).toBe('offer')); const server = { ...hook.props, activeId: 'server-a', category: 'property' as const, draft: { ...snapshot.draft, summary: 'Server draft A.' }, lifecycleState: 'saved' as const, step: 'preview' as const }; hook.rerender(server); await waitFor(() => expect(hook.result.current.offer?.draft.summary).toBe('Browser copy B.')); expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toContain('Browser copy B.'); expect(hook.result.current.state).not.toBe('secure'); });
-  // prettier-ignore
-  it('clears the known predecessor when secure save supersedes its pending local edit', async () => { const hook = setupRecovery(), initial = { ...hook.props, category: 'property' as const, step: 'preview' as const }; hook.rerender(initial); await waitFor(() => expect(hook.result.current.state).toBe('saved')); const latest = { ...snapshot.draft, summary: 'Server saves pending edit B.' }, request = vi.fn((_name, options: { signal: AbortSignal }, callback: () => unknown) => request.mock.calls.length === 1 ? new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true })) : Promise.resolve(callback())); Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } }); hook.rerender({ ...initial, draft: latest }); await waitFor(() => expect(request).toHaveBeenCalledOnce()); expect(hook.result.current.state).toBe('idle'); hook.rerender({ ...initial, draft: latest, lifecycleState: 'saving' }); await act(async () => Promise.resolve()); hook.rerender({ ...initial, activeFingerprint: fp(latest), activeId: 'server-b', draft: latest, lifecycleState: 'saved' }); await waitFor(() => expect(request).toHaveBeenCalledTimes(2)); await waitFor(() => expect(hook.result.current.state).toBe('secure')); expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toBeNull(); });
+  it.each([
+    { title: 'retires this tab’s predecessor', siblingRewrite: false, state: 'secure' },
+    {
+      title: 'offers a different revision with the same facts',
+      siblingRewrite: true,
+      state: 'conflict',
+    },
+  ])(
+    '$title when secure save supersedes a pending browser write',
+    async ({ siblingRewrite, state }) => {
+      const { aborts, pending, request } = installHeldLocks();
+      const hook = setupRecovery();
+      await act(async () => {
+        await request.mock.results[0].value;
+      });
+      const initial = { ...hook.props, category: 'property' as const, step: 'preview' as const };
+      hook.rerender(initial);
+      await act(async () => {
+        pending[0].grant();
+        await request.mock.results[1].value;
+      });
+      expect(hook.result.current.state).toBe('saved');
+      expect(hook.result.current.offer).toBeNull();
+      const predecessor = localStorage.getItem(ANONYMOUS_DRAFT_KEY);
+      expect(predecessor).toContain(snapshot.draft.summary);
+      const latest = { ...snapshot.draft, summary: 'Server saves pending edit B.' };
+      hook.rerender({ ...initial, draft: latest });
+      expect(pending).toHaveLength(2);
+      expect(hook.result.current.state).toBe('idle');
+      hook.rerender({ ...initial, draft: latest, lifecycleState: 'saving' });
+      hook.rerender({
+        ...initial,
+        activeFingerprint: fp(latest),
+        activeId: 'server-b',
+        draft: latest,
+        lifecycleState: 'saved',
+      });
+      expect(pending).toHaveLength(3);
+      expect(aborts).toEqual(['AbortError']);
+      expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toBe(predecessor);
+      let replacement = null;
+      if (siblingRewrite) {
+        const current = readAnonymousDraft(localStorage);
+        if (current.status !== 'available') throw new Error('missing predecessor');
+        const rewritten = writeAnonymousDraft(localStorage, snapshot, current.record);
+        if (rewritten.status !== 'saved') throw new Error('sibling write failed');
+        expect(rewritten.record.updatedAt).not.toBe(current.record.updatedAt);
+        replacement = rewritten.record;
+      }
+      const expectedStorage = siblingRewrite ? localStorage.getItem(ANONYMOUS_DRAFT_KEY) : null;
+      await act(async () => {
+        pending[2].grant();
+        await request.mock.results[3].value;
+      });
+      expect(hook.result.current.state).toBe(state);
+      expect(hook.result.current.offer).toEqual(replacement);
+      expect(localStorage.getItem(ANONYMOUS_DRAFT_KEY)).toBe(expectedStorage);
+    }
+  );
   // prettier-ignore
   it('gates a held cold read and binds resume to the current form context', async () => { writeAnonymousDraft(localStorage, snapshot, null); let grant!: () => void; const hold = () => vi.fn((_name, _options, callback) => new Promise(resolve => { grant = () => resolve(callback()); })); let request = hold(); Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } }); const hook = setupRecovery(); await waitFor(() => expect(request).toHaveBeenCalledOnce()); expect(hook.result.current.ready).toBe(false); act(() => grant()); await waitFor(() => expect(hook.result.current.state).toBe('offer')); expect(hook.result.current.ready).toBe(true); request = hold(); Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } }); act(() => hook.result.current.resume()); await waitFor(() => expect(request).toHaveBeenCalledOnce()); hook.rerender({ ...hook.props, activeId: 'server', category: 'property', draft: { ...snapshot.draft, summary: 'Server draft.' }, lifecycleState: 'saved' }); act(() => grant()); await act(async () => Promise.resolve()); expect(hook.onRestore).not.toHaveBeenCalled(); expect(hook.result.current.state).toBe('offer'); });
   // prettier-ignore

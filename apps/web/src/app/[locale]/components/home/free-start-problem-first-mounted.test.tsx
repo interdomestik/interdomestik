@@ -59,10 +59,16 @@ function fillFacts(issue: string) {
   return narrative;
 }
 
+async function settleRecoveryLock(index: number) {
+  const request = vi.mocked(navigator.locks.request);
+  await act(async () => {
+    await request.mock.results[index].value;
+  });
+}
+
 async function waitForEditableEditor() {
-  await waitFor(() =>
-    expect(screen.getByTestId('free-start-recovery-editor')).not.toHaveAttribute('inert')
-  );
+  await settleRecoveryLock(0);
+  expect(screen.getByTestId('free-start-recovery-editor')).not.toHaveAttribute('inert');
 }
 
 function expectCommonFacts() {
@@ -240,7 +246,7 @@ describe('mounted problem-first intake with the real organizer', () => {
     async moment => {
       seedPropertyNotes();
       render(<FreeStartIntakeShell {...shellProps} initialCategory="vehicle" />);
-      await screen.findByRole('button', { name: 'Continue with these notes' });
+      await settleRecoveryLock(0);
       const offeredCopy = localStorage.getItem('interdomestik_free_start_recovery_v1');
       const resume = screen.getByRole('button', { name: 'Continue with these notes' });
       let finishResume = () => {};
@@ -259,8 +265,9 @@ describe('mounted problem-first intake with the real organizer', () => {
       expect(screen.getByTestId('anonymous-draft-recovery-offer')).toBeVisible();
       expect(screen.getByTestId('free-start-recovery-editor')).toHaveAttribute('inert');
       expect(localStorage.getItem('interdomestik_free_start_recovery_v1')).toBe(offeredCopy);
-      if (moment === 'resume') await act(async () => finishResume());
+      if (moment === 'resume') finishResume();
       else fireEvent.click(resume);
+      await settleRecoveryLock(1);
       await waitFor(() =>
         expect(screen.getByLabelText(copy.details.summary)).toHaveValue('Water damaged the garage.')
       );
@@ -273,7 +280,9 @@ describe('mounted problem-first intake with the real organizer', () => {
   it('does not replay an initial hero category over deliberately recovered facts', async () => {
     seedPropertyNotes();
     const { rerender } = render(<FreeStartIntakeShell {...shellProps} initialCategory="vehicle" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue with these notes' }));
+    await settleRecoveryLock(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with these notes' }));
+    await settleRecoveryLock(1);
     await waitFor(() =>
       expect(screen.getByLabelText(copy.details.summary)).toHaveValue('Water damaged the garage.')
     );
