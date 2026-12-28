@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import type { Sql, TransactionSql } from 'postgres';
 
 import { withE2eRuntimeGrants } from './e2e-runtime-role.fixture';
@@ -13,48 +12,17 @@ import {
 } from './journal-prefix.support';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier } from './rls-test-connection';
-import { withMigrationOwner } from './runtime-grants-fixture';
-import { foreign, home, proveLegacyHold } from './wp11-delivery-outcomes-hold.proof';
-import {
-  proveOutcomeCommands,
-  proveOutcomeReservation,
-} from './wp11-delivery-outcomes-commands.proof';
+import { home, proveLegacyHold } from './wp11-delivery-outcomes-hold.proof';
+import { proveOutcomeCommands } from './wp11-delivery-outcomes-commands.proof';
+import { outcomeJournal, proveRights } from './wp11-delivery-outcomes-rls.fixture';
 import { proveClaimDeliveryAudits } from './wp11-delivery-outcomes-claim.proof';
-import { restricted, runtimeRole } from './wp11-notification-deliveries-rls.fixture';
+import {
+  restricted,
+  runtimeRole,
+  withNotificationRuntime,
+} from './wp11-notification-deliveries-rls.fixture';
 
-type Scope = (tenant: string, work: (tx: TransactionSql) => Promise<void>) => Promise<void>;
 const denied = { code: '42501' };
-const journal = fileURLToPath(new URL('../drizzle/', import.meta.url));
-
-async function proveRights(scope: Scope) {
-  // This deliberately supplies a foreign tenant through SQL to probe WITH CHECK.
-  await assert.rejects(
-    scope(foreign, async tx => {
-      await tx`insert into notification_delivery_outcomes
-        (tenant_id,id,kind,channel) values (${home},${randomUUID()},'password_reset','email')`;
-    }),
-    denied
-  );
-  await runSequentially(
-    [
-      'select lease_token, finish_lease, lease_until from notification_delivery_outcomes',
-      'update notification_delivery_outcomes set created_at = now() where false',
-      'update notification_delivery_outcomes set tenant_id = current_user where false',
-      'delete from notification_delivery_outcomes where false',
-      'truncate notification_delivery_outcomes',
-      "insert into notification_delivery_outcomes (tenant_id,id,kind,channel,state) values ('outcome-home', gen_random_uuid(), 'password_reset','email','sent')",
-    ],
-    async statement => {
-      await assert.rejects(
-        scope(home, async tx => {
-          await tx.unsafe(statement);
-        }),
-        denied,
-        statement
-      );
-    }
-  );
-}
 
 async function proveMapAndWrongRole(admin: Sql) {
   await admin.begin(async tx => {
@@ -101,6 +69,34 @@ async function proveMapAndWrongRole(admin: Sql) {
   );
 }
 
+async function proveE2eReservation(tx: TransactionSql, role: string) {
+  const [posture] = await tx`select current_user as role, rolsuper or rolbypassrls as bypass
+    from pg_roles where rolname = current_user`;
+  assert.deepEqual({ ...posture }, { role, bypass: false });
+  const id = randomUUID();
+  const insert = () => tx`
+    insert into public.notification_delivery_outcomes (tenant_id, id, kind, channel)
+    values ((select current_setting('app.current_access_tenant_id', true))::text,
+      ${id}, 'password_reset', 'email')
+    on conflict (tenant_id, id) do nothing
+    returning id, kind, channel, state, cause_code as "causeCode", attempts,
+      created_at as "createdAt", updated_at as "updatedAt", finished_at as "finishedAt",
+      tenant_id as "tenantId"
+  `;
+  await tx`select pg_sleep(0.01)`;
+  const [reservation] = await insert();
+  assert.ok(reservation);
+  assert.equal(reservation.id, id);
+  assert.equal(reservation.tenantId, home);
+  assert.equal(reservation.state, 'reserved');
+  assert.equal(reservation.attempts, 0);
+  assert.equal(reservation.updatedAt.getTime(), reservation.createdAt.getTime());
+  const [clock] = await tx`select ${reservation.createdAt}::timestamptz >
+    transaction_timestamp() as "afterStart"`;
+  assert.equal(clock.afterStart, true);
+  assert.equal((await insert()).length, 0);
+}
+
 test('WP-11 outcome rights, privacy classification and exact lease under PostgreSQL', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -110,27 +106,28 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
     if (!existing)
       await admin.unsafe(`create role ${role} nologin noinherit nosuperuser nobypassrls`);
     try {
-      await migrateJournalBeforeNotificationDeliveries(admin, journal);
+      await migrateJournalBeforeNotificationDeliveries(admin, outcomeJournal);
       await runSequentially(sponsorCheckpointGrants, async ([table, column]) => {
         await admin`grant update (${admin(column)}) on public.${admin(table)} to ${admin(runtimeRole)}`;
       });
-      await migrateJournalThrough(admin, journal, '0132_wp12_recipient_proof');
-      await proveLegacyHold(admin, admin, journal, true);
-      const runtime: Scope = (tenant, work) => restricted(admin, tenant, work);
-      await proveRights(runtime);
-      await proveOutcomeCommands(admin);
-      await proveClaimDeliveryAudits(admin);
+      await migrateJournalThrough(admin, outcomeJournal, '0132_wp12_recipient_proof');
+      await proveLegacyHold(admin, admin, outcomeJournal, true);
+      await proveRights((tenant, work) => restricted(admin, tenant, work));
+      await withNotificationRuntime(admin, async () => {
+        await proveOutcomeCommands(admin);
+        await proveClaimDeliveryAudits(admin);
+      });
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, async e2e => {
-        await proveOutcomeReservation(admin, e2e);
-        await proveRights((tenant, work) =>
+        const scope = (tenant: string, work: (tx: TransactionSql) => Promise<void>) =>
           admin.begin(async tx => {
             await tx.unsafe(`set local role ${quoteIdentifier(e2e)}`);
             await tx`set local row_security = on`;
             await tx`select set_config('app.current_access_tenant_id', ${tenant}, true)`;
             return work(tx);
-          })
-        );
+          });
+        await scope(home, tx => proveE2eReservation(tx, e2e));
+        await proveRights(scope);
       });
     } finally {
       if (!existing) {
@@ -138,15 +135,5 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
         await admin.unsafe(`drop role ${role}`);
       }
     }
-  });
-});
-
-test('WP-11 migration 0133 holds both tenants as a plain PostgreSQL owner', async t => {
-  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
-  if (missing) return t.skip(missing);
-  await withMigrationOwner('outcomes-predecessor', async (owner, admin) => {
-    await proveLegacyHold(admin, owner, journal, false);
-    await proveRights((tenant, work) => restricted(admin, tenant, work));
-    await proveOutcomeReservation(admin, runtimeRole);
   });
 });

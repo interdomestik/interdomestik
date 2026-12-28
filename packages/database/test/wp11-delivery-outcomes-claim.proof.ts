@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Sql } from 'postgres';
-import { projectClaimDeliveries } from '../../domain-communications/src/notification-deliveries/failed';
-import {
-  claimNotificationDelivery,
-  finishNotificationDelivery,
-  writeNotificationTransport,
-} from '../../domain-communications/src/notification-deliveries/store';
-import { projectBillingDeliveries } from '../../domain-membership-billing/src/renewal-notices/merged-deliveries';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { withOutcomeRuntime } from './wp11-delivery-outcomes-commands.proof';
 import { home } from './wp11-delivery-outcomes-hold.proof';
 import { restricted } from './wp11-notification-deliveries-rls.fixture';
 
 export async function proveClaimDeliveryAudits(admin: Sql) {
+  const { projectClaimDeliveries } =
+    await import('../../domain-communications/src/notification-deliveries/failed');
+  const { claimNotificationDelivery, finishNotificationDelivery, writeNotificationTransport } =
+    await import('../../domain-communications/src/notification-deliveries/store');
+  const { projectBillingDeliveries } =
+    await import('../../domain-membership-billing/src/renewal-notices/merged-deliveries');
   const timeout = randomUUID();
   const expired = randomUUID();
   await admin`insert into notification_deliveries
@@ -24,7 +23,7 @@ export async function proveClaimDeliveryAudits(admin: Sql) {
       (${expired}, ${home}, ${expired}, 'claim_submitted', 'email', ${home + '-user'},
       ${home + '-claim'}, '{}', 'claimed', 8, clock_timestamp() - interval '1 minute', 'smtp', 'dispatch_authorized')`;
 
-  const lease = await withOutcomeRuntime(admin, home, async tx => {
+  const lease = await withOutcomeRuntime(home, async tx => {
     const result = await claimNotificationDelivery(tx, home, [timeout]);
     assert.ok(result?.status === 'claimed');
     assert.equal(result.row.attempts, 8);
@@ -33,7 +32,7 @@ export async function proveClaimDeliveryAudits(admin: Sql) {
     return result.row;
   });
   const finish = () =>
-    withOutcomeRuntime(admin, home, tx =>
+    withOutcomeRuntime(home, tx =>
       finishNotificationDelivery(
         tx,
         lease,
@@ -53,12 +52,11 @@ export async function proveClaimDeliveryAudits(admin: Sql) {
   assert.equal(await finish(), 'unconfirmed');
   assert.equal(await finish(), 'lease_lost');
 
-  const reap = () =>
-    withOutcomeRuntime(admin, home, tx => claimNotificationDelivery(tx, home, [expired]));
+  const reap = () => withOutcomeRuntime(home, tx => claimNotificationDelivery(tx, home, [expired]));
   assert.deepEqual(await reap(), { id: expired, status: 'unconfirmed', code: 'finish_missing' });
   assert.equal(await reap(), null);
 
-  await withOutcomeRuntime(admin, home, async tx => {
+  await withOutcomeRuntime(home, async tx => {
     const held = await projectClaimDeliveries(tx, { status: 'unconfirmed', limit: 25 });
     assert.equal(held.find(row => row.id === expired)?.cause, 'finish_missing');
     assert.equal(held.find(row => row.id === timeout)?.cause, 'acceptance_unknown');

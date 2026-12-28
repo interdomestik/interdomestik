@@ -31,7 +31,7 @@ A database backstop for separate review is a `BEFORE UPDATE` trigger rejecting `
 Run these focused checks on the disposable PostgreSQL fixtures.
 
 ```sh
-REQUIRE_RLS_INTEGRATION=1 pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/wp11-delivery-outcomes.rls.test.ts test/wp11-notification-consumer-rls.test.ts
+REQUIRE_RLS_INTEGRATION=1 pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/wp11-delivery-outcomes.rls.test.ts test/wp11-delivery-outcomes-owner.rls.test.ts test/wp11-notification-consumer-rls.test.ts
 REQUIRE_JOURNAL_SCHEMA_PARITY=1 pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/pg/journal-schema-parity.test.ts test/pg/privacy-read-release.test.ts
 ```
 

@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
-import {
-  authorizeDeliveryOutcome,
-  finishDeliveryOutcome,
-  projectDeliveryOutcomes,
-  readDeliveryOutcome,
-  reserveDeliveryOutcome,
-} from '../../domain-communications/src/notification-deliveries/outcomes';
-import * as schema from '../src/schema';
+import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import type { TenantTransaction } from '../src/tenant';
 import { runSequentially } from './in-order';
+import { observedPair } from './pool-proof.fixture';
 import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
-import { runtimeRole } from './wp11-notification-deliveries-rls.fixture';
+import { restricted, runtimeRole } from './wp11-notification-deliveries-rls.fixture';
 
 const future = '2099-01-01T00:00:00Z';
 const invalidTransition = (error: unknown) =>
@@ -25,21 +18,17 @@ const invalidTransition = (error: unknown) =>
   'code' in error.cause &&
   error.cause.code === '23514';
 
-export function withOutcomeRuntime<T>(
-  admin: Sql,
+export async function withOutcomeRuntime<T>(
   tenant: string,
-  work: (tx: TenantTransaction) => Promise<T>,
-  role = runtimeRole
+  work: (tx: TenantTransaction) => Promise<T>
 ) {
-  return drizzle(admin, { schema }).transaction(async tx => {
-    await tx.execute(sql`set local role ${sql.identifier(role)}`);
-    await tx.execute(sql`set local row_security = on`);
-    await tx.execute(sql`select set_config('app.current_tenant_id', ${tenant}, true),
-      set_config('app.current_access_tenant_id', ${tenant}, true)`);
+  const { withTenantAuthority } = await import('../src/tenant-authority-context');
+  await observedPair();
+  return withTenantAuthority(mintTestTenantAuthority(tenant), async tx => {
     const [posture] =
       await tx.execute(sql`select current_user as role, rolsuper or rolbypassrls as bypass
       from pg_roles where rolname = current_user`);
-    assert.deepEqual(posture, { role, bypass: false });
+    assert.deepEqual(posture, { role: runtimeRole, bypass: false });
     return work(tx);
   });
 }
@@ -47,74 +36,69 @@ export function withOutcomeRuntime<T>(
 const email = (id = randomUUID()) => ({ id, kind: 'password_reset', channel: 'email' }) as const;
 
 async function reserveEmail(tx: TenantTransaction) {
+  const { reserveDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
   const result = await reserveDeliveryOutcome(tx, email());
   assert.ok(result.inserted);
   return result.reservation;
 }
 
-export async function proveOutcomeReservation(admin: Sql, role: string) {
+async function proveForeignOutcomeSql(admin: Sql, id: string) {
+  // Probe the row policy directly, without the production queries' tenant predicates.
+  await restricted(admin, foreign, async tx => {
+    const visible = await tx`select id from public.notification_delivery_outcomes where id = ${id}`;
+    const altered = await tx`update public.notification_delivery_outcomes
+      set state = 'dispatching', lease_token = ${randomUUID()}
+      where id = ${id} returning id`;
+    assert.equal(visible.length, 0);
+    assert.equal(altered.length, 0);
+  });
+}
+
+export async function proveOutcomeReservation(admin: Sql) {
+  const { authorizeDeliveryOutcome, readDeliveryOutcome, reserveDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
   const input = email();
-  const first = await withOutcomeRuntime(
-    admin,
-    home,
-    async tx => {
-      await tx.execute(sql`select pg_sleep(0.01)`);
-      const result = await reserveDeliveryOutcome(tx, input);
-      assert.ok(result.inserted);
-      assert.equal(result.outcome.state, 'reserved');
-      assert.equal(result.outcome.attempts, 0);
-      assert.equal(result.outcome.updatedAt, result.outcome.createdAt);
-      const [clock] = await tx.execute<{ afterStart: boolean }>(
-        sql`select ${result.outcome.createdAt}::timestamptz > transaction_timestamp() as "afterStart"`
-      );
-      assert.equal(clock.afterStart, true);
-      assert.deepEqual(await readDeliveryOutcome(tx, input.id), result.outcome);
-      assert.deepEqual(await reserveDeliveryOutcome(tx, input), {
-        inserted: false,
-        outcome: result.outcome,
-      });
-      return result.reservation;
-    },
-    role
-  );
-  const second = await withOutcomeRuntime(
-    admin,
-    foreign,
-    async tx => {
-      assert.equal(await readDeliveryOutcome(tx, input.id), undefined);
-      assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
-      // Probe RLS directly as well, without the production queries' tenant predicates.
-      const visible = await tx.execute(
-        sql`select id from public.notification_delivery_outcomes where id = ${input.id}`
-      );
-      const altered = await tx.execute(sql`update public.notification_delivery_outcomes
-        set state = 'dispatching', lease_token = ${randomUUID()}
-        where id = ${input.id} returning id`);
-      assert.equal(visible.length, 0);
-      assert.equal(altered.length, 0);
-      const result = await reserveDeliveryOutcome(tx, input);
-      assert.ok(result.inserted);
-      assert.equal(result.outcome.state, 'reserved');
-      assert.deepEqual(await readDeliveryOutcome(tx, input.id), result.outcome);
-      assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
-      return result.reservation;
-    },
-    role
-  );
+  const first = await withOutcomeRuntime(home, async tx => {
+    await tx.execute(sql`select pg_sleep(0.01)`);
+    const result = await reserveDeliveryOutcome(tx, input);
+    assert.ok(result.inserted);
+    assert.equal(result.outcome.state, 'reserved');
+    assert.equal(result.outcome.attempts, 0);
+    assert.equal(result.outcome.updatedAt, result.outcome.createdAt);
+    const [clock] = await tx.execute<{ afterStart: boolean }>(
+      sql`select ${result.outcome.createdAt}::timestamptz > transaction_timestamp() as "afterStart"`
+    );
+    assert.equal(clock.afterStart, true);
+    assert.deepEqual(await readDeliveryOutcome(tx, input.id), result.outcome);
+    assert.deepEqual(await reserveDeliveryOutcome(tx, input), {
+      inserted: false,
+      outcome: result.outcome,
+    });
+    return result.reservation;
+  });
+  await proveForeignOutcomeSql(admin, input.id);
+  const second = await withOutcomeRuntime(foreign, async tx => {
+    assert.equal(await readDeliveryOutcome(tx, input.id), undefined);
+    assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
+    const result = await reserveDeliveryOutcome(tx, input);
+    assert.ok(result.inserted);
+    assert.equal(result.outcome.state, 'reserved');
+    assert.deepEqual(await readDeliveryOutcome(tx, input.id), result.outcome);
+    assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
+    return result.reservation;
+  });
   await assert.rejects(
-    withOutcomeRuntime(
-      admin,
-      home,
-      tx => reserveDeliveryOutcome(tx, { ...input, kind: 'activation' }),
-      role
-    ),
+    withOutcomeRuntime(home, tx => reserveDeliveryOutcome(tx, { ...input, kind: 'activation' })),
     /Delivery outcome identity conflict/u
   );
   return { first, second };
 }
 
-async function proveOutcomeFinishes(admin: Sql) {
-  await withOutcomeRuntime(admin, home, async tx => {
+async function proveOutcomeFinishes() {
+  const { authorizeDeliveryOutcome, finishDeliveryOutcome, reserveDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
+  await withOutcomeRuntime(home, async tx => {
     const pending = await reserveEmail(tx);
     assert.equal(await authorizeDeliveryOutcome(tx, pending, '2000-01-01T00:00:00Z'), undefined);
     assert.equal(
@@ -145,7 +129,7 @@ async function proveOutcomeFinishes(admin: Sql) {
       { state: 'unconfirmed', causeCode: 'acceptance_unknown' },
     ] as const,
     result =>
-      withOutcomeRuntime(admin, home, async tx => {
+      withOutcomeRuntime(home, async tx => {
         const reservation = await reserveEmail(tx);
         const lease = await authorizeDeliveryOutcome(tx, reservation, future);
         assert.ok(lease);
@@ -164,7 +148,9 @@ async function proveOutcomeFinishes(admin: Sql) {
 }
 
 async function proveOutcomeExpiry(admin: Sql, pending: string) {
-  const { reservation, lease } = await withOutcomeRuntime(admin, home, async tx => {
+  const { authorizeDeliveryOutcome, finishDeliveryOutcome, projectDeliveryOutcomes } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
+  const { reservation, lease } = await withOutcomeRuntime(home, async tx => {
     const reservation = await reserveEmail(tx);
     const lease = await authorizeDeliveryOutcome(tx, reservation, future);
     assert.ok(lease);
@@ -187,12 +173,10 @@ async function proveOutcomeExpiry(admin: Sql, pending: string) {
   });
   const sent = { state: 'sent', causeCode: null } as const;
   await assert.rejects(
-    withOutcomeRuntime(admin, home, tx =>
-      finishDeliveryOutcome(tx, dispatching, sent, lease.leaseToken)
-    ),
+    withOutcomeRuntime(home, tx => finishDeliveryOutcome(tx, dispatching, sent, lease.leaseToken)),
     invalidTransition
   );
-  await withOutcomeRuntime(admin, home, async tx => {
+  await withOutcomeRuntime(home, async tx => {
     const verifyList = async () => {
       const failed = await projectDeliveryOutcomes(tx, { status: 'failed', limit: 25 });
       const held = await projectDeliveryOutcomes(tx, { status: 'unconfirmed', limit: 25 });
@@ -219,14 +203,16 @@ async function proveOutcomeExpiry(admin: Sql, pending: string) {
   });
   // The trigger must also reject reauthorization at the database boundary.
   await assert.rejects(
-    withOutcomeRuntime(admin, home, tx =>
-      tx.execute(sql`update public.notification_delivery_outcomes
+    restricted(
+      admin,
+      home,
+      tx => tx`update public.notification_delivery_outcomes
         set state = 'dispatching', lease_token = ${randomUUID()}
-        where tenant_id = ${home} and id = ${dispatching}`)
+        where tenant_id = ${home} and id = ${dispatching}`
     ),
-    invalidTransition
+    { code: '23514' }
   );
-  await withOutcomeRuntime(admin, foreign, async tx => {
+  await withOutcomeRuntime(foreign, async tx => {
     const failed = await projectDeliveryOutcomes(tx, { status: 'failed', limit: 25 });
     assert.deepEqual(failed, []);
     const unconfirmed = await projectDeliveryOutcomes(tx, { status: 'unconfirmed', limit: 25 });
@@ -235,17 +221,16 @@ async function proveOutcomeExpiry(admin: Sql, pending: string) {
 }
 
 async function proveSharedOutcomeId(admin: Sql) {
-  const { first: reservation, second } = await proveOutcomeReservation(admin, runtimeRole);
+  const { authorizeDeliveryOutcome, finishDeliveryOutcome, readDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
+  const { first: reservation, second } = await proveOutcomeReservation(admin);
   const readState = (tenant: string) =>
-    withOutcomeRuntime(
-      admin,
-      tenant,
-      async tx => (await readDeliveryOutcome(tx, reservation.id))?.state
-    );
+    withOutcomeRuntime(tenant, async tx => (await readDeliveryOutcome(tx, reservation.id))?.state);
   assert.equal(await readState(home), 'reserved');
   assert.equal(await readState(foreign), 'reserved');
   const authorize = () =>
-    withOutcomeRuntime(admin, home, tx => authorizeDeliveryOutcome(tx, reservation, future));
+    withOutcomeRuntime(home, tx => authorizeDeliveryOutcome(tx, reservation, future));
+  // Submit both requests together. The cap-one runtime pool queues the second transaction.
   const results = await Promise.all([authorize(), authorize()]);
   assert.equal(results.filter(Boolean).length, 1);
   const authorization = results[0] ?? results[1];
@@ -253,9 +238,9 @@ async function proveSharedOutcomeId(admin: Sql) {
   assert.equal(await readState(foreign), 'reserved');
   const sent = { state: 'sent', causeCode: null } as const;
   const finish = (tenant: string, token: string) =>
-    withOutcomeRuntime(admin, tenant, tx => finishDeliveryOutcome(tx, reservation.id, sent, token));
+    withOutcomeRuntime(tenant, tx => finishDeliveryOutcome(tx, reservation.id, sent, token));
   await assert.rejects(finish(home, randomUUID()), invalidTransition);
-  const foreignLease = await withOutcomeRuntime(admin, foreign, tx =>
+  const foreignLease = await withOutcomeRuntime(foreign, tx =>
     authorizeDeliveryOutcome(tx, second, future)
   );
   assert.ok(foreignLease);
@@ -267,20 +252,22 @@ async function proveSharedOutcomeId(admin: Sql) {
 }
 
 export async function proveOutcomeCommands(admin: Sql) {
+  const { finishDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
   await proveSharedOutcomeId(admin);
-  const pending = await withOutcomeRuntime(admin, home, reserveEmail);
+  const pending = await withOutcomeRuntime(home, reserveEmail);
   await assert.rejects(
-    withOutcomeRuntime(admin, home, tx =>
+    withOutcomeRuntime(home, tx =>
       finishDeliveryOutcome(tx, pending.id, { state: 'sent', causeCode: null })
     ),
     invalidTransition
   );
   await assert.rejects(
-    withOutcomeRuntime(admin, home, tx =>
+    withOutcomeRuntime(home, tx =>
       finishDeliveryOutcome(tx, pending.id, { state: 'failed', causeCode: 'schedule_expired' })
     ),
     invalidTransition
   );
-  await proveOutcomeFinishes(admin);
+  await proveOutcomeFinishes();
   await proveOutcomeExpiry(admin, pending.id);
 }
