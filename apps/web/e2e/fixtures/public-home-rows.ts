@@ -16,9 +16,11 @@ export async function openPublicHomeRow(page: Page, row: Row) {
 export async function expectDisplayOnlyPricing(page: Page) {
   const pricing = page.getByTestId('pricing-page-ready');
   await expect(pricing.getByTestId('pricing-checkout-closed')).toBeVisible();
-  for (const plan of ['free', 'standard', 'family', 'business']) {
-    await expect(pricing.getByTestId(`plan-card-${plan}`)).toBeVisible();
-  }
+  await Promise.all(
+    ['free', 'standard', 'family', 'business'].map(plan =>
+      expect(pricing.getByTestId(`plan-card-${plan}`)).toBeVisible()
+    )
+  );
   await expect(pricing.getByTestId('pricing-office-contact')).toHaveAttribute('href', /^tel:/);
   await expect(pricing.getByTestId(/^plan-cta-/)).toHaveCount(0);
   await expect(pricing.getByTestId('pricing-precheckout-confirmation')).toHaveCount(0);

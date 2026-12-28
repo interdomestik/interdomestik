@@ -57,7 +57,9 @@ test('the owning member finds each named claim state placed and labelled', async
   }
 
   await page.setViewportSize({ width: 320, height: 800 });
-  const closed = page.getByTestId('member-case-filter-closed');
+  // A streamed page can still hold its hidden first copy; exactly one may be visible.
+  const closed = page.getByTestId('member-case-filter-closed').filter({ visible: true });
+  await expect(closed).toHaveCount(1);
   await expect(closed.locator('span')).toHaveText(
     CLOSED_LABELS[locale as keyof typeof CLOSED_LABELS]
   );
@@ -69,7 +71,10 @@ test('the owning member finds each named claim state placed and labelled', async
   await closed.click();
   await expect(page).toHaveURL(url => url.searchParams.get('status') === 'closed');
   await expect(closed).toHaveAttribute('aria-pressed', 'true');
-  const results = page.getByTestId('member-claims-table-region').getByRole('table');
+  const results = page
+    .getByTestId('member-claims-table-region')
+    .filter({ visible: true })
+    .getByRole('table');
   await expect(
     results.getByRole('link', { name: E2E_CLAIM_STATE_FIXTURES.REJECTED.title })
   ).toBeVisible();
@@ -92,7 +97,8 @@ test('the office closed tab includes the refused case at phone width', async ({ 
     info,
     { marker: 'admin-claims-v2-ready' }
   );
-  const closed = page.getByTestId('claims-tab-closed');
+  const closed = page.getByTestId('claims-tab-closed').filter({ visible: true });
+  await expect(closed).toHaveCount(1);
   await expect(closed).toHaveText(CLOSED_LABELS[locale as keyof typeof CLOSED_LABELS]);
   await expect(closed).toHaveCSS('white-space', 'normal');
   await expect.poll(() => closed.evaluate(tab => tab.scrollWidth <= tab.clientWidth)).toBe(true);
