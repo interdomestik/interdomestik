@@ -8,6 +8,7 @@ import { StaffClaimContext } from '@/features/staff/claims/components/StaffClaim
 import { StaffClaimWorkspaceHeader } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 import {
   SECTION_CONTEXT,
+  STAFF_CLAIM_QUEUE_DESTINATIONS,
   buildDossier,
   canRequestInformation,
   findAssigneeLabel,
@@ -175,6 +176,7 @@ export default async function StaffClaimDetailsPage({
   return (
     <StaffClaimSectionScope
       key={id}
+      queueDestinations={STAFF_CLAIM_QUEUE_DESTINATIONS}
       className={`${styles.workspace} min-w-0 space-y-3 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}
       data-wp18-theme="staff"
       data-testid="staff-claim-detail-ready"

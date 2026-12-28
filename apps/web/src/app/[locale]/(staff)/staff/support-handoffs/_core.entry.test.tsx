@@ -1,5 +1,5 @@
 import { mocks, renderPage } from './_core.entry.shared.test-support';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyDefaultMocks, queueItem } from './_core.entry.test-support';
 
@@ -17,6 +17,18 @@ describe('StaffSupportHandoffsPage', () => {
     expect(screen.getByTestId('staff-support-handoff-accept-form')).toBeVisible();
     expect(screen.getByDisplayValue('4')).toHaveAttribute('name', 'expectedVersion');
     expect(screen.queryByTestId('staff-support-handoff-readonly')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sq', '3.5.2026'],
+    ['mk', '3.5.2026 г.'],
+  ])('keeps the localized handoff date in the pilot time zone (%s)', async (locale, date) => {
+    mocks.getQueue.mockResolvedValueOnce([{ ...queueItem, createdAt: '2026-05-02T22:30:00.000Z' }]);
+
+    await renderPage({}, locale);
+
+    const row = within(screen.getByTestId('staff-support-handoffs-row'));
+    expect(row.getByText(date)).toBeVisible();
   });
 
   it('keeps search and active filters behind a closed phone disclosure', async () => {
@@ -64,7 +76,10 @@ describe('StaffSupportHandoffsPage', () => {
     );
     expect(mocks.getSupportHandoffDetail).not.toHaveBeenCalled();
     const toggle = screen.getByTestId('staff-support-handoff-detail-toggle');
-    await act(async () => fireEvent.click(toggle));
+    await act(() => {
+      fireEvent.click(toggle);
+      return Promise.resolve();
+    });
 
     expect(mocks.getSupportHandoffDetail).toHaveBeenCalledWith('handoff-1');
     expect(screen.getByTestId('staff-support-handoff-detail-panel')).toBeVisible();
@@ -109,7 +124,10 @@ describe('StaffSupportHandoffsPage', () => {
     await renderPage();
 
     const toggle = screen.getByTestId('staff-support-handoff-detail-toggle');
-    await act(async () => fireEvent.click(toggle));
+    await act(() => {
+      fireEvent.click(toggle);
+      return Promise.resolve();
+    });
 
     expect(screen.getByTestId('staff-support-handoff-source')).toHaveTextContent(
       'detail.source_claim_detail'

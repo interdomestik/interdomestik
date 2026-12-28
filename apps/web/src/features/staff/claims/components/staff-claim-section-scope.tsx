@@ -5,24 +5,13 @@ import {
   revealClaimSection,
 } from '@/features/member/claims/components/member-claim-section';
 import { useLayoutEffect, type ComponentProps } from 'react';
-import {
-  SECTION_CASE_BASIS,
-  SECTION_DOCUMENTS,
-  SECTION_MESSAGES,
-  SECTION_PROCEDURE,
-  SECTION_REQUESTS,
-} from './staff-claim-workspace-view';
 
 const workspaceId = 'staff-case-workspace';
-const queueDestinations = [
-  SECTION_CASE_BASIS,
-  SECTION_DOCUMENTS,
-  SECTION_MESSAGES,
-  SECTION_PROCEDURE,
-  SECTION_REQUESTS,
-];
 
-export function StaffClaimSectionScope(props: ComponentProps<typeof ClaimSectionScope>) {
+export function StaffClaimSectionScope({
+  queueDestinations,
+  ...props
+}: ComponentProps<typeof ClaimSectionScope> & { queueDestinations: readonly string[] }) {
   useLayoutEffect(() => {
     const scope = document.getElementById(workspaceId);
     if (!scope) return;
@@ -61,7 +50,7 @@ export function StaffClaimSectionScope(props: ComponentProps<typeof ClaimSection
       pendingSection?.disconnect();
       window.removeEventListener('hashchange', focusArrival);
     };
-  }, []);
+  }, [queueDestinations]);
 
   return <ClaimSectionScope {...props} id={workspaceId} />;
 }

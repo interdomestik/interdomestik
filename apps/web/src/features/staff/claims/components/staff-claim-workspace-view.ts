@@ -17,6 +17,14 @@ export const SECTION_HISTORY = 'staff-status-history';
 export const SECTION_HEADING =
   'text-sm font-semibold uppercase tracking-wide text-muted-foreground';
 
+export const STAFF_CLAIM_QUEUE_DESTINATIONS = [
+  SECTION_CASE_BASIS,
+  SECTION_DOCUMENTS,
+  SECTION_MESSAGES,
+  SECTION_PROCEDURE,
+  SECTION_REQUESTS,
+] as const;
+
 export type StaffClaimSectionLabels = Readonly<{
   context: string;
   handling: string;

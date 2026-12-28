@@ -49,6 +49,16 @@ export function formatPilotDate(value: DateValue, locale: string, fallback: stri
   return locale === 'en' ? `${month}/${day}/${year}` : `${day}.${month}.${year}`;
 }
 
+/** Numeric date in the locale's usual format and the shared pilot zone. */
+export function formatPilotLocalizedDate(
+  value: DateValue,
+  locale: string,
+  fallback: string
+): string {
+  const date = parseDate(value);
+  return date ? date.toLocaleDateString(locale, { timeZone: PILOT_TIME_ZONE }) : fallback;
+}
+
 export function formatPilotDateTime(value: DateValue, locale: string, fallback: string): string {
   const date = parseDate(value);
   if (!date) return fallback;

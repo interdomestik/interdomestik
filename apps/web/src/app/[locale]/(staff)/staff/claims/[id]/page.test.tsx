@@ -45,8 +45,6 @@ describe('StaffClaimDetailsPage', () => {
     expect(screen.getByText('Agjenti')).toBeInTheDocument();
     expect(screen.getByText('Shënimi i fundit i statusit')).toBeInTheDocument();
     expect(screen.getByText('Nuk ka ende shënime publike të statusit.')).toBeInTheDocument();
-    // Messages now label both the section destination and the section itself.
-    expect(screen.getAllByText('Mesazhet')).toHaveLength(2);
     expect(screen.getByTestId('staff-claim-workspace-back')).toHaveTextContent(
       'Kthehu te lista e rasteve'
     );
@@ -62,6 +60,11 @@ describe('StaffClaimDetailsPage', () => {
     }
 
     // The section headings keep their own localized copy under the shipped section markers.
+    expect(
+      within(screen.getByTestId('staff-claim-detail-messaging')).getByRole('heading', {
+        name: 'Mesazhet',
+      })
+    ).toBeInTheDocument();
     expect(
       within(screen.getByTestId('staff-claim-detail-actions')).getByRole('heading', {
         name: 'Veprimet e trajtimit',

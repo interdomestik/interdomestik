@@ -3,6 +3,7 @@ import {
   closeSupportHandoff,
   reassignSupportHandoff,
 } from '@/actions/support-handoffs/lifecycle';
+import { formatPilotLocalizedDate } from '@/lib/utils/date';
 import type { getStaffSupportHandoffQueue } from '@interdomestik/domain-claims/support-handoffs/queue';
 import { Button } from '@interdomestik/ui';
 import { MessageSquareText } from 'lucide-react';
@@ -128,7 +129,7 @@ function SupportHandoffRow({
           {handoff.staffName || t('table.unassigned')}
         </div>
         <div className="text-xs text-muted-foreground">
-          {new Date(handoff.createdAt).toLocaleDateString(locale)}
+          {formatPilotLocalizedDate(handoff.createdAt, locale, '-')}
         </div>
       </div>
       <div className={`${styles.actions} space-y-3`}>
