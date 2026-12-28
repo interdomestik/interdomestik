@@ -135,4 +135,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Applies the approved column ACLs and SELECT policies to the two dedicated privacy roles.',
     },
   ],
+  [
+    'packages/database/drizzle/0132_wp12_recipient_proof.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'a661b964501f551feb22d429b63f1c13af9289af6a944ca267357121d933b98f',
+      reason:
+        'Admits assigned-staff proof reads and bounded inserts while triggers own the manifest and state.',
+    },
+  ],
 ]);

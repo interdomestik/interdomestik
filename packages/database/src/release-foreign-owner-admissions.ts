@@ -126,13 +126,14 @@ export function checkReleaseOwnerPrefixes(
   if (identities.wp12 !== expectedWp12) throw new Error(inconsistent);
   checkWp08OwnerPrefix(identities.wp08, ledgerCount);
   checkOfficeOwnerPrefix(identities.office, ledgerCount);
-  checkPrivacyOwnerPrefix(identities.privacy, ledgerCount);
+  checkPrivacyOwnerPrefix(identities.privacy, ledgerCount, identities.privacyRecipientMap);
 }
 
 const ownerPrefixes = ['wp08', 'k1', 'office', 'privacy'] as const;
 type OwnerPrefix = (typeof ownerPrefixes)[number];
 type ReleasePublicProbe = PublicProbe & {
   identity_count: number;
+  privacy_recipient_map: boolean;
   ownership_rejected: boolean;
   role_rejected: boolean;
   definition_rejected: boolean;
@@ -254,6 +255,7 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
   });
   if (
     malformedOwner ||
+    typeof row.privacy_recipient_map !== 'boolean' ||
     !Number.isSafeInteger(count) ||
     count < 0 ||
     count > functions.length ||
@@ -287,5 +289,6 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
     k1: row.k1_identity_count,
     office: row.office_identity_count,
     privacy: row.privacy_identity_count,
+    privacyRecipientMap: row.privacy_recipient_map,
   };
 }

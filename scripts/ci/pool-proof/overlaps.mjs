@@ -40,6 +40,7 @@ export const overlaps = Object.freeze({
     2,
     1,
   ],
+  'packages/database/test/claim-recipient-proof.rls.test.ts': ['claim-recipient-proof', 2, 1],
   'packages/database/test/tenant-authority-overlap.rls.test.ts': [
     'tenant-authority-overlap.rls',
     4,

@@ -537,11 +537,6 @@
       "migration": "0113_wp07_rate_check_contract"
     },
     {
-      "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "14b1ec3d3134093010bf56284ddd4d71",
-      "migration": "0129_office_registration"
-    },
-    {
       "key": "function [\"public\",\"k1_activate_role_binding()\"]",
       "value": "fce37aea0c43948a79bfa4f0da86bcf1",
       "migration": "0129_office_registration"
