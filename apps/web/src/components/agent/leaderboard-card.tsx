@@ -2,6 +2,7 @@
 
 import { getAgentLeaderboard, type LeaderboardEntry } from '@/actions/leaderboard';
 import type { ActionResult, LeaderboardData } from '@/actions/leaderboard';
+import { Button } from '@interdomestik/ui';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui/components/card';
 import { Skeleton } from '@interdomestik/ui/components/skeleton';
@@ -31,6 +32,7 @@ export function LeaderboardCard({
   initialResult?: ActionResult<LeaderboardData>;
 }>) {
   const t = useTranslations('agent.leaderboard');
+  const tList = useTranslations('common.officeList');
   const initialData = initialResult?.success ? initialResult.data : null;
   const hasInitialData = initialData !== null;
   const [period, setPeriod] = useState<Period>(initialData?.period ?? 'month');
@@ -39,6 +41,8 @@ export function LeaderboardCard({
     initialData?.currentUserRank ?? null
   );
   const [isLoading, setIsLoading] = useState(!hasInitialData);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const skeletonId = useId();
   const hasHydratedRef = useRef(false);
 
@@ -48,28 +52,53 @@ export function LeaderboardCard({
       if (hasInitialData) return;
     }
 
+    // Only the answer for the period on screen counts; a failed read is said, never shown as empty.
+    let current = true;
     async function load() {
       setIsLoading(true);
+      setFailed(false);
       try {
         const result = await getAgentLeaderboard(period);
+        if (!current) return;
         if (result.success) {
           setEntries(result.data.topAgents);
           setCurrentUserRank(result.data.currentUserRank);
+        } else {
+          setFailed(true);
         }
       } catch (error) {
         console.error('Failed to load leaderboard:', error);
+        if (current) setFailed(true);
       } finally {
-        setIsLoading(false);
+        if (current) setIsLoading(false);
       }
     }
-    load();
-  }, [hasInitialData, period]);
+    void load();
+    return () => {
+      current = false;
+    };
+  }, [attempt, hasInitialData, period]);
 
   const renderContent = () => {
     if (isLoading) {
       return [0, 1, 2, 3, 4].map(i => (
         <Skeleton key={`${skeletonId}-${i}`} className="h-12 w-full" /> // NOSONAR
       ));
+    }
+    if (failed) {
+      return (
+        <div role="alert" className="space-y-3 py-2 text-center">
+          <p className="text-sm">{tList('readFailed')}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => setAttempt(value => value + 1)}
+          >
+            {tList('retry')}
+          </Button>
+        </div>
+      );
     }
     if (entries.length === 0) {
       return <p className="text-sm text-muted-foreground text-center py-4">{t('noData')}</p>;
@@ -154,7 +183,7 @@ export function LeaderboardCard({
               {value === period && (
                 <>
                   {renderContent()}
-                  {currentUserRank && currentUserRank > 10 && (
+                  {!isLoading && !failed && currentUserRank && currentUserRank > 10 && (
                     <div className="pt-2 border-t mt-2">
                       <p className="text-xs text-center text-muted-foreground">
                         {t('yourRank')}: <span className="font-bold">#{currentUserRank}</span>
