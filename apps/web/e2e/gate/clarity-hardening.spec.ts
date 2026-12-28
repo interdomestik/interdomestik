@@ -35,16 +35,30 @@ test.describe('C1: Clarity Hardening - No Mixed Surfaces', () => {
     await gotoApp(page, `/${locale}/agent`, testInfo, { marker: 'dashboard-page-ready' });
     await expect(page).toHaveURL(new RegExp(`/${locale}/agent$`));
 
-    await page
-      .getByTestId('agent-home-more')
-      .filter({ visible: true })
-      .locator('> summary')
-      .click();
+    const more = page.getByTestId('agent-home-more').filter({ visible: true });
+    await more.locator('> summary').click();
+    await expect(more).toHaveJSProperty('open', true);
     // Dashboard usually doesn't have the generic "portal-surface-indicator" if it's the rich dashboard
     // But we can check for dashboard specific elements
     await expect(
       page.getByTestId('dashboard-page-ready').getByTestId('agent-branch-context')
     ).toBeVisible(); // Or any dashboard element
+
+    const leaderboard = more.locator('details#agent-leaderboard');
+    const card = leaderboard.locator(':scope > [data-slot="card"]');
+    await expect(leaderboard).toHaveJSProperty('open', false);
+    await expect(card).toHaveCount(0);
+
+    await leaderboard.locator(':scope > summary').click();
+    await expect(leaderboard).toHaveJSProperty('open', true);
+    await expect(card).toBeVisible();
+
+    const panel = card.getByRole('tabpanel');
+    // Rows have two stacked paragraphs, and the empty message is a direct paragraph.
+    const row = panel.locator(':scope > div:has(> div > p + p)').first();
+    const empty = panel.locator(':scope > p').filter({ hasText: /\S/ });
+    await expect(row.or(empty)).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
   });
 
   test('Agent: canonical route has no legacy banner', async ({ page }, testInfo) => {
