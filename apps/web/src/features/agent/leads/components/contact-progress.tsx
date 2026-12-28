@@ -5,6 +5,7 @@ import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 import { Row, RowList } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
+import { AgentHomeDisclosure } from '../../dashboard/components/agent-home-parts';
 import type { ContactCohortFilter, getContactCohorts } from '../contact-cohorts';
 
 const labels = {
@@ -43,20 +44,22 @@ export async function ContactProgress({
   locale: string;
   path: string;
 }) {
+  const { periods, lists } = cohorts;
+  const currentCount = lists.current.length;
+  if (currentCount === 0 && lists.previous.length === 0) return null;
+
   const t = await getTranslations({ locale, namespace: 'agent.contactProgress' });
   const home = await getTranslations({ locale, namespace: 'agent.home' });
-  const { periods, lists } = cohorts;
 
   function row(filter: ContactCohortFilter, label: string) {
+    const count = lists[filter].length;
     return (
       <Row
         title={label}
-        href={`${path}?cohort=${filter}`}
+        href={count > 0 ? `${path}?cohort=${filter}` : undefined}
         linkAs={Link}
         status={
-          <strong data-testid={`contact-count-${filter}`}>
-            {formatNumber(lists[filter].length, locale)}
-          </strong>
+          <strong data-testid={`contact-count-${filter}`}>{formatNumber(count, locale)}</strong>
         }
       />
     );
@@ -67,7 +70,7 @@ export async function ContactProgress({
     const count = lists[key].length;
     return (
       <section aria-label={t(key)} className="min-w-0">
-        <h3>{t(key)}</h3>
+        <h2>{t(key)}</h2>
         <p className="text-sm text-muted-foreground">
           {t('range', {
             start: formatPilotDate(start, locale, ''),
@@ -96,15 +99,22 @@ export async function ContactProgress({
   }
 
   return (
-    <section
-      className="min-w-0 rounded-panel border bg-card p-4"
-      data-testid="agent-contact-progress"
+    <AgentHomeDisclosure
+      label={t('title')}
+      description={
+        currentCount > 0
+          ? t('summary', {
+              members: formatNumber(lists.currentMembers.length, locale) ?? '',
+              contacts: formatNumber(currentCount, locale) ?? '',
+            })
+          : undefined
+      }
+      testId="agent-contact-progress"
     >
-      <h2 className="mb-3 text-lg font-semibold">{t('title')}</h2>
       <div className="grid gap-4 md:grid-cols-2">
         {period('current', 'currentMembers')}
         {period('previous', 'previousMembers')}
       </div>
-    </section>
+    </AgentHomeDisclosure>
   );
 }

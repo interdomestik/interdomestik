@@ -13,7 +13,8 @@
       "becameMembers": "Станаа членови",
       "closed": "Затворени",
       "range": "{start} до {end}",
-      "rate": "{value} станаа членови"
+      "rate": "{value} станаа членови",
+      "summary": "{members} од {contacts} станаа членови"
     },
     "home": {
       "renewals": "Истекуваат во следните 14 дена",

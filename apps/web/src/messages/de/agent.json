@@ -13,7 +13,8 @@
       "becameMembers": "Mitglied geworden",
       "closed": "Abgeschlossen",
       "range": "{start} bis {end}",
-      "rate": "{value} wurden Mitglieder"
+      "rate": "{value} wurden Mitglieder",
+      "summary": "{members} von {contacts} wurden Mitglieder"
     },
     "home": {
       "renewals": "Laufen innerhalb von 14 Tagen ab",

@@ -92,12 +92,14 @@ export function AgentMemberArt() {
 export function AgentHomeDisclosure({
   children,
   count,
+  description,
   icon: Icon,
   label,
   testId,
 }: Readonly<{
   children: ReactNode;
   count?: string;
+  description?: string;
   icon?: LucideIcon;
   label: string;
   testId: string;
@@ -106,7 +108,12 @@ export function AgentHomeDisclosure({
     <details className={styles.disclosure} data-slot="card" data-testid={testId}>
       <summary className={styles.summary}>
         {Icon && <Icon aria-hidden="true" />}
-        <span className={styles.label}>{label}</span>
+        <span className={styles.label}>
+          {label}
+          {description && (
+            <span className="block text-sm font-normal text-muted-foreground">{description}</span>
+          )}
+        </span>
         {count && <span data-testid="agent-home-member-count">{count}</span>}
         <ChevronDown aria-hidden="true" className={styles.chevron} />
       </summary>

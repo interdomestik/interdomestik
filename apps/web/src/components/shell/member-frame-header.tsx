@@ -26,7 +26,11 @@ export function MemberFrameBrand({
         </svg>
         Interdomestik
       </Link>
-      {audienceName && <span className={styles.audience}>{audienceName}</span>}
+      {audienceName && (
+        <span data-role-shell-audience="" className={`${styles.audience} max-[360px]:sr-only`}>
+          {audienceName}
+        </span>
+      )}
     </>
   );
 }

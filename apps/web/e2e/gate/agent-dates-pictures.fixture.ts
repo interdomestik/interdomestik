@@ -33,22 +33,39 @@ export async function captureAgentDates({
   directory: string;
   fixture: AgentMessageFixture;
 }) {
-  const { tenantId, memberId, agentId, branchId } = fixture;
+  const { tenantId, agentId, branchId } = fixture;
   const home = `/${locale}/agent`;
   const leadsUrl = `${home}/leads`;
   const renewalUrl = `${home}/clients?filter=renewals`;
   const copy = (locale === 'mk' ? mkAgent : sqAgent).agent;
-  const progress = page.getByTestId('agent-contact-progress');
-  const leads = page.getByTestId('agent-leads-pro');
-  const renewals = page.getByTestId('agent-renewals-view');
+  const homeView = page.getByTestId('agent-home-view').filter({ visible: true });
+  const leads = page.getByTestId('agent-leads-pro').filter({ visible: true });
+  const renewals = page.getByTestId('agent-renewals-view').filter({ visible: true });
+  const progress = leads.getByTestId('agent-contact-progress');
+  const summary = progress.locator('summary');
+  const renewalLink = homeView.getByRole('link', { name: new RegExp(copy.home.renewals) });
+  const paymentLink = homeView.getByRole('link', {
+    name: new RegExp(copy.home.waitingForPayment),
+  });
 
-  await gotoApp(page, renewalUrl, info, { marker: 'agent-renewals-view' });
-  await expect(renewals.getByText(copy.renewals.empty)).toBeVisible();
+  await expect(renewalLink).toHaveAttribute('href', renewalUrl);
+  await expect(renewalLink.getByTestId('agent-renewal-count')).toHaveText('0');
+  await renewalLink.click();
+  await expect(
+    renewals.getByText(copy.renewals.empty, { exact: true }).filter({ visible: true })
+  ).toHaveCount(1);
   await capture(page, renewals, 'renewals-empty', locale, directory);
+
+  await gotoApp(page, home, info, { marker: 'agent-home-view' });
+  await expect(paymentLink).toHaveAttribute('href', `${leadsUrl}?status=payment_pending`);
+  await expect(paymentLink.locator('strong')).toHaveText('0');
+  await paymentLink.click();
+  await expect(
+    leads.getByText(copy.home.paymentQueueEmpty, { exact: true }).filter({ visible: true })
+  ).toHaveCount(1);
+
   await gotoApp(page, leadsUrl, info, { marker: 'agent-leads-pro' });
-  await expect(progress.getByTestId('contact-count-current')).toHaveText('0');
-  await expect(progress.getByTestId('contact-rate-current')).toHaveCount(0);
-  await expect(progress.getByTestId('contact-rate-previous')).toHaveCount(0);
+  await expect(progress).toHaveCount(0);
   await capture(page, leads, 'contact-progress-empty', locale, directory);
 
   const now = new Date();
@@ -56,14 +73,14 @@ export async function captureAgentDates({
   const prior = addMonths(new Date(`${today}T00:00:00Z`), -1)
     .toISOString()
     .slice(0, 10);
-  const extraMembers = Array.from({ length: 6 }, (_, index) => `${agentId}-renewal-${index}`);
-  const membershipOwners = [memberId, ...extraMembers];
+  const extraMembers = Array.from({ length: 7 }, (_, index) => `${agentId}-renewal-${index}`);
   const dates = [
-    ['converted', memberId, today],
+    ['converted', extraMembers[0], today],
+    ['converted', extraMembers[1], today],
     ['converted', null, today],
     ['payment_pending', null, today],
     ['lost', null, today],
-    ['converted', memberId, prior],
+    ['converted', extraMembers[2], prior],
     ['new', null, prior],
   ] as const;
   const leadIds = dates.map((_row, index) => `${agentId}-cohort-${index}`);
@@ -91,7 +108,7 @@ export async function captureAgentDates({
       }))
     );
     await dbAdmin.insert(subscriptions).values(
-      membershipOwners.map((id, index): typeof subscriptions.$inferInsert => ({
+      extraMembers.map((id, index): typeof subscriptions.$inferInsert => ({
         id: `${id}-picture-sub`,
         tenantId,
         branchId,
@@ -103,8 +120,8 @@ export async function captureAgentDates({
         planId: 'standard',
       }))
     );
-    await dbAdmin.insert(memberLeads).values(
-      dates.map(([status, convertedUserId, day], index): typeof memberLeads.$inferInsert => ({
+    const cohortLeads = dates.map(
+      ([status, convertedUserId, day], index): typeof memberLeads.$inferInsert => ({
         id: leadIds[index],
         tenantId,
         branchId,
@@ -121,35 +138,54 @@ export async function captureAgentDates({
         convertedUserId,
         createdAt: skopjeDayStart(day),
         updatedAt: now,
-      }))
+      })
     );
+    await dbAdmin.insert(memberLeads).values(cohortLeads.slice(5));
+    await gotoApp(page, leadsUrl, info, { marker: 'agent-leads-pro' });
+    await expect(summary).toHaveText(copy.contactProgress.title);
+    await expect(progress).not.toHaveAttribute('open', '');
+    await summary.click();
+    const current = progress.getByRole('region', { name: copy.contactProgress.current });
+    await expect(current.getByTestId('contact-count-current')).toHaveText('0');
+    await expect(current.getByRole('link')).toHaveCount(0);
+    await expect(progress.getByTestId('contact-rate-current')).toHaveCount(0);
+    await expect(progress.getByTestId('contact-rate-previous')).toBeVisible();
+    await dbAdmin.insert(memberLeads).values(cohortLeads.slice(0, 5));
 
-    const homeView = page.getByTestId('agent-home-view');
     await gotoApp(page, home, info, { marker: 'agent-home-view' });
-    const renewalLink = homeView.getByRole('link', { name: new RegExp(copy.home.renewals) });
     await expect(renewalLink).toHaveAttribute('href', renewalUrl);
     await expect(homeView.getByTestId('agent-renewal-count')).toHaveText(
-      String(membershipOwners.length)
+      String(extraMembers.length)
     );
     await capture(page, homeView, 'today-renewals', locale, directory);
     await renewalLink.click();
     await expect(renewals.getByTestId('agent-renewal-list').getByRole('listitem')).toHaveCount(
-      membershipOwners.length
+      extraMembers.length
     );
     await capture(page, renewals, 'renewals-many-long', locale, directory);
 
     await gotoApp(page, leadsUrl, info, { marker: 'agent-leads-pro' });
+    await expect(progress).not.toHaveAttribute('open', '');
+    await expect(summary).toContainText(
+      copy.contactProgress.summary.replace('{members}', '2').replace('{contacts}', '5')
+    );
+    await expect(progress.getByTestId('contact-count-current')).toBeHidden();
+    await expect(leads.getByTestId('leads-pro-search')).toBeVisible();
     await capture(page, leads, 'contact-progress', locale, directory);
     const filters = [
-      ['current', 4],
-      ['currentMembers', 1],
+      ['current', 5],
+      ['currentMembers', 2],
       ['previous', 2],
       ['previousMembers', 1],
       ['waiting', 1],
       ['closed', 1],
     ] as const;
     for (const [filter, count] of filters) {
-      const metric = progress.getByTestId(`contact-count-${filter}`);
+      await summary.click();
+      if (filter === 'current') {
+        await capture(page, leads, 'contact-progress-open', locale, directory);
+      }
+      const metric = progress.getByTestId(`contact-count-${filter}`).filter({ visible: true });
       await expect(metric).toHaveText(String(count));
       const link = progress
         .getByRole('link')
@@ -167,7 +203,7 @@ export async function captureAgentDates({
       await tx.delete(subscriptions).where(
         inArray(
           subscriptions.id,
-          membershipOwners.map(id => `${id}-picture-sub`)
+          extraMembers.map(id => `${id}-picture-sub`)
         )
       );
       await tx.delete(agentClients).where(inArray(agentClients.memberId, extraMembers));

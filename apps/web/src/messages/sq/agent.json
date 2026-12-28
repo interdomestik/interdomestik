@@ -13,7 +13,8 @@
       "becameMembers": "U bënë anëtarë",
       "closed": "Të mbyllura",
       "range": "{start} deri më {end}",
-      "rate": "{value} u bënë anëtarë"
+      "rate": "{value} u bënë anëtarë",
+      "summary": "{members} nga {contacts} u bënë anëtarë"
     },
     "home": {
       "renewals": "Skadojnë brenda 14 ditëve",

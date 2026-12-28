@@ -13,7 +13,8 @@
       "becameMembers": "Postali članovi",
       "closed": "Zatvoreni",
       "range": "{start} do {end}",
-      "rate": "Učlanjeno {value} kontakata"
+      "rate": "Učlanjeno {value} kontakata",
+      "summary": "{members} od {contacts} postali su članovi"
     },
     "home": {
       "renewals": "Ističu u narednih 14 dana",

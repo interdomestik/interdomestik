@@ -13,7 +13,8 @@
       "becameMembers": "Became members",
       "closed": "Closed",
       "range": "{start} to {end}",
-      "rate": "{value} became members"
+      "rate": "{value} became members",
+      "summary": "{members} of {contacts} became members"
     },
     "home": {
       "renewals": "Expiring within 14 days",
