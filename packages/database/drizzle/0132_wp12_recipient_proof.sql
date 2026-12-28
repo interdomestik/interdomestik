@@ -581,6 +581,7 @@ DECLARE
   after_routine pg_proc%ROWTYPE;
   definition text;
   migration_owner constant name := current_user;
+  caller_row_security constant text := current_setting('row_security');
   temporary_member constant boolean := NOT pg_has_role(current_user, owner_name, 'SET');
   anchor constant text := $anchor$      ('claim_counters', '{tenant_id}', 'tenants', '{id}'),$anchor$;
   new_keys constant text := $keys$
@@ -604,11 +605,14 @@ BEGIN
   IF temporary_member THEN GRANT interdomestik_privacy_owner TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
   GRANT CREATE ON SCHEMA public TO interdomestik_privacy_owner;
   SET LOCAL ROLE interdomestik_privacy_owner;
+  -- The reset uses row_security=off. Run the classifier with the privacy owner's SELECT policies.
+  SET LOCAL row_security = on;
   EXECUTE replace(definition, anchor, anchor || new_keys);
   IF EXISTS (SELECT FROM public.privacy_map_gaps()) THEN
     RAISE EXCEPTION 'Recipient proof privacy map is incomplete';
   END IF;
   EXECUTE format('SET LOCAL ROLE %I', migration_owner);
+  PERFORM set_config('row_security', caller_row_security, true);
   REVOKE CREATE ON SCHEMA public FROM interdomestik_privacy_owner;
   IF temporary_member THEN REVOKE interdomestik_privacy_owner FROM CURRENT_USER GRANTED BY CURRENT_USER; END IF;
   SELECT * INTO STRICT after_routine FROM pg_proc WHERE oid = routine;
