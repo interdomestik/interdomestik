@@ -210,7 +210,7 @@ test('discards the late account page answer after sign-out only', async ({
 
   try {
     await page.evaluate(key => localStorage.removeItem(key), ACCOUNT_TAB_MARKER);
-    await gotoApp(oldTab, `/${locale}/member`, info);
+    await oldTab.goto(`${origin}/${locale}/member`, { waitUntil: 'commit' });
     await expect.poll(() => captured, { timeout: readyTimeout }).toBe(true);
     await expect(oldTab.getByTestId(ready.member)).toBeHidden();
     await signOutFromMenu(page);
@@ -265,7 +265,10 @@ test('reveals a returning member page and focuses and scrolls to its fragment', 
   await signIn(page, 'member', info);
 
   await page.goto(`${origin}/${locale}/member/help#member-help-guides`);
-  const anchor = page.locator('h2#member-help-guides');
+  const anchor = page
+    .getByTestId('role-shell')
+    .locator('h2#member-help-guides')
+    .filter({ visible: true });
 
   await expect(anchor).toBeFocused();
   await expect(anchor).toBeInViewport();
