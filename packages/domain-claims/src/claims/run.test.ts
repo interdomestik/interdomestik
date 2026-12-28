@@ -1,4 +1,4 @@
-import { ambiguous, refused, setup } from './run-dispatch.test-support';
+import { ambiguous, mocks, refused, setup } from './run-dispatch.test-support';
 import { describe, expect, it } from 'vitest';
 import {
   enqueueNotificationDelivery,
@@ -141,21 +141,41 @@ describe('delivery state and leases', () => {
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
-  it('audits an expired authorized eighth lease once across repeated passes', async () => {
-    const row = delivery({
-      state: 'claimed',
-      attempts: 8,
-      leaseUntil: timestamp(start - 1),
-      lastErrorCode: 'dispatch_authorized',
-    });
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'audits an expired authorized lease at attempt %d once',
+    async attempts => {
+      const row = delivery({
+        state: 'claimed',
+        attempts,
+        leaseUntil: timestamp(start - 1),
+        lastErrorCode: 'dispatch_authorized',
+      });
+      const h = setup(row);
+      expect(await h.schedule()).toMatchObject({ unconfirmed: 1, failed: 0 });
+      expect(await h.schedule()).toMatchObject({ unconfirmed: 0 });
+      expect(h.audit).toMatchObject([
+        {
+          action: 'notification.delivery_failed',
+          metadata: { code: 'lease_expired', disposition: 'unconfirmed' },
+        },
+      ]);
+      expect(h.sendEmail).not.toHaveBeenCalled();
+    }
+  );
+
+  it('audits a terminal skip once and leaves a retry without a failure audit', async () => {
+    const row = delivery();
     const h = setup(row);
-    expect(await h.schedule()).toMatchObject({ unconfirmed: 1, failed: 0 });
-    expect(await h.schedule()).toMatchObject({ unconfirmed: 0 });
+    mocks.prepare
+      .mockRejectedValueOnce(new Error('Facts unavailable'))
+      .mockResolvedValueOnce({ skip: 'recipient_out_of_scope' });
+    expect(await h.schedule()).toMatchObject({ queued: 1 });
+    expect(h.audit).toEqual([]);
+    h.setClock(Date.parse(row.nextAttemptAt));
+    expect(await h.schedule()).toMatchObject({ skipped: 1 });
+    expect(await h.schedule()).toMatchObject({ skipped: 0 });
     expect(h.audit).toMatchObject([
-      {
-        action: 'notification.delivery_failed',
-        metadata: { code: 'lease_expired', disposition: 'unconfirmed' },
-      },
+      { action: 'notification.delivery_failed', metadata: { code: 'recipient_out_of_scope' } },
     ]);
     expect(h.sendEmail).not.toHaveBeenCalled();
   });

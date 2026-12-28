@@ -47,7 +47,7 @@ export type RecoveryDecision =
  * The definite codes of the guard of migration 0124 that an authorized notice can carry: they prove
  * that the provider did not accept.
  */
-const REFUSED_AFTER_AUTHORIZATION: readonly string[] = [
+export const definiteAuthorizedRenewalFailureCodes: readonly string[] = [
   'resend_rejected',
   'resend_pre_acceptance',
   'smtp_pre_acceptance',
@@ -59,7 +59,7 @@ const REFUSED_AFTER_AUTHORIZATION: readonly string[] = [
 
 /** Every definite code of the renewal guard, including codes recorded after authorization. */
 export const definiteRenewalFailureCodes: readonly string[] = [
-  ...REFUSED_AFTER_AUTHORIZATION,
+  ...definiteAuthorizedRenewalFailureCodes,
   'recipient_missing',
   'recipient_unverified',
   'recipient_locale_unavailable',
@@ -82,7 +82,7 @@ function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
 function definitelyRefused(notice: RecoverableNotice): boolean {
   const { state, authorizedAt, transportDeadline, leaseUntil, lastErrorCode } = notice;
   if (lastErrorCode === null) return false;
-  if (state !== 'failed') return REFUSED_AFTER_AUTHORIZATION.includes(lastErrorCode);
+  if (state !== 'failed') return definiteAuthorizedRenewalFailureCodes.includes(lastErrorCode);
   // A notice fails only before authorization, and the guard then clears all three times.
   const cleared = [authorizedAt, transportDeadline, leaseUntil].every(time => time === null);
   return cleared && definiteRenewalFailureCodes.includes(lastErrorCode);

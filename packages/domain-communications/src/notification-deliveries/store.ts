@@ -114,12 +114,10 @@ export async function claimNotificationDelivery(
         lastErrorDetail: null,
       })
       .where(selected);
-    if (row.attempts >= 8) {
-      await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
-        code: 'lease_expired',
-        disposition: authorized ? 'unconfirmed' : undefined,
-      });
-    }
+    await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
+      code: 'lease_expired',
+      disposition: authorized ? 'unconfirmed' : undefined,
+    });
     return { status, id: row.id, code };
   }
 
@@ -267,18 +265,10 @@ export async function finishNotificationDelivery(
     stale,
     transport !== null
   );
-  if (finishedState !== 'failed') return finishedState;
-  const failureCode = 'ok' in result && !result.ok ? result.code : undefined;
-  if (unknown) {
-    if (row.attempts >= 8) {
-      await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
-        code: failureCode,
-        disposition: 'unconfirmed',
-      });
-    }
-    return 'unconfirmed';
-  }
+  if (finishedState !== 'failed' && finishedState !== 'skipped') return finishedState;
+  const failureCode = 'code' in result ? result.code : undefined;
   if (
+    !unknown &&
     failureCode === 'subscription_gone' &&
     row.channel === 'push' &&
     row.pushSubscriptionId &&
@@ -295,6 +285,9 @@ export async function finishNotificationDelivery(
         )
       );
   }
-  await recordDeliveryAudit(tx, row, 'notification.delivery_failed', { code: failureCode });
-  return finishedState;
+  await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
+    code: 'skip' in result ? result.skip : failureCode,
+    disposition: unknown ? 'unconfirmed' : undefined,
+  });
+  return unknown ? 'unconfirmed' : finishedState;
 }

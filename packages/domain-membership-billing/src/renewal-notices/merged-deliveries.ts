@@ -14,7 +14,7 @@ import {
 } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
 import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
-import { definiteRenewalFailureCodes } from './recovery';
+import { definiteAuthorizedRenewalFailureCodes } from './recovery';
 
 const ADMIN_ROLES: ReadonlySet<string> = new Set([
   ROLES.admin,
@@ -25,11 +25,12 @@ const ADMIN_ROLES: ReadonlySet<string> = new Set([
 async function readSponsorDeliveries(
   tx: TenantTransaction,
   tenantId: string,
-  page: DeliveryPage,
+  page: Pick<DeliveryPage, 'cursor' | 'limit'>,
   company: boolean
 ) {
   const rank = company ? deliveryRanks.company : deliveryRanks.sponsor;
-  const { cursor, status } = page;
+  const { cursor } = page;
+  // PR 5 gives the sender a fenced record. Today the last code can overwrite an uncertain attempt.
   const rows = await tx
     .select({
       id: outbox.id,
@@ -37,25 +38,16 @@ async function readSponsorDeliveries(
       attempts: outbox.attempts,
       createdAt: sql<string>`to_char(${outbox.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${outbox.terminalAt}, ${outbox.leaseUntil})`,
-      code: outbox.lastErrorCode,
     })
     .from(outbox)
     .where(
       and(
         eq(outbox.tenantId, tenantId),
         company ? eq(outbox.kind, 'renewal_notice') : ne(outbox.kind, 'renewal_notice'),
-        status === 'failed'
-          ? and(
-              eq(outbox.state, 'failed'),
-              sql`NOT coalesce(${outbox.lastErrorCode} IN ('send_failed', 'send_exception'), false)`
-            )
-          : or(
-              and(
-                eq(outbox.state, 'failed'),
-                sql`coalesce(${outbox.lastErrorCode} IN ('send_failed', 'send_exception'), false)`
-              ),
-              and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
-            ),
+        or(
+          eq(outbox.state, 'failed'),
+          and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
+        ),
         cursor &&
           or(
             lt(outbox.createdAt, cursor.createdAt),
@@ -71,14 +63,14 @@ async function readSponsorDeliveries(
     )
     .orderBy(desc(outbox.createdAt), desc(sql`(${outbox.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
-  return rows.map(({ code, kind, ...row }) => ({
+  return rows.map(({ kind, ...row }) => ({
     ...row,
     kind: kind === 'renewal_notice' ? ('company_renewal' as const) : kind,
     rank,
     channel: 'email' as const,
     claimId: null,
     redrive: false,
-    cause: page.status === 'failed' ? safeFailureCause(code) : ('acceptance_unknown' as const),
+    cause: 'acceptance_unknown' as const,
   }));
 }
 
@@ -137,12 +129,15 @@ function individualDeliveryStatus(status: DeliveryPage['status']) {
   if (status === 'failed') {
     return or(
       eq(notices.state, 'failed'),
-      and(expiredAuthorization, inArray(notices.lastErrorCode, definiteRenewalFailureCodes))
+      and(
+        expiredAuthorization,
+        inArray(notices.lastErrorCode, definiteAuthorizedRenewalFailureCodes)
+      )
     );
   }
   return and(
     expiredAuthorization,
-    sql`NOT coalesce(${notices.lastErrorCode} in ${definiteRenewalFailureCodes}, false)`
+    sql`NOT coalesce(${notices.lastErrorCode} in ${definiteAuthorizedRenewalFailureCodes}, false)`
   );
 }
 
@@ -160,8 +155,12 @@ export async function projectBillingDeliveries(
   if (purpose !== 'session' || !principal?.role || !ADMIN_ROLES.has(principal.role)) {
     throw new Error('An administrator session is required for delivery reads');
   }
+  const ownTenantAdmin = principal.role === ROLES.tenant_admin && tenantId === accessTenantId;
+  if (page.status === 'failed') {
+    return ownTenantAdmin ? readIndividualDeliveries(tx, tenantId, page) : [];
+  }
   const sponsor = await readSponsorDeliveries(tx, accessTenantId, page, false);
-  if (principal.role !== ROLES.tenant_admin || tenantId !== accessTenantId) return sponsor;
+  if (!ownTenantAdmin) return sponsor;
   const individual = await readIndividualDeliveries(tx, tenantId, page);
   const company = await readSponsorDeliveries(tx, tenantId, page, true);
   return [...sponsor, ...individual, ...company];

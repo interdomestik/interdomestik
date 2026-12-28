@@ -3,6 +3,7 @@ import { membershipRenewalNotices, sponsorMailOutbox } from '@interdomestik/data
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
+import { mailFinishValues } from '../sponsors/mail-outbox';
 import { projectBillingDeliveries } from './merged-deliveries';
 
 function reader() {
@@ -55,33 +56,82 @@ it('partitions expired authorized notices by stored refusal and preserves known 
     purpose: 'session',
   });
   const failed = reader();
-  failed.limit
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([{ code: 'resend_rejected' }, { code: 'email_suppressed' }]);
+  failed.limit.mockResolvedValueOnce([{ code: 'resend_rejected' }, { code: 'email_suppressed' }]);
   const failedRows = await projectBillingDeliveries(failed.tx, authority, {
     status: 'failed',
     limit: 25,
   });
-  expect(failed.query.mock.calls[1][1].params).toEqual(
+  expect(failed.query.mock.calls[0][1].params).toEqual(
     expect.arrayContaining(['claimed', 'resend_rejected'])
   );
+  expect(failed.query.mock.calls[0][1].params).not.toContain('lease_expired');
   expect(failedRows.map(row => row.cause)).toEqual(['provider_refused', 'recipient_ineligible']);
 
   const held = reader();
   held.limit
     .mockResolvedValueOnce([{ code: 'send_failed' }, { code: 'send_exception' }])
-    .mockResolvedValueOnce([{ code: null }, { code: 'timeout' }]);
+    .mockResolvedValueOnce([{ code: null }, { code: 'timeout' }, { code: 'lease_expired' }]);
   const heldRows = await projectBillingDeliveries(held.tx, authority, {
     status: 'unconfirmed',
     limit: 25,
   });
   expect(held.query.mock.calls[1][1].sql).toContain('NOT coalesce');
+  expect(held.query.mock.calls[1][1].params).not.toContain('lease_expired');
   expect(heldRows.map(row => row.cause)).toEqual([
     'acceptance_unknown',
     'acceptance_unknown',
     'finish_missing',
     'acceptance_unknown',
+    'acceptance_unknown',
   ]);
+});
+
+it.each([
+  { kind: 'activation', expectedKind: 'activation', endsWith: 'facts_unavailable' },
+  { kind: 'renewal_notice', expectedKind: 'company_renewal', endsWith: 'facts_unavailable' },
+  { kind: 'activation', expectedKind: 'activation', endsWith: null },
+  { kind: 'renewal_notice', expectedKind: 'company_renewal', endsWith: null },
+] as const)('holds $kind with last code $endsWith after uncertain acceptance', async scenario => {
+  const authority = mintTestTenantAuthority('home', {
+    userId: 'operator',
+    role: 'tenant_admin',
+    purpose: 'session',
+  });
+  const now = new Date('2026-12-01T00:00:00Z');
+  const first = mailFinishValues(7, { state: 'error', code: 'send_exception' }, now);
+  expect(first.state).toBe('queued');
+  const second = scenario.endsWith
+    ? mailFinishValues(8, { state: 'error', code: scenario.endsWith }, now)
+    : { state: 'claimed', lastErrorCode: null };
+  expect(second.state).toBe(scenario.endsWith ? 'failed' : 'claimed');
+  const row = { kind: scenario.kind, attempts: 8, code: second.lastErrorCode };
+
+  const failed = reader();
+  expect(
+    await projectBillingDeliveries(failed.tx, authority, { status: 'failed', limit: 25 })
+  ).toEqual([]);
+  expect(failed.query).toHaveBeenCalledOnce();
+  expect(failed.query.mock.calls[0][0]).toBe(membershipRenewalNotices);
+
+  const held = reader();
+  const index = scenario.kind === 'renewal_notice' ? 2 : 0;
+  held.limit.mockImplementation(() =>
+    Promise.resolve(held.query.mock.calls.length - 1 === index ? [row] : [])
+  );
+  const cursor = {
+    createdAt: '2026-12-01T00:00:00.000000Z',
+    rank: 3,
+    id: 'p',
+    status: 'unconfirmed',
+  } as const;
+  expect(
+    await projectBillingDeliveries(held.tx, authority, { status: 'unconfirmed', limit: 25, cursor })
+  ).toMatchObject([{ kind: scenario.expectedKind, cause: 'acceptance_unknown', attempts: 8 }]);
+  const [, predicate] = held.query.mock.calls[index];
+  expect(predicate.params).toEqual(expect.arrayContaining(['failed', 'claimed', cursor.createdAt]));
+  expect(predicate.params.includes(cursor.id)).toBe(index === 0);
+  expect(predicate.sql).toContain('"lease_until" <= statement_timestamp()');
+  expect(predicate.sql).not.toContain('"last_error_code"');
 });
 
 it.each([

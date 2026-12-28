@@ -9,6 +9,15 @@ type Scope = (tenant: string, work: (tx: TransactionSql) => Promise<void>) => Pr
 const denied = { code: '42501' };
 export const outcomeJournal = fileURLToPath(new URL('../drizzle/', import.meta.url));
 
+export async function assertForeignOutcomeHidden(tx: TransactionSql, id: string) {
+  const visible = await tx`select id from public.notification_delivery_outcomes where id = ${id}`;
+  assert.equal(visible.length, 0);
+  const altered = await tx`update public.notification_delivery_outcomes
+    set state = 'dispatching', lease_token = ${randomUUID()}
+    where id = ${id} returning id`;
+  assert.equal(altered.length, 0);
+}
+
 export async function proveRights(scope: Scope) {
   // This deliberately supplies a foreign tenant through SQL to probe WITH CHECK.
   await assert.rejects(

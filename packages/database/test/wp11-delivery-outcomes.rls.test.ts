@@ -12,9 +12,13 @@ import {
 } from './journal-prefix.support';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier } from './rls-test-connection';
-import { home, proveLegacyHold } from './wp11-delivery-outcomes-hold.proof';
+import { foreign, home, proveLegacyHold } from './wp11-delivery-outcomes-hold.proof';
 import { proveOutcomeCommands } from './wp11-delivery-outcomes-commands.proof';
-import { outcomeJournal, proveRights } from './wp11-delivery-outcomes-rls.fixture';
+import {
+  assertForeignOutcomeHidden,
+  outcomeJournal,
+  proveRights,
+} from './wp11-delivery-outcomes-rls.fixture';
 import { proveClaimDeliveryAudits } from './wp11-delivery-outcomes-claim.proof';
 import {
   restricted,
@@ -95,6 +99,7 @@ async function proveE2eReservation(tx: TransactionSql, role: string) {
     transaction_timestamp() as "afterStart"`;
   assert.equal(clock.afterStart, true);
   assert.equal((await insert()).length, 0);
+  return id;
 }
 
 test('WP-11 outcome rights, privacy classification and exact lease under PostgreSQL', async t => {
@@ -119,14 +124,15 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
       });
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, async e2e => {
-        const scope = (tenant: string, work: (tx: TransactionSql) => Promise<void>) =>
+        const scope = <T>(tenant: string, work: (tx: TransactionSql) => Promise<T>) =>
           admin.begin(async tx => {
             await tx.unsafe(`set local role ${quoteIdentifier(e2e)}`);
             await tx`set local row_security = on`;
             await tx`select set_config('app.current_access_tenant_id', ${tenant}, true)`;
             return work(tx);
           });
-        await scope(home, tx => proveE2eReservation(tx, e2e));
+        const id = await scope(home, tx => proveE2eReservation(tx, e2e));
+        await scope(foreign, tx => assertForeignOutcomeHidden(tx, id));
         await proveRights(scope);
       });
     } finally {

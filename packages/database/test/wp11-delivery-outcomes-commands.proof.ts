@@ -7,6 +7,7 @@ import type { TenantTransaction } from '../src/tenant';
 import { runSequentially } from './in-order';
 import { observedPair } from './pool-proof.fixture';
 import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
+import { assertForeignOutcomeHidden } from './wp11-delivery-outcomes-rls.fixture';
 import { restricted, runtimeRole } from './wp11-notification-deliveries-rls.fixture';
 
 const future = '2099-01-01T00:00:00Z';
@@ -43,18 +44,6 @@ async function reserveEmail(tx: TenantTransaction) {
   return result.reservation;
 }
 
-async function proveForeignOutcomeSql(admin: Sql, id: string) {
-  // Probe the row policy directly, without the production queries' tenant predicates.
-  await restricted(admin, foreign, async tx => {
-    const visible = await tx`select id from public.notification_delivery_outcomes where id = ${id}`;
-    const altered = await tx`update public.notification_delivery_outcomes
-      set state = 'dispatching', lease_token = ${randomUUID()}
-      where id = ${id} returning id`;
-    assert.equal(visible.length, 0);
-    assert.equal(altered.length, 0);
-  });
-}
-
 export async function proveOutcomeReservation(admin: Sql) {
   const { authorizeDeliveryOutcome, readDeliveryOutcome, reserveDeliveryOutcome } =
     await import('../../domain-communications/src/notification-deliveries/outcomes');
@@ -77,7 +66,7 @@ export async function proveOutcomeReservation(admin: Sql) {
     });
     return result.reservation;
   });
-  await proveForeignOutcomeSql(admin, input.id);
+  await restricted(admin, foreign, tx => assertForeignOutcomeHidden(tx, input.id));
   const second = await withOutcomeRuntime(foreign, async tx => {
     assert.equal(await readDeliveryOutcome(tx, input.id), undefined);
     assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
@@ -220,6 +209,35 @@ async function proveOutcomeExpiry(admin: Sql, pending: string) {
   });
 }
 
+async function proveLiveReauthorization(admin: Sql, id: string, token: string) {
+  const read = () => admin`select row_to_json(outcome)::text as snapshot,
+      state = 'dispatching' and lease_until > clock_timestamp() as live
+    from public.notification_delivery_outcomes as outcome
+    where tenant_id = ${home} and id = ${id}`;
+  const [before] = await read();
+  assert.equal(before.live, true);
+  await runSequentially(
+    [
+      [token, 'Invalid outcome transition or lease proof'],
+      [randomUUID(), 'Unexpected outcome token write'],
+    ] as const,
+    async ([candidate, message]) => {
+      await assert.rejects(
+        restricted(
+          admin,
+          home,
+          tx => tx`update public.notification_delivery_outcomes
+            set state = 'dispatching', lease_token = ${candidate}
+            where tenant_id = ${home} and id = ${id}`
+        ),
+        { code: '23514', message }
+      );
+      const [after] = await read();
+      assert.deepEqual(after, before);
+    }
+  );
+}
+
 async function proveSharedOutcomeId(admin: Sql) {
   const { authorizeDeliveryOutcome, finishDeliveryOutcome, readDeliveryOutcome } =
     await import('../../domain-communications/src/notification-deliveries/outcomes');
@@ -235,6 +253,7 @@ async function proveSharedOutcomeId(admin: Sql) {
   assert.equal(results.filter(Boolean).length, 1);
   const authorization = results[0] ?? results[1];
   assert.ok(authorization);
+  await proveLiveReauthorization(admin, reservation.id, authorization.leaseToken);
   assert.equal(await readState(foreign), 'reserved');
   const sent = { state: 'sent', causeCode: null } as const;
   const finish = (tenant: string, token: string) =>
