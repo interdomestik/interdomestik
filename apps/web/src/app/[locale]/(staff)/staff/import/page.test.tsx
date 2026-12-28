@@ -8,10 +8,13 @@ import {
   signInOutsideImportRegistry,
   tenantlessSession,
 } from '@/components/membership/member-import-page.test-support';
-import { describe, expect, it, vi } from 'vitest';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/features/staff/member-import/components/StaffMemberImport', () => ({
-  StaffMemberImport: () => null,
+  StaffMemberImport: ({ expected }: { expected: string }) => (
+    <div data-testid="staff-member-import" data-viewer={expected} />
+  ),
 }));
 
 import StaffMemberImportRoute from './page';
@@ -21,15 +24,22 @@ const open = () => StaffMemberImportRoute(importPageParams());
 
 describe('StaffMemberImportRoute', () => {
   installImportPageMocks();
+  beforeEach(() => vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-account-tab-key'));
+  afterEach(() => vi.unstubAllEnvs());
 
   it('renders for primary staff in the synthetic runtime', async () => {
-    signInAs('staff');
+    const user = { id: 'u', role: 'staff', tenantId: 'tenant_ks' };
+    mocks.getSession.mockResolvedValue({ user });
     render(await open());
     expect(mocks.setRequestLocale).toHaveBeenCalledWith('mk');
     // The area's readiness marker, its own marker, and the one switch of the WP-18 theme.
     const ready = screen.getByTestId('staff-page-ready');
     expect(ready).toHaveAttribute('data-wp18-theme', 'staff');
     const page = within(ready).getByTestId('staff-member-import-page');
+    expect(within(page).getByTestId('staff-member-import')).toHaveAttribute(
+      'data-viewer',
+      accountTabViewer(user)
+    );
     expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('title');
     const back = within(page).getByRole('link', { name: 'backToPortal' });
     expect(back).toHaveAttribute('href', '/staff/claims');

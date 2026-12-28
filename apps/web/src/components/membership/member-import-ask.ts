@@ -34,7 +34,12 @@ export async function askSamePerson({ expected, alive, signal }: Ask): Promise<A
   signal.removeEventListener('abort', abort);
 
   if (signal.aborted || !alive()) return 'stale';
-  if (isAccountTabLeaving() || marker !== readAccountTabMarker() || present === undefined)
+  const currentMarker = readAccountTabMarker();
+  if (
+    isAccountTabLeaving() ||
+    (currentMarker !== marker && currentMarker !== expected) ||
+    present === undefined
+  )
     return 'unconfirmed';
   return present !== '' && present === expected ? 'same' : 'other';
 }

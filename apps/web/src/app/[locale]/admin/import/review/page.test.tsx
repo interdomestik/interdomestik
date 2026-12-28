@@ -8,14 +8,19 @@ import {
   signInOutsideImportRegistry,
   tenantlessSession,
 } from '@/components/membership/member-import-page.test-support';
-import { describe, expect, it, vi } from 'vitest';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/features/admin/member-import/components/MemberImportReview', () => ({
-  MemberImportReview: ({ head, foot }: Record<'head' | 'foot', React.ReactNode>) => (
-    <>
+  MemberImportReview: ({
+    head,
+    foot,
+    expected,
+  }: Record<'head' | 'foot', React.ReactNode> & { expected: string }) => (
+    <div data-testid="member-import-review" data-viewer={expected}>
       {head}
       {foot}
-    </>
+    </div>
   ),
 }));
 vi.mock('@/server/auth/effective-portal-access', () => ({
@@ -29,14 +34,21 @@ const open = () => AdminMemberImportReviewRoute(importPageParams());
 
 describe('AdminMemberImportReviewRoute', () => {
   installImportPageMocks();
+  beforeEach(() => vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-account-tab-key'));
+  afterEach(() => vi.unstubAllEnvs());
 
   it('renders for a primary tenant_admin in the synthetic runtime', async () => {
-    signInAs('tenant_admin');
+    const user = { id: 'u', role: 'tenant_admin', tenantId: 'tenant_ks' };
+    mocks.getSession.mockResolvedValue({ user });
     render(await open());
     expect(mocks.setRequestLocale).toHaveBeenCalledWith('mk');
     // Its own marker and the one switch of the WP-18 theme; the admin layout adds its area marker.
     const page = screen.getByTestId('member-import-review-page');
     expect(page).toHaveAttribute('data-wp18-theme', 'review');
+    expect(within(page).getByTestId('member-import-review')).toHaveAttribute(
+      'data-viewer',
+      accountTabViewer(user)
+    );
     expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('title');
     const targets = within(page)
       .getAllByRole('link')

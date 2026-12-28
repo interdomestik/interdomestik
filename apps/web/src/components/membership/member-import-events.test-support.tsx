@@ -21,9 +21,9 @@ import { Activity, type ReactNode } from 'react';
 staff.installScreenMocks();
 review.installScreenMocks();
 
-export function opening(kind: 'staff' | 'review', keepGuard = false) {
+export function opening(kind: 'staff' | 'review', keepGuard = false, { fresh = false } = {}) {
   const person = kind === 'staff' ? staffPerson : admin;
-  marker(person);
+  if (!fresh) marker(person);
   fetchViewer.mockImplementation(() => Promise.resolve(response(person)));
   const client = new QueryClient();
   const viewer = accountTabViewer(person);

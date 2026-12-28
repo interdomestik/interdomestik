@@ -1,3 +1,5 @@
+import { readAccountTabMarker } from '@/lib/account-tab-browser';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import {
   calls,
   chooseFile,
@@ -17,6 +19,48 @@ import {
 } from './member-import-events.test-support';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
+
+it.each([
+  ['staff', 'same'],
+  ['review', 'same'],
+  ['staff', '503'],
+  ['review', '503'],
+] as const)('%s first list in a fresh tab when the import ask gives %s', async (kind, result) => {
+  window.localStorage.clear();
+  const guard = staff.deferred();
+  const ask = staff.deferred();
+  if (kind === 'review') review.mocks.list.mockResolvedValueOnce(review.lists([]));
+  fetchViewer.mockReturnValueOnce(guard.promise).mockReturnValueOnce(ask.promise);
+  const { person } = opening(kind, false, { fresh: true });
+  const list = kind === 'staff' ? staff.mocks.list : review.mocks.list;
+  await waitFor(() => expect(fetchViewer).toHaveBeenCalledTimes(2));
+  expect(readAccountTabMarker()).toBeNull();
+  expect(list).not.toHaveBeenCalled();
+
+  await staff.settle(guard, response(person));
+  expect(readAccountTabMarker()).toBe(accountTabViewer(person));
+  const loading = kind === 'staff' ? 'staff-import-loading' : 'import-review-loading';
+  expect(screen.getByTestId(loading)).toBeVisible();
+  expect(list).not.toHaveBeenCalled();
+
+  await staff.settle(ask, result === 'same' ? response(person) : outage());
+  const retryName = kind === 'staff' ? staff.copy.retry : review.shared.retry;
+  if (result === '503') {
+    expect(list).not.toHaveBeenCalled();
+    const retry = screen.getByRole('button', { name: retryName });
+    expect(retry).toBeEnabled();
+    await press(() => fireEvent.click(retry));
+    expect(fetchViewer).toHaveBeenCalledTimes(3);
+  }
+
+  expect(list).toHaveBeenCalledOnce();
+  const ready = kind === 'staff' ? 'staff-member-import' : 'member-import-review';
+  expect(screen.getByTestId(ready)).toBeVisible();
+  expect(screen.queryByRole('button', { name: retryName })).not.toBeInTheDocument();
+  if (kind === 'staff') expect(screen.getByLabelText(staff.copy.file)).toBeVisible();
+  else expect(screen.getByTestId('import-review-queue-empty')).toBeVisible();
+});
+
 it.each(['staff', 'review'] as const)(
   '%s asks again before loading a reopened Activity',
   async kind => {
