@@ -146,7 +146,7 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       const details = seen(form, 'lead-form-details');
       const submit = seen(form, 'lead-form-submit');
       await expect(form, 'one visible registration form').toHaveCount(1);
-      await expect(details).not.toHaveAttribute('open', '');
+      await expect(details).toHaveJSProperty('open', false);
       await expect(submit).toBeDisabled();
       await capture(page, dialog, 'form-empty', locale, directory);
 
@@ -169,10 +169,9 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       await page.setViewportSize(SIZES[1]);
       await phone.fill('+38344000001');
       await submit.click();
-      // The privacy notice also has a heading while the save is pending.
-      await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(
-        copy.home.registration.saved
-      );
+      await expect(
+        dialog.getByRole('heading', { name: copy.home.registration.saved, exact: true })
+      ).toHaveCount(1);
       const again = seen(dialog, 'lead-form-again');
       await expect(again).toHaveText(copy.home.registration.again);
       const saved = await dbAdmin
@@ -205,7 +204,9 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       await expect(region).toHaveAttribute('aria-busy', 'false');
       await expect(rows).toHaveCount(0);
       await search.fill(clientEmail);
+      await expect(page).toHaveURL(url => url.searchParams.get('search') === clientEmail);
       await expect(rows).toHaveCount(1);
+      await expect(rows.getByText(clientEmail, { exact: true })).toBeVisible();
 
       await gotoApp(page, routes.agentWorkspace(info), info, { marker: 'agent-pro-shell' });
       const workspace = seen(page, 'agent-pro-shell');

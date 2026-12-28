@@ -14,7 +14,9 @@ import {
 import type { Page, TestInfo } from '@playwright/test';
 
 import mkAgent from '../../src/messages/mk/agent.json';
+import mkCommon from '../../src/messages/mk/common.json';
 import sqAgent from '../../src/messages/sq/agent.json';
+import sqCommon from '../../src/messages/sq/common.json';
 import { expect } from '../fixtures/auth.fixture';
 import { gotoApp } from '../utils/navigation';
 import { capture } from './agent-page-pictures.fixture';
@@ -38,16 +40,16 @@ export async function captureAgentDates({
   const leadsUrl = `${home}/leads`;
   const renewalUrl = `${home}/clients?filter=renewals`;
   const copy = (locale === 'mk' ? mkAgent : sqAgent).agent;
+  const emptyCopy = (locale === 'mk' ? mkCommon : sqCommon).common.officeList;
   const homeView = page.getByTestId('agent-home-view').filter({ visible: true });
   const leads = page.getByTestId('agent-leads-pro').filter({ visible: true });
   const renewals = page.getByTestId('agent-renewals-view').filter({ visible: true });
   const progress = leads.getByTestId('agent-contact-progress');
   const summary = progress.locator('summary');
-  const renewalLink = homeView.getByRole('link', { name: new RegExp(copy.home.renewals) });
-  const paymentLink = homeView.getByRole('link', {
-    name: new RegExp(copy.home.waitingForPayment),
-  });
+  const renewalLink = homeView.getByTestId('agent-home-renewals').getByRole('link');
+  const paymentLink = homeView.getByTestId('agent-home-payment-queue').getByRole('link');
 
+  await expect(renewalLink).toContainText(copy.home.renewals);
   await expect(renewalLink).toHaveAttribute('href', renewalUrl);
   await expect(renewalLink.getByTestId('agent-renewal-count')).toHaveText('0');
   await renewalLink.click();
@@ -57,12 +59,22 @@ export async function captureAgentDates({
   await capture(page, renewals, 'renewals-empty', locale, directory);
 
   await gotoApp(page, home, info, { marker: 'agent-home-view' });
+  await expect(paymentLink).toContainText(copy.home.waitingForPayment);
   await expect(paymentLink).toHaveAttribute('href', `${leadsUrl}?status=payment_pending`);
   await expect(paymentLink.locator('strong')).toHaveText('0');
   await paymentLink.click();
+  const paymentEmpty = leads
+    .getByText(copy.home.paymentQueueEmpty, { exact: true })
+    .filter({ visible: true });
+  await expect(paymentEmpty).toHaveCount(1);
+
+  await gotoApp(page, `${leadsUrl}?cohort=waiting`, info, { marker: 'agent-leads-pro' });
+  await expect(paymentEmpty).toHaveCount(1);
+  await leads.getByTestId('leads-pro-search').fill('absent-contact-wp18');
   await expect(
-    leads.getByText(copy.home.paymentQueueEmpty, { exact: true }).filter({ visible: true })
+    leads.getByText(emptyCopy.filteredEmpty, { exact: true }).filter({ visible: true })
   ).toHaveCount(1);
+  await expect(paymentEmpty).toHaveCount(0);
 
   await gotoApp(page, leadsUrl, info, { marker: 'agent-leads-pro' });
   await expect(progress).toHaveCount(0);
@@ -143,7 +155,7 @@ export async function captureAgentDates({
     await dbAdmin.insert(memberLeads).values(cohortLeads.slice(5));
     await gotoApp(page, leadsUrl, info, { marker: 'agent-leads-pro' });
     await expect(summary).toHaveText(copy.contactProgress.title);
-    await expect(progress).not.toHaveAttribute('open', '');
+    await expect(progress).toHaveJSProperty('open', false);
     await summary.click();
     const current = progress.getByRole('region', { name: copy.contactProgress.current });
     await expect(current.getByTestId('contact-count-current')).toHaveText('0');
@@ -165,7 +177,7 @@ export async function captureAgentDates({
     await capture(page, renewals, 'renewals-many-long', locale, directory);
 
     await gotoApp(page, leadsUrl, info, { marker: 'agent-leads-pro' });
-    await expect(progress).not.toHaveAttribute('open', '');
+    await expect(progress).toHaveJSProperty('open', false);
     await expect(summary).toContainText(
       copy.contactProgress.summary.replace('{members}', '2').replace('{contacts}', '5')
     );
@@ -192,6 +204,7 @@ export async function captureAgentDates({
         .filter({ has: page.getByTestId(`contact-count-${filter}`) });
       await expect(link).toHaveAttribute('href', `${leadsUrl}?cohort=${filter}`);
       await link.click();
+      await expect(page).toHaveURL(url => url.searchParams.get('cohort') === filter);
       await expect(leads.getByTestId(/^lead-row-/).filter({ visible: true })).toHaveCount(count);
       if (filter === 'currentMembers')
         await capture(page, leads, 'contact-members', locale, directory);

@@ -17,6 +17,7 @@ interface OpsQueryStateProps {
   errorAction?: ReactNode;
   onRetry?: () => void;
   emptyTitle?: string;
+  officeEmptyTitle?: string;
   emptySubtitle?: string;
   emptyAction?: ReactNode;
   /** Localized error copy; the English defaults remain for callers that have not migrated. */
@@ -40,6 +41,7 @@ export function OpsQueryState({
   errorAction,
   onRetry,
   emptyTitle = 'No data found',
+  officeEmptyTitle,
   emptySubtitle,
   emptyAction,
   errorLabel,
@@ -99,6 +101,7 @@ export function OpsQueryState({
       <div className={className}>
         <OpsEmptyState
           officeState={appearance === 'office' ? emptyState : undefined}
+          officeTitle={officeEmptyTitle}
           title={emptyTitle}
           subtitle={emptySubtitle}
           action={emptyAction}

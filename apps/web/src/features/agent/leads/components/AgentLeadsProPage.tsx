@@ -39,7 +39,7 @@ type Props = {
   leads: AgentLeadPro[];
   paymentPending?: boolean;
   readFailed?: boolean;
-  cohort?: { title: string; description: string };
+  cohort?: { title: string; description: string; emptyTitle?: string };
   children?: ReactNode;
 };
 
@@ -136,6 +136,8 @@ export function AgentLeadsProPage({
   });
 
   const filteredLeads = filterAgentLeadRows(leads, activeTab, searchQuery);
+  const isSearching = searchQuery.length > 0;
+  const listEmptyTitle = paymentPending ? tHome('paymentQueueEmpty') : cohort?.emptyTitle;
 
   const { columns, tableRows } = useAgentLeadRows(
     filteredLeads,
@@ -181,12 +183,10 @@ export function AgentLeadsProPage({
         <OpsQueryState
           appearance="office"
           isEmpty={filteredLeads.length === 0}
+          isFiltered={isSearching}
           error={readFailed}
           errorTitle={tHome('paymentQueueReadFailed')}
-          emptyTitle={
-            paymentPending && !searchQuery ? tHome('paymentQueueEmpty') : t('empty_title')
-          }
-          emptySubtitle={paymentPending || cohort ? undefined : t('empty_subtitle')}
+          officeEmptyTitle={isSearching ? undefined : listEmptyTitle}
         >
           <OpsTable
             mobileCards

@@ -30,15 +30,41 @@ export async function capture(
   for (const scale of [100, 200]) {
     for (const viewport of SIZES) {
       await page.setViewportSize(viewport);
-      await page.evaluate(async percent => {
+      await page.evaluate(percent => {
         document.documentElement.style.fontSize = `${percent}%`;
-        await document.fonts.ready;
         scrollTo(0, 0);
       }, scale);
       const tag = `${state}${scale === 200 ? '-text200' : ''}-${locale}-${viewport.width}`;
       await expect(activeRoot, `${tag} has one visible capture root`).toHaveCount(1);
       await prepare?.();
       await activeRoot.evaluate(element => element.scrollTo(0, 0));
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              await document.fonts.ready;
+              const header = document.querySelector('[data-role-shell-header]');
+              if (!header) return false;
+              const readLayout = () => {
+                const { x, y, width, height } = header.getBoundingClientRect();
+                return [document.documentElement.scrollWidth, x, y, width, height];
+              };
+              const initial = readLayout();
+              for (let frame = 0; frame < 3; frame++) {
+                await new Promise(requestAnimationFrame);
+                if (
+                  document.fonts.status !== 'loaded' ||
+                  !header.isConnected ||
+                  readLayout().some((value, index) => value !== initial[index])
+                ) {
+                  return false;
+                }
+              }
+              return true;
+            }),
+          { message: `${tag} document width and header box settle`, timeout: 5_000 }
+        )
+        .toBe(true);
       const bodyText = await page.locator('body').innerText();
       expect(bodyText, tag).not.toMatch(MISSING);
       expect(bodyText, tag).not.toMatch(RAW_KEY);

@@ -22,17 +22,15 @@ export async function contactCohortHeading(
   locale: string
 ) {
   const t = await getTranslations({ locale, namespace: 'agent.contactProgress' });
-  const title =
-    filter === 'waiting'
-      ? (await getTranslations({ locale, namespace: 'agent.home' }))('waitingForPayment')
-      : t(labels[filter]);
-  return {
-    title,
-    description: t('range', {
-      start: formatPilotDate(start, locale, ''),
-      end: formatPilotDate(end, locale, ''),
-    }),
-  };
+  const description = t('range', {
+    start: formatPilotDate(start, locale, ''),
+    end: formatPilotDate(end, locale, ''),
+  });
+  if (filter === 'waiting') {
+    const home = await getTranslations({ locale, namespace: 'agent.home' });
+    return { title: home('waitingForPayment'), description, emptyTitle: home('paymentQueueEmpty') };
+  }
+  return { title: t(labels[filter]), description };
 }
 
 export async function ContactProgress({

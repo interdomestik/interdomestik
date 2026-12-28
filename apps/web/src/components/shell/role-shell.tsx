@@ -163,7 +163,7 @@ export function RoleShell(props: RoleShellProps): ReactNode {
           data-wp18-theme={theme}
           className={withTheme(
             'sticky top-0 z-30 flex min-h-16 min-w-0 flex-wrap items-center gap-2 border-b bg-background/95 py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-xl',
-            theme && `${styles.header} max-[360px]:has-[[data-role-shell-audience]]:gap-x-0`
+            theme && styles.header
           )}
         >
           {!topNavigation && (
