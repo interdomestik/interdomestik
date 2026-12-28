@@ -170,7 +170,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     ).not.toBeInTheDocument();
     finish(new Response(JSON.stringify(wireResponse([wireRow()]))));
   });
-  it('ends the retained state on request failure and uses loading for a new key without data', async () => {
+  it('shows loading and then an error without showing answers for other keys', async () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
     const { commit } = renderTable();
     await screen.findByRole('link', { name: 'Flight Delay' });
@@ -179,7 +179,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     next.focus();
     fireEvent.click(next);
     commit('page=2');
-    expect(screen.getByText('Showing the previous results while updating…')).toBeVisible();
+    expect(screen.getByText(common.common.loading)).toBeVisible();
     finish(new Response('{}', { status: 503 }));
     await screen.findByRole('alert');
     expect(screen.queryByText('Flight Delay')).not.toBeInTheDocument();

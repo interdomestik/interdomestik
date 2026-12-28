@@ -125,11 +125,10 @@ describe('member claims list phases', () => {
       claimId: 'claim-1',
       requestId: 'request-1',
       requestedInformation: 'Foto e shasisë',
-      explanationForMember: 'Foto e lexueshme',
       dueAt: '2096-12-29T11:00:00.000Z',
     };
-    pending.mockResolvedValue(request);
-    mockFetch(wireResponse(rows));
+    pending.mockResolvedValue({ ...request, requestId: 'stale' });
+    mockFetch({ ...wireResponse(rows), nextRequest: request });
     const navigate = await renderClaims();
     const card = await screen.findByTestId('member-cases-next-request');
     expect(card).toHaveTextContent(request.requestedInformation);
@@ -140,7 +139,7 @@ describe('member claims list phases', () => {
       'href',
       '/member/claims/claim-1/upload?request=request-1'
     );
-    expect(pending).toHaveBeenCalledExactlyOnceWith(authority);
+    expect(pending).not.toHaveBeenCalled();
     navigate('status=your-turn');
     expect(await screen.findByTestId('member-cases-next-request')).toBeVisible();
     navigate('status=office');
@@ -165,26 +164,11 @@ describe('member claims list phases', () => {
     expect(pending).not.toHaveBeenCalled();
   });
 
-  it('retains counted rows and offers retry when only the request preview fails', async () => {
-    pending.mockRejectedValueOnce(new Error('requests unavailable'));
-    mockFetch(wireResponse(rows));
-    await renderClaims();
-    expect(await screen.findByTestId('information-request-read-recovery')).toBeVisible();
-    expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
-    expect(await screen.findByTestId('member-claims-table-region')).toBeVisible();
-    expect(rowFor('Member case')).toHaveAttribute('data-case-waiting', 'true');
-  });
-
-  it('hides the stale request when a read fails and the retried list no longer reports its turn', async () => {
-    pending.mockResolvedValueOnce({
-      claimId: 'claim-1',
-      requestId: 'request-1',
-      requestedInformation: 'Foto e shasisë',
-      dueAt: '2096-12-29T11:00:00.000Z',
-    });
+  it('fails the entire answer and retries without refreshing the page', async () => {
     mockFetch({ success: false, error: 'Request read failed' }, { ok: false });
     await renderClaims();
     await screen.findByRole('alert');
+    expect(screen.queryByTestId('information-request-read-recovery')).not.toBeInTheDocument();
     expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent(/^Radha juaj$/);
@@ -193,7 +177,8 @@ describe('member claims list phases', () => {
     mockFetch(wireResponse(rows.slice(1)));
     fireEvent.click(screen.getByRole('button', { name: common.common.tryAgain }));
     await screen.findByRole('link', { name: 'Office case' });
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(pending).not.toHaveBeenCalled();
     expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent('0');
     expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
   });

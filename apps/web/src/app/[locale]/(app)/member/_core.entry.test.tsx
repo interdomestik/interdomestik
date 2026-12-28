@@ -56,10 +56,11 @@ vi.mock('./claims/new-case-entry.server', () => ({
     Promise.resolve({ href: '/member/claims/new', kind: 'case' })
   ),
 }));
-vi.mock('@tanstack/react-query', async importOriginal => ({
-  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useQuery: () => ({}),
-}));
+vi.mock('@tanstack/react-query', async importOriginal => {
+  const actual = await importOriginal<typeof import('@tanstack/react-query')>();
+  const client = new actual.QueryClient();
+  return { ...actual, useQuery: () => ({}), useQueryClient: () => client };
+});
 vi.mock('@/components/shell/navigation-feedback', () => ({ NavigationFeedback: h.pass }));
 vi.mock('@/components/shell/account-tab-guard', () => ({ AccountTabGuard: h.pass }));
 vi.mock('@/i18n/messages', () => ({ APP_NAMESPACES: [], pickMessages: h.pick }));

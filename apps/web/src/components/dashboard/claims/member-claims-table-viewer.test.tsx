@@ -37,7 +37,7 @@ function expectNoMemberA() {
 }
 
 describe('member claims viewer isolation', () => {
-  it('keeps A and B separate through B filtering, Back, and a return to A within the stale time', async () => {
+  it('keeps A and B separate through B filtering, Back, and a return to A with both accounts cached', async () => {
     mockFetch(aCases);
     const { commit } = renderTable('en', 'compact', 30_000);
     expect(await screen.findByText(aCompletion)).toBeVisible();
@@ -59,21 +59,24 @@ describe('member claims viewer isolation', () => {
     });
     commit('status=your-turn');
     expectNoMemberA();
-    expect(screen.getByRole('link', { name: 'Member B case' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Member B case' })).not.toBeInTheDocument();
     await act(() => Promise.resolve(finishFilter(response(wireResponse([], viewerB)))));
     await screen.findByTestId('member-claims-empty');
     expectNoMemberA();
 
     // Back commits the previous URL while the provider still holds both viewers' lists.
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(response(bCases)));
     commit('');
     expect(screen.getByRole('link', { name: 'Member B case' })).toBeVisible();
     expectNoMemberA();
+    vi.mocked(fetch).mockImplementation(() => Promise.resolve(response(aCases)));
     commit('', viewerA);
     expect(screen.getByRole('link', { name: 'Member A first case' })).toBeVisible();
     expect(screen.getByText(aCompletion)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Member B case' })).not.toBeInTheDocument();
     expect(screen.queryByText(bCompletion)).not.toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledTimes(3);
+    await screen.findByText(aCompletion);
+    expect(fetch).toHaveBeenCalledTimes(5);
   });
 
   it.each([
@@ -125,7 +128,7 @@ describe('member claims viewer isolation', () => {
     });
 
     commit('status=office&search=private+name');
-    expect(screen.getByRole('link', { name: 'Member A first case' })).toBeVisible();
+    expectNoMemberA();
     await act(() => Promise.resolve(finish(response(body))));
 
     expect(replace).toHaveBeenCalledExactlyOnceWith('/en/member');

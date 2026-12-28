@@ -20,7 +20,7 @@ vi.mock('./claim-status-badge', async () => (await loadMocks()).claimStatusBadge
 
 const renderTable = await setupApiTable();
 describe('MemberClaimsTable (wire-to-mounted regression)', () => {
-  it('keeps settled rows and the live line until the requested page returns', async () => {
+  it('conceals the previous answer and keeps paging controls until the requested page returns', async () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
     const { commit } = renderTable();
     const firstRow = await screen.findByRole('link', { name: 'Flight Delay' });
@@ -40,15 +40,16 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
 
     const finish = deferFetch();
     commit('page=2');
-    expect(screen.getByText('Showing the previous results while updating…')).toBeVisible();
-    expect(firstRow).toBeVisible();
+    expect(screen.getByText(common.common.loading)).toBeVisible();
+    expect(firstRow).not.toBeInTheDocument();
     const region = screen.getByRole('region', { name: claims.claims.title });
     expect(region).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByTestId('member-claims-table-region')).toBeNull();
-    // The indicator describes the retained page-1 rows, not the requested page.
+    // Paging controls remain stable while the new page loads.
     expect(within(region).getByText('Page 1 of 2')).toBeVisible();
     expect(within(region).queryByText('Page 2 of 2')).toBeNull();
     expect(region).not.toContainElement(live);
+    expect(live).toBeEmptyDOMElement();
     expect(screen.getByTestId('member-claims-page-next')).toBe(next);
     expect(fireEvent.click(next)).toBe(false);
     await userEvent.keyboard('{Enter}');
@@ -87,7 +88,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
 
     const finish = deferFetch();
     commit('status=draft');
-    expect(screen.getByText('Showing the previous results while updating…')).toBeVisible();
+    expect(screen.getByText(common.common.loading)).toBeVisible();
     expect(screen.queryByTestId('member-claims-empty')).not.toBeInTheDocument();
     finish(new Response(JSON.stringify({ ...wireResponse([]), totalPages: 0 })));
 
@@ -97,7 +98,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(draft).toHaveFocus();
   });
 
-  it('retains the first successful rows when an already-pending search commits', async () => {
+  it('conceals the first successful rows when an already-pending search commits', async () => {
     const firstPage = wireResponse([wireRow()]);
     mockFetch(firstPage);
     const finishFirstPage = deferFetch();
@@ -126,10 +127,8 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(live).toBeEmptyDOMElement();
 
     commit('search=flight');
-    expect(firstRow).toBeVisible();
-    expect(within(region).getByText(claims.claims.memberList.updating)).toBeVisible();
-    expect(within(region).queryByText(common.common.loading)).not.toBeInTheDocument();
-    expect(region.querySelector('.motion-safe\\:animate-pulse')).not.toBeInTheDocument();
+    expect(firstRow).not.toBeInTheDocument();
+    expect(within(region).getByText(common.common.loading)).toBeVisible();
     expect(live).toBeEmptyDOMElement();
 
     finishSearch(new Response(JSON.stringify(wireResponse([wireRow({ title: 'Search result' })]))));
@@ -137,7 +136,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(live).toHaveTextContent('Page 1 of 1: 1 case');
   });
 
-  it('keeps the rows when a background refresh lands just before a page commit', async () => {
+  it('conceals a background refresh for the previous key at page commit', async () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
     const { commit, queryClient } = renderTable();
     const firstRow = await screen.findByRole('link', { name: 'Flight Delay' });
@@ -159,10 +158,8 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     });
 
     const region = screen.getByRole('region', { name: claims.claims.title });
-    expect(firstRow).toBeVisible();
-    expect(within(region).getByText(claims.claims.memberList.updating)).toBeVisible();
-    expect(within(region).queryByText(common.common.loading)).not.toBeInTheDocument();
-    expect(region.querySelector('.motion-safe\\:animate-pulse')).not.toBeInTheDocument();
+    expect(firstRow).not.toBeInTheDocument();
+    expect(within(region).getByText(common.common.loading)).toBeVisible();
 
     finishPageTwo(
       new Response(
@@ -185,7 +182,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     const finishPageTwo = deferFetch();
     fireEvent.click(screen.getByTestId('member-claims-page-next'));
     commit('page=2');
-    expect(screen.getByText(claims.claims.memberList.updating)).toBeVisible();
+    expect(screen.getByText(common.common.loading)).toBeVisible();
     expect(screen.getByTestId('member-claims-pagination-pending')).toBeVisible();
 
     commit('');

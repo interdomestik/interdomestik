@@ -12,9 +12,62 @@ import {
   deriveMemberCasePage,
   firstMemberRequests,
   MEMBER_CASE_LIMIT,
+  type MemberCaseCandidate,
 } from './derive-member-case-page';
 import { buildClaimsQuery, type ClaimsQueryRow } from './queries';
 import type { ClaimsListV2Filters } from './types';
+
+export class MemberCaseSnapshotChanged extends Error {
+  constructor() {
+    super('Member cases changed while reading the list');
+    this.name = 'MemberCaseSnapshotChanged';
+  }
+}
+
+function sameRead<T>(
+  before: readonly T[],
+  after: readonly T[],
+  id: (row: T) => string,
+  equal: (first: T, second: T) => boolean
+) {
+  if (before.length !== after.length) return false;
+  const current = new Map(after.map(row => [id(row), row]));
+  return before.every(row => {
+    const found = current.get(id(row));
+    return found !== undefined && equal(row, found);
+  });
+}
+
+type CaseFacts = Pick<
+  ClaimsQueryRow['claim'],
+  'id' | 'tenantId' | 'userId' | 'title' | 'createdAt' | 'updatedAt'
+> &
+  Pick<MemberCaseCandidate, 'status'>;
+
+function sameCase(a: CaseFacts, b: CaseFacts) {
+  return (
+    a.id === b.id &&
+    a.tenantId === b.tenantId &&
+    a.userId === b.userId &&
+    a.title === b.title &&
+    a.status === b.status &&
+    a.createdAt?.getTime() === b.createdAt?.getTime() &&
+    a.updatedAt?.getTime() === b.updatedAt?.getTime()
+  );
+}
+
+type RequestFacts = Awaited<
+  NonNullable<ReturnType<typeof memberPendingInformationRequests>>
+>[number];
+
+function sameRequest(a: RequestFacts, b: RequestFacts) {
+  return (
+    a.claimId === b.claimId &&
+    a.dueAt.getTime() === b.dueAt.getTime() &&
+    a.requestedInformation === b.requestedInformation &&
+    a.explanationForMember === b.explanationForMember
+  );
+}
 
 export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsListV2Filters) {
   return withTenantAuthority(authority, async tx => {
@@ -41,7 +94,7 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
     });
     const branchInTenant = and(joinBranch, eq(branches.tenantId, claims.tenantId));
     const status = claimLifecycleStatusSql();
-    const candidates = await tx
+    const candidateRead = tx
       .select({
         id: claims.id,
         tenantId: claims.tenantId,
@@ -58,48 +111,52 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
       .where(ownCase)
       .orderBy(desc(claims.createdAt), desc(claims.updatedAt), asc(claims.id))
       .limit(MEMBER_CASE_LIMIT + 1);
-    const requests = firstMemberRequests(await pending);
-    const { page, ...summary } = deriveMemberCasePage(candidates, requests, filters);
-    const rows: (ClaimsQueryRow & { requestedInformation: string | null })[] = [];
-    if (page.length === 0) return { rows, ...summary };
+    const candidates = await candidateRead;
+    const requests = await pending;
+    const { page, ...summary } = deriveMemberCasePage(
+      candidates,
+      firstMemberRequests(requests),
+      filters
+    );
+    const fullRows =
+      page.length === 0
+        ? []
+        : await tx
+            .select({ claim: claims, claimant: { name: user.name, email: user.email }, status })
+            .from(claims)
+            .leftJoin(user, joinUser)
+            .leftJoin(branches, branchInTenant)
+            .where(
+              and(
+                searchedCase,
+                inArray(
+                  claims.id,
+                  page.map(({ candidate }) => candidate.id)
+                )
+              )
+            );
+    // Both repeated reads bracket page hydration, even on an empty page.
+    const currentCandidates = await candidateRead;
+    const currentRequests = await pending;
+    if (
+      !sameRead(
+        candidates,
+        currentCandidates,
+        row => row.id,
+        (a, b) => sameCase(a, b) && a.matchesSearch === b.matchesSearch
+      ) ||
+      !sameRead(requests, currentRequests, row => row.requestId, sameRequest)
+    ) {
+      throw new MemberCaseSnapshotChanged();
+    }
 
-    const fullRows = await tx
-      .select({ claim: claims, claimant: { name: user.name, email: user.email }, status })
-      .from(claims)
-      .leftJoin(user, joinUser)
-      .leftJoin(branches, branchInTenant)
-      .where(
-        and(
-          searchedCase,
-          inArray(
-            claims.id,
-            page.map(({ candidate }) => candidate.id)
-          )
-        )
-      );
-    const currentRequests = firstMemberRequests(await pending);
     const fullById = new Map(fullRows.map(row => [row.claim.id, row]));
-
-    // A case or its next request can change between statements in this transaction.
-    // Omit changed rows so the page never shows them under the earlier heading.
-    for (const { candidate, request } of page) {
+    const rows = page.map(({ candidate, request }) => {
       const full = fullById.get(candidate.id);
-      const before = requests.get(candidate.id);
-      const after = currentRequests.get(candidate.id);
-      if (
-        full?.claim.tenantId !== tenantId ||
-        full.claim.userId !== principal.userId ||
-        full.status !== candidate.status ||
-        full.claim.title !== candidate.title ||
-        full.claim.createdAt?.getTime() !== candidate.createdAt?.getTime() ||
-        full.claim.updatedAt?.getTime() !== candidate.updatedAt?.getTime() ||
-        before?.requestId !== after?.requestId ||
-        before?.dueAt.getTime() !== after?.dueAt.getTime() ||
-        before?.requestedInformation !== after?.requestedInformation
-      ) {
-        continue;
+      if (!full || !sameCase(candidate, { ...full.claim, status: full.status })) {
+        throw new MemberCaseSnapshotChanged();
       }
-      rows.push({
+      return {
         claim: full.claim,
         claimant: full.claimant,
         staff: null,
@@ -107,8 +164,8 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
         assignedAt: full.claim.assignedAt,
         unreadCount: 0,
         requestedInformation: request?.requestedInformation ?? null,
-      });
-    }
+      };
+    });
     return { rows, ...summary };
   });
 }

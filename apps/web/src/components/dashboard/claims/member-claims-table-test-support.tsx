@@ -47,7 +47,9 @@ export function claimStatusBadgeMock() {
 export async function reactQueryMock(
   importOriginal: () => Promise<typeof import('@tanstack/react-query')>
 ) {
-  return { ...(await importOriginal()), useQuery: vi.fn() };
+  const query = await importOriginal();
+  const client = new query.QueryClient();
+  return { ...query, useQuery: vi.fn(), useQueryClient: () => client };
 }
 
 export function claimsApiMock() {

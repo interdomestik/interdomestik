@@ -59,6 +59,37 @@ describe('claims API role projection', () => {
     expect(JSON.stringify(body)).not.toContain('Repair estimate');
   });
 
+  it.each([true, false])(
+    'publishes only the four member request facts (waiting: %s)',
+    async waiting => {
+      h.session.mockResolvedValue({
+        user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
+      });
+      const request = {
+        claimId: 'claim-1',
+        requestId: 'request-b',
+        requestedInformation: 'Estimate',
+        dueAt: new Date('2026-12-29T00:00:00.000Z'),
+      };
+      h.query.mockResolvedValue({
+        rows: [],
+        facets,
+        nextRequest: waiting ? { ...request, explanationForMember: 'Extra detail' } : null,
+      });
+      const member = await GET(new Request('http://localhost/api/claims?memberView=1'));
+      expect(await member.json()).toHaveProperty(
+        'nextRequest',
+        waiting ? { ...request, dueAt: request.dueAt.toISOString() } : null
+      );
+      h.session.mockResolvedValue({
+        user: { id: 'staff-1', tenantId: 'tenant-ks', role: 'staff' },
+      });
+      const staffView = await GET(new Request('http://localhost/api/claims'));
+      expect(staffView.status).toBe(200);
+      expect(await staffView.json()).not.toHaveProperty('nextRequest');
+    }
+  );
+
   it('fails the member projection before reading rows when it cannot issue a viewer', async () => {
     vi.stubEnv('BETTER_AUTH_SECRET', undefined);
     h.session.mockResolvedValue({

@@ -206,3 +206,29 @@ describe('fetchClaims', () => {
     expect(result).toMatchObject({ page: 2, perPage: 10, totalCount: 25, totalPages: 3 });
   });
 });
+
+const validRequest = {
+  claimId: 'claim-1',
+  requestId: 'request-b',
+  requestedInformation: 'Estimate',
+  dueAt: '2026-12-29T00:00:00.000Z',
+};
+it.each([
+  undefined,
+  [],
+  { ...validRequest, extra: true },
+  { ...validRequest, claimId: '' },
+  { ...validRequest, requestId: null },
+  { ...validRequest, requestedInformation: 42 },
+  { ...validRequest, dueAt: 'yesterday' },
+  { ...validRequest, dueAt: '2026-02-30T00:00:00.000Z' },
+])('rejects the entire member answer for malformed nextRequest %j', async nextRequest => {
+  try {
+    mockFetch({ ...wireResponse([wireRow()]), nextRequest });
+    await expect(
+      fetchClaims({ scope: 'member', memberView: true, viewer: FIXTURE_MEMBER_VIEWER })
+    ).rejects.toThrow('Invalid member next request');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,4 +1,4 @@
-import type { MemberCaseCounts } from '@/lib/api/member-case-filters';
+import type { MemberCaseCounts, MemberNextRequest } from '@/lib/api/member-case-filters';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import {
   CLOSED_STATUSES,
@@ -17,12 +17,7 @@ export type MemberCaseCandidate = {
   matchesSearch: boolean;
 };
 
-type PendingRequest = {
-  claimId: string;
-  requestId: string;
-  dueAt: Date;
-  requestedInformation: string;
-};
+type PendingRequest = MemberNextRequest<Date>;
 
 /** Requests arrive in deadline order, with request ID breaking ties. */
 export function firstMemberRequests(requests: readonly PendingRequest[]) {
@@ -39,10 +34,23 @@ const legacyStatuses = {
   closed: CLOSED_STATUSES,
 };
 
-// Stable sort keeps the newest-first order inside equal deadlines and among other cases.
+function compareMemberRequests(a: PendingRequest, b: PendingRequest) {
+  return (
+    a.dueAt.getTime() - b.dueAt.getTime() ||
+    Number(a.requestId > b.requestId) - Number(a.requestId < b.requestId)
+  );
+}
+
+function earlierRequest(current: PendingRequest | null, candidate: PendingRequest | undefined) {
+  if (!candidate || (current && compareMemberRequests(current, candidate) <= 0)) return current;
+  const { claimId, requestId, dueAt, requestedInformation } = candidate;
+  return { claimId, requestId, dueAt, requestedInformation };
+}
+
+// Stable sort keeps the newest-first order among cases that are not waiting.
 function orderByMemberDeadline(rows: { request: PendingRequest | undefined }[]) {
   rows.sort((a, b) => {
-    if (a.request && b.request) return a.request.dueAt.getTime() - b.request.dueAt.getTime();
+    if (a.request && b.request) return compareMemberRequests(a.request, b.request);
     if (a.request) return -1;
     return b.request ? 1 : 0;
   });
@@ -52,6 +60,35 @@ function memberBucket(status: ClaimStatus | null, request: PendingRequest | unde
   if (status && CLOSED_STATUSES.includes(status)) return 'closed';
   if (status && DRAFT_STATUSES.includes(status)) return 'draft';
   return request ? 'your-turn' : 'office';
+}
+
+function collectMemberCases<T extends MemberCaseCandidate>(
+  candidates: readonly T[],
+  requests: ReadonlyMap<string, PendingRequest>,
+  bucketFilter: ClaimsListV2Filters['memberBucket'],
+  statuses: readonly ClaimStatus[] | undefined
+) {
+  const memberCounts: MemberCaseCounts = { all: 0, 'your-turn': 0, office: 0, closed: 0 };
+  let draft = 0;
+  let nextRequest: PendingRequest | null = null;
+  const selected: { candidate: T; request: PendingRequest | undefined }[] = [];
+  for (const candidate of candidates) {
+    const request = requests.get(candidate.id);
+    const bucket = memberBucket(candidate.status, request);
+    const waiting = bucket === 'your-turn' ? request : undefined;
+    nextRequest = earlierRequest(nextRequest, waiting);
+    if (!candidate.matchesSearch) continue;
+    memberCounts.all += 1;
+    if (bucket === 'draft') draft += 1;
+    else memberCounts[bucket] += 1;
+
+    const matches = bucketFilter
+      ? bucket === bucketFilter
+      : !statuses || (candidate.status !== null && statuses.includes(candidate.status));
+    if (matches) selected.push({ candidate, request: waiting });
+  }
+
+  return { selected, memberCounts, nextRequest, draft };
 }
 
 /** Candidates arrive newest first, with one extra row to signal an incomplete read. */
@@ -71,27 +108,13 @@ export function deriveMemberCasePage<T extends MemberCaseCandidate>(
     ? [memberExactStatus]
     : statusFilter && legacyStatuses[statusFilter];
   const own = candidates.filter(claim => claim.tenantId === tenantId && claim.userId === userId);
-  const memberCounts: MemberCaseCounts = { all: 0, 'your-turn': 0, office: 0, closed: 0 };
+  const { selected, memberCounts, nextRequest, draft } = collectMemberCases(
+    own.slice(0, MEMBER_CASE_LIMIT),
+    requests,
+    bucketFilter,
+    statuses
+  );
   if (own.length > MEMBER_CASE_LIMIT) memberCounts.capped = true;
-  let draft = 0;
-  const selected: { candidate: T; request: PendingRequest | undefined }[] = [];
-  for (const candidate of own.slice(0, MEMBER_CASE_LIMIT)) countAndSelectCase(candidate);
-
-  function countAndSelectCase(candidate: T) {
-    if (!candidate.matchesSearch) return;
-    const request = requests.get(candidate.id);
-    const bucket = memberBucket(candidate.status, request);
-    memberCounts.all += 1;
-    if (bucket === 'draft') draft += 1;
-    else memberCounts[bucket] += 1;
-
-    const matches = bucketFilter
-      ? bucket === bucketFilter
-      : !statuses || (candidate.status !== null && statuses.includes(candidate.status));
-    if (matches)
-      selected.push({ candidate, request: bucket === 'your-turn' ? request : undefined });
-  }
-
   orderByMemberDeadline(selected);
   return {
     page: selected.slice(offset, offset + perPage),
@@ -103,5 +126,6 @@ export function deriveMemberCasePage<T extends MemberCaseCandidate>(
       closed: memberCounts.closed,
     },
     memberCounts,
+    nextRequest,
   };
 }

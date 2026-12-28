@@ -1,4 +1,8 @@
-import { MEMBER_CASE_FILTERS, type MemberCaseCounts } from './member-case-filters';
+import {
+  MEMBER_CASE_FILTERS,
+  type MemberCaseCounts,
+  type MemberNextRequest,
+} from './member-case-filters';
 
 export type ClaimsScope =
   'member' | 'admin' | 'staff_queue' | 'staff_all' | 'staff_unassigned' | 'agent_queue';
@@ -51,6 +55,7 @@ export type ClaimsListResponse = {
   error?: string;
   facets?: ClaimsFacets;
   memberCounts?: MemberCaseCounts;
+  nextRequest?: MemberNextRequest | null;
 };
 
 type FetchClaimsParams = {
@@ -160,6 +165,32 @@ function parseClaimsListItem(value: unknown, memberView: boolean): ClaimsListIte
   };
 }
 
+function isCanonicalInstant(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value;
+}
+
+function parseMemberNextRequest(value: unknown): MemberNextRequest | null {
+  if (value === null) return null;
+  if (!isRecord(value) || Object.keys(value).length !== 4) {
+    throw new Error('Invalid member next request');
+  }
+  const { claimId, requestId, requestedInformation, dueAt } = value;
+  if (
+    typeof claimId !== 'string' ||
+    !claimId.trim() ||
+    typeof requestId !== 'string' ||
+    !requestId.trim() ||
+    typeof requestedInformation !== 'string' ||
+    !requestedInformation.trim() ||
+    !isCanonicalInstant(dueAt)
+  ) {
+    throw new Error('Invalid member next request');
+  }
+  return { claimId, requestId, requestedInformation, dueAt };
+}
+
 function parseClaimsListResponse(value: unknown, memberView: boolean): ClaimsListResponse {
   if (!isRecord(value)) {
     throw new Error('Failed to fetch claims');
@@ -173,8 +204,9 @@ function parseClaimsListResponse(value: unknown, memberView: boolean): ClaimsLis
   if (!Array.isArray(value.claims)) throw new Error('Failed to fetch claims');
   const claims = value.claims.map(row => parseClaimsListItem(row, memberView));
 
+  const { nextRequest, ...fields } = value;
   return {
-    ...value,
+    ...fields,
     success: true,
     claims,
     page: paginationValue(value.page, 1),
@@ -182,7 +214,10 @@ function parseClaimsListResponse(value: unknown, memberView: boolean): ClaimsLis
     totalCount: paginationValue(value.totalCount, 0),
     totalPages: paginationValue(value.totalPages, 0),
     facets: parseFacets(value.facets),
-    ...(memberView && { memberCounts: parseMemberCaseCounts(value.memberCounts) }),
+    ...(memberView && {
+      memberCounts: parseMemberCaseCounts(value.memberCounts),
+      nextRequest: parseMemberNextRequest(nextRequest),
+    }),
   };
 }
 

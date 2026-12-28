@@ -160,7 +160,6 @@ export function MemberClaimDetailOpsPage({
           notice={lateRequest ? t('memberCase.case.deadlinePassed') : notice}
           alert={turn.kind === 'unread' || lateRequest}
           visibleNotice={turn.kind === 'unread' || lateRequest}
-          childErrorLabel={t('informationRequests.downloadError')}
         >
           <section
             id={MEMBER_CLAIM_DETAIL_SECTION_IDS.progress}

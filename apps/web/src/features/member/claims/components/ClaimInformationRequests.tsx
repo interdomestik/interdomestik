@@ -39,6 +39,7 @@ export function ClaimInformationRequests({
   claimId,
   requests,
   confirmationLabel,
+  confirmationSummary,
   renderMemberRequest,
 }: {
   readonly audience: 'member' | 'staff';
@@ -46,6 +47,7 @@ export function ClaimInformationRequests({
   readonly claimId: string;
   readonly requests: PublicInformationRequest[] | null;
   readonly confirmationLabel?: string;
+  readonly confirmationSummary?: string;
   readonly renderMemberRequest?: (request: PublicInformationRequest) => ReactNode;
 }) {
   const t = useTranslations('claims.informationRequests');
@@ -227,7 +229,12 @@ export function ClaimInformationRequests({
   return (
     <InformationRequestReadRecovery failed={false}>
       {memberList && confirmationLabel ? (
-        <MemberClaimSection label={confirmationLabel} icon={CircleCheck}>
+        <MemberClaimSection
+          label={confirmationLabel}
+          icon={CircleCheck}
+          summaryText={confirmationSummary}
+          childErrorLabel={t('downloadError')}
+        >
           {list}
         </MemberClaimSection>
       ) : (

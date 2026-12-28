@@ -14,7 +14,11 @@ export async function getTenantSafeClaimsListQuery(
 ) {
   const result = filters.memberView
     ? await getMemberCasesQuery(authority, filters)
-    : { ...(await getClaimsListQuery(authority, filters)), memberCounts: undefined };
+    : {
+        ...(await getClaimsListQuery(authority, filters)),
+        memberCounts: undefined,
+        nextRequest: undefined,
+      };
 
   assertNoTenantLeak(result.rows, expectedTenantId);
 

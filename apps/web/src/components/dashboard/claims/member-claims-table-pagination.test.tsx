@@ -88,7 +88,7 @@ describe('MemberClaimsTable', () => {
       view.rerender(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
       act(() => vi.advanceTimersByTime(10_000));
       expect(next).toHaveAttribute('aria-disabled', 'true');
-      expect(screen.getByText('memberList.updating')).toBeVisible();
+      expect(screen.getByText('Loading...')).toBeVisible();
       expect(screen.getByTestId('member-claims-pagination-pending')).toBeVisible();
     } finally {
       vi.useRealTimers();

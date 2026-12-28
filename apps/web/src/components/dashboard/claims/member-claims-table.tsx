@@ -1,6 +1,7 @@
 'use client';
 
 import { casePhaseFromStatus, type CasePhaseName } from '@/components/case-phase/case-phase';
+import { MemberPendingDocumentRow } from '@/features/member/claims/components/member-pending-document';
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
 import { StateBlock, TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
@@ -22,10 +23,6 @@ type MemberClaimsTableProps = Readonly<{
   newCaseLabel?: string;
   phases: Readonly<Partial<Record<CasePhaseName, PhaseViews>>>;
   newCaseAction?: string;
-  nextRequest?: ReactNode;
-  previewClaimId?: string;
-  nextRequestFailure?: ReactNode;
-  refreshRequestPreview?: boolean;
 }>;
 
 export function MemberClaimsTable(props: MemberClaimsTableProps) {
@@ -38,10 +35,6 @@ function MemberClaimsViewerTable({
   newCaseLabel,
   phases,
   newCaseAction,
-  nextRequest,
-  previewClaimId,
-  nextRequestFailure,
-  refreshRequestPreview,
 }: MemberClaimsTableProps) {
   const locale = useLocale();
   const t = useTranslations('claims');
@@ -49,7 +42,9 @@ function MemberClaimsViewerTable({
   const tCommon = useTranslations('common');
   const headerId = useId();
   const {
+    controlPage,
     data,
+    hasPagination,
     effectivePage,
     getPageLinkProps,
     hasFilters,
@@ -60,7 +55,6 @@ function MemberClaimsViewerTable({
     keepsEmptyPage,
     pageEmptyMessage,
     pageLabel,
-    retainedResult,
     resultStatus,
     retry,
     showsError,
@@ -68,7 +62,7 @@ function MemberClaimsViewerTable({
     totalPages,
     totalPagesLabel,
     viewerRejected,
-  } = useMemberClaimsListState(viewer, locale, t, refreshRequestPreview);
+  } = useMemberClaimsListState(viewer, locale, t);
 
   const regionRef = useRef<HTMLElement>(null);
   const removedFocusedControl = useRef<HTMLElement>(null);
@@ -89,20 +83,12 @@ function MemberClaimsViewerTable({
   });
 
   if (viewerRejected) return null;
-  const showsUpdating = !keepsEmptyPage && Boolean(retainedResult?.data.claims.length);
-  const showsLoading =
-    !showsError && !keepsEmptyPage && (!data || (isPlaceholderData && !showsUpdating));
-  const showsSettledEmpty = !showsError && !isPlaceholderData && data?.claims.length === 0;
+  const showsLoading = !showsError && !keepsEmptyPage && !data;
+  const showsSettledEmpty = data?.claims.length === 0;
   const footerAction = newCaseAction ?? newCaseLabel;
-  const showsCapped = !showsError && !isPlaceholderData && data?.memberCounts?.capped;
-  const matchesPreviewCase = data?.claims.some(
-    claim => claim.id === previewClaimId && claim.waitingForMember
-  );
-  const renderNextRequest = () =>
-    showsNextRequest && (nextRequestFailure || (matchesPreviewCase && nextRequest));
-  const hasRows = !showsError && !showsLoading && Boolean(data?.claims.length);
-  const controlPage = data?.page ?? effectivePage;
-  // The indicator describes the rows on screen, which stay the previous page while updating.
+  const showsCapped = data?.memberCounts?.capped;
+  const nextRequest = showsNextRequest ? data?.nextRequest : null;
+  const hasRows = Boolean(data?.claims.length);
   const controlPageLabel = isPlaceholderData
     ? (formatNumber(controlPage, locale) ?? '')
     : pageLabel;
@@ -147,11 +133,13 @@ function MemberClaimsViewerTable({
             compact
             locale={locale}
             showSearch={(data?.memberCounts?.all ?? 0) > 10}
-            counts={showsError || isPlaceholderData ? undefined : data?.memberCounts}
+            counts={data?.memberCounts}
           />
         </div>
       )}
-      {renderNextRequest()}
+      {nextRequest && (
+        <MemberPendingDocumentRow claimId={nextRequest.claimId} request={nextRequest} />
+      )}
       <section
         aria-busy={Boolean(isPending || showsLoading)}
         aria-label={t('title')}
@@ -207,10 +195,6 @@ function MemberClaimsViewerTable({
           />
         )}
 
-        {showsUpdating && (
-          <output className="block text-sm text-foreground/70">{t('memberList.updating')}</output>
-        )}
-
         {hasRows && data && (
           <div className={CARD}>
             <table aria-label={t('title')} className="block w-full" role="table">
@@ -257,7 +241,7 @@ function MemberClaimsViewerTable({
           </div>
         )}
 
-        {hasRows && totalPages > 1 && (
+        {hasPagination && (
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 [overflow-wrap:anywhere]">
             {pageControl('previous', controlPage - 1, controlPage <= 1)}
             <span className="min-w-0 text-sm text-foreground/70">

@@ -33,6 +33,7 @@ export function wireResponse(rows: Array<Record<string, unknown>>, viewer = FIXT
   return {
     success: true,
     viewer,
+    nextRequest: null,
     claims: rows,
     page: 1,
     perPage: 10,

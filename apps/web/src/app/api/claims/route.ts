@@ -1,4 +1,8 @@
-import { MEMBER_STATUS_OPTIONS, type MemberCaseFilter } from '@/lib/api/member-case-filters';
+import {
+  MEMBER_STATUS_OPTIONS,
+  type MemberCaseFilter,
+  type MemberNextRequest,
+} from '@/lib/api/member-case-filters';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { getClaimsListV2 } from '@/server/domains/claims';
 import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
@@ -38,6 +42,12 @@ function serializeClaimRow(
 
   const { requestedInformation, ...memberRow } = row;
   return { ...memberRow, waitingForMember: typeof requestedInformation === 'string' };
+}
+
+function serializeNextRequest(request: MemberNextRequest<Date> | null | undefined) {
+  if (!request) return null;
+  const { claimId, requestId, requestedInformation, dueAt } = request;
+  return { claimId, requestId, requestedInformation, dueAt: dueAt.toISOString() };
 }
 
 export const GET = withMemberAcceptance(
@@ -81,7 +91,11 @@ export const GET = withMemberAcceptance(
         totalCount: result.pagination.totalCount,
         totalPages: result.pagination.totalPages,
         totals: result.totals,
-        ...(memberView && { viewer, memberCounts: result.memberCounts }),
+        ...(memberView && {
+          viewer,
+          memberCounts: result.memberCounts,
+          nextRequest: serializeNextRequest(result.nextRequest),
+        }),
       });
     } catch (error: unknown) {
       if (error instanceof UnauthorizedError) {

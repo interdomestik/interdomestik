@@ -101,6 +101,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
       const hero = member.page.getByTestId('member-case-hero').filter({ visible: true });
       await expect(hero.getByText('S4 repair estimate')).toBeVisible();
+      await expect(hero.getByText('S4 member-visible assessment explanation')).toBeVisible();
       const card = member.page.getByTestId('claim-information-request').filter({ visible: true });
       await expect(card).toHaveAttribute('id', requestAnchor);
       await expect(card).toBeInViewport();
@@ -128,7 +129,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
       await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(2);
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
-
       await member.page.keyboard.press('Enter');
       await uploadMemberFile(member.page, {
         name: 'request-evidence.pdf',
@@ -152,7 +152,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await member.page.goBack();
       await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('request-evidence.pdf');
-
       const [submittedEvidence] = await db
         .select()
         .from(claimInformationRequestEvidence)
@@ -163,7 +162,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         requestId: rows[0].id,
         acknowledgedAt: null,
       });
-
       const memberDownloadButton = card.getByRole('button', { name: 'Shkarko' });
       const signedUrlResponsePromise = member.page.waitForResponse(response => {
         const url = new URL(response.url());
@@ -184,7 +182,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       expect(memberDownload.suggestedFilename()).toBe('request-evidence.pdf');
       await expect(memberDownload.path()).resolves.toBeTruthy();
       await expect(card.getByRole('status')).toContainText('Shkarkimi filloi');
-
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });
@@ -197,7 +194,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(downloadLink).toBeVisible();
       await staffCard.getByRole('button', { name: 'Konfirmo provën' }).click();
       await expect(staffCard).toContainText('Prova u konfirmua', { timeout: 15_000 });
-
       const downloadPromise = staffPage.waitForEvent('download');
       await downloadLink.click();
       const download = await downloadPromise;
@@ -229,16 +225,16 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       expect(await db.query.claims.findFirst({ where: eq(claims.id, fixture.claimId) })).toEqual(
         before
       );
-
-      await member.page.reload();
+      await gotoApp(member.page, claimPath, testInfo, {
+        baseURL,
+        marker: 'member-claim-detail-page',
+      });
+      const confirmation = member.page
+        .locator('details')
+        .filter({ has: member.page.locator(`#${requestAnchor}`) });
+      await expect(confirmation).toHaveJSProperty('open', false);
       await expect(
-        member.page
-          .getByTestId('member-claim-detail-page')
-          .filter({ visible: true })
-          .locator('details')
-          .filter({ has: member.page.locator(`#${requestAnchor}`) })
-          .locator(':scope > summary')
-          .getByText('Çfarë është konfirmuar?', { exact: true })
+        confirmation.locator(':scope > summary').getByText('Zyra e ka parë këtë dokument.')
       ).toBeVisible();
       await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('Zyra e ka parë këtë dokument.');

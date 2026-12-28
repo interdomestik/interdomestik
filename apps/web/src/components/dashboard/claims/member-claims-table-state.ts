@@ -1,12 +1,13 @@
 import { PENDING_FEEDBACK_TIMEOUT_MS } from '@/hooks/use-responsive-search';
 import { usePathname, useRouter } from '@/i18n/routing';
-import { fetchClaims, MemberClaimsViewerMismatch, type ClaimsListResponse } from '@/lib/api/claims';
+import { fetchClaims, MemberClaimsViewerMismatch } from '@/lib/api/claims';
 import { formatNumber } from '@/lib/utils/number';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import type { MouseEvent } from 'react';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useMemberClaimsReturn } from './use-member-claims-return';
 import { useMemberClaimsFilterPending } from './claims-filters';
 
 const PER_PAGE = 10;
@@ -103,24 +104,17 @@ function useMemberClaimsPageNavigation(
   return { getPageLinkProps, isPagePending, isPending, keepsEmptyPage };
 }
 
-function useMemberClaimsRetry(
-  requestKey: string,
-  refetch: () => Promise<unknown>,
-  refreshPreview: boolean
-) {
-  const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
+function useMemberClaimsRetry(requestKey: string, refetch: () => Promise<unknown>) {
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const retryInFlight = useRef(false);
-  const isRetrying = retryKey === requestKey || refreshing;
+  const isRetrying = retryKey === requestKey;
 
   async function retry() {
-    if (retryInFlight.current || refreshing) return;
+    if (retryInFlight.current) return;
     retryInFlight.current = true;
     setRetryKey(requestKey);
     try {
       await refetch();
-      if (refreshPreview) startRefresh(() => router.refresh());
     } finally {
       retryInFlight.current = false;
       setRetryKey(null);
@@ -130,58 +124,29 @@ function useMemberClaimsRetry(
   return { isRetrying, retry };
 }
 
-function useMemberClaimsRetainedResult(
-  requestKey: string,
-  data: ClaimsListResponse | undefined,
-  isPlaceholderData: boolean,
-  isError: boolean
-) {
-  const [lastSuccess, setLastSuccess] = useState<{ key: string; data: ClaimsListResponse } | null>(
-    null
-  );
-
-  // The query observer can still offer old placeholder data after a failed key.
-  if (isError) {
-    if (lastSuccess) {
-      setLastSuccess(null);
-    }
-    return null;
-  }
-  if (
-    !isPlaceholderData &&
-    data &&
-    (lastSuccess?.key !== requestKey || lastSuccess.data !== data)
-  ) {
-    setLastSuccess({ key: requestKey, data });
-  }
-
-  // Retain whatever placeholder the query offers once a request has succeeded and none has
-  // failed since. Comparing object identity would drop rows that a background refresh
-  // replaced in the cache just before the URL committed.
-  if (isPlaceholderData && lastSuccess && data) {
-    return { key: lastSuccess.key, data };
-  }
-  return null;
-}
-
-export function useMemberClaimsListState(
+function useMemberClaimsQuery(
   viewer: string,
   locale: string,
-  t: ReturnType<typeof useTranslations<'claims'>>,
-  refreshPreview = false
+  page: number,
+  statusFilter: string | undefined,
+  searchQuery: string | undefined
 ) {
-  const searchParams = useSearchParams();
-  const statusFilter = searchParams.get('status') || undefined;
-  const searchQuery = searchParams.get('search') || undefined;
-  const requestedPage = Number(searchParams.get('page'));
-  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const currentParams = searchParams.toString();
-  const request = { statusFilter, searchQuery, page };
-  const requestKey = JSON.stringify(request);
+  const queryKey = useMemo(
+    () => [...MEMBER_CLAIMS_QUERY_KEY, viewer, { statusFilter, searchQuery, page }],
+    [viewer, statusFilter, searchQuery, page]
+  );
+
   const [viewerRejected, setViewerRejected] = useState(false);
 
-  const { data, isError, isPlaceholderData, refetch } = useQuery({
-    queryKey: [...MEMBER_CLAIMS_QUERY_KEY, viewer, request],
+  const {
+    data: answer,
+    failureCount,
+    isError,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    queryKey,
+    staleTime: 0,
     enabled: !viewerRejected,
     queryFn: async ({ signal, client }) => {
       try {
@@ -206,69 +171,101 @@ export function useMemberClaimsListState(
     },
     placeholderData: keepPreviousData,
   });
-  let effectivePage = page;
-  if (!isPlaceholderData) {
-    effectivePage = data?.page ?? page;
-  }
-  const isEmptyLaterPage = !isPlaceholderData && effectivePage > 1 && data?.claims.length === 0;
+  const concealed = useMemberClaimsReturn(viewer, queryKey, refetch, !viewerRejected);
+  return {
+    answer,
+    isError,
+    isAutoRetrying: failureCount > 0 && !isError,
+    isPlaceholderData,
+    refetch,
+    queryKey,
+    concealed,
+    viewerRejected,
+  };
+}
+
+function useMemberClaimsAddress() {
+  const searchParams = useSearchParams();
+  const statusFilter = searchParams.get('status') || undefined;
+  const searchQuery = searchParams.get('search') || undefined;
+  const requestedPage = Number(searchParams.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const currentParams = searchParams.toString();
+  return { statusFilter, searchQuery, page, currentParams };
+}
+
+function memberClaimsEmptyMessage(
+  t: ReturnType<typeof useTranslations<'claims'>>,
+  keepsEmptyPage: boolean,
+  isEmptyLaterPage: boolean
+) {
+  if (keepsEmptyPage) return t('memberList.updating');
+  if (isEmptyLaterPage) return t('memberList.pageEmpty');
+  return undefined;
+}
+
+export function useMemberClaimsListState(
+  viewer: string,
+  locale: string,
+  t: ReturnType<typeof useTranslations<'claims'>>
+) {
+  const { statusFilter, searchQuery, page, currentParams } = useMemberClaimsAddress();
+  const {
+    answer,
+    isError,
+    isAutoRetrying,
+    isPlaceholderData,
+    refetch,
+    queryKey,
+    concealed,
+    viewerRejected,
+  } = useMemberClaimsQuery(viewer, locale, page, statusFilter, searchQuery);
+  const requestKey = JSON.stringify(queryKey);
+  const { isRetrying, retry } = useMemberClaimsRetry(requestKey, refetch);
+  const showsError = !concealed && (isError || isRetrying);
+  const controls = !concealed && !showsError && !isAutoRetrying ? answer : undefined;
+  const data = isPlaceholderData ? undefined : controls;
+  const effectivePage = data?.page ?? page;
+  const isEmptyLaterPage = effectivePage > 1 && data?.claims.length === 0;
   const navigation = useMemberClaimsPageNavigation(
     currentParams,
     isPlaceholderData,
     isEmptyLaterPage
   );
-  const { isRetrying, retry } = useMemberClaimsRetry(requestKey, refetch, refreshPreview);
-  const retainedResult = useMemberClaimsRetainedResult(
-    requestKey,
-    data,
-    isPlaceholderData,
-    isError
-  );
-
-  const [resultStatus, setResultStatus] = useState('');
-  const totalPages = Math.max(1, data?.totalPages ?? 1);
   const pageLabel = formatNumber(effectivePage, locale) ?? '';
+  // Keep disabled paging controls in place during a URL transition for keyboard focus.
+  const totalPages = Math.max(1, controls?.totalPages ?? 1);
   const totalPagesLabel = formatNumber(totalPages, locale) ?? '';
-  let pageEmptyMessage: string | undefined;
-  if (navigation.keepsEmptyPage) {
-    pageEmptyMessage = t('memberList.updating');
-  } else if (isEmptyLaterPage) {
-    pageEmptyMessage = t('memberList.pageEmpty');
-  }
-
-  // Keep the last completion message through navigation and retries.
-  if (!navigation.isPending && !isRetrying) {
-    const message =
-      !isError && data
-        ? (pageEmptyMessage ??
-          t('memberList.resultStatus', {
-            page: pageLabel,
-            pages: totalPagesLabel,
-            count: data.claims.length,
-          }))
-        : '';
-    if (message !== resultStatus) setResultStatus(message);
-  }
+  const keepsEmptyPage = navigation.keepsEmptyPage && !concealed;
+  const pageEmptyMessage = memberClaimsEmptyMessage(t, keepsEmptyPage, isEmptyLaterPage);
+  let resultStatus =
+    data && !navigation.isPending
+      ? (pageEmptyMessage ??
+        t('memberList.resultStatus', {
+          page: pageLabel,
+          pages: totalPagesLabel,
+          count: data.claims.length,
+        }))
+      : '';
+  if (keepsEmptyPage) resultStatus = t('memberList.pageEmpty');
 
   return {
     ...navigation,
+    keepsEmptyPage,
     data,
+    controlPage: controls?.page ?? effectivePage,
+    hasPagination: Boolean(controls?.claims.length) && totalPages > 1,
     effectivePage,
     hasFilters: Boolean(searchQuery || statusFilter),
     showsNextRequest:
-      !isError &&
-      !isRetrying &&
-      !isPlaceholderData &&
-      Boolean(data) &&
-      !searchQuery &&
-      (!statusFilter || statusFilter === 'all' || statusFilter === 'your-turn'),
+      !searchQuery && (!statusFilter || statusFilter === 'all' || statusFilter === 'your-turn'),
     isPlaceholderData,
     isRetrying,
     pageEmptyMessage,
     pageLabel,
-    retainedResult,
     resultStatus,
     retry,
-    showsError: isError || isRetrying,
+    showsError,
     totalPages,
     totalPagesLabel,
     viewerRejected,

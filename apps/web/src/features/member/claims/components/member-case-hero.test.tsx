@@ -89,8 +89,8 @@ describe('member case head', () => {
     const later = { ...request, requestId: 'request-2', dueAt: '2000-01-02T10:00:00.000Z' };
     const card = hero(claimFor('verification'), [later, request]);
     expect(card).toHaveAttribute('data-state', 'you');
-    expect(within(card).getByText('Mungon fotoja e numrit të shasisë.')).toBeVisible();
-    expect(within(card).queryByText(request.explanationForMember)).not.toBeInTheDocument();
+    expect(within(card).getByText(request.requestedInformation)).toBeVisible();
+    expect(within(card).getByText(request.explanationForMember)).toBeVisible();
     expect(screen.getByTestId('member-case-turn-until')).toHaveTextContent(/^01\.01\.2000 11:00$/u);
     expect(screen.getByTestId('member-case-turn-until').querySelector('time')).toHaveAttribute(
       'datetime',

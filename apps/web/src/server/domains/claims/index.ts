@@ -44,7 +44,7 @@ export async function getClaimsListV2(
         };
 
         // 2. Query
-        const { rows, facets, memberCounts } = await getTenantSafeClaimsListQuery(
+        const { rows, facets, memberCounts, nextRequest } = await getTenantSafeClaimsListQuery(
           authorized.authority,
           filters,
           accessConfig.tenantId
@@ -60,7 +60,7 @@ export async function getClaimsListV2(
           memberBucket: params.memberBucket,
         });
 
-        return dto;
+        return nextRequest === undefined ? dto : { ...dto, nextRequest };
       } catch (error) {
         // Capture specific domain errors
         Sentry.captureException(error, {

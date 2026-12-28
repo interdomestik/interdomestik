@@ -1,4 +1,8 @@
-import type { MemberCaseCounts, MemberCaseFilter } from '@/lib/api/member-case-filters';
+import type {
+  MemberCaseCounts,
+  MemberCaseFilter,
+  MemberNextRequest,
+} from '@/lib/api/member-case-filters';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { LIFECYCLE_ACTIVE_STATUSES } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 
@@ -52,6 +56,7 @@ export interface ClaimsListV2Row {
 export interface ClaimsListV2Dto {
   rows: ClaimsListV2Row[];
   memberCounts?: MemberCaseCounts;
+  nextRequest?: MemberNextRequest<Date> | null;
   totals: {
     active: number;
     draft: number;
