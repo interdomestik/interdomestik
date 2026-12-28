@@ -79,7 +79,7 @@ describe('AgentUsersFilters', () => {
 
   it('keeps focus out of the renewals search on arrival', () => {
     searchParamsMock.mockReturnValue(new URLSearchParams('filter=renewals'));
-    render(<AgentUsersFilters autoFocus={false} />);
+    render(<AgentUsersFilters />);
     expect(searchInput()).not.toHaveFocus();
   });
 

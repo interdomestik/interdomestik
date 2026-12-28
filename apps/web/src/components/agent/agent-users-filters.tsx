@@ -13,7 +13,7 @@ import { useCallback } from 'react';
 // editable while its own navigation runs, one typing burst commits once, and
 // the param rules are unchanged - the search param only, no page reset and no
 // other query context touched.
-export function AgentUsersFilters({ autoFocus = true }: Readonly<{ autoFocus?: boolean }>) {
+export function AgentUsersFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -55,7 +55,6 @@ export function AgentUsersFilters({ autoFocus = true }: Readonly<{ autoFocus?: b
           disabled={pendingKind === 'filter'}
           value={draft}
           onChange={e => editDraft(e.target.value)}
-          autoFocus={autoFocus}
         />
       </div>
 

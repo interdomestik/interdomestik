@@ -19,11 +19,16 @@ vi.mock('@/i18n/routing', () => ({
   Link: ({
     href,
     prefetch: _prefetch,
+    children,
     ...props
   }: Omit<React.ComponentProps<'a'>, 'href'> & {
     href: { pathname: string; query: Record<string, string> };
     prefetch?: boolean;
-  }) => <a href={`${href.pathname}?${new URLSearchParams(href.query)}`} {...props} />,
+  }) => (
+    <a href={`${href.pathname}?${new URLSearchParams(href.query)}`} {...props}>
+      {children}
+    </a>
+  ),
 }));
 const locale = vi.hoisted(() => ({ current: null as string | null }));
 export const notices = {
