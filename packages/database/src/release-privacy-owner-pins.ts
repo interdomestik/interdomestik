@@ -17,7 +17,7 @@ export const recipientProofAnchor = {
   idx: 132,
   tag: '0132_wp12_recipient_proof',
   when: 1798375596892,
-  hash: 'ac0564a861601b7465c8a7a6e75e86c343024caa0b57d94b9f348871f0c40909',
+  hash: 'a661b964501f551feb22d429b63f1c13af9289af6a944ca267357121d933b98f',
   gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
 } as const;
 
