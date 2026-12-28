@@ -99,7 +99,9 @@ export function MemberCaseHero({
   function renderRequest(request: NonNullable<typeof memberRequest>) {
     return (
       <>
-        <p data-testid="member-case-turn-what">{request.requestedInformation}</p>
+        <p data-testid="member-case-turn-what">
+          {photo ? home('chassis_missing') : request.requestedInformation}
+        </p>
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
           {request.explanationForMember}
         </p>

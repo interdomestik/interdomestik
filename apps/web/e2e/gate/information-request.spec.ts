@@ -230,6 +230,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         marker: 'member-claim-detail-page',
       });
       const confirmation = member.page
+        .getByTestId('member-claim-detail-page')
+        .filter({ visible: true })
         .locator('details')
         .filter({ has: member.page.locator(`#${requestAnchor}`) });
       await expect(confirmation).toHaveJSProperty('open', false);
