@@ -38,9 +38,11 @@ and `getStaffImportOutcome`. All four admit primary `staff` only. `synthetic-con
 opens the Billing portal only in the `local-e2e` class, with two explicit disposable URLs of one
 database, a restricted tenant login that proves its posture, and a fresh session without cookie
 cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The page reads
-the session from the request headers, so a failed session read is an error and never a 404. The two staff
-file actions opt into the wrapper's `upload` bound: `safe-action.guard.ts` refuses a larger file from
-its verified metadata after admission and before any byte is copied.
+the session from the request headers, so a failed session read is an error. Both import pages and
+their navigation use Billing's fixture registry and the synthetic runtime check. The staff file
+actions opt into the wrapper's `upload` bound with `accept: { extension, mime }`. The wrapper refuses
+oversized files and files of the wrong kind from verified metadata before copying bytes. A file with
+no browser MIME type still needs the accepted extension.
 
 WP-18 S2c adds the four delegated review actions in `actions/member-import/review.ts`:
 `listReviewableImports`, `reviewMemberImport` (load, prepare or renew), `decideMemberImport` and

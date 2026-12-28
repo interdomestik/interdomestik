@@ -1,4 +1,4 @@
-import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
+import { hasMemberImportEntry } from '@/components/membership/member-import-entry.server';
 import { MemberImportHead } from '@/components/membership/member-import-head';
 import { MemberImportSession } from '@/components/membership/member-import-session';
 import { StaffMemberImport } from '@/features/staff/member-import/components/StaffMemberImport';
@@ -28,7 +28,7 @@ export default async function StaffMemberImportRoute({
     throw error;
   }
   const user = authorized?.session.user;
-  if (user?.role !== ROLES.staff || !isSyntheticImportRuntime()) notFound();
+  if (!user || !(await hasMemberImportEntry(user, ROLES.staff))) notFound();
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportStaff' });
 
   return (

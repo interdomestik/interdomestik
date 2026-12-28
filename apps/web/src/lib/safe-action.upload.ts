@@ -1,11 +1,12 @@
 import { isOwnReadable, ownKeys, ownValue } from './safe-action.check-def';
 import { invalid, type Invalid } from './safe-action.guard-outcome';
-import { fileWithin } from './safe-action.output';
+import { fileKindMatches, fileWithin } from './safe-action.output';
 import { assertPristineObjectPrototype, isIntegrityError } from './safe-action.recheck';
 import { ActionDefinitionError } from './safe-action.schema';
+import type { UploadFileKind } from './upload-file-kind';
 
-/** One required file field whose size is refused from metadata, before the private copy. */
-export type UploadBound = Readonly<{ field: string; maxBytes: number }>;
+/** Refuse one required file from its size and optional kind before the private copy. */
+export type UploadBound = Readonly<{ field: string; maxBytes: number; accept?: UploadFileKind }>;
 
 type Preflight = { kind: 'form'; fields: Record<string, unknown> } | Invalid;
 
@@ -20,6 +21,7 @@ export function boundedForm(collect: () => Preflight, upload: UploadBound): Pref
     }
     const file = ownValue(form.fields, upload.field);
     if (!fileWithin(file, upload.maxBytes)) return invalid(upload.field, 'too_big');
+    if (upload.accept && !fileKindMatches(file, upload.accept)) return invalid(upload.field);
     return form;
   } catch (error) {
     if (isIntegrityError(error)) throw error;
@@ -40,5 +42,23 @@ export function readUpload(name: string, value: unknown): UploadBound | null {
     Number(maxBytes) < 1
   )
     throw new ActionDefinitionError(name, 'upload must be { field, maxBytes }');
-  return Object.freeze({ field, maxBytes: Number(maxBytes) });
+  const accept = ownValue(value, 'accept');
+  if (accept === undefined) return Object.freeze({ field, maxBytes: Number(maxBytes) });
+  const extension = isOwnReadable(accept) ? ownValue(accept, 'extension') : null;
+  const mime = isOwnReadable(accept) ? ownValue(accept, 'mime') : null;
+  if (
+    typeof extension !== 'string' ||
+    !/^\.[a-z0-9]+$/u.test(extension) ||
+    typeof mime !== 'string' ||
+    !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/u.test(mime)
+  )
+    throw new ActionDefinitionError(
+      name,
+      'upload accept must specify a file extension and MIME type'
+    );
+  return Object.freeze({
+    field,
+    maxBytes: Number(maxBytes),
+    accept: Object.freeze({ extension, mime }),
+  });
 }

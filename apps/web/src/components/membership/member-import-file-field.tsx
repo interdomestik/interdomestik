@@ -1,5 +1,6 @@
 'use client';
 
+import { MEMBER_IMPORT_FILE_KIND } from '@/actions/member-import/limits';
 import { cn, Label } from '@interdomestik/ui';
 import { FileUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -68,7 +69,7 @@ export function MemberImportFileField({
           {...input}
           id={id}
           type="file"
-          accept=".csv,text/csv"
+          accept={`${MEMBER_IMPORT_FILE_KIND.extension},${MEMBER_IMPORT_FILE_KIND.mime}`}
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
           className="absolute inset-0 !h-full w-full min-w-0 cursor-pointer overflow-hidden opacity-0 disabled:cursor-not-allowed"

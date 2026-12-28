@@ -15,11 +15,18 @@ beforeEach(() => {
 });
 
 it('links only the admitted role, and only in the synthetic runtime', async () => {
-  expect(await hasMemberImportEntry('staff', ROLES.staff)).toBe(true);
+  const tenantId = 'tenant_ks';
+  expect(await hasMemberImportEntry({ role: 'staff', tenantId }, ROLES.staff)).toBe(true);
   for (const role of ['tenant_admin', 'branch_manager', 'admin', null, undefined])
-    expect(await hasMemberImportEntry(role, ROLES.staff)).toBe(false);
+    expect(await hasMemberImportEntry({ role, tenantId }, ROLES.staff)).toBe(false);
+  expect(
+    await hasMemberImportEntry(
+      { role: 'staff', tenantId, accessTenantId: 'tenant_mk' },
+      ROLES.staff
+    )
+  ).toBe(false);
   mocks.runtime.mockReturnValue(false);
-  expect(await hasMemberImportEntry('staff', ROLES.staff)).toBe(false);
+  expect(await hasMemberImportEntry({ role: 'staff', tenantId }, ROLES.staff)).toBe(false);
 });
 
 it.each(['production', 'staging', 'development'])(
@@ -27,7 +34,12 @@ it.each(['production', 'staging', 'development'])(
   async release => {
     mocks.runtime.mockClear();
     mocks.release.mockReturnValue(release);
-    expect(await hasMemberImportEntry('tenant_admin', ROLES.tenant_admin)).toBe(false);
+    expect(
+      await hasMemberImportEntry(
+        { role: 'tenant_admin', tenantId: 'tenant_mk' },
+        ROLES.tenant_admin
+      )
+    ).toBe(false);
     expect(mocks.runtime).not.toHaveBeenCalled();
   }
 );

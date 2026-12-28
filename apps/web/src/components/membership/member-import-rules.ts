@@ -11,7 +11,7 @@ import type {
   Screen,
   Start,
 } from './member-import-rules-types';
-import type { Held } from './member-import-sealed';
+import { heldOf } from './member-import-standing';
 import { mergeStatuses } from './member-import-status';
 
 export { permits, standingOf } from './member-import-standing';
@@ -113,6 +113,15 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     return startRead(empty, pages);
   }
 
+  /** Drop the interrupted selection. Only an earlier dispatch can still owe an outcome. */
+  function interrupted(state: State, id: number, unsent: boolean): State {
+    const request = state.request;
+    if (request?.id !== id) return state;
+    const firstWrite = isRecovery(request) && request.kind === 'write' && request.first !== null;
+    const pending = unsent && firstWrite ? { ...state, owed: null } : state;
+    return collapse(pending, { kept: null });
+  }
+
   /** (b) ends: another session. Nothing is kept for it, and the shell is read again too. */
   const forget = (state: State): State => ({
     ...focusOn(
@@ -122,13 +131,6 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     viewer: null,
     sessions: state.sessions + 1,
   });
-
-  /** (b) What outlives the screen: the write as it was sent, and whose it is. */
-  const heldOf = ({
-    viewer,
-    owed,
-  }: Pick<State, 'viewer' | 'owed'>): Held<P['original'], P['about']> | null =>
-    viewer !== null && owed ? { viewer, sent: owed.sent, about: owed.about } : null;
 
   /**
    * The first state of a screen, or of the screen that replaced the one of another session. (b) What
@@ -291,6 +293,6 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     return focusOn(recovered(idle, owed, request, answer, answers, current), 'card');
   }
 
-  const acts = { startRead, send, write, again, ask, collapse, abandon, expired };
+  const acts = { startRead, send, write, again, ask, collapse, abandon, expired, interrupted };
   return { initial, begin, heldOf, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
 }

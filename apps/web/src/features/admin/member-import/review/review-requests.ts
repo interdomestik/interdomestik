@@ -137,7 +137,11 @@ function dispatch(request: ReviewRequest): Promise<ReviewAnswer> {
   }
 }
 
-export async function perform(request: ReviewRequest): Promise<ReviewAnswer> {
+export async function perform(
+  request: ReviewRequest,
+  maySend: () => boolean
+): Promise<ReviewAnswer | null> {
+  if (!maySend()) return null;
   try {
     return await dispatch(request);
   } catch {

@@ -19,7 +19,7 @@ function watchImportFrames({
   fileInput: string;
   focus?: boolean;
 }) {
-  const browser = window as Window & {
+  const browser = window as unknown as Window & {
     reportImportFlash: (detail: string) => Promise<void>;
   };
 

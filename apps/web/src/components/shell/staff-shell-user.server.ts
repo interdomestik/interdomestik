@@ -11,6 +11,13 @@ export async function toStaffShellUser(
   user: Parameters<typeof toClientShellUser>[0]
 ): Promise<StaffShellUser> {
   const shellUser = toClientShellUser(user);
-  const memberImportEntry = await hasMemberImportEntry(shellUser.role, ROLES.staff);
+  const memberImportEntry = await hasMemberImportEntry(
+    {
+      role: shellUser.role,
+      tenantId: typeof user.tenantId === 'string' ? user.tenantId : null,
+      accessTenantId: typeof user.accessTenantId === 'string' ? user.accessTenantId : null,
+    },
+    ROLES.staff
+  );
   return { ...shellUser, memberImportEntry };
 }

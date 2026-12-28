@@ -22,7 +22,7 @@ export async function resolveAdminNavigationCapabilities(
   const canAccessUsers = await hasEffectivePortalAccess(session, ADMIN_USER_ROLES).catch(
     () => false
   );
-  const reviews = await hasMemberImportEntry(session?.user?.role, ROLES.tenant_admin);
+  const reviews = await hasMemberImportEntry(session?.user, ROLES.tenant_admin);
   return {
     canAccessUsers,
     canReadAnalytics: canReadAdminAnalytics(

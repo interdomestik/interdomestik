@@ -1,4 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
+// Load the actual Billing registry during collection, before the route tests' timers start.
+import '@interdomestik/domain-membership-billing/member-import/portal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -24,11 +26,13 @@ vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: mocks.getSession } } }
 vi.mock('@/actions/member-import/synthetic-context.server', () => ({
   isSyntheticImportRuntime: mocks.runtime,
 }));
+vi.mock('@/lib/runtime-environment', () => ({ releaseClass: () => 'local-e2e' }));
 vi.mock('@/features/staff/member-import/components/StaffMemberImport', () => ({
   StaffMemberImport: () => null,
 }));
 
 import StaffMemberImportRoute from './page';
+import { toStaffShellUser } from '@/components/shell/staff-shell-user.server';
 
 const open = () => StaffMemberImportRoute({ params: Promise.resolve({ locale: 'mk' }) });
 const as = (role: string) =>
@@ -77,5 +81,16 @@ describe('StaffMemberImportRoute', () => {
     mocks.getSession.mockRejectedValue(new Error('session store unavailable'));
     await expect(open()).rejects.toThrow('session store unavailable');
     expect(mocks.notFound).not.toHaveBeenCalled();
+  });
+
+  it('gives valid staff of an unregistered tenant neither a link nor a page', async () => {
+    const user = { id: 'u', role: 'staff', tenantId: 'tenant_al' };
+    const session = {
+      user,
+      session: { id: 'session-al', userId: user.id, expiresAt: new Date(Date.now() + 60_000) },
+    };
+    mocks.getSession.mockResolvedValue(session);
+    await expect(toStaffShellUser(user)).resolves.toMatchObject({ memberImportEntry: false });
+    await expect(open()).rejects.toThrow('NEXT_NOT_FOUND');
   });
 });

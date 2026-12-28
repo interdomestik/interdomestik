@@ -24,6 +24,7 @@ vi.mock('next-intl', importActual => importActual());
 
 import { hold } from '@/components/membership/member-import-sealed';
 import { MemberImportSession } from '@/components/membership/member-import-session';
+import { ImportTestAccount } from '@/components/membership/member-import-account.test-support';
 import { StaffMemberImport } from './StaffMemberImport';
 
 export const copy = messages.sponsors.memberImportStaff;
@@ -107,7 +108,9 @@ export async function clickStaffControl(user: User, testId: string) {
 
 export const screenOf = (key?: string, locale = 'en', catalogue = messages) => (
   <NextIntlClientProvider locale={locale} timeZone="Europe/Skopje" messages={catalogue}>
-    <StaffMemberImport key={key} />
+    <ImportTestAccount>
+      <StaffMemberImport key={key} />
+    </ImportTestAccount>
   </NextIntlClientProvider>
 );
 /**
@@ -122,7 +125,9 @@ export function Personal({ first, next }: Readonly<{ first: string; next: string
   return (
     <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
       <MemberImportSession>
-        <StaffMemberImport key={person} />
+        <ImportTestAccount>
+          <StaffMemberImport key={person} />
+        </ImportTestAccount>
       </MemberImportSession>
     </NextIntlClientProvider>
   );

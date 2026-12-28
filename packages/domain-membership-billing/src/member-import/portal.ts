@@ -1,5 +1,9 @@
-// Server-only Billing portal for WP-18 synthetic member imports. The commands behind it, the
-// fixture registry and the proof helpers stay private to Billing.
+// Server-only Billing portal for WP-18 synthetic member imports.
+import { registeredFixture } from './fixture.server';
+
+export const hasRegisteredMemberImportFixture = (tenantId: string): boolean =>
+  registeredFixture(tenantId) !== null;
+
 export { openStaffImportPortal } from './staff.server';
 export type { StaffImportPortal } from './staff.server';
 export { openImportReviewPortal } from './review.server';

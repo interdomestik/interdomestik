@@ -89,6 +89,7 @@ export type ImportRequest = NonNullable<State['request']>;
 export type Event =
   | Readonly<{ type: 'listed'; id: number; answer: ListAnswer }>
   | Readonly<{ type: 'answered'; id: number; answer: ImportAnswer; copy?: File }>
+  | Readonly<{ type: 'interrupted'; id: number; unsent: boolean }>
   | Readonly<{ type: 'resume' | 'retry' }>
   | Readonly<{ type: 'page'; page: number }>
   /**
@@ -148,7 +149,7 @@ function keep(state: State) {
   const draft = draftOf(state);
   const checked = flow.at === 'checked' || flow.at === 'blocked' || request?.kind === 'check';
   const own = draft && {
-    file: draft.file,
+    file: request?.kind === 'check' ? null : draft.file,
     entity: draft.entity,
     predecessor: draft.predecessor?.listId ?? null,
   };

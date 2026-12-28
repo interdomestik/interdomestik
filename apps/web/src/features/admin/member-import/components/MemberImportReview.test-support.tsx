@@ -24,6 +24,7 @@ vi.mock('next-intl', importActual => importActual());
 
 import { hold } from '@/components/membership/member-import-sealed';
 import { MemberImportSession } from '@/components/membership/member-import-session';
+import { ImportTestAccount } from '@/components/membership/member-import-account.test-support';
 import { MemberImportReview } from './MemberImportReview';
 
 export const copy = messages.sponsors.memberImportReview;
@@ -93,7 +94,9 @@ export function deferred() {
 export type User = ReturnType<typeof userEvent.setup>;
 export const screenOf = () => (
   <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
-    <MemberImportReview />
+    <ImportTestAccount>
+      <MemberImportReview />
+    </ImportTestAccount>
   </NextIntlClientProvider>
 );
 export const show = () => render(screenOf());
@@ -109,7 +112,9 @@ export function Personal({ first, next }: Readonly<{ first: string; next: string
   return (
     <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
       <MemberImportSession>
-        <MemberImportReview key={person} />
+        <ImportTestAccount>
+          <MemberImportReview key={person} />
+        </ImportTestAccount>
       </MemberImportSession>
     </NextIntlClientProvider>
   );

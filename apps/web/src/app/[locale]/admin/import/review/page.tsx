@@ -1,4 +1,4 @@
-import { isSyntheticImportRuntime } from '@/actions/member-import/synthetic-context.server';
+import { hasMemberImportEntry } from '@/components/membership/member-import-entry.server';
 import { MemberImportHead } from '@/components/membership/member-import-head';
 import { MemberImportLink } from '@/components/membership/member-import-link';
 import { MemberImportSession } from '@/components/membership/member-import-session';
@@ -30,7 +30,7 @@ export default async function AdminMemberImportReviewRoute({
     throw error;
   }
   const user = authorized?.session.user;
-  if (user?.role !== ROLES.tenant_admin || !isSyntheticImportRuntime()) notFound();
+  if (!user || !(await hasMemberImportEntry(user, ROLES.tenant_admin))) notFound();
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportReview' });
 
   return (

@@ -1,4 +1,7 @@
-import { MEMBER_IMPORT_CLIENT_MAX_BYTES } from '@/actions/member-import/limits';
+import {
+  MEMBER_IMPORT_CLIENT_MAX_BYTES,
+  MEMBER_IMPORT_FILE_KIND,
+} from '@/actions/member-import/limits';
 import {
   getStaffImportOutcome,
   listStaffImports,
@@ -7,6 +10,7 @@ import {
 } from '@/actions/member-import/staff';
 import { failed, LOST, viewerOf } from '@/components/membership/member-import-answers';
 import { openSealed } from '@/components/membership/member-import-sealed';
+import { matchesUploadFileKind } from '@/lib/upload-file-kind';
 import type { ImportAnswer, ListAnswer, Named, Original, Source } from './staff-import-contract';
 import type { ImportRequest } from './staff-import-state';
 
@@ -76,17 +80,26 @@ const TOO_LARGE: ImportAnswer = {
 type Performed = Readonly<{ answer: ImportAnswer; copy?: File }>;
 
 /** Reads the chosen file once. A later change or loss of the file on disk cannot end a recovery. */
-async function check({ file, entity, predecessor }: Source): Promise<Performed> {
+async function check(
+  { file, entity, predecessor }: Source,
+  maySend: () => boolean
+): Promise<Performed | null> {
   if (file.size > MEMBER_IMPORT_CLIENT_MAX_BYTES) return { answer: TOO_LARGE };
+  if (!matchesUploadFileKind(file.name, file.type, MEMBER_IMPORT_FILE_KIND))
+    return { answer: { status: 'failed', code: 'invalid' } };
   let copy: File;
   try {
-    copy = new File([await file.arrayBuffer()], file.name, { type: file.type });
+    const bytes = await file.arrayBuffer();
+    if (!maySend()) return null;
+    copy = new File([bytes], file.name, { type: file.type });
   } catch {
     return { answer: { status: 'failed', code: 'invalid' } };
   }
   const sheet = { file: copy, entity, predecessor: predecessor?.listId ?? null };
   const form = formOf(sheet, { mode: 'new' });
-  return { answer: await preview(form, null).catch(() => LOST), copy };
+  if (!maySend()) return null;
+  const answer = await preview(form, null).catch(() => LOST);
+  return maySend() ? { answer, copy } : null;
 }
 
 /** The only answer that brings the name of an earlier file back, and only for its own epoch. */
@@ -96,8 +109,12 @@ function renew(original: Original): Promise<ImportAnswer> {
   return preview(form, { fileName: file.name, entity, predecessor });
 }
 
-export async function perform(request: ImportRequest): Promise<Performed> {
-  if (request.kind === 'check') return check(request.source);
+export async function perform(
+  request: ImportRequest,
+  maySend: () => boolean
+): Promise<Performed | null> {
+  if (!maySend()) return null;
+  if (request.kind === 'check') return check(request.source, maySend);
   const original = openSealed(request.sent);
   try {
     switch (request.kind) {

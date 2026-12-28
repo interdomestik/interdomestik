@@ -1,11 +1,23 @@
 import type { Core, Parts } from './member-import-rules-types';
+import type { Held } from './member-import-sealed';
+
+/** The original write and its viewer, the only content that can outlive the screen. */
+export function heldOf<Original, About>({
+  viewer,
+  owed,
+}: Readonly<{
+  viewer: string | null;
+  owed: Omit<Held<Original, About>, 'viewer'> | null;
+}>): Held<Original, About> | null {
+  return viewer !== null && owed ? { viewer, sent: owed.sent, about: owed.about } : null;
+}
 
 // What an owed write means for the person, read from the state. `member-import-rules` alone writes
 // that state.
 
 /** While a write is owed its outcome, the person can only check it, renew it, repeat it or leave. */
 const FREE = new Set([
-  ...['listed', 'answered', 'resume', 'retry', 'page', 'expired'],
+  ...['listed', 'answered', 'interrupted', 'resume', 'retry', 'page', 'expired'],
   ...['outcome', 'renew', 'reconfirm', 'submit', 'leave'],
 ]);
 export const permits = (state: Readonly<{ owed: unknown }>, event: Readonly<{ type: string }>) =>

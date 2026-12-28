@@ -2,6 +2,7 @@
 
 import { hold, recall } from '@/components/membership/member-import-sealed';
 import { useMemberImportSession } from '@/components/membership/member-import-session';
+import { useMemberImportScope } from '@/components/membership/use-member-import-scope';
 import { useRouter } from '@/i18n/routing';
 import { useEffect, useReducer, useRef, type Dispatch } from 'react';
 import type { Original } from './staff-import-contract';
@@ -29,25 +30,48 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
     rules.begin
   );
   const { reading, request, sessions, viewer, owed } = state;
+  const { ready, bind, invalidateRequest } = useMemberImportScope(state);
   const sent = useRef({ reading: 0, request: 0, sessions: 0 });
 
-  // Before the request leaves: from then on the tab remembers it, also when this screen is gone.
   useEffect(() => {
-    hold('staff', viewer, rules.heldOf({ viewer, owed }));
-  }, [viewer, owed]);
+    if (request?.kind !== 'write') hold('staff', viewer, rules.heldOf({ viewer, owed }));
+  }, [viewer, owed, request?.kind]);
 
   useEffect(() => {
-    if (!reading || sent.current.reading === reading.id) return;
-    sent.current.reading = reading.id;
+    if (!ready || !reading) return;
+    const scope = bind();
     const { id, pages } = reading;
-    void readImports(pages).then(answer => dispatch({ type: 'listed', id, answer }));
-  }, [reading]);
+    // A mount whose effects React immediately replays has not started its list read yet.
+    queueMicrotask(() => {
+      if (!scope.currentRead() || !scope.mayReceive() || sent.current.reading === id) return;
+      sent.current.reading = id;
+      void readImports(pages).then(answer => {
+        if (!scope.currentRead()) return;
+        // Invalidate before React commits the new list, even if both promises settle together.
+        invalidateRequest();
+        if (scope.mayReceive()) dispatch({ type: 'listed', id, answer });
+        else dispatch({ type: 'retry' });
+      });
+    });
+  }, [reading, ready, bind, invalidateRequest]);
 
   useEffect(() => {
     if (!request || sent.current.request === request.id) return;
-    sent.current.request = request.id;
-    void perform(request).then(done => dispatch({ type: 'answered', id: request.id, ...done }));
-  }, [request]);
+    const { id } = request;
+    sent.current.request = id;
+    const scope = bind();
+    const beforeSend = () => {
+      if (!scope.maySend()) return false;
+      // Keep the original for recovery once the write is about to leave this screen.
+      if (request.kind === 'write') hold('staff', viewer, rules.heldOf({ viewer, owed }));
+      return true;
+    };
+    void perform(request, beforeSend).then(done => {
+      if (!scope.mounted()) return;
+      if (done && scope.maySend()) dispatch({ type: 'answered', id, ...done });
+      else dispatch({ type: 'interrupted', id, unsent: done === null });
+    });
+  }, [request, bind, viewer, owed]);
 
   useEffect(() => {
     if (sent.current.sessions === sessions) return;
@@ -70,7 +94,9 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
 
   useEffect(() => {
     const resume = () => {
-      if (document.visibilityState === 'visible') dispatch({ type: 'resume' });
+      if (document.visibilityState !== 'visible') return;
+      invalidateRequest();
+      dispatch({ type: 'resume' });
     };
     document.addEventListener('visibilitychange', resume);
     globalThis.addEventListener('focus', resume);
@@ -78,7 +104,7 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
       document.removeEventListener('visibilitychange', resume);
       globalThis.removeEventListener('focus', resume);
     };
-  }, []);
+  }, [invalidateRequest]);
 
   return [state, dispatch];
 }

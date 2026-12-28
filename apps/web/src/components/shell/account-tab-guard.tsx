@@ -10,9 +10,10 @@ import {
 import { Button } from '@interdomestik/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { watchFragment } from './account-tab-fragment';
+import { AccountTabScope } from './account-tab-scope';
 import styles from './account-tab-guard.module.css';
 
 const CHECK_INTERVAL_MS = 30_000;
@@ -44,11 +45,19 @@ async function readPresentViewer(signal: AbortSignal): Promise<string | null> {
 
 type Props = Readonly<{ viewer: string; landing: string; children: ReactNode }>;
 type View =
-  'pending' | 'ready' | 'restoring' | 'retry' | 'restore-retry' | 'leaving-hidden' | 'left';
+  | 'pending'
+  | 'ready'
+  | 'checking'
+  | 'restoring'
+  | 'retry'
+  | 'restore-retry'
+  | 'leaving-hidden'
+  | 'left';
 
 function wasConfirmed(view: View): boolean {
   return (
     view === 'ready' ||
+    view === 'checking' ||
     view === 'restoring' ||
     view === 'restore-retry' ||
     view === 'leaving-hidden'
@@ -69,6 +78,17 @@ function AccountTabContent({ viewer, landing, children }: Props) {
   const content = useRef<HTMLDivElement>(null);
   const fragmentFinished = useRef(false);
   const revealFragment = useRef<() => void>(null);
+  const confirmedMarker = useRef<string | null>(null);
+  const canSend = useCallback(
+    () =>
+      retry.current !== null &&
+      currentView.current === 'ready' &&
+      !isAccountTabLeaving() &&
+      readAccountTabMarker() === confirmedMarker.current,
+    []
+  );
+  const ready = view === 'ready';
+  const scope = useMemo(() => ({ ready, canSend }), [ready, canSend]);
 
   useLayoutEffect(() => {
     let controller: AbortController | undefined;
@@ -97,10 +117,13 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       const marker = readAccountTabMarker();
       if (currentView.current === 'retry') show('pending');
       if (currentView.current === 'restore-retry') show('restoring');
+      if (currentView.current === 'ready' || currentView.current === 'checking')
+        show(marker === confirmedMarker.current ? 'checking' : 'restoring');
 
       function reportCheckFailure() {
         if (currentView.current === 'restoring') show('restore-retry');
-        else if (currentView.current !== 'ready') show('retry');
+        else if (currentView.current !== 'ready' && currentView.current !== 'checking')
+          show('retry');
       }
 
       try {
@@ -120,6 +143,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
           return;
         }
         if (marker !== viewer) writeAccountTabMarker(viewer);
+        confirmedMarker.current = readAccountTabMarker() === null ? null : viewer;
         show('ready');
       } finally {
         if (controller === request) controller = undefined;
@@ -133,7 +157,9 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     function onPageShow(event: PageTransitionEvent) {
       if (
         event.persisted &&
-        (currentView.current === 'ready' || currentView.current === 'restore-retry')
+        (currentView.current === 'ready' ||
+          currentView.current === 'checking' ||
+          currentView.current === 'restore-retry')
       ) {
         flushSync(() => show('restoring'));
       }
@@ -154,8 +180,10 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
     if (leaving.current || isAccountTabLeaving()) show('left');
-    else if (readAccountTabMarker() === viewer) show('ready');
-    else {
+    else if (readAccountTabMarker() === viewer) {
+      confirmedMarker.current = viewer;
+      show('ready');
+    } else {
       // Next can reconnect this effect with the previous route's view still mounted.
       show(wasConfirmed(currentView.current) ? 'restoring' : 'pending');
       void check(true);
@@ -171,7 +199,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     };
   }, [landing, queryClient, viewer]);
 
-  const hideContent = view !== 'ready';
+  const hideContent = view !== 'ready' && view !== 'checking';
   useLayoutEffect(() => {
     if (!hideContent) return;
     const { dataset } = document.body;
@@ -210,7 +238,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
           hidden={hideContent}
           inert={hideContent}
         >
-          {children}
+          <AccountTabScope.Provider value={scope}>{children}</AccountTabScope.Provider>
         </div>
       ) : null}
       {view === 'retry' || view === 'restore-retry' ? (

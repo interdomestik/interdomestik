@@ -68,6 +68,38 @@ describe('staff member import actions', () => {
       expect(value.constructor.name).toBe('AsyncFunction');
   });
 
+  it('rejects non-CSV metadata before reading bytes or opening Billing', async () => {
+    const forms = [
+      [previewAssignedImport, { mode: 'new', entity: 'entity' }],
+      [submitMemberImport, attempt],
+      [getStaffImportOutcome, retained],
+    ] as const;
+    byteReads.sizes.length = 0;
+    for (const [run, fields] of forms) {
+      for (const [name, type] of [
+        ['wrong.pdf', 'application/pdf'],
+        ['wrong.csv', 'application/pdf'],
+        ['wrong.pdf', 'text/csv'],
+        ['wrong.pdf', ''],
+      ]) {
+        const data = form(fields);
+        data.set('file', new File(['synthetic'], name, { type }));
+        expect(await run(undefined, data), `${name} ${type}`).toMatchObject({
+          success: false,
+          code: 'VALIDATION_ERROR',
+        });
+      }
+    }
+    expect(byteReads.sizes).toEqual([]);
+    expect(mocks.open).not.toHaveBeenCalled();
+
+    const csv = form({ mode: 'new', entity: 'entity' });
+    csv.set('file', new File(['synthetic'], 'chosen.CSV'));
+    await previewAssignedImport(undefined, csv);
+    expect(byteReads.sizes).toContain('synthetic'.length);
+    expect(portal.preview).toHaveBeenCalledOnce();
+  });
+
   it.each(operations)('admits primary staff only: %s', async (_name, run) => {
     for (const user of [
       MEMBER_A,

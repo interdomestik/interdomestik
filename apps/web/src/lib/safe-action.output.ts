@@ -1,4 +1,5 @@
 import { types } from 'node:util';
+import { matchesUploadFileKind, type UploadFileKind } from './upload-file-kind';
 
 import {
   ACCESSOR,
@@ -98,6 +99,15 @@ export function fileWithin(value: unknown, maxBytes: number): boolean {
   if (Object.getOwnPropertyDescriptor(blobPrototype, 'size')?.get !== blobSize) return false;
   const { size } = value as File;
   return Number.isSafeInteger(size) && size >= 0 && size <= maxBytes;
+}
+
+/** Called after the file and its size pass preflight. Use the same intrinsics as the private copy. */
+export function fileKindMatches(file: unknown, accept: UploadFileKind): boolean {
+  return matchesUploadFileKind(
+    Reflect.apply(fileName, file, []),
+    Reflect.apply(blobType, file, []),
+    accept
+  );
 }
 
 type Copy =

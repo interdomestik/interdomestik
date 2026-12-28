@@ -77,6 +77,8 @@ export function reduce(state: State, event: Event): State {
       return onListed(state, event.id, event.answer);
     case 'answered':
       return onAnswered(state, event.id, event.answer);
+    case 'interrupted':
+      return rules.interrupted(state, event.id, event.unsent);
     case 'resume':
       return collapse(state);
     case 'retry':
