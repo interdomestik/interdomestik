@@ -145,7 +145,7 @@ export const MANAGED_CASES = [
   'reports a person of an earlier list before anything is written',
   'shows each faulty row by its line and offers no submission',
   'recovers a lost acknowledgement by checking the outcome, with no second write',
-  'clears the chosen file itself when another person signs in',
+  'leaves no chosen file visible when another person signs in',
   'forgets one person when another signs in under the open screen',
   'fits 320 px with full-size targets and one focus path',
   'fits 390 px with full-size targets and one focus path',
