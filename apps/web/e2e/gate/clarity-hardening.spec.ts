@@ -54,11 +54,20 @@ test.describe('C1: Clarity Hardening - No Mixed Surfaces', () => {
     await expect(card).toBeVisible();
 
     const panel = card.getByRole('tabpanel');
-    // Rows have two stacked paragraphs, and the empty message is a direct paragraph.
-    const row = panel.locator(':scope > div:has(> div > p + p)').first();
+    const earnings = panel.getByText(/^€-?\d+\.\d{2}$/).first();
     const empty = panel.locator(':scope > p').filter({ hasText: /\S/ });
-    await expect(row.or(empty)).toBeVisible();
+    await expect(earnings.or(empty)).toBeVisible();
     await expect(panel.getByRole('alert')).toHaveCount(0);
+
+    await expect(more.locator('#agent-verification')).toBeVisible();
+    const { scrollWidth, clientWidth, verificationRight, moreRight } = await more.evaluate(el => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      verificationRight: el.querySelector('#agent-verification')?.getBoundingClientRect().right,
+      moreRight: el.getBoundingClientRect().right,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    expect(verificationRight).toBeLessThanOrEqual(moreRight);
   });
 
   test('Agent: canonical route has no legacy banner', async ({ page }, testInfo) => {

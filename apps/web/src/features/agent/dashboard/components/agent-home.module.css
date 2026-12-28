@@ -163,6 +163,32 @@ details[open] > .summary .chevron {
   padding: 0 1rem 1rem;
 }
 
+.body:has(> .tools) {
+  padding-inline: min(1rem, 5%);
+}
+
+.tools {
+  container: agent-tools / inline-size;
+}
+
+.toolCards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+
+.toolCards a > div {
+  padding-inline: min(1.25rem, 6%);
+}
+
+.toolDetails {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container agent-tools (min-width: 39rem) {
+  .toolDetails {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+  }
+}
+
 .disclosure .membersList > li + li {
   border-top: 1px solid hsl(var(--border));
 }

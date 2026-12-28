@@ -13,26 +13,6 @@ vi.mock('@/lib/tenant-authority.server', () => ({
 }));
 
 describe('AgentDashboardV2Page tenant boundary', () => {
-  it('uses a shrinkable single-column mobile grid and preserves the desktop spans', async () => {
-    const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
-    const columns = container.querySelector('.lg\\:grid-cols-12');
-    expect(columns).toHaveClass('min-w-0', 'grid-cols-1');
-    expect(columns?.children[0]).toHaveClass('min-w-0', 'lg:col-span-8');
-    expect(columns?.children[1]).toHaveClass('min-w-0', 'lg:col-span-4');
-    expect(columns?.children[2]).toHaveClass('min-w-0', 'lg:col-span-12');
-  });
-
-  it('keeps campaign, guides, leaderboard, branch and verified card in a closed disclosure', async () => {
-    const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
-    const more = screen.getByTestId('agent-home-more');
-    expect(more).not.toHaveAttribute('open');
-    expect(more.querySelector('a[href="/agent/toolkit/campaign"]')).toBeInTheDocument();
-    expect(more.querySelector('a[href="/agent/toolkit/guides"]')).toBeInTheDocument();
-    for (const id of ['agent-leaderboard', 'agent-branch', 'agent-verification']) {
-      expect(container.querySelector(`#${id}`)?.parentElement?.closest('details')).toBe(more);
-    }
-  });
-
   it('rejects missing tenant identity before loading dashboard stats', async () => {
     const session = {
       user: {

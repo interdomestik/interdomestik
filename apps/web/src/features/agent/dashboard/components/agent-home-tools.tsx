@@ -10,6 +10,7 @@ import { getTranslations } from 'next-intl/server';
 import { readAgentDashboardBranch, readAgentDashboardV2Stats } from './agent-dashboard-v2-reads';
 import { AgentHomeLeaderboard } from './agent-home-leaderboard';
 import { AgentHomeReadError } from './agent-home-parts';
+import styles from './agent-home.module.css';
 
 export async function AgentHomeTools({
   session,
@@ -39,8 +40,8 @@ export async function AgentHomeTools({
       : null;
 
   return (
-    <div className="min-w-0 space-y-4">
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <div className={`${styles.tools} min-w-0 space-y-4`}>
+      <div className={`${styles.toolCards} grid gap-4`}>
         <MatteAnchorCard
           label={tToolkit('campaign.title')}
           description={t('dashboardV2.campaignDescription')}
@@ -64,8 +65,8 @@ export async function AgentHomeTools({
         </RowList>
       )}
       {readError}
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="min-w-0 space-y-4 lg:col-span-8">
+      <div className={`${styles.toolDetails} grid gap-6`}>
+        <div className="min-w-0 space-y-4">
           {stats.status === 'fulfilled' && stats.value && (
             <>
               <p className="text-sm">
@@ -88,30 +89,29 @@ export async function AgentHomeTools({
           )}
           <AgentHomeLeaderboard label={t('leaderboard.title')} />
         </div>
-        <div className="min-w-0 lg:col-span-4">
-          <section id="agent-verification">
-            <AgentVerifiedID
-              name={session.user.name ?? t('home.title')}
-              agentId={agentId}
-              createdAt={session.user.createdAt ?? new Date()}
-              locale={locale}
-              verifiedLabel={t('dashboardV2.verifiedAgent')}
-              activeSinceLabel={t('dashboardV2.activeSince')}
-            />
-          </section>
-        </div>
-        <div className="min-w-0 lg:col-span-12">
-          {branch.status === 'fulfilled' && branch.value && (
-            <div id="agent-branch" className="flex flex-wrap items-baseline gap-2">
-              <span className="text-sm font-medium text-muted-foreground">
-                {t('dashboardV2.assignedBranch')}
-              </span>
-              <span className="text-sm font-semibold" data-testid="agent-branch-context">
-                {localizeSeededBranchName(branch.value.name, locale)}
-              </span>
-            </div>
-          )}
-        </div>
+        <section id="agent-verification" className="min-w-0">
+          <AgentVerifiedID
+            name={session.user.name ?? t('home.title')}
+            agentId={agentId}
+            createdAt={session.user.createdAt ?? new Date()}
+            locale={locale}
+            verifiedLabel={t('dashboardV2.verifiedAgent')}
+            activeSinceLabel={t('dashboardV2.activeSince')}
+          />
+        </section>
+        {branch.status === 'fulfilled' && branch.value && (
+          <div
+            id="agent-branch"
+            className="col-span-full flex min-w-0 flex-wrap items-baseline gap-2"
+          >
+            <span className="text-sm font-medium text-muted-foreground">
+              {t('dashboardV2.assignedBranch')}
+            </span>
+            <span className="text-sm font-semibold" data-testid="agent-branch-context">
+              {localizeSeededBranchName(branch.value.name, locale)}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

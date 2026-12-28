@@ -106,14 +106,14 @@ export function LeaderboardCard({
     return entries.map(entry => (
       <div
         key={entry.agentId}
-        className={`flex items-center gap-3 p-2 rounded-lg border transition-all ${
+        className={`flex flex-wrap items-center gap-3 p-2 rounded-lg border transition-all ${
           entry.isCurrentUser
             ? 'ring-2 ring-primary ring-offset-1 bg-primary/5'
             : RANK_COLORS[entry.rank as keyof typeof RANK_COLORS] || 'bg-muted/30'
         }`}
       >
         {/* Rank */}
-        <div className="w-6 text-center font-bold text-sm">
+        <div className="w-6 shrink-0 text-center font-bold text-sm">
           {RANK_ICONS[entry.rank as keyof typeof RANK_ICONS] || (
             <span className="text-muted-foreground">{entry.rank}</span>
           )}
@@ -128,8 +128,8 @@ export function LeaderboardCard({
         </Avatar>
 
         {/* Name */}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate">
+        <div className="min-w-0 flex-[1_1_7rem] break-words">
+          <p className="text-sm font-medium">
             {entry.agentName}
             {entry.isCurrentUser && <span className="ml-1 text-xs text-primary">({t('you')})</span>}
           </p>
@@ -139,7 +139,7 @@ export function LeaderboardCard({
         </div>
 
         {/* Earnings */}
-        <div className="text-right">
+        <div className="ml-auto min-w-0 max-w-full break-words text-right">
           <p className="text-sm font-bold text-green-600">€{entry.totalEarned.toFixed(2)}</p>
         </div>
       </div>
@@ -149,29 +149,38 @@ export function LeaderboardCard({
   return (
     <Card className="relative z-10 min-w-0">
       <Tabs value={period} onValueChange={v => setPeriod(v as Period)}>
-        <CardHeader className="pb-3">
+        <CardHeader className="px-[min(1.5rem,7%)] pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Crown className="h-4 w-4 text-yellow-500" />
+            <CardTitle className="text-sm font-medium flex min-w-0 items-center gap-2">
+              <Crown className="h-4 w-4 shrink-0 text-yellow-500" />
               {t('title')}
             </CardTitle>
             <TabsList
               aria-label={t('title')}
-              className="h-8 bg-muted-100 text-foreground dark:bg-muted-700"
+              className="h-auto max-w-full flex-wrap justify-start bg-muted-100 text-foreground dark:bg-muted-700"
             >
-              <TabsTrigger value="week" className="text-xs px-2">
+              <TabsTrigger
+                value="week"
+                className="min-h-11 min-w-11 max-w-full whitespace-normal px-2 text-xs"
+              >
                 {t('week')}
               </TabsTrigger>
-              <TabsTrigger value="month" className="text-xs px-2">
+              <TabsTrigger
+                value="month"
+                className="min-h-11 min-w-11 max-w-full whitespace-normal px-2 text-xs"
+              >
                 {t('month')}
               </TabsTrigger>
-              <TabsTrigger value="all" className="text-xs px-2">
+              <TabsTrigger
+                value="all"
+                className="min-h-11 min-w-11 max-w-full whitespace-normal px-2 text-xs"
+              >
                 {t('allTime')}
               </TabsTrigger>
             </TabsList>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-[min(1.5rem,7%)]">
           {PERIODS.map(value => (
             <TabsContent
               key={value}
