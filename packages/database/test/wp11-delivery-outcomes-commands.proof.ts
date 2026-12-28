@@ -227,9 +227,10 @@ async function proveOutcomeExpiry(admin: Sql, pending: string) {
     invalidTransition
   );
   await withOutcomeRuntime(admin, foreign, async tx => {
-    for (const status of ['failed', 'unconfirmed'] as const) {
-      assert.deepEqual(await projectDeliveryOutcomes(tx, { status, limit: 25 }), []);
-    }
+    const failed = await projectDeliveryOutcomes(tx, { status: 'failed', limit: 25 });
+    assert.deepEqual(failed, []);
+    const unconfirmed = await projectDeliveryOutcomes(tx, { status: 'unconfirmed', limit: 25 });
+    assert.deepEqual(unconfirmed, []);
   });
 }
 
