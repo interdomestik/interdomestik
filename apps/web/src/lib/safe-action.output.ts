@@ -35,13 +35,15 @@ function referenceLayout(object: object, nested = false): ObjectLayout {
 }
 
 const fileLayout = referenceLayout(new File([], ''));
-const fileName = Object.getOwnPropertyDescriptor(File.prototype, 'name')!.get!;
-const fileTime = Object.getOwnPropertyDescriptor(File.prototype, 'lastModified')!.get!;
-const blobType = Object.getOwnPropertyDescriptor(Blob.prototype, 'type')!.get!;
-const blobSize = Object.getOwnPropertyDescriptor(Blob.prototype, 'size')!.get!;
-const blobBytes = Blob.prototype.arrayBuffer;
+const filePrototype = File.prototype;
+const blobPrototype = Blob.prototype;
+const fileName = Object.getOwnPropertyDescriptor(filePrototype, 'name')!.get!;
+const fileTime = Object.getOwnPropertyDescriptor(filePrototype, 'lastModified')!.get!;
+const blobType = Object.getOwnPropertyDescriptor(blobPrototype, 'type')!.get!;
+const blobSize = Object.getOwnPropertyDescriptor(blobPrototype, 'size')!.get!;
+const blobBytes = blobPrototype.arrayBuffer;
 
-function matchesLayout(value: unknown, layout: ObjectLayout): boolean {
+function matchesLayout(value: unknown, layout: ObjectLayout): value is object {
   if (
     !isOwnReadable(value) ||
     Object.getPrototypeOf(value) !== layout.prototype ||
@@ -81,33 +83,35 @@ export async function privateFile(value: unknown): Promise<File | null> {
   }
 }
 
-/**
- * Bounds a submitted File from its verified metadata, before any byte is read or copied. The size
- * is read as a property only after its getter is proved to be the captured intrinsic.
- */
+// Both callers check the File layout, including its immediate prototype, first.
+function hasFileGetter(value: object, key: 'name' | 'type' | 'size', getter: () => unknown) {
+  if (!isOwnReadable(filePrototype) || Object.hasOwn(value, key)) return false;
+  if (key === 'name') return Object.getOwnPropertyDescriptor(filePrototype, key)?.get === getter;
+  return (
+    !Object.hasOwn(filePrototype, key) &&
+    Object.getPrototypeOf(filePrototype) === blobPrototype &&
+    isOwnReadable(blobPrototype) &&
+    Object.getOwnPropertyDescriptor(blobPrototype, key)?.get === getter
+  );
+}
+
+/** Bound the file by its verified size before reading bytes. */
 export function fileWithin(value: unknown, maxBytes: number): boolean {
-  if (!isOwnReadable(value) || !matchesLayout(value, fileLayout)) return false;
-  const filePrototype: object | null = Object.getPrototypeOf(value);
-  if (
-    filePrototype === null ||
-    Object.hasOwn(value, 'size') ||
-    Object.hasOwn(filePrototype, 'size')
-  )
-    return false;
-  const blobPrototype: object | null = Object.getPrototypeOf(filePrototype);
-  if (blobPrototype === null || types.isProxy(blobPrototype)) return false;
-  if (Object.getOwnPropertyDescriptor(blobPrototype, 'size')?.get !== blobSize) return false;
+  if (!matchesLayout(value, fileLayout) || !hasFileGetter(value, 'size', blobSize)) return false;
   const { size } = value as File;
   return Number.isSafeInteger(size) && size >= 0 && size <= maxBytes;
 }
 
-/** Called after the file and its size pass preflight. Use the same intrinsics as the private copy. */
+/** Verify both metadata getters before reading either property. */
 export function fileKindMatches(file: unknown, accept: UploadFileKind): boolean {
-  return matchesUploadFileKind(
-    Reflect.apply(fileName, file, []),
-    Reflect.apply(blobType, file, []),
-    accept
-  );
+  if (
+    !matchesLayout(file, fileLayout) ||
+    !hasFileGetter(file, 'name', fileName) ||
+    !hasFileGetter(file, 'type', blobType)
+  )
+    return false;
+  const { name, type } = file as File;
+  return matchesUploadFileKind(name, type, accept);
 }
 
 type Copy =

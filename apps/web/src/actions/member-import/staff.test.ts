@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { boundedForm } from '@/lib/safe-action.upload';
 import { authorizedSession, MEMBER_A, STAFF_A } from '@/test/safe-action-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEMBER_IMPORT_CLIENT_MAX_BYTES } from './limits';
+import { MEMBER_IMPORT_CLIENT_MAX_BYTES, MEMBER_IMPORT_FILE_KIND } from './limits';
 import * as staffModule from './staff';
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), open: vi.fn(), audit: vi.fn() }));
@@ -99,6 +100,59 @@ describe('staff member import actions', () => {
     expect(byteReads.sizes).toContain('synthetic'.length);
     expect(portal.preview).toHaveBeenCalledOnce();
   });
+
+  it('refuses a forged File at upload preflight', () => {
+    byteReads.sizes.length = 0;
+    const file: unknown = Object.create(File.prototype);
+    expect(
+      boundedForm(() => ({ kind: 'form', fields: { file } }), {
+        field: 'file',
+        maxBytes: MEMBER_IMPORT_CLIENT_MAX_BYTES,
+        accept: MEMBER_IMPORT_FILE_KIND,
+      })
+    ).toMatchObject({ kind: 'invalid', failure: { issues: { file: 'too_big' } } });
+    expect(byteReads.sizes).toEqual([]);
+  });
+
+  it.each(['name', 'type'] as const)('refuses an own %s before reading bytes', async key => {
+    byteReads.sizes.length = 0;
+    const data = form({ mode: 'new', entity: 'entity' });
+    const getter = vi.fn(() => (key === 'name' ? 'chosen.csv' : 'text/csv'));
+    Object.defineProperty(data.get('file'), key, { get: getter });
+
+    expect(await previewAssignedImport(undefined, data)).toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(getter).not.toHaveBeenCalled();
+    expect(byteReads.sizes).toEqual([]);
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['File.prototype.name', File.prototype, 'name'],
+    ['Blob.prototype.type', Blob.prototype, 'type'],
+    ['File.prototype.type', File.prototype, 'type'],
+  ] as const)(
+    'refuses a replaced or shadowed %s getter before reading bytes',
+    async (_, prototype, key) => {
+      byteReads.sizes.length = 0;
+      const data = form({ mode: 'new', entity: 'entity' });
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, key);
+      const getter = vi.fn(() => (key === 'name' ? 'chosen.csv' : 'text/csv'));
+      Object.defineProperty(prototype, key, { get: getter, configurable: true });
+      try {
+        expect(await previewAssignedImport(undefined, data)).toMatchObject({
+          code: 'VALIDATION_ERROR',
+        });
+      } finally {
+        if (descriptor) Object.defineProperty(prototype, key, descriptor);
+        else Reflect.deleteProperty(prototype, key);
+      }
+      expect(getter).not.toHaveBeenCalled();
+      expect(byteReads.sizes).toEqual([]);
+      expect(mocks.open).not.toHaveBeenCalled();
+    }
+  );
 
   it.each(operations)('admits primary staff only: %s', async (_name, run) => {
     for (const user of [
