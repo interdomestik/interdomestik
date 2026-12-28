@@ -43,8 +43,7 @@ async function signIn(page: Page, role: Role, info: TestInfo, search = '') {
   expect(response.ok(), `Sign in as ${role}`).toBeTruthy();
   const home = getCanonicalRouteForRole(role, locale);
   if (!home) throw new Error(`No home for ${role}`);
-  await page.goto(`${origin}${home}${search}`);
-  await expect(page.getByTestId(ready[role]).first()).toBeVisible({ timeout: readyTimeout });
+  await gotoApp(page, `${home}${search}`, info, { marker: ready[role] });
 }
 
 for (const [oldRole, newRole] of switches) {
@@ -264,11 +263,11 @@ test('two confirmed country-host tabs leave when one signs out during cutover', 
 test('reveals a returning member page and focuses and scrolls to its fragment', async ({
   page,
 }, info) => {
-  const { origin, locale } = getProjectUrlInfo(info);
+  const { locale } = getProjectUrlInfo(info);
   await page.setViewportSize({ width: 390, height: 540 });
   await signIn(page, 'member', info);
 
-  await page.goto(`${origin}/${locale}/member/help#member-help-guides`);
+  await gotoApp(page, `/${locale}/member/help#member-help-guides`, info, { marker: 'role-shell' });
   const anchor = page
     .getByTestId('role-shell')
     .locator('h2#member-help-guides')
