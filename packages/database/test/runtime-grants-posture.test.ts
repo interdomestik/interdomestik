@@ -20,6 +20,7 @@ import {
   assertFenceOwner,
   dormantMembershipRelations,
 } from './runtime-grants.manifest';
+import { sortColumnAcls } from './runtime-grants-privacy-acl.fixture';
 import {
   provePushTenantOperations,
   proveRuntimeLockGuards,
@@ -43,6 +44,20 @@ const effectiveOnly = ({ relations, routines }: RuntimeAcl) => ({
     effectiveExecute,
     effectiveGrantOption,
   })),
+});
+
+test('column ACL comparison ignores entry order and detects grant changes', () => {
+  const report = (acl: string) => sortColumnAcls({ columns: [{ name: 'id', acl, effective: [] }] });
+  const owner = 'privacy_owner=r/migration_owner';
+  const runtime = 'runtime=w/migration_owner';
+  const lookup = String.raw`"\"privacy,lookup\"=r/migration_owner"`;
+  const expected = report(`{${owner},${runtime},${lookup}}`);
+
+  assert.deepEqual(report(`{${lookup},${owner},${runtime}}`), expected);
+  assert.notDeepEqual(report(`{${owner},runtime=rw/migration_owner,${lookup}}`), expected);
+  assert.notDeepEqual(report(`{${owner},${runtime}}`), expected);
+  assert.notDeepEqual(report(`{${owner},${runtime},${lookup},extra=r/migration_owner}`), expected);
+  assert.notDeepEqual(report(`{${owner},runtime=w/other_owner,${lookup}}`), expected);
 });
 
 test('direct provisioning refuses drift before granting to a late role', async t => {

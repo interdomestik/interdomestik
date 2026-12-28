@@ -20,7 +20,7 @@ import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { installationCapabilityRoles } from './runtime-grants-installation-roles';
 import { asTenant } from './runtime-grants-restricted.proof';
-import { withPrivacyColumnReads } from './runtime-grants-privacy-acl.fixture';
+import { sortColumnAcls, withPrivacyColumnReads } from './runtime-grants-privacy-acl.fixture';
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const runtime = sponsorRuntimeRole;
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
@@ -42,7 +42,9 @@ export async function seedGoldenRuntimeRows(admin: postgres.Sql) {
 export async function readRuntimeAcl(client: postgres.Sql, role: string = runtime) {
   const handle = await client.reserve();
   try {
-    return await inspectReleaseRuntimeAcl(handle, role);
+    const report = await inspectReleaseRuntimeAcl(handle, role);
+    // Revoking and regranting can move an ACL item without changing the grant.
+    return { ...report, relations: report.relations.map(sortColumnAcls) };
   } finally {
     handle.release();
   }
