@@ -28,6 +28,7 @@ const textSamples = [
 ];
 
 it('matches both original expressions for every Unicode code point', () => {
+  const changed: string[] = [];
   for (let point = 0; point <= 0x10ffff; point++) {
     const character = String.fromCodePoint(point);
     const { hasVisible, hasHidden } = classifyProofText(character);
@@ -35,9 +36,10 @@ it('matches both original expressions for every Unicode code point', () => {
       hasVisible !== originalVisible.test(character) ||
       hasHidden !== originalHidden.test(character)
     ) {
-      throw new Error(`Text rules changed at U+${point.toString(16).toUpperCase()}`);
+      changed.push(`U+${point.toString(16).toUpperCase()}`);
     }
   }
+  expect(changed).toEqual([]);
 });
 
 it('matches both original expressions for whole strings', () => {
