@@ -168,8 +168,8 @@ async function proveMapAndWrongRole(admin: Sql) {
 }
 
 async function applyOutcomesMigration(admin: Sql, journal: string) {
-  await admin`insert into "user" (id, tenant_id, name, email, "createdAt", "updatedAt")
-    values ('legacy-user', ${home}, 'Test user', 'legacy-outcomes@example.test', now(), now())`;
+  await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", "createdAt", "updatedAt")
+    values ('legacy-user', ${home}, 'Test user', 'legacy-outcomes@example.test', false, now(), now())`;
   await admin`insert into claim (id, tenant_id, "userId", title, category, "companyName", case_lifecycle_state)
     values ('legacy-claim', ${home}, 'legacy-user', 'Test claim', 'vehicle', 'Test company', 'submitted')`;
   await admin`insert into notification_deliveries
