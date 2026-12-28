@@ -159,7 +159,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
 
   it('leads with one registration card when contact reads are empty and offers no sale', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
-    expect(screen.getByTestId('agent-home-empty')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'home.firstContact' })).not.toBeInTheDocument();
     const registration = screen.getByTestId('agent-home-add');
     expect(registration.parentElement?.firstElementChild).toBe(registration);
     expect(
@@ -217,7 +217,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     hoisted.getAgentUsersCore.mockRejectedValueOnce(new Error('Roster unavailable'));
     hoisted.readAgentHomeCrmContact.mockRejectedValueOnce(new Error('CRM unavailable'));
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
-    expect(screen.queryByTestId('agent-home-empty')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'home.firstContact' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-member-count')).not.toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
   });

@@ -4,13 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   createLeadAction: vi.fn(),
   refresh: vi.fn(),
-  toastError: vi.fn(),
 }));
 
 vi.mock('@/actions/leads/create', () => ({ createLeadAction: hoisted.createLeadAction }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: hoisted.refresh }) }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-vi.mock('sonner', () => ({ toast: { error: hoisted.toastError, success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 import { CreateLeadDialog } from './CreateLeadDialog';
 
@@ -85,12 +84,12 @@ describe('CreateLeadDialog request keys', () => {
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     const email = screen.getByTestId('lead-form-email');
     fireEvent.change(email, { target: { value: 'other@example.test' } });
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(2));
-    expect(hoisted.toastError).toHaveBeenLastCalledWith('errors.unconfirmed');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     expect(email).toHaveValue('other@example.test');
     submit();
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
@@ -118,7 +117,7 @@ describe('CreateLeadDialog request keys', () => {
     expect(details).not.toHaveAttribute('open');
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('errors.generic'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.generic');
     expect(hoisted.createLeadAction.mock.calls[0]?.[0]).toMatchObject({
       leadKind: 'company',
       companyName: 'Example Company',
@@ -136,7 +135,7 @@ describe('CreateLeadDialog request keys', () => {
     openAndFill(true);
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('errors.unconfirmed'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     expect(screen.queryByTestId('lead-form-again')).not.toBeInTheDocument();
     submit();
     const [first, second] = hoisted.createLeadAction.mock.calls;

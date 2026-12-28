@@ -51,6 +51,7 @@ export function CreateLeadDialog({
   const [kind, setKind] = useState<LeadKind>('individual');
   const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   // The key belongs to the content, not to the answer: the same contact always goes out under the
   // same key, however often and after whatever answer; another contact gets its own.
   const requestKeys = useRef(new Map<string, string>());
@@ -65,6 +66,7 @@ export function CreateLeadDialog({
   const reset = () => {
     setKind('individual');
     setConsent(false);
+    setSaveError(null);
     requestKeys.current.clear();
   };
 
@@ -72,6 +74,7 @@ export function CreateLeadDialog({
     e.preventDefault();
     if (!consent || pending) return;
     const formData = new FormData(e.currentTarget);
+    setSaveError(null);
     setPending(true);
     const payload = {
       leadKind: kind,
@@ -102,10 +105,10 @@ export function CreateLeadDialog({
       onSuccess?.();
       return;
     }
-    if (res?.code === 'POSSIBLE_DUPLICATE') toast.error(t('errors.duplicate'));
-    else if (DEFINITE_REFUSALS.has(res?.code ?? '')) toast.error(t('errors.generic'));
+    if (res?.code === 'POSSIBLE_DUPLICATE') setSaveError(t('errors.duplicate'));
+    else if (DEFINITE_REFUSALS.has(res?.code ?? '')) setSaveError(t('errors.generic'));
     // Anything else, also no answer: the contact may be saved.
-    else toast.error(t('errors.unconfirmed'));
+    else setSaveError(t('errors.unconfirmed'));
   };
 
   const form = (
@@ -147,6 +150,11 @@ export function CreateLeadDialog({
             {t('notice.attestation')}
           </Label>
         </div>
+        {saveError && (
+          <p role="alert" className="text-sm text-destructive">
+            {saveError}
+          </p>
+        )}
         <Button
           type="submit"
           className="h-auto min-h-11 w-full whitespace-normal py-2"

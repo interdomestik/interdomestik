@@ -58,10 +58,45 @@ export async function capture(
           (element instanceof HTMLElement ? element.innerText : '').match(
             /[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu
           )?.length ?? 0;
+        const documentOverflow = document.documentElement.scrollWidth - innerWidth;
+        const overflowCandidates =
+          documentOverflow > 0
+            ? [...document.body.querySelectorAll<HTMLElement>('*')].flatMap(node => {
+                if (!isRendered(node)) return [];
+                const bounds = node.getBoundingClientRect();
+                const overflow = getComputedStyle(node).overflowX;
+                const right = Math.max(
+                  bounds.right,
+                  overflow === 'visible' ? bounds.left + node.scrollWidth : 0
+                );
+                if (right <= innerWidth + 0.5) return [];
+                const region = node.closest(
+                  '[data-role-shell-header], [data-role-shell-bottom-navigation], [role="dialog"], main'
+                );
+                return [
+                  {
+                    region:
+                      region
+                        ?.getAttributeNames()
+                        .find(name => name.startsWith('data-role-shell-')) ??
+                      region?.getAttribute('role') ??
+                      region?.localName ??
+                      'body',
+                    node:
+                      node.getAttribute('data-testid') ??
+                      node.getAttribute('data-slot') ??
+                      node.tagName,
+                    right: Math.round(right * 10) / 10,
+                    overflow,
+                  },
+                ];
+              })
+            : [];
         return {
           words,
-          documentOverflow: document.documentElement.scrollWidth - innerWidth,
+          documentOverflow,
           contentOverflow: element.scrollWidth - element.clientWidth,
+          overflowCandidates,
           h1: [...document.querySelectorAll('h1')].filter(isRendered).length,
           smallTargets,
         };
@@ -114,7 +149,12 @@ export async function capture(
         join(directory, 'measure.txt'),
         `${tag} ${JSON.stringify({ ...measures, covered })}\n`
       );
-      expect.soft(measures.documentOverflow, tag).toBe(0);
+      expect
+        .soft(
+          measures.documentOverflow,
+          `${tag} document overflow candidates: ${JSON.stringify(measures.overflowCandidates)}`
+        )
+        .toBe(0);
       expect.soft(measures.contentOverflow, tag).toBe(0);
       expect.soft(measures.h1, tag).toBe(1);
       expect.soft(measures.smallTargets, tag).toEqual([]);

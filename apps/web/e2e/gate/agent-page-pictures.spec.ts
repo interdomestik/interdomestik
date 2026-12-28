@@ -8,7 +8,7 @@ import {
   user,
 } from '@interdomestik/database';
 import { readDisposableTargetClass } from '@interdomestik/database/seed-target-classification';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, Request, TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
@@ -95,6 +95,7 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       translationErrors.push(error.message);
   });
 
+  let firstError: { cause: unknown } | undefined;
   await withAgentMessageFixture(info.project.name, async fixture => {
     const { agentId, tenantId } = fixture;
     const settingsId = `${agentId}-pictures`;
@@ -106,6 +107,17 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       eq(memberLeads.agentId, agentId),
       eq(memberLeads.email, leadEmail)
     );
+    const submissions: Request[] = [];
+    const trackSubmission = (request: Request) => {
+      if (
+        request.method() === 'POST' &&
+        request.headers()['next-action'] &&
+        request.postData()?.includes(leadEmail)
+      ) {
+        submissions.push(request);
+      }
+    };
+    page.on('request', trackSubmission);
     try {
       await dbAdmin
         .insert(agentSettings)
@@ -121,6 +133,7 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       const registration = seen(home, 'agent-home-add');
       await expect(home, 'one visible agent home').toHaveCount(1);
       await expect(registration.getByRole('heading')).toHaveText(copy.home.registration.title);
+      await expect(home.getByRole('heading', { name: copy.home.firstContact })).toHaveCount(0);
       await capture(page, home, 'home', locale, directory);
       await page.setViewportSize(SIZES[1]);
       await registration.getByRole('button', { name: copy.home.registration.start }).click();
@@ -141,13 +154,10 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       const phone = seen(form, 'lead-form-phone');
       await phone.fill('1');
       await seen(form, 'lead-form-consent').click();
-      const refusal = page
-        .locator('[data-sonner-toast][data-type="error"][data-removed="false"]')
-        .getByText(copy.leads_pro.create.errors.generic, { exact: true })
-        .filter({ visible: true });
+      const refusal = form.getByRole('alert');
+      await submit.click();
       await capture(page, dialog, 'form-error', locale, directory, async () => {
-        if (!(await refusal.isVisible())) await submit.click();
-        await expect(refusal).toBeVisible();
+        await expect(refusal).toHaveText(copy.leads_pro.create.errors.generic);
       });
       expect(
         await dbAdmin.select({ id: memberLeads.id }).from(memberLeads).where(ownLead)
@@ -156,7 +166,10 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       await page.setViewportSize(SIZES[1]);
       await phone.fill('+38344000001');
       await submit.click();
-      await expect(dialog.getByRole('heading')).toHaveText(copy.home.registration.saved);
+      // The privacy notice also has a heading while the save is pending.
+      await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(
+        copy.home.registration.saved
+      );
       const again = seen(dialog, 'lead-form-again');
       await expect(again).toHaveText(copy.home.registration.again);
       const saved = await dbAdmin
@@ -204,21 +217,49 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       );
       await capture(page, workspace, 'workspace', locale, directory);
       expect(translationErrors).toEqual([]);
+    } catch (error) {
+      firstError = { cause: error };
+      throw error;
     } finally {
-      await dbAdmin
-        .delete(commercialActionIdempotency)
-        .where(
-          and(
-            eq(commercialActionIdempotency.tenantId, tenantId),
-            eq(commercialActionIdempotency.actorUserId, agentId),
-            eq(commercialActionIdempotency.action, 'agent-lead.create')
-          )
-        );
-      await dbAdmin.delete(memberLeads).where(ownLead);
-      await dbAdmin
-        .delete(agentSettings)
-        .where(and(eq(agentSettings.tenantId, tenantId), eq(agentSettings.id, settingsId)));
-      await dbAdmin.update(user).set({ email: fixture.memberEmail }).where(member);
+      await test
+        .step('finish lead submissions and clean up the registration fixture', async () => {
+          try {
+            await Promise.all(
+              submissions.map(async request => {
+                const response = await request.response();
+                await response?.finished();
+              })
+            );
+          } finally {
+            page.off('request', trackSubmission);
+          }
+          await dbAdmin.transaction(async tx => {
+            // The user foreign key covers every lead of this generated agent.
+            await tx.delete(memberLeads).where(eq(memberLeads.agentId, agentId));
+            await tx
+              .delete(commercialActionIdempotency)
+              .where(
+                and(
+                  eq(commercialActionIdempotency.tenantId, tenantId),
+                  eq(commercialActionIdempotency.actorUserId, agentId),
+                  eq(commercialActionIdempotency.action, 'agent-lead.create')
+                )
+              );
+            await tx
+              .delete(agentSettings)
+              .where(and(eq(agentSettings.tenantId, tenantId), eq(agentSettings.id, settingsId)));
+            await tx.update(user).set({ email: fixture.memberEmail }).where(member);
+          });
+        })
+        .catch((error: unknown) => {
+          if (!firstError) {
+            firstError = { cause: error };
+            throw error;
+          }
+        });
     }
+  }).catch((error: unknown) => {
+    // The shared fixture deletes the agent in its own finally block.
+    throw firstError ? firstError.cause : error;
   });
 });

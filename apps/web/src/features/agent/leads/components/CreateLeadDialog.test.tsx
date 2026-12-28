@@ -3,7 +3,7 @@ import enMessages from '@/messages/en/agent.json';
 import mkMessages from '@/messages/mk/agent.json';
 import sqMessages from '@/messages/sq/agent.json';
 import srMessages from '@/messages/sr/agent.json';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -122,7 +122,7 @@ describe('CreateLeadDialog', () => {
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('errors.generic'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.generic');
     submit();
     await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
 
@@ -144,9 +144,7 @@ describe('CreateLeadDialog', () => {
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
 
-    await waitFor(() =>
-      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.generic')
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.generic');
     expect(screen.getByTestId('create-lead-form')).toBeInTheDocument();
     expect(hoisted.refresh).not.toHaveBeenCalled();
   });
@@ -160,9 +158,7 @@ describe('CreateLeadDialog', () => {
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
 
-    await waitFor(() =>
-      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     expect(hoisted.refresh).not.toHaveBeenCalled();
 
     // The contact may already be saved, so the retry must carry the same request key.
@@ -187,9 +183,7 @@ describe('CreateLeadDialog', () => {
     expect(hoisted.createLeadAction).toHaveBeenCalledTimes(1);
 
     rejectSave(new Error('transport failed'));
-    await waitFor(() =>
-      expect(hoisted.toastError).toHaveBeenCalledExactlyOnceWith('errors.unconfirmed')
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     expect(screen.getByTestId('lead-form-submit')).toBeEnabled();
     expect(hoisted.refresh).not.toHaveBeenCalled();
 
@@ -235,13 +229,32 @@ describe('CreateLeadDialog', () => {
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledWith('errors.duplicate'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.duplicate');
 
     // The server refers one submission once per key: a repeat must not open a second review.
     submit();
     await waitFor(() => expect(hoisted.createLeadAction).toHaveBeenCalledTimes(2));
     const [first, second] = hoisted.createLeadAction.mock.calls;
     expect(second?.[1]).toBe(first?.[1]);
+  });
+
+  it('keeps the registration refusal next to Save until the next submission', async () => {
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: false, code: 'INVALID_PAYLOAD' });
+    openAndFill(true);
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    const form = within(screen.getByTestId('create-lead-form'));
+    const alert = await form.findByRole('alert');
+    expect(alert).toHaveTextContent('errors.generic');
+    expect(alert.nextElementSibling).toBe(form.getByTestId('lead-form-submit'));
+    expect(hoisted.toastError).not.toHaveBeenCalled();
+
+    fireEvent.change(form.getByTestId('lead-form-phone'), { target: { value: '+38344111223' } });
+    expect(form.getByRole('alert')).toBe(alert);
+    submit();
+    expect(form.queryByRole('alert')).not.toBeInTheDocument();
+    await screen.findByRole('dialog', { name: 'saved' });
   });
 
   it('keeps the form closed to edits and open on screen while the contact is being saved', async () => {

@@ -113,14 +113,6 @@ export async function AgentDashboardV2Page({
               )}
             </section>
           )}
-          {isEmpty && (
-            <section className={styles.hero} data-testid="agent-home-empty">
-              <div className={styles.artRow}>
-                <h2 className="text-lg">{t('home.firstContact')}</h2>
-                <AgentPhoneArt />
-              </div>
-            </section>
-          )}
           {contacts.status === 'rejected' && readError}
           {canUseContacts && !contact && !isEmpty && contacts.status === 'fulfilled' && (
             <Button asChild variant="outline" className="min-h-11 whitespace-normal">
