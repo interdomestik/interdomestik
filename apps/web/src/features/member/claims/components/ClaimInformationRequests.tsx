@@ -38,12 +38,14 @@ export function ClaimInformationRequests({
   claimId,
   requests,
   uploadInEvidence = false,
+  heroRequestId,
 }: {
   readonly audience: 'member' | 'staff';
   readonly canAcknowledge?: boolean;
   readonly claimId: string;
   readonly requests: PublicInformationRequest[] | null;
   readonly uploadInEvidence?: boolean;
+  readonly heroRequestId?: string;
 }) {
   const t = useTranslations('claims.informationRequests');
   const locale = useLocale();
@@ -97,7 +99,7 @@ export function ClaimInformationRequests({
               key={request.requestId}
               claimId={claimId}
               request={request}
-              uploadInEvidence={uploadInEvidence}
+              uploadInEvidence={uploadInEvidence || request.requestId === heroRequestId}
             />
           );
         }

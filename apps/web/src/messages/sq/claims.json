@@ -378,6 +378,7 @@
         "addAnother": "Shtoni edhe një dokument"
       },
       "case": {
+        "whatConfirmed": "Çfarë është konfirmuar?",
         "yourDeadline": "Afati juaj",
         "deadlinePassed": "Afati i zyrës ka kaluar",
         "returned": "Një hap pas",
@@ -437,6 +438,7 @@
         "requestGone": "Kjo kërkesë e zyrës nuk është më e hapur. Dokumentin mund ta shtoni te rasti."
       },
       "received": {
+        "pendingReview": "Pritet kontrolli i zyrës",
         "title": "Dokumenti u mor",
         "what": "Shqyrton dokumentin. Çdo ndryshim e shihni te rasti.",
         "reference": "Referenca e rastit",

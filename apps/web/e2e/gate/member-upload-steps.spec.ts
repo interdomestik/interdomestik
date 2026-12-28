@@ -4,6 +4,7 @@ import {
   and,
   claimDocumentAiExtractionConsents,
   claimDocuments,
+  claimInformationRequestEvidence,
   claimInformationRequests,
   db,
   documentExtractions,
@@ -95,6 +96,9 @@ test.describe('Member sends a document', () => {
       await expectMemberFileReceived(page, estimate.name);
       const [document, ...others] = await stored(fixture);
       expect(others).toEqual([]);
+      await expect(seen(page, 'member-upload-confirmed-facts')).toContainText(
+        copy.received.pendingReview
+      );
       // No AI reading in the pilot: no consent is recorded and no extraction starts.
       for (const [table, column] of [
         [claimDocumentAiExtractionConsents, claimDocumentAiExtractionConsents.documentId],
@@ -120,6 +124,7 @@ test.describe('Member sends a document', () => {
       const uploadHref = `${routes.memberClaimDetail(fixture.claimId, locale)}/upload?request=${fixture.requestId}`;
       const uploadLinks = detail.locator('a[href="' + uploadHref + '"]');
       await expect(uploadLinks).toHaveCount(1);
+      await expect(detail.locator('a[href$="/upload"]')).toHaveCount(0);
       await expect(uploadLinks).toBeHidden();
       const evidence = '#member-claim-detail-evidence';
       await openMemberCaseSection(page, evidence);
@@ -161,6 +166,14 @@ test.describe('Member sends a document', () => {
       const [document, ...others] = await stored(fixture);
       expect(others).toEqual([]);
 
+      await db
+        .update(claimInformationRequestEvidence)
+        .set({
+          acknowledgedAt: new Date(),
+          acknowledgedByStaffId: sql`(SELECT responsible_staff_id FROM claim_information_requests WHERE id = ${fixture.requestId})`,
+        })
+        .where(eq(claimInformationRequestEvidence.requestId, fixture.requestId));
+
       // 3. The office closes its request with that document while the member still does not know.
       await db
         .update(claimInformationRequests)
@@ -180,6 +193,19 @@ test.describe('Member sends a document', () => {
       // 4. The same attempt again: one document, and now its confirmation.
       await sendMemberFile(page, estimate.name);
       expect(await stored(fixture)).toHaveLength(1);
+      const evidence = await db.query.claimInformationRequestEvidence.findMany({
+        where: and(
+          eq(claimInformationRequestEvidence.tenantId, fixture.tenantId),
+          eq(claimInformationRequestEvidence.requestId, fixture.requestId)
+        ),
+      });
+      expect(evidence).toHaveLength(1);
+      expect(evidence[0]?.documentId).toBe(document.id);
+      const copy = (countryOf(info) === 'mk' ? mk : sq).claims.memberCase;
+      const receipt = seen(page, 'member-upload-received');
+      await expect(receipt.getByText(copy.request.seen, { exact: true })).toBeVisible();
+      await expect(receipt.getByText(copy.request.closedWith, { exact: true })).toBeVisible();
+      await expect(receipt.getByText(copy.received.pendingReview, { exact: true })).toHaveCount(0);
       await page.unroute('**/*');
     });
   });

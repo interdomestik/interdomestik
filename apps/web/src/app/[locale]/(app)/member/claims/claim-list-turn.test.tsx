@@ -6,6 +6,7 @@ import {
   rowFor,
 } from '@/components/dashboard/claims/member-claims-table-test-support';
 import { MEMBER_CASE_FILTERS } from '@/lib/api/member-case-filters';
+import dashboard from '@/messages/sq/dashboard.json';
 import common from '@/messages/sq/common.json';
 import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import { wireResponse as claimsWireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
@@ -15,7 +16,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClaimsPage from './_core.entry';
 
-const admit = vi.hoisted(() => vi.fn());
+const { admit, pending } = vi.hoisted(() => ({ admit: vi.fn(), pending: vi.fn() }));
 const loadTableMocks = vi.hoisted(
   () => () => import('@/components/dashboard/claims/member-claims-table-test-support')
 );
@@ -25,6 +26,10 @@ vi.mock('next/navigation', async () => (await loadTableMocks()).nextNavigationMo
 vi.mock('@/i18n/routing', async () => (await loadTableMocks()).routingMock());
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({
   requireMemberAcceptancePage: admit,
+}));
+vi.mock('@interdomestik/domain-claims', () => ({ getMemberPendingInformationRequest: pending }));
+vi.mock('@/components/privacy/member-acceptance-step', () => ({
+  MemberAcceptanceStep: () => <div data-testid="acceptance-step-ready" />,
 }));
 vi.mock('./new-case-entry.server', () => ({
   resolveMemberNewCaseEntry: () => Promise.resolve({ href: '/member/claims/new', kind: 'case' }),
@@ -49,7 +54,11 @@ async function renderClaims() {
   const page = await ClaimsPage({ params });
   const tree = () => (
     <QueryClientProvider client={query}>
-      <NextIntlClientProvider locale="sq" messages={catalogues.sq} timeZone="Europe/Skopje">
+      <NextIntlClientProvider
+        locale="sq"
+        messages={{ ...catalogues.sq, ...dashboard }}
+        timeZone="Europe/Skopje"
+      >
         {page}
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -73,6 +82,7 @@ describe('member claims list phases', () => {
     vi.resetAllMocks();
     vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
     navigation.query = '';
+    pending.mockResolvedValue(null);
     admit.mockResolvedValue({
       ok: true,
       authorized: {
@@ -101,6 +111,59 @@ describe('member claims list phases', () => {
     expect(within(rowFor('Solved case')).getByText('Zgjidhur')).toBeVisible();
     expect(within(rowFor('Refused case')).getByText('Refuzuar')).toBeVisible();
     expect(admit).toHaveBeenCalledOnce();
+  });
+
+  it('links the first proven request on All and Your turn under admitted authority', async () => {
+    const request = {
+      claimId: 'claim-1',
+      requestId: 'request-1',
+      requestedInformation: 'Foto e shasisë',
+      explanationForMember: 'Foto e lexueshme',
+      dueAt: '2096-12-29T11:00:00.000Z',
+    };
+    pending.mockResolvedValue(request);
+    mockFetch(wireResponse(rows));
+    const navigate = await renderClaims();
+    const card = screen.getByTestId('member-cases-next-request');
+    expect(card).toHaveTextContent(request.requestedInformation);
+    expect(card.querySelector('time')).toHaveAttribute('datetime', request.dueAt);
+    expect(screen.getByTestId('member-cases-next-request-upload')).toHaveAttribute(
+      'href',
+      '/member/claims/claim-1/upload?request=request-1'
+    );
+    expect(pending).toHaveBeenCalledExactlyOnceWith(authority);
+    navigate('status=your-turn');
+    expect(card).toBeVisible();
+    navigate('status=office');
+    expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
+    navigate('status=your-turn&search=other');
+    expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
+  });
+
+  it('never reads request data after refused acceptance or for an unrecognized role', async () => {
+    admit.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({
+      ok: true,
+      authorized: { authority, session: { user: { ...user, role: 'foreign' } } },
+    });
+    const paramsWithInjectedIdentity = Promise.resolve({
+      locale: 'sq',
+      userId: 'foreign',
+      tenantId: 'foreign',
+    });
+    render(await ClaimsPage({ params: paramsWithInjectedIdentity }));
+    expect(screen.getByTestId('acceptance-step-ready')).toBeInTheDocument();
+    await expect(ClaimsPage({ params: paramsWithInjectedIdentity })).resolves.toBeNull();
+    expect(pending).not.toHaveBeenCalled();
+  });
+
+  it('retains counted rows and offers retry when only the request preview fails', async () => {
+    pending.mockRejectedValueOnce(new Error('requests unavailable'));
+    mockFetch(wireResponse(rows));
+    await renderClaims();
+    expect(await screen.findByTestId('information-request-read-recovery')).toBeVisible();
+    expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('member-claims-table-region')).toBeVisible();
+    expect(rowFor('Member case')).toHaveAttribute('data-case-waiting', 'true');
   });
 
   it('suppresses counts and rows on a failed read', async () => {

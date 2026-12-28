@@ -115,10 +115,15 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       const html = await member.page.content();
       expect(html).not.toContain(rows[0].correlationId);
       expect(html).not.toContain(fixture.staffId);
-      await expect(card.getByRole('link', { name: 'Shtoni dokumentin' })).toBeVisible();
+      const upload = member.page.getByTestId('member-claim-upload').filter({ visible: true });
+      const uploadHref = `${routes.memberClaimDetail(fixture.claimId, testInfo)}/upload?request=${rows[0].id}`;
+      await expect(upload).toBeVisible();
+      await expect(upload).toHaveAccessibleName('Shtoni dokumentin');
+      await expect(upload).toHaveAttribute('href', uploadHref);
+      await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(1);
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
 
-      await card.getByRole('link', { name: 'Shtoni dokumentin' }).click();
+      await upload.click();
       await uploadMemberFile(member.page, {
         name: 'request-evidence.pdf',
         mimeType: 'application/pdf',

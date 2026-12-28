@@ -3,6 +3,10 @@ import { CASE_PHASES, type CasePhaseName } from '@/components/case-phase/case-ph
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-table';
+import { MemberPendingDocument } from '@/features/member/claims/components/member-pending-document';
+import { InformationRequestReadRecovery } from '@/features/member/claims/components/information-request-read-recovery';
+import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
+import * as Sentry from '@sentry/nextjs';
 import { MemberPage } from '@/components/member-page/member-page';
 import { Link, redirect } from '@/i18n/routing';
 import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
@@ -17,7 +21,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
 
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
-  const { session } = admission.authorized;
+  const { session, authority } = admission.authorized;
   const memberSession = withMemberActorRoleOnSession(session);
 
   // The member surface maps agent/user sessions to the exercised member role.
@@ -34,10 +38,14 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
     return null;
   }
 
-  const [t, home, newCase] = await Promise.all([
+  const [t, home, newCase, pending] = await Promise.all([
     getTranslations({ locale, namespace: 'claims' }),
     getTranslations({ locale, namespace: 'dashboard.portal.home' }),
     resolveMemberNewCaseEntry(),
+    getMemberPendingInformationRequest(authority).catch((error: unknown) => {
+      Sentry.captureException(error);
+      return undefined;
+    }),
   ]);
   const newCaseLabel =
     newCase.kind === 'membership' ? t('gate.view_plans') : t('memberList.newCase');
@@ -62,6 +70,17 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
               },
             ])
           )}
+          nextRequest={
+            <InformationRequestReadRecovery failed={pending === undefined}>
+              {pending && (
+                <MemberPendingDocument
+                  claimId={pending.claimId}
+                  request={pending}
+                  testId="member-cases-next-request"
+                />
+              )}
+            </InformationRequestReadRecovery>
+          }
           newCaseHref={newCase.href}
           newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
           newCaseAction={newCaseLabel}

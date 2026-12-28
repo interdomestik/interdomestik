@@ -28,13 +28,13 @@ export function MemberInformationRequestUpload({
   const waiting = request.progress === 'awaiting_evidence';
   return (
     <MemberUploadLink
-      className="justify-self-start"
+      className="h-auto min-h-11 max-w-full justify-self-start gap-2 whitespace-normal py-2 text-center"
       claimId={claimId}
       requestId={request.requestId}
       variant={waiting ? 'default' : 'secondary'}
     >
       {t(waiting ? 'case.addDocument' : 'request.addAnother')}
-      <Upload aria-hidden="true" />
+      <Upload aria-hidden="true" className="shrink-0" />
     </MemberUploadLink>
   );
 }
@@ -95,7 +95,11 @@ export function MemberInformationRequestCard({
                   </time>
                 </p>
                 {evidence.acknowledgedAt ? <p className="type-small">{t('request.seen')}</p> : null}
-                {evidence.documentId === request.fulfilledDocumentId ? (
+                {request.status === 'open' && (
+                  <p className="type-small">{t('received.pendingReview')}</p>
+                )}
+                {request.status === 'fulfilled' &&
+                evidence.documentId === request.fulfilledDocumentId ? (
                   <p className="type-small">{t('request.closedWith')}</p>
                 ) : null}
               </div>

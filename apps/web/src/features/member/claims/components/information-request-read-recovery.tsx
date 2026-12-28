@@ -64,7 +64,7 @@ export function InformationRequestReadRecovery({
             ref={retry}
             type="button"
             variant="outline"
-            className="h-auto min-h-10 max-w-full whitespace-normal break-words text-center"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words text-center"
             aria-busy={isPending}
             aria-disabled={isPending}
             onClick={event => {

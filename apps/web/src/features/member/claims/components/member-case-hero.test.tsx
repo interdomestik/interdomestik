@@ -8,7 +8,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import claims from '@/messages/sq/claims.json';
 import tracking from '@/messages/sq/claims-tracking.json';
 import dashboard from '@/messages/sq/dashboard.json';
-import { MemberCaseHero, memberCaseHeroState } from './member-case-hero';
+import { MemberCaseHero } from './member-case-hero';
+import { memberCaseHeroState } from './member-case-hero-state';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
 import { resolveMemberCaseTurn } from './member-case-turn';
 

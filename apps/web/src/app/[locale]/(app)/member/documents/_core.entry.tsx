@@ -1,9 +1,6 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
-import {
-  OfficeDeadline,
-  RequestedDocument,
-} from '@/features/member/claims/components/member-case-turn-box';
-import { MemberNextStep } from '@/features/member/claims/components/member-next-step';
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
+import { MemberPendingDocument } from '@/features/member/claims/components/member-pending-document';
 import { Link } from '@/i18n/routing';
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { isAgent } from '@/lib/roles.core';
@@ -17,9 +14,7 @@ import { notFound } from 'next/navigation';
 import { MemberCaseDocuments } from './_member-case-documents';
 import styles from './member-documents.module.css';
 
-type PendingRead =
-  | { ok: true; request: Awaited<ReturnType<typeof getMemberPendingInformationRequest>> }
-  | { ok: false };
+import { resolveMemberNewCaseEntry } from '../claims/new-case-entry.server';
 
 export default async function DocumentsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -35,21 +30,18 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
     getTranslations('dashboard.member_assistance.bottomNav'),
   ]);
 
-  const cases = await getMemberCaseDocuments(authority);
-  if (!cases) notFound();
-  // A failed read of the requests never hides the documents and never reads as "nothing asked".
-  const pending = await getMemberPendingInformationRequest(authority).then<
-    PendingRead,
-    PendingRead
-  >(
-    request => ({ ok: true, request }),
-    (error: unknown) => {
-      Sentry.captureException(error);
-      return { ok: false };
-    }
-  );
-
-  const request = pending.ok ? pending.request : null;
+  const cases = await getMemberCaseDocuments(authority).catch((error: unknown) => {
+    Sentry.captureException(error);
+    return undefined;
+  });
+  if (cases === null) notFound();
+  const pending = await getMemberPendingInformationRequest(authority).catch((error: unknown) => {
+    Sentry.captureException(error);
+    return undefined;
+  });
+  const newCase = cases?.length === 0 && !pending ? await resolveMemberNewCaseEntry() : null;
+  const tError = await getTranslations('common.portalError');
+  const tGate = await getTranslations('claims.gate');
 
   return (
     <div
@@ -65,7 +57,33 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
         title={tDocs('title')}
       />
 
-      {cases.length === 0 ? (
+      {pending && (
+        <MemberPendingDocument
+          claimId={pending.claimId}
+          request={pending}
+          testId="member-documents-turn"
+        />
+      )}
+      {pending === undefined && (
+        <ReadFailedRetry
+          message={t('request.unread')}
+          retryLabel={tError('retry')}
+          testId="member-documents-turn-unread"
+        />
+      )}
+      {pending === null && Boolean(cases?.length) && (
+        <p className="type-small" data-testid="member-documents-nothing-asked">
+          {t('documents.nothingAsked')}
+        </p>
+      )}
+      {cases === undefined && (
+        <ReadFailedRetry
+          message={tError('description')}
+          retryLabel={tError('retry')}
+          testId="member-documents-read-failed"
+        />
+      )}
+      {newCase && (
         <div data-testid="member-documents-empty-state">
           <StateBlock
             kind="empty"
@@ -73,57 +91,23 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
             description={t('documents.noCaseHint')}
             action={
               <Button asChild size="xl" data-testid="member-documents-create-claim">
-                <Link href="/member/claims/new">{t('documents.startCase')}</Link>
+                <Link href={newCase.href}>
+                  {newCase.kind === 'membership' ? tGate('view_plans') : t('documents.startCase')}
+                </Link>
               </Button>
             }
           />
         </div>
-      ) : (
-        <>
-          <DocumentsTurn pending={pending} t={t} />
-          {cases.map(claim => (
-            <MemberCaseDocuments
-              key={claim.id}
-              claimId={claim.id}
-              title={claim.title}
-              documents={claim.documents}
-              requestId={request?.claimId === claim.id ? request.requestId : undefined}
-            />
-          ))}
-        </>
       )}
+      {cases?.map(claim => (
+        <MemberCaseDocuments
+          key={claim.id}
+          claimId={claim.id}
+          title={claim.title}
+          documents={claim.documents}
+        />
+      ))}
     </div>
-  );
-}
-
-function DocumentsTurn({
-  pending,
-  t,
-}: Readonly<{ pending: PendingRead; t: (key: string) => string }>) {
-  if (pending.ok && !pending.request) {
-    return (
-      <p className="type-small" data-testid="member-documents-nothing-asked">
-        {t('documents.nothingAsked')}
-      </p>
-    );
-  }
-  const request = pending.ok ? pending.request : null;
-  return (
-    <MemberNextStep
-      label={t('next.label')}
-      testId={request ? 'member-documents-turn' : 'member-documents-turn-unread'}
-      facts={[
-        { term: t('next.who'), value: t(request ? 'who.you' : 'who.unknown') },
-        {
-          term: t('next.what'),
-          value: request ? <RequestedDocument request={request} /> : t('request.unread'),
-        },
-        {
-          term: t('next.until'),
-          value: request ? <OfficeDeadline dueAt={request.dueAt} /> : t('request.unreadUntil'),
-        },
-      ]}
-    />
   );
 }
 

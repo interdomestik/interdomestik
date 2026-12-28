@@ -41,7 +41,14 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getTranslations: (namespace: string) => Promise.resolve((key: string) => `${namespace}.${key}`),
 }));
-vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('next/navigation', () => ({
+  notFound: mocks.notFound,
+  usePathname: () => '/sq/member/documents',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../claims/new-case-entry.server', () => ({
+  resolveMemberNewCaseEntry: () => Promise.resolve({ kind: 'case', href: '/member/claims/new' }),
+}));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (
     _authority: unknown,
@@ -60,8 +67,7 @@ const document = (overrides = {}) => ({
 const caseLinks = (group: HTMLElement) =>
   within(group)
     .queryAllByRole('link')
-    .filter(link => link.getAttribute('href')?.startsWith('/member/'))
-    .filter(link => !link.dataset.testid?.startsWith('member-documents-upload-'));
+    .filter(link => link.getAttribute('href')?.startsWith('/member/'));
 
 function admit(role: 'member' | 'agent' | 'staff' | 'admin') {
   const user = { id: 'owner', role, tenantId: 'tenant-1' };
@@ -219,7 +225,7 @@ describe('member documents page inventory', () => {
     const turn = screen.getByTestId('member-documents-turn');
     expect(turn).toHaveTextContent('Repair estimate');
     expect(turn.querySelector('time')).toHaveAttribute('datetime', '2096-12-29T11:00:00.000Z');
-    expect(screen.getByTestId('member-documents-upload-claim-1')).toHaveAttribute(
+    expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
       'href',
       '/member/claims/claim-1/upload?request=request-1'
     );
@@ -238,5 +244,24 @@ describe('member documents page inventory', () => {
     expect(screen.queryByTestId('member-documents-nothing-asked')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('member-document-row')).toHaveLength(1);
     expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(failure);
+  });
+  it('keeps a proven request and its link when only the document read fails', async () => {
+    mocks.query.mockReset().mockRejectedValueOnce(new Error('files unavailable'));
+    mocks.pending.mockResolvedValue({
+      claimId: 'claim-1',
+      requestId: 'request-1',
+      requestedInformation: 'Repair estimate',
+      explanationForMember: 'For comparison',
+      dueAt: '2096-12-29T11:00:00.000Z',
+    });
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+    expect(screen.getByTestId('member-documents-turn')).toHaveTextContent('Repair estimate');
+    expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
+      'href',
+      '/member/claims/claim-1/upload?request=request-1'
+    );
+    expect(screen.getByTestId('member-documents-read-failed')).toBeVisible();
+    expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();
   });
 });

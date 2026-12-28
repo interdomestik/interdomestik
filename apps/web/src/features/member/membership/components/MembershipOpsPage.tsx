@@ -6,7 +6,8 @@ import type {
   MemberMembershipOverview,
   SubscriptionRecord,
 } from '@/app/[locale]/(app)/member/membership/_core';
-import { PageHead } from '@interdomestik/ui';
+import { Button, PageHead } from '@interdomestik/ui';
+import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -17,7 +18,8 @@ import styles from './membership-page.module.css';
 
 type MembershipOpsPageProps = Readonly<{
   subscriptions: SubscriptionRecord[];
-  documents: DbDocument[];
+  documents: DbDocument[] | undefined;
+  leaveReadFailed?: boolean;
   /** A leavable sponsorship when no subscription record exists yet. */
   leaveEntryId?: string | null;
   /** The shared coverage matrix, rendered by the page with the other scope facts. */
@@ -33,6 +35,7 @@ type MembershipOpsPageProps = Readonly<{
 export function MembershipOpsPage({
   subscriptions,
   documents,
+  leaveReadFailed = false,
   leaveEntryId = null,
   coverage = null,
   showCardLink = false,
@@ -61,6 +64,8 @@ export function MembershipOpsPage({
     getMembershipActions(selectedSubscription, t).secondary.some(
       action => action.id === 'cancel' && action.visible !== false
     );
+  const showPlans =
+    !readFailed && !isStaleSelection && !proof && !selectedSubscription?.grantsAccess;
   const documentsLabel = t('overview.documents');
 
   return (
@@ -81,8 +86,18 @@ export function MembershipOpsPage({
           readFailed={readFailed}
         />
         <div className={styles.sidebar}>
+          {showPlans && (
+            <Button asChild size="xl" className="h-auto min-h-12 whitespace-normal">
+              <Link href="/pricing" data-testid="membership-view-plans">
+                {t('ops.choose_plan')}
+                <ArrowRight aria-hidden="true" className="shrink-0" />
+              </Link>
+            </Button>
+          )}
           {renderMembershipSidebar({
             readFailed,
+            showPlans,
+            leaveReadFailed,
             selectedSubscription,
             offer,
             proof,

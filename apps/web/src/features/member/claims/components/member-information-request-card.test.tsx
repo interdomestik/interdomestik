@@ -71,6 +71,8 @@ describe('MemberInformationRequestCard', () => {
     expect(node).toHaveTextContent('preventivi.pdf');
     expect(node).toHaveTextContent(`${copy.received.at} 24.12.2026 11:20`);
     expect(node).not.toHaveTextContent(copy.request.seen);
+    expect(node).toHaveTextContent(copy.received.pendingReview);
+    expect(node).not.toHaveTextContent(copy.request.closedWith);
     expect(screen.getByRole('link', { name: copy.request.addAnother })).toBeVisible();
   });
 
@@ -92,6 +94,7 @@ describe('MemberInformationRequestCard', () => {
     });
     expect(status()).toHaveTextContent(copy.request.closed);
     expect(node).toHaveTextContent(copy.request.closedWith);
+    expect(node).not.toHaveTextContent(copy.received.pendingReview);
     expect(node).not.toHaveTextContent('29.12.2026');
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

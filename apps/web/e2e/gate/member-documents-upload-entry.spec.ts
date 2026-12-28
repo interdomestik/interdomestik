@@ -1,9 +1,10 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { expect, test } from '../fixtures/auth.fixture';
 import { uploadStep } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
 
 test.describe('Member Documents Upload Entry', () => {
-  test('member documents page shows upload entry per claim card', async ({
+  test('member documents leads to the owning case and its admitted upload', async ({
     authenticatedPage: page,
   }, testInfo) => {
     await gotoApp(page, '/member/documents', testInfo, { marker: 'member-documents-page-ready' });
@@ -32,17 +33,31 @@ test.describe('Member Documents Upload Entry', () => {
       return;
     }
 
-    const uploadActions = page
-      .locator('[data-testid^="member-documents-upload-"]')
-      .filter({ visible: true });
-    await expect(uploadActions.first()).toBeVisible();
-    await expect(uploadActions).toHaveCount(cardCount);
+    const caseLinks = claimCards.locator('a[href*="/member/claims/"]');
+    await expect(caseLinks).toHaveCount(cardCount);
 
-    // The entry leads to the upload page of its own case, where nothing is chosen yet.
-    const entry = uploadActions.first();
-    const href = await entry.getAttribute('href');
-    expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
+    const requested = page.getByTestId('member-documents-turn-upload').filter({ visible: true });
+    const entry = requested.or(caseLinks.first()).first();
+    const target = await entry.getAttribute('href');
+    expect(target).toMatch(/\/member\/claims\/[^/?]+(?:\/upload\?request=[^&]+)?$/);
     await entry.click();
+    let href = target;
+    if (!target?.includes('/upload?')) {
+      await expect(
+        page.getByTestId('member-claim-detail-page').filter({ visible: true })
+      ).toBeVisible();
+      const heroUpload = page.getByTestId('member-claim-upload').filter({ visible: true });
+      if (!(await heroUpload.isVisible())) {
+        await openMemberCaseSection(page, '#member-claim-detail-evidence');
+      }
+      const action = heroUpload
+        .or(page.locator('#member-claim-detail-evidence:visible a[href*="/upload"]'))
+        .first();
+      href = await action.getAttribute('href');
+      expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
+      expect(href).toContain(`${target}/upload`);
+      await action.click();
+    }
     await expect(uploadStep(page, 'choose')).toBeVisible();
     expect(page.url()).toContain(href!);
     await expect(uploadStep(page, 'choose').getByTestId('member-upload-chosen')).toBeEmpty();

@@ -22,6 +22,7 @@ type MemberClaimsTableProps = Readonly<{
   newCaseLabel?: string;
   phases: Readonly<Partial<Record<CasePhaseName, PhaseViews>>>;
   newCaseAction?: string;
+  nextRequest?: ReactNode;
 }>;
 
 export function MemberClaimsTable(props: MemberClaimsTableProps) {
@@ -34,6 +35,7 @@ function MemberClaimsViewerTable({
   newCaseLabel,
   phases,
   newCaseAction,
+  nextRequest,
 }: MemberClaimsTableProps) {
   const locale = useLocale();
   const t = useTranslations('claims');
@@ -56,6 +58,7 @@ function MemberClaimsViewerTable({
     resultStatus,
     retry,
     showsError,
+    showsNextRequest,
     totalPages,
     totalPagesLabel,
     viewerRejected,
@@ -146,6 +149,7 @@ function MemberClaimsViewerTable({
           </Link>
         </div>
       )}
+      {showsNextRequest && nextRequest}
       <section
         aria-busy={Boolean(isPending || showsLoading)}
         aria-label={t('title')}

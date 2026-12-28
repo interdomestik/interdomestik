@@ -6,6 +6,7 @@ import mk from '@/messages/mk/claims.json';
 import sq from '@/messages/sq/claims.json';
 
 vi.mock('@/i18n/routing', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={href?.toString()} {...props}>
       {children}
@@ -42,7 +43,8 @@ describe('MemberUploadReceived', () => {
     expect(screen.getByTestId('member-upload-document')).toHaveTextContent('preventivi.pdf');
     expect(screen.getByTestId('member-upload-received-at')).toHaveTextContent('24.12.2026 11:20');
     const copy = (locale === 'sq' ? sq : mk).claims.memberCase;
-    expect(screen.getByText(copy.turn.office)).toBeInTheDocument();
+    expect(screen.getByText(copy.documents.received)).toBeInTheDocument();
+    expect(screen.queryByText(copy.received.pendingReview)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: copy.request.addAnother })).not.toBeInTheDocument();
   });
 
@@ -51,6 +53,9 @@ describe('MemberUploadReceived', () => {
     ['mk', 'Додајте уште еден документ'],
   ] as const)('offers another document for the same request in %s', (locale, label) => {
     received(locale, { requestId: 'request-1' });
+    expect(
+      screen.getByText((locale === 'sq' ? sq : mk).claims.memberCase.received.pendingReview)
+    ).toBeVisible();
     expect(screen.getByRole('link', { name: label })).toHaveAttribute(
       'href',
       '/member/claims/claim-1/upload?request=request-1'

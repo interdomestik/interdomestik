@@ -246,6 +246,8 @@ export function useMemberClaimsListState(
     data,
     effectivePage,
     hasFilters: Boolean(searchQuery || statusFilter),
+    showsNextRequest:
+      !searchQuery && (!statusFilter || statusFilter === 'all' || statusFilter === 'your-turn'),
     isPlaceholderData,
     isRetrying,
     pageEmptyMessage,

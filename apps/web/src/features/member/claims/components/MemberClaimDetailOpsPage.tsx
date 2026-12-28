@@ -24,7 +24,7 @@ import {
   MemberClaimDetailHeader,
 } from './MemberClaimDetailHeader';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
-import { CaseDocumentLink, MemberCaseHero, memberCaseHeroState } from './member-case-hero';
+import { MemberCaseHero } from './member-case-hero';
 import { Button, Status } from '@interdomestik/ui';
 import {
   MemberClaimSection,
@@ -34,8 +34,9 @@ import {
 
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
+  canUpload?: boolean;
   informationRequestUploads?: ReactNode;
-  hasSeenRequestEvidence?: boolean;
+  seenRequestDocumentName?: string;
   turn: MemberCaseTurn;
   phase: ReactNode;
   hasPhaseLabel: boolean;
@@ -53,10 +54,11 @@ export function MemberClaimDetailOpsPage({
   currentUser,
   informationRequests,
   informationRequestUploads,
-  hasSeenRequestEvidence,
+  seenRequestDocumentName,
   turn,
   phase,
   hasPhaseLabel,
+  canUpload = false,
 }: Readonly<MemberClaimDetailOpsPageProps>) {
   const pageRef = useRef<HTMLDivElement>(null);
   useClaimSectionArrival(pageRef, MEMBER_CLAIM_DETAIL_SECTION_IDS.progress);
@@ -104,14 +106,9 @@ export function MemberClaimDetailOpsPage({
     }
   };
 
-  const uploadAction = secondary.find(action => action.id === 'upload');
-  const canUpload = Boolean(uploadAction && uploadAction.visible !== false);
   const messageAction = secondary.find(
     action => action.id === 'message' && action.visible !== false
   );
-  const heroState = memberCaseHeroState(claim, turn);
-  const requestLinksFromHero =
-    turn.kind === 'member' && (heroState === 'you' || heroState === 'returned');
   const latestUpdateDate = formatPilotDateTime(
     claim.progressSummary.latestUpdateAt,
     locale,
@@ -163,7 +160,13 @@ export function MemberClaimDetailOpsPage({
           label={tContinuity('progress')}
           icon={TrendingUp}
           notice={lateRequest ? t('memberCase.case.deadlinePassed') : notice}
-          summaryText={hasSeenRequestEvidence ? t('memberCase.request.seen') : undefined}
+          summaryText={
+            seenRequestDocumentName && (
+              <span>
+                {seenRequestDocumentName} · <span>{t('memberCase.request.seen')}</span>
+              </span>
+            )
+          }
           alert={turn.kind === 'unread' || lateRequest}
           visibleNotice={turn.kind === 'unread' || lateRequest}
           childErrorLabel={t('informationRequests.downloadError')}
@@ -180,7 +183,10 @@ export function MemberClaimDetailOpsPage({
               progressSummary={claim.progressSummary}
             />
             {claim.status === 'submitted_to_airline' && <p>{t('status.submitted_to_airline')}</p>}
-            {informationRequests}
+            <div className="space-y-3">
+              <h3 className="type-label">{t('memberCase.case.whatConfirmed')}</h3>
+              {informationRequests}
+            </div>
           </section>
         </MemberClaimSection>
 
@@ -248,14 +254,9 @@ export function MemberClaimDetailOpsPage({
               tabIndex={-1}
             >
               {informationRequestUploads}
-              {canUpload && turn.kind === 'member' && !requestLinksFromHero && (
-                <CaseDocumentLink
-                  claimId={claim.id}
-                  requestId={turn.kind === 'member' ? turn.request.requestId : undefined}
-                />
-              )}
               <MemberClaimEvidenceSection
                 claimId={claim.id}
+                showGeneralUpload={turn.kind === 'lifecycle'}
                 documents={claim.documents}
                 vaultConsentDisplay={claim.vaultConsentDisplay}
               />

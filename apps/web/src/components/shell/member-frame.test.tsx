@@ -122,6 +122,23 @@ describe('the WP-18 frame', () => {
     ]);
   });
 
+  it.each([
+    ['/member/claims', ['status', 'search', 'page']],
+    ['/member/claims/claim-1/upload', ['request']],
+    ['/member/claims/claim-1/upload/received/doc-1', ['request']],
+    ['/member/membership', ['selected']],
+  ] as const)('keeps the state of %s for a language change', async (pathname, keys) => {
+    state.pathname = pathname;
+    mountMember();
+    if (pathname.includes('/upload')) {
+      const dock = within(screen.getByTestId('role-shell-bottom-nav'));
+      expect(dock.getByRole('link', { name: 'documents' })).toHaveAttribute('aria-current', 'page');
+      expect(dock.getByRole('link', { name: 'cases' })).not.toHaveAttribute('aria-current');
+    }
+    await userEvent.setup().click(screen.getByRole('button', { name: 'more' }));
+    expect(useLocaleSwitch).toHaveBeenCalledWith(keys);
+  });
+
   it('switches between Albanian and Macedonian and marks the current language', async () => {
     const user = userEvent.setup();
     state.pathname = '/member/diaspora';

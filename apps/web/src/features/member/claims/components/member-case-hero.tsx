@@ -1,11 +1,11 @@
 'use client';
 
-import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { memberCaseHeroState } from './member-case-hero-state';
 import { ChassisPhotoArt, DocumentRequestArt } from '@/components/dashboard/member-home-art';
 import { asksForChassisPhoto, previewWords } from '@/components/dashboard/member-home-case';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { formatPilotDate, formatPilotDateTime, formatPilotTime } from '@/lib/utils/date';
-import { Upload } from 'lucide-react';
+import { ArrowRight, Upload } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
 import { DETAIL_BUTTON } from './member-claim-detail-styles';
@@ -40,30 +40,6 @@ export function CaseDocumentLink({
       />
     </MemberUploadLink>
   );
-}
-
-export function memberCaseHeroState(
-  claim: Pick<MemberClaimDetailOpsClaim, 'caseCompanionNextStep' | 'status' | 'timeline'>,
-  turn: MemberCaseTurn
-) {
-  if (claim.caseCompanionNextStep.renderMode === 'erased') return 'restricted';
-  if (claim.status === 'resolved' || claim.status === 'rejected') return claim.status;
-  if (turn.kind === 'unread') return 'unread';
-  const current = casePhaseFromStatus(claim.status);
-  const latest = claim.timeline.find(event => event.isPublic && event.statusFrom !== null);
-  const from = latest && casePhaseFromStatus(latest.statusFrom);
-  if (
-    current &&
-    from &&
-    latest?.statusTo === claim.status &&
-    (CASE_PHASES[from].step ?? 0) > (CASE_PHASES[current].step ?? 0)
-  )
-    return 'returned';
-  if (turn.kind === 'member') return 'you';
-  if (turn.kind === 'office') return 'office';
-  if (current === 'court') return 'court';
-  if (claim.caseCompanionNextStep.owner === 'insurer') return 'other';
-  return current === 'draft' ? 'draft' : 'office';
 }
 
 export function MemberCaseHero({
@@ -114,7 +90,10 @@ export function MemberCaseHero({
     }
     return null;
   };
-  const target = closedSection();
+  const target = state === 'office' ? MEMBER_CLAIM_DETAIL_SECTION_IDS.progress : closedSection();
+  let targetLabel = home('view_progress');
+  if (state === 'resolved') targetLabel = copy('case.result');
+  if (state === 'rejected') targetLabel = t('detail.continuity.evidence');
 
   function renderRequest(request: NonNullable<typeof memberRequest>) {
     return (
@@ -177,7 +156,8 @@ export function MemberCaseHero({
                 if (section) revealClaimSection(section);
               }}
             >
-              {state === 'resolved' ? copy('case.result') : t('detail.continuity.evidence')}
+              {targetLabel}
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </a>
           )}
         </>

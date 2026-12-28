@@ -30,14 +30,11 @@ export function UploadNextStep({
         { term: t('next.who'), value: t('who.you') },
         {
           term: t('next.what'),
-          value: checking ? (
-            t('upload.checkWhat')
-          ) : (
+          value: (
             <>
               {open ? <RequestedDocument request={open} /> : null}
-              <span className={open ? 'mt-1 block font-normal' : undefined}>
-                {t('upload.chooseWhat')}
-              </span>
+              {!checking && <span className="block">{t('upload.chooseWhat')}</span>}
+              {checking && !open ? t('upload.check') : null}
             </>
           ),
         },
@@ -60,7 +57,7 @@ function RequestsUnread({ retry }: Readonly<{ retry: boolean }>) {
           type="button"
           size="sm"
           variant="outline"
-          className="mt-2"
+          className="mt-2 min-h-11 min-w-11"
           data-testid="member-upload-requests-retry"
           loading={pending}
           loadingLabel={t('received.retrying')}

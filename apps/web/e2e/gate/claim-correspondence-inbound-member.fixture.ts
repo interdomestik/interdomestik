@@ -107,7 +107,13 @@ export async function proveMemberUploadDuringRollback(
     baseURL: origin,
     marker: 'member-documents-page-ready',
   });
-  await member.getByTestId(`member-documents-upload-${claim.id}`).click();
+  await member
+    .getByTestId(`member-documents-claim-${claim.id}`)
+    .locator('a[href$="/' + claim.id + '"]')
+    .click();
+  const evidence = '#member-claim-detail-evidence';
+  await openMemberCaseSection(member, evidence);
+  await member.locator(`${evidence}:visible a[href$="/upload"]`).click();
   await uploadMemberFile(member, inboundPdf);
   const [document, ...rest] = await doorDocuments(claim.id);
   expect(rest).toHaveLength(0);

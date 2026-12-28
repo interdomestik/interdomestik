@@ -11,12 +11,14 @@ import { MemberVaultConsentCard } from './MemberVaultConsentCard';
 
 interface MemberClaimEvidenceSectionProps {
   claimId: string;
+  showGeneralUpload: boolean;
   documents: MemberClaimDetailOpsClaim['documents'];
   vaultConsentDisplay: MemberClaimDetailOpsClaim['vaultConsentDisplay'];
 }
 
 export function MemberClaimEvidenceSection({
   claimId,
+  showGeneralUpload,
   documents,
   vaultConsentDisplay,
 }: Readonly<MemberClaimEvidenceSectionProps>) {
@@ -27,10 +29,12 @@ export function MemberClaimEvidenceSection({
       <MemberClaimDocumentsList
         documents={toOpsDocuments(documents)}
         uploadAction={
-          <MemberUploadLink className={DETAIL_OUTLINE_BUTTON} claimId={claimId} variant="outline">
-            <Upload aria-hidden="true" className="size-4 shrink-0" />
-            {t('addDocument')}
-          </MemberUploadLink>
+          showGeneralUpload && (
+            <MemberUploadLink className={DETAIL_OUTLINE_BUTTON} claimId={claimId} variant="outline">
+              <Upload aria-hidden="true" className="size-4 shrink-0" />
+              {t('addDocument')}
+            </MemberUploadLink>
+          )
         }
       />
     </div>
