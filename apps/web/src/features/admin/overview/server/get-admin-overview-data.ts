@@ -137,12 +137,15 @@ export async function getAdminOverviewData(
         )
         .orderBy(asc(claims.createdAt), asc(claims.id))
         .limit(1),
-      await readVerificationQueuePreview(tx, {
-        authority,
-        tenantId,
-        userRole: role,
-        scope: { branchId },
-      }),
+      // Finish verification before Promise.all starts the other reads' lazy queries.
+      Promise.resolve(
+        await readVerificationQueuePreview(tx, {
+          authority,
+          tenantId,
+          userRole: role,
+          scope: { branchId },
+        })
+      ),
     ])
   );
 

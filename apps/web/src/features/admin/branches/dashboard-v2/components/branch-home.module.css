@@ -138,7 +138,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 
 .personLabel svg {

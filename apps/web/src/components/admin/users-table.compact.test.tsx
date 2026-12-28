@@ -35,25 +35,16 @@ it('keeps directory email, member and account numbers, and join dates in the des
   }
 });
 
-it('renders user names', () => {
+it.each([
+  { field: 'names', values: ['John Doe', 'Jane Agent'] },
+  { field: 'emails', values: ['john@example.com', 'jane@example.com'] },
+  { field: 'roles', values: ['Member', 'Agent'] },
+])('renders user $field', ({ values }) => {
   render(<UsersTable users={mockUsers} agents={mockAgents} />);
 
-  expect(screen.getByText('John Doe')).toBeInTheDocument();
-  expect(screen.getByText('Jane Agent')).toBeInTheDocument();
-});
-
-it('renders user emails', () => {
-  render(<UsersTable users={mockUsers} agents={mockAgents} />);
-
-  expect(screen.getByText('john@example.com')).toBeInTheDocument();
-  expect(screen.getByText('jane@example.com')).toBeInTheDocument();
-});
-
-it('renders user roles', () => {
-  render(<UsersTable users={mockUsers} agents={mockAgents} />);
-
-  expect(screen.getByText('Member')).toBeInTheDocument();
-  expect(screen.getByText('Agent')).toBeInTheDocument();
+  for (const value of values) {
+    expect(screen.getByText(value)).toBeInTheDocument();
+  }
 });
 
 it('renders view profile buttons', () => {

@@ -28,10 +28,10 @@ export async function AgentHomeTools({
   const t = await getTranslations('agent');
   const tToolkit = await getTranslations('agent-toolkit');
   const [stats, branch] = await Promise.allSettled([
-    isPro ? readAgentDashboardV2Stats({ agentId, authority }) : null,
+    isPro ? readAgentDashboardV2Stats({ agentId, authority }) : Promise.resolve(null),
     session.user.branchId
       ? readAgentDashboardBranch({ branchId: session.user.branchId, authority })
-      : null,
+      : Promise.resolve(null),
   ] as const);
   const readError =
     stats.status === 'rejected' || branch.status === 'rejected'

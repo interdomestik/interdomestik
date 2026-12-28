@@ -56,11 +56,13 @@ export async function AgentDashboardV2Page({
     Promise.allSettled([
       canUseContacts && branchId
         ? readAgentHomeContacts({ agentId: session.user.id, authority, branchId })
-        : null,
+        : Promise.resolve(null),
       // The list permits wider access for admins. The home preview is only the agent's own members.
-      isAgent ? getAgentUsersCore({ session, authority }) : null,
-      hasAgentBranch ? getAgentPendingLeadCount({ session, authority }) : null,
-      hasAgentBranch ? getAgentRenewals({ session, authority }).then(rows => rows.length) : null,
+      isAgent ? getAgentUsersCore({ session, authority }) : Promise.resolve(null),
+      hasAgentBranch ? getAgentPendingLeadCount({ session, authority }) : Promise.resolve(null),
+      hasAgentBranch
+        ? getAgentRenewals({ session, authority }).then(rows => rows.length)
+        : Promise.resolve(null),
     ] as const),
     AgentHomeTools({ session, authority, locale, isPro, isAgent }),
   ]);

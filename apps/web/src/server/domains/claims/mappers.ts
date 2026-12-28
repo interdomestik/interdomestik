@@ -78,12 +78,21 @@ import { ClaimsQueryRow } from './queries';
 export function mapClaimsToDto(
   rows: (ClaimsQueryRow & { requestedInformation?: string | null })[],
   facets: { active: number; draft: number; closed: number; total: number; matching?: number },
-  page: number,
-  perPage: number,
-  role?: string,
-  statusFilter?: ClaimStatusFilter,
-  memberCounts?: MemberCaseCounts,
-  memberBucket?: MemberCaseFilter
+  {
+    page,
+    perPage,
+    role,
+    statusFilter,
+    memberCounts,
+    memberBucket,
+  }: {
+    page: number;
+    perPage: number;
+    role?: string;
+    statusFilter?: NonNullable<ClaimStatusFilter>;
+    memberCounts?: MemberCaseCounts;
+    memberBucket?: MemberCaseFilter;
+  }
 ): ClaimsListV2Dto {
   const canViewOperations = isStaffOrHigher(role);
   const mappedRows: ClaimsListV2Row[] = rows.map(row => {

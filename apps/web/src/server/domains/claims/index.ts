@@ -51,16 +51,14 @@ export async function getClaimsListV2(
         );
 
         // 3. Map
-        const dto = mapClaimsToDto(
-          rows,
-          facets,
-          params.page || 1,
-          params.perPage || 20,
-          accessConfig.role,
-          params.statusFilter,
+        const dto = mapClaimsToDto(rows, facets, {
+          page: params.page || 1,
+          perPage: params.perPage || 20,
+          role: accessConfig.role,
+          statusFilter: params.statusFilter,
           memberCounts,
-          params.memberBucket
-        );
+          memberBucket: params.memberBucket,
+        });
 
         return dto;
       } catch (error) {

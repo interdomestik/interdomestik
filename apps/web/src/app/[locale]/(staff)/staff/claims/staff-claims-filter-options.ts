@@ -19,7 +19,7 @@ export function buildStaffClaimsFilterOptions({
   currentDiasporaOrigin: QueueFilters['diasporaOrigin'];
   currentSearch?: string;
   currentStatus: QueueFilters['status'];
-  view?: QueueFilters['view'];
+  view?: NonNullable<QueueFilters['view']>;
   role: string | null | undefined;
   tClaims: Translator;
   tStatus: (key: string) => string;

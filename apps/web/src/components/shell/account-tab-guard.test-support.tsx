@@ -30,7 +30,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.localStorage.clear();
-  document.documentElement.removeAttribute('data-account-tab-leaving');
+  delete document.documentElement.dataset.accountTabLeaving;
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });

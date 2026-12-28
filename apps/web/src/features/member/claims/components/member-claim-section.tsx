@@ -32,7 +32,7 @@ export function useClaimSectionArrival(
       const target = anchored || progress;
       if (
         !target ||
-        (!target.closest('details:not([open])') && !target.hasAttribute('data-claim-first-row'))
+        (!target.closest('details:not([open])') && target.dataset.claimFirstRow === undefined)
       )
         return;
       revealClaimSection(target);
@@ -89,10 +89,10 @@ export function ClaimSectionScope({
         // A disclosure jump stays on the case. Keep a fragment link for direct arrivals and new tabs.
         event.preventDefault();
         land(target, row);
-        if (target.hasAttribute('data-claim-row-placeholder')) {
+        if (target.dataset.claimRowPlaceholder !== undefined) {
           streamedJump = new MutationObserver(() => {
             const ready = findTarget(hash);
-            if (!ready || ready.hasAttribute('data-claim-row-placeholder')) return;
+            if (!ready || ready.dataset.claimRowPlaceholder !== undefined) return;
             streamedJump?.disconnect();
             const readyRow = revealClaimSection(ready);
             if (document.activeElement === document.body) land(ready, readyRow);

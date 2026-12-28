@@ -113,7 +113,7 @@ export function MessageInput({
   const toggleId = useId();
   const showSendLabel = Boolean(audience) || (allowInternal && !isAgent);
   const [content, setContent] = useState('');
-  const [internalSelected, setIsInternal] = useState(false);
+  const [internalSelected, setInternalSelected] = useState(false);
   const isInternal = audience === 'internal' || internalSelected;
   const needsSelection = audience === 'internal' && !internalSelected;
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +140,7 @@ export function MessageInput({
     if (success) {
       pendingDraft.current = null;
       setContent('');
-      setIsInternal(false);
+      setInternalSelected(false);
     } else {
       // Error handling
       setError(t('sendError')); // Generic error, parent handles specific logic if needed
@@ -178,7 +178,7 @@ export function MessageInput({
       isSending={isSending}
       showSendLabel={showSendLabel}
       audienceGuidance={audienceGuidance}
-      onInternalChange={setIsInternal}
+      onInternalChange={setInternalSelected}
     />
   );
 
