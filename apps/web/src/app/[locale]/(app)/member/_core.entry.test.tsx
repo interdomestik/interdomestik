@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   ),
   required: vi.fn(value => value),
   membership: vi.fn(),
-  pending: vi.fn(async () => null),
+  pending: vi.fn(() => Promise.resolve(null)),
   capture: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
@@ -32,7 +32,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next-intl/server', () => ({
   getMessages: h.messages,
-  getTranslations: vi.fn(async () => (key: string) => key),
+  getTranslations: vi.fn(() => Promise.resolve((key: string) => key)),
   setRequestLocale: vi.fn(),
 }));
 vi.mock('next-intl', () => ({

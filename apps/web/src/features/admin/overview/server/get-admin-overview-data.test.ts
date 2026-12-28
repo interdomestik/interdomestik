@@ -130,7 +130,7 @@ describe('getAdminOverviewData tenant authority', () => {
       { authority, tenantId, userRole: 'admin', scope: { branchId: null } },
       { view: 'queue' }
     );
-    expect(verificationList.length).toBe(overview.queueCounts.paymentVerification);
+    expect(verificationList).toHaveLength(Number(overview.queueCounts.paymentVerification));
     const [verificationQuery] = verification.executed;
     const listWhere = verificationQuery!.sql.slice(
       verificationQuery!.sql.lastIndexOf(' where '),

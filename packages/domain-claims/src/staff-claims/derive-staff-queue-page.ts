@@ -93,7 +93,16 @@ export function deriveStaffQueueCaseAttention(
   ]);
   const officeLate = officeDue !== null && officeDue.dueAt < now.toISOString();
   const memberLate = !!request?.memberDueAt && request.memberDueAt < now;
-  const nextActor = officeLate || request?.hasEvidence ? 'staff' : request ? 'member' : 'untracked';
+  const nextQueueActor = () => {
+    if (officeLate || request?.hasEvidence) {
+      return 'staff';
+    }
+    if (request) {
+      return 'member';
+    }
+    return 'untracked';
+  };
+  const nextActor = nextQueueActor();
   let task: AssignedClaimAttention['task'];
   if (officeLate) task = 'register';
   else if (request?.hasEvidence) task = 'review';
@@ -147,7 +156,9 @@ export function deriveStaffQueuePage({
   let oldestLate: StaffQueueDeadline | null = null;
   let nextDeadline: StaffQueueDeadline | null = null;
 
-  for (const claim of candidates.slice(0, STAFF_QUEUE_LIMIT)) {
+  for (const claim of candidates.slice(0, STAFF_QUEUE_LIMIT)) countAndSelectCase(claim);
+
+  function countAndSelectCase(claim: StaffQueueCandidate) {
     const { request, caseDueAt, outboundDueAt, outboundUpcomingAt } =
       (claim.staffId === staffId ? datesByClaim.get(claim.id) : undefined) ?? {};
     const { attention, earliestDue, late } = deriveStaffQueueCaseAttention(
@@ -159,7 +170,7 @@ export function deriveStaffQueuePage({
     const matchesTask = task
       ? matchingTasks.has(task)
       : claim.staffId === null && matchingTasks.has('assign');
-    if (!claim.matchesText && !matchesTask) continue;
+    if (!claim.matchesText && !matchesTask) return;
 
     const group = nextActor === 'member' ? 'member' : 'office';
     counts.all += 1;

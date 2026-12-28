@@ -80,10 +80,8 @@ export function CasePhase({
   }
   const OutcomeIcon = outcome === 'resolved' ? Check : X;
   const caption = outcome || !turnLabel ? tone && t(`memberCase.phase.${tone}`) : turnLabel;
-  if (size === 'small' || size === 'officeList') {
-    const OfficeIcon = isOfficeList
-      ? phaseIcon(MARKS[current.step - 1].Icon, 'current', phase)
-      : null;
+  function renderSmallPhase(step: number) {
+    const OfficeIcon = isOfficeList ? phaseIcon(MARKS[step - 1].Icon, 'current', phaseValue) : null;
     return (
       <span
         className={`${styles.small} ${isOfficeList ? '' : memberStyles.memberList}`}
@@ -93,7 +91,7 @@ export function CasePhase({
       >
         <span className={styles.bar} aria-hidden="true">
           {MARKS.map(({ label }, index) => (
-            <span key={label} data-mark={markState(index + 1, current.step)} />
+            <span key={label} data-mark={markState(index + 1, step)} />
           ))}
         </span>
         <span className={styles.legend}>
@@ -104,7 +102,7 @@ export function CasePhase({
           <span className="sr-only">
             {t('memberCase.phase.position', {
               phase: markLabel,
-              step: formatNumber(current.step, locale) ?? '',
+              step: formatNumber(step, locale) ?? '',
               total: formatNumber(MARKS.length, locale) ?? '',
             })}
           </span>
@@ -118,6 +116,9 @@ export function CasePhase({
       </span>
     );
   }
+
+  const phaseValue = phase;
+  if (size === 'small' || size === 'officeList') return renderSmallPhase(current.step);
 
   const memberDetail = size === 'memberDetail';
   const phaseWords = (memberDetail || officePosition) && (
@@ -162,35 +163,39 @@ export function CasePhase({
     );
   }
 
-  return (
-    <div
-      className={officePosition ? `${styles.large} ${officeStyles.detail}` : styles.large}
-      data-tone={tone}
-      data-testid="case-phase-large"
-    >
-      <CasePhaseTrack phase={phase} step={current.step} markLabel={markLabel} occurred={occurred} />
-      {officePosition && (
-        <details className={officeStyles.details}>
-          <summary>
-            <CasePhaseDisclosureLabel
-              position={officePosition(current.step, MARKS.length)}
-              markLabel={markLabel}
-            />
-          </summary>
-          {phaseWords}
-        </details>
-      )}
-      {!officePosition && caption && (
-        <p className={styles.caption} data-testid="member-claim-turn">
-          {caption}
-        </p>
-      )}
-      {details}
-      {tone === 'office' && showNoAction && (
-        <p className={styles.note}>{t('memberCase.phase.noAction')}</p>
-      )}
-    </div>
-  );
+  return renderLargePhase(current.step);
+
+  function renderLargePhase(step: number) {
+    return (
+      <div
+        className={officePosition ? `${styles.large} ${officeStyles.detail}` : styles.large}
+        data-tone={tone}
+        data-testid="case-phase-large"
+      >
+        <CasePhaseTrack phase={phaseValue} step={step} markLabel={markLabel} occurred={occurred} />
+        {officePosition && (
+          <details className={officeStyles.details}>
+            <summary>
+              <CasePhaseDisclosureLabel
+                position={officePosition(step, MARKS.length)}
+                markLabel={markLabel}
+              />
+            </summary>
+            {phaseWords}
+          </details>
+        )}
+        {!officePosition && caption && (
+          <p className={styles.caption} data-testid="member-claim-turn">
+            {caption}
+          </p>
+        )}
+        {details}
+        {tone === 'office' && showNoAction && (
+          <p className={styles.note}>{t('memberCase.phase.noAction')}</p>
+        )}
+      </div>
+    );
+  }
 }
 
 function CasePhaseDisclosureLabel({
@@ -234,10 +239,11 @@ function CasePhaseTrack({
         const completed = past && name !== 'end' && occurred?.has(name);
         const state = past && occurred?.size && !completed ? 'later' : position;
         const isCurrent = position === 'current';
+        const markIcon = () => (name === 'court' ? Gavel : Icon);
         const MarkIcon =
           completed || (compact && state === 'done')
             ? Check
-            : phaseIcon(name === 'court' ? Gavel : Icon, position, phase);
+            : phaseIcon(markIcon(), position, phase);
         return (
           <Mark
             key={label}

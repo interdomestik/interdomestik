@@ -103,11 +103,11 @@ it('lets navigation already underway commit and refreshes the saved case when re
   expect(window.location.href).toBe(url);
   fireEvent.click(screen.getByRole('button', { name: 'Open handoffs' }));
 
-  await act(async () => save.resolve({ success: true, data: undefined }));
+  await act(() => Promise.resolve(save.resolve({ success: true, data: undefined })));
   expect(screen.getByRole('button', { name: 'Open handoffs' })).toBeVisible();
   expect(router.refresh).not.toHaveBeenCalled();
 
-  await act(async () => destination.resolve());
+  await act(() => Promise.resolve(destination.resolve()));
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   expect(router.refresh).not.toHaveBeenCalled();
 
@@ -124,7 +124,7 @@ it('refreshes after a successful save when staying on the case', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(router.refresh).not.toHaveBeenCalled();
-  await act(async () => save.resolve({ success: true, data: undefined }));
+  await act(() => Promise.resolve(save.resolve({ success: true, data: undefined })));
 
   expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
   expect(router.refresh).toHaveBeenCalledOnce();

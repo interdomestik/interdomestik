@@ -245,11 +245,12 @@ describe('account change with a chosen file', () => {
     };
     const replace = vi.fn(() => expect(unloadWarned()).toBe(false));
     vi.stubGlobal('location', { replace, hash: '' });
-    const fetchViewer = vi.fn(
-      async () =>
+    const fetchViewer = vi.fn(() =>
+      Promise.resolve(
         new Response(`<div data-viewer="${current}"></div>`, {
           headers: { 'content-type': 'text/html' },
         })
+      )
     );
     vi.stubGlobal('fetch', fetchViewer);
     window.localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);
@@ -266,8 +267,8 @@ describe('account change with a chosen file', () => {
     expect(unloadWarned()).toBe(true);
     const file = screen.getByText('preventivi.pdf');
     window.localStorage.setItem(ACCOUNT_TAB_MARKER, current);
-    await act(async () =>
-      fireEvent(window, new StorageEvent('storage', { key: ACCOUNT_TAB_MARKER }))
+    await act(() =>
+      Promise.resolve(fireEvent(window, new StorageEvent('storage', { key: ACCOUNT_TAB_MARKER })))
     );
     expect(fetchViewer).toHaveBeenCalledOnce();
     if (changed) {

@@ -17,6 +17,12 @@ type Props = Readonly<{
   tClaims: (key: string) => string;
 }>;
 
+function staffQueueGroupLabel(group: string, picture?: boolean) {
+  return picture && (group === 'staff' || group === 'member')
+    ? `staff_queue.picture.group.${group}`
+    : `staff_queue.attention.group.${group}`;
+}
+
 export function StaffClaimsQueue({
   claims,
   emptyTitle,
@@ -74,13 +80,7 @@ export function StaffClaimsQueue({
           }}
           groups={Array.from(groups, ([group, rows]) => ({
             key: group ?? 'manager',
-            label: group
-              ? tClaims(
-                  picture && (group === 'staff' || group === 'member')
-                    ? `staff_queue.picture.group.${group}`
-                    : `staff_queue.attention.group.${group}`
-                )
-              : undefined,
+            label: group ? tClaims(staffQueueGroupLabel(group, picture)) : undefined,
             headingId: group ? `staff-claims-group-${group}` : undefined,
             rows: rows.map(claim => renderRow(claim, group ? 'h3' : 'h2')),
           }))}

@@ -29,13 +29,19 @@ export async function MemberHomeSecondaryCase({ copy, promise, turnPromise }: Pr
   const labels = copy.caseLabels(summary);
   const href = memberCaseHref(summary.id);
   const yourTurn = caseRank(summary, waiting) === 0;
-  const line = waiting.has(summary.id)
-    ? copy.home.your_turn
-    : summary.status === 'evaluation' && !yourTurn && turn.ok
-      ? copy.home.office_assessment
-      : summary.status === 'submitted_to_airline' || !turn.ok
-        ? labels.statusValue
-        : labels.nextStepValue;
+  const secondaryCaseLine = () => {
+    if (waiting.has(summary.id)) {
+      return copy.home.your_turn;
+    }
+    if (summary.status === 'evaluation' && !yourTurn && turn.ok) {
+      return copy.home.office_assessment;
+    }
+    if (summary.status === 'submitted_to_airline' || !turn.ok) {
+      return labels.statusValue;
+    }
+    return labels.nextStepValue;
+  };
+  const line = secondaryCaseLine();
   const Sign = summary.caseKind === 'accident' ? CarFront : Folder;
   return (
     <article className={`${styles.panel} ${styles.secondary}`} data-testid="member-secondary-case">

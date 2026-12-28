@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 const reads = vi.hoisted(() => ({
   list: vi.fn(),
   summary: vi.fn(),
-  referral: vi.fn(async () => ({ success: false })),
+  referral: vi.fn(() => Promise.resolve({ success: false })),
   session: {},
   authority: {},
 }));

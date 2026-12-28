@@ -41,7 +41,6 @@ interface PageProps {
   params: Promise<{ locale: string; id: string }>;
   searchParams?: Promise<StaffClaimRegisterSearchParams>;
 }
-
 export default async function StaffClaimDetailsPage({
   params,
   searchParams,
@@ -54,7 +53,6 @@ export default async function StaffClaimDetailsPage({
   const tEvidence = await getTranslations({ locale, namespace: 'claims' });
   const tCommon = await getTranslations({ locale, namespace: 'common' });
   const tCorrespondence = await getTranslations({ locale, namespace: 'staff-correspondence.list' });
-
   const session = requireSessionOrRedirect(await getSessionSafe('StaffClaimDetailsPage'), locale);
   if (session.user.role !== 'staff' && session.user.role !== 'branch_manager') {
     return refuseStaffCase(session.user.id, id);
@@ -73,7 +71,6 @@ export default async function StaffClaimDetailsPage({
     id,
     restricted
   );
-
   const currentAssigneeLabel = findAssigneeLabel(assignmentOptions, detail.claim.staffId);
   const initialMessages = readInitialMessages(initialMessagesResult);
   const claimStatus = toClaimStatus(detail.claim.status);
@@ -111,7 +108,6 @@ export default async function StaffClaimDetailsPage({
   const slaPhaseLabel = isVerificationGuidancePhase(claimStatus, slaPhase)
     ? tClaims('details.verification_guidance')
     : tClaims(`details.sla_phase.${slaPhase}`);
-
   const statusLabel = tStatus(claimStatus);
   const sections = buildStaffClaimSections(isStaff, {
     context: tClaims('details.workspace.context'),
@@ -175,10 +171,14 @@ export default async function StaffClaimDetailsPage({
     />
   ) : null;
   const latest = statusHistory[0];
-  const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
-  const publicNote =
-    latest?.note ||
-    (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus));
+  function publicStatusNote() {
+    const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
+    return (
+      latest?.note ||
+      (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus))
+    );
+  }
+  const publicNote = publicStatusNote();
   return (
     <ClaimSectionScope
       className={`${styles.workspace} min-w-0 space-y-3 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}

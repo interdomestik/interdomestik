@@ -108,19 +108,22 @@ export function LogActivityDialog({
     router.refresh();
   }
 
+  const triggerClassName = () => {
+    if (homeTriggerLabel) {
+      return 'h-auto min-h-[51px] w-full gap-2.5 whitespace-normal py-2 text-base font-semibold';
+    }
+    if (office) {
+      return 'h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start';
+    }
+    return undefined;
+  };
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           size={homeTriggerLabel ? 'default' : 'sm'}
           data-testid={homeTriggerLabel ? 'agent-home-log-conversation' : undefined}
-          className={
-            homeTriggerLabel
-              ? 'h-auto min-h-[51px] w-full gap-2.5 whitespace-normal py-2 text-base font-semibold'
-              : office
-                ? 'h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-start'
-                : undefined
-          }
+          className={triggerClassName()}
         >
           {homeTriggerLabel ? (
             <SquarePen aria-hidden="true" className="size-4 shrink-0" />

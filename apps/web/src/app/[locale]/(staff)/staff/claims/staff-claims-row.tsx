@@ -98,16 +98,16 @@ function StaffCaseTitle({
 
 function getTurnPill(turn: Turn | null, unassigned: boolean, t: Translate) {
   if (!turn) return null;
+  const turnTestId = () => {
+    if (unassigned) return 'staff-claim-assignment-state';
+    return turn.key === 'staff' ? 'staff-action-cue' : undefined;
+  };
   return {
     tone: turn.tone,
     word: t(`staff_queue.turn.${turn.key}`),
     late: turn.key === 'late',
     desktopOnly: turn.key === 'member' || turn.key === 'staff',
-    testId: unassigned
-      ? 'staff-claim-assignment-state'
-      : turn.key === 'staff'
-        ? 'staff-action-cue'
-        : undefined,
+    testId: turnTestId(),
   };
 }
 
@@ -159,21 +159,66 @@ export function StaffClaimsRow({
   const closed = claim.status === 'resolved' || claim.status === 'rejected';
   const memberName = claim.memberName || unavailable;
   const registerTask = attention?.task === 'register';
-  const taskSection = registerTask
-    ? staffDeadlineSection(attention?.deadline?.source ?? 'case_register')
-    : memberTurn
-      ? SECTION_REQUESTS
-      : attention?.nextActor === 'staff'
-        ? SECTION_DOCUMENTS
-        : null;
-  const taskHref =
-    picture && !closed && caseHref ? (taskSection ? `${caseHref}#${taskSection}` : caseHref) : null;
-  const taskLabel =
-    taskSection === SECTION_REQUESTS
-      ? 'staff_queue.picture.open_request'
-      : taskSection === SECTION_DOCUMENTS
-        ? 'staff_queue.picture.open_documents'
-        : 'staff_queue.picture.open_follow_up';
+  const taskSection = nextTaskSection();
+  const taskHref = picture && !closed && caseHref ? linkToTask(caseHref) : null;
+  const taskLabel = nextTaskLabel();
+
+  function nextTaskSection() {
+    if (registerTask) return staffDeadlineSection(attention?.deadline?.source ?? 'case_register');
+    if (memberTurn) return SECTION_REQUESTS;
+    return attention?.nextActor === 'staff' ? SECTION_DOCUMENTS : null;
+  }
+
+  function linkToTask(href: string) {
+    return taskSection ? `${href}#${taskSection}` : href;
+  }
+
+  function nextTaskLabel() {
+    if (taskSection === SECTION_REQUESTS) return 'staff_queue.picture.open_request';
+    return taskSection === SECTION_DOCUMENTS
+      ? 'staff_queue.picture.open_documents'
+      : 'staff_queue.picture.open_follow_up';
+  }
+
+  const assignmentDetail = () => {
+    if (picture) {
+      return (
+        !mine && (
+          <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
+        )
+      );
+    }
+    if (mine && !memberTurn) {
+      return (
+        <span data-office-phone="">
+          {attention?.nextActor === 'staff' ? tClaims('staff_queue.turn.staff') : assignment}
+        </span>
+      );
+    }
+    return <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />;
+  };
+  function renderPhase() {
+    return picture ? (
+      <div className={styles.rowFacts}>
+        <span className={styles.phaseChip} data-testid="staff-claim-phase">
+          <StaffPhase claim={claim} unavailable={unavailable} picture />
+        </span>
+        {claim.claimNumber && claim.title && (
+          <small data-office-desktop="" data-testid="staff-claim-reference">
+            {claim.claimNumber}
+          </small>
+        )}
+        <small>{memberName}</small>
+        {claim.isDiasporaOrigin && (
+          <small data-office-desktop="" data-testid="staff-claim-origin-badge">
+            {tClaims('staff_queue.origin_badge')}
+          </small>
+        )}
+      </div>
+    ) : (
+      <StaffPhase claim={claim} unavailable={unavailable} />
+    );
+  }
   return (
     <CaseRow
       testId="staff-claims-row"
@@ -195,19 +240,7 @@ export function StaffClaimsRow({
         ) : undefined
       }
       pill={getTurnPill(turn, unassigned, tClaims)}
-      turnDetail={
-        picture ? (
-          !mine && (
-            <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
-          )
-        ) : mine && !memberTurn ? (
-          <span data-office-phone="">
-            {attention?.nextActor === 'staff' ? tClaims('staff_queue.turn.staff') : assignment}
-          </span>
-        ) : (
-          <StaffAssignment claim={claim} mine={mine} memberTurn={memberTurn} label={assignment} />
-        )
-      }
+      turnDetail={assignmentDetail()}
       title={
         <StaffCaseTitle
           claim={claim}
@@ -232,28 +265,7 @@ export function StaffClaimsRow({
         ) : undefined
       }
       detail={picture ? undefined : caseDetail(claim, tClaims)}
-      phase={
-        picture ? (
-          <div className={styles.rowFacts}>
-            <span className={styles.phaseChip} data-testid="staff-claim-phase">
-              <StaffPhase claim={claim} unavailable={unavailable} picture />
-            </span>
-            {claim.claimNumber && claim.title && (
-              <small data-office-desktop="" data-testid="staff-claim-reference">
-                {claim.claimNumber}
-              </small>
-            )}
-            <small>{memberName}</small>
-            {claim.isDiasporaOrigin && (
-              <small data-office-desktop="" data-testid="staff-claim-origin-badge">
-                {tClaims('staff_queue.origin_badge')}
-              </small>
-            )}
-          </div>
-        ) : (
-          <StaffPhase claim={claim} unavailable={unavailable} />
-        )
-      }
+      phase={renderPhase()}
       member={
         picture ? undefined : (
           <>

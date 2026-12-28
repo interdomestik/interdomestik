@@ -96,6 +96,11 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       if (currentView.current === 'retry') show('pending');
       if (currentView.current === 'restore-retry') show('restoring');
 
+      function reportCheckFailure() {
+        if (currentView.current === 'restoring') show('restore-retry');
+        else if (currentView.current !== 'ready') show('retry');
+      }
+
       try {
         const present = await readPresentViewer(request.signal).catch(() => undefined);
         if (request.signal.aborted || isAccountTabLeaving()) return;
@@ -105,8 +110,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
           return;
         }
         if (present === undefined) {
-          if (currentView.current === 'restoring') show('restore-retry');
-          else if (currentView.current !== 'ready') show('retry');
+          reportCheckFailure();
           return;
         }
         if (present !== viewer) {

@@ -110,15 +110,12 @@ export default async function PricingPage({ params, searchParams }: PricingPageP
     checkoutOpen = false;
     checkoutConfig = null;
   }
-  const closedContact = checkoutOpen ? null : await readClosedContact(locale);
-
-  return renderPricingPage({
+  return renderPricingPageWithContact({
     admissionTenantId,
     authority,
     billingTestMode,
     checkoutConfig,
     checkoutOpen,
-    closedContact,
     commercialTerms,
     coverageMatrix,
     hero,
@@ -127,6 +124,15 @@ export default async function PricingPage({ params, searchParams }: PricingPageP
     resolvedSearchParams,
     t,
   });
+}
+
+function renderPricingPageWithContact(
+  props: Omit<Parameters<typeof renderPricingPage>[0], 'closedContact'>
+) {
+  if (props.checkoutOpen) return renderPricingPage({ ...props, closedContact: null });
+  return readClosedContact(props.locale).then(closedContact =>
+    renderPricingPage({ ...props, closedContact })
+  );
 }
 
 async function readClosedContact(locale: string) {

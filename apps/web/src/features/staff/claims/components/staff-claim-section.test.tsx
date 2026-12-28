@@ -55,6 +55,6 @@ it('carries a jump from a loading row to the streamed row without a history entr
   expect(screen.getByText('Loading register')).toBeVisible();
   rerender(workspace(true));
   await waitFor(() => expect(screen.getByText('Register entries')).toBeVisible());
-  expect(window.history.length).toBe(historySize);
+  expect(window.history).toHaveLength(historySize);
   expect(window.location.href).toBe(url);
 });

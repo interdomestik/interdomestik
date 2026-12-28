@@ -81,7 +81,8 @@ export function ClaimsFilters({
   ];
 
   const showSearch = !compact || Boolean(searchValue) || hasManyCases;
-  const extraStatus = !MEMBER_CASE_FILTERS.some(key => key === currentStatus);
+  const primaryFilters: readonly string[] = MEMBER_CASE_FILTERS;
+  const extraStatus = !primaryFilters.includes(currentStatus);
   const showFilter = !compact || extraStatus || hasManyCases;
   const showOptions = showFilter && filtersOpen;
   const labels = {

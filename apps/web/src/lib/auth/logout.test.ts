@@ -28,9 +28,11 @@ describe('signOutAndRedirectToLogin', () => {
   });
 
   it('writes the original-origin end mark after sign-out and before redirect', async () => {
-    const signOut = vi.fn(async () => {
-      expect(localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
-    });
+    const signOut = vi.fn(() =>
+      Promise.resolve().then(() => {
+        expect(localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
+      })
+    );
     const replace = vi.fn(() => {
       expect(localStorage.getItem(ACCOUNT_TAB_MARKER)).toMatch(/^out:[a-f0-9-]{36}$/);
     });

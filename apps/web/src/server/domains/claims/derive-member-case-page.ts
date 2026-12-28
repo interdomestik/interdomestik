@@ -39,6 +39,15 @@ const legacyStatuses = {
   closed: CLOSED_STATUSES,
 };
 
+// Stable sort keeps the newest-first order inside equal deadlines and among other cases.
+function orderByMemberDeadline(rows: { request: PendingRequest | undefined }[]) {
+  rows.sort((a, b) => {
+    if (a.request && b.request) return a.request.dueAt.getTime() - b.request.dueAt.getTime();
+    if (a.request) return -1;
+    return b.request ? 1 : 0;
+  });
+}
+
 function memberBucket(status: ClaimStatus | null, request: PendingRequest | undefined) {
   if (status && CLOSED_STATUSES.includes(status)) return 'closed';
   if (status && DRAFT_STATUSES.includes(status)) return 'draft';
@@ -66,8 +75,10 @@ export function deriveMemberCasePage<T extends MemberCaseCandidate>(
   if (own.length > MEMBER_CASE_LIMIT) memberCounts.capped = true;
   let draft = 0;
   const selected: { candidate: T; request: PendingRequest | undefined }[] = [];
-  for (const candidate of own.slice(0, MEMBER_CASE_LIMIT)) {
-    if (!candidate.matchesSearch) continue;
+  for (const candidate of own.slice(0, MEMBER_CASE_LIMIT)) countAndSelectCase(candidate);
+
+  function countAndSelectCase(candidate: T) {
+    if (!candidate.matchesSearch) return;
     const request = requests.get(candidate.id);
     const bucket = memberBucket(candidate.status, request);
     memberCounts.all += 1;
@@ -81,12 +92,7 @@ export function deriveMemberCasePage<T extends MemberCaseCandidate>(
       selected.push({ candidate, request: bucket === 'your-turn' ? request : undefined });
   }
 
-  // Stable sort keeps the newest-first order inside equal deadlines and among other cases.
-  selected.sort((a, b) => {
-    if (a.request && b.request) return a.request.dueAt.getTime() - b.request.dueAt.getTime();
-    if (a.request) return -1;
-    return b.request ? 1 : 0;
-  });
+  orderByMemberDeadline(selected);
   return {
     page: selected.slice(offset, offset + perPage),
     facets: {

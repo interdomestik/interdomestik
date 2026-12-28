@@ -90,7 +90,7 @@ it.each(['admin', 'admin/account'])(
     marker(manager);
     openTab(manager);
     fetchViewer.mockResolvedValueOnce(htmlResponse('', 403));
-    await act(async () => fireEvent.focus(window));
+    await act(() => Promise.resolve(fireEvent.focus(window)));
     expect(screen.getByText('Synthetic case')).toBeVisible();
     expect(replace).not.toHaveBeenCalled();
 
@@ -175,7 +175,7 @@ it.each([true, false])('leaves on an opaque redirect (confirmed: %s)', async con
   vi.spyOn(redirected, 'type', 'get').mockReturnValue('opaqueredirect');
   fetchViewer.mockResolvedValue(redirected);
   openTab();
-  await act(async () => fireEvent.focus(window));
+  await act(() => Promise.resolve(fireEvent.focus(window)));
 
   expect(fetchViewer).toHaveBeenCalledExactlyOnceWith('/account-tab', {
     cache: 'no-store',
@@ -235,19 +235,19 @@ it('uses visible and focus checks with storage blocked and throttles them togeth
   fetchViewer.mockResolvedValue(response(member));
   openTab();
   await screen.findByText('Synthetic case');
-  await act(async () => fireEvent.focus(window));
+  await act(() => Promise.resolve(fireEvent.focus(window)));
   expect(fetchViewer).toHaveBeenCalledOnce();
   now.mockReturnValue(31_000);
-  await act(async () => fireEvent(document, new Event('visibilitychange')));
+  await act(() => Promise.resolve(fireEvent(document, new Event('visibilitychange'))));
   expect(fetchViewer).toHaveBeenCalledOnce();
   visibility.mockReturnValue('visible');
-  await act(async () => fireEvent(document, new Event('visibilitychange')));
+  await act(() => Promise.resolve(fireEvent(document, new Event('visibilitychange'))));
   expect(fetchViewer).toHaveBeenCalledTimes(2);
-  await act(async () => fireEvent.focus(window));
+  await act(() => Promise.resolve(fireEvent.focus(window)));
   expect(fetchViewer).toHaveBeenCalledTimes(2);
   now.mockReturnValue(61_000);
   fetchViewer.mockResolvedValue(response(otherMember));
-  await act(async () => fireEvent.focus(window));
+  await act(() => Promise.resolve(fireEvent.focus(window)));
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
 });
 
@@ -272,7 +272,7 @@ it.each([201, 403, 429, 503])('keeps a confirmed open form on HTTP %s', async st
   fetchViewer.mockResolvedValue(
     htmlResponse(`<div data-viewer="${accountTabViewer(otherMember)}"></div>`, status)
   );
-  await act(async () => fireEvent.focus(window));
+  await act(() => Promise.resolve(fireEvent.focus(window)));
   expect(input).toBeVisible();
   expect(input).toHaveValue('Unsent text');
   expect(replace).not.toHaveBeenCalled();

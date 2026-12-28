@@ -231,12 +231,17 @@ function MemberClaimsViewerTable({
                   const views = phase && phases[phase];
                   const waiting = claim.waitingForMember === true;
                   const office = data.memberCounts && phase !== 'draft' && phase !== null;
+                  const rowPhase = () => {
+                    if (!views) return views;
+                    if (waiting) return views.you;
+                    return office ? views.office : views.neutral;
+                  };
                   return (
                     <MemberClaimRow
                       key={claim.id}
                       claim={claim}
                       waiting={waiting}
-                      phase={views && (waiting ? views.you : office ? views.office : views.neutral)}
+                      phase={rowPhase()}
                       locale={locale}
                       formatCategory={formatCategory}
                       headerIdPrefix={headerId}

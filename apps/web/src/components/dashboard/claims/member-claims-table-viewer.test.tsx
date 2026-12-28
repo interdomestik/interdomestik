@@ -48,7 +48,7 @@ describe('member claims viewer isolation', () => {
     expect(
       screen.queryByText('Showing the previous results while updating…')
     ).not.toBeInTheDocument();
-    await act(async () => finishB(response(bCases)));
+    await act(() => Promise.resolve(finishB(response(bCases))));
     expect(await screen.findByRole('link', { name: 'Member B case' })).toBeVisible();
     expect(screen.getByText(bCompletion)).toBeVisible();
 
@@ -60,7 +60,7 @@ describe('member claims viewer isolation', () => {
     commit('status=your-turn');
     expectNoMemberA();
     expect(screen.getByRole('link', { name: 'Member B case' })).toBeVisible();
-    await act(async () => finishFilter(response(wireResponse([], viewerB))));
+    await act(() => Promise.resolve(finishFilter(response(wireResponse([], viewerB)))));
     await screen.findByTestId('member-claims-empty');
     expectNoMemberA();
 
@@ -94,7 +94,7 @@ describe('member claims viewer isolation', () => {
       expect(await screen.findByRole('link', { name: 'Member B case' })).toBeVisible();
       expect(signalA?.aborted).toBe(true);
 
-      await act(async () => finishA(response(body)));
+      await act(() => Promise.resolve(finishA(response(body))));
       expectNoMemberA();
       expect(screen.getByText(bCompletion)).toBeVisible();
       expect(queryClient.getQueryData(['claims', 'member', viewerA, { page: 1 }])).toBeUndefined();
@@ -126,7 +126,7 @@ describe('member claims viewer isolation', () => {
 
     commit('status=office&search=private+name');
     expect(screen.getByRole('link', { name: 'Member A first case' })).toBeVisible();
-    await act(async () => finish(response(body)));
+    await act(() => Promise.resolve(finish(response(body))));
 
     expect(replace).toHaveBeenCalledExactlyOnceWith('/en/member');
     expectNoMemberA();

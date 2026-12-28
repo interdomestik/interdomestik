@@ -53,62 +53,9 @@ export function StaffCaseNextStep({
   tClaims: Translate;
 }>) {
   if (picture && attention && (attention.task || attention.deadline)) {
-    const { task, deadline } = attention;
-    return (
-      <span
-        data-testid={followUp ? 'staff-claim-overdue-follow-up' : 'staff-claim-next-actor'}
-        data-actor={attention.nextActor}
-      >
-        {followUp && (
-          <span
-            id={followUp.id}
-            className="sr-only"
-            data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
-          >
-            {followUp.text}
-          </span>
-        )}
-        <span className="block">{tClaims(TASK_KEYS[task ?? 'register'])}</span>
-        {deadline && (
-          <span className="block" data-testid="staff-claim-deadline">
-            {tClaims(
-              deadline.source === 'member_request'
-                ? 'staff_queue.picture.member_deadline'
-                : 'staff_queue.picture.office_deadline'
-            )}{' '}
-            <time dateTime={deadline.dueAt}>
-              {formatPilotDateTime(deadline.dueAt, locale ?? 'en', deadline.dueAt)}
-            </time>
-          </span>
-        )}
-      </span>
-    );
+    return renderPictureStep(attention);
   }
-  if (followUp && picture) {
-    const register = attention?.overdueFollowUpSource === 'case_register';
-    return (
-      <span data-testid="staff-claim-overdue-follow-up">
-        <span
-          id={followUp.id}
-          className="sr-only"
-          data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
-        >
-          {followUp.text}
-        </span>
-        <span className="block">
-          {tClaims(
-            register ? 'staff_queue.picture.register_task' : 'staff_queue.picture.contact_member'
-          )}
-        </span>
-        <span className="block" data-testid="staff-claim-deadline">
-          {tClaims(
-            register ? 'staff_queue.picture.office_deadline' : 'staff_queue.picture.member_deadline'
-          )}{' '}
-          <time dateTime={attention?.overdueFollowUpDueAt ?? undefined}>{followUp.date}</time>
-        </span>
-      </span>
-    );
-  }
+  if (followUp && picture) return renderPictureFollowUp(followUp);
   if (followUp) {
     return (
       <span data-testid="staff-claim-overdue-follow-up">
@@ -158,6 +105,65 @@ export function StaffCaseNextStep({
     );
   }
   return null;
+
+  function renderPictureStep(knownAttention: AssignedClaimAttention) {
+    const { task, deadline } = knownAttention;
+    return (
+      <span
+        data-testid={followUp ? 'staff-claim-overdue-follow-up' : 'staff-claim-next-actor'}
+        data-actor={knownAttention.nextActor}
+      >
+        {followUp && (
+          <span
+            id={followUp.id}
+            className="sr-only"
+            data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
+          >
+            {followUp.text}
+          </span>
+        )}
+        <span className="block">{tClaims(TASK_KEYS[task ?? 'register'])}</span>
+        {deadline && (
+          <span className="block" data-testid="staff-claim-deadline">
+            {tClaims(
+              deadline.source === 'member_request'
+                ? 'staff_queue.picture.member_deadline'
+                : 'staff_queue.picture.office_deadline'
+            )}{' '}
+            <time dateTime={deadline.dueAt}>
+              {formatPilotDateTime(deadline.dueAt, locale ?? 'en', deadline.dueAt)}
+            </time>
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  function renderPictureFollowUp(followUp: { text: string; date: string; id?: string }) {
+    const register = attention?.overdueFollowUpSource === 'case_register';
+    return (
+      <span data-testid="staff-claim-overdue-follow-up">
+        <span
+          id={followUp.id}
+          className="sr-only"
+          data-testid={followUp.id ? 'staff-claim-register-follow-up' : undefined}
+        >
+          {followUp.text}
+        </span>
+        <span className="block">
+          {tClaims(
+            register ? 'staff_queue.picture.register_task' : 'staff_queue.picture.contact_member'
+          )}
+        </span>
+        <span className="block" data-testid="staff-claim-deadline">
+          {tClaims(
+            register ? 'staff_queue.picture.office_deadline' : 'staff_queue.picture.member_deadline'
+          )}{' '}
+          <time dateTime={attention?.overdueFollowUpDueAt ?? undefined}>{followUp.date}</time>
+        </span>
+      </span>
+    );
+  }
 }
 
 export function getOverdueFollowUp(

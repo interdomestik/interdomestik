@@ -61,12 +61,16 @@ export function MemberClaimDetailOpsPage({
   const messagingSectionRef = useRef<HTMLElement | null>(null);
   const locale = useLocale();
   const t = useTranslations('claims');
-  const notice =
-    turn.kind === 'unread'
-      ? t('informationRequests.retryRead')
-      : turn.kind === 'lifecycle'
-        ? undefined
-        : t('memberCase.request.from');
+  const infoTitle = () => {
+    if (turn.kind === 'unread') {
+      return t('informationRequests.retryRead');
+    }
+    if (turn.kind === 'lifecycle') {
+      return undefined;
+    }
+    return t('memberCase.request.from');
+  };
+  const notice = infoTitle();
   const tAssurance = useTranslations('claims-tracking.tracking.assurance');
   const tContinuity = useTranslations('claims.detail.continuity');
   const translateTrackingLabel = useTrackingLabelTranslator();

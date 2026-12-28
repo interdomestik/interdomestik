@@ -161,17 +161,17 @@ vi.mock('@interdomestik/domain-claims', () => ({
   ACTIONABLE_CLAIM_STATUSES: ['submitted', 'verification', 'evaluation', 'negotiation', 'court'],
   getInformationRequests: hoisted.getInformationRequestsMock,
   getStaffClaimDetail: hoisted.getStaffClaimDetailMock,
-  readStaffCaseQueueAttention: vi.fn(async () => ({
-    nextActor: 'untracked',
-    overdueFollowUpDueAt: null,
-  })),
+  readStaffCaseQueueAttention: vi.fn(() =>
+    Promise.resolve({
+      nextActor: 'untracked',
+      overdueFollowUpDueAt: null,
+    })
+  ),
   readNoFeeEvidenceForAssignedStaff: hoisted.readNoFeeEvidenceMock,
 }));
-
 vi.mock('./_core', () => ({
   getPublicStatusHistoryCore: hoisted.getPublicStatusHistoryCoreMock,
 }));
-
 vi.mock('@/features/staff/claims/assignment-options', () => ({
   getStaffAssignmentOptions: hoisted.getStaffAssignmentOptionsMock,
 }));

@@ -35,6 +35,39 @@ export function BranchHome({
     { id: 'sla-breaches', label: t('home.late_cases'), value: kpis.slaBreaches, Icon: Clock },
   ];
 
+  const priorityCard = () => {
+    if (oldestLateCase) {
+      return (
+        <OfficeNextAction tone="warning" className={styles.hero} testId="branch-home-late">
+          <Status tone="turn" className={styles.deadlineStatus}>
+            <Clock aria-hidden="true" />
+            {t('home.deadline_passed')}
+          </Status>
+          <div className={styles.heroBody}>
+            <h2>{oldestLateCase.title}</h2>
+            <DeadlineArt />
+          </div>
+          {lateCaseSegment !== null && (
+            <Button asChild className={styles.heroLink}>
+              <Link href={`/admin/claims/${lateCaseSegment}`} prefetch={false}>
+                <ArrowRight aria-hidden="true" className="shrink-0" />
+                <span>{t('home.view_late_case')}</span>
+              </Link>
+            </Button>
+          )}
+        </OfficeNextAction>
+      );
+    }
+    if (kpis.slaBreaches === 0) {
+      return (
+        <p className={`${office.panel} ${styles.calm}`} data-testid="branch-home-calm">
+          <Clock aria-hidden="true" />
+          {t('home.no_late_cases')}
+        </p>
+      );
+    }
+    return null;
+  };
   return (
     <div
       {...OFFICE_FORM}
@@ -48,31 +81,7 @@ export function BranchHome({
 
       <div className={styles.columns}>
         <div className={styles.stack}>
-          {oldestLateCase ? (
-            <OfficeNextAction tone="warning" className={styles.hero} testId="branch-home-late">
-              <Status tone="turn" className={styles.deadlineStatus}>
-                <Clock aria-hidden="true" />
-                {t('home.deadline_passed')}
-              </Status>
-              <div className={styles.heroBody}>
-                <h2>{oldestLateCase.title}</h2>
-                <DeadlineArt />
-              </div>
-              {lateCaseSegment !== null && (
-                <Button asChild className={styles.heroLink}>
-                  <Link href={`/admin/claims/${lateCaseSegment}`} prefetch={false}>
-                    <ArrowRight aria-hidden="true" className="shrink-0" />
-                    <span>{t('home.view_late_case')}</span>
-                  </Link>
-                </Button>
-              )}
-            </OfficeNextAction>
-          ) : kpis.slaBreaches === 0 ? (
-            <p className={`${office.panel} ${styles.calm}`} data-testid="branch-home-calm">
-              <Clock aria-hidden="true" />
-              {t('home.no_late_cases')}
-            </p>
-          ) : null}
+          {priorityCard()}
 
           <section
             className={`${office.panel} ${styles.card}`}

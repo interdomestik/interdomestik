@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { expectReflow } from './staff-case-workspace-presentation';
+import { runSequentially } from '../utils/run-sequentially';
 
 // The section index is a focus-revealed nav, separate from the case disclosures.
 const WORKSPACE_ROWS = {
@@ -39,17 +40,17 @@ export async function expectStaffCaseRows(page: Page, workspace: Locator) {
   const rows = Object.entries(WORKSPACE_ROWS);
   await expect(summaries).toHaveCount(rows.length);
   await expectReflow(page);
-  for (const [name, selector] of rows) {
+  await runSequentially(rows, async ([name, selector]) => {
     const content = workspace.locator(selector);
     await expect(content, name).toHaveCount(1);
     const row = content.locator('xpath=ancestor::details[@data-case-disclosure][1]');
     const summary = row.locator(':scope > summary');
     await expect(row, name).toHaveJSProperty('open', false);
     const parents = await row.locator('xpath=ancestor::details[@data-case-disclosure]').all();
-    for (const parent of parents) {
+    await runSequentially(parents, async parent => {
       await parent.locator(':scope > summary').press('Enter');
       await expect(parent).toHaveJSProperty('open', true);
-    }
+    });
     await expect(summary, name).toBeVisible();
     await summary.press('Enter');
     await expect(row).toHaveJSProperty('open', true);
@@ -57,11 +58,12 @@ export async function expectStaffCaseRows(page: Page, workspace: Locator) {
     await expectReflow(page);
     await summary.click();
     await expect(row).toHaveJSProperty('open', false);
-    for (const parent of parents.reverse()) {
+    parents.reverse();
+    await runSequentially(parents, async parent => {
       await parent.locator(':scope > summary').click();
       await expect(parent).toHaveJSProperty('open', false);
-    }
-  }
+    });
+  });
 }
 
 export async function expectStaffCaseWords(workspace: Locator) {
@@ -83,23 +85,24 @@ export async function expectStaffCaseWords(workspace: Locator) {
 }
 
 export async function expectStaffCaseLayout(page: Page, workspace: Locator) {
-  for (const width of [360, 375, 390, 430, 320]) {
+  await runSequentially([360, 375, 390, 430, 320], async width => {
     await page.setViewportSize({ width, height: 844 });
     await expectReflow(page);
     const picker = await workspace.locator('#claim-status-select').boundingBox();
     expect(picker?.height).toBeGreaterThanOrEqual(44);
     expect(picker?.width).toBeGreaterThanOrEqual(44);
-    for (const control of [
+    const controls = [
       'staff-assign-claim-button',
       'staff-update-claim-button',
       'send-message-button',
-    ]) {
+    ];
+    await runSequentially(controls, async control => {
       const box = await workspace.getByTestId(control).filter({ visible: true }).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(56);
-    }
+    });
     const sectionNav = workspace.getByTestId('staff-claim-workspace-nav');
     await expect(sectionNav.getByRole('link')).toHaveCount(WORKSPACE_SECTIONS.length);
-    for (const section of WORKSPACE_SECTIONS) {
+    await runSequentially(WORKSPACE_SECTIONS, async section => {
       const link = sectionNav.locator(`a[href="#${section}"]`);
       await expect(link).toHaveCount(1);
       await link.focus();
@@ -118,6 +121,6 @@ export async function expectStaffCaseLayout(page: Page, workspace: Locator) {
           })
         )
         .toBeGreaterThanOrEqual(0);
-    }
-  }
+    });
+  });
 }

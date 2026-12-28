@@ -6,6 +6,7 @@ import sq from '../../src/messages/sq/claims.json';
 import sr from '../../src/messages/sr/claims.json';
 import type { ReadResultAudience } from './information-request-read-result.fixture';
 import { activateRootFontScale } from './staff-case-workspace-presentation';
+import { runSequentially } from '../utils/run-sequentially';
 
 type LayoutContext = Readonly<{
   page: Page;
@@ -71,10 +72,10 @@ export async function expectRecoveryContained(
       ...CATALOG_LABELS.map(([locale, label]) => ({ name: locale, target: ctx.retry, label })),
     ];
     const table: ({ name: string } & ReturnType<typeof measureFit>)[] = [];
-    for (const { name, target, label } of rows) {
+    await runSequentially(rows, async ({ name, target, label }) => {
       await target.scrollIntoViewIfNeeded();
       table.push({ name, ...(await target.evaluate(measureFit, label)) });
-    }
+    });
     const body = JSON.stringify({ scope: LAYOUT_SCOPE, rootFontPx: scaled, rows: table });
     const artifact = `information-request-read-recovery-${ctx.audience}-fit`;
     await testInfo.attach(artifact, { body, contentType: 'application/json' });

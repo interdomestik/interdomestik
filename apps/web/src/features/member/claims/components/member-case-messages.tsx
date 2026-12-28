@@ -162,7 +162,16 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
   if (!disclosure) return panel;
 
   const error = state.loadError || state.readError || state.sendStatus === 'error';
-  const notice = error ? t('retry') : unseen ? tNotifications('newMessage') : undefined;
+  const messageStatusLabel = () => {
+    if (error) {
+      return t('retry');
+    }
+    if (unseen) {
+      return tNotifications('newMessage');
+    }
+    return undefined;
+  };
+  const notice = messageStatusLabel();
   return (
     <MemberClaimSection
       label={disclosure.label}

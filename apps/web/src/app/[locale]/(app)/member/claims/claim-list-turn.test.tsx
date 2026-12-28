@@ -27,10 +27,10 @@ vi.mock('@/lib/privacy/require-member-acceptance', () => ({
   requireMemberAcceptancePage: admit,
 }));
 vi.mock('./new-case-entry.server', () => ({
-  resolveMemberNewCaseEntry: async () => ({ href: '/member/claims/new', kind: 'case' }),
+  resolveMemberNewCaseEntry: () => Promise.resolve({ href: '/member/claims/new', kind: 'case' }),
 }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: async () => (key: string) => key,
+  getTranslations: () => Promise.resolve((key: string) => key),
   setRequestLocale: vi.fn(),
 }));
 
@@ -117,7 +117,11 @@ describe('member claims list phases', () => {
     const finish = deferFetch();
     await renderClaims();
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
-    await act(async () => finish({ ok: true, json: async () => wireResponse(rows) } as Response));
+    await act(() =>
+      Promise.resolve(
+        finish({ ok: true, json: () => Promise.resolve(wireResponse(rows)) } as Response)
+      )
+    );
     await screen.findByRole('link', { name: 'Office case' });
     expect(within(rowFor('Office case')).getByText(office)).toBeVisible();
   });

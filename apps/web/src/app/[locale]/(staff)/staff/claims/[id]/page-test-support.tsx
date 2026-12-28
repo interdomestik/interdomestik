@@ -26,10 +26,12 @@ const hoisted = vi.hoisted(() => ({
       },
     })
   ),
-  readStaffCaseQueueAttentionMock: vi.fn(async () => ({
-    nextActor: 'untracked' as const,
-    overdueFollowUpDueAt: null,
-  })),
+  readStaffCaseQueueAttentionMock: vi.fn(() =>
+    Promise.resolve({
+      nextActor: 'untracked' as const,
+      overdueFollowUpDueAt: null,
+    })
+  ),
   getStaffClaimDetailMock: vi.fn(() =>
     Promise.resolve({
       claim: {

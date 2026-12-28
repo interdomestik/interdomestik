@@ -10,6 +10,10 @@ import cards from './admin-home-cards.module.css';
 
 const PAYMENTS = '/admin/leads';
 
+function euroDecimals(amount: number) {
+  return amount % 100 === 0 ? 0 : 2;
+}
+
 export function AdminHomePayments({
   rows,
   count,
@@ -61,7 +65,7 @@ export function AdminHomePayments({
                 </span>{' '}
                 <strong className={cards.amount}>
                   {currency === 'EUR'
-                    ? formatEuro(amount / 100, locale, amount % 100 === 0 ? 0 : 2)
+                    ? formatEuro(amount / 100, locale, euroDecimals(amount))
                     : (formatClaimAmount(String(amount / 100), currency, locale) ?? '—')}
                 </strong>
                 <ChevronRight aria-hidden="true" />

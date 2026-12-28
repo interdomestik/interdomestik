@@ -82,14 +82,14 @@ export function MemberCaseHero({
   const home = useTranslations('dashboard.portal.home');
   const locale = useLocale();
   const state = memberCaseHeroState(claim, turn);
-  const request =
+  const memberRequest =
     turn.kind === 'member' && (state === 'you' || state === 'returned') ? turn.request : null;
   const explanation =
-    request?.explanationForMember ??
+    memberRequest?.explanationForMember ??
     (turn.kind === 'office' && (state === 'office' || state === 'returned')
       ? turn.request.explanationForMember
       : null);
-  const photo = request ? asksForChassisPhoto(request) : false;
+  const photo = memberRequest ? asksForChassisPhoto(memberRequest) : false;
   const headline = {
     you: copy('phase.you'),
     office: copy('phase.office'),
@@ -107,12 +107,45 @@ export function MemberCaseHero({
     end || state === 'returned' || state === 'court'
       ? localizeMemberRecoveryPublicNote(claim.progressSummary.latestUpdateNote, t)
       : null;
-  const target =
-    state === 'resolved'
-      ? MEMBER_CLAIM_DETAIL_SECTION_IDS.history
-      : state === 'rejected'
-        ? MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence
-        : null;
+  const closedSection = () => {
+    if (state === 'resolved') {
+      return MEMBER_CLAIM_DETAIL_SECTION_IDS.history;
+    }
+    if (state === 'rejected') {
+      return MEMBER_CLAIM_DETAIL_SECTION_IDS.evidence;
+    }
+    return null;
+  };
+  const target = closedSection();
+
+  function renderRequest(request: NonNullable<typeof memberRequest>) {
+    return (
+      <>
+        <p data-testid="member-case-turn-what">
+          {photo ? home('chassis_missing') : previewWords(request.requestedInformation, 12)}
+        </p>
+        {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
+        <dl className={styles.deadline}>
+          <div>
+            <dt>{copy('case.yourDeadline')}</dt>
+            <dd data-testid="member-case-turn-until">
+              <time dateTime={request.dueAt}>
+                {formatPilotTime(request.dueAt, '') === '23:59'
+                  ? formatPilotDate(request.dueAt, locale, '')
+                  : formatPilotDateTime(request.dueAt, locale, '')}
+              </time>
+            </dd>
+          </div>
+        </dl>
+        {hasOfficeDeadlinePassed(request.dueAt) && (
+          <p className="text-sm font-semibold">{copy('request.late')}</p>
+        )}
+        {canUpload && (
+          <CaseDocumentLink claimId={claim.id} requestId={request.requestId} photo={photo} />
+        )}
+      </>
+    );
+  }
 
   return (
     <section className={styles.hero} data-state={state} data-testid="member-case-hero">
@@ -120,31 +153,8 @@ export function MemberCaseHero({
         <h2 data-testid="member-claim-turn">{headline}</h2>
         {photo ? <ChassisPhotoArt /> : <DocumentRequestArt />}
       </div>
-      {request ? (
-        <>
-          <p data-testid="member-case-turn-what">
-            {photo ? home('chassis_missing') : previewWords(request.requestedInformation, 12)}
-          </p>
-          {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
-          <dl className={styles.deadline}>
-            <div>
-              <dt>{copy('case.yourDeadline')}</dt>
-              <dd data-testid="member-case-turn-until">
-                <time dateTime={request.dueAt}>
-                  {formatPilotTime(request.dueAt, '') === '23:59'
-                    ? formatPilotDate(request.dueAt, locale, '')
-                    : formatPilotDateTime(request.dueAt, locale, '')}
-                </time>
-              </dd>
-            </div>
-          </dl>
-          {hasOfficeDeadlinePassed(request.dueAt) && (
-            <p className="text-sm font-semibold">{copy('request.late')}</p>
-          )}
-          {canUpload && (
-            <CaseDocumentLink claimId={claim.id} requestId={request.requestId} photo={photo} />
-          )}
-        </>
+      {memberRequest ? (
+        renderRequest(memberRequest)
       ) : (
         <>
           {publicNote && <p>{previewWords(publicNote, 12)}</p>}

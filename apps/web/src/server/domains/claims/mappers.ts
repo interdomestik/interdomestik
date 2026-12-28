@@ -142,11 +142,15 @@ export function mapClaimsToDto(
 
   // Facets keep search and scope but drop the status filter, so the tabs show every bucket. The
   // listed population is the selected bucket when a status filter is active.
+  const statusCount = () => {
+    if (statusFilter) {
+      return facets[statusFilter];
+    }
+    return facets.total;
+  };
   const totalCount =
     facets.matching ??
-    (memberCounts && memberBucket
-      ? memberCounts[memberBucket]
-      : Number((statusFilter ? facets[statusFilter] : facets.total) || 0));
+    (memberCounts && memberBucket ? memberCounts[memberBucket] : Number(statusCount() || 0));
 
   return {
     rows: mappedRows,

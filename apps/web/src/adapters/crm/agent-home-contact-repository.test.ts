@@ -16,9 +16,11 @@ const authority = mintTestTenantAuthority('tenant-a', {
 });
 
 it('builds one ranked CRM-only query with own-record predicates for each clock', async () => {
-  const execute = vi.fn(async (_query: string, _params: unknown[]) => ({
-    rows: [['lead-a', 'Contact', null, 'tenant-a', 'branch-a', 'agent-a']],
-  }));
+  const execute = vi.fn((_query: string, _params: unknown[]) =>
+    Promise.resolve({
+      rows: [['lead-a', 'Contact', null, 'tenant-a', 'branch-a', 'agent-a']],
+    })
+  );
   const db = drizzle(execute);
   hoisted.run.mockImplementationOnce((_authority, read) => read(db));
 

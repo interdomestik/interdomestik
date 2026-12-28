@@ -20,10 +20,12 @@ const createdAt = '2026-12-26 00:00:00';
 const dueAt = '2026-12-29T00:00:00.000Z';
 
 function setup() {
-  const query = vi.fn(async (_sql: string, _params: unknown[]) => ({ rows: [] as unknown[][] }));
+  const query = vi.fn((_sql: string, _params: unknown[]) =>
+    Promise.resolve({ rows: [] as unknown[][] })
+  );
   const db = drizzle(query);
-  run.mockImplementation(async (_authority, read: (tx: TenantTransaction) => unknown) =>
-    read(db as unknown as TenantTransaction)
+  run.mockImplementation((_authority, read: (tx: TenantTransaction) => unknown) =>
+    Promise.resolve(read(db as unknown as TenantTransaction))
   );
   return query;
 }

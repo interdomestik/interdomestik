@@ -64,19 +64,21 @@ export function openTab(person = member) {
 }
 
 export async function announceMarker() {
-  await act(async () => {
+  await act(() => {
     fireEvent(window, new StorageEvent('storage', { key: ACCOUNT_TAB_MARKER }));
+    return Promise.resolve();
   });
 }
 
 export async function pageshow(persisted: boolean) {
-  await act(async () => {
+  await act(() => {
     fireEvent(window, new PageTransitionEvent('pageshow', { persisted }));
+    return Promise.resolve();
   });
 }
 
 export function holdResponse() {
   let resolve!: (value: Response) => void;
   fetchViewer.mockReturnValueOnce(new Promise<Response>(done => (resolve = done)));
-  return (value: Response) => act(async () => resolve(value));
+  return (value: Response) => act(() => Promise.resolve(resolve(value)));
 }

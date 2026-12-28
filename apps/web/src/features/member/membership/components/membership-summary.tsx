@@ -39,8 +39,16 @@ function summaryFacts(membership: Summary | undefined, proof: MemberCardSubscrip
   let status = stored;
   if (!access && (stored === 'past_due' || (ongoing && ended))) status = 'expired';
   else if (!access && ongoing) status = 'unknown';
-  const tone =
-    (stored === 'past_due' && access) || pending ? 'attention' : access ? 'valid' : 'inactive';
+  const membershipTone = () => {
+    if ((stored === 'past_due' && access) || pending) {
+      return 'attention';
+    }
+    if (access) {
+      return 'valid';
+    }
+    return 'inactive';
+  };
+  const tone = membershipTone();
   const graceUntil = access && stored === 'past_due' ? record?.gracePeriodEndsAt : null;
   const day =
     pending || status === 'unknown' || (status === 'canceled' && !ended)
@@ -83,19 +91,50 @@ export function MembershipSummary({
   const displayedDay = facts.graceUntil
     ? formatPilotDate(facts.graceUntil, locale, '')
     : formatLastCoveredDay(facts.day, locale, '', facts.start);
+  const coveredDayLabel = () => {
+    if (facts.ended) {
+      return 'ended';
+    }
+    return 'until';
+  };
   const dayLabel = facts.graceUntil
     ? tDunning('grace_deadline_future_label')
-    : t(facts.ended ? 'ended' : 'until');
+    : t(coveredDayLabel());
   const planName = offer?.name ?? membership?.plan?.name;
   const tone = readFailed ? 'inactive' : facts.tone;
-  const Sign = readFailed
-    ? AlertCircle
-    : tone === 'valid'
-      ? CircleCheck
-      : tone === 'attention'
-        ? Clock
-        : CircleMinus;
+  const membershipSign = () => {
+    if (readFailed) {
+      return AlertCircle;
+    }
+    if (tone === 'valid') {
+      return CircleCheck;
+    }
+    if (tone === 'attention') {
+      return Clock;
+    }
+    return CircleMinus;
+  };
+  const Sign = membershipSign();
 
+  const membershipPlan = () => {
+    if (planName) {
+      return (
+        <span className="block font-semibold" data-testid="membership-summary-plan">
+          {planName}
+          {offer && !membership?.sponsorCoverage ? (
+            <>
+              {' '}
+              · {offer.price} {offer.period}
+            </>
+          ) : null}
+        </span>
+      );
+    }
+    if (membership) {
+      return <span>{tPage('overview.unknownPlan')}</span>;
+    }
+    return null;
+  };
   return (
     <MembershipCard
       className={styles.card}
@@ -116,19 +155,7 @@ export function MembershipSummary({
       }
       detail={
         <>
-          {planName ? (
-            <span className="block font-semibold" data-testid="membership-summary-plan">
-              {planName}
-              {offer && !membership?.sponsorCoverage ? (
-                <>
-                  {' '}
-                  · {offer.price} {offer.period}
-                </>
-              ) : null}
-            </span>
-          ) : membership ? (
-            <span>{tPage('overview.unknownPlan')}</span>
-          ) : null}
+          {membershipPlan()}
           {displayedDay && !readFailed ? (
             <span className={styles.day} data-testid="membership-last-covered-day">
               {dayLabel}: {displayedDay}

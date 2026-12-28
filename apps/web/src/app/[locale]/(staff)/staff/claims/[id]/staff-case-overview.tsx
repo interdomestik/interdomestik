@@ -138,103 +138,136 @@ export function StaffCaseOverview({
       target: SECTION_HISTORY,
     },
   };
-  const actionKey = closed
-    ? 'history'
-    : assignment
-      ? 'assign'
-      : (task ?? (phase === 'court' ? 'court' : 'status'));
+  const nextActionKey = () => {
+    if (closed) return 'history';
+    if (assignment) return 'assign';
+    return task ?? (phase === 'court' ? 'court' : 'status');
+  };
+  const actionKey = nextActionKey();
   const action = actions[actionKey];
-  const state = assignment
-    ? t('details.picture.unassigned')
-    : overdue
-      ? t('staff_queue.picture.late')
-      : memberTurn
-        ? t('details.picture.waiting')
-        : phase === 'resolved'
-          ? tEvidence('memberCase.phase.resolved')
-          : phaseLabel;
-  const turn = closed
-    ? { label: tEvidence('memberCase.turn.closed'), icon: Check }
-    : memberTurn
-      ? { label: tEvidence('informationRequests.nextActor.member'), icon: UserRound }
-      : phase === 'draft' || attention === null || (active && !unassigned && !isAssignedStaff)
-        ? {
-            label: phase === 'draft' ? statusLabel : t('details.picture.turn_unavailable'),
-            icon: Minus,
-          }
-        : { label: t('details.picture.office'), icon: Building2 };
-  const Art = task === 'await' ? ChassisPhotoArt : assignment ? OpenCasesArt : DocumentRequestArt;
+  const caseState = () => {
+    if (assignment) {
+      return t('details.picture.unassigned');
+    }
+    if (overdue) {
+      return t('staff_queue.picture.late');
+    }
+    if (memberTurn) {
+      return t('details.picture.waiting');
+    }
+    if (phase === 'resolved') {
+      return tEvidence('memberCase.phase.resolved');
+    }
+    return phaseLabel;
+  };
+  const state = caseState();
+  const caseTurn = () => {
+    if (closed) {
+      return { label: tEvidence('memberCase.turn.closed'), icon: Check };
+    }
+    if (memberTurn) {
+      return { label: tEvidence('informationRequests.nextActor.member'), icon: UserRound };
+    }
+    if (phase === 'draft' || attention === null || (active && !unassigned && !isAssignedStaff)) {
+      return {
+        label: phase === 'draft' ? statusLabel : t('details.picture.turn_unavailable'),
+        icon: Minus,
+      };
+    }
+    return { label: t('details.picture.office'), icon: Building2 };
+  };
+  const turn = caseTurn();
+  const nextActionArt = () => {
+    if (task === 'await') {
+      return ChassisPhotoArt;
+    }
+    if (assignment) {
+      return OpenCasesArt;
+    }
+    return DocumentRequestArt;
+  };
+  const Art = nextActionArt();
   const target = (
     <a href={`#${action.target}`} data-claim-row-jump>
       <action.icon aria-hidden="true" />
       <span>{action.label}</span>
     </a>
   );
+  const nextActionTitle = () => {
+    if (staff && attention === null && !closed) {
+      return t('details.picture.read_failed');
+    }
+    if (staff || closed) {
+      return action.summary;
+    }
+    return statusLabel;
+  };
+  const displayDeadline = () => {
+    if (deadline) {
+      return {
+        dueAt: deadline.dueAt,
+        late: overdue,
+        label: t(
+          deadline.source === 'member_request'
+            ? 'staff_queue.picture.member_deadline'
+            : 'staff_queue.picture.office_deadline'
+        ),
+      };
+    }
+    if (attention === null) {
+      return null;
+    }
+    return undefined;
+  };
+  function renderNextAction() {
+    return (
+      <OfficeNextAction
+        className={overdue ? `${styles.hero} ${styles.late}` : styles.hero}
+        testId={staff ? 'staff-case-next-action' : 'staff-case-readonly-action'}
+        tone={overdue ? 'warning' : 'primary'}
+      >
+        <span
+          className={styles.heroState}
+          data-testid="staff-case-state"
+          data-tone={overdue ? 'late' : undefined}
+        >
+          {overdue ? <Clock aria-hidden="true" /> : <action.icon aria-hidden="true" />}
+          {state}
+        </span>
+        <div className={styles.heroContent}>
+          <h2>{nextActionTitle()}</h2>
+          <Art />
+        </div>
+        <p className={styles.member}>
+          {t('details.staff_member.section_title')}: {memberName}
+        </p>
+        {staff && active && attention !== null && (
+          <Button asChild className={styles.heroLink}>
+            {target}
+          </Button>
+        )}
+        {staff && closed && (
+          <a className={styles.historyLink} href={`#${SECTION_HISTORY}`} data-claim-row-jump>
+            <action.icon aria-hidden="true" />
+            <span>{action.label}</span>
+          </a>
+        )}
+        {readOnlyLabel && (
+          <p className={styles.member} data-testid="staff-claim-readonly-notice">
+            {readOnlyLabel}
+          </p>
+        )}
+      </OfficeNextAction>
+    );
+  }
+
   return (
     <>
-      {phase !== 'draft' && (
-        <OfficeNextAction
-          className={overdue ? `${styles.hero} ${styles.late}` : styles.hero}
-          testId={staff ? 'staff-case-next-action' : 'staff-case-readonly-action'}
-          tone={overdue ? 'warning' : 'primary'}
-        >
-          <span
-            className={styles.heroState}
-            data-testid="staff-case-state"
-            data-tone={overdue ? 'late' : undefined}
-          >
-            {overdue ? <Clock aria-hidden="true" /> : <action.icon aria-hidden="true" />}
-            {state}
-          </span>
-          <div className={styles.heroContent}>
-            <h2>
-              {staff && attention === null && !closed
-                ? t('details.picture.read_failed')
-                : staff || closed
-                  ? action.summary
-                  : statusLabel}
-            </h2>
-            <Art />
-          </div>
-          <p className={styles.member}>
-            {t('details.staff_member.section_title')}: {memberName}
-          </p>
-          {staff && active && attention !== null && (
-            <Button asChild className={styles.heroLink}>
-              {target}
-            </Button>
-          )}
-          {staff && closed && (
-            <a className={styles.historyLink} href={`#${SECTION_HISTORY}`} data-claim-row-jump>
-              <action.icon aria-hidden="true" />
-              <span>{action.label}</span>
-            </a>
-          )}
-          {readOnlyLabel && (
-            <p className={styles.member} data-testid="staff-claim-readonly-notice">
-              {readOnlyLabel}
-            </p>
-          )}
-        </OfficeNextAction>
-      )}
+      {phase !== 'draft' && renderNextAction()}
       <StaffCaseTurn
         turn={turn}
         hideDeadline={active && !unassigned && !isAssignedStaff}
-        deadline={
-          deadline
-            ? {
-                dueAt: deadline.dueAt,
-                late: overdue,
-                label: t(
-                  deadline.source === 'member_request'
-                    ? 'staff_queue.picture.member_deadline'
-                    : 'staff_queue.picture.office_deadline'
-                ),
-              }
-            : attention === null
-              ? null
-              : undefined
-        }
+        deadline={displayDeadline()}
         locale={locale}
         t={t}
       />

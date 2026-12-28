@@ -25,7 +25,7 @@ const switches: readonly (readonly [Role, Role])[] = [
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.beforeEach(({}, info) => {
-  test.skip(!['gate-ks-sq', 'gate-mk-mk'].includes(info.project.name), 'KS and MK gate projects');
+  info.skip(!['gate-ks-sq', 'gate-mk-mk'].includes(info.project.name), 'KS and MK gate projects');
 });
 
 async function signIn(page: Page, role: Role, info: TestInfo, search = '') {
@@ -237,7 +237,7 @@ test('two confirmed country-host tabs leave when one signs out during cutover', 
   const { origin, locale } = getProjectUrlInfo(info);
   const neutral = new URL('/account-tab', origin);
   neutral.hostname = neutral.hostname.replace(/^(ks|mk)\./, 'ida.');
-  test.skip(neutral.origin === origin, 'requires a country-host project');
+  info.skip(neutral.origin === origin, 'requires a country-host project');
 
   await signIn(page, 'member', info);
   const oldTab = await context.newPage();

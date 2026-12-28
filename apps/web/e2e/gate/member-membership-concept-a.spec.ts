@@ -72,7 +72,7 @@ test.describe('Member membership screen on concept A', () => {
     page,
     loginAs,
   }, info) => {
-    test.skip(getTenantFromTestInfo(info) !== 'ks', 'KS has the dedicated empty member fixture');
+    info.skip(getTenantFromTestInfo(info) !== 'ks', 'KS has the dedicated empty member fixture');
     await loginAs('member_empty');
     await gotoApp(page, routes.memberMembership('sq'), info, { marker: 'membership-page-ready' });
     const screen = visible(page.getByTestId('membership-page-ready'));

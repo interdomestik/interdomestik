@@ -15,6 +15,31 @@ function parseStatusFilter(status: string | null): ClaimStatusFilter {
     : undefined;
 }
 
+function parseMemberBucket(
+  requestedStatus: string | null
+): Exclude<MemberCaseFilter, 'all'> | undefined {
+  return requestedStatus === 'your-turn' ||
+    requestedStatus === 'office' ||
+    requestedStatus === 'closed'
+    ? requestedStatus
+    : undefined;
+}
+
+function serializeClaimRow(
+  claim: Awaited<ReturnType<typeof getClaimsListV2>>['rows'][number],
+  memberView: boolean
+) {
+  const row = {
+    ...claim,
+    createdAt: claim.createdAt ? new Date(claim.createdAt).toISOString() : null,
+    updatedAt: claim.updatedAt ? new Date(claim.updatedAt).toISOString() : null,
+  };
+  if (!memberView) return row;
+
+  const { requestedInformation, ...memberRow } = row;
+  return { ...memberRow, waitingForMember: typeof requestedInformation === 'string' };
+}
+
 export const GET = withMemberAcceptance(
   async (authorized, request) => {
     Sentry.setTag('slo_alert', 'd07.api.claims.latency');
@@ -27,12 +52,7 @@ export const GET = withMemberAcceptance(
     const requestedStatus = searchParams.get('status');
     const status = parseStatusFilter(requestedStatus);
     const memberView = searchParams.get('memberView') === '1';
-    const memberBucket: Exclude<MemberCaseFilter, 'all'> | undefined =
-      requestedStatus === 'your-turn' ||
-      requestedStatus === 'office' ||
-      requestedStatus === 'closed'
-        ? requestedStatus
-        : undefined;
+    const memberBucket = parseMemberBucket(requestedStatus);
     const memberExactStatus =
       !memberBucket && !status
         ? Object.values(MEMBER_STATUS_OPTIONS).find(value => value === requestedStatus)
@@ -55,17 +75,7 @@ export const GET = withMemberAcceptance(
 
       return NextResponse.json({
         success: true,
-        claims: result.rows.map(c => {
-          const row = {
-            ...c,
-            createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
-            updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null,
-          };
-          if (!memberView) return row;
-
-          const { requestedInformation, ...memberRow } = row;
-          return { ...memberRow, waitingForMember: typeof requestedInformation === 'string' };
-        }),
+        claims: result.rows.map(claim => serializeClaimRow(claim, memberView)),
         page: result.pagination.page,
         perPage: result.pagination.perPage,
         totalCount: result.pagination.totalCount,

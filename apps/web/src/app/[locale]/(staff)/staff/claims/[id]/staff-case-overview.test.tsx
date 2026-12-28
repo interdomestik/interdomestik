@@ -9,7 +9,7 @@ import { StaffCaseOverview } from './staff-case-overview';
 type OverviewProps = ComponentProps<typeof StaffCaseOverview>;
 
 vi.mock('next-intl/server', () => ({
-  getTranslations: async () => (key: string) => key,
+  getTranslations: () => Promise.resolve((key: string) => key),
 }));
 
 async function show(overrides: Partial<OverviewProps> = {}) {

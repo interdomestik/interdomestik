@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
+import { runSequentially } from '../utils/run-sequentially';
 
 export async function openStaffCaseRow(target: Locator, open = true) {
   const outer = target
@@ -10,10 +11,10 @@ export async function openStaffCaseRow(target: Locator, open = true) {
     ? await content.locator('xpath=ancestor::details[@data-case-disclosure]').all()
     : [content.locator('xpath=ancestor::details[@data-case-disclosure][1]')];
   expect(rows.length).toBeGreaterThan(0);
-  for (const row of rows) {
+  await runSequentially(rows, async row => {
     if (((await row.getAttribute('open')) !== null) !== open) {
       await row.locator(':scope > summary').click();
     }
     await expect(row).toHaveJSProperty('open', open);
-  }
+  });
 }
