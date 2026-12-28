@@ -29,6 +29,12 @@ function CommissionAmountsLink(props: ComponentProps<typeof Link>) {
   return <Link {...props} prefetch={false} />;
 }
 
+function renderPendingPaymentCount(pending: PromiseSettledResult<number | null>, locale: string) {
+  return pending.status === 'fulfilled' && pending.value !== null ? (
+    <strong>{formatNumber(pending.value, locale)}</strong>
+  ) : undefined;
+}
+
 export async function AgentDashboardV2Page({
   locale,
   tier = 'standard',
@@ -149,11 +155,7 @@ export async function AgentDashboardV2Page({
                     icon={<Clock className={styles.paymentIcon} />}
                     href="/agent/leads?status=payment_pending"
                     linkAs={Link}
-                    status={
-                      pending.status === 'fulfilled' && pending.value !== null ? (
-                        <strong>{formatNumber(pending.value, locale)}</strong>
-                      ) : undefined
-                    }
+                    status={renderPendingPaymentCount(pending, locale)}
                   />
                 </RowList>
                 {pending.status === 'rejected' && (
