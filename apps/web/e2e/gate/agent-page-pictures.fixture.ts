@@ -20,6 +20,7 @@ export async function capture(
   directory: string,
   prepare?: () => Promise<void>
 ) {
+  const activeRoot = root.filter({ visible: true });
   for (const scale of [100, 200]) {
     for (const viewport of SIZES) {
       await page.setViewportSize(viewport);
@@ -28,16 +29,18 @@ export async function capture(
         await document.fonts.ready;
         scrollTo(0, 0);
       }, scale);
-      await prepare?.();
-      await root.evaluate(element => element.scrollTo(0, 0));
       const tag = `${state}${scale === 200 ? '-text200' : ''}-${locale}-${viewport.width}`;
+      await expect(activeRoot, `${tag} has one visible capture root`).toHaveCount(1);
+      await prepare?.();
+      await activeRoot.evaluate(element => element.scrollTo(0, 0));
       const bodyText = await page.locator('body').innerText();
       expect(bodyText, tag).not.toMatch(MISSING);
       expect(bodyText, tag).not.toMatch(RAW_KEY);
 
-      const measures = await root.evaluate(element => {
+      const measures = await activeRoot.evaluate(element => {
+        const isRendered = (node: Element) => node.checkVisibility({ visibilityProperty: true });
         const visible = (node: Element) =>
-          node.checkVisibility({ visibilityProperty: true }) &&
+          isRendered(node) &&
           !node.closest('.sr-only, script, style, [aria-hidden="true"]') &&
           (node.closest('details:not([open])') === null || node.closest('summary') !== null);
         const controls = [
@@ -59,7 +62,7 @@ export async function capture(
           words,
           documentOverflow: document.documentElement.scrollWidth - innerWidth,
           contentOverflow: element.scrollWidth - element.clientWidth,
-          h1: document.querySelectorAll('h1').length,
+          h1: [...document.querySelectorAll('h1')].filter(isRendered).length,
           smallTargets,
         };
       });
@@ -70,15 +73,23 @@ export async function capture(
         animations: 'disabled',
       });
 
-      const covered = await root.evaluate(async element => {
+      const covered = await activeRoot.evaluate(async element => {
         element.scrollTo({ top: element.scrollHeight, behavior: 'instant' });
         scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
         await new Promise(requestAnimationFrame);
-        const dock = document.querySelector('[data-role-shell-bottom-navigation]');
-        if (!dock?.checkVisibility()) return [];
+        const docks = [...document.querySelectorAll('[data-role-shell-bottom-navigation]')].filter(
+          node => node.checkVisibility({ visibilityProperty: true })
+        );
+        if (docks.length > 1) throw new Error('Multiple visible role navigation bars');
+        const [dock] = docks;
+        if (!dock) return [];
         const dockRect = dock.getBoundingClientRect();
         return [...element.querySelectorAll('a[href]')].flatMap(link => {
-          if (!link.checkVisibility() || link.closest('details:not([open])')) return [];
+          if (
+            !link.checkVisibility({ visibilityProperty: true }) ||
+            link.closest('details:not([open])')
+          )
+            return [];
           const bounds = link.getBoundingClientRect();
           const left = Math.max(bounds.left, dockRect.left, 0);
           const right = Math.min(bounds.right, dockRect.right, innerWidth);

@@ -108,9 +108,6 @@
     "agent.pipeline.won",
     "agent.title",
     "agent.workspace.contactRequests.title",
-    "agent.workspace.subtitle",
-    "agent.workspace.switch_to_lite",
-    "agent.workspace.title",
     "agent.commissions.status.approved",
     "agent.commissions.status.paid",
     "agent.commissions.status.pending",
@@ -131,8 +128,6 @@
     "agent.leads_pro.create.submitting",
     "agent.leads_pro.create.success",
     "agent.workspace.cards.leads.action_text",
-    "agent.workspace.cards.leads.description",
-    "agent.workspace.cards.leads.title",
     "agent.workspace.cards.reports.description"
   ],
   "claims.json": [
@@ -163,7 +158,15 @@
     "common.officeList.retry",
     "common.officeList.staleAfterReadFailure"
   ],
-  "nav.json": ["nav.home", "nav.language", "nav.menu", "nav.toggleSidebar"],
+  "nav.json": [
+    "nav.home",
+    "nav.language",
+    "nav.menu",
+    "nav.office.contacts",
+    "nav.office.members",
+    "nav.office.requests",
+    "nav.toggleSidebar"
+  ],
   "settings.json": [
     "settings.description",
     "settings.language.sectionTitle",

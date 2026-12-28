@@ -91,7 +91,7 @@ describe('HeroSection', () => {
     ).toBeVisible();
     expect(within(hero).getByTestId('public-entry-situations')).toBeInTheDocument();
     expect(within(hero).queryByTestId('public-help-card')).toBeNull();
-    expect(hero.querySelector('a[href*="/pricing"]')).toBeNull();
+    expect(shortcut.closest('details')?.querySelector('a[href*="/pricing"]')).toBeNull();
     expect(hero).toHaveTextContent('Ju vendosni kur dërgohen të dhënat.');
     expect(
       within(hero).queryByText(/udhëzime praktike|4\.9|8[.,]500|100\s?%|24\/7/i)

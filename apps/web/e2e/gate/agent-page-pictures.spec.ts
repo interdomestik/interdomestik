@@ -8,7 +8,7 @@ import {
   user,
 } from '@interdomestik/database';
 import { readDisposableTargetClass } from '@interdomestik/database/seed-target-classification';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
@@ -23,6 +23,8 @@ import { capture, MISSING, RAW_KEY, SIZES } from './agent-page-pictures.fixture'
 import { countryOf } from './member-upload-steps.fixture';
 
 const OUT = process.env.VIS_OUT;
+const seen = (scope: Page | Locator, id: string) => scope.getByTestId(id).filter({ visible: true });
+
 function assertLocal(info: TestInfo) {
   const { origin } = getProjectUrlInfo(info, null);
   const localHost =
@@ -35,8 +37,7 @@ function assertLocal(info: TestInfo) {
   }
 }
 
-async function checkClientCards(page: Page, expectedHref: string, email: string) {
-  const rows = page.getByTestId('agent-client-row');
+async function checkClientCards(page: Page, rows: Locator, expectedHref: string, email: string) {
   const snapshot = () =>
     rows.evaluateAll(elements =>
       elements.map(row => ({
@@ -53,11 +54,14 @@ async function checkClientCards(page: Page, expectedHref: string, email: string)
     await page.setViewportSize(viewport);
     await expect(rows.first()).toHaveCSS('display', 'flex');
     expect(await snapshot()).toEqual(desktopRows);
-    const emailWraps = await rows.getByText(email, { exact: true }).evaluate(element => {
-      const text = document.createRange();
-      text.selectNodeContents(element);
-      return text.getClientRects().length > 1 && element.scrollWidth <= element.clientWidth;
-    });
+    const emailWraps = await rows
+      .getByText(email, { exact: true })
+      .filter({ visible: true })
+      .evaluate(element => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return text.getClientRects().length > 1 && element.scrollWidth <= element.clientWidth;
+      });
     expect(emailWraps).toBe(true);
   }
 }
@@ -110,34 +114,40 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       await signInFixtureAgent(page, info, fixture.email, agentId);
       await page.setViewportSize(SIZES[1]);
       await gotoApp(page, `/${locale}/agent`, info, { marker: 'agent-home-view' });
-      const decline = page.getByTestId('cookie-consent-decline');
+      const decline = seen(page, 'cookie-consent-decline');
       if (await decline.isVisible()) await decline.click();
 
-      const home = page.getByTestId('agent-home-view');
-      const registration = home.getByTestId('agent-home-add');
+      const home = seen(page, 'agent-home-view');
+      const registration = seen(home, 'agent-home-add');
+      await expect(home, 'one visible agent home').toHaveCount(1);
       await expect(registration.getByRole('heading')).toHaveText(copy.home.registration.title);
       await capture(page, home, 'home', locale, directory);
       await page.setViewportSize(SIZES[1]);
       await registration.getByRole('button', { name: copy.home.registration.start }).click();
-      const dialog = page.getByRole('dialog');
-      const form = dialog.getByTestId('create-lead-form');
-      const details = form.getByTestId('lead-form-details');
-      const submit = form.getByTestId('lead-form-submit');
+      const dialog = page.getByRole('dialog', { includeHidden: true }).filter({ visible: true });
+      await expect(dialog, 'one visible registration dialog').toHaveCount(1);
+      const form = seen(dialog, 'create-lead-form');
+      const details = seen(form, 'lead-form-details');
+      const submit = seen(form, 'lead-form-submit');
+      await expect(form, 'one visible registration form').toHaveCount(1);
       await expect(details).not.toHaveAttribute('open', '');
       await expect(submit).toBeDisabled();
       await capture(page, dialog, 'form-empty', locale, directory);
 
       await page.setViewportSize(SIZES[1]);
-      await form.getByTestId('lead-form-firstname').fill('Demo');
-      await form.getByTestId('lead-form-lastname').fill('WP18');
-      await form.getByTestId('lead-form-email').fill(leadEmail);
-      const phone = form.getByTestId('lead-form-phone');
+      await seen(form, 'lead-form-firstname').fill('Demo');
+      await seen(form, 'lead-form-lastname').fill('WP18');
+      await seen(form, 'lead-form-email').fill(leadEmail);
+      const phone = seen(form, 'lead-form-phone');
       await phone.fill('1');
-      await form.getByTestId('lead-form-consent').click();
-      const refusal = page.getByText(copy.leads_pro.create.errors.generic, { exact: true });
+      await seen(form, 'lead-form-consent').click();
+      const refusal = page
+        .locator('[data-sonner-toast][data-type="error"][data-removed="false"]')
+        .getByText(copy.leads_pro.create.errors.generic, { exact: true })
+        .filter({ visible: true });
       await capture(page, dialog, 'form-error', locale, directory, async () => {
-        if (!(await refusal.last().isVisible())) await submit.click();
-        await expect(refusal.last()).toBeVisible();
+        if (!(await refusal.isVisible())) await submit.click();
+        await expect(refusal).toBeVisible();
       });
       expect(
         await dbAdmin.select({ id: memberLeads.id }).from(memberLeads).where(ownLead)
@@ -147,37 +157,48 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       await phone.fill('+38344000001');
       await submit.click();
       await expect(dialog.getByRole('heading')).toHaveText(copy.home.registration.saved);
-      await expect(dialog.getByTestId('lead-form-again')).toHaveText(copy.home.registration.again);
+      const again = seen(dialog, 'lead-form-again');
+      await expect(again).toHaveText(copy.home.registration.again);
       const saved = await dbAdmin
         .select({ status: memberLeads.status })
         .from(memberLeads)
         .where(ownLead);
       expect(saved).toEqual([{ status: 'new' }]);
       await capture(page, dialog, 'form-saved', locale, directory);
-      await dialog.getByTestId('lead-form-again').click();
-      await expect(form.getByTestId('lead-form-firstname')).toBeFocused();
+      await again.click();
+      await expect(seen(form, 'lead-form-firstname')).toBeFocused();
 
       await gotoApp(page, routes.agentClients(info), info, {
-        marker: 'agent-clients-search-input',
+        marker: 'agent-clients-search-region',
       });
-      const search = page.getByTestId('agent-clients-search-input');
+      const region = seen(page, 'agent-clients-search-region');
+      await expect(region, 'one visible clients search region').toHaveCount(1);
+      const search = seen(region, 'agent-clients-search-input');
       await search.blur();
-      await checkClientCards(page, `/${locale}/agent/clients/${fixture.memberId}`, clientEmail);
-      const clients = page.getByTestId('agent-clients-search-region').locator('..');
+      const clients = region.locator('..');
+      const rows = seen(clients, 'agent-client-row');
+      await checkClientCards(
+        page,
+        rows,
+        `/${locale}/agent/clients/${fixture.memberId}`,
+        clientEmail
+      );
       await capture(page, clients, 'clients', locale, directory);
       await search.fill('absent-client-wp18');
       await expect(page).toHaveURL(/search=absent-client-wp18/);
-      await expect(page.getByTestId('agent-client-row')).toHaveCount(0);
+      await expect(region).toHaveAttribute('aria-busy', 'false');
+      await expect(rows).toHaveCount(0);
       await search.fill(clientEmail);
-      await expect(page.getByTestId('agent-client-row')).toHaveCount(1);
+      await expect(rows).toHaveCount(1);
 
       await gotoApp(page, routes.agentWorkspace(info), info, { marker: 'agent-pro-shell' });
-      const workspace = page.getByTestId('agent-pro-shell');
-      await expect(workspace.getByTestId('agent-switch-lite')).toHaveAttribute(
+      const workspace = seen(page, 'agent-pro-shell');
+      await expect(workspace, 'one visible agent workspace').toHaveCount(1);
+      await expect(seen(workspace, 'agent-switch-lite')).toHaveAttribute(
         'href',
         routes.agentMembers(info)
       );
-      await expect(workspace.getByTestId('workspace-card-leads').getByRole('link')).toHaveAttribute(
+      await expect(seen(workspace, 'workspace-card-leads').getByRole('link')).toHaveAttribute(
         'href',
         routes.agentWorkspaceLeads(info)
       );

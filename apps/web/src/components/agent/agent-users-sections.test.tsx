@@ -29,19 +29,6 @@ vi.mock('next-intl', () => ({
   },
 }));
 
-// Mock UI components
-vi.mock('@interdomestik/ui', () => ({
-  Button: ({
-    children,
-    asChild: _asChild,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    children: React.ReactNode;
-    asChild?: boolean;
-  }) => <button {...props}>{children}</button>,
-  cn: (...args: (string | undefined | false)[]) => args.filter(Boolean).join(' '),
-}));
-
 vi.mock('@interdomestik/ui/components/avatar', () => ({
   Avatar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AvatarFallback: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
@@ -50,16 +37,6 @@ vi.mock('@interdomestik/ui/components/avatar', () => ({
 
 vi.mock('@interdomestik/ui/components/badge', () => ({
   Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-}));
-
-vi.mock('@interdomestik/ui/components/table', () => ({
-  Table: ({ children }: { children: React.ReactNode }) => <table>{children}</table>,
-  TableCaption: ({ children }: { children: React.ReactNode }) => <caption>{children}</caption>,
-  TableBody: ({ children }: { children: React.ReactNode }) => <tbody>{children}</tbody>,
-  TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
-  TableHead: ({ children }: { children: React.ReactNode }) => <th>{children}</th>,
-  TableHeader: ({ children }: { children: React.ReactNode }) => <thead>{children}</thead>,
-  TableRow: ({ children }: { children: React.ReactNode }) => <tr>{children}</tr>,
 }));
 
 const mockUsers = [
