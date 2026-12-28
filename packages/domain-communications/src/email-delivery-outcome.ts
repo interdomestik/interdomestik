@@ -74,7 +74,7 @@ const RESEND_PRE_REQUEST_CODES = new Set([
   'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
   'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
 ]);
-const resendReceipt = z.object({ id: z.string().min(1) });
+const resendReceipt = z.object({ id: z.string().trim().min(1) });
 const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 
 function resendUnknown(): DeliveryFailure {

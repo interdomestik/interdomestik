@@ -25,28 +25,25 @@ describe('delivery state and leases', () => {
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
-  it('requeues retryable failure with increasing backoff and fails terminal outcomes', async () => {
+  it('holds timeouts and untyped failures, including on a later kick', async () => {
     const retry = delivery({ attempts: 2 });
     const terminal = delivery({ id: 'terminal' });
     const h = setup(retry, terminal);
     h.sendEmail
       .mockResolvedValueOnce(ambiguous)
       .mockResolvedValueOnce(deliveryFailure('rejected', false));
-    const summary = await h.schedule();
+    expect(await h.schedule()).toMatchObject({ unconfirmed: 2, queued: 0 });
     expect(retry).toMatchObject({
-      state: 'queued',
+      state: 'unconfirmed',
       attempts: 3,
       leaseUntil: null,
-      nextAttemptAt: timestamp(start + 3_600_000),
-      lastErrorCode: 'timeout',
-      transport: 'smtp',
+      lastErrorCode: 'acceptance_unknown',
     });
-    expect(terminal).toMatchObject({ state: 'failed', lastErrorCode: 'rejected' });
-    expect(summary.failures).toEqual([
-      { id: retry.id, code: 'timeout' },
-      { id: terminal.id, code: 'rejected' },
-    ]);
-    expect(h.audit).toHaveLength(1);
+    expect(terminal).toMatchObject({ state: 'unconfirmed', lastErrorCode: 'acceptance_unknown' });
+    h.setClock(start + 3_600_000);
+    expect(await redriveNotificationDelivery(h.tx, retry.id)).toBe(false);
+    await h.kick();
+    expect(h.sendEmail).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the eighth provider failure and audits once even when it was a definite refusal', async () => {
@@ -66,7 +63,7 @@ describe('delivery state and leases', () => {
     ]);
   });
 
-  it('reclaims an expired lease and fences completion by the previous worker', async () => {
+  it('reclaims an expired pre-dispatch lease and fences the previous worker', async () => {
     const expired = timestamp(start - 1);
     const row = delivery({ state: 'claimed', attempts: 3, leaseUntil: expired });
     const h = setup(row);
@@ -74,7 +71,7 @@ describe('delivery state and leases', () => {
     const claim = await claimNotificationDelivery(h.tx, row.tenantId);
     expect(claim).toMatchObject({
       status: 'claimed',
-      row: { attempts: 4, leaseUntil: timestamp(start + 600_000) },
+      row: { attempts: 4, leaseUntil: timestamp(start + 600_000), dispatchAuthorizedAt: null },
     });
     expect(
       await finishNotificationDelivery(h.tx, old, { ok: true, transport: 'smtp' }, 'mk', 'smtp', [
@@ -82,6 +79,21 @@ describe('delivery state and leases', () => {
       ])
     ).toBe('lease_lost');
     expect(row.state).toBe('claimed');
+  });
+
+  it('holds a lost finish after dispatch authorization without a second provider call', async () => {
+    const row = delivery();
+    const h = setup(row);
+    h.sendEmail.mockImplementationOnce(() => {
+      h.setClock(start + 600_001);
+      return Promise.resolve({ ok: true, transport: 'smtp' });
+    });
+    expect(await h.kick()).toMatchObject({ lease_lost: 1 });
+    expect(row).toMatchObject({ state: 'claimed', dispatchAuthorizedAt: timestamp(start) });
+    expect(await h.schedule()).toMatchObject({ unconfirmed: 1 });
+    expect(row).toMatchObject({ state: 'unconfirmed', lastErrorCode: 'finish_missing' });
+    expect(await redriveNotificationDelivery(h.tx, row.id)).toBe(false);
+    expect(h.sendEmail).toHaveBeenCalledOnce();
   });
 
   it('audits expired eighth leases without calling a provider', async () => {
@@ -134,7 +146,7 @@ describe('delivery state and leases', () => {
       transport: 'resend',
       avoidTransport: 'smtp',
       terminalAt: timestamp(start),
-      lastErrorCode: 'timeout',
+      lastErrorCode: 'resend_rejected',
     });
     const h = setup(row);
     const outcomes = await Promise.all([

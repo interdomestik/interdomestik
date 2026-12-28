@@ -4,12 +4,12 @@
       "failedDeliveries": "Failed messages"
     },
     "failedDeliveries": {
-      "title": "Failed messages",
-      "subtitle": "Messages that did not reach a member. Send them again once the cause is fixed.",
+      "title": "Delivery outcomes",
+      "subtitle": "See the cause and whether the message can be sent again.",
       "empty": "No failed messages.",
-      "load_error": "The failed messages could not be loaded.",
+      "load_error": "Messages could not be loaded.",
       "retry": "Try again",
-      "end_of_list": "No more failed messages.",
+      "end_of_list": "No more messages.",
       "first_page": "Back to the first page",
       "redrive_consequence": "This queues the message for another delivery attempt.",
       "send_again": "Send again",
@@ -21,8 +21,10 @@
       "columns": {
         "claim": "Case",
         "channel": "Channel",
-        "failed_at": "Failed at",
-        "attempts": "Attempts"
+        "failed_at": "Time",
+        "attempts": "Attempts",
+        "kind": "Message",
+        "cause": "Cause"
       },
       "kinds": {
         "claim_submitted": "Claim submitted",
@@ -30,13 +32,49 @@
         "claim_recovery_decision": "Recovery decision",
         "claim_message_to_member": "Message to member",
         "staff_claim_submitted": "Staff: claim submitted",
-        "staff_member_message": "Staff: member message"
+        "staff_member_message": "Staff: member message",
+        "cash_needs_info": "Cash payment needs information",
+        "cash_rejected": "Cash payment rejected",
+        "password_reset": "Password reset",
+        "sign_in_code": "Sign-in code",
+        "activation": "Activation",
+        "recovery_current": "Current email recovery",
+        "recovery_replacement": "Replacement email recovery",
+        "inbox_write": "Inbox notification",
+        "sponsor_notice": "Company notice",
+        "handover_pending": "Pending handover",
+        "handover_confirmed": "Confirmed handover",
+        "foreign_account": "External account",
+        "not_eligible": "Ineligible recipient",
+        "company_renewal": "Company renewal",
+        "membership_end_offer": "Membership end offer",
+        "opt_out_confirmation": "Opt-out confirmation",
+        "individual_renewal": "Individual renewal"
       },
       "channels": {
         "email": "Email",
-        "push": "Push"
+        "push": "Push",
+        "in_app": "In-app"
       },
-      "redrive_unconfirmed": "No answer came back. The message may be queued. Check the list."
+      "redrive_unconfirmed": "No answer came back. The message may be queued. Check the list.",
+      "empty_unconfirmed": "No unconfirmed messages.",
+      "views": {
+        "failed": "Failed",
+        "unconfirmed": "Unconfirmed"
+      },
+      "causes": {
+        "schedule_failed": "Scheduling failed",
+        "schedule_expired": "Scheduling failed",
+        "preparation_failed": "Preparation failed",
+        "recipient_ineligible": "Recipient unavailable",
+        "locale_unavailable": "Language unavailable",
+        "provider_refused": "Provider refused",
+        "transport_unavailable": "Delivery service unavailable",
+        "inbox_write_failed": "Inbox write failed",
+        "inbox_restriction_failed": "Inbox write failed",
+        "acceptance_unknown": "Outcome unknown",
+        "finish_missing": "Outcome unknown"
+      }
     }
   }
 }

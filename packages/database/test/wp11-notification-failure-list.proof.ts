@@ -25,10 +25,7 @@ export async function proveFailedDeliveryList(
        'failed', 1, clock_timestamp(), 'smtp_rejected', 'synthetic foreign failure')`;
 
   const { items } = await listFailed();
-  for (const [id, detail] of [
-    [retiredId, 'web-push 404'],
-    [replacedId, 'web-push 410'],
-  ] as const) {
+  for (const id of [retiredId, replacedId]) {
     const matching = items.filter(item => item.id === id);
     assert.equal(matching.length, 1);
     const [item] = matching;
@@ -36,8 +33,8 @@ export async function proveFailedDeliveryList(
     assert.equal(item.channel, 'push');
     assert.equal(item.attempts, 1);
     assert.ok(item.terminalAt);
-    assert.equal(item.lastErrorCode, 'subscription_gone');
-    assert.equal(item.lastErrorDetail, detail);
+    assert.equal(item.cause, 'provider_refused');
+    assert.equal(item.redrive, false);
   }
   assert.ok(!items.some(item => item.id === queuedId), 'the list excludes queued deliveries');
   assert.ok(

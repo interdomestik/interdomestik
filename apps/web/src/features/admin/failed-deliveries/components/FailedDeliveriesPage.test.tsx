@@ -4,9 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hoisted } from './failed-deliveries-page.test-mocks';
 
-const mobile = vi.hoisted(() => vi.fn(() => false));
-vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: mobile }));
-
 vi.mock('next-intl/server', () => ({
   getTranslations: () =>
     Promise.resolve((key: string, values?: Record<string, string | number>) =>
@@ -57,7 +54,9 @@ const row = {
   attempts: 5,
   createdAt: '2026-12-01T08:00:00.000000Z',
   terminalAt: '2026-12-01T10:30:00.000Z',
-  transport: 'smtp',
+  rank: 1,
+  redrive: true,
+  cause: 'provider_refused',
   lastErrorCode: 'smtp_550',
   lastErrorDetail: 'mailbox secret@example.com full',
 };
@@ -79,7 +78,7 @@ describe('FailedDeliveriesPage', () => {
 
     const html = await render();
 
-    expect(hoisted.list).toHaveBeenCalledWith({ limit: 50 });
+    expect(hoisted.list).toHaveBeenCalledWith({ status: 'failed', limit: 25 });
     expect(html.match(/data-testid="failed-delivery-row"/g)).toHaveLength(2);
     expect(html).toContain('claim-9');
     expect(html).toContain('kinds.claim_status_changed');
@@ -93,13 +92,13 @@ describe('FailedDeliveriesPage', () => {
   });
 
   it('keeps all delivery facts and the resend action within the phone row marker', async () => {
-    mobile.mockReturnValueOnce(true);
     hoisted.list.mockResolvedValue({ success: true, data: { items: [row], cursor: null } });
 
     renderDom(await FailedDeliveriesPage({ locale: 'en' }));
 
     const card = within(screen.getByTestId('failed-delivery-row'));
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(card.getByText('causes.provider_refused')).toBeInTheDocument();
     expect(card.getAllByRole('link')).toHaveLength(1);
     expect(card.getByRole('link')).toHaveAttribute('href', '/admin/claims/claim-9');
     expect(card.getByText('kinds.claim_status_changed')).toBeInTheDocument();
@@ -198,7 +197,7 @@ describe('FailedDeliveriesPage', () => {
   });
 
   it('links to the returned cursor and reads page two with the same bounded action', async () => {
-    const cursor = { createdAt: row.createdAt, id: row.id };
+    const cursor = { createdAt: row.createdAt, id: row.id, rank: 1, status: 'failed' };
     hoisted.list.mockResolvedValueOnce({ success: true, data: { items: [row], cursor } });
     hoisted.list.mockResolvedValueOnce({
       success: true,
@@ -213,8 +212,11 @@ describe('FailedDeliveriesPage', () => {
     const url = new URL(href ?? '', 'https://example.invalid');
     expect(url.pathname).toBe('/admin/failed-deliveries');
     expect([...url.searchParams]).toEqual([
+      ['status', 'failed'],
       ['beforeCreatedAt', cursor.createdAt],
       ['beforeId', cursor.id],
+      ['beforeRank', '1'],
+      ['beforeStatus', 'failed'],
     ]);
 
     const second = renderToStaticMarkup(
@@ -223,12 +225,14 @@ describe('FailedDeliveriesPage', () => {
         cursorInput: {
           createdAt: url.searchParams.get('beforeCreatedAt') ?? undefined,
           id: url.searchParams.get('beforeId') ?? undefined,
+          rank: url.searchParams.get('beforeRank') ?? undefined,
+          cursorStatus: url.searchParams.get('beforeStatus') ?? undefined,
         },
       })
     );
 
-    expect(hoisted.list).toHaveBeenNthCalledWith(1, { limit: 50 });
-    expect(hoisted.list).toHaveBeenNthCalledWith(2, { limit: 50, cursor });
+    expect(hoisted.list).toHaveBeenNthCalledWith(1, { status: 'failed', limit: 25 });
+    expect(hoisted.list).toHaveBeenNthCalledWith(2, { status: 'failed', limit: 25, cursor });
     expect(second).toContain('data-redrive="older-delivery"');
     expect(second).not.toContain('beforeCreatedAt=');
   });
@@ -244,23 +248,6 @@ describe('FailedDeliveriesPage', () => {
     expect(html).toContain('href="/admin/failed-deliveries"');
     expect(html).not.toContain('failed-deliveries-empty');
     expect(hoisted.list).not.toHaveBeenCalled();
-  });
-
-  it('renders the action validation failure for a complete scalar cursor', async () => {
-    const cursor = { createdAt: 'not-a-timestamp', id: 'delivery-1' };
-    hoisted.list.mockResolvedValue({
-      success: false,
-      error: 'Invalid input',
-      code: 'VALIDATION_ERROR',
-    });
-
-    const html = renderToStaticMarkup(
-      await FailedDeliveriesPage({ locale: 'en', cursorInput: cursor })
-    );
-
-    expect(hoisted.list).toHaveBeenCalledExactlyOnceWith({ limit: 50, cursor });
-    expect(html).toContain('failed-deliveries-error');
-    expect(html).not.toContain('failed-deliveries-empty');
   });
 
   it.each(['member', 'staff', 'agent', 'branch_manager'])(

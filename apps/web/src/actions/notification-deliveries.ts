@@ -1,9 +1,13 @@
 'use server';
 
+import { deliveryListInput } from '@/features/admin/failed-deliveries/failed-deliveries-query';
+import { mergeDeliveryLists } from '@/features/admin/failed-deliveries/server/merge-deliveries';
+import { projectBillingDeliveries } from '@interdomestik/domain-membership-billing/renewal-notices';
 import { actionFailure, defineAction } from '@/lib/safe-action';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
-  listFailedNotificationDeliveries as listFailed,
+  projectClaimDeliveries,
+  projectDeliveryOutcomes,
   redriveNotificationDelivery as redrive,
 } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
@@ -17,13 +21,17 @@ export const listFailedNotificationDeliveries = defineAction({
     kind: 'role',
     roles: [ROLES.admin, ROLES.tenant_admin, ROLES.super_admin],
   },
-  input: z.strictObject({
-    limit: z.number().int().min(1).max(50),
-    cursor: z.strictObject({ createdAt: z.iso.datetime({ offset: true }), id }).optional(),
-  }),
+  input: deliveryListInput,
   subject: { type: 'none' },
   async handler(input, { authority }) {
-    return withTenantAuthority(authority, tx => listFailed(tx, input));
+    if (input.cursor && input.status !== input.cursor.status)
+      return actionFailure('VALIDATION_ERROR');
+    return await withTenantAuthority(authority, async tx => {
+      const claims = await projectClaimDeliveries(tx, input);
+      const outcomes = await projectDeliveryOutcomes(tx, input);
+      const billing = await projectBillingDeliveries(tx, authority, input);
+      return mergeDeliveryLists([...claims, ...outcomes, ...billing], input);
+    });
   },
 });
 

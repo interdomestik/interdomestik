@@ -4,11 +4,11 @@ import {
   notificationDeliveries as deliveries,
   pushSubscriptions,
 } from '@interdomestik/database/schema';
-import { and, eq, getTableColumns, inArray, not, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, isNull, not, or, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import type { EmailTransport } from '../email';
-import { deliveryFailure, failureTransition } from './transport';
+import { failureTransition } from './transport';
 import type {
   AttemptResult,
   ClaimedDelivery,
@@ -26,7 +26,8 @@ export function underLease(row: ClaimedDelivery) {
     eq(deliveries.tenantId, row.tenantId),
     eq(deliveries.id, row.id),
     eq(deliveries.state, 'claimed'),
-    eq(deliveries.leaseUntil, row.leaseUntil)
+    eq(deliveries.leaseUntil, row.leaseUntil),
+    sql`${deliveries.leaseUntil} > clock_timestamp()`
   );
 }
 
@@ -84,20 +85,23 @@ export async function claimNotificationDelivery(
     .for('update', { skipLocked: true });
   if (!row) return null;
   const selected = and(eq(deliveries.tenantId, tenantId), eq(deliveries.id, row.id));
-  if (row.attempts === 8) {
-    const failure = deliveryFailure('lease_expired', false);
+  if (row.dispatchAuthorizedAt || row.attempts >= 8) {
+    const status = row.dispatchAuthorizedAt ? 'unconfirmed' : 'failed';
+    const code = row.dispatchAuthorizedAt ? 'finish_missing' : 'lease_expired';
     await tx
       .update(deliveries)
       .set({
-        state: 'failed',
+        state: status,
         leaseUntil: null,
         terminalAt: sql`clock_timestamp()`,
-        lastErrorCode: failure.code,
-        lastErrorDetail: failure.detail,
+        lastErrorCode: code,
+        lastErrorDetail: null,
       })
       .where(selected);
-    await recordDeliveryAudit(tx, row, 'notification.delivery_failed', { code: failure.code });
-    return { status: 'failed' as const, id: row.id };
+    if (status === 'failed') {
+      await recordDeliveryAudit(tx, row, 'notification.delivery_failed', { code });
+    }
+    return { status, id: row.id, code };
   }
 
   const [claimed] = await tx
@@ -124,10 +128,13 @@ export async function refundNotificationAttempt(
       state: 'queued',
       leaseUntil: null,
       attempts: row.attempts - 1,
+      dispatchAuthorizedAt: null,
       nextAttemptAt: sql`clock_timestamp()`,
       ...(restoreTransport && { transport: row.transport }),
     })
-    .where(underLease(row))
+    .where(
+      and(underLease(row), restoreTransport ? undefined : isNull(deliveries.dispatchAuthorizedAt))
+    )
     .returning({ id: deliveries.id });
   return Boolean(refunded);
 }
@@ -139,13 +146,20 @@ export async function writeNotificationTransport(
   callDeadline: number,
   now: () => number
 ) {
+  const [locked] = await tx
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(underLease(row))
+    .for('update');
+  if (!locked) return 'lease_lost';
   const writeStartedAt = now();
   const [written] = await tx
     .update(deliveries)
-    .set({ transport })
+    .set({ transport, dispatchAuthorizedAt: sql`clock_timestamp()` })
     .where(
       and(
         underLease(row),
+        isNull(deliveries.dispatchAuthorizedAt),
         sql`${deliveries.leaseUntil} - clock_timestamp() >= interval '5 minutes'`,
         not(isStale())
       )
@@ -179,6 +193,12 @@ async function finishDeliveryUnderLease(
   fields: PgUpdateSetSource<typeof deliveries> & { state: Exclude<Delivery['state'], 'claimed'> },
   stale: boolean
 ) {
+  const [locked] = await tx
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(underLease(row))
+    .for('update');
+  if (!locked) return 'lease_lost';
   const [finished] = await tx
     .update(deliveries)
     .set(fields)
@@ -214,10 +234,11 @@ export async function finishNotificationDelivery(
   } else {
     failureCode = result.code;
     const transition = failureTransition(row, result, transport, configured);
-    state = transition.retry ? 'queued' : 'failed';
+    state = 'failed';
+    if (transition.unknown) state = 'unconfirmed';
+    else if (transition.retry) state = 'queued';
     fields = {
-      lastErrorCode: result.code,
-      lastErrorDetail: result.detail,
+      lastErrorCode: transition.unknown ? 'acceptance_unknown' : result.code,
       transport: transition.transport,
       avoidTransport: transition.avoidTransport,
     };
@@ -236,6 +257,7 @@ export async function finishNotificationDelivery(
       state,
       leaseUntil: null,
       terminalAt: state === 'queued' ? null : sql`clock_timestamp()`,
+      ...(state !== 'sent' && state !== 'unconfirmed' && { dispatchAuthorizedAt: null }),
       ...(locale && { locale }),
     },
     stale

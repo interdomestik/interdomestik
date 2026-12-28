@@ -1,10 +1,10 @@
-import { ambiguous, refused, setup } from './run-dispatch.test-support';
+import { ambiguous, refused, resendRefused, setup } from './run-dispatch.test-support';
 import { describe, expect, it } from 'vitest';
 import { deliveryFailure } from '@interdomestik/domain-communications/notification-deliveries/worker';
 import { delivery, start, timestamp } from './run.test-support';
 
 describe('transport selection', () => {
-  it('switches after definite refusal, then keeps an ambiguous Resend attempt on Resend with the same key', async () => {
+  it('switches after definite refusal, then holds an ambiguous Resend attempt', async () => {
     const row = delivery();
     const h = setup(row);
     h.sendEmail.mockResolvedValueOnce(refused).mockResolvedValueOnce(ambiguous);
@@ -13,14 +13,13 @@ describe('transport selection', () => {
       transport: 'resend',
       avoidTransport: 'smtp',
       attempts: 2,
-      state: 'queued',
+      state: 'unconfirmed',
     });
-    h.setClock(Date.parse(row.nextAttemptAt));
+    h.setClock(start + 3_600_000);
     await h.kick();
-    expect(row).toMatchObject({ state: 'sent', avoidTransport: null });
+    expect(row.state).toBe('unconfirmed');
     expect(h.sendEmail.mock.calls.map(call => [call[0], call[3].idempotencyKey])).toEqual([
       ['smtp', row.id],
-      ['resend', row.id],
       ['resend', row.id],
     ]);
   });
@@ -28,7 +27,9 @@ describe('transport selection', () => {
   it('backs off after both refusing and never spends a third immediate attempt', async () => {
     const row = delivery();
     const h = setup(row);
-    h.sendEmail.mockResolvedValue(refused);
+    h.sendEmail.mockImplementation(transport =>
+      Promise.resolve(transport === 'resend' ? resendRefused : refused)
+    );
     await h.kick();
     expect(h.sendEmail.mock.calls.map(call => call[0])).toEqual(['smtp', 'resend']);
     expect(row).toMatchObject({
@@ -40,21 +41,16 @@ describe('transport selection', () => {
     });
   });
 
-  it('keeps SMTP pinned on uncertainty and fails if the pin becomes unavailable', async () => {
+  it('does not switch providers or send again after SMTP uncertainty', async () => {
     const row = delivery();
     const h = setup(row);
     h.sendEmail.mockResolvedValue(ambiguous);
-    await h.kick();
-    h.setClock(Date.parse(row.nextAttemptAt));
-    await h.kick();
-    expect(h.sendEmail.mock.calls.map(call => call[0])).toEqual(['smtp', 'smtp']);
+    expect(await h.kick()).toMatchObject({ unconfirmed: 1 });
     h.emailTransports.mockReturnValue(['resend']);
-    h.setClock(Date.parse(row.nextAttemptAt));
-    expect(await h.kick()).toMatchObject({
-      failed: 1,
-      failures: [{ code: 'transport_unavailable' }],
-    });
-    expect(h.sendEmail).toHaveBeenCalledTimes(2);
+    h.setClock(start + 3_600_000);
+    await h.kick();
+    expect(h.sendEmail).toHaveBeenCalledOnce();
+    expect(row).toMatchObject({ state: 'unconfirmed', transport: 'smtp' });
   });
 
   it.each([
@@ -66,7 +62,7 @@ describe('transport selection', () => {
       const row = delivery();
       const h = setup(row);
       h.emailTransports.mockReturnValue([first]);
-      h.sendEmail.mockResolvedValueOnce(refused);
+      h.sendEmail.mockResolvedValueOnce(first === 'resend' ? resendRefused : refused);
       await h.kick();
       expect(row.transport).toBeNull();
       h.emailTransports.mockReturnValue([second]);
@@ -100,8 +96,8 @@ describe('transport selection', () => {
     expect(a.state).toBe('sent');
     expect(b).toMatchObject({
       transport: 'webpush',
-      state: 'queued',
-      lastErrorCode: 'push_failed',
+      state: 'unconfirmed',
+      lastErrorCode: 'acceptance_unknown',
     });
   });
 });

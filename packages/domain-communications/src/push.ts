@@ -84,7 +84,8 @@ export async function sendPushOutcome(
         { agent, vapidDetails, timeout: timeoutMs }
       )
     );
-    if (!(response?.statusCode >= 200 && response.statusCode < 300)) {
+    const status = providerStatus(response?.statusCode);
+    if (status === undefined || status < 200 || status >= 300) {
       return {
         ok: false,
         retryable: true,
@@ -109,11 +110,12 @@ export async function sendPushOutcome(
     }
     const status = providerStatus(providerField(error, 'statusCode'));
     const gone = status === 404 || status === 410;
+    const refused = status !== undefined && [400, 401, 403, 404, 410, 413, 429].includes(status);
     return {
       ok: false,
       retryable: status === undefined || status === 408 || status === 429 || status >= 500,
-      ambiguous: status === undefined || status === 408,
-      preAcceptance: false,
+      ambiguous: !refused,
+      preAcceptance: refused,
       code: gone ? 'subscription_gone' : 'push_failed',
       detail: status === undefined ? 'web-push' : `web-push ${status}`,
     };

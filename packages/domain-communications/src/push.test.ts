@@ -105,13 +105,25 @@ describe('sendPushOutcome', () => {
     expect(mocks.withTenantContext).not.toHaveBeenCalled();
   });
 
+  it.each([{ statusCode: '201' }, undefined])(
+    'holds a malformed or absent acknowledgement: %j',
+    async receipt => {
+      mocks.sendNotification.mockResolvedValue(receipt);
+      await expect(sendPushOutcome(subscription, payload, options)).resolves.toMatchObject({
+        ok: false,
+        ambiguous: true,
+        preAcceptance: false,
+      });
+    }
+  );
+
   it.each([404, 410])('maps HTTP %s to a terminal subscription failure', async statusCode => {
     mocks.sendNotification.mockRejectedValue({ statusCode, body: subscription.endpoint });
     await expect(sendPushOutcome(subscription, payload, options)).resolves.toEqual({
       ok: false,
       retryable: false,
       ambiguous: false,
-      preAcceptance: false,
+      preAcceptance: true,
       code: 'subscription_gone',
       detail: `web-push ${statusCode}`,
     });

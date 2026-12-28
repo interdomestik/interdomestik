@@ -148,7 +148,7 @@ describe('delivery send boundary', () => {
     const retry = setup(delivery());
     retry.sendEmail.mockResolvedValue(undefined);
     expect(await retry.kick()).toMatchObject({
-      queued: 1,
+      unconfirmed: 1,
       sent: 0,
       failures: [{ id: row.id, code: 'provider_failed' }],
     });
@@ -157,7 +157,10 @@ describe('delivery send boundary', () => {
   it('retires only the push subscription version used for a gone response', async () => {
     const row = delivery({ channel: 'push', pushSubscriptionId: 'subscription' });
     const h = setup(row);
-    h.sendPush.mockResolvedValue(deliveryFailure('subscription_gone', false));
+    h.sendPush.mockResolvedValue({
+      ...deliveryFailure('subscription_gone', false),
+      preAcceptance: true,
+    });
 
     expect(await h.kick()).toMatchObject({ failed: 1, failures: [{ code: 'subscription_gone' }] });
     expect(h.deletedSubscriptions).toMatchObject([

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -100,6 +101,17 @@ async function install(client: postgres.Sql) {
   assert.equal(rolledBack.delivery_table, null);
   await grantNotificationDeliveryRowLocks(client, ['claim_messages']);
   await migration();
+  const claimAlter = readMigrationFiles({ migrationsFolder })
+    .at(133)
+    ?.sql.filter(statement =>
+      statement.trimStart().startsWith('ALTER TABLE "notification_deliveries"')
+    );
+  assert.ok(claimAlter?.length === 6);
+  await client.begin(tx =>
+    runSequentially(claimAlter, async statement => {
+      await tx.unsafe(statement);
+    })
+  );
 
   await writeLegacyPreview(client, legacyOwner, rollout);
   // The runtime inbox writer and the handoff cleanup read, insert and delete inbox rows.

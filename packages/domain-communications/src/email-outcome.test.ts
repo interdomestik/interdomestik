@@ -45,7 +45,6 @@ describe('sendEmailOutcome', () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
-
   it('reports configuration in preferred order and respects automation', () => {
     expect(configuredEmailTransports()).toEqual(['smtp', 'resend']);
     vi.stubEnv('SMTP_HOST', '');
@@ -185,7 +184,6 @@ describe('sendEmailOutcome', () => {
     });
     expect(sendMail).not.toHaveBeenCalled();
   });
-
   it.each(['ECONNREFUSED', 'ENOTFOUND', 'ERR_TLS_CERT_ALTNAME_INVALID', 'ECONNRESET'])(
     'classifies Resend network cause %s',
     async code => {
@@ -199,20 +197,22 @@ describe('sendEmailOutcome', () => {
     }
   );
 
-  it('treats a missing provider receipt as ambiguous', async () => {
-    fetchEmail.mockResolvedValue(Response.json({}));
-    sendMail.mockResolvedValue(undefined);
-    for (const transport of ['smtp', 'resend'] as const) {
-      await expect(
-        sendEmailOutcome(transport, recipient, rendered, options)
-      ).resolves.toMatchObject({
-        ok: false,
-        ambiguous: true,
-        preAcceptance: false,
-      });
+  it.each([undefined, { accepted: recipient }])(
+    'holds missing or malformed receipts: %j',
+    async receipt => {
+      fetchEmail.mockResolvedValue(Response.json(receipt ? { id: ' ' } : {}));
+      sendMail.mockResolvedValue(receipt);
+      for (const transport of ['smtp', 'resend'] as const) {
+        await expect(
+          sendEmailOutcome(transport, recipient, rendered, options)
+        ).resolves.toMatchObject({
+          ok: false,
+          ambiguous: true,
+          preAcceptance: false,
+        });
+      }
     }
-  });
-
+  );
   it('keeps Resend unknown outcomes independent across calls', async () => {
     const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
     fetchEmail
@@ -223,7 +223,6 @@ describe('sendEmailOutcome', () => {
     const first = await sendEmailOutcome('resend', recipient, rendered, options);
     expect(first).toMatchObject(expected);
     Object.assign(first, { code: 'changed', ambiguous: false });
-
     const second = await sendEmailOutcome('resend', recipient, rendered, options);
     expect(second).toMatchObject(expected);
     expect(logger.mock.calls).toEqual([[{ code: 'resend_unknown' }]]);

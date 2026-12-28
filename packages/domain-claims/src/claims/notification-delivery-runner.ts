@@ -73,7 +73,16 @@ async function sendPreparedDelivery(
         }
       );
     }
-    return result ?? deliveryFailure('provider_failed', true);
+    if (result?.ok === true && result.transport === transport) return result;
+    if (
+      result?.ok === false &&
+      typeof result.code === 'string' &&
+      typeof result.retryable === 'boolean' &&
+      typeof result.ambiguous === 'boolean' &&
+      typeof result.preAcceptance === 'boolean'
+    )
+      return result;
+    return { ...deliveryFailure('provider_failed', true), ambiguous: true };
   } catch (error) {
     reportServerError('Notification delivery provider call failed', error);
     return { ...deliveryFailure('provider_failed', true), ambiguous: true };
@@ -173,6 +182,9 @@ async function workClaim(ctx: WorkContext, row: ClaimedDelivery) {
   const timeoutMs = callDeadline - beforeSend;
   if (timeoutMs < 1000) return refundBudget(true);
   const outcome = await sendPreparedDelivery(deps, prepared, transport, row.id, timeoutMs);
+  if ('ok' in outcome && !outcome.ok && outcome.code === 'email_suppressed' && !outcome.ambiguous) {
+    return finish({ skip: 'email_suppressed' }, prepared.locale);
+  }
   const subscription = prepared.channel === 'push' ? prepared.subscription : undefined;
   await finish(outcome, prepared.locale, transport, subscription);
   return true;
@@ -192,6 +204,7 @@ async function run(
     skipped: 0,
     queued: 0,
     failed: 0,
+    unconfirmed: 0,
     lease_lost: 0,
     lease_short: 0,
     budget_short: 0,
@@ -206,9 +219,9 @@ async function run(
       summary.drained = true;
       break;
     }
-    if (claim.status === 'failed') {
-      summary.failed++;
-      summary.failures.push({ id: claim.id, code: 'lease_expired' });
+    if (claim.status !== 'claimed') {
+      summary[claim.status]++;
+      summary.failures.push({ id: claim.id, code: claim.code });
       continue;
     }
     if (!(await workClaim({ authority, deps, timing, end, now, summary }, claim.row))) break;

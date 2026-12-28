@@ -19,3 +19,5 @@ const ambiguous = { ...deliveryFailure('timeout', true), ambiguous: true };
 beforeEach(() => vi.resetAllMocks());
 
 export { ambiguous, mocks, refused, setup };
+
+export const resendRefused = { ...refused, code: 'resend_pre_acceptance' } as const;

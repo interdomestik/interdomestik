@@ -3,6 +3,7 @@ import { selectMailRecipients } from './pilot-recipient-limit';
 import { automatedSmtpTarget, smtpTransport } from './sign-in-otp-email';
 import {
   DeliveryTimeout,
+  providerField,
   withDeliveryTimeout,
   type DeliveryFailure,
   type DeliveryOutcome,
@@ -86,7 +87,15 @@ export async function sendEmailOutcome(
       const client = smtpTransport(target, signal);
       try {
         const receipt = await client.sendMail(mail);
-        if (!receipt?.accepted?.length) return smtpDeliveryFailure(undefined);
+        const accepted: unknown = receipt?.accepted;
+        if (
+          !Array.isArray(accepted) ||
+          !accepted.some(value => {
+            const address = typeof value === 'string' ? value : providerField(value, 'address');
+            return typeof address === 'string' && address.includes('@');
+          })
+        )
+          return smtpDeliveryFailure(undefined);
         return { ok: true, transport: 'smtp' };
       } catch (error) {
         signal.throwIfAborted();

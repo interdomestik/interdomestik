@@ -36,6 +36,7 @@ export function delivery(changes: Partial<Delivery> = {}): Delivery {
     nextAttemptAt: timestamp(start),
     createdAt: timestamp(start),
     leaseUntil: null,
+    dispatchAuthorizedAt: null,
     terminalAt: null,
     sentAt: null,
     skipReason: null,
@@ -52,7 +53,8 @@ function applyDeliveryFields(row: Delivery, fields: Record<string, unknown>, clo
   for (const [key, value] of Object.entries(fields)) {
     if (value instanceof SQL) {
       const statement = dialect.sqlToQuery(value);
-      type TimestampKey = 'leaseUntil' | 'nextAttemptAt' | 'terminalAt' | 'sentAt';
+      type TimestampKey =
+        'leaseUntil' | 'nextAttemptAt' | 'terminalAt' | 'sentAt' | 'dispatchAuthorizedAt';
       const delay = key === 'leaseUntil' ? 600_000 : Number(statement.params[0] ?? 0);
       row[key as TimestampKey] = timestamp(clock + delay);
     } else {
@@ -102,9 +104,12 @@ export function harness(
   const matches = (where: SQL, row: Delivery) => {
     const query = dialect.sqlToQuery(where);
     if (!query.params.includes(row.id)) return false;
+    if (query.sql.includes('"dispatch_authorized_at" is null') && row.dispatchAuthorizedAt)
+      return false;
     if (!query.sql.includes('"lease_until" ='))
       return !query.params.includes('failed') || row.state === 'failed';
-    return row.state === 'claimed' && query.params.includes(row.leaseUntil);
+    const live = row.leaseUntil !== null && Date.parse(row.leaseUntil) > clock;
+    return row.state === 'claimed' && query.params.includes(row.leaseUntil) && live;
   };
 
   function lockDueDelivery(where: SQL) {
@@ -172,7 +177,9 @@ export function harness(
             !matches(where, row) ||
             (isTransportWrite && Date.parse(row.leaseUntil!) - clock < 300_000) ||
             (query.sql.includes("interval '72 hours'") &&
-              (isTransportWrite ? remainingLifetime(row) <= 0 : remainingLifetime(row) > 0))
+              (isTransportWrite || query.params.includes('failed')
+                ? remainingLifetime(row) <= 0
+                : remainingLifetime(row) > 0))
           ) {
             return { returning: () => Promise.resolve([]) };
           }

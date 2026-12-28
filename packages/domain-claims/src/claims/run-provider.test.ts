@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('uses Resend twice with the same key after a definite SMTP refusal and a lost Resend acknowledgement', async () => {
+it('uses Resend once after definite SMTP refusal and holds its lost acknowledgement', async () => {
   vi.stubEnv('SMTP_HOST', 'localhost');
   vi.stubEnv('RESEND_API_KEY', 'test-key');
   vi.stubEnv('INTERDOMESTIK_AUTOMATED', '0');
@@ -46,14 +46,13 @@ it('uses Resend twice with the same key after a definite SMTP refusal and a lost
     rendered: { subject: 'Test', text: 'Test', html: '<p>Test</p>' },
   });
   h.sendEmail.mockImplementation(sendEmailOutcome);
-  expect(await h.kick()).toMatchObject({ queued: 2 });
-  expect(row).toMatchObject({ state: 'queued', attempts: 2, transport: 'resend' });
+  expect(await h.kick()).toMatchObject({ queued: 1, unconfirmed: 1 });
+  expect(row).toMatchObject({ state: 'unconfirmed', attempts: 2, transport: 'resend' });
 
-  h.setClock(Date.parse(row.nextAttemptAt));
-  expect(await h.kick()).toMatchObject({ sent: 1 });
+  h.setClock(Date.parse(row.nextAttemptAt) + 3_600_000);
+  expect(await h.kick()).toMatchObject({ sent: 0 });
   expect(mocks.sendMail).toHaveBeenCalledOnce();
   expect(mocks.resendFetch.mock.calls.map(([, init]) => init.headers['Idempotency-Key'])).toEqual([
-    row.id,
     row.id,
   ]);
 });
