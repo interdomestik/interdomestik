@@ -107,7 +107,9 @@ test.describe('Vault consent', () => {
           await E(upload).toBeFocused();
         };
         await verifyUpload();
-        await evidenceSummary.click();
+        await evidenceSummary.focus();
+        await p.keyboard.press('Enter');
+        await E(evidenceRow).not.toHaveAttribute('open');
 
         const targets = detail.locator(sectionIds.map(id => `#${id}`).join(','));
         const targetOrder = await targets.evaluateAll(items => items.map(item => item.id));
@@ -167,7 +169,9 @@ test.describe('Vault consent', () => {
           await p.setViewportSize({ width: 1440, height: 900 });
           await jumps.first().focus();
           for (const locator of [header, back, nav]) await E(locator).toBeVisible();
-          await evidenceSummary.click();
+          await evidenceSummary.focus();
+          await p.keyboard.press('Enter');
+          await E(evidenceRow).not.toHaveAttribute('open');
           await verifyUpload();
 
           const helpSelector = '[data-testid="member-claim-help-summary"]';

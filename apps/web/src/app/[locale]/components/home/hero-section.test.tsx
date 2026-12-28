@@ -91,7 +91,10 @@ describe('HeroSection', () => {
     ).toBeVisible();
     expect(within(hero).getByTestId('public-entry-situations')).toBeInTheDocument();
     expect(within(hero).queryByTestId('public-help-card')).toBeNull();
-    expect(shortcut.closest('details')?.querySelector('a[href*="/pricing"]')).toBeNull();
+    // While sales are closed the prices can be read; the plans button is the only way to them here.
+    const priceLinks = hero.querySelectorAll('a[href*="/pricing"]');
+    expect(priceLinks).toHaveLength(1);
+    expect(priceLinks[0]).toBe(within(hero).getByTestId('public-home-plans'));
     expect(hero).toHaveTextContent('Ju vendosni kur dërgohen të dhënat.');
     expect(
       within(hero).queryByText(/udhëzime praktike|4\.9|8[.,]500|100\s?%|24\/7/i)
