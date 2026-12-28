@@ -75,7 +75,9 @@ test('ends an older tab after sign-out without a second sign-in', async ({
   await signIn(page, 'member', info);
   const otherTab = await context.newPage();
   await otherTab.goto(`${origin}/${locale}/member`);
-  await expect(otherTab.getByTestId(ready.member)).toBeVisible({ timeout: readyTimeout });
+  await expect(otherTab.getByTestId('role-shell').getByTestId(ready.member)).toBeVisible({
+    timeout: readyTimeout,
+  });
   const response = await otherTab.request.post(`${origin}/api/auth/sign-out`, {
     data: {},
     headers: { Origin: origin, ...info.project.use.extraHTTPHeaders },
@@ -176,7 +178,9 @@ test('confirms a seeded branch manager on admin account and ends the tab on a sw
   const otherTab = await context.newPage();
   await signIn(otherTab, 'member', info);
   await expect(page).toHaveURL(`${origin}/${locale}/member`, { timeout: readyTimeout });
-  await expect(page.getByTestId(ready.member)).toBeVisible({ timeout: readyTimeout });
+  await expect(page.getByTestId('role-shell').getByTestId(ready.member)).toBeVisible({
+    timeout: readyTimeout,
+  });
 });
 
 test('discards the late account page answer after sign-out only', async ({
@@ -212,7 +216,7 @@ test('discards the late account page answer after sign-out only', async ({
     await page.evaluate(key => localStorage.removeItem(key), ACCOUNT_TAB_MARKER);
     await oldTab.goto(`${origin}/${locale}/member`, { waitUntil: 'commit' });
     await expect.poll(() => captured, { timeout: readyTimeout }).toBe(true);
-    await expect(oldTab.getByTestId(ready.member)).toBeHidden();
+    await expect(oldTab.getByTestId('role-shell').getByTestId(ready.member)).toBeHidden();
     await signOutFromMenu(page);
     await expect(page).toHaveURL(`${origin}/${locale}/login`, { timeout: readyTimeout });
     await expect
@@ -238,7 +242,7 @@ test('two confirmed country-host tabs leave when one signs out during cutover', 
   await signIn(page, 'member', info);
   const oldTab = await context.newPage();
   await gotoApp(oldTab, `/${locale}/member`, info, { marker: ready.member });
-  await expect(page.getByTestId(ready.member)).toBeVisible();
+  await expect(page.getByTestId('role-shell').getByTestId(ready.member)).toBeVisible();
 
   const login = `${origin}/${locale}/login`;
   // Model the cutover at the fetch boundary. The blank landing cannot write a login-mount marker.
