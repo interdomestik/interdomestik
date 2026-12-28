@@ -71,6 +71,13 @@ function renderGuardedConversation() {
   return section;
 }
 
+/** Runs one step and lets the promises behind it finish. */
+const settle = (step: () => unknown) =>
+  act(() => {
+    step();
+    return Promise.resolve();
+  });
+
 describe('member case receipts under the account tab guard', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -100,16 +107,16 @@ describe('member case receipts under the account tab guard', () => {
     if (release === 'Retry') {
       const retryCheck = deferred<Response>();
       fetchViewer.mockReturnValueOnce(retryCheck.promise);
-      await act(async () => check.resolve(new Response(null, { status: 503 })));
+      await settle(() => check.resolve(new Response(null, { status: 503 })));
       const retry = screen.getByRole('button', { name: 'tryAgain' });
       expect(retry).toBeVisible();
       expect(section).not.toBeVisible();
       expect(read).not.toHaveBeenCalled();
       fireEvent.click(retry);
       expect(read).not.toHaveBeenCalled();
-      await act(async () => retryCheck.resolve(viewerResponse()));
+      await settle(() => retryCheck.resolve(viewerResponse()));
     } else {
-      await act(async () => check.resolve(viewerResponse()));
+      await settle(() => check.resolve(viewerResponse()));
     }
 
     expect(section).toBeVisible();
@@ -122,7 +129,7 @@ describe('member case receipts under the account tab guard', () => {
     fetchViewer.mockReturnValueOnce(check.promise);
     const section = renderGuardedConversation();
     expect(await screen.findByText(reply.content)).not.toBeVisible();
-    await act(async () => check.resolve(viewerResponse('b'.repeat(24))));
+    await settle(() => check.resolve(viewerResponse('b'.repeat(24))));
     expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
     expect(section).not.toBeInTheDocument();
     expect(read).not.toHaveBeenCalled();
@@ -149,10 +156,10 @@ describe('member case receipts under the account tab guard', () => {
     fetchViewer.mockReturnValueOnce(restoration.promise);
     fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }));
     expect(section.closest('[hidden][inert]')).not.toBeNull();
-    await act(async () => first.resolve({ success: true }));
+    await settle(() => first.resolve({ success: true }));
     expect(read.mock.calls).toEqual([[['first']]]);
 
-    await act(async () => restoration.resolve(viewerResponse()));
+    await settle(() => restoration.resolve(viewerResponse()));
     expect(section).toBeVisible();
     expect(read.mock.calls).toEqual([[['first']], [['second']]]);
   });
@@ -167,9 +174,9 @@ describe('member case receipts under the account tab guard', () => {
     );
     expect(await screen.findByText(reply.content)).not.toBeVisible();
     expect(read).not.toHaveBeenCalled();
-    await act(async () => screen.getByTestId('hidden-parent').removeAttribute('hidden'));
+    await settle(() => screen.getByTestId('hidden-parent').removeAttribute('hidden'));
     expect(read).not.toHaveBeenCalled();
-    await act(async () => screen.getByTestId('inert-parent').removeAttribute('inert'));
+    await settle(() => screen.getByTestId('inert-parent').removeAttribute('inert'));
     expect(read.mock.calls).toEqual([[['first']]]);
   });
 });
