@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { switchAccountAndReopenImport } from './staff-member-import-switch.fixture';
 import {
   committedEffects,
   expect,
@@ -138,43 +139,41 @@ if (managedRun) {
       expect(await committedEffects()).toEqual(committed);
     });
 
-    test('clears the chosen file itself when another person signs in', async ({
+    test('leaves no chosen file visible when another person signs in', async ({
       openAs,
       tenant,
     }) => {
+      const peer = await openAs('peer', SCREEN);
       const page = await openAs('staff', SCREEN);
+      await page.bringToFront();
+      const before = await committedEffects();
+      const sheet = syntheticSheet(tenant, 2);
       const picker = region(page).locator('input[type="file"]');
       await expect(region(page).getByTestId('staff-import-check')).toBeEnabled();
-      await picker.setInputFiles(syntheticSheet(tenant, 2));
-      // Not checked, so the browser's own input is still on the page and holds the file.
-      await expect(region(page).getByTestId('staff-import-chosen-file')).toBeVisible();
-      const peer = await openAs('peer', SCREEN);
-      const cookies = await peer.context().cookies();
-      await page.context().clearCookies();
-      await page.context().addCookies(cookies);
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(region(page).getByTestId('staff-import-note-sessionChanged')).toBeVisible();
-      const files = await picker.evaluate(input => (input as HTMLInputElement).files?.length);
-      expect(files).toBe(0);
-      await expect(region(page).getByTestId('staff-import-chosen-file')).toHaveCount(0);
+      await picker.setInputFiles(sheet);
+      await expect(picker).toHaveValue(/synthetic\.csv$/u);
+      const chosen = region(page).getByTestId('staff-import-chosen-file');
+      await expect(chosen).toBeVisible();
+      await expect(chosen).toContainText(sheet.name);
+      await expect(region(page).getByTestId('staff-import-history-row').first()).toBeVisible();
+      await switchAccountAndReopenImport(page, peer, sheet.name);
+      expect(await committedEffects()).toEqual(before);
     });
 
     test('forgets one person when another signs in under the open screen', async ({
       openAs,
       tenant,
     }) => {
-      const page = await openAs('staff', SCREEN);
-      await expect(region(page).getByTestId('staff-import-history-row').first()).toBeVisible();
-      await check(page, syntheticSheet(tenant, 2));
-      await region(page).getByTestId('staff-import-eligible').waitFor();
       const peer = await openAs('peer', SCREEN);
-      const cookies = await peer.context().cookies();
-      await page.context().clearCookies();
-      await page.context().addCookies(cookies);
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(region(page).getByTestId('staff-import-history-empty')).toBeVisible();
-      await expect(region(page).getByTestId('staff-import-eligible')).toHaveCount(0);
-      await expect(region(page).getByTestId('staff-import-chosen-file')).toHaveCount(0);
+      const page = await openAs('staff', SCREEN);
+      await page.bringToFront();
+      const before = await committedEffects();
+      const sheet = syntheticSheet(tenant, 2);
+      await expect(region(page).getByTestId('staff-import-history-row').first()).toBeVisible();
+      await check(page, sheet);
+      await expect(region(page).getByTestId('staff-import-eligible')).toBeVisible();
+      await switchAccountAndReopenImport(page, peer, sheet.name);
+      expect(await committedEffects()).toEqual(before);
     });
 
     for (const width of [320, 390, 1440]) {
