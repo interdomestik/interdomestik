@@ -18,6 +18,7 @@ import {
   sensitiveRuntimeRelations,
   vehicleGuardRoutines,
 } from './runtime-grants.manifest';
+import { sortColumnAcls } from './runtime-grants-privacy-acl.fixture';
 
 const folder = new URL('../drizzle/', import.meta.url);
 const journal: { entries: { tag: string; idx: number }[] } = JSON.parse(
@@ -276,4 +277,18 @@ test('sensitive relation-wide grants each have a reviewed reason', () => {
     const grants = runtimeGrantRelations.get(relation);
     assert.ok(grants?.SELECT === '*' || grants?.INSERT === '*', relation);
   }
+});
+
+test('column ACL comparison ignores entry order and detects grant changes', () => {
+  const report = (acl: string) => sortColumnAcls({ columns: [{ name: 'id', acl, effective: [] }] });
+  const owner = 'privacy_owner=r/migration_owner';
+  const runtime = 'runtime=w/migration_owner';
+  const lookup = String.raw`"\"privacy,lookup\"=r/migration_owner"`;
+  const expected = report(`{${owner},${runtime},${lookup}}`);
+
+  assert.deepEqual(report(`{${lookup},${owner},${runtime}}`), expected);
+  assert.notDeepEqual(report(`{${owner},runtime=rw/migration_owner,${lookup}}`), expected);
+  assert.notDeepEqual(report(`{${owner},${runtime}}`), expected);
+  assert.notDeepEqual(report(`{${owner},${runtime},${lookup},extra=r/migration_owner}`), expected);
+  assert.notDeepEqual(report(`{${owner},runtime=w/other_owner,${lookup}}`), expected);
 });
