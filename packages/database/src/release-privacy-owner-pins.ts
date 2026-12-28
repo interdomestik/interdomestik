@@ -33,7 +33,7 @@ export const deliveryOutcomesAnchor = {
   idx: 133,
   tag: '0133_wp11_delivery_outcomes',
   when: 1798471630261,
-  hash: 'c3144a26b693905f70b213533a1e8d40f57a59882b775a6439e78f66903278c7',
+  hash: '53caf666441206e2e610700ef5ecc6b89436493d79ae542f24c89488cad05be1',
   // Replace the 0132 value with the classifier definition measured after 0133.
   gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
 } as const;

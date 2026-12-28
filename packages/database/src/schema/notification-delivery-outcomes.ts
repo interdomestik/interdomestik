@@ -1,19 +1,7 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  pgTable,
-  primaryKey,
-  smallint,
-  text,
-  timestamp,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sponsorTenantPolicy } from './sponsors';
 import { tenants } from './tenants';
-
-const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
-const nil = sql`'00000000-0000-0000-0000-000000000000'::uuid`;
 
 export const notificationDeliveryOutcomes = pgTable(
   'notification_delivery_outcomes',
@@ -57,29 +45,25 @@ export const notificationDeliveryOutcomes = pgTable(
         'finish_missing',
       ],
     }),
-    attempts: smallint('attempts').notNull().default(0),
-    createdAt: at('created_at')
+    attempts: integer('attempts').notNull().default(0),
+    // The 0133 insert trigger stamps both timestamps with clock_timestamp().
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .notNull()
-      .default(sql`clock_timestamp()`),
-    updatedAt: at('updated_at')
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .notNull()
-      .default(sql`clock_timestamp()`),
-    finishedAt: at('finished_at'),
+      .defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'string' }),
     leaseToken: uuid('lease_token'),
     finishLease: uuid('finish_lease'),
-    leaseUntil: at('lease_until'),
+    leaseUntil: timestamp('lease_until', { withTimezone: true, mode: 'string' }),
   },
   t => [
-    primaryKey({ columns: [t.tenantId, t.id] }),
-    index('notification_delivery_outcomes_list_idx').on(
-      t.tenantId,
-      t.state,
-      t.createdAt.desc(),
-      sql`(${t.id}::text) COLLATE "C" DESC`
-    ),
+    uniqueIndex('notification_delivery_outcomes_tenant_id_id_uq').on(t.tenantId, t.id),
+    // Migration 0133 manages the descending list index with bytewise UUID-text ordering.
     check(
       'notification_delivery_outcomes_identity_ck',
-      sql`${t.tenantId} ~ '[^[:space:]]' and ${t.id} <> ${nil}`
+      sql`${t.tenantId} ~ '[^[:space:]]' and ${t.id} <> '00000000-0000-0000-0000-000000000000'::uuid`
     ),
     check(
       'notification_delivery_outcomes_kind_ck',
@@ -122,7 +106,7 @@ export const notificationDeliveryOutcomes = pgTable(
       'notification_delivery_outcomes_lease_ck',
       sql`${t.finishLease} is null and
       case when ${t.state} = 'dispatching'
-        then ${t.leaseToken} is not null and ${t.leaseToken} <> ${nil} and ${t.leaseUntil} is not null
+        then ${t.leaseToken} is not null and ${t.leaseToken} <> '00000000-0000-0000-0000-000000000000'::uuid and ${t.leaseUntil} is not null
           and ${t.leaseUntil} = ${t.updatedAt} + interval '2 minutes'
         else ${t.leaseToken} is null and ${t.leaseUntil} is null end`
     ),

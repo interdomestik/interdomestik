@@ -5,14 +5,13 @@ CREATE TABLE "notification_delivery_outcomes" (
 	"channel" text NOT NULL,
 	"state" text DEFAULT 'reserved' NOT NULL,
 	"cause_code" text,
-	"attempts" smallint DEFAULT 0 NOT NULL,
-	"created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"finished_at" timestamp with time zone,
 	"lease_token" uuid,
 	"finish_lease" uuid,
 	"lease_until" timestamp with time zone,
-	CONSTRAINT "notification_delivery_outcomes_tenant_id_id_pk" PRIMARY KEY("tenant_id","id"),
 	CONSTRAINT "notification_delivery_outcomes_identity_ck" CHECK ("notification_delivery_outcomes"."tenant_id" ~ '[^[:space:]]' and "notification_delivery_outcomes"."id" <> '00000000-0000-0000-0000-000000000000'::uuid),
 	CONSTRAINT "notification_delivery_outcomes_kind_ck" CHECK ("notification_delivery_outcomes"."kind" in (
       'cash_needs_info', 'cash_rejected', 'password_reset', 'sign_in_code', 'activation',
@@ -45,10 +44,13 @@ CREATE TABLE "notification_delivery_outcomes" (
 --> statement-breakpoint
 ALTER TABLE "notification_delivery_outcomes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "notification_delivery_outcomes" ADD CONSTRAINT "notification_delivery_outcomes_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "notification_delivery_outcomes_list_idx" ON "notification_delivery_outcomes" USING btree ("tenant_id","state","created_at" DESC NULLS LAST,("id"::text) COLLATE "C" DESC);--> statement-breakpoint
+CREATE UNIQUE INDEX "notification_delivery_outcomes_tenant_id_id_uq" ON "notification_delivery_outcomes" USING btree ("tenant_id","id");--> statement-breakpoint
 CREATE POLICY "notification_delivery_outcomes_tenant_policy" ON "notification_delivery_outcomes" AS PERMISSIVE FOR ALL TO public USING ("notification_delivery_outcomes"."tenant_id" = (select current_setting('app.current_access_tenant_id', true))::text) WITH CHECK ("notification_delivery_outcomes"."tenant_id" = (select current_setting('app.current_access_tenant_id', true))::text);
 --> statement-breakpoint
+CREATE INDEX "notification_delivery_outcomes_list_idx" ON "notification_delivery_outcomes" USING btree ("tenant_id","state","created_at" DESC NULLS LAST,("id"::text) COLLATE "C" DESC);
+--> statement-breakpoint
 -- Close and drain legacy dispatchers, failed readers and redrive before applying.
+-- Keep those paths closed during rollback until every active reader and writer is marker-aware.
 -- Old rows have no proof that the provider was never called. Keep fresh queued rows only.
 DO $hold$
 DECLARE original_row_security constant text := current_setting('row_security');

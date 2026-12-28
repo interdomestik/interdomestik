@@ -16,6 +16,11 @@
       "migration": "0133_wp11_delivery_outcomes"
     },
     {
+      "key": "index [\"public\",\"notification_delivery_outcomes\",\"notification_delivery_outcomes_list_idx\"]",
+      "value": "btree (tenant_id, state, created_at DESC NULLS LAST, ((id)::text) COLLATE \"C\" DESC)",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
       "key": "rls-force [\"public\",\"notification_delivery_outcomes\"]",
       "value": "forced",
       "migration": "0133_wp11_delivery_outcomes"

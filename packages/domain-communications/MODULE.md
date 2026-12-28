@@ -2,11 +2,11 @@
 
 ## WP-11 outcome store
 
-The notification delivery export owns reservation, authorization, completion and safe projection of outcome records. Only the winning reservation may authorize one provider call, after commit. Claim delivery records keep their original keys and may repeat only after proven non-send.
+The notification delivery export owns reservation, authorization, completion and safe projection of outcome records. Migration 0133 enforces uniqueness on the pair of required tenant and delivery IDs. Only the winning reservation may authorize one provider call, after commit. Claim delivery records keep their original keys and may repeat only after proven non-send.
 
 Claim deliveries store `dispatch_authorized` in `last_error_code` in the same committed write as the transport. The failed list and redrive exclude uncertainty, and the unconfirmed list shows expired authorized leases and failed rows held for reconciliation.
 
-Before 0133, close and drain legacy dispatchers and legacy failed-delivery access, including redrive. Reopen only after every active reader and writer uses the marker-aware code. If the application rolls back, keep legacy dispatch and failed-delivery access closed. Keep redrive closed until rows carrying `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` have been reconciled. See the [0133 runtime runbook](../database/runtime-grants-continuation.md).
+Before 0133 and before any application rollback, close and drain dispatch, the failed-delivery list and count, and redrive. Reopen only after every active reader and writer uses the marker-aware code. After rollback, keep redrive closed until rows carrying `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` have also been reconciled. See the [0133 runtime runbook](../database/runtime-grants-continuation.md).
 
 Inbox outcomes stay closed after failure until the writer can prove that the inbox notice and its required restriction committed for that outcome ID.
 

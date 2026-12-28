@@ -16,11 +16,13 @@ This inventory continues the [runtime grant register](runtime-grants.md).
 
 Migration 0133 replaces the runtime ACL to provision the outcome table. The claim delivery marker uses the existing `last_error_code` field and grant. The release configuration needs catalog attestations before and after the migration.
 
+The unique index pairs `tenant_id` with `id`. The insert trigger stamps `created_at` and `updated_at` at insert time. The SQL-managed list index keeps descending creation time and descending UUID text under the `"C"` collation.
+
 ### 0133 claim delivery cutover
 
 1. Before applying 0133, close and drain scheduled and targeted claim dispatchers, the failed-delivery list and count, and all old redrive requests. Let in-flight work finish. Legacy readers list every failed row and legacy redrive clears the error code.
 2. Apply 0133 while access is closed. Reopen dispatch, the list and count, and redrive only after all active deployments use the marker-aware reader and writer.
-3. Before rolling back the application, close and drain these paths again. Keep legacy dispatch and failed-delivery access closed. Keep redrive closed until rows with `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` are reconciled.
+3. Before rolling back the application, close and drain these paths again. Keep dispatch, the list and count, and redrive closed for the duration of the rollback. Reopen only once every active reader and writer is marker-aware again. Keep redrive closed until rows with `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` are reconciled.
 
 A database backstop for separate review is a `BEFORE UPDATE` trigger rejecting `failed → queued` when the old row carries one of those codes. It would need no new runtime grant or change to the retained Drizzle schema file. It would still require a separate SQL migration and managed-object review. The cutover above is required for 0133.
 
@@ -29,11 +31,11 @@ A database backstop for separate review is a `BEFORE UPDATE` trigger rejecting `
 Run these focused checks on the disposable PostgreSQL fixtures.
 
 ```sh
-pnpm --filter @interdomestik/database exec node --import tsx --test test/pg/journal-schema-parity.test.ts
-pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/pg/privacy-read-release.test.ts
+REQUIRE_RLS_INTEGRATION=1 pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/wp11-delivery-outcomes.rls.test.ts test/wp11-notification-consumer-rls.test.ts
+REQUIRE_JOURNAL_SCHEMA_PARITY=1 pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/pg/journal-schema-parity.test.ts test/pg/privacy-read-release.test.ts
 ```
 
-The journal parity test reports the live catalog values for the three functions and the trigger in `scripts/ci/sql-managed-objects.d/0133.json`. The privacy release test reports the four privacy roles' rights fingerprint at ledger count 134. Copy the measured `privacy_map_gaps()` definition hash into the 0133 privacy anchor as well.
+The restricted-role tests cover shared UUIDs, trigger timestamps, grants, lease transitions, the legacy hold and marker-aware consumers. The journal parity test checks the SQL-managed list index and reports the live catalog values for the three functions and the trigger in `scripts/ci/sql-managed-objects.d/0133.json`. The privacy release test reports the four privacy roles' rights fingerprint at ledger count 134. Copy the measured `privacy_map_gaps()` definition hash into the 0133 privacy anchor as well.
 
 Run `pnpm --filter @interdomestik/database exec node --import tsx --test --test-name-pattern='full journal' test/pg/seed-golden-first-build-baseline.test.ts` with the stock PG16 and the PG17.12 Supabase-shaped seed fixtures. Its mismatch report includes the observed schema fingerprint for `src/seed-first-build/baseline.ts`. Use the PG17.12 value in `test/pg17/staging-fresh-release.fixture.ts` too.
 

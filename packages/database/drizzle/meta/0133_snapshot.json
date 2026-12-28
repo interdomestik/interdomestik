@@ -1,5 +1,5 @@
 {
-  "id": "39354fc2-705f-41e7-a416-f816735d0632",
+  "id": "7c20178d-f4ec-4de2-a205-425adf94799f",
   "prevId": "21abcb12-626a-449e-9825-51a954d85f44",
   "version": "7",
   "dialect": "postgresql",
@@ -28237,7 +28237,7 @@
         },
         "attempts": {
           "name": "attempts",
-          "type": "smallint",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -28247,14 +28247,14 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": "clock_timestamp()"
+          "default": "now()"
         },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": "clock_timestamp()"
+          "default": "now()"
         },
         "finished_at": {
           "name": "finished_at",
@@ -28282,8 +28282,8 @@
         }
       },
       "indexes": {
-        "notification_delivery_outcomes_list_idx": {
-          "name": "notification_delivery_outcomes_list_idx",
+        "notification_delivery_outcomes_tenant_id_id_uq": {
+          "name": "notification_delivery_outcomes_tenant_id_id_uq",
           "columns": [
             {
               "expression": "tenant_id",
@@ -28292,25 +28292,13 @@
               "nulls": "last"
             },
             {
-              "expression": "state",
+              "expression": "id",
               "isExpression": false,
               "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "(\"id\"::text) COLLATE \"C\" DESC",
-              "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -28331,15 +28319,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "notification_delivery_outcomes_tenant_id_id_pk": {
-          "name": "notification_delivery_outcomes_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
         "notification_delivery_outcomes_tenant_policy": {

@@ -68,6 +68,44 @@ async function proveRights(scope: Scope) {
   );
 }
 
+async function proveSharedId(scope: Scope) {
+  const id = randomUUID();
+  const read = (tenant: string) =>
+    scope(
+      tenant,
+      tx => tx`select tenant_id, state from notification_delivery_outcomes where id=${id}`
+    );
+  const finish = (tenant: string, proof: string) =>
+    scope(
+      tenant,
+      tx => tx`update notification_delivery_outcomes set state='sent',finish_lease=${proof}
+      where id=${id} returning tenant_id,state`
+    );
+  await scope(home, async tx => {
+    await tx`select pg_sleep(0.01)`;
+    assert.equal((await reserve(tx, home, id)).length, 1);
+    const [stamp] = await tx`select created_at > transaction_timestamp() as after_start,
+      updated_at = created_at as same_stamp from notification_delivery_outcomes where id=${id}`;
+    assert.equal(stamp.after_start, true);
+    assert.equal(stamp.same_stamp, true);
+  });
+  assert.equal((await scope(foreign, tx => reserve(tx, foreign, id))).length, 1);
+  assert.deepEqual([...(await read(home))], [{ tenant_id: home, state: 'reserved' }]);
+  assert.deepEqual([...(await read(foreign))], [{ tenant_id: foreign, state: 'reserved' }]);
+  const homeProof = randomUUID();
+  const foreignProof = randomUUID();
+  assert.equal((await scope(home, tx => authorize(tx, id, homeProof))).length, 1);
+  assert.deepEqual([...(await read(foreign))], [{ tenant_id: foreign, state: 'reserved' }]);
+  assert.equal((await scope(foreign, tx => authorize(tx, id, foreignProof))).length, 1);
+  await assert.rejects(finish(foreign, homeProof), badTransition);
+  assert.deepEqual([...(await finish(home, homeProof))], [{ tenant_id: home, state: 'sent' }]);
+  assert.deepEqual([...(await read(foreign))], [{ tenant_id: foreign, state: 'dispatching' }]);
+  assert.deepEqual(
+    [...(await finish(foreign, foreignProof))],
+    [{ tenant_id: foreign, state: 'sent' }]
+  );
+}
+
 async function proveTransitions(admin: Sql, scope: Scope) {
   const id = randomUUID();
   await scope(home, tx => reserve(tx, home, id));
@@ -225,6 +263,7 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
       await applyOutcomesMigration(admin, journal);
       const runtime: Scope = (tenant, work) => restricted(admin, tenant, work);
       await proveRights(runtime);
+      await proveSharedId(runtime);
       await proveTransitions(admin, runtime);
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, e2e =>
