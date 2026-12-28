@@ -25,6 +25,9 @@ export function CaseDocumentLink({
   additional = false,
 }: Readonly<{ claimId: string; requestId?: string; photo?: boolean; additional?: boolean }>) {
   const t = useTranslations();
+  const documentLabel = additional
+    ? 'claims.memberCase.request.addAnother'
+    : 'claims.memberCase.case.addDocument';
   return (
     <MemberUploadLink
       className={`${DETAIL_BUTTON} w-full min-w-0 gap-[8px]`}
@@ -35,13 +38,7 @@ export function CaseDocumentLink({
       variant={requestId && !additional ? 'default' : 'secondary'}
     >
       <span className="min-w-0">
-        {photo
-          ? t('dashboard.portal.home.add_photo')
-          : t(
-              additional
-                ? 'claims.memberCase.request.addAnother'
-                : 'claims.memberCase.case.addDocument'
-            )}
+        {t(photo ? 'dashboard.portal.home.add_photo' : documentLabel)}
       </span>
       <Upload
         aria-hidden="true"

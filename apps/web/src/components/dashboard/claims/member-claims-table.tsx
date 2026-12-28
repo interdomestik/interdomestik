@@ -98,6 +98,8 @@ function MemberClaimsViewerTable({
   const matchesPreviewCase = data?.claims.some(
     claim => claim.id === previewClaimId && claim.waitingForMember
   );
+  const renderNextRequest = () =>
+    showsNextRequest && (nextRequestFailure || (matchesPreviewCase && nextRequest));
   const hasRows = !showsError && !showsLoading && Boolean(data?.claims.length);
   const controlPage = data?.page ?? effectivePage;
   // The indicator describes the rows on screen, which stay the previous page while updating.
@@ -149,7 +151,7 @@ function MemberClaimsViewerTable({
           />
         </div>
       )}
-      {showsNextRequest && (nextRequestFailure || (matchesPreviewCase && nextRequest))}
+      {renderNextRequest()}
       <section
         aria-busy={Boolean(isPending || showsLoading)}
         aria-label={t('title')}
@@ -163,7 +165,6 @@ function MemberClaimsViewerTable({
             <StateBlock kind="waiting" title={tCommon('loading')} />
           </div>
         )}
-
         {showsError && (
           <div className={STATE_PANEL}>
             <StateBlock
@@ -185,7 +186,6 @@ function MemberClaimsViewerTable({
             />
           </div>
         )}
-
         {showsCapped && (
           <output className="block text-sm text-foreground/70">
             {t('showing')} {formatNumber(data.totalCount, locale)}+

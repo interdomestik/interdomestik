@@ -179,6 +179,20 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   // From the moment an attempt has begun, its file and answers belong together.
   const pinned = upload.uploading || upload.pending !== null;
 
+  function renderChooseRequest() {
+    if (reviewing) return null;
+    return (
+      <>
+        {request.kind === 'closed' ? (
+          <p className={styles.notice} data-testid="member-upload-request-gone">
+            {t('requestGone')}
+          </p>
+        ) : null}
+        <UploadNextStep pinned={pinned} request={request} />
+      </>
+    );
+  }
+
   return (
     <div
       ref={page}
@@ -199,12 +213,7 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
         titleId="member-upload-title"
       />
       <p className="type-label">{t(reviewing ? 'step2' : 'step1')}</p>
-      {request.kind === 'closed' && !reviewing ? (
-        <p className={styles.notice} data-testid="member-upload-request-gone">
-          {t('requestGone')}
-        </p>
-      ) : null}
-      {!reviewing && <UploadNextStep pinned={pinned} request={request} />}
+      {renderChooseRequest()}
       {reviewing && choice.file ? (
         <MemberUploadCheck
           caseHref={caseHref}
