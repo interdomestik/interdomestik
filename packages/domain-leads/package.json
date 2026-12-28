@@ -18,7 +18,7 @@
   "scripts": {
     "test:unit": "vitest run",
     "test:watch": "vitest",
-    "type-check": "tsc --noEmit"
+    "type-check": "NODE_OPTIONS=--max-old-space-size=6144 tsc --noEmit"
   },
   "dependencies": {
     "@interdomestik/database": "workspace:*",
