@@ -16,6 +16,7 @@ const [paymentFacts] = paymentFactsAndLater.split(/^## .*$/mu);
 
 const [, importsAndLater] = inventory.split(/^## 0127 prior-paid import decisions$/mu);
 const [imports] = importsAndLater.split(/^## .*$/mu);
+const [, recipientProof, recipientRoutines] = inventory.split(/^## 0132 recipient proof .*$/mu);
 export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 export type RuntimePrivilege = (typeof privileges)[number];
 type Grant = '*' | string[];
@@ -75,12 +76,14 @@ export const runtimeGrantRelationsAt0116 = new Map(runtimeGrantRelations);
 runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDATE: ['id'] });
 
 export const fenceRelation = 'member_sign_in_fences';
+export const recipientProofRelations = new Map(relationGrants(recipientProof));
 export const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
   ...relationGrants(renewalNotices),
   ...relationGrants(paymentFacts),
   ...admittedImports,
+  ...recipientProofRelations,
   [fenceRelation, {}],
   ['pilot_role_binding', {}],
   ['pilot_role_delegations', {}],
@@ -104,6 +107,12 @@ export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =
 );
 export const runtimeGrantRoutines = tableRows(routines).map(
   ([signature]) => `public.${signature.slice(1, -1)}`
+);
+export const recipientProofRoutineAccess = new Map(
+  tableRows(recipientRoutines).map(([signature, execute]) => [
+    `public.${signature.slice(1, -1)}`,
+    execute,
+  ])
 );
 export const lockGuardRoutines = [
   'public.exchange_rate_reject_mutation_fn()',
@@ -147,7 +156,11 @@ export function compareCodeUnits(a: string, b: string) {
   return a < b ? -1 : 1;
 }
 
-export type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
+type InspectedRuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
+export type RuntimeAcl = {
+  relations: readonly InspectedRuntimeAcl['relations'][number][];
+  routines: readonly InspectedRuntimeAcl['routines'][number][];
+};
 export function assertRuntimeRelationAcl(
   relation: Pick<RuntimeAcl['relations'][number], 'relation' | 'effectiveTable' | 'columns'>,
   expectedRelations = runtimeGrantRelations
@@ -175,14 +188,25 @@ export function assertRuntimeRelationAcl(
 }
 
 export function assertCurrentRuntimeAcl(acl: RuntimeAcl, role: string, extraRelations: string[]) {
-  assertRuntimeAcl(acl, role, extraRelations, currentRuntimeGrantRelations);
+  assertRuntimeAcl(
+    acl,
+    role,
+    extraRelations,
+    currentRuntimeGrantRelations,
+    recipientProofRoutineAccess
+  );
+  for (const relation of acl.relations) {
+    if (recipientProofRelations.has(relation.relation))
+      assert.equal(relation.forcedRls, true, relation.relation);
+  }
 }
 
 export function assertRuntimeAcl(
   acl: RuntimeAcl,
   role: string,
   extraRelations: string[] = [],
-  expectedRelations = runtimeGrantRelations
+  expectedRelations = runtimeGrantRelations,
+  recipientRoutineAccess = new Map<string, string>()
 ) {
   assert.deepEqual(
     acl.relations.map(row => row.relation).sort(compareCodeUnits),
@@ -219,24 +243,54 @@ export function assertRuntimeAcl(
     assert.equal(guard.owner, migrationOwner);
     assert.equal(guard.prosecdef, false);
   }
-  // Trigger functions can inherit PUBLIC EXECUTE. They receive no direct runtime grants.
+  const recipientRoutines = acl.routines.filter(({ routine }) =>
+    recipientRoutineAccess.has(routine)
+  );
+  assert.deepEqual(
+    recipientRoutines.map(({ routine }) => routine).sort(compareCodeUnits),
+    [...recipientRoutineAccess.keys()].sort(compareCodeUnits)
+  );
+  const grantedRoutines = [...runtimeGrantRoutines];
+  for (const routine of recipientRoutines) {
+    assert.equal(routine.owner, migrationOwner, routine.routine);
+    const granted = recipientRoutineAccess.get(routine.routine) === 'Yes';
+    if (granted) {
+      grantedRoutines.push(routine.routine);
+      assert.equal(
+        routine.acl.some(entry => entry.grantee === 'PUBLIC'),
+        false,
+        routine.routine
+      );
+    } else {
+      assert.deepEqual(
+        routine.acl.filter(entry => entry.grantee !== routine.owner),
+        [],
+        routine.routine
+      );
+      assert.match(routine.definitionSha256 ?? '', /^[a-f0-9]{64}$/u, routine.routine);
+    }
+  }
   const executionRoutines = acl.routines.filter(
     ({ routine }) => !guards.includes(routine) && !fenceRoutines.includes(routine)
   );
+  grantedRoutines.sort(compareCodeUnits);
   assert.deepEqual(
     executionRoutines
       .filter(routine => routine.effectiveExecute)
       .map(routine => routine.routine)
       .sort(compareCodeUnits),
-    [...runtimeGrantRoutines].sort(compareCodeUnits)
+    grantedRoutines
   );
-  assert.equal(executionRoutines.length, runtimeGrantRoutines.length + 8);
+  assert.equal(
+    executionRoutines.length,
+    runtimeGrantRoutines.length + recipientRoutines.length + 8
+  );
   for (const routine of acl.routines) {
     if (routine.effectiveExecute) assert.equal(routine.prosecdef, false, routine.routine);
     assert.equal(routine.effectiveGrantOption, false, routine.routine);
     assert.deepEqual(
       routine.acl.filter(grant => grant.grantee === role),
-      runtimeGrantRoutines.includes(routine.routine)
+      grantedRoutines.includes(routine.routine)
         ? [{ grantee: role, grantor: routine.owner, privilege: 'EXECUTE', grantable: false }]
         : [],
       routine.routine

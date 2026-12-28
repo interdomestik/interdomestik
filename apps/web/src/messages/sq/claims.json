@@ -18,7 +18,7 @@
     "memberList": {
       "back": "Ballina e anëtarit",
       "newCase": "Rast i ri",
-      "closedFilter": "Zgjidhur",
+      "closedFilter": "Të mbyllura",
       "chassis": "Shtoni foton e numrit të shasisë.",
       "searchPlaceholder": "Kërko...",
       "resultStatus": "Faqja {page} nga {pages}: {count, plural, one {# rast} other {# raste}}",

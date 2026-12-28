@@ -19,16 +19,40 @@ function requestStatus(
     : { label: 'turn.office', tone: 'waiting' };
 }
 
-/** One request of the office in the member's words: what, why, until when, and what was sent. */
-export function MemberInformationRequestCard({
+export function MemberInformationRequestUpload({
   claimId,
   request,
 }: Readonly<{ claimId: string; request: PublicInformationRequest }>) {
   const t = useTranslations('claims.memberCase');
+  if (request.status !== 'open') return null;
+  const waiting = request.progress === 'awaiting_evidence';
+  return (
+    <MemberUploadLink
+      className="justify-self-start"
+      claimId={claimId}
+      requestId={request.requestId}
+      variant={waiting ? 'default' : 'secondary'}
+    >
+      {t(waiting ? 'case.addDocument' : 'request.addAnother')}
+      <Upload aria-hidden="true" />
+    </MemberUploadLink>
+  );
+}
+
+/** One request of the office in the member's words: what, why, until when, and what was sent. */
+export function MemberInformationRequestCard({
+  claimId,
+  request,
+  uploadInEvidence = false,
+}: Readonly<{
+  claimId: string;
+  request: PublicInformationRequest;
+  uploadInEvidence?: boolean;
+}>) {
+  const t = useTranslations('claims.memberCase');
   const tRequest = useTranslations('claims.informationRequests');
   const locale = useLocale();
   const status = requestStatus(request);
-  const waiting = request.status === 'open' && request.progress === 'awaiting_evidence';
   return (
     <Card
       id={`information-request-${request.requestId}`}
@@ -83,16 +107,8 @@ export function MemberInformationRequestCard({
           ))}
         </ul>
       ) : null}
-      {request.status === 'open' ? (
-        <MemberUploadLink
-          className="justify-self-start"
-          claimId={claimId}
-          requestId={request.requestId}
-          variant={waiting ? 'default' : 'secondary'}
-        >
-          {t(waiting ? 'case.addDocument' : 'request.addAnother')}
-          <Upload aria-hidden="true" />
-        </MemberUploadLink>
+      {!uploadInEvidence ? (
+        <MemberInformationRequestUpload claimId={claimId} request={request} />
       ) : null}
     </Card>
   );

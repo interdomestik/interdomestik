@@ -8,12 +8,18 @@ import {
   privacyRequestsAnchor,
   privacyRightsAfter0130,
   privacyRightsAfter0131,
+  privacyRightsAfter0132,
+  recipientProofAnchor,
 } from './release-privacy-owner-pins';
 
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
 
 export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
-  for (const { idx, tag, when, hash } of [privacyRequestsAnchor, privacyReadRightsAnchor]) {
+  for (const { idx, tag, when, hash } of [
+    privacyRequestsAnchor,
+    privacyReadRightsAnchor,
+    recipientProofAnchor,
+  ]) {
     if (entries.length <= idx) return;
     const entry = entries[idx];
     if (entry?.idx !== idx || entry.tag !== tag || entry.when !== when || entry.hash !== hash)
@@ -21,9 +27,10 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
   }
 }
 
-export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number) {
+export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number, recipientMap: boolean) {
   const expected = ledgerCount <= privacyRequestsAnchor.idx ? 0 : privacyOwnerRoutines.length;
-  if (count !== expected) throw new Error(inconsistent);
+  const expectsRecipientMap = ledgerCount > recipientProofAnchor.idx;
+  if (count !== expected || recipientMap !== expectsRecipientMap) throw new Error(inconsistent);
 }
 
 export function queryPrivacyRights(sql: MigrationExecutionSql) {
@@ -88,11 +95,12 @@ export function queryPrivacyRights(sql: MigrationExecutionSql) {
 }
 
 export async function verifyPrivacyOwnerRights(sql: MigrationExecutionSql, ledgerCount: number) {
-  if (ledgerCount > privacyReadRightsAnchor.idx + 1) throw new Error(inconsistent);
+  if (ledgerCount > recipientProofAnchor.idx + 1) throw new Error(inconsistent);
   const [observed] = await queryPrivacyRights(sql);
   const beforePrivacy = ledgerCount <= privacyRequestsAnchor.idx;
-  const pin =
-    ledgerCount === privacyRequestsAnchor.idx + 1 ? privacyRightsAfter0130 : privacyRightsAfter0131;
+  let pin = privacyRightsAfter0131;
+  if (ledgerCount === privacyRequestsAnchor.idx + 1) pin = privacyRightsAfter0130;
+  if (ledgerCount === recipientProofAnchor.idx + 1) pin = privacyRightsAfter0132;
   const privacy_acl_rejected = beforePrivacy
     ? observed?.role_count !== 0
     : observed?.role_count !== privacyCapabilityRoles.length || observed.rights !== pin;
@@ -110,11 +118,18 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
       SELECT p.oid, p.proowner, p.proacl,
         p.proowner = c.oid AS owner_ok,
         p.prokind = 'f' AND p.prosupport = 0::oid AND NOT p.proleakproof
-          AND expected.definition = pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid))
-          AS definition_ok,
+          AND (expected.definition = actual.definition OR actual.recipient_map) AS definition_ok,
+        actual.recipient_map,
         expected.executors
       FROM expected JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(expected.signature)
       LEFT JOIN capabilities c ON c.rolname = expected.owner
+      CROSS JOIN LATERAL (
+        SELECT pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) AS definition
+      ) rendered
+      CROSS JOIN LATERAL (
+        SELECT rendered.definition, expected.signature = 'public.privacy_map_gaps()'
+          AND rendered.definition = ${recipientProofAnchor.gapClassifierDefinition} AS recipient_map
+      ) actual
     ), owned AS (
       SELECT d.dbid, d.classid, d.objid, d.objsubid, d.refobjid
       FROM pg_catalog.pg_shdepend d JOIN capabilities c ON c.oid = d.refobjid
@@ -124,7 +139,8 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
       FROM routines p CROSS JOIN pg_catalog.pg_database db
       WHERE p.owner_ok AND db.datname = pg_catalog.current_database()
     )
-    SELECT (SELECT count(*)::int FROM routines) AS privacy_identity_count,
+    SELECT EXISTS (SELECT FROM routines WHERE recipient_map) AS privacy_recipient_map,
+      (SELECT count(*)::int FROM routines) AS privacy_identity_count,
       (SELECT count(*)::int FROM routines WHERE owner_ok AND definition_ok) AS privacy_foreign_count,
       EXISTS (SELECT * FROM owned EXCEPT ALL SELECT * FROM allowed_owned)
         OR EXISTS (SELECT * FROM allowed_owned EXCEPT ALL SELECT * FROM owned)

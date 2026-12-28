@@ -84,11 +84,9 @@ export function MemberCaseHero({
   const state = memberCaseHeroState(claim, turn);
   const memberRequest =
     turn.kind === 'member' && (state === 'you' || state === 'returned') ? turn.request : null;
-  const explanation =
-    memberRequest?.explanationForMember ??
-    (turn.kind === 'office' && (state === 'office' || state === 'returned')
-      ? turn.request.explanationForMember
-      : null);
+  const officeRequest =
+    turn.kind === 'office' && (state === 'office' || state === 'returned') ? turn.request : null;
+  const explanation = memberRequest?.explanationForMember ?? officeRequest?.explanationForMember;
   const photo = memberRequest ? asksForChassisPhoto(memberRequest) : false;
   const headline = {
     you: copy('phase.you'),
@@ -164,7 +162,12 @@ export function MemberCaseHero({
             hasPhaseLabel={hasPhaseLabel}
           />
           {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
-          {turn.kind === 'office' && <p>{copy('phase.noAction')}</p>}
+          {turn.kind === 'office' && (
+            <>
+              <p>{copy('phase.noAction')}</p>
+              {officeRequest && <p>{copy('upload.toDocuments')}</p>}
+            </>
+          )}
           {target && (
             <a
               href={`#${target}`}

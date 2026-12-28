@@ -201,11 +201,6 @@
       "migration": "0130_wp13c_privacy_requests"
     },
     {
-      "key": "function [\"public\",\"privacy_map_gaps()\"]",
-      "value": "ea77da8c71e5a032d52133788054e1c9",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
       "key": "function [\"public\",\"privacy_open(p_request text, p_tenant text, p_user text, p_kind text, p_cases text[], p_proof text)\"]",
       "value": "eef7b3c90746882967e001ac608e3812",
       "migration": "0130_wp13c_privacy_requests"
