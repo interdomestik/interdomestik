@@ -20,6 +20,7 @@ import {
   type Rows,
 } from './wp11-notification-deliveries-rls.fixture';
 import { proveFailedDeliveryList } from './wp11-notification-failure-list.proof';
+import { proveLostClaimFinish } from './wp11-notification-marker.proof';
 
 overlap('wp11-notification-consumer-rls', 2);
 async function provePushRetirement(
@@ -74,57 +75,10 @@ async function provePushRetirement(
   const rows = await restricted(
     client,
     a.tenant,
-    async tx => tx`select id from push_subscriptions where id in (${retired}, ${replaced})`
+    tx => tx`select id from push_subscriptions where id in (${retired}, ${replaced})`
   );
   assert.deepEqual([...rows], [{ id: replaced }]);
   return ids;
-}
-
-async function proveLostClaimFinish(
-  client: postgres.Sql,
-  a: Rows,
-  authority: TenantAuthority,
-  admin: TenantAuthority
-) {
-  const { withTenantAuthority } = await import('../src/tenant-authority-context');
-  const { redriveNotificationDelivery, projectClaimDeliveries } =
-    await import('../../domain-communications/src/notification-deliveries');
-  const { dispatchNotificationDeliveries } =
-    await import('../../domain-claims/src/claims/notification-delivery-runner');
-  const id = randomUUID();
-  await client`insert into notification_deliveries
-    (id, tenant_id, idempotency_key, kind, channel, recipient_user_id, claim_id, facts)
-    values (${id}, ${a.tenant}, ${id}, 'claim_submitted', 'email', ${a.user}, ${a.claim}, '{}')`;
-  let calls = 0;
-  const kick = () =>
-    dispatchNotificationDeliveries(
-      authority,
-      {
-        appOrigin: () => 'https://example.test',
-        emailTransports: () => ['smtp'],
-        sendEmail: async transport => {
-          calls++;
-          const [row] = await client`select dispatch_authorized_at
-        from notification_deliveries where id=${id}`;
-          assert.ok(
-            row.dispatch_authorized_at,
-            'dispatch authorization must commit before transport'
-          );
-          await client`update notification_deliveries set lease_until=clock_timestamp()-interval '1 second'
-        where id=${id}`;
-          return { ok: true, transport };
-        },
-      },
-      { ids: [id] }
-    );
-  assert.equal((await kick()).lease_lost, 1);
-  const held = await withTenantAuthority(admin, tx =>
-    projectClaimDeliveries(tx, { limit: 25, status: 'unconfirmed' })
-  );
-  assert.equal(held.find(row => row.id === id)?.cause, 'finish_missing');
-  assert.equal((await kick()).unconfirmed, 1);
-  assert.equal(await withTenantAuthority(admin, tx => redriveNotificationDelivery(tx, id)), false);
-  assert.equal(calls, 1);
 }
 
 async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
@@ -222,7 +176,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   const [sent] = await restricted(
     client,
     a.tenant,
-    async tx =>
+    tx =>
       tx`select state, attempts, lease_until from notification_deliveries where id=${a.delivery}`
   );
   assert.deepEqual(sent, { state: 'sent', attempts: 8, lease_until: null });
@@ -238,7 +192,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   const [refunded] = await restricted(
     client,
     a.tenant,
-    async tx =>
+    tx =>
       tx`select state, attempts, lease_until, transport from notification_deliveries where id=${anotherId}`
   );
   assert.deepEqual(refunded, {

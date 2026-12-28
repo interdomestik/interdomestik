@@ -1,8 +1,11 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { notificationDeliveries as deliveries } from '@interdomestik/database/schema';
-import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { accessTenant, deliveryRanks, safeFailureCause, type DeliveryPage } from './delivery-list';
 import { recordDeliveryAudit } from './store';
+import { claimDeliveryCodes } from './transport';
+
+const heldCodes = Object.values(claimDeliveryCodes);
 
 export async function projectClaimDeliveries(tx: TenantTransaction, page: DeliveryPage) {
   const rank = deliveryRanks.claim;
@@ -18,7 +21,7 @@ export async function projectClaimDeliveries(tx: TenantTransaction, page: Delive
       terminalAt: sql<string | null>`coalesce(${deliveries.terminalAt}, ${deliveries.leaseUntil})`,
       redrive: sql<boolean>`(
         ${deliveries.state} = 'failed'
-        and ${deliveries.dispatchAuthorizedAt} is null
+        and (${deliveries.lastErrorCode} in ${heldCodes}) is not true
         and ${deliveries.createdAt} + interval '72 hours' > statement_timestamp()
         and ${deliveries.lastErrorCode} is distinct from 'subscription_gone'
       ) is true`,
@@ -28,16 +31,15 @@ export async function projectClaimDeliveries(tx: TenantTransaction, page: Delive
     .where(
       and(
         eq(deliveries.tenantId, accessTenant),
-        or(
-          eq(deliveries.state, status),
-          status === 'unconfirmed'
-            ? and(
-                eq(deliveries.state, 'claimed'),
-                isNotNull(deliveries.dispatchAuthorizedAt),
-                sql`${deliveries.leaseUntil} <= statement_timestamp()`
-              )
-            : undefined
-        ),
+        status === 'unconfirmed'
+          ? sql`(
+              (${deliveries.state} = 'failed' and ${deliveries.lastErrorCode} in ${heldCodes})
+              or (${deliveries.state} = 'claimed'
+                and ${deliveries.lastErrorCode} = ${claimDeliveryCodes.authorized}
+                and ${deliveries.leaseUntil} <= statement_timestamp())
+            )`
+          : sql`${deliveries.state} = 'failed'
+            and (${deliveries.lastErrorCode} in ${heldCodes}) is not true`,
         cursor &&
           or(
             lt(deliveries.createdAt, cursor.createdAt),
@@ -107,7 +109,7 @@ export async function redriveNotificationDelivery(
         eq(deliveries.tenantId, accessTenant),
         eq(deliveries.id, id),
         eq(deliveries.state, 'failed'),
-        isNull(deliveries.dispatchAuthorizedAt),
+        sql`(${deliveries.lastErrorCode} in ${heldCodes}) is not true`,
         sql`${deliveries.createdAt} + interval '72 hours' > statement_timestamp()`,
         sql`${deliveries.lastErrorCode} IS DISTINCT FROM 'subscription_gone'`
       )

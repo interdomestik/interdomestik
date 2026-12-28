@@ -62,7 +62,7 @@ test(
         assert.equal(applied.journalCount, 134);
         assert.equal(
           applied.journalSha256,
-          '76087aca5f6bdde7942249cd0289e16ac84d239ab9fa8d948035f26b19d0c917'
+          '392514f68701142fb7f1f4554f09c2d7771614daa0c934763cb59498633ea849'
         );
         assert.equal(applied.schemaFingerprint, expectedFingerprint);
         await withDisposableClient(

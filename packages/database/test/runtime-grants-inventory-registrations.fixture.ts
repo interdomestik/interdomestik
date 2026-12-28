@@ -148,7 +148,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0133_wp11_delivery_outcomes.sql',
     {
       kind: 'acl-replacement',
-      sha256: '527bafadb48f774b34a904efad51c43b9c4ae2bbb859a2e9de85e6f1a2135501',
+      sha256: 'c3144a26b693905f70b213533a1e8d40f57a59882b775a6439e78f66903278c7',
       reason: 'Admits the tenant delivery outcome projection and writes the trigger validates.',
     },
   ],

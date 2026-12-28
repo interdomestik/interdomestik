@@ -8,6 +8,8 @@ import { delivery, start, timestamp } from './run.test-support';
 import {
   claimNotificationDelivery,
   finishNotificationDelivery,
+  refundNotificationAttempt,
+  writeNotificationTransport,
   deliveryFailure,
 } from '@interdomestik/domain-communications/notification-deliveries/worker';
 
@@ -34,12 +36,12 @@ describe('delivery state and leases', () => {
       .mockResolvedValueOnce(deliveryFailure('rejected', false));
     expect(await h.schedule()).toMatchObject({ unconfirmed: 2, queued: 0 });
     expect(retry).toMatchObject({
-      state: 'unconfirmed',
+      state: 'failed',
       attempts: 3,
       leaseUntil: null,
       lastErrorCode: 'acceptance_unknown',
     });
-    expect(terminal).toMatchObject({ state: 'unconfirmed', lastErrorCode: 'acceptance_unknown' });
+    expect(terminal).toMatchObject({ state: 'failed', lastErrorCode: 'acceptance_unknown' });
     h.setClock(start + 3_600_000);
     expect(await redriveNotificationDelivery(h.tx, retry.id)).toBe(false);
     await h.kick();
@@ -71,7 +73,7 @@ describe('delivery state and leases', () => {
     const claim = await claimNotificationDelivery(h.tx, row.tenantId);
     expect(claim).toMatchObject({
       status: 'claimed',
-      row: { attempts: 4, leaseUntil: timestamp(start + 600_000), dispatchAuthorizedAt: null },
+      row: { attempts: 4, leaseUntil: timestamp(start + 600_000), lastErrorCode: null },
     });
     expect(
       await finishNotificationDelivery(h.tx, old, { ok: true, transport: 'smtp' }, 'mk', 'smtp', [
@@ -89,11 +91,38 @@ describe('delivery state and leases', () => {
       return Promise.resolve({ ok: true, transport: 'smtp' });
     });
     expect(await h.kick()).toMatchObject({ lease_lost: 1 });
-    expect(row).toMatchObject({ state: 'claimed', dispatchAuthorizedAt: timestamp(start) });
+    expect(row).toMatchObject({ state: 'claimed', lastErrorCode: 'dispatch_authorized' });
     expect(await h.schedule()).toMatchObject({ unconfirmed: 1 });
-    expect(row).toMatchObject({ state: 'unconfirmed', lastErrorCode: 'finish_missing' });
+    expect(row).toMatchObject({ state: 'failed', lastErrorCode: 'finish_missing' });
     expect(await redriveNotificationDelivery(h.tx, row.id)).toBe(false);
     expect(h.sendEmail).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the committed marker when a second writer tries the same live lease', async () => {
+    const row = delivery({ lastErrorCode: 'resend_rejected' });
+    const h = setup(row);
+    const claim = await claimNotificationDelivery(h.tx, row.tenantId);
+    if (claim?.status !== 'claimed') throw new Error('Expected claimed delivery');
+    const lease = claim.row;
+    const deadline = start + 10_000;
+    expect(await writeNotificationTransport(h.tx, lease, 'smtp', deadline, () => start)).toEqual({
+      expiresAt: start + 259_200_000,
+    });
+    expect(await writeNotificationTransport(h.tx, lease, 'resend', deadline, () => start)).toBe(
+      'lease_lost'
+    );
+    expect(await refundNotificationAttempt(h.tx, lease)).toBe(false);
+    expect(
+      await finishNotificationDelivery(
+        h.tx,
+        lease,
+        deliveryFailure('facts_unavailable', true),
+        null,
+        null,
+        []
+      )
+    ).toBe('lease_lost');
+    expect(row).toMatchObject({ transport: 'smtp', lastErrorCode: 'dispatch_authorized' });
   });
 
   it('audits expired eighth leases without calling a provider', async () => {

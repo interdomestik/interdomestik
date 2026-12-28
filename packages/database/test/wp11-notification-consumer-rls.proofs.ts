@@ -84,7 +84,7 @@ export async function proveStaleBoundary(
     const write = await writeNotificationTransport(tx, live.row, 'smtp', 10_000, () => 0);
     assert.equal(typeof write, 'object');
     assert.equal(
-      await finishNotificationDelivery(tx, live.row, { skip: 'stale' }, null, null, ['smtp']),
+      await finishNotificationDelivery(tx, live.row, { skip: 'stale' }, null, 'smtp', ['smtp']),
       'queued'
     );
   });

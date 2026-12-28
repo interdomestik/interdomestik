@@ -14,7 +14,15 @@ This inventory continues the [runtime grant register](runtime-grants.md).
 | --------------------------------------- | ------- | ------------------------------------------------------- |
 | `guard_notification_delivery_outcome()` | —       | Trigger only. Runtime and privacy roles cannot execute. |
 
-The existing runtime grant on `notification_deliveries` covers its new dispatch timestamp. Migration 0133 is an ACL replacement. The release configuration needs catalog attestations before and after the migration.
+Migration 0133 replaces the runtime ACL to provision the outcome table. The claim delivery marker uses the existing `last_error_code` field and grant. The release configuration needs catalog attestations before and after the migration.
+
+### 0133 claim delivery cutover
+
+1. Before applying 0133, close and drain scheduled and targeted claim dispatchers, the failed-delivery list and count, and all old redrive requests. Let in-flight work finish. Legacy readers list every failed row and legacy redrive clears the error code.
+2. Apply 0133 while access is closed. Reopen dispatch, the list and count, and redrive only after all active deployments use the marker-aware reader and writer.
+3. Before rolling back the application, close and drain these paths again. Keep legacy dispatch and failed-delivery access closed. Keep redrive closed until rows with `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` are reconciled.
+
+A database backstop for separate review is a `BEFORE UPDATE` trigger rejecting `failed → queued` when the old row carries one of those codes. It would need no new runtime grant or change to the retained Drizzle schema file. It would still require a separate SQL migration and managed-object review. The cutover above is required for 0133.
 
 ### 0133 measurements on Z620
 

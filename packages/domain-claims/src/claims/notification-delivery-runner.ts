@@ -177,13 +177,13 @@ async function workClaim(ctx: WorkContext, row: ClaimedDelivery) {
 
   const beforeSend = now();
   if (beforeSend >= write.expiresAt) {
-    return finish({ skip: 'stale' }, prepared.locale);
+    return finish({ skip: 'stale' }, prepared.locale, transport);
   }
   const timeoutMs = callDeadline - beforeSend;
   if (timeoutMs < 1000) return refundBudget(true);
   const outcome = await sendPreparedDelivery(deps, prepared, transport, row.id, timeoutMs);
   if ('ok' in outcome && !outcome.ok && outcome.code === 'email_suppressed' && !outcome.ambiguous) {
-    return finish({ skip: 'email_suppressed' }, prepared.locale);
+    return finish({ skip: 'email_suppressed' }, prepared.locale, transport);
   }
   const subscription = prepared.channel === 'push' ? prepared.subscription : undefined;
   await finish(outcome, prepared.locale, transport, subscription);

@@ -13,11 +13,12 @@ describe('transport selection', () => {
       transport: 'resend',
       avoidTransport: 'smtp',
       attempts: 2,
-      state: 'unconfirmed',
+      state: 'failed',
+      lastErrorCode: 'acceptance_unknown',
     });
     h.setClock(start + 3_600_000);
     await h.kick();
-    expect(row.state).toBe('unconfirmed');
+    expect(row.state).toBe('failed');
     expect(h.sendEmail.mock.calls.map(call => [call[0], call[3].idempotencyKey])).toEqual([
       ['smtp', row.id],
       ['resend', row.id],
@@ -50,7 +51,7 @@ describe('transport selection', () => {
     h.setClock(start + 3_600_000);
     await h.kick();
     expect(h.sendEmail).toHaveBeenCalledOnce();
-    expect(row).toMatchObject({ state: 'unconfirmed', transport: 'smtp' });
+    expect(row).toMatchObject({ state: 'failed', transport: 'smtp' });
   });
 
   it.each([
@@ -96,7 +97,7 @@ describe('transport selection', () => {
     expect(a.state).toBe('sent');
     expect(b).toMatchObject({
       transport: 'webpush',
-      state: 'unconfirmed',
+      state: 'failed',
       lastErrorCode: 'acceptance_unknown',
     });
   });

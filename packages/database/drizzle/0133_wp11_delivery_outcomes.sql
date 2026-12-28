@@ -44,27 +44,18 @@ CREATE TABLE "notification_delivery_outcomes" (
 );
 --> statement-breakpoint
 ALTER TABLE "notification_delivery_outcomes" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "notification_deliveries" DROP CONSTRAINT "notification_deliveries_state_check";--> statement-breakpoint
-ALTER TABLE "notification_deliveries" DROP CONSTRAINT "notification_deliveries_terminal_check";--> statement-breakpoint
-ALTER TABLE "notification_deliveries" ADD COLUMN "dispatch_authorized_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "notification_delivery_outcomes" ADD CONSTRAINT "notification_delivery_outcomes_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "notification_delivery_outcomes_list_idx" ON "notification_delivery_outcomes" USING btree ("tenant_id","state","created_at" DESC NULLS LAST,("id"::text) COLLATE "C" DESC);--> statement-breakpoint
-ALTER TABLE "notification_deliveries" ADD CONSTRAINT "notification_deliveries_dispatch_check" CHECK (
-      ("notification_deliveries"."dispatch_authorized_at" is null or "notification_deliveries"."state" in ('claimed', 'sent', 'unconfirmed'))
-      and ("notification_deliveries"."state" <> 'unconfirmed' or "notification_deliveries"."dispatch_authorized_at" is not null)
-    );--> statement-breakpoint
-ALTER TABLE "notification_deliveries" ADD CONSTRAINT "notification_deliveries_state_check" CHECK ("notification_deliveries"."state" in ('queued', 'claimed', 'sent', 'skipped', 'failed', 'unconfirmed'));--> statement-breakpoint
-ALTER TABLE "notification_deliveries" ADD CONSTRAINT "notification_deliveries_terminal_check" CHECK (("notification_deliveries"."state" in ('sent', 'skipped', 'failed', 'unconfirmed')) = ("notification_deliveries"."terminal_at" is not null));--> statement-breakpoint
 CREATE POLICY "notification_delivery_outcomes_tenant_policy" ON "notification_delivery_outcomes" AS PERMISSIVE FOR ALL TO public USING ("notification_delivery_outcomes"."tenant_id" = (select current_setting('app.current_access_tenant_id', true))::text) WITH CHECK ("notification_delivery_outcomes"."tenant_id" = (select current_setting('app.current_access_tenant_id', true))::text);
 --> statement-breakpoint
--- Pause and drain claim dispatchers and redrive before applying this migration.
+-- Close and drain legacy dispatchers, failed readers and redrive before applying.
 -- Old rows have no proof that the provider was never called. Keep fresh queued rows only.
 DO $hold$
 DECLARE original_row_security constant text := current_setting('row_security');
 BEGIN
   PERFORM set_config('row_security', 'off', true);
   UPDATE public.notification_deliveries AS d
-  SET state = 'unconfirmed', dispatch_authorized_at = clock_timestamp(), lease_until = NULL,
+  SET state = 'failed', lease_until = NULL,
       terminal_at = coalesce(d.terminal_at, clock_timestamp()), last_error_code = 'acceptance_unknown',
       last_error_detail = NULL
   WHERE d.state IN ('claimed', 'failed')

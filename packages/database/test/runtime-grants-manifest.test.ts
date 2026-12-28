@@ -81,6 +81,7 @@ test('0133 inventories only the outcome grants and denies direct trigger executi
   assert.ok(grants);
   assert.deepEqual(createdRelations(sql), [...deliveryOutcomeRelations.keys()]);
   assert.deepEqual(provisionerGrants(grants[1]), deliveryOutcomeRelations);
+  assert.doesNotMatch(sql, /ALTER TABLE (?:public\.)?"?notification_deliveries\b/iu);
   assert.deepEqual(
     [...deliveryOutcomeRoutineAccess],
     [['public.guard_notification_delivery_outcome()', '—']]

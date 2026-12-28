@@ -32,8 +32,8 @@ export const privacyRightsAfter0132 = '57d6ca0561b39ed629ba60bfb5a81933';
 export const deliveryOutcomesAnchor = {
   idx: 133,
   tag: '0133_wp11_delivery_outcomes',
-  when: 1798467149560,
-  hash: '527bafadb48f774b34a904efad51c43b9c4ae2bbb859a2e9de85e6f1a2135501',
+  when: 1798471630261,
+  hash: 'c3144a26b693905f70b213533a1e8d40f57a59882b775a6439e78f66903278c7',
   // Replace the 0132 value with the classifier definition measured after 0133.
   gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
 } as const;

@@ -1,5 +1,5 @@
 {
-  "id": "c945f6b4-9f79-4bd4-8b90-6eb83e1b558e",
+  "id": "39354fc2-705f-41e7-a416-f816735d0632",
   "prevId": "21abcb12-626a-449e-9825-51a954d85f44",
   "version": "7",
   "dialect": "postgresql",
@@ -20250,12 +20250,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "dispatch_authorized_at": {
-          "name": "dispatch_authorized_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attempts": {
           "name": "attempts",
           "type": "integer",
@@ -20452,15 +20446,11 @@
         },
         "notification_deliveries_state_check": {
           "name": "notification_deliveries_state_check",
-          "value": "\"notification_deliveries\".\"state\" in ('queued', 'claimed', 'sent', 'skipped', 'failed', 'unconfirmed')"
+          "value": "\"notification_deliveries\".\"state\" in ('queued', 'claimed', 'sent', 'skipped', 'failed')"
         },
         "notification_deliveries_lease_check": {
           "name": "notification_deliveries_lease_check",
           "value": "(\"notification_deliveries\".\"state\" = 'claimed') = (\"notification_deliveries\".\"lease_until\" is not null)"
-        },
-        "notification_deliveries_dispatch_check": {
-          "name": "notification_deliveries_dispatch_check",
-          "value": "\n      (\"notification_deliveries\".\"dispatch_authorized_at\" is null or \"notification_deliveries\".\"state\" in ('claimed', 'sent', 'unconfirmed'))\n      and (\"notification_deliveries\".\"state\" <> 'unconfirmed' or \"notification_deliveries\".\"dispatch_authorized_at\" is not null)\n    "
         },
         "notification_deliveries_attempts_check": {
           "name": "notification_deliveries_attempts_check",
@@ -20468,7 +20458,7 @@
         },
         "notification_deliveries_terminal_check": {
           "name": "notification_deliveries_terminal_check",
-          "value": "(\"notification_deliveries\".\"state\" in ('sent', 'skipped', 'failed', 'unconfirmed')) = (\"notification_deliveries\".\"terminal_at\" is not null)"
+          "value": "(\"notification_deliveries\".\"state\" in ('sent', 'skipped', 'failed')) = (\"notification_deliveries\".\"terminal_at\" is not null)"
         },
         "notification_deliveries_error_code_check": {
           "name": "notification_deliveries_error_code_check",
@@ -20493,197 +20483,6 @@
         "notification_deliveries_avoid_check": {
           "name": "notification_deliveries_avoid_check",
           "value": "\"notification_deliveries\".\"avoid_transport\" in ('smtp', 'resend')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.notification_delivery_outcomes": {
-      "name": "notification_delivery_outcomes",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "channel": {
-          "name": "channel",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'reserved'"
-        },
-        "cause_code": {
-          "name": "cause_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_token": {
-          "name": "lease_token",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "finish_lease": {
-          "name": "finish_lease",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_until": {
-          "name": "lease_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "notification_delivery_outcomes_list_idx": {
-          "name": "notification_delivery_outcomes_list_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "(\"id\"::text) COLLATE \"C\" DESC",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "notification_delivery_outcomes_tenant_id_tenants_id_fk": {
-          "name": "notification_delivery_outcomes_tenant_id_tenants_id_fk",
-          "tableFrom": "notification_delivery_outcomes",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notification_delivery_outcomes_tenant_id_id_pk": {
-          "name": "notification_delivery_outcomes_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "notification_delivery_outcomes_tenant_policy": {
-          "name": "notification_delivery_outcomes_tenant_policy",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"notification_delivery_outcomes\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text",
-          "withCheck": "\"notification_delivery_outcomes\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text"
-        }
-      },
-      "checkConstraints": {
-        "notification_delivery_outcomes_identity_ck": {
-          "name": "notification_delivery_outcomes_identity_ck",
-          "value": "\"notification_delivery_outcomes\".\"tenant_id\" ~ '[^[:space:]]' and \"notification_delivery_outcomes\".\"id\" <> '00000000-0000-0000-0000-000000000000'::uuid"
-        },
-        "notification_delivery_outcomes_kind_ck": {
-          "name": "notification_delivery_outcomes_kind_ck",
-          "value": "\"notification_delivery_outcomes\".\"kind\" in (\n      'cash_needs_info', 'cash_rejected', 'password_reset', 'sign_in_code', 'activation',\n      'recovery_current', 'recovery_replacement', 'inbox_write')"
-        },
-        "notification_delivery_outcomes_channel_ck": {
-          "name": "notification_delivery_outcomes_channel_ck",
-          "value": "\"notification_delivery_outcomes\".\"channel\" =\n      case when \"notification_delivery_outcomes\".\"kind\" = 'inbox_write' then 'in_app' else 'email' end"
-        },
-        "notification_delivery_outcomes_cause_ck": {
-          "name": "notification_delivery_outcomes_cause_ck",
-          "value": "(case\n      when \"notification_delivery_outcomes\".\"state\" = 'failed' and \"notification_delivery_outcomes\".\"channel\" = 'in_app'\n        then \"notification_delivery_outcomes\".\"cause_code\" in ('inbox_write_failed', 'inbox_restriction_failed')\n      when \"notification_delivery_outcomes\".\"state\" = 'failed'\n        then \"notification_delivery_outcomes\".\"cause_code\" in ('schedule_failed', 'schedule_expired', 'locale_unavailable',\n          'preparation_failed', 'transport_unavailable', 'provider_refused')\n      when \"notification_delivery_outcomes\".\"state\" = 'skipped' then \"notification_delivery_outcomes\".\"cause_code\" in ('recipient_ineligible', 'suppressed', 'expired')\n      when \"notification_delivery_outcomes\".\"state\" = 'unconfirmed' then \"notification_delivery_outcomes\".\"cause_code\" in ('acceptance_unknown', 'finish_missing')\n      when \"notification_delivery_outcomes\".\"state\" in ('reserved', 'dispatching', 'sent') then \"notification_delivery_outcomes\".\"cause_code\" is null\n      else false end) is true"
-        },
-        "notification_delivery_outcomes_attempts_ck": {
-          "name": "notification_delivery_outcomes_attempts_ck",
-          "value": "\"notification_delivery_outcomes\".\"attempts\" between 0 and 1\n      and (\"notification_delivery_outcomes\".\"channel\" <> 'in_app' or \"notification_delivery_outcomes\".\"attempts\" = 0)\n      and (\"notification_delivery_outcomes\".\"state\" <> 'reserved' or \"notification_delivery_outcomes\".\"attempts\" = 0)\n      and (\"notification_delivery_outcomes\".\"state\" not in ('dispatching', 'unconfirmed') or \"notification_delivery_outcomes\".\"attempts\" = 1)"
-        },
-        "notification_delivery_outcomes_clock_ck": {
-          "name": "notification_delivery_outcomes_clock_ck",
-          "value": "\"notification_delivery_outcomes\".\"updated_at\" >= \"notification_delivery_outcomes\".\"created_at\"\n      and case when \"notification_delivery_outcomes\".\"state\" in ('reserved', 'dispatching') then \"notification_delivery_outcomes\".\"finished_at\" is null\n        else \"notification_delivery_outcomes\".\"finished_at\" is not null and \"notification_delivery_outcomes\".\"finished_at\" = \"notification_delivery_outcomes\".\"updated_at\" end"
-        },
-        "notification_delivery_outcomes_lease_ck": {
-          "name": "notification_delivery_outcomes_lease_ck",
-          "value": "\"notification_delivery_outcomes\".\"finish_lease\" is null and\n      case when \"notification_delivery_outcomes\".\"state\" = 'dispatching'\n        then \"notification_delivery_outcomes\".\"lease_token\" is not null and \"notification_delivery_outcomes\".\"lease_token\" <> '00000000-0000-0000-0000-000000000000'::uuid and \"notification_delivery_outcomes\".\"lease_until\" is not null\n          and \"notification_delivery_outcomes\".\"lease_until\" = \"notification_delivery_outcomes\".\"updated_at\" + interval '2 minutes'\n        else \"notification_delivery_outcomes\".\"lease_token\" is null and \"notification_delivery_outcomes\".\"lease_until\" is null end"
         }
       },
       "isRLSEnabled": true
@@ -28393,6 +28192,197 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.notification_delivery_outcomes": {
+      "name": "notification_delivery_outcomes",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'reserved'"
+        },
+        "cause_code": {
+          "name": "cause_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_token": {
+          "name": "lease_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finish_lease": {
+          "name": "finish_lease",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "notification_delivery_outcomes_list_idx": {
+          "name": "notification_delivery_outcomes_list_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "(\"id\"::text) COLLATE \"C\" DESC",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notification_delivery_outcomes_tenant_id_tenants_id_fk": {
+          "name": "notification_delivery_outcomes_tenant_id_tenants_id_fk",
+          "tableFrom": "notification_delivery_outcomes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "notification_delivery_outcomes_tenant_id_id_pk": {
+          "name": "notification_delivery_outcomes_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "notification_delivery_outcomes_tenant_policy": {
+          "name": "notification_delivery_outcomes_tenant_policy",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"notification_delivery_outcomes\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text",
+          "withCheck": "\"notification_delivery_outcomes\".\"tenant_id\" = (select current_setting('app.current_access_tenant_id', true))::text"
+        }
+      },
+      "checkConstraints": {
+        "notification_delivery_outcomes_identity_ck": {
+          "name": "notification_delivery_outcomes_identity_ck",
+          "value": "\"notification_delivery_outcomes\".\"tenant_id\" ~ '[^[:space:]]' and \"notification_delivery_outcomes\".\"id\" <> '00000000-0000-0000-0000-000000000000'::uuid"
+        },
+        "notification_delivery_outcomes_kind_ck": {
+          "name": "notification_delivery_outcomes_kind_ck",
+          "value": "\"notification_delivery_outcomes\".\"kind\" in (\n      'cash_needs_info', 'cash_rejected', 'password_reset', 'sign_in_code', 'activation',\n      'recovery_current', 'recovery_replacement', 'inbox_write')"
+        },
+        "notification_delivery_outcomes_channel_ck": {
+          "name": "notification_delivery_outcomes_channel_ck",
+          "value": "\"notification_delivery_outcomes\".\"channel\" =\n      case when \"notification_delivery_outcomes\".\"kind\" = 'inbox_write' then 'in_app' else 'email' end"
+        },
+        "notification_delivery_outcomes_cause_ck": {
+          "name": "notification_delivery_outcomes_cause_ck",
+          "value": "(case\n      when \"notification_delivery_outcomes\".\"state\" = 'failed' and \"notification_delivery_outcomes\".\"channel\" = 'in_app'\n        then \"notification_delivery_outcomes\".\"cause_code\" in ('inbox_write_failed', 'inbox_restriction_failed')\n      when \"notification_delivery_outcomes\".\"state\" = 'failed'\n        then \"notification_delivery_outcomes\".\"cause_code\" in ('schedule_failed', 'schedule_expired', 'locale_unavailable',\n          'preparation_failed', 'transport_unavailable', 'provider_refused')\n      when \"notification_delivery_outcomes\".\"state\" = 'skipped' then \"notification_delivery_outcomes\".\"cause_code\" in ('recipient_ineligible', 'suppressed', 'expired')\n      when \"notification_delivery_outcomes\".\"state\" = 'unconfirmed' then \"notification_delivery_outcomes\".\"cause_code\" in ('acceptance_unknown', 'finish_missing')\n      when \"notification_delivery_outcomes\".\"state\" in ('reserved', 'dispatching', 'sent') then \"notification_delivery_outcomes\".\"cause_code\" is null\n      else false end) is true"
+        },
+        "notification_delivery_outcomes_attempts_ck": {
+          "name": "notification_delivery_outcomes_attempts_ck",
+          "value": "\"notification_delivery_outcomes\".\"attempts\" between 0 and 1\n      and (\"notification_delivery_outcomes\".\"channel\" <> 'in_app' or \"notification_delivery_outcomes\".\"attempts\" = 0)\n      and (\"notification_delivery_outcomes\".\"state\" <> 'reserved' or \"notification_delivery_outcomes\".\"attempts\" = 0)\n      and (\"notification_delivery_outcomes\".\"state\" not in ('dispatching', 'unconfirmed') or \"notification_delivery_outcomes\".\"attempts\" = 1)"
+        },
+        "notification_delivery_outcomes_clock_ck": {
+          "name": "notification_delivery_outcomes_clock_ck",
+          "value": "\"notification_delivery_outcomes\".\"updated_at\" >= \"notification_delivery_outcomes\".\"created_at\"\n      and case when \"notification_delivery_outcomes\".\"state\" in ('reserved', 'dispatching') then \"notification_delivery_outcomes\".\"finished_at\" is null\n        else \"notification_delivery_outcomes\".\"finished_at\" is not null and \"notification_delivery_outcomes\".\"finished_at\" = \"notification_delivery_outcomes\".\"updated_at\" end"
+        },
+        "notification_delivery_outcomes_lease_ck": {
+          "name": "notification_delivery_outcomes_lease_ck",
+          "value": "\"notification_delivery_outcomes\".\"finish_lease\" is null and\n      case when \"notification_delivery_outcomes\".\"state\" = 'dispatching'\n        then \"notification_delivery_outcomes\".\"lease_token\" is not null and \"notification_delivery_outcomes\".\"lease_token\" <> '00000000-0000-0000-0000-000000000000'::uuid and \"notification_delivery_outcomes\".\"lease_until\" is not null\n          and \"notification_delivery_outcomes\".\"lease_until\" = \"notification_delivery_outcomes\".\"updated_at\" + interval '2 minutes'\n        else \"notification_delivery_outcomes\".\"lease_token\" is null and \"notification_delivery_outcomes\".\"lease_until\" is null end"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.office_identity_approvals": {

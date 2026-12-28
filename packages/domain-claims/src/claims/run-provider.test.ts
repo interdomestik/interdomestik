@@ -47,7 +47,12 @@ it('uses Resend once after definite SMTP refusal and holds its lost acknowledgem
   });
   h.sendEmail.mockImplementation(sendEmailOutcome);
   expect(await h.kick()).toMatchObject({ queued: 1, unconfirmed: 1 });
-  expect(row).toMatchObject({ state: 'unconfirmed', attempts: 2, transport: 'resend' });
+  expect(row).toMatchObject({
+    state: 'failed',
+    attempts: 2,
+    transport: 'resend',
+    lastErrorCode: 'acceptance_unknown',
+  });
 
   h.setClock(Date.parse(row.nextAttemptAt) + 3_600_000);
   expect(await h.kick()).toMatchObject({ sent: 0 });

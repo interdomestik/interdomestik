@@ -2,6 +2,12 @@ import type { DeliveryFailure } from '../delivery-outcome';
 import type { EmailTransport } from '../email';
 import type { ClaimedDelivery, Delivery, DeliveryTransport } from './types';
 
+export const claimDeliveryCodes = {
+  authorized: 'dispatch_authorized',
+  unknown: 'acceptance_unknown',
+  missing: 'finish_missing',
+} as const;
+
 export function chooseTransport(
   row: Delivery,
   configured: readonly EmailTransport[]

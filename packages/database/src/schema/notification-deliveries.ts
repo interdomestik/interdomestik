@@ -33,16 +33,10 @@ export const notificationDeliveries = pgTable(
     subjectMessageId: text('subject_message_id'),
     pushSubscriptionId: text('push_subscription_id'),
     facts: jsonb('facts').notNull(),
-    state: text('state', {
-      enum: ['queued', 'claimed', 'sent', 'skipped', 'failed', 'unconfirmed'],
-    })
+    state: text('state', { enum: ['queued', 'claimed', 'sent', 'skipped', 'failed'] })
       .notNull()
       .default('queued'),
     leaseUntil: timestamp('lease_until', { withTimezone: true, mode: 'string' }),
-    dispatchAuthorizedAt: timestamp('dispatch_authorized_at', {
-      withTimezone: true,
-      mode: 'string',
-    }),
     attempts: integer('attempts').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true, mode: 'string' })
       .notNull()
@@ -87,23 +81,16 @@ export const notificationDeliveries = pgTable(
     check('notification_deliveries_facts_check', sql`jsonb_typeof(${table.facts}) = 'object'`),
     check(
       'notification_deliveries_state_check',
-      sql`${table.state} in ('queued', 'claimed', 'sent', 'skipped', 'failed', 'unconfirmed')`
+      sql`${table.state} in ('queued', 'claimed', 'sent', 'skipped', 'failed')`
     ),
     check(
       'notification_deliveries_lease_check',
       sql`(${table.state} = 'claimed') = (${table.leaseUntil} is not null)`
     ),
-    check(
-      'notification_deliveries_dispatch_check',
-      sql`
-      (${table.dispatchAuthorizedAt} is null or ${table.state} in ('claimed', 'sent', 'unconfirmed'))
-      and (${table.state} <> 'unconfirmed' or ${table.dispatchAuthorizedAt} is not null)
-    `
-    ),
     check('notification_deliveries_attempts_check', sql`${table.attempts} between 0 and 8`),
     check(
       'notification_deliveries_terminal_check',
-      sql`(${table.state} in ('sent', 'skipped', 'failed', 'unconfirmed')) = (${table.terminalAt} is not null)`
+      sql`(${table.state} in ('sent', 'skipped', 'failed')) = (${table.terminalAt} is not null)`
     ),
     check(
       'notification_deliveries_error_code_check',

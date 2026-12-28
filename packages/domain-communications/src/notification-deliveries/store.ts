@@ -4,11 +4,11 @@ import {
   notificationDeliveries as deliveries,
   pushSubscriptions,
 } from '@interdomestik/database/schema';
-import { and, eq, getTableColumns, inArray, isNull, not, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, not, or, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import type { EmailTransport } from '../email';
-import { failureTransition } from './transport';
+import { claimDeliveryCodes, failureTransition } from './transport';
 import type {
   AttemptResult,
   ClaimedDelivery,
@@ -16,6 +16,12 @@ import type {
   DeliveryTransport,
   PushDeliverySubscription,
 } from './types';
+
+function dispatchMarker(expected: boolean) {
+  return expected
+    ? eq(deliveries.lastErrorCode, claimDeliveryCodes.authorized)
+    : sql`${deliveries.lastErrorCode} is distinct from ${claimDeliveryCodes.authorized}`;
+}
 
 function isStale() {
   return sql<boolean>`${deliveries.createdAt} + interval '72 hours' <= clock_timestamp()`;
@@ -85,13 +91,14 @@ export async function claimNotificationDelivery(
     .for('update', { skipLocked: true });
   if (!row) return null;
   const selected = and(eq(deliveries.tenantId, tenantId), eq(deliveries.id, row.id));
-  if (row.dispatchAuthorizedAt || row.attempts >= 8) {
-    const status = row.dispatchAuthorizedAt ? 'unconfirmed' : 'failed';
-    const code = row.dispatchAuthorizedAt ? 'finish_missing' : 'lease_expired';
+  const authorized = row.lastErrorCode === claimDeliveryCodes.authorized;
+  if (authorized || row.attempts >= 8) {
+    const status = authorized ? 'unconfirmed' : 'failed';
+    const code = authorized ? claimDeliveryCodes.missing : 'lease_expired';
     await tx
       .update(deliveries)
       .set({
-        state: status,
+        state: 'failed',
         leaseUntil: null,
         terminalAt: sql`clock_timestamp()`,
         lastErrorCode: code,
@@ -128,13 +135,10 @@ export async function refundNotificationAttempt(
       state: 'queued',
       leaseUntil: null,
       attempts: row.attempts - 1,
-      dispatchAuthorizedAt: null,
       nextAttemptAt: sql`clock_timestamp()`,
-      ...(restoreTransport && { transport: row.transport }),
+      ...(restoreTransport && { transport: row.transport, lastErrorCode: row.lastErrorCode }),
     })
-    .where(
-      and(underLease(row), restoreTransport ? undefined : isNull(deliveries.dispatchAuthorizedAt))
-    )
+    .where(and(underLease(row), dispatchMarker(restoreTransport)))
     .returning({ id: deliveries.id });
   return Boolean(refunded);
 }
@@ -149,17 +153,17 @@ export async function writeNotificationTransport(
   const [locked] = await tx
     .select({ id: deliveries.id })
     .from(deliveries)
-    .where(underLease(row))
+    .where(and(underLease(row), dispatchMarker(false)))
     .for('update');
   if (!locked) return 'lease_lost';
   const writeStartedAt = now();
   const [written] = await tx
     .update(deliveries)
-    .set({ transport, dispatchAuthorizedAt: sql`clock_timestamp()` })
+    .set({ transport, lastErrorCode: claimDeliveryCodes.authorized })
     .where(
       and(
         underLease(row),
-        isNull(deliveries.dispatchAuthorizedAt),
+        dispatchMarker(false),
         sql`${deliveries.leaseUntil} - clock_timestamp() >= interval '5 minutes'`,
         not(isStale())
       )
@@ -182,8 +186,7 @@ export async function writeNotificationTransport(
   // Include database and transaction latency in the elapsed lifetime before dispatch.
   const expiresAt = writeStartedAt + written.remainingLifetimeMs;
   const afterWrite = now();
-  if (expiresAt <= afterWrite) return 'stale';
-  if (callDeadline - afterWrite >= 1000) return { expiresAt };
+  if (expiresAt <= afterWrite || callDeadline - afterWrite >= 1000) return { expiresAt };
   return (await refundNotificationAttempt(tx, row, true)) ? 'budget_short' : 'lease_lost';
 }
 
@@ -191,7 +194,8 @@ async function finishDeliveryUnderLease(
   tx: TenantTransaction,
   row: ClaimedDelivery,
   fields: PgUpdateSetSource<typeof deliveries> & { state: Exclude<Delivery['state'], 'claimed'> },
-  stale: boolean
+  stale: boolean,
+  authorized: boolean
 ) {
   const [locked] = await tx
     .select({ id: deliveries.id })
@@ -202,10 +206,10 @@ async function finishDeliveryUnderLease(
   const [finished] = await tx
     .update(deliveries)
     .set(fields)
-    .where(and(underLease(row), stale ? isStale() : undefined))
+    .where(and(underLease(row), dispatchMarker(authorized), stale ? isStale() : undefined))
     .returning({ id: deliveries.id });
   if (finished) return fields.state;
-  if (stale && (await refundNotificationAttempt(tx, row, true))) return 'queued';
+  if (stale && (await refundNotificationAttempt(tx, row, authorized))) return 'queued';
   return 'lease_lost';
 }
 
@@ -219,7 +223,7 @@ export async function finishNotificationDelivery(
   subscription?: PushDeliverySubscription
 ) {
   let state: Delivery['state'];
-  let failureCode: string | undefined;
+  let unknown = false;
   let fields: PgUpdateSetSource<typeof deliveries> = {};
   const stale = 'skip' in result && result.skip === 'stale';
   if ('skip' in result) {
@@ -232,13 +236,11 @@ export async function finishNotificationDelivery(
     state = 'sent';
     fields = { sentAt: sql`clock_timestamp()`, avoidTransport: null };
   } else {
-    failureCode = result.code;
     const transition = failureTransition(row, result, transport, configured);
-    state = 'failed';
-    if (transition.unknown) state = 'unconfirmed';
-    else if (transition.retry) state = 'queued';
+    unknown = transition.unknown;
+    state = transition.retry ? 'queued' : 'failed';
     fields = {
-      lastErrorCode: transition.unknown ? 'acceptance_unknown' : result.code,
+      lastErrorCode: unknown ? claimDeliveryCodes.unknown : result.code,
       transport: transition.transport,
       avoidTransport: transition.avoidTransport,
     };
@@ -257,30 +259,31 @@ export async function finishNotificationDelivery(
       state,
       leaseUntil: null,
       terminalAt: state === 'queued' ? null : sql`clock_timestamp()`,
-      ...(state !== 'sent' && state !== 'unconfirmed' && { dispatchAuthorizedAt: null }),
       ...(locale && { locale }),
     },
-    stale
+    stale,
+    transport !== null
   );
-  if (finishedState === 'failed') {
-    if (
-      failureCode === 'subscription_gone' &&
-      row.channel === 'push' &&
-      row.pushSubscriptionId &&
-      subscription
-    ) {
-      await tx
-        .delete(pushSubscriptions)
-        .where(
-          and(
-            eq(pushSubscriptions.tenantId, row.tenantId),
-            eq(pushSubscriptions.userId, row.recipientUserId),
-            eq(pushSubscriptions.id, row.pushSubscriptionId),
-            sql`${pushSubscriptions}."xmin"::text = ${subscription.version}`
-          )
-        );
-    }
-    await recordDeliveryAudit(tx, row, 'notification.delivery_failed', { code: failureCode });
+  if (finishedState !== 'failed') return finishedState;
+  if (unknown) return 'unconfirmed';
+  const failureCode = 'ok' in result && !result.ok ? result.code : undefined;
+  if (
+    failureCode === 'subscription_gone' &&
+    row.channel === 'push' &&
+    row.pushSubscriptionId &&
+    subscription
+  ) {
+    await tx
+      .delete(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.tenantId, row.tenantId),
+          eq(pushSubscriptions.userId, row.recipientUserId),
+          eq(pushSubscriptions.id, row.pushSubscriptionId),
+          sql`${pushSubscriptions}."xmin"::text = ${subscription.version}`
+        )
+      );
   }
+  await recordDeliveryAudit(tx, row, 'notification.delivery_failed', { code: failureCode });
   return finishedState;
 }
