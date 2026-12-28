@@ -23,6 +23,15 @@ export interface ClaimActionPanelProps {
   readonly assignmentOptions: ReadonlyArray<AssignmentOption>;
   readonly currentAssigneeLabel?: string | null;
   /** Optional presentation-only density. Omitted (default) keeps the existing panel spacing. */
+  readonly disclosed?: boolean;
+  readonly assignmentGuidance?: React.ReactNode;
+  readonly workspace?: Readonly<{
+    assignmentLabel: string;
+    statusLabel: string;
+    agreementLabel: string;
+    afterStatus: React.ReactNode;
+    afterAgreement: React.ReactNode;
+  }>;
   readonly density?: 'default' | 'compact';
   /** Route-owned navigation after a branchless sender assigns the case to another staff user. */
   readonly assignmentExitHref?: string;

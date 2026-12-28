@@ -53,7 +53,7 @@ test.describe('Security & Isolation Smoke Tests', () => {
       marker: 'not-found-page',
     });
     expect([200, 404]).toContain(response?.status());
-    await expect(agentPage.getByTestId('admin-sidebar')).toHaveCount(0);
+    await expect(agentPage.getByTestId('admin-top-navigation')).toHaveCount(0);
     await expect(agentPage.getByTestId('admin-page-ready')).toHaveCount(0);
   });
 

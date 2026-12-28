@@ -1,3 +1,5 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { readFile } from 'node:fs/promises';
 import {
   and,
@@ -43,8 +45,9 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
       await establishDraftTenantContext(member.page, baseURL, routes.getLocale(testInfo));
       await gotoApp(member.page, routes.memberClaimDetail(fixture.claimId, testInfo), testInfo, {
         baseURL,
-        marker: 'member-claim-progress-summary',
+        marker: 'member-claim-detail-page',
       });
+      await openMemberCaseSection(member.page, '#member-claim-detail-evidence');
       const evidence = member.page.getByTestId('ops-documents-panel').filter({ visible: true });
       await expect(evidence).toHaveCount(1);
       const upload = evidence.getByRole('link', { name: 'Shtoni dokumentin', exact: true });
@@ -74,6 +77,7 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
         sendMemberFile(member.page, fileName),
       ]);
       await member.page.getByRole('link', { name: 'Kthehuni te rasti' }).click();
+      await openMemberCaseSection(member.page, '#member-claim-detail-evidence');
       await expect(evidence.getByTestId('ops-document-row')).toHaveCount(1);
       await expect(evidence).toContainText(fileName);
       const [document] = await db.select().from(claimDocuments).where(documentScope);
@@ -125,12 +129,14 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
       ).toEqual([]);
       expect(await db.query.claims.findFirst({ where: claimScope })).toEqual(before);
       await member.page.reload();
+      await openMemberCaseSection(member.page, '#member-claim-detail-evidence');
       await expect(evidence.getByTestId('ops-document-row')).toHaveCount(1);
       await expect(evidence).toContainText(fileName);
 
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('staff-claim-documents'));
       const panel = staffPage.getByTestId('staff-claim-documents').filter({ visible: true });
       await expect(panel).toHaveCount(1);
       await expect(panel.getByTestId('ops-document-row')).toHaveCount(1);
@@ -149,6 +155,7 @@ test('ordinary member evidence remains downloadable only by the assigned staff a
         : Buffer.from('deterministic-e2e-storage-object');
       expect(await readFile(path!)).toEqual(expectedBytes);
       await staffPage.reload();
+      await openStaffCaseRow(staffPage.getByTestId('staff-claim-documents'));
       await expect(panel).toContainText(fileName);
       await expect(panel.getByTestId('ops-document-row')).toHaveCount(1);
 

@@ -129,9 +129,7 @@ describe('AdminUsersPage read recovery', () => {
       );
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByTestId('users-sections')).toHaveAttribute('data-users', '0');
-      expect(screen.getByTestId('admin-users-classification-summary')).toHaveTextContent(
-        /^admin\.users_page\.pending_classification_in_results 0$/
-      );
+      expect(screen.queryByTestId('admin-users-classification-summary')).not.toBeInTheDocument();
       expect(screen.getByTestId('users-sections')).toHaveAttribute(
         'data-choices-available',
         'true'

@@ -1,10 +1,5 @@
-import en from '../src/messages/en/agent-members.json';
-import mk from '../src/messages/mk/agent-members.json';
-import sq from '../src/messages/sq/agent-members.json';
-import sr from '../src/messages/sr/agent-members.json';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
-import { messagesFor } from './utils/locale-messages';
 import { gotoApp } from './utils/navigation';
 
 test.describe('Agent My Members MVP', () => {
@@ -15,11 +10,15 @@ test.describe('Agent My Members MVP', () => {
       marker: 'agent-members-ready',
     });
 
-    await expect(page.getByTestId('agent-members-list').filter({ visible: true })).toBeVisible();
-    await expect(page.getByTestId('agent-member-row').first()).toBeVisible();
-    const viewLink = page.getByTestId('agent-member-view-link').first();
-    const texts = messagesFor({ en, mk, sq, sr }, testInfo)['agent-members'].members;
-    await expect(viewLink).toHaveText(texts.list.view);
+    const list = page.getByTestId('agent-members-list').filter({ visible: true });
+    await expect(list).toBeVisible();
+    const row = list.getByTestId('agent-member-row').first();
+    await expect(row).toBeVisible();
+    const viewLink = row.getByTestId('agent-member-link');
+    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(viewLink).toHaveAccessibleName(/\S/u);
+    const memberName = (await viewLink.innerText()).trim();
+    await expect(viewLink).toHaveAccessibleName(memberName);
     const memberHref = await viewLink.getAttribute('href');
     expect(memberHref).toMatch(/\/agent\/members\/[^/]+$/);
 
@@ -34,8 +33,8 @@ test.describe('Agent My Members MVP', () => {
       });
       await expect(page).toHaveURL(/\/agent\/members\/[^/]+$/);
     }
-    await expect(
-      page.getByTestId('agent-member-detail-ready').filter({ visible: true })
-    ).toBeVisible();
+    const detail = page.getByTestId('agent-member-detail-ready').filter({ visible: true });
+    await expect(detail).toBeVisible();
+    await expect(detail.getByTestId('agent-member-detail-header')).toHaveText(memberName);
   });
 });

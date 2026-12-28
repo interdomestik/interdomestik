@@ -76,6 +76,17 @@ describe('CreateLeadDialog', () => {
     expect(hoisted.createLeadAction).not.toHaveBeenCalled();
   });
 
+  it('uses the same fields and blocks submission without consent when embedded', () => {
+    render(<CreateLeadDialog inline />);
+    expect(screen.getAllByTestId('create-lead-form')).toHaveLength(1);
+    expect(screen.getByTestId('lead-form-email')).toBeRequired();
+    expect(screen.getByTestId('lead-form-phone')).toBeRequired();
+    expect(screen.getByTestId('lead-form-notice')).toHaveTextContent('notice.body');
+    expect(screen.getByTestId('lead-form-submit')).toBeDisabled();
+    submit();
+    expect(hoisted.createLeadAction).not.toHaveBeenCalled();
+  });
+
   it('shows company fields and the company notice only for a company lead', () => {
     openAndFill();
     expect(screen.getByTestId('lead-form-company')).toBeDisabled();

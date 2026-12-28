@@ -1,11 +1,15 @@
 'use client';
 
 import { Badge } from '@interdomestik/ui/components/badge';
+import { PageHead } from '@interdomestik/ui';
 import { cn } from '@interdomestik/ui/lib/utils';
 import { Shield } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { formatPilotDate } from '@/lib/utils/date';
 import { ReactNode, useSyncExternalStore } from 'react';
+
+import { hasOfficeForm, OFFICE_FORM } from '@/components/office/office-form';
+import styles from '@/components/office/office-form.module.css';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -16,6 +20,7 @@ interface AdminPageHeaderProps {
   actions?: ReactNode;
   className?: string;
   headingId?: string;
+  appearance?: 'office';
 }
 
 export function AdminPageHeader({
@@ -25,6 +30,7 @@ export function AdminPageHeader({
   actions,
   className,
   headingId,
+  appearance,
 }: AdminPageHeaderProps) {
   const locale = useLocale();
   // Read the clock only on the client: server and client renders may straddle midnight.
@@ -33,6 +39,33 @@ export function AdminPageHeader({
     () => formatPilotDate(new Date(), locale, ''),
     () => ''
   );
+
+  if (appearance === 'office') {
+    return (
+      <PageHead
+        title={title}
+        titleId={headingId}
+        description={
+          <>
+            {formattedDate ? `${formattedDate} • ` : ''}
+            {subtitle}
+          </>
+        }
+        action={actions}
+        className={className}
+      />
+    );
+  }
+
+  // The subtitle is the count that the page's read region shows: no sentence about a scope that
+  // differs between an admin and a branch manager.
+  if (hasOfficeForm(headingId)) {
+    return (
+      <div {...OFFICE_FORM} className={styles.head}>
+        <PageHead title={title} titleId={headingId} action={actions} className={className} />
+      </div>
+    );
+  }
 
   return (
     <div

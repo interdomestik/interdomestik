@@ -1,3 +1,4 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { claimStageHistory, db, eq } from '@interdomestik/database';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../fixtures/auth.fixture';
@@ -30,8 +31,9 @@ test.describe('Internal Notes Isolation', () => {
 
     try {
       await gotoApp(memberPage, routes.memberClaimDetail(claimId, testInfo), testInfo, {
-        marker: 'ops-timeline',
+        marker: 'member-claim-detail-page',
       });
+      await openMemberCaseSection(memberPage, '[data-testid="ops-timeline"]');
 
       const ready = memberPage.getByTestId('dashboard-page-ready').first();
       await expect(ready.getByTestId('ops-timeline')).toBeVisible({

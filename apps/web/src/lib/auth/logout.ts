@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, LOCALES, type AppLocale } from '@/i18n/locales';
+import { markAccountTabSignedOut } from '@/lib/account-tab-browser';
 
 type ReplaceLocation = (href: string) => void;
 
@@ -51,5 +52,6 @@ export async function signOutAndRedirectToLogin({
     }
   }
 
+  markAccountTabSignedOut();
   redirectToLocalizedLogin(locale, replaceLocation);
 }

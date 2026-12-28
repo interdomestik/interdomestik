@@ -1,11 +1,12 @@
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
 import { AdminUsersReadRecovery } from '@/components/admin/admin-users-read-recovery';
 import { AdminClaimsFilters } from '@/components/admin/claims/claims-filters';
+import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { GlassCard } from '@/components/ui/glass-card';
 import { auth } from '@/lib/auth';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { parseAdminDiasporaOriginFilter } from '../lib/diaspora-origin-filter';
 import { canViewAdminClaims, getAdminClaimsV2, resolveClaimsVisibility } from '../server';
@@ -15,18 +16,28 @@ import { ClaimsOperationalList } from './ClaimsOperationalList';
 import OpsCenterPage from './ops/OpsCenterPage';
 
 const CLAIMS_HEADING_ID = 'admin-claims-heading';
+const PAGINATION_STATUS_ID = 'admin-claims-pagination-status';
+
+type ClaimsSearchParams = Record<string, string | string[] | undefined>;
 
 interface AdminClaimsV2PageProps {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+  searchParams: Promise<ClaimsSearchParams>;
 }
 
 // Helper to safe-read params as string
-function sp(
-  params: Record<string, string | string[] | undefined>,
-  key: string
-): string | undefined {
+function sp(params: ClaimsSearchParams, key: string): string | undefined {
   const v = params[key];
   return Array.isArray(v) ? v[0] : v;
+}
+
+function pageHref(params: ClaimsSearchParams, page: number): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (key === 'page' || value === undefined) continue;
+    for (const entry of Array.isArray(value) ? value : [value]) query.append(key, entry);
+  }
+  if (page > 1) query.set('page', String(page));
+  return `?${query.toString()}`;
 }
 
 export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2PageProps) {
@@ -61,6 +72,14 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
     diasporaOrigin,
   });
 
+  const pagination = data.kind === 'ok' ? data.pagination : null;
+  const lastPage = Math.max(1, pagination?.totalPages ?? 1);
+  // An address beyond the end answers with the last page of the same filters.
+  if (pagination && pagination.page > lastPage) {
+    redirect(`/${await getLocale()}/admin/claims${pageHref(params, lastPage)}`);
+  }
+  const tCommon = await getTranslations('common');
+
   return (
     <div
       className="space-y-6 animate-in fade-in duration-500"
@@ -90,16 +109,42 @@ export default async function AdminClaimsV2Page({ searchParams }: AdminClaimsV2P
             <>
               <ClaimsLifecycleTabs stats={data.stats} currentStage={lifecycleStage} />
               <ClaimsOperationalList claims={data.rows} />
-              {data.pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                  <span className="text-sm text-muted-foreground">
+              {pagination && pagination.totalPages > 1 && (
+                <nav
+                  aria-labelledby={PAGINATION_STATUS_ID}
+                  className="grid grid-cols-2 items-center gap-3 border-t border-white/5 pt-4 sm:flex sm:justify-between"
+                >
+                  {pagination.page > 1 ? (
+                    <a
+                      className={`${OUTLINED_LINK} justify-self-start`}
+                      href={pageHref(params, pagination.page - 1)}
+                    >
+                      {tCommon('previous')}
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                  <span
+                    id={PAGINATION_STATUS_ID}
+                    className="order-first col-span-2 text-center text-sm text-muted-foreground sm:order-none"
+                  >
                     {t('pagination_info', {
-                      page: data.pagination.page,
-                      total: data.pagination.totalPages,
-                      count: data.pagination.totalCount,
+                      page: pagination.page,
+                      total: pagination.totalPages,
+                      count: pagination.totalCount,
                     })}
                   </span>
-                </div>
+                  {pagination.page < pagination.totalPages ? (
+                    <a
+                      className={`${OUTLINED_LINK} justify-self-end`}
+                      href={pageHref(params, pagination.page + 1)}
+                    >
+                      {tCommon('next')}
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                </nav>
               )}
             </>
           )}

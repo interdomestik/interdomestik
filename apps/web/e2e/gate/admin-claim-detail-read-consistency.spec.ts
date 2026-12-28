@@ -158,10 +158,14 @@ async function expectMemberProfile(
   await expect(page).toHaveURL(url);
   await expect(page.getByTestId('not-found-page')).toHaveCount(0);
   // UserProfileHeader: the member's name is the page heading, the email sits beneath it.
-  const heading = page.getByRole('heading', { level: 1, name: seed.memberName, exact: true });
+  const identityGroup = page.getByTestId('user-profile-header').filter({ visible: true });
+  const heading = identityGroup.getByRole('heading', {
+    level: 1,
+    name: seed.memberName,
+    exact: true,
+  });
   await expect(heading).toHaveCount(1);
   // The heading's identity group also owns this profile's contact row.
-  const identityGroup = heading.locator('xpath=../..');
   const email = identityGroup.getByText(seed.memberEmail, { exact: true });
   await expect(email).toHaveCount(1);
   await expect(email).toBeVisible();
@@ -205,6 +209,9 @@ test.describe('Admin claim detail read consistency', () => {
       });
       await expect(ready.getByTestId('claim-operational-card')).toHaveCount(1);
       await expect(row).toHaveCount(1);
+      const viewport = page.viewportSize();
+      const phone = viewport !== null && viewport.width < 900;
+      if (phone) await page.setViewportSize({ width: 900, height: viewport.height });
       const identity = row.getByTestId('claim-identity');
       const listed = {
         title: (await identity.getByRole('heading', { level: 3 }).innerText()).trim(),
@@ -214,6 +221,10 @@ test.describe('Admin claim detail read consistency', () => {
       expect(listed.title).toBe(seed.title);
       expect(listed.code).toBe(seed.claimNumber);
       await expect(row.getByTestId('claim-metadata')).toContainText(seed.memberName);
+      if (phone) {
+        await page.setViewportSize(viewport);
+        await expect(identity.getByText(seed.claimNumber, { exact: true })).toBeHidden();
+      }
 
       await eye.click();
       await expect(page).toHaveURL(`${origin}/${locale}/admin/claims/${seed.id}`);

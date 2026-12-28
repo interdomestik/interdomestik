@@ -1,7 +1,6 @@
 import type { PublicBillingCheckoutConfig } from '@interdomestik/domain-membership-billing/paddle-server';
 import type { EntityDisclosureNoticeModel } from '@/components/commercial/entity-disclosure-notice';
-import type { LucideIcon } from 'lucide-react';
-import type { MouseEvent, RefObject } from 'react';
+import type { RefObject } from 'react';
 
 export type PricingTableProps = Readonly<{
   userId?: string;
@@ -21,7 +20,6 @@ export const SELF_SERVE_PLAN_IDS = ['standard', 'family'] as const;
 
 export type PlanId = (typeof PLAN_IDS)[number];
 export type SelfServePlanId = (typeof SELF_SERVE_PLAN_IDS)[number];
-export type PlanColor = 'indigo' | 'purple' | 'blue';
 
 export type PricingPlan = {
   id: PlanId;
@@ -30,10 +28,6 @@ export type PricingPlan = {
   price: string;
   period: string;
   description: string;
-  features: string[];
-  popular: boolean;
-  icon: LucideIcon;
-  color: PlanColor;
 };
 
 export type TranslateFn = (key: string, values?: Record<string, string | number | Date>) => string;
@@ -42,29 +36,6 @@ export type ResolvedCheckoutPriceIds = Readonly<{
   standardYear: string;
   familyYear: string;
   businessYear: string | null;
-}>;
-
-export type PlanCardProps = Readonly<{
-  plan: PricingPlan;
-  selected: boolean;
-  loading: boolean;
-  disabled: boolean;
-  renderBusinessMembershipLink: boolean;
-  colorClass: string;
-  billedAnnuallyLabel: string;
-  popularLabel: string;
-  ctaLabel: string;
-  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-}>;
-
-export type PricingPlanGridProps = Readonly<{
-  plans: readonly PricingPlan[];
-  selectedPlanId: string | null;
-  loadingPriceId: string | null;
-  isPilotMode: boolean;
-  isSessionPending: boolean;
-  t: TranslateFn;
-  onPlanCtaClick?: (plan: PricingPlan, trigger: HTMLButtonElement) => void;
 }>;
 
 export type LocalCheckoutWarningProps = Readonly<{

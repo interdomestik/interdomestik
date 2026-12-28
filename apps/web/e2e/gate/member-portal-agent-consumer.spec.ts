@@ -23,8 +23,17 @@ test.describe('Member and agent portal separation', () => {
   }, testInfo) => {
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
-    const portal = page.getByTestId('member-dashboard-ready');
+    const portal = page.getByTestId('role-shell').getByTestId('member-dashboard-ready');
     await expect(portal.locator('section[aria-label]')).toHaveCount(2);
+    await expect(
+      portal.locator(`a[href="${routes.memberMembership(testInfo)}"]:visible`)
+    ).toBeVisible();
+    const summary = portal
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     await expect(portal.getByTestId('member-start').getByRole('link')).toHaveAttribute(
       'href',
       routes.memberNewClaim(testInfo)
@@ -36,7 +45,6 @@ test.describe('Member and agent portal separation', () => {
       page.getByTestId('member-membership-access').first().locator('[data-access]')
     ).toHaveAttribute('data-access', 'allowed');
     await expect(page.getByTestId('agent-pro-shell')).toHaveCount(0);
-    await expect(portal.locator(`a[href="${routes.memberMembership(testInfo)}"]`)).toBeVisible();
     await expect(portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`)).toBeVisible();
     const navigation = page.getByTestId('role-shell').locator('nav');
     await expect(

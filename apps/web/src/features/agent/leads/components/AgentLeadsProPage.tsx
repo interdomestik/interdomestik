@@ -1,5 +1,6 @@
 'use client';
 
+import { AGENT_OFFICE_FORM } from '@/components/office/office-form';
 import { OpsActionBar } from '@/components/ops/OpsActionBar';
 import { OpsDrawer } from '@/components/ops/OpsDrawer';
 import { OpsFiltersBar, OpsFilterTab } from '@/components/ops/OpsFiltersBar';
@@ -10,7 +11,7 @@ import { getLeadActions, toOpsStatus, type OpsActionConfig } from '@/components/
 import { useOpsSelectionParam } from '@/components/ops/useOpsSelectionParam';
 import { Link } from '@/i18n/routing';
 import { CreateLeadDialog } from './CreateLeadDialog';
-import { Button } from '@interdomestik/ui';
+import { PageHead } from '@interdomestik/ui';
 import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPilotDateTime } from '@/lib/utils/date';
@@ -142,32 +143,28 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
 
   return (
     <div
-      className="min-w-0 flex flex-col space-y-4 [overflow-wrap:anywhere]"
+      {...AGENT_OFFICE_FORM}
+      className="min-w-0 flex flex-col space-y-3 [overflow-wrap:anywhere]"
       data-testid="agent-leads-pro"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Link href="/agent/members">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-11 shrink-0"
-              data-testid="agent-pro-back-button"
-              aria-label={t('back_to_members')}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="sr-only">{t('back_to_members')}</span>
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
-            <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
-          </div>
-        </div>
-        <CreateLeadDialog />
-      </div>
+      <Link
+        href="/agent/members"
+        data-slot="page-head-back"
+        data-testid="agent-pro-back-button"
+        className="inline-flex min-h-11 w-fit items-center gap-2"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        {t('back_to_members')}
+      </Link>
+      <PageHead
+        title={t('title')}
+        description={t('subtitle')}
+        action={<CreateLeadDialog />}
+        className="max-[899.9px]:[&>p]:hidden"
+      />
 
       <OpsFiltersBar
+        appearance="office"
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -177,14 +174,16 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
         searchInputTestId="leads-pro-search"
       />
 
-      <div className="min-w-0 max-w-full flex-1 rounded-lg">
+      <div className="min-w-0">
         <OpsQueryState
+          appearance="office"
           isEmpty={filteredLeads.length === 0}
           emptyTitle={t('empty_title')}
           emptySubtitle={t('empty_subtitle')}
         >
           <OpsTable
             mobileCards
+            rowLayout="amount-actions"
             scrollLabel={t('title')}
             containerClassName="min-w-0 max-w-full"
             columns={columns}

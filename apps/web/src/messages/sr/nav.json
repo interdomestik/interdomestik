@@ -42,6 +42,27 @@
     "myAccount": "Moj nalog",
     "toggleMenu": "Prikaži/sakrij meni",
     "toggleSidebar": "Otvori/zatvori bočnu traku",
-    "sponsors": "Sponzori"
+    "sponsors": "Sponzori",
+    "office": {
+      "menu": "Glavni meni",
+      "handoffs": "Primopredaje",
+      "reports": "Izveštaji",
+      "requests": "Zahtevi",
+      "contacts": "Kontakti",
+      "members": "Članovi",
+      "overview": "Pregled",
+      "people": "Ljudi",
+      "myBranch": "Moja filijala",
+      "payments": "Uplate",
+      "operations": "Operacije",
+      "administration": "Administracija",
+      "adminOverview": {
+        "title": "Administracija",
+        "byStage": "Predmeti po fazi",
+        "unassigned": "{count, plural, one {# nedodeljen predmet} few {# nedodeljena predmeta} other {# nedodeljenih predmeta}}",
+        "calm": "Nema posla na čekanju",
+        "openList": "Otvori listu"
+      }
+    }
   }
 }

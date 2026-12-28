@@ -1,3 +1,5 @@
+import { ShieldCheck } from 'lucide-react';
+import { StaffClaimSection } from './staff-claim-section';
 import { InboundEvidenceUploadForm } from '@/features/claims/components/InboundEvidenceUploadForm';
 import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-upload';
 import {
@@ -9,29 +11,17 @@ import { formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 import { MAX_SHARED_DOCUMENTS } from '@interdomestik/domain-claims/claims/outward-action-requirements';
 import { getTranslations } from 'next-intl/server';
-import { Suspense, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import { ClaimAuthoritiesPanel } from './ClaimAuthoritiesPanel';
 import { ClaimCaseFieldsPanel } from './ClaimCaseFieldsPanel';
 import { ClaimCorrespondenceForm } from './ClaimCorrespondenceForm';
 import { ClaimCorrespondenceList, type AdminCorrespondenceQuery } from './ClaimCorrespondenceList';
 import { ClaimRegisterDocumentUpload } from './ClaimRegisterDocumentUpload';
 import { RegisterReadError, type RegisterDocument } from './case-register-controls';
-import type { StaffClaimSectionLink } from './StaffClaimWorkspaceHeader';
 import {
-  SECTION_CASE_BASIS,
-  SECTION_DOCUMENTS,
-  SECTION_HANDLING,
-  SECTION_PROCEDURE,
-  SECTION_REQUESTS,
-} from './staff-claim-workspace-view';
-
-type RegisterPresentation = Readonly<{
-  basisLabel: string;
-  procedureLabel: string;
-  statusLabel: string;
-  status: string;
-  links: readonly StaffClaimSectionLink[];
-}>;
+  StaffClaimRegisterSections,
+  type RegisterPresentation,
+} from './StaffClaimRegisterSections';
 
 type RegisterOptions = Readonly<{
   correspondencePage?: number;
@@ -39,43 +29,6 @@ type RegisterOptions = Readonly<{
   adminQuery?: AdminCorrespondenceQuery;
   presentation?: RegisterPresentation;
 }>;
-
-function RegisterPanels({
-  presentation: { basisLabel, procedureLabel, statusLabel, status, links },
-  fields,
-  details,
-}: Readonly<{ presentation: RegisterPresentation; fields: ReactNode; details?: ReactNode }>) {
-  const evidence = links.find(link => link.id === SECTION_DOCUMENTS);
-  const actions = links.filter(
-    link => link.id === SECTION_HANDLING || link.id === SECTION_REQUESTS
-  );
-  return (
-    <>
-      <section id={SECTION_CASE_BASIS} aria-labelledby={`${SECTION_CASE_BASIS}-title`}>
-        <h2 id={`${SECTION_CASE_BASIS}-title`}>{basisLabel}</h2>
-        {fields}
-        {evidence && <a href={`#${evidence.id}`}>{evidence.label}</a>}
-      </section>
-      <section id={SECTION_PROCEDURE} aria-labelledby={`${SECTION_PROCEDURE}-title`}>
-        <h2 id={`${SECTION_PROCEDURE}-title`}>{procedureLabel}</h2>
-        <dl>
-          <div>
-            <dt>{statusLabel}</dt>
-            <dd>{status}</dd>
-          </div>
-        </dl>
-        <ul>
-          {actions.map(action => (
-            <li key={action.id}>
-              <a href={`#${action.id}`}>{action.label}</a>
-            </li>
-          ))}
-        </ul>
-        {details}
-      </section>
-    </>
-  );
-}
 
 type RegisterProps = Readonly<{
   claimId: string;
@@ -96,7 +49,6 @@ async function BranchSummary({ claimId, locale, session, authority }: RegisterPr
     readBranchCorrespondenceSummary(session, authority, claimId),
     getTranslations({ locale, namespace: 'staff-correspondence.summary' }),
   ]);
-
   return (
     <section
       aria-labelledby="staff-correspondence-summary"
@@ -139,6 +91,7 @@ async function StaffRegister({
   documents,
   correspondencePage,
   evidencePage,
+  locale,
   adminQuery,
   presentation,
 }: RegisterProps) {
@@ -157,7 +110,7 @@ async function StaffRegister({
   ) : (
     <RegisterReadError code={caseFields.code} />
   );
-  const details = (
+  const authorityControls = (
     <>
       {!citationNames.ok && <RegisterReadError code={citationNames.code} />}
       {canWrite && documents === null && <RegisterReadError code="INTERNAL_SERVER_ERROR" />}
@@ -179,6 +132,10 @@ async function StaffRegister({
       ) : (
         <RegisterReadError code={authorities.code} />
       )}
+    </>
+  );
+  const details = (
+    <>
       {correspondence.ok ? (
         <ClaimCorrespondenceList
           claimId={claimId}
@@ -207,13 +164,31 @@ async function StaffRegister({
       )}
     </>
   );
-  return presentation ? (
-    <RegisterPanels presentation={presentation} fields={fields} details={details} />
-  ) : (
-    <>
-      {fields}
+  if (!presentation)
+    return (
+      <>
+        {fields}
+        {authorityControls}
+        {details}
+      </>
+    );
+  const t = await getTranslations({ locale, namespace: 'staff-correspondence.authorities' });
+  return (
+    <StaffClaimRegisterSections
+      presentation={presentation}
+      fields={fields}
+      authorities={
+        <StaffClaimSection
+          icon={ShieldCheck}
+          label={t('title')}
+          childErrorLabel={presentation.errorLabel}
+        >
+          {authorityControls}
+        </StaffClaimSection>
+      }
+    >
       {details}
-    </>
+    </StaffClaimRegisterSections>
   );
 }
 
@@ -242,12 +217,12 @@ export async function caseRegister(
   const loading = <p aria-live="polite">{t('loading')}</p>;
   const fallback =
     presentation && !props.restricted ? (
-      <RegisterPanels presentation={presentation} fields={loading} />
+      <StaffClaimRegisterSections presentation={presentation} fields={loading} />
     ) : (
       loading
     );
   return (
-    <div className="min-w-0 space-y-4" data-testid="staff-case-register">
+    <div className="min-w-0 space-y-3" data-testid="staff-case-register">
       <Suspense fallback={fallback}>
         {props.restricted ? <BranchSummary {...props} /> : <StaffRegister {...props} />}
       </Suspense>

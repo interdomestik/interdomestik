@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import {
   auditLog,
   claimMessages,
@@ -109,6 +110,7 @@ async function captureActions(
       .locator('[data-testid="staff-claim-detail-ready"]:visible')
       .last()
       .getByTestId('messaging-panel');
+    await openStaffCaseRow(panel);
     await expect(panel).toContainText('S1 public incoming');
     refreshed = true;
     await panel.getByTestId('messaging-refresh').click();

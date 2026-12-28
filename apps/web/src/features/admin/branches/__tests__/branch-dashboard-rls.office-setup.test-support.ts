@@ -4,6 +4,7 @@ import { withDisposableClient } from '../../../../../../../packages/database/src
 import {
   officeActorContext,
   withOfficeTenants,
+  type AddPendingVerificationAttempts,
   type OfficeActorFactory,
   type OfficeTenant,
 } from './branch-dashboard-rls.office-fixture';
@@ -24,12 +25,13 @@ export function withOfficeFixture(
   verify: (
     tenants: readonly [OfficeTenant, OfficeTenant],
     inactiveTenant: string,
-    actor: OfficeActorFactory
+    actor: OfficeActorFactory,
+    addPendingAttempts: AddPendingVerificationAttempts
   ) => Promise<void>
 ) {
   return withDisposableClient(adminUrl.href, { applicationName: 'wp16_office_fixture' }, client =>
-    withOfficeTenants(drizzle(client), token, (tenants, inactiveTenant) =>
-      verify(tenants, inactiveTenant, officeActor)
+    withOfficeTenants(drizzle(client), token, (tenants, inactiveTenant, addPendingAttempts) =>
+      verify(tenants, inactiveTenant, officeActor, addPendingAttempts)
     )
   );
 }

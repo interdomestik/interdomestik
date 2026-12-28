@@ -30,8 +30,8 @@
           "submit": "Mitglied registrieren"
         },
         "plans": {
-          "standard": "Standard (20 €/Jahr)",
-          "family": "Familie (35 €/Jahr)"
+          "standard": "Standardtarif",
+          "family": "Familie"
         }
       },
       "panel": {

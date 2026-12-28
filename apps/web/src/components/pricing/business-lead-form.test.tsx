@@ -100,6 +100,7 @@ describe('BusinessLeadForm', () => {
   });
 
   it('shows the localized consent error, not the server text', async () => {
+    submit.mockClear();
     submit.mockResolvedValueOnce({
       success: false,
       error: 'Validation failed',
@@ -112,6 +113,8 @@ describe('BusinessLeadForm', () => {
       </BusinessLeadKeyProvider>
     );
     fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(submit.mock.calls[0][1].has('consent')).toBe(false);
     expect(await screen.findByText('notice.consentRequired')).toHaveAttribute(
       'id',
       'business-lead-consent-error'

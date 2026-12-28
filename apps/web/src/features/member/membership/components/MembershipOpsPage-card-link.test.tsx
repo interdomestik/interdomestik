@@ -5,6 +5,7 @@ import {
   MembershipOpsPage,
   selectionMocks,
   setupMembershipOpsPageHarness,
+  openMembershipDetails,
 } from './__tests__/membership-ops-page-harness';
 
 const subscription = [
@@ -18,6 +19,7 @@ describe('MembershipOpsPage card link', () => {
     selectionMocks.selectedId = 'sub-1';
     render(<MembershipOpsPage subscriptions={subscription} documents={[]} showCardLink />);
 
+    openMembershipDetails();
     const link = screen.getByRole('link', { name: 'ops.open_card' });
     expect(link).toHaveAttribute('href', '/member/membership/card');
     expect(link.className).toContain('min-h-11');
@@ -27,6 +29,7 @@ describe('MembershipOpsPage card link', () => {
   it('shows no card link by default or for a stale selection', () => {
     selectionMocks.selectedId = 'sub-1';
     const view = render(<MembershipOpsPage subscriptions={subscription} documents={[]} />);
+    openMembershipDetails();
     expect(screen.queryByRole('link', { name: 'ops.open_card' })).not.toBeInTheDocument();
 
     selectionMocks.selectedId = 'old-link';

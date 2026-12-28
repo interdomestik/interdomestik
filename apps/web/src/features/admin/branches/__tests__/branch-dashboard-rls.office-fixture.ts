@@ -1,5 +1,6 @@
 import { forEachInOrder } from '@/lib/in-order';
 import { agentClients, branches, claims, inArray, tenants, user } from '@interdomestik/database';
+import { documents, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
@@ -35,6 +36,11 @@ function officeTenant(prefix: string, countryCode: 'MK' | 'XK', claimCount: numb
 }
 
 export type OfficeTenant = ReturnType<typeof officeTenant>;
+export type AddPendingVerificationAttempts = (
+  tenant: OfficeTenant,
+  first: number,
+  length: number
+) => Promise<void>;
 
 function officeActorId(tenant: OfficeTenant, role: OfficeRole) {
   return `${tenant.tenantId}-${role}`;
@@ -127,7 +133,74 @@ async function seedOfficeTenant(writer: OfficeFixtureWriter, tenant: OfficeTenan
         agentId: own ? agent : null,
         caseLifecycleState: 'submitted' as const,
         recoveryLifecycleState: 'not_started' as const,
+        // Two different ages put the later-inserted case first. The older sibling is out of the branch's scope and the oldest of the tenant.
+        createdAt: new Date(Date.now() - (40 + index) * 86_400_000),
         updatedAt: new Date(),
+      };
+    })
+  );
+  await seedVerificationQueue(writer, tenant, agent);
+}
+
+async function seedVerificationQueue(
+  writer: OfficeFixtureWriter,
+  tenant: OfficeTenant,
+  agentId: string
+) {
+  const { tenantId, ownBranch, claimCount } = tenant;
+  const openAttempts = [
+    { method: 'cash', status: 'pending' },
+    { method: 'cash', status: 'needs_info' },
+  ] as const;
+  const attempts = [
+    ...openAttempts.slice(0, claimCount),
+    { method: 'card', status: 'pending' },
+    { method: 'cash', status: 'rejected' },
+  ] as const;
+  const leadIds = attempts.map((_, i) => `${tenantId}-verification-lead-${i}`);
+  const consentCapturedAt = new Date();
+  await writer.insert(memberLeads).values(
+    leadIds.map<typeof memberLeads.$inferInsert>(id => ({
+      id,
+      tenantId,
+      branchId: ownBranch,
+      agentId,
+      firstName: 'Synthetic',
+      lastName: 'Lead',
+      email: `${id}@example.test`,
+      phone: '000000000',
+      status: 'payment_pending',
+      consentNoticeVersion: 'office-fixture-notice-v1',
+      consentCapturedAt,
+      consentCapturedBy: agentId,
+      captureChannel: 'agent_assisted',
+    }))
+  );
+  await writer.insert(leadPaymentAttempts).values(
+    attempts.map(({ method, status }, i) => ({
+      id: `${leadIds[i]}-attempt`,
+      tenantId,
+      leadId: leadIds[i]!,
+      method,
+      status,
+      amount: 1000,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    }))
+  );
+  await writer.insert(documents).values(
+    ['first', 'second'].map((proof, index) => {
+      const entityId = `${leadIds[0]}-attempt`;
+      return {
+        id: `${entityId}-${proof}`,
+        tenantId,
+        entityType: 'payment_attempt' as const,
+        entityId,
+        fileName: `${proof}.pdf`,
+        mimeType: 'application/pdf',
+        fileSize: 1,
+        storagePath: `${tenantId}/proofs/${proof}.pdf`,
+        uploadedBy: agentId,
+        uploadedAt: new Date(Date.UTC(2026, 0, 1 + index)),
       };
     })
   );
@@ -136,7 +209,11 @@ async function seedOfficeTenant(writer: OfficeFixtureWriter, tenant: OfficeTenan
 export async function withOfficeTenants(
   writer: OfficeFixtureWriter,
   token: string,
-  verify: (fixtures: readonly [OfficeTenant, OfficeTenant], inactiveTenant: string) => Promise<void>
+  verify: (
+    fixtures: readonly [OfficeTenant, OfficeTenant],
+    inactiveTenant: string,
+    addPendingAttempts: AddPendingVerificationAttempts
+  ) => Promise<void>
 ) {
   const fixtures = [
     officeTenant(`office-deny-${token}`, 'XK', 1),
@@ -153,8 +230,24 @@ export async function withOfficeTenants(
       countryCode: 'MK',
       isActive: false,
     });
-    await verify(fixtures, inactiveTenant);
+    await verify(fixtures, inactiveTenant, async ({ tenantId }, first, length) => {
+      await writer.insert(leadPaymentAttempts).values(
+        Array.from({ length }, (_, index) => ({
+          id: `${tenantId}-overflow-attempt-${first + index}`,
+          tenantId,
+          leadId: `${tenantId}-verification-lead-0`,
+          method: 'cash' as const,
+          status: 'pending' as const,
+          amount: 1000,
+        }))
+      );
+    });
   } finally {
+    await writer.delete(documents).where(inArray(documents.tenantId, tenantIds));
+    await writer
+      .delete(leadPaymentAttempts)
+      .where(inArray(leadPaymentAttempts.tenantId, tenantIds));
+    await writer.delete(memberLeads).where(inArray(memberLeads.tenantId, tenantIds));
     await writer.delete(claims).where(inArray(claims.tenantId, tenantIds));
     await writer.delete(agentClients).where(inArray(agentClients.tenantId, tenantIds));
     await writer.delete(user).where(

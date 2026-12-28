@@ -5,6 +5,7 @@ import {
   actionMocks,
   selectionMocks,
   setupMembershipOpsPageHarness,
+  openMembershipDetails,
 } from './__tests__/membership-ops-page-harness';
 
 describe('MembershipOpsPage', () => {
@@ -36,6 +37,7 @@ describe('MembershipOpsPage', () => {
         />
       );
 
+      openMembershipDetails();
       expect(
         screen.getByRole('button', { name: 'dunning.update_payment_button' })
       ).toBeInTheDocument();
@@ -62,6 +64,7 @@ describe('MembershipOpsPage', () => {
     );
     selectionMocks.selectedId = 'sub-1';
     const view = render(<MembershipOpsPage subscriptions={subscriptions} documents={[]} />);
+    openMembershipDetails();
     fireEvent.click(screen.getByRole('button', { name: 'dunning.update_payment_button' }));
     expect(screen.getByRole('button', { name: 'dunning.update_payment_button' })).toBeDisabled();
 
@@ -124,6 +127,7 @@ describe('MembershipOpsPage', () => {
       />
     );
 
+    openMembershipDetails();
     expect(screen.queryByRole('button', { name: 'dunning.update_payment_button' })).toBeNull();
 
     expect(screen.queryByRole('link', { name: 'sponsored.upgrade.cta' })).toBeNull();

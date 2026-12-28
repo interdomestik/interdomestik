@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test } from '@playwright/test';
 import { routes } from '../routes';
 import { withAnonymousPage } from '../utils/anonymous-context';
@@ -11,6 +12,7 @@ test('cross-browser smoke preserves flight orientation and responsive boundaries
     await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
     const journey = page.getByTestId('flight-disruption-journey');
     await expect(async () => {
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       await page.getByTestId('public-entry-flight').click();
       await expect(journey).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 10_000 });

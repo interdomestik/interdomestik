@@ -1,5 +1,5 @@
 import { action, copy, show, submit } from './claim-case-register.test-support';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaimAuthoritiesPanel } from './ClaimAuthoritiesPanel';
 import { ClaimCorrespondenceList } from './ClaimCorrespondenceList';
@@ -56,7 +56,7 @@ describe('correspondence list', () => {
       expectedFollowUpAt: outbound.followUpAt,
       followUpAt: null,
     });
-    expect(action.refresh).toHaveBeenCalledOnce();
+    await waitFor(() => expect(action.refresh).toHaveBeenCalledOnce());
   });
 
   it('shows an admitted empty register and offers a retry for a separate failed read', () => {

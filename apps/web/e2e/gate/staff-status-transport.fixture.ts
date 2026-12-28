@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { createSignal, withSignalTimeout, type WaitForSignal } from './signal-wait.fixture';
 
@@ -111,6 +112,7 @@ export async function verifyStatusTransportRecovery(
   beforeCommittedHistory: () => Promise<string>
 ): Promise<void> {
   const detail = page.getByTestId('staff-claim-detail-ready').first();
+  await openStaffCaseRow(detail.getByTestId('staff-update-claim-button'));
   const save = detail.getByTestId('staff-update-claim-button');
   const recovery = detail.getByTestId('staff-status-save-recovery');
   const historyLink = detail.getByTestId('staff-check-status-history');
@@ -203,6 +205,7 @@ export async function verifyStatusTransportRecovery(
       'Verify staff history after the committed save',
       async (popup, remaining) => {
         const committedDetail = popup.getByTestId('staff-claim-detail-ready').first();
+        await openStaffCaseRow(committedDetail.getByTestId('staff-claim-detail-note'));
         const note = committedDetail.getByTestId('staff-claim-detail-note');
         const history = committedDetail.getByTestId('staff-status-history');
         await expect(note).toContainText(newerNote, { timeout: remaining() });
@@ -228,8 +231,10 @@ export async function saveInterveningPublicNote(page: Page, note: string): Promi
     await otherStaffTab.goto(page.url());
     const detail = otherStaffTab.getByTestId('staff-claim-detail-ready').first();
     await expect(detail).toBeVisible();
+    await openStaffCaseRow(detail.getByTestId('staff-update-claim-button'));
     await detail.getByLabel('Shënim statusi').fill(note);
     await detail.getByTestId('staff-update-claim-button').click();
+    await openStaffCaseRow(detail.getByTestId('staff-claim-detail-note'));
     await expect(detail.getByTestId('staff-claim-detail-note')).toContainText(note);
   } finally {
     await otherStaffTab.close();

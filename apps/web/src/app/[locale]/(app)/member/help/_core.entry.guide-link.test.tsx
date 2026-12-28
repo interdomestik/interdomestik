@@ -1,6 +1,7 @@
 import { installCoreHooks } from './_core.entry.hooks.test-support';
 import { mocks, renderPage } from './_core.entry.test-support';
 import { screen, within } from '@testing-library/react';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { getTranslations } from 'next-intl/server';
 
 import { describe, expect, it } from 'vitest';
@@ -59,6 +60,13 @@ describe('member help incident guide link', () => {
   });
 
   it('keeps the existing help links intact next to the guide link', async () => {
+    mocks.admit.mockResolvedValueOnce({
+      ok: true,
+      authorized: {
+        authority: mintTestTenantAuthority('tenant_ks'),
+        session: { user: { id: 'member-1', role: 'member', tenantId: 'tenant_ks' } },
+      },
+    });
     await renderPage();
 
     expect(screen.getByRole('link', { name: /legal\.consumerRights/ })).toHaveAttribute(

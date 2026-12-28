@@ -35,7 +35,8 @@ function buildCoverageMatrixRow(t: CoverageMatrixTranslator, rowKey: CoverageMat
 
 export function buildCoverageMatrixProps(
   t: CoverageMatrixTranslator,
-  sectionTestId: NonNullable<CoverageMatrixProps['sectionTestId']>
+  sectionTestId: NonNullable<CoverageMatrixProps['sectionTestId']>,
+  { excludeInjury = false }: { excludeInjury?: boolean } = {}
 ): CoverageMatrixProps {
   return {
     columns: COLUMN_KEYS.map(columnKey => t(`columns.${columnKey}`)),
@@ -43,13 +44,15 @@ export function buildCoverageMatrixProps(
     footerBody: t('footer.body'),
     footerTitle: t('footer.title'),
     rowHeaderTitle: t('rowHeaderTitle'),
-    rows: ROW_CONFIGS.map(({ key, tones }) => ({
-      ...buildCoverageMatrixRow(t, key),
-      cells: COLUMN_KEYS.map((columnKey, index) => ({
-        label: t(getTranslationKey(key, columnKey)),
-        tone: tones[index],
-      })),
-    })),
+    rows: ROW_CONFIGS.filter(({ key }) => !excludeInjury || key !== 'injury').map(
+      ({ key, tones }) => ({
+        ...buildCoverageMatrixRow(t, key),
+        cells: COLUMN_KEYS.map((columnKey, index) => ({
+          label: t(getTranslationKey(key, columnKey)),
+          tone: tones[index],
+        })),
+      })
+    ),
     sectionTestId,
     subtitle: t('subtitle'),
     title: t('title'),

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advance,
   memberClaimsNav,
+  openStatusFilters,
   popBack,
   pushedUrls,
   resetMemberClaimsNav,
@@ -166,6 +167,7 @@ describe('ClaimsFilters search coalescing', () => {
 
   it('blocks status chips while a search edit is queued and adds no extra navigation', () => {
     render(<ClaimsFilters />);
+    openStatusFilters();
 
     typeSearch('claim 2');
 
@@ -184,6 +186,7 @@ describe('ClaimsFilters search coalescing', () => {
 
   it('unblocks status chips on the settled url and keeps the committed term', () => {
     const { rerender } = render(<ClaimsFilters />);
+    openStatusFilters();
 
     typeSearch('claim 2');
     settleSearch();
@@ -227,6 +230,7 @@ describe('ClaimsFilters search coalescing', () => {
 
   it('recovers from a stalled commit after the existing pending timeout', () => {
     render(<ClaimsFilters />);
+    openStatusFilters();
 
     typeSearch('claim');
     settleSearch();
@@ -268,6 +272,7 @@ describe('ClaimsFilters search coalescing', () => {
 
   it('keeps existing filter guards with focusable chips and a read-only search', () => {
     render(<ClaimsFilters />);
+    openStatusFilters();
 
     fireEvent.click(statusChip('draft'));
 

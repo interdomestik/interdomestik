@@ -14,6 +14,7 @@ import styles from './frame-more-sheet.module.css';
 import panels from './member-panels.module.css';
 import type { FrameEntry, FrameMenu } from './frame-menu';
 import { FIRST_LOCALES } from './frame-top-navigation';
+import { askPageFocus } from './page-focus';
 import { getActiveShellNavigationItem, useClosePanelOnNavigate } from './shell-navigation';
 
 type CloseWatcherWindow = Window & {
@@ -31,9 +32,13 @@ function useCloseOnBack(): void {
     const { CloseWatcher } = window as CloseWatcherWindow;
     const watcher = CloseWatcher ? new CloseWatcher() : null;
     watcher?.addEventListener('close', close);
-    window.addEventListener('popstate', close);
+    const leave = () => {
+      askPageFocus();
+      close();
+    };
+    window.addEventListener('popstate', leave);
     return () => {
-      window.removeEventListener('popstate', close);
+      window.removeEventListener('popstate', leave);
       watcher?.destroy();
     };
   }, [setOpenMobile]);
@@ -86,6 +91,13 @@ export function FrameMoreSheet({
           menuClassName={panels.menu}
           theme={menu.audience}
           line={menu.person?.line}
+          profileHref={menu.profileHref}
+          settingsHref={
+            items.some(item => item.href === menu.settingsHref) ? undefined : menu.settingsHref
+          }
+          adminHref={menu.adminHref}
+          agentHref={menu.agentHref}
+          onNavigate={closePanel}
         />
       </SidebarFooter>
       <nav

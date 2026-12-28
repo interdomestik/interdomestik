@@ -191,6 +191,9 @@ describe('Member portal boundaries', () => {
       />
     );
     const disclaimer = screen.getByTestId('member-portal-disclaimer');
+    const details = disclaimer.closest('details')!;
+    expect(details).not.toHaveAttribute('open');
+    details.open = true;
     const sections = Array.from(container.querySelectorAll('section[aria-label]'));
     expect(sections.map(section => section.getAttribute('aria-label'))).toEqual([
       copy.regions.case.label,
@@ -198,11 +201,11 @@ describe('Member portal boundaries', () => {
     ]);
     for (const node of [sections[0]!, screen.getByText('Loading case')])
       expect(
-        disclaimer.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+        disclaimer.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING
       ).toBeTruthy();
     expect(disclaimer).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1, name: copy.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: copy.home.greeting })).toBeInTheDocument();
     // The frame around the page carries the navigation; the page keeps what that frame lacks.
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Help/u })).toHaveAttribute('href', '/help-now');

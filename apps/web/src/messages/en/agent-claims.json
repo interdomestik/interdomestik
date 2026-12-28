@@ -35,6 +35,35 @@
         "failed": "The request could not be confirmed. Retry with the same details."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Search by case or task",
+          "search_placeholder": "E.g. glass or water",
+          "title": "Staff cases",
+          "filter": {
+            "all": "All",
+            "office": "For the office",
+            "member": "Awaiting member",
+            "late": "Overdue"
+          },
+          "results": "Cases shown · {count, number}",
+          "capped_results": "Cases shown · {count, number}+",
+          "cap_notice": "Up to 2,000 cases checked. Search or use filters to narrow the list.",
+          "late_incomplete": "Overdue check incomplete",
+          "group": {
+            "staff": "Office is working",
+            "member": "Awaiting member"
+          },
+          "late": "Overdue",
+          "register_task": "Review the case register",
+          "office_deadline": "Office deadline",
+          "contact_member": "Contact the member",
+          "member_deadline": "Member deadline",
+          "review_evidence": "Review evidence",
+          "await_information": "Waiting for information",
+          "open_follow_up": "Open case",
+          "open_documents": "View documents",
+          "open_request": "View request"
+        },
         "subtitle": "What needs action today.",
         "results_count": "{count, plural, one {# claim} other {# claims}}",
         "results_count_search": "{count, plural, one {# claim} other {# claims}} for “{search}”",
@@ -42,7 +71,7 @@
         "results_filters_two": "Filters: {first} and {second}",
         "results_filters_three": "Filters: {first}, {second} and {third}",
         "search_label": "Search by case, member, company or number",
-        "search_placeholder": "Search",
+        "search_placeholder": "Case, member, company or number",
         "search": "Search",
         "clear_search": "Clear",
         "clear_filters": "Clear filters",
@@ -97,7 +126,9 @@
           "no_claim_number": "No claim number",
           "no_company": "No company provided",
           "no_member_number": "No member number",
-          "unavailable": "Unavailable"
+          "unavailable": "Unavailable",
+          "turn": "Turn",
+          "stage": "Stage"
         },
         "origin_badge": "Diaspora / Green Card",
         "pagination": {
@@ -105,6 +136,15 @@
           "previous": "Previous",
           "next": "Next",
           "status": "Page {page} of {pages}"
+        },
+        "title": "Claims Management",
+        "found": "Claims found: {count}.",
+        "assign": "Assign someone responsible",
+        "turn": {
+          "staff": "Your turn",
+          "member": "Waiting on the member",
+          "unassigned": "No one responsible",
+          "late": "Late"
         }
       },
       "support_handoffs": {
@@ -247,6 +287,37 @@
         "open": "Open"
       },
       "details": {
+        "picture": {
+          "turn": "Turn",
+          "turn_unavailable": "Unavailable",
+          "valid": "Valid",
+          "no_deadline": "No deadline recorded",
+          "read_failed": "Could not load",
+          "missing": "Missing",
+          "accepted": "Accepted",
+          "review": "In review",
+          "uploaded": "Uploaded",
+          "documents": "Documents",
+          "no_documents": "No documents yet",
+          "note": "Note",
+          "assign": "Assign a case owner",
+          "open_request": "View request",
+          "open_message": "Open message",
+          "open_register": "Open register",
+          "follow_court": "Follow the court case",
+          "closed": "Case closed",
+          "unassigned": "Unassigned",
+          "waiting": "Waiting",
+          "waiting_for": "Waiting for {information}",
+          "office": "Office",
+          "phase": "Phase {step} of {total}",
+          "request": "Request evidence",
+          "status": "Status",
+          "agreement": "Agreement",
+          "court": "Court",
+          "message": "Message to the member",
+          "internal_note": "Internal note"
+        },
         "title": "Claim Details",
         "claimantInfo": "Claimant Information",
         "name": "Name",

@@ -35,6 +35,35 @@
         "failed": "Барањето не можеше да се потврди. Обидете се повторно со истите податоци."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Пребарајте по случај или задача",
+          "search_placeholder": "На пр. стакло или вода",
+          "title": "Случаи на персоналот",
+          "filter": {
+            "all": "Сите",
+            "office": "За канцеларијата",
+            "member": "Се чека членот",
+            "late": "Задоцнети"
+          },
+          "results": "Прикажани случаи · {count, number}",
+          "capped_results": "Прикажани случаи · {count, number}+",
+          "cap_notice": "Проверени се до 2 000 случаи. Стеснете го списокот со пребарување или филтри.",
+          "late_incomplete": "Проверката на доцнењата е нецелосна",
+          "group": {
+            "staff": "Работи канцеларијата",
+            "member": "Се чека членот"
+          },
+          "late": "Задоцнето",
+          "register_task": "Проверете го регистарот на случајот",
+          "office_deadline": "Рок на канцеларијата",
+          "contact_member": "Контактирајте го членот",
+          "member_deadline": "Рок на членот",
+          "review_evidence": "Проверете ги доказите",
+          "await_information": "Се чекаат информации",
+          "open_follow_up": "Отвори го случајот",
+          "open_documents": "Види документи",
+          "open_request": "Види го барањето"
+        },
         "subtitle": "Што бара дејство денес.",
         "results_count": "{count, plural, one {# барање} other {# барања}}",
         "results_count_search": "{count, plural, one {# барање} other {# барања}} за „{search}“",
@@ -42,7 +71,7 @@
         "results_filters_two": "Филтри: {first} и {second}",
         "results_filters_three": "Филтри: {first}, {second} и {third}",
         "search_label": "Пребарајте по случај, член, компанија или број",
-        "search_placeholder": "Барај",
+        "search_placeholder": "Случај, член, компанија или број",
         "search": "Барај",
         "clear_search": "Исчисти",
         "clear_filters": "Исчисти ги филтрите",
@@ -97,14 +126,25 @@
           "no_claim_number": "Нема број на барање",
           "no_company": "Нема наведена компанија",
           "no_member_number": "Нема членски број",
-          "unavailable": "Недостапно"
+          "unavailable": "Недостапно",
+          "turn": "На ред",
+          "stage": "Фаза"
         },
         "origin_badge": "Дијаспора / Зелен картон",
         "pagination": {
           "label": "Страници на редот",
-          "previous": "Претходна",
-          "next": "Следна",
+          "previous": "Претходно",
+          "next": "Следно",
           "status": "Страница {page} од {pages}"
+        },
+        "title": "Случаи",
+        "found": "Пронајдени случаи: {count}.",
+        "assign": "Доделете одговорен",
+        "turn": {
+          "staff": "Ваш ред",
+          "member": "Го чека членот",
+          "unassigned": "Недоделено",
+          "late": "Задоцнето"
         }
       },
       "queue": "Редица на барања",
@@ -132,6 +172,37 @@
         "open": "Отвори"
       },
       "details": {
+        "picture": {
+          "turn": "Ред",
+          "turn_unavailable": "Нема податоци",
+          "valid": "Важи",
+          "no_deadline": "Нема запишан рок",
+          "read_failed": "Читањето не успеа",
+          "missing": "Недостига",
+          "accepted": "Прифатено",
+          "review": "Преглед",
+          "uploaded": "Прикачено",
+          "documents": "Документи",
+          "no_documents": "Сè уште нема документи",
+          "note": "Белешка",
+          "assign": "Назначи одговорно лице",
+          "open_request": "Погледнете го барањето",
+          "open_message": "Отворете ја пораката",
+          "open_register": "Отворете го регистарот",
+          "follow_court": "Следете ја постапката",
+          "closed": "Случајот е затворен",
+          "unassigned": "Недоделен",
+          "waiting": "Чекање",
+          "waiting_for": "Се чека {information}",
+          "office": "Канцеларија",
+          "phase": "Фаза {step} од {total}",
+          "request": "Барање за докази",
+          "status": "Статус",
+          "agreement": "Договор",
+          "court": "Суд",
+          "message": "Порака за членот",
+          "internal_note": "Внатрешна белешка"
+        },
         "title": "Детали за барањето",
         "claimantInfo": "Информации за барателот",
         "name": "Име",

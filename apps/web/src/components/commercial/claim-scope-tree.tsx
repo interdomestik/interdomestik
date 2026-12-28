@@ -17,6 +17,7 @@ export type ClaimScopeTreeProps = Readonly<{
   boundaryBody: string;
   eyebrow?: string;
   groups: readonly ScopeGroup[];
+  plain?: boolean;
   sectionTestId?: string;
   subtitle: string;
   title: string;
@@ -53,27 +54,59 @@ export function ClaimScopeTree({
   boundaryBody,
   eyebrow,
   groups,
+  plain = false,
   sectionTestId,
   subtitle,
   title,
 }: ClaimScopeTreeProps) {
   return (
     <section
-      className="rounded-[2rem] border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-100/80 p-6 shadow-sm md:p-8"
+      className={
+        plain
+          ? 'space-y-4 text-sm'
+          : 'rounded-[2rem] border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-100/80 p-6 shadow-sm md:p-8'
+      }
       data-testid={sectionTestId}
     >
-      <div className="mx-auto max-w-4xl text-center">
-        {eyebrow ? (
+      <div className={plain ? 'space-y-2' : 'mx-auto max-w-4xl text-center'}>
+        {eyebrow && !plain ? (
           <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-500">{eyebrow}</p>
         ) : null}
-        <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950">{title}</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-600 md:text-base">{subtitle}</p>
+        <h2
+          className={
+            plain ? 'font-semibold' : 'mt-3 text-3xl font-black tracking-tight text-slate-950'
+          }
+        >
+          {title}
+        </h2>
+        <p
+          className={
+            plain ? 'text-muted-foreground' : 'mt-3 text-sm leading-6 text-slate-600 md:text-base'
+          }
+        >
+          {subtitle}
+        </p>
       </div>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-3">
+      <div className={plain ? 'divide-y divide-border' : 'mt-8 grid gap-4 lg:grid-cols-3'}>
         {groups.map(group => {
           const styles = GROUP_STYLES[group.tone];
           const Icon = styles.icon;
+
+          if (plain) {
+            return (
+              <div key={group.title} className="space-y-2 py-3">
+                <h3 className="font-semibold">{group.title}</h3>
+                <p className="text-muted-foreground">{group.description}</p>
+                <ul className="list-disc space-y-1 ps-5">
+                  {group.items.map(item => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground">{group.note}</p>
+              </div>
+            );
+          }
 
           return (
             <Card
@@ -109,16 +142,32 @@ export function ClaimScopeTree({
         })}
       </div>
 
-      <div className="mt-6 rounded-[1.75rem] border border-slate-200 bg-slate-950 p-6 text-white">
+      <div
+        className={
+          plain
+            ? 'space-y-2 border-t border-border pt-3'
+            : 'mt-6 rounded-[1.75rem] border border-slate-200 bg-slate-950 p-6 text-white'
+        }
+      >
         <div className="max-w-3xl">
-          <h3 className="text-lg font-black">{boundaryTitle}</h3>
-          <p className="mt-2 text-sm leading-6 text-slate-200">{boundaryBody}</p>
+          <h3 className={plain ? 'font-semibold' : 'text-lg font-black'}>{boundaryTitle}</h3>
+          <p
+            className={
+              plain ? 'mt-2 text-muted-foreground' : 'mt-2 text-sm leading-6 text-slate-200'
+            }
+          >
+            {boundaryBody}
+          </p>
         </div>
-        <ul className="mt-4 grid gap-3 md:grid-cols-2">
+        <ul className={plain ? 'list-disc space-y-1 ps-5' : 'mt-4 grid gap-3 md:grid-cols-2'}>
           {boundaryItems.map(item => (
             <li
               key={item}
-              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm leading-6 text-slate-100"
+              className={
+                plain
+                  ? undefined
+                  : 'rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm leading-6 text-slate-100'
+              }
             >
               {item}
             </li>

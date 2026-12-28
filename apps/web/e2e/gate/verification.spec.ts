@@ -40,6 +40,51 @@ test.describe('Admin Verification Queue (Cash)', () => {
     await expect(row.getByTestId('cash-needs-info')).toBeVisible();
     await expect(row.getByTestId('cash-reject')).toBeVisible();
   });
+
+  test('on a phone every row button can be pressed where it is shown', async ({
+    page,
+    loginAs,
+  }, testInfo) => {
+    await loginAs('admin');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await gotoApp(page, routes.adminLeads(testInfo), testInfo, { marker: 'verification-ops-page' });
+    const buttons = page.getByTestId('cash-verification-row').locator('button');
+    // The server sends the table; the rows of a phone come with the page's own script.
+    await expect(page.getByTestId('ops-table').locator('table')).toHaveCount(0);
+    await expect(buttons.first()).toBeVisible();
+
+    const covered = await buttons.evaluateAll(all =>
+      all.flatMap(button => {
+        button.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return hit && button.contains(hit) ? [] : [button.getAttribute('data-testid')];
+      })
+    );
+    expect(covered).toEqual([]);
+  });
+
+  test('on a computer every row keeps its cells under the column names', async ({
+    page,
+    loginAs,
+  }, testInfo) => {
+    await loginAs('admin');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoApp(page, routes.adminLeads(testInfo), testInfo, { marker: 'verification-ops-page' });
+    const rows = page.getByTestId('cash-verification-row').filter({ visible: true });
+    await expect(rows.first()).toBeVisible();
+
+    const heading = await page
+      .getByTestId('ops-table')
+      .filter({ visible: true })
+      .locator('th')
+      .first()
+      .boundingBox();
+    const starts = await rows.evaluateAll(all =>
+      all.map(row => Math.round(row.firstElementChild!.getBoundingClientRect().x))
+    );
+    expect(new Set(starts)).toEqual(new Set([Math.round(heading!.x)]));
+  });
 });
 
 test('F1 cash decision delivers one restricted notice to the assigned agent', async ({

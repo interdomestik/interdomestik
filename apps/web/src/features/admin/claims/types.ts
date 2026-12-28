@@ -49,6 +49,8 @@ export interface ClaimOperationalRow {
   diasporaCountry?: string | null;
   category: string | null;
   status: ClaimStatus;
+  /** Last change of the case; the list is sorted by it. */
+  updatedAt?: Date | null;
 }
 
 /**
@@ -210,12 +212,11 @@ export interface AssigneeSummary {
   countNeedsAction: number; // Canonical needsAction + non-terminal
 }
 
-/**
- * Operational Center response DTO.
- */
-export interface OpsCenterResponse {
+/** What the Ops Center shows after a successful read. */
+export interface OpsCenterData {
   kpis: OperationalKPIs;
   prioritized: ClaimOperationalRow[];
+  /** Also zeros when only this read failed (see getAdminClaimStats); no screen may show it. */
   stats: LifecycleStats;
   // Phase 2.8: Assignee Overview Buckets
   assignees: AssigneeSummary[];
@@ -224,6 +225,14 @@ export interface OpsCenterResponse {
   fetchedAt: string;
   hasMore: boolean; // For load more
 }
+
+/**
+ * Operational Center response DTO.
+ * `refused`: this role has no ops scope and nothing was read. `error`: the read failed and must
+ * not be rendered as an empty queue or zero KPIs.
+ */
+export type OpsCenterResponse =
+  ({ kind: 'ok' } & OpsCenterData) | { kind: 'refused' } | { kind: 'error'; error: 'read_failed' };
 
 export type AdminClaimDocument = {
   id: string;

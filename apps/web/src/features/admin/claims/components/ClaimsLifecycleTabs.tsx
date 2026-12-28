@@ -1,15 +1,22 @@
 'use client';
 
-import { useRouter } from '@/i18n/routing';
+import officeStyles from '@/components/office/claims-filters.module.css';
 import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
+
+import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
+import { useClaimsAddressOwner } from '@/components/admin/claims/claims-address';
+
+import { parseCaseStage } from '../lib/case-list-filters';
 import type { LifecycleStage, LifecycleStats } from '../types';
 
 interface ClaimsLifecycleTabsProps {
+  // Stats use a different tenant scope. Restore counts when the list read uses withTenantAuthority with one set of conditions.
   stats: LifecycleStats;
+  /** The page passes it; the address says the same and also knows what is pending. */
   currentStage?: LifecycleStage;
 }
 
+const ALL_STAGES = 'all';
 const LIFECYCLE_STAGES: LifecycleStage[] = [
   'intake',
   'verification',
@@ -19,74 +26,34 @@ const LIFECYCLE_STAGES: LifecycleStage[] = [
   'completed',
 ];
 
-export function ClaimsLifecycleTabs({ stats, currentStage }: ClaimsLifecycleTabsProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const t = useTranslations('admin.claims_page.lifecycle_tabs');
+export function ClaimsLifecycleTabs(_props: Readonly<ClaimsLifecycleTabsProps>) {
+  const { choose, shownValue } = useClaimsAddressOwner();
+  const t = useTranslations('admin.claims_page');
 
-  const handleTabChange = (stage: LifecycleStage | 'all') => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete('page'); // Reset pagination
-    params.delete('poolAnchor'); // Reset pool anchor for new filter context
-
-    if (stage === 'all') {
-      params.delete('lifecycle');
-    } else {
-      params.set('lifecycle', stage);
-    }
-
-    router.push(`?${params.toString()}`);
-  };
-
-  const isActive = (stage: LifecycleStage | 'all') => {
-    if (stage === 'all') return !currentStage;
-    return currentStage === stage;
-  };
-
-  const totalCount = Object.values(stats).reduce((sum, count) => sum + count, 0);
+  // A new filter context starts at the first page and without the pool anchor.
+  const handleStageChange = (stage: string) =>
+    choose({ lifecycle: stage === ALL_STAGES ? null : stage, poolAnchor: null }, 'push');
 
   return (
     <div
-      className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-black/20 border border-white/5"
+      className={officeStyles.bar}
+      data-office-stage=""
+      data-slot="filter-bar"
       data-testid="claims-lifecycle-tabs"
     >
-      {/* All tab */}
-      <button
-        onClick={() => handleTabChange('all')}
-        className={`
-          px-3 py-1.5 rounded-lg text-sm font-medium transition-all
-          ${
-            isActive('all')
-              ? 'bg-background shadow-sm text-foreground ring-1 ring-white/10'
-              : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-          }
-        `}
-        data-testid="lifecycle-tab-all"
-      >
-        {t('all')} ({totalCount})
-      </button>
-
-      {/* Lifecycle stage tabs */}
-      {LIFECYCLE_STAGES.map(stage => {
-        const count = stats[stage];
-        return (
-          <button
-            key={stage}
-            onClick={() => handleTabChange(stage)}
-            className={`
-              px-3 py-1.5 rounded-lg text-sm font-medium transition-all
-              ${
-                isActive(stage)
-                  ? 'bg-background shadow-sm text-foreground ring-1 ring-white/10'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-              }
-            `}
-            data-testid={`lifecycle-tab-${stage}`}
-          >
-            {t(stage)} {count > 0 && `(${count})`}
-          </button>
-        );
-      })}
+      <ClaimsFilterSelect
+        label={t('case_list.columns.stage')}
+        options={[
+          { value: ALL_STAGES, label: t('case_list.all_stages') },
+          ...LIFECYCLE_STAGES.map(stage => ({
+            value: stage,
+            label: t(`lifecycle_tabs.${stage}`),
+          })),
+        ]}
+        value={parseCaseStage(shownValue('lifecycle')) ?? ALL_STAGES}
+        onChange={handleStageChange}
+        testId="lifecycle-filter"
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
 import { render, screen } from '@testing-library/react';
 import { Table, TableBody } from '@interdomestik/ui';
 import { NextIntlClientProvider } from 'next-intl';
@@ -28,11 +29,12 @@ describe('member claim cards', () => {
         <Table>
           <TableBody>
             <MemberClaimRow
+              phase={<CasePhase phase="sent" turn="office" size="small" />}
               locale={locale}
               formatCategory={() => 'Vehicle'}
               claim={{
                 id: 'claim-1',
-                title: 'Kërkesë për dëmshpërblim – Automjet',
+                title: 'Kërkesë për dëmshpërblim pas aksidentit në rrugën kryesore',
                 companyName: 'Company with a long name',
                 category: 'auto',
                 status: 'submitted',
@@ -47,11 +49,16 @@ describe('member claim cards', () => {
       </NextIntlClientProvider>
     );
     const link = screen.getByRole('link');
-    expect(link).toHaveAccessibleName('Kërkesë për dëmshpërblim – Automjet');
-    expect(link).toHaveClass('max-md:min-h-14', 'max-md:w-full', 'dark:max-md:text-foreground');
+    expect(link).toHaveAccessibleName('Kërkesë për dëmshpërblim pas aksidentit në rrugën kryesore');
+    expect(screen.getByText('Kërkesë për dëmshpërblim pas aksidentit në rrugën…')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+    expect(link).toHaveClass('min-h-11', 'w-full', 'text-foreground');
     expect(link).toHaveAttribute('href', '/member/claims/claim-1');
-    expect(link).toHaveClass('font-semibold', 'min-h-11', '[overflow-wrap:anywhere]');
-    expect(link).not.toHaveClass('md:truncate');
+    expect(link).toHaveClass('font-semibold', '[overflow-wrap:anywhere]');
+    expect(link).not.toHaveClass('truncate');
+    expect(link).not.toHaveClass('min-[900px]:truncate');
     expect(link).not.toHaveClass('bg-[hsl(var(--primary))]');
     const cells = screen.getAllByRole('cell');
     expect(cells).toHaveLength(6);
@@ -60,11 +67,18 @@ describe('member claim cards', () => {
     ).entries()) {
       const phoneLabel = cells[i + 1]?.querySelector('[aria-hidden="true"]');
       expect(phoneLabel).toHaveTextContent(messages.claims.table[label]);
-      expect(phoneLabel).toHaveClass('md:hidden');
-      expect(cells[i + 1]).toHaveClass('flex', 'md:table-cell');
+      expect(phoneLabel).toHaveClass('sr-only');
+      expect(cells[i + 1]).toHaveClass(label === 'status' ? 'flex' : 'sr-only');
+      expect(cells[i + 1]).not.toHaveClass('justify-between');
     }
+    // On a phone the phase follows the title and stands without a visible status label.
+    expect(cells[0]).toContainElement(link);
+    expect(cells[1]?.querySelector('[aria-hidden="true"]')).toHaveClass('sr-only');
     expect(screen.getByText('Company with a long name')).toBeInTheDocument();
-    expect(screen.getByText(messages.claims.status.submitted)).toBeInTheDocument();
+    expect(screen.getByText(messages.claims.memberCase.phase.sent)).toBeVisible();
+    const phase = screen.getByTestId('case-phase-small');
+    expect(phase).toHaveAttribute('data-tone', 'office');
+    expect(phase.querySelectorAll('[data-mark]')).toHaveLength(5);
     expect(cells[4]).toHaveTextContent('-');
     expect(cells[5]).toHaveTextContent('-');
     for (const cell of [cells[4], cells[5]]) {
@@ -84,6 +98,7 @@ describe('member claim cards', () => {
         <Table>
           <TableBody>
             <MemberClaimRow
+              phase={<CasePhase phase="sent" turn="office" size="small" />}
               locale="en"
               formatCategory={() => 'Vehicle'}
               claim={{
@@ -116,6 +131,7 @@ describe('member claim cards', () => {
         <Table>
           <TableBody>
             <MemberClaimRow
+              phase={<CasePhase phase="sent" turn="office" size="small" />}
               locale="en"
               formatCategory={() => 'Vehicle'}
               claim={{

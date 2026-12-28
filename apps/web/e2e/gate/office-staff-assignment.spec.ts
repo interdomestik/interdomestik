@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import {
   and,
   auditLog,
@@ -55,7 +56,6 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
   const { origin } = getProjectUrlInfo(info, null);
   info.skip(!isLocalOfficeHttpUrl(origin), 'Hosted checks read only pre-provisioned fixtures');
   requireOfficeDatabase(origin);
-
   const staffId = E2E_USER_IDS.KS_STAFF;
   const memberId = E2E_USER_IDS.KS_MEMBER;
   const newContext = await browser.newContext({
@@ -90,6 +90,7 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     await gotoApp(page, routes.staffClaimDetail(claim.id, info), info, {
       marker: 'staff-claim-detail-ready',
     });
+    await openStaffCaseRow(page.getByTestId('staff-assignment-select'));
     await expect(
       page.getByTestId('staff-claim-reassignment-guidance').filter({ visible: true })
     ).toHaveCount(1);
@@ -134,7 +135,6 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     const audit = await db.select({ id: auditLog.id }).from(auditLog).where(assignments);
     expect(audit).toHaveLength(1);
     expect(await db.select({ id: auditLog.id }).from(auditLog).where(refusals)).toEqual([]);
-
     // Restore this fixture to the same eligible state. A repeated successful assignment can
     // otherwise be a no-op even if the wrong actor reaches the action.
     await db
@@ -154,7 +154,6 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     expect(
       await db.select({ id: claimDocuments.id }).from(claimDocuments).where(documents)
     ).toEqual([]);
-
     const member = await newContext.newPage();
     await signInAs(member, info, 'KS_MEMBER', '10.0.79.12');
     expect(new URL(action.url()).origin).toBe(origin);
@@ -199,7 +198,6 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
     await removeDoorClaim(claim, false);
   }
 });
-
 const scenarios = [
   {
     name: 'branchless staff returns to the queue when reassignment removes access',
@@ -218,14 +216,12 @@ const scenarios = [
     retainsRead: true,
   },
 ] as const;
-
 for (const scenario of scenarios) {
   test(scenario.name, async ({ page }, info) => {
     requireSeededHost(info, scenario.project, 120_000);
     const { origin } = getProjectUrlInfo(info, null);
     info.skip(!isLocalOfficeHttpUrl(origin), 'Synthetic assignment requires the local office DB');
     requireOfficeDatabase(origin);
-
     const sender = E2E_USER_IDS[scenario.sender];
     const target = E2E_USER_IDS[scenario.target];
     const claim = await createDoorClaim(scenario.member, { staffId: sender });
@@ -236,13 +232,14 @@ for (const scenario of scenarios) {
       eq(auditLog.entityId, claim.id),
       eq(auditLog.action, 'claim.assigned')
     );
-
     try {
       await signInAs(page, info, scenario.sender, '10.0.79.21');
       await gotoApp(page, detailPath, info, { marker: 'staff-claim-detail-ready' });
+      await openStaffCaseRow(page.getByTestId('staff-claim-documents'));
       await expect(page.getByTestId('staff-claim-documents').filter({ visible: true })).toHaveCount(
         1
       );
+      await openStaffCaseRow(page.getByTestId('staff-assignment-select'));
       const select = page.getByTestId('staff-assignment-select').filter({ visible: true });
       const submit = page.getByTestId('staff-assign-claim-button').filter({ visible: true });
       await expect(async () => {
@@ -250,7 +247,6 @@ for (const scenario of scenarios) {
         await expect(submit).toBeEnabled({ timeout: 1_000 });
       }).toPass({ timeout: 10_000 });
       await submit.click();
-
       if (scenario.retainsRead) {
         await expect(page).toHaveURL(new URL(detailPath, origin).href);
         await expect(
@@ -278,7 +274,6 @@ for (const scenario of scenarios) {
         );
         await expect(page.getByTestId('staff-claim-workspace-reference')).toHaveCount(0);
       }
-
       expect(await db.query.claims.findFirst({ where: scope })).toMatchObject({
         staffId: target,
         assignedById: sender,

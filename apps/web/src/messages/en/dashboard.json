@@ -28,6 +28,15 @@
       "title": "Your overview",
       "disclaimer": "Guidance only; outcomes are not promised.",
       "home": {
+        "add_photo": "Add the photo",
+        "chassis_hint": "Make sure all letters and numbers are legible.",
+        "chassis_missing": "The chassis number photo is missing.",
+        "check_phase": "Under review",
+        "my_cases": "My cases",
+        "office_assessment": "The office is assessing the damage.",
+        "quick_access": "Quick access",
+        "report_accident": "Report an accident",
+        "view_progress": "View progress",
         "none": "You have no open cases.",
         "several": "Open cases",
         "several_hint": "The list shows the status of each case.",
@@ -247,7 +256,7 @@
       },
       "membershipValue": {
         "label": "IDA membership value",
-        "price": "Only €20/year",
+        "price": "Only {price}/year",
         "cardTitle": "Member",
         "cardSubtitle": "24/7 Assistance",
         "benefits": {
@@ -265,7 +274,7 @@
             "highlight": "Know the next step.",
             "body": "Get guided help after an accident, keep documents organized, and open a case when membership is active.",
             "valueLabel": "Membership",
-            "value": "20 EUR/year",
+            "value": "{price}/year",
             "cta": "Activate assistance"
           },
           "visitor_broker_tpl": {
@@ -274,7 +283,7 @@
             "highlight": "Keep the case organized.",
             "body": "Use IDA to document what happened, preserve files, and continue with a membership-gated case flow.",
             "valueLabel": "Membership",
-            "value": "20 EUR/year",
+            "value": "{price}/year",
             "cta": "Activate assistance"
           },
           "visitor_diaspora": {
@@ -283,7 +292,7 @@
             "highlight": "Start with IDA.",
             "body": "Use assistance for accident orientation, Green Card context, documents, and clear follow-up steps.",
             "valueLabel": "Membership",
-            "value": "20 EUR/year",
+            "value": "{price}/year",
             "cta": "Activate diaspora assistance"
           },
           "member_active_no_case": {

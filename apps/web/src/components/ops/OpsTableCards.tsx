@@ -18,14 +18,16 @@ export function OpsTableCards({
   return (
     <div className="grid min-w-0 gap-3">
       {rows.map(row => {
-        const content = columns.map((column, index) => (
-          <span key={column.key} className="block min-w-0">
-            <span className="block text-xs text-muted-foreground">{column.header}</span>
-            <span className="block min-w-0 [&_.truncate]:whitespace-normal [&_.truncate]:overflow-visible [&_.w-48]:w-auto">
-              {row.cells[index]}
+        const content =
+          row.mobileSummary ??
+          columns.map((column, index) => (
+            <span key={column.key} className="block min-w-0">
+              <span className="block text-xs text-muted-foreground">{column.header}</span>
+              <span className="block min-w-0 [&_.truncate]:whitespace-normal [&_.truncate]:overflow-visible [&_.w-48]:w-auto">
+                {row.cells[index]}
+              </span>
             </span>
-          </span>
-        ));
+          ));
         const testId = row.testId ?? rowTestId ?? OPS_TEST_IDS.TABLE.ROW;
         return (
           <div

@@ -1,12 +1,12 @@
 'use client';
 
 import { UsersTable } from '@/components/admin/users-table';
-import { GlassCard } from '@/components/ui/glass-card';
+import { CaseListState } from '@/components/office/case-list-state';
+import { formatNumber } from '@/lib/utils/number';
 import { isMember, isStaffOrAdmin } from '@/lib/roles';
 import { cn } from '@interdomestik/ui';
-import { Badge } from '@interdomestik/ui/components/badge';
-import { ChevronDown, ExternalLink } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { ChevronDown } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
 type User = {
@@ -35,6 +35,7 @@ type UsersSectionsProps = {
   users: User[];
   agents: Agent[];
   assignmentChoicesAvailable?: boolean;
+  filtered?: boolean;
 };
 
 type SectionProps = {
@@ -45,28 +46,30 @@ type SectionProps = {
 };
 
 function Section({ title, count, defaultOpen = true, children }: SectionProps) {
+  const locale = useLocale();
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <GlassCard className="overflow-hidden">
-      <button
-        type="button"
-        className="flex w-full items-center justify-between px-6 py-4 bg-white/5 hover:bg-white/10 transition-colors border-b border-white/10"
-        onClick={() => setOpen(prev => !prev)}
-        aria-expanded={open}
-      >
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <Badge variant="secondary" className="bg-white/10 text-muted-foreground border-white/10">
-            {count}
-          </Badge>
-        </div>
-        <ChevronDown
-          className={cn('h-4 w-4 transition-transform text-muted-foreground', open && 'rotate-180')}
-        />
-      </button>
-      {open && <div className="p-2">{children}</div>}
-    </GlassCard>
+    <section className="min-w-0">
+      <h2>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-start"
+          onClick={() => setOpen(prev => !prev)}
+          aria-expanded={open}
+        >
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-lg font-semibold">{title}</span>
+            <span className="type-small tabular-nums">{formatNumber(count, locale)}</span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('h-4 w-4 shrink-0 text-muted-foreground', open && 'rotate-180')}
+          />
+        </button>
+      </h2>
+      {open && children}
+    </section>
   );
 }
 
@@ -74,19 +77,17 @@ export function UsersSections({
   users,
   agents,
   assignmentChoicesAvailable = true,
+  filtered = false,
 }: Readonly<UsersSectionsProps>) {
   const t = useTranslations('admin.users_table');
 
+  const tCommon = useTranslations('common');
   if (users.length === 0) {
     return (
-      <GlassCard className="p-12 text-center text-muted-foreground">
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-12 w-12 rounded-full bg-white/5 flex items-center justify-center">
-            <ExternalLink className="h-6 w-6 opacity-50" />
-          </div>
-          <p>{t('no_users')}</p>
-        </div>
-      </GlassCard>
+      <CaseListState
+        kind="empty"
+        title={filtered ? tCommon('officeList.filteredEmpty') : t('no_users')}
+      />
     );
   }
 
@@ -101,44 +102,44 @@ export function UsersSections({
       {assignedMembers.length > 0 && (
         <Section title={t('sections.members')} count={assignedMembers.length}>
           <UsersTable
+            caption={t('sections.members')}
             users={assignedMembers}
             agents={agents}
             assignmentChoicesAvailable={assignmentChoicesAvailable}
             showEmptyState={false}
-            showContainer={false}
           />
         </Section>
       )}
       {companyOwnedMembers.length > 0 && (
         <Section title={t('sections.unassigned')} count={companyOwnedMembers.length}>
           <UsersTable
+            caption={t('sections.unassigned')}
             users={companyOwnedMembers}
             agents={agents}
             assignmentChoicesAvailable={assignmentChoicesAvailable}
             showEmptyState={false}
-            showContainer={false}
           />
         </Section>
       )}
       {agentsOnly.length > 0 && (
         <Section title={t('sections.agents')} count={agentsOnly.length}>
           <UsersTable
+            caption={t('sections.agents')}
             users={agentsOnly}
             agents={agents}
             assignmentChoicesAvailable={assignmentChoicesAvailable}
             showEmptyState={false}
-            showContainer={false}
           />
         </Section>
       )}
       {staffMembers.length > 0 && (
         <Section title={t('sections.staff')} count={staffMembers.length}>
           <UsersTable
+            caption={t('sections.staff')}
             users={staffMembers}
             agents={agents}
             assignmentChoicesAvailable={assignmentChoicesAvailable}
             showEmptyState={false}
-            showContainer={false}
           />
         </Section>
       )}

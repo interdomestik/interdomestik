@@ -4,6 +4,7 @@ import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-accept
 import { MemberRoleShell } from '@/components/shell/member-role-shell';
 import { toClientShellUser } from '@/components/shell/client-shell-user';
 import { NavigationFeedback } from '@/components/shell/navigation-feedback';
+import { SignedInTab } from '@/components/shell/signed-in-tab';
 import { APP_NAMESPACES, pickMessages } from '@/i18n/messages';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { getMemberPortalMembership } from '@interdomestik/domain-member';
@@ -56,15 +57,17 @@ export default async function DashboardLayout({
   const messages = pickMessages(allMessages, APP_NAMESPACES);
 
   return (
-    <NextIntlClientProvider messages={messages} locale={locale}>
-      <NavigationFeedback>
-        <div data-testid="dashboard-page-ready">
-          <MemberRoleShell user={shellUser} membership={membership}>
-            {children}
-          </MemberRoleShell>
-        </div>
-      </NavigationFeedback>
-    </NextIntlClientProvider>
+    <SignedInTab user={sessionNonNull.user} locale={locale}>
+      <NextIntlClientProvider messages={messages} locale={locale}>
+        <NavigationFeedback>
+          <div data-testid="dashboard-page-ready">
+            <MemberRoleShell user={shellUser} membership={membership}>
+              {children}
+            </MemberRoleShell>
+          </div>
+        </NavigationFeedback>
+      </NextIntlClientProvider>
+    </SignedInTab>
   );
 }
 

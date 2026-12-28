@@ -114,26 +114,26 @@ test.describe('Admin User Flow', () => {
   });
 
   test.describe('Navigation', () => {
-    test('Admin sidebar has navigation links', async ({ adminPage: page }, testInfo) => {
+    test('Admin row has navigation links', async ({ adminPage: page }, testInfo) => {
       await gotoApp(page, routes.admin(), testInfo);
 
-      // Check for navigation links in sidebar (using common patterns)
-      const sidebar = page.getByTestId('admin-sidebar').first();
-      await expect(sidebar).toBeVisible();
+      // Check for navigation links in the top row
+      const row = page.getByTestId('admin-top-navigation').first();
+      await expect(row).toBeVisible();
 
       // Check for at least one navigation link
-      const navLinks = sidebar.getByRole('link');
+      const navLinks = row.getByRole('link');
       await expect(navLinks.first()).toBeVisible();
     });
 
     test('Admin can navigate to different sections', async ({ adminPage: page }, testInfo) => {
       await gotoApp(page, routes.admin(), testInfo);
 
-      // Use the sidebar container specifically
-      const sidebar = page.getByTestId('admin-sidebar').first();
+      // Use the row specifically
+      const row = page.getByTestId('admin-top-navigation').first();
 
       // Find a claims/requests link using href attribute which is safer than text
-      const claimsLink = sidebar.locator('a[href*="/admin/claims"]').first();
+      const claimsLink = row.locator('a[href*="/admin/claims"]').first();
       await expect(claimsLink).toBeVisible();
       await claimsLink.click();
 

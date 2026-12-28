@@ -44,3 +44,32 @@ export const request = {
 };
 
 export { mocks };
+
+type Requests = Parameters<typeof ClaimInformationRequests>[0]['requests'];
+const requestCases: { name: string; requests: Requests; hasUpload: boolean }[] = [
+  { name: 'absent', requests: [], hasUpload: false },
+  { name: 'open', requests: [request], hasUpload: true },
+  {
+    name: 'fulfilled',
+    requests: [
+      {
+        ...request,
+        status: 'fulfilled',
+        fulfilledAt: '2026-09-18T11:00:00.000Z',
+        fulfilledDocumentId: 'document-1',
+        progress: 'acknowledged',
+        evidence: [
+          {
+            documentId: 'document-1',
+            documentName: 'repair-estimate.pdf',
+            submittedAt: '2026-09-17T09:00:00.000Z',
+            acknowledgedAt: '2026-09-17T10:00:00.000Z',
+          },
+        ],
+      },
+    ],
+    hasUpload: false,
+  },
+];
+
+export { requestCases };

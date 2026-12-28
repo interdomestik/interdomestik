@@ -160,3 +160,17 @@ export const MEMBER_DUTY_COPY = [
 
 export const ACKNOWLEDGE_COPY = 'claims.informationRequests.acknowledge';
 export const LOAD_ERROR_COPY = 'claims.informationRequests.loadError';
+
+const REQUEST_CASES = ['absent', 'open', 'submitted', 'fulfilled', 'error'] as const;
+type RequestCase = (typeof REQUEST_CASES)[number];
+export const REQUEST_MATRIX: ReadonlyArray<readonly [WorkspaceLocale, RequestCase]> =
+  LOCALES.flatMap(locale => REQUEST_CASES.map(requestCase => [locale, requestCase] as const));
+export const ACKNOWLEDGE_MATRIX: ReadonlyArray<readonly [WorkspaceLocale, string, boolean]> =
+  LOCALES.flatMap(locale => [
+    [locale, 'staff-1', true] as const,
+    [locale, 'other-staff', false] as const,
+  ]);
+
+export function hasFixture(requestCase: RequestCase): requestCase is RequestFixtureName {
+  return requestCase === 'open' || requestCase === 'submitted' || requestCase === 'fulfilled';
+}

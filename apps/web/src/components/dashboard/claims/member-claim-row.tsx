@@ -1,11 +1,12 @@
+import { previewWords } from '@/components/dashboard/member-home-case';
 import { Link } from '@/i18n/routing';
 import type { ClaimsListItem } from '@/lib/api/claims';
 import { formatClaimAmount } from '@/lib/utils/currency';
 import { formatPilotDate } from '@/lib/utils/date';
+import { ChevronRight } from 'lucide-react';
 import { TableCell, TableRow } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ClaimStatusBadge } from './claim-status-badge';
 
 export const MEMBER_CLAIM_DETAIL_COLUMNS = [
   'status',
@@ -30,19 +31,16 @@ function ClaimDetailCell({
 }>) {
   return (
     <TableCell
-      className={`flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-0 text-right md:table-cell md:p-2 ${
-        column === 'created' ? 'md:text-right' : 'md:text-left'
-      }`}
+      className={`${column === 'status' ? 'flex' : 'sr-only'} min-w-0 flex-wrap items-baseline gap-x-2 p-0 text-[0.9375rem] text-muted-foreground`}
       headers={headerIdPrefix && `${headerIdPrefix}-${column}`}
       role="cell"
     >
-      <span
-        aria-hidden="true"
-        className="max-w-full text-left font-medium text-muted-foreground md:hidden"
-      >
+      <span aria-hidden="true" className="sr-only">
         {label}
       </span>
-      <div className="min-w-0 max-w-full text-left [overflow-wrap:anywhere] [&>*]:max-w-full [&>*]:whitespace-normal md:[text-align:inherit]">
+      <div
+        className={`min-w-0 max-w-full text-start [overflow-wrap:anywhere] [&>*]:max-w-full [&>*]:whitespace-normal ${column === 'status' ? 'w-full' : ''}`}
+      >
         {children}
       </div>
     </TableCell>
@@ -62,19 +60,24 @@ function memberCaseSegment(id: string): string | null {
   return MEMBER_CLAIMS_STATIC_ROUTES.has(segment) ? null : segment;
 }
 
-/** One set of links and cells: member-home card styling on phones, table rows on desktop. */
+/** The phone shows the title and phase; the full table starts at 900px. */
 export function MemberClaimRow({
   claim,
+  phase,
   locale,
   formatCategory,
   headerIdPrefix,
+  waiting,
 }: Readonly<{
   claim: ClaimsListItem;
+  phase: ReactNode;
+  waiting?: boolean;
   locale: string;
   formatCategory: (category: string | null | undefined) => string;
   headerIdPrefix?: string;
 }>): React.JSX.Element {
   const t = useTranslations('claims');
+  const step = useTranslations('claims-tracking.case_companion.status_sentence');
   const amount = formatClaimAmount(claim.claimAmount, claim.currency, locale);
   const created = formatPilotDate(claim.createdAt, locale, '');
   const unavailable = (
@@ -84,7 +87,19 @@ export function MemberClaimRow({
     </>
   );
   const details: Record<DetailColumn, ReactNode> = {
-    status: <ClaimStatusBadge status={claim.status} />,
+    status: (
+      <>
+        {phase}
+        {waiting === false && claim.status && step.has(claim.status) ? (
+          <p className="mt-2 text-muted-foreground" data-testid="member-case-row-note">
+            {step(claim.status)}
+          </p>
+        ) : null}
+        {claim.status === 'submitted_to_airline' && (
+          <span className="sr-only">{t('status.submitted_to_airline')}</span>
+        )}
+      </>
+    ),
     company: claim.companyName?.trim() || t('table.unavailable'),
     category: formatCategory(claim.category) || t('table.unavailable'),
     amount: amount ? <span className="font-medium">{amount}</span> : unavailable,
@@ -92,27 +107,38 @@ export function MemberClaimRow({
   };
 
   const caseSegment = memberCaseSegment(claim.id);
+  const preview = previewWords(claim.title, 7);
+  const title =
+    preview === claim.title ? (
+      claim.title
+    ) : (
+      <>
+        <span aria-hidden="true">{preview}</span>
+        <span className="sr-only">{claim.title}</span>
+      </>
+    );
+
   return (
     <TableRow
-      className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] p-4 [overflow-wrap:anywhere] hover:bg-[hsl(var(--surface))] md:table-row md:rounded-none md:border-0 md:border-b md:bg-transparent md:p-0 md:hover:bg-muted/50 forced-colors:border-[CanvasText]"
+      data-testid="member-case-row"
+      data-case-waiting={waiting || undefined}
+      className={`relative grid min-w-0 grid-cols-1 gap-1 py-2 [overflow-wrap:anywhere] ${waiting ? 'mb-2 rounded-[var(--radius)] border border-primary/40 bg-primary-soft px-[min(1rem,4vw)] hover:bg-primary-soft' : 'border-border last:border-b-0 hover:bg-transparent'}`}
       role="row"
     >
       <TableCell
-        className="block min-w-0 border-b px-0 pb-2 pt-0 md:table-cell md:border-0 md:p-2"
+        className="block min-w-0 p-0"
         headers={headerIdPrefix && `${headerIdPrefix}-title`}
         role="cell"
       >
         {caseSegment === null ? (
-          <span className="font-semibold">{claim.title}</span>
+          <span className="font-semibold">{title}</span>
         ) : (
           <Link
             href={`/member/claims/${caseSegment}`}
-            className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-between gap-2 rounded-sm font-semibold underline-offset-4 max-md:min-h-14 max-md:w-full max-md:text-base max-md:leading-[1.35] max-md:text-primary dark:max-md:text-foreground [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:min-h-6 md:min-w-6 md:underline forced-colors:underline forced-colors:focus-visible:outline"
+            className="inline-flex min-h-11 min-w-11 w-full items-center justify-between gap-2 rounded-sm font-semibold text-foreground underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:underline forced-colors:focus-visible:outline"
           >
-            <span className="min-w-0">{claim.title}</span>
-            <span aria-hidden="true" className="hidden shrink-0 text-xl max-md:inline">
-              →
-            </span>
+            <span className="min-w-0">{title}</span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary" />
           </Link>
         )}
       </TableCell>

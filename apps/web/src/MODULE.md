@@ -10,7 +10,22 @@ The Free Start draft lifecycle delegates write admission to its internal `action
 
 The admin claim detail `ClaimHeader` composes private breadcrumb and summary components. They render the claim data and links supplied to the header inside the existing client component tree.
 
+The private `components/office` presentation parts compose the case table, filters, pagination,
+list states and record panels. Callers supply display facts, translated copy and links.
+Case phase marks for member and office views share the private `components/case-phase` module.
+
 ## Public API
+
+The unlinked, non-indexed `/account-tab` page renders one `data-viewer` element with the
+current Better Auth session's opaque viewer or an empty value for a signed-out request.
+The page is dynamic and no-store. Its server component uses the session reader with cookie
+caching and refresh disabled. A failed read fails the page.
+Better Auth's existing expired-session cleanup is outside the tab guard and can remove an expired session row during lookup.
+The pre-acceptance legal step is outside the tab guard. It displays pending legal texts and no personal fields. Its signed browser form token includes the member's user ID.
+Role layouts use the same opaque tenant, user and session-role viewer. The browser marker is
+advisory. Sign-out and login mount write a fresh `out:` mark. With storage blocked, tabs rely
+on checks on mount, focus, visibility and page restore.
+An offline or frozen tab depends on a later event to observe an account change.
 
 `POST /api/policies/analyze` answers an internal failure with status 500 and the fixed text
 `Server error`; the server log names the cause by labels only (stage, kind, class, code, status, run).
@@ -82,7 +97,7 @@ None of its own: this layer writes the tables of `packages/database` through the
 - Every entry point validates its input — **NOT ENFORCED**: R1's surface inventory counts 282 entry points (50 route × method + 232 actions), 88 actions and 6 routes without validation, 182 actions and 16 routes without a limiter (`A/modules/security.md:31-40`). The action figures are **mechanical** (lead level), the route figures mostly read.
 - A body is parsed by a schema before it is written — **NOT ENFORCED**: an unvalidated body is spread into a notification-preference write, letting a signed-in user set `userId` and write another user's row (SEC-02, S0, `apps/web/src/app/api/settings/notifications/_core.ts:107-118`).
 - An action that creates a row requires a session — **NOT ENFORCED** on four rows: `sendThankYouLetter` and `previewThankYouLetter` have no checks at all and no production importer (SEC-01), and `createCommission` has no role check (SEC-04, `apps/web/src/actions/commissions.core.ts:31-56`). `submitLead` inserts a `leads` row for a caller without a session and has no rate limit (SEC-10, `apps/web/src/actions/leads.core.ts`, whose sole importer `components/claims/call-me-now-dialog.tsx:13` is mounted nowhere — MEASURED in `A/raw/R2b/entry/public-entry-inventory.md:141`).
-- A failure is observable — **NOT ENFORCED**: 263 of 573 server-side catch blocks discard the error, logging is 531 unstructured console calls and the structured logger has no importer (SCTX-06); three staff read models return zeros or an empty list on any failure (SCTX-11, `features/admin/claims/server/getOpsCenterData.ts:181-186`); the Sentry scrubber removes tenant, user, entity and message and there is no request correlation id (SCTX-05).
+- A failure is observable — **NOT ENFORCED**: 263 of 573 server-side catch blocks discard the error, logging is 531 unstructured console calls and the structured logger has no importer (SCTX-06); the admin claims list and the Ops Center return a typed `read_failed` and offer a retry (SCTX-11), but `getAdminClaimStats` still returns zeros after an error and no screen may show them; the Sentry scrubber removes tenant, user, entity and message and there is no request correlation id (SCTX-05).
 - A tenant transaction is not nested — **NOT ENFORCED**, and one of the two known offenders is in this layer: `apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts:92,166` calls `apps/web/src/lib/notifications/recipient-role.ts:18`, which opens a second transaction; the member membership page does the same through `apps/web/src/app/[locale]/(app)/member/membership/_core.ts:57,82` → `apps/web/src/lib/entity-disclosure.core.ts:76` (DATA-13). Neither can complete on the hosting platform, where each pool holds one connection (`packages/database/src/db.ts:40-41`).
 
 ### W3-1 multipart writing contract
@@ -193,3 +208,17 @@ The preparation build generates the typed release stamp only in disposable conte
 service prefers its compiled commit and environment and retains the public build metadata shape.
 The checked-in null stamp selects the existing runtime metadata fallback. Both preparation
 builders validate their effective settings in the Next preflight after environment loading.
+
+The member cases page uses the existing `GET /api/claims` admission with the optional
+`memberView=1` projection. Its own-case search and pagination feed the four member filters in one
+tenant transaction. `status=your-turn`, `office`, or `closed` selects that bucket. The existing
+status URLs remain usable. Counts cover all matching pages among the newest 2,000 own cases. When
+more exist, `memberCounts.capped` is `true` and the page shows counts with a plus. Drafts remain
+visible under All and Draft. A failed read returns the existing error response without case rows
+or counts.
+
+Successful member-view responses, including empty pages, carry an opaque `viewer` derived from
+the admitted session's tenant and user. The page keys its list by this viewer and rejects a
+response with a missing or different viewer before caching it. A rejection clears cached member
+lists and replaces the current URL with the locale's member landing. List rows report
+`waitingForMember` for the turn indicator. The pending request text is on the case detail page.

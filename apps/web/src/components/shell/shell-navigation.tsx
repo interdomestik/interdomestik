@@ -12,6 +12,7 @@ import {
 } from '@interdomestik/ui';
 import type { LucideIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
+import { askPageFocus } from './page-focus';
 
 export type ShellNavigationItem = Readonly<{
   href: string;
@@ -46,7 +47,10 @@ export function getActiveShellNavigationItem(
     .sort((a, b) => routePath(b.href).length - routePath(a.href).length)[0];
 }
 
-/** Closes the phone's open panel when its link navigates here; a new tab or window leaves it open. */
+/**
+ * Closes the phone's open panel when its link navigates here and gives the page the focus; a new tab
+ * or window leaves the panel open.
+ */
 export function useClosePanelOnNavigate() {
   const { isMobile, setOpenMobile } = useSidebar();
   return (event: MouseEvent) => {
@@ -58,8 +62,10 @@ export function useClosePanelOnNavigate() {
       !event.ctrlKey &&
       !event.shiftKey &&
       !event.altKey
-    )
+    ) {
+      askPageFocus();
       setOpenMobile(false);
+    }
   };
 }
 

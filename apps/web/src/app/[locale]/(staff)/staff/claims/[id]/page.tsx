@@ -1,23 +1,14 @@
-import { OfficeMemberHistory } from '@/components/crm/office-member-history';
+import { ClaimSectionScope } from '@/features/member/claims/components/member-claim-section';
+import { staffCaseContext } from './staff-case-context';
+import { staffCaseRequestRows } from './staff-case-requests';
+import { StaffCaseOverview } from './staff-case-overview';
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
-import { OfficeContactPanel } from '@/features/office-agent-contact/office-contact-panel';
-import { readOfficeContactPage } from '@/features/office-agent-contact/read.server';
-import { ClaimMessageSummary } from '@/features/claims/communication/claim-message-summary';
-import { BranchManagerStatusHistory } from '@/features/claims/communication/branch-manager-status-history';
-import {
-  getInformationRequests,
-  readNoFeeEvidenceForAssignedStaff,
-} from '@interdomestik/domain-claims';
-import { ClaimInformationRequestForm } from '@/features/staff/claims/components/ClaimInformationRequestForm';
-import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
+import { getInformationRequests, readStaffCaseQueueAttention } from '@interdomestik/domain-claims';
 import { StaffClaimContext } from '@/features/staff/claims/components/StaffClaimContext';
 import { StaffClaimWorkspaceHeader } from '@/features/staff/claims/components/StaffClaimWorkspaceHeader';
 import {
   SECTION_CONTEXT,
-  SECTION_HEADING,
-  SECTION_REQUESTS,
   buildDossier,
-  buildStaffClaimContextGroups,
   buildStaffClaimSections,
   canRequestInformation,
   findAssigneeLabel,
@@ -26,18 +17,20 @@ import {
   readInitialMessages,
   toClaimStatus,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
-import { StaffStatusHistory } from '@/features/staff/claims/components/StaffStatusHistory';
+import { StaffCaseHistory } from './staff-case-history';
 import { deriveClaimSlaPhase } from '@/features/claims/policy';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-
 import { StaffCaseHandling } from './staff-case-handling';
 import { StaffCaseMessages } from './staff-case-messages';
-import { loadStaffClaimReads } from './staff-claim-load-reads';
+import { loadRoleScopedReads, loadStaffClaimReads } from './staff-claim-load-reads';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
 import { authorizeStaffClaimPage } from '@/features/staff/claims/server/authorize-staff-claim-page';
 import { openStaffCase, refuseStaffCase } from '@/lib/open-staff-case';
 import styles from './staff-case-workspace.module.css';
+import { StaffCaseDocuments, StaffCaseNote } from './staff-case-summary';
+import { parameterFreeFailure } from '@/actions/staff-claims/register-failure';
+import * as Sentry from '@sentry/nextjs';
 import {
   prepareStaffClaimRegister,
   readStaffClaimRegisterPages,
@@ -48,27 +41,6 @@ interface PageProps {
   params: Promise<{ locale: string; id: string }>;
   searchParams?: Promise<StaffClaimRegisterSearchParams>;
 }
-
-/** Reads that depend on the viewer's role and assignment, kept out of the page's main flow. */
-async function loadRoleScopedReads(
-  user: { id: string; role?: string | null },
-  authority: Parameters<typeof openStaffCase>[0],
-  claimId: string,
-  claimStaffId: string | null | undefined
-) {
-  const isStaff = user.role === 'staff';
-  const isAssignedStaff = isStaff && claimStaffId === user.id;
-  const contactRequests =
-    isAssignedStaff || user.role === 'branch_manager'
-      ? await readOfficeContactPage(authority, claimId)
-      : undefined;
-  // Reason code and date only, for the assigned staff member; nobody else gets a no-fee read.
-  const noFeeEvidence = isAssignedStaff
-    ? await readNoFeeEvidenceForAssignedStaff(authority, claimId)
-    : null;
-  return { isStaff, isAssignedStaff, contactRequests, noFeeEvidence };
-}
-
 export default async function StaffClaimDetailsPage({
   params,
   searchParams,
@@ -80,7 +52,7 @@ export default async function StaffClaimDetailsPage({
   const tStatus = await getTranslations({ locale, namespace: 'claims-tracking.status' });
   const tEvidence = await getTranslations({ locale, namespace: 'claims' });
   const tCommon = await getTranslations({ locale, namespace: 'common' });
-
+  const tCorrespondence = await getTranslations({ locale, namespace: 'staff-correspondence.list' });
   const session = requireSessionOrRedirect(await getSessionSafe('StaffClaimDetailsPage'), locale);
   if (session.user.role !== 'staff' && session.user.role !== 'branch_manager') {
     return refuseStaffCase(session.user.id, id);
@@ -99,7 +71,6 @@ export default async function StaffClaimDetailsPage({
     id,
     restricted
   );
-
   const currentAssigneeLabel = findAssigneeLabel(assignmentOptions, detail.claim.staffId);
   const initialMessages = readInitialMessages(initialMessagesResult);
   const claimStatus = toClaimStatus(detail.claim.status);
@@ -117,7 +88,14 @@ export default async function StaffClaimDetailsPage({
   // Failed staff reads remain recoverable failures; do not flatten them into empty conversations.
   const serverReadSucceeded = hasSuccessfulMessageRead(initialMessagesResult);
   const initialReadFailed = isStaff && !serverReadSucceeded;
-  const { readRegister, renderEvidence } = await prepareStaffClaimRegister({
+  const canRequest = canRequestInformation(isAssignedStaff, claimStatus);
+  const attention = canRequest
+    ? await readStaffCaseQueueAttention(session, authority, id).catch(error => {
+        Sentry.captureException(parameterFreeFailure(error, 'assigned case attention read'));
+        return null;
+      })
+    : undefined;
+  const { readRegister, renderEvidence, documents } = await prepareStaffClaimRegister({
     session,
     authority,
     claim: detail.claim,
@@ -130,7 +108,6 @@ export default async function StaffClaimDetailsPage({
   const slaPhaseLabel = isVerificationGuidancePhase(claimStatus, slaPhase)
     ? tClaims('details.verification_guidance')
     : tClaims(`details.sla_phase.${slaPhase}`);
-
   const statusLabel = tStatus(claimStatus);
   const sections = buildStaffClaimSections(isStaff, {
     context: tClaims('details.workspace.context'),
@@ -143,24 +120,9 @@ export default async function StaffClaimDetailsPage({
     documents: isAssignedStaff ? tEvidence('detail.evidence') : undefined,
   });
 
-  const contextGroups = buildStaffClaimContextGroups({
+  const contextGroups = staffCaseContext({
     agent: detail.agent,
-    labels: {
-      agentTitle: tClaims('details.staff_agent.section_title'),
-      agentUnassigned: tClaims('staff_queue.assignment_state.unassigned'),
-      allowanceRemaining: tClaims('details.staff_matter_allowance.remaining_this_year'),
-      allowanceTitle: tClaims('details.staff_matter_allowance.section_title'),
-      allowanceTotal: tClaims('details.staff_matter_allowance.plan_allowance'),
-      allowanceUsed: tClaims('details.staff_matter_allowance.used_this_year'),
-      claimTitle: tClaims('details.staff_claim.section_title'),
-      memberTitle: tClaims('details.staff_member.section_title'),
-      membershipField: tClaims('details.staff_member.membership_number'),
-      nameField: tClaims('details.name'),
-      slaTitle: tClaims('details.sla_status_label'),
-      statusField: tClaims('details.staff_claim.status'),
-      submittedField: tClaims('details.staff_claim.submitted'),
-      updatedField: tClaims('details.staff_claim.updated'),
-    },
+    tClaims,
     locale,
     matterAllowance: detail.matterAllowance,
     memberFullName: detail.member.fullName,
@@ -171,31 +133,91 @@ export default async function StaffClaimDetailsPage({
     submittedAt: detail.claim.submittedAt,
     updatedAt: detail.claim.updatedAt,
   });
-
+  const { requestRow, documentsRow, contactRow } = staffCaseRequestRows({
+    claimId: id,
+    canRequest,
+    isAssignedStaff,
+    requests: informationRequests,
+    evidence: renderEvidence(tEvidence, tCommon),
+    contact: contactRequests,
+    tClaims,
+    errorLabel: tCommon('errors.generic'),
+  });
   const register = await readRegister(tClaims, sections, statusLabel);
+  const messages = isStaff ? (
+    <StaffCaseMessages
+      publicLabel={tClaims('details.picture.message')}
+      title={tClaims('details.messages')}
+      replyGuidance={tClaims('details.workspace.reply_guidance')}
+      panel={{
+        audienceGuidance: {
+          public: tClaims('staff_actions.status_update.visible_to_member'),
+          internal: tClaims('details.workspace.internal_note_guidance'),
+        },
+        internalLabel: tClaims('details.picture.internal_note'),
+        claimId: detail.claim.id,
+        currentUser: {
+          id: session.user.id,
+          name: session.user.name ?? 'Staff',
+          image: session.user.image ?? null,
+          role: session.user.role || 'staff',
+        },
+        allowInternal: true,
+        initialMessages,
+        initialCanAcknowledge: initialMessagesResult.canAcknowledge === true,
+        initialReadFailed,
+        fetchOnMount: false,
+      }}
+    />
+  ) : null;
+  const latest = statusHistory[0];
+  function publicStatusNote() {
+    const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
+    return (
+      latest?.note ||
+      (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus))
+    );
+  }
+  const publicNote = publicStatusNote();
   return (
-    <div
-      className={`${styles.workspace} min-w-0 space-y-6 [&_section]:scroll-mt-80 md:[&_section]:scroll-mt-20`}
+    <ClaimSectionScope
+      className={`${styles.workspace} min-w-0 space-y-3 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}
+      data-wp18-theme="staff"
       data-testid="staff-claim-detail-ready"
     >
       <StaffClaimWorkspaceHeader
         back={{ locale, claimId: id, role: session.user.role }}
         backLabel={tClaims('details.workspace.back')}
-        dossier={buildDossier(detail.claim, locale, isStaff, currentAssigneeLabel, tClaims)}
+        dossier={buildDossier(detail.claim, locale, isStaff, null, tClaims)}
+        caseTitle={detail.claim.title?.trim()}
+        collapseIndex
         navLabel={tClaims('details.workspace.nav_label')}
         referenceLabel={tClaims('details.workspace.reference_label')}
         sections={sections}
         statusLabel={statusLabel}
       />
-      {session.user.role === 'branch_manager' ? (
-        <section
-          className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950"
-          data-testid="staff-claim-readonly-notice"
-        >
-          {tClaims('details.branch_manager_readonly_notice')}
-        </section>
-      ) : null}
       <div className={styles.columns}>
+        <div className={styles.overview}>
+          <StaffCaseOverview
+            staff={isStaff}
+            isAssignedStaff={isAssignedStaff}
+            unassigned={!detail.claim.staffId}
+            readOnlyLabel={isStaff ? undefined : tClaims('details.branch_manager_readonly_notice')}
+            status={claimStatus}
+            statusLabel={statusLabel}
+            memberName={detail.member.fullName}
+            correspondenceLabel={tCorrespondence('title')}
+            attention={attention}
+            requests={informationRequests}
+            locale={locale}
+            tClaims={tClaims}
+            tEvidence={tEvidence}
+          />
+          {isAssignedStaff && (
+            <StaffCaseDocuments requests={informationRequests} documents={documents} t={tClaims} />
+          )}
+          <StaffCaseNote note={publicNote} t={tClaims} />
+        </div>
         <div className={styles.record}>
           {isStaff ? (
             <StaffCaseHandling
@@ -215,85 +237,53 @@ export default async function StaffClaimDetailsPage({
                 currentAssigneeLabel,
                 assignmentExitHref:
                   session.user.branchId == null ? `/${locale}/staff/claims` : undefined,
+                workspace: {
+                  assignmentLabel: tClaims('details.picture.assign'),
+                  statusLabel: tClaims('details.picture.status'),
+                  agreementLabel: tClaims('details.picture.agreement'),
+                  afterStatus: (
+                    <>
+                      {messages}
+                      {documentsRow}
+                    </>
+                  ),
+                  afterAgreement: (
+                    <>
+                      {register}
+                      {requestRow}
+                    </>
+                  ),
+                },
                 density: 'compact',
               }}
             />
-          ) : null}
+          ) : (
+            <>
+              {requestRow}
+              {register}
+            </>
+          )}
+          {contactRow}
 
-          <section
-            aria-labelledby={`${SECTION_REQUESTS}-title`}
-            className="space-y-4"
-            data-testid="staff-claim-requests"
-            id={SECTION_REQUESTS}
-          >
-            <h2 className={SECTION_HEADING} id={`${SECTION_REQUESTS}-title`}>
-              {tClaims('details.workspace.requests')}
-            </h2>
-            {canRequestInformation(isAssignedStaff, claimStatus) && (
-              <ClaimInformationRequestForm claimId={id} />
-            )}
-            <ClaimInformationRequests
-              audience="staff"
-              canAcknowledge={isAssignedStaff}
-              claimId={id}
-              requests={informationRequests}
-            />
-            {contactRequests !== undefined ? (
-              <OfficeContactPanel key={id} caseId={id} initial={{ page: contactRequests }} />
-            ) : null}
-            {renderEvidence(tEvidence, tCommon)}
-          </section>
-          {isStaff ? (
-            <StaffCaseMessages
-              title={tClaims('details.messages')}
-              replyGuidance={tClaims('details.workspace.reply_guidance')}
-              panel={{
-                audienceGuidance: {
-                  public: tClaims('staff_actions.status_update.visible_to_member'),
-                  internal: tClaims('details.workspace.internal_note_guidance'),
-                },
-                claimId: detail.claim.id,
-                currentUser: {
-                  id: session.user.id,
-                  name: session.user.name ?? 'Staff',
-                  image: session.user.image ?? null,
-                  role: session.user.role || 'staff',
-                },
-                allowInternal: true,
-                initialMessages,
-                initialCanAcknowledge: initialMessagesResult.canAcknowledge === true,
-                initialReadFailed,
-                fetchOnMount: false,
-              }}
-            />
-          ) : null}
-          {isStaff ? <OfficeMemberHistory member={detail.member} /> : null}
-          {register}
-        </div>
-        <div className={styles.context}>
           <StaffClaimContext
             groups={contextGroups}
             sectionId={SECTION_CONTEXT}
             title={tClaims('details.workspace.context')}
+            errorLabel={tCommon('errors.generic')}
           />
-
-          {restricted ? (
-            <>
-              <ClaimMessageSummary claimId={id} authority={authority} />
-              <BranchManagerStatusHistory claimId={id} authority={authority} />
-            </>
-          ) : (
-            <StaffStatusHistory
-              statusHistory={statusHistory}
-              locale={locale}
-              latestTitle={tClaims('details.staff_note.section_title')}
-              emptyLabel={tClaims('details.staff_note.empty')}
-              historyTitle={tClaims('details.staff_note.history_title')}
-              statusLabel={status => tStatus(toClaimStatus(status))}
-            />
-          )}
+          <StaffCaseHistory
+            claimId={id}
+            authority={authority}
+            restricted={restricted}
+            staffMember={isStaff ? detail.member : null}
+            statusHistory={statusHistory}
+            statusLabel={status => tStatus(toClaimStatus(status))}
+            errorLabel={tCommon('errors.generic')}
+            locale={locale}
+            t={tClaims}
+          />
         </div>
       </div>
-    </div>
+    </ClaimSectionScope>
   );
 }

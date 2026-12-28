@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './gate/staff-case-disclosures';
 /**
  * Messaging System E2E Tests
  *
@@ -95,6 +96,7 @@ test.describe('Messaging System', () => {
       await staffPage.waitForLoadState('domcontentloaded');
       await staffPage.waitForURL(/\/staff\/claims\//, { timeout: 45000 });
 
+      await openStaffCaseRow(staffPage.getByTestId('messaging-panel'));
       const messagingPanel = staffPage.locator('[data-testid="messaging-panel"]:visible');
       await expect(messagingPanel).toBeVisible({ timeout: 10000 });
     });
@@ -107,6 +109,7 @@ test.describe('Messaging System', () => {
       await firstClaimLink.click({ force: true });
       await staffPage.waitForURL(/\/staff\/claims\//, { timeout: 45000 });
 
+      await openStaffCaseRow(staffPage.getByTestId('internal-note-toggle'));
       const internalNoteToggle = staffPage.locator('[data-testid="internal-note-toggle"]:visible');
       await expect(internalNoteToggle).toBeVisible({ timeout: 10000 });
     });

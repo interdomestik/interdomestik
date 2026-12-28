@@ -39,7 +39,7 @@ export function UsersAssignmentSelect({
     >
       <SelectTrigger
         aria-label={label}
-        className="w-[180px] bg-white/5 border-white/10 focus:ring-0 focus:ring-offset-0"
+        className="h-auto min-h-11 w-full min-w-0 max-w-48 whitespace-normal [overflow-wrap:anywhere] [&>span]:line-clamp-none [&>span]:min-w-0 [&>svg]:shrink-0"
         onFocus={() => setOptionsMounted(true)}
       >
         <SelectValue>{selectedLabel}</SelectValue>

@@ -42,6 +42,27 @@
     "myAccount": "Mein Konto",
     "toggleMenu": "Menü umschalten",
     "toggleSidebar": "Seitenleiste umschalten",
-    "sponsors": "Sponsoren"
+    "sponsors": "Sponsoren",
+    "office": {
+      "menu": "Hauptmenü",
+      "handoffs": "Übergaben",
+      "reports": "Berichte",
+      "requests": "Anfragen",
+      "contacts": "Kontakte",
+      "members": "Mitglieder",
+      "overview": "Übersicht",
+      "people": "Personen",
+      "myBranch": "Meine Filiale",
+      "payments": "Zahlungen",
+      "operations": "Betrieb",
+      "administration": "Verwaltung",
+      "adminOverview": {
+        "title": "Verwaltung",
+        "byStage": "Fälle nach Phase",
+        "unassigned": "{count, plural, one {# nicht zugewiesener Fall} other {# nicht zugewiesene Fälle}}",
+        "calm": "Alles ist auf dem aktuellen Stand",
+        "openList": "Liste öffnen"
+      }
+    }
   }
 }

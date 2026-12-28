@@ -56,4 +56,26 @@ describe('ClaimStatusBadge', () => {
     render(<ClaimStatusBadge status={null} />);
     expect(screen.getByText('Unknown')).toBeInTheDocument();
   });
+
+  it('renders the known status as an unstyled word in a plain list', () => {
+    render(<ClaimStatusBadge status="submitted" plain />);
+    const label = screen.getByText('Submitted');
+    expect(label.tagName).toBe('SPAN');
+    expect(label.closest('[data-slot="badge"], [data-slot="status"]')).toBeNull();
+  });
+
+  it('keeps the outline badge when a plain list has no status', () => {
+    render(<ClaimStatusBadge status={null} plain />);
+    expect(screen.getByText('Unknown')).toHaveAttribute('data-variant', 'outline');
+  });
+
+  it.each([
+    ['resolved', 'done'],
+    ['rejected', 'failed'],
+    ['draft', 'attention'],
+    ['submitted', 'waiting'],
+  ])('marks %s as %s in the standard form', (status, tone) => {
+    const { container } = render(<ClaimStatusBadge status={status} standard />);
+    expect(container.querySelector('[data-slot="status"]')).toHaveAttribute('data-tone', tone);
+  });
 });

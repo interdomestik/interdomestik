@@ -1,7 +1,11 @@
+import { render as renderDom, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hoisted } from './failed-deliveries-page.test-mocks';
+
+const mobile = vi.hoisted(() => vi.fn(() => false));
+vi.mock('@interdomestik/ui/hooks/use-mobile', () => ({ useIsMobile: mobile }));
 
 vi.mock('next-intl/server', () => ({
   getTranslations: () =>
@@ -86,6 +90,23 @@ describe('FailedDeliveriesPage', () => {
     expect(html).toContain('data-redrive="delivery-2"');
     expect(html).not.toContain('secret@example.com');
     expect(html).not.toContain('smtp_550');
+  });
+
+  it('keeps all delivery facts and the resend action within the phone row marker', async () => {
+    mobile.mockReturnValueOnce(true);
+    hoisted.list.mockResolvedValue({ success: true, data: { items: [row], cursor: null } });
+
+    renderDom(await FailedDeliveriesPage({ locale: 'en' }));
+
+    const card = within(screen.getByTestId('failed-delivery-row'));
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(card.getAllByRole('link')).toHaveLength(1);
+    expect(card.getByRole('link')).toHaveAttribute('href', '/admin/claims/claim-9');
+    expect(card.getByText('kinds.claim_status_changed')).toBeInTheDocument();
+    expect(card.getByText('channels.email')).toBeInTheDocument();
+    expect(card.getByText('12/01/2026 11:30')).toBeInTheDocument();
+    expect(card.getByText('5')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'redrive' })).toHaveAttribute('data-redrive', row.id);
   });
 
   it('links each failed delivery to its own case screen, encoded and labelled', async () => {

@@ -35,6 +35,35 @@
         "failed": "Zahtev nije mogao biti potvrđen. Pokušajte ponovo sa istim podacima."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Pretraži po predmetu ili zadatku",
+          "search_placeholder": "Npr. staklo ili voda",
+          "title": "Predmeti osoblja",
+          "filter": {
+            "all": "Svi",
+            "office": "Za kancelariju",
+            "member": "Čeka se član",
+            "late": "Zakasneli"
+          },
+          "results": "Prikazani predmeti · {count, number}",
+          "capped_results": "Prikazani predmeti · {count, number}+",
+          "cap_notice": "Provereno je do 2.000 predmeta. Suzite listu pretragom ili filterima.",
+          "late_incomplete": "Provera kašnjenja je nepotpuna",
+          "group": {
+            "staff": "Kancelarija radi",
+            "member": "Čeka se član"
+          },
+          "late": "Zakasnelo",
+          "register_task": "Proveri registar predmeta",
+          "office_deadline": "Rok kancelarije",
+          "contact_member": "Kontaktiraj člana",
+          "member_deadline": "Rok člana",
+          "review_evidence": "Proveri dokaze",
+          "await_information": "Čekaju se informacije",
+          "open_follow_up": "Otvori predmet",
+          "open_documents": "Pogledaj dokumente",
+          "open_request": "Pogledaj zahtev"
+        },
         "subtitle": "Šta danas traži akciju.",
         "results_count": "{count, plural, one {# zahtev} other {# zahteva}}",
         "results_count_search": "{count, plural, one {# zahtev} other {# zahteva}} za „{search}“",
@@ -42,7 +71,7 @@
         "results_filters_two": "Filteri: {first} i {second}",
         "results_filters_three": "Filteri: {first}, {second} i {third}",
         "search_label": "Pretražite po predmetu, članu, kompaniji ili broju",
-        "search_placeholder": "Pretraži",
+        "search_placeholder": "Predmet, član, kompanija ili broj",
         "search": "Pretraži",
         "clear_search": "Obriši",
         "clear_filters": "Obriši filtere",
@@ -97,14 +126,25 @@
           "no_claim_number": "Nema broja zahteva",
           "no_company": "Nije navedena kompanija",
           "no_member_number": "Nema članskog broja",
-          "unavailable": "Nije dostupno"
+          "unavailable": "Nije dostupno",
+          "turn": "Na redu",
+          "stage": "Faza"
         },
         "origin_badge": "Dijaspora / Zeleni karton",
         "pagination": {
           "label": "Stranice reda",
-          "previous": "Prethodna",
-          "next": "Sledeća",
+          "previous": "Prethodno",
+          "next": "Sledeće",
           "status": "Stranica {page} od {pages}"
+        },
+        "title": "Upravljanje zahtevima",
+        "found": "Pronađeni zahtevi: {count}.",
+        "assign": "Dodelite odgovornu osobu",
+        "turn": {
+          "staff": "Vaš red",
+          "member": "Čeka se član",
+          "unassigned": "Bez odgovorne osobe",
+          "late": "Kasni"
         }
       },
       "queue": "Red zahteva",
@@ -132,6 +172,37 @@
         "open": "Otvori"
       },
       "details": {
+        "picture": {
+          "turn": "Na redu",
+          "turn_unavailable": "Nedostupno",
+          "valid": "Važi",
+          "no_deadline": "Nema upisanog roka",
+          "read_failed": "Učitavanje nije uspelo",
+          "missing": "Nedostaje",
+          "accepted": "Prihvaćeno",
+          "review": "U pregledu",
+          "uploaded": "Otpremljeno",
+          "documents": "Dokumenti",
+          "no_documents": "Još nema dokumenata",
+          "note": "Beleška",
+          "assign": "Dodeli odgovornu osobu",
+          "open_request": "Pogledaj zahtev",
+          "open_message": "Otvori poruku",
+          "open_register": "Otvori registar",
+          "follow_court": "Prati sudski postupak",
+          "closed": "Predmet je zatvoren",
+          "unassigned": "Nedodeljen",
+          "waiting": "Čekanje",
+          "waiting_for": "Čeka se {information}",
+          "office": "Kancelarija",
+          "phase": "Faza {step} od {total}",
+          "request": "Zahtev za dokaze",
+          "status": "Status predmeta",
+          "agreement": "Sporazum",
+          "court": "Sud",
+          "message": "Poruka za člana",
+          "internal_note": "Interna beleška"
+        },
         "title": "Detalji zahteva",
         "claimantInfo": "Informacije o podnosiocu",
         "name": "Ime",

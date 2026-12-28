@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import type { TestInfo } from '@playwright/test';
 
 import mkAgent from '../../src/messages/mk/agent.json';
@@ -96,6 +97,7 @@ test.describe('pages reached with Back after a server action', () => {
       const contents = [`${memberId} deleted note`, `${memberId} kept note`] as const;
       await addMemberNotes(member, contents);
       await openStaffCase(page, info, claimId);
+      await openStaffCaseRow(page.getByText(contents[0], { exact: true }));
       const note = (content: string) => visible(page.getByText(content, { exact: true }));
       await note(contents[0]).locator('..').getByRole('button').click();
       const answer = await holdActionAnswers(page);
@@ -104,6 +106,7 @@ test.describe('pages reached with Back after a server action', () => {
         .click();
       await answer.saved;
       await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver, 'on the way');
+      await openStaffCaseRow(page.getByText(contents[1], { exact: true }));
       await expect(note(contents[1])).toHaveCount(1);
       await expect(note(contents[0])).toHaveCount(0);
     });
@@ -116,6 +119,7 @@ test.describe('pages reached with Back after a server action', () => {
     await withRefreshFixture(info, async ({ claimId, memberId }) => {
       await provideRandomUuid(staffPage);
       await openStaffCase(staffPage, info, claimId);
+      await openStaffCaseRow(staffPage.getByTestId('office-agent-contact-panel'));
       const create = staffPage.getByRole('button', {
         name: copy(info).claims.claims.officeContact.create,
         exact: true,
@@ -128,6 +132,7 @@ test.describe('pages reached with Back after a server action', () => {
       await create.click();
       await second.saved;
       await leaveAndComeBack(staffPage, info, STAFF_PAGES, second.deliver);
+      await openStaffCaseRow(staffPage.getByTestId('office-agent-contact-panel'));
       await expect(requests).toHaveCount(2);
 
       await initializeConsent(agentPage);
@@ -153,7 +158,9 @@ test.describe('pages reached with Back after a server action', () => {
   test('a saved case detail is kept after going back', async ({ staffPage: page }, info) => {
     await withRefreshFixture(info, async ({ claimId }) => {
       await openStaffCase(page, info, claimId);
-      const field = visible(page.locator('input[name="insuranceProofReference"]'));
+      const reference = page.locator('input[name="insuranceProofReference"]');
+      await openStaffCaseRow(reference);
+      const field = visible(reference);
       const form = visible(
         page.locator('form', { has: page.locator('input[name="insuranceProofReference"]') })
       );
@@ -161,7 +168,11 @@ test.describe('pages reached with Back after a server action', () => {
       const answer = await holdActionAnswers(page);
       await form.locator('button[type="submit"]').click();
       await answer.saved;
+      const caseUrl = page.url();
+      await page.getByTestId('staff-case-next-action').getByRole('link').click();
+      await expect(page).toHaveURL(caseUrl);
       await leaveAndComeBack(page, info, STAFF_PAGES, answer.deliver, 'on the way');
+      await openStaffCaseRow(reference);
       await expect(field).toHaveValue('REFRESH-1');
     });
   });

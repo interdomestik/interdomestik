@@ -26,6 +26,9 @@ describe('VerificationActions', () => {
       ['cash-needs-info', 'leads.needs_info'],
       ['cash-reject', 'leads.reject'],
     ] as const;
+    expect(screen.getAllByRole('button').map(button => button.getAttribute('data-testid'))).toEqual(
+      expected.map(([testId]) => testId)
+    );
     for (const [testId, name] of expected) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('data-testid', testId);
       expect(screen.getByTestId(testId)).toHaveAttribute('aria-label', name);

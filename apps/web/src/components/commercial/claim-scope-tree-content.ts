@@ -4,7 +4,8 @@ type ClaimScopeTranslator = (key: string) => string;
 
 export function buildClaimScopeTreeProps(
   t: ClaimScopeTranslator,
-  sectionTestId: NonNullable<ClaimScopeTreeProps['sectionTestId']>
+  sectionTestId: NonNullable<ClaimScopeTreeProps['sectionTestId']>,
+  { excludeInjury = false }: { excludeInjury?: boolean } = {}
 ): ClaimScopeTreeProps {
   return {
     boundaryBody: t('scope.boundary.body'),
@@ -14,7 +15,11 @@ export function buildClaimScopeTreeProps(
     groups: [
       {
         description: t('scope.launch.description'),
-        items: [t('scope.launch.items.0'), t('scope.launch.items.1'), t('scope.launch.items.2')],
+        items: [
+          t('scope.launch.items.0'),
+          t('scope.launch.items.1'),
+          ...(excludeInjury ? [] : [t('scope.launch.items.2')]),
+        ],
         note: t('scope.launch.note'),
         title: t('scope.launch.title'),
         tone: 'launch',

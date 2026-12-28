@@ -206,6 +206,17 @@
         },
         "no_agents": "Nisu pronađeni agenti"
       },
+      "home": {
+        "deadline_passed": "Rok je istekao",
+        "view_late_case": "Pogledaj slučaj sa isteklim rokom",
+        "no_late_cases": "Nema slučajeva sa isteklim rokom",
+        "summary": "Pregled filijale",
+        "open_cases": "Otvoreni slučajevi",
+        "cash_waiting": "Na čekanju na blagajni",
+        "late_cases": "Slučajevi sa isteklim rokom",
+        "team_load": "Opterećenje tima",
+        "no_load": "Nema opterećenja"
+      },
       "staff_load": {
         "title": "Opterećenje Osoblja",
         "name": "Član Osoblja",

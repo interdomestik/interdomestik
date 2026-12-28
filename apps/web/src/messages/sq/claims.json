@@ -16,6 +16,10 @@
       "createFirst": "Hap Kërkesën e Parë"
     },
     "memberList": {
+      "back": "Ballina e anëtarit",
+      "newCase": "Rast i ri",
+      "closedFilter": "Të mbyllura",
+      "chassis": "Shtoni foton e numrit të shasisë.",
       "searchPlaceholder": "Kërko...",
       "resultStatus": "Faqja {page} nga {pages}: {count, plural, one {# rast} other {# raste}}",
       "updating": "Rastet e mëparshme shfaqen derisa të përditësohen rezultatet…",
@@ -323,6 +327,23 @@
       }
     },
     "memberCase": {
+      "phase": {
+        "step": "Faza {step} nga {total}",
+        "label": "Faza e rastit",
+        "sent": "Dërguar",
+        "check": "Kontroll",
+        "assessment": "Vlerësim",
+        "talks": "Bisedime",
+        "court": "Gjyq",
+        "end": "Fundi",
+        "you": "Radha juaj",
+        "office": "Punon zyra",
+        "resolved": "Zgjidhur",
+        "rejected": "Refuzuar",
+        "noAction": "Ju tani s'keni asgjë për të bërë",
+        "done": "Përfunduar",
+        "position": "{phase}, {step} nga {total}"
+      },
       "next": {
         "label": "Hapi i radhës",
         "who": "Kush vepron",
@@ -357,6 +378,11 @@
         "addAnother": "Shtoni edhe një dokument"
       },
       "case": {
+        "yourDeadline": "Afati juaj",
+        "deadlinePassed": "Afati i zyrës ka kaluar",
+        "returned": "Një hap pas",
+        "result": "Shikoni rezultatin",
+        "history": "Historiku",
         "addDocument": "Shtoni dokumentin",
         "askOffice": "Pyetni zyrën"
       },

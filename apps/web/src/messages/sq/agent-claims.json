@@ -35,6 +35,35 @@
         "failed": "Kërkesa nuk mund të konfirmohej. Provo sërish me të njëjtat të dhëna."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Kërko sipas rastit ose detyrës",
+          "search_placeholder": "P.sh. xham ose ujë",
+          "title": "Rastet e stafit",
+          "filter": {
+            "all": "Të gjitha",
+            "office": "Për zyrën",
+            "member": "Pritet anëtari",
+            "late": "Të vonuara"
+          },
+          "results": "Raste të shfaqura · {count, number}",
+          "capped_results": "Rastet e shfaqura · {count, number}+",
+          "cap_notice": "Janë kontrolluar deri në 2 000 raste. Ngushtoni listën me kërkim ose filtra.",
+          "late_incomplete": "Kontrolli i vonesave nuk ka përfunduar",
+          "group": {
+            "staff": "Punon zyra",
+            "member": "Pritet anëtari"
+          },
+          "late": "Vonuar",
+          "register_task": "Kontrollo regjistrin e rastit",
+          "office_deadline": "Afati i zyrës",
+          "contact_member": "Kontakto anëtarin",
+          "member_deadline": "Afati i anëtarit",
+          "review_evidence": "Kontrollo provat",
+          "await_information": "Pritet informacioni",
+          "open_follow_up": "Hap rastin",
+          "open_documents": "Shih dokumentet",
+          "open_request": "Shih kërkesën"
+        },
         "subtitle": "Çfarë ka nevojë për veprim sot.",
         "results_count": "{count, plural, one {# rast} other {# raste}}",
         "results_count_search": "{count, plural, one {# rast} other {# raste}} për “{search}”",
@@ -42,7 +71,7 @@
         "results_filters_two": "Filtrat: {first} dhe {second}",
         "results_filters_three": "Filtrat: {first}, {second} dhe {third}",
         "search_label": "Kërkoni sipas rastit, anëtarit, kompanisë ose numrit",
-        "search_placeholder": "Kërko",
+        "search_placeholder": "Rasti, anëtari, kompania ose numri",
         "search": "Kërko",
         "clear_search": "Pastro",
         "clear_filters": "Hiqi filtrat",
@@ -97,14 +126,25 @@
           "no_claim_number": "Pa numër rasti",
           "no_company": "Nuk ka kompani të dhënë",
           "no_member_number": "Pa numër anëtarësie",
-          "unavailable": "Nuk disponohet"
+          "unavailable": "Nuk disponohet",
+          "turn": "Radha",
+          "stage": "Faza"
         },
         "origin_badge": "Diaspora / Kartoni i Gjelbër",
         "pagination": {
           "label": "Faqet e radhës",
-          "previous": "Para",
-          "next": "Pas",
+          "previous": "Prapa",
+          "next": "Vazhdo",
           "status": "Faqja {page} nga {pages}"
+        },
+        "title": "Rastet",
+        "found": "Raste të gjetura: {count}.",
+        "assign": "Caktoni një përgjegjës",
+        "turn": {
+          "staff": "Radha juaj",
+          "member": "Pret anëtarin",
+          "unassigned": "Pa përgjegjës",
+          "late": "Me vonesë"
         }
       },
       "queue": "Radha Operative e Kërkesave",
@@ -132,6 +172,37 @@
         "open": "Hap"
       },
       "details": {
+        "picture": {
+          "turn": "Radha",
+          "turn_unavailable": "Pa të dhëna",
+          "valid": "Vlen",
+          "no_deadline": "Pa afat të shënuar",
+          "read_failed": "Leximi dështoi",
+          "missing": "Mungon",
+          "accepted": "Pranuar",
+          "review": "Shqyrtim",
+          "uploaded": "Ngarkuar",
+          "documents": "Dokumente",
+          "no_documents": "Ende pa dokumente",
+          "note": "Shënimi",
+          "assign": "Cakto përgjegjësin",
+          "open_request": "Shiko kërkesën",
+          "open_message": "Hap mesazhin",
+          "open_register": "Hap regjistrin",
+          "follow_court": "Ndiq gjykimin",
+          "closed": "Rasti u mbyll",
+          "unassigned": "Pacaktuar",
+          "waiting": "Pritje",
+          "waiting_for": "Pritet {information}",
+          "office": "Zyra",
+          "phase": "Faza {step} nga {total}",
+          "request": "Kërkesë për prova",
+          "status": "Statusi",
+          "agreement": "Marrëveshje",
+          "court": "Gjyq",
+          "message": "Mesazh për anëtarin",
+          "internal_note": "Shënim i brendshëm"
+        },
         "title": "Detajet Operative të Rastit",
         "claimantInfo": "Informacioni i Ankimuesit",
         "name": "Emri",

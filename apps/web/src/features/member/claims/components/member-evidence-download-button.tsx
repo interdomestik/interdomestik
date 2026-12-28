@@ -147,6 +147,7 @@ export function MemberEvidenceDownloadButton({
       {statusMessage ? (
         <output
           className="block max-w-64 text-sm text-muted-foreground"
+          data-member-section-error={state === 'error' ? true : undefined}
           aria-live="polite"
           aria-atomic="true"
         >

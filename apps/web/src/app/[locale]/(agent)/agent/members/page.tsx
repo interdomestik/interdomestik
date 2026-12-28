@@ -1,3 +1,9 @@
+import { CaseListState } from '@/components/office/case-list-state';
+import filters from '@/components/office/claims-filters.module.css';
+import { AGENT_OFFICE_FORM } from '@/components/office/office-form';
+import { OfficeTable } from '@/components/office/office-table';
+import { ChevronRight } from 'lucide-react';
+import { Button, PageHead } from '@interdomestik/ui';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -34,106 +40,76 @@ export default async function AgentMembersPage({
     authority,
   });
 
-  return (
-    <div data-testid="agent-dashboard-page">
-      <section className="space-y-4" data-testid="agent-members-ready">
-        <div className="space-y-3 rounded-lg border bg-card p-4">
-          <div>
-            <h1 className="text-2xl font-bold">{t('members.cockpit.title')}</h1>
-            <p className="text-muted-foreground">{t('members.cockpit.description')}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2" data-testid="agent-primary-actions">
-            <Link
-              href="/agent/members"
-              className="inline-flex items-center rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-              data-testid="agent-members-cta"
-            >
-              {t('members.cockpit.my_members_cta')}
-            </Link>
-          </div>
-
+  const rows = members.map(member => {
+    const memberSegment = toLinkPathSegment(member.memberId);
+    const href = memberSegment ? `/agent/members/${memberSegment}` : null;
+    return {
+      key: member.memberId,
+      cells: {
+        name: href ? (
           <Link
-            href="/agent/crm"
-            className="inline-flex w-fit items-center text-sm font-medium underline-offset-4 hover:underline"
-            data-testid="agent-support-link"
+            href={href}
+            data-testid="agent-member-link"
+            data-office-row-link=""
+            className="flex min-h-11 min-w-0 items-center justify-between gap-2 font-semibold"
           >
+            <span>{member.name}</span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary" />
+          </Link>
+        ) : (
+          <span data-testid="agent-member-name" className="font-semibold">
+            {member.name}
+          </span>
+        ),
+        number: member.memberNumber ?? '—',
+      },
+    };
+  });
+
+  return (
+    <div {...AGENT_OFFICE_FORM} data-testid="agent-dashboard-page">
+      <section className="space-y-3" data-testid="agent-members-ready">
+        <PageHead
+          title={t('members.cockpit.title')}
+          description={t('members.cockpit.description')}
+          className="max-[899.9px]:[&>p]:hidden"
+          action={
+            <div data-testid="agent-primary-actions">
+              <Button asChild>
+                <Link href="/agent/members" data-testid="agent-members-cta">
+                  {t('members.cockpit.my_members_cta')}
+                </Link>
+              </Button>
+            </div>
+          }
+        />
+        <Button asChild variant="ghost" className="min-h-11 whitespace-normal">
+          <Link href="/agent/crm" data-testid="agent-support-link">
             {t('members.cockpit.support_link')}
           </Link>
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        </Button>
+        <div data-slot="filter-bar" className={`${filters.bar} ${filters.joined}`}>
           <AgentMembersSearch initialQuery={search ?? ''} />
         </div>
-
-        {members.length === 0 && search ? (
-          <div data-testid="agent-members-no-results">{t('members.list.noResults')}</div>
-        ) : null}
-
-        {members.length === 0 && !search ? (
-          <div data-testid="agent-members-empty">{t('members.panel.empty')}</div>
-        ) : null}
-
-        {members.length > 0 ? (
-          <div data-testid="agent-members-list" className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-muted-foreground">
-                  <th className="py-2">{t('members.table.headers.user')}</th>
-                  <th className="py-2">{t('members.list.memberNumber')}</th>
-                  <th className="py-2">{t('members.list.view')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map(member => {
-                  const memberSegment = toLinkPathSegment(member.memberId);
-                  const detailHref = memberSegment ? `/agent/members/${memberSegment}` : null;
-                  return (
-                    <tr key={member.memberId} data-testid="agent-member-row" className="border-t">
-                      <td className="py-3">
-                        {detailHref ? (
-                          <Link
-                            href={detailHref}
-                            data-testid="agent-member-link"
-                            className="font-medium underline-offset-4 hover:underline"
-                          >
-                            {member.name}
-                          </Link>
-                        ) : (
-                          <span data-testid="agent-member-name" className="font-medium">
-                            {member.name}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3">{member.memberNumber ?? '—'}</td>
-                      <td className="py-3" data-testid="agent-member-view-cell">
-                        {detailHref ? (
-                          <Link
-                            href={detailHref}
-                            data-testid="agent-member-view-link"
-                            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                            aria-label={
-                              member.memberNumber
-                                ? t('members.list.viewMemberNumber', {
-                                    name: member.name,
-                                    number: member.memberNumber,
-                                  })
-                                : t('members.list.viewMember', { name: member.name })
-                            }
-                          >
-                            {t('members.list.view')}
-                          </Link>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        {rows.length ? (
+          <div data-testid="agent-members-list">
+            <OfficeTable
+              caption={t('members.cockpit.my_members_cta')}
+              columns={[
+                { key: 'name', label: t('members.table.headers.user') },
+                { key: 'number', label: t('members.list.memberNumber'), desktopOnly: true },
+              ]}
+              rows={rows}
+              rowTestId="agent-member-row"
+            />
           </div>
-        ) : null}
+        ) : (
+          <CaseListState
+            kind="empty"
+            title={search ? t('members.list.noResults') : t('members.panel.empty')}
+            testId={search ? 'agent-members-no-results' : 'agent-members-empty'}
+          />
+        )}
       </section>
     </div>
   );

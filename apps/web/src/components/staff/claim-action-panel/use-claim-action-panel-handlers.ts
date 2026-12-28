@@ -92,9 +92,18 @@ export function useClaimActionPanelHandlers({
   agreementSaveKeyRef,
 }: UseClaimActionPanelHandlersParams) {
   const [statusSaveUnconfirmed, setStatusSaveUnconfirmed] = useState(false);
-  const handleAssign = () => {
+  type Action = 'assignment' | 'decision' | 'agreement' | 'status';
+  const [failures, setFailures] = useState<Partial<Record<Action, string>>>({});
+  function recordFailure(action: Action, message?: string) {
+    setFailures(previous => ({ ...previous, [action]: message }));
+  }
+  function showFailure(action: Action, message?: string) {
+    recordFailure(action, message ?? t('staff_actions.error.title'));
+    toast.error(t('staff_actions.error.title'), { description: message });
+  }
+  const handleAssign = () =>
     startTransition(async () => {
-      await saveStaffAssignment({
+      const error = await saveStaffAssignment({
         assignmentOptions,
         assignmentExitHref,
         claimId,
@@ -103,8 +112,8 @@ export function useClaimActionPanelHandlers({
         staffId,
         t,
       });
+      recordFailure('assignment', error);
     });
-  };
 
   const handleAgreementSave = () => {
     startTransition(async () => {
@@ -124,13 +133,14 @@ export function useClaimActionPanelHandlers({
         });
 
         if (result.success) {
+          recordFailure('agreement');
           toast.success(t('staff_actions.success.title'), {
             description: t('staff_actions.success.agreement_saved'),
           });
           setSavedAgreement(result.data ?? null);
           refresh();
         } else {
-          toast.error(t('staff_actions.error.title'), { description: result.error });
+          showFailure('agreement', result.error);
         }
       } finally {
         agreementSaveKeyRef.current = null;
@@ -151,6 +161,7 @@ export function useClaimActionPanelHandlers({
         });
 
         if (result.success) {
+          recordFailure('decision');
           toast.success(t('staff_actions.success.title'), {
             description: t('staff_actions.success.recovery_accepted'),
           });
@@ -158,7 +169,7 @@ export function useClaimActionPanelHandlers({
           setDeclineReasonCode('');
           refresh();
         } else {
-          toast.error(t('staff_actions.error.title'), { description: result.error });
+          showFailure('decision', result.error);
         }
       } finally {
         decisionSaveKeyRef.current = null;
@@ -183,13 +194,14 @@ export function useClaimActionPanelHandlers({
       );
 
       if (result.success) {
+        recordFailure('decision');
         toast.success(t('staff_actions.success.title'), {
           description: t('staff_actions.success.recovery_declined'),
         });
         setStatus('rejected');
         refresh();
       } else {
-        toast.error(t('staff_actions.error.title'), { description: result.error });
+        showFailure('decision', result.error);
       }
     });
   };
@@ -211,13 +223,12 @@ export function useClaimActionPanelHandlers({
         );
       } catch {
         setStatusSaveUnconfirmed(true);
-        toast.error(t('staff_actions.error.title'), {
-          description: t('staff_actions.error.status_save_unconfirmed'),
-        });
+        showFailure('status', t('staff_actions.error.status_save_unconfirmed'));
         return;
       }
 
       if (result.success) {
+        recordFailure('status');
         toast.success(t('staff_actions.success.title'), {
           description: t('staff_actions.success.status_updated'),
         });
@@ -225,16 +236,14 @@ export function useClaimActionPanelHandlers({
         setAllowanceOverrideReason('');
         refresh();
       } else {
-        toast.error(t('staff_actions.error.title'), { description: result.error });
+        showFailure('status', result.error);
       }
     });
   };
 
   const handleSuccessFeeCollectionSave = () => {
     if (!hasValidRecoveredAmount) {
-      toast.error(t('staff_actions.error.title'), {
-        description: t('staff_actions.validation.recovered_amount_positive'),
-      });
+      showFailure('agreement', t('staff_actions.validation.recovered_amount_positive'));
       return;
     }
 
@@ -246,18 +255,20 @@ export function useClaimActionPanelHandlers({
       });
 
       if (result.success) {
+        recordFailure('agreement');
         toast.success(t('staff_actions.success.title'), {
           description: t('staff_actions.success.collection_saved'),
         });
         setSavedSuccessFeeCollection(result.data ?? null);
         refresh();
       } else {
-        toast.error(t('staff_actions.error.title'), { description: result.error });
+        showFailure('agreement', result.error);
       }
     });
   };
 
   return {
+    failures,
     statusSaveUnconfirmed,
     acknowledgeStatusHistory: () => setStatusSaveUnconfirmed(false),
     handleAcceptRecoveryDecision,

@@ -6,6 +6,8 @@ import common from '@/messages/sq/common.json';
 import dashboard from '@/messages/sq/dashboard.json';
 import memberCase from '@/messages/sq/claims.json';
 import membershipCopy from '@/messages/sq/membership.json';
+import pricing from '@/messages/sq/pricing.json';
+import { formatPublicPlanPrice } from '@/lib/public-plans';
 
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -15,7 +17,11 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
-import { MembershipSummary } from './membership-summary';
+import {
+  MembershipRenewalLink,
+  MembershipRenewalNotice,
+  MembershipSummary,
+} from './membership-summary';
 
 type Membership = NonNullable<Parameters<typeof MembershipSummary>[0]['membership']>;
 const copy = memberCase.claims.memberCase.membership;
@@ -33,15 +39,19 @@ const running: Membership = {
   status: 'active',
 };
 
-function summary(membership?: Partial<Membership> | null) {
+function summary(
+  membership?: Partial<Membership> | null,
+  props?: Omit<React.ComponentProps<typeof MembershipSummary>, 'membership'>
+) {
+  const record = membership === null ? undefined : { ...running, ...membership };
   const { container } = render(
     <NextIntlClientProvider
       locale="sq"
-      messages={{ ...common, ...dashboard, ...memberCase, ...membershipCopy }}
+      messages={{ ...common, ...dashboard, ...memberCase, ...membershipCopy, ...pricing }}
     >
-      <MembershipSummary
-        membership={membership === null ? undefined : { ...running, ...membership }}
-      />
+      <MembershipSummary membership={record} {...props} />
+      <MembershipRenewalNotice membership={record} />
+      {record ? <MembershipRenewalLink /> : null}
     </NextIntlClientProvider>
   );
   return container.querySelector('[data-slot="membership-card"]');
@@ -89,8 +99,63 @@ describe('MembershipSummary', () => {
   it.each([
     ['past_due', true, 'attention'],
     ['paused', false, 'inactive'],
+    ['pending', false, 'attention'],
+    ['incomplete', false, 'attention'],
+    ['expired', false, 'inactive'],
+    ['canceled', false, 'inactive'],
+    ['unpaid', false, 'inactive'],
+    ['trialing', true, 'valid'],
   ] as const)('shows %s (access: %s) as %s', (status, grantsAccess, tone) => {
     expect(summary({ status, grantsAccess })).toHaveAttribute('data-tone', tone);
+    expect(screen.getByTestId('membership-summary-status')).toHaveTextContent(
+      common.common.membershipStatus[status]
+    );
+  });
+
+  it('keeps an old canceled membership labeled canceled after its period', () => {
+    summary({
+      status: 'canceled',
+      grantsAccess: false,
+      currentPeriodEnd: new Date('2026-11-30T23:00:00Z'),
+    });
+    expect(screen.getByTestId('membership-summary-status')).toHaveTextContent(
+      common.common.membershipStatus.canceled
+    );
+  });
+
+  it('uses the public name and annual price when the page proves the match', () => {
+    summary(
+      {},
+      {
+        memberName: 'Liridona Berisha',
+        offer: {
+          name: pricing.pricing.standard.name,
+          price: formatPublicPlanPrice('standard', 'sq'),
+          period: pricing.pricing.page.annual,
+        },
+      }
+    );
+    expect(screen.getByText('Liridona Berisha')).toBeInTheDocument();
+    expect(screen.getByTestId('membership-summary-plan')).toHaveTextContent(
+      pricing.pricing.standard.name
+    );
+    expect(screen.getByTestId('membership-summary-plan')?.textContent).toContain(
+      formatPublicPlanPrice('standard', 'sq')
+    );
+  });
+
+  it('keeps the recorded name of an unverified plan and leaves out the price', () => {
+    summary({ plan: { kind: 'membership_workspace_plan', id: 'older-plan', name: 'Older plan' } });
+    expect(screen.getByTestId('membership-summary-plan')).toHaveTextContent(/^Older plan$/);
+  });
+
+  it.each([
+    [{ empty: true }, common.common.membershipStatus.none],
+    [{ readFailed: true }, common.common.portalError.title],
+  ] as const)('distinguishes an empty membership from a failed read', (props, label) => {
+    expect(summary(null, props)).toHaveAttribute('data-tone', 'inactive');
+    expect(screen.getByTestId('membership-summary-status')).toHaveTextContent(label);
+    expect(screen.queryByTestId('membership-last-covered-day')).not.toBeInTheDocument();
   });
 
   const yesterday = {

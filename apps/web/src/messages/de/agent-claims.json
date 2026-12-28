@@ -35,6 +35,35 @@
         "failed": "Die Anfrage konnte nicht bestätigt werden. Versuchen Sie es mit denselben Angaben erneut."
       },
       "staff_queue": {
+        "picture": {
+          "search_label": "Nach Fall oder Aufgabe suchen",
+          "search_placeholder": "Z. B. Glas oder Wasser",
+          "title": "Fälle des Teams",
+          "filter": {
+            "all": "Alle",
+            "office": "Für das Büro",
+            "member": "Wartet auf Mitglied",
+            "late": "Überfällig"
+          },
+          "results": "Angezeigte Fälle · {count, number}",
+          "capped_results": "Angezeigte Fälle · {count, number}+",
+          "cap_notice": "Bis zu 2.000 Fälle geprüft. Grenzen Sie die Liste per Suche oder Filter ein.",
+          "late_incomplete": "Prüfung auf überfällige Fälle unvollständig",
+          "group": {
+            "staff": "Büro bearbeitet",
+            "member": "Wartet auf Mitglied"
+          },
+          "late": "Überfällig",
+          "register_task": "Fallregister prüfen",
+          "office_deadline": "Frist des Büros",
+          "contact_member": "Mitglied kontaktieren",
+          "member_deadline": "Frist des Mitglieds",
+          "review_evidence": "Nachweise prüfen",
+          "await_information": "Wartet auf Informationen",
+          "open_follow_up": "Fall öffnen",
+          "open_documents": "Dokumente ansehen",
+          "open_request": "Anfrage ansehen"
+        },
         "subtitle": "Was heute bearbeitet werden muss.",
         "results_count": "{count, plural, one {# Fall} other {# Fälle}}",
         "results_count_search": "{count, plural, one {# Fall} other {# Fälle}} für „{search}“",
@@ -42,7 +71,7 @@
         "results_filters_two": "Filter: {first} und {second}",
         "results_filters_three": "Filter: {first}, {second} und {third}",
         "search_label": "Nach Fall, Mitglied, Unternehmen oder Nummer suchen",
-        "search_placeholder": "Suchen",
+        "search_placeholder": "Fall, Mitglied, Unternehmen oder Nummer",
         "search": "Suchen",
         "clear_search": "Zurücksetzen",
         "clear_filters": "Filter zurücksetzen",
@@ -97,7 +126,9 @@
           "no_claim_number": "Keine Fallnummer",
           "no_company": "Kein Unternehmen angegeben",
           "no_member_number": "Keine Mitgliedsnummer",
-          "unavailable": "Nicht verfügbar"
+          "unavailable": "Nicht verfügbar",
+          "turn": "Am Zug",
+          "stage": "Phase"
         },
         "origin_badge": "Diaspora / Grüne Karte",
         "pagination": {
@@ -105,6 +136,15 @@
           "previous": "Zurück",
           "next": "Weiter",
           "status": "Seite {page} von {pages}"
+        },
+        "title": "Verwaltung der Schadensfälle",
+        "found": "Gefundene Schadensfälle: {count}.",
+        "assign": "Weisen Sie eine zuständige Person zu",
+        "turn": {
+          "staff": "Sie sind dran",
+          "member": "Wartet auf das Mitglied",
+          "unassigned": "Niemand zuständig",
+          "late": "Verspätet"
         }
       },
       "support_handoffs": {
@@ -247,6 +287,37 @@
         "open": "Öffnen"
       },
       "details": {
+        "picture": {
+          "turn": "An der Reihe",
+          "turn_unavailable": "Nicht verfügbar",
+          "valid": "Gültig",
+          "no_deadline": "Keine Frist erfasst",
+          "read_failed": "Laden fehlgeschlagen",
+          "missing": "Fehlt",
+          "accepted": "Angenommen",
+          "review": "In Prüfung",
+          "uploaded": "Hochgeladen",
+          "documents": "Dokumente",
+          "no_documents": "Noch keine Dokumente",
+          "note": "Notiz",
+          "assign": "Verantwortliche Person zuweisen",
+          "open_request": "Anfrage ansehen",
+          "open_message": "Nachricht öffnen",
+          "open_register": "Register öffnen",
+          "follow_court": "Gerichtsverfahren verfolgen",
+          "closed": "Fall abgeschlossen",
+          "unassigned": "Nicht zugewiesen",
+          "waiting": "Wartet",
+          "waiting_for": "Wir warten auf {information}",
+          "office": "Geschäftsstelle",
+          "phase": "Phase {step} von {total}",
+          "request": "Nachweise anfordern",
+          "status": "Fallstatus",
+          "agreement": "Vereinbarung",
+          "court": "Gericht",
+          "message": "Nachricht an das Mitglied",
+          "internal_note": "Interne Notiz"
+        },
         "title": "Falldetails",
         "claimantInfo": "Angaben zur antragstellenden Person",
         "name": "Name",

@@ -137,8 +137,7 @@ describe('PricingTable', () => {
       <PricingTable billingTestMode={false} isSessionPending checkoutConfig={checkoutConfig} />
     );
 
-    const joinButtons = screen.getAllByText('cta');
-    expect(joinButtons[0]).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'cta standard.name' })).toBeDisabled();
   });
 
   it.each([

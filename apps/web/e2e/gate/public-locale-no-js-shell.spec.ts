@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 
 import { routes } from '../routes';
@@ -95,7 +96,7 @@ test.describe('public locale shell without JavaScript', () => {
   }, info) => {
     await withNoJsPage(browser, info, { width: 375, height: 812 }, async page => {
       await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
-      await page.getByTestId('public-entry-vehicle').click();
+      await page.getByTestId('public-home-accident').click();
       await expect(page).toHaveURL(/#free-start-intake$/);
       await expectServerVisibleFallback(page);
       await expect(page.getByTestId('accident-safety-journey')).toHaveCount(0);
@@ -107,6 +108,7 @@ test.describe('public locale shell without JavaScript', () => {
   }, info) => {
     await withNoJsPage(browser, info, { width: 375, height: 812 }, async page => {
       await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       await page.getByTestId('public-entry-injury').click();
       await expect(page).toHaveURL(/#free-start-intake$/);
       await expectServerVisibleFallback(page);
@@ -119,6 +121,7 @@ test.describe('public locale shell without JavaScript', () => {
   }, info) => {
     await withNoJsPage(browser, info, { width: 375, height: 812 }, async page => {
       await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       await page.getByTestId('public-entry-property').click();
       await expect(page).toHaveURL(/#free-start-intake$/);
       await expectServerVisibleFallback(page);
@@ -131,6 +134,7 @@ test.describe('public locale shell without JavaScript', () => {
   }, info) => {
     await withNoJsPage(browser, info, { width: 320, height: 720 }, async page => {
       await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       await page.getByTestId('public-entry-flight').click();
       await expect(page).toHaveURL(/#flight-guidance$/);
       const guidance = page.locator('#flight-guidance');

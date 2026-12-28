@@ -280,6 +280,7 @@ describe('ops pool home-tenant references', () => {
 
     expect(tracker.contexts).toEqual([MK, KS, MK]);
     expect(tracker.getMaxActive()).toBe(1);
+    if (result.kind !== 'ok') throw new Error(`Expected ops data, got ${result.kind}`);
     expect(result.prioritized).toEqual([expect.objectContaining(EXPECTED_DTO)]);
     expect(result.kpis.totalOpen).toBe(1);
     expect(result.stats.intake).toBe(1);

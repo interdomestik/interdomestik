@@ -1,3 +1,5 @@
+import { NextIntlClientProvider } from 'next-intl';
+import messages from '@/messages/en/claims.json';
 import type { ComponentProps } from 'react';
 import type { CaseSummary } from '@interdomestik/domain-member';
 import { render, screen } from '@testing-library/react';
@@ -16,6 +18,7 @@ import {
   WITH_REQUEST,
 } from './member-portal-runtime-test-support';
 
+vi.unmock('next-intl');
 vi.mock('@/i18n/routing', () => ({
   Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
     <a {...props} />
@@ -26,7 +29,7 @@ const [submitted, draft] = summaries as [CaseSummary, CaseSummary];
 const failure = () => Promise.reject(new Error('private failure'));
 type Focus = Parameters<typeof MemberCaseFocus>[0];
 
-async function show(cases: Focus['promise'], rest: Partial<Focus> = {}) {
+async function show(cases: Focus['promise'], rest: Partial<Focus> = {}, readCaseHeading = false) {
   const view = await MemberCaseFocus({
     canDraft: false,
     copy,
@@ -37,23 +40,36 @@ async function show(cases: Focus['promise'], rest: Partial<Focus> = {}) {
     turnPromise: NO_REQUEST,
     ...rest,
   });
-  return render(await settle(view));
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      {await settle(view, readCaseHeading)}
+    </NextIntlClientProvider>
+  );
 }
 
 /** Awaits the async server components inside the tree, which the test renderer cannot. */
-async function settle(node: React.ReactNode): Promise<React.ReactNode> {
-  if (Array.isArray(node)) return Promise.all(node.map(settle));
+async function settle(node: React.ReactNode, readCaseHeading: boolean): Promise<React.ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(child => settle(child, readCaseHeading)));
   if (!isElement(node)) return node;
   if (typeof node.type === 'function' && node.type.constructor.name === 'AsyncFunction')
-    return settle(await (node.type as (props: unknown) => Promise<React.ReactNode>)(node.props));
+    return settle(
+      await (node.type as (props: unknown) => Promise<React.ReactNode>)(node.props),
+      readCaseHeading
+    );
+  if (readCaseHeading && node.props.caseHeading) {
+    return {
+      ...node,
+      props: { ...node.props, caseHeading: await settle(node.props.caseHeading, readCaseHeading) },
+    };
+  }
   const { children } = node.props;
   return children === undefined
     ? node
-    : { ...node, props: { ...node.props, children: await settle(children) } };
+    : { ...node, props: { ...node.props, children: await settle(children, readCaseHeading) } };
 }
 const isElement = (
   node: React.ReactNode
-): node is React.ReactElement<{ children?: React.ReactNode }> =>
+): node is React.ReactElement<{ children?: React.ReactNode; caseHeading?: React.ReactNode }> =>
   typeof node === 'object' && node !== null && 'type' in node && 'props' in node;
 
 describe('the one thing that leads the member home', () => {
@@ -62,14 +78,37 @@ describe('the one thing that leads the member home', () => {
     expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
   });
 
+  it('adds the phase to the leading request when its case summary is ready', async () => {
+    await show(Promise.resolve([submitted]), { turnPromise: WITH_REQUEST }, true);
+    expect(screen.getByTestId('member-home-phase').textContent).toBe('Sent');
+    expect(screen.getByText(turnCopy.title)).toBeVisible();
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
+  });
+
+  it('uses the approved check label for a request in verification', async () => {
+    await show(
+      Promise.resolve([{ ...submitted, status: 'verification' }]),
+      {
+        turnPromise: WITH_REQUEST,
+      },
+      true
+    );
+    expect(screen.getByTestId('member-home-phase').textContent).toBe(copy.home.check_phase);
+  });
+
   it('shows the only open case with its status and next step', async () => {
     await show(
       Promise.resolve([submitted, { ...draft, status: 'rejected', nextStep: 'complete' }])
     );
-    expect(screen.getByRole('heading', { level: 2, name: 'Team review' })).toBeVisible();
-    // Someone else acts: not the tone of the member's turn.
-    expect(screen.getByText('Submitted').parentElement).toHaveAttribute('data-tone', 'waiting');
+    expect(screen.getByRole('heading', { level: 2, name: 'CLM-001' })).toBeVisible();
+    expect(screen.queryByText(turnCopy.title)).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-home-phase').textContent).toBe('Sent');
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByText('CLM-001')).toBeVisible();
+    expect(screen.getByText(copy.home.quiet)).toBeVisible();
+    expect(screen.getByTestId('member-open-cases-art')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('member-chassis-art')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View the case' })).toHaveAttribute(
       'href',
       '/member/claims/claim-1'
@@ -79,8 +118,10 @@ describe('the one thing that leads the member home', () => {
 
   it('prefers the case that waits for the member', async () => {
     await show(Promise.resolve([submitted, draft]));
-    expect(screen.getByRole('heading', { level: 2, name: 'Member action' })).toBeVisible();
-    expect(screen.getByText('Draft').parentElement).toHaveAttribute('data-tone', 'turn');
+    expect(screen.getByRole('heading', { level: 2, name: 'Property damage case' })).toBeVisible();
+    expect(screen.getByText('Member action')).toBeVisible();
+    expect(screen.getByText(messages.claims.status.draft)).toBeVisible();
+    expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/member/claims/claim-2');
   });
 
@@ -88,6 +129,7 @@ describe('the one thing that leads the member home', () => {
     const closed: CaseSummary = { ...draft, id: 'c', status: 'resolved', nextStep: 'complete' };
     await show(Promise.resolve([submitted, { ...submitted, id: 'b' }, closed]));
     expect(screen.getByRole('heading', { level: 2, name: 'Open cases: 2' })).toBeVisible();
+    expect(screen.getByTestId('member-open-cases-art')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('link', { name: 'View your cases' })).toHaveAttribute(
       'href',
       '/member/claims'
@@ -96,7 +138,7 @@ describe('the one thing that leads the member home', () => {
 
   it('gives an unaddressable case no link', async () => {
     await show(Promise.resolve([{ ...submitted, id: 'new' }]));
-    expect(screen.getByRole('heading', { level: 2, name: 'Team review' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'CLM-001' })).toBeVisible();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -113,7 +155,7 @@ describe('the one thing that leads the member home', () => {
           canDraft,
           membershipPromise: Promise.resolve(membershipOf(bucket, access)),
         });
-        expect(screen.getByText(copy.home.greeting)).toBeVisible();
+        expect(screen.queryByText(copy.home.greeting)).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 2, name: copy.home.none })).toBeVisible();
         expect(screen.getByText(lead)).toBeVisible();
         expect(screen.getByRole('link', { name: label })).toHaveAttribute(

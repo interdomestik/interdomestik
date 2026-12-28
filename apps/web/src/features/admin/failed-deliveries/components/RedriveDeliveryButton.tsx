@@ -42,7 +42,7 @@ export function RedriveDeliveryButton({
   return (
     <>
       <Button
-        size="sm"
+        className="min-h-11 whitespace-normal"
         variant="outline"
         disabled={isPending}
         aria-busy={isPending}
@@ -52,6 +52,7 @@ export function RedriveDeliveryButton({
         {isPending ? t('sending') : t('send_again')}
       </Button>
       <OfficeDecisionDialog
+        appearance="office"
         open={open}
         title={t('send_again')}
         description={t('redrive_consequence')}

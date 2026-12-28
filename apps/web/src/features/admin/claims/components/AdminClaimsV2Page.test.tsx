@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { LifecycleStats } from '../types';
 import { STATS, ZERO_STATS, okResponse } from './__tests__/admin-claims-page-fixtures';
 import AdminClaimsV2Page from './AdminClaimsV2Page';
 
@@ -16,7 +15,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: state.getSession } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => ({
+  ...(await import('./__tests__/admin-claims-page-fixtures')).listAddressHooks,
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
@@ -46,13 +46,6 @@ vi.mock('../server', async () => {
 });
 vi.mock('@/components/admin/claims/claims-filters', () => ({
   AdminClaimsFilters: () => <input aria-label="Search claims" data-testid="claims-filters" />,
-}));
-vi.mock('./ClaimsLifecycleTabs', () => ({
-  ClaimsLifecycleTabs: ({ stats }: { stats: LifecycleStats }) => (
-    <div data-testid="claims-lifecycle-tabs">
-      all ({Object.values(stats).reduce((sum, count) => sum + count, 0)})
-    </div>
-  ),
 }));
 vi.mock('./ClaimsOperationalList', () => ({
   ClaimsOperationalList: ({ claims }: { claims: Array<{ id: string }> }) =>
@@ -154,7 +147,7 @@ describe('AdminClaimsV2Page server consumer', () => {
     expect(screen.getByTestId('admin-claims-v2-ready')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByTestId('admin-claims-read-recovery')).not.toBeInTheDocument();
-    expect(screen.getByTestId('claims-lifecycle-tabs')).toHaveTextContent('all (3)');
+    expect(screen.getByRole('option', { name: 'case_list.all_stages' })).toBeInTheDocument();
     expect(screen.getAllByTestId('claim-operational-card')).toHaveLength(2);
     expect(screen.getByText(/^pagination_info:/)).toHaveTextContent('"total":3');
   });
@@ -166,7 +159,7 @@ describe('AdminClaimsV2Page server consumer', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'tryAgain' })).not.toBeInTheDocument();
     expect(screen.getByTestId('claims-empty-state')).toHaveTextContent('table.empty_state');
-    expect(screen.getByTestId('claims-lifecycle-tabs')).toHaveTextContent('all (0)');
+    expect(screen.getByRole('option', { name: 'case_list.all_stages' })).toBeInTheDocument();
     expect(screen.queryByText(/pagination_info/)).not.toBeInTheDocument();
   });
 

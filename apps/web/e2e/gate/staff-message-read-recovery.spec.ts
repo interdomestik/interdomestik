@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
@@ -62,6 +63,7 @@ async function openStaffMessaging(page: Page, testInfo: TestInfo) {
 
   // Exactly one visible conversation, one refresh control and one draft field: uniqueness is
   // asserted rather than masked by a first-match selector.
+  await openStaffCaseRow(page.locator(PANEL));
   const panel = page.locator(PANEL).filter({ visible: true });
   await expect(panel).toHaveCount(1);
   await expect(panel.locator(REFRESH)).toHaveCount(1);

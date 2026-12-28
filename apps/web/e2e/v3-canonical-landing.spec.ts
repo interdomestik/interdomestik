@@ -37,6 +37,11 @@ test.describe('V3 Canonical Landing', () => {
       await expect(page.getByTestId(scenario.marker).filter({ visible: true })).toBeVisible();
 
       if (scenario.role === 'agent') {
+        await page
+          .getByTestId('agent-home-more')
+          .filter({ visible: true })
+          .locator('summary')
+          .click();
         await expect(
           page.getByTestId('agent-pulse-active').filter({ visible: true })
         ).toBeVisible();

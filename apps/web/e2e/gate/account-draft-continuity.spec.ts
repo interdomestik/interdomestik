@@ -17,6 +17,7 @@ import {
   sideEffects,
   unpaidOwner,
 } from './test/account-draft-runtime';
+import { storedBesideAccountMark } from './test/browser-store';
 const copies = { en, sq, mk, sr, de };
 for (const surface of ['public', 'member'] as const) {
   for (const locale of ['en', 'sq', 'mk', 'sr', 'de'] as const) {
@@ -98,7 +99,7 @@ for (const surface of ['public', 'member'] as const) {
           );
           await expect(field).toBeFocused();
           await expect(shell.getByTestId('free-start-save-otp')).toHaveCount(0);
-          expect(await page.evaluate(() => localStorage.length)).toBe(0);
+          expect(await storedBesideAccountMark(page)).toEqual([]);
           expect(await sideEffects(context)).toEqual(baseline);
           await page.reload();
           const restored = page.getByTestId(

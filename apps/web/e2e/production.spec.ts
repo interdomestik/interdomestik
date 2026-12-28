@@ -77,12 +77,19 @@ test.describe.serial('@smoke Production Smoke Test Plan', () => {
         : { ...MEMBER_KS, tenant: 'tenant_ks' };
       await loginAs(page, memberUser, testInfo);
       const dashboard = page.getByTestId('dashboard-page-ready');
-      const portal = dashboard.getByTestId('member-dashboard-ready');
-      const regions = portal.locator('section[aria-label]');
+      const portal = dashboard.getByTestId('role-shell').getByTestId('member-dashboard-ready');
       await expect(dashboard).toBeVisible();
       await expect(portal).toBeVisible();
+      const summary = portal
+        .getByTestId('member-home-more')
+        .locator('summary')
+        .filter({ visible: true });
+      await expect(summary).toHaveCount(1);
+      await summary.click();
       await expect(portal.getByTestId('member-portal-disclaimer')).toBeVisible();
-      await expect(regions.nth(0).getByRole('listitem').first()).toBeVisible();
+      await expect(
+        portal.getByTestId('member-home-case-list').getByRole('listitem').first()
+      ).toBeVisible();
       await expect(portal.getByTestId('member-start').getByRole('link')).toHaveAttribute(
         'href',
         routes.memberNewClaim(testInfo)

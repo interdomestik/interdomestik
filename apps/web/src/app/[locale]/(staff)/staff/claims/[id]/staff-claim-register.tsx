@@ -93,11 +93,13 @@ export async function prepareStaffClaimRegister({
       correspondencePage,
       evidencePage: evidenceResult?.page ?? evidencePage,
       presentation: {
+        errorLabel: t('staff_actions.error.title'),
         basisLabel: t('details.workspace.basis'),
         procedureLabel: t('details.workspace.procedure'),
         statusLabel: t('details.staff_claim.status'),
         status,
         links,
+        courtLabel: t('details.picture.court'),
       },
     });
   }
@@ -141,5 +143,5 @@ export async function prepareStaffClaimRegister({
     );
   }
 
-  return { readRegister, renderEvidence };
+  return { readRegister, renderEvidence, documents: evidenceResult?.documents ?? null };
 }

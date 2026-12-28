@@ -29,7 +29,7 @@ describe('UserProfileHeader', () => {
       locale: 'en',
       member: mockMember,
       membershipStatus: 'active',
-      membershipBadgeClass: 'bg-green',
+      membershipTone: 'waiting',
       isMembershipProfile: true,
     });
 
@@ -53,7 +53,7 @@ describe('UserProfileHeader', () => {
         role: 'agent',
       },
       membershipStatus: 'operator',
-      membershipBadgeClass: 'bg-sky',
+      membershipTone: 'waiting',
       isMembershipProfile: false,
     });
 
@@ -73,7 +73,7 @@ describe('UserProfileHeader', () => {
         role: 'agent',
       },
       membershipStatus: 'registered',
-      membershipBadgeClass: 'bg-blue',
+      membershipTone: 'waiting',
       isMembershipProfile: true,
     });
 
@@ -93,7 +93,7 @@ describe('UserProfileHeader', () => {
         tenantClassificationPending: true,
       },
       membershipStatus: 'registered',
-      membershipBadgeClass: 'bg-blue',
+      membershipTone: 'waiting',
       isMembershipProfile: true,
     });
 

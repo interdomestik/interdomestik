@@ -84,7 +84,8 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
 
     const ops = page.getByTestId('ops-center-page').filter({ visible: true });
     await expectSingleActive(ops);
-    await expect(page.getByTestId('error-boundary')).toHaveCount(0);
+    await expect(page.getByTestId('ops-center-read-failed')).toHaveCount(0);
+    await expect(page.locator('[data-wp18-theme="state"] [data-kind="error"]')).toHaveCount(0);
 
     // Real KPI: total open is numeric and positive (first span is the value).
     const kpi = ops.getByTestId('kpi-total-open').filter({ visible: true });
@@ -258,10 +259,9 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
     await expect(row).toHaveCount(1);
     await expect(row).toBeVisible();
 
-    // Row click is the supported details contract (VerificationTableV2 onClick).
     const [openResponse] = await Promise.all([
       page.waitForResponse(isDetailsGet),
-      row.getByText(lead.email, { exact: true }).click(),
+      row.getByTestId('verification-details-button').click(),
     ]);
     await expectDetailsResponse(openResponse);
     await expect(page).toHaveURL(url => url.searchParams.get('selected') === lead.attemptId);

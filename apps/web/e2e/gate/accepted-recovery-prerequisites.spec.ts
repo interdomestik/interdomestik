@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import { claimEscalationAgreements, db, eq } from '@interdomestik/database';
 import { and } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -106,9 +107,10 @@ test.describe('Accepted recovery prerequisites', () => {
 
     try {
       await gotoApp(staffPage, routes.staffClaimDetail(claimId, testInfo), testInfo, {
-        marker: 'staff-accepted-recovery-prerequisites',
+        marker: 'staff-claim-detail-ready',
       });
 
+      await openStaffCaseRow(staffPage.getByTestId('staff-accepted-recovery-prerequisites'));
       const expectedPrerequisites = getExpectedPrerequisiteCopy(testInfo.project.name);
       const expectedCollectionEmptyCopy = getExpectedCollectionEmptyCopy(testInfo.project.name);
       const readyPage = staffPage.getByTestId('dashboard-page-ready');

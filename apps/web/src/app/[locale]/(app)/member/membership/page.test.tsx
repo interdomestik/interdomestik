@@ -43,6 +43,7 @@ vi.mock('next-intl/server', () => ({
 
 vi.mock('next/navigation', () => ({
   redirect: hoisted.redirectMock,
+  unstable_rethrow: vi.fn(),
 }));
 
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({
@@ -83,7 +84,9 @@ describe('MembershipPage commercial coverage matrix', () => {
       columnKey: 'coverageMatrix.columns.referral',
       rowKey: 'coverageMatrix.rows.guidance.title',
       sectionTestId: 'membership-coverage-matrix',
+      rowCount: 4,
     });
+    expect(screen.queryByText('coverageMatrix.rows.injury.title')).not.toBeInTheDocument();
     expect(setRequestLocale).toHaveBeenCalledWith('en');
     expect(getTranslations).toHaveBeenCalledWith({ locale: 'en', namespace: 'coverageMatrix' });
     expect(hoisted.admitMock).toHaveBeenCalledOnce();
@@ -123,5 +126,17 @@ describe('MembershipPage commercial coverage matrix', () => {
     expect(hoisted.membershipOpsPageMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ showCardLink: true })
     );
+  });
+
+  it('passes read failure to the screen without treating it as an empty result', async () => {
+    hoisted.getDocumentsMock.mockClear();
+    hoisted.getLeaveMock.mockClear();
+    hoisted.getOverviewMock.mockRejectedValueOnce(new Error('Membership read unavailable'));
+    render(await MembershipPage({ params: Promise.resolve({ locale: 'en' }) }));
+    expect(hoisted.membershipOpsPageMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ readFailed: true })
+    );
+    expect(hoisted.getDocumentsMock).not.toHaveBeenCalled();
+    expect(hoisted.getLeaveMock).not.toHaveBeenCalled();
   });
 });

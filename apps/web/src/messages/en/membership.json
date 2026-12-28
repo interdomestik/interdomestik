@@ -12,6 +12,28 @@
       "title": "Membership",
       "description": "Your membership status, current period and what the membership covers."
     },
+    "overview": {
+      "home": "Member home",
+      "benefitsTitle": "Your benefits",
+      "scope": "What’s included",
+      "documents": "Membership documents",
+      "renewal": "View renewal options",
+      "unknownPlan": "Unknown plan",
+      "benefits": {
+        "guidance": {
+          "title": "Guidance",
+          "line": "See how to start your case."
+        },
+        "documents": {
+          "title": "Document review",
+          "line": "We tell you what’s missing."
+        },
+        "review": {
+          "title": "Preliminary assessment",
+          "line": "We assess whether the case can proceed."
+        }
+      }
+    },
     "scope": {
       "eyebrow": "Plan scope",
       "title": "Your plan scope and referral boundaries",
@@ -92,7 +114,7 @@
       "title": "Usage & Benefits",
       "description_active": "Your membership benefits",
       "description_inactive": "Join to access benefits",
-      "hotline": "24/7 Emergency Hotline",
+      "hotline": "Office phone",
       "voice_claim": "Voice Claim Filing",
       "legal": "Legal Consultations",
       "discounts": "Partner Discounts",
@@ -187,16 +209,14 @@
       "activation_pending_body": "Your payment was received and we are finalizing account activation. You can open your dashboard now, and claim access will appear as soon as activation completes.",
       "status_active": "Active",
       "status_pending": "Pending",
-      "hotline_label": "Support Hotline",
+      "hotline_label": "Office phone",
       "hotline_disclaimer": {
         "title": "Routing and support only",
         "body": "Use the hotline for urgent routing, support, and next-step guidance. It does not mean immediate legal review or automatic case acceptance."
       },
-      "hotline_number": "+383 49 123 456",
       "hotline_hint": "Save this number to your phone now",
       "card_label": "Your Digital Protection Card",
       "card_id_prefix": "MEMBER ID:",
-      "cta_wallet": "Add to Apple/Google Wallet",
       "cta_install": "Install App",
       "cta_save_contact": "Save Hotline to Contacts",
       "cta_dashboard": "Go to Dashboard",
@@ -206,10 +226,8 @@
       "cta_helper": "Open your dashboard to review membership status, or start a claim as soon as activation is complete.",
       "cta_helper_pending": "Open your dashboard now, then refresh this page to check whether activation has completed.",
       "benefits_title": "Getting Started",
-      "benefits_1": "Access legal consultations anytime",
-      "benefits_2": "Calculate damages in 60 seconds",
-      "benefits_3": "Download accident checklists",
-      "benefits_4": "One-call voice claim filing"
+      "benefits_3": "Read the post-accident checklist.",
+      "benefits_4": "Start a case in the portal."
     },
     "card": {
       "title": "Digital ID Card",
@@ -221,7 +239,6 @@
       },
       "member_since": "Member since",
       "valid_thru": "Valid thru",
-      "emergency_hotline": "Emergency Hotline",
       "back_to_membership": "Back to membership"
     },
     "sponsorCoverage": {

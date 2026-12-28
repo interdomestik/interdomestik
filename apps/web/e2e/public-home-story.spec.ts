@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from '@playwrigh
 import mkHero from '../src/messages/mk/hero.json';
 import sqHero from '../src/messages/sq/hero.json';
 import { declineCookies } from './fixtures/cookie-choice';
+import { expectDisplayOnlyPricing, openPublicHomeRow } from './fixtures/public-home-rows';
 import {
   withClosedNewSales,
   withClosedPublicIntake,
@@ -67,7 +68,10 @@ async function openStory(page: Page, info: TestInfo, state: State) {
   await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
   const story = page.getByTestId('home-story');
   await expect(story).toHaveAttribute('data-state', state);
+  await openPublicHomeRow(page, 'public-home-services');
+  await openPublicHomeRow(page, 'public-home-membership');
   await expect(story.getByRole('heading', { level: 2 })).toHaveText([
+    publicEntry.offer.title,
     copy.services.title,
     copy.membership.title,
     copy.free.title,
@@ -101,12 +105,13 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
     await withOpenVisitor(browser, info, async page => {
       const story = await openStory(page, info, 'open');
       await expect(story.locator('a[href*="/pricing"]')).toHaveText([copy.membership.action]);
+      await expect(page.getByTestId('public-home-plans')).toHaveAttribute('href', /\/pricing$/);
       await expect(story).not.toContainText(copy.membership.closedNote);
     });
   });
 
   for (const closed of ['sales', 'intake'] as const) {
-    test(`leads to no price page while the ${closed} switch is closed`, async ({
+    test(`shows plans without purchase while the ${closed} switch is closed`, async ({
       browser,
     }, info) => {
       const { copy, locale, office, publicEntry, tenant } = market(info);
@@ -114,7 +119,10 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       await withClosed(tenant, async () => {
         await withVisitor(browser, info, async page => {
           const story = await openStory(page, info, 'closed');
-          await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
+          const plans = page.getByTestId('public-home-plans');
+          const pricingLinks = page.locator('a[href*="/pricing"]');
+          await expect(pricingLinks).toHaveCount(1);
+          await expect(pricingLinks.and(plans)).toHaveAttribute('href', /\/pricing$/);
           await expect(story).toContainText(copy.membership.closedNote);
           await expect(
             story.getByRole('link', { name: copy.membership.memberAction })
@@ -129,6 +137,10 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
           );
           await page.keyboard.press('Escape');
           await expect(step).toHaveCount(0);
+
+          await plans.click();
+          await expect(page).toHaveURL(url => url.pathname === routes.pricing(locale));
+          await expectDisplayOnlyPricing(page);
 
           await gotoApp(page, routes.login(locale), info, { marker: 'auth-ready' });
           await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
@@ -152,7 +164,11 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
         await page.keyboard.press('Enter');
         await expect(story.getByText(text)).toBeVisible();
         await page.keyboard.press('Tab');
-        // The next stop after the last question is the office.
+        // The next stop after the last question opens the office.
+        const contactRow = page.getByTestId('public-home-contact');
+        await expect(contactRow).toBeFocused();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Tab');
         await expect(page.getByTestId('public-help-whatsapp')).toBeFocused();
         const free = story.getByRole('link', { name: copy.free.action });
         await expect(free).toHaveAttribute('href', /\/help-now$/);
@@ -171,6 +187,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
         await story.locator('summary', { hasText: title }).click();
         await expect(story.getByText(text)).toBeVisible();
         // The guided intake cannot run here, so its choices lead to the written guidance.
+        await openPublicHomeRow(page, 'public-entry-after-shortcut');
         for (const situation of ['vehicle', 'injury', 'property'] as const) {
           await page.getByTestId(`public-entry-${situation}`).click();
           const guidance = page.getByTestId('no-script-situations');
@@ -212,7 +229,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
           expect(await noOverflow(page)).toBe(true);
           // What a chosen situation opens has to fit as well.
           await declineCookies(page);
-          await page.getByTestId('public-entry-vehicle').click();
+          await page.getByTestId('public-home-accident').click();
           await expect.poll(() => page.url()).toMatch(/#(?:free-start-intake|vehicle-guidance)$/);
           expect(await noOverflow(page)).toBe(true);
         },
@@ -228,6 +245,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       await declineCookies(page);
       const intake = page.locator('#free-start-intake');
       await expect(intake).toBeHidden();
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       for (const situation of ['vehicle', 'property', 'injury', 'flight'] as const) {
         await page.getByTestId(`public-entry-${situation}`).click();
         await expect(intake).toBeVisible();
@@ -245,7 +263,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       async page => {
         await openStory(page, info, 'open');
         await declineCookies(page);
-        const vehicle = page.getByTestId('public-entry-vehicle');
+        const vehicle = page.getByTestId('public-home-accident');
         await expect(vehicle).toHaveAttribute('data-public-entry-ready', 'true');
         await vehicle.focus();
         await page.keyboard.press('Enter');

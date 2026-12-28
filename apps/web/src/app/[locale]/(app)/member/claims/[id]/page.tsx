@@ -1,3 +1,13 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import {
+  casePhaseFromStatus,
+  occurredCasePhases,
+  type CasePhaseTurn,
+} from '@/components/case-phase/case-phase';
+import {
+  memberCaseTurnStatus,
+  resolveMemberCaseTurn,
+} from '@/features/member/claims/components/member-case-turn';
 import * as Sentry from '@sentry/nextjs';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
@@ -9,6 +19,7 @@ import { setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../../actor-role-on-session';
 import { getInformationRequests } from '@interdomestik/domain-claims';
 import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
+import { MemberInformationRequestUpload } from '@/features/member/claims/components/member-information-request-card';
 
 interface PageProps {
   params: Promise<{
@@ -41,7 +52,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   // Serialize dates for Client Component
   const serializedClaim = {
     ...claim,
-    createdAt: claim.createdAt.toISOString(),
+    createdAt: claim.createdAt?.toISOString() ?? null,
     updatedAt: claim.updatedAt?.toISOString() ?? null,
     matterAllowance: claim.matterAllowance
       ? {
@@ -68,12 +79,47 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
     vaultConsentDisplay: serializeMemberVaultConsentDisplay(claim.vaultConsentDisplay),
   };
 
+  const turn = resolveMemberCaseTurn(informationRequests);
+  const officeRequests =
+    turn.kind === 'office'
+      ? informationRequests?.filter(request => request.status === 'open')
+      : undefined;
+  const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
+  const phase = casePhaseFromStatus(claim.status);
+  let phaseTurn: CasePhaseTurn = null;
+  if (turnStatus.label === 'you') phaseTurn = 'you';
+  else if (turnStatus.label === 'office' && claim.caseCompanionNextStep.renderMode !== 'erased')
+    phaseTurn = 'office';
+
   return (
     <MemberClaimDetailOpsPage
-      informationRequests={
-        <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
+      phase={
+        <CasePhase
+          phase={phase}
+          size="memberDetail"
+          turn={phaseTurn}
+          occurred={occurredCasePhases(claim.timeline)}
+        />
       }
-      requests={informationRequests}
+      hasPhaseLabel={phase !== null}
+      informationRequests={
+        <ClaimInformationRequests
+          audience="member"
+          claimId={id}
+          requests={informationRequests}
+          uploadInEvidence={turn.kind === 'office'}
+        />
+      }
+      informationRequestUploads={officeRequests?.map(request => (
+        <div key={request.requestId}>
+          {officeRequests.length > 1 && <p>{request.requestedInformation}</p>}
+          <MemberInformationRequestUpload claimId={id} request={request} />
+        </div>
+      ))}
+      hasSeenRequestEvidence={informationRequests?.some(request =>
+        request.evidence.some(evidence => Boolean(evidence.acknowledgedAt))
+      )}
+      turn={turn}
       claim={serializedClaim}
       currentUser={{
         id: memberSession.user.id,

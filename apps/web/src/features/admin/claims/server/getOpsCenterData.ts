@@ -74,27 +74,6 @@ function filterByAssignee(
   return rows;
 }
 
-function emptyOpsCenterResponse(): OpsCenterResponse {
-  return {
-    kpis: {
-      slaBreach: 0,
-      unassigned: 0,
-      stuck: 0,
-      totalOpen: 0,
-      waitingOnMember: 0,
-      assignedToMe: 0,
-      needsAction: 0,
-    },
-    prioritized: [],
-    stats: { intake: 0, verification: 0, processing: 0, negotiation: 0, legal: 0, completed: 0 },
-    assignees: [],
-    unassignedSummary: { countOpen: 0, countNeedsAction: 0 },
-    meSummary: { countOpen: 0, countNeedsAction: 0 },
-    fetchedAt: new Date().toISOString(),
-    hasMore: false,
-  };
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Loader: getOpsCenterData
 // ─────────────────────────────────────────────────────────────────────────────
@@ -104,7 +83,7 @@ export async function getOpsCenterData(
 ): Promise<OpsCenterResponse> {
   // Resource admission before any transaction; no ops scope means no reads.
   if (!canViewAdminClaims(context)) {
-    return emptyOpsCenterResponse();
+    return { kind: 'refused' };
   }
 
   const page = filters.page ?? 0;
@@ -169,6 +148,7 @@ export async function getOpsCenterData(
       : (page + 1) * OPS_PAGE_SIZE < sortedFilteredPool.length || poolMayHaveMore;
 
     return {
+      kind: 'ok',
       kpis,
       prioritized,
       stats,
@@ -182,6 +162,6 @@ export async function getOpsCenterData(
     Sentry.captureException(error, {
       extra: { tenantId: context.tenantId, action: 'getOpsCenterData', filters },
     });
-    return emptyOpsCenterResponse();
+    return { kind: 'error', error: 'read_failed' };
   }
 }

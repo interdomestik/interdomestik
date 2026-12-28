@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
@@ -9,6 +10,7 @@ import {
   expectAnchorBelowStickyHeader,
   expectNoHorizontalOverflow,
   navLink,
+  presentationMetrics,
   recordPresentation,
   regionOrder,
   visible,
@@ -18,8 +20,8 @@ import {
 
 const WORKSPACE_REGIONS = [
   'staff-claim-handling',
-  'staff-claim-requests',
   'staff-claim-messages',
+  'staff-claim-requests',
   'staff-claim-context',
   'staff-status-history',
 ] as const;
@@ -76,19 +78,28 @@ test.describe('Staff case workspace', () => {
     await expect(visible(page, 'staff-claim-detail-ready')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-workspace-header')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-workspace-reference')).toHaveCount(1);
+    await navLink(page, 'staff-claim-handling').focus();
     await expect(visible(page, 'staff-claim-workspace-nav')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-workspace-back')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-detail-actions')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-requests')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-detail-messaging')).toHaveCount(1);
+    const publicPanel = page.getByTestId('messaging-panel');
+    const internalToggle = page.getByTestId('internal-note-toggle');
+    await openStaffCaseRow(publicPanel);
+    await openStaffCaseRow(page.getByTestId('staff-claim-detail-member'));
     const toggle = visible(page, 'internal-note-toggle');
     const privateGuidance = visible(page, 'staff-claim-internal-note-guidance');
     await expect(visible(page, 'messaging-public-audience')).toHaveCount(1);
     await expect(privateGuidance).toHaveCount(0);
+    await openStaffCaseRow(publicPanel, false);
+    await openStaffCaseRow(internalToggle);
     await toggle.click();
     await expect(privateGuidance).toHaveCount(1);
     await expect(visible(page, 'messaging-public-audience')).toHaveCount(0);
     await toggle.click();
+    await openStaffCaseRow(internalToggle, false);
+    await openStaffCaseRow(publicPanel);
     await expect(visible(page, 'messaging-public-audience')).toHaveCount(1);
     await expect(privateGuidance).toHaveCount(0);
     await expect(visible(page, 'staff-claim-context')).toHaveCount(1);
@@ -106,6 +117,9 @@ test.describe('Staff case workspace', () => {
     for (const section of WORKSPACE_REGIONS) {
       await expectAnchorBelowStickyHeader(page, testInfo, section, 'desktop');
     }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expectNoHorizontalOverflow(await presentationMetrics(page));
 
     await page.setViewportSize({ width: 320, height: 720 });
     await expect(visible(page, 'staff-claim-detail-ready')).toHaveCount(1);
@@ -146,6 +160,11 @@ test.describe('Staff case workspace', () => {
     }
     await expect(visible(page, 'staff-claim-workspace-nav')).toHaveCount(1);
     expectNoHorizontalOverflow(enlarged);
+    const handlingLink = navLink(page, 'staff-claim-handling');
+    await handlingLink.focus();
+    await expect(handlingLink).toBeFocused();
+    expectNoHorizontalOverflow(await presentationMetrics(page));
+    await openStaffCaseRow(page.getByTestId('staff-assignment-select'));
     const assignment = visible(page, 'staff-assignment-select');
     if ((await assignment.inputValue()) === '') {
       const prompt = page.locator('#staff-assignment-prompt').filter({ visible: true });
@@ -201,6 +220,7 @@ test.describe('Staff case workspace', () => {
 
     await expect(visible(page, 'staff-claim-detail-ready')).toHaveCount(1);
     await expect(visible(page, 'staff-claim-readonly-notice')).toHaveCount(1);
+    await expect(page.getByTestId('staff-case-next-action')).toHaveCount(0);
     await expect(navLink(page, 'staff-claim-handling')).toHaveCount(0);
     await expect(navLink(page, 'staff-claim-messages')).toHaveCount(0);
     await expect(page.getByTestId('staff-claim-detail-actions')).toHaveCount(0);
@@ -209,6 +229,8 @@ test.describe('Staff case workspace', () => {
     await expect(page.getByTestId('staff-claim-reassignment-guidance')).toHaveCount(0);
     await expect(page.getByTestId('staff-information-request-form')).toHaveCount(0);
 
+    await navLink(page, 'staff-claim-context').focus();
+    await openStaffCaseRow(page.getByTestId('staff-claim-detail-member'));
     for (const section of MANAGER_REGIONS) {
       await expect(navLink(page, section)).toHaveCount(1);
     }

@@ -1,15 +1,16 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
+import { pageMocks as mocks, queueFixture, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/en/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/en/claims-tracking.json';
 
 // Page-level wiring of the rebuilt queue: which empty state, which heading levels and which
 // settled summary the page itself chooses (the component tests supply these as inputs).
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
@@ -21,7 +22,7 @@ vi.mock('@/i18n/routing', () => ({
       {children}
     </a>
   ),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 setPageCopy('en', { ...agentClaimsCatalog, ...claimsTrackingCatalog });
 
@@ -45,7 +46,6 @@ const queueClaim: StaffClaimsListItem = {
 function sessionFor(role: 'staff' | 'branch_manager') {
   return { user: { id: 'user-1', role, tenantId: 'tenant-ks', branchId: 'branch-1' } };
 }
-
 async function renderPage(searchParams: Record<string, string> = {}) {
   render(
     await StaffClaimsPage({
@@ -61,7 +61,6 @@ describe('StaffClaimsPage queue wiring', () => {
     mocks.getSession.mockReset().mockResolvedValue(sessionFor('branch_manager'));
     mocks.getClaims.mockReset().mockResolvedValue([]);
     mocks.countClaims.mockReset().mockResolvedValue(0);
-    mocks.getAttention.mockReset().mockResolvedValue({});
   });
 
   it('treats a search alone as filtered: filtered empty copy and a Clear filters link', async () => {
@@ -84,12 +83,17 @@ describe('StaffClaimsPage queue wiring', () => {
 
   it('groups the staff queue: group h2 and claim h3', async () => {
     mocks.getSession.mockResolvedValueOnce(sessionFor('staff'));
-    mocks.getClaims.mockResolvedValueOnce([queueClaim]);
+    mocks.getClaims.mockResolvedValueOnce(
+      queueFixture({
+        claims: [queueClaim],
+        counts: { all: 1, office: 1, member: 0, late: 0 },
+      })
+    );
     await renderPage();
 
-    const group = screen.getByRole('region', { name: 'Unassigned cases' });
+    const group = screen.getByRole('rowgroup', { name: 'Office is working' });
     expect(within(group).getByRole('heading', { level: 2 })).toBe(
-      screen.getByTestId('staff-claims-group-unassigned')
+      screen.getByTestId('staff-claims-group-staff')
     );
     expect(within(group).getByRole('heading', { level: 3, name: 'Rast' })).toBeVisible();
   });
@@ -103,6 +107,12 @@ describe('StaffClaimsPage queue wiring', () => {
       queue.getByRole('heading', { level: 2, name: 'Rast' }),
     ]);
     expect(queue.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claims-page-filters')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claims-late-case')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-claims-task-link')).not.toBeInTheDocument();
+    expect(mocks.getClaims).toHaveBeenCalledExactlyOnceWith(
+      expect.not.objectContaining({ queue: expect.anything() })
+    );
   });
 
   it('names every active filter and the search in the settled status', async () => {
@@ -185,21 +195,23 @@ describe('StaffClaimsPage queue wiring', () => {
     });
 
     // 1a n18: changing a filter or clearing the search starts again at page 1 of the new result.
-    it('drops the page from every filter, clear-search link and search field on page 2', async () => {
+    it('drops the page from every filter choice, clear-search link and search field on page 2', async () => {
       mocks.countClaims.mockResolvedValue(45);
       await renderPage({ page: '2', search: 'Acme', status: 'verification' });
 
-      const filterLinks = [
-        'staff-claims-assignment-filters',
-        'staff-claims-status-filters',
-        'staff-claims-diaspora-filters',
-      ].flatMap(testId => within(screen.getByTestId(testId)).getAllByRole('link'));
+      push.mockClear();
+      for (const group of ['assignment', 'status', 'diaspora']) {
+        const list = screen.getByTestId(`staff-claims-${group}-filters`);
+        for (const option of within(list).getAllByRole('option')) {
+          fireEvent.change(list, { target: { value: option.getAttribute('value') } });
+        }
+      }
       const searchForm = screen.getByTestId('staff-claims-search-form');
       const clearSearch = within(searchForm).getAllByRole('link');
-      expect(filterLinks.length).toBeGreaterThan(3);
+      expect(push.mock.calls.length).toBeGreaterThan(3);
       expect(clearSearch).toHaveLength(1);
-      for (const link of filterLinks) {
-        const url = new URL(link.getAttribute('href')!, 'https://x.test');
+      for (const [href] of push.mock.calls) {
+        const url = new URL(String(href), 'https://x.test');
         expect(url.searchParams.has('page')).toBe(false);
         expect(url.searchParams.get('search')).toBe('Acme');
       }

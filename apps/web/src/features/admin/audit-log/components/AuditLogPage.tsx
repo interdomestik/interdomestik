@@ -1,5 +1,9 @@
 import { listAuditLog } from '@/actions/audit-log';
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { CaseListState } from '@/components/office/case-list-state';
+import styles from '@/components/office/claims-filters.module.css';
+import { OFFICE_FORM } from '@/components/office/office-form';
+import { OpsTable } from '@/components/ops/OpsTable';
+import { Button, Input, PageHead } from '@interdomestik/ui';
 import { canAccessAuditLog } from '@/features/admin/access/admin-capabilities';
 import { Link } from '@/i18n/routing';
 import { auth } from '@/lib/auth';
@@ -8,7 +12,6 @@ import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
-import styles from './audit-log.module.css';
 import { parseAuditLogSearch, type AuditLogSearchInput } from './audit-log-query';
 
 const PAGE_SIZE = 50;
@@ -39,62 +42,60 @@ function AuditLogContent({
 }: Readonly<{ ok: boolean; items: AuditLogRow[]; t: AuditLogT; locale: string }>) {
   if (!ok) {
     return (
-      <div
-        role="alert"
-        data-testid="audit-log-error"
-        className={`${styles.state} space-y-2 text-sm`}
-      >
-        <p>{t('load_error')}</p>
-        <Link
-          href="/admin/audit-log"
-          data-testid="audit-log-retry"
-          className="font-medium text-primary underline-offset-4 hover:underline"
-        >
-          {t('retry')}
-        </Link>
-      </div>
+      <CaseListState
+        kind="failed"
+        title={t('load_error')}
+        testId="audit-log-error"
+        action={
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/admin/audit-log" data-testid="audit-log-retry">
+              {t('retry')}
+            </Link>
+          </Button>
+        }
+      />
     );
   }
   if (items.length === 0) {
-    return (
-      <p data-testid="audit-log-empty" className={`${styles.state} text-sm`}>
-        {t('empty')}
-      </p>
-    );
+    return <CaseListState kind="empty" title={t('empty')} testId="audit-log-empty" />;
   }
   return (
-    <ul className={styles.list} data-testid="audit-log-list">
-      {items.map(item => (
-        <li key={item.id} className={styles.row} data-testid="audit-log-row">
-          <div>
-            <span className={styles.cellLabel}>{t('columns.when')}</span>
-            {formatPilotDateTime(item.createdAt, locale, '-')}
-          </div>
-          <div>
-            <span className={styles.cellLabel}>{t('columns.actor')}</span>
-            <span className="font-medium">
-              {item.actorName ?? item.actorId ?? t('system_actor')}
-            </span>
-            {item.actorRole && (
-              <div className="text-xs text-muted-foreground">{item.actorRole}</div>
-            )}
-          </div>
-          <div>
-            <span className={styles.cellLabel}>{t('columns.action')}</span>
-            <span className={styles.mono}>{item.action}</span>
-          </div>
-          <div>
-            <span className={styles.cellLabel}>{t('columns.record')}</span>
-            {item.entityType}
-            {item.entityId && <div className="text-xs text-muted-foreground">{item.entityId}</div>}
-          </div>
-          <div>
-            <span className={styles.cellLabel}>{t('columns.branch')}</span>
-            {item.branchName ?? t('no_branch')}
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div data-testid="audit-log-list">
+      <OpsTable
+        mobileCards
+        rowLayout="amount-actions"
+        columns={(['when', 'actor', 'action', 'record', 'branch'] as const).map(key => ({
+          key,
+          header: t(`columns.${key}`),
+        }))}
+        rows={items.map(item => ({
+          id: item.id,
+          cells: [
+            formatPilotDateTime(item.createdAt, locale, '-'),
+            <div key="actor">
+              <span className="font-medium">
+                {item.actorName ?? item.actorId ?? t('system_actor')}
+              </span>
+              {item.actorRole && (
+                <div className="text-sm text-muted-foreground">{item.actorRole}</div>
+              )}
+            </div>,
+            <span key="action" className="tabular-nums">
+              {item.action}
+            </span>,
+            <div key="record">
+              {item.entityType}
+              {item.entityId && (
+                <div className="text-sm text-muted-foreground">{item.entityId}</div>
+              )}
+            </div>,
+            item.branchName ?? t('no_branch'),
+          ],
+        }))}
+        emptyLabel={t('empty')}
+        rowTestId="audit-log-row"
+      />
+    </div>
   );
 }
 
@@ -131,68 +132,73 @@ export async function AuditLogPage({
   const content = <AuditLogContent ok={result.success} items={items} t={t} locale={locale} />;
 
   return (
-    <div className="space-y-6" data-testid="audit-log-page">
-      <AdminPageHeader title={t('title')} subtitle={t('subtitle')} className={styles.heading} />
-      <form method="get" action="" className={styles.filters} data-testid="audit-log-filters">
-        <div className={styles.field}>
-          <label htmlFor="audit-log-action" className="text-sm font-medium">
-            {t('filters.action')}
-          </label>
-          <select
-            id="audit-log-action"
-            name="action"
-            defaultValue={filters.action ?? ''}
-            className={styles.control}
-          >
-            <option value="">{t('filters.all_actions')}</option>
-            {actions.map(name => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="audit-log-from" className="text-sm font-medium">
-            {t('filters.from')}
-          </label>
-          <input
-            id="audit-log-from"
-            name="from"
-            type="date"
-            defaultValue={filters.from ?? ''}
-            className={styles.control}
-          />
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="audit-log-to" className="text-sm font-medium">
-            {t('filters.to')}
-          </label>
-          <input
-            id="audit-log-to"
-            name="to"
-            type="date"
-            defaultValue={filters.to ?? ''}
-            className={styles.control}
-          />
-        </div>
-        <button type="submit" className="font-medium text-primary" data-testid="audit-log-apply">
-          {t('filters.apply')}
-        </button>
-        <Link
-          href="/admin/audit-log"
-          data-testid="audit-log-reset"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+    <div {...OFFICE_FORM} className="space-y-3" data-testid="audit-log-page">
+      <PageHead title={t('title')} description={t('subtitle')} />
+      <div className={`${styles.bar} ${styles.joined}`} data-slot="filter-bar">
+        <form
+          method="get"
+          action=""
+          className="flex flex-wrap items-end gap-2"
+          data-testid="audit-log-filters"
         >
-          {t('filters.reset')}
-        </Link>
-      </form>
+          <div className="grid min-w-0 gap-1">
+            <label htmlFor="audit-log-action" className="text-sm font-medium">
+              {t('filters.action')}
+            </label>
+            <select
+              id="audit-log-action"
+              name="action"
+              defaultValue={filters.action ?? ''}
+              className="min-h-11 w-full rounded-md border bg-background px-3"
+            >
+              <option value="">{t('filters.all_actions')}</option>
+              {actions.map(name => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid min-w-0 gap-1">
+            <label htmlFor="audit-log-from" className="text-sm font-medium">
+              {t('filters.from')}
+            </label>
+            <Input
+              id="audit-log-from"
+              name="from"
+              type="date"
+              defaultValue={filters.from ?? ''}
+              className="min-h-11 w-full rounded-md border bg-background px-3"
+            />
+          </div>
+          <div className="grid min-w-0 gap-1">
+            <label htmlFor="audit-log-to" className="text-sm font-medium">
+              {t('filters.to')}
+            </label>
+            <Input
+              id="audit-log-to"
+              name="to"
+              type="date"
+              defaultValue={filters.to ?? ''}
+              className="min-h-11 w-full rounded-md border bg-background px-3"
+            />
+          </div>
+          <Button type="submit" data-testid="audit-log-apply">
+            {t('filters.apply')}
+          </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href="/admin/audit-log" data-testid="audit-log-reset">
+              {t('filters.reset')}
+            </Link>
+          </Button>
+        </form>
+      </div>
       {content}
       {nextQuery && (
         <Link
           href={`/admin/audit-log?${nextQuery.toString()}`}
           data-testid="audit-log-next"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
         >
           {tCommon('next')}
         </Link>

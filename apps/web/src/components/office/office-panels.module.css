@@ -1,0 +1,271 @@
+.panel {
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+
+.state {
+  position: relative;
+}
+
+.panel.panel.state {
+  justify-items: start;
+  gap: var(--sp-3);
+  max-width: none;
+  padding: 1.25rem;
+}
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: var(--sp-2);
+}
+
+.state > svg,
+.waiting > svg {
+  flex: none;
+  color: hsl(var(--muted-foreground));
+}
+
+.panel.state :is(h1, h2, p) {
+  font-size: var(--fs-16);
+  font-weight: 640;
+  line-height: 1.35;
+}
+
+.description {
+  margin-block-start: var(--sp-1);
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-14);
+}
+
+.panel.panel.state[data-state='failed'] {
+  padding-inline-start: 1.4375rem;
+  border-color: hsl(var(--destructive-edge));
+  background: hsl(var(--destructive-surface));
+}
+
+.state[data-state='failed'] :is(svg, [role='alert']) {
+  color: hsl(var(--destructive-ink));
+}
+
+.state [data-slot='button'],
+.next .nextAction > :is(a, button) {
+  min-height: var(--control);
+  min-width: var(--control);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.next {
+  position: relative;
+  display: grid;
+  gap: var(--sp-3);
+  padding: 1.125rem 1.25rem 1.125rem 1.4375rem;
+  border-color: hsl(var(--primary-mark));
+  background: hsl(var(--primary-soft));
+}
+
+.next::before,
+.state[data-state='failed']::before {
+  position: absolute;
+  inset-block: 0.875rem;
+  inset-inline-start: 0.4375rem;
+  width: 3.5px;
+  border-radius: var(--radius-pill);
+  content: '';
+}
+
+.next::before {
+  background: hsl(var(--primary));
+}
+.state[data-state='failed']::before {
+  background: hsl(var(--destructive));
+}
+
+.next.next h2 {
+  color: hsl(var(--primary));
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.next p {
+  margin-block-start: var(--sp-1);
+  font-size: var(--fs-lg);
+  font-weight: 640;
+  line-height: 1.35;
+}
+
+.state [data-slot='button'][data-variant='outline'] {
+  border-color: hsl(var(--border-strong));
+}
+
+.next .nextAction > :is(a, button) {
+  min-height: 3.25rem;
+}
+
+.facts {
+  padding: 1.125rem;
+}
+
+.facts.facts h2 {
+  padding-block-end: 0.875rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  font-size: var(--fs-lg);
+  font-weight: 660;
+}
+
+.facts dl > div {
+  min-width: 0;
+}
+
+.facts dt {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-14);
+  font-weight: 550;
+}
+
+.facts dd {
+  min-width: 0;
+  font-size: var(--fs-body);
+  font-weight: 630;
+  font-variant-numeric: tabular-nums;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 1.125rem;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: hsl(var(--surface-subtle));
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-14);
+  font-weight: 620;
+}
+
+.waiting > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'pill date' 'title title' 'step step' 'meta meta' 'member member';
+  align-items: center;
+  gap: 0.4375rem var(--sp-2);
+  padding: 0.875rem 1.125rem;
+  border-top: 1px solid hsl(var(--border-subtle));
+}
+
+.skeletonRow > span {
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--bar-track));
+}
+
+.skeletonRow > .skeletonPill {
+  grid-area: pill;
+  width: min(100%, 5.5rem);
+  height: 1.5rem;
+  background: hsl(var(--muted));
+}
+
+.skeletonDate {
+  grid-area: date;
+  width: min(100%, 5.25rem);
+  justify-self: end;
+}
+.skeletonRow > .skeletonTitle {
+  grid-area: title;
+  width: 68%;
+  height: 1rem;
+  background: hsl(var(--muted));
+}
+.skeletonRow > .skeletonStep {
+  grid-area: step;
+  width: 54%;
+  height: 0.875rem;
+}
+.skeletonMeta {
+  grid-area: meta;
+  width: 80%;
+}
+.skeletonMember {
+  grid-area: member;
+  width: 60%;
+}
+
+@media (max-width: 899.9px) {
+  .next .nextAction > :is(a, button) {
+    width: 100%;
+  }
+
+  .facts dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
+    gap: var(--sp-3) var(--sp-4);
+    padding-block-start: var(--sp-3);
+  }
+}
+
+@media (min-width: 900px) {
+  .next {
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+    align-items: center;
+    gap: var(--sp-5);
+    padding: 1.375rem var(--sp-5) 1.375rem 1.625rem;
+  }
+
+  .facts {
+    padding: var(--sp-5);
+  }
+
+  .facts dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--sp-1) var(--sp-4);
+    padding-block: 0.6875rem;
+  }
+
+  .facts dl > div + div {
+    border-top: 1px solid hsl(var(--border-subtle));
+  }
+
+  .facts dl > div:last-child {
+    padding-block-end: 0;
+  }
+
+  .facts dd {
+    text-align: end;
+  }
+
+  .skeletonRow {
+    grid-template-columns: 1.55fr 1.15fr 0.8fr 0.95fr 1.15fr minmax(0, 6.5rem);
+    grid-template-areas: 'title step pill meta member date';
+    min-height: 3.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+
+  .next::before,
+  .state[data-state='failed']::before {
+    border-inline-start: 3px solid CanvasText;
+  }
+
+  .skeletonRow > span {
+    border: 1px solid GrayText;
+  }
+}

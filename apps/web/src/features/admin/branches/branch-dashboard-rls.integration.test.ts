@@ -171,15 +171,17 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
     const { adminUrl, runtimeUrl } = await guardBranchProofUrls();
 
     try {
-      const { sql } = await import('@interdomestik/database');
-      const { withTenantAuthority } =
-        await import('@interdomestik/database/tenant-authority-context');
       const { assertRlsConnectionRoleReady } = await import('@interdomestik/database/db');
       const { getBranchDashboard } = await import('@/actions/branch-dashboard');
       const { getBranchDashboardV2Data } =
         await import('@/features/admin/branches/dashboard-v2/server/getBranchDashboardV2Data');
       const { getAdminOverviewData } =
         await import('@/features/admin/overview/server/get-admin-overview-data');
+      const {
+        assertOfficeRestrictedRole,
+        assertOverviewQueueCounts,
+        assertOverviewVerificationLimit,
+      } = await import('./__tests__/branch-dashboard-rls.overview-queues.test-support');
       const { withOfficeFixture } =
         await import('./__tests__/branch-dashboard-rls.office-setup.test-support');
       const { assertOfficeAdminMemberReads, assertOfficeAgentMemberReads } =
@@ -188,106 +190,98 @@ describe.skipIf(!enabled)('branch dashboards with a restricted database role', (
       const token = process.env.S8_STAFF_DETAIL_RUN_TOKEN!;
       expect(token).toMatch(/^[a-f0-9]{16}$/);
       await assertRlsConnectionRoleReady();
-      await withOfficeFixture(adminUrl, token, async ([ks, mk], inactiveTenant, officeActor) => {
-        for (const [home, foreign] of [
-          [ks, mk],
-          [mk, ks],
-        ] as const) {
-          const manager = officeActor(home, 'branch_manager');
-          const [posture] = await withTenantAuthority(manager.authority, tx =>
-            tx.execute(sql`
-              select current_user as role,
-                     current_user = session_user as login,
-                     rolbypassrls as bypass,
-                     rolsuper as superuser,
-                     current_setting('row_security') as row_security,
-                     current_setting('app.current_access_tenant_id') as access_tenant,
-                     exists (
-                       select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                       where n.nspname = 'public'
-                         and c.relname in ('user', 'branches', 'claim', 'agent_clients')
-                         and pg_has_role(c.relowner, 'MEMBER')
-                     ) as owner_member
-              from pg_roles where rolname = current_user
-            `)
-          );
-          expect(posture).toEqual({
-            role: runtimeUrl.username,
-            login: true,
-            bypass: false,
-            superuser: false,
-            row_security: 'on',
-            access_tenant: home.tenantId,
-            owner_member: false,
-          });
+      await withOfficeFixture(
+        adminUrl,
+        token,
+        async ([ks, mk], inactiveTenant, officeActor, addPendingAttempts) => {
+          for (const [home, foreign] of [
+            [ks, mk],
+            [mk, ks],
+          ] as const) {
+            const manager = officeActor(home, 'branch_manager');
+            await assertOfficeRestrictedRole(runtimeUrl, home, manager);
 
-          mocks.captureException.mockClear();
-          mocks.authorize.mockResolvedValue(manager);
-          await expect(getBranchDashboard(home.ownBranch)).resolves.toMatchObject({
-            success: true,
-            data: { branch: { id: home.ownBranch }, stats: { openClaims: home.claimCount } },
-          });
-          await expect(getBranchDashboardV2Data(home.ownBranch)).resolves.toMatchObject({
-            branch: { id: home.ownBranch },
-            kpis: { openClaims: home.claimCount, totalMembers: 3, totalAgents: 2 },
-          });
-          expect(mocks.captureException).not.toHaveBeenCalled();
-          for (const branchId of [home.siblingBranch, foreign.ownBranch]) {
             mocks.captureException.mockClear();
-            await expect(getBranchDashboard(branchId)).resolves.toEqual({
-              success: false,
-              error: 'Access denied to this branch',
+            mocks.authorize.mockResolvedValue(manager);
+            await expect(getBranchDashboard(home.ownBranch)).resolves.toMatchObject({
+              success: true,
+              data: { branch: { id: home.ownBranch }, stats: { openClaims: home.claimCount } },
             });
-            await expect(getBranchDashboardV2Data(branchId)).resolves.toBeNull();
-            expect(mocks.captureException).toHaveBeenCalledExactlyOnceWith(
-              expect.objectContaining({ message: 'Forbidden: Branch Scope' }),
-              { extra: { assignedBranchId: home.ownBranch, branchId } }
-            );
-          }
-
-          for (const role of ['admin', 'tenant_admin'] as const) {
-            mocks.captureException.mockClear();
-            mocks.authorize.mockResolvedValue(officeActor(home, role));
-            await expect(getBranchDashboardV2Data(home.siblingBranch)).resolves.toMatchObject({
-              branch: { id: home.siblingBranch },
-              kpis: { openClaims: 1 },
+            await expect(getBranchDashboardV2Data(home.ownBranch)).resolves.toMatchObject({
+              branch: { id: home.ownBranch },
+              kpis: { openClaims: home.claimCount, totalMembers: 3, totalAgents: 2 },
+              oldestLateCase: {
+                id: `${home.tenantId}-claim-${home.claimCount - 1}`,
+                title: 'Office access proof',
+              },
             });
-            await expect(getBranchDashboardV2Data(foreign.ownBranch)).resolves.toBeNull();
             expect(mocks.captureException).not.toHaveBeenCalled();
-          }
+            for (const branchId of [home.siblingBranch, foreign.ownBranch]) {
+              mocks.captureException.mockClear();
+              await expect(getBranchDashboard(branchId)).resolves.toEqual({
+                success: false,
+                error: 'Access denied to this branch',
+              });
+              await expect(getBranchDashboardV2Data(branchId)).resolves.toBeNull();
+              expect(mocks.captureException).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ message: 'Forbidden: Branch Scope' }),
+                { extra: { assignedBranchId: home.ownBranch, branchId } }
+              );
+            }
 
-          for (const role of ['admin', 'tenant_admin', 'super_admin'] as const) {
-            const overview = await getAdminOverviewData(officeActor(home, role).authority);
-            expect(overview.kpis).toMatchObject({
-              totalMembers: 4,
-              totalAgents: 2,
-              totalActiveClaims: home.claimCount + 1,
-            });
-            expect(overview.claimsByBranch).toHaveLength(2);
-            expect(overview.claimsByBranch).toEqual(
-              expect.arrayContaining([
-                { branchId: home.ownBranch, branchName: home.ownBranch, count: home.claimCount },
-                { branchId: home.siblingBranch, branchName: home.siblingBranch, count: 1 },
-              ])
+            // The requested id also matches the branch assignment, but the row is foreign.
+            mocks.authorize.mockResolvedValue(
+              officeActor(home, 'branch_manager', foreign.ownBranch)
             );
-          }
+            await expect(getBranchDashboardV2Data(foreign.ownBranch)).resolves.toBeNull();
 
-          for (const role of ['staff', 'agent', 'member', 'auditor', 'global_support'] as const) {
-            mocks.captureException.mockClear();
-            mocks.authorize.mockResolvedValue(officeActor(home, role));
-            await expect(getBranchDashboardV2Data(home.ownBranch)).resolves.toBeNull();
-            expect(mocks.captureException).toHaveBeenCalledExactlyOnceWith(
-              expect.objectContaining({ message: 'Forbidden' }),
-              { extra: { branchId: home.ownBranch } }
-            );
-            await expect(getAdminOverviewData(officeActor(home, role).authority)).rejects.toThrow(
-              'Forbidden: Tenant Overview'
-            );
+            for (const role of ['admin', 'tenant_admin'] as const) {
+              mocks.captureException.mockClear();
+              mocks.authorize.mockResolvedValue(officeActor(home, role));
+              await expect(getBranchDashboardV2Data(home.siblingBranch)).resolves.toMatchObject({
+                branch: { id: home.siblingBranch },
+                kpis: { openClaims: 1 },
+              });
+              await expect(getBranchDashboardV2Data(foreign.ownBranch)).resolves.toBeNull();
+              expect(mocks.captureException).not.toHaveBeenCalled();
+            }
+
+            for (const role of ['admin', 'tenant_admin', 'super_admin'] as const) {
+              const actor = officeActor(home, role);
+              const overview = await getAdminOverviewData(actor.authority);
+              expect(overview.kpis).toMatchObject({
+                totalMembers: 4,
+                totalAgents: 2,
+                totalActiveClaims: home.claimCount + 1,
+              });
+              expect(overview.claimsByBranch).toHaveLength(2);
+              expect(overview.claimsByBranch).toEqual(
+                expect.arrayContaining([
+                  { branchId: home.ownBranch, branchName: home.ownBranch, count: home.claimCount },
+                  { branchId: home.siblingBranch, branchName: home.siblingBranch, count: 1 },
+                ])
+              );
+              await assertOverviewQueueCounts(home, actor, overview);
+            }
+
+            for (const role of ['staff', 'agent', 'member', 'auditor', 'global_support'] as const) {
+              mocks.captureException.mockClear();
+              mocks.authorize.mockResolvedValue(officeActor(home, role));
+              await expect(getBranchDashboardV2Data(home.ownBranch)).resolves.toBeNull();
+              expect(mocks.captureException).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ message: 'Forbidden' }),
+                { extra: { branchId: home.ownBranch } }
+              );
+              await expect(getAdminOverviewData(officeActor(home, role).authority)).rejects.toThrow(
+                'Forbidden: Tenant Overview'
+              );
+            }
+            await assertOfficeAdminMemberReads(officeActor, home, foreign, inactiveTenant);
+            await assertOfficeAgentMemberReads(officeActor, home, foreign);
           }
-          await assertOfficeAdminMemberReads(officeActor, home, foreign, inactiveTenant);
-          await assertOfficeAgentMemberReads(officeActor, home, foreign);
+          await assertOverviewVerificationLimit(ks, officeActor(ks, 'admin'), addPendingAttempts);
         }
-      });
+      );
     } finally {
       vi.unstubAllEnvs();
     }

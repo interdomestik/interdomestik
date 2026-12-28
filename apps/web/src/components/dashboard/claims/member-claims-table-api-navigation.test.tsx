@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
+import { FIXTURE_MEMBER_VIEWER, wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import claims from '@/messages/en/claims.json';
 import common from '@/messages/en/common.json';
 import {
@@ -77,6 +77,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
     const { commit } = renderTable('en', true);
     await screen.findByRole('link', { name: 'Flight Delay' });
+    fireEvent.click(screen.getByRole('button', { name: common.common.filter }));
     const draft = screen.getByTestId('member-claims-status-filter-draft');
     draft.focus();
     fireEvent.click(draft);
@@ -140,7 +141,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
     const { commit, queryClient } = renderTable();
     const firstRow = await screen.findByRole('link', { name: 'Flight Delay' });
-    const pageOneKey = ['claims', 'member', { page: 1 }];
+    const pageOneKey = ['claims', 'member', FIXTURE_MEMBER_VIEWER, { page: 1 }];
     const settled = queryClient.getQueryData<{ claims: Array<Record<string, unknown>> }>(
       pageOneKey
     );

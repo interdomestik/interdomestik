@@ -50,7 +50,14 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
       await expect(page.getByTestId('legacy-banner')).toHaveCount(0);
       await expect(page.getByTestId('legacy-surface-ready')).toHaveCount(0);
       if (item.role === 'member') {
-        const actions = page.getByTestId('member-dashboard-ready').getByTestId('member-start');
+        const portal = page.getByTestId('role-shell').getByTestId('member-dashboard-ready');
+        const summary = portal
+          .getByTestId('member-home-more')
+          .locator('summary')
+          .filter({ visible: true });
+        await expect(summary).toHaveCount(1);
+        await summary.click();
+        const actions = portal.getByTestId('member-start');
         await expect(actions.getByRole('link').first()).toHaveAttribute(
           'href',
           routes.memberNewClaim(testInfo)
@@ -111,7 +118,14 @@ test.describe('@smoke ida.localhost canonical dashboard smoke', () => {
       // prettier-ignore
       await gotoApp(p2, routes.member('en'), testInfo, { marker: 'member-dashboard-ready' });
       await p2.getByTestId('cookie-consent-accept').click();
-      const actions = p2.getByTestId('member-dashboard-ready').getByTestId('member-start');
+      const portal = p2.getByTestId('role-shell').getByTestId('member-dashboard-ready');
+      const disclosure = portal
+        .getByTestId('member-home-more')
+        .locator('summary')
+        .filter({ visible: true });
+      await expect(disclosure).toHaveCount(1);
+      await disclosure.click();
+      const actions = portal.getByTestId('member-start');
       const entry = actions.getByRole('link').first();
       const u = `${routes.memberNewClaim('en')}?mode=drafts`;
       await expect(entry).toHaveAttribute('href', u);

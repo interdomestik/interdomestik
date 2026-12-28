@@ -1,4 +1,5 @@
 import './page-vehicle-mocks.setup';
+import { ACKNOWLEDGE_MATRIX, REQUEST_MATRIX, hasFixture } from './page-workspace-request-fixture';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,8 +21,6 @@ import {
   requestsRegion,
   sectionLinks,
   submittedRequest,
-  type RequestFixtureName,
-  type WorkspaceLocale,
 } from './page-workspace-test-support';
 
 // Hoisted above every import so the real translator is bound before any module loads it.
@@ -30,38 +29,29 @@ vi.unmock('next-intl');
 const STAFF_REGIONS = [...WORKSPACE_REGIONS];
 const MANAGER_REGIONS = ['staff-claim-requests', 'staff-claim-context', 'staff-status-history'];
 const PRIVATE_ERROR = 'private DB detail at 10.0.0.4';
-const REQUEST_CASES = ['absent', 'open', 'submitted', 'fulfilled', 'error'] as const;
-type RequestCase = (typeof REQUEST_CASES)[number];
-const REQUEST_MATRIX: ReadonlyArray<readonly [WorkspaceLocale, RequestCase]> = LOCALES.flatMap(
-  locale => REQUEST_CASES.map(requestCase => [locale, requestCase] as const)
-);
-const ACKNOWLEDGE_MATRIX: ReadonlyArray<readonly [WorkspaceLocale, string, boolean]> =
-  LOCALES.flatMap(locale => [
-    [locale, 'staff-1', true] as const,
-    [locale, 'other-staff', false] as const,
-  ]);
-
-function hasFixture(requestCase: RequestCase): requestCase is RequestFixtureName {
-  return requestCase === 'open' || requestCase === 'submitted' || requestCase === 'fulfilled';
-}
-
 describe('staff case workspace hierarchy', () => {
   it.each(LOCALES)('puts handling and request work before secondary context (%s)', async locale => {
     await mockClaimOnce({ status: 'verification' });
     await renderWorkspacePage(locale);
 
     expect(screen.getByTestId('staff-claim-detail-ready')).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Broken windscreen' });
+    expect(heading).toBeVisible();
     expect(screen.getByTestId('staff-claim-workspace-reference')).toHaveTextContent(/^KS-0001$/);
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: `${claimText(locale, 'details.workspace.reference_label')} KS-0001`,
-      })
-    ).toBeVisible();
+    expect(heading).toHaveAccessibleDescription(
+      `${claimText(locale, 'details.workspace.reference_label')} KS-0001`
+    );
     expect(screen.getByTestId('staff-claim-workspace-header')).toHaveTextContent(
       claimText(locale, 'details.workspace.dossier_label')
     );
-    const summary = within(screen.getByTestId('staff-claim-dossier-summary'));
+    const dossier = screen.getByTestId('staff-claim-dossier-summary');
+    const navigation = screen.getByTestId('staff-claim-workspace-nav');
+    expect(dossier.closest('details')).toBeNull();
+    expect(navigation.parentElement).toHaveClass('sr-only', 'focus-within:not-sr-only');
+    const firstDestination = within(navigation).getAllByRole('link')[0];
+    firstDestination.focus();
+    expect(firstDestination).toHaveFocus();
+    const summary = within(dossier);
     expect(summary.getByText(claimText(locale, 'details.staff_claim.status'))).toBeVisible();
     expect(
       summary.getByText(claimText(locale, 'staff_queue.assignment_state.assigned'))

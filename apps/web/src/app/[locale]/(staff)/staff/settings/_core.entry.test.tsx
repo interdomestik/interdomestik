@@ -55,6 +55,8 @@ describe('account settings page', () => {
     expect(screen.getByTestId('change-password-form')).toBeInTheDocument();
     expect(screen.getByTestId('language-settings')).toBeInTheDocument();
     expect(screen.getByText('settings.profile.sectionTitle')).toBeInTheDocument();
+    // The frame has no heading: this page owns the one h1.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
   it('sends a request without a session to the localized login', async () => {

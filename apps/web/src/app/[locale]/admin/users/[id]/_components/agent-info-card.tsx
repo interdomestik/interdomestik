@@ -21,7 +21,7 @@ export async function AgentInfoCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium">{t('sections.agent')}</CardTitle>
+        <CardTitle as="h2">{t('sections.agent')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {agent ? (

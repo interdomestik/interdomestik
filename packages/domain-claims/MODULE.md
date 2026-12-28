@@ -12,6 +12,23 @@ Owns the claim case: its lifecycle state and the guarded transition between stat
 
 ## Public API
 
+The staff page can pass a `queue` option to `getStaffClaimsList` for a filtered page,
+counts across that same searchable queue, and the earliest overdue and upcoming deadlines.
+The result's `capped` flag identifies a search window with more than 2,000 candidates. The read
+takes the reader's assigned cases first, then unassigned cases, newest first in each set. The
+retained cases are paged newest first. When `assignedCap` is non-null, it gives the assigned-case
+scan limit. The late count then covers only retained cases and neither queue-wide deadline is
+reported. A localized task-label search checks the derived task or the unassigned state within
+those candidates.
+The existing tenant, branch and assignment scope applies to every result. Request and register
+attention is available only for the assigned staff member under the existing read admissions.
+The branch manager uses the plain list and count.
+
+`getStaffClaimDetail` includes the case title in the admitted case projection.
+`readStaffCaseQueueAttention(session, authority, claimId)` provides the assigned queue’s
+task and deadline for one case. The existing queue reader and scoped inputs enforce the staff
+identity, tenant, branch and current assignment. Read failures propagate.
+
 `listClaims` refuses an agent session, an agent authority, or the retired `agent_queue` scope before opening a transaction. Claims listing for other roles continues through the existing tenant and caller scope.
 
 The claim message write command refuses an agent principal before reading the claim or opening a transaction.
@@ -33,6 +50,7 @@ The package root exports `countStaffClaims(filters)` and `getStaffClaimsList(par
 `./support-handoffs/create` stores one message per draft: `operationId` is made when the draft is begun and gives the row its primary key. A repeat of the same message returns the stored id and writes no second row and no second audit record; the same id with another text, case, member or tenant is refused (`CONFLICT`). `./support-handoffs/receipt` exports `getMemberSupportHandoffReceipt(authority, handoffId)` and `getMemberSupportHandoffReceiptOfDraft(authority, operationId)` for the member's help page: the member's own message under exactly this id, with its stored time, whether it was answered and whether it was closed. Member and tenant come from the session authority only; every other role and a message of another member or tenant give null. A failed read throws.
 
 The package root exports `getMemberPendingInformationRequest(authority)` for the admitted member dashboard. It reads the earliest due open information request that has no submitted evidence, with the request ID breaking deadline ties. The projection holds the claim and request IDs, the member-visible document description and reason, and the office deadline. `waitingClaimIds` names every case of the member with such a request, the case of the returned request first. The registered session authority supplies the tenant, owner and role. The lookup admits members and the legacy `user` role for their own claims. A principal whose current role is `agent` receives `null` before the lookup, including for formerly owned claims. It returns `null` on a denied capability or when no request awaits evidence and propagates read failures. The selector is read-only and never reads insurer correspondence or changes upload, fulfilment, lifecycle, or storage access. The restricted-role proof is in `packages/database/test/claim-information-requests.test.ts` (`pnpm --filter @interdomestik/database test:rls`).
+The member list reuses this request selector through the package export `claims/member-pending-information-request`. It takes the existing tenant transaction and session authority, applies the same member capability and own-case conditions, and supplies the first outstanding request per case to the scoped list and its counts.
 
 `./claims/draft` — `updateDraftClaimCore` returns `UpdateDraftClaimResult`: `{ success: true }` or `{ success: false, error, code? }`. `code` is the contract a screen maps to catalogue text (R-09); `error` is an English diagnostic, never shown as is. Codes: `CONFLICT` (the draft's owner or lifecycle changed: nothing was written, reload and retry); `INVALID_PATH` (a new file without a verified initial upload intent, a read-only role, or an object already the document of another case, decided only after the intent was verified); `INVALID_BUCKET`, `INVALID_TYPE`, `INVALID_SIZE` (file metadata); `INVALID_PAYLOAD` (the same object twice in one request). Without `code`: not found, access denied, not a draft, schema refusal, or an unexpected failure (logged). `files` lists the files to attach: every entry is verified, a file already attached to this draft too (it then needs a still-valid intent and is not inserted again); a client should send only new files. Attachments are never removed by this command. Today no rendered screen calls the draft update (`apps/web/src/components/claims/claim-edit-form.tsx.disabled`); the screen that re-enables it maps these codes.
 

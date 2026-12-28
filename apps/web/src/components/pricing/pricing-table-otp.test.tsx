@@ -16,6 +16,21 @@ vi.mock('@/app/[locale]/(app)/member/membership/leave-sponsorship.core', () => (
 describe('PricingTable', () => {
   beforeEach(resetPricingTest);
 
+  it('returns an anonymous visitor to their plan without requesting a code or payment', () => {
+    render(<PricingTable billingTestMode={false} checkoutConfig={checkoutConfig} />);
+
+    const plan = screen.getByTestId('plan-cta-standard');
+    fireEvent.click(plan);
+    expect(screen.getByTestId('pricing-precheckout-confirmation')).toBeVisible();
+    fireEvent.click(screen.getByTestId('precheckout-cancel-cta'));
+
+    expect(plan).toHaveFocus();
+    expect(screen.queryByTestId('pricing-precheckout-confirmation')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pricing-otp-step')).not.toBeInTheDocument();
+    expect(authClient.emailOtp.sendVerificationOtp).not.toHaveBeenCalled();
+    expect(mockPaddle.Checkout.open).not.toHaveBeenCalled();
+  });
+
   it('sends an email OTP for anonymous self-serve onboarding', async () => {
     render(<PricingTable billingTestMode={false} checkoutConfig={checkoutConfig} />);
 

@@ -30,8 +30,8 @@
           "submit": "Regjistro Anëtarin"
         },
         "plans": {
-          "standard": "Standard (€ 20/vit)",
-          "family": "Familjar (€ 35/vit)"
+          "standard": "Plani standard",
+          "family": "Familjar"
         }
       },
       "panel": {

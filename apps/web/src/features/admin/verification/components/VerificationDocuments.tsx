@@ -3,6 +3,8 @@ import { toOpsDocuments } from '@/components/ops/adapters/verification';
 import { useTranslations } from 'next-intl';
 import { deniesClaimDocumentContent } from '@/app/api/documents/branch-manager-document-boundary';
 
+import styles from './verification-standard.module.css';
+
 interface VerificationDocumentsProps {
   viewerRole?: string | null;
   documents: {
@@ -23,6 +25,7 @@ export function VerificationDocuments({
 
   return (
     <OpsDocumentsPanel
+      className={styles.recordPanel}
       title={t('drawer.documents')}
       documents={opsDocs}
       emptyLabel={t('labels.missing_proof')}

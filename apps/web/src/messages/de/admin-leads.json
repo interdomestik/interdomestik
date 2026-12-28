@@ -149,6 +149,10 @@
         "updated": "Aktualisiert",
         "cashRecorded": "Barzahlung erfasst von {name}",
         "unknownActor": "Unbekannt"
+      },
+      "overview": {
+        "title": "Zahlungen zur Prüfung",
+        "pending": "Wartet auf Prüfung"
       }
     },
     "analytics": {

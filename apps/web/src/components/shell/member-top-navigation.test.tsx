@@ -45,14 +45,15 @@ describe("the member's top row on the computer", () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
   });
 
-  it('leaves the staff sidebar and its width alone', () => {
+  it('is not the row of the staff, which has its own in the same frame', () => {
     render(
       <StaffRoleShell user={{ id: 's', role: 'staff', name: 'S' }} adminAccess={false}>
         Work
       </StaffRoleShell>
     );
-    expect(state.breakpoint).toHaveBeenLastCalledWith(undefined);
-    expect(screen.getByTestId('role-shell-sidebar')).toBeInTheDocument();
+    expect(state.breakpoint).toHaveBeenLastCalledWith(900);
+    expect(screen.queryByTestId('role-shell-sidebar')).toBeNull();
+    expect(screen.getByTestId('staff-top-navigation')).toBeInTheDocument();
     expect(screen.queryByTestId('member-top-navigation')).toBeNull();
   });
 

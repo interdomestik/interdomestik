@@ -1,23 +1,17 @@
 'use client';
 
 import { updateUserAgent } from '@/actions/admin-users';
-import { GlassCard } from '@/components/ui/glass-card';
+import { CaseListState } from '@/components/office/case-list-state';
+import { Status } from '@interdomestik/ui';
+import { OfficeTable } from '@/components/office/office-table';
 import { Link, useRouter } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { getRoleLabel } from '@/lib/roles-i18n';
 import { isMember } from '@/lib/roles';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
-import { Badge } from '@interdomestik/ui/components/badge';
 import { Button } from '@interdomestik/ui/components/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui/components/table';
 import { formatPilotDate } from '@/lib/utils/date';
+import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -52,7 +46,7 @@ interface UsersTableProps {
   readonly agents: Agent[];
   readonly assignmentChoicesAvailable?: boolean;
   readonly showEmptyState?: boolean;
-  readonly showContainer?: boolean;
+  readonly caption?: string;
 }
 
 export function UsersTable({
@@ -60,7 +54,7 @@ export function UsersTable({
   agents,
   assignmentChoicesAvailable = true,
   showEmptyState = true,
-  showContainer = true,
+  caption,
 }: UsersTableProps): React.JSX.Element {
   const locale = useLocale();
   const t = useTranslations('admin.users_table');
@@ -70,17 +64,20 @@ export function UsersTable({
   const tenantIdFromQuery = searchParams.get('tenantId');
 
   // A dot-segment id ('.', '..') has no reachable profile URL, so it gets no link (1a w50).
-  const renderProfileLink = (id: string) => {
+  const renderProfileLink = (id: string, name: string) => {
     const segment = toLinkPathSegment(id, STATIC_CHILD_SEGMENTS.adminUsers);
-    if (!segment) return null;
+    if (!segment) return <span className="font-semibold">{name}</span>;
     return (
       <Button
         asChild
-        size="sm"
-        variant="ghost"
-        className="h-7 px-2 text-xs hover:bg-blue-500/10 hover:text-blue-500 border border-white/10"
+        variant="link"
+        className="min-h-11 max-w-full whitespace-normal !px-0 min-[900px]:underline max-[899.9px]:flex max-[899.9px]:w-full max-[899.9px]:justify-between max-[899.9px]:text-start"
       >
-        <Link href={withUsersListContext(`/admin/users/${segment}`)}>{t('view_profile')}</Link>
+        <Link href={withUsersListContext(`/admin/users/${segment}`)}>
+          <span className="min-w-0">{name || t('view_profile')}</span>
+          {name && <span className="sr-only"> {t('view_profile')}</span>}
+          <ChevronRight className="shrink-0 min-[900px]:hidden" aria-hidden="true" />
+        </Link>
       </Button>
     );
   };
@@ -91,17 +88,9 @@ export function UsersTable({
     const segment = user.unreadClaimId ? toLinkPathSegment(user.unreadClaimId) : null;
     if (!user.unreadCount || !segment) return null;
     return (
-      <Button
-        asChild
-        size="sm"
-        className="h-7 gap-2 px-3 text-xs font-semibold shadow-sm animate-pulse bg-amber-500 text-white hover:bg-amber-600 border-none"
-      >
+      <Button asChild variant="outline" className="min-h-11 max-w-full whitespace-normal">
         <Link href={withUsersListContext(`/admin/claims/${segment}`)}>
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-          </span>
-          {t('message_alert', { count: user.unreadCount })}
+          <Status tone="attention">{t('message_alert', { count: user.unreadCount })}</Status>
         </Link>
       </Button>
     );
@@ -177,102 +166,72 @@ export function UsersTable({
     }
   };
 
-  const tableContent = (
-    <Table>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent border-white/10">
-          <TableHead>{t('headers.user')}</TableHead>
-          <TableHead>{t('headers.role')}</TableHead>
-          <TableHead>{t('headers.identity_id')}</TableHead>
-          <TableHead>{t('headers.assigned_agent')}</TableHead>
-          <TableHead>{t('headers.joined')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {users.map(user => (
-          <TableRow
-            key={user.id}
-            className={`transition-colors border-white/5 ${
-              user.unreadCount
-                ? 'bg-amber-500/5 hover:bg-amber-500/10'
-                : 'hover:bg-white/5 dark:hover:bg-white/5'
-            }`}
-          >
-            <TableCell>
-              <div className="flex items-center gap-3">
-                <Avatar className="h-9 w-9 border border-white/10">
-                  <AvatarImage src={user.image || ''} />
-                  <AvatarFallback className="bg-white/10 text-muted-foreground">
-                    {user.name?.[0]?.toUpperCase() || 'U'}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col">
-                  <span className="font-medium">{user.name}</span>
-                  <span className="text-xs text-muted-foreground">{user.email}</span>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {user.tenantClassificationPending && (
-                      <Badge
-                        variant="outline"
-                        className="border-amber-200 bg-amber-50 text-amber-700"
-                      >
-                        {t('tenant_classification_pending')}
-                      </Badge>
-                    )}
-                    {renderProfileLink(user.id)}
-                    {renderAlertLink(user)}
-                  </div>
-                </div>
-              </div>
-            </TableCell>
-            <TableCell>
-              <Badge variant="outline" className="border-white/10 bg-white/5 text-muted-foreground">
-                {getRoleLabel(tCommon, user.role)}
-              </Badge>
-            </TableCell>
-            <TableCell>
-              {getIdentityValue(user) ? (
-                <code className="text-xs font-mono bg-white/5 px-1.5 py-0.5 rounded text-muted-foreground">
-                  {getIdentityValue(user)}
-                </code>
-              ) : (
-                <span className="text-muted-foreground text-xs">-</span>
-              )}
-            </TableCell>
-            <TableCell>
-              {isMember(user.role) ? (
-                <UsersAssignmentSelect
-                  label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
-                  unassignedLabel={t('unassigned')}
-                  disabled={!assignmentChoicesAvailable || loadingId === user.id}
-                  value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
-                  agents={agents}
-                  onValueChange={value =>
-                    handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
-                  }
-                />
-              ) : (
-                <span className="text-sm text-muted-foreground">{tCommon('none')}</span>
-              )}
-            </TableCell>
-            <TableCell className="text-sm text-muted-foreground">
-              {formatPilotDate(user.createdAt, locale, '-')}
-            </TableCell>
-          </TableRow>
-        ))}
-        {showEmptyState && users.length === 0 && (
-          <TableRow>
-            <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-              {t('no_users')}
-            </TableCell>
-          </TableRow>
-        )}
-      </TableBody>
-    </Table>
-  );
-
-  if (!showContainer) {
-    return tableContent;
+  if (showEmptyState && users.length === 0) {
+    return <CaseListState kind="empty" title={t('no_users')} />;
   }
 
-  return <GlassCard className="overflow-x-auto p-0">{tableContent}</GlassCard>;
+  const columns = [
+    { key: 'user', label: t('headers.user') },
+    { key: 'role', label: t('headers.role'), isAction: true },
+    { key: 'identity', label: t('headers.identity_id'), desktopOnly: true },
+    { key: 'agent', label: t('headers.assigned_agent') },
+    { key: 'joined', label: t('headers.joined'), desktopOnly: true },
+  ];
+
+  const rows = users.map(user => ({
+    key: user.id,
+    cells: {
+      user: (
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-muted min-[900px]:hidden"
+          >
+            {user.name?.[0]?.toUpperCase() || 'U'}
+          </span>
+          <Avatar className="hidden size-10 shrink-0 min-[900px]:flex">
+            <AvatarImage src={user.image || ''} />
+            <AvatarFallback>{user.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            {renderProfileLink(user.id, user.name ?? '')}
+            <div className="hidden min-[900px]:block">
+              <small>{user.email}</small>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3">
+              {renderAlertLink(user)}
+              {user.tenantClassificationPending && (
+                <Status tone="attention" className="hidden min-[900px]:inline-flex">
+                  {t('tenant_classification_pending')}
+                </Status>
+              )}
+            </div>
+          </div>
+        </div>
+      ),
+      role: (
+        <span className="max-[899.9px]:!ms-0 max-[899.9px]:rounded-full max-[899.9px]:bg-muted max-[899.9px]:px-2.5 max-[899.9px]:py-0.5 max-[899.9px]:text-[length:var(--fs-sm)] max-[899.9px]:font-semibold">
+          {getRoleLabel(tCommon, user.role)}
+        </span>
+      ),
+      identity: <span>{getIdentityValue(user) ?? '-'}</span>,
+      agent: isMember(user.role) ? (
+        <UsersAssignmentSelect
+          label={t('assign_agent_for', { name: user.name?.trim() || user.email })}
+          unassignedLabel={t('unassigned')}
+          disabled={!assignmentChoicesAvailable || loadingId === user.id}
+          value={assignedAgents[user.id] ?? (user.agentId || COMPANY_OWNED_VALUE)}
+          agents={agents}
+          onValueChange={value =>
+            handleAgentChange(user.id, user.agentId || COMPANY_OWNED_VALUE, value)
+          }
+        />
+      ) : (
+        <span>{tCommon('none')}</span>
+      ),
+      joined: <span>{formatPilotDate(user.createdAt, locale, '-')}</span>,
+    },
+  }));
+
+  return <OfficeTable caption={caption ?? t('sections.members')} columns={columns} rows={rows} />;
 }

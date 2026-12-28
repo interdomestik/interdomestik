@@ -28,6 +28,15 @@
       "title": "Ihre Übersicht",
       "disclaimer": "Nur Orientierung; Ergebnisse werden nicht versprochen.",
       "home": {
+        "add_photo": "Foto hinzufügen",
+        "chassis_hint": "Alle Buchstaben und Zahlen müssen lesbar sein.",
+        "chassis_missing": "Das Foto der Fahrgestellnummer fehlt.",
+        "check_phase": "In Prüfung",
+        "my_cases": "Meine Fälle",
+        "office_assessment": "Die Stelle bewertet den Schaden.",
+        "quick_access": "Schnellzugriff",
+        "report_accident": "Unfall melden",
+        "view_progress": "Verlauf ansehen",
         "none": "Sie haben keine offenen Fälle.",
         "several": "Offene Fälle",
         "several_hint": "Den Status jedes Falls finden Sie in der Liste.",
@@ -247,7 +256,7 @@
       },
       "membershipValue": {
         "label": "Wert der IDA-Mitgliedschaft",
-        "price": "Nur 20 €/Jahr",
+        "price": "Nur {price}/Jahr",
         "cardTitle": "Mitglied",
         "cardSubtitle": "Assistance rund um die Uhr",
         "benefits": {
@@ -265,7 +274,7 @@
             "highlight": "Kennen Sie den nächsten Schritt.",
             "body": "Erhalten Sie nach einem Unfall geführte Hilfe, halten Sie Dokumente geordnet und eröffnen Sie einen Fall, sobald die Mitgliedschaft aktiv ist.",
             "valueLabel": "Mitgliedschaft",
-            "value": "20 EUR/Jahr",
+            "value": "{price}/Jahr",
             "cta": "Assistance aktivieren"
           },
           "visitor_broker_tpl": {
@@ -274,7 +283,7 @@
             "highlight": "Halten Sie den Fall geordnet.",
             "body": "Nutzen Sie IDA, um zu dokumentieren, was passiert ist, Dateien zu sichern und mit einem an die Mitgliedschaft gebundenen Fallablauf fortzufahren.",
             "valueLabel": "Mitgliedschaft",
-            "value": "20 EUR/Jahr",
+            "value": "{price}/Jahr",
             "cta": "Assistance aktivieren"
           },
           "visitor_diaspora": {
@@ -283,7 +292,7 @@
             "highlight": "Beginnen Sie mit IDA.",
             "body": "Nutzen Sie die Assistance zur Orientierung nach einem Unfall, für den Kontext zur Grünen Karte, für Dokumente und klare nächste Schritte.",
             "valueLabel": "Mitgliedschaft",
-            "value": "20 EUR/Jahr",
+            "value": "{price}/Jahr",
             "cta": "Diaspora-Assistance aktivieren"
           },
           "member_active_no_case": {

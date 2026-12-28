@@ -115,6 +115,7 @@ export function mapClaimToOperationalRow(row: RawClaimRow): ClaimOperationalRow 
     diasporaCountry: claim.diasporaCountry,
     category: claim.category,
     status,
+    updatedAt: normalizeDate(claim.updatedAt),
   };
 }
 

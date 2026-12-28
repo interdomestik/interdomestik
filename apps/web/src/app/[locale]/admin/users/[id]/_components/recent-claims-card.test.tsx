@@ -38,7 +38,7 @@ describe('RecentClaimsCard', () => {
     const jsx = await RecentClaimsCard({ locale: 'en', recentClaims: mockClaims });
     render(jsx);
 
-    expect(screen.getByText('sections.recent_claims')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'sections.recent_claims' })).toBeInTheDocument();
     expect(screen.getByText('Claim 1')).toBeInTheDocument();
     expect(screen.getByText('100 EUR')).toBeInTheDocument();
   });

@@ -3,6 +3,7 @@ import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getBranchCashPendingCount } from '@/features/admin/branches/server/branch-cash-metrics';
 import { computeHealthScore } from '@/features/admin/health/health-model';
 import { getOpenClaimsFilter, getSlaBreachesFilter } from '@/features/admin/kpis/kpi-definitions';
+import { getOldestBranchLateCase } from '@/server/domains/claims/oldest-branch-late-case';
 import { delegateSuperAdminBranchOwner } from '@interdomestik/database';
 import {
   readTenantAuthority,
@@ -37,8 +38,9 @@ export async function getBranchDashboardV2Data(
 ): Promise<BranchDashboardV2Data | null> {
   return Sentry.withServerActionInstrumentation(
     'getBranchDashboardV2Data',
-    { recordResponse: true },
+    { recordResponse: false },
     async () => {
+      let managerBranchResolved = false;
       try {
         const authorized = await authorizeSessionTenant();
         if (!authorized) throw new UnauthorizedError('Unauthorized');
@@ -97,8 +99,10 @@ export async function getBranchDashboardV2Data(
           return null; // Return null if not found, allowing 404 handler to take over
         }
         const resolvedBranchId = branchResult.id;
+        managerBranchResolved = userRole === ROLES.branch_manager;
         // The tenant directory is not readable under RLS; currency comes from its fixed projection.
         const tenantCurrency = (await readTenantCurrency(tenantId)) ?? 'EUR';
+        const lateFilter = getSlaBreachesFilter();
 
         // Parallel Data Fetching
         const [
@@ -110,6 +114,7 @@ export async function getBranchDashboardV2Data(
           pipelineCounts,
           agentsData,
           staffData,
+          oldestLateCase,
         ] = await Promise.all([
           withTenantAuthority(authority, tx =>
             tx
@@ -134,7 +139,7 @@ export async function getBranchDashboardV2Data(
                 and(
                   eq(claims.branchId, resolvedBranchId),
                   eq(claims.tenantId, tenantId),
-                  getSlaBreachesFilter()
+                  lateFilter
                 )
               )
           ),
@@ -176,6 +181,10 @@ export async function getBranchDashboardV2Data(
           getAgentMetrics(resolvedBranchId, authority),
 
           getStaffLoad(resolvedBranchId, authority),
+
+          managerBranchResolved
+            ? getOldestBranchLateCase(resolvedBranchId, authority, lateFilter)
+            : null,
         ]);
 
         // Compute Branch Health
@@ -223,10 +232,13 @@ export async function getBranchDashboardV2Data(
             };
           }),
           staffLoad: staffData,
+          ...(managerBranchResolved && { oldestLateCase }),
         };
       } catch (error) {
         console.error('getBranchDashboardV2Data error:', error);
         Sentry.captureException(error, { extra: { branchId } });
+        // After the manager's branch has been verified, a failed read gets the route's retry UI.
+        if (managerBranchResolved) throw new Error('Branch dashboard read failed');
         return null;
       }
     }

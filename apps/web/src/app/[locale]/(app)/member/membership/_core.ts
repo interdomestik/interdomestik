@@ -1,5 +1,6 @@
 import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { isAgent } from '@/lib/roles.core';
+import { PUBLIC_PLANS, PUBLIC_PLAN_ORDER, type PublicPlanId } from '@/lib/public-plans';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
@@ -57,6 +58,7 @@ export type MemberMembershipOverview = {
   subscriptions: SubscriptionRecord[];
   /** Card proof from the same resolved membership the card page reads; null when it redirects. */
   cardSubscription: MemberCardSubscription | null;
+  publicOffer?: { subscriptionId: string; planId: PublicPlanId };
 };
 
 /** A fresh result per refusal, so no caller can mutate what another refusal returns. */
@@ -68,6 +70,28 @@ const emptyOverview = (): MemberMembershipOverview => ({
 /** What a screen says about a membership follows the rule that opens and closes the services. */
 const grantsAccess = (subscription: SubscriptionRecord, now: Date) =>
   membershipLifecycleGrantsAccess(getMembershipAccessBucket({ subscription, now }));
+
+/** Match the current public offer without adding offer fields to the workspace plan or card proof. */
+function matchPublicOffer(
+  row: typeof subscriptions.$inferSelect & {
+    plan: typeof membershipPlans.$inferSelect | null;
+  }
+) {
+  const { plan } = row;
+  const planId = PUBLIC_PLAN_ORDER.find(id => id !== 'free' && id === row.planId);
+  if (
+    !planId ||
+    !plan?.isActive ||
+    plan.id !== row.planKey ||
+    plan.tenantId !== row.tenantId ||
+    plan.tier !== planId ||
+    plan.interval !== 'year' ||
+    plan.currency !== 'EUR' ||
+    Math.round(Number(plan.price) * 100) !== PUBLIC_PLANS[planId].annualPriceCents
+  )
+    return undefined;
+  return { subscriptionId: row.id, planId };
+}
 
 export async function getMemberSubscriptionsCore(args: {
   userId: string;
@@ -142,6 +166,7 @@ export async function getMemberMembershipOverviewCore(args: {
     const record = await attachMembershipEntityDisclosure({
       ...row,
       ...direct,
+      plan: row.plan,
       ...(direct ? {} : { status: 'expired' as const }),
     });
     const [leaveEntryId] = await listLeavableSponsorEntries(tx, tenantId, args.userId, now);
@@ -151,7 +176,12 @@ export async function getMemberMembershipOverviewCore(args: {
       ...(directPeriodEnded ? { coverageStatus: 'expired' as const } : {}),
       ...(leaveEntryId ? { sponsorLeaveEntryId: leaveEntryId } : {}),
     };
-    return { subscriptions: [subscription], cardSubscription };
+    const publicOffer = direct ? matchPublicOffer({ ...direct, plan: row.plan }) : undefined;
+    return {
+      subscriptions: [subscription],
+      cardSubscription,
+      ...(publicOffer ? { publicOffer } : {}),
+    };
   });
 }
 

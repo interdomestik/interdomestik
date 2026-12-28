@@ -37,6 +37,14 @@ describe('mapClaimToOperationalRow', () => {
     expect(row.code).toBe('Test Claim');
   });
 
+  it('carries the date of the last change', () => {
+    const updatedAt = new Date('2026-12-23T10:00:00Z');
+    const statusUpdatedAt = new Date('2026-12-01T10:00:00Z');
+    const row = mapClaimToOperationalRow(mockRawRow({ updatedAt, statusUpdatedAt }));
+    expect(row.updatedAt).toEqual(updatedAt);
+    expect(mapClaimToOperationalRow(mockRawRow({ updatedAt: null })).updatedAt).toBeNull();
+  });
+
   it('CRITICAL INVARIANT: isUnassigned matches (staffId==null && staffOwned && !terminal)', () => {
     // Case 1: Unassigned + Staff Owned (submitted) => isUnassigned=true
     const row1 = mapClaimToOperationalRow(mockRawRow({ status: 'submitted', staffId: null }));

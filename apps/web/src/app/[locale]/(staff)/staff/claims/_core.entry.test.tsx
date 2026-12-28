@@ -1,11 +1,12 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { translateStaffQueueTestMessage } from './_core.entry.test-support';
 
 const hoisted = vi.hoisted(() => ({
   authorizeMock: vi.fn(),
+  pushMock: vi.fn(),
   locale: 'en',
   getSessionMock: vi.fn(async () => ({
     user: {
@@ -35,9 +36,7 @@ vi.mock('@/i18n/routing', () => ({
       {children}
     </a>
   ),
-  useRouter: () => ({
-    push: vi.fn(),
-  }),
+  useRouter: () => ({ push: hoisted.pushMock }),
 }));
 
 vi.mock('@/features/staff/claims/server/authorize-staff-claim-page', () => ({
@@ -144,49 +143,57 @@ describe('StaffClaimsPage', () => {
         branchId: 'branch-1',
       },
     });
-    hoisted.countStaffClaimsMock.mockResolvedValueOnce(3);
-    hoisted.getStaffClaimsListMock.mockResolvedValueOnce([
-      {
-        id: 'claim-mine',
-        claimNumber: 'KS-0001',
-        companyName: 'Acme',
-        title: 'Mine',
-        status: 'verification',
-        stageLabel: 'Verification',
-        updatedAt: '2026-03-01T00:00:00.000Z',
-        memberName: 'Member One',
-        memberNumber: 'M-001',
-        staffId: 'staff-1',
-        isDiasporaOrigin: true,
-        diasporaCountry: 'DE',
-      },
-      {
-        id: 'claim-open',
-        claimNumber: 'KS-0002',
-        companyName: 'Acme',
-        title: 'Open',
-        status: 'submitted',
-        stageLabel: 'Submitted',
-        updatedAt: '2026-03-01T00:00:00.000Z',
-        memberName: 'Member Two',
-        memberNumber: 'M-002',
-        staffId: null,
-      },
-      {
-        id: 'claim-other',
-        claimNumber: 'KS-0003',
-        companyName: 'Acme',
-        title: 'Other',
-        status: 'evaluation',
-        stageLabel: 'Evaluation',
-        updatedAt: '2026-03-01T00:00:00.000Z',
-        memberName: 'Member Three',
-        memberNumber: 'M-003',
-        staffId: 'staff-99',
-        assigneeName: 'Agim Ramadani',
-        assigneeEmail: 'agim@example.com',
-      },
-    ] as never);
+    hoisted.getStaffClaimsListMock.mockResolvedValueOnce({
+      page: 1,
+      attention: {},
+      capped: false,
+      assignedCap: null,
+      oldestLate: null,
+      nextDeadline: null,
+      counts: { all: 3, office: 3, member: 0, late: 0 },
+      claims: [
+        {
+          id: 'claim-mine',
+          claimNumber: 'KS-0001',
+          companyName: 'Acme',
+          title: 'Mine',
+          status: 'verification',
+          stageLabel: 'Verification',
+          updatedAt: '2026-03-01T00:00:00.000Z',
+          memberName: 'Member One',
+          memberNumber: 'M-001',
+          staffId: 'staff-1',
+          isDiasporaOrigin: true,
+          diasporaCountry: 'DE',
+        },
+        {
+          id: 'claim-open',
+          claimNumber: 'KS-0002',
+          companyName: 'Acme',
+          title: 'Open',
+          status: 'submitted',
+          stageLabel: 'Submitted',
+          updatedAt: '2026-03-01T00:00:00.000Z',
+          memberName: 'Member Two',
+          memberNumber: 'M-002',
+          staffId: null,
+        },
+        {
+          id: 'claim-other',
+          claimNumber: 'KS-0003',
+          companyName: 'Acme',
+          title: 'Other',
+          status: 'evaluation',
+          stageLabel: 'Evaluation',
+          updatedAt: '2026-03-01T00:00:00.000Z',
+          memberName: 'Member Three',
+          memberNumber: 'M-003',
+          staffId: 'staff-99',
+          assigneeName: 'Agim Ramadani',
+          assigneeEmail: 'agim@example.com',
+        },
+      ],
+    } as never);
 
     const tree = await StaffClaimsPage({
       params: Promise.resolve({ locale: 'en' }),
@@ -197,7 +204,7 @@ describe('StaffClaimsPage', () => {
 
     expect(
       screen.getAllByTestId('staff-claim-assignment-state').map(node => node.textContent)
-    ).toEqual(['Assigned to you', 'Unassigned', 'Assigned to Agim Ramadani']);
+    ).toEqual(['Assigned to you', 'No one responsible', 'Assigned to Agim Ramadani']);
     expect(screen.getByTestId('staff-claim-origin-badge')).toHaveTextContent(
       'Diaspora / Green Card'
     );
@@ -212,13 +219,15 @@ describe('StaffClaimsPage', () => {
 
     render(tree);
 
-    expect(screen.getByTestId('staff-claims-assignment-filters')).toHaveTextContent(
-      'Assignment filter'
+    expect(screen.getByRole('combobox', { name: 'Assignment filter' })).toBe(
+      screen.getByTestId('staff-claims-assignment-filters')
     );
-    expect(screen.getByTestId('staff-claims-status-filters')).toHaveTextContent('Status filter');
+    expect(screen.getByRole('combobox', { name: 'Status filter' })).toBe(
+      screen.getByTestId('staff-claims-status-filters')
+    );
   });
 
-  it('builds locale-relative filter hrefs so localized links do not double-prefix the route', async () => {
+  it('builds locale-relative filter addresses so the router does not double-prefix the route', async () => {
     const tree = await StaffClaimsPage({
       params: Promise.resolve({ locale: 'sq' }),
       searchParams: Promise.resolve({
@@ -230,17 +239,20 @@ describe('StaffClaimsPage', () => {
 
     render(tree);
 
-    expect(screen.getByTestId('staff-claims-assigned-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?status=verification&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-status-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=unassigned&search=Acme'
-    );
+    hoisted.pushMock.mockClear();
+    for (const group of ['assignment', 'status']) {
+      fireEvent.change(screen.getByTestId(`staff-claims-${group}-filters`), {
+        target: { value: 'all' },
+      });
+    }
+
+    expect(hoisted.pushMock.mock.calls).toEqual([
+      ['/staff/claims?status=verification&search=Acme'],
+      ['/staff/claims?assigned=unassigned&search=Acme'],
+    ]);
   });
 
-  it('passes and renders the diaspora filter state in staff queue links', async () => {
+  it('passes and renders the diaspora filter state in the staff queue', async () => {
     const tree = await StaffClaimsPage({
       params: Promise.resolve({ locale: 'en' }),
       searchParams: Promise.resolve({
@@ -255,11 +267,11 @@ describe('StaffClaimsPage', () => {
         diasporaOrigin: 'diaspora',
       })
     );
-    expect(screen.getByTestId('staff-claims-diaspora-filters')).toHaveTextContent('Origin filter');
-    expect(screen.getByTestId('staff-claims-diaspora-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims'
-    );
+    const origin = screen.getByRole('combobox', { name: 'Origin filter' });
+    expect(origin).toHaveValue('diaspora');
+    hoisted.pushMock.mockClear();
+    fireEvent.change(origin, { target: { value: 'all' } });
+    expect(hoisted.pushMock).toHaveBeenCalledExactlyOnceWith('/staff/claims');
     expect(screen.getByDisplayValue('diaspora')).toHaveAttribute('name', 'diaspora');
   });
 });

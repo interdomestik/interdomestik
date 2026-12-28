@@ -1,0 +1,218 @@
+/* Presentation adapters for the sealed admin list markup. */
+.head > [data-slot='page-head'] {
+  margin-bottom: 0.375rem;
+}
+
+.region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+/* The page announces how many cases the read found; here it is also seen, as the line under the
+   title. The margin takes back the gap between the head and this region. */
+.region.region > output:not(:empty) {
+  position: static;
+  order: -1;
+  width: auto;
+  height: auto;
+  margin: -1.125rem 0 0.375rem;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+/* No box around the page: the list is the panel. */
+div:has(> .region.region.region) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+
+/* The status tabs, the bar and the stage beside it share the gap of the region. */
+.region.region [data-slot='filter-bar'] {
+  margin-bottom: 0;
+}
+
+.region.region [data-office-stage] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Below 900 px the filter block is its own small grid; above, its parts join the region's. */
+.region [data-office-filters] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+/* On the phone the stage belongs to the lists behind the one button "Filters". */
+@media (max-width: 899.9px) {
+  .region.region > output:not(:empty) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .region:has([data-slot='filter-toggle'][aria-expanded='false']) [data-office-stage] {
+    display: none;
+  }
+}
+
+/* The sealed admin page already supplies the same status and document links. */
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  border: 1px solid hsl(var(--border));
+  border-top-color: hsl(var(--border-subtle));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--surface));
+  padding: var(--sp-4) 1.125rem;
+  color: hsl(var(--muted-foreground));
+}
+
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > span:empty {
+  display: none;
+}
+
+:is(.region :global(#admin-claims-pagination-status), .pagination [data-office-page-status]) {
+  flex: 1 1 8rem;
+  color: inherit;
+  text-align: start;
+  font-size: var(--fs-14);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control);
+  min-height: var(--control);
+  max-width: 100%;
+  padding: var(--sp-2) 1.125rem;
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: var(--radius);
+  background: hsl(var(--surface));
+  color: hsl(var(--primary));
+  font-size: var(--fs-body);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a:hover {
+  background: hsl(var(--primary-soft));
+  border-color: hsl(var(--primary));
+}
+
+:is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.region [data-office-list]:has(+ nav[aria-labelledby='admin-claims-pagination-status']),
+section:has(+ .pagination) [data-office-list] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.region [data-office-list] + nav[aria-labelledby='admin-claims-pagination-status'],
+section:has([data-office-list]) + .pagination {
+  margin-block-start: calc(-1 * var(--sp-3));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* The sealed page has the position between its two links; it is seen first, as on the other lists. */
+.region :global(#admin-claims-pagination-status) {
+  order: -1;
+}
+
+.loading {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* The bar, the stage and the table are one panel here too; the stage is a bar of its own. */
+.region
+  [data-office-filters]:has(~ :is([data-office-stage], [data-office-list]))
+  > [data-slot='filter-bar'],
+.region.region > [data-office-stage]:has(+ [data-office-list]) {
+  margin-block-end: calc(-1 * var(--sp-3));
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.region.region > [data-office-stage] {
+  border-block-start: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  padding-block-start: 0;
+}
+
+.region [data-office-stage] ~ [data-office-list] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+@media (forced-colors: active) {
+  :is(.region nav[aria-labelledby='admin-claims-pagination-status'], .pagination) > a {
+    border-color: ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-admin-claims-list]:has(.region) {
+    animation: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .region {
+    grid-template-columns: minmax(0, 1fr) fit-content(19.5rem);
+    grid-auto-flow: row dense;
+    column-gap: 0;
+  }
+
+  /* The tabs take the whole width, the stage stands in one row with the other lists. */
+  .region [data-office-filters] {
+    display: contents;
+  }
+
+  .region > *,
+  .region [data-office-filters] > * {
+    grid-column: 1 / -1;
+  }
+
+  .region [data-office-filters]:has(~ [data-office-stage]) > [data-slot='filter-bar'] {
+    grid-column: 1;
+    border-inline-end: 0;
+    border-start-end-radius: 0;
+    padding-inline-end: 0.625rem;
+  }
+
+  .region.region > [data-office-stage] {
+    grid-column: 2;
+    border-block-start: 1px solid hsl(var(--border));
+    border-inline-start: 0;
+    border-start-end-radius: var(--radius-panel);
+    padding-block-start: var(--sp-4);
+    padding-inline-start: 0;
+  }
+}

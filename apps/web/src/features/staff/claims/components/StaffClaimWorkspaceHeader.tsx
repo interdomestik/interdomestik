@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import styles from './staff-claim-dossier.module.css';
 import type { StaffClaimDossier } from './staff-claim-workspace-view';
 import { StaffQueueBackLink } from './staff-queue-back-link';
@@ -15,6 +16,8 @@ export type StaffClaimSectionLink = Readonly<{
 export function StaffClaimWorkspaceHeader({
   back,
   backLabel,
+  caseTitle,
+  collapseIndex = false,
   dossier,
   navLabel,
   referenceLabel,
@@ -24,36 +27,16 @@ export function StaffClaimWorkspaceHeader({
   /** The queue back-link: the plain queue, plus the queue view this tab opened the claim from. */
   back: Readonly<{ locale: string; claimId: string; role?: string | null }>;
   backLabel: string;
+  caseTitle?: string;
+  collapseIndex?: boolean;
   dossier: StaffClaimDossier;
   navLabel: string;
   referenceLabel: string;
   statusLabel: string;
   sections: readonly StaffClaimSectionLink[];
 }>) {
-  return (
-    <header className={styles.header} data-testid="staff-claim-workspace-header">
-      <div className={styles.identity}>
-        <StaffQueueBackLink
-          claimId={back.claimId}
-          className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-muted-foreground underline underline-offset-4 motion-safe:transition-colors hover:text-slate-900"
-          locale={back.locale}
-          policy={staffQueueReturnPolicy(back.role)}
-        >
-          {backLabel}
-        </StaffQueueBackLink>
-        <div className={styles.reference}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {dossier.label}
-          </p>
-          <h1
-            aria-label={`${referenceLabel} ${dossier.reference}`}
-            className="font-bold tracking-tight"
-            data-testid="staff-claim-workspace-reference"
-          >
-            {dossier.reference}
-          </h1>
-        </div>
-      </div>
+  const facts = (
+    <>
       <dl className={styles.summary} data-testid="staff-claim-dossier-summary">
         <div>
           <dt>{dossier.statusTerm}</dt>
@@ -85,6 +68,62 @@ export function StaffClaimWorkspaceHeader({
           </ul>
         </nav>
       ) : null}
+    </>
+  );
+  return (
+    <header className={styles.header} data-testid="staff-claim-workspace-header">
+      <div className={styles.identity}>
+        <StaffQueueBackLink
+          claimId={back.claimId}
+          className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-primary underline underline-offset-4"
+          locale={back.locale}
+          policy={staffQueueReturnPolicy(back.role)}
+        >
+          <ArrowLeft aria-hidden="true" className="me-2 size-4 shrink-0" />
+          {backLabel}
+        </StaffQueueBackLink>
+        <div className={styles.reference}>
+          <p
+            className={
+              collapseIndex
+                ? 'sr-only'
+                : 'text-xs font-semibold uppercase tracking-wide text-muted-foreground'
+            }
+          >
+            {dossier.label}
+          </p>
+          {caseTitle ? (
+            <>
+              <h1
+                className="font-bold tracking-tight"
+                aria-describedby="staff-case-reference-label"
+              >
+                {caseTitle}
+              </h1>
+              <p
+                className="text-sm text-muted-foreground"
+                data-testid="staff-claim-workspace-reference"
+                aria-hidden="true"
+              >
+                {dossier.reference}
+              </p>
+              <span
+                id="staff-case-reference-label"
+                hidden
+              >{`${referenceLabel} ${dossier.reference}`}</span>
+            </>
+          ) : (
+            <h1 className="font-bold tracking-tight" data-testid="staff-claim-workspace-reference">
+              {dossier.reference}
+            </h1>
+          )}
+        </div>
+      </div>
+      {collapseIndex ? (
+        <div className={`${styles.index} sr-only focus-within:not-sr-only`}>{facts}</div>
+      ) : (
+        facts
+      )}
     </header>
   );
 }

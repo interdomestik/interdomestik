@@ -86,6 +86,45 @@ async function collectHeader(header: Locator, info: TestInfo, label: string) {
   expect(result.violations, label).toEqual([]);
 }
 test.describe('public header overflow containment', () => {
+  for (const locale of ['sq', 'mk'] as const) {
+    test(`keeps the accident action visible with the cookie notice open in ${locale}`, async ({
+      browser,
+    }, info) => {
+      await withAnonymousPage(browser, info, async page => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await gotoApp(page, routes.home(locale), info, { marker: 'public-entry-hero' });
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        const notice = page.getByTestId('cookie-consent-banner');
+        const accident = page.getByTestId('public-home-accident');
+        await expect(notice).toBeInViewport();
+        await expect(accident).toBeInViewport({ ratio: 1 });
+        await settle(page);
+
+        const noticeBounds = await notice.boundingBox();
+        expect(noticeBounds).not.toBeNull();
+        const geometry = await accident.evaluate((link, bounds) => {
+          const { left, right, top, bottom, width, height } = link.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+          return {
+            fullyVisible: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight,
+            overlapsNotice:
+              bounds !== null &&
+              left < bounds.x + bounds.width &&
+              right > bounds.x &&
+              top < bounds.y + bounds.height &&
+              bottom > bounds.y,
+            receivesPointer: link.contains(hit),
+          };
+        }, noticeBounds);
+        expect(geometry).toEqual({
+          fullyVisible: true,
+          overlapsNotice: false,
+          receivesPointer: true,
+        });
+      });
+    });
+  }
+
   test('has zero header-owned violations across the stress matrix', async ({ browser }, info) => {
     test.setTimeout(180_000);
     await withAnonymousPage(browser, info, async page => {

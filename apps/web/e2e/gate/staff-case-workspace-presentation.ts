@@ -1,4 +1,5 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { openStaffCaseRow } from './staff-case-disclosures';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 export type PresentationMetrics = {
   rootFontSizePx: number;
@@ -18,6 +19,8 @@ export type AnchorGeometry = {
   compactHeaderCount: number;
   headerBottomPx: number;
   headerHeightPx: number;
+  /** Top of the phone's dock, or the foot of the window where there is none. */
+  dockTopPx: number;
   targetTopPx: number;
   headingTopPx: number | null;
   targetGapPx: number;
@@ -133,7 +136,7 @@ export function expectNoHorizontalOverflow(metrics: PresentationMetrics) {
 /**
  * Measures the scrolled position of a section destination against the real shared header. The
  * header is located by the shipped responsive-compact marker, falling back to the single sticky
- * header actually rendered, so the comparison uses measured geometry rather than assumed heights.
+ * header actually rendered, then to the phone's, which scrolls away with the page, so the comparison uses measured geometry rather than assumed heights.
  */
 export async function anchorGeometry(page: Page, section: string): Promise<AnchorGeometry> {
   const workspace = await workspaceRoot(page);
@@ -141,9 +144,15 @@ export async function anchorGeometry(page: Page, section: string): Promise<Ancho
     const headers = Array.from(document.querySelectorAll('header'));
     const sticky = headers.filter(element => getComputedStyle(element).position === 'sticky');
     const compact = headers.filter(element => element.dataset.density === 'responsive-compact');
-    const header = compact[0] ?? sticky[0] ?? null;
+    const header =
+      compact[0] ?? sticky[0] ?? document.querySelector<HTMLElement>('[data-role-shell-header]');
     const headerRect = header ? header.getBoundingClientRect() : null;
-    const headerBottomPx = headerRect ? Math.round(headerRect.bottom) : -1;
+    // A header that scrolled away covers nothing; the window's own edge is then the limit.
+    const headerBottomPx = headerRect ? Math.max(0, Math.round(headerRect.bottom)) : -1;
+    const dock = document
+      .querySelector('[data-role-shell-bottom-navigation]')
+      ?.getBoundingClientRect();
+    const dockTopPx = dock?.height ? Math.round(dock.top) : window.innerHeight;
     const target = root.querySelector(`[id="${id}"]`);
     const heading = target ? target.querySelector('h1, h2, h3') : null;
     const targetTopPx = target ? Math.round(target.getBoundingClientRect().top) : Number.NaN;
@@ -153,6 +162,7 @@ export async function anchorGeometry(page: Page, section: string): Promise<Ancho
       stickyHeaderCount: sticky.length,
       compactHeaderCount: compact.length,
       headerBottomPx,
+      dockTopPx,
       headerHeightPx: headerRect ? Math.round(headerRect.height) : -1,
       targetTopPx,
       headingTopPx,
@@ -189,10 +199,86 @@ export async function expectAnchorBelowStickyHeader(
     body: JSON.stringify(geometry, null, 2),
     contentType: 'application/json',
   });
-  expect(geometry.stickyHeaderCount).toBe(1);
+  // Design standard 1.0: the computer's bar stays on top, the phone's scrolls away.
+  expect(geometry.stickyHeaderCount).toBe((page.viewportSize()?.width ?? 0) >= 900 ? 1 : 0);
   expect(geometry.headerHeightPx).toBeGreaterThan(0);
   expect(geometry.targetGapPx).toBeGreaterThanOrEqual(0);
   expect(geometry.headingTopPx).not.toBeNull();
   expect(geometry.headingGapPx ?? -1).toBeGreaterThanOrEqual(0);
+  expect(geometry.headingTopPx ?? Infinity).toBeLessThan(geometry.dockTopPx);
   return geometry;
+}
+
+export async function expectReflow(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        document: document.documentElement.scrollWidth <= window.innerWidth,
+        body: document.body.scrollWidth <= window.innerWidth,
+      }))
+    )
+    .toEqual({ document: true, body: true });
+}
+
+/** An account entry of the open sheet leads to its page: the sheet is gone, the page has the focus. */
+export async function expectAccountEntryOpensPage(page: Page): Promise<void> {
+  const nav = page.getByTestId('role-shell-bottom-nav');
+  await nav.getByRole('button').click();
+  await page.getByRole('dialog').getByTestId('sidebar-user-menu-button').click();
+  await page.getByRole('menu').locator('a[href$="/staff/settings"]').click();
+  await expect(page).toHaveURL(/\/staff\/settings$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
+  await nav.locator('a[href$="/staff/claims"]').click();
+  await expect(page.getByTestId('staff-claims-queue').first()).toBeVisible();
+}
+
+export async function readStaffQueueFacts(row: Locator) {
+  const reference = row.getByTestId('staff-claim-reference');
+  const memberNumber = row.getByTestId('staff-claim-member-number');
+  const updated = row.locator('[data-office-column="updated"]');
+  await expect(reference).toBeVisible();
+  const caseNumber = (await reference.innerText()).trim();
+  const member = (await memberNumber.count())
+    ? (await memberNumber.innerText()).replace(/^#/u, '')
+    : null;
+  const date = (await updated.count()) ? (await updated.innerText()).trim() : null;
+  const phase = row.getByTestId('staff-claim-phase');
+  await expect(phase).toBeVisible();
+  const phaseLabel = await phase.innerText();
+  const cellCount = await row.locator('td').count();
+  return { caseNumber, member, date, phaseLabel, cellCount };
+}
+
+export async function expectStaffQueueDetailFacts(
+  page: Page,
+  row: Locator,
+  facts: Awaited<ReturnType<typeof readStaffQueueFacts>>
+) {
+  const { caseNumber, member, date, phaseLabel, cellCount } = facts;
+  await expect(row.locator('td')).toHaveCount(cellCount);
+  await expect(row.getByTestId('staff-claim-phase')).toHaveText(phaseLabel);
+  await expect(row.getByTestId('staff-claim-reference')).toBeHidden();
+  await expect(row.getByTestId('staff-claim-member-number')).toBeHidden();
+  await expect(row.locator('[data-office-column="updated"]')).toBeHidden();
+  await row.getByTestId('staff-claims-view').click();
+  const detail = page.getByTestId('staff-claim-detail-ready').filter({ visible: true });
+  await openStaffCaseRow(detail.getByTestId('staff-claim-detail-member'));
+  await expect(detail.getByTestId('staff-claim-workspace-reference')).toHaveText(caseNumber);
+  if (member) await expect(detail.getByTestId('staff-claim-detail-member')).toContainText(member);
+  if (date) await expect(detail.getByTestId('staff-claim-detail-claim')).toContainText(date);
+}
+
+export async function expectLastStaffActionAboveDock(page: Page, queue: Locator) {
+  const lastAction = queue.getByTestId('staff-claims-view').last();
+  await lastAction.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const dock = page.getByTestId('role-shell-bottom-nav');
+  await expect
+    .poll(async () => {
+      const action = await lastAction.boundingBox();
+      const bar = await dock.boundingBox();
+      return action && bar && action.y >= 0 && action.y + action.height <= bar.y;
+    })
+    .toBe(true);
 }

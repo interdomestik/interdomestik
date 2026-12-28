@@ -38,7 +38,17 @@ test.describe('Unified Member Portal', () => {
     await expect(regions).toHaveCount(2);
     await expect(portal.getByTestId('member-portal-disclaimer')).toHaveCount(1);
     await expect(portal.getByTestId('member-portal-disclaimer')).toHaveText(copy.disclaimer);
-    await expect(portal.getByRole('heading', { level: 1 })).toHaveText(copy.title);
+    const greeting = copy.home.greeting.split('{name}');
+    const heading = portal.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveCount(1);
+    await expect(heading).toContainText(greeting[0]!.trim());
+    const summary = page
+      .getByTestId('role-shell')
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     await expect(regions.nth(0)).toHaveAccessibleName(copy.regions.case.label);
     await expect(regions.nth(1)).toHaveAccessibleName(copy.regions.actions.label);
     expect(
@@ -48,11 +58,11 @@ test.describe('Unified Member Portal', () => {
         return Boolean(
           disclaimer &&
           firstRegion &&
-          disclaimer.compareDocumentPosition(firstRegion) & Node.DOCUMENT_POSITION_FOLLOWING
+          disclaimer.compareDocumentPosition(firstRegion) & Node.DOCUMENT_POSITION_PRECEDING
         );
       })
     ).toBe(true);
-    // The frame's navigation replaces the page's own shortcut row; immediate help stays on the page.
+    // The shell navigation and the quick entries both keep their destinations.
     await expect(portal.getByRole('navigation')).toHaveCount(0);
     const navigation = page.getByTestId('role-shell').locator('nav');
     for (const path of ['claims', 'documents', 'membership']) {
@@ -125,29 +135,36 @@ test.describe('Unified Member Portal', () => {
     test(`keeps reflow and targets: ${width}`, async ({ authenticatedPage: page }, testInfo) => {
       await page.setViewportSize({ width, height });
       await openPortal(page, testInfo);
-      const portal = page.getByTestId('member-dashboard-ready').first();
-      const regions = portal.locator('section[aria-label]');
-      const links = portal.locator('a:visible');
-      // prettier-ignore
-      const settled = ['li,[role="alert"]', 'a'];
-      for (const [index, selector] of settled.entries())
-        await expect(regions.nth(index).locator(selector).first()).toBeVisible();
+      const portal = page
+        .getByTestId('role-shell')
+        .getByTestId('member-dashboard-ready')
+        .filter({ visible: true });
+      const more = portal.getByTestId('member-home-more');
+      const summary = more.locator(':scope > summary').filter({ visible: true });
+      await expect(summary).toHaveCount(1);
+      await summary.click();
+      const cases = more.getByTestId('member-home-case-list');
+      const start = more.getByTestId('member-start').getByRole('link');
+      await expect(cases.locator('li,[role="alert"]').first()).toBeVisible();
+      await expect(start).toBeVisible();
 
       // prettier-ignore
       expect(await portal.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       // prettier-ignore
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       // prettier-ignore
-      expect(await links.evaluateAll(nodes => nodes.every(node => { const box = node.getBoundingClientRect(); return box.height >= 44 && box.width >= 44; }))).toBe(true);
+      expect(await portal.locator('a:visible').or(summary).evaluateAll(nodes => nodes.every(node => { const box = node.getBoundingClientRect(); return box.height >= 44 && box.width >= 44; }))).toBe(true);
 
-      const start = regions.nth(1).getByRole('link');
-      const membership = portal.locator(`a[href="${routes.memberMembership(testInfo)}"]`);
-      const help = portal.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`);
-      // Task, card, cases, start, help: the keyboard follows the page.
-      await membership.focus();
+      const membership = more
+        .getByTestId('member-membership-access')
+        .locator(`a[href="${routes.memberMembership(testInfo)}"]`);
+      const help = more.locator(`a[href="/${routes.getLocale(testInfo)}/help-now"]`);
+      // More, card, cases, start, help: the keyboard follows the page.
+      await summary.focus();
+      await page.keyboard.press('Tab');
       await expect(membership).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(regions.nth(0).getByRole('listitem').first().getByRole('link')).toBeFocused();
+      await expect(cases.getByRole('listitem').first().getByRole('link')).toBeFocused();
       await start.focus();
       await page.keyboard.press('Tab');
       await expect(help).toBeFocused();

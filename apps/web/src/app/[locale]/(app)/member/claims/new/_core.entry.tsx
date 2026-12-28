@@ -2,13 +2,14 @@ import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-ste
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { getFreeStartDraftAccount } from '@/actions/free-start-drafts';
 import { ClaimDraftIntake } from '@/components/claims/claim-draft-intake';
+import { MemberPage } from '@/components/member-page/member-page';
 import { evaluateNeutralOtpHost } from '@/app/api/auth/[...all]/neutral-otp-boundary';
 import { loadMessagesForNamespaces } from '@/i18n/messages';
 import { Link } from '@/i18n/routing';
 import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
 import { hasActiveMembership } from '@interdomestik/domain-membership-billing/subscription';
 import { ensureTenantId } from '@interdomestik/shared-auth';
-import { Button } from '@interdomestik/ui';
+import { Button, Card, PageHead, StateBlock } from '@interdomestik/ui';
 import { ShieldAlert } from 'lucide-react';
 import { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -98,31 +99,25 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
 
   if (!hasAccess && !managerOnly) {
     return (
-      <div
-        className="flex min-w-0 flex-col [overflow-wrap:anywhere] sm:h-full"
-        data-testid="new-claim-page-ready"
-      >
-        <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="flex min-h-16 items-center px-3 py-3 sm:px-6">
-            <h1 className="text-lg font-bold leading-[1.35]">{t('new')}</h1>
-          </div>
-        </div>
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <div className="flex flex-col items-center max-w-md mx-auto space-y-4">
-            <div className="bg-orange-100 p-4 rounded-full dark:bg-orange-900/20">
-              <ShieldAlert className="h-10 w-10 text-orange-600 dark:text-orange-400" />
-            </div>
-            <h2 className="text-2xl font-bold">{t('gate.membership_required_title')}</h2>
-            <p className="text-muted-foreground">{t('gate.membership_required_message')}</p>
-            <Button
-              asChild
-              className="mt-4 h-auto min-h-14 w-full whitespace-normal bg-orange-700 py-3 text-white hover:bg-orange-800 sm:w-auto [@media(any-pointer:coarse)]:min-h-14"
-            >
-              <Link href="/pricing">{t('gate.view_plans')}</Link>
-            </Button>
-          </div>
-        </div>
-      </div>
+      <MemberPage data-testid="new-claim-page-ready">
+        <PageHead title={t('new')} />
+        <Card className="px-5">
+          <StateBlock
+            kind="empty"
+            icon={<ShieldAlert />}
+            title={t('gate.membership_required_title')}
+            description={t('gate.membership_required_message')}
+            action={
+              <Button
+                asChild
+                className="h-auto min-h-14 w-full whitespace-normal py-3 sm:w-auto [@media(any-pointer:coarse)]:min-h-14"
+              >
+                <Link href="/pricing">{t('gate.view_plans')}</Link>
+              </Button>
+            }
+          />
+        </Card>
+      </MemberPage>
     );
   }
 
@@ -139,28 +134,19 @@ export default async function NewClaimPage({ params, searchParams }: Props) {
   const freeStartMessages = await loadMessagesForNamespaces(locale, ['freeStart']);
 
   return (
-    <div
-      className="flex min-w-0 flex-col [overflow-wrap:anywhere] sm:h-full"
-      data-testid="new-claim-page-ready"
-    >
-      <div className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex min-h-16 items-center px-3 py-3 sm:px-6">
-          <h1 className="text-lg font-bold leading-[1.35]">{t('new')}</h1>
-        </div>
-      </div>
-      <div className="min-w-0 flex-1 px-2 py-4 sm:p-6">
-        <ClaimDraftIntake
-          freeStartMessages={freeStartMessages}
-          draftAccount={draftAccount}
-          locale={locale}
-          initialCategory={preselectedCategory}
-          tenantId={tenantId}
-          neutralOtpHost={neutralOtpHost}
-          handoffContext={handoffContext}
-          managerOnly={managerOnly}
-        />
-      </div>
-    </div>
+    <MemberPage data-testid="new-claim-page-ready">
+      <PageHead title={t('new')} />
+      <ClaimDraftIntake
+        freeStartMessages={freeStartMessages}
+        draftAccount={draftAccount}
+        locale={locale}
+        initialCategory={preselectedCategory}
+        tenantId={tenantId}
+        neutralOtpHost={neutralOtpHost}
+        handoffContext={handoffContext}
+        managerOnly={managerOnly}
+      />
+    </MemberPage>
   );
 }
 

@@ -34,19 +34,18 @@ export function VerificationTableV2({
   const t = useTranslations('admin.leads');
 
   const columns = [
-    { key: 'status', header: t('table.status'), className: 'w-[120px]' },
-    { key: 'branch', header: t('table.branch') },
+    { key: 'status', header: t('table.status') },
+    { key: 'branch', header: t('table.branch'), desktopOnly: true },
     { key: 'lead', header: t('table.lead') },
-    { key: 'proof', header: t('table.proof') },
+    { key: 'proof', header: t('table.proof'), desktopOnly: true },
     { key: 'amount', header: t('table.amount') },
   ];
 
   if (historyMode) {
-    columns.push({ key: 'verifier', header: t('table.verifier') });
+    columns.push({ key: 'verifier', header: t('table.verifier'), desktopOnly: true });
   }
 
-  // History rows offer only the activation resend; queue rows carry the verification decisions.
-  // On a phone the row is a card and is opened by its own button.
+  // History rows have details and, when still pending, the activation resend.
   const actionsFor = (req: CashVerificationRequestDTO) => {
     if (!historyMode) {
       return (
@@ -59,12 +58,12 @@ export function VerificationTableV2({
       );
     }
     return (
-      <>
-        <DetailsButton id={req.id} onViewDetails={onViewDetails} className="md:hidden" />
+      <div className="flex flex-wrap justify-end gap-2">
+        <DetailsButton id={req.id} onViewDetails={onViewDetails} />
         {req.memberActivationPending && (
           <ResendActivationInviteButton id={req.id} onResend={onResendInvite} />
         )}
-      </>
+      </div>
     );
   };
 
@@ -73,9 +72,11 @@ export function VerificationTableV2({
     testId: 'cash-verification-row',
     onClick: () => onViewDetails(req.id),
     cells: [
-      <div key={`${req.id}-status`} className="w-fit md:w-auto md:py-3 md:pl-4">
-        <VerificationStatusSpine status={req.status} isResubmission={req.isResubmission} compact />
-      </div>,
+      <VerificationStatusSpine
+        key={`${req.id}-status`}
+        status={req.status}
+        isResubmission={req.isResubmission}
+      />,
       <BranchCell key={`${req.id}-branch`} request={req} />,
       <LeadCell key={`${req.id}-lead`} request={req} />,
       <ProofCell key={`${req.id}-proof`} request={req} viewerRole={viewerRole} />,
@@ -96,16 +97,17 @@ export function VerificationTableV2({
     );
   }
 
+  const actionsLabel = t('table.actions');
+  const showActionsLabel = !historyMode || data.some(req => req.memberActivationPending);
+
   return (
     <OpsTable
       columns={columns}
       rows={rows}
       emptyLabel={t('empty_state')}
-      mobileCards="actions"
+      rowLayout="amount-actions"
       actionsHeader={
-        !historyMode || data.some(req => req.memberActivationPending)
-          ? t('table.actions')
-          : undefined
+        showActionsLabel ? actionsLabel : <span className="sr-only">{actionsLabel}</span>
       }
     />
   );

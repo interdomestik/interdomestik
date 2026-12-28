@@ -132,6 +132,9 @@ describe('NewClaimPage dormant draft intake', () => {
     expect(screen.getByTestId('new-claim-page-ready')).toBeInTheDocument();
     const plans = screen.getByRole('link', { name: 'gate.view_plans' });
     expect(plans).toHaveAttribute('href', '/en/pricing');
+    expect(plans.closest('[data-slot="state-block"]')).toHaveTextContent(
+      'gate.membership_required_title'
+    );
     expect(plans).toHaveClass('min-h-14', '[@media(any-pointer:coarse)]:min-h-14', 'w-full');
     expect(plans).not.toHaveClass('[@media(any-pointer:coarse)]:min-h-11');
     expect(h.intake).not.toHaveBeenCalled();

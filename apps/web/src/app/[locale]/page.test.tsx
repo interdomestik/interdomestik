@@ -194,6 +194,11 @@ describe('HomePage server shell', () => {
 
   it.each([
     {
+      admission: { kind: 'country', tenantId: 'tenant_ks' },
+      asked: 'tenant_ks',
+      footer: 'tenant_ks',
+    },
+    {
       admission: { kind: 'country', tenantId: 'tenant_mk' },
       asked: 'tenant_mk',
       footer: 'tenant_mk',

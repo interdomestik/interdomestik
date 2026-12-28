@@ -1,3 +1,5 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import type * as Member from '@interdomestik/domain-member';
 import { Row, RowList } from '@interdomestik/ui';
 
@@ -8,9 +10,8 @@ import { Link } from '@/i18n/routing';
 import { formatPilotDate, formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
 
-import { isOpenCase } from './member-case-focus';
+import { caseRank, HOME_CASE_LIMIT, isOpenCase } from './member-home-case';
 import { memberCaseHref } from './member-case-href';
-import styles from './member-home.module.css';
 import { actionBucket, newCasePath } from './member-new-case-path';
 import { MemberPortalRegionBoundary as Boundary } from './member-portal-region-boundary';
 import type { MemberPortalRegionCopy } from './member-portal-region-boundary';
@@ -18,7 +19,11 @@ import type { MemberTurnResult } from './member-turn-region';
 
 type ActionCopy = Readonly<{ label: string; warning: string | null }>;
 type HomeText =
+  | 'add_photo'
   | 'all_cases'
+  | 'chassis_hint'
+  | 'chassis_missing'
+  | 'check_phase'
   | 'calm_lead'
   | 'draft_hint'
   | 'greeting'
@@ -26,14 +31,22 @@ type HomeText =
   | 'help_label'
   | 'kept'
   | 'membership_error'
+  | 'more'
+  | 'my_cases'
   | 'none'
+  | 'office_assessment'
   | 'open_case'
   | 'open_cases'
   | 'open_membership'
+  | 'quick_access'
+  | 'quiet'
+  | 'report_accident'
   | 'several'
   | 'several_hint'
   | 'start_hint'
-  | 'total';
+  | 'total'
+  | 'view_progress'
+  | 'your_turn';
 export type MemberPortalCopy = Readonly<{
   actions: Record<Member.MembershipLifecycleBucket, ActionCopy>;
   caseLabels: (summary: Member.CaseSummary) => CaseSummaryLabels;
@@ -51,8 +64,6 @@ export type MemberPortalCopy = Readonly<{
     case: MemberPortalRegionCopy & Readonly<{ label: string }>;
   }>;
   title: string;
-  /** "Your turn", as over the task. */
-  turn: string;
 }>;
 
 type CaseProps = Readonly<{
@@ -66,9 +77,6 @@ type ActionProps = CaseProps &
     canDraft: boolean;
     membershipPromise: Promise<Member.MemberPortalMembership | null>;
   }>;
-
-/** The home shows the first cases; the list of cases has them all. */
-const SHOWN = 3;
 
 export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: CaseProps) {
   const [summaries, turn] = await Promise.all([promise.catch(() => null), turnPromise]);
@@ -88,6 +96,7 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
   if (summaries.length === 0) return null;
 
   const waiting = new Set(request?.waitingClaimIds);
+  const otherTurn = turn.ok ? 'office' : null;
   const names = summaries.map(({ title }) => title?.trim() ?? '');
   const uses = new Map<string, number>();
   for (const name of names) uses.set(name, (uses.get(name) ?? 0) + 1);
@@ -106,10 +115,22 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
     const row = {
       detail: (
         <>
-          {isTurn ? `${labels.statusValue} · ${copy.turn}` : labels.statusValue}
-          {mark && ' · '}
+          <CasePhase
+            phase={casePhaseFromStatus(summary.status)}
+            size="small"
+            turn={isTurn ? 'you' : otherTurn}
+          />
+          {summary.status === 'submitted_to_airline' && (
+            <span className="block">{labels.statusValue}</span>
+          )}
+
           {/* A number that no longer fits goes to the next line as a whole. */}
-          {mark && <span className="inline-block">{mark}</span>}
+          {mark && (
+            <>
+              {' '}
+              <span className="inline-block">{mark}</span>
+            </>
+          )}
         </>
       ),
       href: memberCaseHref(summary.id),
@@ -117,17 +138,16 @@ export async function PortalCasesRegion({ copy, locale, promise, turnPromise }: 
       summary,
       title: name || reference || `${labels.referenceFallback} · ${place}`,
     };
-    if (isTurn) return { rank: 0, row };
-    return { rank: isOpenCase(summary) ? 1 : 2, row };
+    return { rank: caseRank(summary, waiting), row };
   });
   // The member's turn first, then what is open; otherwise the order of the list.
-  const shown = [...rows].sort((a, b) => a.rank - b.rank).slice(0, SHOWN);
+  const shown = [...rows].sort((a, b) => a.rank - b.rank).slice(0, HOME_CASE_LIMIT);
   return (
     <>
       <h2 className="type-label">{copy.regions.case.label}</h2>
       <RowList>
         {shown.map(({ row }) => renderCaseSummary(row))}
-        {rows.length > SHOWN && (
+        {rows.length > HOME_CASE_LIMIT && (
           <Row
             title={copy.home.all_cases}
             detail={`${copy.home.total}: ${formatNumber(rows.length, locale)}`}
@@ -163,11 +183,7 @@ export async function PortalActionsRegion(props: ActionProps) {
   if (isCalm) return null;
   const label = copy.actions[actionBucket(membership)].label;
   return (
-    <section
-      aria-label={copy.regions.actions.label}
-      className={styles.start}
-      data-testid="member-start"
-    >
+    <section aria-label={copy.regions.actions.label} data-testid="member-start">
       <RowList>
         <Row
           // Without access and without drafts it says why no case can start.

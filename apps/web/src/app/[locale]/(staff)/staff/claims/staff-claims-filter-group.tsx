@@ -1,7 +1,4 @@
-import { OUTLINED_LINK, PRIMARY_LINK } from '@/components/dashboard/member-portal-link-styles';
-import { Link } from '@/i18n/routing';
-import { Check } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { ClaimsFilterSelect } from '@/components/admin/claims/claims-filter-select';
 
 export type FilterOption = Readonly<{
   href: string;
@@ -12,44 +9,40 @@ export type FilterOption = Readonly<{
 }>;
 
 type Props = Readonly<{
+  disabled: boolean;
   isPending: boolean;
   label: string;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>, option: FilterOption) => void;
+  onChoose: (option: FilterOption) => void;
   options: readonly FilterOption[];
   testId: string;
+  /** The value on its way; without one the list shows what the address says. */
+  pendingValue: string | undefined;
 }>;
 
-export function StaffClaimsFilterGroup({ isPending, label, onNavigate, options, testId }: Props) {
-  return (
-    <fieldset className="m-0 min-w-0 border-0 p-0" data-testid={testId}>
-      <legend className="mb-2 p-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map(option => {
-          const isDisabled = isPending || option.isActive;
-          const linkStyle = option.isActive
-            ? `${PRIMARY_LINK} forced-colors:border-[Highlight]`
-            : OUTLINED_LINK;
+/** One of the three lists of the queue: each choice has the address the server built for it. */
+export function StaffClaimsFilterGroup({
+  disabled,
+  isPending,
+  label,
+  onChoose,
+  options,
+  testId,
+  pendingValue,
+}: Props) {
+  const current = options.find(option => option.isActive)?.value ?? options[0]?.value ?? '';
 
-          return (
-            <Link
-              key={option.value}
-              href={option.href}
-              aria-current={option.isActive ? 'true' : undefined}
-              aria-disabled={isDisabled ? 'true' : undefined}
-              className={`${linkStyle} scroll-my-24 aria-disabled:cursor-default`}
-              onClick={event => onNavigate(event, option)}
-              prefetch={false}
-              data-testid={option.testId}
-              tabIndex={isDisabled ? -1 : undefined}
-            >
-              {option.isActive && <Check aria-hidden="true" className="size-4 shrink-0" />}
-              <span className="min-w-0">{option.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </fieldset>
+  return (
+    <ClaimsFilterSelect
+      label={label}
+      options={options}
+      value={pendingValue ?? current}
+      onChange={value => {
+        const option = options.find(candidate => candidate.value === value);
+        if (option) onChoose(option);
+      }}
+      testId={testId}
+      disabled={disabled}
+      isPending={isPending}
+    />
   );
 }

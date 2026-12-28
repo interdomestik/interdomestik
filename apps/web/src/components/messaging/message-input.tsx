@@ -13,6 +13,7 @@ export type AudienceGuidance = Readonly<{ public: string; internal: string }>;
 
 interface MessageInputProps {
   audienceGuidance?: AudienceGuidance;
+  audience?: 'public' | 'internal';
   allowInternal?: boolean;
   isAgent?: boolean;
   /** `clientMessageId` stays the same while an unchanged draft is resubmitted after a failure. */
@@ -30,6 +31,7 @@ function MessageAudienceControls({
   audienceId,
   isInternal,
   isSending,
+  dedicatedInternal,
   showSendLabel,
   audienceGuidance,
   onInternalChange,
@@ -38,6 +40,7 @@ function MessageAudienceControls({
   audienceId: string;
   isInternal: boolean;
   isSending: boolean;
+  dedicatedInternal?: boolean;
   showSendLabel: boolean;
   audienceGuidance?: AudienceGuidance;
   onInternalChange: (value: boolean) => void;
@@ -46,31 +49,46 @@ function MessageAudienceControls({
   return (
     <>
       <div className="flex min-h-11 min-w-0 items-center gap-2" data-testid="internal-note-row">
-        {/* The pseudo-element widens the 16px box to a 44px hit area; the label fills the row. */}
-        <Checkbox
-          id={toggleId}
-          data-testid="internal-note-toggle"
-          className="relative after:absolute after:-inset-3.5 after:content-['']"
-          checked={isInternal}
-          onCheckedChange={checked => onInternalChange(checked === true)}
-          disabled={isSending}
-        />
+        {dedicatedInternal ? (
+          <input
+            id={toggleId}
+            type="checkbox"
+            data-testid="internal-note-toggle"
+            className="size-4 shrink-0 accent-primary"
+            checked={isInternal}
+            onChange={event => onInternalChange(event.currentTarget.checked)}
+            disabled={isSending}
+          />
+        ) : (
+          <Checkbox
+            id={toggleId}
+            data-testid="internal-note-toggle"
+            className="relative after:absolute after:-inset-3.5 after:content-['']"
+            checked={isInternal}
+            onCheckedChange={checked => onInternalChange(checked === true)}
+            disabled={isSending}
+          />
+        )}
         <Label
           htmlFor={toggleId}
-          className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+          className="flex min-h-11 min-w-11 flex-1 cursor-pointer flex-wrap items-center gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
         >
           <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
           {t('internalNoteLabel')}
         </Label>
       </div>
-      {(showSendLabel || !isInternal) && (
+      {(showSendLabel || !isInternal || dedicatedInternal) && (
         <p
           id={audienceId}
           aria-live="polite"
           className="text-xs text-muted-foreground"
-          data-testid={isInternal ? 'messaging-internal-audience' : 'messaging-public-audience'}
+          data-testid={
+            isInternal || dedicatedInternal
+              ? 'messaging-internal-audience'
+              : 'messaging-public-audience'
+          }
         >
-          {isInternal ? (
+          {isInternal || dedicatedInternal ? (
             <span data-testid="staff-claim-internal-note-guidance">
               {audienceGuidance?.internal ?? t('internalNote')}
             </span>
@@ -85,6 +103,7 @@ function MessageAudienceControls({
 
 export function MessageInput({
   audienceGuidance,
+  audience,
   allowInternal = false,
   isAgent = false,
   onSendMessage,
@@ -92,9 +111,11 @@ export function MessageInput({
   const t = useTranslations('messaging');
   const audienceId = useId();
   const toggleId = useId();
-  const showSendLabel = allowInternal && !isAgent;
+  const showSendLabel = Boolean(audience) || (allowInternal && !isAgent);
   const [content, setContent] = useState('');
-  const [isInternal, setIsInternal] = useState(false);
+  const [internalSelected, setInternalSelected] = useState(false);
+  const isInternal = audience === 'internal' || internalSelected;
+  const needsSelection = audience === 'internal' && !internalSelected;
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   // One retry key per unchanged draft: resubmitting it after a lost response cannot send it twice.
@@ -103,7 +124,7 @@ export function MessageInput({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!content.trim() || isSending) return;
+    if (!content.trim() || isSending || needsSelection) return;
 
     setIsSending(true);
     setError(null);
@@ -119,7 +140,7 @@ export function MessageInput({
     if (success) {
       pendingDraft.current = null;
       setContent('');
-      setIsInternal(false);
+      setInternalSelected(false);
     } else {
       // Error handling
       setError(t('sendError')); // Generic error, parent handles specific logic if needed
@@ -146,16 +167,18 @@ export function MessageInput({
     showSendLabel && isInternal ? `${t('member.send')} · ${t('internalNote')}` : t('member.send');
   const SendIcon = showSendLabel && isInternal ? Lock : Send;
 
-  const description = allowInternal && (showSendLabel || !isInternal) ? audienceId : undefined;
+  const description =
+    audience || (allowInternal && (showSendLabel || !isInternal)) ? audienceId : undefined;
   const audienceControls = allowInternal && (
     <MessageAudienceControls
       toggleId={toggleId}
       audienceId={audienceId}
-      isInternal={isInternal}
+      dedicatedInternal={audience === 'internal'}
+      isInternal={internalSelected}
       isSending={isSending}
       showSendLabel={showSendLabel}
       audienceGuidance={audienceGuidance}
-      onInternalChange={setIsInternal}
+      onInternalChange={setInternalSelected}
     />
   );
 
@@ -181,6 +204,15 @@ export function MessageInput({
       )}
 
       {showSendLabel && audienceControls}
+      {audience === 'public' && (
+        <p
+          id={audienceId}
+          className="text-xs text-muted-foreground"
+          data-testid="messaging-public-audience"
+        >
+          {audienceGuidance?.public ?? t('publicAudience')}
+        </p>
+      )}
       <div className={showSendLabel ? 'grid min-w-0 grid-cols-1 gap-2' : 'relative'}>
         <Textarea
           data-testid="message-input"
@@ -208,7 +240,7 @@ export function MessageInput({
               ? 'h-auto min-h-14 w-full gap-2 whitespace-normal px-2 py-3 text-base'
               : 'absolute bottom-2 right-2 h-11 w-11 sm:h-10 sm:w-10'
           }
-          disabled={isSending || !content.trim()}
+          disabled={isSending || needsSelection || !content.trim()}
           aria-label={sendLabel}
           data-testid="send-message-button"
         >

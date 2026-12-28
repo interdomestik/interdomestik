@@ -1,56 +1,64 @@
 'use client';
 
 import { formatClaimAmount } from '@/lib/utils/currency';
-
 import { useLocale } from 'next-intl';
-
-import { Badge } from '@interdomestik/ui';
-import { Shield } from 'lucide-react';
-import { CashVerificationRequestDTO } from '../../server/types';
+import type { CashVerificationRequestDTO } from '../../server/types';
 
 interface VerificationRowCellsProps {
   request: CashVerificationRequestDTO;
 }
 
-/** Branch cell: code badge + name */
-export function BranchCell({ request }: VerificationRowCellsProps) {
+export function BranchCell({ request }: Readonly<VerificationRowCellsProps>) {
   return (
-    <div className="flex flex-col gap-1">
-      <Badge variant="outline" className="w-fit text-[10px] tracking-wider font-mono">
-        {request.branchCode}
-      </Badge>
-      <span
-        className="text-xs text-muted-foreground truncate md:max-w-[140px]"
-        title={request.branchName}
-      >
-        {request.branchName}
+    <div className="text-[length:var(--fs-sm)] text-muted-foreground">
+      <strong className="text-foreground">{request.branchCode}</strong>
+      <span className="min-[900px]:hidden" aria-hidden="true">
+        {' '}
+        ·{' '}
       </span>
+      <span className="min-[900px]:block">{request.branchName}</span>
     </div>
   );
 }
 
-/** Lead cell: name, email, agent */
-export function LeadCell({ request }: VerificationRowCellsProps) {
+export function LeadCell({ request }: Readonly<VerificationRowCellsProps>) {
   return (
-    <div className="flex flex-col">
-      <span className="font-medium text-sm">
+    <div>
+      <strong className="block font-semibold">
         {request.firstName} {request.lastName}
-      </span>
-      <span className="text-xs text-muted-foreground font-mono">{request.email}</span>
-      <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-        <Shield className="w-3 h-3" />
-        <span>{request.agentName}</span>
+      </strong>
+      <div className="hidden text-[length:var(--fs-sm)] text-muted-foreground min-[900px]:block">
+        <span>{request.email}</span>
+        {request.agentName && (
+          <>
+            <span className="min-[900px]:hidden" aria-hidden="true">
+              {' '}
+              ·{' '}
+            </span>
+            <span className="min-[900px]:block">{request.agentName}</span>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-/** Amount cell */
-export function AmountCell({ request }: VerificationRowCellsProps) {
+export function AmountCell({ request }: Readonly<VerificationRowCellsProps>) {
   const locale = useLocale();
   return (
     <span className="font-bold text-base tabular-nums tracking-tight">
       {formatClaimAmount(String(request.amount / 100), request.currency, locale) ?? '—'}
+    </span>
+  );
+}
+
+export function PaymentIdentity({ request }: Readonly<{ request: CashVerificationRequestDTO }>) {
+  return (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-semibold">
+      <span>
+        {request.firstName} {request.lastName}
+      </span>
+      <AmountCell request={request} />
     </span>
   );
 }

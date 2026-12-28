@@ -1,5 +1,11 @@
 import 'server-only';
 
+import { listControlConditions } from '@/features/admin/claims/server/getAdminClaimsV2';
+import {
+  readVerificationQueuePreview,
+  type VerificationQueueCount,
+  type VerificationQueueRow,
+} from '@/features/admin/verification/server/queries/get-requests';
 import { ACTIONABLE_CLAIM_STATUSES } from '@interdomestik/domain-claims';
 import {
   claimLifecycleStatusIn,
@@ -12,7 +18,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ROLES, type Role } from '@interdomestik/shared-auth';
-import { and, count, desc, eq, gte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, sql } from 'drizzle-orm';
 
 const TENANT_OVERVIEW_ROLES = new Set<Role>([ROLES.admin, ROLES.super_admin, ROLES.tenant_admin]);
 
@@ -32,6 +38,12 @@ export type AdminOverviewReadModel = {
     branchName: string;
     count: number;
   }>;
+  queueCounts: {
+    unassignedClaims: number;
+    paymentVerification: VerificationQueueCount;
+  };
+  oldestUnassignedClaim: { id: string; title: string } | null;
+  verificationPreview: VerificationQueueRow[];
 };
 
 /**
@@ -46,6 +58,7 @@ export async function getAdminOverviewData(
   if (!principal?.role || !TENANT_OVERVIEW_ROLES.has(principal.role as Role)) {
     throw new Error('Forbidden: Tenant Overview');
   }
+  const { role, branchId } = principal;
 
   const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const lifecycleStatus = claimLifecycleStatusSql();
@@ -57,7 +70,9 @@ export async function getAdminOverviewData(
     updated24hRes,
     claimsByStageRes,
     claimsByBranchRes,
-  ] = await withTenantAuthority(authority, tx =>
+    unassignedClaimsRes,
+    paymentVerification,
+  ] = await withTenantAuthority(authority, async tx =>
     Promise.all([
       tx
         .select({ value: count() })
@@ -107,9 +122,34 @@ export async function getAdminOverviewData(
         )
         .groupBy(claims.branchId, branches.name)
         .orderBy(desc(count())),
+      tx
+        .select({
+          id: claims.id,
+          title: claims.title,
+          total: sql<number>`count(*) over ()`.mapWith(Number),
+        })
+        .from(claims)
+        .where(
+          and(
+            eq(claims.tenantId, tenantId),
+            ...listControlConditions({ status: 'active', assigned: 'unassigned' })
+          )
+        )
+        .orderBy(asc(claims.createdAt), asc(claims.id))
+        .limit(1),
+      // Finish verification before Promise.all starts the other reads' lazy queries.
+      Promise.resolve(
+        await readVerificationQueuePreview(tx, {
+          authority,
+          tenantId,
+          userRole: role,
+          scope: { branchId },
+        })
+      ),
     ])
   );
 
+  const oldest = unassignedClaimsRes[0];
   return {
     kpis: {
       totalMembers: Number(membersRes[0]?.value ?? 0),
@@ -126,5 +166,11 @@ export async function getAdminOverviewData(
       branchName: row.branchName ?? 'Unassigned',
       count: Number(row.count ?? 0),
     })),
+    queueCounts: {
+      unassignedClaims: oldest?.total ?? 0,
+      paymentVerification: paymentVerification.count,
+    },
+    oldestUnassignedClaim: oldest ? { id: oldest.id, title: oldest.title } : null,
+    verificationPreview: paymentVerification.rows,
   };
 }

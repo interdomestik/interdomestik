@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ViberMark, WhatsappMark } from './contact-channel-icons';
 import { HOME_ANCHORS } from './home-anchors';
+import { HomeDisclosure } from './home-disclosure';
 import { PublicViberCopy } from './public-viber-copy';
 
 export type PublicHelpContacts = Pick<
@@ -105,10 +106,13 @@ export function PublicHelpCard({ contacts }: Readonly<{ contacts: PublicHelpCont
 
 /** The contact stands at the end of the public home, after the services. */
 export function PublicHelpSection({ contacts }: Readonly<{ contacts: PublicHelpContacts }>) {
+  const t = useTranslations('hero.publicEntry');
   return (
-    <div data-wp18-theme="public" className="bg-card">
-      <div className="mx-auto w-full max-w-[74rem] px-[16px] pb-10 sm:px-6 sm:pb-14">
-        <PublicHelpCard contacts={contacts} />
+    <div data-wp18-theme="public">
+      <div className="mx-auto w-full max-w-[74rem] px-[20px] pb-10 pt-3 [overflow-wrap:anywhere] max-[355px]:px-[12px]">
+        <HomeDisclosure label={t('helpTitle')} summaryTestId="public-home-contact">
+          <PublicHelpCard contacts={contacts} />
+        </HomeDisclosure>
       </div>
     </div>
   );

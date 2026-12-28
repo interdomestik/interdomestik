@@ -1,7 +1,6 @@
 import { MEMBERSHIP_STORY_ID } from '@/lib/public-membership-entry';
 import { ShieldAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { ClosedSituationGuidance } from './closed-situation-guidance';
 import { HOME_ANCHORS } from './home-anchors';
 import { PublicSituationActions } from './public-situation-actions';
 
@@ -63,11 +62,6 @@ export function PublicEntryActions({ publicIntakeOpen }: PublicEntryActionsProps
           {t('today.link')}
         </a>
       </div>
-      {publicIntakeOpen ? null : (
-        <div>
-          <ClosedSituationGuidance />
-        </div>
-      )}
     </>
   );
 }

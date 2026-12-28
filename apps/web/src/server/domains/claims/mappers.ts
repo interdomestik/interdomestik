@@ -1,3 +1,4 @@
+import type { MemberCaseCounts, MemberCaseFilter } from '@/lib/api/member-case-filters';
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
 // v2.0.0-ops — Admin Claims lifecycle hardening
 import type { ClaimStatus } from '@interdomestik/database/constants';
@@ -75,12 +76,23 @@ function isStageStuck(status: ClaimStatus, daysInStage: number): boolean {
 import { ClaimsQueryRow } from './queries';
 
 export function mapClaimsToDto(
-  rows: ClaimsQueryRow[],
-  facets: { active: number; draft: number; closed: number; total: number },
-  page: number,
-  perPage: number,
-  role?: string,
-  statusFilter?: ClaimStatusFilter
+  rows: (ClaimsQueryRow & { requestedInformation?: string | null })[],
+  facets: { active: number; draft: number; closed: number; total: number; matching?: number },
+  {
+    page,
+    perPage,
+    role,
+    statusFilter,
+    memberCounts,
+    memberBucket,
+  }: {
+    page: number;
+    perPage: number;
+    role?: string;
+    statusFilter?: NonNullable<ClaimStatusFilter>;
+    memberCounts?: MemberCaseCounts;
+    memberBucket?: MemberCaseFilter;
+  }
 ): ClaimsListV2Dto {
   const canViewOperations = isStaffOrHigher(role);
   const mappedRows: ClaimsListV2Row[] = rows.map(row => {
@@ -108,6 +120,9 @@ export function mapClaimsToDto(
     const isStuck = isStageStuck(status, daysInCurrentStage);
 
     return {
+      ...(row.requestedInformation !== undefined && {
+        requestedInformation: row.requestedInformation,
+      }),
       id: claim.id,
       claimNumber: claim.claimNumber,
       title: claim.title,
@@ -136,10 +151,19 @@ export function mapClaimsToDto(
 
   // Facets keep search and scope but drop the status filter, so the tabs show every bucket. The
   // listed population is the selected bucket when a status filter is active.
-  const totalCount = Number((statusFilter ? facets[statusFilter] : facets.total) || 0);
+  const statusCount = () => {
+    if (statusFilter) {
+      return facets[statusFilter];
+    }
+    return facets.total;
+  };
+  const totalCount =
+    facets.matching ??
+    (memberCounts && memberBucket ? memberCounts[memberBucket] : Number(statusCount() || 0));
 
   return {
     rows: mappedRows,
+    ...(memberCounts && { memberCounts }),
     totals: {
       active: Number(facets.active || 0),
       draft: Number(facets.draft || 0),

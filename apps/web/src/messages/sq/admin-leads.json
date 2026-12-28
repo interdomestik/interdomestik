@@ -149,6 +149,10 @@
         "updated": "U përditësua",
         "cashRecorded": "Pagesa me para të gatshme u regjistrua nga {name}",
         "unknownActor": "I panjohur"
+      },
+      "overview": {
+        "title": "Pagesa për kontroll",
+        "pending": "Pret verifikim"
       }
     },
     "analytics": {

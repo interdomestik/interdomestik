@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchClaims } from './claims.core';
-import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
+import { FIXTURE_MEMBER_VIEWER, wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 
 function mockFetch(body: unknown, init: { ok?: boolean } = {}) {
   vi.stubGlobal(
@@ -60,6 +60,26 @@ describe('fetchClaims', () => {
           claimAmount: '1200.00',
         },
       ],
+    });
+  });
+
+  it('keeps the turn but discards pending request text in the member view', async () => {
+    mockFetch(
+      wireResponse([wireRow({ waitingForMember: true, requestedInformation: 'Estimate' })])
+    );
+
+    const result = await fetchClaims({
+      scope: 'member',
+      memberView: true,
+      viewer: FIXTURE_MEMBER_VIEWER,
+    });
+
+    expect(result.claims[0]).toMatchObject({ id: 'claim-1', waitingForMember: true });
+    expect(result.claims[0]).not.toHaveProperty('requestedInformation');
+    expect(fetch).toHaveBeenCalledWith('/api/claims?scope=member&memberView=1&page=1', {
+      signal: undefined,
+      credentials: 'include',
+      cache: 'no-store',
     });
   });
 

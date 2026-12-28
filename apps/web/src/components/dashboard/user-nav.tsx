@@ -23,7 +23,7 @@ import {
 import { Briefcase, LayoutTemplate, LogOut, Settings, User } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import { resolveUserNavLinks } from './user-nav-links';
+import { resolveUserNavDestinations } from './user-nav-links';
 
 type UserNavUser = Readonly<{
   id?: string;
@@ -104,7 +104,10 @@ function UserNavInner({
   }
 
   const role = user.role;
-  const { profileHref, settingsHref } = resolveUserNavLinks(role, adminAccess);
+  const { profileHref, settingsHref, adminHref, agentHref } = resolveUserNavDestinations(
+    role,
+    adminAccess
+  );
 
   return (
     <DropdownMenu>
@@ -143,17 +146,17 @@ function UserNavInner({
               <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
             </Link>
           </DropdownMenuItem>
-          {(isAdmin(role) || adminAccess) && (
+          {adminHref && (
             <DropdownMenuItem asChild>
-              <Link href="/admin/overview" className="w-full cursor-pointer">
+              <Link href={adminHref} className="w-full cursor-pointer">
                 <LayoutTemplate className="mr-2 h-4 w-4" />
                 <span>{t('adminDashboard')}</span>
               </Link>
             </DropdownMenuItem>
           )}
-          {role === 'agent' && (
+          {agentHref && (
             <DropdownMenuItem asChild>
-              <Link href="/agent/members" className="w-full cursor-pointer">
+              <Link href={agentHref} className="w-full cursor-pointer">
                 <Briefcase className="mr-2 h-4 w-4" />
                 <span>{t('agentWorkspace')}</span>
               </Link>

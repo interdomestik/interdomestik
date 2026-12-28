@@ -43,6 +43,31 @@ describe('CookieConsentBanner', () => {
     expect(screen.getByRole('button', { name: 'Necessary Only' })).toBeInTheDocument();
   });
 
+  it('puts cookie settings before the choices and reveals the full existing copy on demand', async () => {
+    const user = userEvent.setup();
+    render(<CookieConsentBanner />);
+
+    const banner = await screen.findByTestId('cookie-consent-banner');
+    const summary = screen.getByText('Cookie Settings').closest('summary');
+    const disclosure = banner.querySelector('details');
+    expect(disclosure).not.toHaveAttribute('open');
+
+    await user.tab();
+    expect(summary).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Necessary Only' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Accept All' })).toHaveFocus();
+
+    await user.click(screen.getByText('Cookie Settings'));
+    expect(disclosure).toHaveAttribute('open');
+    expect(disclosure).toHaveTextContent('We use cookies to improve your experience.');
+    expect(disclosure).toHaveTextContent(
+      "By clicking 'Accept', you agree to our use of cookies for analytics and personalized content."
+    );
+    expect(localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY)).toBeNull();
+  });
+
   it('hides when consent is already stored', async () => {
     localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, 'accepted');
 

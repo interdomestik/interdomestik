@@ -8,6 +8,7 @@ import {
   recordMobileSheetOpener,
   type PendingSheetOpener,
 } from '@/components/shell/mobile-sheet-focus';
+import { OFFICE_FORM } from '@/components/office/office-form';
 import { returnFocus } from './focus-after-removal';
 import { OPS_TEST_IDS } from './testids';
 
@@ -28,6 +29,8 @@ interface OpsDrawerProps {
   descriptionText?: string;
   inlineOnMobile?: boolean;
   selectionKey?: string;
+  appearance?: 'office';
+  headingHidden?: boolean;
 }
 
 export function OpsDrawer({
@@ -42,6 +45,8 @@ export function OpsDrawer({
   descriptionText,
   inlineOnMobile = false,
   selectionKey,
+  appearance,
+  headingHidden,
 }: Readonly<OpsDrawerProps>) {
   const isMobile = useIsMobile();
   const [hydrated, setHydrated] = useState(false);
@@ -119,6 +124,7 @@ export function OpsDrawer({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        {...(appearance === 'office' ? OFFICE_FORM : undefined)}
         className={
           contentClassName ??
           'w-full max-w-full sm:max-w-md md:max-w-lg flex min-w-0 flex-col h-dvh [overflow-wrap:anywhere] [&>button]:right-2 [&>button]:top-2 [&>button]:inline-flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center'
@@ -139,10 +145,15 @@ export function OpsDrawer({
           if (document.activeElement !== document.body) event.preventDefault();
         }}
       >
-        <SheetHeader className="min-w-0 pr-10">
+        <SheetHeader className={headingHidden ? 'sr-only' : 'min-w-0 pr-10'}>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-4 space-y-6">{children}</div>
+        {/* Without a heading the body starts under the close button, so nothing scrolls over it. */}
+        <div
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto py-4 space-y-6 ${headingHidden ? 'mt-8' : ''}`}
+        >
+          {children}
+        </div>
         {footer}
       </SheetContent>
     </Sheet>

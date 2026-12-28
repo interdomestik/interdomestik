@@ -30,8 +30,13 @@ test.describe('Agent Member Detail', () => {
       marker: 'agent-members-list',
     });
 
-    const viewCell = page.getByTestId('agent-member-view-cell').first();
-    await viewCell.getByTestId('agent-member-view-link').click();
+    const row = page
+      .getByTestId('agent-members-list')
+      .filter({ visible: true })
+      .getByTestId('agent-member-row')
+      .first();
+    await expect(row.getByRole('link')).toHaveCount(1);
+    await row.getByTestId('agent-member-link').click();
 
     await expect(
       page.getByTestId('agent-member-detail-ready').filter({ visible: true })

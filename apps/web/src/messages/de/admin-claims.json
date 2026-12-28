@@ -286,6 +286,36 @@
         "description": {
           "empty": "Keine Beschreibung angegeben."
         }
+      },
+      "case_list": {
+        "search": "Fall oder Mitglied",
+        "filters": "Filter",
+        "clear_filters": "Filter zurücksetzen",
+        "all_assignments": "Alle Zuweisungen",
+        "all_stages": "Alle Phasen",
+        "columns": {
+          "case": "Fall",
+          "next_step": "Nächster Schritt",
+          "turn": "Am Zug",
+          "stage": "Phase"
+        },
+        "assign": "Weisen Sie eine zuständige Person zu",
+        "days_in_stage": "{days, plural, one {# Tag} other {# Tage}} in dieser Phase",
+        "turn": {
+          "staff": "Team ist am Zug",
+          "member": "Wartet auf das Mitglied",
+          "unassigned": "Niemand zuständig",
+          "late": "Verspätet"
+        },
+        "group": {
+          "staff": "Wartet auf das Team",
+          "member": "Wartet auf das Mitglied",
+          "unassigned": "Nicht zugewiesene Fälle",
+          "closed": "Geschlossene Fälle"
+        },
+        "filtered_hint": "Ändern Sie die Suche oder setzen Sie die Filter zurück.",
+        "empty": "Es gibt noch keine Fälle.",
+        "empty_hint": "Der erste Fall erscheint hier, sobald er eingereicht ist."
       }
     }
   },

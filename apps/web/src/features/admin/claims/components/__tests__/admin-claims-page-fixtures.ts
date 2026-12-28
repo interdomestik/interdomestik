@@ -30,3 +30,10 @@ export function okResponse(
     pagination: { page: 1, perPage: 20, totalCount, totalPages },
   };
 }
+
+/** What the owner of the list's address in the read region asks of `next/navigation`. */
+export const listAddressHooks = {
+  usePathname: () => '/sq/admin/claims',
+  useRouter: () => ({ push: () => undefined, replace: () => undefined }),
+  useSearchParams: () => new URLSearchParams(),
+};

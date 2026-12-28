@@ -1,5 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ session: vi.fn(), query: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: h.session } } }));
@@ -13,29 +13,64 @@ vi.mock('@sentry/nextjs', () => ({
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { GET } from './route';
 
+const ownClaimRow = {
+  claim: {
+    id: 'owned',
+    title: 'Owned case',
+    status: 'submitted',
+    currency: 'EUR',
+    createdAt: null,
+    updatedAt: null,
+  },
+  claimant: { name: 'Member', email: 'member@example.test' },
+  staff: { name: 'Internal staff', email: 'staff@example.test' },
+  branch: { id: 'branch-private', code: 'BR-PRIVATE', name: 'Internal branch' },
+  unreadCount: 0,
+};
+const facets = { active: 1, draft: 0, closed: 0, total: 1 };
+
 // Exercise the real domain mapper and API serializer, not a pre-sanitized DTO mock.
 describe('claims API role projection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.query.mockResolvedValue({
-      rows: [
-        {
-          claim: {
-            id: 'owned',
-            title: 'Owned case',
-            status: 'submitted',
-            currency: 'EUR',
-            createdAt: null,
-            updatedAt: null,
-          },
-          claimant: { name: 'Member', email: 'member@example.test' },
-          staff: { name: 'Internal staff', email: 'staff@example.test' },
-          branch: { id: 'branch-private', code: 'BR-PRIVATE', name: 'Internal branch' },
-          unreadCount: 0,
-        },
-      ],
-      facets: { active: 1, draft: 0, closed: 0, total: 1 },
+    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
+    h.query.mockResolvedValue({ rows: [ownClaimRow], facets });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('serializes the turn without the pending request text in the member list', async () => {
+    h.session.mockResolvedValue({
+      user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
     });
+    h.query.mockResolvedValueOnce({
+      rows: [{ ...ownClaimRow, requestedInformation: 'Repair estimate' }],
+      facets,
+      memberCounts: { all: 1, 'your-turn': 1, office: 0, closed: 0 },
+    });
+
+    const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
+    expect(body.claims[0]).toMatchObject({ id: 'owned', waitingForMember: true });
+    expect(body.claims[0]).not.toHaveProperty('requestedInformation');
+    expect(JSON.stringify(body)).not.toContain('Repair estimate');
+  });
+
+  it('fails the member projection before reading rows when it cannot issue a viewer', async () => {
+    vi.stubEnv('BETTER_AUTH_SECRET', undefined);
+    h.session.mockResolvedValue({
+      user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
+    });
+    const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      error: 'Internal Server Error',
+    });
+    expect(h.query).not.toHaveBeenCalled();
   });
 
   it.each(['member', 'user'])('minimizes operational data for %s', async role => {

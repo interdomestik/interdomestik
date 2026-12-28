@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test } from '@playwright/test';
 
 import { PUBLIC_FACTS_COPY } from '../fixtures/public-intake-arrival';
@@ -15,6 +16,7 @@ for (const category of ['vehicle', 'property'] as const) {
       await gotoApp(page, `${home}/#free-start-intake`, info, { marker: 'public-entry-hero' });
       await expect(page).toHaveURL(expectedUrl);
 
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
       const action = page.getByTestId(`public-entry-${category}`);
       const organizer = page.getByTestId('premium-free-start-organizer');
       const heading = organizer.getByRole('heading', {

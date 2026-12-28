@@ -27,6 +27,15 @@
       "title": "Vaš pregled",
       "disclaimer": "Samo smernice; ishodi nisu obećani. Moguća stručna provera.",
       "home": {
+        "add_photo": "Dodajte fotografiju",
+        "chassis_hint": "Proverite da li su čitljiva sva slova i brojevi.",
+        "chassis_missing": "Nedostaje fotografija broja šasije.",
+        "check_phase": "U proveri",
+        "my_cases": "Moji slučajevi",
+        "office_assessment": "Kancelarija procenjuje štetu.",
+        "quick_access": "Brz pristup",
+        "report_accident": "Prijavite nezgodu",
+        "view_progress": "Pogledajte tok",
         "none": "Nemate otvorenih slučajeva.",
         "several": "Otvoreni slučajevi",
         "several_hint": "Status svakog slučaja je na spisku.",
@@ -247,7 +256,7 @@
       },
       "membershipValue": {
         "label": "Vrednost IDA članstva",
-        "price": "Samo 20€/god.",
+        "price": "Samo {price}/god.",
         "cardTitle": "Član",
         "cardSubtitle": "24/7 asistencija",
         "benefits": {
@@ -265,7 +274,7 @@
             "highlight": "Znajte sledeći korak.",
             "body": "Dobijte vođenu pomoć posle nezgode, držite dokumenta organizovanim i otvorite slučaj kada je članstvo aktivno.",
             "valueLabel": "Članstvo",
-            "value": "20 EUR/god.",
+            "value": "{price}/god.",
             "cta": "Aktiviraj asistenciju"
           },
           "visitor_broker_tpl": {
@@ -274,7 +283,7 @@
             "highlight": "Držite slučaj organizovanim.",
             "body": "Koristite IDA da dokumentujete šta se dogodilo, sačuvate dosije i nastavite kroz članski tok slučaja.",
             "valueLabel": "Članstvo",
-            "value": "20 EUR/god.",
+            "value": "{price}/god.",
             "cta": "Aktiviraj asistenciju"
           },
           "visitor_diaspora": {
@@ -283,7 +292,7 @@
             "highlight": "Počnite sa IDA.",
             "body": "Koristite asistenciju za orijentaciju posle nezgode, Green Card kontekst, dokumenta i jasne sledeće korake.",
             "valueLabel": "Članstvo",
-            "value": "20 EUR/god.",
+            "value": "{price}/god.",
             "cta": "Aktiviraj dijaspora asistenciju"
           },
           "member_active_no_case": {

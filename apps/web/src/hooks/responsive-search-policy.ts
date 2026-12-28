@@ -10,6 +10,8 @@ export const SEARCH_COMMIT_DELAY_MS = 250;
 
 export type SearchPendingKind = 'filter' | 'search';
 
+export type SearchNavigationHistory = 'push' | 'replace';
+
 export type SearchParamUpdates = Record<string, string | null>;
 
 export type ResponsiveSearchAdapter = {
@@ -18,7 +20,7 @@ export type ResponsiveSearchAdapter = {
   /** Query param carrying the search term for this family. */
   searchKey: string;
   /** Starts the real navigation for a committed query string (no leading '?'). */
-  navigate: (query: string) => void;
+  navigate: (query: string, history?: SearchNavigationHistory) => void;
   /** Route identity used for echo ownership. */
   pathname?: string;
   /** Draft seed when a server component already resolved the term. */
@@ -35,10 +37,16 @@ export type ResponsiveSearch = {
   /** Raw draft text; may differ from the normalized committed term while editing. */
   draft: string;
   pendingKind: SearchPendingKind | null;
+  /** What the one pending filter navigation asks for; gone when it ends or is replaced. */
+  pendingUpdates?: SearchParamUpdates;
   isNavigationPending: boolean;
   editDraft: (value: string) => void;
   /** Adapter filter navigation sharing this hook's ownership and feedback. */
-  requestNavigation: (updates: SearchParamUpdates, kind: SearchPendingKind) => boolean;
+  requestNavigation: (
+    updates: SearchParamUpdates,
+    kind: SearchPendingKind,
+    history?: SearchNavigationHistory
+  ) => boolean;
   /** Explicit cancellation for programmatic adapter navigation. */
   cancelScheduledSearch: (nextPendingKind?: SearchPendingKind | null) => void;
   /** Synchronous pending read for adapter guards inside one event. */
@@ -106,6 +114,8 @@ export type SearchUiState = {
   pendingKind: SearchPendingKind | null;
   /** Bumped by every new pending owner so recovery restarts for it. */
   pendingEpoch: number;
+  /** Belongs to this pending owner only: every newer owner brings its own or none. */
+  pendingUpdates?: SearchParamUpdates;
   draft: string;
 };
 
@@ -116,7 +126,9 @@ export type SearchUiAction =
       renew?: boolean;
       /** Owner id claimed synchronously by the caller, when it tracks one. */
       epoch?: number;
+      updates?: SearchParamUpdates;
     }
+  | { type: 'updates-superseded' }
   | { type: 'draft-edited'; draft: string };
 
 export function searchUiReducer(state: SearchUiState, action: SearchUiAction): SearchUiState {
@@ -131,8 +143,15 @@ export function searchUiReducer(state: SearchUiState, action: SearchUiAction): S
       // The owner id is authoritative when the caller claimed one, so the
       // rendered epoch matches the id a queued recovery callback compares.
       const pendingEpoch = action.epoch ?? state.pendingEpoch + 1;
-      return { ...state, pendingKind: action.pendingKind, pendingEpoch };
+      return {
+        ...state,
+        pendingKind: action.pendingKind,
+        pendingEpoch,
+        pendingUpdates: action.updates,
+      };
     }
+    case 'updates-superseded':
+      return state.pendingUpdates ? { ...state, pendingUpdates: undefined } : state;
     case 'draft-edited':
       if (state.draft === action.draft) {
         return state;

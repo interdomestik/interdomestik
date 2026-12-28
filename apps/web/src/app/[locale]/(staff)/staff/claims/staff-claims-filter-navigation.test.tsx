@@ -1,13 +1,14 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { StaffClaimsListItem } from '@interdomestik/domain-claims';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMocks as mocks, setPageCopy } from './staff-claims-page.test-mocks';
+import { pageMocks as mocks, queueFixture, setPageCopy } from './staff-claims-page.test-mocks';
 
 import agentClaimsCatalog from '@/messages/sq/agent-claims.json';
 import claimsTrackingCatalog from '@/messages/sq/claims-tracking.json';
 
 import {
+  choose,
   clickLink,
   hiddenFieldValues,
   resetNavigationHarness,
@@ -46,6 +47,7 @@ const PAGE_TWO_QUERY = {
   page: '2',
   search: '  Acme  ',
   status: 'verification',
+  view: 'office',
   utm_source: 'mail',
 };
 const KEPT_FILTERS = 'assigned=mine&status=verification&diaspora=diaspora';
@@ -59,12 +61,6 @@ async function renderPageTwo() {
   );
 }
 
-function filterLinks() {
-  return ['assignment', 'status', 'diaspora'].flatMap(group =>
-    within(screen.getByTestId(`staff-claims-${group}-filters`)).getAllByRole('link')
-  );
-}
-
 describe('StaffClaimsPage filter navigation from page 2', () => {
   beforeEach(() => {
     resetNavigationHarness();
@@ -72,55 +68,32 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
     mocks.getSession.mockReset().mockResolvedValue({
       user: { id: 'staff-1', role: 'staff', tenantId: 'tenant-ks', branchId: 'branch-1' },
     });
-    mocks.countClaims.mockReset().mockResolvedValue(45);
-    mocks.getClaims.mockReset().mockResolvedValue([queueClaim]);
-    mocks.getAttention.mockReset().mockResolvedValue({});
+    mocks.countClaims.mockReset();
+    mocks.getClaims.mockReset().mockResolvedValue(
+      queueFixture({
+        page: 2,
+        claims: [queueClaim],
+        counts: { all: 46, office: 45, member: 1, late: 0 },
+      })
+    );
   });
 
-  it('renders filter, clear and search targets without the old page or raw query', async () => {
+  it('renders paging, clear and search targets without the old page or raw query', async () => {
     await renderPageTwo();
 
     // The page really is page 2, and paging (plain links) keeps the full localized path.
     expect(screen.getByTestId('staff-claims-page-status')).toHaveTextContent('Faqja 2 nga 3');
     expect(screen.getByTestId('staff-claims-page-previous')).toHaveAttribute(
       'href',
-      `/sq/staff/claims?${KEPT_FILTERS}&search=Acme`
+      `/sq/staff/claims?${KEPT_FILTERS}&search=Acme&view=office`
     );
     expect(screen.getByTestId('staff-claims-page-next')).toHaveAttribute(
       'href',
-      `/sq/staff/claims?${KEPT_FILTERS}&search=Acme&page=3`
+      `/sq/staff/claims?${KEPT_FILTERS}&search=Acme&view=office&page=3`
     );
 
-    // Locale-aware links stay locale-relative: the routing Link adds the locale once.
-    expect(screen.getByTestId('staff-claims-status-filter-evaluation')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=mine&status=evaluation&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-status-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=mine&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-assigned-filter-unassigned')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=unassigned&status=verification&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-assigned-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?status=verification&diaspora=diaspora&search=Acme'
-    );
-    expect(screen.getByTestId('staff-claims-diaspora-filter-all')).toHaveAttribute(
-      'href',
-      '/staff/claims?assigned=mine&status=verification&search=Acme'
-    );
     const clearSearch = screen.getByRole('link', { name: 'Pastro' });
-    expect(clearSearch).toHaveAttribute('href', `/staff/claims?${KEPT_FILTERS}`);
-
-    for (const link of [...filterLinks(), clearSearch]) {
-      const href = link.getAttribute('href') ?? '';
-      expect(href.startsWith('/staff/claims')).toBe(true);
-      expect(href).not.toMatch(/[?&]page=/);
-      expect(href).not.toContain('utm_source');
-    }
+    expect(clearSearch).toHaveAttribute('href', `/staff/claims?${KEPT_FILTERS}&view=office`);
 
     // The native (no-script) search posts only the parsed filters to the localized path.
     expect(screen.getByTestId('staff-claims-search-form')).toHaveAttribute(
@@ -131,32 +104,28 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
       assigned: 'mine',
       diaspora: 'diaspora',
       status: 'verification',
+      view: 'office',
     });
     expect(screen.getByTestId('staff-claims-search-input')).toHaveValue('Acme');
   });
 
+  // Each choice goes to the address its link had: locale-relative, from page 1, parsed filters only.
   it.each([
+    ['status', 'evaluation', 'assigned=mine&status=evaluation&diaspora=diaspora&search=Acme'],
+    ['status', 'all', 'assigned=mine&diaspora=diaspora&search=Acme'],
     [
-      'a status',
-      'staff-claims-status-filter-evaluation',
-      '/staff/claims?assigned=mine&status=evaluation&diaspora=diaspora&search=Acme',
+      'assignment',
+      'unassigned',
+      'assigned=unassigned&status=verification&diaspora=diaspora&search=Acme',
     ],
-    [
-      'an assignment',
-      'staff-claims-assigned-filter-unassigned',
-      '/staff/claims?assigned=unassigned&status=verification&diaspora=diaspora&search=Acme',
-    ],
-    [
-      'an origin',
-      'staff-claims-diaspora-filter-all',
-      '/staff/claims?assigned=mine&status=verification&search=Acme',
-    ],
-  ])('selecting %s filter navigates to page 1 of the new result', async (_kind, testId, href) => {
+    ['assignment', 'all', 'status=verification&diaspora=diaspora&search=Acme'],
+    ['diaspora', 'all', 'assigned=mine&status=verification&search=Acme'],
+  ])('choosing %s "%s" navigates to page 1 of the new result', async (group, value, query) => {
     await renderPageTwo();
 
-    expect(await clickLink(screen.getByTestId(testId))).toBe(false);
+    await choose(group, value);
 
-    expect(routerPush).toHaveBeenCalledExactlyOnceWith(href);
+    expect(routerPush).toHaveBeenCalledExactlyOnceWith(`/staff/claims?${query}&view=office`);
   });
 
   it('clearing the search keeps the filters and drops the old page', async () => {
@@ -164,7 +133,7 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
 
     expect(await clickLink(screen.getByRole('link', { name: 'Pastro' }))).toBe(false);
 
-    expect(routerPush).toHaveBeenCalledExactlyOnceWith(`/staff/claims?${KEPT_FILTERS}`);
+    expect(routerPush).toHaveBeenCalledExactlyOnceWith(`/staff/claims?${KEPT_FILTERS}&view=office`);
     expect(screen.getByTestId('staff-claims-search-input')).toHaveValue('');
   });
 
@@ -174,6 +143,8 @@ describe('StaffClaimsPage filter navigation from page 2', () => {
     typeSearch('Beta');
     expect(await submitSearch()).toBe(false);
 
-    expect(routerPush).toHaveBeenCalledExactlyOnceWith(`/staff/claims?${KEPT_FILTERS}&search=Beta`);
+    expect(routerPush).toHaveBeenCalledExactlyOnceWith(
+      `/staff/claims?${KEPT_FILTERS}&view=office&search=Beta`
+    );
   });
 });

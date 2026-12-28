@@ -91,20 +91,20 @@ data-save-behavior={lifecycle.verified ? 'account-autosave' : 'explicit-only'}
 className="mx-auto min-w-0 max-w-5xl space-y-4 [overflow-wrap:anywhere] sm:space-y-6 [&_:is(input,textarea,select):focus-visible]:outline [&_:is(input,textarea,select):focus-visible]:outline-2 [&_:is(input,textarea,select):focus-visible]:outline-offset-2 [&_:is(input,textarea,select):focus-visible]:outline-ring [&_:focus]:scroll-my-28"
 >
 <header className="space-y-1 sm:space-y-3">
-<h2 className="text-xl font-bold leading-[1.35] tracking-tight text-foreground sm:text-3xl">{copy.heading}</h2>
-<p className="text-base text-muted-foreground dark:text-muted-100 sm:text-lg">{copy.supporting}</p>
+<h2>{copy.heading}</h2>
+<p className="text-base text-muted-foreground">{copy.supporting}</p>
 </header>
-{flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-2xl border border-primary/30 bg-primary-soft p-3 text-sm font-semibold leading-6 text-foreground">
+{flow.step !== 'preview' && flow.step !== 'complete' ? <div className="rounded-[var(--radius)] bg-[hsl(var(--primary-soft))] p-4 font-semibold">
 {copy.truth}
 </div> : null}
 {initialCategory === 'travel' && <p data-testid="claim-draft-travel">{copy.unsupported}</p>}
 {handoff ? (
 <aside
 data-testid="claim-wizard-handoff"
-className="rounded-2xl border border-slate-200 bg-white p-4"
+className="rounded-[var(--radius-panel)] border border-border bg-[hsl(var(--surface))] p-5"
 aria-label={t('wizard.handoff.title')}
 >
-<h3 className="font-bold text-foreground">{t('wizard.handoff.title')}</h3>
+<h3>{t('wizard.handoff.title')}</h3>
 <p id="claim-wizard-handoff-context" className="mt-1 text-sm text-muted-foreground">{t('wizard.handoff.countryContext')}</p>
 <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
 <div>
@@ -120,7 +120,7 @@ aria-label={t('wizard.handoff.title')}
 <dd>{t('wizard.handoff.incidentLocationValue')}</dd>
 </div>
 </dl>
-<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-primary/30 bg-primary-soft p-3 font-semibold text-foreground">
+<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius)] bg-[hsl(var(--primary-soft))] p-3 font-semibold">
 <input
 type="checkbox"
 data-testid="claim-wizard-country-confirmation"
@@ -138,7 +138,7 @@ className="mt-1 h-5 w-5 shrink-0 accent-primary"
 ref={flow.validationErrorRef}
 role="alert"
 tabIndex={-1}
-className="rounded-xl border border-rose-300 bg-rose-50 p-3 font-semibold text-rose-900"
+className="rounded-[var(--radius)] bg-[hsl(var(--destructive-soft))] p-3 font-semibold text-[hsl(var(--destructive-soft-foreground))]"
 >
 {flow.validationError}
 </p>

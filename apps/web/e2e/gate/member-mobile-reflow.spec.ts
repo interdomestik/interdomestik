@@ -4,6 +4,7 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
+import { openMemberCaseSection, visibleMemberCaseWords } from './member-case-section.fixture';
 
 const SURFACES = [
   { path: 'claims', marker: 'member-claims-filter-region' },
@@ -62,10 +63,8 @@ function overflowingElements(root: Element): string[] {
 }
 
 async function expectReachableAction(page: Page, action: Locator): Promise<void> {
-  // The resized viewport can report its new width before the shell shows the phone's navigation.
   await expect(page.getByTestId('role-shell-sidebar')).toHaveCount(0);
   await expect(page.getByTestId('role-shell-bottom-nav')).toBeVisible();
-  // Seed the tab order without scrolling the document before the keyboard interaction.
   await action.evaluate(element => element.focus({ preventScroll: true }));
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
@@ -75,11 +74,7 @@ async function expectReachableAction(page: Page, action: Locator): Promise<void>
   await action.click({ trial: true });
 }
 
-/**
- * Chromium can serve style and layout reads from before a root font-size change until the next
- * rendered frame. Wait for a frame whose body text uses the new size, so the overflow and focus
- * checks run on that layout and not on one it replaces right after Tab scrolled.
- */
+// Wait for the enlarged text to render before checking overflow and focus.
 async function setRootFontSize(page: Page, size: string, bodyFontSize: string): Promise<void> {
   await page.locator('html').evaluate((element, value) => {
     element.style.fontSize = value;
@@ -98,7 +93,6 @@ async function setRootFontSize(page: Page, size: string, bodyFontSize: string): 
     .toBe(bodyFontSize);
 }
 
-/** The width of a frame drawn after the resize, so that Tab does not scroll in the previous layout. */
 function renderedWidth(page: Page): Promise<number> {
   return page.evaluate(
     () =>
@@ -112,7 +106,6 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
   const content = memberContent(page);
   await expect(content).toHaveCount(1);
   await expect(content.getByRole('heading').first()).toBeVisible();
-  // Removing both axes avoids CSS computing visible back to auto beside a hidden other axis.
   await content.evaluate(element => {
     element.style.overflowX = 'visible';
     element.style.overflowY = 'visible';
@@ -122,7 +115,6 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
   const ported = /\/member(?:\/claims(?:\/[^/]+)?|\/membership)?$/u.test(label);
   for (const width of ported ? [320, 360, 375, 390, 430] : [320, 430]) {
     await page.setViewportSize({ width, height: 800 });
-    // The member has no sidebar to wait for: the dock shows that the phone's layout is in place.
     await expect(page.getByTestId('role-shell-bottom-nav')).toBeVisible();
     await expect.poll(() => renderedWidth(page)).toBe(width);
     await expect
@@ -154,7 +146,7 @@ async function expectClaimsSettled(page: Page): Promise<void> {
 }
 
 test.describe('Member pages reflow inside the role shell', () => {
-  test('the member home keeps three regions and reachable actions with enlarged text', async ({
+  test('the member home keeps its regions and reachable actions with enlarged text', async ({
     authenticatedPage: page,
   }, info) => {
     await initializeConsent(page);
@@ -163,6 +155,10 @@ test.describe('Member pages reflow inside the role shell', () => {
     await gotoApp(page, path, info, { marker: 'member-dashboard-ready' });
     const home = memberContent(page).getByTestId('member-dashboard-ready');
     await expect(home.locator('section[aria-label]')).toHaveCount(2);
+    const more = home.getByTestId('member-home-more');
+    const summary = more.locator('summary').filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
     const action = home.getByTestId('member-start').getByRole('link');
     await expect(action).toBeVisible();
     await expectReflow(page, path, action);
@@ -189,6 +185,63 @@ test.describe('Member pages reflow inside the role shell', () => {
     });
   }
 
+  test('keeps the compact case row and its facts at narrow and wide viewports', async ({
+    authenticatedPage: page,
+  }, info) => {
+    await initializeConsent(page);
+    await page.setViewportSize({ width: 900, height: 800 });
+    const path = routes.memberClaims(info);
+    await gotoApp(page, path, info, { marker: 'member-claims-filter-region' });
+    const table = memberContent(page).getByTestId('member-claims-table-region').getByRole('table');
+    const row = table
+      .getByRole('row')
+      .filter({ has: page.getByRole('link') })
+      .first();
+    await expect(row).toHaveCSS('display', 'grid');
+    const cells = row.getByRole('cell');
+    await expect(cells).toHaveCount(6);
+    const link = row.getByRole('link');
+    await expect(link).toHaveCount(1);
+    const title = await link.evaluate(
+      node => (node.querySelector('.sr-only') ?? node.querySelector('span'))?.textContent
+    );
+    const href = await link.getAttribute('href');
+    const facts = await Promise.all(
+      [1, 2, 3, 4, 5].map(index => cells.nth(index).locator('div').first().innerText())
+    );
+    if (!href) throw new Error('Expected the seeded case link to open its record');
+    for (const [index, fact] of facts.entries()) {
+      const value = cells
+        .nth(index + 1)
+        .locator('div')
+        .first();
+      if (index > 0) await expect(cells.nth(index + 1)).toHaveClass(/sr-only/);
+      await expect(value).toHaveText(fact, { useInnerText: true });
+    }
+    await page.setViewportSize({ width: 899, height: 800 });
+    await expect(row).toHaveCSS('display', 'grid');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(row).toHaveCSS('display', 'grid');
+    await expect(cells).toHaveCount(6);
+    const phase = cells.nth(1);
+    const compactPhase = phase.getByTestId('case-phase-small');
+    await expect(compactPhase).toBeVisible();
+    const visibleWords = (await compactPhase.innerText()).trim().split(/\s+/u);
+    expect(visibleWords).not.toContain('-');
+    const phoneWords =
+      (await visibleMemberCaseWords(link)) + (await visibleMemberCaseWords(compactPhase));
+    expect(phoneWords).toBeLessThanOrEqual(12);
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAccessibleName(title ?? '');
+    await expect(link).toHaveAttribute('href', href);
+    await phase.evaluate(cell => cell.scrollIntoView({ block: 'center' }));
+    const box = await phase.boundingBox();
+    if (!box) throw new Error('Expected the phase to have a hit area');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(url => url.pathname === href);
+    await openMemberCaseSection(page, '[data-testid="member-claim-case-details"]');
+    await expect(page.getByTestId('member-claim-case-details')).toBeVisible();
+  });
   test('a member claim detail fits narrow mobile viewports', async ({
     authenticatedPage: page,
   }, info) => {
@@ -210,7 +263,6 @@ test.describe('Member pages reflow inside the role shell', () => {
       await expectReflow(page, href);
     }
   });
-
   test('the neutral membership success recheck fits narrow mobile viewports', async ({
     loginAs,
     page,
@@ -224,7 +276,6 @@ test.describe('Member pages reflow inside the role shell', () => {
     for (const locale of ['sq', 'de']) {
       const path = `${routes.member(locale)}/membership/success`;
       await gotoApp(page, path, info, { marker: 'success-page-ready' });
-      // Scope to the mounted shell: streamed SSR chunks can briefly hold a hidden copy outside it.
       const success = memberContent(page).getByTestId('success-page-ready');
       await expect(success.getByTestId('success-account-neutral')).toBeVisible();
       const recheck = success.locator('a[aria-describedby="membership-status-helper"]');

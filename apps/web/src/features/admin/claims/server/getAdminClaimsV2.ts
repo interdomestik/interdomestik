@@ -36,7 +36,9 @@ const STATUS_TAB_STATUSES = new Map<string, typeof LIFECYCLE_ACTIVE_STATUSES>([
  * Status tab and assignment button of the list. They only add conditions, so they narrow the
  * caller's scope; an unknown value narrows nothing.
  */
-function listControlConditions(filters: AdminClaimsV2Filters): SQL[] {
+export function listControlConditions(
+  filters: Pick<AdminClaimsV2Filters, 'status' | 'assigned'>
+): SQL[] {
   const conditions: SQL[] = [];
   const tabStatuses = STATUS_TAB_STATUSES.get(filters.status ?? '');
   if (tabStatuses) {

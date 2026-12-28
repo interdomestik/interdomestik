@@ -1,9 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OPS_TEST_IDS } from '@/components/ops/testids';
 import { usePathname, useRouter, useSearchParams } from './claims-filters.test-support';
 import { SEARCH_COMMIT_DELAY_MS } from '@/hooks/use-responsive-search';
-import { AdminClaimsFilters } from './claims-filters';
+import { ClaimsAddressProvider } from './claims-address';
+import { AdminClaimsFilters as Filters } from './claims-filters';
+
+/** On the page the bar stands inside the owner of the address. */
+const AdminClaimsFilters = () => (
+  <ClaimsAddressProvider>
+    <Filters />
+  </ClaimsAddressProvider>
+);
 
 describe('AdminClaimsFilters', () => {
   const mockRouter = { replace: vi.fn() };
@@ -15,6 +22,9 @@ describe('AdminClaimsFilters', () => {
     act(() => {
       vi.advanceTimersByTime(SEARCH_COMMIT_DELAY_MS);
     });
+
+  const choose = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -31,7 +41,6 @@ describe('AdminClaimsFilters', () => {
 
   it('renders search input', () => {
     render(<AdminClaimsFilters />);
-    // Template: `${t('search')}...` -> 'Search...'
     expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
   });
 
@@ -47,8 +56,7 @@ describe('AdminClaimsFilters', () => {
   it('renders diaspora filter controls and updates the url when selected', () => {
     render(<AdminClaimsFilters />);
 
-    const diasporaButton = screen.getByTestId('diaspora-filter-diaspora');
-    fireEvent.click(diasporaButton);
+    choose('Origin', 'diaspora');
 
     expect(mockRouter.replace).toHaveBeenCalledWith(expect.stringContaining('diaspora=diaspora'), {
       scroll: false,
@@ -58,28 +66,24 @@ describe('AdminClaimsFilters', () => {
   it('offers only All and Unassigned in the assignment filter', () => {
     render(<AdminClaimsFilters />);
 
-    const assignment = within(screen.getByRole('group', { name: 'Assignment' }));
-    expect(assignment.getAllByRole('button')).toHaveLength(2);
-    expect(assignment.getByRole('button', { name: 'All', pressed: true })).toBeDisabled();
-    expect(assignment.getByRole('button', { name: 'Unassigned', pressed: false })).toBeEnabled();
+    const options = within(screen.getByLabelText('Assignment')).getAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual(['All assignments', 'Unassigned']);
+    expect(screen.getByLabelText('Assignment')).toHaveValue('all');
   });
 
-  it.each(['me', '__bad__'])('shows All as pressed for assigned=%s', value => {
+  it.each(['me', '__bad__'])('shows All as chosen for assigned=%s', value => {
     vi.mocked(useSearchParams).mockReturnValue(createMockParams(`assigned=${value}`));
     render(<AdminClaimsFilters />);
 
-    const assignment = within(screen.getByRole('group', { name: 'Assignment' }));
-    expect(assignment.getByRole('button', { name: 'All', pressed: true })).toBeDisabled();
-    expect(assignment.getByRole('button', { name: 'Unassigned', pressed: false })).toBeEnabled();
+    expect(screen.getByLabelText('Assignment')).toHaveValue('all');
   });
 
-  it('clears the assignment filter and resets the page when clicking All', () => {
+  it('clears the assignment filter and resets the page when choosing All', () => {
     vi.mocked(useSearchParams).mockReturnValue(createMockParams('assigned=unassigned&page=2'));
     render(<AdminClaimsFilters />);
 
-    const assignment = within(screen.getByRole('group', { name: 'Assignment' }));
-    expect(assignment.getByRole('button', { name: 'Unassigned', pressed: true })).toBeDisabled();
-    fireEvent.click(assignment.getByRole('button', { name: 'All', pressed: false }));
+    expect(screen.getByLabelText('Assignment')).toHaveValue('unassigned');
+    choose('Assignment', 'all');
 
     expect(mockRouter.replace).toHaveBeenCalledWith('/admin/claims?view=list', { scroll: false });
   });
@@ -160,28 +164,55 @@ describe('AdminClaimsFilters', () => {
   it('blocks overlapping filter navigation while a filter update is pending', () => {
     render(<AdminClaimsFilters />);
 
-    fireEvent.click(screen.getByTestId('assigned-filter-unassigned'));
-    fireEvent.click(screen.getByTestId('diaspora-filter-diaspora'));
+    choose('Assignment', 'unassigned');
+    choose('Origin', 'diaspora');
 
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).toHaveBeenCalledWith('/admin/claims?assigned=unassigned&view=list', {
       scroll: false,
     });
+    // The list shows the choice that is on its way, not the one that was refused.
+    expect(screen.getByLabelText('Assignment')).toHaveValue('unassigned');
+    expect(screen.getByLabelText('Origin')).toHaveValue('all');
   });
 
   it('makes search inert while a filter update is pending', () => {
     render(<AdminClaimsFilters />);
 
-    fireEvent.click(screen.getByTestId('assigned-filter-unassigned'));
+    choose('Assignment', 'unassigned');
 
     expect(screen.getByPlaceholderText('Search...')).toBeDisabled();
   });
 
-  it('labels assignment controls and preserves wrapping classes for filter groups', () => {
+  it('says on the one phone button which filters are on, the stage included', () => {
+    vi.mocked(useSearchParams).mockReturnValue(
+      createMockParams('assigned=unassigned&diaspora=diaspora&lifecycle=legal')
+    );
     render(<AdminClaimsFilters />);
 
-    expect(screen.getByTestId(OPS_TEST_IDS.FILTERS.ACTIONS)).toHaveClass('flex-wrap');
-    expect(screen.getByRole('group', { name: 'Assignment' })).toHaveClass('flex-wrap');
-    expect(screen.getByRole('group', { name: 'Origin' })).toHaveClass('flex-wrap');
+    const toggle = screen.getByRole('button', {
+      name: 'Filters: Unassigned + Diaspora / Green Card + Legal',
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it.each(['', 'lifecycle=__bad__', 'lifecycle=constructor'])(
+    'names no filter on the phone button for "%s"',
+    query => {
+      vi.mocked(useSearchParams).mockReturnValue(createMockParams(query));
+      render(<AdminClaimsFilters />);
+      expect(screen.getByTestId('claims-filters-toggle')).toHaveTextContent(/^Filters$/);
+    }
+  );
+
+  it('marks the current status tab', () => {
+    vi.mocked(useSearchParams).mockReturnValue(createMockParams('status=draft'));
+    render(<AdminClaimsFilters />);
+
+    const tabs = within(screen.getByRole('navigation', { name: 'Status' }));
+    expect(tabs.getByText('Draft')).toHaveAttribute('aria-current', 'true');
+    expect(tabs.getByText('Active')).not.toHaveAttribute('aria-current');
   });
 });

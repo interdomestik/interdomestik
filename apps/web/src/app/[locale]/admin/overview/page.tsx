@@ -1,27 +1,27 @@
-import {
-  LIFECYCLE_STAGE_STATUSES,
-  STATUS_TO_LIFECYCLE,
-  type LifecycleStage,
-} from '@/features/admin/claims/types';
-import { getAdminOverviewData } from '@/features/admin/overview/server/get-admin-overview-data';
+import { listFailedNotificationDeliveries } from '@/actions/notification-deliveries';
+import { OFFICE_FORM } from '@/components/office/office-form';
+import officeList from '@/components/ops/office-list.module.css';
 import { getSessionSafe } from '@/components/shell/session';
+import {
+  getAdminOverviewData,
+  type AdminOverviewReadModel,
+} from '@/features/admin/overview/server/get-admin-overview-data';
 import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { localizeSeededBranchName } from '@/lib/localize-seeded-branch-name';
 import { authorizeSessionUserTenant } from '@/lib/tenant-authority.server';
+import { formatNumber } from '@/lib/utils/number';
+import { PageHead } from '@interdomestik/ui';
+import { ChevronDown, MailX } from 'lucide-react';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import styles from './admin-home.module.css';
+import { AdminOverviewPhaseRows } from './admin-overview-phase-rows';
+import { AdminHomePanel, AdminHomeHero } from './admin-home-parts';
+import { AdminHomePayments } from './admin-home-payments';
 
-/**
- * The claims-list lifecycle filter whose statuses are exactly this one status, so the linked
- * queue shows the same claims the row counts. Statuses that share a filter with another status
- * (e.g. submitted with draft) stay unlinked rather than point at a larger list.
- */
-function exactLifecycleQueueStage(status: string): LifecycleStage | null {
-  if (!Object.hasOwn(STATUS_TO_LIFECYCLE, status)) return null;
-  const stage = STATUS_TO_LIFECYCLE[status as keyof typeof STATUS_TO_LIFECYCLE];
-  const statuses: readonly string[] = LIFECYCLE_STAGE_STATUSES[stage];
-  return statuses.length === 1 && statuses[0] === status ? stage : null;
-}
+const UNASSIGNED_QUEUE = '/admin/claims?status=active&assigned=unassigned';
+const FAILED_QUEUE = '/admin/failed-deliveries';
 
 export default async function AdminOverviewPage({
   params,
@@ -31,7 +31,6 @@ export default async function AdminOverviewPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'admin.dashboardOverview' });
-  const tClaimStage = await getTranslations({ locale, namespace: 'claims.stage' });
 
   const session = await getSessionSafe('AdminOverviewPage');
   if (!session) return notFound();
@@ -53,113 +52,176 @@ export default async function AdminOverviewPage({
   const authority = await authorizeSessionUserTenant(session.user.id);
   if (!authority) return notFound();
 
-  const overview = await getAdminOverviewData(authority);
+  const [overview, failedDeliveries, copy] = await Promise.all([
+    getAdminOverviewData(authority),
+    listFailedNotificationDeliveries({ limit: 50 }),
+    getTranslations({ locale }),
+  ]);
+
+  // Only the first page without a next cursor proves the total of the failed queue.
+  const deliveries = failedDeliveries.success ? failedDeliveries.data : undefined;
+  const failedLabel = copy('admin.failedDeliveries.title');
+  const failedTotal = deliveries?.cursor === null ? deliveries.items.length : null;
+  const failedCount = failedTotal === null ? null : formatNumber(failedTotal, locale);
+  const failedDeliveryMessage = () => {
+    if (!deliveries) {
+      return copy('admin.failedDeliveries.load_error');
+    }
+    if (failedTotal === 0) {
+      return copy('admin.failedDeliveries.empty');
+    }
+    return undefined;
+  };
+  const failedMessage = failedDeliveryMessage();
+  const paymentLabel = copy('admin.leads.overview.title');
+  const { unassignedClaims, paymentVerification } = overview.queueCounts;
+  const oldest = overview.oldestUnassignedClaim;
+  const segment = oldest && toLinkPathSegment(oldest.id);
+  const primaryAction = () => {
+    if (oldest) {
+      return {
+        title: oldest.title,
+        badge: copy('nav.office.adminOverview.unassigned', { count: unassignedClaims }),
+        href: segment ? `/admin/claims/${segment}` : UNASSIGNED_QUEUE,
+        label: segment ? copy('dashboard.member_assistance.primary.openCase') : copy('common.view'),
+      };
+    }
+    if (paymentVerification !== 0) {
+      return { title: paymentLabel, href: '/admin/leads', label: copy('common.view') };
+    }
+    if (!deliveries || deliveries.items.length > 0) {
+      return {
+        title: failedLabel,
+        href: FAILED_QUEUE,
+        label: copy('common.view'),
+        message: failedMessage,
+      };
+    }
+    return {
+      title: copy('nav.office.adminOverview.calm'),
+      href: '/admin/claims',
+      label: copy('claims.detail.continuity.backToCases'),
+    };
+  };
+  const primary = primaryAction();
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('description')}</p>
-      </header>
+    <div
+      {...OFFICE_FORM}
+      className={`${officeList.targets} ${styles.home}`}
+      data-testid="admin-home-ready"
+    >
+      <PageHead title={copy('nav.office.adminOverview.title')} />
 
-      <section
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        data-testid="admin-overview-kpis"
-      >
-        <article
-          className="rounded-lg border bg-white p-4"
-          data-testid="admin-overview-kpi-members"
-        >
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('kpis.members')}
-          </p>
-          <p className="mt-2 text-3xl font-semibold">{overview.kpis.totalMembers}</p>
-        </article>
-        <article className="rounded-lg border bg-white p-4" data-testid="admin-overview-kpi-agents">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('kpis.agents')}
-          </p>
-          <p className="mt-2 text-3xl font-semibold">{overview.kpis.totalAgents}</p>
-        </article>
-        <article
-          className="rounded-lg border bg-white p-4"
-          data-testid="admin-overview-kpi-active-claims"
-        >
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('kpis.activeClaims')}
-          </p>
-          <p className="mt-2 text-3xl font-semibold">{overview.kpis.totalActiveClaims}</p>
-        </article>
-        <article
-          className="rounded-lg border bg-white p-4"
-          data-testid="admin-overview-kpi-updated-24h"
-        >
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('kpis.updated24h')}
-          </p>
-          <p className="mt-2 text-3xl font-semibold">{overview.kpis.claimsUpdatedLast24h}</p>
-        </article>
-      </section>
+      <div className={styles.columns}>
+        <div className={styles.work}>
+          <AdminHomeHero {...primary} />
+          <AdminHomePayments
+            rows={overview.verificationPreview}
+            count={paymentVerification}
+            title={paymentLabel}
+            pendingLabel={copy('admin.leads.overview.pending')}
+            needsInfoLabel={copy('admin.leads.status.needs_info')}
+            emptyLabel={copy('admin.leads.empty_state')}
+            listLabel={copy('nav.office.adminOverview.openList')}
+            locale={locale}
+          />
+        </div>
+        <div className={styles.work}>
+          <AdminHomePanel
+            icon={MailX}
+            title={failedLabel}
+            count={failedCount}
+            testId="admin-home-failed"
+          >
+            {failedMessage && <p>{failedMessage}</p>}
+            <Link href={FAILED_QUEUE} prefetch={false} className={styles.listLink}>
+              {copy('nav.office.adminOverview.openList')}
+            </Link>
+          </AdminHomePanel>
+          <AdminOverviewPhaseRows
+            rows={overview.claimsByStage}
+            title={copy('nav.office.adminOverview.byStage')}
+            emptyLabel={t('empty.noActiveClaims')}
+            unknownLabel={copy('admin.claims_page.source.unknown')}
+            locale={locale}
+          />
+        </div>
+      </div>
 
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <article className="rounded-lg border bg-white p-4" data-testid="admin-overview-by-stage">
-          <h2 className="text-base font-semibold">{t('sections.byStage')}</h2>
-          <div className="mt-3 space-y-2">
-            {overview.claimsByStage.map(item => {
-              const queueStage = exactLifecycleQueueStage(item.stage);
-              return (
-                <div
-                  key={item.stage}
-                  className="flex items-center justify-between text-sm"
-                  data-testid="admin-overview-stage-row"
-                >
-                  {queueStage ? (
-                    <Link
-                      href={`/admin/claims?lifecycle=${queueStage}`}
-                      className="inline-flex min-h-6 items-center capitalize text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      data-testid="admin-overview-stage-link"
-                    >
-                      {tClaimStage(item.stage)}
-                    </Link>
-                  ) : (
-                    <span className="capitalize">{tClaimStage(item.stage)}</span>
-                  )}
-                  <span className="font-medium">{item.count}</span>
-                </div>
-              );
-            })}
-            {overview.claimsByStage.length === 0 ? (
-              <p className="text-sm text-muted-foreground" data-testid="admin-overview-stage-empty">
-                {t('empty.noActiveClaims')}
-              </p>
-            ) : null}
-          </div>
-        </article>
-
-        <article className="rounded-lg border bg-white p-4" data-testid="admin-overview-by-branch">
-          <h2 className="text-base font-semibold">{t('sections.byBranch')}</h2>
-          <div className="mt-3 space-y-2">
-            {overview.claimsByBranch.map(item => (
-              <div
-                key={`${item.branchId ?? 'unassigned'}-${item.branchName}`}
-                className="flex items-center justify-between text-sm"
-                data-testid="admin-overview-branch-row"
-              >
-                <span>{localizeSeededBranchName(item.branchName, locale)}</span>
-                <span className="font-medium">{item.count}</span>
-              </div>
-            ))}
-            {overview.claimsByBranch.length === 0 ? (
-              <p
-                className="text-sm text-muted-foreground"
-                data-testid="admin-overview-branch-empty"
-              >
-                {t('empty.noBranchAccumulation')}
-              </p>
-            ) : null}
-          </div>
-        </article>
-      </section>
+      <OverviewSummary
+        overview={overview}
+        t={t}
+        locale={locale}
+        label={copy('nav.overview')}
+        unassignedLabel={oldest ? undefined : copy('admin.claims_page.case_list.turn.unassigned')}
+      />
     </div>
+  );
+}
+
+type OverviewT = Awaited<ReturnType<typeof getTranslations<'admin.dashboardOverview'>>>;
+
+function OverviewSummary({
+  overview,
+  t,
+  locale,
+  label,
+  unassignedLabel,
+}: Readonly<{
+  overview: AdminOverviewReadModel;
+  t: OverviewT;
+  locale: string;
+  label: string;
+  unassignedLabel?: string;
+}>) {
+  const kpis = [
+    { id: 'members', label: t('kpis.members'), count: overview.kpis.totalMembers },
+    { id: 'agents', label: t('kpis.agents'), count: overview.kpis.totalAgents },
+    { id: 'active-claims', label: t('kpis.activeClaims'), count: overview.kpis.totalActiveClaims },
+    { id: 'updated-24h', label: t('kpis.updated24h'), count: overview.kpis.claimsUpdatedLast24h },
+  ];
+
+  return (
+    <details className={officeList.panel} data-testid="admin-home-summary">
+      <summary className={`${styles.target} ${styles.summary}`}>
+        <span>{label}</span>
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div className={styles.summaryContent}>
+        {unassignedLabel && (
+          <Link href={UNASSIGNED_QUEUE} className={styles.listLink} prefetch={false}>
+            {unassignedLabel}
+          </Link>
+        )}
+        <div className={styles.kpis} data-testid="admin-overview-kpis">
+          {kpis.map(({ id, label, count }) => (
+            <article key={id} data-testid={`admin-overview-kpi-${id}`}>
+              <p>{label}</p>
+              <p className="text-xl font-semibold tabular-nums">{formatNumber(count, locale)}</p>
+            </article>
+          ))}
+        </div>
+        <section data-testid="admin-overview-by-branch">
+          <h2>{t('sections.byBranch')}</h2>
+          {overview.claimsByBranch.length > 0 ? (
+            <ul>
+              {overview.claimsByBranch.map(item => (
+                <li
+                  key={`${item.branchId ?? 'unassigned'}-${item.branchName}`}
+                  className={styles.branchRow}
+                  data-testid="admin-overview-branch-row"
+                >
+                  <span>{localizeSeededBranchName(item.branchName, locale)}</span>
+                  <span className="tabular-nums">{formatNumber(item.count, locale)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p data-testid="admin-overview-branch-empty">{t('empty.noBranchAccumulation')}</p>
+          )}
+        </section>
+      </div>
+    </details>
   );
 }

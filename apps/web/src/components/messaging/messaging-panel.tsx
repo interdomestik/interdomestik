@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useState, useTransition } from 'react';
 import { createClientMessageId } from './client-message-id';
 import { MessageInput, type AudienceGuidance } from './message-input';
+import { StaffMessageComposers } from './staff-message-composers';
 import { MessageThread } from './message-thread';
 import { NO_MESSAGES, useMessageReadState } from './use-message-read-state';
 
@@ -28,6 +29,9 @@ interface MessagingPanelProps {
   };
   readonly isAgent?: boolean;
   readonly allowInternal?: boolean;
+  readonly replyGuidance?: ReactNode;
+  readonly publicLabel?: string;
+  readonly internalLabel?: string;
   readonly audienceGuidance?: AudienceGuidance;
   readonly initialCanAcknowledge?: boolean;
   readonly initialMessages?: MessageWithSender[];
@@ -43,7 +47,6 @@ interface MessagingPanelProps {
  */
 export function MessagingPanel(props: MessagingPanelProps) {
   const { claimId, currentUser } = props;
-
   return (
     <ScopedMessagingPanel key={`${claimId}|${currentUser.id}|${currentUser.role}`} {...props} />
   );
@@ -55,6 +58,9 @@ function ScopedMessagingPanel({
   isAgent = false,
   allowInternal = false,
   audienceGuidance,
+  publicLabel,
+  internalLabel,
+  replyGuidance,
   initialMessages = NO_MESSAGES,
   initialCanAcknowledge = false,
   fetchOnMount = true,
@@ -149,13 +155,9 @@ function ScopedMessagingPanel({
   const allMessages = [...messages, ...optimisticMessages].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
-  // Busy follows the actual in-flight read, not a control being natively disabled.
   const isBusy = isReading || isPending;
-  // An empty conversation is only asserted once a read has really succeeded.
   const showThread = hasLoadedHistory || allMessages.length > 0;
 
-  // The same three outcomes as before, decided once instead of inside nested markup ternaries:
-  // the first pending read wins, then a loaded or optimistically filled thread, otherwise nothing.
   let conversation: ReactNode = null;
   if (isFirstLoad) {
     conversation = (
@@ -175,13 +177,10 @@ function ScopedMessagingPanel({
     );
   }
 
-  return (
-    // 31.25rem is exactly the familiar 500px at the default root font size, but it now follows the
-    // operator's text size: at doubled root text the conversation gets twice the room instead of
-    // pushing the error, the retry control and the draft out of the panel.
+  const panel = (
     <Card
       aria-busy={isBusy}
-      className="flex flex-col h-[31.25rem] shadow-sm"
+      className={`flex flex-col h-[31.25rem] ${publicLabel ? 'border-0 shadow-none bg-transparent' : 'shadow-sm'}`}
       data-testid="messaging-panel"
     >
       <CardHeader className="flex flex-row shrink-0 items-center justify-between gap-2 py-2.5 px-4 border-b">
@@ -211,7 +210,6 @@ function ScopedMessagingPanel({
         </Button>
       </CardHeader>
 
-      {/* With the internal toggle the input owns the notice, so it follows the chosen audience. */}
       {isAgent && !allowInternal ? (
         <p
           className="shrink-0 border-b px-4 py-2 text-xs text-muted-foreground"
@@ -221,8 +219,6 @@ function ScopedMessagingPanel({
         </p>
       ) : null}
 
-      {/* The column scrolls instead of clipping: when enlarged text or long localized copy needs
-          more than the panel offers, the error, the retry control and the draft stay reachable. */}
       <CardContent
         className="flex-1 flex flex-col min-h-0 p-0 overflow-y-auto"
         data-testid="messaging-panel-content"
@@ -236,9 +232,6 @@ function ScopedMessagingPanel({
             }
             data-testid="messaging-read-error"
           >
-            {/* Service failure, not invalid input: the draft stays put and recovery is offered.
-                Native <output> carries the status role and polite live semantics itself, so the
-                failure is still announced without an explicit role. */}
             <output className="flex items-start gap-2 text-sm text-destructive break-words">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t('read.loadError')}</span>
@@ -271,7 +264,8 @@ function ScopedMessagingPanel({
 
         {readOnly ? null : (
           <MessageInput
-            allowInternal={allowInternal}
+            allowInternal={allowInternal && !publicLabel}
+            audience={publicLabel ? 'public' : undefined}
             audienceGuidance={audienceGuidance}
             isAgent={isAgent}
             onSendMessage={handleSendMessage}
@@ -279,5 +273,17 @@ function ScopedMessagingPanel({
         )}
       </CardContent>
     </Card>
+  );
+  if (!publicLabel || !allowInternal || readOnly) return panel;
+  return (
+    <StaffMessageComposers
+      panel={panel}
+      replyGuidance={replyGuidance}
+      audienceGuidance={audienceGuidance}
+      publicLabel={publicLabel}
+      internalLabel={internalLabel ?? audienceGuidance?.internal ?? t('internalNote')}
+      errorLabel={t('sendError')}
+      onSendMessage={handleSendMessage}
+    />
   );
 }

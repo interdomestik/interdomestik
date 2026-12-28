@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './gate/staff-case-disclosures';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
@@ -80,6 +81,7 @@ test.describe('Staff Claim Management', () => {
     await expect(
       page.getByTestId('staff-claim-detail-ready').filter({ visible: true })
     ).toBeVisible({ timeout: 15000 });
+    await openStaffCaseRow(page.getByTestId('staff-claim-detail-member'));
     await expect(
       page.getByTestId('staff-claim-detail-member').filter({ visible: true })
     ).toBeVisible({ timeout: 15000 });

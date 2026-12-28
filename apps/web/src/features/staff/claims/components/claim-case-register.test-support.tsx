@@ -14,7 +14,10 @@ const action = vi.hoisted(() => ({
 }));
 
 vi.unmock('next-intl');
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: action.refresh }) }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en/staff/claims/case-1',
+  useRouter: () => ({ refresh: action.refresh }),
+}));
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,

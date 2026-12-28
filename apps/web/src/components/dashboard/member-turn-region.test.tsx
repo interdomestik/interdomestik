@@ -1,8 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import mk from '@/messages/mk/dashboard.json';
-import styles from './member-home.module.css';
+import { copy as portal } from './member-portal-runtime-test-support';
 import { MemberTurn, type MemberTurnCopy } from './member-turn-region';
 
 vi.mock('@/i18n/routing', () => ({
@@ -33,7 +33,14 @@ const request = {
 };
 
 const renderTurn = (value = request) =>
-  render(<MemberTurn copy={copy} locale="sq" request={value} />);
+  render(<MemberTurn copy={copy} home={portal.home} locale="sq" request={value} />);
+
+function openDeadlines(card: HTMLElement) {
+  const details = card.querySelector('details')!;
+  expect(details).not.toHaveAttribute('open');
+  fireEvent.click(within(details).getByText(portal.home.more));
+  expect(details).toHaveAttribute('open');
+}
 
 describe('member turn', () => {
   beforeEach(() => vi.setSystemTime(new Date('2026-12-05T22:00:00.000Z')));
@@ -45,13 +52,25 @@ describe('member turn', () => {
     const headings = within(card).getAllByRole('heading');
     expect(headings.map(heading => heading.textContent)).toEqual([request.requestedInformation]);
     expect(card).toHaveTextContent(request.explanationForMember);
+    expect(screen.queryByTestId('member-chassis-art')).not.toBeInTheDocument();
+    const summary = card.querySelector('summary');
+    expect(summary?.parentElement?.previousElementSibling).toBe(
+      within(card).getByRole('link', { name: copy.open_request })
+    );
+    expect(summary?.querySelector('svg.lucide-chevron-right')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+    expect(within(card).getByText(request.explanationForMember)).toBeVisible();
+    expect(within(card).getByText('06.12.2026 00:30')).not.toBeVisible();
+    openDeadlines(card);
     const officeTime = within(card).getByText('06.12.2026 00:30');
     expect(officeTime).toHaveAttribute('datetime', request.dueAt);
     expect(card).toHaveTextContent(copy.office_time_zone);
     const insurerDeadline = within(card).getByText(`${copy.insurer_deadline}:`);
     expect(insurerDeadline.nextElementSibling).toHaveTextContent(copy.insurer_unconfirmed);
     expect(card.querySelectorAll('time')).toHaveLength(1);
-    expect(card.querySelectorAll(`.${styles.short}`)).toHaveLength(2);
+    expect(within(card).getByText(request.explanationForMember)).toBeVisible();
     expect(within(card).queryByText(copy.late_upload)).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
@@ -65,19 +84,22 @@ describe('member turn', () => {
     const explanationForMember = 'Доставете го записникот за да ги провериме податоците.';
     render(
       <MemberTurn
+        home={portal.home}
         copy={{ ...labels, office_time_zone: 'CET' }}
         locale="mk"
         request={{ ...request, requestedInformation, explanationForMember }}
       />
     );
-    const card = within(screen.getByRole('region', { name: 'Ваш ред' }));
+    const region = screen.getByRole('region', { name: 'Ваш ред' });
+    openDeadlines(region);
+    const card = within(region);
     const action = card.getByRole('link', { name: labels.open_request });
     expect(action).toHaveAttribute('href', '/member/claims/claim-a#information-request-request-a');
+    expect(card.getByText(explanationForMember)).toBeVisible();
     const order = [
       card.getByText(requestedInformation),
-      card.getByText(explanationForMember),
-      card.getByText(labels.office_deadline),
       action,
+      card.getByText(labels.office_deadline),
       card.getByText(labels.insurer_unconfirmed),
     ];
     for (const [index, node] of order.slice(1).entries()) {
@@ -103,10 +125,10 @@ describe('member turn', () => {
       expect(card).toHaveTextContent(request.requestedInformation);
       expect(card).toHaveTextContent(request.explanationForMember);
       expect(within(card).getByText('06.12.2026 00:30')).toHaveAttribute('datetime', request.dueAt);
+      openDeadlines(card);
       expect(within(card).getByText(`${copy.insurer_deadline}:`)).toBeVisible();
       expect(within(card).queryByRole('link')).not.toBeInTheDocument();
-      // Without a page that shows the rest, nothing is cut.
-      expect(card.querySelector(`.${styles.short}`)).toBeNull();
+      expect(within(card).getByText(request.requestedInformation)).toBeVisible();
       expect(card).not.toHaveTextContent(copy.open_request);
     }
   );
@@ -114,7 +136,15 @@ describe('member turn', () => {
   it('keeps an overdue request actionable', () => {
     vi.setSystemTime(new Date('2026-12-06T00:00:00.000Z'));
     renderTurn();
+    const region = screen.getByRole('region', { name: copy.title });
     expect(screen.getByText(copy.late_upload)).toBeVisible();
     expect(screen.getByRole('link', { name: copy.open_request })).toBeVisible();
+    expect(screen.getByText('06.12.2026 00:30')).toBeVisible();
+    expect(region.querySelector('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(copy.insurer_unconfirmed)).not.toBeVisible();
+    expect(screen.getByText(request.explanationForMember)).not.toBeVisible();
+    openDeadlines(region);
+    expect(screen.getByText(copy.late_upload)).toBeVisible();
+    expect(screen.getByText(request.explanationForMember)).toBeVisible();
   });
 });

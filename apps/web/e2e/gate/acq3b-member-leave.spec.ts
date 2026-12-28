@@ -12,7 +12,15 @@ import {
   seedSubscription,
   seedTerm,
 } from './acq3b-seed.fixture';
-import { copy, locales, loginPerson, rosterRow, tabTo, visible } from './acq3b-ui.fixture';
+import {
+  copy,
+  locales,
+  loginPerson,
+  openMembershipDocuments,
+  rosterRow,
+  tabTo,
+  visible,
+} from './acq3b-ui.fixture';
 import { formatPilotDate } from '../../src/lib/utils/date';
 import { formatLastCoveredDay } from '../../src/lib/utils/last-covered-day';
 
@@ -40,10 +48,13 @@ test.describe('ACQ-3b member membership and leave', () => {
           await gotoApp(page, routePath(info, `/${locale}/member/membership`), info, {
             marker: 'membership-page-ready',
           });
-          await expect(visible(page.getByTestId('membership-current-period-end'))).toHaveText(
+          const membership = await openMembershipDocuments(page);
+          await expect(visible(membership.getByTestId('membership-current-period-end'))).toHaveText(
             formatLastCoveredDay(f.paidEnd, locale, '', f.start)
           );
-          await expect(visible(page.getByTestId('membership-sponsor-coverage'))).toHaveCount(0);
+          await expect(visible(membership.getByTestId('membership-sponsor-coverage'))).toHaveCount(
+            0
+          );
           await gotoApp(page, routePath(info, `/${locale}/pricing`), info, {
             marker: 'pricing-page-ready',
           });
@@ -57,24 +68,25 @@ test.describe('ACQ-3b member membership and leave', () => {
           await gotoApp(page, routePath(info, `/${locale}/member/membership`), info, {
             marker: 'membership-page-ready',
           });
-          await expect(visible(page.getByTestId('membership-entity-disclosure'))).toContainText(
-            f.entityName
-          );
+          const membership = await openMembershipDocuments(page);
           await expect(
-            visible(page.getByTestId('membership-entity-disclosure')).locator('dd')
+            visible(membership.getByTestId('membership-entity-disclosure'))
+          ).toContainText(f.entityName);
+          await expect(
+            visible(membership.getByTestId('membership-entity-disclosure')).locator('dd')
           ).toHaveText([f.entityName, f.governingLaw]);
-          await expect(visible(page.getByTestId('membership-sponsor-coverage'))).toHaveText(
+          await expect(visible(membership.getByTestId('membership-sponsor-coverage'))).toHaveText(
             copy(locale, 'membership', 'sponsorCoverage.covered_until', {
               date: formatLastCoveredDay(f.end, locale, '', f.start),
             })
           );
-          await expect(visible(page.getByTestId('membership-current-period-end'))).toHaveText(
+          await expect(visible(membership.getByTestId('membership-current-period-end'))).toHaveText(
             `${formatPilotDate(f.start, locale, '')} – ${formatLastCoveredDay(f.end, locale, '', f.start)}`
           );
           writeBrowserProof(process.env.F1_BROWSER_DIR, 'completed', 'sponsor');
           // Product currently lacks the requested leave-company-programme test ID.
           const leave = visible(
-            page.getByRole('button', {
+            membership.getByRole('button', {
               name: copy(locale, 'membership', 'sponsorCoverage.leave'),
               exact: true,
             })

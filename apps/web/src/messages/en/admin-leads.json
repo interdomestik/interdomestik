@@ -149,6 +149,10 @@
         "updated": "Updated",
         "cashRecorded": "Cash payment recorded by {name}",
         "unknownActor": "Unknown"
+      },
+      "overview": {
+        "title": "Payments to check",
+        "pending": "Awaiting verification"
       }
     },
     "analytics": {

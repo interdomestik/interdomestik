@@ -1,5 +1,10 @@
+import { OFFICE_FORM } from '@/components/office/office-form';
 import { LocalizedPageSkeleton } from '@/components/ui/localized-page-skeleton';
 
 export default function Loading(): React.JSX.Element {
-  return <LocalizedPageSkeleton titleKey="admin.leads.title" variant="list" />;
+  return (
+    <div {...OFFICE_FORM}>
+      <LocalizedPageSkeleton titleKey="admin.leads.title" variant="office-list" />
+    </div>
+  );
 }

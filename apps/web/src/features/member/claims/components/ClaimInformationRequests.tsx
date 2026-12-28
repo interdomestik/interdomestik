@@ -12,25 +12,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { formatPilotDateTime, resolveDateLocale } from '@/lib/utils/date';
+import { getRequestNextAction } from './information-request-next-action';
 import { useInformationRequestArrival } from './information-request-arrival';
 import { InformationRequestEvidenceReceipt } from './information-request-evidence-receipt';
 import styles from './information-request-documents.module.css';
-
-function getRequestNextAction(request: PublicInformationRequest): {
-  actor: 'member' | 'assignedStaff' | 'none';
-  action: 'uploadEvidence' | 'reviewEvidence' | 'reviewRequest' | 'none';
-} {
-  if (request.status === 'fulfilled') return { actor: 'none', action: 'none' };
-  const progress = request.progress;
-  switch (progress) {
-    case 'awaiting_evidence':
-      return { actor: 'member', action: 'uploadEvidence' };
-    case 'submitted':
-      return { actor: 'assignedStaff', action: 'reviewEvidence' };
-    case 'acknowledged':
-      return { actor: 'assignedStaff', action: 'reviewRequest' };
-  }
-}
 
 function markRequestFulfilled(
   requests: PublicInformationRequest[] | null,
@@ -52,11 +37,13 @@ export function ClaimInformationRequests({
   canAcknowledge = false,
   claimId,
   requests,
+  uploadInEvidence = false,
 }: {
   readonly audience: 'member' | 'staff';
   readonly canAcknowledge?: boolean;
   readonly claimId: string;
   readonly requests: PublicInformationRequest[] | null;
+  readonly uploadInEvidence?: boolean;
 }) {
   const t = useTranslations('claims.informationRequests');
   const locale = useLocale();
@@ -110,6 +97,7 @@ export function ClaimInformationRequests({
               key={request.requestId}
               claimId={claimId}
               request={request}
+              uploadInEvidence={uploadInEvidence}
             />
           );
         }

@@ -1,6 +1,29 @@
-import { ACTIONABLE_CLAIM_STATUSES, type DiasporaOriginFilter } from '@interdomestik/domain-claims';
+import {
+  ACTIONABLE_CLAIM_STATUSES,
+  parseDiasporaOriginFilter,
+  type DiasporaOriginFilter,
+} from '@interdomestik/domain-claims';
 import { clampPage } from '@/lib/pagination';
-import type { SearchParamValue, StaffAssignmentFilter } from './_core.entry';
+
+export type SearchParamValue = string | string[] | undefined;
+
+export type StaffAssignmentFilter = 'all' | 'mine' | 'unassigned';
+
+export function parseStaffStatusFilter(value: SearchParamValue) {
+  const filter = getSingleParam(value);
+  return (ACTIONABLE_CLAIM_STATUSES as readonly string[]).includes(filter ?? '')
+    ? (filter as (typeof ACTIONABLE_CLAIM_STATUSES)[number])
+    : undefined;
+}
+
+export function parseSearchTerm(value: SearchParamValue) {
+  const normalized = getSingleParam(value)?.trim();
+  return normalized || undefined;
+}
+
+export function parseDiasporaFilter(value: SearchParamValue): DiasporaOriginFilter {
+  return parseDiasporaOriginFilter(getSingleParam(value));
+}
 
 export const STAFF_CLAIMS_PAGE_SIZE = 20;
 
@@ -31,13 +54,16 @@ export function parseStaffAssignmentFilter(
   return 'all';
 }
 
-export function buildStaffClaimsHref(args: {
+type QueueAddress = {
   assigned: StaffAssignmentFilter;
   diasporaOrigin: DiasporaOriginFilter;
   page?: number;
+  view?: 'all' | 'office' | 'member' | 'late';
   search?: string;
   status?: (typeof ACTIONABLE_CLAIM_STATUSES)[number];
-}) {
+};
+
+export function buildStaffClaimsQuery(args: QueueAddress) {
   const params = new URLSearchParams();
 
   if (args.assigned !== 'all') {
@@ -56,10 +82,18 @@ export function buildStaffClaimsHref(args: {
     params.set('search', args.search);
   }
 
+  if (args.view && args.view !== 'all') {
+    params.set('view', args.view);
+  }
+
   if (args.page && args.page > 1) {
     params.set('page', String(args.page));
   }
 
-  const query = params.toString();
+  return params;
+}
+
+export function buildStaffClaimsHref(args: QueueAddress) {
+  const query = buildStaffClaimsQuery(args).toString();
   return query ? `/staff/claims?${query}` : '/staff/claims';
 }

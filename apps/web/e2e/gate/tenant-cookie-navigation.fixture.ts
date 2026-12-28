@@ -1,3 +1,4 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
 import type { Locator, Page, Request, TestInfo } from '@playwright/test';
 
 import { expect } from '../fixtures/auth.fixture';
@@ -13,6 +14,7 @@ export async function openStaffCase(page: Page, info: TestInfo, claimId: string)
   await gotoApp(page, routes.staffClaimDetail(claimId, info), info, {
     marker: 'staff-claim-detail-messaging',
   });
+  await openStaffCaseRow(page.getByTestId('messaging-panel'));
 }
 
 /** The test hosts use plain HTTP, where browsers offer no crypto.randomUUID. */

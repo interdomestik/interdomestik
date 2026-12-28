@@ -1,16 +1,8 @@
-import { CommercialBillingTerms } from '@/components/commercial/billing-terms';
-import { buildCommercialTermsProps } from '@/components/commercial/billing-terms-content';
-import { CommercialDisclaimerNotice } from '@/components/commercial/commercial-disclaimer-notice';
-import { CoverageMatrix } from '@/components/commercial/coverage-matrix';
-import { buildCoverageMatrixProps } from '@/components/commercial/coverage-matrix-content';
-import { ClaimScopeTree } from '@/components/commercial/claim-scope-tree';
-import { buildClaimScopeTreeProps } from '@/components/commercial/claim-scope-tree-content';
-import { SuccessFeeCalculatorSurface as FeeSheet } from '@/components/commercial/success-fee-calculator-surface';
 import { PricingPlanPreview } from '@/components/pricing/pricing-table/plan-preview';
 import { generateLocaleStaticParams } from '@/app/_locale-static-params';
-import { Link } from '@/i18n/routing';
-import { PUBLIC_FREE_START_ENTRY_HREF } from '@/lib/public-membership-entry';
+import { readPublicContactCountry } from '@/lib/public-contact-country';
 import { isBillingTestActivationEnabled, releaseClass } from '@/lib/runtime-environment';
+import { getSupportContacts } from '@/lib/support-contacts';
 import { resolvePublicAdmissionTenant } from '@/lib/tenant/public-admission-tenant';
 import {
   authorizeOpenPublicIntake,
@@ -24,7 +16,6 @@ import {
   resolveBillingEntityFromPathSegment,
   resolveBillingTenantIdForEntity,
 } from '@interdomestik/domain-membership-billing/paddle-server';
-import { Button } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -33,6 +24,7 @@ import {
   parseNeutralPricingPlan,
 } from './neutral-pricing-entry.server';
 import { PricingPageRuntime } from './pricing-page-runtime';
+import { PricingPageInformation, PricingClosedNotice } from './pricing-page-information';
 
 type PricingPageProps = Readonly<{
   params: Promise<{ locale: string }>;
@@ -118,8 +110,7 @@ export default async function PricingPage({ params, searchParams }: PricingPageP
     checkoutOpen = false;
     checkoutConfig = null;
   }
-
-  return renderPricingPage({
+  return renderPricingPageWithContact({
     admissionTenantId,
     authority,
     billingTestMode,
@@ -135,12 +126,30 @@ export default async function PricingPage({ params, searchParams }: PricingPageP
   });
 }
 
+function renderPricingPageWithContact(
+  props: Omit<Parameters<typeof renderPricingPage>[0], 'closedContact'>
+) {
+  if (props.checkoutOpen) return renderPricingPage({ ...props, closedContact: null });
+  return readClosedContact(props.locale).then(closedContact =>
+    renderPricingPage({ ...props, closedContact })
+  );
+}
+
+async function readClosedContact(locale: string) {
+  const [tenantId, footer] = await Promise.all([
+    readPublicContactCountry(),
+    getTranslations({ locale, namespace: 'footer' }),
+  ]);
+  return { href: getSupportContacts({ locale, tenantId }).telHref, label: footer('contact') };
+}
+
 function renderPricingPage({
   admissionTenantId,
   authority,
   billingTestMode,
   checkoutConfig,
   checkoutOpen,
+  closedContact,
   commercialTerms,
   coverageMatrix,
   hero,
@@ -154,6 +163,7 @@ function renderPricingPage({
   billingTestMode: boolean;
   checkoutConfig: PublicBillingCheckoutConfig | null;
   checkoutOpen: boolean;
+  closedContact: Awaited<ReturnType<typeof readClosedContact>> | null;
   commercialTerms: Awaited<ReturnType<typeof getTranslations<'commercialTerms'>>>;
   coverageMatrix: Awaited<ReturnType<typeof getTranslations<'coverageMatrix'>>>;
   hero: Awaited<ReturnType<typeof getTranslations<'hero'>>>;
@@ -163,8 +173,9 @@ function renderPricingPage({
   t: Awaited<ReturnType<typeof getTranslations<'pricing'>>>;
 }>) {
   return (
-    <div
-      className="container py-20 px-4 md:px-6"
+    <main
+      className="bg-background px-4 pb-16 pt-3 min-[390px]:px-5 md:pt-7 [overflow-wrap:anywhere]"
+      data-wp18-theme="public"
       data-testid="pricing-page-ready"
       data-billing-test-mode={billingTestMode ? '1' : '0'}
     >
@@ -173,32 +184,14 @@ function renderPricingPage({
         data-billing-test-mode={billingTestMode ? '1' : '0'}
         className="sr-only"
       />
-      <div className="text-center mb-12 max-w-2xl mx-auto">
-        <h1 className="text-4xl font-bold tracking-tight mb-4">{t('title')}</h1>
-        <p className="text-xl text-muted-foreground">{t('subtitle')}</p>
-        {authority && (
-          <div className="mt-6 flex justify-center">
-            <Link href={PUBLIC_FREE_START_ENTRY_HREF}>
-              <Button size="lg" className="min-h-11 px-6 font-semibold">
-                {hero('callNow')}
-              </Button>
-            </Link>
-          </div>
-        )}
-      </div>
-      <CommercialDisclaimerNotice
-        sectionTestId="pricing-commercial-disclaimers"
-        eyebrow={t('disclaimers.eyebrow')}
-        items={[
-          {
-            title: t('disclaimers.freeStart.title'),
-            body: t('disclaimers.freeStart.body'),
-          },
-          {
-            title: t('disclaimers.hotline.title'),
-            body: t('disclaimers.hotline.body'),
-          },
-        ]}
+      <PricingPageInformation
+        commercialTerms={commercialTerms}
+        coverageMatrix={coverageMatrix}
+        entity={checkoutConfig?.entityDisclosure}
+        locale={locale}
+        registerEntry={isRegisterEntry}
+        title={hero('publicHome.plans')}
+        t={t}
       />
       {checkoutOpen ? (
         <PricingPageRuntime
@@ -211,40 +204,11 @@ function renderPricingPage({
         />
       ) : (
         <>
-          <p
-            className="mb-6 text-center text-muted-foreground"
-            data-testid="pricing-checkout-closed"
-          >
-            {t('CLOSED')}
-          </p>
-          <PricingPlanPreview />
+          <PricingPlanPreview contact={closedContact} freeStartAvailable={Boolean(authority)} />
+          <PricingClosedNotice contact={closedContact} notice={t('CLOSED')} />
         </>
       )}
-      <FeeSheet
-        entity={checkoutConfig?.entityDisclosure}
-        locale={locale}
-        registerEntry={isRegisterEntry}
-        surface="pricing"
-        t={t}
-      />
-      <div className="mt-16">
-        <div data-testid={isRegisterEntry ? 'register-billing-terms' : undefined}>
-          <CommercialBillingTerms
-            {...buildCommercialTermsProps(commercialTerms, 'pricing-billing-terms')}
-          />
-        </div>
-      </div>
-      <div className="mt-16">
-        <div data-testid={isRegisterEntry ? 'register-coverage-matrix' : undefined}>
-          <CoverageMatrix
-            {...buildCoverageMatrixProps(coverageMatrix, 'pricing-coverage-matrix')}
-          />
-        </div>
-      </div>
-      <div className="mt-16">
-        <ClaimScopeTree {...buildClaimScopeTreeProps(t, 'pricing-scope-tree')} />
-      </div>
-    </div>
+    </main>
   );
 }
 

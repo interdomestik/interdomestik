@@ -1,3 +1,4 @@
+import { openPublicHomeRow } from '../fixtures/public-home-rows';
 import { expect, test } from '@playwright/test';
 import { routes } from '../routes';
 import { withAnonymousPage } from '../utils/anonymous-context';
@@ -9,6 +10,7 @@ test('cross-browser smoke preserves the safe route and responsive boundary', asy
   await withAnonymousPage(browser, info, async page => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
+    await openPublicHomeRow(page, 'public-entry-after-shortcut');
     const vehicle = page.getByTestId('public-entry-vehicle');
     const journey = page.getByTestId('accident-safety-journey');
     await expect(async () => {

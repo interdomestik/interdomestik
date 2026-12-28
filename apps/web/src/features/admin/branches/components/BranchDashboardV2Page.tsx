@@ -1,4 +1,5 @@
 import { BranchDashboardV2 } from '@/features/admin/branches/dashboard-v2/components/BranchDashboardV2';
+import { BranchHome } from '@/features/admin/branches/dashboard-v2/components/BranchHome';
 import { getBranchDashboardV2Data } from '@/features/admin/branches/dashboard-v2/server/getBranchDashboardV2Data';
 import { Link } from '@/i18n/routing';
 import { auth } from '@/lib/auth';
@@ -52,18 +53,22 @@ export async function BranchDashboardV2Page({
 
   const t = await getTranslations({ locale, namespace: 'admin.branches' });
 
+  const back = (
+    <div className="flex items-center gap-4" data-testid="branches-back-link">
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/admin/branches" locale={locale}>
+          <ArrowLeft className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+          {t('back_to_branches')}
+        </Link>
+      </Button>
+    </div>
+  );
+
+  if (userRole === ROLES.branch_manager) return <BranchHome data={data} back={back} />;
+
   return (
     <div className="space-y-6">
-      {/* Back navigation */}
-      <div className="flex items-center gap-4" data-testid="branches-back-link">
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/admin/branches" locale={locale}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t('back_to_branches')}
-          </Link>
-        </Button>
-      </div>
-
+      {back}
       <BranchDashboardV2 data={data} />
     </div>
   );

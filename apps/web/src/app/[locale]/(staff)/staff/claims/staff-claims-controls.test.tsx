@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StaffClaimsControls } from './staff-claims-controls';
 import {
+  choose,
   clickLink,
   completeNavigation,
   hiddenFieldValues,
   interact,
   isBusy,
+  list,
   renderRoutedControls,
   resetNavigationHarness,
   routerPush as routerPushMock,
@@ -20,24 +22,13 @@ function renderControls(href?: string) {
   return renderRoutedControls(props => <StaffClaimsControls {...props} />, href);
 }
 
-function stubDisplayWidth(wide: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    media: query,
-    matches: wide,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
-}
-
 describe('StaffClaimsControls', () => {
   beforeEach(() => {
     resetNavigationHarness();
-    stubDisplayWidth(true);
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
   it('lets search controls wrap while keeping their touch targets', () => {
@@ -46,19 +37,26 @@ describe('StaffClaimsControls', () => {
     expect(submit).toHaveClass('min-h-11', 'min-w-11', '[overflow-wrap:anywhere]');
     expect(screen.getByRole('link', { name: 'Clear' })).toHaveClass('min-h-11', 'min-w-11');
     expect(submit.parentElement).toHaveClass('flex-wrap');
-    expect(screen.getByTestId('staff-claims-search-input').parentElement).toHaveClass(
-      'flex-col',
-      'md:flex-row'
-    );
+    expect(
+      screen.getByTestId('staff-claims-search-input').closest('[data-slot=filter-search]')
+        ?.parentElement
+    ).toHaveClass('flex-col', 'md:flex-row');
   });
 
-  it('keeps filters behind a native disclosure on narrow screens', () => {
-    stubDisplayWidth(false);
+  it('keeps the three lists behind the one button on narrow screens', () => {
     renderControls();
-    const summary = screen.getByText('Filters', { selector: 'summary' });
-    expect(summary.parentElement).not.toHaveAttribute('open');
-    expect(screen.getByTestId('staff-claims-search-input')).toBeVisible();
-    expect(screen.getByTestId('staff-claims-assignment-filters')).not.toBeVisible();
+    const toggle = screen.getByRole('button', {
+      name: 'Filters: Unassigned + Verification + Diaspora / Green Card',
+    });
+    const group = list('status').closest('[data-slot=filter-group]');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', group?.id);
+    expect(group).not.toHaveAttribute('data-open');
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(group).toHaveAttribute('data-open');
   });
 
   it('binds the visible search label to the search input', () => {
@@ -71,36 +69,18 @@ describe('StaffClaimsControls', () => {
     expect(screen.getByLabelText('Search claims')).toBe(input);
   });
 
-  it('labels all three filter groups from their visible text', () => {
+  it('names all three lists from their text and shows what the address says', () => {
     renderControls();
 
-    for (const [group, label] of [
-      ['assignment', 'Assignment filter'],
-      ['status', 'Status filter'],
-      ['diaspora', 'Origin filter'],
+    for (const [group, label, value] of [
+      ['assignment', 'Assignment filter', 'unassigned'],
+      ['status', 'Status filter', 'verification'],
+      ['diaspora', 'Origin filter', 'diaspora'],
     ]) {
-      const region = screen.getByTestId(`staff-claims-${group}-filters`);
-      const legend = within(region).getByText(label, { selector: 'legend' });
-      expect(legend).toBeVisible();
-      expect(region.tagName).toBe('FIELDSET');
-      expect(screen.getByRole('group', { name: label })).toBe(region);
-    }
-  });
-
-  it('marks only the active option in each filter group as current', () => {
-    renderControls();
-
-    for (const [group, activeOption] of [
-      ['Assignment filter', 'Unassigned'],
-      ['Status filter', 'Verification'],
-      ['Origin filter', 'Diaspora / Green Card'],
-    ]) {
-      const region = within(screen.getByRole('group', { name: group }));
-      const activeLink = region.getByRole('link', { name: activeOption });
-      expect(activeLink).toHaveAttribute('aria-current', 'true');
-      expect(region.getAllByRole('link').filter(link => link.hasAttribute('aria-current'))).toEqual(
-        [activeLink]
-      );
+      expect(screen.getByRole('combobox', { name: label })).toBe(list(group));
+      expect(list(group)).toHaveValue(value);
+      expect(list(group)).toHaveAttribute('data-active');
+      expect(list(group)).toBeEnabled();
     }
   });
 
@@ -163,10 +143,10 @@ describe('StaffClaimsControls', () => {
     );
   });
 
-  it('navigates filter clicks through the client pending contract', async () => {
+  it('navigates a chosen filter through the client pending contract', async () => {
     renderControls();
 
-    await interact(() => fireEvent.click(screen.getByTestId('staff-claims-status-filter-all')));
+    await choose('status', 'all');
 
     expect(routerPushMock).toHaveBeenCalledWith(
       '/staff/claims?assigned=unassigned&diaspora=diaspora&search=Acme'
@@ -176,18 +156,13 @@ describe('StaffClaimsControls', () => {
     expect(filters).toHaveAttribute('aria-busy', 'true');
     expect(pending).toBe(screen.getByTestId('staff-claims-pending'));
     expect(pending).toHaveTextContent('Updating filters...');
-    expect(screen.getByTestId('staff-claims-assigned-filter-all')).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(list('assignment')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('keeps active filter links inert to avoid redundant pending states', async () => {
+  it('starts nothing for the value already shown to avoid redundant pending states', async () => {
     renderControls();
 
-    await interact(() =>
-      fireEvent.click(screen.getByTestId('staff-claims-status-filter-verification'))
-    );
+    await choose('status', 'verification');
 
     expect(routerPushMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('staff-claims-pending')).not.toBeInTheDocument();
@@ -196,8 +171,8 @@ describe('StaffClaimsControls', () => {
   it('blocks overlapping primary navigations while a filter transition is pending', async () => {
     renderControls();
 
-    await interact(() => fireEvent.click(screen.getByTestId('staff-claims-status-filter-all')));
-    await interact(() => fireEvent.click(screen.getByTestId('staff-claims-assigned-filter-all')));
+    await choose('status', 'all');
+    await choose('assignment', 'all');
 
     expect(routerPushMock).toHaveBeenCalledTimes(1);
     expect(routerPushMock).toHaveBeenCalledWith(
@@ -238,12 +213,12 @@ describe('StaffClaimsControls', () => {
     });
 
     const steps = [
-      ['staff-claims-assigned-filter-all', '/staff/claims?status=verification&diaspora=diaspora'],
-      ['staff-claims-diaspora-filter-all', '/staff/claims?status=verification'],
-      ['staff-claims-status-filter-all', '/staff/claims'],
+      ['assignment', '/staff/claims?status=verification&diaspora=diaspora'],
+      ['diaspora', '/staff/claims?status=verification'],
+      ['status', '/staff/claims'],
     ] as const;
-    for (const [testId, href] of steps) {
-      expect(await clickLink(screen.getByTestId(testId))).toBe(false);
+    for (const [group, href] of steps) {
+      await choose(group, 'all');
       expect(routerPushMock).toHaveBeenLastCalledWith(href);
       await completeNavigation(href);
     }
@@ -255,7 +230,6 @@ describe('StaffClaimsControls', () => {
 
   it('leaves modified and non-primary anchor activations to the browser', async () => {
     renderControls();
-    const statusAll = screen.getByTestId('staff-claims-status-filter-all');
     const clearSearch = screen.getByRole('link', { name: 'Clear' });
     const nativeActivations: MouseEventInit[] = [
       { metaKey: true },
@@ -266,18 +240,11 @@ describe('StaffClaimsControls', () => {
     ];
 
     for (const init of nativeActivations) {
-      expect(await clickLink(statusAll, init)).toBe(true);
       expect(await clickLink(clearSearch, init)).toBe(true);
     }
 
     expect(routerPushMock).not.toHaveBeenCalled();
     expect(isBusy()).toBe(false);
     expect(screen.queryByTestId('staff-claims-pending')).not.toBeInTheDocument();
-
-    expect(await clickLink(statusAll)).toBe(false);
-    expect(
-      await clickLink(screen.getByTestId('staff-claims-assigned-filter-all'), { metaKey: true })
-    ).toBe(true);
-    expect(routerPushMock).toHaveBeenCalledTimes(1);
   });
 });

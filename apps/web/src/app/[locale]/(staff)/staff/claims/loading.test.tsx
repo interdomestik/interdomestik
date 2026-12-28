@@ -8,5 +8,6 @@ describe('StaffClaimsLoading', () => {
     render(<StaffClaimsLoading />);
 
     expect(screen.getByTestId('staff-claims-loading')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeVisible();
   });
 });

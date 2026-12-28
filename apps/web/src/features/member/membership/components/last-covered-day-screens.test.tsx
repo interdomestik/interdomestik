@@ -80,6 +80,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
     end => (
       <MembershipCard
         locale={LOCALE}
+        memberLabel="Member"
         memberName="Example"
         memberNumber="M-1"
         memberSince={START}
@@ -172,7 +173,7 @@ const screens: readonly [string, number, (end: Date) => ReactElement | Promise<R
           cancelAtPeriodEnd: true,
         },
         membershipStatus: 'scheduled_cancel',
-        membershipBadgeClass: '',
+        membershipTone: 'waiting',
         isMembershipProfile: true,
         role: 'member',
         currentTenantId: null,

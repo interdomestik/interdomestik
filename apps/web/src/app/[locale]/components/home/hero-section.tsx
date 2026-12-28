@@ -1,10 +1,11 @@
 import { getPathname, routing } from '@/i18n/routing';
-import { MEMBERSHIP_STORY_ID, PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
-import { ArrowRight, Car, ChevronDown } from 'lucide-react';
+import { PUBLIC_FREE_START_ANCHOR_HREF } from '@/lib/public-membership-entry';
+import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { HOME_ANCHORS } from './home-anchors';
+import { ClosedSituationGuidance } from './closed-situation-guidance';
+import { HomeDisclosure } from './home-disclosure';
 import { PublicEntryActions } from './public-entry-actions';
-import { PublicOfferCard } from './public-offer-card';
+import { PublicHomeView } from './public-home-view';
 
 type HeroSectionProps = Readonly<{
   locale?: string;
@@ -23,54 +24,6 @@ function resolveRoutingLocale(locale: string | undefined, activeLocale: string):
   if (isRoutingLocale(locale)) return locale;
   if (isRoutingLocale(activeLocale)) return activeLocale;
   return routing.defaultLocale;
-}
-
-const actionClassName =
-  'rounded-xl border border-[hsl(var(--border-strong))] text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline';
-
-/** Who we are before anything about an emergency; a shortcut for the person who has one. */
-function PublicIntro() {
-  const t = useTranslations('hero.publicEntry');
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-6">
-        <div className="min-w-0">
-          <a
-            href={`#${MEMBERSHIP_STORY_ID}`}
-            className="hidden min-h-11 items-center rounded-md text-[0.95rem] font-[700] text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring min-[900px]:inline-flex"
-          >
-            {t('eyebrow')}
-          </a>
-          <h1
-            id="public-entry-title"
-            className="!text-[clamp(1.875rem,1.5rem+1.5vw,2.625rem)] [overflow-wrap:anywhere]"
-          >
-            {t('title')} <span className="text-primary">{t('titleAccent')}</span>
-          </h1>
-          <p className="mt-2 max-w-xl text-muted-foreground sm:text-lg">{t('subtitle')}</p>
-        </div>
-        <a
-          href={`#${MEMBERSHIP_STORY_ID}`}
-          className={`hidden min-h-12 items-center gap-3 px-5 py-3 font-[650] min-[900px]:inline-flex ${actionClassName}`}
-        >
-          {t('membershipLink')}
-          <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0" />
-        </a>
-      </div>
-      <a
-        data-testid="public-entry-after-shortcut"
-        href={`#${HOME_ANCHORS.afterAccident}`}
-        className="flex min-h-14 items-center gap-[12px] rounded-2xl border border-border px-[14px] py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring min-[900px]:hidden"
-      >
-        <Car aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-primary" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-[650] leading-snug">{t('after.title')}</span>
-          <span className="block text-sm text-muted-foreground">{t('after.shortcut')}</span>
-        </span>
-        <ChevronDown aria-hidden="true" className="h-[20px] w-[20px] shrink-0 text-primary" />
-      </a>
-    </>
-  );
 }
 
 /** Two-tone headline: the last word takes the action colour. The accessible name is unchanged. */
@@ -135,11 +88,12 @@ export function HeroSection({
   secondaryHref,
 }: HeroSectionProps) {
   const isMemberContinuation = primaryHref === '/member';
+  const t = useTranslations('hero.publicEntry');
 
   return (
     <section
       aria-labelledby="public-entry-title"
-      className="overflow-hidden bg-card"
+      className={isMemberContinuation ? 'overflow-hidden bg-card' : undefined}
       data-wp18-theme="public"
       data-testid="public-entry-hero"
     >
@@ -150,11 +104,17 @@ export function HeroSection({
           secondaryHref={secondaryHref}
         />
       ) : (
-        <div className="mx-auto grid w-full max-w-[74rem] grid-cols-1 gap-y-3 px-[16px] pb-10 pt-4 [overflow-wrap:anywhere] sm:gap-y-5 sm:px-6 sm:pb-14 sm:pt-8">
-          <PublicIntro />
-          <PublicOfferCard />
-          <PublicEntryActions publicIntakeOpen={publicIntakeOpen} />
-        </div>
+        <>
+          <PublicHomeView publicIntakeOpen={publicIntakeOpen} />
+          <div className="mx-auto mt-4 w-full max-w-[74rem] px-[20px] [overflow-wrap:anywhere] max-[355px]:px-[12px]">
+            <HomeDisclosure label={t('after.title')} summaryTestId="public-entry-after-shortcut">
+              <div className="grid min-w-0 gap-4">
+                <PublicEntryActions publicIntakeOpen={publicIntakeOpen} />
+              </div>
+            </HomeDisclosure>
+            {publicIntakeOpen ? null : <ClosedSituationGuidance />}
+          </div>
+        </>
       )}
     </section>
   );

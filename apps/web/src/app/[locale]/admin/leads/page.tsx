@@ -1,3 +1,4 @@
+import { OFFICE_FORM } from '@/components/office/office-form';
 import { LeadDuplicatesLink } from '@/features/admin/lead-duplicates/components/LeadDuplicatesLink';
 import { LeadDuplicatesPage } from '@/features/admin/lead-duplicates/components/LeadDuplicatesPage';
 import VerificationOpsCenterPage from '@/features/admin/verification/components/v2/VerificationOpsCenterPage';
@@ -22,9 +23,9 @@ export default async function AdminLeadsPage({
     );
   }
   return (
-    <>
+    <div {...OFFICE_FORM} className="grid min-w-0 gap-4">
       <LeadDuplicatesLink locale={locale} />
       <VerificationOpsCenterPage locale={locale} searchParams={searchParams} />
-    </>
+    </div>
   );
 }

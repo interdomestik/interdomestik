@@ -149,6 +149,10 @@
         "updated": "Ažurirano",
         "cashRecorded": "Gotovinsku uplatu evidentirao/la {name}",
         "unknownActor": "Nepoznato"
+      },
+      "overview": {
+        "title": "Uplate za proveru",
+        "pending": "Čeka proveru"
       }
     },
     "analytics": {

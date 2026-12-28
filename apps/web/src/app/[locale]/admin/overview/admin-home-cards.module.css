@@ -1,0 +1,107 @@
+.hero > div {
+  gap: var(--sp-3);
+  padding: clamp(1rem, 2vw, 1.375rem);
+  border-color: hsl(var(--primary-mark));
+  background: linear-gradient(125deg, hsl(var(--primary-soft)), hsl(var(--primary-mark)));
+}
+
+.hero > div::before {
+  content: none;
+}
+
+.badge,
+.initials {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary-mark));
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.15em 0.65em;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-14);
+  font-weight: 650;
+}
+
+.badge svg,
+.heroButton svg,
+.paymentRow svg {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+}
+
+.heroTitle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.hero .heroTitle h2 {
+  min-width: 0;
+  max-width: 15ch;
+  font-size: var(--fs-20);
+  line-height: 1.2;
+  font-weight: 750;
+}
+
+.art {
+  flex: 0 1 7.5rem;
+  max-width: 36%;
+  height: auto;
+}
+
+.hero .heroButton {
+  min-height: 51px;
+  width: 100%;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  text-align: center;
+}
+
+.paymentItem {
+  border-block-start: 1px solid hsl(var(--border));
+}
+
+.paymentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+}
+
+.paymentRow:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.paymentIdentity {
+  display: grid;
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+
+.paymentIdentity small {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-14);
+}
+
+.initials {
+  padding: 0.15em 0.45em;
+  border-radius: 0.6rem;
+  font-size: var(--fs-14);
+}
+
+.amount {
+  color: hsl(var(--primary));
+  font-variant-numeric: tabular-nums;
+}
+
+.paymentRow > svg {
+  color: hsl(var(--primary));
+}

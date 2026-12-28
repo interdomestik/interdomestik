@@ -9,6 +9,11 @@
   backdrop-filter: none;
 }
 
+/* The shared staff shell reserves the dock's rendered height, including wrapped rows. */
+.dock.dock[data-wp18-theme='staff'][data-role-shell-bottom-navigation] {
+  position: sticky;
+}
+
 /* An entry is never narrower than its label. When five no longer fit, a whole entry wraps. */
 .dock.dock[data-wp18-theme] > div {
   flex-wrap: wrap;
@@ -94,6 +99,13 @@
   /* Five entries stay on one row at 320 px. */
   .dock.dock[data-wp18-theme] svg {
     padding-inline: 11px;
+  }
+}
+
+/* The office has names of two words; a second line is lower than a second row of entries. */
+@container (max-width: 20rem) {
+  .dock.dock[data-wp18-theme='admin'] span {
+    white-space: normal;
   }
 }
 

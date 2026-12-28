@@ -2,7 +2,7 @@ import type { TestContext } from 'node:test';
 
 import { eq, inArray } from 'drizzle-orm';
 
-import { crmActivities, crmLeads, user } from '../src/schema';
+import { branches, crmActivities, crmLeads, crmTasks, user } from '../src/schema';
 import {
   assertRestrictedPosture,
   type Cleanups,
@@ -40,24 +40,42 @@ export async function seedLeads(
     activityA: fixture.newId('lead_rls_activity_a'),
     activityB: fixture.newId('lead_rls_activity_b'),
     activityMk: fixture.newId('lead_rls_activity_mk'),
+    branch: fixture.newId('lead_rls_branch'),
+    otherBranch: fixture.newId('lead_rls_other_branch'),
+    mkBranch: fixture.newId('lead_rls_mk_branch'),
+    nextLead: fixture.newId('lead_rls_next_lead'),
+    nextTask: fixture.newId('lead_rls_next_task'),
   };
   const userIds = [ids.agentA, ids.agentB, ids.agentMk, ids.staff];
   const leadIds = [ids.leadA, ids.leadB, ids.leadMk];
+  const cleanupLeadIds = [...leadIds, ids.nextLead];
+  const branchIds = [ids.branch, ids.otherBranch, ids.mkBranch];
   // Registered before the first write, so a failure part-way through seeding still cleans up.
   let revoke: (() => Promise<void>) | null = null;
   register([
-    () => adminDb.delete(crmActivities).where(inArray(crmActivities.leadId, leadIds)),
-    () => adminDb.delete(crmLeads).where(inArray(crmLeads.id, leadIds)),
+    () => adminDb.delete(crmTasks).where(eq(crmTasks.id, ids.nextTask)),
+    () => adminDb.delete(crmActivities).where(inArray(crmActivities.leadId, cleanupLeadIds)),
+    () => adminDb.delete(crmLeads).where(inArray(crmLeads.id, cleanupLeadIds)),
     () => adminDb.delete(user).where(inArray(user.id, userIds)),
+    () => adminDb.delete(branches).where(inArray(branches.id, branchIds)),
     async () => revoke?.(),
     () => session.close(),
   ]);
   revoke = await grantTablePrivileges(adminDb, [
     ['select, update', 'crm_leads'],
     ['select, insert', 'crm_activities'],
+    ['select', 'crm_tasks'],
     ['select', 'user'],
   ]);
   const now = new Date();
+  await adminDb.insert(branches).values(
+    branchIds.map(id => ({
+      id,
+      tenantId: id === ids.mkBranch ? MK_TENANT_ID : KS_TENANT_ID,
+      name: id,
+      slug: id,
+    }))
+  );
   await adminDb.insert(user).values(
     [
       [ids.agentA, KS_TENANT_ID, 'agent'],
@@ -77,13 +95,14 @@ export async function seedLeads(
   );
   await adminDb.insert(crmLeads).values(
     [
-      [ids.leadA, KS_TENANT_ID, ids.agentA],
-      [ids.leadB, KS_TENANT_ID, ids.agentB],
-      [ids.leadMk, MK_TENANT_ID, ids.agentMk],
-    ].map(([id, tenantId, agentId]) => ({
+      [ids.leadA, KS_TENANT_ID, ids.agentA, ids.branch],
+      [ids.leadB, KS_TENANT_ID, ids.agentB, ids.branch],
+      [ids.leadMk, MK_TENANT_ID, ids.agentMk, ids.mkBranch],
+    ].map(([id, tenantId, agentId, branchId]) => ({
       id,
       tenantId,
       agentId,
+      branchId,
       type: 'individual',
       fullName: `Lead ${id}`,
       stage: 'new',

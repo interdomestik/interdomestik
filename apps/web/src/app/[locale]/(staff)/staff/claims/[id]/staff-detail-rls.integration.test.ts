@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { proveStaffQueueBound } from './__tests__/staff-queue-bound.fixture';
+import { proveStaffQueue } from './__tests__/staff-queue-rls.fixture';
 
 // Explicit runner: pnpm db:rls:test:staff-detail (scripts/staff-detail-rls.md).
 const enabled =
@@ -77,48 +79,25 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
           countryCode: 'MK',
         },
       ]);
-      await dbAdmin.insert(user).values([
-        {
-          id: staffId,
-          tenantId: homeTenantId,
-          name: 'Fixture Staff',
-          email: `${staffId}@example.test`,
+      await dbAdmin.insert(user).values(
+        [
+          { id: staffId, tenantId: homeTenantId, name: 'Fixture Staff', role: 'staff' },
+          { id: otherStaffId, tenantId: homeTenantId, name: 'Fixture Other Staff', role: 'staff' },
+          { id: memberId, tenantId: homeTenantId, name: 'Fixture Member', role: 'member' },
+          {
+            id: foreignMemberId,
+            tenantId: otherTenantId,
+            name: 'Foreign Fixture Member',
+            role: 'member',
+          },
+        ].map(actor => ({
+          ...actor,
+          email: `${actor.id}@example.test`,
           emailVerified: true,
-          role: 'staff',
           createdAt: now,
           updatedAt: now,
-        },
-        {
-          id: otherStaffId,
-          tenantId: homeTenantId,
-          name: 'Fixture Other Staff',
-          email: `${otherStaffId}@example.test`,
-          emailVerified: true,
-          role: 'staff',
-          createdAt: now,
-          updatedAt: now,
-        },
-        {
-          id: memberId,
-          tenantId: homeTenantId,
-          name: 'Fixture Member',
-          email: `${memberId}@example.test`,
-          emailVerified: true,
-          role: 'member',
-          createdAt: now,
-          updatedAt: now,
-        },
-        {
-          id: foreignMemberId,
-          tenantId: otherTenantId,
-          name: 'Foreign Fixture Member',
-          email: `${foreignMemberId}@example.test`,
-          emailVerified: true,
-          role: 'member',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ]);
+        }))
+      );
       await dbAdmin.insert(claims).values([
         {
           id: assignedClaimId,
@@ -203,6 +182,7 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
       // The reader's actor, role and branch come from the authority's principal.
       const detail = await getStaffClaimDetail({ claimId: assignedClaimId, authority: staffKs });
       expect(detail?.member).toMatchObject({ id: memberId, fullName: 'Fixture Member' });
+      expect(detail?.claim.title).toBe('Assigned fixture');
 
       const mountedDetail = await getStaffClaimDetailsCore({
         claimId: assignedClaimId,
@@ -277,6 +257,17 @@ describe.skipIf(!enabled)('mounted staff detail with a restricted database role'
         authority: staffMk,
       });
       expect(foreignHistory.map(entry => entry.id)).toEqual([foreignHistoryId]);
+
+      await proveStaffQueue({
+        prefix,
+        homeTenantId,
+        otherTenantId,
+        staffId,
+        otherStaffId,
+        memberId,
+        foreignMemberId,
+      });
+      await proveStaffQueueBound({ prefix, homeTenantId, staffId, memberId });
 
       const after = await dbRls.execute<{ tenant: string | null }>(
         sql`select nullif(current_setting('app.current_tenant_id', true), '') as tenant`

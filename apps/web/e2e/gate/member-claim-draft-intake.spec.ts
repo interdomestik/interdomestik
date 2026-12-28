@@ -1,9 +1,11 @@
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { E2E_PASSWORD, E2E_USERS } from '@interdomestik/database';
 import type { Page, TestInfo } from '@playwright/test';
 import sq from '../../src/messages/sq/claims.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { storedBesideAccountMark } from './test/browser-store';
 // prettier-ignore
 const facts = { category: 'vehicle', counterparty: 'P00 test operator', date: '2026-07-20', issue: 'collision', outcome: 'repair', summary: 'Bounded vehicle preparation facts.' };
 const pilotHeaders = { 'x-tenant-id': 'tenant_ks' };
@@ -122,9 +124,10 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
       });
       await expect(
         page
-          .getByTestId('ops-status-badge')
+          .getByTestId('role-shell')
+          .getByTestId('membership-summary-status')
           .filter({ hasText: /active|aktiv|актив/i })
-          .first()
+          .filter({ visible: true })
       ).toBeVisible();
       await gotoApp(page, routes.memberNewClaim(ida.testInfo), ida.testInfo, {
         marker: 'new-claim-page-ready',
@@ -151,7 +154,7 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
         await gotoApp(resumedPage, routes.memberNewClaim(ida.testInfo), ida.testInfo, {
           marker: 'new-claim-page-ready',
         });
-        expect(await resumedPage.evaluate(() => localStorage.length)).toBe(0);
+        expect(await storedBesideAccountMark(resumedPage)).toEqual([]);
         const resumedIntake = await resumeSavedDraft(resumedPage, exactDraftId);
         const submit = resumedIntake.getByTestId('claim-draft-submit');
         await expect(submit).toBeEnabled();
@@ -173,6 +176,7 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
         );
         await expectMobileReceipt(resumedPage, claimNumber);
         await claimLink.click();
+        await openMemberCaseSection(resumedPage, '[data-testid="member-claim-progress-summary"]');
         await expect(resumedPage.getByTestId('member-claim-progress-summary')).toBeVisible();
         await gotoApp(resumedPage, routes.memberNewClaim(ida.testInfo), ida.testInfo, {
           marker: 'new-claim-page-ready',

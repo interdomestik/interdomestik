@@ -82,11 +82,13 @@ export function FrameTopNavigation({
           <DropdownMenuContent
             align="start"
             data-wp18-theme={menu.audience}
-            className={`${panels.menu} w-72 [&_[role=menuitem]]:min-h-11`}
+            className={`${panels.menu} ${styles.list} w-72 [&_[role=menuitem]]:min-h-11`}
           >
             {groups.map(group => (
               <DropdownMenuGroup key={group.label ?? group.entries[0]?.href}>
-                {group.label && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+                {group.label && (
+                  <DropdownMenuLabel className={styles.label}>{group.label}</DropdownMenuLabel>
+                )}
                 {group.entries.map(item => (
                   <DropdownMenuItem key={item.href} asChild>
                     <Link
@@ -119,11 +121,15 @@ export function FrameHeaderAccount({
       <SidebarUserMenu
         user={user}
         retainedLocaleQueryKeys={menu.retainedLocaleQueryKeys}
+        profileHref={menu.profileHref}
         settingsHref={menu.settingsHref}
+        adminHref={menu.adminHref}
+        agentHref={menu.agentHref}
         action={menu.action}
         currentPath={pathname}
         firstLocales={FIRST_LOCALES}
-        menuClassName={panels.menu}
+        // The office's menus float alike; the member's keeps its approved look.
+        menuClassName={menu.audience === 'member' ? panels.menu : `${panels.menu} ${styles.list}`}
         theme={menu.audience}
       />
     </div>

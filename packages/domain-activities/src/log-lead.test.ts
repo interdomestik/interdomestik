@@ -20,12 +20,14 @@ vi.mock('nanoid', async () => (await import('./test/activity-tx')).nanoidMock);
 import { logLeadActivityCore } from './log-lead';
 
 const validData = { leadId: 'lead-1', type: 'call' as const, subject: 'Called lead' };
-const OWN_LEAD: FakeRows = { locked: { crmLeads: [{ agentId: 'agent-1' }] } };
+const OWN_LEAD: FakeRows = {
+  locked: { crmLeads: [{ agentId: 'agent-1', branchId: 'branch-1' }] },
+};
 
-function actorAs(role: string, id = 'agent-1') {
+function actorAs(role: string, id = 'agent-1', branchId: string | null = 'branch-1') {
   return {
     session: { user: { id, role, tenantId: 't1' as string | undefined } },
-    authority: mintTestTenantAuthority('t1', { userId: id, role }),
+    authority: mintTestTenantAuthority('t1', { userId: id, role, branchId }),
   };
 }
 
@@ -77,7 +79,7 @@ describe('logLeadActivityCore', () => {
     expect(fake.inserts).toEqual([]);
   });
 
-  it.each([{ tenantId: 't2' }, { agentId: 'forged' }, { id: 'forged-id' }])(
+  it.each([{ tenantId: 't2' }, { agentId: 'forged' }, { id: 'forged-id' }, { branchId: 'forged' }])(
     'refuses an input naming an identity (%o) before any read or write',
     async injected => {
       const fake = useFakeTx(OWN_LEAD);
@@ -143,6 +145,7 @@ describe('logLeadActivityCore', () => {
             id: ACTIVITY_ID,
             tenantId: 't1',
             agentId: id,
+            branchId: 'branch-1',
             leadId: 'lead-1',
             summary: 'Called lead',
           }),
@@ -150,6 +153,42 @@ describe('logLeadActivityCore', () => {
       ]);
     }
   );
+
+  it.each(['other-branch', null])(
+    'denies an agent without the verified branch (%s)',
+    async branchId => {
+      const fake = useFakeTx(OWN_LEAD);
+      expect(
+        await logLeadActivityCore({ ...actorAs('agent', 'agent-1', branchId), data: validData })
+      ).toEqual({ success: false, error: 'Lead access denied' });
+      expect(fake.inserts).toEqual([]);
+    }
+  );
+
+  it('uses the verified actor branch for a legacy lead without a branch', async () => {
+    const fake = useFakeTx({ locked: { crmLeads: [{ agentId: 'agent-1', branchId: null }] } });
+    expect(await logLeadActivityCore({ ...actorAs('agent'), data: validData })).toMatchObject({
+      success: true,
+    });
+    expect(fake.inserts[0]?.values.branchId).toBe('branch-1');
+  });
+
+  it('takes the lead branch for staff without a branch and refuses if neither has one', async () => {
+    const staff = actorAs('staff', 'staff-1', null);
+    const branchedLead = useFakeTx(OWN_LEAD);
+    expect(await logLeadActivityCore({ ...staff, data: validData })).toMatchObject({
+      success: true,
+    });
+    expect(branchedLead.inserts[0]?.values.branchId).toBe('branch-1');
+    const legacyLead = useFakeTx({
+      locked: { crmLeads: [{ agentId: 'agent-1', branchId: null }] },
+    });
+    expect(await logLeadActivityCore({ ...staff, data: validData })).toEqual({
+      success: false,
+      error: 'Lead access denied',
+    });
+    expect(legacyLead.inserts).toEqual([]);
+  });
 
   it('maps type "other" to "note" and the subject to the summary', async () => {
     const fake = useFakeTx(OWN_LEAD);

@@ -1,5 +1,7 @@
 // Phase 2.8: Ops Center Page Component (RSC)
+import { parameterFreeFailure } from '@/actions/staff-claims/register-failure';
 import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
 import { GlassCard } from '@/components/ui/glass-card';
 import { auth } from '@/lib/auth';
 import { getTranslations } from 'next-intl/server';
@@ -35,6 +37,9 @@ function parsePoolAnchor(
 /**
  * OpsCenterPage — Main RSC layout for Ops Center.
  * Phase 2.8 implementation with pool anchor support.
+ *
+ * `notFound()` reaches the not-found page. An unexpected error reaches the server log and the admin
+ * error page, without the query parameters its message can carry.
  */
 export default async function OpsCenterPage({ searchParams }: OpsCenterPageProps) {
   try {
@@ -64,6 +69,21 @@ export default async function OpsCenterPage({ searchParams }: OpsCenterPageProps
 
     // Fetch ops center data (KPIs + prioritized)
     const data = await getOpsCenterData(context, filters);
+    if (data.kind === 'refused') notFound();
+
+    if (data.kind === 'error') {
+      const tCommon = await getTranslations('common');
+      return (
+        <div className="space-y-4" data-testid="ops-center-page">
+          <AdminPageHeader title={t('ops_center.title')} />
+          <ReadFailedRetry
+            message={t('read_failed')}
+            retryLabel={tCommon('tryAgain')}
+            testId="ops-center-read-failed"
+          />
+        </div>
+      );
+    }
 
     return (
       <div className="space-y-0 animate-in fade-in duration-500" data-testid="ops-center-page">
@@ -86,19 +106,7 @@ export default async function OpsCenterPage({ searchParams }: OpsCenterPageProps
         </GlassCard>
       </div>
     );
-  } catch (error: unknown) {
-    console.error('OpsCenterPage Crashed:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
-    return (
-      <div
-        className="p-8 text-red-500 bg-red-500/10 rounded-lg border border-red-500/20"
-        data-testid="error-boundary"
-      >
-        <h1 className="text-xl font-bold">Ops Center Crashed</h1>
-        <pre className="mt-2 text-xs overflow-auto">{message}</pre>
-        <pre className="mt-1 text-xs opacity-50 text-muted-foreground">{stack}</pre>
-      </div>
-    );
+  } catch (error) {
+    throw parameterFreeFailure(error, 'ops center page');
   }
 }

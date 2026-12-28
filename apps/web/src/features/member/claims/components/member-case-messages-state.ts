@@ -6,11 +6,32 @@ import {
   sendMessage,
   type MessageWithSender,
 } from '@/actions/messages';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createClientMessageId } from '@/components/messaging/client-message-id';
 
+function canSeeConversation(mounted: boolean, panel: HTMLElement | null): boolean {
+  if (!mounted || !panel?.isConnected || document.visibilityState !== 'visible') return false;
+  if (panel.closest('[hidden], [inert], details:not([open])')) return false;
+  for (let node: HTMLElement | null = panel; node; node = node.parentElement) {
+    const { display, visibility, contentVisibility } = getComputedStyle(node);
+    if (
+      display === 'none' ||
+      visibility === 'hidden' ||
+      visibility === 'collapse' ||
+      contentVisibility === 'hidden'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Mounted only within a keyed case panel: drafts and acknowledgements never cross cases. */
-export function useMemberCaseMessages(claimId: string, userId: string) {
+export function useMemberCaseMessages(
+  claimId: string,
+  userId: string,
+  panelRef: RefObject<HTMLDivElement | null>
+) {
   const [messages, setMessages] = useState<MessageWithSender[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -19,6 +40,9 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
   const [sending, setSending] = useState(false);
   const [sentCount, setSentCount] = useState(0);
   const [sendStatus, setSendStatus] = useState<'idle' | 'sent' | 'error'>('idle');
+  const [unreadIds, setUnreadIds] = useState<string[]>([]);
+  const [confirmedRead, setConfirmedRead] = useState<ReadonlySet<string>>(() => new Set());
+  const [conversationVisible, setConversationVisible] = useState(false);
   const mounted = useRef(false);
   const request = useRef(0);
   const fetching = useRef(false);
@@ -26,10 +50,27 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
   // One retry key per draft text: resending an unchanged draft cannot store it twice.
   const pendingSend = useRef<{ content: string; clientMessageId: string } | null>(null);
   const acknowledged = useRef(new Map<string, MessageWithSender>());
+  // Refreshes and queued marks need the same confirmation snapshot before React renders it.
+  const markedRead = useRef(confirmedRead);
+  const readInFlight = useRef<Promise<void> | null>(null);
   const publicMessage = useCallback(
     (message: MessageWithSender) => message.claimId === claimId && message.isInternal === false,
     [claimId]
   );
+
+  const markRead = useCallback(async (ids: string[]) => {
+    try {
+      const result = await markMessagesAsRead(ids);
+      if (result.success) {
+        const confirmed = new Set([...markedRead.current, ...ids]);
+        markedRead.current = confirmed;
+        if (mounted.current) setConfirmedRead(confirmed);
+      }
+      if (mounted.current) setReadError(!result.success);
+    } catch {
+      if (mounted.current) setReadError(true);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     if (fetching.current) return;
@@ -38,7 +79,6 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
     const current = () => mounted.current && sequence === request.current;
     setLoading(true);
     setLoadError(false);
-    setReadError(false);
     try {
       const result = await getMessagesForClaim(claimId);
       if (!current()) return;
@@ -56,15 +96,12 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
           (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
         )
       );
-      const unread = visible.filter(message => message.senderId !== userId && !message.readAt);
-      if (unread.length) {
-        try {
-          const read = await markMessagesAsRead(unread.map(message => message.id));
-          if (current()) setReadError(!read.success);
-        } catch {
-          if (current()) setReadError(true);
-        }
-      }
+      const unread = visible
+        .filter(message => message.senderId !== userId && !message.readAt)
+        .map(message => message.id)
+        .filter(id => !markedRead.current.has(id));
+      setUnreadIds(unread);
+      if (unread.length === 0) setReadError(false);
     } catch {
       if (current()) setLoadError(true);
     } finally {
@@ -75,8 +112,14 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
     }
   }, [claimId, publicMessage, userId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     void refresh();
     const interval = setInterval(() => {
       if (document.visibilityState !== 'hidden' && !fetching.current) void refresh();
@@ -84,10 +127,47 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
     return () => {
       clearInterval(interval);
       fetching.current = false;
-      mounted.current = false;
       request.current++;
     };
   }, [refresh]);
+
+  useLayoutEffect(() => {
+    if (unreadIds.length === 0) return;
+    let active = true;
+    let attempted = false;
+    const markShownRead = async () => {
+      const visible = canSeeConversation(mounted.current, panelRef.current);
+      setConversationVisible(visible);
+      if (!visible) {
+        attempted = false;
+        return;
+      }
+      if (attempted) return;
+      if (readInFlight.current) await readInFlight.current;
+      // A refresh, concealment or departure may have occurred while another receipt was pending.
+      if (!active || attempted || !canSeeConversation(mounted.current, panelRef.current)) return;
+      const ids = unreadIds.filter(id => !markedRead.current.has(id));
+      if (!ids.length) return;
+      attempted = true;
+      const pending = markRead(ids);
+      readInFlight.current = pending;
+      await pending;
+      readInFlight.current = null;
+    };
+    const checkVisibility = () => void markShownRead();
+    const observer = new MutationObserver(checkVisibility);
+    // The guard changes ancestor attributes even when the tab and disclosure stay open.
+    for (let node: HTMLElement | null = panelRef.current; node; node = node.parentElement) {
+      observer.observe(node, { attributeFilter: ['hidden', 'inert', 'open', 'class', 'style'] });
+    }
+    document.addEventListener('visibilitychange', checkVisibility);
+    checkVisibility();
+    return () => {
+      active = false;
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', checkVisibility);
+    };
+  }, [markRead, panelRef, unreadIds]);
 
   const send = async () => {
     const content = draft.trim();
@@ -138,6 +218,7 @@ export function useMemberCaseMessages(claimId: string, userId: string) {
     sending,
     sendStatus,
     sentCount,
+    hasUnseenReplies: !conversationVisible && unreadIds.some(id => !confirmedRead.has(id)),
     refresh,
     send,
   };

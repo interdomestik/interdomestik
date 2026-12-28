@@ -1,17 +1,18 @@
 'use client';
 
-import { SidebarUserMenu } from '@/components/dashboard/sidebar-user-menu';
 import { buildStaffNavigation } from '@/components/staff/staff-navigation';
-import { StaffSidebarBrand } from '@/components/staff/staff-sidebar';
-import { usePathname } from '@/i18n/routing';
-import { Settings } from 'lucide-react';
+import { FolderOpen, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
 import type { ClientShellUser } from './client-shell-user';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
-import { RoleShell } from './role-shell';
+import type { FrameMenu } from './frame-menu';
+import { FrameShell } from './frame-shell';
+import { arrangeOfficeMenu, officeAccount } from './office-menu';
 import styles from './role-workspace.module.css';
 import { useChromeYieldHold } from './use-chrome-yield-hold';
+
+const HOME = '/staff/claims';
 
 export function StaffRoleShell({
   children,
@@ -19,38 +20,43 @@ export function StaffRoleShell({
   adminAccess,
 }: Readonly<{ children: ReactNode; user: ClientShellUser; adminAccess: boolean }>): ReactNode {
   const tNav = useTranslations('nav');
+  const t = useTranslations('nav.office');
+  const tDock = useTranslations('dashboard.member_assistance.bottomNav');
+  const tShell = useTranslations('dashboard.shell.portal');
   const tClaims = useTranslations('agent-claims.claims');
-  const tBottom = useTranslations('dashboard.member_assistance.bottomNav');
-  const tCommon = useTranslations('common');
-  const pathname = usePathname();
   const workspace = useRef<HTMLDivElement>(null);
   useChromeYieldHold(workspace);
-  const slots = useDashboardShellSlots(user, adminAccess);
-  const destinations = buildStaffNavigation({ role: user.role, tNav, tClaims });
-  const items = [
-    ...destinations,
+  const slots = useDashboardShellSlots(user, 'staff');
+  const admitted = [
+    // The one source of which destinations this role has.
+    ...buildStaffNavigation({ role: user.role, tNav, tClaims }),
     { title: tNav('settings'), href: '/staff/settings', icon: Settings },
   ];
+  const entries = arrangeOfficeMenu(
+    admitted,
+    [
+      { path: HOME, title: tDock('cases'), icon: FolderOpen },
+      { path: '/staff/support-handoffs', title: t('handoffs') },
+      { path: '/staff/sponsors' },
+      { path: '/staff/crm', title: t('reports') },
+    ],
+    [{ places: [{ path: '/staff/settings' }] }]
+  );
+  const menu: FrameMenu = {
+    audience: 'staff',
+    density: 'work',
+    name: tShell('staff'),
+    label: t('menu'),
+    homeHref: HOME,
+    ...entries,
+    ...officeAccount(user.role, adminAccess, entries),
+  };
 
   return (
     <div ref={workspace} className={styles.workspace}>
-      <RoleShell
-        {...slots}
-        brand={<StaffSidebarBrand />}
-        items={items}
-        primaryItems={destinations.slice(0, 2)}
-        pathname={pathname}
-        labels={{
-          navigation: tNav('staffPortal'),
-          more: tBottom('more'),
-          close: tCommon('cancel'),
-          menu: tNav('menu'),
-          toggleSidebar: tNav('toggleSidebar'),
-        }}
-        sidebarAccount={<SidebarUserMenu user={user} />}
-      >
+      <FrameShell {...slots} menu={menu} user={user}>
         <div className={styles.content}>{children}</div>
-      </RoleShell>
+      </FrameShell>
     </div>
   );
 }

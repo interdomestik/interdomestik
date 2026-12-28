@@ -60,6 +60,9 @@ vi.mock('lucide-react', () => ({
   ShieldCheck: () => <span>🛡️</span>,
   Users: () => <span>👥</span>,
   Building2: () => <span>🏢</span>,
+  ChevronRight: () => <span>›</span>,
+  FileCheck2: () => <span>✓</span>,
+  MessageSquareText: () => <span>□</span>,
 }));
 
 vi.mock('@/i18n/routing', () => ({

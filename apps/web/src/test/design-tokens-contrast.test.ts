@@ -167,11 +167,25 @@ describe('classes that override the tokens', () => {
     expect(faded).toEqual([]);
   });
 
-  it.each([
-    ['components/claims/claim-draft-intake/main-panel.tsx', "'border-input bg-white'"],
-    ['features/help-now/help-now-experience.tsx', 'rounded-lg border border-input bg-white'],
-  ])('draws the control edge of %s with the 3:1 token', (file, classes) => {
-    expect(source(file)).toContain(classes);
+  it('draws the unselected claim-draft category edge at 3:1', () => {
+    const category = source('components/claims/claim-draft-intake/main-panel.tsx')
+      .split('<button')
+      .find(button => button.includes('data-testid={`claim-draft-category-${category.id}`}'));
+    const classes = /className=\{`([^`]+)`\}/u.exec(category ?? '')?.[1];
+    expect(classes?.split(/\s+/u)).toContain('border');
+    expect(classes).toContain(
+      ": 'border-[hsl(var(--border-strong))] bg-[hsl(var(--surface))] dark:border-[hsl(var(--muted-400))]'"
+    );
+    for (const ground of ['surface', 'background']) {
+      expect(contrast('border-strong', ground)).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(contrast('muted-400', ground, '.dark')).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it('draws the Help Now control edge with the 3:1 token', () => {
+    expect(source('features/help-now/help-now-experience.tsx')).toContain(
+      'rounded-lg border border-input bg-white'
+    );
   });
 });
 
@@ -260,6 +274,8 @@ describe('control radius', () => {
     const classes = /className=(?:"|\{`)([^"`]*?)(?:"|\$\{)/u.exec(
       code.slice(code.indexOf(marker))
     )?.[1];
-    expect(classes?.split(' ').filter(name => name.startsWith('rounded'))).toEqual(['rounded-lg']);
+    expect(classes?.split(' ').filter(name => name.startsWith('rounded'))).toEqual([
+      'rounded-[var(--radius)]',
+    ]);
   });
 });

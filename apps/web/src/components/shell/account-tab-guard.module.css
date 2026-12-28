@@ -1,0 +1,4 @@
+/* Radix can render open menus and dialogs as direct body children. */
+body[data-account-tab-concealed] > :not(.concealed, :has(.concealed)) {
+  display: none !important;
+}

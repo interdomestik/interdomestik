@@ -22,6 +22,12 @@ const hoisted = vi.hoisted(() => ({
     status: 'evaluation',
     slaPhase: 'running',
     statusLabelKey: 'claims-tracking.status.evaluation',
+    caseCompanionNextStep: {
+      owner: 'interdomestik',
+      renderMode: 'standard',
+      nextStepDate: null,
+      awaitingDateReason: 'case_team_review',
+    },
     createdAt: new Date('2026-03-14T10:00:00.000Z'),
     updatedAt: new Date('2026-03-14T11:00:00.000Z'),
     description: 'Claim description',

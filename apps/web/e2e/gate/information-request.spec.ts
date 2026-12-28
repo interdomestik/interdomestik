@@ -1,3 +1,5 @@
+import { openStaffCaseRow } from './staff-case-disclosures';
+import { openMemberCaseSection, visibleMemberCaseWords } from './member-case-section.fixture';
 import {
   and,
   auditLog,
@@ -31,6 +33,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
     await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
       marker: 'staff-claim-detail-ready',
     });
+    await openStaffCaseRow(staffPage.getByTestId('staff-information-request-form'));
     const form = staffPage.getByTestId('staff-information-request-form').filter({ visible: true });
     await expect(form).toHaveCount(1);
     await expect(form).toBeVisible();
@@ -64,6 +67,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
     const member = await openMemberContext(browser, baseURL);
     try {
       await establishDraftTenantContext(member.page, baseURL, routes.getLocale(testInfo));
+      await member.page.setViewportSize({ width: 390, height: 844 });
       await gotoApp(member.page, routes.member(testInfo), testInfo, {
         baseURL,
         marker: 'member-dashboard-ready',
@@ -74,8 +78,11 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(turn.getByText('Radha juaj', { exact: true })).toBeVisible();
       await expect(turn.getByRole('heading', { name: 'S4 repair estimate' })).toBeVisible();
       await expect(turn).toContainText('S4 repair estimate');
-      await expect(turn).toContainText('S4 member-visible assessment explanation');
-      await expect(turn).toContainText('Mund ta ngarkoni ende dokumentin.');
+      // The approved WP-18 member home has a 60-word budget before opening disclosures.
+      expect(await visibleMemberCaseWords(dashboard)).toBeLessThanOrEqual(60);
+      await turn.locator('summary').click();
+      await expect(turn.getByText('S4 member-visible assessment explanation')).toBeVisible();
+      await expect(turn.getByText(/Mund ta ngarkoni ende dokumentin\./u)).toBeVisible();
       await expect(turn).toContainText('Afati i siguruesit');
       await expect(turn).toContainText('Ende i pakonfirmuar.');
       await expect(turn.locator('time')).toHaveCount(1);
@@ -92,6 +99,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(member.page).toHaveURL(
         url => url.pathname === claimPath && url.hash === `#${requestAnchor}`
       );
+      const hero = member.page.getByTestId('member-case-hero').filter({ visible: true });
+      await expect(hero.getByText('S4 member-visible assessment explanation')).toBeVisible();
       const card = member.page.getByTestId('claim-information-request').filter({ visible: true });
       await expect(card).toHaveAttribute('id', requestAnchor);
       await expect(card).toBeInViewport();
@@ -129,6 +138,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(dashboard.getByTestId('member-turn-empty')).toBeAttached();
       await expect(turn).toHaveCount(0);
       await member.page.goBack();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('request-evidence.pdf');
 
       const [submittedEvidence] = await db
@@ -166,6 +176,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('claim-information-request'));
       const staffCard = staffPage
         .getByTestId('claim-information-request')
         .filter({ visible: true });
@@ -208,11 +219,22 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
 
       await member.page.reload();
+      await expect(
+        member.page
+          .getByTestId('member-claim-detail-page')
+          .filter({ visible: true })
+          .locator('details')
+          .filter({ has: member.page.locator(`#${requestAnchor}`) })
+          .locator(':scope > summary')
+          .getByText('Zyra e ka parë këtë dokument.', { exact: true })
+      ).toBeVisible();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('Zyra e ka parë këtë dokument.');
 
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });
+      await openStaffCaseRow(staffPage.getByTestId('claim-information-request'));
       await expect(staffCard).toContainText('Konfirmuar nga stafi');
       await staffCard.getByRole('checkbox', { name: /request-evidence\.pdf/u }).check();
       await staffCard
@@ -246,6 +268,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
           )
       ).toHaveLength(1);
       await member.page.reload();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card.getByTestId('information-request-status')).toHaveText('E mbyllur');
       await expect(card.getByRole('link')).toHaveCount(0);
       expect(await db.query.claims.findFirst({ where: eq(claims.id, fixture.claimId) })).toEqual(

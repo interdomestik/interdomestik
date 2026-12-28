@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { screen } from '@testing-library/react';
 
 export const originalConfirm = globalThis.confirm;
 
@@ -120,6 +121,9 @@ vi.doMock('sonner', () => ({
 }));
 
 vi.doMock('@interdomestik/ui', () => ({
+  PageHead: ({ title, titleId }: { title: string; titleId: string }) => (
+    <h1 id={titleId}>{title}</h1>
+  ),
   Button: ({
     children,
     variant: _variant,
@@ -137,7 +141,9 @@ vi.doMock('@interdomestik/ui', () => ({
 
 // The head of the page is covered by membership-summary.test.tsx.
 vi.doMock('../membership-summary', () => ({
-  MembershipSummary: () => <h1 id="member-membership-title">page.title</h1>,
+  MembershipSummary: () => <div data-testid="membership-summary" />,
+  MembershipRenewalLink: () => null,
+  MembershipRenewalNotice: () => null,
 }));
 
 vi.doMock('@/app/[locale]/(app)/member/membership/leave-sponsorship.core', () => ({
@@ -154,6 +160,11 @@ vi.doMock('../leave-company-programme', () => ({
 }));
 
 export const { MembershipOpsPage } = await import('../MembershipOpsPage');
+
+export function openMembershipDetails(row: 'documents' | 'scope' = 'documents') {
+  const disclosure = screen.getByTestId(`membership-${row}-toggle`).closest('details')!;
+  disclosure.open = true;
+}
 
 export function setupMembershipOpsPageHarness(): void {
   beforeEach(() => {

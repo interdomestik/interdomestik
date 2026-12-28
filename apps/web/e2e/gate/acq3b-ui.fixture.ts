@@ -33,6 +33,14 @@ export function visible(locator: Locator): Locator {
   return locator.filter({ visible: true });
 }
 
+export async function openMembershipDocuments(page: Page): Promise<Locator> {
+  const membership = visible(page.getByTestId('role-shell').getByTestId('membership-page-ready'));
+  const toggle = visible(membership.getByTestId('membership-documents-toggle'));
+  await toggle.click();
+  await expect(toggle.locator('..')).toHaveJSProperty('open', true);
+  return membership;
+}
+
 export async function dismissCookies(page: Page): Promise<void> {
   const banner = visible(page.getByTestId('cookie-consent-banner'));
   if (await banner.isVisible()) {

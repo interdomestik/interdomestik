@@ -15,9 +15,18 @@ test.describe('Portal with cases', () => {
     expect(login.ok(), await login.text()).toBe(true);
     await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
 
-    const portal = page.getByTestId('dashboard-page-ready').getByTestId('member-dashboard-ready');
-    const regions = portal.locator('section[aria-label]');
-    const cases = regions.nth(0).getByRole('listitem');
+    const portal = page
+      .getByTestId('dashboard-page-ready')
+      .getByTestId('role-shell')
+      .getByTestId('member-dashboard-ready');
+    const summary = portal
+      .getByTestId('member-home-more')
+      .locator('summary')
+      .filter({ visible: true });
+    await expect(summary).toHaveCount(1);
+    await summary.click();
+    const list = portal.getByTestId('member-home-case-list');
+    const cases = list.getByRole('listitem');
     const expected = isMk ? 2 : 3;
     const titles = isMk
       ? ['Rear ended in Skopje (Baseline)', 'MK Deterministic Claim']
@@ -33,11 +42,11 @@ test.describe('Portal with cases', () => {
 
     await expect(cases).toHaveCount(expected);
     // A row names the case with the member's own words (the page the owner chose, #2474).
-    for (const title of titles) await expect(regions.nth(0)).toContainText(title);
+    for (const title of titles) await expect(list).toContainText(title);
     // prettier-ignore
     const references = isMk ? ['CLM-MK-2026-000001', 'CLM-MK-2026-900001'] : ['CLM-XK-2026-800001'];
     for (const reference of references) await expect(portal).toContainText(reference);
-    await expect(regions.nth(0)).not.toContainText(/property|other|vehicle|accident|generic/i);
+    await expect(list).not.toContainText(/property|other|vehicle|accident|generic/i);
     for (const rawValue of raw) await expect(portal).not.toContainText(rawValue);
     for (let index = 0; index < expected; index += 1)
       await expect(cases.nth(index).getByRole('link')).toHaveCount(1);

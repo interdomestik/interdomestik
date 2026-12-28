@@ -3,29 +3,69 @@ import { branches, documents, user } from '@interdomestik/database/schema';
 import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema/leads';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { aliasedTable, and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { CashVerificationRequestDTO, VerificationView } from '../types';
 import {
   canResendActivationInvite,
   resolveVerificationReadScope,
   type VerificationReadContext,
+  type VerificationReadScope,
 } from './read-access';
 
-// 1. Query: Get Verification Requests (Queue or History)
-// OPS-GRADE: Strict tenant + RBAC scoping + Search + Pagination(limit)
-export async function getVerificationRequests(
-  ctx: VerificationReadContext,
-  params: { view: VerificationView; query?: string }
-): Promise<CashVerificationRequestDTO[]> {
-  const { tenantId, userRole } = ctx;
-  const { view, query } = params;
+const VERIFICATION_QUEUE_LIMIT = 100;
+const exactVerificationQueueCount = z
+  .number()
+  .int()
+  .min(0)
+  .max(VERIFICATION_QUEUE_LIMIT)
+  .brand<'ExactVerificationQueueCount'>();
+export type VerificationQueueCount = z.infer<typeof exactVerificationQueueCount> | '100+';
+type VerificationTransaction = Parameters<Parameters<typeof withTenantAuthority>[1]>[0];
+export type VerificationQueueRow = Pick<
+  CashVerificationRequestDTO,
+  'id' | 'firstName' | 'lastName' | 'amount' | 'currency' | 'status'
+>;
 
-  // RBAC: resource admission before any transaction (throws FORBIDDEN for other roles)
-  const readScope = resolveVerificationReadScope(ctx);
-  // Staff/BM without a branch have no scope
-  if (readScope.kind === 'none') {
-    return [];
-  }
+function verificationQueueOrder() {
+  return [
+    desc(leadPaymentAttempts.isResubmission),
+    asc(leadPaymentAttempts.createdAt),
+    asc(leadPaymentAttempts.id),
+  ];
+}
 
+function verificationJoins(tenantId: string) {
+  return {
+    lead: eq(memberLeads.id, leadPaymentAttempts.leadId),
+    branch: eq(memberLeads.branchId, branches.id),
+    agent: eq(memberLeads.agentId, user.id),
+    document: and(
+      eq(documents.entityId, leadPaymentAttempts.id),
+      eq(documents.entityType, 'payment_attempt'),
+      eq(documents.tenantId, tenantId),
+      isNull(documents.deletedAt),
+      // The queue links to one proof. The details drawer lists all admitted proofs.
+      eq(
+        documents.id,
+        sql`(
+        select proof.id from documents as proof
+        where proof.entity_id = lead_payment_attempts.id
+          and proof.entity_type = ${'payment_attempt'}
+          and proof.tenant_id = ${tenantId}
+          and proof.deleted_at is null
+        order by proof.uploaded_at desc, proof.id desc
+        limit 1
+      )`
+      )
+    ),
+  };
+}
+
+function verificationConditions(
+  tenantId: string,
+  readScope: Exclude<VerificationReadScope, { kind: 'none' }>,
+  { view, query }: { view: VerificationView; query?: string }
+) {
   const conditions = [
     eq(leadPaymentAttempts.tenantId, tenantId),
     eq(leadPaymentAttempts.method, 'cash'),
@@ -57,6 +97,73 @@ export async function getVerificationRequests(
   if (readScope.kind === 'branch') {
     conditions.push(eq(memberLeads.branchId, readScope.branchId));
   }
+  return and(...conditions);
+}
+
+/** The preview joins only single rows by primary key, so each attempt counts once. */
+export async function readVerificationQueuePreview(
+  tx: VerificationTransaction,
+  ctx: VerificationReadContext
+): Promise<{ count: VerificationQueueCount; rows: VerificationQueueRow[] }> {
+  const readScope = resolveVerificationReadScope(ctx);
+  if (readScope.kind === 'none') return { count: exactVerificationQueueCount.parse(0), rows: [] };
+
+  const joins = verificationJoins(ctx.tenantId);
+  const queue = tx
+    .select({
+      id: leadPaymentAttempts.id,
+      firstName: memberLeads.firstName,
+      lastName: memberLeads.lastName,
+      amount: leadPaymentAttempts.amount,
+      currency: leadPaymentAttempts.currency,
+      status: leadPaymentAttempts.status,
+      isResubmission: leadPaymentAttempts.isResubmission,
+      createdAt: leadPaymentAttempts.createdAt,
+    })
+    .from(leadPaymentAttempts)
+    .innerJoin(memberLeads, joins.lead)
+    .innerJoin(branches, joins.branch)
+    .innerJoin(user, joins.agent)
+    .where(verificationConditions(ctx.tenantId, readScope, { view: 'queue' }))
+    .orderBy(...verificationQueueOrder())
+    .limit(VERIFICATION_QUEUE_LIMIT + 1)
+    .as('verification_queue');
+  const { id, firstName, lastName, amount, currency, status } = queue;
+  const result = await tx
+    .select({
+      id,
+      firstName,
+      lastName,
+      amount,
+      currency,
+      status,
+      total: sql<number>`count(*) over ()`.mapWith(Number),
+    })
+    .from(queue)
+    .orderBy(desc(queue.isResubmission), asc(queue.createdAt), asc(id))
+    .limit(3);
+  const total = result[0]?.total ?? 0;
+  return {
+    count: total > VERIFICATION_QUEUE_LIMIT ? '100+' : exactVerificationQueueCount.parse(total),
+    rows: result.map(({ total: _total, ...row }) => row),
+  };
+}
+
+// Query: Get Verification Requests (Queue or History)
+// OPS-GRADE: Strict tenant + RBAC scoping + Search + Pagination(limit)
+export async function getVerificationRequests(
+  ctx: VerificationReadContext,
+  params: { view: VerificationView; query?: string }
+): Promise<CashVerificationRequestDTO[]> {
+  const { tenantId, userRole } = ctx;
+  const { view } = params;
+
+  // RBAC: resource admission before any transaction (throws FORBIDDEN for other roles)
+  const readScope = resolveVerificationReadScope(ctx);
+  // Staff/BM without a branch have no scope
+  if (readScope.kind === 'none') {
+    return [];
+  }
 
   // Verifier Alias for History Join
   const verifier = aliasedTable(user, 'verifier');
@@ -64,19 +171,14 @@ export async function getVerificationRequests(
   const member = aliasedTable(user, 'member');
   const showActivation = view === 'history' && canResendActivationInvite(userRole);
 
-  // Sorting: Queue = FIFO (Oldest First), History = LIFO (Newest First)
-  // For Resubmission: Should bubble to top?
-  // Usually Queue is FIFO. But Resubmitted items are "urgent".
-  // If we want Resubmitted at top, we sort by isResubmission DESC, then createdAt ASC.
-  const orderBy =
-    view === 'queue'
-      ? [desc(leadPaymentAttempts.isResubmission), asc(leadPaymentAttempts.createdAt)]
-      : [desc(leadPaymentAttempts.updatedAt)];
-
   // Limit: Keep UI fast
-  const limit = view === 'history' ? 50 : 100;
+  const limit = view === 'history' ? 50 : VERIFICATION_QUEUE_LIMIT;
+  const joins = verificationJoins(tenantId);
 
   return withTenantAuthority(ctx.authority, async tx => {
+    // Resubmissions first, then oldest in the queue. History shows newest updates first.
+    const orderBy =
+      view === 'queue' ? verificationQueueOrder() : [desc(leadPaymentAttempts.updatedAt)];
     let queryBuilder = tx
       .select({
         id: leadPaymentAttempts.id,
@@ -108,18 +210,10 @@ export async function getVerificationRequests(
         memberEmailVerified: showActivation ? member.emailVerified : sql<null>`null`,
       })
       .from(leadPaymentAttempts)
-      .innerJoin(memberLeads, eq(memberLeads.id, leadPaymentAttempts.leadId))
-      .innerJoin(branches, eq(memberLeads.branchId, branches.id))
-      .innerJoin(user, eq(memberLeads.agentId, user.id)) // Join agent
-      .leftJoin(
-        documents,
-        and(
-          eq(documents.entityId, leadPaymentAttempts.id),
-          eq(documents.entityType, 'payment_attempt'),
-          eq(documents.tenantId, tenantId),
-          isNull(documents.deletedAt)
-        )
-      );
+      .innerJoin(memberLeads, joins.lead)
+      .innerJoin(branches, joins.branch)
+      .innerJoin(user, joins.agent)
+      .leftJoin(documents, joins.document);
 
     // Conditional Join for Verifier (Only in History)
     if (view === 'history') {
@@ -143,7 +237,7 @@ export async function getVerificationRequests(
     }
 
     const rows = await queryBuilder
-      .where(and(...conditions))
+      .where(verificationConditions(tenantId, readScope, params))
       .orderBy(...orderBy)
       .limit(limit);
 

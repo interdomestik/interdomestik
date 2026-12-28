@@ -15,8 +15,8 @@
   },
   "actions/activities.core.ts#logLeadActivity": {
     "disposition": "not_member_reachable",
-    "evidence": "packages/domain-activities/src/log-lead.ts:24",
-    "proof": "5920f6dd7346"
+    "evidence": "packages/domain-activities/src/log-lead.ts:28",
+    "proof": "ce37db1e0177"
   },
   "actions/admin-access.ts#canAccessAdmin": {
     "disposition": "exempt",
@@ -1765,7 +1765,7 @@
   "features/admin/verification/actions/verification.ts#getVerificationRequestsAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/admin/verification/server/queries/read-access.ts:31",
-    "proof": "7c4b1adefe7b"
+    "proof": "d746f81ffc27"
   },
   "features/admin/verification/actions/verification.ts#resendActivationInviteAction": {
     "disposition": "not_member_reachable",
