@@ -17,12 +17,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/headers', () => ({ headers: mocks.headers }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, notFound: mocks.notFound }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: async () => (key: string) => key,
+  getTranslations: ({ namespace }: { namespace: string }) =>
+    Promise.resolve((key: string) => `${namespace}.${key}`),
   setRequestLocale: vi.fn(),
 }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('./_core', () => ({ getAgentMembersPageData: mocks.read }));
-vi.mock('./components/agent-members-search', () => ({ AgentMembersSearch: () => null }));
+vi.mock('./components/agent-members-search', () => ({
+  AgentMembersSearch: ({ initialQuery }: { initialQuery: string }) => (
+    <input type="search" value={initialQuery} readOnly />
+  ),
+}));
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
@@ -90,6 +95,36 @@ describe('AgentMembersPage session capability', () => {
     expect(container.textContent).not.toMatch(/claim/i);
   });
 
+  it('places search and results below the Members heading and CRM after the results', async () => {
+    mocks.read.mockResolvedValue({
+      members: [{ memberId: 'member-1', name: 'Arta', memberNumber: 'MEM-1' }],
+    });
+    render(await AgentMembersPage({ params }));
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'nav.office.members' });
+    const filterBar = screen.getByRole('searchbox').closest('[data-slot="filter-bar"]');
+    const list = screen.getByTestId('agent-members-list');
+    const crm = screen.getByRole('link', { name: 'agent.crm' });
+
+    expect(heading.closest('[data-slot="page-head"]')?.nextElementSibling).toBe(filterBar);
+    expect(filterBar?.nextElementSibling).toBe(list);
+    expect(list.nextElementSibling).toBe(crm);
+    expect(crm).toHaveAttribute('href', '/agent/crm');
+    expect(screen.queryByTestId('agent-members-cta')).not.toBeInTheDocument();
+  });
+
+  it('offers a quiet clear-search link even when the search finds no members', async () => {
+    mocks.read.mockResolvedValue({ members: [], search: 'Arta' });
+    render(await AgentMembersPage({ params, searchParams: Promise.resolve({ q: 'Arta' }) }));
+
+    const clear = screen.getByRole('link', {
+      name: 'agent-members.members.cockpit.my_members_cta',
+    });
+    expect(clear).toHaveAttribute('href', '/agent/members');
+    expect(clear).toHaveAttribute('data-variant', 'ghost');
+    expect(screen.getByTestId('agent-members-no-results')).toBeVisible();
+  });
+
   it('links each row once with the id as one encoded segment', async () => {
     mocks.read.mockResolvedValue({
       members: [
@@ -145,7 +180,7 @@ it.each(['sq', 'mk'])('uses the Members key for the %s browser title', async loc
   const metadata = await generateMetadata({
     params: Promise.resolve({ locale }),
   });
-  expect(metadata.title).toBe('members');
+  expect(metadata.title).toBe('nav.office.members');
 });
 
 it('retains the Members search on the link to the profile', async () => {

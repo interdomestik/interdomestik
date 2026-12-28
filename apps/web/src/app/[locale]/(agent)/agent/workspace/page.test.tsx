@@ -7,7 +7,7 @@ const hoisted = vi.hoisted(() => ({
     const translations: Record<string, string> = {
       requests: 'Kërkesat',
       members: 'Anëtarët',
-      'contactRequests.title': 'Kërkesat për kontaktim',
+      contacts: 'Kontaktet',
       'cards.leads.action_text': 'Hap kontaktet',
     };
 
@@ -49,7 +49,7 @@ describe('Agent workspace localization', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Kërkesat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anëtarët' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Kërkesat për kontaktim' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Kontaktet' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Hap kontaktet' })).toHaveAttribute(
       'href',
       '/agent/workspace/leads'

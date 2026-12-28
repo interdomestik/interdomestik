@@ -49,7 +49,7 @@ export default async function AgentWorkspacePage({
           >
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle as="h2" className="text-base font-semibold">
-                {t('contactRequests.title')}
+                {tOffice('contacts')}
               </CardTitle>
               <Users className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </CardHeader>
