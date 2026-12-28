@@ -25,7 +25,7 @@ import {
 import { AgentHomeTools } from './agent-home-tools';
 import styles from './agent-home.module.css';
 
-function CommissionAmountsLink(props: ComponentProps<typeof Link>) {
+function CommissionAmountsLink(props: Readonly<ComponentProps<typeof Link>>) {
   return <Link {...props} prefetch={false} />;
 }
 

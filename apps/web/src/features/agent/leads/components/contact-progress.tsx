@@ -37,11 +37,11 @@ export async function ContactProgress({
   cohorts,
   locale,
   path,
-}: {
+}: Readonly<{
   cohorts: ReturnType<typeof getContactCohorts>;
   locale: string;
   path: string;
-}) {
+}>) {
   const { periods, lists } = cohorts;
   const currentCount = lists.current.length;
   if (currentCount === 0 && lists.previous.length === 0) return null;

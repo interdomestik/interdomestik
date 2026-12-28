@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { memberLeads } from '../src/schema';
 import { ksActor } from './activity-access-rls.support';
+import { runSequentially } from './in-order';
 import type { S8RestrictedSession } from './s8-claim-restricted-rls.fixture';
 
 type Actor = ReturnType<typeof ksActor>;
@@ -110,9 +111,13 @@ export async function assertAgentContactCohorts({
     closed: closedRows,
     previous: previousRows,
   } = await readContacts(a);
+  const compareIds = (left: string, right: string) => {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  };
   assert.deepEqual(
-    current.map(item => item.id).sort(),
-    [converted.id, statusOnly.id, pending.id, closed.id].sort()
+    current.map(item => item.id).sort(compareIds),
+    [converted.id, statusOnly.id, pending.id, closed.id].sort(compareIds)
   );
   assert.deepEqual(
     currentMembers.map(item => item.id),
@@ -142,6 +147,7 @@ export async function assertAgentContactCohorts({
     (await readContacts(ksActor(ownId, 'agent', otherBranch))).current.map(item => item.id),
     [wrongBranch.id]
   );
-  for (const actor of [member, blank, injected])
-    await assert.rejects(readContacts(actor), /matching session authority/);
+  await runSequentially([member, blank, injected], actor =>
+    assert.rejects(readContacts(actor), /matching session authority/)
+  );
 }

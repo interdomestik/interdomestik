@@ -14,6 +14,7 @@ import {
   openActivitySession,
   withCleanup,
 } from './activity-access-rls.support';
+import { runSequentially } from './in-order';
 import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 
 // R-06, R-37 regression: `/agent/leads` and `/agent/workspace/leads` read through one query
@@ -194,27 +195,29 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
           const { getAgentPendingLeadCount, getAgentPendingLeads } =
             await import('../../../apps/web/src/app/[locale]/(agent)/agent/leads/_core');
           const injected = { ...agentA, request: scopeMk, ...scopeMk };
-          for (const [actor, expected] of [
+          const paymentQueues = [
             [injected, ids.leadA],
             [agentB, ids.leadB],
             [agentAInBranch2, ids.leadA2],
             [agentMk, ids.leadMk],
-          ] as const) {
+          ] as const;
+          await runSequentially(paymentQueues, async ([actor, expected]) => {
             const list = await getAgentPendingLeads(actor);
             assert.deepEqual(
               list.map(lead => lead.id),
               [expected]
             );
             assert.equal(await getAgentPendingLeadCount(actor), list.length);
-          }
-          for (const refused of [
+          });
+          const refusedActors = [
             ksActor(ids.member, 'member', ids.branch1),
             ksActor(ids.agentA, 'agent', '  '),
             { session: agentMk.session, authority: agentA.authority },
-          ]) {
+          ];
+          await runSequentially(refusedActors, async refused => {
             await assert.rejects(getAgentPendingLeads(refused), /matching session authority/);
             await assert.rejects(getAgentPendingLeadCount(refused), /matching session authority/);
-          }
+          });
         }
       );
 
@@ -252,7 +255,8 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
             session: { user: { ...actor.session.user, email: 'fixture@example.test' } },
             request: scopeMk,
           });
-          for (const actor of [agentA, agentAInBranch2, ksActor(ids.agentA, 'agent', null)]) {
+          const commissionActors = [agentA, agentAInBranch2, ksActor(ids.agentA, 'agent', null)];
+          await runSequentially(commissionActors, async actor => {
             const result = await getMyCommissionSummaryCore(args(actor));
             assert.ok(result.success);
             assert.deepEqual(
@@ -267,7 +271,7 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
                 ['MKD', 0, 200, 20],
               ]
             );
-          }
+          });
           const list = await getMyCommissionsCore(args(agentA));
           assert.ok(list.success && list.data);
           assert.deepEqual(

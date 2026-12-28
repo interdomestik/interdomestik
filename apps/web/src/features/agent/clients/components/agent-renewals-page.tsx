@@ -16,11 +16,11 @@ export async function AgentRenewalsPage({
   locale,
   search,
   filters,
-}: {
+}: Readonly<{
   locale: string;
   search?: string;
   filters: ReactNode;
-}) {
+}>) {
   const authorized = await authorizeSessionTenant();
   if (
     !authorized ||

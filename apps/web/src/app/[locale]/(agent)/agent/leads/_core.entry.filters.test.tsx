@@ -108,26 +108,31 @@ describe.each(routes)('%s', (_route, page) => {
       const disclosure = screen.getByTestId('agent-contact-progress');
       disclosure.setAttribute('open', '');
 
-      for (const [filter, expected] of Object.entries({
+      const expectedByFilter = {
         current: ['waiting', 'member', 'status-only', 'closed'],
         currentMembers: ['member'],
         previous: ['prior-member', 'prior-contact'],
         previousMembers: ['prior-member'],
         waiting: ['waiting'],
         closed: ['closed'],
-      })) {
-        const count = within(disclosure).getByTestId(`contact-count-${filter}`);
-        const href = count.closest('a')?.getAttribute('href');
-        expect(href).toBe(`/agent/leads?cohort=${filter}`);
-        const linked = await render(
-          page,
-          undefined,
-          new URLSearchParams(href?.split('?')[1]).get('cohort') ?? undefined
-        );
-        const rows: { id: string }[] = linked.props.leads;
-        expect(rows.map(row => row.id)).toEqual(expected);
-        expect(count.textContent).toBe(String(rows.length));
-      }
+      };
+      await Object.entries(expectedByFilter).reduce(
+        (previous, [filter, expected]) =>
+          previous.then(async () => {
+            const count = within(disclosure).getByTestId(`contact-count-${filter}`);
+            const href = count.closest('a')?.getAttribute('href');
+            expect(href).toBe(`/agent/leads?cohort=${filter}`);
+            const linked = await render(
+              page,
+              undefined,
+              new URLSearchParams(href?.split('?')[1]).get('cohort') ?? undefined
+            );
+            const rows: { id: string }[] = linked.props.leads;
+            expect(rows.map(row => row.id)).toEqual(expected);
+            expect(count.textContent).toBe(String(rows.length));
+          }),
+        Promise.resolve()
+      );
     } finally {
       vi.useRealTimers();
     }

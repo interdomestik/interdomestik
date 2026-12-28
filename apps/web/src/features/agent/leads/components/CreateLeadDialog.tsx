@@ -174,6 +174,11 @@ export function CreateLeadDialog({
 
   if (inline) return form;
 
+  function dialogTitle() {
+    if (saved) return tHome('saved');
+    return registration ? tHome('start') : t('title');
+  }
+
   return (
     <Dialog
       open={open}
@@ -211,7 +216,7 @@ export function CreateLeadDialog({
       >
         <DialogHeader className="pr-12 text-start">
           <DialogTitle tabIndex={registration ? -1 : undefined} className="leading-snug">
-            {saved ? tHome('saved') : registration ? tHome('start') : t('title')}
+            {dialogTitle()}
           </DialogTitle>
           <DialogDescription className={saved ? 'sr-only' : undefined}>
             {t('description')}

@@ -21,6 +21,7 @@ import {
 } from './activity-access-rls.support';
 import { assertAgentContactCohorts } from './agent-contact-cohorts.rls-support';
 import { grantColumnPrivileges } from './column-grants.support';
+import { runSequentially } from './in-order';
 import { KS_TENANT_ID, MK_TENANT_ID } from './s8-claim-restricted-rls.fixture';
 import { covered, withSponsorStatusFixture } from './wp11-claim-recovery-coverage.fixture';
 
@@ -252,9 +253,9 @@ test('agent date reads use the restricted role and retain the existing visibilit
       const member = ksActor(eligible.id, 'member', branch);
       const blank = ksActor(ownId, 'agent', ' ');
       const injected = { authority: a.authority, session: foreign.session };
-      for (const actor of [member, blank, injected]) {
-        await assert.rejects(getAgentRenewals({ ...actor, now }), /Unauthorized/);
-      }
+      await runSequentially([member, blank, injected], actor =>
+        assert.rejects(getAgentRenewals({ ...actor, now }), /Unauthorized/)
+      );
 
       await assertAgentContactCohorts({
         adminDb,
@@ -270,20 +271,26 @@ test('agent date reads use the restricted role and retain the existing visibilit
         leadIds,
       });
     },
-    () => [
-      async () => {
-        // A failure before the first contact leaves this list empty; the cleanup must not hide it.
-        if (leadIds.length > 0) {
-          await adminDb.delete(memberLeads).where(inArray(memberLeads.id, leadIds));
-        }
-      },
-      () => adminDb.delete(subscriptions).where(inArray(subscriptions.userId, userIds)),
-      () => adminDb.delete(agentClients).where(inArray(agentClients.memberId, userIds)),
-      () => adminDb.delete(user).where(inArray(user.id, userIds)),
-      () =>
-        adminDb.delete(branches).where(inArray(branches.id, [branch, otherBranch, foreignBranch])),
-      ...revokes.reverse(),
-      () => connection.close(),
-    ]
+    () => {
+      const reversedRevokes = [...revokes];
+      reversedRevokes.reverse();
+      return [
+        async () => {
+          // A failure before the first contact leaves this list empty; the cleanup must not hide it.
+          if (leadIds.length > 0) {
+            await adminDb.delete(memberLeads).where(inArray(memberLeads.id, leadIds));
+          }
+        },
+        () => adminDb.delete(subscriptions).where(inArray(subscriptions.userId, userIds)),
+        () => adminDb.delete(agentClients).where(inArray(agentClients.memberId, userIds)),
+        () => adminDb.delete(user).where(inArray(user.id, userIds)),
+        () =>
+          adminDb
+            .delete(branches)
+            .where(inArray(branches.id, [branch, otherBranch, foreignBranch])),
+        ...reversedRevokes,
+        () => connection.close(),
+      ];
+    }
   );
 });
