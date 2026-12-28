@@ -131,6 +131,7 @@ test('a request arriving during a general upload still leads after storage', asy
 test('the hero and each open request card link to the correct upload', async ({
   authenticatedPage: page,
 }, info) => {
+  // Run once per country because a duplicate project would add requests to the same member queue.
   test.skip(
     !memberLocaleProjects.includes(info.project.name),
     'The two member locale lanes own this fixture'
