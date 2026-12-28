@@ -23,7 +23,7 @@ export const firstBuildBaseline: BaselineSnapshot = freezeSnapshot({
     // anon, authenticated, and service_role have public USAGE and the writer's default table
     // and sequence grants. Only service_role has BYPASSRLS. The writer has auth/extension
     // USAGE and auth.users SELECT, and its database-specific path is "$user", public, extensions.
-    '17': '13ba675a755b7142786456a9675313a959ad333650781fbca2f0fe9e5cb29554',
+    '17': 'f47fa080f5e8f74129cbe33d73084ceffaccff25d2cd3efa22ac2bb43c46ad2d',
   },
   tables: {
     privacy_map_links: {
