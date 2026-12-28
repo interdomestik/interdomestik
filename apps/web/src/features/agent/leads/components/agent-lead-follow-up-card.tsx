@@ -3,17 +3,11 @@ import {
   scheduleAgentLeadFollowUp,
 } from '@/actions/agent-crm-follow-up';
 import type { AppLocale } from '@/i18n/locales';
+import { formatPilotLocalizedDateTime } from '@/lib/utils/date';
 import type { CrmLeadNextAction } from '@interdomestik/domain-crm/leads/follow-up';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
 import { CheckCircle2, PlusCircle } from 'lucide-react';
 import type { LeadDetailTranslator } from './AgentLeadDetailV2Page';
-
-function formatFollowUpDate(value: string, locale: AppLocale) {
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
 
 export function AgentLeadFollowUpCard({
   id,
@@ -53,7 +47,7 @@ export function AgentLeadFollowUpCard({
                   ? t('followUp.dueNow')
                   : t('followUp.scheduled')}
                 {' - '}
-                {formatFollowUpDate(nextAction.scheduledAt, locale)}
+                {formatPilotLocalizedDateTime(new Date(nextAction.scheduledAt), locale)}
               </p>
               {nextAction.description ? (
                 <p className="mt-2 text-sm text-muted-foreground">{nextAction.description}</p>

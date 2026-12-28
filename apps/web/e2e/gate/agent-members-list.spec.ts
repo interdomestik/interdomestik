@@ -50,19 +50,33 @@ test.describe('Agent Members List', () => {
     const ownId = E2E_USER_IDS[own];
     const foreignId = E2E_USER_IDS[foreign];
     const list = routes.agentMembers(info);
-    const href = routes.agentMemberDetail(ownId, info);
+    const name = E2E_USERS[own].name;
+    const query = new URLSearchParams({ q: name });
+    const listHref = `${list}?${query}`;
+    const memberHref = `${routes.agentMemberDetail(ownId, info)}?${query}`;
     const shell = page.getByTestId('role-shell');
 
-    await gotoApp(page, `${list}?${new URLSearchParams({ q: E2E_USERS[own].name })}`, info, {
+    await gotoApp(page, listHref, info, {
       marker: 'agent-members-ready',
     });
-    await expect(
-      shell.getByTestId('agent-member-link').and(page.locator(`a[href="${href}"]`))
-    ).toBeVisible();
-    await gotoApp(page, href, info, { marker: 'agent-member-detail-ready' });
-    await expect(shell.getByTestId('agent-member-detail-header')).toContainText(
-      E2E_USERS[own].name
-    );
+    const membersList = shell.getByTestId('agent-members-list');
+    const memberLink = membersList
+      .getByTestId('agent-member-link')
+      .and(page.getByRole('link', { name, exact: true }));
+    await expect(memberLink).toBeVisible();
+    await expect(memberLink).toHaveAttribute('href', memberHref);
+    await memberLink.click();
+    await expect(page).toHaveURL(new URL(memberHref, page.url()).href);
+    await expect(shell.getByTestId('agent-member-detail-ready')).toBeVisible();
+    await expect(shell.getByTestId('agent-member-detail-header')).toContainText(name);
+
+    const backLink = shell.getByTestId('agent-member-detail-back');
+    await expect(backLink).toHaveAttribute('href', listHref);
+    await backLink.click();
+    await expect(page).toHaveURL(new URL(listHref, page.url()).href);
+    await expect(shell.getByTestId('agent-members-search-input')).toHaveValue(name);
+    await expect(membersList).toBeVisible();
+    await expect(memberLink).toBeVisible();
 
     const mismatched = new URLSearchParams({
       q: E2E_USERS[foreign].name,
