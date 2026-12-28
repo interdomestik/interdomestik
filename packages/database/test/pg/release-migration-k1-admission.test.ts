@@ -32,7 +32,6 @@ import { officeOwnerAnchor } from '../../src/release-office-owner-pins';
 import { assertRefusal, releaseFixture } from './release-migration-fixture';
 import { folder, makeJournal, policy } from './release-migration-journal.fixture';
 import { scratchServerMissing } from './scratch-database';
-
 test('K1 owner admission binds to the exact journal entry', () => {
   const { entries } = readReleaseJournal(folder, policy, {
     candidateRoot: folder,
@@ -56,7 +55,6 @@ test('K1 owner admission binds to the exact journal entry', () => {
     /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u
   );
 });
-
 test('K1 selects only the policy pin for the detected 0036 role pair', () => {
   const { policies, policiesAt0126, privileges } = k1PolicyAndPrivilegeShape;
   for (const environment of ['stock', 'supabaseShaped'] as const) {
@@ -78,7 +76,6 @@ test('K1 selects only the policy pin for the detected 0036 role pair', () => {
   }
   assert.equal(matchesK1Catalog(undefined, 128), false);
 });
-
 test('release CLI rejects malformed binding pins before opening a database', async t => {
   const fixture = releaseFixture(new URL('postgres://127.0.0.1:5432/unused'), {
     t,
@@ -92,7 +89,6 @@ test('release CLI rejects malformed binding pins before opening a database', asy
     assertRefusal(await fixture.run('expand'), 'OWNER_CONFIG_INVALID');
   }
 });
-
 test('release CLI rejects a changed, added or removed binding on recovery before connecting', async t => {
   const fixture = releaseFixture(new URL('postgres://127.0.0.1:5432/unused'), {
     t,
@@ -122,7 +118,6 @@ test('release CLI rejects a changed, added or removed binding on recovery before
     assertRefusal(await fixture.run('recover'), 'MANIFEST_PLAN_MISMATCH');
   }
 });
-
 const capabilityRoles = [
   'interdomestik_wp08_cash_close',
   'interdomestik_k1_role_owner',
@@ -133,7 +128,6 @@ const capabilityRoles = [
   'interdomestik_office_call',
   'interdomestik_office_scope_issuer',
 ];
-
 async function runK1Cli(
   t: TestContext,
   environment: 'stock' | 'supabaseShaped',
@@ -158,10 +152,8 @@ async function runK1Cli(
     );
   });
 }
-
 test('PG17.12 release CLI verifies 0125, empty expand, armed re-entry and eligible revert', t =>
   runK1Cli(t, 'stock'));
-
 test('PG17.12 release CLI expands 0127, 0128 and 0129 under the restricted owner', async t => {
   const missing = scratchServerMissing('REQUIRE_JOURNAL_SCHEMA_PARITY');
   if (missing) return t.skip(missing);
@@ -174,7 +166,6 @@ test('PG17.12 release CLI expands 0127, 0128 and 0129 under the restricted owner
     );
   });
 });
-
 test('PG17.12 Supabase-shaped release CLI accepts 0036 and refuses K1 policy drift', t =>
   runK1Cli(t, 'supabaseShaped'));
 
@@ -217,7 +208,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
         try {
           assert.deepEqual(
             { ...(await inCli(predecessor, observe)) },
-            { wp12: 7, wp08: 12, k1: 11, office: 0 }
+            { wp12: 7, wp08: 12, k1: 11, office: 0, privacy: 0, privacyRecipientMap: false }
           );
           await proveK1SearchPaths(work => inCli(predecessor, work), observe, 'before');
         } finally {
@@ -243,7 +234,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           // 13 K1 routines and Billing's 15 office routines.
           assert.deepEqual(
             { ...(await inCli(catalog, observe)) },
-            { wp12: 7, wp08: 12, k1: 13, office: 15 }
+            { wp12: 7, wp08: 12, k1: 13, office: 15, privacy: 0, privacyRecipientMap: false }
           );
           await inCli(catalog, tx => verifyK1ExpandShape(tx, 130));
           await proveK1SearchPaths(work => inCli(catalog, work), observe, 'after');

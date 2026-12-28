@@ -145,7 +145,7 @@ async function verificationMatchesCompleteIdentifiers(bench: Bench) {
       },
     ])
   );
-  const token = 'Ab0123456789012345678901';
+  const token = 'Aa0'.repeat(8);
   const mailbox = `ida-reset-mailbox:${token}`;
   const rows = [
     ['a-current', 'ida-ui03b:A:current', '{}'],

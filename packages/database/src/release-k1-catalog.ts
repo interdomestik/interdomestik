@@ -14,7 +14,7 @@ import {
 // pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
 // spans for doubled quotes) and whole identifier tokens via group 1. Only the
 // unquoted public. qualifier matches without a capture and is removed.
-const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
+export const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
 
 // K1 and journal parity use the same independent witness, in the catalog statement's snapshot.
 // A matching name is insufficient. Require the complete, direct 0127 receipt and revision grants,

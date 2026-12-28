@@ -1,11 +1,13 @@
 import {
   checkPrivacyOwnerAnchors,
   checkPrivacyOwnerPrefix,
+  verifyPrivacyOwnerRights,
 } from '../src/release-privacy-owner-admission';
 import {
   privacyOwnerRoutines,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
+  privacyRightsAfter0132,
   recipientProofAnchor,
 } from '../src/release-privacy-owner-pins';
 import { readReleaseJournal as readStagingJournal } from '../src/release-migration-journal';
@@ -43,6 +45,23 @@ const inconsistent = /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u;
 const priorOwnerPrefixes = ['wp08', 'k1', 'office'] as const;
 const combinedOwnerPrefixes = [...priorOwnerPrefixes, 'privacy'] as const;
 const pid = 42;
+
+test('privacy rights admission refuses unexpected roles, fingerprints and later ledgers', async () => {
+  const unadmitted = { message: 'PUBLIC_FOREIGN_OWNER_UNADMITTED' };
+  const verify = (ledger: number, role_count: number, rights = 'e'.repeat(32)) => {
+    const sql = (() =>
+      Promise.resolve([{ role_count, rights }])) as unknown as MigrationExecutionSql;
+    return verifyPrivacyOwnerRights(sql, ledger);
+  };
+  await verify(130, 0);
+  await assert.rejects(verify(130, 1), unadmitted);
+  await assert.rejects(verify(131, 4), unadmitted);
+  await assert.rejects(verify(132, 4), unadmitted);
+  await verify(133, 4, privacyRightsAfter0132);
+  await assert.rejects(verify(133, 3, privacyRightsAfter0132), unadmitted);
+  await assert.rejects(verify(133, 4), unadmitted);
+  await assert.rejects(verify(134, 4, privacyRightsAfter0132), inconsistent);
+});
 
 // Inject the combined catalog row at the SQL seam. Live catalog predicate proofs run in the PG lane.
 function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
@@ -82,6 +101,10 @@ test('combined catalog admission preserves each legacy refusal', async t => {
     office: 1,
     privacy: 1,
     privacyRecipientMap: false,
+  });
+  assert.equal((await observeWith({ privacy_recipient_map: true })).privacyRecipientMap, true);
+  await assert.rejects(observeWith({ privacy_recipient_map: null }), {
+    message: 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED',
   });
   for (const prefix of priorOwnerPrefixes) {
     await t.test(prefix, async () => {
@@ -249,7 +272,6 @@ test('privacy admission requires exact journal anchors, identities and the recip
 });
 
 test('the fresh-release journal passes the pinned preflight without connecting', () => {
-  validatePg17FreshJournal(
-    readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder })
-  );
+  const journal = readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder });
+  assert.doesNotThrow(() => validatePg17FreshJournal(journal));
 });

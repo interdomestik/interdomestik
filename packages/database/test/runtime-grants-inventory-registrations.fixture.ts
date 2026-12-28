@@ -139,7 +139,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0132_wp12_recipient_proof.sql',
     {
       kind: 'acl-replacement',
-      sha256: '4b2ee65f8238b3010c33149c9c02518549d75375ad1b992982fa17759b477e10',
+      sha256: 'ac0564a861601b7465c8a7a6e75e86c343024caa0b57d94b9f348871f0c40909',
       reason:
         'Admits assigned-staff proof reads and bounded inserts while triggers own the manifest and state.',
     },

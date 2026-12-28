@@ -17,11 +17,19 @@ export const recipientProofAnchor = {
   idx: 132,
   tag: '0132_wp12_recipient_proof',
   when: 1798375596892,
-  hash: '4b2ee65f8238b3010c33149c9c02518549d75375ad1b992982fa17759b477e10',
+  hash: 'ac0564a861601b7465c8a7a6e75e86c343024caa0b57d94b9f348871f0c40909',
   gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
 } as const;
 
-const privacyOwner = 'interdomestik_privacy_owner';
+// Every right and policy of the privacy roles, measured alike on PostgreSQL 16 and 17, stock and Supabase-shaped, empty and filled.
+export const privacyRightsAfter0130 = '5db1806e66dc473a7b30ba3dde3305ff';
+export const privacyRightsAfter0131 = '57d6ca0561b39ed629ba60bfb5a81933';
+
+// 0132 keeps the existing routine ACL, removes its temporary schema grant, and adds no
+// persistent ACL entries or policies for the four privacy roles.
+export const privacyRightsAfter0132 = '57d6ca0561b39ed629ba60bfb5a81933';
+
+export const privacyOwner = 'interdomestik_privacy_owner';
 export const privacyLookup = 'interdomestik_privacy_lookup';
 export const privacyCapabilityRoles = [
   privacyOwner,

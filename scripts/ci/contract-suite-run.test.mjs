@@ -37,6 +37,7 @@ test('hosted matrix partitions the full and product contract file sets without o
       .sort();
     const plan = planHostedAudit({ selectLane: () => ({ lane, reason: 'fixture' }) });
     assert.equal(plan.lane, lane);
+    assert.ok(wanted.includes('scripts/ci/tenant-guard.a1-privacy-reset.test.mjs'));
     assert.deepEqual(plan.jobs.flatMap(job => job.files).sort(), wanted);
     assert.equal(new Set(wanted).size, wanted.length);
     assert.equal(new Set(plan.jobs.map(job => job.id)).size, plan.jobs.length);

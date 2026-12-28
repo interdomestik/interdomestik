@@ -7,8 +7,9 @@ import { freezeSnapshot } from './baseline-rows';
 
 function readAnchoredMigration(anchor: { tag: string; hash: string }) {
   const migration = readFileSync(join(CANONICAL_ROOT, `${anchor.tag}.sql`), 'utf8');
-  if (sha256(migration) !== anchor.hash)
+  if (sha256(migration) !== anchor.hash) {
     throw new Error('Privacy baseline migration does not match its release anchor');
+  }
   return migration;
 }
 
@@ -24,18 +25,18 @@ function readRows(
   migrations = [migration]
 ) {
   const header = `INSERT INTO public.${table} (${columns.join(', ')}) VALUES\n`;
-  const statements = migrations
-    .flatMap(source => source.split('--> statement-breakpoint'))
-    .map(statement => statement.trim().replace(/^(?:--[^\n]*\n)+/u, ''))
-    .filter(statement => statement.startsWith(header));
-  if (statements.length !== migrations.length)
-    throw new Error(`Expected one privacy baseline INSERT for ${table}`);
-
-  const rows = statements.flatMap(statement => {
+  const rows = migrations.flatMap(source => {
+    const statements = source
+      .split('--> statement-breakpoint')
+      .map(statement => statement.trim().replace(/^(?:--[^\n]*\n)+/u, ''))
+      .filter(statement => statement.startsWith(header));
+    if (statements.length !== 1)
+      throw new Error(`Expected one privacy baseline INSERT for ${table}`);
+    const [statement] = statements;
     const values = statement.slice(header.length).split('\n');
     return values.map((line, index) => {
       const match = /^ {2}\((.+)\)([,;])$/u.exec(line);
-      if (!match || match[2] !== (index === values.length - 1 ? ';' : ',')) {
+      if (match?.[2] !== (index === values.length - 1 ? ';' : ',')) {
         throw new Error(`Invalid privacy baseline tuple for ${table}`);
       }
       const fields = match[1].split(', ');
@@ -56,7 +57,12 @@ function readRows(
 
   // Key fields are ASCII in the journal; NUL sorts before any character in a key field.
   const key = (fields: (typeof rows)[number]) => fields.slice(0, keyLength).join('\0');
-  rows.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  rows.sort((a, b) => {
+    const left = key(a);
+    const right = key(b);
+    if (left < right) return -1;
+    return left > right ? 1 : 0;
+  });
   return freezeSnapshot(
     rows.map(fields => Object.fromEntries(columns.map((column, index) => [column, fields[index]])))
   );
