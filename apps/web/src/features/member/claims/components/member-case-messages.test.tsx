@@ -42,6 +42,12 @@ function deferred<T>() {
 }
 const renderPanel = () => render(<MemberCaseMessages claimId="case-a" currentUser={currentUser} />);
 
+const settle = (step: () => unknown = () => undefined) =>
+  act(() => {
+    step();
+    return Promise.resolve();
+  });
+
 describe('member case messages', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -155,7 +161,7 @@ describe('member case messages', () => {
       fireEvent.keyDown(input, { key: 'Enter', [modifier]: true });
       expect(send).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('button', { name: 'member.send' })).toBeDisabled();
-      await act(async () =>
+      await settle(() =>
         pending.resolve({ success: true, message: message({ content: 'My message' }) })
       );
       expect(await screen.findByText('My message')).toBeInTheDocument();
@@ -170,7 +176,7 @@ describe('member case messages', () => {
     view.rerender(<MemberCaseMessages claimId="case-b" currentUser={currentUser} />);
     expect(screen.getByRole('textbox')).toHaveValue('');
     await screen.findByText('empty.title');
-    await act(async () => old.resolve({ success: true, messages: [message()] }));
+    await settle(() => old.resolve({ success: true, messages: [message()] }));
     expect(screen.queryByText('Public reply')).not.toBeInTheDocument();
     expect(read).not.toHaveBeenCalled();
   });
@@ -184,9 +190,7 @@ describe('member case messages', () => {
     await userEvent.click(screen.getByRole('button', { name: 'member.send' }));
     view.rerender(<MemberCaseMessages claimId="case-b" currentUser={currentUser} />);
     await userEvent.type(screen.getByRole('textbox'), 'New draft');
-    await act(async () =>
-      old.resolve({ success: true, message: message({ content: 'Old draft' }) })
-    );
+    await settle(() => old.resolve({ success: true, message: message({ content: 'Old draft' }) }));
     expect(screen.getByRole('textbox')).toHaveValue('New draft');
     expect(screen.queryByText('Old draft')).not.toBeInTheDocument();
     expect(get).toHaveBeenCalledTimes(2);
@@ -209,7 +213,7 @@ describe('member case messages', () => {
     get.mockReturnValueOnce(pending.promise);
     const view = renderPanel();
     view.unmount();
-    await act(async () => pending.resolve({ success: true, messages: [message()] }));
+    await settle(() => pending.resolve({ success: true, messages: [message()] }));
     expect(read).not.toHaveBeenCalled();
   });
   it('polls visible cases every 30 seconds without overlapping a pending refresh and stops on unmount', async () => {
@@ -217,17 +221,17 @@ describe('member case messages', () => {
     const pending = deferred<Awaited<ReturnType<typeof getMessagesForClaim>>>();
     try {
       const view = renderPanel();
-      await act(async () => {});
+      await settle();
       expect(get).toHaveBeenCalledTimes(1);
       get.mockReturnValueOnce(pending.promise);
-      await act(async () => vi.advanceTimersByTime(30_000));
+      await settle(() => vi.advanceTimersByTime(30_000));
       expect(get).toHaveBeenCalledTimes(2);
-      await act(async () => vi.advanceTimersByTime(60_000));
+      await settle(() => vi.advanceTimersByTime(60_000));
       expect(get).toHaveBeenCalledTimes(2);
-      await act(async () => pending.resolve({ success: true, messages: [message()] }));
+      await settle(() => pending.resolve({ success: true, messages: [message()] }));
       expect(screen.getByText('Public reply')).toBeInTheDocument();
       view.unmount();
-      await act(async () => vi.advanceTimersByTime(30_000));
+      await settle(() => vi.advanceTimersByTime(30_000));
       expect(get).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
@@ -281,15 +285,5 @@ describe('member case messages', () => {
     renderPanel();
     expect(await screen.findByText('member.read')).toBeInTheDocument();
     expect(screen.getAllByText('member.read')).toHaveLength(1);
-  });
-
-  it('gives send a 56px target and refresh a 44px target at every width', async () => {
-    renderPanel();
-    expect(await screen.findByTestId('send-message-button')).toHaveClass(
-      'min-h-14',
-      '[@media(any-pointer:coarse)]:min-h-14'
-    );
-    expect(screen.getByRole('button', { name: 'member.refresh' })).toHaveClass('min-h-11');
-    expect(screen.getByTestId('send-message-button')).not.toHaveClass('sm:h-10');
   });
 });

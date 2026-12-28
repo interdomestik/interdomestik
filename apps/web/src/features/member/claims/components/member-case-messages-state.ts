@@ -41,7 +41,8 @@ export function useMemberCaseMessages(
   const [sentCount, setSentCount] = useState(0);
   const [sendStatus, setSendStatus] = useState<'idle' | 'sent' | 'error'>('idle');
   const [unreadIds, setUnreadIds] = useState<string[]>([]);
-  const [unseen, setUnseen] = useState(false);
+  const [confirmedRead, setConfirmedRead] = useState<ReadonlySet<string>>(() => new Set());
+  const [conversationVisible, setConversationVisible] = useState(false);
   const mounted = useRef(false);
   const request = useRef(0);
   const fetching = useRef(false);
@@ -49,7 +50,8 @@ export function useMemberCaseMessages(
   // One retry key per draft text: resending an unchanged draft cannot store it twice.
   const pendingSend = useRef<{ content: string; clientMessageId: string } | null>(null);
   const acknowledged = useRef(new Map<string, MessageWithSender>());
-  const markedRead = useRef(new Set<string>());
+  // Refreshes and queued marks need the same confirmation snapshot before React renders it.
+  const markedRead = useRef(confirmedRead);
   const readInFlight = useRef<Promise<void> | null>(null);
   const publicMessage = useCallback(
     (message: MessageWithSender) => message.claimId === claimId && message.isInternal === false,
@@ -60,7 +62,9 @@ export function useMemberCaseMessages(
     try {
       const result = await markMessagesAsRead(ids);
       if (result.success) {
-        for (const id of ids) markedRead.current.add(id);
+        const confirmed = new Set([...markedRead.current, ...ids]);
+        markedRead.current = confirmed;
+        if (mounted.current) setConfirmedRead(confirmed);
       }
       if (mounted.current) setReadError(!result.success);
     } catch {
@@ -97,10 +101,7 @@ export function useMemberCaseMessages(
         .map(message => message.id)
         .filter(id => !markedRead.current.has(id));
       setUnreadIds(unread);
-      if (unread.length === 0) {
-        setReadError(false);
-        setUnseen(false);
-      }
+      if (unread.length === 0) setReadError(false);
     } catch {
       if (current()) setLoadError(true);
     } finally {
@@ -135,16 +136,16 @@ export function useMemberCaseMessages(
     let active = true;
     let attempted = false;
     const markShownRead = async () => {
-      if (!canSeeConversation(mounted.current, panelRef.current)) {
+      const visible = canSeeConversation(mounted.current, panelRef.current);
+      setConversationVisible(visible);
+      if (!visible) {
         attempted = false;
-        if (unreadIds.some(id => !markedRead.current.has(id))) setUnseen(true);
         return;
       }
       if (attempted) return;
       if (readInFlight.current) await readInFlight.current;
       // A refresh, concealment or departure may have occurred while another receipt was pending.
       if (!active || attempted || !canSeeConversation(mounted.current, panelRef.current)) return;
-      setUnseen(false);
       const ids = unreadIds.filter(id => !markedRead.current.has(id));
       if (!ids.length) return;
       attempted = true;
@@ -217,7 +218,7 @@ export function useMemberCaseMessages(
     sending,
     sendStatus,
     sentCount,
-    unseen,
+    hasUnseenReplies: !conversationVisible && unreadIds.some(id => !confirmedRead.has(id)),
     refresh,
     send,
   };

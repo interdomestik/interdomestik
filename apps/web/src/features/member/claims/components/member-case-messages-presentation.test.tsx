@@ -153,7 +153,7 @@ describe('member case messages presentation', () => {
         ],
       });
       const { summary } = renderConversation();
-      await act(async () => {});
+      await act(() => Promise.resolve());
       expect(summary.closest('details')).not.toHaveAttribute('open');
       for (let poll = 0; poll < 2; poll++) {
         expect(within(summary).getByText('newMessage')).toBeVisible();
@@ -272,5 +272,16 @@ describe('member case messages presentation', () => {
     render(<MemberCaseMessages claimId="case-a" currentUser={{ id: 'member' }} />);
     expect(await screen.findByText('Public reply')).toBeVisible();
     expect(read.mock.calls).toEqual([[['message']]]);
+  });
+
+  it('gives send a 56px target and refresh a 44px target at every width', async () => {
+    get.mockResolvedValue({ success: true, messages: [] });
+    render(<MemberCaseMessages claimId="case-a" currentUser={{ id: 'member' }} />);
+    expect(await screen.findByTestId('send-message-button')).toHaveClass(
+      'min-h-14',
+      '[@media(any-pointer:coarse)]:min-h-14'
+    );
+    expect(screen.getByRole('button', { name: 'member.refresh' })).toHaveClass('min-h-11');
+    expect(screen.getByTestId('send-message-button')).not.toHaveClass('sm:h-10');
   });
 });
