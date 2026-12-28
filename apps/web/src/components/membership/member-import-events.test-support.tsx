@@ -57,8 +57,9 @@ export const click = (id: string) => fireEvent.click(screen.getByTestId(id));
 export const outage = () => htmlResponse('', 503);
 export const warned = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 export const press = (doPress: () => void) =>
-  act(async () => {
+  act(() => {
     doPress();
+    return Promise.resolve();
   });
 export const chooseFile = (name = 'synthetic-A.csv') =>
   fireEvent.change(screen.getByLabelText(staff.copy.file), {

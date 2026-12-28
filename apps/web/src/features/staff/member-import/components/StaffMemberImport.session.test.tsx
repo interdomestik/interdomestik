@@ -58,8 +58,9 @@ it('retries the check after a 503 with the same control and keeps the chosen fil
   expect(picker().files?.[0]).toBe(sheet);
   expect(mocks.list).toHaveBeenCalledOnce();
   expect(mocks.preview).not.toHaveBeenCalled();
-  await act(async () => {
+  await act(() => {
     fireEvent(window, new Event('online'));
+    return Promise.resolve();
   });
   expect(mocks.preview).not.toHaveBeenCalled();
   await user.click(checkButton);

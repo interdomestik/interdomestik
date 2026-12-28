@@ -230,8 +230,9 @@ describe('the view on a phone', () => {
     };
     const user = await ready();
     expect(shown).toHaveLength(0);
-    await act(async () => {
+    await act(() => {
       fireEvent.focus(window);
+      return Promise.resolve();
     });
     expect(shown).toHaveLength(0);
     await check(user);

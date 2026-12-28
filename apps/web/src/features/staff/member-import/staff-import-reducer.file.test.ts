@@ -1,8 +1,8 @@
-import { checking } from './staff-import-reducer.test-support';
 import { describe, expect, it } from 'vitest';
 import { reduce } from './staff-import-reducer';
 import {
   answered,
+  checking,
   correcting,
   eligible,
   failed,

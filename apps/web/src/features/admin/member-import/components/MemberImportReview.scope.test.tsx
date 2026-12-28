@@ -121,8 +121,9 @@ describe('B5: an unresolved decision whose list moved to another page', () => {
 
 describe('expiry', () => {
   const click = (id: string) =>
-    act(async () => {
+    act(() => {
       fireEvent.click(screen.getByTestId(id));
+      return Promise.resolve();
     });
 
   it('ends the preparation on a page change and reads the expired evidence again', async () => {

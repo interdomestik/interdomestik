@@ -1,4 +1,3 @@
-import { checking } from './staff-import-reducer.test-support';
 import { describe, expect, it } from 'vitest';
 import type { FailureCode } from '@/components/membership/member-import-answers';
 import type { ImportAnswer } from './staff-import-contract';
@@ -7,6 +6,7 @@ import {
   answered,
   asked,
   attemptOf,
+  checking,
   confirmable,
   correcting,
   done,
