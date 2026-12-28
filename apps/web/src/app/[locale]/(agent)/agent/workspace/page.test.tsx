@@ -9,10 +9,6 @@ const hoisted = vi.hoisted(() => ({
       members: 'Anëtarët',
       contacts: 'Kontaktet',
       'cards.leads.action_text': 'Hap kontaktet',
-      'cards.reports.title': 'Raportet',
-      'cards.reports.headline': 'Analitikë',
-      'cards.reports.description': 'Metrika të performancës dhe raporte komisionesh.',
-      'cards.reports.action_text': 'Së shpejti',
     };
 
     return Promise.resolve((key: string) => translations[key] || key);
@@ -59,7 +55,6 @@ describe('Agent workspace localization', () => {
       '/agent/workspace/leads'
     );
     expect(screen.getByTestId('agent-switch-lite')).toHaveAttribute('href', '/agent/members');
-    expect(screen.getByRole('button', { name: 'Së shpejti' })).toBeDisabled();
   });
 
   it('shows the authorized contact requests in the existing workspace', async () => {
@@ -73,7 +68,7 @@ describe('Agent workspace localization', () => {
     expect(screen.getByTestId('agent-contact-request-panel')).toHaveTextContent('Synthetic Member');
   });
 
-  it('offers no claim card or claim link to agents', async () => {
+  it('offers only the contacts card and no claim link to agents', async () => {
     const tree = await AgentWorkspacePage({ params: Promise.resolve({ locale: 'en' }) });
 
     const { container } = render(tree);
@@ -82,7 +77,6 @@ describe('Agent workspace localization', () => {
     expect(container.querySelector('a[href*="claims"]')).toBeNull();
     expect(screen.getAllByTestId(/^workspace-card-/).map(card => card.dataset.testid)).toEqual([
       'workspace-card-leads',
-      'workspace-card-reports',
     ]);
   });
 });

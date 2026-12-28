@@ -2,6 +2,7 @@
 
 import { createLeadAction } from '@/actions/leads/create';
 import officeList from '@/components/ops/office-list.module.css';
+import { Link } from '@/i18n/routing';
 import {
   Button,
   Checkbox,
@@ -45,7 +46,7 @@ export function CreateLeadDialog({
   const tHome = useTranslations('agent.home.registration');
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<{ leadId?: string } | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const [kind, setKind] = useState<LeadKind>('individual');
@@ -95,7 +96,11 @@ export function CreateLeadDialog({
 
     if (res?.success) {
       if (registration) {
-        setSaved(true);
+        // The legacy wrapper passes action results through at runtime.
+        const data = res.data;
+        const leadId =
+          data && 'leadId' in data && typeof data.leadId === 'string' ? data.leadId : undefined;
+        setSaved({ leadId });
       } else {
         toast.success(t('success'));
         setOpen(false);
@@ -177,7 +182,7 @@ export function CreateLeadDialog({
         if (pending) return;
         setOpen(next);
         if (!next) {
-          setSaved(false);
+          setSaved(null);
           reset();
         }
       }}
@@ -213,14 +218,30 @@ export function CreateLeadDialog({
           </DialogDescription>
         </DialogHeader>
         {saved ? (
-          <Button
-            type="button"
-            className="h-auto min-h-11 w-full whitespace-normal py-2"
-            data-testid="lead-form-again"
-            onClick={() => setSaved(false)}
-          >
-            {tHome('again')}
-          </Button>
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Button
+              type="button"
+              className="h-auto min-h-11 min-w-0 flex-[1_1_8rem] whitespace-normal py-2 text-center"
+              data-testid="lead-form-again"
+              onClick={() => setSaved(null)}
+            >
+              {tHome('again')}
+            </Button>
+            {saved.leadId && (
+              <Button
+                asChild
+                variant="outline"
+                className="h-auto min-h-11 min-w-0 flex-[1_1_8rem] whitespace-normal py-2 text-center"
+              >
+                <Link
+                  href={{ pathname: '/agent/leads', query: { selected: saved.leadId } }}
+                  prefetch={false}
+                >
+                  {tAgent('followUps.openLead')}
+                </Link>
+              </Button>
+            )}
+          </div>
         ) : (
           form
         )}

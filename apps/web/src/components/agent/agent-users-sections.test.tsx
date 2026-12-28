@@ -177,6 +177,35 @@ describe('AgentUsersSections', () => {
     );
     expect(screen.getAllByText('john@example.com')).toHaveLength(1);
   });
+
+  it('keeps the same client rows, cell contents and links from desktop to phone', () => {
+    const users = mockUsers.map(person => ({ ...person, unreadCount: 0 }));
+    vi.stubGlobal('innerWidth', 1440);
+    try {
+      const { rerender } = render(<AgentUsersSections canOpenProfiles users={users} />);
+      const rows = screen.getAllByTestId('agent-client-row');
+      const cells = rows.map(row => within(row).getAllByRole('cell'));
+      expect(rows).toHaveLength(2);
+      for (const width of [390, 320]) {
+        vi.stubGlobal('innerWidth', width);
+        window.dispatchEvent(new Event('resize'));
+        rerender(<AgentUsersSections canOpenProfiles users={users} />);
+        const resized = screen.getAllByTestId('agent-client-row');
+        expect(resized).toHaveLength(rows.length);
+        resized.forEach((row, index) => {
+          expect(row).toBe(rows[index]);
+          expect(within(row).getAllByRole('cell')).toEqual(cells[index]);
+          expect(within(row).getByText(users[index].email)).toBeVisible();
+          expect(within(row).getByRole('link', { name: 'View Profile' })).toHaveAttribute(
+            'href',
+            `/agent/clients/${users[index].id}`
+          );
+        });
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('formats expiry using the page locale instead of the browser default', () => {
     render(
       <AgentUsersSections

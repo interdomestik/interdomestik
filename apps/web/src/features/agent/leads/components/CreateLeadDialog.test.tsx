@@ -15,6 +15,16 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@/actions/leads/create', () => ({ createLeadAction: hoisted.createLeadAction }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: hoisted.refresh }) }));
+vi.mock('@/i18n/routing', () => ({
+  Link: ({
+    href,
+    prefetch: _prefetch,
+    ...props
+  }: Omit<React.ComponentProps<'a'>, 'href'> & {
+    href: { pathname: string; query: Record<string, string> };
+    prefetch?: boolean;
+  }) => <a href={`${href.pathname}?${new URLSearchParams(href.query)}`} {...props} />,
+}));
 const locale = vi.hoisted(() => ({ current: null as string | null }));
 const notices = {
   de: deMessages.agent.leads_pro.create.notice.body,
@@ -255,6 +265,33 @@ describe('CreateLeadDialog', () => {
     submit();
     expect(form.queryByRole('alert')).not.toBeInTheDocument();
     await screen.findByRole('dialog', { name: 'saved' });
+  });
+
+  it('links to the returned contact and removes the link when registering again', async () => {
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: true, data: { leadId: 'saved 1' } });
+    openAndFill(true);
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'saved' }));
+    expect(dialog.getByRole('link', { name: 'followUps.openLead' })).toHaveAttribute(
+      'href',
+      '/agent/leads?selected=saved+1'
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'again' }));
+    expect(dialog.queryByRole('link', { name: 'followUps.openLead' })).not.toBeInTheDocument();
+    expect(dialog.getByTestId('lead-form-firstname')).toHaveFocus();
+  });
+
+  it('offers another registration after a success without a contact id', async () => {
+    hoisted.createLeadAction.mockResolvedValueOnce({ success: true, data: {} });
+    openAndFill(true);
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'saved' }));
+    expect(dialog.getByRole('button', { name: 'again' })).toBeVisible();
+    expect(dialog.queryByRole('link', { name: 'followUps.openLead' })).not.toBeInTheDocument();
   });
 
   it('keeps the form closed to edits and open on screen while the contact is being saved', async () => {

@@ -32,7 +32,7 @@
 
 @media (min-width: 64rem) {
   .grid[data-contacts='true'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
     gap: 1.25rem;
   }
 }
@@ -75,6 +75,41 @@
 .hero .heroIntro {
   font-weight: 400;
   color: hsl(var(--muted-foreground));
+}
+
+.compactRows[data-wp18-theme] :global([data-slot='row-list'] > li) {
+  container-type: normal;
+}
+
+.compactRows[data-wp18-theme] :global([data-slot='row']) {
+  flex-wrap: nowrap;
+  min-height: 48px;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+
+.compactRows[data-wp18-theme] :global([data-slot='row-title']) {
+  font-size: 0.9375rem;
+}
+
+.compactRows :global([data-slot='row'] > [data-slot='row-arrow']) {
+  width: 1rem;
+  height: 1rem;
+}
+
+.compactRows :global([data-slot='row'] > [data-slot='tile']) {
+  width: 36px;
+  height: 36px;
+}
+
+.compactRows :global([data-slot='row'] > [data-slot='tile'] > svg) {
+  width: 20px;
+  height: 20px;
+}
+
+.compactRows :global([data-slot='tile']):has(.paymentIcon) {
+  background-color: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
 }
 
 .art {

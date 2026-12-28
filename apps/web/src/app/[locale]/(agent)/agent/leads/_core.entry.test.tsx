@@ -1,5 +1,8 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { render as renderView, screen, within } from '@testing-library/react';
+import { isValidElement, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ContactProgress } from '@/features/agent/leads/components/contact-progress';
 
 const hoisted = vi.hoisted(() => ({
   headersMock: vi.fn(async () => new Headers()),
@@ -28,7 +31,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));
-vi.mock('@/i18n/routing', () => ({ Link: () => null }));
+vi.mock('@/i18n/routing', () => ({ Link: (props: ComponentProps<'a'>) => <a {...props} /> }));
 
 vi.mock('@/lib/auth', () => ({
   auth: {
@@ -249,6 +252,66 @@ describe.each([
         leads: [converted],
         cohort: { title: 'becameMembers' },
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('matches each contact progress count to the rows on its linked leads page', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2027-05-14T10:00:00Z'));
+      authorizeAs(agentUser);
+      const makeLead = (
+        id: string,
+        date: string,
+        status: string,
+        convertedUserId: string | null
+      ) => ({
+        id,
+        createdAt: new Date(date),
+        status,
+        convertedUserId,
+      });
+      hoisted.getAgentLeadsCoreMock.mockResolvedValue([
+        makeLead('waiting', '2027-05-05', 'payment_pending', null),
+        makeLead('member', '2027-05-06', 'converted', 'member-1'),
+        makeLead('status-only', '2027-05-06', 'converted', null),
+        makeLead('closed', '2027-05-07', 'lost', null),
+        makeLead('prior-member', '2027-04-08', 'converted', 'member-2'),
+        makeLead('prior-contact', '2027-04-10', 'new', null),
+        makeLead('outside', '2027-03-08', 'new', null),
+      ]);
+
+      const entry = await render(page);
+      const progress = entry.props.children;
+      if (!isValidElement<ComponentProps<typeof ContactProgress>>(progress)) {
+        throw new Error('Expected contact progress on the leads page');
+      }
+      renderView(await ContactProgress(progress.props));
+      const disclosure = screen.getByTestId('agent-contact-progress');
+      disclosure.setAttribute('open', '');
+
+      for (const [filter, expected] of Object.entries({
+        current: ['waiting', 'member', 'status-only', 'closed'],
+        currentMembers: ['member'],
+        previous: ['prior-member', 'prior-contact'],
+        previousMembers: ['prior-member'],
+        waiting: ['waiting'],
+        closed: ['closed'],
+      })) {
+        const count = within(disclosure).getByTestId(`contact-count-${filter}`);
+        const href = count.closest('a')?.getAttribute('href');
+        expect(href).toBe(`/agent/leads?cohort=${filter}`);
+        const linked = await render(
+          page,
+          undefined,
+          new URLSearchParams(href?.split('?')[1]).get('cohort') ?? undefined
+        );
+        const rows: { id: string }[] = linked.props.leads;
+        expect(rows.map(row => row.id)).toEqual(expected);
+        expect(count.textContent).toBe(String(rows.length));
+      }
     } finally {
       vi.useRealTimers();
     }

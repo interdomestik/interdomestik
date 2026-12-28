@@ -5,6 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { hoisted, sessionAuthority } from './__tests__/agent-dashboard.test-support';
 import { AgentDashboardV2Page } from './AgentDashboardV2Page';
 
+vi.mock('@/lib/tenant-authority.server', () => ({
+  authorizeSessionTenant: async () => ({
+    session: await hoisted.getSessionMock(),
+    authority: sessionAuthority,
+  }),
+}));
+
 describe('AgentDashboardV2Page tenant boundary', () => {
   it('uses a shrinkable single-column mobile grid and preserves the desktop spans', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
@@ -252,12 +259,30 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(screen.queryByTestId('agent-home-renewals')).not.toBeInTheDocument();
   });
 
-  it('uses the renewal list for the home count and destination', async () => {
-    hoisted.getAgentRenewals.mockResolvedValueOnce([{ id: 'm1' }, { id: 'm2' }]);
+  it.each([0, 2])('shows a home renewal count matching all %i linked rows', async count => {
+    const { AgentRenewalsPage } =
+      await import('@/features/agent/clients/components/agent-renewals-page');
+    const renewals = Array.from({ length: count }, (_, index) => ({
+      id: `m${index}`,
+      name: `Client ${index}`,
+      email: `client-${index}@example.test`,
+      start: new Date('2026-12-01T00:00:00Z'),
+      end: new Date('2026-12-30T00:00:00Z'),
+    }));
+    hoisted.getAgentRenewals.mockResolvedValue(renewals);
     render(await AgentDashboardV2Page({ locale: 'en' }));
     const link = screen.getByRole('link', { name: /home.renewals/ });
     expect(link).toHaveAttribute('href', '/agent/clients?filter=renewals');
-    expect(within(link).getByTestId('agent-renewal-count')).toHaveTextContent('2');
+    const homeCount = within(link).getByTestId('agent-renewal-count');
+
+    render(await AgentRenewalsPage({ locale: 'en', filters: null }));
+    const view = within(screen.getByTestId('agent-renewals-view'));
+    const rows = view.queryAllByRole('listitem');
+    expect(homeCount.textContent).toBe(String(rows.length));
+    expect(rows.map(row => within(row).getByRole('link').getAttribute('href'))).toEqual(
+      renewals.map(client => `/agent/clients/${client.id}`)
+    );
+    expect(view.getByRole('link', { name: 'back' })).toHaveAttribute('href', '/agent');
     expect(hoisted.getAgentRenewals).toHaveBeenCalledWith({
       authority: sessionAuthority,
       session: expect.objectContaining({ user: expect.objectContaining({ id: 'agent-1' }) }),

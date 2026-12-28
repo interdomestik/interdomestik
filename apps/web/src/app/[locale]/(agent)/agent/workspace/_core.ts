@@ -22,15 +22,6 @@ export function getAgentWorkspaceNavCore(_params: {
         href: '/agent/workspace/leads',
         disabled: false,
       },
-      {
-        id: 'reports',
-        title: 'Reports',
-        iconRequest: 'bar-chart',
-        headline: 'Analytics',
-        description: 'Performance metrics and commission reports.',
-        actionText: 'Coming Soon',
-        disabled: true,
-      },
     ],
   };
 }

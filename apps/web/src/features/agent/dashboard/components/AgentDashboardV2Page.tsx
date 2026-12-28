@@ -12,6 +12,7 @@ import { Button, PageHead, Row, RowList } from '@interdomestik/ui';
 import { ArrowRight, CalendarDays, Clock, Eye, UsersRound } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
+import type { ComponentProps } from 'react';
 
 import { getAgentPendingLeadCount, readAgentHomeContacts } from './agent-dashboard-v2-reads';
 import {
@@ -23,6 +24,10 @@ import {
 } from './agent-home-parts';
 import { AgentHomeTools } from './agent-home-tools';
 import styles from './agent-home.module.css';
+
+function CommissionAmountsLink(props: ComponentProps<typeof Link>) {
+  return <Link {...props} prefetch={false} />;
+}
 
 export async function AgentDashboardV2Page({
   locale,
@@ -130,13 +135,16 @@ export async function AgentDashboardV2Page({
         </div>
         <div className={styles.column}>
           {hasAgentBranch && (
-            <section className="min-w-0 rounded-panel border bg-card p-4">
-              <h2>{t('home.today')}</h2>
+            <section
+              className={`${styles.compactRows} min-w-0 rounded-panel border bg-card px-4 py-3`}
+              data-wp18-theme="agent"
+            >
+              <h2 className="mb-1">{t('home.today')}</h2>
               <div data-testid="agent-home-payment-queue">
                 <RowList>
                   <Row
                     title={t('home.waitingForPayment')}
-                    icon={<Clock />}
+                    icon={<Clock className={styles.paymentIcon} />}
                     href="/agent/leads?status=payment_pending"
                     linkAs={Link}
                     status={
@@ -176,20 +184,19 @@ export async function AgentDashboardV2Page({
           )}
           {isAgent && (
             <section
-              className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 rounded-panel border bg-card p-4 [overflow-wrap:anywhere]"
+              className={`${styles.compactRows} flex min-w-0 flex-wrap items-center justify-between gap-x-3 rounded-panel border bg-card px-4 py-2`}
               data-testid="agent-home-commissions"
+              data-wp18-theme="agent"
             >
               <h2>{t('commissions.title')}</h2>
-              <Button
-                asChild
-                variant="ghost"
-                className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal"
-              >
-                <Link href="/agent/commissions?view=amounts" prefetch={false}>
-                  <Eye aria-hidden="true" className="size-4 shrink-0" />
-                  {t('home.showAmounts')}
-                </Link>
-              </Button>
+              <RowList className="min-w-0 max-w-full text-primary">
+                <Row
+                  title={t('home.showAmounts')}
+                  icon={<Eye />}
+                  href="/agent/commissions?view=amounts"
+                  linkAs={CommissionAmountsLink}
+                />
+              </RowList>
             </section>
           )}
           {roster.status === 'rejected' && readError}

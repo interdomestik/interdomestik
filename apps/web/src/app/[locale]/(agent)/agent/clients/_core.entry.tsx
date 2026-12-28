@@ -23,7 +23,7 @@ export default async function AgentUsersPage({
     return AgentRenewalsPage({
       locale,
       search: typeof query.search === 'string' ? query.search : undefined,
-      filters: <AgentUsersFilters />,
+      filters: <AgentUsersFilters autoFocus={false} />,
     });
   }
   const users = await getAgentUsers({ search: query.search });

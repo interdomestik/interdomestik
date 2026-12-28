@@ -214,10 +214,15 @@ export async function captureAgentMoney({
   const home = `/${locale}/agent`;
   const queueUrl = `${home}/leads?status=payment_pending`;
   const commissionsUrl = `${home}/commissions?view=amounts`;
-  const label = (locale === 'mk' ? mkAgent : sqAgent).agent.home;
-  const commissions = page.getByTestId('agent-commissions-view');
+  const copy = (locale === 'mk' ? mkAgent : sqAgent).agent;
+  const label = copy.home;
+  const commissions = page.getByTestId('agent-commissions-view').filter({ visible: true });
+  const summary = commissions.getByTestId('agent-commission-summary').filter({ visible: true });
 
   await gotoApp(page, commissionsUrl, info, { marker: 'agent-commissions-view' });
+  await expect(
+    commissions.getByText(copy.commissions.noCommissions, { exact: true })
+  ).toBeVisible();
   await capture(page, commissions, 'commissions-empty', locale, directory);
   await gotoApp(page, queueUrl, info, { marker: 'agent-leads-pro' });
   await expect(page.getByText(label.paymentQueueEmpty)).toBeVisible();
@@ -272,14 +277,13 @@ export async function captureAgentMoney({
 
     await gotoApp(page, home, info, { marker: 'agent-home-view' });
     await showAmounts.click();
-    await expect(commissions.getByTestId('agent-commission-summary')).toBeVisible();
-    await expect(
-      commissions.getByText((locale === 'mk' ? mkAgent : sqAgent).agent.commissions.undated)
-    ).toBeVisible();
+    await expect(summary).toBeVisible();
+    await expect(commissions.getByText(copy.commissions.undated)).toBeVisible();
     await capture(page, commissions, 'commissions-mixed-history', locale, directory);
     await page.goBack();
-    await expect(showAmounts).toBeVisible();
-    await expect(page.getByTestId('agent-commission-summary')).toHaveCount(0);
+    await expect(page).toHaveURL(url => url.pathname === home);
+    await expect(showAmounts.filter({ visible: true })).toHaveCount(1);
+    await expect(summary).toHaveCount(0);
   } finally {
     await dbAdmin.delete(agentCommissions).where(commissionOwner);
   }
