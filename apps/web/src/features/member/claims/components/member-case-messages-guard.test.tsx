@@ -164,6 +164,31 @@ describe('member case receipts under the account tab guard', () => {
     expect(read.mock.calls).toEqual([[['first']], [['second']]]);
   });
 
+  it('sends one receipt when several checks wait for the one in flight', async () => {
+    vi.stubGlobal('location', { hash: '', replace });
+    window.localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);
+    const first = deferred<Awaited<ReturnType<typeof markMessagesAsRead>>>();
+    const second = deferred<Awaited<ReturnType<typeof markMessagesAsRead>>>();
+    read.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    renderGuardedConversation();
+    fireEvent.click(screen.getByText('Conversation'));
+    await waitFor(() => expect(read.mock.calls).toEqual([[['first']]]));
+
+    get.mockResolvedValue({
+      success: true,
+      messages: [reply, { ...reply, id: 'second', content: 'Later reply' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
+    expect(await screen.findByText('Later reply')).toBeVisible();
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(document, new Event('visibilitychange'));
+    expect(read).toHaveBeenCalledOnce();
+
+    await settle(() => first.resolve({ success: true }));
+    await settle(() => second.resolve({ success: true }));
+    expect(read.mock.calls).toEqual([[['first']], [['second']]]);
+  });
+
   it('waits for every hidden or inert ancestor of a standalone panel', async () => {
     render(
       <div data-testid="hidden-parent" hidden>
