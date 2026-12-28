@@ -8,7 +8,8 @@ import { and, eq, getTableColumns, inArray, not, or, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import type { EmailTransport } from '../email';
-import { claimDeliveryCodes, failureTransition } from './transport';
+import { deliveryFailureFields } from './finish-fields';
+import { claimDeliveryCodes } from './transport';
 import type {
   AttemptResult,
   ClaimedDelivery,
@@ -236,17 +237,7 @@ export async function finishNotificationDelivery(
     state = 'sent';
     fields = { sentAt: sql`clock_timestamp()`, avoidTransport: null };
   } else {
-    const transition = failureTransition(row, result, transport, configured);
-    unknown = transition.unknown;
-    state = transition.retry ? 'queued' : 'failed';
-    fields = {
-      lastErrorCode: unknown ? claimDeliveryCodes.unknown : result.code,
-      transport: transition.transport,
-      avoidTransport: transition.avoidTransport,
-    };
-    if (transition.retry) {
-      fields.nextAttemptAt = sql`clock_timestamp() + interval '1 millisecond' * ${transition.delayMs}`;
-    }
+    ({ state, fields, unknown } = deliveryFailureFields(row, result, transport, configured));
   }
 
   const finishedState = await finishDeliveryUnderLease(
