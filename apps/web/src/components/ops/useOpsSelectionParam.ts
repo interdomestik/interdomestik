@@ -5,11 +5,13 @@ import { useCallback } from 'react';
 
 interface OpsSelectionOptions {
   paramName?: string;
+  pushOnOpen?: boolean;
   shallow?: boolean; // Note: Next.js 13+ router.replace defaults to server roundtrip unless scroll: false or similar, but query params updates are usually client-side transitions.
 }
 
 export function useOpsSelectionParam(options?: OpsSelectionOptions) {
   const paramName = options?.paramName ?? 'selected';
+  const pushOnOpen = options?.pushOnOpen ?? false;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -24,9 +26,14 @@ export function useOpsSelectionParam(options?: OpsSelectionOptions) {
       } else {
         params.delete(paramName);
       }
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      const href = `${pathname}?${params.toString()}`;
+      if (pushOnOpen && id && !selectedId) {
+        router.push(href, { scroll: false });
+      } else {
+        router.replace(href, { scroll: false });
+      }
     },
-    [pathname, router, searchParams, paramName]
+    [pathname, router, searchParams, paramName, pushOnOpen, selectedId]
   );
 
   const clearSelectedId = useCallback(() => {

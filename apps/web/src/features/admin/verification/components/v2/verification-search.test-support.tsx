@@ -148,6 +148,10 @@ export function replaceCalls(): ReplaceCall[] {
   return navigation.replace.mock.calls as unknown as ReplaceCall[];
 }
 
+export function pushCalls(): ReplaceCall[] {
+  return navigation.push.mock.calls as unknown as ReplaceCall[];
+}
+
 export function lastReplace(): ReplaceCall {
   const call = replaceCalls().at(-1);
   if (!call) {
@@ -198,6 +202,7 @@ type HarnessOptions = {
   initialParams?: { view: 'queue' | 'history'; query: string };
   search?: string;
   strictMode?: boolean;
+  viewerRole?: string;
 };
 
 export type Harness = {
@@ -226,7 +231,11 @@ export function renderClient(options: HarnessOptions = {}): Harness {
   const tree = (): ReactNode => {
     const content = (
       <>
-        <VerificationOpsCenterClient initialData={initialData} initialParams={initialParams} />
+        <VerificationOpsCenterClient
+          initialData={initialData}
+          initialParams={initialParams}
+          viewerRole={options.viewerRole}
+        />
         <NavigationFixtures />
       </>
     );

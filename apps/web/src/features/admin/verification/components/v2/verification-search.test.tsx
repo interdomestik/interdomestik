@@ -1,11 +1,14 @@
+import { createRequest } from './verification-search.fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   advance,
+  clickTestId,
   hasPendingLabel,
   isBusy,
   lastReplace,
   queryOf,
+  pushCalls,
   renderClient,
   replaceCalls,
   resetHarness,
@@ -17,6 +20,24 @@ import {
 describe('verification search commits', () => {
   beforeEach(resetHarness);
   afterEach(teardownHarness);
+
+  it('opens distinct branch receipts as history entries and keeps the filtered list on close', () => {
+    const filters = 'view=history&query=sample';
+    const harness = renderClient({
+      viewerRole: 'branch_manager',
+      search: filters,
+      initialData: [createRequest({ id: 'receipt-a' }), createRequest({ id: 'receipt-b' })],
+    });
+    for (const id of ['receipt-a', 'receipt-b']) {
+      clickTestId('row-select-' + id);
+      const url = '/admin/leads?' + filters + '&selected=' + id;
+      expect(pushCalls().at(-1)).toEqual([url, { scroll: false }]);
+      harness.navigateTo(queryOf(url).toString());
+      clickTestId('drawer-close');
+      expect(lastReplace()).toEqual(['/admin/leads?' + filters, { scroll: false }]);
+      harness.navigateTo(filters);
+    }
+  });
 
   it('coalesces a burst into one navigation, 250ms after the last keystroke', () => {
     renderClient();

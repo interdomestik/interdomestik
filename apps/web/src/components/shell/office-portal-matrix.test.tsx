@@ -48,7 +48,7 @@ const onAgentPages = (role: string, tier: string) => [
 ];
 
 const BRANCH = 'branch-a';
-const EVERY_ADMIN = ['/admin/overview', '/admin/claims', '/admin/leads'];
+const EVERY_ADMIN = ['/admin/claims', '/admin/leads'];
 const ADMIN_PAGES = [
   '/admin/branches',
   '/admin/sponsors',
@@ -64,6 +64,7 @@ function adminPagesOf(role: string) {
 // Main's admin pages offered the person's own page there, and no way to another portal.
 const onAdminPages = (role: string, rights: boolean) => [
   ...EVERY_ADMIN,
+  ...(role === 'branch_manager' ? [] : ['/admin/overview']),
   ...adminPagesOf(role),
   ...(rights ? ['/admin/users', '/admin/analytics'] : []),
   ACCOUNT[role][0],
