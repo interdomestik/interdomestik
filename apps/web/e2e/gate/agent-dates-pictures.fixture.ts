@@ -69,12 +69,13 @@ export async function captureAgentDates({
   const leadIds = dates.map((_row, index) => `${agentId}-cohort-${index}`);
   try {
     await dbAdmin.insert(user).values(
-      extraMembers.map((id, index) => ({
+      extraMembers.map((id, index): typeof user.$inferInsert => ({
         id,
         tenantId,
         branchId,
         role: 'member',
         email: `${id}@example.test`,
+        emailVerified: true,
         name: index === 0 ? 'Emërshumëigjatë'.repeat(6) : `Test ${index}`,
         createdAt: now,
         updatedAt: now,
@@ -90,7 +91,7 @@ export async function captureAgentDates({
       }))
     );
     await dbAdmin.insert(subscriptions).values(
-      membershipOwners.map((id, index) => ({
+      membershipOwners.map((id, index): typeof subscriptions.$inferInsert => ({
         id: `${id}-picture-sub`,
         tenantId,
         branchId,
@@ -103,7 +104,7 @@ export async function captureAgentDates({
       }))
     );
     await dbAdmin.insert(memberLeads).values(
-      dates.map(([status, convertedUserId, day], index) => ({
+      dates.map(([status, convertedUserId, day], index): typeof memberLeads.$inferInsert => ({
         id: leadIds[index],
         tenantId,
         branchId,

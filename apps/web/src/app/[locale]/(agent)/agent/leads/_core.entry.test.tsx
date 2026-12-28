@@ -61,18 +61,19 @@ import AgentLeadsPage from './page';
 import AgentWorkspaceLeadsPage from '../workspace/leads/page';
 
 const agentUser = { id: 'agent-1', role: 'agent', tenantId: 'tenant-1', branchId: 'branch-1' };
-const authority = mintTestTenantAuthority('tenant-1', {
-  userId: agentUser.id,
-  role: agentUser.role,
-  branchId: agentUser.branchId,
-});
 
 type Page = typeof AgentLeadsEntry;
 
 function authorizeAs(user: Record<string, string | null | undefined> | null) {
+  const authority = mintTestTenantAuthority(agentUser.tenantId, {
+    userId: agentUser.id,
+    role: agentUser.role,
+    branchId: agentUser.branchId,
+  });
   hoisted.authorizeSessionTenantMock.mockResolvedValue(
     user ? { session: { user }, authority } : null
   );
+  return authority;
 }
 
 // Identity the request might carry; the page must never read it.
@@ -191,7 +192,7 @@ describe.each([
   });
 
   it("reads the agent's own leads with identity only from the authorization result", async () => {
-    authorizeAs(agentUser);
+    const authority = authorizeAs(agentUser);
     hoisted.getAgentLeadsCoreMock.mockResolvedValue([{ id: 'lead-1' }]);
 
     await expect(render(page)).resolves.toBeDefined();
@@ -206,7 +207,7 @@ describe.each([
   });
 
   it('uses only the authorized session and authority for the payment filter', async () => {
-    authorizeAs(agentUser);
+    const authority = authorizeAs(agentUser);
     const leads = [{ id: 'pending-lead' }];
     hoisted.getAgentPendingLeads.mockResolvedValueOnce(leads);
     const result = await render(page, 'payment_pending');
@@ -228,21 +229,21 @@ describe.each([
   });
 
   it('opens the cohort member list and omits a status-only conversion', async () => {
-    authorizeAs(agentUser);
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2027-05-14T10:00:00Z'));
-    const createdAt = new Date('2027-05-13T10:00:00Z');
-    const converted = {
-      id: 'converted',
-      createdAt,
-      status: 'converted',
-      convertedUserId: 'member-1',
-    };
-    hoisted.getAgentLeadsCoreMock.mockResolvedValueOnce([
-      converted,
-      { ...converted, id: 'status-only', convertedUserId: null },
-    ]);
     try {
+      vi.setSystemTime(new Date('2027-05-14T10:00:00Z'));
+      authorizeAs(agentUser);
+      const createdAt = new Date('2027-05-13T10:00:00Z');
+      const converted = {
+        id: 'converted',
+        createdAt,
+        status: 'converted',
+        convertedUserId: 'member-1',
+      };
+      hoisted.getAgentLeadsCoreMock.mockResolvedValueOnce([
+        converted,
+        { ...converted, id: 'status-only', convertedUserId: null },
+      ]);
       const result = await render(page, undefined, 'currentMembers');
       expect(result.props).toMatchObject({
         leads: [converted],

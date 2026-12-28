@@ -12,7 +12,7 @@
       "contacts": "Contacts",
       "becameMembers": "Became members",
       "closed": "Closed",
-      "range": "{start} – {end}",
+      "range": "{start} to {end}",
       "rate": "{value} became members"
     },
     "home": {
@@ -159,7 +159,6 @@
         "void": "Void"
       },
       "referralLink": {
-        "copy": "Copy link",
         "title": "Your Referral Link",
         "description": "Share this link to earn commissions on new memberships.",
         "copied": "Copied!",

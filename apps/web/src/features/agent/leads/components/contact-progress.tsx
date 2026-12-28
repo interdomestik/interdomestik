@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';

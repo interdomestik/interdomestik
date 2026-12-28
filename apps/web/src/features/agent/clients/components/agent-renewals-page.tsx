@@ -1,5 +1,6 @@
+import 'server-only';
+
 import { getAgentRenewals } from '@/actions/agent-users/get';
-import { AgentUsersFilters } from '@/components/agent/agent-users-filters';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
@@ -7,9 +8,18 @@ import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { Button, PageHead, Row, RowList, Status } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { canOpenAgentClientDetail } from '../client-detail-access';
 
-export async function AgentRenewalsPage({ locale, search }: { locale: string; search?: string }) {
+export async function AgentRenewalsPage({
+  locale,
+  search,
+  filters,
+}: {
+  locale: string;
+  search?: string;
+  filters: ReactNode;
+}) {
   const authorized = await authorizeSessionTenant();
   if (
     !authorized ||
@@ -34,7 +44,7 @@ export async function AgentRenewalsPage({ locale, search }: { locale: string; se
         <Link href="/agent/clients">{tDashboard('viewAllClients')}</Link>
       </Button>
       <PageHead title={tHome('renewals')} />
-      <AgentUsersFilters />
+      {filters}
       <section className="min-w-0 rounded-panel border bg-card p-4">
         {clients === null && <p role="alert">{t('readFailed')}</p>}
         {clients?.length === 0 && <p>{t('empty')}</p>}

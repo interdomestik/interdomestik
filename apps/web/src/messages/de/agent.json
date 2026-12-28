@@ -12,7 +12,7 @@
       "contacts": "Kontakte",
       "becameMembers": "Mitglied geworden",
       "closed": "Abgeschlossen",
-      "range": "{start} – {end}",
+      "range": "{start} bis {end}",
       "rate": "{value} wurden Mitglieder"
     },
     "home": {
@@ -159,7 +159,6 @@
         "void": "Storniert"
       },
       "referralLink": {
-        "copy": "Link kopieren",
         "title": "Ihr Empfehlungslink",
         "description": "Teilen Sie diesen Link, um Provisionen für neue Mitgliedschaften zu erhalten.",
         "copied": "Kopiert!",

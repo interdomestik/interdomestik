@@ -12,7 +12,7 @@
       "contacts": "Kontaktet",
       "becameMembers": "U bënë anëtarë",
       "closed": "Të mbyllura",
-      "range": "{start} – {end}",
+      "range": "{start} deri më {end}",
       "rate": "{value} u bënë anëtarë"
     },
     "home": {
@@ -159,7 +159,6 @@
         "void": "Anuluar"
       },
       "referralLink": {
-        "copy": "Kopjo lidhjen",
         "title": "Linku Juaj i Referimit",
         "description": "Shpërndani këtë lidhje për të fituar komisione nga anëtarësimet e reja.",
         "copied": "U kopjua!",
