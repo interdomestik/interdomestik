@@ -48,16 +48,20 @@ type View =
   | 'pending'
   | 'ready'
   | 'checking'
+  | 'check-retry'
   | 'restoring'
   | 'retry'
   | 'restore-retry'
   | 'leaving-hidden'
   | 'left';
 
+function keepsContentVisible(view: View): boolean {
+  return view === 'ready' || view === 'checking' || view === 'check-retry';
+}
+
 function wasConfirmed(view: View): boolean {
   return (
-    view === 'ready' ||
-    view === 'checking' ||
+    keepsContentVisible(view) ||
     view === 'restoring' ||
     view === 'restore-retry' ||
     view === 'leaving-hidden'
@@ -95,8 +99,15 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       listeners.delete(listener);
     };
   }, []);
+  const retryFailedCheck = useCallback(() => {
+    if (currentView.current === 'check-retry') retry.current?.();
+  }, []);
   const ready = view === 'ready';
-  const scope = useMemo(() => ({ ready, canSend, onChecked }), [ready, canSend, onChecked]);
+  const retryCheck = view === 'check-retry' ? retryFailedCheck : null;
+  const scope = useMemo(
+    () => ({ ready, canSend, onChecked, retryCheck }),
+    [ready, canSend, onChecked, retryCheck]
+  );
 
   useLayoutEffect(() => {
     let controller: AbortController | undefined;
@@ -119,7 +130,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     function showCheckInProgress(marker: string | null) {
       if (currentView.current === 'retry') show('pending');
       if (currentView.current === 'restore-retry') show('restoring');
-      if (currentView.current === 'ready' || currentView.current === 'checking')
+      if (keepsContentVisible(currentView.current))
         show(marker === confirmedMarker.current ? 'checking' : 'restoring');
     }
 
@@ -135,8 +146,8 @@ function AccountTabContent({ viewer, landing, children }: Props) {
 
       function reportCheckFailure() {
         if (currentView.current === 'restoring') show('restore-retry');
-        else if (currentView.current !== 'ready' && currentView.current !== 'checking')
-          show('retry');
+        else if (currentView.current === 'checking') show('check-retry');
+        else if (currentView.current === 'pending') show('retry');
       }
 
       try {
@@ -171,9 +182,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     function onPageShow(event: PageTransitionEvent) {
       if (
         event.persisted &&
-        (currentView.current === 'ready' ||
-          currentView.current === 'checking' ||
-          currentView.current === 'restore-retry')
+        (keepsContentVisible(currentView.current) || currentView.current === 'restore-retry')
       ) {
         flushSync(() => show('restoring'));
       }
@@ -196,7 +205,9 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     if (leaving.current || isAccountTabLeaving()) show('left');
     else if (readAccountTabMarker() === viewer) {
       confirmedMarker.current = viewer;
-      show('ready');
+      // A reconnected effect can have aborted a check. The marker alone cannot complete it.
+      const { current } = currentView;
+      show(current === 'checking' || current === 'check-retry' ? 'check-retry' : 'ready');
     } else {
       // Next can reconnect this effect with the previous route's view still mounted.
       show(wasConfirmed(currentView.current) ? 'restoring' : 'pending');
@@ -213,7 +224,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     };
   }, [landing, queryClient, viewer]);
 
-  const hideContent = view !== 'ready' && view !== 'checking';
+  const hideContent = !keepsContentVisible(view);
   useLayoutEffect(() => {
     if (!hideContent) return;
     const { dataset } = document.body;

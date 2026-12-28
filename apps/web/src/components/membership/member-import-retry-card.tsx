@@ -1,5 +1,6 @@
 'use client';
 
+import { useAccountTabScope } from '@/components/shell/account-tab-scope';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { ImportStatusCard } from './member-import-card';
@@ -19,6 +20,7 @@ export function ImportRetryCard({
   onRetry: () => void;
 }>) {
   const t = useTranslations('sponsors.memberImportStaff');
+  const retryCheck = useAccountTabScope()?.retryCheck;
   return (
     <ImportStatusCard
       testId={testId}
@@ -30,7 +32,7 @@ export function ImportRetryCard({
           type="button"
           variant={beside ? 'outline' : undefined}
           data-import-retry=""
-          onClick={onRetry}
+          onClick={retryCheck ?? onRetry}
         >
           {t('retry')}
         </Button>

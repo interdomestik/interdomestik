@@ -1,3 +1,4 @@
+import { disarmAccountTabUnloadWarning } from '@/lib/account-tab-browser';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -48,4 +49,23 @@ describe('the memory of the tab', () => {
     hold('staff', null, null);
     expect(recall('staff')).toBeNull();
   });
+
+  it.each(['staff', 'review'] as const)(
+    'disarms the %s warning, even after another hold',
+    screen => {
+      const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      const record = held('A');
+      try {
+        hold(screen, 'A', record);
+        expect(warns()).toBe(true);
+        disarmAccountTabUnloadWarning();
+        expect(warns()).toBe(false);
+        hold(screen, 'A', record);
+        expect(warns()).toBe(false);
+      } finally {
+        hold(screen, 'A', null);
+        delete document.documentElement.dataset.accountTabLeaving;
+      }
+    }
+  );
 });

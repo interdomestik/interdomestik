@@ -5,6 +5,7 @@ const confirmed = {
   ready: true,
   canSend: () => true,
   onChecked: () => () => undefined,
+  retryCheck: null,
 };
 
 export function ImportTestAccount({ children }: Readonly<{ children: ReactNode }>) {

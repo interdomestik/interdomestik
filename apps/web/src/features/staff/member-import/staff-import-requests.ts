@@ -91,7 +91,7 @@ async function check(
   try {
     const bytes = await file.arrayBuffer();
     if (!maySend()) return null;
-    copy = new File([bytes], file.name, { type: file.type });
+    copy = new File([bytes], file.name, { type: MEMBER_IMPORT_FILE_KIND.mime });
   } catch {
     return { answer: { status: 'failed', code: 'invalid' } };
   }

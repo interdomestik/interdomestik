@@ -1,3 +1,5 @@
+import { isAccountTabLeaving } from '@/lib/account-tab-browser';
+
 // The one thing an import screen keeps when it forgets everything else: an original request whose
 // effect nobody has confirmed. State and components hold it without being able to read it.
 
@@ -27,7 +29,9 @@ type Screen = 'staff' | 'review';
 let tab: Readonly<{ screen: Screen; held: Held<unknown, unknown> }> | null = null;
 
 /** Leaving the document ends the memory of the tab, so the browser asks the person first. */
-const warn = (event: Event) => event.preventDefault();
+function warn(event: Event) {
+  if (!isAccountTabLeaving()) event.preventDefault();
+}
 
 /**
  * Mirrors what a screen owes, so that it outlives the screen. Nothing owed clears the screen's own
@@ -40,7 +44,7 @@ export function hold(
 ): void {
   if (held) tab = { screen, held };
   else if (tab?.screen === screen || (viewer !== null && tab?.held.viewer !== viewer)) tab = null;
-  if (tab) globalThis.addEventListener('beforeunload', warn);
+  if (tab && !isAccountTabLeaving()) globalThis.addEventListener('beforeunload', warn);
   else globalThis.removeEventListener('beforeunload', warn);
 }
 

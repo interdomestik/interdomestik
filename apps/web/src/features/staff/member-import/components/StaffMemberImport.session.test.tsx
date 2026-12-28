@@ -2,11 +2,12 @@ import {
   announceMarker,
   guardedScreen,
   holdResponse,
+  htmlResponse,
   marker,
   response,
   staff,
 } from '@/components/shell/account-tab-guard.test-support';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,6 +41,36 @@ async function open(first: string, next: string) {
 }
 const picker = () => screen.getByLabelText<HTMLInputElement>(copy.file);
 const second = (patch = {}) => imports({ viewer: 'viewer-2', ...patch });
+
+it.each(['button', 'online'] as const)(
+  'forces an account recheck after a 503 through %s and keeps the chosen file',
+  async recovery => {
+    marker(staff);
+    render(guardedScreen(staff, screenOf()));
+    const user = userEvent.setup();
+    await screen.findByTestId('staff-member-import');
+    const sheet = file();
+    await user.upload(picker(), sheet);
+
+    const failCheck = holdResponse();
+    await announceMarker();
+    await failCheck(htmlResponse('', 503));
+    const retry = await screen.findByRole('button', { name: copy.retry });
+    expect(picker()).toBeVisible();
+    expect(picker().files?.[0]).toBe(sheet);
+    expect(mocks.list).toHaveBeenCalledOnce();
+
+    const finishCheck = holdResponse();
+    if (recovery === 'button') await user.click(retry);
+    else fireEvent(window, new Event('online'));
+    expect(retry).not.toBeInTheDocument();
+    expect(mocks.list).toHaveBeenCalledOnce();
+    await finishCheck(response(staff));
+    expect(picker().files?.[0]).toBe(sheet);
+    await check(user, sheet);
+    await screen.findByTestId('staff-import-eligible');
+  }
+);
 
 it('keeps a sent submission answer until the guard confirms the same account', async () => {
   marker(staff);

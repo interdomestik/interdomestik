@@ -1,6 +1,17 @@
 import { useAccountTabScope } from '@/components/shell/account-tab-scope';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
+/** Only the import screens need to recover a failed check while their content is visible. */
+export function useMemberImportAccountRetry() {
+  const retryCheck = useAccountTabScope()?.retryCheck ?? null;
+  useLayoutEffect(() => {
+    if (!retryCheck) return;
+    window.addEventListener('online', retryCheck);
+    return () => window.removeEventListener('online', retryCheck);
+  }, [retryCheck]);
+  return retryCheck;
+}
+
 type ScreenScope = Readonly<{
   viewer: string | null;
   epochNo: number;

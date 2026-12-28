@@ -1,6 +1,7 @@
 'use client';
 
 import { Facts } from '@/components/membership/member-import-card';
+import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, type Dispatch } from 'react';
@@ -11,6 +12,7 @@ import { useReviewText } from './use-review-text';
 type Props = Readonly<{
   view: DialogView;
   dispatch: Dispatch<Event>;
+  retryAccount?: (() => void) | null;
 }>;
 
 // The shared layer has no confirm dialog in the form of the prototype yet: a sheet at the foot of a
@@ -26,7 +28,7 @@ const PLACE = [
  * Confirms one approval or one return with its reason. Cancel has the first focus. From the
  * dispatch until its answer nothing closes the dialog; the reducer refuses it.
  */
-export function MemberImportDecisionDialog({ view, dispatch }: Props) {
+export function MemberImportDecisionDialog({ view, dispatch, retryAccount }: Props) {
   const t = useTranslations('sponsors.memberImportReview');
   const shared = useTranslations('sponsors.memberImportStaff');
   const text = useReviewText();
@@ -43,7 +45,7 @@ export function MemberImportDecisionDialog({ view, dispatch }: Props) {
         data-wp18-theme="review"
         data-testid="import-review-dialog"
         closeLabel={t('dialog.close')}
-        aria-busy={sending}
+        aria-busy={sending && !retryAccount}
         onOpenAutoFocus={event => {
           event.preventDefault();
           cancel.current?.focus();
@@ -90,14 +92,24 @@ export function MemberImportDecisionDialog({ view, dispatch }: Props) {
               </div>
             </fieldset>
           )}
+          {retryAccount && (
+            <ImportRetryCard
+              testId="import-review-dialog-retry"
+              title={t('loadError')}
+              beside
+              onRetry={retryAccount}
+            />
+          )}
           <div className="grid gap-3">
             {/* While sending it keeps the focus, so it is not disabled for the browser. */}
             <Button
               type="button"
               data-testid="import-review-confirm"
               disabled={incomplete}
-              aria-disabled={sending || undefined}
-              onClick={() => dispatch({ type: 'confirm' })}
+              aria-disabled={Boolean(sending || retryAccount) || undefined}
+              onClick={() => {
+                if (!retryAccount) dispatch({ type: 'confirm' });
+              }}
             >
               {sending ? t('dialog.sending') : confirm}
             </Button>

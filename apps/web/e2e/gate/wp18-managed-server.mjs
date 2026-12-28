@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const WEB = fileURLToPath(new URL('../../', import.meta.url));
@@ -138,18 +139,39 @@ export function currentHead() {
   }).trim();
 }
 
-function launch() {
-  const env = managedEnvironment(process.env);
-  const server = standaloneServer(testedHead(process.env));
+/** Emit fixed diagnostics only. Driver errors can carry bare parameters and nested causes. */
+export function forwardManagedOutput(input, output) {
+  const lines = createInterface({ input, crlfDelay: Infinity, terminal: false });
+  lines.on('line', line => {
+    let message = '[redacted app output]';
+    if (/^\s*✓\s*Starting\.\.\./u.test(line)) message = 'Starting';
+    else if (/^\s*✓\s*Ready in\b/u.test(line)) message = 'Ready';
+    else if (line.includes('Failed query:')) message = 'Database query failed';
+    output.write(`[wp18 app] ${message}\n`);
+  });
+}
+
+export function spawnManagedServer(server, env, { stdout, stderr } = process) {
   const child = spawn(process.execPath, [server], {
     cwd: path.dirname(server),
     env,
-    stdio: 'inherit',
+    stdio: ['inherit', 'pipe', 'pipe'],
   });
+  forwardManagedOutput(child.stdout, stdout);
+  forwardManagedOutput(child.stderr, stderr);
+  return child;
+}
+
+function launch() {
+  const env = managedEnvironment(process.env);
+  const server = standaloneServer(testedHead(process.env));
+  const child = spawnManagedServer(server, env);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.on(signal, () => child.kill(signal));
   child.on('error', () => process.exit(1));
-  child.on('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 1)));
+  child.on('close', (code, signal) => {
+    process.exitCode = signal ? 1 : (code ?? 1);
+  });
   // The harness reads the real child environment and arguments from this process identifier.
   try {
     if (process.env.WP18_MANAGED_PID_FILE)

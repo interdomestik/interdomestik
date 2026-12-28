@@ -11,6 +11,7 @@ import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
+import { useMemberImportAccountRetry } from '@/components/membership/use-member-import-scope';
 import { useStaffImportText } from './use-staff-import-text';
 
 const FOCUS: Record<State['focus']['to'], string> = {
@@ -104,11 +105,13 @@ function useAnnouncement(state: State): string {
 function Opened(): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportStaff');
   const [state, dispatch] = useStaffImport();
+  const retryAccount = useMemberImportAccountRetry();
   const region = useRef<HTMLDivElement>(null);
   const announcement = useAnnouncement(state);
   const { epochNo, scope } = state;
   const focus = useMemberImportFocus(region, state.focus, FOCUS);
   const uncertain = scope.lists !== null && scope.read === 'failed';
+  const canShowRetryBeside = scope.lists !== null || scope.read === 'loading';
   return (
     <div ref={region} {...focus} className="min-w-0">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -120,7 +123,7 @@ function Opened(): React.JSX.Element {
         aria-busy={!scope.lists && scope.read === 'loading'}
       >
         <div className="w-full min-w-0 max-w-[40rem] space-y-4">
-          {uncertain && (
+          {((retryAccount && canShowRetryBeside) || uncertain) && (
             <ImportRetryCard
               testId="staff-import-uncertain"
               title={t('loadError')}

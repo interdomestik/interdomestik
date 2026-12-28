@@ -4,6 +4,7 @@ import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
+import { useMemberImportAccountRetry } from '@/components/membership/use-member-import-scope';
 import { cn } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
@@ -75,12 +76,14 @@ type Frame = Readonly<{
 function Opened({ head, foot }: Frame): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
   const [state, dispatch] = useReview();
+  const retryAccount = useMemberImportAccountRetry();
   const region = useRef<HTMLDivElement>(null);
   // The events of the dialog reach this region through React, although it is outside it in the DOM.
   const focus = useMemberImportFocus(region, state.focus, FOCUS);
   const announcement = useAnnouncement(state);
   const { epochNo, scope } = state;
   const dialog = dialogOf(state);
+  const canShowRetryBeside = !dialog && (scope.lists !== null || scope.read === 'loading');
   const view = viewOf(state);
   const record = view === 'detail';
   const uncertain = scope.lists !== null && scope.read === 'failed';
@@ -102,7 +105,7 @@ function Opened({ head, foot }: Frame): React.JSX.Element {
               !record && view !== 'queue' && 'max-w-[40rem]'
             )}
           >
-            {uncertain && (
+            {((retryAccount && canShowRetryBeside) || uncertain) && (
               <ImportRetryCard
                 testId="import-review-uncertain"
                 title={t('loadError')}
@@ -117,7 +120,14 @@ function Opened({ head, foot }: Frame): React.JSX.Element {
         {!record && <MemberImportReviewHistory state={state} dispatch={dispatch} />}
         {!record && foot}
       </div>
-      {dialog && <MemberImportDecisionDialog key={epochNo} view={dialog} dispatch={dispatch} />}
+      {dialog && (
+        <MemberImportDecisionDialog
+          key={epochNo}
+          view={dialog}
+          dispatch={dispatch}
+          retryAccount={retryAccount}
+        />
+      )}
     </div>
   );
 }

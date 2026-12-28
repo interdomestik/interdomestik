@@ -3,13 +3,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   LaunchRefusal,
+  forwardManagedOutput,
   managedEnvironment,
+  spawnManagedServer,
   standaloneServer,
   testedHead,
 } from '../../apps/web/e2e/gate/wp18-managed-server.mjs';
@@ -133,6 +137,61 @@ test('the app gets exactly the two logins and an explicit environment', () => {
     () => managedEnvironment({ ...MANAGED, WP18_SETUP_CANARY: 'canary-setup' }),
     /harness-only settings/u
   );
+});
+
+test('the app log redacts split query parameters, cookies, credentials and secret settings', async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let logged = '';
+  output.setEncoding('utf8').on('data', chunk => (logged += chunk));
+  const closed = once(input, 'end');
+  forwardManagedOutput(input, output);
+
+  const log = [
+    '✓ Ready in 123ms',
+    'Error: Failed query: select * from session where token = $1',
+    'params: canary-session-token',
+    'Set-Cookie: better-auth.session_token=canary-cookie; HttpOnly',
+    `cookie: second=canary-other-cookie; first=canary-cookie`,
+    `connection failed: ${IDENTITY}`,
+    ...Object.keys(MANAGED)
+      .filter(name => name === 'BETTER_AUTH_SECRET' || name === 'MEMBER_IMPORT_HMAC_KEY_V1')
+      .map(name => `${name}=${MANAGED[name]}`),
+    MANAGED.WP18_MANAGED_RUN_ID,
+    'failed with database password canary-23456789-pass',
+  ].join('\r\n');
+  // Separate every byte, including inside the UTF-8 startup marker and between CR and LF.
+  for (const byte of Buffer.from(log)) input.write(Buffer.of(byte));
+  input.end();
+  await closed;
+  assert.match(logged, /Ready/u);
+  assert.match(logged, /Database query failed/u);
+  assert.match(logged, /redacted/u);
+  assert.doesNotMatch(logged, /canary-|interdomestik_wp18_identity_/u);
+});
+
+test('the spawned app sends both streams through the redactor and reports its exit code', async t => {
+  const web = mkdtempSync(path.join(tmpdir(), 'wp18-output-'));
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  const server = path.join(web, 'server.cjs');
+  writeFileSync(
+    server,
+    `process.stdout.write('✓ Ready in 10ms\\n' + process.env.BETTER_AUTH_SECRET);
+     process.stderr.write('Failed query: select from session\\nparams: canary-token');
+     process.exitCode = 7;`
+  );
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  let out = '';
+  let err = '';
+  stdout.setEncoding('utf8').on('data', chunk => (out += chunk));
+  stderr.setEncoding('utf8').on('data', chunk => (err += chunk));
+
+  const child = spawnManagedServer(server, managedEnvironment(environment({})), { stdout, stderr });
+  assert.deepEqual(await once(child, 'close'), [7, null]);
+  assert.match(out, /Ready/u);
+  assert.match(err, /Database query failed/u);
+  assert.doesNotMatch(out + err, /canary-/u);
 });
 
 test('the launcher serves only a build of the commit the harness fixed', t => {

@@ -32,7 +32,7 @@ import * as authModule from '@/lib/auth';
 import { seedMember, type localAuth } from '@/lib/auth/better-auth-sqlite.test-support';
 import { runAuthenticatedAction } from '@/lib/safe-action';
 import { listReviewableImports } from './review';
-import { listStaffImports } from './staff';
+import { listStaffImports, previewAssignedImport } from './staff';
 
 const { auth, sqlite: store } = authModule as unknown as ReturnType<typeof localAuth>;
 const sqlite = store!;
@@ -171,6 +171,41 @@ describe('the requests of the staff screen over the real answers', () => {
     await expect(
       perform({ id: 1, after: 0, kind: 'check', source }, () => false)
     ).resolves.toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(reads.evaluateUpload).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'text/csv'])(
+    'admits a CSV with browser type %j after multipart transport',
+    async type => {
+      const file = new File(['synthetic'], 'list.csv', { type });
+      const source = { file, entity, predecessor: null };
+      const checked = await perform({ id: 1, after: 0, kind: 'check', source }, () => true);
+      if (!checked?.copy) throw new Error('Expected a private copy');
+
+      const body = new FormData();
+      body.set('file', checked.copy);
+      body.set('entity', entity);
+      body.set('mode', 'new');
+      const request = new Request('http://localhost', { method: 'POST', body });
+      const decoded = await request.formData();
+      expect(await previewAssignedImport(undefined, decoded)).toMatchObject({
+        success: true,
+        data: { status: 'eligible' },
+      });
+      expect(decoded.get('file')).toMatchObject({ name: 'list.csv', type: 'text/csv' });
+    }
+  );
+
+  it.each([
+    ['list.txt', ''],
+    ['list.csv', 'text/plain'],
+  ])('refuses %s with type %j before reading any bytes', async (name, type) => {
+    const file = new File(['synthetic'], name, { type });
+    const read = vi.spyOn(file, 'arrayBuffer');
+    const source = { file, entity, predecessor: null };
+    const checked = await perform({ id: 1, after: 0, kind: 'check', source }, () => true);
+    expect(checked).toEqual({ answer: { status: 'failed', code: 'invalid' } });
     expect(read).not.toHaveBeenCalled();
     expect(reads.evaluateUpload).not.toHaveBeenCalled();
   });
