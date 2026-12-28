@@ -3,6 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import type { ClaimMatterAllowanceDto } from '@/features/claims/tracking/types';
+import {
+  failInformationRequestRead,
+  readInformationRequests,
+  verifyEmptyInformationRequestRead,
+} from '../../../../../../../e2e/gate/information-request-read-projection.fixture';
 vi.mock('@interdomestik/domain-claims', () => ({
   getInformationRequests: vi.fn(() => Promise.resolve<PublicInformationRequest[]>([])),
 }));
@@ -130,6 +135,19 @@ describe('ClaimDetailsPage', () => {
     const call = vi.mocked(getInformationRequests).mock.calls.at(-1)!;
     expect(call[1]).toBe(authority);
     expect(call[2]).toBe('claim-1');
+  });
+
+  it('exposes exactly one member request projection to the read-recovery fixture', async () => {
+    render(await ClaimDetailsPage({ params: Promise.resolve({ locale: 'en', id: 'claim-1' }) }));
+    const body = `0:${JSON.stringify(hoisted.memberClaimDetailOpsPageMock.mock.lastCall?.[0])}\n`;
+    const target = {
+      audience: 'member',
+      claimId: 'claim-1',
+      pathname: '/en/member/claims/claim-1',
+    } as const;
+
+    verifyEmptyInformationRequestRead(body, target);
+    expect(readInformationRequests(failInformationRequestRead(body, target), target)).toBeNull();
   });
 
   it('renders the acceptance step and never reads claim data for a refused request', async () => {

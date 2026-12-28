@@ -104,6 +104,7 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       hasPhaseLabel={phase !== null}
       informationRequests={
         <MemberClaimInformationRequests
+          audience="member"
           claimId={id}
           requests={informationRequests}
           confirmationLabel={t('memberCase.case.whatConfirmed')}

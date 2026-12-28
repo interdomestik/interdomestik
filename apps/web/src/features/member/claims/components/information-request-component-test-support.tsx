@@ -37,6 +37,7 @@ export function ClaimInformationRequests({
   if (props.audience === 'staff') return <SharedRequests {...props} />;
   return (
     <MemberClaimInformationRequests
+      audience={props.audience}
       claimId={props.claimId}
       requests={props.requests}
       confirmationLabel={showConfirmation ? t('whatConfirmed') : undefined}

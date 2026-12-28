@@ -596,7 +596,8 @@
     ],
     "gate/member-upload-request-race.spec.ts": [
       ["a request arriving during a general upload still leads after storage"],
-      ["a stale link to A keeps B open and the new receipt unlinked"]
+      ["a stale link to A keeps B open and the new receipt unlinked"],
+      ["the hero and each open request card link to the correct upload"]
     ],
     "gate/member-upload-steps.spec.ts": [
       [
