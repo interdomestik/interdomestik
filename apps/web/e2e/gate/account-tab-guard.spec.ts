@@ -113,7 +113,7 @@ test('Back from the website after a role switch never shows a member case title'
   const { origin, locale } = getProjectUrlInfo(info);
   await signIn(page, 'member', info);
   const memberHome = page.url();
-  await page.getByTestId('member-home-more').locator('summary').click();
+  await page.getByTestId('role-shell').getByTestId('member-home-more').locator('summary').click();
   const caseTitles =
     '[data-testid="member-home-view"] a[href*="/member/claims/"] [data-slot="row-title"]';
   await expect(page.locator(caseTitles).filter({ visible: true }).first()).toBeVisible();
@@ -278,8 +278,11 @@ test('reveals a returning member page and focuses and scrolls to its fragment', 
   await expect(anchor).toBeInViewport();
   await page.keyboard.press('Tab');
   await expect(
-    page.getByRole('link').filter({
-      has: page.getByTestId('member-help-incident-guide-link'),
-    })
+    page
+      .getByTestId('role-shell')
+      .getByRole('link')
+      .filter({
+        has: page.getByTestId('member-help-incident-guide-link'),
+      })
   ).toBeFocused();
 });

@@ -99,7 +99,7 @@ it.each([
 ])('handles a streamed fragment when $scenario', async ({ link, beforeWatch, blur }) => {
   localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);
   window.history.replaceState(null, '', '/sq/member#anchor');
-  render(<a href="/sq">Outside</a>);
+  render(<a href="https://example.invalid/">Outside</a>);
   if (beforeWatch) screen.getByRole('link', { name: 'Outside' }).focus();
   render(portal(<a href="/sq/member">Inside</a>));
 
