@@ -1,3 +1,6 @@
+import { fetchViewer, response, staff } from '@/components/shell/account-tab-guard.test-support';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
+import type { useStaffImport } from '../use-staff-import';
 import messages from '@/messages/en/sponsors.json';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,11 +27,22 @@ vi.mock('next-intl', importActual => importActual());
 import {
   PersonalImportScreen,
   resetImportScreen,
-  resumeList,
+  pageList,
 } from '@/components/membership/member-import-screen.test-support';
 export { deferred, settle } from '@/components/membership/member-import-screen.test-support';
-import { ImportTestAccount } from '@/components/membership/member-import-account.test-support';
 import { StaffMemberImport } from './StaffMemberImport';
+
+const current = vi.hoisted(() => ({ page: () => undefined as void }));
+vi.mock('../use-staff-import', async importActual => {
+  const actual = await importActual<typeof import('../use-staff-import')>();
+  return {
+    useStaffImport(expected: string): ReturnType<typeof useStaffImport> {
+      const result = actual.useStaffImport(expected);
+      current.page = () => result.act({ type: 'page', page: result.state.scope.pages });
+      return result;
+    },
+  };
+});
 
 export const copy = messages.sponsors.memberImportStaff;
 export const file = (name = 'list.csv', content = 'a,b') =>
@@ -101,17 +115,20 @@ export async function clickStaffControl(user: User, testId: string) {
   await user.click(control);
 }
 
-export const screenOf = (key?: string, locale = 'en', catalogue = messages) => (
+export const screenOf = (
+  key?: string,
+  locale = 'en',
+  catalogue = messages,
+  expected = accountTabViewer(staff)
+) => (
   <NextIntlClientProvider locale={locale} timeZone="Europe/Skopje" messages={catalogue}>
-    <ImportTestAccount>
-      <StaffMemberImport key={key} />
-    </ImportTestAccount>
+    <StaffMemberImport key={key} expected={expected} />
   </NextIntlClientProvider>
 );
 export function Personal(props: Readonly<{ first: string; next: string }>) {
   return (
     <PersonalImportScreen {...props} refreshShell={mocks.refreshShell}>
-      {person => <StaffMemberImport key={person} />}
+      {person => <StaffMemberImport key={person} expected={accountTabViewer(staff)} />}
     </PersonalImportScreen>
   );
 }
@@ -160,10 +177,11 @@ export function arrive(field: HTMLInputElement, chosen: File) {
   fireEvent.change(field, { target: { files: [chosen] } });
 }
 
-export const resume = (answer?: unknown) => resumeList(mocks.list, answer);
+export const turnPage = (answer?: unknown) => pageList(mocks.list, current.page, answer);
 
 export function installScreenMocks() {
   beforeEach(() => {
+    fetchViewer.mockImplementation(() => Promise.resolve(response(staff)));
     resetImportScreen('staff', mocks);
     mocks.list.mockResolvedValue(imports());
     mocks.preview.mockResolvedValue(eligible());

@@ -15,7 +15,7 @@ import {
   mocks,
   ready,
   rejected,
-  resume,
+  turnPage,
   screenOf,
   settle,
   submission,
@@ -161,19 +161,21 @@ describe('selection', () => {
     const field = screen.getByLabelText(copy.file);
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
+    const page = turnPage();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
     // The browser reports the file to the field whose dialog it was, after that field was replaced.
     expect(field).not.toBeInTheDocument();
     fireEvent.change(field, { target: { files: [file('late.csv')] } });
     await settle(answer, imports());
+    await page;
     expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('late.csv');
   });
 
   it('forgets the file when the assignment ends', async () => {
     const user = await ready();
     await user.upload(screen.getByLabelText(copy.file), file());
-    await resume(imports({ entities: [] }));
-    await resume(imports());
+    await turnPage(imports({ entities: [] }));
+    await turnPage(imports());
     expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
   });
 });
@@ -228,7 +230,9 @@ describe('the view on a phone', () => {
     };
     const user = await ready();
     expect(shown).toHaveLength(0);
-    await resume();
+    await act(async () => {
+      fireEvent.focus(window);
+    });
     expect(shown).toHaveLength(0);
     await check(user);
     const heading = within(await screen.findByTestId('staff-import-eligible')).getByRole('heading');
@@ -245,18 +249,20 @@ describe('the view on a phone', () => {
   });
 });
 
-describe('after focus or resume', () => {
+describe('after an explicit page change', () => {
   it('ends the check, keeps the file, and moves the lost focus to the card', async () => {
     const user = await ready();
     await check(user);
     await user.click(await screen.findByRole('checkbox'));
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
-    act(() => void globalThis.dispatchEvent(new Event('focus')));
+    const page = turnPage();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
     expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('list.csv');
     expect(screen.getByRole('status')).toHaveTextContent(copy.refreshing);
     await settle(answer, imports());
+    await page;
     expect(screen.getByTestId('staff-import-note-checkCleared')).toBeVisible();
     expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
     expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
@@ -266,7 +272,7 @@ describe('after focus or resume', () => {
     const user = await ready();
     await check(user);
     await screen.findByTestId('staff-import-eligible');
-    await resume(failure('SERVICE_UNAVAILABLE'));
+    await turnPage(failure('SERVICE_UNAVAILABLE'));
     expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('list.csv');
     mocks.list.mockResolvedValue(imports());
@@ -281,7 +287,7 @@ describe('after focus or resume', () => {
     await check(user);
     await screen.findByTestId('staff-import-eligible');
     mocks.list.mockResolvedValue(imports({ viewer: 'viewer-2' }));
-    await resume();
+    await turnPage();
     expect(await screen.findByTestId('staff-import-note-sessionChanged')).toBeVisible();
     expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
     expect(mocks.refreshShell).toHaveBeenCalledOnce();

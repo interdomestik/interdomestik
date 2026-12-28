@@ -98,7 +98,7 @@ export type Event =
   | Readonly<{ type: 'listed'; id: number; answer: ListAnswer }>
   | Readonly<{ type: 'answered'; id: number; answer: ReviewAnswer }>
   | Readonly<{ type: 'interrupted'; id: number; unsent: boolean }>
-  | Readonly<{ type: 'resume' | 'retry' }>
+  | Readonly<{ type: 'ended' | 'retry' }>
   | Readonly<{ type: 'page'; pages: Partial<Pages> }>
   | Readonly<{ type: 'open'; listId: string }>
   | Readonly<{ type: 'choose'; choice: Choice }>

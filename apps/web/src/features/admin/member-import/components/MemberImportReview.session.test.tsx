@@ -1,14 +1,15 @@
+import { guardedScreen } from '@/components/membership/member-import-screen.test-support';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import {
   admin,
   announceMarker,
   fetchViewer,
-  guardedScreen,
   holdResponse,
   htmlResponse,
   marker,
   response,
 } from '@/components/shell/account-tab-guard.test-support';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -25,33 +26,34 @@ import {
   Personal,
   ready,
   recorded,
-  resume,
+  turnPage,
   screenOf,
   settle,
-  shared,
 } from './MemberImportReview.test-support';
 
 // The refresh really replaces the screen here, so what a remount loses is lost here too.
 vi.mock('next-intl', importActual => importActual());
 installScreenMocks();
 
-it('recovers the review screen immediately after a focus check returns 503', async () => {
+it('retries opening a review after a 503 with the same control', async () => {
   marker(admin);
   render(guardedScreen(admin, screenOf()));
-  await screen.findByTestId('import-review-queue');
+  const open = await screen.findByTestId('import-review-open');
   fetchViewer.mockResolvedValueOnce(htmlResponse('', 503));
-  await act(() => Promise.resolve(fireEvent.focus(window)));
-  const retry = await screen.findByRole('button', { name: shared.retry });
+  const user = userEvent.setup();
+  await user.click(open);
+  expect(await screen.findByTestId('import-review-account-notice')).toBeVisible();
   expect(mocks.list).toHaveBeenCalledOnce();
+  expect(mocks.review).not.toHaveBeenCalled();
 
-  fetchViewer.mockResolvedValueOnce(response(admin));
-  await userEvent.setup().click(retry);
-  expect(await screen.findByTestId('import-review-queue')).toBeVisible();
-  expect(fetchViewer).toHaveBeenCalledTimes(2);
-  expect(mocks.list).toHaveBeenCalledTimes(2);
+  mocks.review.mockResolvedValueOnce(pending());
+  await user.click(open);
+  expect(await screen.findByTestId('import-review-detail')).toBeVisible();
+  expect(mocks.list).toHaveBeenCalledOnce();
+  expect(mocks.review).toHaveBeenCalledOnce();
 });
 
-it('offers account retry inside a pending decision and waits for the server result', async () => {
+it('delivers a sent decision answer while the main guard recovers from a 503', async () => {
   marker(admin);
   const decision = deferred();
   mocks.review.mockResolvedValueOnce(pending());
@@ -67,13 +69,8 @@ it('offers account retry inside a pending decision and waits for the server resu
   await announceMarker();
   await failCheck(htmlResponse('', 503));
   const dialog = screen.getByRole('dialog');
-  const retry = within(dialog).getByRole('button', { name: shared.retry });
-  await settle(decision, recorded());
-  expect(screen.queryByTestId('import-review-result-recorded')).not.toBeInTheDocument();
-
   mocks.list.mockResolvedValue(lists([], [past('rejected')]));
-  fetchViewer.mockResolvedValueOnce(response(admin));
-  await user.click(retry);
+  await settle(decision, recorded());
   expect(await screen.findByTestId('import-review-result-recorded')).toBeVisible();
   expect(dialog).not.toBeInTheDocument();
   expect(mocks.decide).toHaveBeenCalledOnce();
@@ -82,13 +79,14 @@ it('offers account retry inside a pending decision and waits for the server resu
 
 describe('another reviewer under the open screen', () => {
   it.each(['approve', 'return'] as const)(
-    'drops a prepared %s that arrives while the account guard is checking',
+    'drops a prepared %s when its own account ask has no answer',
     async choice => {
       const reviewer = { ...admin, role: 'tenant_admin' };
       marker(reviewer);
       const prepared = deferred();
       mocks.review.mockResolvedValueOnce(pending()).mockReturnValueOnce(prepared.promise);
-      render(guardedScreen(reviewer, screenOf()));
+      fetchViewer.mockImplementation(() => Promise.resolve(response(reviewer)));
+      render(guardedScreen(reviewer, screenOf(accountTabViewer(reviewer))));
       const user = userEvent.setup();
       await user.click(await screen.findByTestId('import-review-open'));
       if (choice === 'return') await chooseReturn(user);
@@ -96,12 +94,11 @@ describe('another reviewer under the open screen', () => {
       await confirm(user);
       expect(mocks.review).toHaveBeenCalledTimes(2);
       const finishCheck = holdResponse();
-      await announceMarker();
       await settle(prepared, ready());
+      await finishCheck(htmlResponse('', 503));
       expect(mocks.decide).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      const verified = choice === 'approve' ? reviewer : { ...reviewer, id: 'reviewer-peer' };
-      await finishCheck(response(verified));
+      expect(screen.getByRole('status')).toHaveTextContent(copy.note.notSent);
       expect(mocks.decide).not.toHaveBeenCalled();
     }
   );
@@ -115,7 +112,7 @@ describe('another reviewer under the open screen', () => {
     await user.click(await screen.findByTestId('import-review-open'));
     const before = await screen.findByTestId('import-review-detail');
     mocks.list.mockResolvedValue(lists([], [], { viewer: 'viewer-2' }));
-    await resume();
+    await turnPage();
     expect(await screen.findByTestId('import-review-note-sessionChanged')).toBeVisible();
     expect(mocks.refreshShell).toHaveBeenCalledOnce();
     expect(before).not.toBeInTheDocument();

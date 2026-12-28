@@ -1,9 +1,13 @@
 import messages from '@/messages/en/sponsors.json';
+import common from '@/messages/en/common.json';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
+import { AccountTabGuard } from '@/components/shell/account-tab-guard';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { staff } from '@/components/shell/account-tab-guard.test-support';
 import { act, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { vi, type Mock } from 'vitest';
-import { ImportTestAccount } from './member-import-account.test-support';
 import { hold } from './member-import-sealed';
 import { MemberImportSession } from './member-import-session';
 
@@ -22,19 +26,20 @@ export const settle = (request: ReturnType<typeof deferred>, value: unknown) =>
     await Promise.resolve();
   });
 
-/** The tab regains focus and waits for the list read it starts. */
-export async function resumeList(list: Mock, answer?: unknown) {
+/** Explicit page event covering the collapse a focus event no longer causes. */
+export async function pageList(list: Mock, page: () => void, answer?: unknown) {
   if (answer) list.mockResolvedValueOnce(answer);
   const before = list.mock.calls.length;
   await act(async () => {
-    globalThis.dispatchEvent(new Event('focus'));
+    page();
     await Promise.resolve();
   });
   await waitFor(() => {
     if (list.mock.calls.length === before) throw new Error('no list read was started');
   });
   await act(async () => {
-    await list.mock.results.at(-1)?.value;
+    // The screen handles a rejected list; the test observes its resulting card.
+    await Promise.resolve(list.mock.results.at(-1)?.value).catch(() => undefined);
   });
 }
 
@@ -64,9 +69,19 @@ export function PersonalImportScreen({
   }, [next, refreshShell]);
   return (
     <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
-      <MemberImportSession>
-        <ImportTestAccount>{children(person)}</ImportTestAccount>
-      </MemberImportSession>
+      <MemberImportSession>{children(person)}</MemberImportSession>
     </NextIntlClientProvider>
+  );
+}
+
+export function guardedScreen(person: typeof staff, children: ReactNode) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider locale="en" messages={common}>
+        <AccountTabGuard viewer={accountTabViewer(person)} landing="/en">
+          {children}
+        </AccountTabGuard>
+      </NextIntlClientProvider>
+    </QueryClientProvider>
   );
 }

@@ -18,7 +18,7 @@ import {
   ready,
   recorded,
   renew,
-  resume,
+  turnPage,
   settle,
   submission,
 } from './StaffMemberImport.test-support';
@@ -39,7 +39,7 @@ describe('submission', () => {
     await user.click(screen.getByRole('checkbox', { name: copy.verify }));
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(screen.getByRole('heading', { name: copy.submitting })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: copy.submitting })).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent(copy.submitting);
     mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
     await settle(answer, recorded());
@@ -189,7 +189,7 @@ describe('recovery', () => {
   it('stays open when the assignment ends meanwhile, and says that it may be recorded', async () => {
     const user = await ready();
     await lose(user);
-    await resume(imports({ entities: [] }));
+    await turnPage(imports({ entities: [] }));
     expect(screen.queryByTestId('staff-import-no-assignment')).not.toBeInTheDocument();
     const card = screen.getByTestId('staff-import-result-unknown');
     expect(card).toHaveTextContent(copy.note.openDropped);

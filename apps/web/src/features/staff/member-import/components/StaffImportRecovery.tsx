@@ -8,10 +8,10 @@ import { Facts, ImportStatusCard } from '@/components/membership/member-import-c
 import { FormatIssues } from './StaffImportDiagnostics';
 import { useStaffImportText } from './use-staff-import-text';
 
-type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event> }>;
+type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event>; asking: boolean }>;
 
 /** A submission nobody has confirmed. The outcome comes first; renewal only after one check. */
-export function OpenCard({ owed, dispatch }: Props) {
+export function OpenCard({ owed, dispatch, asking }: Props) {
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
   const [leaving, setLeaving] = useState(false);
@@ -36,6 +36,7 @@ export function OpenCard({ owed, dispatch }: Props) {
           <Button
             type="button"
             data-testid="staff-import-check-outcome"
+            disabled={asking}
             onClick={() => dispatch({ type: 'outcome' })}
           >
             {t('checkOutcome')}
@@ -45,6 +46,7 @@ export function OpenCard({ owed, dispatch }: Props) {
               type="button"
               variant="outline"
               data-testid="staff-import-renew"
+              disabled={asking}
               onClick={() => dispatch({ type: 'renew' })}
             >
               {t('renew')}
@@ -67,6 +69,7 @@ export function OpenCard({ owed, dispatch }: Props) {
                 variant="outline"
                 aria-describedby={warningId}
                 data-testid="staff-import-leave"
+                disabled={asking}
                 onClick={() => dispatch({ type: 'leave', confirmed: true })}
               >
                 {t('abandon.leave')}

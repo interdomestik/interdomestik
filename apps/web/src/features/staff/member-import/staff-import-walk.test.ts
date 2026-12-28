@@ -37,14 +37,14 @@ const fail =
   (code: Parameters<typeof failed>[2]): Step =>
   ({ state }) =>
     failed('answered', state.request?.id ?? -1, code);
-const resume: Step = { type: 'resume' };
+const firstPage: Step = { type: 'page', page: 1 };
 const outcome: Step = { type: 'outcome' };
 const renew: Step = { type: 'renew' };
 const submit: Step = { type: 'submit', verified: true };
 
 const check = [
   { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: null },
-  { type: 'check' },
+  { type: 'check', of: sheet, copy: sheet },
   answer('eligible'),
 ] as const;
 const lost = [list('returned'), ...check, submit, fail('lost')] as const;
@@ -53,7 +53,7 @@ const correct = [
   list('returned'),
   { type: 'correct', listId: 'returned' },
   { type: 'chooseFile', file: correction, viewer: 'A', entity: 'entity-1', corrects: 'returned' },
-  { type: 'check' },
+  { type: 'check', of: correction, copy: correction },
   answer('eligible'),
 ] as const;
 
@@ -77,7 +77,7 @@ describe('R-03 on the staff screen', () => {
     expect(walk(...lost).state.owed).not.toBeNull();
     const { state, faults } = walk(
       ...lost,
-      resume,
+      firstPage,
       list('recorded'),
       answer('unknown'),
       ...conflict

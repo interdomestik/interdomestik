@@ -1,13 +1,14 @@
+import { guardedScreen } from '@/components/membership/member-import-screen.test-support';
 import {
   announceMarker,
-  guardedScreen,
+  fetchViewer,
   holdResponse,
   htmlResponse,
   marker,
   response,
   staff,
 } from '@/components/shell/account-tab-guard.test-support';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +23,7 @@ import {
   mocks,
   Personal,
   recorded,
-  resume,
+  turnPage,
   screenOf,
   settle,
   submission,
@@ -42,37 +43,31 @@ async function open(first: string, next: string) {
 const picker = () => screen.getByLabelText<HTMLInputElement>(copy.file);
 const second = (patch = {}) => imports({ viewer: 'viewer-2', ...patch });
 
-it.each(['button', 'online'] as const)(
-  'forces an account recheck after a 503 through %s and keeps the chosen file',
-  async recovery => {
-    marker(staff);
-    render(guardedScreen(staff, screenOf()));
-    const user = userEvent.setup();
-    await screen.findByTestId('staff-member-import');
-    const sheet = file();
-    await user.upload(picker(), sheet);
+it('retries the check after a 503 with the same control and keeps the chosen file', async () => {
+  marker(staff);
+  render(guardedScreen(staff, screenOf()));
+  const user = userEvent.setup();
+  await screen.findByTestId('staff-member-import');
+  const sheet = file();
+  await user.upload(picker(), sheet);
+  const checkButton = screen.getByTestId('staff-import-check');
+  fetchViewer.mockResolvedValueOnce(htmlResponse('', 503));
+  await user.click(checkButton);
+  expect(await screen.findByTestId('staff-import-account-notice')).toBeVisible();
+  expect(picker()).toBeVisible();
+  expect(picker().files?.[0]).toBe(sheet);
+  expect(mocks.list).toHaveBeenCalledOnce();
+  expect(mocks.preview).not.toHaveBeenCalled();
+  await act(async () => {
+    fireEvent(window, new Event('online'));
+  });
+  expect(mocks.preview).not.toHaveBeenCalled();
+  await user.click(checkButton);
+  await screen.findByTestId('staff-import-eligible');
+  expect(mocks.preview).toHaveBeenCalledOnce();
+});
 
-    const failCheck = holdResponse();
-    await announceMarker();
-    await failCheck(htmlResponse('', 503));
-    const retry = await screen.findByRole('button', { name: copy.retry });
-    expect(picker()).toBeVisible();
-    expect(picker().files?.[0]).toBe(sheet);
-    expect(mocks.list).toHaveBeenCalledOnce();
-
-    const finishCheck = holdResponse();
-    if (recovery === 'button') await user.click(retry);
-    else fireEvent(window, new Event('online'));
-    expect(retry).not.toBeInTheDocument();
-    expect(mocks.list).toHaveBeenCalledOnce();
-    await finishCheck(response(staff));
-    expect(picker().files?.[0]).toBe(sheet);
-    await check(user, sheet);
-    await screen.findByTestId('staff-import-eligible');
-  }
-);
-
-it('keeps a sent submission answer until the guard confirms the same account', async () => {
+it('delivers a sent submission answer while main checks the account', async () => {
   marker(staff);
   const submitted = deferred();
   mocks.submit.mockReturnValueOnce(submitted.promise);
@@ -85,13 +80,10 @@ it('keeps a sent submission answer until the guard confirms the same account', a
 
   const finishCheck = holdResponse();
   await announceMarker();
-  await settle(submitted, recorded());
-  expect(screen.queryByTestId('staff-import-result-recorded')).not.toBeInTheDocument();
-  expect(mocks.list).toHaveBeenCalledOnce();
-
   mocks.list.mockResolvedValueOnce(imports({ submissions: [submission('list-1')] }));
-  await finishCheck(response(staff));
+  await settle(submitted, recorded());
   expect(await screen.findByTestId('staff-import-result-recorded')).toBeVisible();
+  await finishCheck(response(staff));
   expect(mocks.submit).toHaveBeenCalledOnce();
 });
 
@@ -105,6 +97,14 @@ describe('another person under the open screen', () => {
       } else if (change === 'remount') {
         await open('person-1', 'person-2');
       } else {
+        mocks.list.mockResolvedValue(
+          imports({
+            entities: [
+              { id: 'entity-1', name: 'Entity' },
+              { id: 'entity-2', name: 'Other entity' },
+            ],
+          })
+        );
         render(
           <StrictMode>
             <Personal first="person-1" next="person-1" />
@@ -117,18 +117,30 @@ describe('another person under the open screen', () => {
       Object.defineProperty(sheet, 'arrayBuffer', { value: read });
       await screen.findByTestId('staff-member-import');
       expect(mocks.list).toHaveBeenCalledOnce();
-      await check(userEvent.setup(), sheet);
+      const user = userEvent.setup();
+      if (change === 'assignment')
+        await user.selectOptions(screen.getByLabelText(copy.entity), 'entity-1');
+      await check(user, sheet);
       expect(read).toHaveBeenCalledOnce();
 
-      if (change === 'marker') marker({ ...staff, id: 'staff-peer' });
-      else if (change === 'remount') {
-        mocks.list.mockResolvedValue(second());
-        await resume();
-        await screen.findByTestId('staff-import-note-sessionChanged');
-        expect(mocks.refreshShell).toHaveBeenCalledOnce();
+      if (change === 'marker') {
+        const answer = holdResponse();
+        await settle(bytes, new ArrayBuffer(3));
+        marker({ ...staff, id: 'staff-peer' });
+        await answer(response(staff));
+        expect(await screen.findByTestId('staff-import-account-notice')).toBeVisible();
+        // The ask failed without changing the selection.
+        expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('previous.csv');
+        expect(mocks.preview).not.toHaveBeenCalled();
+        return;
+      }
+      if (change === 'remount') {
+        // A real shell refresh replaces the opening and invalidates its pending copy.
+        act(() => {
+          mocks.refreshShell();
+        });
       } else {
-        await resume(imports({ entities: [{ id: 'entity-2', name: 'Other entity' }] }));
-        await screen.findByTestId('staff-member-import');
+        await user.selectOptions(screen.getByLabelText(copy.entity), 'entity-2');
       }
 
       await settle(bytes, new ArrayBuffer(3));
@@ -143,7 +155,7 @@ describe('another person under the open screen', () => {
     await user.upload(picker(), file('list-of-person-1.csv'));
     const before = picker();
     mocks.list.mockResolvedValue(second());
-    await resume();
+    await turnPage();
     expect(await screen.findByTestId('staff-import-note-sessionChanged')).toBeVisible();
     await waitFor(() => expect(before).not.toBeInTheDocument());
     expect(mocks.refreshShell).toHaveBeenCalledOnce();
@@ -158,7 +170,7 @@ describe('another person under the open screen', () => {
     await check(user, file('list-of-person-1.csv'));
     await screen.findByTestId('staff-import-eligible');
     mocks.list.mockResolvedValue(second());
-    await resume();
+    await turnPage();
     const note = await screen.findByTestId('staff-import-note-sessionChanged');
     expect(note).not.toHaveTextContent('person-1');
     expect(document.body.innerHTML).not.toContain('person-1');
@@ -180,7 +192,7 @@ describe('the native file field', () => {
     await user.upload(picker(), file());
     expect(picker().files).toHaveLength(1);
     mocks.list.mockResolvedValue(second());
-    await resume();
+    await turnPage();
     await screen.findByTestId('staff-import-choose');
     expect(picker().files).toHaveLength(0);
     expect(picker().value).toBe('');

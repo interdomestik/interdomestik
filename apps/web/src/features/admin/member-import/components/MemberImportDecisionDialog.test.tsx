@@ -15,7 +15,7 @@ import {
   ready,
   reason,
   recorded,
-  resume,
+  turnPage,
   settle,
   shared,
 } from './MemberImportReview.test-support';
@@ -119,16 +119,18 @@ describe('the decision dialog', () => {
     expect(mocks.decide).toHaveBeenCalledOnce();
   });
 
-  it('goes with its choice at a return, and the evidence is read again', async () => {
+  it('goes with its choice on a page change, and the evidence is read again', async () => {
     const user = await open();
     await chooseReturn(user);
     const answer = deferred();
     mocks.list.mockReturnValueOnce(answer.promise);
-    fireEvent.focus(globalThis.window);
+    const page = turnPage();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(dialog()).not.toBeInTheDocument();
     expect(screen.queryByTestId('import-review-detail')).not.toBeInTheDocument();
     mocks.review.mockResolvedValueOnce(pending('ready', { view: 'view-2' }));
     await settle(answer, lists());
+    await page;
     const card = await screen.findByTestId('import-review-detail');
     expect(dialog()).not.toBeInTheDocument();
     expect(within(card).getByRole('heading', { level: 1 })).toHaveFocus();
@@ -145,7 +147,7 @@ describe('the decision dialog', () => {
     const user = await open();
     await chooseReturn(user);
     mocks.list.mockRejectedValueOnce(new Error('offline'));
-    fireEvent.focus(globalThis.window);
+    await turnPage();
     const retry = await screen.findByRole('button', { name: shared.retry });
     expect(dialog()).not.toBeInTheDocument();
     mocks.list.mockRejectedValueOnce(new Error('offline'));
@@ -160,7 +162,7 @@ describe('the decision dialog', () => {
   it('closes when a peer decides, and moves the lost focus to the result', async () => {
     const user = await open();
     await chooseReturn(user);
-    await resume(lists([], [past('approved')]));
+    await turnPage(lists([], [past('approved')]));
     expect(dialog()).not.toBeInTheDocument();
     const card = screen.getByTestId('import-review-result-decided');
     expect(within(card).getByRole('heading')).toHaveFocus();

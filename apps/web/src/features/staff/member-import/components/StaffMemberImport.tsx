@@ -11,7 +11,6 @@ import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
-import { useMemberImportAccountRetry } from '@/components/membership/use-member-import-scope';
 import { useStaffImportText } from './use-staff-import-text';
 
 const FOCUS: Record<State['focus']['to'], string> = {
@@ -102,16 +101,14 @@ function useAnnouncement(state: State): string {
 }
 
 /** One opening of the screen. */
-function Opened(): React.JSX.Element {
+function Opened({ expected }: Readonly<{ expected: string }>): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportStaff');
-  const [state, dispatch] = useStaffImport();
-  const retryAccount = useMemberImportAccountRetry();
+  const { state, act: dispatch, asking, notice, over } = useStaffImport(expected);
   const region = useRef<HTMLDivElement>(null);
   const announcement = useAnnouncement(state);
   const { epochNo, scope } = state;
   const focus = useMemberImportFocus(region, state.focus, FOCUS);
   const uncertain = scope.lists !== null && scope.read === 'failed';
-  const canShowRetryBeside = scope.lists !== null || scope.read === 'loading';
   return (
     <div ref={region} {...focus} className="min-w-0">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -123,29 +120,39 @@ function Opened(): React.JSX.Element {
         aria-busy={!scope.lists && scope.read === 'loading'}
       >
         <div className="w-full min-w-0 max-w-[40rem] space-y-4">
-          {((retryAccount && canShowRetryBeside) || uncertain) && (
+          {notice && (
+            <ImportRetryCard testId="staff-import-account-notice" title={t('loadError')} beside />
+          )}
+          {uncertain && (
             <ImportRetryCard
               testId="staff-import-uncertain"
               title={t('loadError')}
               beside
+              asking={asking}
               onRetry={() => dispatch({ type: 'retry' })}
             />
           )}
           {/* Another epoch is another card: no tick, file field or open warning comes with it. */}
           {scope.lists?.entities.length ? <ImportSteps state={state} /> : null}
-          <StaffImportCard key={epochNo} state={state} dispatch={dispatch} />
+          <StaffImportCard
+            key={epochNo}
+            state={state}
+            dispatch={dispatch}
+            asking={asking}
+            over={over}
+          />
         </div>
-        <StaffMemberImportHistory state={state} dispatch={dispatch} />
+        <StaffMemberImportHistory state={state} dispatch={dispatch} asking={asking} />
       </div>
     </div>
   );
 }
 
 /** Assigned preview, self-verification, submission and recovery for one staff member. */
-export function StaffMemberImport(): React.JSX.Element {
+export function StaffMemberImport({ expected }: Readonly<{ expected: string }>): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportStaff');
   const opening = useMemberImportOpening();
-  if (opening !== null) return <Opened key={opening} />;
+  if (opening !== null) return <Opened key={opening} expected={expected} />;
   return (
     <div className="w-full min-w-0 max-w-[40rem]" aria-busy>
       <ImportStatusCard testId="staff-import-loading" look="waiting" title={t('loading')} />

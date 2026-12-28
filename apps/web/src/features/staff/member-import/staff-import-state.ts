@@ -66,7 +66,7 @@ type Parts = Readonly<{
   lists: StaffImports;
   answer: ImportAnswer;
   flow: Flow;
-  request: Readonly<{ kind: 'check'; source: Source }>;
+  request: Readonly<{ kind: 'check'; source: Draft; of: File }>;
   own: Kept;
   original: Original;
   about: null;
@@ -88,9 +88,9 @@ export type ImportRequest = NonNullable<State['request']>;
 
 export type Event =
   | Readonly<{ type: 'listed'; id: number; answer: ListAnswer }>
-  | Readonly<{ type: 'answered'; id: number; answer: ImportAnswer; copy?: File }>
+  | Readonly<{ type: 'answered'; id: number; answer: ImportAnswer }>
   | Readonly<{ type: 'interrupted'; id: number; unsent: boolean }>
-  | Readonly<{ type: 'resume' | 'retry' }>
+  | Readonly<{ type: 'ended' | 'retry' }>
   | Readonly<{ type: 'page'; page: number }>
   /**
    * The file dialog reports to the field that opened it, also after that field was replaced. What it
@@ -106,7 +106,8 @@ export type Event =
     }>
   | Readonly<{ type: 'chooseEntity'; entity: string }>
   | Readonly<{ type: 'correct'; listId: string }>
-  | Readonly<{ type: 'cancelCorrection' | 'check' | 'outcome' | 'renew' }>
+  | Readonly<{ type: 'cancelCorrection' | 'outcome' | 'renew' }>
+  | Readonly<{ type: 'check'; of: File | null; copy: File | null }>
   | Readonly<{ type: 'submit'; verified: boolean }>
   | Readonly<{ type: 'leave'; confirmed: boolean }>
   | Readonly<{ type: 'expired'; token: string }>;

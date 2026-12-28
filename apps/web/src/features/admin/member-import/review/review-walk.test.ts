@@ -28,7 +28,7 @@ const fail =
   ({ state }) =>
     failed('answered', state.request?.id ?? -1, code);
 const reason: Step = ({ epoch }) => ({ type: 'reason', reason: own(epoch) as Reason });
-const resume: Step = { type: 'resume' };
+const samePages: Step = { type: 'page', pages: {} };
 const outcome: Step = { type: 'outcome' };
 const renew: Step = { type: 'renew' };
 
@@ -55,15 +55,17 @@ describe('R-03 on the review screen', () => {
     expect(reach(...lost).state.owed).toMatchObject({
       shown: { decision: { choice: 'rejected' } },
     });
-    expect(reach(...lost, resume, list('elsewhere'), outcome).state.request?.kind).toBe('outcome');
-    expect(walk(...lost, resume, list('elsewhere'), outcome, fail('conflict'))).toEqual([]);
+    expect(reach(...lost, samePages, list('elsewhere'), outcome).state.request?.kind).toBe(
+      'outcome'
+    );
+    expect(walk(...lost, samePages, list('elsewhere'), outcome, fail('conflict'))).toEqual([]);
     expect(walk(...lost, outcome, fail('conflict'))).toEqual([]);
   });
 
   it('2: shows no private reason after an unknown outcome of a list on no page', () => {
-    const { state } = reach(...lost, resume, list('elsewhere'), outcome, answer('unknown'));
+    const { state } = reach(...lost, samePages, list('elsewhere'), outcome, answer('unknown'));
     expect(state.owed).toMatchObject({ checked: true, shown: null });
-    expect(walk(...lost, resume, list('elsewhere'), outcome, answer('unknown'))).toEqual([]);
+    expect(walk(...lost, samePages, list('elsewhere'), outcome, answer('unknown'))).toEqual([]);
   });
 
   it('3: uses no evidence, reason or permission from before a return', () => {
@@ -71,9 +73,9 @@ describe('R-03 on the review screen', () => {
       at: 'detail',
       draft: { choice: 'rejected' },
     });
-    const { state } = reach(...chosen, resume, list('pending'), { type: 'confirm' });
+    const { state } = reach(...chosen, samePages, list('pending'), { type: 'confirm' });
     expect(state.request).toMatchObject({ kind: 'load' });
-    expect(walk(...chosen, resume, list('pending'), { type: 'confirm' })).toEqual([]);
+    expect(walk(...chosen, samePages, list('pending'), { type: 'confirm' })).toEqual([]);
   });
 
   it('4: opens nothing for another session that the earlier one was opening', () => {
@@ -85,7 +87,7 @@ describe('R-03 on the review screen', () => {
       trace
     );
     expect(pending.state.request).toMatchObject({ kind: 'load', target: { listId: 'list-1' } });
-    for (const next of [...opening, resume, list('pending', 'B'), list('pending', 'B')]) {
+    for (const next of [...opening, samePages, list('pending', 'B'), list('pending', 'B')]) {
       trace = go(trace, typeof next === 'function' ? next(trace) : next);
     }
     expect(trace.state.request).toBeNull();
@@ -145,9 +147,9 @@ describe('the walker', () => {
   const forgetful: typeof reduce = (state, event) =>
     event.type === 'open' ? reduce({ ...state, owed: null }, event) : reduce(state, event);
 
-  it('finds a return that the reducer ignores', () => {
+  it('finds a page event that the reducer ignores', () => {
     const faults = planted((state, event) =>
-      event.type === 'resume' && state.flow.at === 'detail' ? state : reduce(state, event)
+      event.type === 'page' && state.flow.at === 'detail' ? state : reduce(state, event)
     );
     expect(faults).toContain('counts epoch');
   }, 120_000);

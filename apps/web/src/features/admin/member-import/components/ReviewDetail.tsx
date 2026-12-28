@@ -156,7 +156,11 @@ export function ReviewDetail({ state, flow, dispatch }: Props) {
 }
 
 /** The evidence on the screen is too old for a decision. Nothing was sent. */
-export function ExpiredDetail({ flow, dispatch }: Omit<Props, 'state'>) {
+export function ExpiredDetail({
+  flow,
+  dispatch,
+  asking,
+}: Omit<Props, 'state'> & Readonly<{ asking: boolean }>) {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
   return (
@@ -171,6 +175,7 @@ export function ExpiredDetail({ flow, dispatch }: Omit<Props, 'state'>) {
           <Button
             type="button"
             data-testid="import-review-reload"
+            disabled={asking}
             onClick={() => dispatch({ type: 'reload' })}
           >
             {t('expired.reload')}

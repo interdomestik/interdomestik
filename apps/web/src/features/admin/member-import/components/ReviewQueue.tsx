@@ -78,10 +78,12 @@ export function ReviewQueue({
   state,
   flow,
   dispatch,
+  asking = false,
 }: Readonly<{
   state: State;
   flow: Extract<Flow, { at: 'queue' }>;
   dispatch: Dispatch<Event>;
+  asking?: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportReview.queue');
   const text = useReviewText();
@@ -104,7 +106,7 @@ export function ReviewQueue({
         {oldest && (
           <Button
             type="button"
-            disabled={!canSend(state)}
+            disabled={asking || !canSend(state)}
             onClick={() => dispatch({ type: 'open', listId: oldest.listId })}
           >
             {t('oldest')}
@@ -121,7 +123,7 @@ export function ReviewQueue({
               <QueueItem
                 key={item.listId}
                 item={item}
-                disabled={!canSend(state)}
+                disabled={asking || !canSend(state)}
                 dispatch={dispatch}
               />
             ))}
@@ -132,7 +134,7 @@ export function ReviewQueue({
         label={t('title')}
         page={page}
         more={more}
-        busy={state.scope.read !== 'ready'}
+        busy={asking || state.scope.read !== 'ready'}
         onPage={pendingPage => dispatch({ type: 'page', pages: { pendingPage } })}
       />
     </ImportStatusCard>

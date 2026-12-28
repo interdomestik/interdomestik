@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   clickStaffControl,
@@ -18,7 +18,7 @@ import {
   recorded,
   rejected,
   renew,
-  resume,
+  turnPage,
   settle,
   submission,
 } from './StaffMemberImport.test-support';
@@ -37,7 +37,7 @@ describe('a changed session', () => {
     mocks.submit.mockReturnValueOnce(late.promise);
     await confirm(user);
     mocks.list.mockResolvedValue(imports({ viewer: 'viewer-2' }));
-    await resume();
+    await turnPage();
     await settle(late, recorded());
     expect(result()).not.toBeInTheDocument();
     expect(screen.getByTestId('staff-import-history-empty')).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('a correction used elsewhere', () => {
     await clickStaffControl(user, 'staff-import-correct');
     await check(user);
     await screen.findByTestId('staff-import-eligible');
-    await resume(imports({ submissions: [{ ...rejected, correctable: false }] }));
+    await turnPage(imports({ submissions: [{ ...rejected, correctable: false }] }));
     expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
   });
@@ -153,13 +153,13 @@ describe('a replaced assignment under the same viewer tag', () => {
 
   it('removes a result that the complete history no longer holds', async () => {
     await record();
-    await resume(imports());
+    await turnPage(imports());
     await waitFor(() => expect(result()).not.toBeInTheDocument());
   });
 
   it('clears a result outside the shown page, and uploads nothing by itself', async () => {
     await record();
-    await resume(imports({ submissions: [submission('list-other')], hasMore: true }));
+    await turnPage(imports({ submissions: [submission('list-other')], hasMore: true }));
     expect(result()).not.toBeInTheDocument();
     expect(screen.getByTestId('staff-import-choose')).toBeVisible();
     expect(mocks.outcome).not.toHaveBeenCalled();
@@ -172,9 +172,11 @@ describe('late answers', () => {
     await ready();
     const late = deferred();
     mocks.list.mockReturnValueOnce(late.promise);
-    fireEvent.focus(globalThis.window);
-    await resume(imports({ submissions: [submission('list-1', 'revoked')] }));
+    const page = turnPage();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+    await turnPage(imports({ submissions: [submission('list-1', 'revoked')] }));
     await settle(late, imports({ submissions: [submission('list-1', 'approved')] }));
+    await page;
     expect(screen.getByTestId('staff-import-history-row')).toHaveTextContent(copy.status.revoked);
   });
 });

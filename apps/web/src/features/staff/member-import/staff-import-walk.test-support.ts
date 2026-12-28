@@ -1,3 +1,4 @@
+import { checkEvent } from './staff-import-reducer.test-support';
 import {
   mark,
   step,
@@ -165,7 +166,7 @@ const chooseFile = (file: File | null, viewer: string | null, corrects: string |
 /** Oracle (a) for the file: it is checked and submitted only under what it was chosen for. */
 function misuseOf({ request, flow, owed }: State): readonly string[] {
   const sources = [
-    ...(request?.kind === 'check' ? [request.source] : []),
+    ...(request?.kind === 'check' ? [{ ...request.source, file: request.of }] : []),
     ...(flow.at === 'checked' || flow.at === 'blocked' ? [flow.source] : []),
   ].map(({ file, entity, predecessor }) => ({
     name: file.name,
@@ -273,10 +274,10 @@ export const staffLane: Lane<State, Event> = {
       ],
     ].join(' '),
   events: state => [
-    ...(['resume', 'retry', 'cancelCorrection', 'check', 'outcome', 'renew'] as const).map(
-      type => ({ type })
-    ),
+    ...(['retry', 'cancelCorrection', 'outcome', 'renew'] as const).map(type => ({ type })),
+    { type: 'page', page: 1 },
     { type: 'page', page: 2 },
+    checkEvent(state),
     ...[...VIEWERS, null].flatMap(viewer => [sheet, null].map(file => chooseFile(file, viewer))),
     chooseFile(correction, 'A', 'returned'),
     chooseFile(loose, 'A'),

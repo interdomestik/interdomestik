@@ -1,3 +1,4 @@
+import { checking } from './staff-import-reducer.test-support';
 import { describe, expect, it } from 'vitest';
 import { reduce } from './staff-import-reducer';
 import {
@@ -19,9 +20,9 @@ import { viewOf } from './staff-import-state';
 describe('an answer that a newer history has overtaken', () => {
   // Round 5: an answer on its way when a newer history comes brings no content and no permission.
   it('takes no check that answers after a newer history', () => {
-    const checking = reduce(chosen(), { type: 'check' });
-    const newer = listed(reduce(checking, { type: 'retry' }));
-    expect(newer.request).toBe(checking.request);
+    const check = checking(chosen());
+    const newer = listed(reduce(check, { type: 'retry' }));
+    expect(newer.request).toBe(check.request);
     const overtaken = answered(newer, eligible());
     expect(overtaken.request).toBeNull();
     expect(overtaken.flow).toMatchObject({ at: 'choose', note: 'checkCleared' });

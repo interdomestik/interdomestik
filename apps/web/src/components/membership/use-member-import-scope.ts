@@ -1,79 +1,83 @@
-import { useAccountTabScope } from '@/components/shell/account-tab-scope';
+import { isAccountTabLeaving } from '@/lib/account-tab-browser';
+import { flushSync } from 'react-dom';
+import { LOST } from './member-import-answers';
+import type { Listed } from './member-import-rules-types';
+import type { useMemberImportAct } from './use-member-import-act';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
-/** Only the import screens need to recover a failed check while their content is visible. */
-export function useMemberImportAccountRetry() {
-  const retryCheck = useAccountTabScope()?.retryCheck ?? null;
-  useLayoutEffect(() => {
-    if (!retryCheck) return;
-    window.addEventListener('online', retryCheck);
-    return () => window.removeEventListener('online', retryCheck);
-  }, [retryCheck]);
-  return retryCheck;
-}
-
 type ScreenScope = Readonly<{
-  viewer: string | null;
-  epochNo: number;
-  listNo: number;
   reading: object | null;
-  request: Readonly<{ after: number }> | null;
+  request: object | null;
 }>;
 
-/** Binds each operation to the committed screen and its current account and assignment. */
-export function useMemberImportScope(state: ScreenScope) {
-  const account = useAccountTabScope();
-  const mount = useRef<AbortSignal | null>(null);
-  const current = useRef<ScreenScope | null>(null);
-  const afterCheck = useRef<(() => void)[]>([]);
-  const onChecked = account?.onChecked;
+/** Identifies committed work and ends the opening when Activity hides it. */
+export function useMemberImportScope<State extends ScreenScope>(state: State, expected: string) {
+  const identity = useRef(expected);
+  const mount = useRef<AbortController | null>(null);
+  const current = useRef(state);
   useLayoutEffect(() => {
     const opening = new AbortController();
-    mount.current = opening.signal;
-    const unsubscribe = onChecked?.(sameViewer => {
-      const waiting = afterCheck.current.splice(0);
-      if (sameViewer) waiting.forEach(deliver => deliver());
-      else opening.abort();
-    });
-    return () => {
-      opening.abort();
-      afterCheck.current.length = 0;
-      unsubscribe?.();
-    };
-  }, [onChecked]);
+    mount.current = opening;
+    return () => opening.abort();
+  }, []);
   useLayoutEffect(() => {
     current.current = state;
   }, [state]);
 
-  const accountAllows = account?.canSend;
-  const invalidateRequest = useCallback(() => {
-    const live = current.current;
-    if (live?.request) current.current = { ...live, request: null };
-  }, []);
   const bind = useCallback(() => {
     const opening = mount.current;
     const scope = current.current;
-    const mounted = () => opening !== null && !opening.aborted;
-    const sameViewer = () =>
-      mounted() && scope !== null && current.current?.viewer === scope.viewer;
-    const mayReceive = () => sameViewer() && accountAllows?.() === true;
-    function receive(deliver: () => void) {
-      if (!sameViewer()) return;
-      if (mayReceive()) deliver();
-      // Hold an already-sent answer until the guard confirms this account.
-      else
-        afterCheck.current.push(() => {
-          if (mayReceive()) deliver();
-        });
-    }
-    const currentRead = () => mounted() && current.current?.reading === scope?.reading;
-    const maySend = () =>
-      mayReceive() &&
-      current.current?.epochNo === scope?.epochNo &&
-      current.current?.request === scope?.request &&
-      current.current?.listNo === scope?.request?.after;
-    return { mounted, mayReceive, receive, currentRead, maySend };
-  }, [accountAllows]);
+    const alive = () => opening !== null && !opening.signal.aborted;
+    return {
+      expected: identity.current,
+      signal: opening?.signal,
+      alive,
+      receiving: () => alive() && !isAccountTabLeaving(),
+      currentRead: () => alive() && current.current.reading === scope.reading,
+      currentRequest: () => alive() && current.current.request === scope.request,
+    };
+  }, []);
+  const end = useCallback(() => mount.current?.abort(), []);
+  return { bind, current, end };
+}
 
-  return { ready: account?.ready === true, bind, invalidateRequest };
+type Read<Pages> = Readonly<{ id: number; pages: Pages }>;
+type ReadGate = Pick<ReturnType<typeof useMemberImportAct>, 'confirm' | 'takeTicket'>;
+
+/** A list read from a confirmed press sends in its commit. Other reads confirm for themselves. */
+export function useMemberImportList<Pages, Lists>({
+  reading,
+  bind,
+  gate: { confirm, takeTicket },
+  read,
+  listed,
+}: Readonly<{
+  reading: Read<Pages> | null;
+  bind: ReturnType<typeof useMemberImportScope>['bind'];
+  gate: ReadGate;
+  read: (pages: Pages) => Promise<Listed<Lists>>;
+  listed: (id: number, answer: Listed<Lists>) => void;
+}>) {
+  const sent = useRef(0);
+  useLayoutEffect(() => {
+    if (!reading || sent.current === reading.id) return;
+    const { id, pages } = reading;
+    const scope = bind();
+    const deliver = (answer: Listed<Lists>) => {
+      if (scope.currentRead() && scope.receiving()) flushSync(() => listed(id, answer));
+    };
+    const send = () => {
+      void read(pages).then(deliver);
+    };
+    if (takeTicket()) {
+      sent.current = id;
+      send();
+    } else {
+      queueMicrotask(() => {
+        if (!scope.currentRead() || sent.current === id) return;
+        sent.current = id;
+        confirm(scope.currentRead, send, () => deliver(LOST));
+      });
+    }
+  }, [reading, bind, confirm, takeTicket, read, listed]);
 }

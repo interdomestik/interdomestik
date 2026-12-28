@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   clickStaffControl,
@@ -16,7 +16,7 @@ import {
   ready,
   rejected,
   renew,
-  resume,
+  turnPage,
   settle,
   submission,
 } from './StaffMemberImport.test-support';
@@ -33,7 +33,7 @@ describe('B1: one reset for a changed session', () => {
     const user = await ready();
     await user.upload(picker(), file('synthetic-A.csv'));
     expect(picker().files).toHaveLength(1);
-    await resume(imports({ viewer: 'viewer-2' }));
+    await turnPage(imports({ viewer: 'viewer-2' }));
     expect(picker().files).toHaveLength(0);
     expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: copy.choose.title })).toHaveFocus();
@@ -44,14 +44,14 @@ describe('B1: one reset for a changed session', () => {
     const user = await ready();
     await check(user, file('checked-A.csv'));
     await screen.findByTestId('staff-import-eligible');
-    await resume(imports());
+    await turnPage(imports());
     const field = picker();
-    await resume(failure('UNAUTHORIZED'));
+    await turnPage(failure('UNAUTHORIZED'));
     // The dialog of the replaced field was still open.
     fireEvent.change(field, { target: { files: [file('late-A.csv')] } });
     const second = imports({ viewer: 'viewer-2' });
     mocks.list.mockResolvedValue(second);
-    await resume(second);
+    await turnPage(second);
     await screen.findByTestId('staff-import-choose');
     expect(document.body).not.toHaveTextContent('-A.csv');
     expect(document.body).not.toHaveTextContent(copy.note.checkCleared);
@@ -71,12 +71,13 @@ describe('B1: one reset for a changed session', () => {
       const second = imports({ viewer: 'viewer-2' });
       const answer = deferred();
       mocks.list.mockResolvedValueOnce(second).mockReturnValueOnce(answer.promise);
-      act(() => void globalThis.dispatchEvent(new Event('focus')));
+      const page = turnPage();
       await waitFor(() => expect(mocks.refreshShell).toHaveBeenCalledOnce());
       if (listed) await settle(answer, second);
       // The browser reports to the field whose dialog it was.
       fireEvent.change(field, { target: { files: [file('late-A.csv')] } });
       if (!listed) await settle(answer, second);
+      await page;
       await screen.findByTestId('staff-import-choose');
       expect(document.body).not.toHaveTextContent('late-A.csv');
       expect(announced()).toHaveTextContent(copy.note.sessionChanged);
@@ -86,18 +87,18 @@ describe('B1: one reset for a changed session', () => {
   it('clears it as well when only the chosen entity has ended', async () => {
     const user = await ready();
     await user.upload(picker(), file('synthetic-A.csv'));
-    await resume(imports({ entities: [{ id: 'entity-2', name: 'Other' }] }));
+    await turnPage(imports({ entities: [{ id: 'entity-2', name: 'Other' }] }));
     expect(picker().files).toHaveLength(0);
   });
 });
 
-describe('B3: a checked preview after a resume', () => {
+describe('B3: a checked preview after a page change', () => {
   it('is cleared, and only a new check by the person brings the groups back', async () => {
     const user = await ready();
     await check(user);
     await user.click(await screen.findByRole('checkbox'));
     // The assignment behind the group ended; another one keeps the entity in the list.
-    await resume(imports());
+    await turnPage(imports());
     expect(screen.queryByTestId('staff-import-eligible')).not.toBeInTheDocument();
     expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('list.csv');
     expect(announced()).toHaveTextContent(copy.note.checkCleared);
@@ -114,7 +115,7 @@ describe('B3: a checked preview after a resume', () => {
     const user = await ready();
     await check(user);
     await user.click(await screen.findByRole('checkbox'));
-    await resume(imports());
+    await turnPage(imports());
     await clickStaffControl(user, 'staff-import-check');
     expect(await screen.findByRole('checkbox')).not.toBeChecked();
     expect(screen.getByTestId('staff-import-submit')).toBeDisabled();
@@ -126,7 +127,7 @@ describe('B3: a checked preview after a resume', () => {
     await clickStaffControl(user, 'staff-import-correct');
     await check(user);
     await user.click(await screen.findByRole('checkbox'));
-    await resume(imports({ submissions: [submission('list-newer')], hasMore: true }));
+    await turnPage(imports({ submissions: [submission('list-newer')], hasMore: true }));
     expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
     expect(announced()).toHaveTextContent('could not be confirmed');
     expect(mocks.submit).not.toHaveBeenCalled();
@@ -152,13 +153,13 @@ describe('B4: a refusal', () => {
   });
 });
 
-describe('an unresolved submission after a resume', () => {
+describe('an unresolved submission after a page change', () => {
   it('has its outcome checked again before its renewed proof can be used', async () => {
     const user = await ready();
     await lose(user);
     await renew(user);
     await screen.findByTestId('staff-import-eligible');
-    await resume(imports());
+    await turnPage(imports());
     expect(await screen.findByTestId('staff-import-result-unknown')).toBeVisible();
     expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-import-renew')).not.toBeInTheDocument();

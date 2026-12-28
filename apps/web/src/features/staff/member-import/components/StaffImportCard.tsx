@@ -18,11 +18,38 @@ export const WORK = {
   outcome: 'checkingOutcome',
 } as const satisfies Partial<Record<ImportRequest['kind'], string>>;
 
+function ReadFailure({
+  refused,
+  waiting,
+  over,
+  asking,
+  dispatch,
+}: Readonly<{
+  refused: boolean;
+  waiting: boolean;
+  over: boolean;
+  asking: boolean;
+  dispatch: Dispatch<Event>;
+}>) {
+  const t = useTranslations('sponsors.memberImportStaff');
+  return (
+    <ImportRetryCard
+      testId={refused ? 'staff-import-refused' : 'staff-import-error'}
+      title={refused ? t('result.refused.title') : t('loadError')}
+      text={waiting ? t('result.unknown.text') : undefined}
+      asking={asking}
+      onRetry={over ? undefined : () => dispatch({ type: 'retry' })}
+    />
+  );
+}
+
 /** Exactly one card for the current view. */
 export function StaffImportCard({
   state,
   dispatch,
-}: Readonly<{ state: State; dispatch: Dispatch<Event> }>) {
+  asking,
+  over,
+}: Readonly<{ state: State; dispatch: Dispatch<Event>; asking: boolean; over: boolean }>) {
   const t = useTranslations('sponsors.memberImportStaff');
   const { flow, request, owed } = state;
   const view = viewOf(state);
@@ -31,12 +58,12 @@ export function StaffImportCard({
   }
   if (view === 'error' || view === 'refused') {
     return (
-      <ImportRetryCard
-        testId={`staff-import-${view}`}
-        title={view === 'refused' ? t('result.refused.title') : t('loadError')}
-        // Without the history nothing can end an open submission, so the card says that it still waits.
-        text={owed ? t('result.unknown.text') : undefined}
-        onRetry={() => dispatch({ type: 'retry' })}
+      <ReadFailure
+        refused={view === 'refused'}
+        waiting={owed !== null}
+        over={over}
+        asking={asking}
+        dispatch={dispatch}
       />
     );
   }
@@ -57,7 +84,7 @@ export function StaffImportCard({
         testId="staff-import-pending"
         look="waiting"
         title={t(WORK[request.kind])}
-        text={request.kind === 'check' ? request.source.file.name : open}
+        text={request.kind === 'check' ? request.of.name : open}
       />
     );
   }
@@ -70,14 +97,15 @@ export function StaffImportCard({
         expiresAt={owed.proof.expiresAt}
         unresolved
         dispatch={dispatch}
+        asking={asking}
       />
     ) : (
-      <OpenCard owed={owed} dispatch={dispatch} />
+      <OpenCard owed={owed} dispatch={dispatch} asking={asking} />
     );
   }
   switch (flow.at) {
     case 'choose':
-      return <ChooseCard state={state} flow={flow} dispatch={dispatch} />;
+      return <ChooseCard state={state} flow={flow} dispatch={dispatch} asking={asking} />;
     case 'blocked':
       return <BlockedCard flow={flow} dispatch={dispatch} />;
     case 'done':
@@ -97,6 +125,7 @@ export function StaffImportCard({
           expiresAt={ready.expiresAt}
           unresolved={false}
           dispatch={dispatch}
+          asking={asking}
         />
       );
     }

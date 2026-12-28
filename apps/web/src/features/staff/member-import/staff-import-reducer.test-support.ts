@@ -42,7 +42,16 @@ const ready = (proof = 'proof-1'): Eligible => ({
   groups: [{ position: 1, rowCount: 1, label: { kind: 'direct' } }],
 });
 
-export const run = (state: State, ...events: Event[]) => events.reduce(reduce, state);
+export function checkEvent(state: State): Extract<Event, { type: 'check' }> {
+  const of = state.flow.at === 'choose' ? state.flow.draft.file : null;
+  return { type: 'check', of, copy: of };
+}
+export const checking = (state: State) => reduce(state, checkEvent(state));
+export const run = (state: State, ...events: (Event | typeof checking)[]) =>
+  events.reduce<State>(
+    (current, event) => (typeof event === 'function' ? event(current) : reduce(current, event)),
+    state
+  );
 export const listed = (state: State, list = imports(), viewer = 'A') =>
   reduce(state, {
     type: 'listed',
@@ -89,8 +98,7 @@ export const chosen = (list = imports()) =>
     entity: 'entity-1',
     corrects: null,
   });
-export const confirmable = (list = imports()) =>
-  answered(reduce(chosen(list), { type: 'check' }), eligible());
+export const confirmable = (list = imports()) => answered(checking(chosen(list)), eligible());
 export const sending = (state = confirmable()) => reduce(state, { type: 'submit', verified: true });
 export const lost = (state = confirmable()) => answered(sending(state), failed('lost'));
 export const asked = (state = lost()) => answered(reduce(state, { type: 'outcome' }), unknown);
@@ -101,7 +109,7 @@ export const correcting = () =>
     open(imports([item('returned', 'rejected')])),
     { type: 'correct', listId: 'returned' },
     { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: 'returned' },
-    { type: 'check' }
+    checking
   );
 /** The chosen file itself. A subset match on a `File` also takes null for it. */
 export const fileOf = (state: State) => draftOf(state)?.file ?? null;

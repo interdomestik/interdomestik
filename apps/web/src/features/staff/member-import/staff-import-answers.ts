@@ -7,6 +7,7 @@ import {
   focusOn,
   rules,
   startRead,
+  type Draft,
   type Note,
   type State,
 } from './staff-import-state';
@@ -25,11 +26,7 @@ function result(state: State, answer: ImportAnswer): State | null {
 }
 
 /** Nothing was recorded for certain. Back to the selection, without the facts it was checked with. */
-function chooseAgain(
-  state: State,
-  { file, entity, predecessor }: Source,
-  code: FailureCode
-): State {
+function chooseAgain(state: State, { file, entity, predecessor }: Draft, code: FailureCode): State {
   const note: Note = code === 'lost' ? 'failed' : code;
   // After a refusal of the content the corrected file must be chosen again.
   const kept = code === 'conflict' || code === 'invalid' ? null : file;
@@ -58,7 +55,7 @@ function afterCheck(state: State, source: Source, answer: ImportAnswer): State {
   }
 }
 
-export const onAnswered = (state: State, id: number, answer: ImportAnswer, copy?: File): State =>
+export const onAnswered = (state: State, id: number, answer: ImportAnswer): State =>
   rules.answered(state, id, answer, {
     facts: told => (told.status === 'found' ? told.lists : []),
     result,
@@ -78,6 +75,6 @@ export const onAnswered = (state: State, id: number, answer: ImportAnswer, copy?
       const cleared = flow.at === 'choose' ? { ...flow, note: 'checkCleared' as const } : flow;
       return focusOn({ ...idle, flow: cleared }, 'card');
     },
-    own: (idle, { source }) =>
-      focusOn(afterCheck(idle, { ...source, file: copy ?? source.file }, answer), 'card'),
+    own: (idle, { source, of }) =>
+      focusOn(afterCheck(idle, { ...source, file: source.file ?? of }, answer), 'card'),
   });

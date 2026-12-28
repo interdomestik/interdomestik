@@ -11,7 +11,7 @@ import {
 import { failed, LOST, viewerOf } from '@/components/membership/member-import-answers';
 import { openSealed } from '@/components/membership/member-import-sealed';
 import { matchesUploadFileKind } from '@/lib/upload-file-kind';
-import type { ImportAnswer, ListAnswer, Named, Original, Source } from './staff-import-contract';
+import type { ImportAnswer, ListAnswer, Named, Original } from './staff-import-contract';
 import type { ImportRequest } from './staff-import-state';
 
 // The four server requests of the staff import screen. Every answer, also a thrown one, becomes one
@@ -77,29 +77,29 @@ const TOO_LARGE: ImportAnswer = {
   preview: { ok: false, lines: [{ line: 1, issues: [{ code: 'limit' }] }] },
   viewer: null,
 };
-type Performed = Readonly<{ answer: ImportAnswer; copy?: File }>;
+const INVALID: ImportAnswer = { status: 'failed', code: 'invalid' };
 
-/** Reads the chosen file once. A later change or loss of the file on disk cannot end a recovery. */
-async function check(
-  { file, entity, predecessor }: Source,
-  maySend: () => boolean
-): Promise<Performed | null> {
-  if (file.size > MEMBER_IMPORT_CLIENT_MAX_BYTES) return { answer: TOO_LARGE };
-  if (!matchesUploadFileKind(file.name, file.type, MEMBER_IMPORT_FILE_KIND))
-    return { answer: { status: 'failed', code: 'invalid' } };
-  let copy: File;
+function fileProblem(file: File): ImportAnswer | null {
+  if (file.size > MEMBER_IMPORT_CLIENT_MAX_BYTES) return TOO_LARGE;
+  return matchesUploadFileKind(file.name, file.type, MEMBER_IMPORT_FILE_KIND) ? null : INVALID;
+}
+
+/** Reads the file before asking. A later change on disk cannot affect the checked bytes. */
+export async function copyImportFile(file: File | null): Promise<File | null> {
+  if (!file || fileProblem(file)) return null;
   try {
-    const bytes = await file.arrayBuffer();
-    if (!maySend()) return null;
-    copy = new File([bytes], file.name, { type: MEMBER_IMPORT_FILE_KIND.mime });
+    return new File([await file.arrayBuffer()], file.name, { type: MEMBER_IMPORT_FILE_KIND.mime });
   } catch {
-    return { answer: { status: 'failed', code: 'invalid' } };
+    return null;
   }
-  const sheet = { file: copy, entity, predecessor: predecessor?.listId ?? null };
-  const form = formOf(sheet, { mode: 'new' });
-  if (!maySend()) return null;
-  const answer = await preview(form, null).catch(() => LOST);
-  return { answer, copy };
+}
+
+function check({ source, of }: Extract<ImportRequest, { kind: 'check' }>): Promise<ImportAnswer> {
+  const problem = fileProblem(of);
+  const { file, entity, predecessor } = source;
+  if (problem || !file) return Promise.resolve(problem ?? INVALID);
+  const form = formOf({ file, entity, predecessor: predecessor?.listId ?? null }, { mode: 'new' });
+  return preview(form, null);
 }
 
 /** The only answer that brings the name of an earlier file back, and only for its own epoch. */
@@ -109,23 +109,19 @@ function renew(original: Original): Promise<ImportAnswer> {
   return preview(form, { fileName: file.name, entity, predecessor });
 }
 
-export async function perform(
-  request: ImportRequest,
-  maySend: () => boolean
-): Promise<Performed | null> {
-  if (!maySend()) return null;
-  if (request.kind === 'check') return check(request.source, maySend);
-  const original = openSealed(request.sent);
+export async function perform(request: ImportRequest): Promise<ImportAnswer> {
   try {
+    if (request.kind === 'check') return await check(request);
+    const original = openSealed(request.sent);
     switch (request.kind) {
       case 'write':
-        return { answer: await submit(original, request.proof) };
+        return await submit(original, request.proof);
       case 'outcome':
-        return { answer: await outcome(original) };
+        return await outcome(original);
       case 'renew':
-        return { answer: await renew(original) };
+        return await renew(original);
     }
   } catch {
-    return { answer: LOST };
+    return LOST;
   }
 }

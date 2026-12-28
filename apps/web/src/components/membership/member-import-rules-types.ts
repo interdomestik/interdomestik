@@ -65,8 +65,7 @@ export type Recovery<P extends Parts> =
 
 export type Core<P extends Parts> = Readonly<{
   /**
-   * Rises with every collapse: after focus or resume, a page change, a definite refusal and another
-   * viewer. Only answers to requests of this epoch are shown.
+   * Rises with every collapse: a page change, a definite refusal or another viewer. Only answers to requests of this epoch are shown.
    */
   epochNo: number;
   /** The viewer tag. Only a list answer sets it; `kept` and `owed` belong to it. */

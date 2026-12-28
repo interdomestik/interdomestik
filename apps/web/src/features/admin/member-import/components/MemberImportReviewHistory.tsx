@@ -72,7 +72,8 @@ function Items({ state, items }: ItemsProps) {
 export function MemberImportReviewHistory({
   state,
   dispatch,
-}: Readonly<{ state: State; dispatch: Dispatch<Event> }>) {
+  asking,
+}: Readonly<{ state: State; dispatch: Dispatch<Event>; asking: boolean }>) {
   const t = useTranslations('sponsors.memberImportReview.history');
   const id = useId();
   const { lists, pages, read } = state.scope;
@@ -93,7 +94,7 @@ export function MemberImportReviewHistory({
         label={t('title')}
         page={pages.historyPage}
         more={lists.moreHistory}
-        busy={read !== 'ready'}
+        busy={asking || read !== 'ready'}
         onPage={historyPage => dispatch({ type: 'page', pages: { historyPage } })}
       />
     </section>

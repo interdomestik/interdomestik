@@ -1,3 +1,4 @@
+import { checking } from './staff-import-reducer.test-support';
 import { describe, expect, it } from 'vitest';
 import type { FailureCode } from '@/components/membership/member-import-answers';
 import type { ImportAnswer } from './staff-import-contract';
@@ -42,7 +43,7 @@ describe('the ordinary journey', () => {
   });
 
   it('asks for a file and moves the focus to its field', () => {
-    const state = reduce(open(), { type: 'check' });
+    const state = checking(open());
     expect(state.request).toBeNull();
     expect(state.flow).toMatchObject({ at: 'choose', note: 'noFile' });
     expect(state.focus.to).toBe('file');
@@ -79,7 +80,7 @@ describe('B2: another session', () => {
   it('forgets everything on the first history answer with another viewer tag', () => {
     const inFlight = sending();
     const lateId = inFlight.request!.id;
-    const changed = listed(reduce(inFlight, { type: 'resume' }), imports(), 'B');
+    const changed = listed(reduce(inFlight, { type: 'page', page: 1 }), imports(), 'B');
     // The first answer only shows that the session changed; its history is read for the new one.
     expect(viewOf(changed)).toBe('loading');
     const state = listed(changed, imports(), 'B');
@@ -104,13 +105,13 @@ describe('B2: another session', () => {
 
   it('opens the new session at its own first page', () => {
     const second = listed(reduce(open(imports([], { hasMore: true })), { type: 'page', page: 2 }));
-    const state = listed(reduce(second, { type: 'resume' }), imports([item('b-list')]), 'B');
+    const state = listed(reduce(second, { type: 'page', page: 1 }), imports([item('b-list')]), 'B');
     expect(viewOf(state)).toBe('loading');
     expect(state.reading).toMatchObject({ pages: 1 });
   });
 
   it('forgets everything when the history is refused', () => {
-    const state = listFailed(reduce(done(), { type: 'resume' }), 'refused');
+    const state = listFailed(reduce(done(), { type: 'page', page: 1 }), 'refused');
     expect(viewOf(state)).toBe('refused');
     expect(state).toMatchObject({
       kept: null,
@@ -129,8 +130,11 @@ describe('B2: another session', () => {
       { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: null },
     ],
   ])('takes %s to no other session after a refused history', (_name, before, meanwhile) => {
-    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
-    const state = reduce(meanwhile ? reduce(refused, meanwhile) : refused, { type: 'resume' });
+    const refused = listFailed(reduce(before(), { type: 'page', page: 1 }), 'refused');
+    const state = reduce(meanwhile ? reduce(refused, meanwhile) : refused, {
+      type: 'page',
+      page: 1,
+    });
     const changed = listed(state, imports(), 'B');
     // The shell still shows the earlier session, so it is read again too.
     expect(changed).toMatchObject({ sessions: 1, scope: { lists: null } });
@@ -206,7 +210,7 @@ describe('B3: an unresolved submission', () => {
       { type: 'chooseFile', file: other, viewer: 'A', entity: 'entity-1', corrects: null },
       { type: 'chooseEntity', entity: 'entity-2' },
       { type: 'correct', listId: 'returned' },
-      { type: 'check' },
+      checking,
       { type: 'leave', confirmed: false }
     );
     expect(after).toBe(state);
@@ -235,18 +239,18 @@ describe('B3: an unresolved submission', () => {
 
   // B3 of R-02: the end of the assignment ended the duty too, and a second submission could follow.
   it('stays open when its assignment ends, and says that it may be recorded', () => {
-    const state = listed(reduce(lost(), { type: 'resume' }), imports([], { entities: [] }));
+    const state = listed(reduce(lost(), { type: 'page', page: 1 }), imports([], { entities: [] }));
     expect(viewOf(state)).toBe('open');
     expect(attemptOf(state)).toMatchObject({ note: 'openDropped', shown: null, checked: false });
     expect(originalOf(state)).toEqual(originalOf(lost()));
     // The assignment comes back for the same person: still the same submission, and no new one.
-    const back = listed(reduce(state, { type: 'resume' }));
+    const back = listed(reduce(state, { type: 'page', page: 1 }));
     expect(viewOf(back)).toBe('open');
     expect(originalOf(back)).toEqual(originalOf(lost()));
     const tried = run(
       back,
       { type: 'chooseFile', file: other, viewer: 'A', entity: 'entity-1', corrects: null },
-      { type: 'check' },
+      checking,
       { type: 'submit', verified: true }
     );
     expect(tried).toBe(back);

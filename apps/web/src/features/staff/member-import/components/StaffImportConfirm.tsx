@@ -18,12 +18,14 @@ export function ConfirmCard({
   expiresAt,
   unresolved,
   dispatch,
+  asking,
 }: Readonly<{
   state: State;
   checked: Checked;
   expiresAt: number;
   unresolved: boolean;
   dispatch: Dispatch<Event>;
+  asking: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
@@ -58,7 +60,7 @@ export function ConfirmCard({
             <Button
               type="button"
               data-testid="staff-import-submit"
-              disabled={!verified || state.scope.read !== 'ready'}
+              disabled={asking || !verified || state.scope.read !== 'ready'}
               onClick={() => dispatch({ type: 'submit', verified })}
             >
               {t(unresolved ? 'reconfirm.submit' : 'steps.send')}
@@ -68,6 +70,7 @@ export function ConfirmCard({
                 type="button"
                 variant="ghost"
                 data-testid="staff-import-check-outcome"
+                disabled={asking}
                 onClick={() => dispatch({ type: 'outcome' })}
               >
                 {t('checkOutcome')}

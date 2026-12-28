@@ -8,7 +8,7 @@ const FREE = new Set([
   'listed',
   'answered',
   'interrupted',
-  'resume',
+  'ended',
   'retry',
   'page',
   'expired',

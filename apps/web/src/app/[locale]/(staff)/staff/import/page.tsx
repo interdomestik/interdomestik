@@ -2,6 +2,7 @@ import { hasMemberImportEntry } from '@/components/membership/member-import-entr
 import { MemberImportHead } from '@/components/membership/member-import-head';
 import { MemberImportSession } from '@/components/membership/member-import-session';
 import { StaffMemberImport } from '@/features/staff/member-import/components/StaffMemberImport';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { ROLES } from '@interdomestik/shared-auth';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -29,6 +30,7 @@ export default async function StaffMemberImportRoute({
   }
   const user = authorized?.session.user;
   if (!user || !(await hasMemberImportEntry(user, ROLES.staff))) notFound();
+  const expected = accountTabViewer(user);
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportStaff' });
 
   return (
@@ -39,10 +41,10 @@ export default async function StaffMemberImportRoute({
           title={t('title')}
           quiet={t('synthetic')}
         />
-        {/* A changed user or role starts with empty component memory. An unconfirmed request of the
+        {/* A changed account starts with empty component memory. An unconfirmed request of the
             tab shows only to the session that sent it. */}
         <MemberImportSession>
-          <StaffMemberImport key={`${user.id}:${user.role}`} />
+          <StaffMemberImport expected={expected} key={expected} />
         </MemberImportSession>
       </div>
     </div>

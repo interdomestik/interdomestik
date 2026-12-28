@@ -30,10 +30,11 @@ function meaningOf<State, Event extends Typed>(
   const current = read || (type === 'answered' && id === asked?.id);
   const failure = answer?.status === 'failed' ? (answer.code ?? '') : null;
   const tag = current && failure === null ? (answer?.viewer ?? null) : null;
-  const stranger = tag !== null && trace.viewer !== null && tag !== trace.viewer;
+  const stranger =
+    type === 'ended' || (tag !== null && trace.viewer !== null && tag !== trace.viewer);
   const refused = current && failure !== null && DEFINITE.has(failure);
-  // A return or a page change ends the epoch, whatever the reducer makes of it.
-  const turned = type === 'resume' || type === 'page';
+  // A page change ends the epoch, whatever the reducer makes of it.
+  const turned = type === 'page';
   const ended = stranger || refused || turned;
   const success = current && failure === null && !stranger;
   // An answer to what was asked before the last list answer is older than that list.

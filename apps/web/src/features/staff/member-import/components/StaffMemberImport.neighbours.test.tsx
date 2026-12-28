@@ -19,7 +19,7 @@ import {
   ready,
   recorded,
   rejected,
-  resume,
+  turnPage,
   screenOf,
   settle,
   submission,
@@ -49,7 +49,7 @@ describe('R-02 rounds 5 and 6 on the staff screen', () => {
     mocks.outcome.mockResolvedValue(unknown);
     await check(user);
     await confirm(user);
-    await resume();
+    await turnPage();
     await user.click(await screen.findByTestId('staff-import-check-outcome'));
     await screen.findByTestId('staff-import-result-stillUnknown');
     mocks.preview.mockReturnValueOnce(renewal.promise);
@@ -101,7 +101,7 @@ describe('R-02 rounds 5 and 6 on the staff screen', () => {
     await user.selectOptions(screen.getByLabelText(copy.entity), 'entity-1');
     const field = screen.getByLabelText<HTMLInputElement>(copy.file);
     fireEvent.click(field);
-    await resume(imports({ entities: [two[1]] }));
+    await turnPage(imports({ entities: [two[1]] }));
     const note = screen.getByTestId('staff-import-note-entityGone');
     arrive(field, file('for-a.csv'));
     // The file was chosen for entity A. It is not checked under entity B, and the notice stays.
@@ -146,14 +146,14 @@ describe('R-02 rounds 5 and 6 on the staff screen', () => {
     arrive(field, file('for-none.csv'));
     expect(screen.getByTestId('staff-import-note-fileNotTaken')).toBeVisible();
     expect(field.value).toBe('');
-    await resume(imports({ entities: [two[0]] }));
+    await turnPage(imports({ entities: [two[0]] }));
     expect(screen.getByTestId('staff-import-choose')).toHaveTextContent('Entity A');
     expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
     expect(screen.getByLabelText(copy.file)).toBeEnabled();
     await clickStaffControl(user, 'staff-import-check');
     expect(screen.getByTestId('staff-import-no-file')).toBeVisible();
     // Entity A goes during the next return: nothing of it is checked under entity B.
-    await resume(imports({ entities: [two[1]] }));
+    await turnPage(imports({ entities: [two[1]] }));
     await clickStaffControl(user, 'staff-import-check');
     expect(mocks.preview).not.toHaveBeenCalled();
   });

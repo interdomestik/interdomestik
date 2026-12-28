@@ -26,7 +26,11 @@ vi.mock(
 import { seal } from '@/components/membership/member-import-sealed';
 import type { ListAnswer } from '@/features/staff/member-import/staff-import-contract';
 import { reduce } from '@/features/staff/member-import/staff-import-reducer';
-import { perform, readImports } from '@/features/staff/member-import/staff-import-requests';
+import {
+  copyImportFile,
+  perform,
+  readImports,
+} from '@/features/staff/member-import/staff-import-requests';
 import { initialState, type State } from '@/features/staff/member-import/staff-import-state';
 import * as authModule from '@/lib/auth';
 import { seedMember, type localAuth } from '@/lib/auth/better-auth-sqlite.test-support';
@@ -102,7 +106,7 @@ describe('viewer tag and the session of the library', () => {
     expect(after.id).toBe(before.id);
     expect(Number(after.expiresAt)).toBeGreaterThan(Number(before.expiresAt));
     expect(await staffTag()).toBe(first);
-    const resumed = listed(reduce(chosen, { type: 'resume' }), await readImports(1));
+    const resumed = listed(reduce(chosen, { type: 'page', page: 1 }), await readImports(1));
     expect(resumed.flow).toEqual(chosen.flow);
     expect(resumed.sessions).toBe(chosen.sessions);
   });
@@ -119,7 +123,7 @@ describe('viewer tag and the session of the library', () => {
     });
     await signInAgain();
     expect(await staffTag()).not.toBe(first);
-    const resumed = listed(reduce(chosen, { type: 'resume' }), await readImports(1));
+    const resumed = listed(reduce(chosen, { type: 'page', page: 1 }), await readImports(1));
     expect(resumed.flow).toMatchObject({
       at: 'choose',
       draft: { file: null },
@@ -141,36 +145,36 @@ describe('viewer tag and the session of the library', () => {
 describe('the requests of the staff screen over the real answers', () => {
   it('reads the tag from check, submission, outcome and format, always the same', async () => {
     const viewer = await staffTag();
-    const source = { file: sheet(), entity, predecessor: null };
-    const maySend = () => true;
-    const checked = (await perform({ id: 1, after: 0, kind: 'check', source }, maySend))?.answer;
+    const of = sheet();
+    const copy = await copyImportFile(of);
+    if (!copy) throw new Error('Expected a private copy');
+    const source = { file: copy, entity, predecessor: null };
+    const checked = await perform({ id: 1, after: 0, kind: 'check', of, source });
     if (checked?.status !== 'eligible') throw new Error('Expected an eligible check');
     expect(checked.viewer).toBe(viewer);
     const { key, intent, proof } = checked.ready;
     const sent = seal({ ...source, key, intent });
 
-    const outcome = await perform({ id: 2, after: 0, kind: 'outcome', sent }, maySend);
-    expect(outcome?.answer).toEqual({ status: 'unknown', viewer });
+    const outcome = await perform({ id: 2, after: 0, kind: 'outcome', sent });
+    expect(outcome).toEqual({ status: 'unknown', viewer });
     // The receipt is already there, so the submission answers without a write.
     reads.readRecorded.mockResolvedValue([list]);
-    const submitted = await perform(
-      { id: 3, after: 0, kind: 'write', sent, proof, first: source },
-      maySend
-    );
-    expect(submitted?.answer).toMatchObject({ status: 'found', kind: 'recorded', viewer });
+    const submitted = await perform({ id: 3, after: 0, kind: 'write', sent, proof, first: source });
+    expect(submitted).toMatchObject({ status: 'found', kind: 'recorded', viewer });
     reads.evaluateUpload.mockResolvedValue({ status: 'format', preview: { ok: false, lines: [] } });
-    const format = await perform({ id: 4, after: 0, kind: 'check', source }, maySend);
-    expect(format?.answer).toMatchObject({ status: 'format', viewer });
+    const format = await perform({ id: 4, after: 0, kind: 'check', of, source });
+    expect(format).toMatchObject({ status: 'format', viewer });
   });
 
-  it('sends nothing when the mounted screen cannot send', async () => {
+  it('sends nothing when the selected file has no private copy', async () => {
     const file = sheet();
     const read = vi.spyOn(file, 'arrayBuffer');
-    const source = { file, entity, predecessor: null };
+    const source = { file: null, entity, predecessor: null };
 
-    await expect(
-      perform({ id: 1, after: 0, kind: 'check', source }, () => false)
-    ).resolves.toBeNull();
+    await expect(perform({ id: 1, after: 0, kind: 'check', of: file, source })).resolves.toEqual({
+      status: 'failed',
+      code: 'invalid',
+    });
     expect(read).not.toHaveBeenCalled();
     expect(reads.evaluateUpload).not.toHaveBeenCalled();
   });
@@ -179,12 +183,11 @@ describe('the requests of the staff screen over the real answers', () => {
     'admits a CSV with browser type %j after multipart transport',
     async type => {
       const file = new File(['synthetic'], 'list.csv', { type });
-      const source = { file, entity, predecessor: null };
-      const checked = await perform({ id: 1, after: 0, kind: 'check', source }, () => true);
-      if (!checked?.copy) throw new Error('Expected a private copy');
+      const copy = await copyImportFile(file);
+      if (!copy) throw new Error('Expected a private copy');
 
       const body = new FormData();
-      body.set('file', checked.copy);
+      body.set('file', copy);
       body.set('entity', entity);
       body.set('mode', 'new');
       const request = new Request('http://localhost', { method: 'POST', body });
@@ -203,9 +206,10 @@ describe('the requests of the staff screen over the real answers', () => {
   ])('refuses %s with type %j before reading any bytes', async (name, type) => {
     const file = new File(['synthetic'], name, { type });
     const read = vi.spyOn(file, 'arrayBuffer');
-    const source = { file, entity, predecessor: null };
-    const checked = await perform({ id: 1, after: 0, kind: 'check', source }, () => true);
-    expect(checked).toEqual({ answer: { status: 'failed', code: 'invalid' } });
+    const copy = await copyImportFile(file);
+    const source = { file: copy, entity, predecessor: null };
+    const checked = await perform({ id: 1, after: 0, kind: 'check', of: file, source });
+    expect(checked).toEqual({ status: 'failed', code: 'invalid' });
     expect(read).not.toHaveBeenCalled();
     expect(reads.evaluateUpload).not.toHaveBeenCalled();
   });

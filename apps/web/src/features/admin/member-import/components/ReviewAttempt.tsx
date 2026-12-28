@@ -7,7 +7,7 @@ import { useId, useState, type Dispatch } from 'react';
 import { canSend, type Event, type Owed, type State } from '../review/review-state';
 import { useReviewText } from './use-review-text';
 
-type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event> }>;
+type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event>; asking: boolean }>;
 
 /** The original request as an answer of this epoch returned it. Without one there is nothing. */
 function OriginalFacts({ shown }: Pick<Owed, 'shown'>) {
@@ -32,14 +32,16 @@ function OriginalFacts({ shown }: Pick<Owed, 'shown'>) {
 
 function CheckOutcome({
   dispatch,
+  asking,
   variant,
-}: Pick<Props, 'dispatch'> & Readonly<{ variant?: 'outline' }>) {
+}: Pick<Props, 'dispatch' | 'asking'> & Readonly<{ variant?: 'outline' }>) {
   const t = useTranslations('sponsors.memberImportReview.open');
   return (
     <Button
       type="button"
       variant={variant}
       data-testid="import-review-check-outcome"
+      disabled={asking}
       onClick={() => dispatch({ type: 'outcome' })}
     >
       {t('checkOutcome')}
@@ -48,7 +50,12 @@ function CheckOutcome({
 }
 
 /** A renewed request. It repeats exactly the decision that was sent and never says it was not. */
-export function ReconfirmCard({ state, owed, dispatch }: Props & Readonly<{ state: State }>) {
+export function ReconfirmCard({
+  state,
+  owed,
+  dispatch,
+  asking,
+}: Props & Readonly<{ state: State }>) {
   const t = useTranslations('sponsors.memberImportReview');
   const text = useReviewText();
   const { shown, proof, note } = owed;
@@ -70,12 +77,12 @@ export function ReconfirmCard({ state, owed, dispatch }: Props & Readonly<{ stat
           <Button
             type="button"
             data-testid="import-review-confirm-again"
-            disabled={!canSend(state)}
+            disabled={asking || !canSend(state)}
             onClick={() => dispatch({ type: 'reconfirm' })}
           >
             {t('reconfirm.submit')}
           </Button>
-          <CheckOutcome dispatch={dispatch} variant="outline" />
+          <CheckOutcome dispatch={dispatch} asking={asking} variant="outline" />
         </>
       }
     >
@@ -86,7 +93,7 @@ export function ReconfirmCard({ state, owed, dispatch }: Props & Readonly<{ stat
 }
 
 /** A decision nobody has confirmed. The outcome comes first; renewal only after one check. */
-export function OpenCard({ owed, dispatch }: Props) {
+export function OpenCard({ owed, dispatch, asking }: Props) {
   const t = useTranslations('sponsors.memberImportReview');
   const [leaving, setLeaving] = useState(false);
   const warningId = useId();
@@ -106,12 +113,13 @@ export function OpenCard({ owed, dispatch }: Props) {
       }
       actions={
         <>
-          <CheckOutcome dispatch={dispatch} />
+          <CheckOutcome dispatch={dispatch} asking={asking} />
           {checked && (
             <Button
               type="button"
               variant="outline"
               data-testid="import-review-renew"
+              disabled={asking}
               onClick={() => dispatch({ type: 'renew' })}
             >
               {t('open.renew')}
@@ -134,6 +142,7 @@ export function OpenCard({ owed, dispatch }: Props) {
                 variant="outline"
                 aria-describedby={warningId}
                 data-testid="import-review-leave"
+                disabled={asking}
                 onClick={() => dispatch({ type: 'leave', confirmed: true })}
               >
                 {t('open.leave')}

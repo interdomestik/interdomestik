@@ -40,14 +40,18 @@ const reselected = (
     ? { ...state, flow: reselect(state.flow.draft, to(state.flow.draft)) }
     : state;
 
-function check(state: State): State {
+function check(state: State, { of, copy }: Extract<Event, { type: 'check' }>): State {
   const { flow } = state;
   // The entity is the one the draft holds: a file is never checked under one worked out here.
   if (flow.at !== 'choose' || !canSend(state) || !flow.draft.entity) return state;
   const { file, entity, predecessor } = flow.draft;
+  if (file !== of) return state;
   if (!file) return focusOn({ ...state, flow: { ...flow, note: 'noFile' } }, 'file');
   const checking: State = { ...state, flow: { ...flow, note: null } };
-  return focusOn(send(checking, { kind: 'check', source: { file, entity, predecessor } }), 'card');
+  return focusOn(
+    send(checking, { kind: 'check', of: file, source: { file: copy, entity, predecessor } }),
+    'card'
+  );
 }
 
 function submit(state: State, verified: boolean): State {
@@ -75,6 +79,7 @@ function correct(state: State, listId: string): State {
 function leave(state: State, confirmed: boolean): State {
   const { flow, owed } = state;
   if (owed) return rules.abandon(state, confirmed);
+  if (confirmed) return state;
   if (flow.at === 'choose' || !isIdle(state)) return state;
   const draft = draftOf(state);
   // A correction stays one while its file is replaced.
@@ -125,11 +130,11 @@ export function reduce(state: State, event: Event): State {
     case 'listed':
       return onListed(state, event.id, event.answer);
     case 'answered':
-      return onAnswered(state, event.id, event.answer, event.copy);
+      return onAnswered(state, event.id, event.answer);
     case 'interrupted':
       return rules.interrupted(state, event.id, event.unsent);
-    case 'resume':
-      return collapse(state);
+    case 'ended':
+      return rules.end(state);
     case 'retry':
       return startRead(state, pagesOf(state), true);
     case 'page':
@@ -146,7 +151,7 @@ export function reduce(state: State, event: Event): State {
     case 'correct':
       return correct(state, event.listId);
     case 'check':
-      return check(state);
+      return check(state, event);
     case 'submit':
       return submit(state, event.verified);
     case 'outcome':

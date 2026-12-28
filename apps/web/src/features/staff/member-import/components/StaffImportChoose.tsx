@@ -27,10 +27,12 @@ export function ChooseCard({
   state,
   flow,
   dispatch,
+  asking,
 }: Readonly<{
   state: State;
   flow: Extract<Flow, { at: 'choose' }>;
   dispatch: Dispatch<Event>;
+  asking: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportStaff');
   const fields = useTranslations('sponsors.memberImportTemplate.fields');
@@ -89,7 +91,7 @@ export function ChooseCard({
       type="submit"
       className="w-full"
       data-testid="staff-import-check"
-      disabled={state.scope.read !== 'ready' || !chosen}
+      disabled={asking || state.scope.read !== 'ready' || !chosen}
     >
       {t('check')}
     </Button>
@@ -112,7 +114,7 @@ export function ChooseCard({
         className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5"
         onSubmit={event => {
           event.preventDefault();
-          dispatch({ type: 'check' });
+          dispatch({ type: 'check', of: flow.draft.file, copy: null });
         }}
       >
         {facts.length > 0 && <Facts items={facts} />}

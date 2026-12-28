@@ -1,6 +1,5 @@
 'use client';
 
-import { useAccountTabScope } from '@/components/shell/account-tab-scope';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { ImportStatusCard } from './member-import-card';
@@ -11,16 +10,17 @@ export function ImportRetryCard({
   text,
   beside = false,
   onRetry,
+  asking = false,
 }: Readonly<{
   testId: string;
   title: string;
   text?: string;
   /** A red notice beside the card it concerns. */
   beside?: boolean;
-  onRetry: () => void;
+  onRetry?: () => void;
+  asking?: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportStaff');
-  const retryCheck = useAccountTabScope()?.retryCheck;
   return (
     <ImportStatusCard
       testId={testId}
@@ -28,14 +28,17 @@ export function ImportRetryCard({
       title={title}
       text={text}
       actions={
-        <Button
-          type="button"
-          variant={beside ? 'outline' : undefined}
-          data-import-retry=""
-          onClick={retryCheck ?? onRetry}
-        >
-          {t('retry')}
-        </Button>
+        onRetry && (
+          <Button
+            type="button"
+            variant={beside ? 'outline' : undefined}
+            data-import-retry=""
+            disabled={asking}
+            onClick={onRetry}
+          >
+            {t('retry')}
+          </Button>
+        )
       }
     />
   );

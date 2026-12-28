@@ -29,7 +29,7 @@ it('lets the person only check, renew, repeat or leave while a write is owed its
     expect(permits(owing, { type })).toBe(false);
     expect(permits({ owed: null }, { type })).toBe(true);
   }
-  for (const type of ['outcome', 'renew', 'reconfirm', 'submit', 'leave', 'resume', 'answered']) {
+  for (const type of ['outcome', 'renew', 'reconfirm', 'submit', 'leave', 'ended', 'answered']) {
     expect(permits(owing, { type })).toBe(true);
   }
 });

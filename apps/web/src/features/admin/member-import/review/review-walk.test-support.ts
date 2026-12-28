@@ -179,9 +179,10 @@ export const reviewLane: Lane<State, Event> = {
       state.owed && [state.owed.checked, state.owed.shown !== null, state.owed.note],
     ].join(' '),
   events: (state, epoch) => [
-    ...(
-      ['resume', 'retry', 'dismiss', 'confirm', 'reload', 'outcome', 'renew', 'reconfirm'] as const
-    ).map(type => ({ type })),
+    ...(['retry', 'dismiss', 'confirm', 'reload', 'outcome', 'renew', 'reconfirm'] as const).map(
+      type => ({ type })
+    ),
+    { type: 'page', pages: {} },
     { type: 'page', pages: { historyPage: 2 } },
     { type: 'open', listId: 'list-1' },
     { type: 'choose', choice: 'approved' },

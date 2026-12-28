@@ -49,7 +49,7 @@ export const listFailed = (state: State, code: FailureCode) =>
     answer: { status: 'failed', code },
   });
 export const resumed = (state: State, answer?: ReviewLists, viewer?: string) =>
-  listed(reduce(state, { type: 'resume' }), answer, viewer);
+  listed(reduce(state, { type: 'page', pages: {} }), answer, viewer);
 export const answered = (state: State, answer: ReviewAnswer) =>
   reduce(state, { type: 'answered', id: state.request?.id ?? -1, answer });
 

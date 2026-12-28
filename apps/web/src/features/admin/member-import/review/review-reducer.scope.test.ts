@@ -79,7 +79,7 @@ describe('another session', () => {
 
 describe('a return', () => {
   it('forgets the evidence, the choice and the dialog, and loads the list again', () => {
-    const gone = reduce(chosen(), { type: 'resume' });
+    const gone = reduce(chosen(), { type: 'page', pages: {} });
     expect(viewOf(gone)).toBe('loading');
     expect(dialogOf(gone)).toBeNull();
     expect(text(gone)).not.toContain('duplicate');
@@ -91,7 +91,7 @@ describe('a return', () => {
   });
 
   it('keeps the list through a failed read and a retry', () => {
-    const state = listFailed(reduce(chosen(), { type: 'resume' }), 'lost');
+    const state = listFailed(reduce(chosen(), { type: 'page', pages: {} }), 'lost');
     expect(viewOf(state)).toBe('error');
     expect(listed(reduce(state, { type: 'retry' })).request).toMatchObject({ kind: 'load' });
   });
@@ -107,7 +107,7 @@ describe('a return', () => {
 
   it('starts again an opening that it interrupted, also when it comes twice', () => {
     const opening = reduce(queue(), { type: 'open', listId: 'list-1' });
-    const twice = reduce(reduce(opening, { type: 'resume' }), { type: 'resume' });
+    const twice = reduce(reduce(opening, { type: 'page', pages: {} }), { type: 'page', pages: {} });
     expect(twice.request).toBeNull();
     expect(listed(twice).request).toMatchObject({ kind: 'load', target: { listId: 'list-1' } });
   });
@@ -120,7 +120,7 @@ describe('a return', () => {
 
   it('sends no decision whose preparation it interrupted', () => {
     const before = preparing();
-    const state = reduce(before, { type: 'resume' });
+    const state = reduce(before, { type: 'page', pages: {} });
     expect(reduce(state, { type: 'answered', id: before.request!.id, answer: ready() })).toBe(
       state
     );
@@ -191,7 +191,7 @@ describe('an open decision after a return', () => {
 
 describe('a lost scope', () => {
   it.each(DETAILS)('leaves no list, reason or receipt of %s', (_name, before) => {
-    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
+    const refused = listFailed(reduce(before(), { type: 'page', pages: {} }), 'refused');
     expect(viewOf(refused)).toBe('refused');
     // Only an open decision outlives it, sealed: see the cases below.
     expect(refused.kept).toBeNull();
@@ -208,7 +208,7 @@ describe('a lost scope', () => {
     ['without an answer', lost],
     ['renewed', renewed],
   ])('keeps an open decision %s through a refused read, for its outcome', (_name, before) => {
-    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
+    const refused = listFailed(reduce(before(), { type: 'page', pages: {} }), 'refused');
     expect(viewOf(refused)).toBe('refused');
     const state = listed(reduce(refused, { type: 'retry' }));
     expect(viewOf(state)).toBe('open');

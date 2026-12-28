@@ -18,11 +18,38 @@ export const WORK = {
   renew: 'open.renewing',
 } as const satisfies Partial<Record<ReviewRequest['kind'], string>>;
 
+function ReadFailure({
+  refused,
+  waiting,
+  over,
+  asking,
+  dispatch,
+}: Readonly<{
+  refused: boolean;
+  waiting: boolean;
+  over: boolean;
+  asking: boolean;
+  dispatch: Dispatch<Event>;
+}>) {
+  const t = useTranslations('sponsors.memberImportReview');
+  return (
+    <ImportRetryCard
+      testId={refused ? 'import-review-refused' : 'import-review-error'}
+      title={t(refused ? 'refused' : 'loadError')}
+      text={waiting ? t('open.unknown.text') : undefined}
+      asking={asking}
+      onRetry={over ? undefined : () => dispatch({ type: 'retry' })}
+    />
+  );
+}
+
 /** Exactly one card for the current view. */
 export function ReviewCard({
   state,
   dispatch,
-}: Readonly<{ state: State; dispatch: Dispatch<Event> }>) {
+  asking,
+  over,
+}: Readonly<{ state: State; dispatch: Dispatch<Event>; asking: boolean; over: boolean }>) {
   const t = useTranslations('sponsors.memberImportReview');
   const { flow, request, owed } = state;
   const view = viewOf(state);
@@ -31,12 +58,12 @@ export function ReviewCard({
   }
   if (view === 'error' || view === 'refused') {
     return (
-      <ImportRetryCard
-        testId={`import-review-${view}`}
-        title={t(view === 'refused' ? 'refused' : 'loadError')}
-        // Without the lists nothing can end an open decision, so the card says that it still waits.
-        text={owed ? t('open.unknown.text') : undefined}
-        onRetry={() => dispatch({ type: 'retry' })}
+      <ReadFailure
+        refused={view === 'refused'}
+        waiting={owed !== null}
+        over={over}
+        asking={asking}
+        dispatch={dispatch}
       />
     );
   }
@@ -62,19 +89,19 @@ export function ReviewCard({
   // A decision without a known outcome comes before every other card, also without a delegation.
   if (owed) {
     return owed.proof ? (
-      <ReconfirmCard state={state} owed={owed} dispatch={dispatch} />
+      <ReconfirmCard state={state} owed={owed} dispatch={dispatch} asking={asking} />
     ) : (
-      <OpenCard owed={owed} dispatch={dispatch} />
+      <OpenCard owed={owed} dispatch={dispatch} asking={asking} />
     );
   }
   switch (flow.at) {
     case 'queue':
-      return <ReviewQueue state={state} flow={flow} dispatch={dispatch} />;
+      return <ReviewQueue state={state} flow={flow} dispatch={dispatch} asking={asking} />;
     case 'detail':
       return flow.view ? (
         <ReviewDetail state={state} flow={flow} dispatch={dispatch} />
       ) : (
-        <ExpiredDetail flow={flow} dispatch={dispatch} />
+        <ExpiredDetail flow={flow} dispatch={dispatch} asking={asking} />
       );
     case 'done':
       return <ReviewResult state={state} flow={flow} dispatch={dispatch} />;

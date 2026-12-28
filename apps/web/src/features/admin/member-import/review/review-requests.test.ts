@@ -27,8 +27,6 @@ import {
 } from './review-reducer.test-support';
 import { perform, readLists } from './review-requests';
 
-const maySend = () => true;
-
 describe('the requests of the review screen', () => {
   it('knows exactly the controlled reasons of Billing', () => {
     expect(REASONS).toEqual(rejectionReason.options);
@@ -42,7 +40,7 @@ describe('the requests of the review screen', () => {
     ['UNAUTHORIZED', 'refused'],
   ])('reads a decision answered with %s as %s', async (code, read) => {
     mocks.decide.mockResolvedValue({ success: false, error: 'x', code });
-    expect(await perform(deciding().request!, maySend)).toEqual({ status: 'failed', code: read });
+    expect(await perform(deciding().request!)).toEqual({ status: 'failed', code: read });
   });
 
   it('keeps no field of a list, its evidence or a receipt that it does not name', async () => {
@@ -76,14 +74,14 @@ describe('the requests of the review screen', () => {
       receipt,
     ]) {
       mocks.review.mockResolvedValueOnce(success(data));
-      answers.push(await perform(data.status === 'ready' ? prepare : load, maySend));
+      answers.push(await perform(data.status === 'ready' ? prepare : load));
     }
     mocks.decide.mockResolvedValue(success(receipt));
-    answers.push(await perform(deciding().request!, maySend));
+    answers.push(await perform(deciding().request!));
     for (const data of [receipt, { status: 'unknown' }]) {
       mocks.outcome.mockResolvedValueOnce(success(data));
       answers.push(
-        await perform({ id: 2, after: 0, kind: 'outcome', sent: attemptOf(lost()).sent }, maySend)
+        await perform({ id: 2, after: 0, kind: 'outcome', sent: attemptOf(lost()).sent })
       );
     }
     const kept = JSON.stringify(answers);
@@ -96,7 +94,7 @@ describe('the requests of the review screen', () => {
   it('counts a success without a viewer tag, or a thrown error, as no answer', async () => {
     const lost = { status: 'failed', code: 'lost' };
     mocks.decide.mockResolvedValue({ success: true, data: { status: 'recorded' } });
-    expect(await perform(deciding().request!, maySend)).toEqual(lost);
+    expect(await perform(deciding().request!)).toEqual(lost);
     mocks.list.mockRejectedValue(new Error('offline'));
     expect(await readLists({ pendingPage: 1, historyPage: 1 })).toEqual(lost);
   });

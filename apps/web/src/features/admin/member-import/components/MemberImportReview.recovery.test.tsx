@@ -20,7 +20,7 @@ import {
   reason,
   recorded,
   renew,
-  resume,
+  turnPage,
   settle,
   unknown,
 } from './MemberImportReview.test-support';
@@ -152,7 +152,7 @@ describe('a changed session', () => {
     await confirm(user);
     await waitFor(() => expect(mocks.decide).toHaveBeenCalledOnce());
     mocks.list.mockResolvedValue(lists([], [], { viewer: 'viewer-2' }));
-    await resume();
+    await turnPage();
     await settle(late, recorded());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByTestId('import-review-note-sessionChanged')).toBeVisible();
@@ -178,7 +178,7 @@ describe('a lost scope', () => {
     ['a refusal', () => failure('NOT_FOUND')],
   ])('leaves no reason and no receipt after %s', async (_name, answer) => {
     await record();
-    await resume(answer());
+    await turnPage(answer());
     expect(screen.queryByTestId('import-review-result-recorded')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(reason);
     expect(document.body).not.toHaveTextContent(copy.result.recordedAs);
@@ -186,7 +186,7 @@ describe('a lost scope', () => {
 
   it('clears a result at a return, also when it is on another page', async () => {
     await record();
-    await resume(lists([item('list-2')], [], { moreHistory: true }));
+    await turnPage(lists([item('list-2')], [], { moreHistory: true }));
     expect(screen.queryByTestId('import-review-result-recorded')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(reason);
     expect(screen.getByTestId('import-review-queue')).toBeVisible();

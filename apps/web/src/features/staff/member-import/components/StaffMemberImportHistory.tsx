@@ -80,14 +80,18 @@ function Items({
 }
 
 /** The actor's own submissions with their shared current status. */
-export function StaffMemberImportHistory({ state, dispatch }: Props) {
+export function StaffMemberImportHistory({
+  state,
+  dispatch,
+  asking,
+}: Props & Readonly<{ asking: boolean }>) {
   const t = useTranslations('sponsors.memberImportStaff.history');
   const id = useId();
   const { lists: list, pages: page, read } = state.scope;
   if (!list) return null;
   const busy = read === 'refreshing';
   return (
-    <section aria-labelledby={id} aria-busy={busy} className="w-full min-w-0 space-y-4">
+    <section aria-labelledby={id} aria-busy={busy || asking} className="w-full min-w-0 space-y-4">
       <h2 id={id}>{t('title')}</h2>
       {list.submissions.length === 0 ? (
         <MemberImportEmpty testId="staff-import-history-empty">{t('empty')}</MemberImportEmpty>
@@ -98,7 +102,7 @@ export function StaffMemberImportHistory({ state, dispatch }: Props) {
         label={t('title')}
         page={page}
         more={list.hasMore}
-        busy={busy}
+        busy={busy || asking}
         onPage={next => dispatch({ type: 'page', page: next })}
       />
     </section>

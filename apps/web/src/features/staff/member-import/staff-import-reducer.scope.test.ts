@@ -1,3 +1,4 @@
+import { checking } from './staff-import-reducer.test-support';
 import { describe, expect, it } from 'vitest';
 import { reduce } from './staff-import-reducer';
 import {
@@ -38,7 +39,7 @@ describe('B4: one current status', () => {
   it('does not go back when an older answer arrives after a newer decision', () => {
     const inFlight = sending();
     const newer = listed(
-      reduce(inFlight, { type: 'resume' }),
+      reduce(inFlight, { type: 'page', page: 1 }),
       imports([item('list-1', 'revoked')])
     );
     const late = {
@@ -56,7 +57,7 @@ describe('H1: a correction used elsewhere', () => {
   it('takes a checked file with it', () => {
     const state = answered(correcting(), eligible());
     expect(state.flow).toMatchObject({ source: { predecessor: { listId: 'returned' } } });
-    const after = listed(reduce(state, { type: 'resume' }), spent);
+    const after = listed(reduce(state, { type: 'page', page: 1 }), spent);
     // The exact card: a subset match took `file: sheet` for a file that was gone.
     expect(after.flow).toEqual({
       at: 'choose',
@@ -68,14 +69,14 @@ describe('H1: a correction used elsewhere', () => {
   it('drops the check in flight that still carries it', () => {
     const state = correcting();
     const id = state.request!.id;
-    const after = listed(reduce(state, { type: 'resume' }), spent);
+    const after = listed(reduce(state, { type: 'page', page: 1 }), spent);
     expect(after.request).toBeNull();
     expect(reduce(after, { type: 'answered', id, answer: eligible() })).toBe(after);
   });
 
   it('keeps an unresolved attempt with its original predecessor, for recovery only', () => {
     const state = renewed(asked(lost(answered(correcting(), eligible()))));
-    const after = listed(reduce(state, { type: 'resume' }), spent);
+    const after = listed(reduce(state, { type: 'page', page: 1 }), spent);
     expect(viewOf(after)).toBe('open');
     expect(originalOf(after).predecessor).toBe('returned');
     expect(reduce(after, { type: 'submit', verified: true })).toBe(after);
@@ -95,7 +96,7 @@ describe('H1: a correction used elsewhere', () => {
   it('stays a correction when the fresh page still shows it', () => {
     const state = answered(correcting(), eligible());
     const fresh = imports([item('returned', 'rejected')]);
-    const after = listed(reduce(state, { type: 'resume' }), fresh);
+    const after = listed(reduce(state, { type: 'page', page: 1 }), fresh);
     expect(after.flow).toMatchObject({
       at: 'choose',
       draft: { predecessor: { listId: 'returned' } },
@@ -104,15 +105,15 @@ describe('H1: a correction used elsewhere', () => {
   });
 });
 
-describe('after focus or resume', () => {
+describe('after an explicit page change', () => {
   it.each<[string, () => State]>([
     ['a checked file', confirmable],
-    ['format errors', () => answered(reduce(chosen(), { type: 'check' }), format)],
-    ['a check in flight', () => reduce(chosen(), { type: 'check' })],
+    ['format errors', () => answered(checking(chosen()), format)],
+    ['a check in flight', () => checking(chosen())],
   ])('forgets %s, keeps the file, and starts nothing by itself', (_name, before) => {
     const id = before().request?.id ?? -1;
-    // The browser reports one return as two resumes.
-    const gone = run(before(), { type: 'resume' }, { type: 'resume' });
+    // The browser reports two successive page changes.
+    const gone = run(before(), { type: 'page', page: 1 }, { type: 'page', page: 1 });
     expect(viewOf(gone)).toBe('loading');
     // The loading card is not what a phone has to show: nothing moves before the form is back.
     expect(gone.focus).toEqual(before().focus);
@@ -135,7 +136,7 @@ describe('after focus or resume', () => {
   });
 
   it('says nothing about a check when there was none', () => {
-    const state = listed(reduce(chosen(), { type: 'resume' }));
+    const state = listed(reduce(chosen(), { type: 'page', page: 1 }));
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file: sheet }, note: null });
     expect(fileOf(state)).toBe(sheet);
     // A return that ended nothing moves nothing.
@@ -145,7 +146,7 @@ describe('after focus or resume', () => {
   it('keeps a file that is chosen while the dialog closes', () => {
     const state = run(
       open(),
-      { type: 'resume' },
+      { type: 'page', page: 1 },
       { type: 'chooseFile', file: sheet, viewer: 'A', entity: 'entity-1', corrects: null }
     );
     expect(listed(state).flow).toMatchObject({ at: 'choose', draft: { file: sheet } });
@@ -154,18 +155,18 @@ describe('after focus or resume', () => {
 
   it('forgets the file with its entity', () => {
     const other = imports([], { entities: [{ id: 'entity-2', name: 'Other' }] });
-    const state = listed(reduce(confirmable(), { type: 'resume' }), other);
+    const state = listed(reduce(confirmable(), { type: 'page', page: 1 }), other);
     expect(state.flow).toMatchObject({ draft: { file: null }, note: 'entityGone' });
   });
 
   it('clears a result, which the history still shows', () => {
-    const state = listed(reduce(done(), { type: 'resume' }), imports([item('list-1')]));
+    const state = listed(reduce(done(), { type: 'page', page: 1 }), imports([item('list-1')]));
     expect(state.flow).toMatchObject({ at: 'choose', draft: { file: null }, note: null });
     expect(state.scope.lists?.submissions).toHaveLength(1);
   });
 
   it('shows an open submission without content, with its outcome before a renewal', () => {
-    const state = listed(reduce(renewed(), { type: 'resume' }));
+    const state = listed(reduce(renewed(), { type: 'page', page: 1 }));
     expect(viewOf(state)).toBe('open');
     expect(attemptOf(state)).toMatchObject({ shown: null, checked: false, proof: null, why: null });
     // Nothing is uploaded again by a return.
@@ -180,7 +181,7 @@ describe('after focus or resume', () => {
 
   it('is only told that a late answer came, and reads the history', () => {
     const before = sending();
-    const state = listed(reduce(before, { type: 'resume' }));
+    const state = listed(reduce(before, { type: 'page', page: 1 }));
     const rung = reduce(state, { type: 'answered', id: before.request!.id, answer: recorded() });
     expect(viewOf(rung)).toBe('open');
     expect(rung.statuses).toBe(state.statuses);
@@ -200,7 +201,7 @@ describe('after focus or resume', () => {
     ['without an answer', lost],
     ['renewed', renewed],
   ])('keeps an open submission %s through a refused history, for its outcome', (_name, before) => {
-    const refused = listFailed(reduce(before(), { type: 'resume' }), 'refused');
+    const refused = listFailed(reduce(before(), { type: 'page', page: 1 }), 'refused');
     expect(viewOf(refused)).toBe('refused');
     const state = listed(reduce(refused, { type: 'retry' }));
     // A fresh form would send the list a second time, and nobody would have asked about the first.
@@ -216,8 +217,8 @@ describe('after focus or resume', () => {
   });
 
   it('ignores every answer but the one to the newest read', () => {
-    const first = reduce(open(), { type: 'resume' });
-    const second = reduce(first, { type: 'resume' });
+    const first = reduce(open(), { type: 'page', page: 1 });
+    const second = reduce(first, { type: 'page', page: 1 });
     const late: Event = {
       type: 'listed',
       id: first.reading!.id,

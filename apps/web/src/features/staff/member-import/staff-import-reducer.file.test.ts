@@ -1,3 +1,4 @@
+import { checking } from './staff-import-reducer.test-support';
 import { describe, expect, it } from 'vitest';
 import { reduce } from './staff-import-reducer';
 import {
@@ -30,7 +31,6 @@ const file = (entity: string, corrects: string | null = null): Event => ({
 });
 const entityOf = (state: State) => draftOf(state)?.entity;
 const noteOf = (state: State) => (state.flow.at === 'choose' ? state.flow.note : undefined);
-const checking = (state: State) => reduce(state, { type: 'check' });
 
 describe('the entity of a selection', () => {
   it('is set by the history when it is the only assignment, and by the person otherwise', () => {
@@ -52,7 +52,7 @@ describe('the entity of a selection', () => {
       expect(noteOf(refused)).toBe('fileNotTaken');
     }
     // R-02 on 416cf1c39: the file came during the read, and the history then left one assignment.
-    const late = listed(run(open(two), { type: 'resume' }, file('')), only('entity-1'));
+    const late = listed(run(open(two), { type: 'page', page: 1 }, file('')), only('entity-1'));
     expect(draftOf(late)).toEqual({ file: null, entity: 'entity-1', predecessor: null });
     expect(noteOf(late)).toBe('fileNotTaken');
     expect(checking(late).request).toBeNull();
@@ -64,7 +64,7 @@ describe('the entity of a selection', () => {
     const held = reduce(chosen, file('entity-1'));
     expect(fileOf(held)).toBe(sheet);
     const check = checking(held);
-    const moved = listed(reduce(check, { type: 'resume' }), only('entity-2'));
+    const moved = listed(reduce(check, { type: 'page', page: 1 }), only('entity-2'));
     expect(draftOf(moved)).toEqual({ file: null, entity: 'entity-2', predecessor: null });
     expect(noteOf(moved)).toBe('entityGone');
     expect(reduce(moved, { type: 'answered', id: check.request!.id, answer: eligible() })).toBe(

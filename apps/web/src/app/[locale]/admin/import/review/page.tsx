@@ -3,6 +3,7 @@ import { MemberImportHead } from '@/components/membership/member-import-head';
 import { MemberImportLink } from '@/components/membership/member-import-link';
 import { MemberImportSession } from '@/components/membership/member-import-session';
 import { MemberImportReview } from '@/features/admin/member-import/components/MemberImportReview';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { ROLES } from '@interdomestik/shared-auth';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -31,6 +32,7 @@ export default async function AdminMemberImportReviewRoute({
   }
   const user = authorized?.session.user;
   if (!user || !(await hasMemberImportEntry(user, ROLES.tenant_admin))) notFound();
+  const expected = accountTabViewer(user);
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportReview' });
 
   return (
@@ -40,11 +42,12 @@ export default async function AdminMemberImportReviewRoute({
       data-wp18-theme="review"
       data-density="work"
     >
-      {/* A changed user or role starts with empty component memory. An unconfirmed request of the
+      {/* A changed account starts with empty component memory. An unconfirmed request of the
           tab shows only to the session that sent it. */}
       <MemberImportSession>
         <MemberImportReview
-          key={`${user.id}:${user.role}`}
+          expected={expected}
+          key={expected}
           head={
             <MemberImportHead
               back={{ href: '/admin/overview', label: t('backToPortal') }}

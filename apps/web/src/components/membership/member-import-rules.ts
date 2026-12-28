@@ -121,15 +121,17 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     return collapse(pending, { kept: null });
   }
 
-  /** (b) ends: another session. Nothing is kept for it, and the shell is read again too. */
-  const forget = (state: State): State => ({
-    ...focusOn(
-      collapse({ ...state, owed: null }, { pages: first, note: notes.sessionChanged, kept: null }),
-      'card'
-    ),
-    viewer: null,
-    sessions: state.sessions + 1,
-  });
+  function reset(state: State): State {
+    const { sequence, listNo, focus, epochNo, sessions } = state;
+    const counters = { epochNo: epochNo + 1, sessions: sessions + 1 };
+    return focusOn({ ...initial, sequence, listNo, focus, ...counters }, 'card');
+  }
+  const forget = (state: State): State =>
+    startRead({ ...reset(state), flow: blank(notes.sessionChanged, null) });
+  function end(state: State): State {
+    const scope = { ...initial.scope, read: 'refused' } as const;
+    return { ...reset(state), reading: null, scope };
+  }
 
   /**
    * The first state of a screen, or of the screen that replaced the one of another session. (b) What
@@ -292,6 +294,6 @@ export function rulesOf<P extends Parts>(screen: Screen<P>) {
     return focusOn(recovered(idle, owed, request, answer, answers, current), 'card');
   }
 
-  const acts = { startRead, send, write, again, ask, collapse, abandon, expired, interrupted };
+  const acts = { startRead, send, write, again, ask, collapse, abandon, expired, interrupted, end };
   return { initial, begin, heldOf, focusOn, pagesOf, isIdle, canSend, ...acts, listed, answered };
 }

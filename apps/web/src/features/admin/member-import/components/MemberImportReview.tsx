@@ -4,7 +4,6 @@ import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
-import { useMemberImportAccountRetry } from '@/components/membership/use-member-import-scope';
 import { cn } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
@@ -67,23 +66,22 @@ function useAnnouncement(state: State): string {
 }
 
 type Frame = Readonly<{
+  expected: string;
   /** The head of the page. An open list is a record and brings its own. */
   head?: ReactNode;
   foot?: ReactNode;
 }>;
 
 /** One opening of the screen. */
-function Opened({ head, foot }: Frame): React.JSX.Element {
+function Opened({ head, foot, expected }: Frame): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
-  const [state, dispatch] = useReview();
-  const retryAccount = useMemberImportAccountRetry();
+  const { state, act: dispatch, asking, notice, over } = useReview(expected);
   const region = useRef<HTMLDivElement>(null);
   // The events of the dialog reach this region through React, although it is outside it in the DOM.
   const focus = useMemberImportFocus(region, state.focus, FOCUS);
   const announcement = useAnnouncement(state);
   const { epochNo, scope } = state;
   const dialog = dialogOf(state);
-  const canShowRetryBeside = !dialog && (scope.lists !== null || scope.read === 'loading');
   const view = viewOf(state);
   const record = view === 'detail';
   const uncertain = scope.lists !== null && scope.read === 'failed';
@@ -105,19 +103,33 @@ function Opened({ head, foot }: Frame): React.JSX.Element {
               !record && view !== 'queue' && 'max-w-[40rem]'
             )}
           >
-            {((retryAccount && canShowRetryBeside) || uncertain) && (
+            {notice && !dialog && (
+              <ImportRetryCard
+                testId="import-review-account-notice"
+                title={t('loadError')}
+                beside
+              />
+            )}
+            {uncertain && (
               <ImportRetryCard
                 testId="import-review-uncertain"
                 title={t('loadError')}
                 beside
+                asking={asking}
                 onRetry={() => dispatch({ type: 'retry' })}
               />
             )}
             {/* Another epoch is another card: nothing a component remembers comes with it. */}
-            <ReviewCard key={epochNo} state={state} dispatch={dispatch} />
+            <ReviewCard
+              key={epochNo}
+              state={state}
+              dispatch={dispatch}
+              asking={asking}
+              over={over}
+            />
           </div>
         </div>
-        {!record && <MemberImportReviewHistory state={state} dispatch={dispatch} />}
+        {!record && <MemberImportReviewHistory state={state} dispatch={dispatch} asking={asking} />}
         {!record && foot}
       </div>
       {dialog && (
@@ -125,7 +137,8 @@ function Opened({ head, foot }: Frame): React.JSX.Element {
           key={epochNo}
           view={dialog}
           dispatch={dispatch}
-          retryAccount={retryAccount}
+          asking={asking}
+          notice={notice}
         />
       )}
     </div>
@@ -133,10 +146,10 @@ function Opened({ head, foot }: Frame): React.JSX.Element {
 }
 
 /** Queue, evidence, one confirmed decision, its recovery and the history for one delegate. */
-export function MemberImportReview({ head, foot }: Frame): React.JSX.Element {
+export function MemberImportReview({ head, foot, expected }: Frame): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
   const opening = useMemberImportOpening();
-  if (opening !== null) return <Opened key={opening} head={head} foot={foot} />;
+  if (opening !== null) return <Opened key={opening} head={head} foot={foot} expected={expected} />;
   return (
     <div aria-busy>
       {head}

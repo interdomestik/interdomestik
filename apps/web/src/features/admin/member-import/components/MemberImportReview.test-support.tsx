@@ -1,3 +1,6 @@
+import { fetchViewer, response, admin } from '@/components/shell/account-tab-guard.test-support';
+import { accountTabViewer } from '@/lib/account-tab-viewer.server';
+import type { useReview } from '../review/use-review';
 import messages from '@/messages/en/sponsors.json';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,11 +27,22 @@ vi.mock('next-intl', importActual => importActual());
 import {
   PersonalImportScreen,
   resetImportScreen,
-  resumeList,
+  pageList,
 } from '@/components/membership/member-import-screen.test-support';
 export { deferred, settle } from '@/components/membership/member-import-screen.test-support';
-import { ImportTestAccount } from '@/components/membership/member-import-account.test-support';
 import { MemberImportReview } from './MemberImportReview';
+
+const current = vi.hoisted(() => ({ page: () => undefined as void }));
+vi.mock('../review/use-review', async importActual => {
+  const actual = await importActual<typeof import('../review/use-review')>();
+  return {
+    useReview(expected: string): ReturnType<typeof useReview> {
+      const result = actual.useReview(expected);
+      current.page = () => result.act({ type: 'page', pages: {} });
+      return result;
+    },
+  };
+});
 
 export const copy = messages.sponsors.memberImportReview;
 export const shared = messages.sponsors.memberImportStaff;
@@ -87,18 +101,16 @@ export const decided = (shown = past()) => success({ status: 'decided', item: sh
 export const unknown = success({ status: 'unknown' });
 export const failure = (code: string) => ({ success: false, error: 'x', code });
 export type User = ReturnType<typeof userEvent.setup>;
-export const screenOf = () => (
+export const screenOf = (expected = accountTabViewer(admin)) => (
   <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
-    <ImportTestAccount>
-      <MemberImportReview />
-    </ImportTestAccount>
+    <MemberImportReview expected={expected} />
   </NextIntlClientProvider>
 );
 export const show = () => render(screenOf());
 export function Personal(props: Readonly<{ first: string; next: string }>) {
   return (
     <PersonalImportScreen {...props} refreshShell={mocks.refreshShell}>
-      {person => <MemberImportReview key={person} />}
+      {person => <MemberImportReview key={person} expected={accountTabViewer(admin)} />}
     </PersonalImportScreen>
   );
 }
@@ -140,10 +152,11 @@ export async function renew(user: User, answer: unknown = ready({ proof: 'proof-
   await user.click(screen.getByTestId('import-review-renew'));
 }
 
-export const resume = (answer?: unknown) => resumeList(mocks.list, answer);
+export const turnPage = (answer?: unknown) => pageList(mocks.list, current.page, answer);
 
 export function installScreenMocks() {
   beforeEach(() => {
+    fetchViewer.mockImplementation(() => Promise.resolve(response(admin)));
     resetImportScreen('review', mocks);
     mocks.list.mockResolvedValue(lists());
     mocks.review.mockResolvedValue(ready());

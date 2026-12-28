@@ -17,7 +17,7 @@ import {
   recorded,
   rejected,
   renew,
-  resume,
+  turnPage,
   settle,
   unknown,
 } from './StaffMemberImport.test-support';
@@ -48,10 +48,11 @@ describe('a return that clears a check', () => {
     // The history answers late: until then only the loading card exists.
     const read = deferred();
     mocks.list.mockReturnValueOnce(read.promise);
-    fireEvent.focus(globalThis.window);
+    const page = turnPage();
     await screen.findByTestId('staff-import-loading');
     expect(shown).toEqual([]);
     await settle(read, imports());
+    await page;
     const card = screen.getByTestId('staff-import-choose');
     expect(card).toHaveTextContent(copy.note.checkCleared);
     await waitFor(() => expect(within(card).getByRole('heading')).toHaveFocus());
@@ -62,7 +63,7 @@ describe('a return that clears a check', () => {
   it('moves nothing at a return that cleared nothing', async () => {
     await ready();
     const shown = scrolls();
-    await resume();
+    await turnPage();
     expect(shown).toEqual([]);
     expect(screen.getByTestId('staff-import-choose')).not.toHaveTextContent(copy.note.checkCleared);
   });
@@ -88,7 +89,7 @@ describe('R-02 round 4 on the staff screen', () => {
     mocks.outcome.mockResolvedValue(unknown);
     await check(user);
     await confirm(user);
-    await resume();
+    await turnPage();
     await screen.findByTestId('staff-import-result-unknown');
     await renew(user);
     expect(await screen.findByTestId('staff-import-eligible')).toHaveTextContent('list.csv');
@@ -104,11 +105,11 @@ describe('R-02 round 4 on the staff screen', () => {
   it('B3: keeps the duty to check while the assignment is gone, and after it is back', async () => {
     const user = await ready();
     await lose(user);
-    await resume(imports({ entities: [] }));
+    await turnPage(imports({ entities: [] }));
     expect(screen.getByTestId('staff-import-result-unknown')).toHaveTextContent(
       copy.note.openDropped
     );
-    await resume(imports());
+    await turnPage(imports());
     // The same person, with access again: still the same submission, and no form for another one.
     const card = screen.getByTestId('staff-import-result-unknown');
     expect(card).not.toHaveTextContent(copy.note.openDropped);
@@ -123,7 +124,7 @@ describe('R-02 round 4 on the staff screen', () => {
   it('B3: says that the submission still waits while the history is refused, and offers a retry', async () => {
     const user = await ready();
     await lose(user);
-    await resume(failure('FORBIDDEN'));
+    await turnPage(failure('FORBIDDEN'));
     const refused = screen.getByTestId('staff-import-refused');
     expect(refused).toHaveTextContent(copy.result.unknown.text);
     expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
@@ -140,7 +141,7 @@ describe('R-02 round 4 on the staff screen', () => {
     const field = screen.getByLabelText<HTMLInputElement>(copy.file);
     // The file dialog is open. Its closing is a return, and the history now shows the list replaced.
     fireEvent.click(field);
-    await resume(imports({ submissions: [{ ...rejected, correctable: false }] }));
+    await turnPage(imports({ submissions: [{ ...rejected, correctable: false }] }));
     const note = screen.getByTestId('staff-import-note-correctionUsed');
     arrive(field, file('corrected.csv'));
     expect(note).toBeVisible();
@@ -156,9 +157,9 @@ describe('R-02 round 4 on the staff screen', () => {
     const user = await ready();
     await clickStaffControl(user, 'staff-import-correct');
     await user.upload(screen.getByLabelText(copy.file), file('corrected.csv'));
-    await resume(imports({ submissions: [rejected] }));
+    await turnPage(imports({ submissions: [rejected] }));
     expect(screen.getByTestId('staff-import-chosen-file')).toHaveTextContent('corrected.csv');
-    await resume(imports({ submissions: [{ ...rejected, correctable: false }] }));
+    await turnPage(imports({ submissions: [{ ...rejected, correctable: false }] }));
     expect(screen.getByTestId('staff-import-note-correctionUsed')).toBeVisible();
     expect(screen.queryByTestId('staff-import-chosen-file')).not.toBeInTheDocument();
   });

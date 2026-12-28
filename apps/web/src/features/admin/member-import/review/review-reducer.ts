@@ -57,6 +57,7 @@ function confirm(state: State): State {
 function leave(state: State, confirmed: boolean): State {
   const { flow, owed } = state;
   if (owed) return rules.abandon(state, confirmed);
+  if (confirmed) return state;
   if (flow.at === 'queue' || !isIdle(state)) return state;
   return focusOn({ ...state, flow: queueFlow() }, 'card');
 }
@@ -79,8 +80,8 @@ export function reduce(state: State, event: Event): State {
       return onAnswered(state, event.id, event.answer);
     case 'interrupted':
       return rules.interrupted(state, event.id, event.unsent);
-    case 'resume':
-      return collapse(state);
+    case 'ended':
+      return rules.end(state);
     case 'retry':
       return startRead(state, pagesOf(state), true);
     case 'page':

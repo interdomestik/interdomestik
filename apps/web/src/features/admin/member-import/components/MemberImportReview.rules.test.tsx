@@ -16,7 +16,7 @@ import {
   reason,
   recorded,
   renew,
-  resume,
+  turnPage,
   settle,
   shared,
   unknown,
@@ -51,7 +51,7 @@ describe('R-02 round 4 on the review screen', () => {
     mocks.decide.mockReturnValueOnce(first.promise);
     mocks.outcome.mockResolvedValue(unknown);
     await confirm(user);
-    await resume();
+    await turnPage();
     await screen.findByTestId('import-review-unknown');
     await renew(user);
     expect(await screen.findByTestId('import-review-reconfirm')).toHaveTextContent(reason);
@@ -67,10 +67,10 @@ describe('R-02 round 4 on the review screen', () => {
 
   it('B3: keeps the duty to check while the delegation is gone, and after it is back', async () => {
     const user = await lose();
-    await resume(lists([], [], { assigned: false }));
+    await turnPage(lists([], [], { assigned: false }));
     expect(screen.queryByTestId('import-review-no-delegation')).not.toBeInTheDocument();
     expect(screen.getByTestId('import-review-unknown')).toHaveTextContent(copy.note.openDropped);
-    await resume(lists([item()]));
+    await turnPage(lists([item()]));
     // The same person, with access again: still the same decision, and no list to open for another.
     const card = screen.getByTestId('import-review-unknown');
     expect(card).not.toHaveTextContent(copy.note.openDropped);
@@ -83,7 +83,7 @@ describe('R-02 round 4 on the review screen', () => {
 
   it('B3: says that the decision still waits while the lists are refused, and offers a retry', async () => {
     const user = await lose();
-    await resume(failure('FORBIDDEN'));
+    await turnPage(failure('FORBIDDEN'));
     const refused = screen.getByTestId('import-review-refused');
     expect(refused).toHaveTextContent(copy.open.unknown.text);
     expect(screen.queryByTestId('import-review-check-outcome')).not.toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('R-02 round 4 on the review screen', () => {
     mocks.decide.mockReturnValueOnce(first.promise);
     mocks.outcome.mockResolvedValue(unknown);
     await confirm(user);
-    await resume();
+    await turnPage();
     await user.click(await screen.findByTestId('import-review-check-outcome'));
     await screen.findByTestId('import-review-stillUnknown');
     mocks.review.mockReturnValueOnce(renewal.promise);
