@@ -3,14 +3,13 @@
 import { MemberImportEmpty } from '@/components/membership/member-import-empty';
 import { MemberImportDetails } from '@/components/membership/member-import-details';
 import { MemberImportPages } from '@/components/membership/member-import-pages';
-import { Facts } from '@/components/membership/member-import-card';
+import { Facts, StatusTag, statusTone } from '@/components/membership/member-import-card';
 import { toPilotDateTimeAttribute } from '@/lib/utils/date';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, type Dispatch } from 'react';
 import type { StaffImports, StaffSubmission } from '../staff-import-contract';
 import { canCorrect, statusOf, type Event, type State } from '../staff-import-state';
-import { StatusTag, statusTone } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
 
 type Props = Readonly<{ state: State; dispatch: Dispatch<Event> }>;

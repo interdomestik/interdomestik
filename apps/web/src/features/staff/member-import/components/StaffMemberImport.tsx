@@ -23,14 +23,16 @@ const STEPS = ['choose', 'check', 'send'] as const;
 function ImportSteps({ state }: Readonly<{ state: State }>) {
   const t = useTranslations('sponsors.memberImportStaff.steps');
   const { flow, owed, request } = state;
-  const current =
-    flow.at === 'done' || flow.at === 'checked' || owed
-      ? 2
-      : flow.at === 'blocked' ||
-          request?.kind === 'check' ||
-          (flow.at === 'choose' && flow.draft.file)
-        ? 1
-        : 0;
+  let current = 0;
+  if (flow.at === 'done' || flow.at === 'checked' || owed) {
+    current = 2;
+  } else if (
+    flow.at === 'blocked' ||
+    request?.kind === 'check' ||
+    (flow.at === 'choose' && flow.draft.file)
+  ) {
+    current = 1;
+  }
   return (
     <ol className="grid grid-cols-3 gap-2 text-xs">
       {STEPS.map((step, index) => (

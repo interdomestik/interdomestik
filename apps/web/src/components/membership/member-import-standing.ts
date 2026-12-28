@@ -17,8 +17,18 @@ export function heldOf<Original, About>({
 
 /** While a write is owed its outcome, the person can only check it, renew it, repeat it or leave. */
 const FREE = new Set([
-  ...['listed', 'answered', 'interrupted', 'resume', 'retry', 'page', 'expired'],
-  ...['outcome', 'renew', 'reconfirm', 'submit', 'leave'],
+  'listed',
+  'answered',
+  'interrupted',
+  'resume',
+  'retry',
+  'page',
+  'expired',
+  'outcome',
+  'renew',
+  'reconfirm',
+  'submit',
+  'leave',
 ]);
 export const permits = (state: Readonly<{ owed: unknown }>, event: Readonly<{ type: string }>) =>
   state.owed === null || FREE.has(event.type);

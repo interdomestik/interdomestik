@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 const confirmed = { ready: true, canSend: () => true };
 
-export function ImportTestAccount({ children }: { children: ReactNode }) {
+export function ImportTestAccount({ children }: Readonly<{ children: ReactNode }>) {
   const scope = useAccountTabScope();
   return <AccountTabScope.Provider value={scope ?? confirmed}>{children}</AccountTabScope.Provider>;
 }

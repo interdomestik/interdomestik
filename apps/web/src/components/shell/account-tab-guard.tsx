@@ -107,6 +107,13 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       globalThis.location.replace(`${landing}/${destination}`);
     }
 
+    function showCheckInProgress(marker: string | null) {
+      if (currentView.current === 'retry') show('pending');
+      if (currentView.current === 'restore-retry') show('restoring');
+      if (currentView.current === 'ready' || currentView.current === 'checking')
+        show(marker === confirmedMarker.current ? 'checking' : 'restoring');
+    }
+
     async function check(force = false) {
       if (leaving.current || isAccountTabLeaving()) return;
       if (!force && (controller || Date.now() - lastCheck < CHECK_INTERVAL_MS)) return;
@@ -115,10 +122,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       controller = request;
       lastCheck = Date.now();
       const marker = readAccountTabMarker();
-      if (currentView.current === 'retry') show('pending');
-      if (currentView.current === 'restore-retry') show('restoring');
-      if (currentView.current === 'ready' || currentView.current === 'checking')
-        show(marker === confirmedMarker.current ? 'checking' : 'restoring');
+      showCheckInProgress(marker);
 
       function reportCheckFailure() {
         if (currentView.current === 'restoring') show('restore-retry');

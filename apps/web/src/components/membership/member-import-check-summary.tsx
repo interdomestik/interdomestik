@@ -78,14 +78,14 @@ export function MemberImportIssues({ fileIssues, rowIssues, rowLayout }: MemberI
       )}
       {rowIssues &&
         (rowLayout === 'list' ? (
-          <div role="group" aria-label={rowIssues.caption} className="divide-y">
+          <fieldset aria-label={rowIssues.caption} className="min-w-0 divide-y">
             {rowIssues.rows.map(row => (
               <div key={row.key} className="grid gap-1 py-2">
                 <strong data-testid="staff-import-issue-line">{row.lineLabel}</strong>
                 <IssueList issues={row.issues} />
               </div>
             ))}
-          </div>
+          </fieldset>
         ) : (
           <IssuesTable {...rowIssues} />
         ))}

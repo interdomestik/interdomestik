@@ -13,15 +13,11 @@ import type {
 } from '@interdomestik/domain-membership-billing/member-import/portal';
 import { ROLES } from '@interdomestik/shared-auth';
 import { z } from 'zod';
-import { MEMBER_IMPORT_CLIENT_MAX_BYTES, MEMBER_IMPORT_FILE_KIND } from './limits';
+import { MEMBER_IMPORT_CLIENT_MAX_BYTES, MEMBER_IMPORT_FILE_KIND as fileKind } from './limits';
 import { openStaffImports } from './synthetic-context.server';
 
 const basis = { kind: 'role', roles: [ROLES.staff] } as const;
-const upload = {
-  field: 'file',
-  maxBytes: MEMBER_IMPORT_CLIENT_MAX_BYTES,
-  accept: MEMBER_IMPORT_FILE_KIND,
-};
+const upload = { field: 'file', maxBytes: MEMBER_IMPORT_CLIENT_MAX_BYTES, accept: fileKind };
 const selector = z.string().min(1).max(255);
 const token = z.string().min(1).max(200);
 
