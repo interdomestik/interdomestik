@@ -1,0 +1,26 @@
+.status[data-wp18-theme] {
+  color-scheme: inherit;
+  color: inherit;
+  font: inherit;
+}
+
+@media (max-width: 899.9px) {
+  .content {
+    overflow: hidden;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+
+  .members {
+    /* The mobile avatar and the gap before the name. */
+    --office-table-mobile-indent: calc(2rem + 0.75rem);
+  }
+}
+
+@media (min-width: 900px) {
+  /* Preserve the desktop table's text-only status. */
+  .status[data-wp18-theme] > [data-slot='status'][data-tone],
+  .status[data-wp18-theme] > [data-slot='status'] > [data-slot='status-mark'] {
+    all: unset;
+  }
+}

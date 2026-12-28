@@ -82,6 +82,46 @@ describe('AgentUsersSections', () => {
     }
   );
 
+  it('renders both membership tones inside the agent theme with their source and values', () => {
+    render(
+      <AgentUsersSections
+        canOpenProfiles
+        users={[
+          { ...mockUsers[0], unreadCount: 0, membershipSource: 'none' },
+          {
+            ...mockUsers[1],
+            membershipSource: 'subscription',
+            subscription: {
+              status: 'active',
+              planId: 'standard',
+              currentPeriodStart: new Date('2026-11-08T10:00:00Z'),
+              currentPeriodEnd: new Date('2027-11-08T10:00:00Z'),
+            },
+          },
+        ]}
+      />
+    );
+
+    const [withoutMembership, activeMember] = screen.getAllByTestId('agent-client-row');
+    for (const [row, label, tone] of [
+      [withoutMembership, 'none', 'waiting'],
+      [activeMember, 'active', 'done'],
+    ] as const) {
+      const status = within(row).getByText(label).closest('[data-slot="status"]');
+      expect(status).toHaveAttribute('data-tone', tone);
+      expect(status?.closest('[data-wp18-theme]')).toHaveAttribute('data-wp18-theme', 'agent');
+      expect(status?.querySelector('[data-slot="status-mark"]')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    }
+    expect(within(withoutMembership).getByText('headers.source: source.none')).toBeVisible();
+    expect(within(withoutMembership).getAllByRole('cell', { name: '-' })).toHaveLength(2);
+    expect(within(activeMember).getByText('headers.source: source.subscription')).toBeVisible();
+    expect(within(activeMember).getByRole('cell', { name: 'standard' })).toBeVisible();
+    expect(within(activeMember).getByRole('cell', { name: '07.11.2027' })).toBeVisible();
+  });
+
   it('renders user names', () => {
     render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
     expect(screen.getByText('John Doe')).toBeInTheDocument();

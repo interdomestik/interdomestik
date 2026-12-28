@@ -12,6 +12,8 @@ import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
+import styles from './agent-users-sections.module.css';
+
 const membershipStatusTones: Record<string, StatusTone> = {
   active: 'done',
   past_due: 'attention',
@@ -74,7 +76,7 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
           className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')}
         />
       </button>
-      {open && <div className="border-t min-[900px]:p-4">{children}</div>}
+      {open && <div className={cn('border-t min-[900px]:p-4', styles.content)}>{children}</div>}
     </section>
   );
 }
@@ -115,7 +117,12 @@ export function AgentUsersSections({
     onExpand: () => void,
     totalCount: number
   ) => (
-    <div className="min-w-0 space-y-4 [&_tr:has([data-client-attention])]:bg-warning-soft">
+    <div
+      className={cn(
+        'min-w-0 space-y-4 [&_tr:has([data-client-attention])]:bg-warning-soft',
+        styles.members
+      )}
+    >
       <OfficeTable
         flatOnMobile
         caption={t('headers.user')}
@@ -153,7 +160,10 @@ export function AgentUsersSections({
                 </div>
               ),
               status: (
-                <div className="grid min-w-0 max-w-full justify-items-start gap-1">
+                <div
+                  className={cn('grid min-w-0 max-w-full justify-items-start gap-1', styles.status)}
+                  data-wp18-theme="agent"
+                >
                   <Status
                     tone={membershipStatusTones[status] ?? 'waiting'}
                     className="[&>span:last-child]:min-w-0 [&>span:last-child]:[overflow-wrap:anywhere]"
