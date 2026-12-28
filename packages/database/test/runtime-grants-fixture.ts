@@ -20,7 +20,7 @@ import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { installationCapabilityRoles } from './runtime-grants-installation-roles';
 import { asTenant } from './runtime-grants-restricted.proof';
-
+import { withPrivacyColumnReads } from './runtime-grants-privacy-acl.fixture';
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const runtime = sponsorRuntimeRole;
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
@@ -167,7 +167,8 @@ async function proveMigrationOwner<T>(
             ),
           }
     );
-    if (order === 'present') assert.deepEqual(privileges(after), expected);
+    if (order === 'present')
+      assert.deepEqual(privileges(after), expected.map(withPrivacyColumnReads));
   } else {
     if (order === 'populated') {
       // N-1 -> N: the journal stops before the vehicle writer, `populate` fills the database

@@ -8,9 +8,22 @@ import {
   type MigrationExecutionSql,
 } from './migration-execution-contracts';
 import type { JournalEntry } from './release-migration-journal';
-import { queryK1OwnerAdmission } from './release-k1-owner-admission';
-import { queryOfficeOwnerAdmission } from './release-office-owner-admission';
-import { queryWp08OwnerAdmission } from './release-wp08-owner-admission';
+import { checkK1OwnerAnchor, queryK1OwnerAdmission } from './release-k1-owner-admission';
+import {
+  checkPrivacyOwnerAnchors,
+  checkPrivacyOwnerPrefix,
+  queryPrivacyOwnerAdmission,
+} from './release-privacy-owner-admission';
+import {
+  checkOfficeOwnerAnchor,
+  checkOfficeOwnerPrefix,
+  queryOfficeOwnerAdmission,
+} from './release-office-owner-admission';
+import {
+  checkWp08OwnerAnchor,
+  checkWp08OwnerPrefix,
+  queryWp08OwnerAdmission,
+} from './release-wp08-owner-admission';
 
 const anchor = {
   idx: 114,
@@ -85,8 +98,8 @@ export const wp12RoutineIdentities = functions.map(({ routine, owner_name, input
 
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
 
-export function checkReleaseOwnerAnchor(entries: readonly JournalEntry[]): boolean {
-  if (entries.length <= anchor.idx) return false;
+function checkWp12OwnerAnchor(entries: readonly JournalEntry[]) {
+  if (entries.length <= anchor.idx) return;
   const entry = entries[anchor.idx];
   if (
     entry?.idx !== anchor.idx ||
@@ -95,15 +108,29 @@ export function checkReleaseOwnerAnchor(entries: readonly JournalEntry[]): boole
     entry.hash !== anchor.hash
   )
     throw new Error(inconsistent);
-  return true;
 }
 
-export function checkReleaseOwnerPrefix(identityCount: number, ledgerCount: number): void {
-  const expected = ledgerCount <= anchor.idx ? 0 : functions.length;
-  if (identityCount !== expected) throw new Error(inconsistent);
+export function checkReleaseOwnerAnchors(entries: readonly JournalEntry[]) {
+  checkWp12OwnerAnchor(entries);
+  checkWp08OwnerAnchor(entries);
+  checkK1OwnerAnchor(entries);
+  checkOfficeOwnerAnchor(entries);
+  checkPrivacyOwnerAnchors(entries);
 }
 
-type OwnerPrefix = 'wp08' | 'k1' | 'office';
+export function checkReleaseOwnerPrefixes(
+  identities: Awaited<ReturnType<typeof observeReleasePublicSchema>>,
+  ledgerCount: number
+) {
+  const expectedWp12 = ledgerCount <= anchor.idx ? 0 : functions.length;
+  if (identities.wp12 !== expectedWp12) throw new Error(inconsistent);
+  checkWp08OwnerPrefix(identities.wp08, ledgerCount);
+  checkOfficeOwnerPrefix(identities.office, ledgerCount);
+  checkPrivacyOwnerPrefix(identities.privacy, ledgerCount);
+}
+
+const ownerPrefixes = ['wp08', 'k1', 'office', 'privacy'] as const;
+type OwnerPrefix = (typeof ownerPrefixes)[number];
 type ReleasePublicProbe = PublicProbe & {
   identity_count: number;
   ownership_rejected: boolean;
@@ -200,82 +227,58 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
         AS ownership_rejected,
       EXISTS (SELECT FROM role_checks WHERE rejected IS NOT FALSE) AS role_rejected,
       EXISTS (SELECT FROM matching_owners WHERE definition_ok IS NOT TRUE) AS definition_rejected,
-      wp08.*, k1.*, office.*
+      wp08.*, k1.*, office.*, privacy.*
     FROM (${queryPublicSchema(sql)}) AS base
     CROSS JOIN (${queryWp08OwnerAdmission(sql)}) AS wp08
     CROSS JOIN (${queryK1OwnerAdmission(sql)}) AS k1
     CROSS JOIN (${queryOfficeOwnerAdmission(sql)}) AS office
+    CROSS JOIN (${queryPrivacyOwnerAdmission(sql)}) AS privacy
   `.catch(() => {
     throw new MigrationExecutionFault(publicSchemaRejected);
   });
   const row = requirePublicSchema(rows, expectedPid);
   const { identity_count: count } = row;
+  const malformedOwner = ownerPrefixes.some(prefix => {
+    const identities = row[`${prefix}_identity_count`];
+    const foreign = row[`${prefix}_foreign_count`];
+    return (
+      !Number.isSafeInteger(identities) ||
+      !Number.isSafeInteger(foreign) ||
+      identities < 0 ||
+      foreign < 0 ||
+      foreign > identities ||
+      !(['ownership', 'role', 'definition', 'acl'] as const).every(
+        flag => typeof row[`${prefix}_${flag}_rejected`] === 'boolean'
+      )
+    );
+  });
   if (
+    malformedOwner ||
     !Number.isSafeInteger(count) ||
     count < 0 ||
     count > functions.length ||
-    typeof row.ownership_rejected !== 'boolean' ||
-    typeof row.role_rejected !== 'boolean' ||
-    !Number.isSafeInteger(row.wp08_identity_count) ||
-    !Number.isSafeInteger(row.wp08_foreign_count) ||
-    row.wp08_identity_count < 0 ||
-    row.wp08_foreign_count < 0 ||
-    row.wp08_foreign_count > row.wp08_identity_count ||
-    !Number.isSafeInteger(row.k1_identity_count) ||
-    !Number.isSafeInteger(row.k1_foreign_count) ||
-    row.k1_identity_count < 0 ||
-    row.k1_foreign_count < 0 ||
-    row.k1_foreign_count > row.k1_identity_count ||
-    !Number.isSafeInteger(row.office_identity_count) ||
-    !Number.isSafeInteger(row.office_foreign_count) ||
-    row.office_identity_count < 0 ||
-    row.office_foreign_count < 0 ||
-    row.office_foreign_count > row.office_identity_count ||
-    ![
-      row.definition_rejected,
-      row.wp08_ownership_rejected,
-      row.wp08_role_rejected,
-      row.wp08_definition_rejected,
-      row.wp08_acl_rejected,
-      row.k1_ownership_rejected,
-      row.k1_role_rejected,
-      row.k1_definition_rejected,
-      row.k1_acl_rejected,
-      row.office_ownership_rejected,
-      row.office_role_rejected,
-      row.office_definition_rejected,
-      row.office_acl_rejected,
-    ].every(value => typeof value === 'boolean')
+    ![row.ownership_rejected, row.role_rejected, row.definition_rejected].every(
+      flag => typeof flag === 'boolean'
+    )
   )
     throw new MigrationExecutionFault(publicSchemaRejected);
   if (
     row.foreign_nonroutine_count !== 0 ||
     row.ownership_rejected ||
-    row.wp08_ownership_rejected ||
-    row.k1_ownership_rejected ||
-    row.office_ownership_rejected
+    ownerPrefixes.some(prefix => row[`${prefix}_ownership_rejected`])
   )
     throw new Error('PUBLIC_FOREIGN_OWNER_UNADMITTED');
-  if (
-    row.role_rejected ||
-    row.wp08_role_rejected ||
-    row.k1_role_rejected ||
-    row.office_role_rejected
-  )
+  if (row.role_rejected || ownerPrefixes.some(prefix => row[`${prefix}_role_rejected`]))
     throw new Error('PUBLIC_FOREIGN_OWNER_ROLE_POSTURE');
-  if (
-    row.definition_rejected ||
-    row.wp08_definition_rejected ||
-    row.k1_definition_rejected ||
-    row.office_definition_rejected
-  )
+  if (row.definition_rejected || ownerPrefixes.some(prefix => row[`${prefix}_definition_rejected`]))
     throw new Error('PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH');
+  const foreignCount = ownerPrefixes.reduce(
+    (total, prefix) => total + row[`${prefix}_foreign_count`],
+    0
+  );
   if (
-    row.wp08_acl_rejected ||
-    row.k1_acl_rejected ||
-    row.office_acl_rejected ||
-    row.foreign_routine_count !==
-      row.wp08_foreign_count + row.k1_foreign_count + row.office_foreign_count
+    row.foreign_routine_count !== foreignCount ||
+    ownerPrefixes.some(prefix => row[`${prefix}_acl_rejected`])
   )
     throw new Error('PUBLIC_FOREIGN_OWNER_UNADMITTED');
   return {
@@ -283,5 +286,6 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
     wp08: row.wp08_identity_count,
     k1: row.k1_identity_count,
     office: row.office_identity_count,
+    privacy: row.privacy_identity_count,
   };
 }

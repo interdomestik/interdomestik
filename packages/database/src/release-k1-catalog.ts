@@ -1,3 +1,4 @@
+import { privacyRequestsAnchor, privacyReadRightsAnchor } from './release-privacy-owner-pins';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import {
   k1Anchor,
@@ -7,12 +8,13 @@ import {
   k1OfficeSignature,
   k1PolicyAndPrivilegeShape,
   k1PolicyAndPrivilegeShapeAfterOffice,
+  k1PolicyAndPrivilegeShapeAfterPrivacyRights,
 } from './release-k1-pins';
 
 // pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
 // spans for doubled quotes) and whole identifier tokens via group 1. Only the
 // unquoted public. qualifier matches without a capture and is removed.
-const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
+export const expressionToken = `public[.]|('[^']*'|"[^"]*"|[[:alnum:]_$]+)`;
 
 // K1 and journal parity use the same independent witness, in the catalog statement's snapshot.
 // A matching name is insufficient. Require the complete, direct 0127 receipt and revision grants,
@@ -109,8 +111,13 @@ type Catalog = {
 
 // The 0128 sign-in fence preserves the 0127 K1 catalog. Both journal anchors are checked separately.
 function k1CatalogPins(catalog: Catalog, count: number) {
-  if (catalog.office === true)
-    return count === k1OfficeIdx + 1 ? k1PolicyAndPrivilegeShapeAfterOffice : undefined;
+  if (catalog.office === true) {
+    if (count === k1OfficeIdx + 1 || count === privacyRequestsAnchor.idx + 1)
+      return k1PolicyAndPrivilegeShapeAfterOffice;
+    if (count === privacyReadRightsAnchor.idx + 1)
+      return k1PolicyAndPrivilegeShapeAfterPrivacyRights;
+    return undefined;
+  }
 
   if (count === k1Anchor.idx + 1) {
     return {

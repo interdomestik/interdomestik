@@ -27,6 +27,11 @@
       "reason": "Opens the maintenance and scratch clients of the office posture matrix through withDisposableClient on an exclusive disposable cluster, checks the server major before any setup, and drops only the roles its own case added."
     },
     {
+      "path": "packages/database/test/pg/privacy-read-release.proof.ts",
+      "kind": "client-adapter",
+      "reason": "Checks privacy release admission and rights using the guarded scratch client it is given. The postgres import is type-only and the proof opens no client."
+    },
+    {
       "path": "packages/database/test/pg/release-foreign-owner-cluster.fixture.ts",
       "kind": "guarded",
       "reason": "Opens maintenance and runtime clients through withDisposableClient and delegates scratch database setup to withReleaseDatabase. The 0114 ownership proof requires an exclusive disposable PostgreSQL server on loopback before creating fixture roles."

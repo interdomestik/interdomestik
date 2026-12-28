@@ -117,4 +117,22 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
       reason: 'Reconciles the two WP18 revision policy role lists after validated runtime grants.',
     },
   ],
+  [
+    'packages/database/drizzle/0130_wp13c_privacy_requests.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: '45b766c046b8033a21c846d7c792a2619e99249dcff117c079083b68ae753e70',
+      reason:
+        'Installs the five private privacy relations and their exact ownership and command ACLs.',
+    },
+  ],
+  [
+    'packages/database/drizzle/0131_wp13c_privacy_read_rights.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'e28816772fd7fc84cd364505bd6bffc4516633909189924219288e4267e31a86',
+      reason:
+        'Applies the approved column ACLs and SELECT policies to the two dedicated privacy roles.',
+    },
+  ],
 ]);
