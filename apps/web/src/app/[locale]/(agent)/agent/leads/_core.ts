@@ -5,7 +5,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 
 type DatabaseClient = typeof DatabaseModule.db | DatabaseModule.TenantTransaction;
 type MemberLeadRow = Awaited<
@@ -30,11 +30,13 @@ function ownLeadConditions(leads: typeof memberLeads, scope: LeadScope, equals: 
   ];
 }
 
-function pendingPaymentWhere(leads: typeof memberLeads, scope: LeadScope) {
+function pendingPaymentWhere({ tenantId, agentId, branchId }: LeadScope) {
   return and(
-    ...ownLeadConditions(leads, scope, eq),
-    eq(leads.status, 'payment_pending'),
-    isNull(leads.convertedUserId)
+    eq(memberLeads.tenantId, tenantId),
+    eq(memberLeads.agentId, agentId),
+    eq(memberLeads.branchId, branchId),
+    eq(memberLeads.status, 'payment_pending'),
+    isNull(memberLeads.convertedUserId)
   );
 }
 
@@ -45,10 +47,9 @@ export async function getAgentLeadsCore(
   paymentPending = false
 ): Promise<MemberLeadRow[]> {
   return db.query.memberLeads.findMany({
-    where: (leads, operators) =>
-      paymentPending
-        ? pendingPaymentWhere(leads, scope)
-        : operators.and(...ownLeadConditions(leads, scope, operators.eq)),
+    where: paymentPending
+      ? pendingPaymentWhere(scope)
+      : (leads, operators) => operators.and(...ownLeadConditions(leads, scope, operators.eq)),
     orderBy: (leads, { desc }) => [desc(leads.createdAt)],
     // Only the branch name reaches the client (the page shows it), not the branch row.
     with: {
@@ -57,9 +58,9 @@ export async function getAgentLeadsCore(
   });
 }
 
-function paymentQueueScope({ session, authority }: AgentPaymentQueueContext): LeadScope {
+function paymentQueueAgent({ session, authority }: AgentPaymentQueueContext) {
   const { id, role, branchId } = session.user;
-  const { tenantId, principal } = readTenantAuthority(authority);
+  const { principal } = readTenantAuthority(authority);
   if (
     role !== 'agent' ||
     !branchId?.trim() ||
@@ -69,17 +70,25 @@ function paymentQueueScope({ session, authority }: AgentPaymentQueueContext): Le
   ) {
     throw new Error('Agent payment queue requires matching session authority');
   }
-  return { tenantId, agentId: id, branchId };
+  return { agentId: id, branchId };
 }
 
 export async function getAgentPendingLeads(context: AgentPaymentQueueContext) {
-  const scope = paymentQueueScope(context);
-  return withTenantAuthority(context.authority, db => getAgentLeadsCore(scope, { db }, true));
+  const agent = paymentQueueAgent(context);
+  return withTenantAuthority(context.authority, db => {
+    const { tenantId } = readTenantAuthority(context.authority);
+    return getAgentLeadsCore({ tenantId, ...agent }, { db }, true);
+  });
 }
 
 export async function getAgentPendingLeadCount(context: AgentPaymentQueueContext) {
-  const scope = paymentQueueScope(context);
-  return withTenantAuthority(context.authority, db =>
-    db.$count(memberLeads, pendingPaymentWhere(memberLeads, scope))
-  );
+  const agent = paymentQueueAgent(context);
+  return withTenantAuthority(context.authority, async tx => {
+    const { tenantId } = readTenantAuthority(context.authority);
+    const [row] = await tx
+      .select({ total: count() })
+      .from(memberLeads)
+      .where(pendingPaymentWhere({ tenantId, ...agent }));
+    return row.total;
+  });
 }

@@ -1,11 +1,6 @@
 'use server';
 
-import type {
-  ActionResult,
-  AgentCommissionCurrencySummary,
-  Commission,
-  CommissionSummary,
-} from './commissions.types';
+import type { ActionResult, AgentCommissionCurrencySummary, Commission } from './commissions.types';
 
 import { getActionContext } from './commissions/context';
 import { getMyCommissionsCore } from './commissions/get-my';
