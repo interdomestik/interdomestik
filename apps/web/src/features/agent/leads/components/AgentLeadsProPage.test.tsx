@@ -123,7 +123,7 @@ vi.mock('@/components/ops/OpsTable', () => ({
 
 vi.mock('@/components/ops/OpsDrawer', () => ({
   OpsDrawer: ({ children, open }: { children: ReactNode; open: boolean }) =>
-    open ? <div role="dialog">{children}</div> : null,
+    open ? <dialog open>{children}</dialog> : null,
 }));
 
 vi.mock('@/components/ops/OpsTimeline', () => ({
