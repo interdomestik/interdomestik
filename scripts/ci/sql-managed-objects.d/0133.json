@@ -2,17 +2,17 @@
   "objects": [
     {
       "key": "function [\"public\",\"guard_notification_delivery_outcome()\"]",
-      "value": "PENDING_PG_CATALOG",
+      "value": "57c5782ba0b4ec53e25d1f6ea188b77a",
       "migration": "0133_wp11_delivery_outcomes"
     },
     {
       "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "433768cae46dae383162a33440634bf1",
+      "value": "3897a178580e5ad871c0fcf77a04b4a3",
       "migration": "0133_wp11_delivery_outcomes"
     },
     {
       "key": "function [\"public\",\"privacy_map_gaps()\"]",
-      "value": "4800cb033f2ce5dddb3cf89ebb80acac",
+      "value": "f5f0c7ac2e0aaf0335f15649fa1789c6",
       "migration": "0133_wp11_delivery_outcomes"
     },
     {

@@ -1,4 +1,4 @@
-import { deliveryCursor, deliveryView } from '../failed-deliveries-query';
+import { deliveryCursor, deliveryView } from '@/lib/notifications/failed-deliveries-query';
 
 type QueryValue = string | string[];
 

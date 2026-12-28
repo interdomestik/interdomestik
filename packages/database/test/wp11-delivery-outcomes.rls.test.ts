@@ -11,15 +11,16 @@ import {
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
-import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
+import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier } from './rls-test-connection';
+import { withMigrationOwner } from './runtime-grants-fixture';
+import { foreign, home, proveLegacyHold } from './wp11-delivery-outcomes-hold.proof';
 import { restricted, runtimeRole } from './wp11-notification-deliveries-rls.fixture';
 
 type Scope = <T>(tenant: string, work: (tx: TransactionSql) => Promise<T>) => Promise<T>;
-const home = 'outcome-home';
-const foreign = 'outcome-foreign';
 const denied = { code: '42501' };
 const badTransition = { code: '23514' };
+const journal = fileURLToPath(new URL('../drizzle/', import.meta.url));
 
 async function reserve(tx: TransactionSql, tenant: string, id: string) {
   return tx`insert into notification_delivery_outcomes (tenant_id,id,kind,channel)
@@ -205,44 +206,6 @@ async function proveMapAndWrongRole(admin: Sql) {
   );
 }
 
-async function applyOutcomesMigration(admin: Sql, journal: string) {
-  await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", "createdAt", "updatedAt")
-    values ('legacy-user', ${home}, 'Test user', 'legacy-outcomes@example.test', false, now(), now())`;
-  await admin`insert into claim (id, tenant_id, "userId", title, category, "companyName", case_lifecycle_state)
-    values ('legacy-claim', ${home}, 'legacy-user', 'Test claim', 'vehicle', 'Test company', 'submitted')`;
-  await admin`insert into notification_deliveries
-    (id, tenant_id, idempotency_key, kind, channel, recipient_user_id, claim_id, facts,
-      state, attempts, lease_until, terminal_at, last_error_code, last_error_detail)
-    values
-      ('legacy-claimed', ${home}, 'claimed', 'claim_submitted', 'email', 'legacy-user',
-        'legacy-claim', '{}', 'claimed', 1, now(), null, null, null),
-      ('legacy-failed', ${home}, 'failed', 'claim_submitted', 'email', 'legacy-user',
-        'legacy-claim', '{}', 'failed', 1, null, now(), 'smtp_rejected', 'old detail'),
-      ('legacy-touched', ${home}, 'touched', 'claim_submitted', 'email', 'legacy-user',
-        'legacy-claim', '{}', 'queued', 1, null, null, null, null),
-      ('legacy-fresh', ${home}, 'fresh', 'claim_submitted', 'email', 'legacy-user',
-        'legacy-claim', '{}', 'queued', 0, null, null, null, null)`;
-  await migrateJournal(admin, journal);
-  const rows = await restricted(
-    admin,
-    home,
-    tx => tx`select id from notification_deliveries
-    where state='failed' and last_error_code='acceptance_unknown' and lease_until is null
-      and terminal_at is not null and last_error_detail is null order by id`
-  );
-  assert.deepEqual(
-    rows.map(row => row.id),
-    ['legacy-claimed', 'legacy-failed', 'legacy-touched']
-  );
-  const fresh = await restricted(
-    admin,
-    home,
-    tx => tx`select state, last_error_code
-    from notification_deliveries where id='legacy-fresh'`
-  );
-  assert.deepEqual([...fresh], [{ state: 'queued', last_error_code: null }]);
-}
-
 test('WP-11 outcome rights, privacy classification and exact lease under PostgreSQL', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -252,15 +215,12 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
     if (!existing)
       await admin.unsafe(`create role ${role} nologin noinherit nosuperuser nobypassrls`);
     try {
-      const journal = fileURLToPath(new URL('../drizzle/', import.meta.url));
       await migrateJournalBeforeNotificationDeliveries(admin, journal);
       await runSequentially(sponsorCheckpointGrants, async ([table, column]) => {
         await admin`grant update (${admin(column)}) on public.${admin(table)} to ${admin(runtimeRole)}`;
       });
       await migrateJournalThrough(admin, journal, '0132_wp12_recipient_proof');
-      await admin`insert into tenants (id,name,legal_name,country_code)
-        values (${home},${home},${home},'MK'),(${foreign},${foreign},${foreign},'MK')`;
-      await applyOutcomesMigration(admin, journal);
+      await proveLegacyHold(admin, admin, journal, true);
       const runtime: Scope = (tenant, work) => restricted(admin, tenant, work);
       await proveRights(runtime);
       await proveSharedId(runtime);
@@ -282,5 +242,14 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
         await admin.unsafe(`drop role ${role}`);
       }
     }
+  });
+});
+
+test('WP-11 migration 0133 holds both tenants as a plain PostgreSQL owner', async t => {
+  const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
+  if (missing) return t.skip(missing);
+  await withMigrationOwner('outcomes-predecessor', async (owner, admin) => {
+    await proveLegacyHold(admin, owner, journal, false);
+    await proveRights((tenant, work) => restricted(admin, tenant, work));
   });
 });

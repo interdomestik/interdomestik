@@ -103,7 +103,7 @@ describe('delivery state and leases', () => {
     const h = setup(row);
     const claim = await claimNotificationDelivery(h.tx, row.tenantId);
     if (claim?.status !== 'claimed') throw new Error('Expected claimed delivery');
-    const lease = claim.row;
+    const { row: lease } = claim;
     const deadline = start + 10_000;
     expect(await writeNotificationTransport(h.tx, lease, 'smtp', deadline, () => start)).toEqual({
       expiresAt: start + 259_200_000,

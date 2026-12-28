@@ -219,9 +219,11 @@ async function run(
       summary.drained = true;
       break;
     }
-    if (claim.status !== 'claimed') {
-      summary[claim.status]++;
-      summary.failures.push({ id: claim.id, code: claim.code });
+    const { status } = claim;
+    if (status !== 'claimed') {
+      const { id, code } = claim;
+      summary[status]++;
+      summary.failures.push({ id, code });
       continue;
     }
     if (!(await workClaim({ authority, deps, timing, end, now, summary }, claim.row))) break;

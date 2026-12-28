@@ -33,12 +33,11 @@ export const deliveryOutcomesAnchor = {
   idx: 133,
   tag: '0133_wp11_delivery_outcomes',
   when: 1798471630261,
-  hash: '53caf666441206e2e610700ef5ecc6b89436493d79ae542f24c89488cad05be1',
-  // Replace the 0132 value with the classifier definition measured after 0133.
-  gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
+  hash: 'fbe320fd799f5b500beb07990dce71c402992a4b922eec499cd7c0c17bcd511b',
+  gapClassifierDefinition: 'f5f0c7ac2e0aaf0335f15649fa1789c6',
 } as const;
 
-// Confirm the unchanged privacy ACL and policy fingerprint on the 0133 catalog.
+// Rights 57d6ca0561b39ed629ba60bfb5a81933 measured alike on PostgreSQL 16 and 17 after 0133.
 export const privacyRightsAfter0133 = privacyRightsAfter0132;
 
 export const privacyOwner = 'interdomestik_privacy_owner';

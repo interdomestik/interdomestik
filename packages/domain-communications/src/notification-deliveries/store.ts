@@ -18,6 +18,10 @@ import type {
   PushDeliverySubscription,
 } from './types';
 
+type ClaimResult =
+  | { status: 'claimed'; row: ClaimedDelivery }
+  | { status: 'failed' | 'unconfirmed'; id: string; code: string };
+
 function dispatchMarker(expected: boolean) {
   return expected
     ? eq(deliveries.lastErrorCode, claimDeliveryCodes.authorized)
@@ -72,7 +76,7 @@ export async function claimNotificationDelivery(
   tx: TenantTransaction,
   tenantId: string,
   ids?: readonly string[]
-) {
+): Promise<ClaimResult | null> {
   if (ids?.length === 0) return null;
   const [row] = await tx
     .select()
@@ -122,7 +126,7 @@ export async function claimNotificationDelivery(
     .where(selected)
     .returning();
   if (!claimed?.leaseUntil) throw new Error('Claimed delivery has no lease');
-  return { status: 'claimed' as const, row: { ...claimed, leaseUntil: claimed.leaseUntil } };
+  return { status: 'claimed', row: { ...claimed, leaseUntil: claimed.leaseUntil } };
 }
 
 export async function refundNotificationAttempt(
@@ -137,7 +141,8 @@ export async function refundNotificationAttempt(
       leaseUntil: null,
       attempts: row.attempts - 1,
       nextAttemptAt: sql`clock_timestamp()`,
-      ...(restoreTransport && { transport: row.transport, lastErrorCode: row.lastErrorCode }),
+      transport: restoreTransport ? row.transport : undefined,
+      lastErrorCode: restoreTransport ? row.lastErrorCode : undefined,
     })
     .where(and(underLease(row), dispatchMarker(restoreTransport)))
     .returning({ id: deliveries.id });

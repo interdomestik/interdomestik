@@ -53,9 +53,45 @@ CREATE INDEX "notification_delivery_outcomes_list_idx" ON "notification_delivery
 -- Keep those paths closed during rollback until every active reader and writer is marker-aware.
 -- Old rows have no proof that the provider was never called. Keep fresh queued rows only.
 DO $hold$
-DECLARE original_row_security constant text := current_setting('row_security');
+DECLARE
+  original_row_security constant text := current_setting('row_security');
+  deliveries constant regclass := 'public.notification_deliveries';
+  audit constant regclass := 'public.audit_log';
+  wrong_owner regclass;
+  blocking_policy name;
 BEGIN
-  PERFORM set_config('row_security', 'off', true);
+  -- Keep table ownership and the policy inventory stable through the hold.
+  BEGIN
+    LOCK TABLE public.notification_deliveries, public.audit_log IN ACCESS EXCLUSIVE MODE;
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE EXCEPTION 'WP-11 hold requires current_user to own public.notification_deliveries and public.audit_log';
+  END;
+  SELECT oid INTO wrong_owner FROM pg_catalog.pg_class
+  WHERE oid IN (deliveries, audit) AND relowner <> current_user::regrole
+  LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'WP-11 hold requires current_user to own %', wrong_owner;
+  END IF;
+
+  PERFORM set_config('row_security', 'on', true);
+  SELECT p.polname INTO blocking_policy FROM pg_catalog.pg_policy p
+  WHERE NOT p.polpermissive AND (
+      (p.polrelid = deliveries AND p.polcmd IN ('*', 'r', 'w') AND pg_catalog.row_security_active(deliveries))
+      OR (p.polrelid = audit AND p.polcmd IN ('*', 'r') AND pg_catalog.row_security_active(audit))
+    ) AND EXISTS (
+      SELECT FROM unnest(p.polroles) AS audience(role_oid)
+      WHERE CASE WHEN audience.role_oid = 0 THEN true
+        ELSE pg_catalog.pg_has_role(audience.role_oid, 'USAGE') END
+    )
+  LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'WP-11 hold cannot cover all tenants with restrictive policy %', blocking_policy;
+  END IF;
+
+  -- A duplicate policy name aborts the block. The temporary policies and hold roll back together.
+  EXECUTE format('CREATE POLICY wp11_hold_delivery_read ON public.notification_deliveries FOR SELECT TO %I USING (true)', current_user);
+  EXECUTE format('CREATE POLICY wp11_hold_delivery_write ON public.notification_deliveries FOR UPDATE TO %I USING (true) WITH CHECK (true)', current_user);
+  EXECUTE format('CREATE POLICY wp11_hold_audit_read ON public.audit_log FOR SELECT TO %I USING (true)', current_user);
   UPDATE public.notification_deliveries AS d
   SET state = 'failed', lease_until = NULL,
       terminal_at = coalesce(d.terminal_at, clock_timestamp()), last_error_code = 'acceptance_unknown',
@@ -66,6 +102,16 @@ BEGIN
          SELECT FROM public.audit_log a WHERE a.tenant_id = d.tenant_id AND a.entity_id = d.id
            AND a.action = 'notification.delivery_redriven'
        )));
+  DROP POLICY wp11_hold_delivery_read ON public.notification_deliveries;
+  DROP POLICY wp11_hold_delivery_write ON public.notification_deliveries;
+  DROP POLICY wp11_hold_audit_read ON public.audit_log;
+  IF EXISTS (
+    SELECT FROM pg_catalog.pg_policy
+    WHERE (polrelid = deliveries AND polname IN ('wp11_hold_delivery_read', 'wp11_hold_delivery_write'))
+       OR (polrelid = audit AND polname = 'wp11_hold_audit_read')
+  ) THEN
+    RAISE EXCEPTION 'WP-11 hold left a temporary policy';
+  END IF;
   PERFORM set_config('row_security', original_row_security, true);
 END;
 $hold$;
@@ -221,14 +267,34 @@ BEGIN
 END;
 $runtime$;
 --> statement-breakpoint
+-- The release and test migrators wrap these statements in one transaction.
+-- Keep the inventory INSERT separate for the first-build baseline reader.
 DO $policy$ BEGIN
+  PERFORM set_config('app.wp11_map_row_security', current_setting('row_security'), true);
+  PERFORM set_config('row_security', 'on', true);
   EXECUTE format('CREATE POLICY privacy_outcomes_map_install ON public.privacy_map FOR INSERT TO %I WITH CHECK (true)', current_user);
 END; $policy$;
 --> statement-breakpoint
 INSERT INTO public.privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns) VALUES
   ('notification_delivery_outcomes', 'none', 'keep', false, false, 0, '{}', '{}', '{tenant_id,kind,channel,state,cause_code}');
 --> statement-breakpoint
-DROP POLICY privacy_outcomes_map_install ON public.privacy_map;
+DO $policy_cleanup$
+DECLARE original_row_security constant text := current_setting('app.wp11_map_row_security', true);
+BEGIN
+  IF original_row_security IS NULL OR original_row_security NOT IN ('on', 'off') THEN
+    RAISE EXCEPTION 'WP-11 privacy map install must run in one transaction';
+  END IF;
+  DROP POLICY privacy_outcomes_map_install ON public.privacy_map;
+  IF EXISTS (
+    SELECT FROM pg_catalog.pg_policy
+    WHERE polrelid = 'public.privacy_map'::regclass AND polname = 'privacy_outcomes_map_install'
+  ) THEN
+    RAISE EXCEPTION 'WP-11 privacy map install left a temporary policy';
+  END IF;
+  PERFORM set_config('row_security', original_row_security, true);
+  PERFORM set_config('app.wp11_map_row_security', '', true);
+END;
+$policy_cleanup$;
 --> statement-breakpoint
 DO $map$
 DECLARE

@@ -1,7 +1,7 @@
 'use server';
 
-import { deliveryListInput } from '@/features/admin/failed-deliveries/failed-deliveries-query';
-import { mergeDeliveryLists } from '@/features/admin/failed-deliveries/server/merge-deliveries';
+import { deliveryListInput } from '@/lib/notifications/failed-deliveries-query';
+import { mergeDeliveryLists } from '@/lib/notifications/merge-deliveries';
 import { projectBillingDeliveries } from '@interdomestik/domain-membership-billing/renewal-notices';
 import { actionFailure, defineAction } from '@/lib/safe-action';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';

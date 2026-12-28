@@ -50,6 +50,7 @@ export function delivery(changes: Partial<Delivery> = {}): Delivery {
 
 function applyDeliveryFields(row: Delivery, fields: Record<string, unknown>, clock: number) {
   for (const [key, value] of Object.entries(fields)) {
+    if (value === undefined) continue;
     if (value instanceof SQL) {
       const statement = dialect.sqlToQuery(value);
       type TimestampKey = 'leaseUntil' | 'nextAttemptAt' | 'terminalAt' | 'sentAt';
