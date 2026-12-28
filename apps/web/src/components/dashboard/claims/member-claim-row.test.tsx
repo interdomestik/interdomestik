@@ -50,12 +50,13 @@ describe('member claim cards', () => {
     );
     const link = screen.getByRole('link');
     expect(link).toHaveAccessibleName('Kërkesë për dëmshpërblim pas aksidentit në rrugën kryesore');
-    expect(screen.getByText('Kërkesë për dëmshpërblim pas aksidentit në rrugën…')).toHaveClass(
-      'min-[900px]:hidden'
+    expect(screen.getByText('Kërkesë për dëmshpërblim pas aksidentit në rrugën…')).toHaveAttribute(
+      'aria-hidden',
+      'true'
     );
-    expect(link).toHaveClass('min-h-14', 'w-full', 'dark:text-foreground');
+    expect(link).toHaveClass('min-h-11', 'w-full', 'text-foreground');
     expect(link).toHaveAttribute('href', '/member/claims/claim-1');
-    expect(link).toHaveClass('font-semibold', 'min-[900px]:min-h-11', '[overflow-wrap:anywhere]');
+    expect(link).toHaveClass('font-semibold', '[overflow-wrap:anywhere]');
     expect(link).not.toHaveClass('truncate');
     expect(link).not.toHaveClass('min-[900px]:truncate');
     expect(link).not.toHaveClass('bg-[hsl(var(--primary))]');
@@ -66,11 +67,8 @@ describe('member claim cards', () => {
     ).entries()) {
       const phoneLabel = cells[i + 1]?.querySelector('[aria-hidden="true"]');
       expect(phoneLabel).toHaveTextContent(messages.claims.table[label]);
-      expect(phoneLabel).toHaveClass('min-[900px]:hidden');
-      expect(cells[i + 1]).toHaveClass(
-        label === 'status' ? 'flex' : 'hidden',
-        'min-[900px]:table-cell'
-      );
+      expect(phoneLabel).toHaveClass('sr-only');
+      expect(cells[i + 1]).toHaveClass(label === 'status' ? 'flex' : 'sr-only');
       expect(cells[i + 1]).not.toHaveClass('justify-between');
     }
     // On a phone the phase follows the title and stands without a visible status label.

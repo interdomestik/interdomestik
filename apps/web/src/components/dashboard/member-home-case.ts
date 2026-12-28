@@ -39,9 +39,17 @@ export function officeDeadlinePassed(dueAt: string) {
 
 // Requests have free text only. Match complete, explicit photo requests, never a mention
 // of the chassis in the explanation or an instruction asking for something else.
-const CHASSIS_PHOTO =
-  /^(?:(?:kërkohet |mungon )?foto(?:ja)? e (?:numrit të )?shasisë|(?:потребна е |недостига )?фотографија (?:од|на) бројот на шасијата|(?:a )?(?:photo|photograph) of the (?:chassis number|vin)|(?:ein )?foto der fahrgestellnummer|fotografija broja šasije)[.!]?$/iu;
+const CHASSIS_PHOTO = [
+  /^(?:kërkohet |mungon )?foto(?:ja)? e (?:numrit të )?shasisë[.!]?$/iu,
+  /^(?:потребна е |недостига )?фотографија (?:од|на) бројот на шасијата[.!]?$/iu,
+  /^(?:a )?(?:photo|photograph) of the (?:chassis number|vin)[.!]?$/iu,
+  /^(?:ein )?foto der fahrgestellnummer[.!]?$/iu,
+  /^fotografija broja šasije[.!]?$/iu,
+];
 
-export function asksForChassisPhoto({ requestedInformation }: PendingRequest) {
-  return CHASSIS_PHOTO.test(requestedInformation.trim().normalize('NFC'));
+export function asksForChassisPhoto({
+  requestedInformation,
+}: Pick<PendingRequest, 'requestedInformation'>) {
+  const title = requestedInformation.trim().normalize('NFC');
+  return CHASSIS_PHOTO.some(pattern => pattern.test(title));
 }

@@ -25,7 +25,7 @@ export const runtime = 'interdomestik_runtime_rls';
 export const secret = 'synthetic-private-canary-never-returned';
 export const lock = [673167055, -773281837] as const;
 export const expectedFingerprint =
-  '6b1981de0d21a4c35c54e479506db605a1770a8aca82fbbfdb0cf1395dc87e56';
+  'f47fa080f5e8f74129cbe33d73084ceffaccff25d2cd3efa22ac2bb43c46ad2d';
 
 export async function withFreshPg17(work: (client: ScratchClient, url: URL) => Promise<void>) {
   const maintenanceUrl = process.env.DATABASE_URL ?? '';
@@ -49,6 +49,10 @@ export async function withFreshPg17(work: (client: ScratchClient, url: URL) => P
         'interdomestik_office_billing_owner',
         'interdomestik_office_call',
         'interdomestik_office_scope_issuer',
+        'interdomestik_privacy_owner',
+        'interdomestik_privacy_lookup',
+        'interdomestik_privacy_operator',
+        'interdomestik_privacy_approver',
       ];
       const before = await admin`select oid from pg_roles where rolname in ${admin(roles)}`;
       assert.equal(before.length, 0, 'refuse a cluster with pre-existing fixture roles');

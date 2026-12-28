@@ -1,4 +1,4 @@
-// v2.0.0-ops — Admin Claims lifecycle hardening
+import type { MemberCaseCounts, MemberCaseFilter } from '@/lib/api/member-case-filters';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { LIFECYCLE_ACTIVE_STATUSES } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 
@@ -14,6 +14,9 @@ export interface ClaimsListV2Filters {
   page?: number;
   perPage?: number;
   statusFilter?: ClaimStatusFilter;
+  memberView?: boolean;
+  memberBucket?: Exclude<MemberCaseFilter, 'all'>;
+  memberExactStatus?: ClaimStatus;
   statuses?: ClaimStatus[];
   assignment?: 'all' | 'assigned' | 'unassigned' | 'me';
   search?: string;
@@ -42,11 +45,13 @@ export interface ClaimsListV2Row {
   createdAt: Date | null;
   updatedAt: Date | null;
   unreadCount: number;
+  requestedInformation?: string | null;
   category: string | null;
 }
 
 export interface ClaimsListV2Dto {
   rows: ClaimsListV2Row[];
+  memberCounts?: MemberCaseCounts;
   totals: {
     active: number;
     draft: number;

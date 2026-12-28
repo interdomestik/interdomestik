@@ -54,9 +54,15 @@ export function MemberTurn({
   const caseHref = memberCaseHref(request.claimId);
   const photo = asksForChassisPhoto(request);
   const Icon = photo ? Camera : FileText;
+  const previewLimit = () => {
+    if (overdue) {
+      return 3;
+    }
+    return 7;
+  };
   const what = photo
     ? home.chassis_missing
-    : previewWords(request.requestedInformation, overdue ? 3 : 7);
+    : previewWords(request.requestedInformation, previewLimit());
   const hint = photo ? home.chassis_hint : previewWords(request.explanationForMember, 5);
   const officeTime = (
     <>

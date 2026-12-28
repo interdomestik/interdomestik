@@ -5,6 +5,7 @@ import 'server-only';
 import { resolveNeutralEmailSignInHost } from '@/app/api/auth/[...all]/neutral-email-sign-in-admission';
 import { LoginForm } from '@/components/auth/login-form';
 import { resolveSafeNextPath } from '@/components/auth/login-next-path';
+import { MarkAccountTabSignedOut } from '@/components/auth/mark-account-tab-signed-out';
 import { getSessionSafe } from '@/components/shell/session';
 import { getCanonicalRouteForRole } from '@/lib/canonical-routes';
 import { hasGitHubOAuthCredentials } from '@/lib/auth/social-providers';
@@ -117,6 +118,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
 
     const page = (
       <AuthPortalShell locale={locale} formRegionLabel={portalCopy.formRegionLabel}>
+        <MarkAccountTabSignedOut />
         <SavedDraftSignInEntry locale={locale} />
         <LoginForm
           githubOAuthEnabled={hasGitHubOAuthCredentials()}

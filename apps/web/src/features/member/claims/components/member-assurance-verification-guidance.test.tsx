@@ -33,13 +33,13 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
-// Task-first reading order of the member case workspace.
+// History follows the phase marks, then tasks, help and messages precede the remaining details.
 const READING_ORDER_SELECTORS = [
+  '#member-claim-detail-history',
   '#member-claim-detail-progress',
   '[data-testid="member-claim-help-summary"]',
   '#member-claim-detail-messaging',
   '#member-claim-detail-evidence',
-  '#member-claim-detail-history',
 ];
 
 function requiredNode(selector: string): HTMLElement {
@@ -58,7 +58,7 @@ function expectDocumentOrder(nodes: ReadonlyArray<Element>) {
   });
 }
 
-function expectTaskFirstReadingOrder() {
+function expectCaseReadingOrder() {
   expectDocumentOrder(READING_ORDER_SELECTORS.map(selector => requiredNode(selector)));
 }
 
@@ -155,9 +155,11 @@ async function renderAssurance(
       />
     </NextIntlClientProvider>
   );
-  await user.click(
-    screen.getByText(locale.claims.claims.detail.continuity.progress, { selector: 'summary' })
-  );
+  const progressRow = requiredNode('details:has(#member-claim-detail-progress) > summary');
+  expect(
+    within(progressRow).getByText(locale.claims.claims.detail.continuity.progress)
+  ).toBeVisible();
+  await user.click(progressRow);
   await user.click(requiredNode(ASSURANCE_ROW));
 }
 
@@ -192,7 +194,7 @@ describe('neutral mounted verification handling assurance', () => {
       expect(requiredNode(ASSURANCE_ROW).querySelector('[data-slot="status"]')).toBeNull();
     }
 
-    expectTaskFirstReadingOrder();
+    expectCaseReadingOrder();
 
     const words = locale.claims.claims.memberCase;
     if (locale.name === 'absent') {
@@ -250,6 +252,7 @@ describe('real member case workspace composition', () => {
     const help = screen.getByTestId('member-claim-help-summary');
     expectDocumentOrder([
       screen.getByTestId('member-claim-case-companion-next-step'),
+      requiredNode('#member-claim-detail-history'),
       within(progress).getByTestId('member-claim-progress-summary'),
       help,
       requiredNode('#member-claim-detail-messaging'),
@@ -257,7 +260,6 @@ describe('real member case workspace composition', () => {
       screen.getByTestId('member-claim-matter-allowance'),
       screen.getByTestId('member-claim-case-details'),
       requiredNode('#member-claim-detail-evidence'),
-      requiredNode('#member-claim-detail-history'),
     ]);
     expectDocumentOrder([
       within(help).getByTestId('member-claim-sla-status'),

@@ -29,9 +29,9 @@ describe('commercial write-path retirement', () => {
     expect(
       readSource('features/member/membership/components/membership-detail-view.tsx')
     ).toContain("from '@/actions/subscription.core'");
-    expect(readSource('features/member/membership/components/MembershipOpsPage.tsx')).toContain(
-      "from './membership-detail-view'"
-    );
+    expect(
+      readSource('features/member/membership/components/membership-ops-sidebar.tsx')
+    ).toContain("from './membership-detail-view'");
   });
 
   it('removes the superseded commercial wrapper entrypoints', () => {

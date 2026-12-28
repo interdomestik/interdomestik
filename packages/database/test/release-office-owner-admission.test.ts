@@ -1,6 +1,28 @@
+import {
+  checkPrivacyOwnerAnchors,
+  checkPrivacyOwnerPrefix,
+  verifyPrivacyOwnerRights,
+} from '../src/release-privacy-owner-admission';
+import {
+  privacyOwnerRoutines,
+  privacyReadRightsAnchor,
+  privacyRequestsAnchor,
+  privacyRightsAfter0132,
+  recipientProofAnchor,
+} from '../src/release-privacy-owner-pins';
+import { readReleaseJournal as readStagingJournal } from '../src/release-migration-journal';
+import { readReleaseJournal } from '../src/release-runtime-grants-migrations';
+import { validatePg17FreshJournal } from '../src/staging-pg17-fresh-release';
+import { folder, policy } from './pg/release-migration-journal.fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { MigrationExecutionSql } from '../src/migration-execution-contracts';
+import {
+  checkReleaseOwnerAnchors,
+  checkReleaseOwnerPrefixes,
+  observeReleasePublicSchema,
+} from '../src/release-foreign-owner-admissions';
 import { matchesK1Catalog } from '../src/release-k1-catalog';
 import { checkK1OwnerPrefix } from '../src/release-k1-owner-admission';
 import {
@@ -9,6 +31,7 @@ import {
   k1OfficeRoutines,
   k1PolicyAndPrivilegeShape,
   k1PolicyAndPrivilegeShapeAfterOffice,
+  k1PolicyAndPrivilegeShapeAfterPrivacyRights,
   k1Routines,
 } from '../src/release-k1-pins';
 import {
@@ -16,8 +39,121 @@ import {
   checkOfficeOwnerPrefix,
 } from '../src/release-office-owner-admission';
 import { officeOwnerAnchor, officeOwnerRoutines } from '../src/release-office-owner-pins';
+import { wp08OwnerAnchor, wp08OwnerRoutines } from '../src/release-wp08-owner-pins';
 
 const inconsistent = /PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT/u;
+
+const priorOwnerPrefixes = ['wp08', 'k1', 'office'] as const;
+const combinedOwnerPrefixes = [...priorOwnerPrefixes, 'privacy'] as const;
+const pid = 42;
+
+test('privacy rights admission refuses unexpected roles, fingerprints and later ledgers', async () => {
+  const unadmitted = { message: 'PUBLIC_FOREIGN_OWNER_UNADMITTED' };
+  const verify = (ledger: number, role_count: number, rights = 'e'.repeat(32)) => {
+    const sql = (() =>
+      Promise.resolve([{ role_count, rights }])) as unknown as MigrationExecutionSql;
+    return verifyPrivacyOwnerRights(sql, ledger);
+  };
+  await verify(130, 0);
+  await assert.rejects(verify(130, 1), unadmitted);
+  await assert.rejects(verify(131, 4), unadmitted);
+  await assert.rejects(verify(132, 4), unadmitted);
+  await verify(133, 4, privacyRightsAfter0132);
+  await assert.rejects(verify(133, 3, privacyRightsAfter0132), unadmitted);
+  await assert.rejects(verify(133, 4), unadmitted);
+  await assert.rejects(verify(134, 4, privacyRightsAfter0132), inconsistent);
+});
+
+// Inject the combined catalog row at the SQL seam. Live catalog predicate proofs run in the PG lane.
+function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
+  const groupFields = combinedOwnerPrefixes.flatMap(prefix => [
+    [`${prefix}_identity_count`, 1],
+    [`${prefix}_foreign_count`, 1],
+    ...['ownership', 'role', 'definition', 'acl'].map(flag => [
+      `${prefix}_${flag}_rejected`,
+      false,
+    ]),
+  ]);
+  const row = {
+    ...Object.fromEntries(groupFields),
+    pid,
+    public_count: 1,
+    owner_ok: true,
+    acl_ok: true,
+    foreign_nonroutine_count: 0,
+    foreign_routine_count: 4,
+    collision_count: 0,
+    identity_count: 0,
+    ownership_rejected: false,
+    role_rejected: false,
+    definition_rejected: false,
+    privacy_recipient_map: false,
+    ...patch,
+  };
+  const sql = (() => Promise.resolve([row])) as unknown as MigrationExecutionSql;
+  return observeReleasePublicSchema(sql, pid);
+}
+
+test('combined catalog admission preserves each legacy refusal', async t => {
+  assert.deepEqual(await observeWith(), {
+    wp12: 0,
+    wp08: 1,
+    k1: 1,
+    office: 1,
+    privacy: 1,
+    privacyRecipientMap: false,
+  });
+  assert.equal((await observeWith({ privacy_recipient_map: true })).privacyRecipientMap, true);
+  await assert.rejects(observeWith({ privacy_recipient_map: null }), {
+    message: 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED',
+  });
+  for (const prefix of priorOwnerPrefixes) {
+    await t.test(prefix, async () => {
+      const refusals = [
+        ['ownership_rejected', true, 'PUBLIC_FOREIGN_OWNER_UNADMITTED'],
+        ['role_rejected', true, 'PUBLIC_FOREIGN_OWNER_ROLE_POSTURE'],
+        ['definition_rejected', true, 'PUBLIC_FOREIGN_OWNER_DEFINITION_MISMATCH'],
+        ['acl_rejected', true, 'PUBLIC_FOREIGN_OWNER_UNADMITTED'],
+        ['identity_count', '1', 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED'],
+        ['foreign_count', 2, 'MIGRATION_EXECUTION_PUBLIC_SCHEMA_REJECTED'],
+        ['foreign_count', 0, 'PUBLIC_FOREIGN_OWNER_UNADMITTED'],
+      ] as const;
+      for (const [field, value, message] of refusals) {
+        await assert.rejects(observeWith({ [`${prefix}_${field}`]: value }), { message });
+      }
+    });
+  }
+});
+
+test('release admission still refuses legacy journal anchor and prefix drift', () => {
+  const { entries } = readReleaseJournal(folder, policy, {
+    candidateRoot: folder,
+    policyRoot: folder,
+  });
+  const identities = {
+    wp12: 7,
+    wp08: wp08OwnerRoutines.length,
+    k1: k1Routines.length + k1OfficeRoutines.length,
+    office: officeOwnerRoutines.length,
+    privacy: privacyOwnerRoutines.length,
+    privacyRecipientMap: true,
+  };
+  assert.doesNotThrow(() => checkReleaseOwnerAnchors(entries));
+  assert.doesNotThrow(() => checkReleaseOwnerPrefixes(identities, entries.length));
+  for (const anchor of [wp08OwnerAnchor, k1Anchor, officeOwnerAnchor]) {
+    const divergent = entries.map(entry =>
+      entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
+    );
+    assert.throws(() => checkReleaseOwnerAnchors(divergent), inconsistent);
+  }
+  for (const prefix of ['wp08', 'office'] as const) {
+    const divergent = { ...identities, [prefix]: identities[prefix] - 1 };
+    assert.throws(() => checkReleaseOwnerPrefixes(divergent, entries.length), inconsistent);
+  }
+  // The release ledger delegates this group's count to the K1 verifier.
+  assert.doesNotThrow(() => checkK1OwnerPrefix(identities.k1, entries.length));
+  assert.throws(() => checkK1OwnerPrefix(identities.k1 - 1, entries.length), inconsistent);
+});
 
 test('Billing owns no routine before 0129 and exactly the pinned routines after it', () => {
   assert.doesNotThrow(() => checkOfficeOwnerPrefix(0, officeOwnerAnchor.idx));
@@ -98,4 +234,53 @@ test('every 0129 pin holds a measured md5, never a placeholder', () => {
   for (const [name, value] of pins) assert.match(value, md5, name);
   // Negative control: the former unmeasured literal never passes this check.
   assert.doesNotMatch('MEASURE_ON_Z620', md5);
+});
+
+test('privacy admission requires exact journal anchors, identities and the recipient classifier version', () => {
+  const { entries } = readReleaseJournal(folder, policy, {
+    candidateRoot: folder,
+    policyRoot: folder,
+  });
+  assert.doesNotThrow(() => checkPrivacyOwnerAnchors(entries));
+  assert.equal(new Set(privacyOwnerRoutines.map(pin => pin.signature)).size, 15);
+  assert.doesNotThrow(() => checkPrivacyOwnerPrefix(0, privacyRequestsAnchor.idx, false));
+  for (const anchor of [privacyRequestsAnchor, privacyReadRightsAnchor, recipientProofAnchor]) {
+    const divergent = entries.map(entry =>
+      entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
+    );
+    assert.throws(() => checkPrivacyOwnerAnchors(divergent), /LEDGER_INCONSISTENT/u);
+    const hasRecipientMap = anchor.idx === recipientProofAnchor.idx;
+    assert.throws(
+      () => checkPrivacyOwnerPrefix(13, anchor.idx + 1, hasRecipientMap),
+      /LEDGER_INCONSISTENT/u
+    );
+    assert.doesNotThrow(() => checkPrivacyOwnerPrefix(15, anchor.idx + 1, hasRecipientMap));
+    assert.throws(
+      () => checkPrivacyOwnerPrefix(15, anchor.idx + 1, !hasRecipientMap),
+      /LEDGER_INCONSISTENT/u
+    );
+  }
+  for (const environment of ['stock', 'supabaseShaped'] as const) {
+    const catalog = {
+      environment,
+      office: true,
+      policies: k1PolicyAndPrivilegeShapeAfterOffice.policies[environment],
+      privileges: k1PolicyAndPrivilegeShapeAfterOffice.privileges,
+    };
+    assert.equal(matchesK1Catalog(catalog, privacyRequestsAnchor.idx + 1), true);
+    assert.equal(matchesK1Catalog(catalog, privacyReadRightsAnchor.idx + 1), false);
+    const afterPrivacyRights = {
+      ...catalog,
+      policies: k1PolicyAndPrivilegeShapeAfterPrivacyRights.policies[environment],
+      privileges: k1PolicyAndPrivilegeShapeAfterPrivacyRights.privileges,
+    };
+    assert.equal(matchesK1Catalog(afterPrivacyRights, recipientProofAnchor.idx + 1), true);
+    assert.equal(matchesK1Catalog(catalog, recipientProofAnchor.idx + 1), false);
+    assert.equal(matchesK1Catalog(afterPrivacyRights, recipientProofAnchor.idx + 2), false);
+  }
+});
+
+test('the fresh-release journal passes the pinned preflight without connecting', () => {
+  const journal = readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder });
+  assert.doesNotThrow(() => validatePg17FreshJournal(journal));
 });

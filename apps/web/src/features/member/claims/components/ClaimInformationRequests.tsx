@@ -37,11 +37,13 @@ export function ClaimInformationRequests({
   canAcknowledge = false,
   claimId,
   requests,
+  uploadInEvidence = false,
 }: {
   readonly audience: 'member' | 'staff';
   readonly canAcknowledge?: boolean;
   readonly claimId: string;
   readonly requests: PublicInformationRequest[] | null;
+  readonly uploadInEvidence?: boolean;
 }) {
   const t = useTranslations('claims.informationRequests');
   const locale = useLocale();
@@ -95,6 +97,7 @@ export function ClaimInformationRequests({
               key={request.requestId}
               claimId={claimId}
               request={request}
+              uploadInEvidence={uploadInEvidence}
             />
           );
         }

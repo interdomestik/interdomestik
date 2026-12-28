@@ -1,4 +1,4 @@
-import { visibleMemberCaseWords } from './member-case-section.fixture';
+import { openMemberCaseSection, visibleMemberCaseWords } from './member-case-section.fixture';
 import {
   aiRuns,
   and,
@@ -66,7 +66,13 @@ test.describe('Member sends a document', () => {
       expect(await visibleMemberCaseWords(detail)).toBeLessThanOrEqual(70);
       // Who acts now, with the date that the office stored.
       await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.you);
+      const history = detail
+        .locator('details')
+        .filter({ has: page.getByTestId('member-claim-reference') });
+      await expect(detail.getByTestId('member-claim-reference')).toBeHidden();
+      await history.locator('summary').click();
       await expect(seen(page, 'member-claim-reference')).toHaveText(fixture.claimNumber);
+      await history.locator('summary').click();
       await expect(seen(page, 'member-case-turn-what')).toContainText('Repair estimate');
       const deadline = seen(page, 'member-case-turn-until').locator('time');
       await expect(deadline).toHaveAttribute('datetime', fixture.dueAt.toISOString());
@@ -108,6 +114,18 @@ test.describe('Member sends a document', () => {
         .click();
       await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.office);
       await expect(seen(page, 'member-case-turn-until').locator('time')).toHaveCount(0);
+      await expect(
+        detail.getByTestId('member-case-hero').getByText(copy.upload.toDocuments)
+      ).toBeVisible();
+      const uploadHref = `${routes.memberClaimDetail(fixture.claimId, locale)}/upload?request=${fixture.requestId}`;
+      const uploadLinks = detail.locator('a[href="' + uploadHref + '"]');
+      await expect(uploadLinks).toHaveCount(1);
+      await expect(uploadLinks).toBeHidden();
+      const evidence = '#member-claim-detail-evidence';
+      await openMemberCaseSection(page, evidence);
+      await expect(
+        detail.locator(evidence).getByRole('link', { name: copy.request.addAnother })
+      ).toHaveAttribute('href', uploadHref);
     });
   });
 

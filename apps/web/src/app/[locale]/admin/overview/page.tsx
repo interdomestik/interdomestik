@@ -63,36 +63,47 @@ export default async function AdminOverviewPage({
   const failedLabel = copy('admin.failedDeliveries.title');
   const failedTotal = deliveries?.cursor === null ? deliveries.items.length : null;
   const failedCount = failedTotal === null ? null : formatNumber(failedTotal, locale);
-  const failedMessage = !deliveries
-    ? copy('admin.failedDeliveries.load_error')
-    : failedTotal === 0
-      ? copy('admin.failedDeliveries.empty')
-      : undefined;
+  const failedDeliveryMessage = () => {
+    if (!deliveries) {
+      return copy('admin.failedDeliveries.load_error');
+    }
+    if (failedTotal === 0) {
+      return copy('admin.failedDeliveries.empty');
+    }
+    return undefined;
+  };
+  const failedMessage = failedDeliveryMessage();
   const paymentLabel = copy('admin.leads.overview.title');
   const { unassignedClaims, paymentVerification } = overview.queueCounts;
   const oldest = overview.oldestUnassignedClaim;
   const segment = oldest && toLinkPathSegment(oldest.id);
-  const primary = oldest
-    ? {
+  const primaryAction = () => {
+    if (oldest) {
+      return {
         title: oldest.title,
         badge: copy('nav.office.adminOverview.unassigned', { count: unassignedClaims }),
         href: segment ? `/admin/claims/${segment}` : UNASSIGNED_QUEUE,
         label: segment ? copy('dashboard.member_assistance.primary.openCase') : copy('common.view'),
-      }
-    : paymentVerification !== 0
-      ? { title: paymentLabel, href: '/admin/leads', label: copy('common.view') }
-      : !deliveries || deliveries.items.length > 0
-        ? {
-            title: failedLabel,
-            href: FAILED_QUEUE,
-            label: copy('common.view'),
-            message: failedMessage,
-          }
-        : {
-            title: copy('nav.office.adminOverview.calm'),
-            href: '/admin/claims',
-            label: copy('claims.detail.continuity.backToCases'),
-          };
+      };
+    }
+    if (paymentVerification !== 0) {
+      return { title: paymentLabel, href: '/admin/leads', label: copy('common.view') };
+    }
+    if (!deliveries || deliveries.items.length > 0) {
+      return {
+        title: failedLabel,
+        href: FAILED_QUEUE,
+        label: copy('common.view'),
+        message: failedMessage,
+      };
+    }
+    return {
+      title: copy('nav.office.adminOverview.calm'),
+      href: '/admin/claims',
+      label: copy('claims.detail.continuity.backToCases'),
+    };
+  };
+  const primary = primaryAction();
 
   return (
     <div

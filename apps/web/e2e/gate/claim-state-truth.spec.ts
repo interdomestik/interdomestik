@@ -20,6 +20,7 @@ const PLACED: Record<Placement, E2EClaimStateKey> = {
   closed: 'REJECTED',
 };
 const STATUS_LABELS = { en: en.claims.status, mk: mk.claims.status, sq: sq.claims.status };
+const CLOSED_LABELS = { en: 'Closed', mk: 'Затворени', sq: 'Të mbyllura' };
 const STATES = Object.entries(E2E_CLAIM_STATE_FIXTURES) as [
   E2EClaimStateKey,
   (typeof E2E_CLAIM_STATE_FIXTURES)[E2EClaimStateKey],
@@ -54,4 +55,57 @@ test('the owning member finds each named claim state placed and labelled', async
     await expect(row, key).toHaveCount(1);
     await expect(row, `${key} label`).toContainText(labels[fixture.status]);
   }
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  // A streamed page can still hold its hidden first copy; exactly one may be visible.
+  const closed = page.getByTestId('member-case-filter-closed').filter({ visible: true });
+  await expect(closed).toHaveCount(1);
+  await expect(closed.locator('span')).toHaveText(
+    CLOSED_LABELS[locale as keyof typeof CLOSED_LABELS]
+  );
+  await expect(closed.locator('strong')).toHaveText('1');
+  await expect(closed.locator('span')).toHaveCSS('white-space', 'normal');
+  await expect
+    .poll(() => closed.locator('span').evaluate(label => label.scrollWidth <= label.clientWidth))
+    .toBe(true);
+  await closed.click();
+  await expect(page).toHaveURL(url => url.searchParams.get('status') === 'closed');
+  await expect(closed).toHaveAttribute('aria-pressed', 'true');
+  const results = page
+    .getByTestId('member-claims-table-region')
+    .filter({ visible: true })
+    .getByRole('table');
+  await expect(
+    results.getByRole('link', { name: E2E_CLAIM_STATE_FIXTURES.REJECTED.title })
+  ).toBeVisible();
+  for (const key of ['DRAFT', 'SUBMITTED_TO_AIRLINE'] as const) {
+    await expect(
+      results.getByRole('link', { name: E2E_CLAIM_STATE_FIXTURES[key].title })
+    ).toHaveCount(0);
+  }
+});
+
+test('the office closed tab includes the refused case at phone width', async ({ page }, info) => {
+  requireSeededHost(info, isKsGateProject, 90_000);
+  const { locale } = getProjectUrlInfo(info, null);
+  await signInAs(page, info, 'KS_ADMIN', '10.0.71.2');
+  await page.setViewportSize({ width: 320, height: 800 });
+  const rejected = E2E_CLAIM_STATE_FIXTURES.REJECTED;
+  await gotoApp(
+    page,
+    `${routes.adminClaims(info)}?search=${encodeURIComponent(rejected.title)}`,
+    info,
+    { marker: 'admin-claims-v2-ready' }
+  );
+  const closed = page.getByTestId('claims-tab-closed').filter({ visible: true });
+  await expect(closed).toHaveCount(1);
+  await expect(closed).toHaveText(CLOSED_LABELS[locale as keyof typeof CLOSED_LABELS]);
+  await expect(closed).toHaveCSS('white-space', 'normal');
+  await expect.poll(() => closed.evaluate(tab => tab.scrollWidth <= tab.clientWidth)).toBe(true);
+  await closed.click();
+  await expect(page).toHaveURL(url => url.searchParams.get('status') === 'closed');
+  await expect(closed).toHaveAttribute('aria-current', 'true');
+  await expect(
+    page.getByTestId('claim-operational-card').filter({ visible: true, hasText: rejected.title })
+  ).toHaveCount(1);
 });

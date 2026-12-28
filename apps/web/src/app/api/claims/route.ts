@@ -1,5 +1,7 @@
+import { MEMBER_STATUS_OPTIONS, type MemberCaseFilter } from '@/lib/api/member-case-filters';
 import { withMemberAcceptance } from '@/lib/privacy/require-member-acceptance';
 import { getClaimsListV2 } from '@/server/domains/claims';
+import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import type { ClaimStatusFilter } from '@/server/domains/claims/types';
 import * as Sentry from '@sentry/nextjs';
 import { UnauthorizedError } from '@interdomestik/shared-auth';
@@ -13,6 +15,31 @@ function parseStatusFilter(status: string | null): ClaimStatusFilter {
     : undefined;
 }
 
+function parseMemberBucket(
+  requestedStatus: string | null
+): Exclude<MemberCaseFilter, 'all'> | undefined {
+  return requestedStatus === 'your-turn' ||
+    requestedStatus === 'office' ||
+    requestedStatus === 'closed'
+    ? requestedStatus
+    : undefined;
+}
+
+function serializeClaimRow(
+  claim: Awaited<ReturnType<typeof getClaimsListV2>>['rows'][number],
+  memberView: boolean
+) {
+  const row = {
+    ...claim,
+    createdAt: claim.createdAt ? new Date(claim.createdAt).toISOString() : null,
+    updatedAt: claim.updatedAt ? new Date(claim.updatedAt).toISOString() : null,
+  };
+  if (!memberView) return row;
+
+  const { requestedInformation, ...memberRow } = row;
+  return { ...memberRow, waitingForMember: typeof requestedInformation === 'string' };
+}
+
 export const GET = withMemberAcceptance(
   async (authorized, request) => {
     Sentry.setTag('slo_alert', 'd07.api.claims.latency');
@@ -22,36 +49,47 @@ export const GET = withMemberAcceptance(
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
     }
     const page = Number(searchParams.get('page')) || 1;
-    const status = parseStatusFilter(searchParams.get('status'));
+    const requestedStatus = searchParams.get('status');
+    const status = parseStatusFilter(requestedStatus);
+    const memberView = searchParams.get('memberView') === '1';
+    const memberBucket = parseMemberBucket(requestedStatus);
+    const memberExactStatus =
+      !memberBucket && !status
+        ? Object.values(MEMBER_STATUS_OPTIONS).find(value => value === requestedStatus)
+        : undefined;
     const search = searchParams.get('search') || undefined;
 
     try {
+      const viewer = memberView ? memberListViewer(authorized.session.user) : undefined;
       const result = await getClaimsListV2(authorized, {
         page,
         perPage: 10,
         statusFilter: status,
         search,
+        ...(memberView && {
+          memberView,
+          memberBucket,
+          ...(memberExactStatus && { memberExactStatus }),
+        }),
       });
 
       return NextResponse.json({
         success: true,
-        claims: result.rows.map(c => ({
-          ...c,
-          createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
-          updatedAt: c.updatedAt ? new Date(c.updatedAt).toISOString() : null,
-        })),
+        claims: result.rows.map(claim => serializeClaimRow(claim, memberView)),
         page: result.pagination.page,
         perPage: result.pagination.perPage,
         totalCount: result.pagination.totalCount,
         totalPages: result.pagination.totalPages,
         totals: result.totals,
+        ...(memberView && { viewer, memberCounts: result.memberCounts }),
       });
     } catch (error: unknown) {
       if (error instanceof UnauthorizedError) {
         return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
       }
-      console.error('Claims V2 API Error:', error);
-      const message = error instanceof Error ? error.message : 'Internal Server Error';
+      if (!memberView) console.error('Claims V2 API Error:', error);
+      const message =
+        !memberView && error instanceof Error ? error.message : 'Internal Server Error';
       return NextResponse.json(
         {
           success: false,

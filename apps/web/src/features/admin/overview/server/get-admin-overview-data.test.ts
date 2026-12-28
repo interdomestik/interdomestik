@@ -130,11 +130,11 @@ describe('getAdminOverviewData tenant authority', () => {
       { authority, tenantId, userRole: 'admin', scope: { branchId: null } },
       { view: 'queue' }
     );
-    expect(verificationList.length).toBe(overview.queueCounts.paymentVerification);
+    expect(verificationList).toHaveLength(Number(overview.queueCounts.paymentVerification));
     const [verificationQuery] = verification.executed;
     const listWhere = verificationQuery!.sql.slice(
-      verificationQuery!.sql.indexOf(' where '),
-      verificationQuery!.sql.indexOf(' order by ')
+      verificationQuery!.sql.lastIndexOf(' where '),
+      verificationQuery!.sql.lastIndexOf(' order by ')
     );
     // The list binds the proof join parameters before the shared WHERE parameters.
     expect(executed[0]?.sql.replace(/\$\d+/g, '?')).toContain(listWhere.replace(/\$\d+/g, '?'));

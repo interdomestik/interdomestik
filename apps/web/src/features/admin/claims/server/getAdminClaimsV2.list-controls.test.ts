@@ -89,6 +89,32 @@ describe('getAdminClaimsV2 status tabs and assignment buttons', () => {
     expect(countCondition()).toEqual(listCondition());
   });
 
+  it('keeps every list predicate when Closed and Legal are both selected', async () => {
+    mockQueryResults([], 0);
+
+    const result = expectOk(
+      await getAdminClaimsV2(manager, {
+        lifecycleStage: 'legal',
+        status: 'closed',
+        search: 'ana',
+        assigned: 'unassigned',
+        diasporaOrigin: 'diaspora',
+      })
+    );
+
+    expect(result.pagination.totalCount).toBe(0);
+    expect(mainConditionArgs()).toEqual([
+      TENANT_A,
+      'eq:claims.branchId:b1',
+      lifecycleIn('court'),
+      expect.objectContaining({ type: 'or' }),
+      lifecycleIn('resolved', 'rejected'),
+      UNASSIGNED,
+      { field: 'claims.id', values: 'diaspora-subquery' },
+    ]);
+    expect(countCondition()).toEqual(listCondition());
+  });
+
   it('combines with the lifecycle stage and the search, and can answer empty', async () => {
     mockQueryResults([], 0);
 

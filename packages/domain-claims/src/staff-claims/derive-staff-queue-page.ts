@@ -47,7 +47,7 @@ export type StaffQueueAttentionDates = {
 };
 
 function queueDeadline(
-  claim: StaffQueueCandidate,
+  claim: Pick<StaffQueueCandidate, 'id' | 'title' | 'claimNumber'>,
   dates: readonly (readonly [Date | null | undefined, StaffClaimDeadline['source']])[],
   notBefore?: Date
 ): StaffQueueDeadline | null {
@@ -81,6 +81,54 @@ export function matchingStaffQueueTasks(
   );
 }
 
+/** Single case decision used by the assigned queue and its case page. */
+export function deriveStaffQueueCaseAttention(
+  claim: Pick<StaffQueueCandidate, 'id' | 'title' | 'claimNumber'>,
+  { request, caseDueAt, outboundDueAt }: StaffQueueAttentionDates,
+  now: Date
+): { attention: AssignedClaimAttention; earliestDue: StaffQueueDeadline | null; late: boolean } {
+  const officeDue = queueDeadline(claim, [
+    [caseDueAt, 'case_register'],
+    [outboundDueAt, 'correspondence'],
+  ]);
+  const officeLate = officeDue !== null && officeDue.dueAt < now.toISOString();
+  const memberLate = !!request?.memberDueAt && request.memberDueAt < now;
+  const nextQueueActor = () => {
+    if (officeLate || request?.hasEvidence) {
+      return 'staff';
+    }
+    if (request) {
+      return 'member';
+    }
+    return 'untracked';
+  };
+  const nextActor = nextQueueActor();
+  let task: AssignedClaimAttention['task'];
+  if (officeLate) task = 'register';
+  else if (request?.hasEvidence) task = 'review';
+  else if (memberLate) task = 'contact';
+  else if (request) task = 'await';
+  else if (officeDue) task = 'register';
+  const earliestDue = earlier(
+    officeDue,
+    queueDeadline(claim, [[request?.memberDueAt, 'member_request']])
+  );
+  const late = earliestDue !== null && (officeLate || memberLate);
+  const deadline = task === 'register' ? officeDue : earliestDue;
+  return {
+    earliestDue,
+    late,
+    attention: {
+      nextActor,
+      task,
+      deadline: deadline ? { dueAt: deadline.dueAt, source: deadline.source } : undefined,
+      overdueFollowUpDueAt: late ? (deadline?.dueAt ?? null) : null,
+      overdueFollowUpSource:
+        late && deadline?.source !== 'member_request' ? 'case_register' : undefined,
+    },
+  };
+}
+
 /** The retained candidates arrive newest first, followed by the first omitted case. */
 export function deriveStaffQueuePage({
   candidates,
@@ -105,40 +153,28 @@ export function deriveStaffQueuePage({
   const assignedCap = candidates[STAFF_QUEUE_LIMIT]?.staffId === staffId ? STAFF_QUEUE_LIMIT : null;
   const counts = { all: 0, office: 0, member: 0, late: 0 };
   const selected: { id: string; attention: AssignedClaimAttention }[] = [];
-  const nowIso = now.toISOString();
   let oldestLate: StaffQueueDeadline | null = null;
   let nextDeadline: StaffQueueDeadline | null = null;
 
-  for (const claim of candidates.slice(0, STAFF_QUEUE_LIMIT)) {
+  for (const claim of candidates.slice(0, STAFF_QUEUE_LIMIT)) countAndSelectCase(claim);
+
+  function countAndSelectCase(claim: StaffQueueCandidate) {
     const { request, caseDueAt, outboundDueAt, outboundUpcomingAt } =
       (claim.staffId === staffId ? datesByClaim.get(claim.id) : undefined) ?? {};
-    const officeDue = queueDeadline(claim, [
-      [caseDueAt, 'case_register'],
-      [outboundDueAt, 'correspondence'],
-    ]);
-    const officeLate = officeDue !== null && officeDue.dueAt < nowIso;
-    const memberLate = !!request?.memberDueAt && request.memberDueAt < now;
-    const nextActor =
-      officeLate || request?.hasEvidence ? 'staff' : request ? 'member' : 'untracked';
-    let task: AssignedClaimAttention['task'];
-    if (officeLate) task = 'register';
-    else if (request?.hasEvidence) task = 'review';
-    else if (memberLate) task = 'contact';
-    else if (request) task = 'await';
-    else if (officeDue) task = 'register';
+    const { attention, earliestDue, late } = deriveStaffQueueCaseAttention(
+      claim,
+      { request, caseDueAt, outboundDueAt },
+      now
+    );
+    const { task, nextActor } = attention;
     const matchesTask = task
       ? matchingTasks.has(task)
       : claim.staffId === null && matchingTasks.has('assign');
-    if (!claim.matchesText && !matchesTask) continue;
+    if (!claim.matchesText && !matchesTask) return;
 
     const group = nextActor === 'member' ? 'member' : 'office';
     counts.all += 1;
     counts[group] += 1;
-    const earliestDue = earlier(
-      officeDue,
-      queueDeadline(claim, [[request?.memberDueAt, 'member_request']])
-    );
-    const late = earliestDue !== null && (officeLate || memberLate);
     if (late) {
       counts.late += 1;
       oldestLate = earlier(oldestLate, earliestDue);
@@ -157,18 +193,7 @@ export function deriveStaffQueuePage({
     );
 
     if (view === 'all' || view === group || (view === 'late' && late)) {
-      const deadline = task === 'register' ? officeDue : earliestDue;
-      selected.push({
-        id: claim.id,
-        attention: {
-          nextActor,
-          task,
-          deadline: deadline ? { dueAt: deadline.dueAt, source: deadline.source } : undefined,
-          overdueFollowUpDueAt: late ? (deadline?.dueAt ?? null) : null,
-          overdueFollowUpSource:
-            late && deadline?.source !== 'member_request' ? 'case_register' : undefined,
-        },
-      });
+      selected.push({ id: claim.id, attention });
     }
   }
 

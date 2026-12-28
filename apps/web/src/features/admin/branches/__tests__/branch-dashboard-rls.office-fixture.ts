@@ -184,26 +184,26 @@ async function seedVerificationQueue(
       method,
       status,
       amount: 1000,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
     }))
   );
-  if (tenant.countryCode === 'MK') {
-    await writer.insert(documents).values(
-      ['first', 'second'].map(proof => {
-        const entityId = `${leadIds[0]}-attempt`;
-        return {
-          id: `${entityId}-${proof}`,
-          tenantId,
-          entityType: 'payment_attempt' as const,
-          entityId,
-          fileName: `${proof}.pdf`,
-          mimeType: 'application/pdf',
-          fileSize: 1,
-          storagePath: `${tenantId}/proofs/${proof}.pdf`,
-          uploadedBy: agentId,
-        };
-      })
-    );
-  }
+  await writer.insert(documents).values(
+    ['first', 'second'].map((proof, index) => {
+      const entityId = `${leadIds[0]}-attempt`;
+      return {
+        id: `${entityId}-${proof}`,
+        tenantId,
+        entityType: 'payment_attempt' as const,
+        entityId,
+        fileName: `${proof}.pdf`,
+        mimeType: 'application/pdf',
+        fileSize: 1,
+        storagePath: `${tenantId}/proofs/${proof}.pdf`,
+        uploadedBy: agentId,
+        uploadedAt: new Date(Date.UTC(2026, 0, 1 + index)),
+      };
+    })
+  );
 }
 
 export async function withOfficeTenants(

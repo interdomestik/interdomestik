@@ -174,7 +174,7 @@ export async function getStaffClaimsList(
         rows.some(row => {
           const candidate = byId.get(row.id);
           return (
-            !candidate ||
+            candidate?.id === undefined ||
             row.staffId !== candidate.staffId ||
             row.updatedAt?.getTime() !== candidate.updatedAt?.getTime()
           );
@@ -248,7 +248,7 @@ function selectStaffClaimsRows(
 async function readQueueOrigins(tx: TenantTransaction, tenantId: string, claimIds: string[]) {
   if (claimIds.length === 0) return [];
   // db-access-guard: tenant-scoped -- reason: scoped by tenant + the page's claim ids under RLS context
-  return tx
+  return await tx
     .selectDistinctOn([claimStageHistory.claimId], {
       claimId: claimStageHistory.claimId,
       note: claimStageHistory.note,

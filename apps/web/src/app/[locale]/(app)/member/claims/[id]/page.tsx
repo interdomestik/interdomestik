@@ -19,6 +19,7 @@ import { setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../../actor-role-on-session';
 import { getInformationRequests } from '@interdomestik/domain-claims';
 import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
+import { MemberInformationRequestUpload } from '@/features/member/claims/components/member-information-request-card';
 
 interface PageProps {
   params: Promise<{
@@ -79,11 +80,15 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   };
 
   const turn = resolveMemberCaseTurn(informationRequests);
+  const officeRequests =
+    turn.kind === 'office'
+      ? informationRequests?.filter(request => request.status === 'open')
+      : undefined;
   const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
   const phase = casePhaseFromStatus(claim.status);
   let phaseTurn: CasePhaseTurn = null;
   if (turnStatus.label === 'you') phaseTurn = 'you';
-  else if (turnStatus.label !== 'unknown' && claim.caseCompanionNextStep.renderMode !== 'erased')
+  else if (turnStatus.label === 'office' && claim.caseCompanionNextStep.renderMode !== 'erased')
     phaseTurn = 'office';
 
   return (
@@ -91,15 +96,26 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       phase={
         <CasePhase
           phase={phase}
-          size="large"
+          size="memberDetail"
           turn={phaseTurn}
           occurred={occurredCasePhases(claim.timeline)}
         />
       }
       hasPhaseLabel={phase !== null}
       informationRequests={
-        <ClaimInformationRequests audience="member" claimId={id} requests={informationRequests} />
+        <ClaimInformationRequests
+          audience="member"
+          claimId={id}
+          requests={informationRequests}
+          uploadInEvidence={turn.kind === 'office'}
+        />
       }
+      informationRequestUploads={officeRequests?.map(request => (
+        <div key={request.requestId}>
+          {officeRequests.length > 1 && <p>{request.requestedInformation}</p>}
+          <MemberInformationRequestUpload claimId={id} request={request} />
+        </div>
+      ))}
       hasSeenRequestEvidence={informationRequests?.some(request =>
         request.evidence.some(evidence => Boolean(evidence.acknowledgedAt))
       )}

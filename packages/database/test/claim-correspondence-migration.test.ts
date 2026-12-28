@@ -14,6 +14,7 @@ import {
   restricted,
   seedActors,
   withRuntime,
+  type Case,
   type Connection,
 } from './claim-correspondence.fixture';
 import {
@@ -35,9 +36,61 @@ test('WP-12 journal cutover preserves legacy cases and closes intake', async t =
   if (missing) return t.skip(missing);
   await withScratchDatabase('wp12_legacy', async admin => {
     const legacy = await proveJournal(t, admin);
-    await withRuntime(admin, connections => proveIntake(t, connections, legacy));
+    await withRuntime(admin, async connections => {
+      await proveIntake(t, connections, legacy);
+      await t.test('0132 stamps the upload in every writer and reader time zone pairing', () =>
+        proveUploadClock(connections, legacy.retail)
+      );
+    });
   });
 });
+
+const zones = ['UTC', 'Europe/Skopje', 'America/New_York'] as const;
+
+async function proveUploadClock({ admin, runtime }: Connection, claim: Case) {
+  for (const writerZone of zones) {
+    const document = documentInput(claim);
+    const clocks = await restricted(runtime, async tx => {
+      await tx`select set_config('TimeZone', ${writerZone}, true)`;
+      const [start] = await tx<{ instant: string }[]>`
+        select date_trunc('milliseconds', clock_timestamp())::text as instant`;
+      await tx`insert into claim_documents ${tx({ ...document, created_at: '2020-12-27 05:00:00' })}`;
+      const [end] = await tx<{ instant: string }[]>`select clock_timestamp()::text as instant`;
+      return { start: Date.parse(start.instant), end: Date.parse(end.instant) };
+    });
+    const [expected] = await admin<{ uploaded_at: string; zoned: boolean }[]>`
+      select uploaded_at::text, pg_typeof(uploaded_at) = 'timestamptz'::regtype as zoned
+      from claim_document_upload_times where document_id = ${document.id}`;
+    assert.equal(expected.zoned, true);
+    const stamp = Date.parse(expected.uploaded_at);
+    assert.ok(stamp >= clocks.start && stamp <= clocks.end, `${writerZone}: database clock window`);
+    for (const readerZone of zones) {
+      await admin.begin(async tx => {
+        await tx`select set_config('TimeZone', ${readerZone}, true)`;
+        const [row] = await tx<{ uploaded_at: string }[]>`
+          select uploaded_at::text from claim_document_upload_times where document_id = ${document.id}`;
+        assert.equal(Date.parse(row.uploaded_at), stamp, `${writerZone} → ${readerZone}`);
+      });
+    }
+    await assert.rejects(
+      admin`update claim_document_upload_times set uploaded_at = uploaded_at - interval '1 second'
+        where document_id = ${document.id}`,
+      { code: 'P1205' }
+    );
+    await assert.rejects(
+      admin`delete from claim_document_upload_times where document_id = ${document.id}`,
+      { code: 'P1205' }
+    );
+    await assert.rejects(
+      restricted(
+        runtime,
+        tx => tx`insert into claim_document_upload_times
+        values (${document.tenant_id}, ${document.id}, '2020-12-27T05:00:00-05:00')`
+      ),
+      { code: '42501' }
+    );
+  }
+}
 
 function journalThrough(t: TestContext, stop: 'prior' | 'register' | 'before-inbound') {
   const journal = JSON.parse(readFileSync(join(migrations, 'meta/_journal.json'), 'utf8'));
@@ -146,11 +199,15 @@ async function proveJournal(t: TestContext, admin: ScratchClient) {
   await migrateJournal(admin, journalThrough(t, 'before-inbound'));
   await proveInboundOccupancy(admin, retail);
   await migrateJournal(admin, migrations);
-  assert.deepEqual(
-    await snapshot(),
-    before,
-    'WP-12.1 keeps duplicate and long legacy paths intact'
-  );
+  assert.deepEqual(await snapshot(), before, '0132 leaves existing uploads and rows untouched');
+  assert.deepEqual([...(await admin`select document_id from claim_document_upload_times`)], []);
+  const [privacy] = await admin`select count(*)::int as roles,
+    count(*) filter (where has_any_column_privilege(oid, 'public.claim_document_upload_times', 'SELECT'))::int as readers
+    from pg_roles
+    where rolname in ('interdomestik_privacy_owner', 'interdomestik_privacy_lookup',
+      'interdomestik_privacy_operator', 'interdomestik_privacy_approver')`;
+  assert.deepEqual(privacy, { roles: 4, readers: 0 });
+  assert.deepEqual([...(await admin`select * from public.privacy_map_gaps()`)], []);
   const [pilot] = await admin`select count(*)::int as count from claim_inbound_pilot_cases`;
   assert.equal(pilot.count, 0);
   return { retail, injury, draft, closedDrafts };

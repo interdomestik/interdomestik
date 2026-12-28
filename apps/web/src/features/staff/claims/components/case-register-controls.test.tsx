@@ -27,7 +27,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function Register({ write }: { write: () => ActionResult<undefined> }) {
+function Register({ write }: Readonly<{ write: () => ActionResult<undefined> }>) {
   const { run, pending } = useRegisterMutation();
   return (
     <button onClick={() => run(write)} type="button">
@@ -39,10 +39,10 @@ function Register({ write }: { write: () => ActionResult<undefined> }) {
 function RouteHarness({
   write,
   destination,
-}: {
+}: Readonly<{
   write: () => ActionResult<undefined>;
   destination: Promise<void>;
-}) {
+}>) {
   const [path, setPath] = useState(casePath);
 
   function go(to: string) {
@@ -74,7 +74,7 @@ function RouteHarness({
   );
 }
 
-function Handoffs({ ready, back }: { ready: Promise<void>; back: () => void }) {
+function Handoffs({ ready, back }: Readonly<{ ready: Promise<void>; back: () => void }>) {
   use(ready);
   return (
     <button onClick={back} type="button">
@@ -103,11 +103,11 @@ it('lets navigation already underway commit and refreshes the saved case when re
   expect(window.location.href).toBe(url);
   fireEvent.click(screen.getByRole('button', { name: 'Open handoffs' }));
 
-  await act(async () => save.resolve({ success: true, data: undefined }));
+  await act(() => Promise.resolve(save.resolve({ success: true, data: undefined })));
   expect(screen.getByRole('button', { name: 'Open handoffs' })).toBeVisible();
   expect(router.refresh).not.toHaveBeenCalled();
 
-  await act(async () => destination.resolve());
+  await act(() => Promise.resolve(destination.resolve()));
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   expect(router.refresh).not.toHaveBeenCalled();
 
@@ -124,7 +124,7 @@ it('refreshes after a successful save when staying on the case', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(router.refresh).not.toHaveBeenCalled();
-  await act(async () => save.resolve({ success: true, data: undefined }));
+  await act(() => Promise.resolve(save.resolve({ success: true, data: undefined })));
 
   expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
   expect(router.refresh).toHaveBeenCalledOnce();

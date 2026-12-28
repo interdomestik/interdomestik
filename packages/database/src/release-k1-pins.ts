@@ -141,6 +141,15 @@ export const k1PolicyAndPrivilegeShapeAfterOffice = {
   privileges: 'a1bccdef0508c93d9db8b3ac4059cdf3',
 } as const;
 
+export const k1PolicyAndPrivilegeShapeAfterPrivacyRights = {
+  // Clean stock and Supabase-shaped targets, measured with queryK1PolicyAndPrivilegeShape.
+  policies: {
+    stock: '99ece9305ce6b6cb54f3c3641bf7b4c9',
+    supabaseShaped: '372f4e52647f11cfb56ff5285dda6efe',
+  },
+  privileges: k1PolicyAndPrivilegeShapeAfterOffice.privileges,
+} as const;
+
 function triggerPinFor<Relation extends string>(relation: Relation) {
   return <Trigger extends string, Definition extends string>(
     trigger: Trigger,

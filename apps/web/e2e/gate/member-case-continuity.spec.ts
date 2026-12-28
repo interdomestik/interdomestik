@@ -44,13 +44,13 @@ async function isSettledInViewport(target: Element): Promise<boolean> {
   return top === nextTop && nextTop === finalTop;
 }
 
-// Task-first reading order of the member case workspace.
+// The approved case page places History directly after the phase marks.
 const READING_ORDER_SELECTORS = [
+  '#member-claim-detail-history',
   '#member-claim-detail-progress',
   '[data-testid="member-claim-help-summary"]',
   '#member-claim-detail-messaging',
   '#member-claim-detail-evidence',
-  '#member-claim-detail-history',
 ];
 
 test('returning member hero opens the member portal through native mobile document navigation', async ({
@@ -227,6 +227,7 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   });
 
   await expect(messages).toHaveAttribute('open', '');
+  await expect(messagesTarget).toBeFocused();
   await page.reload();
   await expect(messages).toHaveAttribute('open', '');
 

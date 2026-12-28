@@ -10,6 +10,8 @@ export const installationCapabilityRoles = [
   'interdomestik_wp08_cash_close',
   'interdomestik_k1_role_owner',
   'interdomestik_office_billing_owner',
+  'interdomestik_privacy_owner',
+  'interdomestik_privacy_lookup',
 ] as const;
 
 // 0114 joins this role only on PostgreSQL 15, which the runtime-grants fixture never runs.

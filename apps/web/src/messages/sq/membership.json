@@ -12,6 +12,28 @@
       "title": "Anëtarësia",
       "description": "Statusi i anëtarësimit tuaj, periudha aktuale dhe çfarë mbulon anëtarësimi."
     },
+    "overview": {
+      "home": "Ballina e anëtarit",
+      "benefitsTitle": "Përfitimet tuaja",
+      "scope": "Çfarë përfshin",
+      "documents": "Dokumentet e anëtarësisë",
+      "renewal": "Shikoni rinovimin",
+      "unknownPlan": "Plan i panjohur",
+      "benefits": {
+        "guidance": {
+          "title": "Udhëzim",
+          "line": "Mësoni si ta nisni rastin."
+        },
+        "documents": {
+          "title": "Kontroll i dokumenteve",
+          "line": "Ju tregojmë çfarë mungon."
+        },
+        "review": {
+          "title": "Vlerësim paraprak",
+          "line": "Vlerësojmë nëse rasti mund të ndiqet."
+        }
+      }
+    },
     "scope": {
       "eyebrow": "Fusha e planit",
       "title": "Fusha e planit tuaj dhe kufijtë e referimit",

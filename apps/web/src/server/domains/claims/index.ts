@@ -27,7 +27,7 @@ export async function getClaimsListV2(
   }
   return Sentry.withServerActionInstrumentation(
     'claims.list.fetch',
-    { recordResponse: true },
+    { recordResponse: !params.memberView },
     async () => {
       try {
         // 1. Guard / Permissions
@@ -44,21 +44,21 @@ export async function getClaimsListV2(
         };
 
         // 2. Query
-        const { rows, facets } = await getTenantSafeClaimsListQuery(
+        const { rows, facets, memberCounts } = await getTenantSafeClaimsListQuery(
           authorized.authority,
           filters,
           accessConfig.tenantId
         );
 
         // 3. Map
-        const dto = mapClaimsToDto(
-          rows,
-          facets,
-          params.page || 1,
-          params.perPage || 20,
-          accessConfig.role,
-          params.statusFilter
-        );
+        const dto = mapClaimsToDto(rows, facets, {
+          page: params.page || 1,
+          perPage: params.perPage || 20,
+          role: accessConfig.role,
+          statusFilter: params.statusFilter,
+          memberCounts,
+          memberBucket: params.memberBucket,
+        });
 
         return dto;
       } catch (error) {

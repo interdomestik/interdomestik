@@ -10,10 +10,7 @@ export async function openMemberCaseSection(page: Page, selector: string): Promi
   await expect(section).toHaveAttribute('open', '');
 }
 
-export async function visibleMemberCaseWords(
-  region: Locator,
-  firstScreen = false
-): Promise<number> {
+export function visibleMemberCaseWords(region: Locator, firstScreen = false): Promise<number> {
   return region.evaluate((element, firstScreen) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const range = document.createRange();

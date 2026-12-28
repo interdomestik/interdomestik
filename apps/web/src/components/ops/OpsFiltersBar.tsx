@@ -67,7 +67,16 @@ export function OpsFiltersBar({
       >
         {tabs.map(tab => {
           const isActive = tab.id === activeTab;
-          const variant = standard ? 'ghost' : isActive ? 'default' : 'outline';
+          const tabVariant = () => {
+            if (standard) {
+              return 'ghost';
+            }
+            if (isActive) {
+              return 'default';
+            }
+            return 'outline';
+          };
+          const variant = tabVariant();
 
           return tab.href ? (
             <Button key={tab.id} asChild variant={variant} size="sm" className={tabClass}>

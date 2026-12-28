@@ -111,17 +111,22 @@ test.describe('nine-role claim access matrix', () => {
     await gotoApp(page, routes.staffClaimDetail(caseId, info), info, {
       marker: ALLOWED_MARKERS.staff,
     });
-    await openStaffCaseRow(page.getByTestId('messaging-panel'));
-    await expect(page.getByText(publicMessage.content).first()).toBeVisible();
-    await expect(page.getByText(internalMessage.content).first()).toBeVisible();
+    const staffMessages = page.getByTestId('role-shell').getByTestId('messaging-panel');
+    await openStaffCaseRow(staffMessages);
+    const visibleStaffMessages = staffMessages.filter({ visible: true });
+    await expect(visibleStaffMessages.getByText(publicMessage.content)).toBeVisible();
+    await expect(visibleStaffMessages.getByText(internalMessage.content)).toBeVisible();
 
     await signInAs(page, info, deniedActor, '10.0.70.102');
     await gotoApp(page, routes.memberClaimDetail(caseId, info), info, {
       marker: 'member-claim-detail-page',
     });
     await openMemberCaseSection(page, '[data-testid="member-claim-detail-messaging"]');
-    await openStaffCaseRow(page.getByTestId('messaging-panel'));
-    await expect(page.getByText(publicMessage.content).first()).toBeVisible();
+    const memberMessages = page
+      .getByTestId('role-shell')
+      .getByTestId('member-claim-detail-messaging')
+      .filter({ visible: true });
+    await expect(memberMessages.getByText(publicMessage.content)).toBeVisible();
     await expect(page.getByText(internalMessage.content)).toHaveCount(0);
   });
 });

@@ -1,7 +1,11 @@
 import { CasePhase } from '@/components/case-phase/CasePhase';
 import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import {
+  ChassisPhotoArt,
+  DocumentRequestArt,
+  OpenCasesArt,
+} from '@/components/dashboard/member-home-art';
 import { OfficeNextAction } from '@/components/office/office-next-action';
-import { getRequestNextAction } from '@/features/member/claims/components/information-request-next-action';
 import {
   SECTION_DOCUMENTS,
   SECTION_HISTORY,
@@ -9,11 +13,29 @@ import {
   SECTION_PROCEDURE,
   SECTION_REQUESTS,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
-import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatNumber } from '@/lib/utils/number';
 import { Button } from '@interdomestik/ui';
-import type { PublicInformationRequest } from '@interdomestik/domain-claims';
-import { Clock, FileText, Flag, Gavel, Inbox, Send, UserPlus } from 'lucide-react';
+import type {
+  AssignedClaimAttention,
+  PublicInformationRequest,
+} from '@interdomestik/domain-claims';
+import {
+  Building2,
+  Check,
+  Clock,
+  FileText,
+  Flag,
+  Gavel,
+  Inbox,
+  Minus,
+  Send,
+  UserRound,
+  UserPlus,
+} from 'lucide-react';
 import type { getTranslations } from 'next-intl/server';
+import { staffDeadlineSection } from '../staff-case-next-step';
+import { StaffCaseTurn, type StaffCaseTranslations } from './staff-case-summary';
+import styles from './staff-case-summary.module.css';
 
 export function StaffCaseOverview({
   staff,
@@ -22,7 +44,7 @@ export function StaffCaseOverview({
   status,
   statusLabel,
   memberName,
-  assignee,
+  attention,
   requests,
   correspondenceLabel,
   readOnlyLabel,
@@ -36,140 +58,228 @@ export function StaffCaseOverview({
   status: string;
   statusLabel: string;
   memberName: string;
-  assignee: string | null;
-  requests: readonly PublicInformationRequest[] | null;
+  attention: AssignedClaimAttention | null | undefined;
+  requests?: readonly PublicInformationRequest[] | null;
   correspondenceLabel: string;
   readOnlyLabel?: string;
   locale: string;
-  tClaims: Awaited<ReturnType<typeof getTranslations<'agent-claims.claims'>>>;
+  tClaims: StaffCaseTranslations;
   tEvidence: Awaited<ReturnType<typeof getTranslations<'claims'>>>;
 }>) {
+  const t = tClaims;
   const phase = casePhaseFromStatus(status);
-  const active = phase !== 'resolved' && phase !== 'rejected' && phase !== 'draft';
-  const open = active ? (requests ?? []).filter(request => request.status === 'open') : [];
-  const earliest = open.sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
-  const request =
-    earliest.find(item => getRequestNextAction(item).actor === 'assignedStaff') ?? earliest[0];
-  const next = request && getRequestNextAction(request);
-  const memberTurn = next?.actor === 'member';
-  const officeTurn =
-    assignee ??
-    (unassigned
-      ? tClaims('staff_actions.assignment.unassigned')
-      : tEvidence('informationRequests.nextActor.assignedStaff'));
-  const turnLabel = memberTurn ? tEvidence('informationRequests.nextActor.member') : officeTurn;
-  const deadline = earliest[0];
-  const now = Date.now();
-  const late = deadline && Date.parse(deadline.dueAt) < now;
-  const lateMember = memberTurn && !!request && Date.parse(request.dueAt) < now;
-  const historyLabel = tClaims('details.workspace.history');
-  const openLabel = tClaims('actions.open');
-  const requestLabel = tClaims('details.workspace.requests');
-  const chip =
-    memberTurn && !unassigned
-      ? tClaims(lateMember ? 'staff_queue.turn.late' : 'staff_queue.turn.member')
-      : active && phase
-        ? tEvidence(`memberCase.phase.${CASE_PHASES[phase].label}`)
-        : statusLabel;
-  let step = {
-    icon: Flag,
-    target: 'claim-status-select',
-    summary: tClaims('staff_actions.status_update.title'),
-    action: tClaims(isAssignedStaff ? 'staff_actions.status_update.save' : 'actions.view_status'),
-  };
-  if (active && unassigned) {
-    step = {
+  const closed = phase === 'resolved' || phase === 'rejected';
+  const active = phase !== null && !closed && phase !== 'draft';
+  const deadline = active ? attention?.deadline : undefined;
+  const overdue = Boolean(deadline && attention?.overdueFollowUpDueAt);
+  const task = active ? attention?.task : undefined;
+  const memberTurn = attention?.nextActor === 'member' && active;
+  const assignment = active && unassigned;
+  const waitingFor =
+    task === 'await'
+      ? requests
+          ?.find(request => request.status === 'open' && request.dueAt === deadline?.dueAt)
+          ?.requestedInformation.trim()
+      : undefined;
+  const open = t('actions.open');
+  const phaseLabel = active
+    ? tEvidence(`memberCase.phase.${CASE_PHASES[phase].label}`)
+    : statusLabel;
+  const actions = {
+    assign: {
       icon: UserPlus,
+      summary: t('details.picture.assign'),
+      label: t('staff_actions.assignment.assign_claim'),
       target: 'staff-case-assignment',
-      summary: tClaims('staff_queue.assign'),
-      action: tClaims('staff_actions.assignment.assign_claim'),
-    };
-  } else if (memberTurn) {
-    step = {
-      icon: lateMember ? Send : Inbox,
-      target: lateMember ? SECTION_MESSAGES : SECTION_REQUESTS,
-      summary: lateMember
-        ? tClaims('details.send_message')
-        : tClaims('staff_queue.attention.next_actor.member'),
-      action: `${openLabel} ${lateMember ? tClaims('details.messages') : requestLabel}`,
-    };
-  } else if (request && next?.actor === 'assignedStaff') {
-    const reviewDocuments = next.action === 'reviewEvidence' && isAssignedStaff;
-    step = {
+    },
+    await: {
+      icon: Inbox,
+      summary:
+        waitingFor && waitingFor.split(/\s+/u).length <= 10
+          ? t('details.picture.waiting_for', { information: waitingFor })
+          : t('staff_queue.picture.await_information'),
+      label: t('details.picture.open_request'),
+      target: SECTION_REQUESTS,
+    },
+    contact: {
+      icon: Send,
+      summary: t('staff_queue.picture.contact_member'),
+      label: t('details.picture.open_message'),
+      target: SECTION_MESSAGES,
+    },
+    review: {
       icon: FileText,
-      target: reviewDocuments ? SECTION_DOCUMENTS : SECTION_REQUESTS,
-      summary: tEvidence(`informationRequests.nextAction.${next.action}`),
-      action: `${openLabel} ${reviewDocuments ? tClaims('details.documents') : requestLabel}`,
-    };
-  } else if (phase === 'court') {
-    step = {
+      summary: t('staff_queue.picture.review_evidence'),
+      label: t('staff_queue.picture.open_documents'),
+      target: SECTION_DOCUMENTS,
+    },
+    register: {
+      icon: Clock,
+      summary: t('staff_queue.picture.register_task'),
+      label: t('details.picture.open_register'),
+      target: deadline ? staffDeadlineSection(deadline.source) : SECTION_PROCEDURE,
+    },
+    court: {
       icon: Gavel,
+      summary: t('details.picture.follow_court'),
+      label: `${open} ${correspondenceLabel}`,
       target: SECTION_PROCEDURE,
-      summary: correspondenceLabel,
-      action: `${openLabel} ${correspondenceLabel}`,
-    };
+    },
+    status: {
+      icon: Flag,
+      summary: t('staff_actions.status_update.title'),
+      label: t(isAssignedStaff ? 'staff_actions.status_update.save' : 'actions.view_status'),
+      target: 'claim-status-select',
+    },
+    history: {
+      icon: Flag,
+      summary: t('details.picture.closed'),
+      label: t('details.workspace.history'),
+      target: SECTION_HISTORY,
+    },
+  };
+  const nextActionKey = () => {
+    if (closed) return 'history';
+    if (assignment) return 'assign';
+    return task ?? (phase === 'court' ? 'court' : 'status');
+  };
+  const actionKey = nextActionKey();
+  const action = actions[actionKey];
+  const caseState = () => {
+    if (assignment) {
+      return t('details.picture.unassigned');
+    }
+    if (overdue) {
+      return t('staff_queue.picture.late');
+    }
+    if (memberTurn) {
+      return t('details.picture.waiting');
+    }
+    if (phase === 'resolved') {
+      return tEvidence('memberCase.phase.resolved');
+    }
+    return phaseLabel;
+  };
+  const state = caseState();
+  const caseTurn = () => {
+    if (closed) {
+      return { label: tEvidence('memberCase.turn.closed'), icon: Check };
+    }
+    if (memberTurn) {
+      return { label: tEvidence('informationRequests.nextActor.member'), icon: UserRound };
+    }
+    if (phase === 'draft' || attention === null || (active && !unassigned && !isAssignedStaff)) {
+      return {
+        label: phase === 'draft' ? statusLabel : t('details.picture.turn_unavailable'),
+        icon: Minus,
+      };
+    }
+    return { label: t('details.picture.office'), icon: Building2 };
+  };
+  const turn = caseTurn();
+  const nextActionArt = () => {
+    if (task === 'await') {
+      return ChassisPhotoArt;
+    }
+    if (assignment) {
+      return OpenCasesArt;
+    }
+    return DocumentRequestArt;
+  };
+  const Art = nextActionArt();
+  const target = (
+    <a href={`#${action.target}`} data-claim-row-jump>
+      <action.icon aria-hidden="true" />
+      <span>{action.label}</span>
+    </a>
+  );
+  const nextActionTitle = () => {
+    if (staff && attention === null && !closed) {
+      return t('details.picture.read_failed');
+    }
+    if (staff || closed) {
+      return action.summary;
+    }
+    return statusLabel;
+  };
+  const displayDeadline = () => {
+    if (deadline) {
+      return {
+        dueAt: deadline.dueAt,
+        late: overdue,
+        label: t(
+          deadline.source === 'member_request'
+            ? 'staff_queue.picture.member_deadline'
+            : 'staff_queue.picture.office_deadline'
+        ),
+      };
+    }
+    if (attention === null) {
+      return null;
+    }
+    return undefined;
+  };
+  function renderNextAction() {
+    return (
+      <OfficeNextAction
+        className={overdue ? `${styles.hero} ${styles.late}` : styles.hero}
+        testId={staff ? 'staff-case-next-action' : 'staff-case-readonly-action'}
+        tone={overdue ? 'warning' : 'primary'}
+      >
+        <span
+          className={styles.heroState}
+          data-testid="staff-case-state"
+          data-tone={overdue ? 'late' : undefined}
+        >
+          {overdue ? <Clock aria-hidden="true" /> : <action.icon aria-hidden="true" />}
+          {state}
+        </span>
+        <div className={styles.heroContent}>
+          <h2>{nextActionTitle()}</h2>
+          <Art />
+        </div>
+        <p className={styles.member}>
+          {t('details.staff_member.section_title')}: {memberName}
+        </p>
+        {staff && active && attention !== null && (
+          <Button asChild className={styles.heroLink}>
+            {target}
+          </Button>
+        )}
+        {staff && closed && (
+          <a className={styles.historyLink} href={`#${SECTION_HISTORY}`} data-claim-row-jump>
+            <action.icon aria-hidden="true" />
+            <span>{action.label}</span>
+          </a>
+        )}
+        {readOnlyLabel && (
+          <p className={styles.member} data-testid="staff-claim-readonly-notice">
+            {readOnlyLabel}
+          </p>
+        )}
+      </OfficeNextAction>
+    );
   }
+
   return (
     <>
-      {staff && phase !== 'draft' && (
-        <OfficeNextAction testId="staff-case-next-action">
-          {active && (
-            <span data-slot="status" data-tone={lateMember && !unassigned ? 'attention' : 'turn'}>
-              <step.icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="min-w-0">{chip}</span>
-            </span>
-          )}
-          <p className="text-lg font-semibold leading-snug">
-            {active ? step.summary : tEvidence('memberCase.turn.closed')}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {tClaims('details.staff_member.section_title')}: {memberName}
-          </p>
-          {active ? (
-            <Button
-              asChild
-              className="h-auto min-h-11 max-w-full gap-2 whitespace-normal text-start"
-            >
-              <a href={`#${step.target}`} data-claim-row-jump>
-                <step.icon aria-hidden="true" className="shrink-0" />
-                <span className="min-w-0">{step.action}</span>
-              </a>
-            </Button>
-          ) : (
-            <a
-              href={`#${SECTION_HISTORY}`}
-              data-claim-row-jump
-              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
-            >
-              {historyLabel}
-            </a>
-          )}
-        </OfficeNextAction>
-      )}
-      {readOnlyLabel && (
-        <p className="text-sm text-muted-foreground" data-testid="staff-claim-readonly-notice">
-          {readOnlyLabel}
-        </p>
-      )}
+      {phase !== 'draft' && renderNextAction()}
+      <StaffCaseTurn
+        turn={turn}
+        hideDeadline={active && !unassigned && !isAssignedStaff}
+        deadline={displayDeadline()}
+        locale={locale}
+        t={t}
+      />
       <CasePhase
         phase={phase}
         size="large"
-        turn={active && (staff || next) ? (memberTurn ? 'you' : 'office') : null}
-        turnLabel={staff || next ? turnLabel : undefined}
-        details={
-          deadline && (
-            <p
-              className="mt-3 flex flex-wrap items-center justify-center gap-x-2 border-t pt-3 text-sm"
-              data-testid="staff-claim-deadline"
-            >
-              <Clock aria-hidden="true" className="size-4" />
-              {late ? tClaims('staff_queue.turn.late') : tEvidence('informationRequests.dueAt')}
-              <time dateTime={deadline.dueAt}>
-                {formatPilotDateTime(deadline.dueAt, locale, '')}
-              </time>
-              <span>{tEvidence('informationRequests.nextActor.member')}</span>
-            </p>
-          )
+        turn={active ? 'you' : null}
+        officePosition={(step, total) =>
+          t('details.picture.phase', {
+            step: formatNumber(step, locale) ?? '',
+            total: formatNumber(total, locale) ?? '',
+          })
         }
       />
     </>

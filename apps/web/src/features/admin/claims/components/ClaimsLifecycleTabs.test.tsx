@@ -44,17 +44,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('says how many cases stand in each stage and in all', () => {
+it('lists every stage by name', () => {
+  state.query = 'view=list&lifecycle=legal&page=3';
   render(page());
   const options = within(stage()).getAllByRole('option');
   expect(options.map(option => option.textContent)).toEqual([
-    'case_list.all_stages (3)',
-    'lifecycle_tabs.intake (2)',
-    'lifecycle_tabs.verification (1)',
-    'lifecycle_tabs.processing (0)',
-    'lifecycle_tabs.negotiation (0)',
-    'lifecycle_tabs.legal (0)',
-    'lifecycle_tabs.completed (0)',
+    'case_list.all_stages',
+    'lifecycle_tabs.intake',
+    'lifecycle_tabs.verification',
+    'lifecycle_tabs.processing',
+    'lifecycle_tabs.negotiation',
+    'lifecycle_tabs.legal',
+    'lifecycle_tabs.completed',
   ]);
 });
 

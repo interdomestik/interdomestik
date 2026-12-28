@@ -11,12 +11,12 @@ const writer = test + 'k1-role-writer.rls.test.ts';
 const catalog = test + 'k1-role-writer-catalog.fixture.ts';
 
 // A helper cannot acquire catalog credit independently or move to a different
-// writer. The complete writer binds its named import and line 35 to 130 rows.
+// writer. The complete writer binds its named import and line 35 to 133 rows.
 export function checkCatalog(sources, errors) {
   if (!sources.has(writer) && !sources.has(catalog)) return;
   if (
     sha256(sources.get(writer) ?? '') !==
-      '1b63ca51aa405129e2af8e11aad2f8bce711df318c354cf311afeb6fea89fd58' ||
+      '04cbe3ac6224923f9b46540c148283d77dbd5c220178ccfc8b786a6adcdac19d' ||
     sha256(sources.get(catalog) ?? '') !==
       'd28a4039ae25c1041473a607fdfda71c496dd80232d0049ce927b663c1b753ae'
   )

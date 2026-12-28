@@ -5,27 +5,16 @@ import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { ArrowRight, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
-import { useContext } from 'react';
 import { closedSituationHref } from './closed-situation-guidance';
 import { HomeDisclosure } from './home-disclosure';
 import { PublicEntryVehicleAction } from './public-entry-vehicle-action';
 import { PublicHomeDrawing } from './public-home-drawing';
-import { PublicHomeSales } from './public-home-sales';
 import styles from './public-home.module.css';
-import { PublicStepLink } from './public-step';
 
 export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen: boolean }>) {
   const t = useTranslations('hero.publicHome');
   const pricing = useTranslations('pricing');
   const locale = useLocale();
-  const salesOpen = useContext(PublicHomeSales);
-  const plans = (
-    <>
-      <span>{t('plans')}</span>
-      <ArrowRight size={22} aria-hidden="true" />
-    </>
-  );
-
   return (
     <div className={styles.frame} data-testid="public-home-view">
       <div className={`${styles.panel} ${styles.intro}`}>
@@ -46,20 +35,15 @@ export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen
               })}
             </strong>
           </div>
-          {salesOpen ? (
-            <Link
-              href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
-              prefetch={false}
-              data-testid="public-home-plans"
-              className={styles.plans}
-            >
-              {plans}
-            </Link>
-          ) : (
-            <PublicStepLink step="member" data-testid="public-home-plans" className={styles.plans}>
-              {plans}
-            </PublicStepLink>
-          )}
+          <Link
+            href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
+            prefetch={false}
+            data-testid="public-home-plans"
+            className={styles.plans}
+          >
+            <span>{t('plans')}</span>
+            <ArrowRight size={22} aria-hidden="true" />
+          </Link>
         </div>
       </div>
       <PublicEntryVehicleAction

@@ -20,7 +20,7 @@
       "sections": {
         "active": "Активни",
         "draft": "Нацрти",
-        "resolved": "Решени"
+        "resolved": "Затворени"
       },
       "member_number": "Број на член",
       "copy_member_number": "Копирај број на член",

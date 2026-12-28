@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 
+import mkMessages from '@/messages/mk/claims.json';
 import messages from '@/messages/sq/claims.json';
 
 import { CasePhase } from './CasePhase';
@@ -39,7 +40,7 @@ describe('case phase from the current status', () => {
 function show(
   status: string,
   turn: CasePhaseTurn,
-  size: 'small' | 'large' | 'officeList',
+  size: Parameters<typeof CasePhase>[0]['size'],
   history?: Parameters<typeof occurredCasePhases>[0]
 ) {
   return render(
@@ -56,6 +57,53 @@ function show(
 }
 
 describe('case phase presentation', () => {
+  it.each(['large', 'memberDetail'] as const)(
+    'provides the phase disclosure for %s detail',
+    size => {
+      render(
+        <NextIntlClientProvider locale="mk" messages={mkMessages} timeZone="Europe/Skopje">
+          <CasePhase
+            phase="check"
+            size={size}
+            turn={null}
+            officePosition={
+              size === 'large' ? (step, total) => `Фаза ${step} од ${total}` : undefined
+            }
+          />
+        </NextIntlClientProvider>
+      );
+      const disclosure =
+        screen.getByTestId('case-phase-large').querySelector('details') ??
+        screen.getByTestId('case-phase-large');
+      expect(disclosure).not.toHaveAttribute('open');
+      const summary = disclosure.querySelector('summary');
+      expect(summary).toHaveTextContent(/Фаза 2 од 5/);
+      expect(summary?.querySelector('strong')).toHaveTextContent(/^Проверка$/);
+      const list = disclosure.querySelector('ol');
+      expect(list?.children).toHaveLength(5);
+      expect(list?.children[1]).toHaveTextContent(/^Проверка$/);
+    }
+  );
+
+  it('uses ticks for past marks on the member detail when no history distinguishes them', () => {
+    show('resolved', null, 'memberDetail');
+    const marks = screen.getByTestId('case-phase-large').querySelectorAll('[data-phase-step]');
+    expect(marks).toHaveLength(5);
+    for (const mark of Array.from(marks).slice(0, 4)) {
+      expect(mark).toHaveAttribute('data-mark', 'done');
+      expect(mark.querySelector('.lucide-check')).toBeInTheDocument();
+    }
+    expect(marks[4]).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('keeps skipped steps distinct from completed steps on the member detail', () => {
+    show('resolved', null, 'memberDetail', [{ statusFrom: 'evaluation', statusTo: 'resolved' }]);
+    const marks = screen.getByTestId('case-phase-large').querySelectorAll('[data-phase-step]');
+    expect(marks[2].querySelector('.lucide-check')).toBeInTheDocument();
+    expect(marks[3]).toHaveAttribute('data-mark', 'later');
+    expect(marks[3].querySelector('.lucide-check')).not.toBeInTheDocument();
+  });
+
   it('shows one current step and names completed steps in the large size', () => {
     show('verification', 'you', 'large', [{ statusFrom: 'submitted', statusTo: 'verification' }]);
     const list = screen.getByRole('list', { name: 'Faza e rastit' });

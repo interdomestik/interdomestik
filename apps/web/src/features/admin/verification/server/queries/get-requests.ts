@@ -43,7 +43,20 @@ function verificationJoins(tenantId: string) {
       eq(documents.entityId, leadPaymentAttempts.id),
       eq(documents.entityType, 'payment_attempt'),
       eq(documents.tenantId, tenantId),
-      isNull(documents.deletedAt)
+      isNull(documents.deletedAt),
+      // The queue links to one proof. The details drawer lists all admitted proofs.
+      eq(
+        documents.id,
+        sql`(
+        select proof.id from documents as proof
+        where proof.entity_id = lead_payment_attempts.id
+          and proof.entity_type = ${'payment_attempt'}
+          and proof.tenant_id = ${tenantId}
+          and proof.deleted_at is null
+        order by proof.uploaded_at desc, proof.id desc
+        limit 1
+      )`
+      )
     ),
   };
 }

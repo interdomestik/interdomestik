@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MembershipOpsPage,
@@ -44,7 +44,7 @@ describe('DetailView current-period and grace facts', () => {
     const { getMembershipActions } = await vi.importActual<
       typeof import('@/components/ops/adapters/membership')
     >('@/components/ops/adapters/membership');
-    actionMocks.getMembershipActions.mockImplementationOnce(getMembershipActions);
+    actionMocks.getMembershipActions.mockImplementation(getMembershipActions);
     render(
       <MembershipOpsPage
         subscriptions={[
@@ -58,8 +58,20 @@ describe('DetailView current-period and grace facts', () => {
     );
 
     expect(screen.getByTestId('membership-status')).toHaveTextContent('expired');
-    expect(screen.getByRole('button', { name: 'dunning.update_payment_button' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'actions.cancel' })).toBeVisible();
+    const toggle = screen.getByTestId('membership-documents-toggle');
+    const disclosure = toggle.closest('details');
+    const actions = screen.getByTestId('membership-actions');
+    expect(toggle).toHaveTextContent('actions.cancel');
+    expect(disclosure).toContainElement(actions);
+    expect(disclosure).not.toHaveAttribute('open');
+
+    fireEvent.click(toggle);
+
+    expect(disclosure).toHaveAttribute('open');
+    expect(
+      within(actions).getByRole('button', { name: 'dunning.update_payment_button' })
+    ).toBeVisible();
+    expect(within(actions).getByRole('button', { name: 'actions.cancel' })).toBeVisible();
   });
 
   it('never labels the current period end as a confirmed renewal', () => {

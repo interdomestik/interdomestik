@@ -4,6 +4,7 @@ import {
   type AdminOverviewReadModel,
 } from '@/features/admin/overview/server/get-admin-overview-data';
 import { getVerificationRequests } from '@/features/admin/verification/server/queries/get-requests';
+import { getVerificationRequestDetails } from '@/features/admin/verification/server/queries/get-details';
 import { documents } from '@interdomestik/database/schema';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -105,8 +106,8 @@ export async function assertOverviewQueueCounts(
     kind: 'ok',
     pagination: { totalCount: counts.unassignedClaims },
   });
-  // The queue can include one row per proof. The overview reports distinct attempts.
   const attemptIds = new Set(verificationList.map(({ id }) => id));
+  expect(verificationList).toHaveLength(attemptIds.size);
   expect(attemptIds.size).toBe(counts.paymentVerification);
   expect(attemptIds).toEqual(
     new Set(
@@ -124,8 +125,18 @@ export async function assertOverviewVerificationLimit(
   addPendingAttempts: AddPendingVerificationAttempts
 ) {
   const { authority, role, branchId } = actor;
+  const context = { authority, tenantId: home.tenantId, userRole: role, scope: { branchId } };
+  const oldestId = `${home.tenantId}-verification-lead-0-attempt`;
+  const orderedProofIds = [`${oldestId}-second`, `${oldestId}-first`];
+
   await addPendingAttempts(home, 0, 100 - home.claimCount);
   expect((await getAdminOverviewData(authority)).queueCounts.paymentVerification).toBe(100);
+  const exactQueue = await getVerificationRequests(context, { view: 'queue' });
+  expect(exactQueue[0]).toMatchObject({ id: oldestId, documentId: orderedProofIds[0] });
+  expect(new Set(exactQueue.map(({ id }) => id)).size).toBe(100);
+  expect(exactQueue.every(({ status }) => status === 'pending')).toBe(true);
+  const details = await getVerificationRequestDetails(context, oldestId);
+  expect(details?.documents.map(({ id }) => id)).toEqual(orderedProofIds);
 
   await addPendingAttempts(home, 100 - home.claimCount, 1);
   const overview = await getAdminOverviewData(authority);
@@ -134,10 +145,8 @@ export async function assertOverviewVerificationLimit(
   expect(overview.verificationPreview.every(({ id }) => id.startsWith(`${home.tenantId}-`))).toBe(
     true
   );
-  const verificationList = await getVerificationRequests(
-    { authority, tenantId: home.tenantId, userRole: role, scope: { branchId } },
-    { view: 'queue' }
-  );
+  const verificationList = await getVerificationRequests(context, { view: 'queue' });
   expect(verificationList).toHaveLength(100);
+  expect(new Set(verificationList.map(({ id }) => id)).size).toBe(100);
   expect(verificationList.every(({ id }) => id.startsWith(`${home.tenantId}-`))).toBe(true);
 }

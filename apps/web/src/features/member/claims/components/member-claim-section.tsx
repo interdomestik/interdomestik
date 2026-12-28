@@ -32,7 +32,7 @@ export function useClaimSectionArrival(
       const target = anchored || progress;
       if (
         !target ||
-        (!target.closest('details:not([open])') && !target.hasAttribute('data-claim-first-row'))
+        (!target.closest('details:not([open])') && target.dataset.claimFirstRow === undefined)
       )
         return;
       revealClaimSection(target);
@@ -45,7 +45,10 @@ export function useClaimSectionArrival(
   }, [page, progressId]);
 }
 
-export function ClaimSectionScope({ children, ...props }: React.ComponentPropsWithoutRef<'div'>) {
+export function ClaimSectionScope({
+  children,
+  ...props
+}: Readonly<React.ComponentPropsWithoutRef<'div'>>) {
   const page = useRef<HTMLDivElement>(null);
   useClaimSectionArrival(page);
   useLayoutEffect(() => {
@@ -86,10 +89,10 @@ export function ClaimSectionScope({ children, ...props }: React.ComponentPropsWi
         // A disclosure jump stays on the case. Keep a fragment link for direct arrivals and new tabs.
         event.preventDefault();
         land(target, row);
-        if (target.hasAttribute('data-claim-row-placeholder')) {
+        if (target.dataset.claimRowPlaceholder !== undefined) {
           streamedJump = new MutationObserver(() => {
             const ready = findTarget(hash);
-            if (!ready || ready.hasAttribute('data-claim-row-placeholder')) return;
+            if (!ready || ready.dataset.claimRowPlaceholder !== undefined) return;
             streamedJump?.disconnect();
             const readyRow = revealClaimSection(ready);
             if (document.activeElement === document.body) land(ready, readyRow);
@@ -184,9 +187,8 @@ export function MemberClaimSection({
   }, [errorSelector]);
   const state =
     failed || notice ? (
-      <span
-        role="status"
-        className={`inline-flex items-center gap-1.5 ${visibleNotice ? 'text-xs font-normal' : ''} ${failed ? 'text-destructive' : ''}`}
+      <output
+        className={`inline-flex items-center gap-1.5 ${visibleNotice ? 'text-sm font-normal' : ''} ${failed ? 'text-destructive' : ''}`}
       >
         {failed || alert ? (
           <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />
@@ -196,7 +198,7 @@ export function MemberClaimSection({
         <span className={visibleNotice ? undefined : 'sr-only'}>
           {failed ? childErrorLabel : notice}
         </span>
-      </span>
+      </output>
     ) : null;
   return (
     <details
@@ -221,13 +223,10 @@ export function MemberClaimSection({
         <span className="ms-auto flex shrink-0 items-center justify-end gap-2">
           {!visibleNotice && state}
           {!errorSelector && childErrorLabel && (
-            <span
-              role="status"
-              className="hidden group-has-[[data-member-section-error]]:inline-flex"
-            >
+            <output className="hidden group-has-[[data-member-section-error]]:inline-flex">
               <CircleAlert aria-hidden="true" className="size-5 text-destructive" />
               <span className="sr-only">{childErrorLabel}</span>
-            </span>
+            </output>
           )}
           <ChevronRight aria-hidden="true" className="size-4 group-open:rotate-90" />
         </span>

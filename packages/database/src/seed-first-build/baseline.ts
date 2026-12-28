@@ -1,4 +1,5 @@
 import { baselineRows, freezeSnapshot } from './baseline-rows';
+import { privacyMapLinkRows, privacyMapRows } from './privacy-baseline-rows';
 
 export type PinnedTable = Readonly<{
   relkind: string;
@@ -16,15 +17,29 @@ export type BaselineSnapshot = Readonly<{
 export const firstBuildBaseline: BaselineSnapshot = freezeSnapshot({
   fingerprints: {
     // PostgreSQL 16: stock CI cluster without the Supabase API roles.
-    '16': 'd5d9ae578f75d938f8ceca25d01ace1c3f1f7f575642b98f5478bdb506921979',
+    '16': 'f910d1df0d7c8c67e4974fa62a008c23ff11552661d922a4329a3bc1b6e9c700',
     // PostgreSQL 17 staging shape before migration: auth with an empty auth.users stub,
     // extensions with btree_gist, and public owned by pg_database_owner. NOLOGIN API roles
     // anon, authenticated, and service_role have public USAGE and the writer's default table
     // and sequence grants. Only service_role has BYPASSRLS. The writer has auth/extension
     // USAGE and auth.users SELECT, and its database-specific path is "$user", public, extensions.
-    '17': '6b1981de0d21a4c35c54e479506db605a1770a8aca82fbbfdb0cf1395dc87e56',
+    '17': 'f47fa080f5e8f74129cbe33d73084ceffaccff25d2cd3efa22ac2bb43c46ad2d',
   },
   tables: {
+    privacy_map_links: {
+      relkind: 'r',
+      key: ['table_name', 'column_name', 'parent_table'],
+      timestamps: [],
+      uuids: [],
+      rows: privacyMapLinkRows,
+    },
+    privacy_map: {
+      relkind: 'r',
+      key: ['table_name'],
+      timestamps: [],
+      uuids: [],
+      rows: privacyMapRows,
+    },
     tenants: {
       relkind: 'r',
       key: ['id'],

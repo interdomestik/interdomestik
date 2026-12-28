@@ -70,6 +70,161 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
   // Same rule for the assignment: a colleague's assigned case is reassigned only by the office lead.
   const canChangeAssignment = canChangeStatus;
 
+  const assignment = (
+    <ActionRow
+      enabled={disclosed}
+      icon={UserPlus}
+      label={props.workspace?.assignmentLabel ?? t('staff_actions.assignment.title')}
+      summaryText={props.workspace && props.assigneeId ? props.currentAssigneeLabel : undefined}
+      error={model.failures.assignment}
+      notice={props.assigneeId === null ? t('staff_actions.assignment.unassigned') : undefined}
+      childErrorLabel={failed}
+    >
+      <CommercialScopeRestrictionSection commercialScope={model.resolvedCommercialScope} />
+      <div id={disclosed ? 'staff-case-assignment' : undefined}>
+        {props.assignmentGuidance}
+        <AssignmentSection
+          assignmentLabel={model.assignmentLabel}
+          renderedAssignmentOptions={model.renderedAssignmentOptions}
+          selectedAssigneeId={model.selectedAssigneeId}
+          setSelectedAssigneeId={model.setSelectedAssigneeId}
+          hasAssignmentChanged={model.hasAssignmentChanged}
+          hasAssignableOptions={props.assignmentOptions.length > 0}
+          canChangeAssignment={canChangeAssignment}
+          onAssign={model.handleAssign}
+        />
+
+        {isAssignee ? null : (
+          <p
+            className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+            data-testid="staff-assignee-only-notice"
+          >
+            {model.contextValue.t('staff_actions.assignee_only')}
+          </p>
+        )}
+      </div>
+    </ActionRow>
+  );
+  const agreement = (
+    <fieldset
+      className={disclosed ? 'm-0 min-w-0 space-y-3 border-0 p-0' : FIELDSET_CLASSNAME}
+      data-testid="staff-assignee-case-actions"
+      disabled={!isAssignee}
+    >
+      <ActionRow
+        enabled={disclosed}
+        icon={Scale}
+        label={t('staff_actions.recovery_decision.title')}
+        error={model.failures.decision}
+        childErrorLabel={failed}
+      >
+        <RecoveryDecisionSection
+          declineReasonCode={model.declineReasonCode}
+          decisionExplanation={model.decisionExplanation}
+          locale={model.locale}
+          recoveryDeclineReasonOptions={model.recoveryDeclineReasonOptions}
+          resolvedRecoveryDecision={model.resolvedRecoveryDecision}
+          onAcceptRecoveryDecision={model.handleAcceptRecoveryDecision}
+          onDeclineRecoveryDecision={model.handleDeclineRecoveryDecision}
+          setDeclineReasonCode={model.setDeclineReasonCode}
+          setDecisionExplanation={model.setDecisionExplanation}
+        />
+      </ActionRow>
+      <ActionRow
+        enabled={disclosed}
+        icon={Wallet}
+        label={t('staff_actions.escalation_agreement.title')}
+        error={model.failures.agreement}
+        childErrorLabel={failed}
+      >
+        <AcceptedRecoveryPrerequisitesSection
+          prerequisites={model.resolvedAcceptedRecoveryPrerequisites}
+        />
+
+        <EscalationAgreementSection
+          canSaveAgreement={model.canSaveAgreement}
+          decisionNextStatus={model.decisionNextStatus}
+          decisionReason={model.decisionReason}
+          escalationDecisionStatusOptions={model.escalationDecisionStatusOptions}
+          feePercentage={model.feePercentage}
+          legalActionCapPercentage={model.legalActionCapPercentage}
+          minimumFee={model.minimumFee}
+          paymentAuthorizationState={model.paymentAuthorizationState}
+          resolvedAcceptedRecoveryPrerequisites={model.resolvedAcceptedRecoveryPrerequisites}
+          resolvedAgreement={model.resolvedAgreement}
+          termsVersion={model.termsVersion}
+          onAgreementSave={model.handleAgreementSave}
+          setDecisionNextStatus={model.setDecisionNextStatus}
+          setDecisionReason={model.setDecisionReason}
+          setFeePercentage={model.setFeePercentage}
+          setLegalActionCapPercentage={model.setLegalActionCapPercentage}
+          setMinimumFee={model.setMinimumFee}
+          setPaymentAuthorizationState={model.setPaymentAuthorizationState}
+          setTermsVersion={model.setTermsVersion}
+        />
+
+        <SuccessFeeCollectionSection
+          canSaveSuccessFeeCollection={model.canSaveSuccessFeeCollection}
+          deductionPath={model.deductionPath}
+          hasCommercialAgreement={model.hasCommercialAgreement}
+          recoveredAmount={model.recoveredAmount}
+          resolvedAcceptedRecoveryPrerequisites={model.resolvedAcceptedRecoveryPrerequisites}
+          resolvedSuccessFeeCollection={model.resolvedSuccessFeeCollection}
+          onSuccessFeeCollectionSave={model.handleSuccessFeeCollectionSave}
+          setDeductionPath={model.setDeductionPath}
+          setRecoveredAmount={model.setRecoveredAmount}
+        />
+      </ActionRow>
+    </fieldset>
+  );
+  const noFee = (
+    <ActionRow
+      enabled={disclosed}
+      icon={Wallet}
+      label={t('staff_actions.no_fee.title')}
+      childErrorLabel={failed}
+    >
+      <NoFeeEvidenceSection
+        canRecord={props.assigneeId === props.staffId}
+        recordedEvidence={props.noFeeEvidence ?? null}
+      />
+    </ActionRow>
+  );
+  const status = (
+    <ActionRow
+      enabled={disclosed}
+      icon={Flag}
+      label={props.workspace?.statusLabel ?? t('staff_actions.status_update.title')}
+      error={model.failures.status}
+      childErrorLabel={failed}
+    >
+      <fieldset
+        className={FIELDSET_CLASSNAME}
+        data-testid="staff-status-update-actions"
+        disabled={!canChangeStatus}
+      >
+        <StatusUpdateSection
+          allowanceOverrideReason={model.allowanceOverrideReason}
+          hasStatusChanged={model.hasStatusChanged}
+          note={model.note}
+          renderedStatusOptions={model.renderedStatusOptions}
+          requiresAcceptedRecoveryAgreement={model.requiresAcceptedRecoveryAgreement}
+          requiresAcceptedRecoveryCollectionPath={model.requiresAcceptedRecoveryCollectionPath}
+          requiresAcceptedRecoveryDecision={model.requiresAcceptedRecoveryDecision}
+          requiresCommercialScopeRestriction={model.requiresCommercialScopeRestriction}
+          requiresMatterAllowanceGuard={model.requiresMatterAllowanceGuard}
+          resolvedCommercialScope={model.resolvedCommercialScope}
+          status={model.status}
+          onStatusUpdate={model.handleStatusUpdate}
+          statusSaveUnconfirmed={model.statusSaveUnconfirmed}
+          onHistoryChecked={model.acknowledgeStatusHistory}
+          setAllowanceOverrideReason={model.setAllowanceOverrideReason}
+          setNote={model.setNote}
+          setStatus={model.setStatus}
+        />
+      </fieldset>
+    </ActionRow>
+  );
   return (
     <ClaimActionPanelProvider value={model.contextValue}>
       <div
@@ -84,155 +239,28 @@ export function ClaimActionPanel(props: ClaimActionPanelProps) {
           {model.contextValue.t('staff_actions.title')}
         </h3>
 
-        <ActionRow
-          enabled={disclosed}
-          icon={UserPlus}
-          label={t('staff_actions.assignment.title')}
-          error={model.failures.assignment}
-          notice={props.assigneeId === null ? t('staff_actions.assignment.unassigned') : undefined}
-          childErrorLabel={failed}
-        >
-          <CommercialScopeRestrictionSection commercialScope={model.resolvedCommercialScope} />
-          <div id={disclosed ? 'staff-case-assignment' : undefined}>
-            {props.assignmentGuidance}
-            <AssignmentSection
-              assignmentLabel={model.assignmentLabel}
-              renderedAssignmentOptions={model.renderedAssignmentOptions}
-              selectedAssigneeId={model.selectedAssigneeId}
-              setSelectedAssigneeId={model.setSelectedAssigneeId}
-              hasAssignmentChanged={model.hasAssignmentChanged}
-              hasAssignableOptions={props.assignmentOptions.length > 0}
-              canChangeAssignment={canChangeAssignment}
-              onAssign={model.handleAssign}
-            />
-
-            {isAssignee ? null : (
-              <p
-                className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
-                data-testid="staff-assignee-only-notice"
-              >
-                {model.contextValue.t('staff_actions.assignee_only')}
-              </p>
-            )}
-          </div>
-        </ActionRow>
-
-        <fieldset
-          className={disclosed ? 'm-0 min-w-0 space-y-3 border-0 p-0' : FIELDSET_CLASSNAME}
-          data-testid="staff-assignee-case-actions"
-          disabled={!isAssignee}
-        >
-          <ActionRow
-            enabled={disclosed}
-            icon={Scale}
-            label={t('staff_actions.recovery_decision.title')}
-            error={model.failures.decision}
-            childErrorLabel={failed}
-          >
-            <RecoveryDecisionSection
-              declineReasonCode={model.declineReasonCode}
-              decisionExplanation={model.decisionExplanation}
-              locale={model.locale}
-              recoveryDeclineReasonOptions={model.recoveryDeclineReasonOptions}
-              resolvedRecoveryDecision={model.resolvedRecoveryDecision}
-              onAcceptRecoveryDecision={model.handleAcceptRecoveryDecision}
-              onDeclineRecoveryDecision={model.handleDeclineRecoveryDecision}
-              setDeclineReasonCode={model.setDeclineReasonCode}
-              setDecisionExplanation={model.setDecisionExplanation}
-            />
-          </ActionRow>
-          <ActionRow
-            enabled={disclosed}
-            icon={Wallet}
-            label={t('staff_actions.escalation_agreement.title')}
-            error={model.failures.agreement}
-            childErrorLabel={failed}
-          >
-            <AcceptedRecoveryPrerequisitesSection
-              prerequisites={model.resolvedAcceptedRecoveryPrerequisites}
-            />
-
-            <EscalationAgreementSection
-              canSaveAgreement={model.canSaveAgreement}
-              decisionNextStatus={model.decisionNextStatus}
-              decisionReason={model.decisionReason}
-              escalationDecisionStatusOptions={model.escalationDecisionStatusOptions}
-              feePercentage={model.feePercentage}
-              legalActionCapPercentage={model.legalActionCapPercentage}
-              minimumFee={model.minimumFee}
-              paymentAuthorizationState={model.paymentAuthorizationState}
-              resolvedAcceptedRecoveryPrerequisites={model.resolvedAcceptedRecoveryPrerequisites}
-              resolvedAgreement={model.resolvedAgreement}
-              termsVersion={model.termsVersion}
-              onAgreementSave={model.handleAgreementSave}
-              setDecisionNextStatus={model.setDecisionNextStatus}
-              setDecisionReason={model.setDecisionReason}
-              setFeePercentage={model.setFeePercentage}
-              setLegalActionCapPercentage={model.setLegalActionCapPercentage}
-              setMinimumFee={model.setMinimumFee}
-              setPaymentAuthorizationState={model.setPaymentAuthorizationState}
-              setTermsVersion={model.setTermsVersion}
-            />
-
-            <SuccessFeeCollectionSection
-              canSaveSuccessFeeCollection={model.canSaveSuccessFeeCollection}
-              deductionPath={model.deductionPath}
-              hasCommercialAgreement={model.hasCommercialAgreement}
-              recoveredAmount={model.recoveredAmount}
-              resolvedAcceptedRecoveryPrerequisites={model.resolvedAcceptedRecoveryPrerequisites}
-              resolvedSuccessFeeCollection={model.resolvedSuccessFeeCollection}
-              onSuccessFeeCollectionSave={model.handleSuccessFeeCollectionSave}
-              setDeductionPath={model.setDeductionPath}
-              setRecoveredAmount={model.setRecoveredAmount}
-            />
-          </ActionRow>
-        </fieldset>
-
-        <ActionRow
-          enabled={disclosed}
-          icon={Wallet}
-          label={t('staff_actions.no_fee.title')}
-          childErrorLabel={failed}
-        >
-          <NoFeeEvidenceSection
-            canRecord={props.assigneeId === props.staffId}
-            recordedEvidence={props.noFeeEvidence ?? null}
-          />
-        </ActionRow>
-
-        <ActionRow
-          enabled={disclosed}
-          icon={Flag}
-          label={t('staff_actions.status_update.title')}
-          error={model.failures.status}
-          childErrorLabel={failed}
-        >
-          <fieldset
-            className={FIELDSET_CLASSNAME}
-            data-testid="staff-status-update-actions"
-            disabled={!canChangeStatus}
-          >
-            <StatusUpdateSection
-              allowanceOverrideReason={model.allowanceOverrideReason}
-              hasStatusChanged={model.hasStatusChanged}
-              note={model.note}
-              renderedStatusOptions={model.renderedStatusOptions}
-              requiresAcceptedRecoveryAgreement={model.requiresAcceptedRecoveryAgreement}
-              requiresAcceptedRecoveryCollectionPath={model.requiresAcceptedRecoveryCollectionPath}
-              requiresAcceptedRecoveryDecision={model.requiresAcceptedRecoveryDecision}
-              requiresCommercialScopeRestriction={model.requiresCommercialScopeRestriction}
-              requiresMatterAllowanceGuard={model.requiresMatterAllowanceGuard}
-              resolvedCommercialScope={model.resolvedCommercialScope}
-              status={model.status}
-              onStatusUpdate={model.handleStatusUpdate}
-              statusSaveUnconfirmed={model.statusSaveUnconfirmed}
-              onHistoryChecked={model.acknowledgeStatusHistory}
-              setAllowanceOverrideReason={model.setAllowanceOverrideReason}
-              setNote={model.setNote}
-              setStatus={model.setStatus}
-            />
-          </fieldset>
-        </ActionRow>
+        {assignment}
+        {props.workspace ? (
+          <>
+            {status}
+            {props.workspace.afterStatus}
+            <StaffClaimSection
+              icon={Scale}
+              label={props.workspace.agreementLabel}
+              childErrorLabel={failed}
+            >
+              {agreement}
+            </StaffClaimSection>
+            {props.workspace.afterAgreement}
+            {noFee}
+          </>
+        ) : (
+          <>
+            {agreement}
+            {noFee}
+            {status}
+          </>
+        )}
       </div>
     </ClaimActionPanelProvider>
   );

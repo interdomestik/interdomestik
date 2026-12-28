@@ -16,6 +16,17 @@ Case phase marks for member and office views share the private `components/case-
 
 ## Public API
 
+The unlinked, non-indexed `/account-tab` page renders one `data-viewer` element with the
+current Better Auth session's opaque viewer or an empty value for a signed-out request.
+The page is dynamic and no-store. Its server component uses the session reader with cookie
+caching and refresh disabled. A failed read fails the page.
+Better Auth's existing expired-session cleanup is outside the tab guard and can remove an expired session row during lookup.
+The pre-acceptance legal step is outside the tab guard. It displays pending legal texts and no personal fields. Its signed browser form token includes the member's user ID.
+Role layouts use the same opaque tenant, user and session-role viewer. The browser marker is
+advisory. Sign-out and login mount write a fresh `out:` mark. With storage blocked, tabs rely
+on checks on mount, focus, visibility and page restore.
+An offline or frozen tab depends on a later event to observe an account change.
+
 `POST /api/policies/analyze` answers an internal failure with status 500 and the fixed text
 `Server error`; the server log names the cause by labels only (stage, kind, class, code, status, run).
 Refusals of input, rate and admission keep their responses. A failed dispatch records
@@ -222,3 +233,17 @@ The preparation build generates the typed release stamp only in disposable conte
 service prefers its compiled commit and environment and retains the public build metadata shape.
 The checked-in null stamp selects the existing runtime metadata fallback. Both preparation
 builders validate their effective settings in the Next preflight after environment loading.
+
+The member cases page uses the existing `GET /api/claims` admission with the optional
+`memberView=1` projection. Its own-case search and pagination feed the four member filters in one
+tenant transaction. `status=your-turn`, `office`, or `closed` selects that bucket. The existing
+status URLs remain usable. Counts cover all matching pages among the newest 2,000 own cases. When
+more exist, `memberCounts.capped` is `true` and the page shows counts with a plus. Drafts remain
+visible under All and Draft. A failed read returns the existing error response without case rows
+or counts.
+
+Successful member-view responses, including empty pages, carry an opaque `viewer` derived from
+the admitted session's tenant and user. The page keys its list by this viewer and rejects a
+response with a missing or different viewer before caching it. A rejection clears cached member
+lists and replaces the current URL with the locale's member landing. List rows report
+`waitingForMember` for the turn indicator. The pending request text is on the case detail page.

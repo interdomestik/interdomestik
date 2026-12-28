@@ -2,7 +2,7 @@ import { refuseAcceptance } from '@/test/member-acceptance.test-support';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTranslations } from 'next-intl/server';
 
 const h = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   ),
   required: vi.fn(value => value),
   membership: vi.fn(),
-  pending: vi.fn(async () => null),
+  pending: vi.fn(() => Promise.resolve(null)),
   capture: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
@@ -25,29 +25,43 @@ const h = vi.hoisted(() => ({
   pass: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-vi.mock('next/navigation', () => ({ redirect: h.redirect, notFound: h.notFound }));
+vi.mock('next/navigation', () => ({
+  redirect: h.redirect,
+  notFound: h.notFound,
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('next-intl/server', () => ({
   getMessages: h.messages,
-  getTranslations: vi.fn(async () => (key: string) => key),
+  getTranslations: vi.fn(() => Promise.resolve((key: string) => key)),
   setRequestLocale: vi.fn(),
 }));
-vi.mock('next-intl', () => ({ NextIntlClientProvider: h.pass }));
+vi.mock('next-intl', () => ({
+  NextIntlClientProvider: h.pass,
+  useLocale: () => 'sq',
+  useTranslations: () => (key: string) => key,
+}));
 vi.mock('@/lib/auth.server', () => ({ getCachedSession: h.session }));
 vi.mock('@/components/shell/session', () => ({
   getSessionSafe: h.session,
   requireSessionOrRedirect: h.required,
 }));
-vi.mock('@/i18n/routing', () => ({ Link: h.pass, redirect: h.redirect }));
-vi.mock('@/components/dashboard/claims/claims-filters', () => ({ ClaimsFilters: () => null }));
+vi.mock('@/i18n/routing', () => ({
+  Link: h.pass,
+  redirect: h.redirect,
+  usePathname: () => '/member/claims',
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock('./claims/new-case-entry.server', () => ({
   resolveMemberNewCaseEntry: vi.fn(() =>
     Promise.resolve({ href: '/member/claims/new', kind: 'case' })
   ),
 }));
-vi.mock('@/components/dashboard/claims/member-claims-table', () => ({
-  MemberClaimsTable: () => null,
+vi.mock('@tanstack/react-query', async importOriginal => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  useQuery: () => ({}),
 }));
 vi.mock('@/components/shell/navigation-feedback', () => ({ NavigationFeedback: h.pass }));
+vi.mock('@/components/shell/account-tab-guard', () => ({ AccountTabGuard: h.pass }));
 vi.mock('@/i18n/messages', () => ({ APP_NAMESPACES: [], pickMessages: h.pick }));
 vi.mock('@/components/shell/member-role-shell', () => ({
   MemberRoleShell: ({ children, ...props }: { children: React.ReactNode }) => {
@@ -69,6 +83,13 @@ import DashboardLayout from './_core.entry';
 import ClaimsPage from './claims/_core.entry';
 
 describe('MemberDashboard layout role handling', () => {
+  beforeEach(() => {
+    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('refuses before protected work when acceptance is missing', async () => {
     refuseAcceptance();
     h.session.mockResolvedValueOnce({
@@ -118,8 +139,11 @@ describe('MemberDashboard layout role handling', () => {
 
     expect(getTranslations).toHaveBeenCalledTimes(2);
     expect(getTranslations).toHaveBeenNthCalledWith(1, { locale, namespace: 'claims' });
-    expect(getTranslations).toHaveBeenNthCalledWith(2, { locale, namespace: 'dashboard.portal' });
-    expect(page.getByTestId('page-title')).toHaveTextContent('regions.case.label');
+    expect(getTranslations).toHaveBeenNthCalledWith(2, {
+      locale,
+      namespace: 'dashboard.portal.home',
+    });
+    expect(page.getByTestId('page-title')).toHaveTextContent('my_cases');
   });
 
   it('requires the parent app layout to share the request-scoped session source', () => {

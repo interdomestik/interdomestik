@@ -91,7 +91,10 @@ describe('HeroSection', () => {
     ).toBeVisible();
     expect(within(hero).getByTestId('public-entry-situations')).toBeInTheDocument();
     expect(within(hero).queryByTestId('public-help-card')).toBeNull();
-    expect(hero.querySelector('a[href*="/pricing"]')).toBeNull();
+    // While sales are closed the prices can be read; the plans button is the only way to them here.
+    const priceLinks = hero.querySelectorAll('a[href*="/pricing"]');
+    expect(priceLinks).toHaveLength(1);
+    expect(priceLinks[0]).toBe(within(hero).getByTestId('public-home-plans'));
     expect(hero).toHaveTextContent('Ju vendosni kur dërgohen të dhënat.');
     expect(
       within(hero).queryByText(/udhëzime praktike|4\.9|8[.,]500|100\s?%|24\/7/i)
@@ -167,28 +170,26 @@ describe('HeroSection', () => {
   });
 
   it.each([
-    { salesOpen: true, publicIntakeOpen: true, plans: '/pricing', accident: '#free-start-intake' },
+    { salesOpen: true, publicIntakeOpen: true, accident: '#free-start-intake' },
     {
       salesOpen: false,
       publicIntakeOpen: true,
-      plans: '#contact-us',
       accident: '#free-start-intake',
     },
     {
       salesOpen: false,
       publicIntakeOpen: false,
-      plans: '#contact-us',
       accident: '#vehicle-guidance',
     },
   ])(
     'uses the real plans and accident destinations with switches $salesOpen/$publicIntakeOpen',
-    ({ salesOpen, publicIntakeOpen, plans, accident }) => {
+    ({ salesOpen, publicIntakeOpen, accident }) => {
       render(
         <PublicHomeScope salesOpen={salesOpen}>
           <HeroSection publicIntakeOpen={publicIntakeOpen} locale="sq" />
         </PublicHomeScope>
       );
-      expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', plans);
+      expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', '/pricing');
       const { name } = pricingMessagesByLocale.sq.standard;
       expect(screen.getByText(`${name} · 20 €/vit`)).toBeVisible();
       expect(screen.getByTestId('public-home-view')).not.toHaveTextContent(/undefined\s*\/vit/);

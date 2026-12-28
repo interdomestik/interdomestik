@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import claims from '@/messages/sq/claims.json';
 import messages from '@/messages/sq/dashboard.json';
 
+import { asksForChassisPhoto } from './member-home-case';
 import { MemberHomeSecondaryCase } from './member-home-secondary-case';
 import { MemberPortalFrame } from './member-portal-frame';
 import { PortalCasesRegion } from './member-portal-runtime';
@@ -49,6 +50,26 @@ const withTitle = (requestedInformation: string) =>
   });
 
 describe('member home view', () => {
+  it.each([
+    ['Foto e numrit të shasisë', true],
+    ['Shtoni të dhënat e rastit', false],
+    ['Raport për numrin e shasisë', false],
+    ['Mos dërgoni foto të shasisë', false],
+    ['  MUNGON FOTOJA E SHASISË!  '.normalize('NFD'), true],
+    ['Потребна е фотографија од бројот на шасијата.', true],
+    ['Недостига фотографија на бројот на шасијата', true],
+    ['A photograph of the chassis number.', true],
+    ['Photo of the VIN!', true],
+    ['Ein Foto der Fahrgestellnummer', true],
+    ['Fotografija broja šasije', true],
+    ['Photo of the VIN!!', false],
+    ['Please send a photo of the VIN', false],
+    ['Photo of the VIN and registration', false],
+    ['Foto  e shasisë', false],
+  ] as const)('classifies the complete chassis photo title %s as %s', (title, expected) => {
+    expect(asksForChassisPhoto({ requestedInformation: title })).toBe(expected);
+  });
+
   it('shows the chassis request, the secondary case and the ordered quick entries', async () => {
     const turnPromise = withTitle('Foto e numrit të shasisë');
     const { request: pending } = await turnPromise;

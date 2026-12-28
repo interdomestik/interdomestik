@@ -1,3 +1,4 @@
+import { FIXTURE_MEMBER_VIEWER } from '@/test/fixtures/claims-list-wire';
 import { useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +27,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
     fireEvent.click(screen.getByTestId('member-claims-page-next'));
 
@@ -46,7 +47,7 @@ describe('MemberClaimsTable', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useQuery>);
 
-    render(<MemberClaimsTable phases={{}} />);
+    render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
     fireEvent.click(screen.getByTestId('member-claims-page-next'));
     const previous = screen.getByTestId('member-claims-page-previous');
@@ -73,7 +74,7 @@ describe('MemberClaimsTable', () => {
         refetch: vi.fn(),
       } as unknown as ReturnType<typeof useQuery>;
       mockUseQuery.mockReturnValue(settled);
-      const view = render(<MemberClaimsTable phases={{}} />);
+      const view = render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
       const next = screen.getByTestId('member-claims-page-next');
       fireEvent.click(next);
       act(() => vi.advanceTimersByTime(10_000));
@@ -84,7 +85,7 @@ describe('MemberClaimsTable', () => {
       mockUseQuery.mockReturnValue({ ...settled, isPlaceholderData: true } as ReturnType<
         typeof useQuery
       >);
-      view.rerender(<MemberClaimsTable phases={{}} />);
+      view.rerender(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
       act(() => vi.advanceTimersByTime(10_000));
       expect(next).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByText('memberList.updating')).toBeVisible();

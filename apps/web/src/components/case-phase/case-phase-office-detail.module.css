@@ -1,0 +1,29 @@
+.detail ol:first-child {
+  --current-size: clamp(1.5rem, 13cqi, 2.375rem);
+}
+
+.detail > ol:first-child > li > span:nth-child(2) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.details summary {
+  display: block;
+  cursor: pointer;
+  list-style: none;
+}
+
+.details summary::-webkit-details-marker {
+  display: none;
+}
+
+.details ol {
+  text-align: start;
+  padding-inline-start: 1.5rem;
+  list-style: decimal;
+}

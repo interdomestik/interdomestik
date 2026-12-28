@@ -6,6 +6,7 @@ import type postgres from 'postgres';
 import registry from '../src/legal-document-versions.json';
 import { migrateLegalAcceptanceFixture } from './legal-acceptance-command.test-support';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
+import { privacyOwnerTenantReadPolicies, readPublicPolicies } from './privacy-read-policy.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 
 const runtime = 'interdomestik_runtime_rls';
@@ -125,20 +126,38 @@ async function provePolicy(t: TestContext, admin: postgres.Sql) {
     );
   }
 
-  const policies = await admin<{ name: string; predicate: string }[]>`
-    select policyname as name, coalesce(qual, with_check) as predicate
-    from pg_policies where schemaname = 'public' and tablename = 'legal_acceptances'
-    order by policyname
-  `;
-  assert.equal(policies.length, 2);
-  for (const policy of policies) {
+  const [insert, select, ...privacy] = await readPublicPolicies(admin, 'legal_acceptances');
+  assert.ok(insert && select);
+  assert.deepEqual(privacy, privacyOwnerTenantReadPolicies);
+  assert.equal(insert.qual, null);
+  assert.equal(select.with_check, null);
+  const legacy = [insert, select];
+  assert.deepEqual(
+    legacy.map(({ name, cmd, permissive, roles }) => ({ name, cmd, permissive, roles })),
+    [
+      {
+        name: 'legal_acceptances_insert',
+        cmd: 'INSERT',
+        permissive: 'PERMISSIVE',
+        roles: ['public'],
+      },
+      {
+        name: 'legal_acceptances_select',
+        cmd: 'SELECT',
+        permissive: 'PERMISSIVE',
+        roles: ['public'],
+      },
+    ]
+  );
+  for (const policy of legacy) {
+    const predicate = policy.qual ?? policy.with_check ?? '';
     assert.match(
-      policy.predicate,
+      predicate,
       /tenant_id\s*=.*current_setting\('app.current_access_tenant_id'/u,
       policy.name
     );
-    assert.match(policy.predicate, /app\.current_actor_id/u, policy.name);
-    assert.match(policy.predicate, /app\.current_actor_role/u, policy.name);
+    assert.match(predicate, /app\.current_actor_id/u, policy.name);
+    assert.match(predicate, /app\.current_actor_role/u, policy.name);
   }
 }
 

@@ -11,8 +11,8 @@ const hoisted = vi.hoisted(() => ({
   readAgentHomeCrmContact: vi.fn(),
   getAgentLeadsCore: vi.fn(),
   getSessionMock: vi.fn(),
-  getTranslationsMock: vi.fn(async () => (key: string) => key),
-  headersMock: vi.fn(async () => new Headers()),
+  getTranslationsMock: vi.fn(() => Promise.resolve((key: string) => key)),
+  headersMock: vi.fn(() => Promise.resolve(new Headers())),
   redirectMock: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
   }),
@@ -142,10 +142,12 @@ vi.mock('@/lib/localize-seeded-branch-name', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   hoisted.withTenantContextMock.mockImplementation(
-    async (_context: unknown, callback: (tx: unknown) => unknown) =>
-      callback({
-        query: { branches: { findFirst: hoisted.branchFindFirstMock } },
-      })
+    (_context: unknown, callback: (tx: unknown) => unknown) =>
+      Promise.resolve(
+        callback({
+          query: { branches: { findFirst: hoisted.branchFindFirstMock } },
+        })
+      )
   );
   hoisted.ensureTenantIdMock.mockReturnValue('tenant-1');
   hoisted.getSessionMock.mockResolvedValue({

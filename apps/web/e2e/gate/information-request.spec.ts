@@ -78,9 +78,10 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(turn.getByText('Radha juaj', { exact: true })).toBeVisible();
       await expect(turn.getByRole('heading', { name: 'S4 repair estimate' })).toBeVisible();
       await expect(turn).toContainText('S4 repair estimate');
-      await expect(turn.getByText('S4 member-visible assessment explanation')).toBeVisible();
-      expect(await visibleMemberCaseWords(dashboard, true)).toBeLessThanOrEqual(45);
+      // The approved WP-18 member home has a 60-word budget before opening disclosures.
+      expect(await visibleMemberCaseWords(dashboard)).toBeLessThanOrEqual(60);
       await turn.locator('summary').click();
+      await expect(turn.getByText('S4 member-visible assessment explanation')).toBeVisible();
       await expect(turn.getByText(/Mund ta ngarkoni ende dokumentin\./u)).toBeVisible();
       await expect(turn).toContainText('Afati i siguruesit');
       await expect(turn).toContainText('Ende i pakonfirmuar.');
@@ -98,6 +99,8 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(member.page).toHaveURL(
         url => url.pathname === claimPath && url.hash === `#${requestAnchor}`
       );
+      const hero = member.page.getByTestId('member-case-hero').filter({ visible: true });
+      await expect(hero.getByText('S4 member-visible assessment explanation')).toBeVisible();
       const card = member.page.getByTestId('claim-information-request').filter({ visible: true });
       await expect(card).toHaveAttribute('id', requestAnchor);
       await expect(card).toBeInViewport();

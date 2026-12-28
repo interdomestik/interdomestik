@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
+import { FIXTURE_MEMBER_VIEWER, wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import claims from '@/messages/en/claims.json';
 import common from '@/messages/en/common.json';
 import {
@@ -200,7 +200,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     const { commit, queryClient } = renderTable();
     await screen.findByRole('link', { name: 'Flight Delay' });
 
-    queryClient.setQueryData(['claims', 'member', { page: 2 }], {
+    queryClient.setQueryData(['claims', 'member', FIXTURE_MEMBER_VIEWER, { page: 2 }], {
       ...wireResponse([wireRow({ id: 'cached', title: 'Cached case' })]),
       page: 2,
       totalPages: 2,

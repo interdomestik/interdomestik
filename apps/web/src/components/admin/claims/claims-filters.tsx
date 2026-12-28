@@ -46,7 +46,7 @@ export function AdminClaimsFilters() {
   const assignmentOptions = [
     { value: 'all', label: tAdmin('case_list.all_assignments') },
     { value: 'unassigned', label: tAdmin('filters.unassigned_only') },
-  ];
+  ].map(option => ({ ...option, testId: `assigned-filter-${option.value}` }));
   const diasporaOptions = [
     { value: 'all', label: tAdmin('filters.origin_all') },
     { value: 'diaspora', label: tAdmin('filters.origin_diaspora') },

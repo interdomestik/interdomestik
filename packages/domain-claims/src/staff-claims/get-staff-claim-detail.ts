@@ -25,6 +25,7 @@ export type StaffClaimDetail = {
     category?: string | null;
     id: string;
     claimNumber: string | null;
+    title: string;
     status: string | null;
     staffId: string | null;
     stageLabel: string;
@@ -83,6 +84,7 @@ export async function getStaffClaimDetail(params: {
         claimId: claims.id,
         claimCategory: claims.category,
         claimNumber: claims.claimNumber,
+        title: claims.title,
         status: claimLifecycleStatusSql(),
         caseLifecycleState: claims.caseLifecycleState,
         recoveryLifecycleState: claims.recoveryLifecycleState,
@@ -193,6 +195,7 @@ export async function getStaffClaimDetail(params: {
         category: row.claimCategory,
         id: row.claimId,
         claimNumber: row.claimNumber,
+        title: row.title,
         status,
         staffId: row.staffId ?? null,
         stageLabel: formatStageLabel(status),

@@ -1,6 +1,6 @@
 import { PENDING_FEEDBACK_TIMEOUT_MS } from '@/hooks/use-responsive-search';
 import { usePathname, useRouter } from '@/i18n/routing';
-import { fetchClaims, type ClaimsListResponse } from '@/lib/api/claims';
+import { fetchClaims, MemberClaimsViewerMismatch, type ClaimsListResponse } from '@/lib/api/claims';
 import { formatNumber } from '@/lib/utils/number';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { useTranslations } from 'next-intl';
@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useMemberClaimsFilterPending } from './claims-filters';
 
 const PER_PAGE = 10;
+const MEMBER_CLAIMS_QUERY_KEY = ['claims', 'member'] as const;
 
 function isPrimaryNavigationClick(event: MouseEvent<HTMLAnchorElement>) {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -157,6 +158,7 @@ function useMemberClaimsRetainedResult(
 }
 
 export function useMemberClaimsListState(
+  viewer: string,
   locale: string,
   t: ReturnType<typeof useTranslations<'claims'>>
 ) {
@@ -168,18 +170,32 @@ export function useMemberClaimsListState(
   const currentParams = searchParams.toString();
   const request = { statusFilter, searchQuery, page };
   const requestKey = JSON.stringify(request);
+  const [viewerRejected, setViewerRejected] = useState(false);
 
   const { data, isError, isPlaceholderData, refetch } = useQuery({
-    queryKey: ['claims', 'member', request],
-    queryFn: ({ signal }) =>
-      fetchClaims({
-        scope: 'member',
-        status: statusFilter,
-        search: searchQuery,
-        page,
-        perPage: PER_PAGE,
-        signal,
-      }),
+    queryKey: [...MEMBER_CLAIMS_QUERY_KEY, viewer, request],
+    enabled: !viewerRejected,
+    queryFn: async ({ signal, client }) => {
+      try {
+        return await fetchClaims({
+          scope: 'member',
+          memberView: true,
+          viewer,
+          status: statusFilter,
+          search: searchQuery,
+          page,
+          perPage: PER_PAGE,
+          signal,
+        });
+      } catch (error) {
+        if (error instanceof MemberClaimsViewerMismatch && !signal.aborted) {
+          setViewerRejected(true);
+          client.removeQueries({ queryKey: MEMBER_CLAIMS_QUERY_KEY });
+          globalThis.location.replace(`/${locale}/member`);
+        }
+        throw error;
+      }
+    },
     placeholderData: keepPreviousData,
   });
   let effectivePage = page;
@@ -240,5 +256,6 @@ export function useMemberClaimsListState(
     showsError: isError || isRetrying,
     totalPages,
     totalPagesLabel,
+    viewerRejected,
   };
 }

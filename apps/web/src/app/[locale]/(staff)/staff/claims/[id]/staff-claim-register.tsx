@@ -99,6 +99,7 @@ export async function prepareStaffClaimRegister({
         statusLabel: t('details.staff_claim.status'),
         status,
         links,
+        courtLabel: t('details.picture.court'),
       },
     });
   }
@@ -142,5 +143,5 @@ export async function prepareStaffClaimRegister({
     );
   }
 
-  return { readRegister, renderEvidence, documentsEmpty: evidenceResult?.documents.length === 0 };
+  return { readRegister, renderEvidence, documents: evidenceResult?.documents ?? null };
 }

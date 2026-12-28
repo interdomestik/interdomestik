@@ -1,13 +1,16 @@
 'use client';
 
 import type { SubscriptionRecord } from '@/app/[locale]/(app)/member/membership/_core';
+import type { MemberCardSubscription } from '@/app/[locale]/(app)/member/membership/card/membership-card-subscription';
+import type { getPublicPlanDisplay } from '@/components/pricing/pricing-table/plan-model';
 import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { membershipStatusKey } from '@/lib/utils/membership-status';
-import { Button, MembershipCard, PageHead } from '@interdomestik/ui';
-import { ArrowRight } from 'lucide-react';
+import { Button, MembershipCard } from '@interdomestik/ui';
+import { AlertCircle, CircleCheck, CircleMinus, Clock, Undo2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import styles from './membership-page.module.css';
 
 type Summary = Pick<
   SubscriptionRecord,
@@ -19,88 +22,175 @@ type Summary = Pick<
   | 'grantsAccess'
   | 'provider'
   | 'sponsorCoverage'
-  | 'status'
->;
+> & {
+  plan?: SubscriptionRecord['plan'];
+  // The display normalizer also handles labels outside the stored subscription enum.
+  status: string;
+};
 
-type State = Readonly<{
-  tone: 'valid' | 'attention' | 'inactive';
-  ended: boolean;
-  /** The stored end of the grace period while it still keeps the membership open. */
-  graceUntil: Date | null;
+function summaryFacts(membership: Summary | undefined, proof: MemberCardSubscription | null) {
+  const record = membership ?? proof;
+  const access = membership ? membership.grantsAccess === true : proof !== null;
+  const stored = membershipStatusKey(membership?.coverageStatus ?? record?.status);
+  const end = record?.currentPeriodEnd ? new Date(record.currentPeriodEnd).getTime() : null;
+  const ended = end !== null && end <= Date.now();
+  const ongoing = stored === 'active' || stored === 'trialing';
+  const pending = stored === 'pending' || stored === 'incomplete';
+  let status = stored;
+  if (!access && (stored === 'past_due' || (ongoing && ended))) status = 'expired';
+  else if (!access && ongoing) status = 'unknown';
+  const membershipTone = () => {
+    if ((stored === 'past_due' && access) || pending) {
+      return 'attention';
+    }
+    if (access) {
+      return 'valid';
+    }
+    return 'inactive';
+  };
+  const tone = membershipTone();
+  const graceUntil = access && stored === 'past_due' ? record?.gracePeriodEndsAt : null;
+  const day =
+    pending || status === 'unknown' || (status === 'canceled' && !ended)
+      ? null
+      : record?.currentPeriodEnd;
+  return { status, tone, day, ended, graceUntil, start: record?.currentPeriodStart } as const;
+}
+
+type Props = Readonly<{
+  membership?: Summary;
+  proof?: MemberCardSubscription | null;
+  memberName?: string | null;
+  offer?: MembershipPlanDisplay;
+  empty?: boolean;
+  readFailed?: boolean;
 }>;
 
-/** Whether it runs is the domain's answer (`grantsAccess`); here it only gets its colour and date. */
-function membershipState(membership: Summary): State {
-  const end = membership.currentPeriodEnd ? new Date(membership.currentPeriodEnd).getTime() : null;
-  const ended = end !== null && end <= Date.now();
-  if (!membership.grantsAccess) return { ended, tone: 'inactive', graceUntil: null };
-  if (membership.status !== 'past_due') return { ended, tone: 'valid', graceUntil: null };
-  return { ended: false, tone: 'attention', graceUntil: membership.gracePeriodEndsAt };
-}
+export type MembershipPlanDisplay = Pick<
+  ReturnType<typeof getPublicPlanDisplay>,
+  'name' | 'price' | 'period'
+>;
 
-/**
- * A card payment that Paddle still repeats does renew by itself, and a company decides about its
- * own programme: there the page does not say "it does not renew".
- */
-function endsByItself({ cancelAtPeriodEnd, provider, sponsorCoverage }: Summary): boolean {
-  return !sponsorCoverage && (Boolean(cancelAtPeriodEnd) || provider !== 'paddle');
-}
-
-/** The head of the membership page: the state, the last covered day and what happens before it. */
-export function MembershipSummary({ membership }: Readonly<{ membership: Summary | undefined }>) {
+export function MembershipSummary({
+  membership,
+  proof = null,
+  memberName,
+  offer,
+  empty = false,
+  readFailed = false,
+}: Props) {
   const t = useTranslations('claims.memberCase.membership');
-  const tNav = useTranslations('dashboard.member_assistance.bottomNav');
   const tDunning = useTranslations('membership.dunning');
-  const tPage = useTranslations('membership.page');
+  const tPage = useTranslations('membership');
   const tStatus = useTranslations('common.membershipStatus');
+  const portalError = useTranslations('common.portalError');
   const locale = useLocale();
-  const back = { href: '/member', label: tNav('home') };
-  const head = (
-    <PageHead
-      back={back}
-      description={tPage('description')}
-      linkAs={Link}
-      title={tPage('title')}
-      titleId="member-membership-title"
+  if (!membership && !proof && !empty && !readFailed) return null;
+
+  const facts = summaryFacts(membership, proof);
+  const displayedDay = facts.graceUntil
+    ? formatPilotDate(facts.graceUntil, locale, '')
+    : formatLastCoveredDay(facts.day, locale, '', facts.start);
+  const coveredDayLabel = () => {
+    if (facts.ended) {
+      return 'ended';
+    }
+    return 'until';
+  };
+  const dayLabel = facts.graceUntil
+    ? tDunning('grace_deadline_future_label')
+    : t(coveredDayLabel());
+  const planName = offer?.name ?? membership?.plan?.name;
+  const tone = readFailed ? 'inactive' : facts.tone;
+  const membershipSign = () => {
+    if (readFailed) {
+      return AlertCircle;
+    }
+    if (tone === 'valid') {
+      return CircleCheck;
+    }
+    if (tone === 'attention') {
+      return Clock;
+    }
+    return CircleMinus;
+  };
+  const Sign = membershipSign();
+
+  const membershipPlan = () => {
+    if (planName) {
+      return (
+        <span className="block font-semibold" data-testid="membership-summary-plan">
+          {planName}
+          {offer && !membership?.sponsorCoverage ? (
+            <>
+              {' '}
+              · {offer.price} {offer.period}
+            </>
+          ) : null}
+        </span>
+      );
+    }
+    if (membership) {
+      return <span>{tPage('overview.unknownPlan')}</span>;
+    }
+    return null;
+  };
+  return (
+    <MembershipCard
+      className={styles.card}
+      tone={tone}
+      label={t('title')}
+      title={
+        <>
+          <span
+            className={styles.status}
+            data-testid="membership-summary-status"
+            data-failed={readFailed || undefined}
+          >
+            <Sign aria-hidden="true" />
+            {readFailed ? portalError('title') : tStatus(facts.status)}
+          </span>
+          {memberName ? <span className={styles.name}>{memberName}</span> : null}
+        </>
+      }
+      detail={
+        <>
+          {membershipPlan()}
+          {displayedDay && !readFailed ? (
+            <span className={styles.day} data-testid="membership-last-covered-day">
+              {dayLabel}: {displayedDay}
+            </span>
+          ) : null}
+        </>
+      }
     />
   );
-  if (!membership) return head;
+}
 
-  const { ended, tone, graceUntil } = membershipState(membership);
-  const day = graceUntil
-    ? formatPilotDate(graceUntil, locale, '')
-    : formatLastCoveredDay(membership.currentPeriodEnd, locale, '', membership.currentPeriodStart);
-  let dayLabel = t(ended ? 'ended' : 'until');
-  if (graceUntil) dayLabel = tDunning('grace_deadline_future_label');
-  const status = membership.coverageStatus ?? membership.status;
-  const expired = tone === 'inactive' && (ended || status === 'past_due');
-  const runs = tone !== 'inactive' && day !== '';
+export function MembershipRenewalNotice({ membership }: Readonly<{ membership?: Summary }>) {
+  const t = useTranslations('claims.memberCase.membership');
+  if (!membership?.grantsAccess || !membership.currentPeriodEnd) return null;
+  const endsByItself =
+    !membership.sponsorCoverage &&
+    (Boolean(membership.cancelAtPeriodEnd) || membership.provider !== 'paddle');
   return (
-    <div className="grid min-w-0 gap-4">
-      {head}
-      <MembershipCard
-        tone={tone}
-        label={t('title')}
-        title={tStatus(membershipStatusKey(expired ? 'expired' : status))}
-        detail={
-          day ? (
-            <span data-testid="membership-last-covered-day">
-              {dayLabel}: {day}
-            </span>
-          ) : undefined
-        }
-      />
-      {runs ? (
-        <p data-testid="membership-end-notice">
-          {t('notice')} {endsByItself(membership) ? t('noRenewal') : null}
-        </p>
-      ) : null}
-      <Button asChild size="xl" className="gap-2.5 min-[900px]:justify-self-start">
-        <Link href="/member/help" data-testid="membership-ask-office">
-          {t('askOffice')}
-          <ArrowRight aria-hidden="true" />
-        </Link>
-      </Button>
-    </div>
+    <p data-testid="membership-end-notice">
+      {t('notice')} {endsByItself ? t('noRenewal') : null}
+    </p>
+  );
+}
+
+export function MembershipRenewalLink() {
+  const t = useTranslations('membership.overview');
+  return (
+    <Button
+      asChild
+      className={`${styles.renewalLink} h-auto min-h-12 w-full whitespace-normal px-4 py-2 text-base`}
+    >
+      <Link href="/member/help" data-testid="membership-ask-office">
+        <Undo2 className="shrink-0" aria-hidden="true" />
+        <span className="min-w-0">{t('renewal')}</span>
+      </Link>
+    </Button>
   );
 }

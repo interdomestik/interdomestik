@@ -54,17 +54,17 @@ test(
       });
     });
 
-    await t.test('full 0 to 130 postflight and second call are stable', async () => {
+    await t.test('full journal postflight and second call are stable', async () => {
       await withFreshPg17(async (client, url) => {
         const before = await state(client);
         assert.deepEqual(before.relations, []);
         await client.end();
         const applied = await protectedRun(url);
         assert.equal(applied.status, 'migrated');
-        assert.equal(applied.journalCount, 130);
+        assert.equal(applied.journalCount, 133);
         assert.equal(
           applied.journalSha256,
-          '60926276e6bd2a2b207cd5c57cf54c21f26d5235ceee940bf9b5b4322250770c'
+          'c5d45dae9953fe50128fe325544b26a8960f053285dfc22f0650c068323d2b3e'
         );
         assert.equal(applied.schemaFingerprint, expectedFingerprint);
         await withDisposableClient(
@@ -73,7 +73,7 @@ test(
           async client => {
             const declared = journal();
             const ledger = await readVerifiedLedger(client, declared.migrations);
-            assert.equal(ledger.length, 130);
+            assert.equal(ledger.length, 133);
             const baseline = await checkJournalBaseline(client);
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);
@@ -84,7 +84,7 @@ test(
               [],
               'migration-only runner does not provision runtime access'
             );
-            assert.equal(applied.forceFacts, 72);
+            assert.equal(applied.forceFacts, 81);
             await client.end();
             const again = await protectedRun(url);
             await withDisposableClient(

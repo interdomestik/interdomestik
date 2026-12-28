@@ -7,7 +7,7 @@ import styles from '@/components/office/claims-filters.module.css';
 type ClaimsFilterSelectProps = Readonly<{
   label: string;
   /** The first option means "no filter". */
-  options: readonly Readonly<{ value: string; label: string }>[];
+  options: readonly Readonly<{ value: string; label: string; testId?: string }>[];
   value: string;
   onChange: (value: string) => void;
   testId: string;
@@ -37,7 +37,7 @@ export function ClaimsFilterSelect({
         onChange={event => onChange(event.target.value)}
       >
         {options.map(option => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} data-testid={option.testId}>
             {option.label}
           </option>
         ))}

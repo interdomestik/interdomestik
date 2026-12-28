@@ -75,12 +75,9 @@ export function authorizeAs(user: { role: string; tenantId: string; branchId?: u
 export const tenantOf = (ctx: unknown) => readTenantAuthority(ctx as never).tenantId;
 
 export function makeTx() {
-  const result = [{ count: 0 }];
-  const chain: Record<string, unknown> = {};
-  chain.from = () => chain;
-  chain.where = () => chain;
-  chain.groupBy = () => chain;
-  chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
+  const result = Promise.resolve([{ count: 0 }]);
+  const next = () => result;
+  const chain = Object.assign(result, { from: next, where: next, groupBy: next });
   return {
     select: (selection: Record<string, unknown>) =>
       'title' in selection ? { from: () => ({ where: hoisted.lateWhere }) } : chain,

@@ -34,23 +34,27 @@ function loadOverviewMessages(locale: string) {
 }
 
 const hoisted = vi.hoisted(() => ({
-  getSessionSafeMock: vi.fn<() => Promise<MockSession | null>>(async () => ({
-    user: { id: 'admin-mk', role: 'admin', tenantId: 'tenant_mk' },
-  })),
+  getSessionSafeMock: vi.fn<() => Promise<MockSession | null>>(() =>
+    Promise.resolve({
+      user: { id: 'admin-mk', role: 'admin', tenantId: 'tenant_mk' },
+    })
+  ),
   authorizeSessionUserTenantMock: vi.fn(),
-  getAdminOverviewDataMock: vi.fn(async () => ({
-    kpis: {
-      totalMembers: 5,
-      totalAgents: 4,
-      totalActiveClaims: 2,
-      claimsUpdatedLast24h: 2,
-    },
-    claimsByStage: [{ stage: 'submitted', count: 2 }],
-    claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
-    queueCounts: { unassignedClaims: 0, paymentVerification: 0 as number | '100+' },
-    oldestUnassignedClaim: null as AdminOverviewReadModel['oldestUnassignedClaim'],
-    verificationPreview: [] as AdminOverviewReadModel['verificationPreview'],
-  })),
+  getAdminOverviewDataMock: vi.fn(() =>
+    Promise.resolve({
+      kpis: {
+        totalMembers: 5,
+        totalAgents: 4,
+        totalActiveClaims: 2,
+        claimsUpdatedLast24h: 2,
+      },
+      claimsByStage: [{ stage: 'submitted', count: 2 }],
+      claimsByBranch: [{ branchId: 'mk_branch_a', branchName: 'MK Branch A (Main)', count: 2 }],
+      queueCounts: { unassignedClaims: 0, paymentVerification: 0 as number | '100+' },
+      oldestUnassignedClaim: null as AdminOverviewReadModel['oldestUnassignedClaim'],
+      verificationPreview: [] as AdminOverviewReadModel['verificationPreview'],
+    })
+  ),
   listFailedMock: vi.fn(),
   notFoundMock: vi.fn(() => null),
   redirectMock: vi.fn(() => null),

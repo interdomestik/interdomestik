@@ -1,4 +1,8 @@
-import type { StaffQueuePage, StaffQueueView } from '@interdomestik/domain-claims';
+import type {
+  AssignedClaimAttention,
+  StaffQueuePage,
+  StaffQueueView,
+} from '@interdomestik/domain-claims';
 import { PostgresJsSession } from 'drizzle-orm/postgres-js';
 import { expect, vi } from 'vitest';
 
@@ -40,5 +44,22 @@ export async function assertStaffQueueReadCounts(
     }
   } finally {
     prepare.mockRestore();
+  }
+}
+
+export async function assertAttentionParity(
+  detail: (id: string) => Promise<AssignedClaimAttention | undefined>,
+  [firstRow, lateRow, freeRow]: ReadonlyArray<Record<string, AssignedClaimAttention> | undefined>,
+  {
+    first,
+    late,
+    free,
+    hidden,
+  }: { first: string; late: string; free: string; hidden: readonly string[] }
+) {
+  expect(await detail(first)).toEqual(firstRow?.[first]);
+  expect(await detail(late)).toEqual(lateRow?.[late]);
+  for (const id of hidden) {
+    expect(await detail(id)).toEqual(freeRow?.[free]);
   }
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, onTestFinished } from 'vitest';
 import type { TenantAuthority } from '../../../../database/src/tenant-authority';
@@ -24,6 +25,9 @@ assert.ok(process.env.VITEST, 'B2a commands require the test runner');
 // The failing M4 cases shared a 5 s default while this PostgreSQL fixture already took 8–10 s.
 export const B2A_LONG_CASE_TIMEOUT_MS = 45_000;
 const FIXTURE_DRAIN_BUDGET_MS = 60_000;
+const journal: { entries: unknown[] } = JSON.parse(
+  readFileSync(new URL('../../../../database/drizzle/meta/_journal.json', import.meta.url), 'utf8')
+);
 let fileTemplate: ReturnType<typeof openScratchFixture<PeriodsTemplate>> | undefined;
 
 export function usePriorPaidCommandTemplate() {
@@ -99,7 +103,8 @@ async function runCommandCase(
   const [{ version }] = await db`select current_setting('server_version_num')::int as version`;
   assert.ok(version === 170012, 'B2a requires PostgreSQL 17.12');
   const [{ count }] = await db`select count(*)::int as count from drizzle.__drizzle_migrations`;
-  assert.equal(count, 130, 'all 130 real journal entries were applied');
+  assert.ok(journal.entries.length >= 130, 'the real journal was read');
+  assert.equal(count, journal.entries.length, 'all real journal entries were applied');
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
   const owner = `b2a_owner_${suffix}`;
   const operator = `b2a_finance_${suffix}`;

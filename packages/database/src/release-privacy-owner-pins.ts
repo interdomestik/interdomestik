@@ -1,0 +1,134 @@
+import type { JournalEntry } from './release-migration-journal';
+
+export const privacyRequestsAnchor = {
+  idx: 130,
+  tag: '0130_wp13c_privacy_requests',
+  when: 1798318358927,
+  hash: '45b766c046b8033a21c846d7c792a2619e99249dcff117c079083b68ae753e70',
+} satisfies JournalEntry;
+export const privacyReadRightsAnchor = {
+  idx: 131,
+  tag: '0131_wp13c_privacy_read_rights',
+  when: 1798354976482,
+  hash: 'e28816772fd7fc84cd364505bd6bffc4516633909189924219288e4267e31a86',
+} satisfies JournalEntry;
+
+export const recipientProofAnchor = {
+  idx: 132,
+  tag: '0132_wp12_recipient_proof',
+  when: 1798375596892,
+  hash: 'a661b964501f551feb22d429b63f1c13af9289af6a944ca267357121d933b98f',
+  gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
+} as const;
+
+// Every right and policy of the privacy roles, measured alike on PostgreSQL 16 and 17, stock and Supabase-shaped, empty and filled.
+export const privacyRightsAfter0130 = '5db1806e66dc473a7b30ba3dde3305ff';
+export const privacyRightsAfter0131 = '57d6ca0561b39ed629ba60bfb5a81933';
+
+// 0132 keeps the existing routine ACL, removes its temporary schema grant, and adds no
+// persistent ACL entries or policies for the four privacy roles.
+export const privacyRightsAfter0132 = '57d6ca0561b39ed629ba60bfb5a81933';
+
+export const privacyOwner = 'interdomestik_privacy_owner';
+export const privacyLookup = 'interdomestik_privacy_lookup';
+export const privacyCapabilityRoles = [
+  privacyOwner,
+  privacyLookup,
+  'interdomestik_privacy_operator',
+  'interdomestik_privacy_approver',
+] as const;
+
+// Existing 0130 definitions from the SQL-managed object registry. Recheck them with the
+// release search path on the target PostgreSQL versions before approving the release.
+export const privacyOwnerRoutines = [
+  {
+    signature: 'public.privacy_entry_failure(text)',
+    owner: privacyOwner,
+    definition: '828c3de0df8ec8d0e3ae0712f6cb566a',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_file_holders(text)',
+    owner: privacyLookup,
+    definition: 'd811f60c4a683593d71f9939717d4da8',
+    executors: ['interdomestik_privacy_owner'],
+  },
+  {
+    signature: 'public.privacy_foreign_keys()',
+    owner: privacyOwner,
+    definition: '2f319e66ceffff2d333dac459b1625e2',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_map_gaps()',
+    owner: privacyOwner,
+    definition: 'ea77da8c71e5a032d52133788054e1c9',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_open(text, text, text, text, text[], text)',
+    owner: privacyOwner,
+    definition: 'eef7b3c90746882967e001ac608e3812',
+    executors: ['interdomestik_privacy_operator'],
+  },
+  {
+    signature: 'public.privacy_policy_runs(text)',
+    owner: privacyLookup,
+    definition: '992a66a1009694ff3068a5203b5afeac',
+    executors: ['interdomestik_privacy_owner'],
+  },
+  {
+    signature: 'public.privacy_record_role_check(text, integer, integer)',
+    owner: privacyOwner,
+    definition: '2a37139c5b105febf2c6a7b17674a68f',
+    executors: ['interdomestik_privacy_approver'],
+  },
+  {
+    signature: 'public.privacy_review(text)',
+    owner: privacyOwner,
+    definition: '6cf0164223b36fb9a83ae65ce18e9693',
+    executors: ['interdomestik_privacy_approver', 'interdomestik_privacy_operator'],
+  },
+  {
+    signature: 'public.privacy_scope(text)',
+    owner: privacyOwner,
+    definition: '545632dd109b5e5602b491229aad0c50',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_session(text)',
+    owner: privacyOwner,
+    definition: '812588a327e8c3c48b0efe10fe72ec7f',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_stops(text)',
+    owner: privacyOwner,
+    definition: '48e38cfd262ddbfaf02c0067c9aa6e9e',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_unassigned(text)',
+    owner: privacyLookup,
+    definition: '9c7ceac7997cc35b346b2f09685cfaf8',
+    executors: ['interdomestik_privacy_owner'],
+  },
+  {
+    signature: 'public.privacy_unproven(text)',
+    owner: privacyOwner,
+    definition: '259dae17fe22d6d1ed85d8ca3a5d1792',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_use_role_check(text)',
+    owner: privacyOwner,
+    definition: '6ba5170a720801df79934c59e25bc7d7',
+    executors: [],
+  },
+  {
+    signature: 'public.privacy_verification_keys(text)',
+    owner: privacyLookup,
+    definition: '3cb76da6343dd4c9f12c1b7c54bc69df',
+    executors: ['interdomestik_privacy_owner'],
+  },
+] as const;

@@ -4,23 +4,20 @@ import { useSignedUploadRetry } from '@/features/claims/components/use-signed-up
 import { resolveEvidenceFormat } from '@/features/claims/upload/evidence-file-policy';
 import { evidenceUploadErrorMessage } from '@/features/claims/upload/evidence-upload-error';
 import { confirmUpload, generateUploadUrl } from '@/features/member/claims/actions';
-import {
-  OfficeDeadline,
-  RequestedDocument,
-} from '@/features/member/claims/components/member-case-turn-box';
-import { MemberNextStep } from '@/features/member/claims/components/member-next-step';
 import { sessionHasEnded } from '@/features/member/session-ended';
 import { Link, useRouter } from '@/i18n/routing';
+import { isAccountTabLeaving } from '@/lib/account-tab-browser';
 import { useSignedStorageUploader } from '@/lib/storage/use-signed-storage-uploader';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button, PageHead } from '@interdomestik/ui';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { MemberUploadCheck } from './member-upload-check';
 import { MemberUploadChoose, type UploadChoice } from './member-upload-choose';
 import { memberUploadReceivedHref } from './member-upload-href';
+import { UploadNextStep } from './member-upload-next-step';
 import styles from './member-upload.module.css';
 import { classifyUploadFailure, settleUploadFailure, type UploadFailure } from './upload-outcome';
 
@@ -59,7 +56,9 @@ const NOTHING: UploadChoice = { category: 'evidence', file: null };
 function useUnsentGuard(unsent: boolean) {
   useEffect(() => {
     if (!unsent) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!isAccountTabLeaving()) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [unsent]);
@@ -234,67 +233,5 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
         </>
       )}
     </div>
-  );
-}
-
-function UploadNextStep({
-  checking,
-  pinned,
-  request,
-}: Readonly<{ checking: boolean; pinned: boolean; request: MemberUploadRequestState }>) {
-  const t = useTranslations('claims.memberCase');
-  const open = request.kind === 'open' ? request.request : null;
-  let until: React.ReactNode = t('upload.noDeadline');
-  const dueAt = request.kind === 'none' || request.kind === 'closed' ? request.dueAt : open?.dueAt;
-  if (dueAt) until = <OfficeDeadline dueAt={dueAt} />;
-  else if (request.kind === 'unread') until = <RequestsUnread retry={!pinned} />;
-  return (
-    <MemberNextStep
-      label={t('next.label')}
-      testId="member-upload-next-step"
-      facts={[
-        { term: t('next.who'), value: t('who.you') },
-        {
-          term: t('next.what'),
-          value: checking ? (
-            t('upload.checkWhat')
-          ) : (
-            <>
-              {open ? <RequestedDocument request={open} /> : null}
-              <span className={open ? 'mt-1 block font-normal' : undefined}>
-                {t('upload.chooseWhat')}
-              </span>
-            </>
-          ),
-        },
-        { term: t('next.until'), value: until, testId: 'member-upload-until' },
-      ]}
-    />
-  );
-}
-
-/** A failed read says so and can be repeated; the chosen file stays. */
-function RequestsUnread({ retry }: Readonly<{ retry: boolean }>) {
-  const t = useTranslations('claims.memberCase');
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  return (
-    <>
-      <span className="block">{t('request.unread')}</span>
-      {retry ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mt-2"
-          data-testid="member-upload-requests-retry"
-          loading={pending}
-          loadingLabel={t('received.retrying')}
-          onClick={() => startTransition(() => router.refresh())}
-        >
-          {t('received.retry')}
-        </Button>
-      ) : null}
-    </>
   );
 }
