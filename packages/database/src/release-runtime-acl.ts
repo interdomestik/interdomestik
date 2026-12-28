@@ -6,6 +6,14 @@ const guardRoutines = [
   'public.sponsor_reject_update_fn()',
   'public.exchange_rate_reject_mutation_fn()',
   'public.vehicle_transition_evidence_runtime_guard_fn()',
+  'public.claim_document_upload_time()',
+  'public.claim_document_upload_time_guard()',
+  'public.claim_dispatch_proof_reserve()',
+  'public.claim_dispatch_proof_complete()',
+  'public.claim_recipient_observation_prepare()',
+  'public.claim_recipient_observation_audit()',
+  'public.claim_recipient_proof_immutable()',
+  'public.claim_recipient_reference_key(text)',
 ];
 
 const routines = [
@@ -20,6 +28,8 @@ const routines = [
   'public.member_referral_reward_type_percent()',
   'public.claim_inbound_reserved_path(text)',
   'public.claim_inbound_staff_branch_allowed(text, text)',
+  'public.claim_recipient_proof_visible(text, text)',
+  'public.claim_recipient_proof_lock(text, text)',
   'public.claim_inbound_decision_visible(text, text, text, text, text, text, varchar, varchar)',
   'public.claim_inbound_decision_deadline(timestamptz)',
   'public.interdomestik_apply_runtime_grants(name)',

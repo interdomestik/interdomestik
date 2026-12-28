@@ -1,0 +1,204 @@
+{
+  "objects": [
+    {
+      "key": "fk [\"public\",\"claim_correspondence_dispatch_proofs\",[\"tenant_id\",\"claim_id\",\"correspondence_id\"],\"public\",\"claim_correspondence\",[\"tenant_id\",\"claim_id\",\"id\"]]",
+      "value": "delete=no action update=no action match=s deferrable initially deferred",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "fk [\"public\",\"claim_document_upload_times\",[\"tenant_id\",\"document_id\"],\"public\",\"claim_documents\",[\"tenant_id\",\"id\"]]",
+      "value": "delete=cascade update=no action match=s deferrable initially deferred",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_dispatch_proof_complete()\"]",
+      "value": "b4e97f962a29dd007b9939113f6f61f5",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_dispatch_proof_reserve()\"]",
+      "value": "6d8a95bb9e5dad19a8b77d388bb3822e",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_document_upload_time()\"]",
+      "value": "d7a6cc48a414370aed5cf45bf8f8b40a",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_document_upload_time_guard()\"]",
+      "value": "5bf22c380b949d92b284d5c7ab3468fc",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_observation_audit()\"]",
+      "value": "6daef16f0354fabc1394d220911303ce",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_observation_prepare()\"]",
+      "value": "02dae6e31733d4982a442d5b6bd3df8e",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_proof_immutable()\"]",
+      "value": "57bbec7b3f5404e05a2e9b29d90dcc1a",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_proof_lock(p_tenant text, p_claim text)\"]",
+      "value": "5716c170930025161ec038e6207362c1",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_proof_visible(p_tenant text, p_claim text)\"]",
+      "value": "34494b169dc573467376f3cc3d88a403",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"claim_recipient_reference_key(p_reference text)\"]",
+      "value": "46ab604a570cecbe32d913b204397d20",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
+      "value": "433768cae46dae383162a33440634bf1",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "function [\"public\",\"privacy_map_gaps()\"]",
+      "value": "4800cb033f2ce5dddb3cf89ebb80acac",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "index [\"public\",\"claim_documents\",\"claim_documents_tenant_id_id_uq\"]",
+      "value": "unique btree (tenant_id, id)",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_dispatch_files\",\"claim_dispatch_files_read\"]",
+      "value": "permissive for select to [\"public\"] using true check -",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_dispatch_files\",\"claim_recipient_proof_owner\"]",
+      "value": "permissive for all to [\"postgres\"] using true check true",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_dispatch_proofs_read\"]",
+      "value": "permissive for select to [\"public\"] using true check -",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_dispatch_proofs_submit\"]",
+      "value": "permissive for insert to [\"public\"] using - check claim_recipient_proof_visible(tenant_id, claim_id)",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_recipient_proof_owner\"]",
+      "value": "permissive for all to [\"postgres\"] using true check true",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_observations\",\"claim_observations_read\"]",
+      "value": "permissive for select to [\"public\"] using true check -",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_observations\",\"claim_observations_submit\"]",
+      "value": "permissive for insert to [\"public\"] using - check claim_recipient_proof_visible(tenant_id, claim_id)",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence_observations\",\"claim_recipient_proof_owner\"]",
+      "value": "permissive for all to [\"postgres\"] using true check true",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "policy [\"public\",\"claim_document_upload_times\",\"claim_recipient_proof_owner\"]",
+      "value": "permissive for all to [\"postgres\"] using true check true",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "rls-force [\"public\",\"claim_correspondence_dispatch_files\"]",
+      "value": "forced",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "rls-force [\"public\",\"claim_correspondence_dispatch_proofs\"]",
+      "value": "forced",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "rls-force [\"public\",\"claim_correspondence_observations\"]",
+      "value": "forced",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "rls-force [\"public\",\"claim_document_upload_times\"]",
+      "value": "forced",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_dispatch_files\",\"claim_dispatch_files_copy\"]",
+      "value": "CREATE TRIGGER claim_dispatch_files_copy BEFORE INSERT ON public.claim_correspondence_dispatch_files FOR EACH ROW EXECUTE FUNCTION claim_recipient_proof_immutable()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_dispatch_files\",\"claim_dispatch_files_immutable\"]",
+      "value": "CREATE TRIGGER claim_dispatch_files_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.claim_correspondence_dispatch_files FOR EACH STATEMENT EXECUTE FUNCTION claim_recipient_proof_immutable()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_dispatch_proof_complete\"]",
+      "value": "CREATE CONSTRAINT TRIGGER claim_dispatch_proof_complete AFTER INSERT ON public.claim_correspondence_dispatch_proofs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION claim_dispatch_proof_complete()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_dispatch_proof_reserve\"]",
+      "value": "CREATE TRIGGER claim_dispatch_proof_reserve BEFORE INSERT ON public.claim_correspondence_dispatch_proofs FOR EACH ROW EXECUTE FUNCTION claim_dispatch_proof_reserve()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_dispatch_proofs_immutable\"]",
+      "value": "CREATE TRIGGER claim_dispatch_proofs_immutable BEFORE DELETE OR UPDATE ON public.claim_correspondence_dispatch_proofs FOR EACH ROW EXECUTE FUNCTION claim_recipient_proof_immutable()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_dispatch_proofs\",\"claim_dispatch_proofs_no_truncate\"]",
+      "value": "CREATE TRIGGER claim_dispatch_proofs_no_truncate BEFORE TRUNCATE ON public.claim_correspondence_dispatch_proofs FOR EACH STATEMENT EXECUTE FUNCTION claim_recipient_proof_immutable()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_observations\",\"claim_observations_immutable\"]",
+      "value": "CREATE TRIGGER claim_observations_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.claim_correspondence_observations FOR EACH STATEMENT EXECUTE FUNCTION claim_recipient_proof_immutable()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_observations\",\"claim_recipient_observation_audit\"]",
+      "value": "CREATE TRIGGER claim_recipient_observation_audit AFTER INSERT ON public.claim_correspondence_observations FOR EACH ROW EXECUTE FUNCTION claim_recipient_observation_audit()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_correspondence_observations\",\"claim_recipient_observation_prepare\"]",
+      "value": "CREATE TRIGGER claim_recipient_observation_prepare BEFORE INSERT ON public.claim_correspondence_observations FOR EACH ROW EXECUTE FUNCTION claim_recipient_observation_prepare()",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_document_upload_times\",\"claim_document_upload_time_guard\"]",
+      "value": "CREATE TRIGGER claim_document_upload_time_guard BEFORE INSERT OR DELETE OR UPDATE ON public.claim_document_upload_times FOR EACH ROW EXECUTE FUNCTION claim_document_upload_time_guard() enabled=A",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_document_upload_times\",\"claim_document_upload_time_no_truncate\"]",
+      "value": "CREATE TRIGGER claim_document_upload_time_no_truncate BEFORE TRUNCATE ON public.claim_document_upload_times FOR EACH STATEMENT EXECUTE FUNCTION claim_document_upload_time_guard() enabled=A",
+      "migration": "0132_wp12_recipient_proof"
+    },
+    {
+      "key": "trigger [\"public\",\"claim_documents\",\"claim_document_stamp_upload\"]",
+      "value": "CREATE TRIGGER claim_document_stamp_upload AFTER INSERT ON public.claim_documents FOR EACH ROW EXECUTE FUNCTION claim_document_upload_time() enabled=A",
+      "migration": "0132_wp12_recipient_proof"
+    }
+  ]
+}

@@ -10,12 +10,15 @@ import {
   compareCodeUnits,
   fenceRoutines,
   lockGuardRoutines,
+  recipientProofRelations,
+  recipientProofRoutineAccess,
   runtimeGrantRelations,
   runtimeGrantRelationsAt0116,
   runtimeGrantRoutines,
   sensitiveRuntimeRelations,
   vehicleGuardRoutines,
 } from './runtime-grants.manifest';
+import { sortColumnAcls } from './runtime-grants-privacy-acl.fixture';
 
 const folder = new URL('../drizzle/', import.meta.url);
 const journal: { entries: { tag: string; idx: number }[] } = JSON.parse(
@@ -33,11 +36,7 @@ function createdRelations(sql: string) {
   });
 }
 
-test('the integrated SQL and inventory describe the same complete runtime grants', () => {
-  const sql = migration('0116_wp15_runtime_grants');
-  for (const statement of sql.split('--> statement-breakpoint'))
-    assertTransactionalMigration(statement);
-  const list = sql.split('-- BEGIN RUNTIME GRANT LIST')[1].split('-- END RUNTIME GRANT LIST')[0];
+function provisionerGrants(list: string) {
   const granted = new Map<string, Record<string, string[] | '*'>>();
   for (const [, statement] of list.matchAll(/'(GRANT [^']+)'/gu)) {
     const [, operations, objects] =
@@ -53,6 +52,15 @@ test('the integrated SQL and inventory describe the same complete runtime grants
       granted.set(name, values);
     }
   }
+  return granted;
+}
+
+test('the integrated SQL and inventory describe the same complete runtime grants', () => {
+  const sql = migration('0116_wp15_runtime_grants');
+  for (const statement of sql.split('--> statement-breakpoint'))
+    assertTransactionalMigration(statement);
+  const list = sql.split('-- BEGIN RUNTIME GRANT LIST')[1].split('-- END RUNTIME GRANT LIST')[0];
+  const granted = provisionerGrants(list);
   assert.equal(granted.size, 105);
   const signatures = sql.match(/granted_routines constant regprocedure\[\] := ARRAY\[([^\]]+)\]/u);
   assert.ok(signatures);
@@ -69,6 +77,27 @@ test('the integrated SQL and inventory describe the same complete runtime grants
     journal.entries.slice(0, 116).flatMap(entry => createdRelations(migration(entry.tag)))
   );
   assert.deepEqual(created, new Set(runtimeGrantRelations.keys()));
+});
+
+test('0132 documents the exact recipient proof tables and runtime grants', () => {
+  const sql = migration('0132_wp12_recipient_proof');
+  const tables = sql.match(/new_grants constant text := \$a\$([\s\S]+?)\$a\$/u);
+  const routines = sql.match(/new_routines constant text := \$a\$([\s\S]+?)\$a\$/u);
+  assert.ok(tables && routines);
+  assert.deepEqual(new Set(createdRelations(sql)), new Set(recipientProofRelations.keys()));
+  assert.deepEqual(
+    provisionerGrants(tables[1]),
+    new Map([...recipientProofRelations].filter(([, grants]) => Object.keys(grants).length > 0))
+  );
+  assert.deepEqual(
+    [...routines[1].matchAll(/'(public\.[^']+)'/gu)]
+      .map(([, signature]) => signature)
+      .sort(compareCodeUnits),
+    [...recipientProofRoutineAccess]
+      .filter(([, execute]) => execute === 'Yes')
+      .map(([signature]) => signature)
+      .sort(compareCodeUnits)
+  );
 });
 
 test('P0001 changes only the database-local key predicate in the provisioner', () => {
@@ -145,6 +174,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
       ...fenceRoutines,
       ...lockGuardRoutines,
       ...vehicleGuardRoutines,
+      ...recipientProofRoutineAccess.keys(),
       'public.interdomestik_apply_runtime_grants(name)',
     ].sort(compareCodeUnits)
   );
@@ -247,4 +277,18 @@ test('sensitive relation-wide grants each have a reviewed reason', () => {
     const grants = runtimeGrantRelations.get(relation);
     assert.ok(grants?.SELECT === '*' || grants?.INSERT === '*', relation);
   }
+});
+
+test('column ACL comparison ignores entry order and detects grant changes', () => {
+  const report = (acl: string) => sortColumnAcls({ columns: [{ name: 'id', acl, effective: [] }] });
+  const owner = 'privacy_owner=r/migration_owner';
+  const runtime = 'runtime=w/migration_owner';
+  const lookup = String.raw`"\"privacy,lookup\"=r/migration_owner"`;
+  const expected = report(`{${owner},${runtime},${lookup}}`);
+
+  assert.deepEqual(report(`{${lookup},${owner},${runtime}}`), expected);
+  assert.notDeepEqual(report(`{${owner},runtime=rw/migration_owner,${lookup}}`), expected);
+  assert.notDeepEqual(report(`{${owner},${runtime}}`), expected);
+  assert.notDeepEqual(report(`{${owner},${runtime},${lookup},extra=r/migration_owner}`), expected);
+  assert.notDeepEqual(report(`{${owner},runtime=w/other_owner,${lookup}}`), expected);
 });

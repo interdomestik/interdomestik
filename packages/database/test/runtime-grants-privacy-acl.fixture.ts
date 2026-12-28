@@ -1,5 +1,25 @@
+import assert from 'node:assert/strict';
 import { privacyLookup, privacyOwner } from '../src/release-privacy-owner-pins';
-import type { RuntimeAcl } from './runtime-grants.manifest';
+import { compareCodeUnits, type RuntimeAcl } from './runtime-grants.manifest';
+
+function sortAclItems(acl: string | null) {
+  if (acl === null) return null;
+  assert.match(acl, /^\{.*\}$/su);
+  const body = acl.slice(1, -1);
+  // A quoted PostgreSQL array element may itself contain commas or escaped quotes.
+  const items = body.match(/"(?:[^"\\]|\\.)*"|[^",]+/gsu) ?? [];
+  assert.equal(items.join(','), body);
+  return `{${items.sort(compareCodeUnits).join(',')}}`;
+}
+
+export function sortColumnAcls<Row extends Pick<RuntimeAcl['relations'][number], 'columns'>>(
+  row: Row
+) {
+  return {
+    ...row,
+    columns: row.columns.map(column => ({ ...column, acl: sortAclItems(column.acl) })),
+  };
+}
 
 // The owner and lookup columns approved in 0131 on the relations retained from 0115.
 const ownerColumns: Readonly<Record<string, readonly string[]>> = {
@@ -101,7 +121,7 @@ export function withPrivacyColumnReads(row: Omit<RuntimeAcl['relations'][number]
         added.push(`${privacyLookup}=r/${row.owner}`);
       if (added.length === 0) return column;
       const previous = column.acl?.slice(1, -1);
-      return { ...column, acl: `{${previous ? [previous, ...added] : added}}` };
+      return { ...column, acl: sortAclItems(`{${previous ? [previous, ...added] : added}}`) };
     }),
   };
 }

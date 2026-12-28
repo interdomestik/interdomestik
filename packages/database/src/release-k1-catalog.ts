@@ -1,4 +1,8 @@
-import { privacyRequestsAnchor, privacyReadRightsAnchor } from './release-privacy-owner-pins';
+import {
+  privacyReadRightsAnchor,
+  privacyRequestsAnchor,
+  recipientProofAnchor,
+} from './release-privacy-owner-pins';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import {
   k1Anchor,
@@ -114,7 +118,8 @@ function k1CatalogPins(catalog: Catalog, count: number) {
   if (catalog.office === true) {
     if (count === k1OfficeIdx + 1 || count === privacyRequestsAnchor.idx + 1)
       return k1PolicyAndPrivilegeShapeAfterOffice;
-    if (count === privacyReadRightsAnchor.idx + 1)
+    // 0132 adds no policies or grants on the K1 catalog's relations and roles.
+    if (count === privacyReadRightsAnchor.idx + 1 || count === recipientProofAnchor.idx + 1)
       return k1PolicyAndPrivilegeShapeAfterPrivacyRights;
     return undefined;
   }

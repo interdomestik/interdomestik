@@ -208,7 +208,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
         try {
           assert.deepEqual(
             { ...(await inCli(predecessor, observe)) },
-            { wp12: 7, wp08: 12, k1: 11, office: 0, privacy: 0 }
+            { wp12: 7, wp08: 12, k1: 11, office: 0, privacy: 0, privacyRecipientMap: false }
           );
           await proveK1SearchPaths(work => inCli(predecessor, work), observe, 'before');
         } finally {
@@ -234,7 +234,7 @@ test('PG17.12 verifies K1 routine ownership, function ACLs and dormant shape', a
           // 13 K1 routines and Billing's 15 office routines.
           assert.deepEqual(
             { ...(await inCli(catalog, observe)) },
-            { wp12: 7, wp08: 12, k1: 13, office: 15, privacy: 0 }
+            { wp12: 7, wp08: 12, k1: 13, office: 15, privacy: 0, privacyRecipientMap: false }
           );
           await inCli(catalog, tx => verifyK1ExpandShape(tx, 130));
           await proveK1SearchPaths(work => inCli(catalog, work), observe, 'after');
