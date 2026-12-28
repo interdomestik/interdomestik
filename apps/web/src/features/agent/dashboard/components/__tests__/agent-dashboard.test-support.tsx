@@ -8,8 +8,10 @@ const hoisted = vi.hoisted(() => ({
   ensureTenantIdMock: vi.fn(() => 'tenant-1'),
   getAgentLeaderboardCoreMock: vi.fn(),
   getAgentUsersCore: vi.fn(),
+  getAgentRenewals: vi.fn(),
   readAgentHomeCrmContact: vi.fn(),
   getAgentLeadsCore: vi.fn(),
+  getAgentPendingLeadCount: vi.fn(),
   getSessionMock: vi.fn(),
   getTranslationsMock: vi.fn(() => Promise.resolve((key: string) => key)),
   headersMock: vi.fn(() => Promise.resolve(new Headers())),
@@ -75,12 +77,16 @@ vi.mock('@/actions/leaderboard/get', () => ({
   getAgentLeaderboardCore: hoisted.getAgentLeaderboardCoreMock,
 }));
 
-vi.mock('@/actions/agent-users/get', () => ({ getAgentUsersCore: hoisted.getAgentUsersCore }));
+vi.mock('@/actions/agent-users/get', () => ({
+  getAgentUsersCore: hoisted.getAgentUsersCore,
+  getAgentRenewals: hoisted.getAgentRenewals,
+}));
 vi.mock('@/adapters/crm/agent-home-contact-repository', () => ({
   readAgentHomeCrmContact: hoisted.readAgentHomeCrmContact,
 }));
 vi.mock('@/app/[locale]/(agent)/agent/leads/_core', () => ({
   getAgentLeadsCore: hoisted.getAgentLeadsCore,
+  getAgentPendingLeadCount: hoisted.getAgentPendingLeadCount,
 }));
 vi.mock('@/components/crm/log-activity-dialog', () => ({
   LogActivityDialog: ({
@@ -98,8 +104,9 @@ vi.mock('@/components/crm/log-activity-dialog', () => ({
   ),
 }));
 vi.mock('@/features/agent/leads/components/CreateLeadDialog', () => ({
-  CreateLeadDialog: ({ inline }: { inline: boolean }) =>
-    inline ? <form aria-label="New contact" /> : <button type="button">Add contact</button>,
+  CreateLeadDialog: ({ registration }: { registration: boolean }) => (
+    <button type="button">{registration ? 'Register member' : 'Add contact'}</button>
+  ),
 }));
 
 vi.mock('@/components/agent/agent-verified-id', () => ({
@@ -114,17 +121,15 @@ vi.mock('@/components/agent/pipeline-chart', () => ({
   PipelineChart: () => null,
 }));
 
-vi.mock('@/components/dashboard/matte-anchor-card', () => ({
-  MatteAnchorCard: ({ href }: { href: string }) => <a href={href}>{href}</a>,
-}));
-
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
     href,
+    prefetch: _prefetch,
     ...props
   }: Omit<ComponentProps<'a'>, 'href'> & {
     href: string | { pathname: string; query: Record<string, string> };
+    prefetch?: boolean;
   }) => (
     <a
       {...props}
@@ -170,7 +175,9 @@ beforeEach(() => {
   });
   hoisted.branchFindFirstMock.mockResolvedValue({ name: 'Prishtina' });
   hoisted.getAgentUsersCore.mockResolvedValue([]);
+  hoisted.getAgentRenewals.mockResolvedValue([]);
   hoisted.getAgentLeadsCore.mockResolvedValue([]);
+  hoisted.getAgentPendingLeadCount.mockResolvedValue(0);
   hoisted.readAgentHomeCrmContact.mockResolvedValue(null);
   hoisted.getAgentLeaderboardCoreMock.mockResolvedValue({
     success: true,

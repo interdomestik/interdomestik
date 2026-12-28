@@ -89,13 +89,13 @@ export function ReferralLinkCard({
             aria-label={t('title')}
             value={normalizedLink}
             readOnly
-            className="font-mono text-sm bg-muted/50"
+            className="h-11 min-w-0 bg-muted/50 font-mono text-sm"
             onClick={e => e.currentTarget.select()}
           />
           <Button
             size="icon"
             variant="outline"
-            className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
+            className="h-11 w-11 shrink-0"
             onClick={handleCopy}
             aria-label={t('copy')}
           >

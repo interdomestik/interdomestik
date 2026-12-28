@@ -5,17 +5,10 @@ const hoisted = vi.hoisted(() => ({
   readAgentContactPageMock: vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined)),
   getTranslationsMock: vi.fn(() => {
     const translations: Record<string, string> = {
-      title: 'Hapësira Pro e Agjentit',
-      subtitle: 'Mjete të avancuara dhe kontrolle për përdoruesit e avancuar.',
-      switch_to_lite: 'Kalo në Lite',
-      'cards.leads.title': 'Lead-et (Pro)',
-      'cards.leads.headline': 'Menaxho të gjitha',
-      'cards.leads.description': 'Filtrim i avancuar, veprime në grup dhe eksporte.',
-      'cards.leads.action_text': 'Hap Lead-et',
-      'cards.reports.title': 'Raportet',
-      'cards.reports.headline': 'Analitikë',
-      'cards.reports.description': 'Metrika të performancës dhe raporte komisionesh.',
-      'cards.reports.action_text': 'Së shpejti',
+      requests: 'Kërkesat',
+      members: 'Anëtarët',
+      contacts: 'Kontaktet',
+      'cards.leads.action_text': 'Hap kontaktet',
     };
 
     return Promise.resolve((key: string) => translations[key] || key);
@@ -54,12 +47,14 @@ describe('Agent workspace localization', () => {
 
     render(tree);
 
-    expect(screen.getByText('Hapësira Pro e Agjentit')).toBeInTheDocument();
-    expect(screen.getByText('Kalo në Lite')).toBeInTheDocument();
-    expect(screen.getByText('Lead-et (Pro)')).toBeInTheDocument();
-    expect(screen.getByText('Hap Lead-et')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Kërkesat' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Anëtarët' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kontaktet' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hap kontaktet' })).toHaveAttribute(
+      'href',
+      '/agent/workspace/leads'
+    );
     expect(screen.getByTestId('agent-switch-lite')).toHaveAttribute('href', '/agent/members');
-    expect(screen.getByRole('button', { name: 'Së shpejti' })).toBeDisabled();
   });
 
   it('shows the authorized contact requests in the existing workspace', async () => {
@@ -73,7 +68,7 @@ describe('Agent workspace localization', () => {
     expect(screen.getByTestId('agent-contact-request-panel')).toHaveTextContent('Synthetic Member');
   });
 
-  it('offers no claim card or claim link to agents', async () => {
+  it('offers only the contacts card and no claim link to agents', async () => {
     const tree = await AgentWorkspacePage({ params: Promise.resolve({ locale: 'en' }) });
 
     const { container } = render(tree);
@@ -82,7 +77,6 @@ describe('Agent workspace localization', () => {
     expect(container.querySelector('a[href*="claims"]')).toBeNull();
     expect(screen.getAllByTestId(/^workspace-card-/).map(card => card.dataset.testid)).toEqual([
       'workspace-card-leads',
-      'workspace-card-reports',
     ]);
   });
 });

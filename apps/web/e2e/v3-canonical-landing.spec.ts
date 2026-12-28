@@ -40,7 +40,7 @@ test.describe('V3 Canonical Landing', () => {
         await page
           .getByTestId('agent-home-more')
           .filter({ visible: true })
-          .locator('summary')
+          .locator('> summary')
           .click();
         await expect(
           page.getByTestId('agent-pulse-active').filter({ visible: true })

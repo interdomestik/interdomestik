@@ -35,6 +35,13 @@
 }
 
 @media (max-width: 899.9px) {
+  .list.flatOnMobile {
+    container-type: inline-size;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   .list :is(table, tbody) {
     display: block;
   }
@@ -54,6 +61,17 @@
     padding: 0.875rem 1.125rem;
   }
 
+  .flatOnMobile .row {
+    display: grid;
+    grid-template-columns: var(--office-table-mobile-indent, 0rem) minmax(0, 1fr);
+    gap: 0.5rem 0;
+    padding: 1rem;
+  }
+
+  .list.list.flatOnMobile .row + .row {
+    border-top: 1px solid hsl(var(--border));
+  }
+
   .list.list.list.list .row > td {
     flex: 1 1 100%;
     padding: 0;
@@ -63,6 +81,24 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: 0.25rem 1rem;
+  }
+
+  .flatOnMobile .row > td {
+    grid-column: 1 / -1;
+  }
+
+  .list.list.list.flatOnMobile .row > td[data-label]:not(:first-child, [data-office-desktop]) {
+    display: grid;
+    grid-column: 2 / -1;
+    grid-template-columns: subgrid;
+    align-items: start;
+    gap: 0.25rem 0;
+  }
+
+  .list.list.list.list:where(:not(.flatOnMobile))
+    .row
+    > td:not(:first-child, [data-office-desktop]) {
     justify-content: space-between;
     gap: 0 var(--sp-2);
   }
@@ -72,7 +108,7 @@
     display: none;
   }
 
-  .list .row > td:not(:first-child) > :last-child {
+  .list:where(:not(.flatOnMobile)) .row > td:not(:first-child) > :last-child {
     margin-inline-start: auto;
   }
 
@@ -88,6 +124,16 @@
     font-weight: 550;
     content: attr(data-label);
     content: attr(data-label) / '';
+  }
+
+  @container (min-width: 16.5rem) {
+    .list.flatOnMobile .row {
+      grid-template-columns: var(--office-table-mobile-indent, 0rem) fit-content(40%) minmax(0, 1fr);
+    }
+
+    .flatOnMobile .row > td[data-label]:not(:first-child)::before {
+      padding-inline-end: 0.75rem;
+    }
   }
 }
 

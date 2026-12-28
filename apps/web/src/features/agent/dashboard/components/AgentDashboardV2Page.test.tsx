@@ -5,27 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { hoisted, sessionAuthority } from './__tests__/agent-dashboard.test-support';
 import { AgentDashboardV2Page } from './AgentDashboardV2Page';
 
+vi.mock('@/lib/tenant-authority.server', () => ({
+  authorizeSessionTenant: async () => ({
+    session: await hoisted.getSessionMock(),
+    authority: sessionAuthority,
+  }),
+}));
+
 describe('AgentDashboardV2Page tenant boundary', () => {
-  it('uses a shrinkable single-column mobile grid and preserves the desktop spans', async () => {
-    const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
-    const columns = container.querySelector('.lg\\:grid-cols-12');
-    expect(columns).toHaveClass('min-w-0', 'grid-cols-1');
-    expect(columns?.children[0]).toHaveClass('min-w-0', 'lg:col-span-8');
-    expect(columns?.children[1]).toHaveClass('min-w-0', 'lg:col-span-4');
-    expect(columns?.children[2]).toHaveClass('min-w-0', 'lg:col-span-12');
-  });
-
-  it('keeps campaign, guides, leaderboard, branch and verified card in a closed disclosure', async () => {
-    const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
-    const more = screen.getByTestId('agent-home-more');
-    expect(more).not.toHaveAttribute('open');
-    expect(more.querySelector('a[href="/agent/toolkit/campaign"]')).toBeInTheDocument();
-    expect(more.querySelector('a[href="/agent/toolkit/guides"]')).toBeInTheDocument();
-    for (const id of ['agent-leaderboard', 'agent-branch', 'agent-verification']) {
-      expect(container.querySelector(`#${id}`)?.closest('details')).toBe(more);
-    }
-  });
-
   it('rejects missing tenant identity before loading dashboard stats', async () => {
     const session = {
       user: {
@@ -73,11 +60,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       sessionAuthority,
       expect.any(Function)
     );
-    expect(hoisted.getAgentLeaderboardCoreMock).toHaveBeenCalledWith({
-      session: expect.anything(),
-      authority: sessionAuthority,
-      period: 'month',
-    });
+    expect(hoisted.getAgentLeaderboardCoreMock).not.toHaveBeenCalled();
     expect(hoisted.statsCoreMock).toHaveBeenCalledWith(
       { agentId: 'agent-1', tenantId: 'tenant-1' },
       expect.objectContaining({ db: expect.any(Object) })
@@ -157,11 +140,16 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(within(card).queryByRole('button', { name: 'home.logConversation' })).toBeNull();
   });
 
-  it('uses one open create form when contact reads are empty and offers no sale', async () => {
+  it('leads with one registration card when contact reads are empty and offers no sale', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
-    expect(screen.getByTestId('agent-home-empty')).toBeInTheDocument();
-    expect(screen.getByTestId('agent-home-add')).toHaveAttribute('open');
-    expect(screen.getAllByRole('form', { name: 'New contact' })).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'home.firstContact' })).not.toBeInTheDocument();
+    const registration = screen.getByTestId('agent-home-add');
+    expect(registration.parentElement?.firstElementChild).toBe(registration);
+    expect(
+      within(registration).getByRole('heading', { name: 'home.registration.title' })
+    ).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Register member' })).toHaveLength(1);
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
     expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
   });
 
@@ -190,7 +178,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
   it('offers members and no contact or sale control at standard tier', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'standard' }));
     expect(screen.getByTestId('agent-home-members')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add contact' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register member' })).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
     expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
@@ -202,6 +190,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       user: { id: 'staff-1', role: 'staff', branchId: 'branch-1' },
     });
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(screen.queryByTestId('agent-home-add')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-members')).not.toBeInTheDocument();
     expect(hoisted.getAgentUsersCore).not.toHaveBeenCalled();
     expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
@@ -211,8 +200,80 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     hoisted.getAgentUsersCore.mockRejectedValueOnce(new Error('Roster unavailable'));
     hoisted.readAgentHomeCrmContact.mockRejectedValueOnce(new Error('CRM unavailable'));
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
-    expect(screen.queryByTestId('agent-home-empty')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'home.firstContact' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-member-count')).not.toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+
+  it('links to the payment queue and leaves commission amounts out of the home', async () => {
+    hoisted.getAgentPendingLeadCount.mockResolvedValueOnce(17);
+    const { container } = render(await AgentDashboardV2Page({ locale: 'en', tier: 'pro' }));
+    const queue = within(screen.getByTestId('agent-home-payment-queue'));
+    const link = queue.getByRole('link', { name: /home.waitingForPayment/ });
+    expect(link).toHaveTextContent('17');
+    expect(link).toHaveAttribute('href', '/agent/leads?status=payment_pending');
+    const commissions = within(screen.getByTestId('agent-home-commissions'));
+    expect(commissions.getByRole('link', { name: 'home.showAmounts' })).toHaveAttribute(
+      'href',
+      '/agent/commissions?view=amounts'
+    );
+    expect(container).not.toHaveTextContent(/EUR|MKD|€/);
+  });
+
+  it('keeps a failed payment count distinct from zero', async () => {
+    hoisted.getAgentPendingLeadCount.mockRejectedValueOnce(new Error('count unavailable'));
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    const queue = within(screen.getByTestId('agent-home-payment-queue'));
+    expect(queue.getByRole('alert')).toHaveTextContent('home.paymentQueueReadFailed');
+    expect(queue.queryByText('0')).not.toBeInTheDocument();
+  });
+
+  it('skips the payment queue for a blank branch', async () => {
+    hoisted.getSessionMock.mockResolvedValue({
+      user: { id: 'agent-1', role: 'agent', branchId: '  ' },
+    });
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    expect(hoisted.getAgentPendingLeadCount).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('agent-home-payment-queue')).not.toBeInTheDocument();
+    expect(hoisted.getAgentRenewals).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('agent-home-renewals')).not.toBeInTheDocument();
+  });
+
+  it.each([0, 2])('shows a home renewal count matching all %i linked rows', async count => {
+    const { AgentRenewalsPage } =
+      await import('@/features/agent/clients/components/agent-renewals-page');
+    const renewals = Array.from({ length: count }, (_, index) => ({
+      id: `m${index}`,
+      name: `Client ${index}`,
+      email: `client-${index}@example.test`,
+      start: new Date('2026-12-01T00:00:00Z'),
+      end: new Date('2026-12-30T00:00:00Z'),
+    }));
+    hoisted.getAgentRenewals.mockResolvedValue(renewals);
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    const link = screen.getByRole('link', { name: /home.renewals/ });
+    expect(link).toHaveAttribute('href', '/agent/clients?filter=renewals');
+    const homeCount = within(link).getByTestId('agent-renewal-count');
+
+    render(await AgentRenewalsPage({ locale: 'en', filters: null }));
+    const view = within(screen.getByTestId('agent-renewals-view'));
+    const rows = view.queryAllByRole('listitem');
+    expect(homeCount.textContent).toBe(String(rows.length));
+    expect(rows.map(row => within(row).getByRole('link').getAttribute('href'))).toEqual(
+      renewals.map(client => `/agent/clients/${client.id}`)
+    );
+    expect(view.getByRole('link', { name: 'back' })).toHaveAttribute('href', '/agent');
+    expect(hoisted.getAgentRenewals).toHaveBeenCalledWith({
+      authority: sessionAuthority,
+      session: expect.objectContaining({ user: expect.objectContaining({ id: 'agent-1' }) }),
+    });
+  });
+
+  it('shows a failed renewal read without a count', async () => {
+    hoisted.getAgentRenewals.mockRejectedValueOnce(new Error('renewal read failed'));
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    const renewal = within(screen.getByTestId('agent-home-renewals'));
+    expect(renewal.getByRole('alert')).toHaveTextContent('readFailed');
+    expect(renewal.queryByTestId('agent-renewal-count')).not.toBeInTheDocument();
   });
 });

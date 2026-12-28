@@ -57,9 +57,9 @@ export function useAgentLeadRows(
     return {
       id: lead.id,
       mobileSummary: (
-        <span className="grid min-w-0 justify-items-start gap-1">
-          <span className="flex w-full items-start justify-between gap-2 font-semibold">
-            <span>{name || lead.email || t('details')}</span>
+        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-1 [&>[data-slot=status]]:whitespace-normal [&>[data-slot=status]>span:last-child]:min-w-0 [&>[data-slot=status]>span:last-child]:[overflow-wrap:anywhere]">
+          <span className="flex w-full min-w-0 items-start justify-between gap-2 font-semibold">
+            <span className="min-w-0">{name || lead.email || t('details')}</span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-primary" />
           </span>
           {status}
@@ -132,4 +132,22 @@ export function AgentLeadTimeline({ lead }: Readonly<{ lead: AgentLeadPro }>) {
       emptyLabel={t('timeline.empty')}
     />
   );
+}
+export function filterAgentLeadRows(leads: AgentLeadPro[], activeTab: string, searchQuery: string) {
+  const query = searchQuery.toLowerCase();
+  return leads.filter(lead => {
+    if (activeTab === 'new' && lead.status !== 'new') return false;
+    if (activeTab === 'contacted' && !['contacted', 'payment_pending'].includes(lead.status ?? ''))
+      return false;
+    if (activeTab === 'converted' && lead.status !== 'converted') return false;
+    if (activeTab === 'lost' && lead.status !== 'lost') return false;
+
+    return (
+      !query ||
+      lead.firstName?.toLowerCase().includes(query) ||
+      lead.lastName?.toLowerCase().includes(query) ||
+      lead.email?.toLowerCase().includes(query) ||
+      lead.phone?.includes(query)
+    );
+  });
 }

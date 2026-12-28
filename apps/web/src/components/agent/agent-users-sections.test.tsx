@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentUsersSections } from './agent-users-sections';
 
@@ -29,19 +29,6 @@ vi.mock('next-intl', () => ({
   },
 }));
 
-// Mock UI components
-vi.mock('@interdomestik/ui', () => ({
-  Button: ({
-    children,
-    asChild: _asChild,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    children: React.ReactNode;
-    asChild?: boolean;
-  }) => <button {...props}>{children}</button>,
-  cn: (...args: (string | undefined | false)[]) => args.filter(Boolean).join(' '),
-}));
-
 vi.mock('@interdomestik/ui/components/avatar', () => ({
   Avatar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AvatarFallback: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
@@ -50,15 +37,6 @@ vi.mock('@interdomestik/ui/components/avatar', () => ({
 
 vi.mock('@interdomestik/ui/components/badge', () => ({
   Badge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-}));
-
-vi.mock('@interdomestik/ui/components/table', () => ({
-  Table: ({ children }: { children: React.ReactNode }) => <table>{children}</table>,
-  TableBody: ({ children }: { children: React.ReactNode }) => <tbody>{children}</tbody>,
-  TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
-  TableHead: ({ children }: { children: React.ReactNode }) => <th>{children}</th>,
-  TableHeader: ({ children }: { children: React.ReactNode }) => <thead>{children}</thead>,
-  TableRow: ({ children }: { children: React.ReactNode }) => <tr>{children}</tr>,
 }));
 
 const mockUsers = [
@@ -103,6 +81,46 @@ describe('AgentUsersSections', () => {
       expect(screen.getByText(`headers.source: source.${membershipSource}`)).toBeInTheDocument();
     }
   );
+
+  it('renders both membership tones inside the agent theme with their source and values', () => {
+    render(
+      <AgentUsersSections
+        canOpenProfiles
+        users={[
+          { ...mockUsers[0], unreadCount: 0, membershipSource: 'none' },
+          {
+            ...mockUsers[1],
+            membershipSource: 'subscription',
+            subscription: {
+              status: 'active',
+              planId: 'standard',
+              currentPeriodStart: new Date('2026-11-08T10:00:00Z'),
+              currentPeriodEnd: new Date('2027-11-08T10:00:00Z'),
+            },
+          },
+        ]}
+      />
+    );
+
+    const [withoutMembership, activeMember] = screen.getAllByTestId('agent-client-row');
+    for (const [row, label, tone] of [
+      [withoutMembership, 'none', 'waiting'],
+      [activeMember, 'active', 'done'],
+    ] as const) {
+      const status = within(row).getByText(label).closest('[data-slot="status"]');
+      expect(status).toHaveAttribute('data-tone', tone);
+      expect(status?.closest('[data-wp18-theme]')).toHaveAttribute('data-wp18-theme', 'agent');
+      expect(status?.querySelector('[data-slot="status-mark"]')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    }
+    expect(within(withoutMembership).getByText('headers.source: source.none')).toBeVisible();
+    expect(within(withoutMembership).getAllByRole('cell', { name: '-' })).toHaveLength(2);
+    expect(within(activeMember).getByText('headers.source: source.subscription')).toBeVisible();
+    expect(within(activeMember).getByRole('cell', { name: 'standard' })).toBeVisible();
+    expect(within(activeMember).getByRole('cell', { name: '07.11.2027' })).toBeVisible();
+  });
 
   it('renders user names', () => {
     render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
@@ -189,8 +207,44 @@ describe('AgentUsersSections', () => {
 
   it('renders table headers', () => {
     render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
-    expect(screen.getByText('User')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'User' })).toBeInTheDocument();
     expect(screen.getByText('Actions')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'User' });
+    const row = within(table).getByRole('row', { name: /john@example.com/i });
+    expect(within(row).getByRole('link', { name: 'View Profile' })).toHaveAttribute(
+      'href',
+      '/agent/clients/user-1'
+    );
+    expect(screen.getAllByText('john@example.com')).toHaveLength(1);
+  });
+
+  it('keeps the same client rows, cell contents and links from desktop to phone', () => {
+    const users = mockUsers.map(person => ({ ...person, unreadCount: 0 }));
+    vi.stubGlobal('innerWidth', 1440);
+    try {
+      const { rerender } = render(<AgentUsersSections canOpenProfiles users={users} />);
+      const rows = screen.getAllByTestId('agent-client-row');
+      const cells = rows.map(row => within(row).getAllByRole('cell'));
+      expect(rows).toHaveLength(2);
+      for (const width of [390, 320]) {
+        vi.stubGlobal('innerWidth', width);
+        window.dispatchEvent(new Event('resize'));
+        rerender(<AgentUsersSections canOpenProfiles users={users} />);
+        const resized = screen.getAllByTestId('agent-client-row');
+        expect(resized).toHaveLength(rows.length);
+        resized.forEach((row, index) => {
+          expect(row).toBe(rows[index]);
+          expect(within(row).getAllByRole('cell')).toEqual(cells[index]);
+          expect(within(row).getByText(users[index].email)).toBeVisible();
+          expect(within(row).getByRole('link', { name: 'View Profile' })).toHaveAttribute(
+            'href',
+            `/agent/clients/${users[index].id}`
+          );
+        });
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it('formats expiry using the page locale instead of the browser default', () => {
     render(

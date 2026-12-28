@@ -4,18 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   createLeadAction: vi.fn(),
   refresh: vi.fn(),
-  toastError: vi.fn(),
 }));
 
 vi.mock('@/actions/leads/create', () => ({ createLeadAction: hoisted.createLeadAction }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: hoisted.refresh }) }));
+vi.mock('@/i18n/routing', () => ({ Link: () => null }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-vi.mock('sonner', () => ({ toast: { error: hoisted.toastError, success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 import { CreateLeadDialog } from './CreateLeadDialog';
 
-function openAndFill() {
-  render(<CreateLeadDialog />);
+function openAndFill(registration = false) {
+  render(<CreateLeadDialog registration={registration} />);
   fireEvent.click(screen.getByTestId('new-lead-button'));
   fireEvent.change(screen.getByTestId('lead-form-firstname'), { target: { value: 'Arta' } });
   fireEvent.change(screen.getByTestId('lead-form-lastname'), { target: { value: 'Krasniqi' } });
@@ -85,16 +85,72 @@ describe('CreateLeadDialog request keys', () => {
     openAndFill();
     fireEvent.click(screen.getByTestId('lead-form-consent'));
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     const email = screen.getByTestId('lead-form-email');
     fireEvent.change(email, { target: { value: 'other@example.test' } });
     submit();
-    await waitFor(() => expect(hoisted.toastError).toHaveBeenCalledTimes(2));
-    expect(hoisted.toastError).toHaveBeenLastCalledWith('errors.unconfirmed');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
     expect(email).toHaveValue('other@example.test');
     submit();
     await waitFor(() => expect(hoisted.refresh).toHaveBeenCalledOnce());
     expect(screen.queryByTestId('create-lead-form')).not.toBeInTheDocument();
+  });
+
+  it('keeps company and note values when the registration details are closed', async () => {
+    hoisted.createLeadAction.mockResolvedValue({ success: false, code: 'INVALID_PAYLOAD' });
+    openAndFill(true);
+    const details = screen.getByTestId('lead-form-details');
+    const summary = screen.getByText('details');
+    fireEvent.click(summary);
+    expect(details).toHaveAttribute('open');
+    fireEvent.click(screen.getByTestId('lead-form-kind-company'));
+    const company = screen.getByTestId('lead-form-company');
+    const team = screen.getByTestId('lead-form-team-size');
+    const notes = screen.getByTestId('lead-form-notes');
+    fireEvent.click(summary);
+    fireEvent.invalid(company);
+    expect(details).toHaveAttribute('open');
+    fireEvent.change(company, { target: { value: 'Example Company' } });
+    fireEvent.change(team, { target: { value: '11-25' } });
+    fireEvent.change(notes, { target: { value: 'Follow up by email' } });
+    fireEvent.click(summary);
+    expect(details).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.generic');
+    expect(hoisted.createLeadAction.mock.calls[0]?.[0]).toMatchObject({
+      leadKind: 'company',
+      companyName: 'Example Company',
+      teamSize: '11-25',
+      notes: 'Follow up by email',
+    });
+    fireEvent.click(summary);
+    expect(company).toHaveValue('Example Company');
+    expect(team).toHaveValue('11-25');
+    expect(notes).toHaveValue('Follow up by email');
+  });
+
+  it('retries an unconfirmed registration with the same key and starts fresh after success', async () => {
+    hoisted.createLeadAction.mockRejectedValueOnce(new Error('transport failed'));
+    openAndFill(true);
+    fireEvent.click(screen.getByTestId('lead-form-consent'));
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('errors.unconfirmed');
+    expect(screen.queryByTestId('lead-form-again')).not.toBeInTheDocument();
+    submit();
+    const [first, second] = hoisted.createLeadAction.mock.calls;
+    expect(first?.[1]).toEqual(expect.any(String));
+    expect(second?.[1]).toBe(first?.[1]);
+    const dialog = await screen.findByRole('dialog', { name: 'saved' });
+    expect(dialog).toBeVisible();
+    expect(hoisted.refresh).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('create-lead-form')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'again' }));
+    expect(screen.getByTestId('lead-form-firstname')).toHaveValue('');
+    await waitFor(() => expect(screen.getByTestId('lead-form-firstname')).toHaveFocus());
+    expect(screen.getByTestId('lead-form-details')).not.toHaveAttribute('open');
+    expect(screen.getByTestId('lead-form-submit')).toBeDisabled();
   });
 
   it('gives the next contact its own key after a save and after closing', async () => {
