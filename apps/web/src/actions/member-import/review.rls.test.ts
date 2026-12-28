@@ -34,21 +34,21 @@ const PAGES = { pendingPage: 1, historyPage: 1 };
 type Actions = typeof import('./review');
 /** Each call loads the review actions of the server that `withWorld` composed last. */
 function client(world: World) {
-  const as = <T>(
+  const run = <T>(
     actor: FixtureActor | null,
     work: (actions: Actions) => Promise<T>,
     from?: SeededPopulation
   ) => world.as(actor, async () => work(await import('./review')), from);
   const load = (actor: FixtureActor | null, target: Target, from?: SeededPopulation) =>
-    as(actor, actions => actions.reviewMemberImport({ mode: 'load', ...target }), from);
+    run(actor, actions => actions.reviewMemberImport({ mode: 'load', ...target }), from);
   const lists = async (actor: FixtureActor) =>
-    ok(await as(actor, actions => actions.listReviewableImports(PAGES)));
+    ok(await run(actor, actions => actions.listReviewableImports(PAGES)));
   const choose = async (actor: FixtureActor, target: Target, choice: Choice) => {
     const shown = ok(await load(actor, target));
     if (shown.status !== 'pending') throw new Error(shown.status);
     const { view } = shown;
     const ready = ok(
-      await as(actor, actions =>
+      await run(actor, actions =>
         actions.reviewMemberImport({ mode: 'prepare', ...target, ...choice, view })
       )
     );
@@ -62,11 +62,11 @@ function client(world: World) {
     lists,
     choose,
     decide: (actor: FixtureActor, { retained, proof }: Chosen) =>
-      as(actor, actions => actions.decideMemberImport({ ...retained, proof, confirmed: true })),
+      run(actor, actions => actions.decideMemberImport({ ...retained, proof, confirmed: true })),
     outcome: (actor: FixtureActor, { retained }: Pick<Chosen, 'retained'>) =>
-      as(actor, actions => actions.getReviewOutcome(retained)),
+      run(actor, actions => actions.getReviewOutcome(retained)),
     renew: (actor: FixtureActor, { retained }: Pick<Chosen, 'retained'>) =>
-      as(actor, actions => actions.reviewMemberImport({ mode: 'renew', ...retained })),
+      run(actor, actions => actions.reviewMemberImport({ mode: 'renew', ...retained })),
   };
 }
 type Client = ReturnType<typeof client>;
