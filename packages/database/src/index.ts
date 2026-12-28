@@ -60,7 +60,6 @@ export {
   type ClaimLifecycleFields,
 } from './claim-lifecycle';
 export { withTenantContext, withTenantDb, type TenantTransaction } from './tenant';
-export { insertDeliveryOutcomeReservation } from './notification-delivery-outcome-insert';
 
 // Fixed, purpose-specific privileged lookups and commands for the cases that precede any tenant
 // context. Each module confines dbAdmin and returns ids or minimal columns only; see its header.
@@ -178,3 +177,4 @@ export {
   recordScheduledJobRun,
   type ScheduledJobRunState,
 } from './scheduled-job-runs';
+export { insertDeliveryOutcomeReservation } from './notification-delivery-outcome-insert';
