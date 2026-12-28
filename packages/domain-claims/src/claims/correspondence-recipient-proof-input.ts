@@ -71,7 +71,8 @@ export function classifyProofText(text: string) {
 
 function describeCodePoint(point: number) {
   const hex = point.toString(16).toUpperCase();
-  return point <= 0xffff ? `\\u${hex.padStart(4, '0')}` : `\\u{${hex}}`;
+  const escape = '\\';
+  return point <= 0xffff ? `${escape}u${hex.padStart(4, '0')}` : `${escape}u{${hex}}`;
 }
 
 function describeRange([first, last]: ProofTextRange) {
