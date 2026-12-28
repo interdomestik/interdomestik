@@ -83,24 +83,24 @@ function AccountTabContent({ viewer, landing, children }: Props) {
   const t = useTranslations('common');
   const queryClient = useQueryClient();
   const [view, setView] = useState<View>('pending');
+  const currentView = useRef<View>('pending');
   const retry = useRef<() => void>(null);
   const leaving = useRef(false);
   const content = useRef<HTMLDivElement>(null);
   const revealed = useRef(false);
 
   useLayoutEffect(() => {
-    let current: View = 'pending';
     let controller: AbortController | undefined;
     let lastCheck = -Infinity;
 
     function show(next: View) {
-      current = next;
+      currentView.current = next;
       setView(next);
     }
 
     function leave(destination: 'login' | 'dashboard') {
       leaving.current = true;
-      flushSync(() => show(wasConfirmed(current) ? 'leaving-hidden' : 'left'));
+      flushSync(() => show(wasConfirmed(currentView.current) ? 'leaving-hidden' : 'left'));
       disarmAccountTabUnloadWarning();
       queryClient.clear();
       globalThis.location.replace(`${landing}/${destination}`);
@@ -114,8 +114,8 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       controller = request;
       lastCheck = Date.now();
       const marker = readAccountTabMarker();
-      if (current === 'retry') show('pending');
-      if (current === 'restore-retry') show('restoring');
+      if (currentView.current === 'retry') show('pending');
+      if (currentView.current === 'restore-retry') show('restoring');
 
       try {
         const present = await readPresentViewer(request.signal).catch(() => undefined);
@@ -126,8 +126,8 @@ function AccountTabContent({ viewer, landing, children }: Props) {
           return;
         }
         if (present === undefined) {
-          if (current === 'restoring') show('restore-retry');
-          else if (current !== 'ready') show('retry');
+          if (currentView.current === 'restoring') show('restore-retry');
+          else if (currentView.current !== 'ready') show('retry');
           return;
         }
         if (present !== viewer) {
@@ -146,7 +146,10 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     }
 
     function onPageShow(event: PageTransitionEvent) {
-      if (event.persisted && (current === 'ready' || current === 'restore-retry')) {
+      if (
+        event.persisted &&
+        (currentView.current === 'ready' || currentView.current === 'restore-retry')
+      ) {
         flushSync(() => show('restoring'));
       }
       void check(event.persisted);
@@ -167,7 +170,11 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     document.addEventListener('visibilitychange', onVisible);
     if (leaving.current || isAccountTabLeaving()) show('left');
     else if (readAccountTabMarker() === viewer) show('ready');
-    else void check(true);
+    else {
+      // Next can reconnect this effect with the previous route's view still mounted.
+      show(wasConfirmed(currentView.current) ? 'restoring' : 'pending');
+      void check(true);
+    }
 
     return () => {
       controller?.abort();
@@ -179,6 +186,18 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     };
   }, [landing, queryClient, viewer]);
 
+  const hideContent = view !== 'ready';
+  useLayoutEffect(() => {
+    if (!hideContent) return;
+    const { dataset } = document.body;
+    dataset.accountTabConcealed = String(Number(dataset.accountTabConcealed ?? 0) + 1);
+    return () => {
+      const count = Number(dataset.accountTabConcealed) - 1;
+      if (count > 0) dataset.accountTabConcealed = String(count);
+      else delete dataset.accountTabConcealed;
+    };
+  }, [hideContent]);
+
   useLayoutEffect(() => {
     if (view !== 'ready' || revealed.current) return;
     revealed.current = true;
@@ -186,7 +205,6 @@ function AccountTabContent({ viewer, landing, children }: Props) {
     revealFragment(content.current);
   }, [view]);
 
-  const hideContent = view !== 'ready';
   return (
     <div className={hideContent ? `contents ${styles.concealed}` : 'contents'}>
       {view !== 'left' ? (

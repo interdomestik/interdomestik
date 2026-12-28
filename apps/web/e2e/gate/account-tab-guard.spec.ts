@@ -91,6 +91,75 @@ async function signOutFromMenu(page: Page) {
   await page.getByRole('menu').getByRole('menuitem').last().click();
 }
 
+function watchMemberCaseFrames(selector: string) {
+  const report = (window as Window & { recordMemberCaseFlash?: (title: string) => Promise<void> })
+    .recordMemberCaseFlash;
+  function inspectFrame() {
+    const visibleCase = Array.from(document.querySelectorAll(selector)).find(title =>
+      title.checkVisibility({ visibilityProperty: true })
+    );
+    if (visibleCase && report) void report(visibleCase.textContent ?? '');
+    else requestAnimationFrame(inspectFrame);
+  }
+  requestAnimationFrame(inspectFrame);
+}
+
+test('Back from the website after a role switch never shows a member case title', async ({
+  context,
+  page,
+}, info) => {
+  const { origin, locale } = getProjectUrlInfo(info);
+  await signIn(page, 'member', info);
+  const memberHome = page.url();
+  await page.getByTestId('member-home-more').locator('summary').click();
+  const caseTitles =
+    '[data-testid="member-home-view"] a[href*="/member/claims/"] [data-slot="row-title"]';
+  await expect(page.locator(caseTitles).filter({ visible: true }).first()).toBeVisible();
+  await page.getByTestId('sidebar-user-menu-button').filter({ visible: true }).click();
+  const websiteLabel = locale === 'mk' ? 'Назад кон веб-страницата' : 'Kthehu tek Uebfaqja';
+  await page.getByRole('menuitem', { name: websiteLabel }).click();
+  await expect(page).toHaveURL(`${origin}/${locale}`);
+  await expect(page.getByRole('main')).toBeVisible();
+
+  const otherTab = await context.newPage();
+  await signIn(otherTab, 'agent', info);
+  await page.bringToFront();
+
+  const flashes: string[] = [];
+  await page.exposeFunction('recordMemberCaseFlash', (title: string) => flashes.push(title));
+  await page.addInitScript(watchMemberCaseFrames, caseTitles);
+  await page.evaluate(watchMemberCaseFrames, caseTitles);
+
+  const endpoint = `${origin}/account-tab`;
+  let release = () => {};
+  const held = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route(endpoint, async route => {
+    await held;
+    await route.continue();
+  });
+  try {
+    const checking = page.waitForRequest(endpoint, { timeout: readyTimeout });
+    await Promise.all([page.goBack({ waitUntil: 'commit' }), checking]);
+    await expect(page).toHaveURL(memberHome);
+    // Keep the account check pending across a paint on the restored route.
+    await page.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        })
+    );
+    expect(flashes).toEqual([]);
+    await expect(page.locator(caseTitles).filter({ visible: true })).toHaveCount(0);
+  } finally {
+    release();
+  }
+
+  await expect(page.getByTestId(ready.agent).first()).toBeVisible({ timeout: readyTimeout });
+  expect(flashes).toEqual([]);
+});
+
 test('confirms a seeded branch manager on admin account and ends the tab on a switch', async ({
   context,
   page,
