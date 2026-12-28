@@ -1,10 +1,18 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindHeaders } from './__tests__/import-request.test-support';
 import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
 import { atClock } from '../../../../../packages/domain-membership-billing/src/member-import/__tests__/synthetic.test-support';
 import { attestRestrictedLogin } from './__tests__/wp18-action-proof.fixture';
-import { ok, prepare, submit, withWorld, type World } from './__tests__/wp18-action-world.fixture';
+import {
+  ACTION_RLS_POOLS,
+  ok,
+  prepare,
+  submit,
+  withWorld,
+  type World,
+} from './__tests__/wp18-action-world.fixture';
 import {
   effects,
   ROWS,
@@ -16,15 +24,6 @@ import {
 // registrar and wrapper, the public Billing portal and the restricted login. Run with
 // WP18_ACTION_RLS_REQUIRED=1; it then fails instead of skipping.
 const required = process.env.WP18_ACTION_RLS_REQUIRED === '1';
-const request = vi.hoisted(() => ({ current: null as null | (() => Headers) }));
-vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(request.current?.() ?? new Headers()),
-  cookies: () => Promise.resolve({ get: () => undefined }),
-}));
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
-const bindHeaders = (read: (() => Headers) | null) => {
-  request.current = read;
-};
 
 type Target = Readonly<{ entity: string; listId: string }>;
 type Choice = Readonly<{ choice: 'approved' | 'rejected'; reason?: string }>;
@@ -236,10 +235,7 @@ async function authority(world: World, review: Client, target: Target) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe.skipIf(!required)('member import review actions under the restricted login', () => {
-  it.each([
-    ['the default pool', undefined],
-    ['a pool of one', '1'],
-  ])(
+  it.each(ACTION_RLS_POOLS)(
     'denies, records, recovers and arbitrates with %s',
     async (_name, connections) => {
       await withWorld(bindHeaders, connections, async world => {

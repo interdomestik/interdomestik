@@ -1,32 +1,14 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '@/lib/auth/better-auth-local-mocks.test-support';
+import { signInImportActor, stubImportSessionEnv } from './__tests__/import-session.test-support';
 
 // The viewer tag through the real actions, wrapper, Billing portals and Better Auth over a local
 // store, up to the requests and the reducer of the staff screen. Only database reads are mocked.
-const request = vi.hoisted(() => ({ headers: new Headers() }));
 const reads = vi.hoisted(() => ({
   staffLists: vi.fn(),
   reviewLists: vi.fn(),
   evaluateUpload: vi.fn(),
   readRecorded: vi.fn(),
-}));
-vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(request.headers),
-  cookies: () => Promise.resolve({ get: () => undefined }),
-}));
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
-vi.mock('@/lib/auth', async () => {
-  const { localAuth } = await import('@/lib/auth/better-auth-sqlite.test-support');
-  return localAuth({ store: 'drizzle-sqlite' });
-});
-vi.mock('@interdomestik/database', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  readActiveTenantId: (tenant: string) => Promise.resolve(tenant),
-}));
-vi.mock('@interdomestik/database/db', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/database/db')>()),
-  assertRlsConnectionRoleReady: () => Promise.resolve(),
 }));
 vi.mock(
   '../../../../../packages/domain-membership-billing/src/member-import/staff-lists.server',
@@ -47,12 +29,7 @@ import { reduce } from '@/features/staff/member-import/staff-import-reducer';
 import { perform, readImports } from '@/features/staff/member-import/staff-import-requests';
 import { initialState, type State } from '@/features/staff/member-import/staff-import-state';
 import * as authModule from '@/lib/auth';
-import {
-  PASSWORD,
-  seedMember,
-  signIn,
-  type localAuth,
-} from '@/lib/auth/better-auth-sqlite.test-support';
+import { seedMember, type localAuth } from '@/lib/auth/better-auth-sqlite.test-support';
 import { runAuthenticatedAction } from '@/lib/safe-action';
 import { listReviewableImports } from './review';
 import { listStaffImports } from './staff';
@@ -60,8 +37,6 @@ import { listStaffImports } from './staff';
 const { auth, sqlite: store } = authModule as unknown as ReturnType<typeof localAuth>;
 const sqlite = store!;
 const DAY = 24 * 60 * 60_000;
-const url = (user: string) =>
-  `postgresql://${user}:synthetic-test-password@127.0.0.1:5432/interdomestik_test`;
 const entity = 'wp18-ks-entity';
 const sheet = () => new File(['synthetic'], 'list.csv', { type: 'text/csv' });
 const list = { listId: 'list-1', digest: 'd', recorded: 'submitted', current: 'pending' };
@@ -71,21 +46,11 @@ let user: { id: string; email: string };
 const sessionRows = () =>
   sqlite.prepare('select id, "expiresAt" from session where "userId"=?').all(user.id);
 async function signInAgain() {
-  request.headers = new Headers({ cookie: (await signIn(auth, user.email, PASSWORD)) ?? '' });
+  await signInImportActor(auth, user.email);
 }
 
 beforeEach(async () => {
-  for (const [name, value] of Object.entries({
-    INTERDOMESTIK_LOCAL_E2E: '1',
-    PLAYWRIGHT: '1',
-    REQUIRE_RLS_INTEGRATION: '1',
-    DATABASE_URL: url('setup'),
-    DATABASE_URL_RLS: url('interdomestik_e2e_runtime'),
-    MEMBER_IMPORT_HMAC_KEY_V1: 'ab'.repeat(32),
-  }))
-    vi.stubEnv(name, value);
-  for (const name of ['VERCEL', 'VERCEL_ENV', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'])
-    vi.stubEnv(name, undefined);
+  stubImportSessionEnv({ MEMBER_IMPORT_HMAC_KEY_V1: 'ab'.repeat(32) });
   for (const read of Object.values(reads)) read.mockReset();
   reads.staffLists.mockResolvedValue({
     entities: [{ id: entity, name: 'Entity' }],

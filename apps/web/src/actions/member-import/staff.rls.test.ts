@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bindHeaders, readHeaders } from './__tests__/import-request.test-support';
 import {
   withDisposableClient,
   type DisposableClient,
@@ -9,6 +10,7 @@ import { asPrincipal } from '../../../../../packages/database/test/wp09-import.f
 import { grant } from '../../../../../packages/database/test/wp18-import.fixture';
 import { atClock } from '../../../../../packages/domain-membership-billing/src/member-import/__tests__/synthetic.test-support';
 import {
+  ACTION_RLS_POOLS,
   form,
   history,
   ok,
@@ -27,15 +29,6 @@ import { effects, ROWS, verifyInventory } from './__tests__/wp18-action.fixture'
 // request-header boundary, the normal registrar and wrapper, the public Billing portal and the
 // restricted login. Run with WP18_ACTION_RLS_REQUIRED=1; it then fails instead of skipping.
 const required = process.env.WP18_ACTION_RLS_REQUIRED === '1';
-const request = vi.hoisted(() => ({ current: null as null | (() => Headers) }));
-vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(request.current?.() ?? new Headers()),
-  cookies: () => Promise.resolve({ get: () => undefined }),
-}));
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
-const bindHeaders = (read: (() => Headers) | null) => {
-  request.current = read;
-};
 
 /** Another writer closes the preflight although no list, and so no submitter, exists yet. */
 async function closedWriters({ db, ks }: World) {
@@ -178,7 +171,7 @@ async function recovery(world: World) {
   const settled = await effects(db);
   await world.as('staff', async () => {
     const { auth } = await import('@/lib/auth');
-    await auth.api.getSession({ headers: request.current?.() ?? new Headers() });
+    await auth.api.getSession({ headers: readHeaders() });
   });
   const renewed = await effects(db);
   expect(renewed.sessionVersions).not.toBe(settled.sessionVersions);
@@ -270,10 +263,7 @@ async function lastSeat(world: World) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe.skipIf(!required)('staff import actions under the restricted login', () => {
-  it.each([
-    ['the default pool', undefined],
-    ['a pool of one', '1'],
-  ])(
+  it.each(ACTION_RLS_POOLS)(
     'denies, records, recovers and arbitrates with %s',
     async (_name, connections) => {
       await withWorld(bindHeaders, connections, async world => {

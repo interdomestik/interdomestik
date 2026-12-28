@@ -38,6 +38,11 @@ export type World = Readonly<{
 }>;
 type Selection = Readonly<{ rows: readonly number[]; predecessor?: string; entity?: string }>;
 
+export const ACTION_RLS_POOLS = [
+  ['the default pool', undefined],
+  ['a pool of one', '1'],
+] as const;
+
 export async function withWorld(
   bindHeaders: (read: (() => Headers) | null) => void,
   connections: string | undefined,

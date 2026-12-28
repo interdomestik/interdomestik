@@ -1,6 +1,7 @@
 'use client';
 
 import { ImportStatusCard } from '@/components/membership/member-import-card';
+import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
 import { cn } from '@interdomestik/ui';
@@ -17,7 +18,7 @@ import {
 import { useReview } from '../review/use-review';
 import { MemberImportDecisionDialog } from './MemberImportDecisionDialog';
 import { MemberImportReviewHistory } from './MemberImportReviewHistory';
-import { RetryCard, ReviewCard, WORK } from './ReviewCard';
+import { ReviewCard, WORK } from './ReviewCard';
 import { useReviewText } from './use-review-text';
 
 const FOCUS: Record<FocusTarget, string> = {
@@ -102,11 +103,11 @@ function Opened({ head, foot }: Frame): React.JSX.Element {
             )}
           >
             {uncertain && (
-              <RetryCard
+              <ImportRetryCard
                 testId="import-review-uncertain"
                 title={t('loadError')}
                 beside
-                dispatch={dispatch}
+                onRetry={() => dispatch({ type: 'retry' })}
               />
             )}
             {/* Another epoch is another card: nothing a component remembers comes with it. */}

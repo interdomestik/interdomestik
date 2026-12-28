@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@interdomestik/ui';
+import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import { viewOf, type Event, type ImportRequest, type State } from '../staff-import-state';
@@ -18,41 +18,6 @@ export const WORK = {
   outcome: 'checkingOutcome',
 } as const satisfies Partial<Record<ImportRequest['kind'], string>>;
 
-export function RetryCard({
-  testId,
-  title,
-  text,
-  beside = false,
-  dispatch,
-}: Readonly<{
-  testId: string;
-  title: string;
-  text?: string;
-  /** Beside the card it concerns: a red notice, not a page state. */
-  beside?: boolean;
-  dispatch: Dispatch<Event>;
-}>) {
-  const t = useTranslations('sponsors.memberImportStaff');
-  return (
-    <ImportStatusCard
-      testId={testId}
-      look={beside ? 'failed' : 'error'}
-      title={title}
-      text={text}
-      actions={
-        <Button
-          type="button"
-          variant={beside ? 'outline' : undefined}
-          data-import-retry=""
-          onClick={() => dispatch({ type: 'retry' })}
-        >
-          {t('retry')}
-        </Button>
-      }
-    />
-  );
-}
-
 /** Exactly one card for the current view. */
 export function StaffImportCard({
   state,
@@ -66,12 +31,12 @@ export function StaffImportCard({
   }
   if (view === 'error' || view === 'refused') {
     return (
-      <RetryCard
+      <ImportRetryCard
         testId={`staff-import-${view}`}
         title={view === 'refused' ? t('result.refused.title') : t('loadError')}
         // Without the history nothing can end an open submission, so the card says that it still waits.
         text={owed ? t('result.unknown.text') : undefined}
-        dispatch={dispatch}
+        onRetry={() => dispatch({ type: 'retry' })}
       />
     );
   }

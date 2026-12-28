@@ -1,8 +1,7 @@
 import messages from '@/messages/en/sponsors.json';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { useEffect, useState } from 'react';
 import { beforeEach, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -22,8 +21,12 @@ vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ refresh: mocks.refreshShe
 // The real catalogue and formatter, so a missing key or a false sentence fails here.
 vi.mock('next-intl', importActual => importActual());
 
-import { hold } from '@/components/membership/member-import-sealed';
-import { MemberImportSession } from '@/components/membership/member-import-session';
+import {
+  PersonalImportScreen,
+  resetImportScreen,
+  resumeList,
+} from '@/components/membership/member-import-screen.test-support';
+export { deferred, settle } from '@/components/membership/member-import-screen.test-support';
 import { ImportTestAccount } from '@/components/membership/member-import-account.test-support';
 import { MemberImportReview } from './MemberImportReview';
 
@@ -83,14 +86,6 @@ export const recorded = (effect = 'rejected', current = effect, patch = {}) =>
 export const decided = (shown = past()) => success({ status: 'decided', item: shown });
 export const unknown = success({ status: 'unknown' });
 export const failure = (code: string) => ({ success: false, error: 'x', code });
-export function deferred() {
-  let resolve!: (value: unknown) => void;
-  const promise = new Promise(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 export type User = ReturnType<typeof userEvent.setup>;
 export const screenOf = () => (
   <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
@@ -100,23 +95,11 @@ export const screenOf = () => (
   </NextIntlClientProvider>
 );
 export const show = () => render(screenOf());
-/**
- * The page keys the screen by the signed-in person, and its refresh gives another person a new
- * screen. Here `first` opened it, and a refresh finds `next` signed in.
- */
-export function Personal({ first, next }: Readonly<{ first: string; next: string }>) {
-  const [person, setPerson] = useState(first);
-  useEffect(() => {
-    mocks.refreshShell.mockImplementation(() => setPerson(next));
-  }, [next]);
+export function Personal(props: Readonly<{ first: string; next: string }>) {
   return (
-    <NextIntlClientProvider locale="en" timeZone="Europe/Skopje" messages={messages}>
-      <MemberImportSession>
-        <ImportTestAccount>
-          <MemberImportReview key={person} />
-        </ImportTestAccount>
-      </MemberImportSession>
-    </NextIntlClientProvider>
+    <PersonalImportScreen {...props} refreshShell={mocks.refreshShell}>
+      {person => <MemberImportReview key={person} />}
+    </PersonalImportScreen>
   );
 }
 export async function start(user = userEvent.setup()) {
@@ -157,35 +140,11 @@ export async function renew(user: User, answer: unknown = ready({ proof: 'proof-
   await user.click(screen.getByTestId('import-review-renew'));
 }
 
-/** Answers a pending request and lets React finish the update. */
-export const settle = (request: ReturnType<typeof deferred>, value: unknown) =>
-  act(async () => {
-    request.resolve(value);
-    await Promise.resolve();
-  });
-/** The tab regains focus; resolves when the list read it starts has been answered. */
-export async function resume(answer?: unknown) {
-  if (answer) mocks.list.mockResolvedValueOnce(answer);
-  const before = mocks.list.mock.calls.length;
-  await act(async () => {
-    globalThis.dispatchEvent(new Event('focus'));
-    await Promise.resolve();
-  });
-  await waitFor(() => {
-    if (mocks.list.mock.calls.length === before) throw new Error('no list read was started');
-  });
-  await act(async () => {
-    await mocks.list.mock.results.at(-1)?.value;
-  });
-}
+export const resume = (answer?: unknown) => resumeList(mocks.list, answer);
 
 export function installScreenMocks() {
   beforeEach(() => {
-    // Every test is a new tab.
-    hold('review', null, null);
-    for (const mock of Object.values(mocks)) mock.mockReset();
-    // jsdom has no layout, so it cannot scroll.
-    Element.prototype.scrollIntoView = vi.fn();
+    resetImportScreen('review', mocks);
     mocks.list.mockResolvedValue(lists());
     mocks.review.mockResolvedValue(ready());
     mocks.decide.mockResolvedValue(recorded());

@@ -5,9 +5,10 @@ import { useRef } from 'react';
 import { Check } from 'lucide-react';
 import { statusOf, type Note, type Owed, type State } from '../staff-import-state';
 import { useStaffImport } from '../use-staff-import';
-import { RetryCard, StaffImportCard, WORK } from './StaffImportCard';
+import { StaffImportCard, WORK } from './StaffImportCard';
 import { StaffMemberImportHistory } from './StaffMemberImportHistory';
 import { ImportStatusCard } from '@/components/membership/member-import-card';
+import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
 import { useMemberImportFocus } from '@/components/membership/use-member-import-focus';
 import { useMemberImportOpening } from '@/components/membership/use-member-import-opening';
 import { useStaffImportText } from './use-staff-import-text';
@@ -120,11 +121,11 @@ function Opened(): React.JSX.Element {
       >
         <div className="w-full min-w-0 max-w-[40rem] space-y-4">
           {uncertain && (
-            <RetryCard
+            <ImportRetryCard
               testId="staff-import-uncertain"
               title={t('loadError')}
               beside
-              dispatch={dispatch}
+              onRetry={() => dispatch({ type: 'retry' })}
             />
           )}
           {/* Another epoch is another card: no tick, file field or open warning comes with it. */}
