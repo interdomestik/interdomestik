@@ -270,7 +270,12 @@ test('agent date reads use the restricted role and retain the existing visibilit
       });
     },
     () => [
-      () => leadIds.length && adminDb.delete(memberLeads).where(inArray(memberLeads.id, leadIds)),
+      async () => {
+        // A failure before the first contact leaves this list empty; the cleanup must not hide it.
+        if (leadIds.length > 0) {
+          await adminDb.delete(memberLeads).where(inArray(memberLeads.id, leadIds));
+        }
+      },
       () => adminDb.delete(subscriptions).where(inArray(subscriptions.userId, userIds)),
       () => adminDb.delete(agentClients).where(inArray(agentClients.memberId, userIds)),
       () => adminDb.delete(user).where(inArray(user.id, userIds)),
