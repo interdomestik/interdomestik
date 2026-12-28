@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from '@playwrigh
 import mkHero from '../src/messages/mk/hero.json';
 import sqHero from '../src/messages/sq/hero.json';
 import { declineCookies } from './fixtures/cookie-choice';
-import { openPublicHomeRow } from './fixtures/public-home-rows';
+import { expectDisplayOnlyPricing, openPublicHomeRow } from './fixtures/public-home-rows';
 import {
   withClosedNewSales,
   withClosedPublicIntake,
@@ -111,7 +111,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
   });
 
   for (const closed of ['sales', 'intake'] as const) {
-    test(`leads to no price page while the ${closed} switch is closed`, async ({
+    test(`shows plans without purchase while the ${closed} switch is closed`, async ({
       browser,
     }, info) => {
       const { copy, locale, office, publicEntry, tenant } = market(info);
@@ -119,16 +119,16 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       await withClosed(tenant, async () => {
         await withVisitor(browser, info, async page => {
           const story = await openStory(page, info, 'closed');
-          await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
+          const plans = page.getByTestId('public-home-plans');
+          const pricingLinks = page.locator('a[href*="/pricing"]');
+          await expect(pricingLinks).toHaveCount(1);
+          await expect(pricingLinks.and(plans)).toHaveAttribute('href', /\/pricing$/);
           await expect(story).toContainText(copy.membership.closedNote);
           await expect(
             story.getByRole('link', { name: copy.membership.memberAction })
           ).toHaveAttribute('href', /\/login$/);
           // Joining is a question to the office, which the visitor sends by hand.
           await declineCookies(page);
-          await page.getByTestId('public-home-plans').click();
-          await expect(page.getByTestId('public-step-member')).toBeVisible();
-          await page.keyboard.press('Escape');
           await story.getByRole('link', { name: copy.membership.askAction }).click();
           const step = page.getByTestId('public-step-member');
           await expect(step.getByTestId('public-step-whatsapp')).toHaveAttribute(
@@ -137,6 +137,10 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
           );
           await page.keyboard.press('Escape');
           await expect(step).toHaveCount(0);
+
+          await plans.click();
+          await expect(page).toHaveURL(url => url.pathname === routes.pricing(locale));
+          await expectDisplayOnlyPricing(page);
 
           await gotoApp(page, routes.login(locale), info, { marker: 'auth-ready' });
           await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);

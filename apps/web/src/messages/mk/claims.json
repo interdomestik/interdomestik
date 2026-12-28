@@ -18,7 +18,7 @@
     "memberList": {
       "back": "Почетна за членот",
       "newCase": "Нов случај",
-      "closedFilter": "Решени",
+      "closedFilter": "Затворени",
       "chassis": "Додајте фотографија од бројот на шасијата.",
       "searchPlaceholder": "Барај...",
       "resultStatus": "Страница {page} од {pages}: {count, plural, one {# случај} other {# случаи}}",

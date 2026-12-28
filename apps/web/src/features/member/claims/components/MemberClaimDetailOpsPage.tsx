@@ -34,6 +34,7 @@ import {
 
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
+  informationRequestUploads?: ReactNode;
   hasSeenRequestEvidence?: boolean;
   turn: MemberCaseTurn;
   phase: ReactNode;
@@ -51,6 +52,7 @@ export function MemberClaimDetailOpsPage({
   claim,
   currentUser,
   informationRequests,
+  informationRequestUploads,
   hasSeenRequestEvidence,
   turn,
   phase,
@@ -245,6 +247,7 @@ export function MemberClaimDetailOpsPage({
               className="min-w-0 scroll-mt-24"
               tabIndex={-1}
             >
+              {informationRequestUploads}
               {canUpload && turn.kind === 'member' && !requestLinksFromHero && (
                 <CaseDocumentLink
                   claimId={claim.id}

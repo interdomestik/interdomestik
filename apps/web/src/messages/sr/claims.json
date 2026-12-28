@@ -18,7 +18,7 @@
     "memberList": {
       "back": "Početna za članove",
       "newCase": "Novi slučaj",
-      "closedFilter": "Rešeni",
+      "closedFilter": "Zatvoreni",
       "chassis": "Dodajte fotografiju broja šasije.",
       "searchPlaceholder": "Pretraga...",
       "resultStatus": "Strana {page} od {pages}: {count, plural, one {# slučaj} few {# slučaja} other {# slučajeva}}",

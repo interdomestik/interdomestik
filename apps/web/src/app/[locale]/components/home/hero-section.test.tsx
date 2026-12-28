@@ -167,28 +167,26 @@ describe('HeroSection', () => {
   });
 
   it.each([
-    { salesOpen: true, publicIntakeOpen: true, plans: '/pricing', accident: '#free-start-intake' },
+    { salesOpen: true, publicIntakeOpen: true, accident: '#free-start-intake' },
     {
       salesOpen: false,
       publicIntakeOpen: true,
-      plans: '#contact-us',
       accident: '#free-start-intake',
     },
     {
       salesOpen: false,
       publicIntakeOpen: false,
-      plans: '#contact-us',
       accident: '#vehicle-guidance',
     },
   ])(
     'uses the real plans and accident destinations with switches $salesOpen/$publicIntakeOpen',
-    ({ salesOpen, publicIntakeOpen, plans, accident }) => {
+    ({ salesOpen, publicIntakeOpen, accident }) => {
       render(
         <PublicHomeScope salesOpen={salesOpen}>
           <HeroSection publicIntakeOpen={publicIntakeOpen} locale="sq" />
         </PublicHomeScope>
       );
-      expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', plans);
+      expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', '/pricing');
       const { name } = pricingMessagesByLocale.sq.standard;
       expect(screen.getByText(`${name} · 20 €/vit`)).toBeVisible();
       expect(screen.getByTestId('public-home-view')).not.toHaveTextContent(/undefined\s*\/vit/);
