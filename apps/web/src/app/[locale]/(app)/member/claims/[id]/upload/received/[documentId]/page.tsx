@@ -4,9 +4,12 @@ import { getMemberClaimDetail } from '@/features/claims/tracking/server/getMembe
 import { MemberUploadReceived } from '@/features/member/claims/upload/member-upload-received';
 import { MemberUploadUnread } from '@/features/member/claims/upload/member-upload-unread';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
+import { getInformationRequests } from '@interdomestik/domain-claims';
 import * as Sentry from '@sentry/nextjs';
 import { setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+
+import { withMemberActorRoleOnSession } from '../../../../../actor-role-on-session';
 
 type Props = Readonly<{ params: Promise<{ locale: string; id: string; documentId: string }> }>;
 
@@ -33,14 +36,31 @@ export default async function MemberUploadReceivedPage({ params }: Props) {
 
   const document = read.claim?.documents.find(item => item.id === documentId && item.sentByViewer);
   if (!read.claim || !document) return notFound();
+
+  const { session, authority } = admission.authorized;
+  const requests = await getInformationRequests(
+    withMemberActorRoleOnSession(session),
+    authority,
+    id
+  ).catch((error: unknown) => {
+    Sentry.captureException(error);
+    return null;
+  });
+  const request = requests?.find(
+    item =>
+      item.status === 'open' && item.evidence.some(evidence => evidence.documentId === document.id)
+  );
+
   return (
     <MemberUploadReceived
       caseHref={caseHref}
       caseTitle={read.claim.title}
+      claimId={id}
       documentName={document.name}
       locale={locale}
       receivedAt={document.storedAt?.toISOString() ?? null}
       reference={read.claim.reference}
+      requestId={request?.requestId}
     />
   );
 }

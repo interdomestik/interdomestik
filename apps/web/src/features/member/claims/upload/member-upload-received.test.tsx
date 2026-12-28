@@ -24,6 +24,7 @@ function received(
       <MemberUploadReceived
         caseHref="/member/claims/claim-1"
         caseTitle="Dëm në parking"
+        claimId="claim-1"
         documentName="preventivi.pdf"
         locale={locale}
         receivedAt="2026-12-24T10:20:00.000Z"
@@ -42,6 +43,18 @@ describe('MemberUploadReceived', () => {
     expect(screen.getByTestId('member-upload-received-at')).toHaveTextContent('24.12.2026 11:20');
     const copy = (locale === 'sq' ? sq : mk).claims.memberCase;
     expect(screen.getByText(copy.turn.office)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: copy.request.addAnother })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sq', 'Shtoni edhe një dokument'],
+    ['mk', 'Додајте уште еден документ'],
+  ] as const)('offers another document for the same request in %s', (locale, label) => {
+    received(locale, { requestId: 'request-1' });
+    expect(screen.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+      'href',
+      '/member/claims/claim-1/upload?request=request-1'
+    );
   });
 
   it('invents neither a time nor a reference', () => {
