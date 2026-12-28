@@ -35,7 +35,11 @@ test.describe('C1: Clarity Hardening - No Mixed Surfaces', () => {
     await gotoApp(page, `/${locale}/agent`, testInfo, { marker: 'dashboard-page-ready' });
     await expect(page).toHaveURL(new RegExp(`/${locale}/agent$`));
 
-    await page.getByTestId('agent-home-more').filter({ visible: true }).locator('summary').click();
+    await page
+      .getByTestId('agent-home-more')
+      .filter({ visible: true })
+      .locator('> summary')
+      .click();
     // Dashboard usually doesn't have the generic "portal-surface-indicator" if it's the rich dashboard
     // But we can check for dashboard specific elements
     await expect(
