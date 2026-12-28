@@ -134,11 +134,16 @@ function individualDeliveryStatus(status: DeliveryPage['status']) {
     isNotNull(notices.authorizedAt),
     sql`${notices.leaseUntil} <= statement_timestamp()`
   );
-  const definite = inArray(notices.lastErrorCode, definiteRenewalFailureCodes);
   if (status === 'failed') {
-    return or(eq(notices.state, 'failed'), and(expiredAuthorization, definite));
+    return or(
+      eq(notices.state, 'failed'),
+      and(expiredAuthorization, inArray(notices.lastErrorCode, definiteRenewalFailureCodes))
+    );
   }
-  return and(expiredAuthorization, sql`NOT coalesce(${definite}, false)`);
+  return and(
+    expiredAuthorization,
+    sql`NOT coalesce(${notices.lastErrorCode} in ${definiteRenewalFailureCodes}, false)`
+  );
 }
 
 function individualDeliveryCause(status: DeliveryPage['status'], code: string | null) {

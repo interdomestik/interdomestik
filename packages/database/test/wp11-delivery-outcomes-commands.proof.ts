@@ -58,16 +58,16 @@ export async function proveOutcomeReservation(admin: Sql, role: string) {
     admin,
     home,
     async tx => {
-      const [clock] = await tx.execute<{ started: string }>(
-        sql`select transaction_timestamp() as started`
-      );
       await tx.execute(sql`select pg_sleep(0.01)`);
       const result = await reserveDeliveryOutcome(tx, input);
       assert.ok(result.inserted);
       assert.equal(result.outcome.state, 'reserved');
       assert.equal(result.outcome.attempts, 0);
       assert.equal(result.outcome.updatedAt, result.outcome.createdAt);
-      assert.ok(Date.parse(result.outcome.createdAt) > Date.parse(clock.started));
+      const [clock] = await tx.execute<{ afterStart: boolean }>(
+        sql`select ${result.outcome.createdAt}::timestamptz > transaction_timestamp() as "afterStart"`
+      );
+      assert.equal(clock.afterStart, true);
       assert.deepEqual(await readDeliveryOutcome(tx, input.id), result.outcome);
       assert.deepEqual(await reserveDeliveryOutcome(tx, input), {
         inserted: false,
@@ -82,8 +82,20 @@ export async function proveOutcomeReservation(admin: Sql, role: string) {
     foreign,
     async tx => {
       assert.equal(await readDeliveryOutcome(tx, input.id), undefined);
+      assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
+      // Probe RLS directly as well, without the production queries' tenant predicates.
+      const visible = await tx.execute(
+        sql`select id from public.notification_delivery_outcomes where id = ${input.id}`
+      );
+      const altered = await tx.execute(sql`update public.notification_delivery_outcomes
+        set state = 'dispatching', lease_token = ${randomUUID()}
+        where id = ${input.id} returning id`);
+      assert.equal(visible.length, 0);
+      assert.equal(altered.length, 0);
       const result = await reserveDeliveryOutcome(tx, input);
       assert.ok(result.inserted);
+      assert.equal(result.outcome.state, 'reserved');
+      assert.deepEqual(await readDeliveryOutcome(tx, input.id), result.outcome);
       assert.equal(await authorizeDeliveryOutcome(tx, first, future), undefined);
       return result.reservation;
     },
@@ -151,7 +163,14 @@ async function proveOutcomeFinishes(admin: Sql) {
   );
 }
 
-async function proveOutcomeExpiry(admin: Sql, pending: string, dispatching: string, token: string) {
+async function proveOutcomeExpiry(admin: Sql, pending: string) {
+  const { reservation, lease } = await withOutcomeRuntime(admin, home, async tx => {
+    const reservation = await reserveEmail(tx);
+    const lease = await authorizeDeliveryOutcome(tx, reservation, future);
+    assert.ok(lease);
+    return { reservation, lease };
+  });
+  const dispatching = reservation.id;
   // Set the fixture clock fields, restoring the trigger before the restricted role runs.
   await admin.begin(async tx => {
     await tx`alter table notification_delivery_outcomes disable trigger notification_delivery_outcomes_guard`;
@@ -168,7 +187,9 @@ async function proveOutcomeExpiry(admin: Sql, pending: string, dispatching: stri
   });
   const sent = { state: 'sent', causeCode: null } as const;
   await assert.rejects(
-    withOutcomeRuntime(admin, home, tx => finishDeliveryOutcome(tx, dispatching, sent, token)),
+    withOutcomeRuntime(admin, home, tx =>
+      finishDeliveryOutcome(tx, dispatching, sent, lease.leaseToken)
+    ),
     invalidTransition
   );
   await withOutcomeRuntime(admin, home, async tx => {
@@ -193,8 +214,18 @@ async function proveOutcomeExpiry(admin: Sql, pending: string, dispatching: stri
     assert.equal(held?.causeCode, 'finish_missing');
     assert.equal(held?.attempts, 1);
     assert.equal(held?.finishedAt, held?.updatedAt);
+    assert.equal(await authorizeDeliveryOutcome(tx, reservation, future), undefined);
     await verifyList();
   });
+  // The trigger must also reject reauthorization at the database boundary.
+  await assert.rejects(
+    withOutcomeRuntime(admin, home, tx =>
+      tx.execute(sql`update public.notification_delivery_outcomes
+        set state = 'dispatching', lease_token = ${randomUUID()}
+        where tenant_id = ${home} and id = ${dispatching}`)
+    ),
+    invalidTransition
+  );
   await withOutcomeRuntime(admin, foreign, async tx => {
     for (const status of ['failed', 'unconfirmed'] as const) {
       assert.deepEqual(await projectDeliveryOutcomes(tx, { status, limit: 25 }), []);
@@ -202,42 +233,45 @@ async function proveOutcomeExpiry(admin: Sql, pending: string, dispatching: stri
   });
 }
 
-export async function proveOutcomeCommands(admin: Sql) {
+async function proveSharedOutcomeId(admin: Sql) {
   const { first: reservation, second } = await proveOutcomeReservation(admin, runtimeRole);
+  const readState = (tenant: string) =>
+    withOutcomeRuntime(
+      admin,
+      tenant,
+      async tx => (await readDeliveryOutcome(tx, reservation.id))?.state
+    );
+  assert.equal(await readState(home), 'reserved');
+  assert.equal(await readState(foreign), 'reserved');
   const authorize = () =>
     withOutcomeRuntime(admin, home, tx => authorizeDeliveryOutcome(tx, reservation, future));
   const results = await Promise.all([authorize(), authorize()]);
   assert.equal(results.filter(Boolean).length, 1);
   const authorization = results[0] ?? results[1];
   assert.ok(authorization);
+  assert.equal(await readState(foreign), 'reserved');
   const sent = { state: 'sent', causeCode: null } as const;
-  await assert.rejects(
-    withOutcomeRuntime(admin, home, tx =>
-      finishDeliveryOutcome(tx, reservation.id, sent, randomUUID())
-    ),
-    invalidTransition
-  );
+  const finish = (tenant: string, token: string) =>
+    withOutcomeRuntime(admin, tenant, tx => finishDeliveryOutcome(tx, reservation.id, sent, token));
+  await assert.rejects(finish(home, randomUUID()), invalidTransition);
   const foreignLease = await withOutcomeRuntime(admin, foreign, tx =>
     authorizeDeliveryOutcome(tx, second, future)
   );
   assert.ok(foreignLease);
-  await assert.rejects(
-    withOutcomeRuntime(admin, foreign, tx =>
-      finishDeliveryOutcome(tx, second.id, sent, authorization.leaseToken)
-    ),
-    invalidTransition
-  );
-  await withOutcomeRuntime(admin, foreign, async tx => {
-    const finished = await finishDeliveryOutcome(tx, second.id, sent, foreignLease.leaseToken);
-    assert.equal(finished?.state, 'sent');
-  });
-  assert.equal(
-    (await withOutcomeRuntime(admin, home, tx => readDeliveryOutcome(tx, reservation.id)))?.state,
-    'dispatching'
-  );
+  await assert.rejects(finish(foreign, authorization.leaseToken), invalidTransition);
+  assert.equal((await finish(home, authorization.leaseToken))?.state, 'sent');
+  assert.equal(await readState(foreign), 'dispatching');
+  assert.equal((await finish(foreign, foreignLease.leaseToken))?.state, 'sent');
+  assert.equal(await readState(home), 'sent');
+}
+
+export async function proveOutcomeCommands(admin: Sql) {
+  await proveSharedOutcomeId(admin);
   const pending = await withOutcomeRuntime(admin, home, reserveEmail);
   await assert.rejects(
-    withOutcomeRuntime(admin, home, tx => finishDeliveryOutcome(tx, pending.id, sent)),
+    withOutcomeRuntime(admin, home, tx =>
+      finishDeliveryOutcome(tx, pending.id, { state: 'sent', causeCode: null })
+    ),
     invalidTransition
   );
   await assert.rejects(
@@ -247,5 +281,5 @@ export async function proveOutcomeCommands(admin: Sql) {
     invalidTransition
   );
   await proveOutcomeFinishes(admin);
-  await proveOutcomeExpiry(admin, pending.id, reservation.id, authorization.leaseToken);
+  await proveOutcomeExpiry(admin, pending.id);
 }
