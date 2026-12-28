@@ -1,5 +1,5 @@
 .home {
-  max-width: 50rem;
+  max-width: 43rem;
   margin-inline: auto;
   padding-block: clamp(0.25rem, 2vw, 2rem);
   min-width: 0;
@@ -62,10 +62,19 @@
   min-width: 0;
 }
 
-.artRow h2 {
+.heroCopy,
+.artRow > h2 {
   flex: 1 1 6rem;
   min-width: 0;
+}
+
+.artRow h2 {
   font-weight: 700;
+}
+
+.hero .heroIntro {
+  font-weight: 400;
+  color: hsl(var(--muted-foreground));
 }
 
 .art {

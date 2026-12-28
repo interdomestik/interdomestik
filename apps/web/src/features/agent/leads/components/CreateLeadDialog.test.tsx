@@ -34,8 +34,8 @@ vi.mock('sonner', () => ({
 
 import { CreateLeadDialog } from './CreateLeadDialog';
 
-function openAndFill() {
-  render(<CreateLeadDialog />);
+function openAndFill(registration = false) {
+  render(<CreateLeadDialog registration={registration} />);
   fireEvent.click(screen.getByTestId('new-lead-button'));
   fireEvent.change(screen.getByTestId('lead-form-firstname'), { target: { value: 'Arta' } });
   fireEvent.change(screen.getByTestId('lead-form-lastname'), { target: { value: 'Krasniqi' } });
@@ -82,6 +82,25 @@ describe('CreateLeadDialog', () => {
     expect(screen.getByTestId('lead-form-email')).toBeRequired();
     expect(screen.getByTestId('lead-form-phone')).toBeRequired();
     expect(screen.getByTestId('lead-form-notice')).toHaveTextContent('notice.body');
+    expect(screen.getByTestId('lead-form-submit')).toBeDisabled();
+    submit();
+    expect(hoisted.createLeadAction).not.toHaveBeenCalled();
+  });
+
+  it('starts registration with the required fields and refuses submission without consent', () => {
+    openAndFill(true);
+    const form = screen.getByTestId('create-lead-form');
+    const firstInputs = [...form.querySelectorAll('input')].slice(0, 4);
+    expect(firstInputs.map(input => input.name)).toEqual([
+      'firstName',
+      'lastName',
+      'phone',
+      'email',
+    ]);
+    firstInputs.forEach(input => expect(input).toBeRequired());
+    expect(screen.getByTestId('lead-form-details')).not.toHaveAttribute('open');
+    expect(screen.getByTestId('lead-form-notice')).toHaveTextContent('notice.body');
+    expect(screen.getByText('notice.attestation')).toBeInTheDocument();
     expect(screen.getByTestId('lead-form-submit')).toBeDisabled();
     submit();
     expect(hoisted.createLeadAction).not.toHaveBeenCalled();

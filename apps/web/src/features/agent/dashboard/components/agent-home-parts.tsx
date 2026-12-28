@@ -53,23 +53,57 @@ export function AgentPhoneArt() {
   );
 }
 
+export function AgentMemberArt() {
+  return (
+    <svg className={styles.art} viewBox="0 0 145 112" fill="none" aria-hidden="true">
+      <circle cx="111" cy="31" r="24" fill="hsl(var(--warning-soft))" />
+      <path d="M5 70Q24 24 68 23T142 70Q145 104 64 104T5 70" fill="hsl(var(--primary-mark))" />
+      <path
+        d="M8 85Q42 60 86 79T139 66Q143 105 62 104 16 104 8 85"
+        fill="hsl(var(--success-soft))"
+      />
+      <g stroke="hsl(var(--foreground))" strokeWidth="2.6" transform="rotate(-9 70 58)">
+        <rect x="17" y="25" width="104" height="65" rx="10" fill="hsl(var(--card))" />
+        <path d="M18 41h102" />
+        <path d="M19 39v-5q0-8 8-8h84q9 0 9 8v5" fill="hsl(var(--primary) / .65)" stroke="none" />
+        <circle cx="43" cy="56" r="8" fill="hsl(var(--primary-mark))" />
+        <path d="M29 78q1-12 14-12t14 12Z" fill="hsl(var(--primary-mark))" />
+        <path d="M69 55h35M69 65h24" strokeLinecap="round" />
+      </g>
+      <circle
+        cx="112"
+        cy="78"
+        r="22"
+        stroke="hsl(var(--foreground))"
+        strokeWidth="2.6"
+        fill="hsl(var(--success))"
+      />
+      <path
+        d="m101 78 8 8 14-16"
+        stroke="hsl(var(--success-foreground))"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function AgentHomeDisclosure({
   children,
   count,
   icon: Icon,
   label,
-  open,
   testId,
 }: Readonly<{
   children: ReactNode;
   count?: string;
   icon?: LucideIcon;
   label: string;
-  open?: boolean;
   testId: string;
 }>) {
   return (
-    <details open={open} className={styles.disclosure} data-slot="card" data-testid={testId}>
+    <details className={styles.disclosure} data-slot="card" data-testid={testId}>
       <summary className={styles.summary}>
         {Icon && <Icon aria-hidden="true" />}
         <span className={styles.label}>{label}</span>

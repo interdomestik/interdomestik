@@ -4,7 +4,14 @@
       "title": "Agent",
       "logConversation": "Log conversation",
       "selectedContact": "Selected contact",
-      "addContact": "Add contact",
+      "registration": {
+        "title": "New member",
+        "intro": "Start with a contact.",
+        "start": "Register member",
+        "details": "Company and notes",
+        "saved": "Contact saved",
+        "again": "Register another"
+      },
       "firstContact": "Add your first contact",
       "myMembers": "My members"
     },
@@ -292,15 +299,9 @@
         "saved": "Outcome saved.",
         "failed": "The outcome could not be saved."
       },
-      "title": "Agent Pro Workspace",
-      "subtitle": "Advanced tools and controls for power users.",
-      "switch_to_lite": "Switch to Lite",
       "cards": {
         "leads": {
-          "title": "Leads (Pro)",
-          "headline": "Manage All",
-          "description": "Advanced filtering, bulk actions, and exports.",
-          "action_text": "Open Leads"
+          "action_text": "Open contacts"
         },
         "reports": {
           "title": "Reports",

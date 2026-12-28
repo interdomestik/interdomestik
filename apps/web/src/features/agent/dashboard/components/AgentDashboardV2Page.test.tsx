@@ -157,11 +157,16 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(within(card).queryByRole('button', { name: 'home.logConversation' })).toBeNull();
   });
 
-  it('uses one open create form when contact reads are empty and offers no sale', async () => {
+  it('leads with one registration card when contact reads are empty and offers no sale', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
     expect(screen.getByTestId('agent-home-empty')).toBeInTheDocument();
-    expect(screen.getByTestId('agent-home-add')).toHaveAttribute('open');
-    expect(screen.getAllByRole('form', { name: 'New contact' })).toHaveLength(1);
+    const registration = screen.getByTestId('agent-home-add');
+    expect(registration.parentElement?.firstElementChild).toBe(registration);
+    expect(
+      within(registration).getByRole('heading', { name: 'home.registration.title' })
+    ).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Register member' })).toHaveLength(1);
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
     expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
   });
 
@@ -190,7 +195,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
   it('offers members and no contact or sale control at standard tier', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'standard' }));
     expect(screen.getByTestId('agent-home-members')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add contact' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register member' })).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     expect(container.querySelector('a[href="/agent/pos"]')).not.toBeInTheDocument();
     expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();
@@ -202,6 +207,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       user: { id: 'staff-1', role: 'staff', branchId: 'branch-1' },
     });
     render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(screen.queryByTestId('agent-home-add')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-members')).not.toBeInTheDocument();
     expect(hoisted.getAgentUsersCore).not.toHaveBeenCalled();
     expect(hoisted.readAgentHomeCrmContact).not.toHaveBeenCalled();

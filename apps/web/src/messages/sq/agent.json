@@ -4,7 +4,14 @@
       "title": "Agjenti",
       "logConversation": "Shëno bisedën",
       "selectedContact": "Kontakti i zgjedhur",
-      "addContact": "Shto kontakt",
+      "registration": {
+        "title": "Anëtar i ri",
+        "intro": "Nis me kontaktin.",
+        "start": "Regjistro anëtar",
+        "details": "Kompania dhe shënimet",
+        "saved": "Kontakti u ruajt",
+        "again": "Regjistro një tjetër"
+      },
       "firstContact": "Shtoni kontaktin e parë",
       "myMembers": "Anëtarët e mi"
     },
@@ -292,15 +299,9 @@
         "saved": "Rezultati u ruajt.",
         "failed": "Rezultati nuk u ruajt."
       },
-      "title": "Hapësira Pro e Agjentit",
-      "subtitle": "Mjete të avancuara dhe kontrolle për përdoruesit e avancuar.",
-      "switch_to_lite": "Kalo në Lite",
       "cards": {
         "leads": {
-          "title": "Kontaktet e mundshme (Pro)",
-          "headline": "Menaxho të gjitha",
-          "description": "Filtrim i avancuar, veprime në grup dhe eksporte.",
-          "action_text": "Hap Kontaktet e mundshme"
+          "action_text": "Hap kontaktet"
         },
         "reports": {
           "title": "Raportet",

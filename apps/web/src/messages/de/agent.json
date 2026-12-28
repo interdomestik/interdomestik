@@ -4,7 +4,14 @@
       "title": "Vertriebsagent",
       "logConversation": "Gespräch festhalten",
       "selectedContact": "Ausgewählter Kontakt",
-      "addContact": "Kontakt hinzufügen",
+      "registration": {
+        "title": "Neues Mitglied",
+        "intro": "Beginne mit dem Kontakt.",
+        "start": "Mitglied registrieren",
+        "details": "Unternehmen und Notizen",
+        "saved": "Kontakt gespeichert",
+        "again": "Weiteres Mitglied registrieren"
+      },
       "firstContact": "Ersten Kontakt hinzufügen",
       "myMembers": "Meine Mitglieder"
     },
@@ -292,15 +299,9 @@
         "saved": "Ergebnis gespeichert.",
         "failed": "Das Ergebnis konnte nicht gespeichert werden."
       },
-      "title": "Agent-Pro-Arbeitsbereich",
-      "subtitle": "Erweiterte Werkzeuge und Steuerungen für erfahrene Nutzer.",
-      "switch_to_lite": "Zu Lite wechseln",
       "cards": {
         "leads": {
-          "title": "Interessenten (Pro)",
-          "headline": "Alle verwalten",
-          "description": "Erweiterte Filter, Massenaktionen und Exporte.",
-          "action_text": "Leads öffnen"
+          "action_text": "Kontakte öffnen"
         },
         "reports": {
           "title": "Berichte",

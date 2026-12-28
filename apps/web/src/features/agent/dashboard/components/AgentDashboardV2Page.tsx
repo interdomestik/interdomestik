@@ -9,7 +9,7 @@ import { isMember } from '@/lib/roles';
 import { formatNumber } from '@/lib/utils/number';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 import { Button, PageHead, Row, RowList } from '@interdomestik/ui';
-import { ArrowRight, Plus, UsersRound } from 'lucide-react';
+import { ArrowRight, UsersRound } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
@@ -18,6 +18,7 @@ import {
   AgentHomeDisclosure,
   AgentHomeMembersList,
   AgentHomeReadError,
+  AgentMemberArt,
   AgentPhoneArt,
 } from './agent-home-parts';
 import { AgentHomeTools } from './agent-home-tools';
@@ -73,6 +74,18 @@ export async function AgentDashboardV2Page({
       <PageHead title={t('home.title')} />
       <div className={styles.grid} data-contacts={canUseContacts}>
         <div className={styles.column} hidden={!canUseContacts}>
+          {canUseContacts && (
+            <section className={styles.hero} data-testid="agent-home-add">
+              <div className={styles.artRow}>
+                <div className={styles.heroCopy}>
+                  <h2 className="text-xl">{t('home.registration.title')}</h2>
+                  <p className={styles.heroIntro}>{t('home.registration.intro')}</p>
+                </div>
+                <AgentMemberArt />
+              </div>
+              <CreateLeadDialog registration />
+            </section>
+          )}
           {contact && (
             <section className={styles.hero} data-testid="agent-home-selected-contact">
               <p>{t('home.selectedContact')}</p>
@@ -109,20 +122,8 @@ export async function AgentDashboardV2Page({
             </section>
           )}
           {contacts.status === 'rejected' && readError}
-          {isEmpty ? (
-            <AgentHomeDisclosure
-              icon={Plus}
-              label={t('home.addContact')}
-              open
-              testId="agent-home-add"
-            >
-              <CreateLeadDialog inline />
-            </AgentHomeDisclosure>
-          ) : (
-            canUseContacts && <CreateLeadDialog triggerLabel={t('home.addContact')} />
-          )}
           {canUseContacts && !contact && !isEmpty && contacts.status === 'fulfilled' && (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="min-h-11 whitespace-normal">
               <Link href="/agent/leads">{tNav('agentLeads')}</Link>
             </Button>
           )}

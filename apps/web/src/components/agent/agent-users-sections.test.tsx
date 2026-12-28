@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentUsersSections } from './agent-users-sections';
 
@@ -54,6 +54,7 @@ vi.mock('@interdomestik/ui/components/badge', () => ({
 
 vi.mock('@interdomestik/ui/components/table', () => ({
   Table: ({ children }: { children: React.ReactNode }) => <table>{children}</table>,
+  TableCaption: ({ children }: { children: React.ReactNode }) => <caption>{children}</caption>,
   TableBody: ({ children }: { children: React.ReactNode }) => <tbody>{children}</tbody>,
   TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
   TableHead: ({ children }: { children: React.ReactNode }) => <th>{children}</th>,
@@ -189,8 +190,15 @@ describe('AgentUsersSections', () => {
 
   it('renders table headers', () => {
     render(<AgentUsersSections canOpenProfiles users={mockUsers} />);
-    expect(screen.getByText('User')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'User' })).toBeInTheDocument();
     expect(screen.getByText('Actions')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'User' });
+    const row = within(table).getByRole('row', { name: /john@example.com/i });
+    expect(within(row).getByRole('link', { name: 'View Profile' })).toHaveAttribute(
+      'href',
+      '/agent/clients/user-1'
+    );
+    expect(screen.getAllByText('john@example.com')).toHaveLength(1);
   });
   it('formats expiry using the page locale instead of the browser default', () => {
     render(

@@ -1,23 +1,15 @@
 'use client';
 
-import { membershipStatusKey } from '@/lib/utils/membership-status';
-
+import { OfficeTable } from '@/components/office/office-table';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { isMember } from '@/lib/roles';
+import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
+import { membershipStatusKey } from '@/lib/utils/membership-status';
 import { Button, cn } from '@interdomestik/ui';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
 import { Badge } from '@interdomestik/ui/components/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@interdomestik/ui/components/table';
 import { ChevronDown } from 'lucide-react';
-import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
@@ -72,7 +64,7 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
     <section className="min-w-0 rounded-md border bg-white">
       <button
         type="button"
-        className="flex w-full items-center justify-between px-4 py-3"
+        className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-3 [overflow-wrap:anywhere]"
         onClick={() => setOpen(prev => !prev)}
         aria-expanded={open}
       >
@@ -80,7 +72,10 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
           <h2 className="text-lg font-semibold">{title}</h2>
           <span className="text-sm text-muted-foreground">({count})</span>
         </div>
-        <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
+        <ChevronDown
+          aria-hidden="true"
+          className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')}
+        />
       </button>
       {open && <div className="border-t p-4">{children}</div>}
     </section>
@@ -117,102 +112,107 @@ export function AgentUsersSections({
     : needsAttentionRaw.slice(0, DISPLAY_LIMIT);
   const allMembers = showAllMembers ? allMembersRaw : allMembersRaw.slice(0, DISPLAY_LIMIT);
 
-  const renderTable = (
+  const renderRows = (
     rows: User[],
     isLimited: boolean,
     onExpand: () => void,
     totalCount: number
   ) => (
-    <div className="min-w-0 space-y-4">
-      <section
-        aria-label={t('headers.user')}
-        className="max-w-full overflow-x-auto [&>div]:overflow-visible"
-      >
-        <Table className="min-w-[40rem]">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('headers.user')}</TableHead>
-              <TableHead>{t('headers.status')}</TableHead>
-              <TableHead>{t('headers.plan')}</TableHead>
-              <TableHead>{t('headers.period_end')}</TableHead>
-              <TableHead className="text-right">{t('headers.actions')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map(member => {
-              const profileSegment = canOpenProfiles ? toLinkPathSegment(member.id, ['new']) : null;
-              return (
-                <TableRow
-                  key={member.id}
-                  className={member.unreadCount ? 'bg-amber-50/40 hover:bg-amber-50/60' : undefined}
+    <div className="min-w-0 space-y-4 [&_tr:has([data-client-attention])]:bg-warning-soft">
+      <OfficeTable
+        caption={t('headers.user')}
+        columns={[
+          { key: 'user', label: t('headers.user') },
+          { key: 'status', label: t('headers.status') },
+          { key: 'plan', label: t('headers.plan') },
+          { key: 'periodEnd', label: t('headers.period_end') },
+          { key: 'profile', label: t('headers.actions'), isAction: true },
+        ]}
+        rowTestId="agent-client-row"
+        rows={rows.map(member => {
+          const profileSegment = canOpenProfiles ? toLinkPathSegment(member.id, ['new']) : null;
+          return {
+            key: member.id,
+            cells: {
+              user: (
+                <div
+                  className="flex min-w-0 flex-wrap items-center gap-3"
+                  data-client-attention={member.unreadCount ? '' : undefined}
                 >
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={member.image || ''} />
-                        <AvatarFallback>{member.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex flex-col">
-                        <span className="font-medium text-foreground">{member.name}</span>
-                        <span className="text-xs text-muted-foreground font-mono">
-                          {member.email}
-                        </span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      className={cn(
-                        'font-medium text-[10px] uppercase tracking-wider',
-                        membershipStatusStyles[member.subscription?.status || 'none']
-                      )}
-                      variant="outline"
-                    >
-                      {tStatus(membershipStatusKey(member.subscription?.status))}
-                    </Badge>
-                    {member.membershipSource ? (
-                      <span className="block text-xs text-muted-foreground">
-                        {t('headers.source')}: {t(`source.${member.membershipSource}`)}
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="text-sm font-bold">
-                    {member.subscription?.planId ? (
-                      <span className="capitalize">
-                        {member.subscription.planId.replace('_', ' ')}
-                      </span>
-                    ) : (
-                      <span className="opacity-30">-</span>
+                  <Avatar>
+                    <AvatarImage src={member.image || ''} />
+                    <AvatarFallback>{member.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex min-w-0 flex-[1_1_8rem] flex-col">
+                    <span className="font-medium text-foreground">{member.name}</span>
+                    <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {member.email}
+                    </span>
+                  </div>
+                </div>
+              ),
+              status: (
+                <div className="min-w-0">
+                  <Badge
+                    className={cn(
+                      'max-w-full whitespace-normal break-words font-medium text-[10px] uppercase tracking-wider',
+                      membershipStatusStyles[member.subscription?.status || 'none']
                     )}
-                  </TableCell>
-                  <TableCell className="text-sm font-medium">
-                    {member.subscription?.currentPeriodEnd ? (
-                      formatLastCoveredDay(
-                        member.subscription.currentPeriodEnd,
-                        locale,
-                        '-',
-                        member.subscription.currentPeriodStart
-                      )
-                    ) : (
-                      <span className="opacity-30">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {profileSegment === null ? null : (
-                      <Button asChild size="sm" variant="outline" className="min-h-11 shadow-sm">
-                        <Link href={`/agent/clients/${profileSegment}`}>{t('view_profile')}</Link>
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </section>
+                    variant="outline"
+                  >
+                    {tStatus(membershipStatusKey(member.subscription?.status))}
+                  </Badge>
+                  {member.membershipSource ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {t('headers.source')}: {t(`source.${member.membershipSource}`)}
+                    </span>
+                  ) : null}
+                </div>
+              ),
+              plan: member.subscription?.planId ? (
+                <span className="min-w-0 font-bold capitalize">
+                  {member.subscription.planId.replace('_', ' ')}
+                </span>
+              ) : (
+                <span className="opacity-30">-</span>
+              ),
+              periodEnd: (
+                <span
+                  className={
+                    member.subscription?.currentPeriodEnd ? 'min-w-0 font-medium' : 'opacity-30'
+                  }
+                >
+                  {formatLastCoveredDay(
+                    member.subscription?.currentPeriodEnd,
+                    locale,
+                    '-',
+                    member.subscription?.currentPeriodStart
+                  )}
+                </span>
+              ),
+              profile:
+                profileSegment === null ? null : (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="ml-auto h-auto min-h-11 min-w-0 max-w-full whitespace-normal py-2 text-start shadow-sm [overflow-wrap:anywhere]"
+                  >
+                    <Link href={`/agent/clients/${profileSegment}`}>{t('view_profile')}</Link>
+                  </Button>
+                ),
+            },
+          };
+        })}
+      />
       {isLimited && totalCount > DISPLAY_LIMIT && (
         <div className="flex justify-center pt-2">
-          <Button variant="ghost" size="sm" onClick={onExpand} className="text-primary font-bold">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onExpand}
+            className="h-auto min-h-11 max-w-full whitespace-normal py-2 font-bold text-primary [overflow-wrap:anywhere]"
+          >
             {ui('expandAll', { count: totalCount })}
           </Button>
         </div>
@@ -224,7 +224,7 @@ export function AgentUsersSections({
     <div className="space-y-6">
       {needsAttentionRaw.length > 0 && (
         <Section title={t('sections.attention')} count={needsAttentionRaw.length}>
-          {renderTable(
+          {renderRows(
             needsAttention,
             !showAllNeedsAttention,
             () => setShowAllNeedsAttention(true),
@@ -238,7 +238,7 @@ export function AgentUsersSections({
           count={allMembersRaw.length}
           defaultOpen={needsAttentionRaw.length === 0}
         >
-          {renderTable(
+          {renderRows(
             allMembers,
             !showAllMembers,
             () => setShowAllMembers(true),

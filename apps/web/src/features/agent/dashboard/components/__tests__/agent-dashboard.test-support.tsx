@@ -98,8 +98,9 @@ vi.mock('@/components/crm/log-activity-dialog', () => ({
   ),
 }));
 vi.mock('@/features/agent/leads/components/CreateLeadDialog', () => ({
-  CreateLeadDialog: ({ inline }: { inline: boolean }) =>
-    inline ? <form aria-label="New contact" /> : <button type="button">Add contact</button>,
+  CreateLeadDialog: ({ registration }: { registration: boolean }) => (
+    <button type="button">{registration ? 'Register member' : 'Add contact'}</button>
+  ),
 }));
 
 vi.mock('@/components/agent/agent-verified-id', () => ({

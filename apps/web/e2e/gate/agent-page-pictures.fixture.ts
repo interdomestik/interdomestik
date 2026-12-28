@@ -1,0 +1,114 @@
+import type { Locator, Page } from '@playwright/test';
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { expect } from '../fixtures/auth.fixture';
+
+export const SIZES = [
+  { width: 320, height: 700 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+];
+export const RAW_KEY = /(?:^|\s)[a-z][\w-]*(?:\.[a-z][\w-]*)+(?=\s|$)/im;
+export const MISSING = /MISSING_MESSAGE/i;
+
+export async function capture(
+  page: Page,
+  root: Locator,
+  state: string,
+  locale: 'sq' | 'mk',
+  directory: string,
+  prepare?: () => Promise<void>
+) {
+  for (const scale of [100, 200]) {
+    for (const viewport of SIZES) {
+      await page.setViewportSize(viewport);
+      await page.evaluate(async percent => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        await document.fonts.ready;
+        scrollTo(0, 0);
+      }, scale);
+      await prepare?.();
+      await root.evaluate(element => element.scrollTo(0, 0));
+      const tag = `${state}${scale === 200 ? '-text200' : ''}-${locale}-${viewport.width}`;
+      const bodyText = await page.locator('body').innerText();
+      expect(bodyText, tag).not.toMatch(MISSING);
+      expect(bodyText, tag).not.toMatch(RAW_KEY);
+
+      const measures = await root.evaluate(element => {
+        const visible = (node: Element) =>
+          node.checkVisibility({ visibilityProperty: true }) &&
+          !node.closest('.sr-only, script, style, [aria-hidden="true"]') &&
+          (node.closest('details:not([open])') === null || node.closest('summary') !== null);
+        const controls = [
+          ...element.querySelectorAll(
+            'a[href], button, input:not([type=hidden], [type=radio]), label:has(input[type=radio]), select, summary'
+          ),
+        ];
+        const smallTargets = controls.filter(visible).flatMap(control => {
+          const { width, height } = control.getBoundingClientRect();
+          return width >= 44 && height >= 44
+            ? []
+            : [`${control.getAttribute('data-testid') ?? control.tagName} ${width}x${height}`];
+        });
+        const words =
+          (element instanceof HTMLElement ? element.innerText : '').match(
+            /[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu
+          )?.length ?? 0;
+        return {
+          words,
+          documentOverflow: document.documentElement.scrollWidth - innerWidth,
+          contentOverflow: element.scrollWidth - element.clientWidth,
+          h1: document.querySelectorAll('h1').length,
+          smallTargets,
+        };
+      });
+
+      await page.screenshot({
+        path: join(directory, `${tag}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      });
+
+      const covered = await root.evaluate(async element => {
+        element.scrollTo({ top: element.scrollHeight, behavior: 'instant' });
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        await new Promise(requestAnimationFrame);
+        const dock = document.querySelector('[data-role-shell-bottom-navigation]');
+        if (!dock?.checkVisibility()) return [];
+        const dockRect = dock.getBoundingClientRect();
+        return [...element.querySelectorAll('a[href]')].flatMap(link => {
+          if (!link.checkVisibility() || link.closest('details:not([open])')) return [];
+          const bounds = link.getBoundingClientRect();
+          const left = Math.max(bounds.left, dockRect.left, 0);
+          const right = Math.min(bounds.right, dockRect.right, innerWidth);
+          const top = Math.max(bounds.top, dockRect.top, 0);
+          const bottom = Math.min(bounds.bottom, dockRect.bottom, innerHeight);
+          if (right <= left || bottom <= top) return [];
+          const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+          return hit?.closest('[data-role-shell-bottom-navigation]')
+            ? [link.getAttribute('href')]
+            : [];
+        });
+      });
+
+      await page.screenshot({
+        path: join(
+          directory,
+          `${state}-end${scale === 200 ? '-text200' : ''}-${locale}-${viewport.width}.png`
+        ),
+        animations: 'disabled',
+      });
+      appendFileSync(
+        join(directory, 'measure.txt'),
+        `${tag} ${JSON.stringify({ ...measures, covered })}\n`
+      );
+      expect.soft(measures.documentOverflow, tag).toBe(0);
+      expect.soft(measures.contentOverflow, tag).toBe(0);
+      expect.soft(measures.h1, tag).toBe(1);
+      expect.soft(measures.smallTargets, tag).toEqual([]);
+      expect.soft(covered, tag).toEqual([]);
+    }
+  }
+  await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+}

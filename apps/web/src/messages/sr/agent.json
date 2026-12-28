@@ -4,7 +4,14 @@
       "title": "Prodajni predstavnik",
       "logConversation": "Zabeleži razgovor",
       "selectedContact": "Izabrani kontakt",
-      "addContact": "Dodaj kontakt",
+      "registration": {
+        "title": "Novi član",
+        "intro": "Počni od kontakta.",
+        "start": "Registruj člana",
+        "details": "Kompanija i beleške",
+        "saved": "Kontakt je sačuvan",
+        "again": "Registruj još jednog člana"
+      },
       "firstContact": "Dodajte prvi kontakt",
       "myMembers": "Moji članovi"
     },
@@ -292,15 +299,9 @@
         "saved": "Ishod je sačuvan.",
         "failed": "Ishod nije sačuvan."
       },
-      "title": "Pro radni prostor agenta",
-      "subtitle": "Napredni alati i kontrole za napredne korisnike.",
-      "switch_to_lite": "Prebaci na Lite",
       "cards": {
         "leads": {
-          "title": "Potencijalni klijenti (Pro)",
-          "headline": "Upravljaj svima",
-          "description": "Napredno filtriranje, grupne akcije i izvoz.",
-          "action_text": "Otvori potencijalne klijente"
+          "action_text": "Otvori kontakte"
         },
         "reports": {
           "title": "Izveštaji",

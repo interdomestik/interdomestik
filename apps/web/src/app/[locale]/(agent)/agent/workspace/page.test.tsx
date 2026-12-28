@@ -5,13 +5,10 @@ const hoisted = vi.hoisted(() => ({
   readAgentContactPageMock: vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined)),
   getTranslationsMock: vi.fn(() => {
     const translations: Record<string, string> = {
-      title: 'Hapësira Pro e Agjentit',
-      subtitle: 'Mjete të avancuara dhe kontrolle për përdoruesit e avancuar.',
-      switch_to_lite: 'Kalo në Lite',
-      'cards.leads.title': 'Lead-et (Pro)',
-      'cards.leads.headline': 'Menaxho të gjitha',
-      'cards.leads.description': 'Filtrim i avancuar, veprime në grup dhe eksporte.',
-      'cards.leads.action_text': 'Hap Lead-et',
+      requests: 'Kërkesat',
+      members: 'Anëtarët',
+      contacts: 'Kontaktet',
+      'cards.leads.action_text': 'Hap kontaktet',
       'cards.reports.title': 'Raportet',
       'cards.reports.headline': 'Analitikë',
       'cards.reports.description': 'Metrika të performancës dhe raporte komisionesh.',
@@ -54,10 +51,13 @@ describe('Agent workspace localization', () => {
 
     render(tree);
 
-    expect(screen.getByText('Hapësira Pro e Agjentit')).toBeInTheDocument();
-    expect(screen.getByText('Kalo në Lite')).toBeInTheDocument();
-    expect(screen.getByText('Lead-et (Pro)')).toBeInTheDocument();
-    expect(screen.getByText('Hap Lead-et')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Kërkesat' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Anëtarët' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kontaktet' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hap kontaktet' })).toHaveAttribute(
+      'href',
+      '/agent/workspace/leads'
+    );
     expect(screen.getByTestId('agent-switch-lite')).toHaveAttribute('href', '/agent/members');
     expect(screen.getByRole('button', { name: 'Së shpejti' })).toBeDisabled();
   });
