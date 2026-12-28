@@ -107,6 +107,7 @@ async function expectStillWaiting(page: Page, info: TestInfo, f: UploadCase, wai
 test('a request arriving during a general upload still leads after storage', async ({
   authenticatedPage: page,
 }, info) => {
+  // Other projects reuse these seeded members and could add a competing request to the queue.
   test.skip(
     !memberLocaleProjects.includes(info.project.name),
     'The two member locale lanes own this fixture'
@@ -126,6 +127,7 @@ test('a request arriving during a general upload still leads after storage', asy
 test('a stale link to A keeps B open and the new receipt unlinked', async ({
   authenticatedPage: page,
 }, info) => {
+  // Run once per country so duplicate projects cannot race for the seeded member's next request.
   test.skip(
     !memberLocaleProjects.includes(info.project.name),
     'The two member locale lanes own this fixture'
