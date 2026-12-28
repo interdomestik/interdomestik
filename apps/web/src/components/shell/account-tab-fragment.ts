@@ -38,19 +38,30 @@ export function watchFragment(content: HTMLDivElement, onFinish: () => void) {
     onFinish();
   }
 
+  function findTarget() {
+    // The streamed copy can still be hidden when the confirmed wrapper is revealed.
+    return Array.from(content.querySelectorAll<HTMLElement>('[id]')).find(
+      node => node.id === id && isVisibleFragmentTarget(node)
+    );
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    if (event.target !== findTarget()) finish();
+  }
+
   function reveal() {
     if (events.signal.aborted || content.hidden) return;
     if (window.location.hash !== hash || performance.now() >= deadline) {
       finish();
       return;
     }
-    // The streamed copy can still be hidden when the confirmed wrapper is revealed.
-    const target = Array.from(content.querySelectorAll<HTMLElement>('[id]')).find(
-      node => node.id === id && isVisibleFragmentTarget(node)
-    );
+    const target = findTarget();
     if (!target) return;
 
     finish();
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body && activeElement !== target) return;
+
     target.focus({ preventScroll: true });
     if (
       document.activeElement !== target &&
@@ -86,6 +97,7 @@ export function watchFragment(content: HTMLDivElement, onFinish: () => void) {
   ]) {
     window.addEventListener(type, finish, { capture: true, passive: true, signal });
   }
+  window.addEventListener('focusin', onFocusIn, { capture: true, signal });
   if (document.readyState === 'complete') endAfterLoad();
   else window.addEventListener('load', endAfterLoad, { once: true, signal });
   observer.observe(content, {
