@@ -111,7 +111,7 @@ async function readAgentUsers(
   }
 
   // Every read runs in one tenant transaction carrying the actual verified session role.
-  return withTenantAuthority(authority, async tx => {
+  return await withTenantAuthority(authority, async tx => {
     const conditions: SQL[] = [inArray(user.role, ['user', 'member'])];
     if (renewal) conditions.push(eq(user.branchId, renewal.branchId));
 

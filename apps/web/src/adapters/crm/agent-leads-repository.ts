@@ -50,7 +50,7 @@ export async function getAgentLeadsCore(
   { db }: AgentLeadsServices,
   paymentPending = false
 ): Promise<MemberLeadRow[]> {
-  return db.query.memberLeads.findMany({
+  return await db.query.memberLeads.findMany({
     where: paymentPending
       ? pendingPaymentWhere(scope)
       : (leads, operators) => operators.and(...ownLeadConditions(leads, scope, operators.eq)),
@@ -79,12 +79,12 @@ export function agentLeadScope({ session, authority }: AgentLeadContext): LeadSc
 
 export async function getAgentPendingLeads(context: AgentLeadContext) {
   const scope = agentLeadScope(context);
-  return withTenantAuthority(context.authority, db => getAgentLeadsCore(scope, { db }, true));
+  return await withTenantAuthority(context.authority, db => getAgentLeadsCore(scope, { db }, true));
 }
 
 export async function getAgentPendingLeadCount(context: AgentLeadContext) {
   const scope = agentLeadScope(context);
-  return withTenantAuthority(context.authority, async tx => {
+  return await withTenantAuthority(context.authority, async tx => {
     const [row] = await tx
       .select({ total: count() })
       .from(memberLeads)
