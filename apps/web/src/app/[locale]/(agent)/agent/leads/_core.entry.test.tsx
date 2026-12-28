@@ -1,7 +1,8 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   agentUser,
-  authorizeAs,
+  authorizeWith,
   hoisted,
   render,
   resetLeadMocks,
@@ -11,6 +12,16 @@ import {
 import AgentLeadsEntry from './_core.entry';
 import AgentLeadsPage from './page';
 import AgentWorkspaceLeadsPage from '../workspace/leads/page';
+
+const authorizeAs = (user: Parameters<typeof authorizeWith>[0]) =>
+  authorizeWith(
+    user,
+    mintTestTenantAuthority(agentUser.tenantId, {
+      userId: agentUser.id,
+      role: agentUser.role,
+      branchId: agentUser.branchId,
+    })
+  );
 
 function expectNoLeadRead() {
   expect(hoisted.getAgentLeadsCoreMock).not.toHaveBeenCalled();

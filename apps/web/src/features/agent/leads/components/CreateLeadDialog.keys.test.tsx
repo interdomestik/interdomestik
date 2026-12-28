@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@/actions/leads/create', () => ({ createLeadAction: hoisted.createLeadAction }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: hoisted.refresh }) }));
+vi.mock('@/i18n/routing', () => ({ Link: () => null }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 

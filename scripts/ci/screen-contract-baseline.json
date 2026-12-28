@@ -455,7 +455,6 @@
         "CHK-15b|apps/web/src/components/admin/users-table.tsx|@interdomestik/ui/components/avatar",
         "CHK-15b|apps/web/src/components/admin/users-table.tsx|@interdomestik/ui/components/button",
         "CHK-15b|apps/web/src/components/agent/agent-users-sections.tsx|@interdomestik/ui/components/avatar",
-        "CHK-15b|apps/web/src/components/agent/agent-users-sections.tsx|@interdomestik/ui/components/badge",
         "CHK-15b|apps/web/src/components/agent/leaderboard-card.tsx|@interdomestik/ui/components/avatar",
         "CHK-15b|apps/web/src/components/agent/leaderboard-card.tsx|@interdomestik/ui/components/card",
         "CHK-15b|apps/web/src/components/agent/leaderboard-card.tsx|@interdomestik/ui/components/skeleton",

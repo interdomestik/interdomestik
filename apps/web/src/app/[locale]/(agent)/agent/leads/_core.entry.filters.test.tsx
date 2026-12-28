@@ -1,6 +1,7 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import {
   agentUser,
-  authorizeAs,
+  authorizeWith,
   hoisted,
   render,
   resetLeadMocks,
@@ -10,6 +11,16 @@ import { ContactProgress } from '@/features/agent/leads/components/contact-progr
 import { render as renderView, screen, within } from '@testing-library/react';
 import { isValidElement, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const authorizeAs = (user: Parameters<typeof authorizeWith>[0]) =>
+  authorizeWith(
+    user,
+    mintTestTenantAuthority(agentUser.tenantId, {
+      userId: agentUser.id,
+      role: agentUser.role,
+      branchId: agentUser.branchId,
+    })
+  );
 
 describe.each(routes)('%s', (_route, page) => {
   beforeEach(resetLeadMocks);

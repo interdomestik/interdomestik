@@ -1,4 +1,3 @@
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
 
@@ -70,12 +69,10 @@ export const agentUser = {
 
 type Page = typeof AgentLeadsEntry;
 
-export function authorizeAs(user: Record<string, string | null | undefined> | null) {
-  const authority = mintTestTenantAuthority(agentUser.tenantId, {
-    userId: agentUser.id,
-    role: agentUser.role,
-    branchId: agentUser.branchId,
-  });
+type User = Record<string, string | null | undefined>;
+
+/** Each test file mints the authority itself: only files named .test may import that helper. */
+export function authorizeWith<A>(user: User | null, authority: A) {
   hoisted.authorizeSessionTenantMock.mockResolvedValue(
     user ? { session: { user }, authority } : null
   );
