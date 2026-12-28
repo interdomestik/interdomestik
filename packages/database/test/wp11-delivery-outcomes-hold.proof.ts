@@ -42,47 +42,55 @@ async function seedLegacyRows(admin: Sql, tenant: string) {
       'notification_delivery', ${delivery('redriven')})`;
 }
 
-const legacyRows = (admin: Sql, tenant: string) =>
-  restricted(
-    admin,
-    tenant,
-    tx =>
-      tx<{ id: string; terminal_at: Date | null; fields: Record<string, unknown> }[]>`
-      select id, terminal_at, to_jsonb(d) - 'terminal_at' as fields
-      from public.notification_deliveries d order by id collate "C"`
-  );
+type LegacyRow = { id: string; terminal_at: Date | null; fields: Record<string, unknown> };
+
+const readLegacyRows = (tx: TransactionSql) =>
+  tx<LegacyRow[]>`
+    select id, terminal_at, to_jsonb(d) - 'terminal_at' as fields
+    from public.notification_deliveries d order by id collate "C"`;
+
+const legacyRows = (admin: Sql, tenant: string) => restricted(admin, tenant, readLegacyRows);
 
 function assertHold(
   tenant: string,
-  before: Awaited<ReturnType<typeof legacyRows>>,
-  after: typeof before
+  before: readonly LegacyRow[],
+  after: readonly LegacyRow[],
+  scenario = '0133 migration hold'
 ) {
+  const scope = `${scenario}, ${tenant}`;
   const expectedIds = cases.map(kind => `${tenant}-${kind}`);
   assert.deepEqual(
     before.map(row => row.id),
-    expectedIds
+    expectedIds,
+    `${scope}: rows before hold`
   );
   assert.deepEqual(
     after.map(row => row.id),
-    expectedIds
+    expectedIds,
+    `${scope}: rows after hold`
   );
   for (const [index, kind] of cases.entries()) {
+    const label = `${scope}, ${kind}`;
     const prior = before[index];
     const result = after[index];
-    assert.ok(prior && result);
+    assert.ok(prior && result, label);
     if (!heldCases.has(kind)) {
-      assert.deepEqual(result, prior);
+      assert.deepEqual(result, prior, label);
       continue;
     }
-    assert.ok(result.terminal_at);
-    if (prior.terminal_at) assert.deepEqual(result.terminal_at, prior.terminal_at);
-    assert.deepEqual(result.fields, {
-      ...prior.fields,
-      state: 'failed',
-      lease_until: null,
-      last_error_code: 'acceptance_unknown',
-      last_error_detail: null,
-    });
+    assert.ok(result.terminal_at, label);
+    if (prior.terminal_at) assert.deepEqual(result.terminal_at, prior.terminal_at, label);
+    assert.deepEqual(
+      result.fields,
+      {
+        ...prior.fields,
+        state: 'failed',
+        lease_until: null,
+        last_error_code: 'acceptance_unknown',
+        last_error_detail: null,
+      },
+      label
+    );
   }
 }
 
@@ -113,53 +121,100 @@ async function runtimeRights(admin: Sql) {
   };
 }
 
-async function proveHoldRefusals(admin: Sql, owner: Sql, statements: string[]) {
-  const [role] = await owner<{ name: string }[]>`select current_user as name`;
-  assert.ok(role);
-  const hold = statements.find(statement => statement.includes('DO $hold$'));
-  assert.ok(hold);
+const restrictiveAuditPolicy =
+  'create policy wp11_test_restrict on public.audit_log as restrictive for select to public using (false)';
+
+async function proveHoldRefusals(admin: Sql, ownerRole: string, hold: string) {
   const restore = new Error('roll back injected fixture drift');
   const failures = [
     {
-      sql: 'alter table public.notification_deliveries owner to current_user',
+      name: 'notification_deliveries ownership drift',
+      setup: ['alter table public.notification_deliveries owner to current_user'],
       error: /WP-11 hold requires current_user to own/u,
     },
     {
-      sql: 'alter table public.audit_log owner to current_user',
+      name: 'audit_log ownership drift',
+      setup: ['alter table public.audit_log owner to current_user'],
       error: /WP-11 hold requires current_user to own/u,
     },
     {
-      sql: 'create policy wp11_test_restrict on public.notification_deliveries as restrictive for update to public using (false)',
+      name: 'restrictive notification_deliveries policy',
+      setup: [
+        'create policy wp11_test_restrict on public.notification_deliveries as restrictive for update to public using (false)',
+      ],
       error: /WP-11 hold cannot cover all tenants with restrictive policy wp11_test_restrict/u,
     },
     {
-      sql: 'create policy wp11_test_restrict on public.audit_log as restrictive for select to public using (false)',
+      name: 'restrictive audit_log policy with forced RLS',
+      setup: ['alter table public.audit_log force row level security', restrictiveAuditPolicy],
       error: /WP-11 hold cannot cover all tenants with restrictive policy wp11_test_restrict/u,
     },
     {
-      sql: 'create policy wp11_hold_audit_read on public.audit_log for select to current_user using (false)',
+      name: 'preexisting wp11_hold_audit_read policy',
+      setup: [
+        'create policy wp11_hold_audit_read on public.audit_log for select to current_user using (false)',
+      ],
       error: /policy "wp11_hold_audit_read".*already exists/u,
       preexisting: [{ polname: 'wp11_hold_audit_read' }],
     },
   ];
-  await runSequentially(failures, async ({ sql, error, preexisting }) => {
+  await runSequentially(failures, async ({ name, setup, error, preexisting }) => {
     await assert.rejects(
       admin.begin(async tx => {
-        await tx.unsafe(sql);
-        await tx`set local role ${tx(role.name)}`;
+        await runSequentially(setup, async sql => {
+          await tx.unsafe(sql);
+        });
+        await tx`set local role ${tx(ownerRole)}`;
         await tx`set local row_security = off`;
         await assert.rejects(
           tx.savepoint(async step => {
             await step.unsafe(hold);
           }),
-          error
+          error,
+          name
         );
-        assert.deepEqual([...(await temporaryPolicies(tx))], preexisting ?? []);
+        assert.deepEqual([...(await temporaryPolicies(tx))], preexisting ?? [], name);
         throw restore;
       }),
-      caught => caught === restore
+      caught => caught === restore,
+      name
     );
   });
+}
+
+async function proveHoldWithUnforcedAuditPolicy(
+  admin: Sql,
+  ownerRole: string,
+  hold: string,
+  [beforeHome, beforeForeign]: [readonly LegacyRow[], readonly LegacyRow[]]
+) {
+  const name = 'restrictive audit_log policy without forced RLS';
+  const restore = new Error('roll back hold with unforced audit policy');
+  await assert.rejects(
+    admin.begin(async tx => {
+      await tx.unsafe(restrictiveAuditPolicy);
+      await tx`set local role ${tx(ownerRole)}`;
+      await tx`set local row_security = off`;
+      await tx.unsafe(hold);
+      await tx`reset role`;
+      const after = await readLegacyRows(tx);
+      assertHold(
+        home,
+        beforeHome,
+        after.filter(row => row.fields.tenant_id === home),
+        name
+      );
+      assertHold(
+        foreign,
+        beforeForeign,
+        after.filter(row => row.fields.tenant_id === foreign),
+        name
+      );
+      throw restore;
+    }),
+    caught => caught === restore,
+    name
+  );
 }
 
 export async function proveLegacyHold(admin: Sql, owner: Sql, journal: string, bypasses: boolean) {
@@ -178,7 +233,17 @@ export async function proveLegacyHold(admin: Sql, owner: Sql, journal: string, b
   const [beforeHome, beforeForeign] = await readRows();
   const beforeRights = await runtimeRights(admin);
   assert.deepEqual([...(await temporaryPolicies(admin))], []);
-  if (!bypasses) await proveHoldRefusals(admin, owner, migration.sql);
+  if (!bypasses) {
+    const [ownerRole] = await owner<{ name: string }[]>`select current_user as name`;
+    assert.ok(ownerRole, 'plain PostgreSQL owner role');
+    const hold = migration.sql.find(statement => statement.includes('DO $hold$'));
+    assert.ok(hold, '0133 hold statement');
+    await proveHoldRefusals(admin, ownerRole.name, hold);
+    await proveHoldWithUnforcedAuditPolicy(admin, ownerRole.name, hold, [
+      beforeHome,
+      beforeForeign,
+    ]);
+  }
   assert.deepEqual(await readRows(), [beforeHome, beforeForeign]);
 
   await owner.begin(async tx => {
