@@ -175,6 +175,7 @@ test('agent date reads use the restricted role and retain the existing visibilit
           ...person,
           name: person.id,
           email: `${person.id}@example.test`,
+          emailVerified: true,
           createdAt: now,
           updatedAt: now,
         }))
