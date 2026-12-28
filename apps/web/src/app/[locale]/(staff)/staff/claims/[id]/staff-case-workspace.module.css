@@ -69,6 +69,8 @@
 
 .workspace :global(details[data-case-disclosure] > summary) {
   color: hsl(var(--primary));
+  border-radius: inherit;
+  min-block-size: 4.75rem;
 }
 
 .workspace
@@ -186,11 +188,6 @@
 
 .workspace :global(details[data-case-disclosure]) {
   border-radius: var(--radius-panel);
-}
-
-.workspace :global(details[data-case-disclosure] > summary) {
-  border-radius: inherit;
-  min-block-size: 4.75rem;
 }
 
 .workspace :global(details[data-case-disclosure] > summary [data-slot='tile']) {

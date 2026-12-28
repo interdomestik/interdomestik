@@ -12,7 +12,7 @@ describe('claims list pagination metadata', () => {
     ['draft', 2, 1],
     ['closed', 1, 1],
   ] as const)('pages the %s population (%i claims, %i pages)', (statusFilter, count, pages) => {
-    const dto = mapClaimsToDto([], FACETS, 1, 10, 'member', statusFilter);
+    const dto = mapClaimsToDto([], FACETS, { page: 1, perPage: 10, role: 'member', statusFilter });
     expect(dto.pagination).toEqual({ page: 1, perPage: 10, totalCount: count, totalPages: pages });
     expect(dto.totals).toEqual({ active: 18, draft: 2, closed: 1 });
   });
@@ -30,12 +30,13 @@ it.each([
     const result = mapClaimsToDto(
       [],
       { active: 20, draft: 1, closed: 3, total: 24 },
-      2,
-      10,
-      'member',
-      undefined,
-      counts,
-      bucket === 'all' ? undefined : bucket
+      {
+        page: 2,
+        perPage: 10,
+        role: 'member',
+        memberCounts: counts,
+        memberBucket: bucket === 'all' ? undefined : bucket,
+      }
     );
     expect(result.memberCounts).toEqual(counts);
     expect(result.pagination).toEqual({ page: 2, perPage: 10, totalCount, totalPages });

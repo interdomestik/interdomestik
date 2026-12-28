@@ -3,7 +3,9 @@ import {
   markMessagesAsRead,
   type MessageWithSender,
 } from '@/actions/messages';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberCaseMessages } from './member-case-messages';
 
@@ -18,6 +20,7 @@ vi.mock('next-intl', () => ({
 }));
 
 const get = vi.mocked(getMessagesForClaim);
+const read = vi.mocked(markMessagesAsRead);
 const message = (patch: Partial<MessageWithSender> = {}): MessageWithSender => ({
   id: 'message',
   claimId: 'case-a',
@@ -30,10 +33,28 @@ const message = (patch: Partial<MessageWithSender> = {}): MessageWithSender => (
   ...patch,
 });
 
+function renderConversation() {
+  const disclosure = {
+    id: 'messages',
+    label: 'Conversation',
+    sectionRef: createRef<HTMLElement>(),
+  };
+  const panel = (userId: string) => (
+    <MemberCaseMessages claimId="case-a" currentUser={{ id: userId }} disclosure={disclosure} />
+  );
+  const view = render(panel('member'));
+  const summary = screen.getByText('Conversation').closest('summary')!;
+  return {
+    summary,
+    toggle: () => userEvent.click(summary),
+    switchMember: () => view.rerender(panel('other-member')),
+  };
+}
+
 describe('member case messages presentation', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(markMessagesAsRead).mockResolvedValue({ success: true });
+    read.mockResolvedValue({ success: true });
   });
 
   it('names the panel with a level-two heading and marks own messages apart', async () => {
@@ -108,5 +129,141 @@ describe('member case messages presentation', () => {
     );
     expect(refresh).not.toHaveClass('text-slate-900');
     expect(refresh).not.toHaveClass('hover:bg-slate-100');
+  });
+
+  it('keeps the notice through two closed polls and marks just the shown unread replies on opening', async () => {
+    vi.useFakeTimers();
+    try {
+      get.mockResolvedValue({
+        success: true,
+        messages: [
+          message(),
+          message({ id: 'second', content: 'Second reply' }),
+          message({ id: 'internal', isInternal: true, content: 'Internal' }),
+          message({ id: 'other-case', claimId: 'case-b', content: 'Other case' }),
+          message({ id: 'own', senderId: 'member', content: 'Own message' }),
+          message({ id: 'already-read', readAt: new Date(), content: 'Read reply' }),
+        ],
+      });
+      const { summary } = renderConversation();
+      await act(async () => {});
+      expect(summary.closest('details')).not.toHaveAttribute('open');
+      for (let poll = 0; poll < 2; poll++) {
+        expect(within(summary).getByText('newMessage')).toBeVisible();
+        expect(read).not.toHaveBeenCalled();
+        await act(async () => vi.advanceTimersByTime(30_000));
+      }
+      expect(get).toHaveBeenCalledTimes(3);
+      expect(within(summary).getByText('newMessage')).toBeVisible();
+      expect(read).not.toHaveBeenCalled();
+
+      fireEvent.click(summary);
+      await act(async () => vi.advanceTimersByTime(1));
+      expect(screen.getByText('Public reply')).toBeVisible();
+      expect(screen.getByText('Second reply')).toBeVisible();
+      expect(screen.queryByText('Internal')).not.toBeInTheDocument();
+      expect(screen.queryByText('Other case')).not.toBeInTheDocument();
+      expect(within(summary).queryByText('newMessage')).not.toBeInTheDocument();
+      expect(read.mock.calls).toEqual([[['message', 'second']]]);
+      expect(get).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits for an in-flight mark and acknowledges a new reply without sending the first again', async () => {
+    let finish!: (value: Awaited<ReturnType<typeof markMessagesAsRead>>) => void;
+    read.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+    get.mockResolvedValue({ success: true, messages: [message()] });
+    const { toggle } = renderConversation();
+    await toggle();
+    await waitFor(() => expect(read).toHaveBeenCalledWith(['message']));
+
+    get.mockResolvedValue({
+      success: true,
+      messages: [message(), message({ id: 'later', content: 'New reply' })],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
+    expect(await screen.findByText('New reply')).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ success: true }));
+    expect(read.mock.calls).toEqual([[['message']], [['later']]]);
+    await toggle();
+    await toggle();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not acknowledge an open-row reply that arrives while the page is hidden', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    try {
+      let finish!: (value: Awaited<ReturnType<typeof getMessagesForClaim>>) => void;
+      get.mockResolvedValueOnce({ success: true, messages: [] });
+      get.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+      const { toggle } = renderConversation();
+      await toggle();
+      await screen.findByText('empty.title');
+      fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
+      visibility.mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange'));
+      await act(async () => finish({ success: true, messages: [message()] }));
+      expect(screen.getByText('Public reply')).toBeVisible();
+      expect(read).not.toHaveBeenCalled();
+
+      visibility.mockReturnValue('visible');
+      fireEvent(document, new Event('visibilitychange'));
+      await waitFor(() => expect(read.mock.calls).toEqual([[['message']]]));
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it.each(['reopening', 'refreshing'] as const)(
+    'shows a failed mark and retries on %s',
+    async retry => {
+      get.mockResolvedValue({ success: true, messages: [message()] });
+      read.mockResolvedValueOnce({ success: false, error: 'denied' });
+      const { toggle } = renderConversation();
+      await toggle();
+      expect(await screen.findByRole('alert')).toHaveTextContent('member.readError');
+      expect(screen.getByText('Public reply')).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(1);
+
+      if (retry === 'reopening') {
+        await toggle();
+        await toggle();
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+      }
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+      expect(read.mock.calls).toEqual([[['message']], [['message']]]);
+    }
+  );
+
+  it('drops a queued receipt when the panel changes person on the same case', async () => {
+    let finish!: (value: Awaited<ReturnType<typeof markMessagesAsRead>>) => void;
+    read.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+    get.mockResolvedValue({ success: true, messages: [message()] });
+    const { toggle, switchMember } = renderConversation();
+    await toggle();
+    await waitFor(() => expect(read).toHaveBeenCalledWith(['message']));
+
+    get.mockResolvedValue({
+      success: true,
+      messages: [message({ id: 'queued', content: 'Queued' })],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
+    expect(await screen.findByText('Queued')).toBeVisible();
+    get.mockResolvedValue({ success: true, messages: [] });
+    switchMember();
+    await act(async () => finish({ success: true }));
+    expect(screen.queryByText('Queued')).not.toBeInTheDocument();
+    expect(read.mock.calls).toEqual([[['message']]]);
+  });
+
+  it('still marks on load without a disclosure', async () => {
+    get.mockResolvedValue({ success: true, messages: [message()] });
+    render(<MemberCaseMessages claimId="case-a" currentUser={{ id: 'member' }} />);
+    expect(await screen.findByText('Public reply')).toBeVisible();
+    expect(read.mock.calls).toEqual([[['message']]]);
   });
 });

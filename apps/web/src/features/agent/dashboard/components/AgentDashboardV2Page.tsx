@@ -48,9 +48,9 @@ export async function AgentDashboardV2Page({
     Promise.allSettled([
       canUseContacts && branchId
         ? readAgentHomeContacts({ agentId: session.user.id, authority, branchId })
-        : null,
+        : Promise.resolve(null),
       // The list permits wider access for admins. The home preview is only the agent's own members.
-      isAgent ? getAgentUsersCore({ session, authority }) : null,
+      isAgent ? getAgentUsersCore({ session, authority }) : Promise.resolve(null),
     ] as const),
     AgentHomeTools({ session, authority, locale, isPro, isAgent }),
   ]);

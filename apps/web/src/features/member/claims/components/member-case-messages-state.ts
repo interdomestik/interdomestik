@@ -6,11 +6,16 @@ import {
   sendMessage,
   type MessageWithSender,
 } from '@/actions/messages';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { createClientMessageId } from '@/components/messaging/client-message-id';
 
 /** Mounted only within a keyed case panel: drafts and acknowledgements never cross cases. */
-export function useMemberCaseMessages(claimId: string, userId: string, onUnread: () => void) {
+export function useMemberCaseMessages(
+  claimId: string,
+  userId: string,
+  onUnread: () => void,
+  sectionRef?: RefObject<HTMLElement | null>
+) {
   const [messages, setMessages] = useState<MessageWithSender[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -19,6 +24,8 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
   const [sending, setSending] = useState(false);
   const [sentCount, setSentCount] = useState(0);
   const [sendStatus, setSendStatus] = useState<'idle' | 'sent' | 'error'>('idle');
+  const [unreadIds, setUnreadIds] = useState<string[]>([]);
+  const [opening, setOpening] = useState(0);
   const mounted = useRef(false);
   const request = useRef(0);
   const fetching = useRef(false);
@@ -26,10 +33,24 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
   // One retry key per draft text: resending an unchanged draft cannot store it twice.
   const pendingSend = useRef<{ content: string; clientMessageId: string } | null>(null);
   const acknowledged = useRef(new Map<string, MessageWithSender>());
+  const markedRead = useRef(new Set<string>());
+  const readInFlight = useRef<Promise<void> | null>(null);
   const publicMessage = useCallback(
     (message: MessageWithSender) => message.claimId === claimId && message.isInternal === false,
     [claimId]
   );
+
+  const markRead = useCallback(async (ids: string[]) => {
+    try {
+      const result = await markMessagesAsRead(ids);
+      if (result.success) {
+        for (const id of ids) markedRead.current.add(id);
+      }
+      if (mounted.current) setReadError(!result.success);
+    } catch {
+      if (mounted.current) setReadError(true);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     if (fetching.current) return;
@@ -38,7 +59,7 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
     const current = () => mounted.current && sequence === request.current;
     setLoading(true);
     setLoadError(false);
-    setReadError(false);
+    if (!sectionRef) setReadError(false);
     try {
       const result = await getMessagesForClaim(claimId);
       if (!current()) return;
@@ -56,15 +77,16 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
           (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
         )
       );
-      const unread = visible.filter(message => message.senderId !== userId && !message.readAt);
-      if (unread.length) {
-        onUnread();
-        try {
-          const read = await markMessagesAsRead(unread.map(message => message.id));
-          if (current()) setReadError(!read.success);
-        } catch {
-          if (current()) setReadError(true);
-        }
+      const unread = visible
+        .filter(message => message.senderId !== userId && !message.readAt)
+        .map(message => message.id)
+        .filter(id => !markedRead.current.has(id));
+      if (sectionRef) {
+        setUnreadIds(unread);
+        if (unread.length) onUnread();
+        else setReadError(false);
+      } else if (unread.length) {
+        await markRead(unread);
       }
     } catch {
       if (current()) setLoadError(true);
@@ -74,7 +96,7 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
         setLoading(false);
       }
     }
-  }, [claimId, onUnread, publicMessage, userId]);
+  }, [claimId, markRead, onUnread, publicMessage, sectionRef, userId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -89,6 +111,43 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
       request.current++;
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (!sectionRef || unreadIds.length === 0) return;
+    let active = true;
+    let attempted = false;
+    const canMarkRead = () => {
+      const section = sectionRef.current;
+      return (
+        active &&
+        mounted.current &&
+        !attempted &&
+        document.visibilityState !== 'hidden' &&
+        section &&
+        !section.closest('details:not([open])')
+      );
+    };
+    const markShownRead = async () => {
+      if (!canMarkRead()) return;
+      if (readInFlight.current) await readInFlight.current;
+      // A refresh, close or departure may have replaced the visible messages while waiting.
+      if (!canMarkRead()) return;
+      const ids = unreadIds.filter(id => !markedRead.current.has(id));
+      if (!ids.length) return;
+      attempted = true;
+      const pending = markRead(ids);
+      readInFlight.current = pending;
+      await pending;
+      readInFlight.current = null;
+    };
+    const onVisibilityChange = () => void markShownRead();
+    void markShownRead();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [markRead, opening, sectionRef, unreadIds]);
 
   const send = async () => {
     const content = draft.trim();
@@ -139,6 +198,7 @@ export function useMemberCaseMessages(claimId: string, userId: string, onUnread:
     sending,
     sendStatus,
     sentCount,
+    opened: () => setOpening(count => count + 1),
     refresh,
     send,
   };

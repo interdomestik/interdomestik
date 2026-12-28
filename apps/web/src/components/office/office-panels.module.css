@@ -11,13 +11,6 @@
   position: relative;
 }
 
-.next {
-  position: relative;
-  display: grid;
-  gap: var(--sp-3);
-  padding: 1.25rem;
-}
-
 .panel.panel.state {
   justify-items: start;
   gap: var(--sp-3);
@@ -70,6 +63,9 @@
 }
 
 .next {
+  position: relative;
+  display: grid;
+  gap: var(--sp-3);
   padding: 1.125rem 1.25rem 1.125rem 1.4375rem;
   border-color: hsl(var(--primary-mark));
   background: hsl(var(--primary-soft));

@@ -41,7 +41,7 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
   const onUnread = useCallback(() => {
     if (sectionRef?.current?.closest('details:not([open])')) setUnseen(true);
   }, [sectionRef]);
-  const state = useMemberCaseMessages(claimId, currentUser.id, onUnread);
+  const state = useMemberCaseMessages(claimId, currentUser.id, onUnread, sectionRef);
   const scroll = useMemberCaseMessagesScroll(state.messages, state.sentCount);
   let statusMessage = '';
   if (state.sending) statusMessage = t('sending');
@@ -180,7 +180,10 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
       visibleNotice
       alert={error}
       onToggle={open => {
-        if (open) setUnseen(false);
+        if (open) {
+          setUnseen(false);
+          state.opened();
+        }
       }}
     >
       <section

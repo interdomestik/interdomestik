@@ -28,8 +28,10 @@ async function readPresentViewer(signal: AbortSignal): Promise<string | null> {
   }
   const template = document.createElement('template');
   template.innerHTML = await response.text();
-  const elements = template.content.querySelectorAll('[data-viewer]');
-  const viewer = elements[0]?.getAttribute('data-viewer');
+  const elements = template.content.querySelectorAll<HTMLElement | SVGElement | MathMLElement>(
+    '[data-viewer]'
+  );
+  const viewer = elements[0]?.dataset.viewer;
   if (
     elements.length !== 1 ||
     viewer == null ||
