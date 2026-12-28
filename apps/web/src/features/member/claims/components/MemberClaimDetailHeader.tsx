@@ -66,7 +66,11 @@ export function MemberClaimDetailHeader({
   );
 }
 
-function SectionJumpLink({ href, children, ...props }: React.ComponentPropsWithoutRef<'a'>) {
+function SectionJumpLink({
+  href,
+  children,
+  ...props
+}: Readonly<React.ComponentPropsWithoutRef<'a'>>) {
   return (
     <a
       {...props}

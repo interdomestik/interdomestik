@@ -71,7 +71,10 @@
   color: hsl(var(--primary));
 }
 
-.workspace :global(details[data-case-disclosure] > summary [role='status']:not(.text-destructive)) {
+.workspace
+  :global(
+    details[data-case-disclosure] > summary :is(output, [role='status']):not(.text-destructive)
+  ) {
   color: hsl(var(--muted-foreground));
 }
 

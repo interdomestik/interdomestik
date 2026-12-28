@@ -174,7 +174,7 @@ export async function getStaffClaimsList(
         rows.some(row => {
           const candidate = byId.get(row.id);
           return (
-            !candidate ||
+            candidate?.id === undefined ||
             row.staffId !== candidate.staffId ||
             row.updatedAt?.getTime() !== candidate.updatedAt?.getTime()
           );

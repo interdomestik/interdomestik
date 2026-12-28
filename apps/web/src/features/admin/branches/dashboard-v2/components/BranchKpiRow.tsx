@@ -17,7 +17,7 @@ interface BranchKpiRowProps {
   totalsOnly?: boolean;
 }
 
-export function BranchKpiRow({ kpis, totalsOnly = false }: BranchKpiRowProps) {
+export function BranchKpiRow({ kpis, totalsOnly = false }: Readonly<BranchKpiRowProps>) {
   const t = useTranslations('admin.branches.kpis');
 
   return (
@@ -72,14 +72,14 @@ function KpiCard({
   icon: Icon,
   alert,
   warning,
-}: {
+}: Readonly<{
   testId: string;
   label: string;
   value: number;
   icon: LucideIcon;
   alert?: boolean;
   warning?: boolean;
-}) {
+}>) {
   return (
     <GlassCard
       data-testid={testId}

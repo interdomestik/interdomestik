@@ -65,6 +65,13 @@ const SHEET_LINKS: Readonly<Record<string, readonly string[]>> = {
 
 const more = () =>
   within(screen.getByTestId('role-shell-bottom-nav')).getByRole('button', { name: 'more' });
+function compareHref(left: string | null, right: string | null) {
+  const first = String(left);
+  const second = String(right);
+  if (first < second) return -1;
+  return first === second ? 0 : 1;
+}
+
 async function openSheet() {
   const action = userEvent.setup();
   await action.click(more());
@@ -99,8 +106,8 @@ describe.each(Object.entries(SHELLS))('leaving the open sheet of the %s pages', 
     render(shell());
     const { action, sheet } = await openSheet();
     const links = within(sheet).getAllByRole('link');
-    expect(links.map(link => link.getAttribute('href')).sort()).toEqual(
-      [...SHEET_LINKS[name]].sort()
+    expect(links.map(link => link.getAttribute('href')).sort(compareHref)).toEqual(
+      [...SHEET_LINKS[name]].sort(compareHref)
     );
     await action.click(links.find(link => link.getAttribute('href') === href)!);
     await expectPageHasFocus();

@@ -265,9 +265,12 @@ export async function proveStaffQueue({
       role: 'branch_manager',
       branchId,
     });
+    const compareIds = (left: string, right: string) => left.localeCompare(right);
     expect(
-      (await getStaffClaimsList({ authority: manager, limit: 20 }))?.map(row => row.id).sort()
-    ).toEqual([first, late, free, colleague].sort());
+      (await getStaffClaimsList({ authority: manager, limit: 20 }))
+        ?.map(row => row.id)
+        .sort(compareIds)
+    ).toEqual([first, late, free, colleague].sort(compareIds));
     expect(
       await getStaffClaimsList({
         authority: manager,

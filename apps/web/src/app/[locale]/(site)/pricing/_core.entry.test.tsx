@@ -195,7 +195,7 @@ describe('PricingPage server shell', () => {
     expect(compare).toHaveTextContent(messages.pricing.page.compare);
     fireEvent.click(compare);
     for (const id of PUBLIC_PLAN_ORDER) {
-      const price = formatPublicPlanPrice(id, locale).replace(/\u00a0/g, ' ');
+      const price = formatPublicPlanPrice(id, locale).replaceAll('\u00a0', ' ');
       const plan = within(screen.getByTestId(`pricing-comparison-${id}`));
       expect(plan.getByText(price)).toBeVisible();
       const features = plan.queryAllByRole('listitem');

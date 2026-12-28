@@ -1,5 +1,8 @@
-import type { AssignedClaimAttention } from '@interdomestik/domain-claims';
-import type { StaffQueuePage, StaffQueueView } from '@interdomestik/domain-claims';
+import type {
+  AssignedClaimAttention,
+  StaffQueuePage,
+  StaffQueueView,
+} from '@interdomestik/domain-claims';
 import { PostgresJsSession } from 'drizzle-orm/postgres-js';
 import { expect, vi } from 'vitest';
 

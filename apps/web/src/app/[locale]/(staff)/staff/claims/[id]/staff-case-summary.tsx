@@ -95,7 +95,7 @@ export function StaffCaseDocuments({
     <section className={styles.panel} data-testid="staff-case-document-summary">
       <h2 className={styles.heading}>{t('details.picture.documents')}</h2>
       {(requests === null || documents === null) && (
-        <p role="status">{t('details.picture.read_failed')}</p>
+        <output className="block">{t('details.picture.read_failed')}</output>
       )}
       {visible.length > 0 && (
         <ul className={styles.documents}>

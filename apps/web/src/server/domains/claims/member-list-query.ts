@@ -87,8 +87,7 @@ export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsL
       const before = requests.get(candidate.id);
       const after = currentRequests.get(candidate.id);
       if (
-        !full ||
-        full.claim.tenantId !== tenantId ||
+        full?.claim.tenantId !== tenantId ||
         full.claim.userId !== principal.userId ||
         full.status !== candidate.status ||
         full.claim.title !== candidate.title ||

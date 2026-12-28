@@ -1,9 +1,9 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import { accountTabViewer } from './account-tab-viewer.server';
 
-const key = 'fixture-account-tab-key';
+const key = randomUUID();
 const member = { id: 'member-a', tenantId: 'tenant-a', role: 'member' };
 
 beforeEach(() => vi.stubEnv('BETTER_AUTH_SECRET', key));

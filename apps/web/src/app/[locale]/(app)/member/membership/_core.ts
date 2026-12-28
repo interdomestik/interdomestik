@@ -81,11 +81,10 @@ function matchPublicOffer(
   const planId = PUBLIC_PLAN_ORDER.find(id => id !== 'free' && id === row.planId);
   if (
     !planId ||
-    !plan ||
+    !plan?.isActive ||
     plan.id !== row.planKey ||
     plan.tenantId !== row.tenantId ||
     plan.tier !== planId ||
-    !plan.isActive ||
     plan.interval !== 'year' ||
     plan.currency !== 'EUR' ||
     Math.round(Number(plan.price) * 100) !== PUBLIC_PLANS[planId].annualPriceCents

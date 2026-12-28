@@ -21,7 +21,7 @@ export function BranchDashboardHeader({
   branch,
   health,
   showTitle = true,
-}: BranchDashboardHeaderProps) {
+}: Readonly<BranchDashboardHeaderProps>) {
   const t = useTranslations('admin.branches');
   const styles = severityStyles(health.severity);
 
