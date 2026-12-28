@@ -101,7 +101,7 @@ it.each([
   window.history.replaceState(null, '', '/sq/member#anchor');
   render(<a href="https://example.invalid/">Outside</a>);
   if (beforeWatch) screen.getByRole('link', { name: 'Outside' }).focus();
-  render(portal(<a href="/sq/member">Inside</a>));
+  render(portal(<a href="https://example.invalid/inside">Inside</a>));
 
   if (link && !beforeWatch) {
     const focused = screen.getByRole('link', { name: link });
