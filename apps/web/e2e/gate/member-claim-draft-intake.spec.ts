@@ -124,9 +124,10 @@ test.describe('IDA-UI03a2-B5 existing-case copy truth', () => {
       });
       await expect(
         page
-          .getByTestId('ops-status-badge')
+          .getByTestId('role-shell')
+          .getByTestId('membership-summary-status')
           .filter({ hasText: /active|aktiv|актив/i })
-          .first()
+          .filter({ visible: true })
       ).toBeVisible();
       await gotoApp(page, routes.memberNewClaim(ida.testInfo), ida.testInfo, {
         marker: 'new-claim-page-ready',

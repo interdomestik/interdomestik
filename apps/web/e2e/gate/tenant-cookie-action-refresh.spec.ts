@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { initializeConsent } from '../utils/consent';
 import { gotoApp } from '../utils/navigation';
+import { openStaffCaseRow } from './staff-case-disclosures';
 import {
   acceptElsewhere,
   isMk,
@@ -19,7 +20,7 @@ import {
 
 /** Reads the messages with the panel's button and returns the headers of that action's answer. */
 async function readMessages(page: Page, onAnswer?: () => void) {
-  const panel = visible(page.getByTestId('messaging-panel'));
+  const panel = visible(page.getByTestId('role-shell').getByTestId('messaging-panel'));
   await expect(panel).toHaveAttribute('aria-busy', 'false');
   const [response] = await Promise.all([
     page.waitForResponse(
@@ -70,8 +71,10 @@ test.describe('tenant cookie on server actions', () => {
       router.resume();
       await page.unrouteAll({ behavior: 'wait' });
       await page.reload();
-      await expect(visible(page.getByTestId('messaging-panel'))).toHaveCount(1);
       expect((await tenantCookie())!.expires).toBeGreaterThan(afterCorrection!.expires);
+      const panel = page.getByTestId('role-shell').getByTestId('messaging-panel');
+      await openStaffCaseRow(panel);
+      await expect(visible(panel)).toHaveCount(1);
     });
   });
 
