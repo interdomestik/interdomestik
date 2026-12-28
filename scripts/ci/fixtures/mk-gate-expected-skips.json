@@ -19,6 +19,19 @@
       ["verified unpaid public sq facts save and restore without OTP or Submit"],
       ["verified unpaid public sr facts save and restore without OTP or Submit"]
     ],
+    "gate/account-tab-guard.spec.ts": [
+      ["Back from the website after a role switch never shows a member case title"],
+      ["confirms a seeded branch manager on admin account and ends the tab on a switch"],
+      ["discards the late account page answer after sign-out only"],
+      ["ends an older tab after sign-out without a second sign-in"],
+      ["ends the old admin tab when the other tab signs in as branch_manager"],
+      ["ends the old agent tab when the other tab signs in as staff"],
+      ["ends the old branch_manager tab when the other tab signs in as member"],
+      ["ends the old member tab when the other tab signs in as agent"],
+      ["ends the old staff tab when the other tab signs in as admin"],
+      ["reveals a returning member page and focuses and scrolls to its fragment"],
+      ["two confirmed country-host tabs leave when one signs out during cutover"]
+    ],
     "gate/acq2b2-activation-invite.spec.ts": [
       [
         "ACQ-2b2 member activation invite",
@@ -250,6 +263,7 @@
       ["assigned staff record legal bases, document disclosure, and an overdue unanswered contact"]
     ],
     "gate/claim-state-truth.spec.ts": [
+      ["the office closed tab includes the refused case at phone width"],
       ["the owning member finds each named claim state placed and labelled"]
     ],
     "gate/clarity-hardening.spec.ts": [
@@ -499,6 +513,10 @@
     "gate/member-membership-concept-a.spec.ts": [
       [
         "Member membership screen on concept A",
+        "both rows fit enlarged Albanian text without a membership"
+      ],
+      [
+        "Member membership screen on concept A",
         "shows the plan, its status, period and actions, and recovers a stale selection link"
       ]
     ],
@@ -516,6 +534,10 @@
       ["Member pages reflow inside the role shell", "green-card fits narrow mobile viewports"],
       ["Member pages reflow inside the role shell", "help fits narrow mobile viewports"],
       ["Member pages reflow inside the role shell", "incident-guide fits narrow mobile viewports"],
+      [
+        "Member pages reflow inside the role shell",
+        "keeps the compact case row and its facts at narrow and wide viewports"
+      ],
       ["Member pages reflow inside the role shell", "membership fits narrow mobile viewports"],
       ["Member pages reflow inside the role shell", "membership/card fits narrow mobile viewports"],
       [
@@ -528,7 +550,7 @@
       ["Member pages reflow inside the role shell", "settings fits narrow mobile viewports"],
       [
         "Member pages reflow inside the role shell",
-        "the member home keeps three regions and reachable actions with enlarged text"
+        "the member home keeps its regions and reachable actions with enlarged text"
       ],
       [
         "Member pages reflow inside the role shell",
@@ -1120,6 +1142,14 @@
         "public header overflow containment",
         "has zero header-owned violations across the stress matrix"
       ],
+      [
+        "public header overflow containment",
+        "keeps the accident action visible with the cookie notice open in mk"
+      ],
+      [
+        "public header overflow containment",
+        "keeps the accident action visible with the cookie notice open in sq"
+      ],
       ["public header overflow containment", "preserves interaction and normal geometry"]
     ],
     "gate/public-injury-safety-journey.spec.ts": [
@@ -1425,6 +1455,14 @@
         "Admin Verification Queue (Cash)",
         "Tenant Admin sees an open cash request with its decision actions"
       ],
+      [
+        "Admin Verification Queue (Cash)",
+        "on a computer every row keeps its cells under the column names"
+      ],
+      [
+        "Admin Verification Queue (Cash)",
+        "on a phone every row button can be pressed where it is shown"
+      ],
       ["F1 cash decision delivers one restricted notice to the assigned agent"]
     ],
     "security/csp-report-only-scripts.spec.ts": [
@@ -1555,6 +1593,7 @@
       ["assigned staff record legal bases, document disclosure, and an overdue unanswered contact"]
     ],
     "gate/claim-state-truth.spec.ts": [
+      ["the office closed tab includes the refused case at phone width"],
       ["the owning member finds each named claim state placed and labelled"]
     ],
     "gate/different-email-recovery.spec.ts": [
@@ -1602,6 +1641,12 @@
       [
         "IDA-UI03a2-B5 existing-case copy truth",
         "preserves the independent source through re-entry"
+      ]
+    ],
+    "gate/member-membership-concept-a.spec.ts": [
+      [
+        "Member membership screen on concept A",
+        "both rows fit enlarged Albanian text without a membership"
       ]
     ],
     "gate/member-mobile-reflow.spec.ts": [
