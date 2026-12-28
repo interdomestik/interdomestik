@@ -1,4 +1,4 @@
-import type { TenantTransaction } from '@interdomestik/database';
+import { insertDeliveryOutcomeReservation, type TenantTransaction } from '@interdomestik/database';
 import { notificationDeliveryOutcomes as outcomes } from '@interdomestik/database/schema';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -41,22 +41,7 @@ const reservations = new WeakMap<object, Pick<Outcome, 'id' | 'tenantId' | 'crea
 
 export async function reserveDeliveryOutcome(tx: TenantTransaction, identity: Identity) {
   const { id, kind, channel } = identity;
-  const [inserted] = await tx
-    .insert(outcomes)
-    .values({ tenantId: accessTenant, id, kind, channel })
-    .onConflictDoNothing({ target: [outcomes.tenantId, outcomes.id] })
-    .returning({
-      id: outcomes.id,
-      kind: outcomes.kind,
-      channel: outcomes.channel,
-      state: outcomes.state,
-      causeCode: outcomes.causeCode,
-      attempts: outcomes.attempts,
-      createdAt: outcomes.createdAt,
-      updatedAt: outcomes.updatedAt,
-      finishedAt: outcomes.finishedAt,
-      tenantId: outcomes.tenantId,
-    });
+  const inserted = await insertDeliveryOutcomeReservation(tx, { id, kind, channel });
   if (inserted) {
     const { tenantId, ...outcome } = inserted;
     const reservation = Object.freeze({ id, kind, channel });

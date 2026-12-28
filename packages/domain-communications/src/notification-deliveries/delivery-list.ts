@@ -27,6 +27,7 @@ export function safeFailureCause(code: string | null) {
     case 'recipient_missing':
     case 'recipient_changed':
     case 'recipient_unverified':
+    case 'email_suppressed':
       return 'recipient_ineligible';
     case 'recipient_locale_unavailable':
       return 'locale_unavailable';

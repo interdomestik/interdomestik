@@ -47,7 +47,7 @@ export type RecoveryDecision =
  * The definite codes of the guard of migration 0124 that an authorized notice can carry: they prove
  * that the provider did not accept.
  */
-const REFUSED_AFTER_AUTHORIZATION: ReadonlySet<string | null> = new Set([
+const REFUSED_AFTER_AUTHORIZATION: readonly string[] = [
   'resend_rejected',
   'resend_pre_acceptance',
   'smtp_pre_acceptance',
@@ -55,17 +55,17 @@ const REFUSED_AFTER_AUTHORIZATION: ReadonlySet<string | null> = new Set([
   'email_unconfigured',
   'transport_deadline_elapsed',
   'render_failed',
-]);
+];
 
-/** Every definite code of that guard: the only causes with which it lets a notice fail. */
-const DEFINITE_FAILURE: ReadonlySet<string | null> = new Set([
+/** Every definite code of the renewal guard, including codes recorded after authorization. */
+export const definiteRenewalFailureCodes: readonly string[] = [
   ...REFUSED_AFTER_AUTHORIZATION,
   'recipient_missing',
   'recipient_unverified',
   'recipient_locale_unavailable',
   'recipient_changed',
   'lease_expired',
-]);
+];
 
 const held = (code: HeldCode): RecoveryDecision => ({ to: 'held', code });
 const blank = (value: string) => value.trim() === '';
@@ -81,10 +81,11 @@ function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
 /** The stored facts prove that nothing was accepted. Facts that contradict each other do not. */
 function definitelyRefused(notice: RecoverableNotice): boolean {
   const { state, authorizedAt, transportDeadline, leaseUntil, lastErrorCode } = notice;
-  if (state !== 'failed') return REFUSED_AFTER_AUTHORIZATION.has(lastErrorCode);
+  if (lastErrorCode === null) return false;
+  if (state !== 'failed') return REFUSED_AFTER_AUTHORIZATION.includes(lastErrorCode);
   // A notice fails only before authorization, and the guard then clears all three times.
   const cleared = [authorizedAt, transportDeadline, leaseUntil].every(time => time === null);
-  return cleared && DEFINITE_FAILURE.has(lastErrorCode);
+  return cleared && definiteRenewalFailureCodes.includes(lastErrorCode);
 }
 
 function evidenceProblem(notice: RecoverableNotice, evidence: DeliveryEvidence): HeldCode | null {

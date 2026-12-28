@@ -243,6 +243,8 @@ WP-11 adds five tables, each declared in its own module exported before the WP-1
 
 No WP-11 column is added to an existing table. The owning domain is `domain-communications` for deliveries, locale preferences and preview restrictions, and `domain-claims` for response requests and first responses.
 
+For WP-11 delivery outcomes, `insertDeliveryOutcomeReservation` uses the caller's tenant transaction and names only the four insert columns granted by migration 0133. The trigger sets the other fields and the insert returns only runtime-readable columns.
+
 Their foreign keys and the composite unique indexes they target, on `claim`, `claim_messages`, `notifications` and `support_handoffs`, are SQL-managed:
 
 - They are declared only in migration `0105`, not in Drizzle.

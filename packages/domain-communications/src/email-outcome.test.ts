@@ -58,7 +58,7 @@ describe('sendEmailOutcome', () => {
     vi.stubEnv('SMTP_HOST', 'smtp.example.com');
     vi.stubEnv('E2E_SMTP_HOST', ' 127.0.0.1 ');
     vi.stubEnv('E2E_SMTP_PORT', ' 2525 ');
-    sendMail.mockResolvedValue({ accepted: [recipient] });
+    sendMail.mockResolvedValue({ accepted: [recipient], rejected: [] });
 
     expect(configuredEmailTransports()).toEqual(['smtp']);
     await expect(sendEmailOutcome('smtp', recipient, rendered, options)).resolves.toEqual({
@@ -102,7 +102,7 @@ describe('sendEmailOutcome', () => {
   });
 
   it('uses only SMTP and strips subject line breaks', async () => {
-    sendMail.mockResolvedValue({ accepted: [recipient] });
+    sendMail.mockResolvedValue({ accepted: [recipient], rejected: [] });
     await expect(sendEmailOutcome('smtp', recipient, rendered, options)).resolves.toEqual({
       ok: true,
       transport: 'smtp',

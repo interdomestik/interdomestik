@@ -48,6 +48,42 @@ it.each([
   expect(limit.mock.calls).toEqual(Array.from({ length: count }, () => [26]));
 });
 
+it('partitions expired authorized notices by stored refusal and preserves known causes', async () => {
+  const authority = mintTestTenantAuthority('home', {
+    userId: 'operator',
+    role: 'tenant_admin',
+    purpose: 'session',
+  });
+  const failed = reader();
+  failed.limit
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ code: 'resend_rejected' }, { code: 'email_suppressed' }]);
+  const failedRows = await projectBillingDeliveries(failed.tx, authority, {
+    status: 'failed',
+    limit: 25,
+  });
+  expect(failed.query.mock.calls[1][1].params).toEqual(
+    expect.arrayContaining(['claimed', 'resend_rejected'])
+  );
+  expect(failedRows.map(row => row.cause)).toEqual(['provider_refused', 'recipient_ineligible']);
+
+  const held = reader();
+  held.limit
+    .mockResolvedValueOnce([{ code: 'send_failed' }, { code: 'send_exception' }])
+    .mockResolvedValueOnce([{ code: null }, { code: 'timeout' }]);
+  const heldRows = await projectBillingDeliveries(held.tx, authority, {
+    status: 'unconfirmed',
+    limit: 25,
+  });
+  expect(held.query.mock.calls[1][1].sql).toContain('NOT coalesce');
+  expect(heldRows.map(row => row.cause)).toEqual([
+    'acceptance_unknown',
+    'acceptance_unknown',
+    'finish_missing',
+    'acceptance_unknown',
+  ]);
+});
+
 it.each([
   ['staff', 'session'],
   ['tenant_admin', 'test'],

@@ -13,7 +13,8 @@ import {
   type DeliveryPage,
 } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
-import { and, desc, eq, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
+import { definiteRenewalFailureCodes } from './recovery';
 
 const ADMIN_ROLES: ReadonlySet<string> = new Set([
   ROLES.admin,
@@ -100,13 +101,7 @@ async function readIndividualDeliveries(
     .where(
       and(
         eq(notices.tenantId, tenantId),
-        status === 'failed'
-          ? eq(notices.state, 'failed')
-          : and(
-              eq(notices.state, 'claimed'),
-              isNotNull(notices.authorizedAt),
-              sql`${notices.leaseUntil} <= statement_timestamp()`
-            ),
+        individualDeliveryStatus(status),
         cursor &&
           or(
             lt(notices.createdAt, cursor.createdAt),
@@ -129,8 +124,26 @@ async function readIndividualDeliveries(
     kind: 'individual_renewal' as const,
     claimId: null,
     redrive: false,
-    cause: page.status === 'failed' ? safeFailureCause(code) : ('finish_missing' as const),
+    cause: individualDeliveryCause(status, code),
   }));
+}
+
+function individualDeliveryStatus(status: DeliveryPage['status']) {
+  const expiredAuthorization = and(
+    eq(notices.state, 'claimed'),
+    isNotNull(notices.authorizedAt),
+    sql`${notices.leaseUntil} <= statement_timestamp()`
+  );
+  const definite = inArray(notices.lastErrorCode, definiteRenewalFailureCodes);
+  if (status === 'failed') {
+    return or(eq(notices.state, 'failed'), and(expiredAuthorization, definite));
+  }
+  return and(expiredAuthorization, sql`NOT coalesce(${definite}, false)`);
+}
+
+function individualDeliveryCause(status: DeliveryPage['status'], code: string | null) {
+  if (status === 'failed') return safeFailureCause(code);
+  return code === null ? ('finish_missing' as const) : ('acceptance_unknown' as const);
 }
 
 export async function projectBillingDeliveries(

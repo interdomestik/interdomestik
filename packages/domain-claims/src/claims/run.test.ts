@@ -141,6 +141,39 @@ describe('delivery state and leases', () => {
     expect(h.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('audits an expired authorized eighth lease once across repeated passes', async () => {
+    const row = delivery({
+      state: 'claimed',
+      attempts: 8,
+      leaseUntil: timestamp(start - 1),
+      lastErrorCode: 'dispatch_authorized',
+    });
+    const h = setup(row);
+    expect(await h.schedule()).toMatchObject({ unconfirmed: 1, failed: 0 });
+    expect(await h.schedule()).toMatchObject({ unconfirmed: 0 });
+    expect(h.audit).toMatchObject([
+      {
+        action: 'notification.delivery_failed',
+        metadata: { code: 'lease_expired', disposition: 'unconfirmed' },
+      },
+    ]);
+    expect(h.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('audits a timeout on the eighth attempt once across repeated passes', async () => {
+    const h = setup(delivery({ attempts: 7 }));
+    h.sendEmail.mockResolvedValue(ambiguous);
+    expect(await h.schedule()).toMatchObject({ unconfirmed: 1, failed: 0 });
+    expect(await h.schedule()).toMatchObject({ unconfirmed: 0 });
+    expect(h.audit).toMatchObject([
+      {
+        action: 'notification.delivery_failed',
+        metadata: { code: 'timeout', disposition: 'unconfirmed' },
+      },
+    ]);
+    expect(h.sendEmail).toHaveBeenCalledOnce();
+  });
+
   it('deduplicates enqueue and sends once across two concurrent kicks', async () => {
     const h = setup();
     const item = {

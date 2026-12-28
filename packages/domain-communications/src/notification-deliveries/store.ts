@@ -58,7 +58,7 @@ export async function recordDeliveryAudit(
   tx: TenantTransaction,
   row: Pick<Delivery, 'id' | 'kind' | 'tenantId'>,
   action: 'notification.delivery_failed' | 'notification.delivery_redriven',
-  extras: { code?: string; actorId?: string; actorRole?: string }
+  extras: { code?: string; actorId?: string; actorRole?: string; disposition?: 'unconfirmed' }
 ) {
   await tx.insert(auditLog).values({
     id: randomUUID(),
@@ -68,7 +68,11 @@ export async function recordDeliveryAudit(
     entityId: row.id,
     actorId: extras.actorId,
     actorRole: extras.actorRole,
-    metadata: { kind: row.kind, ...(extras.code ? { code: extras.code } : {}) },
+    metadata: {
+      kind: row.kind,
+      ...(extras.code && { code: extras.code }),
+      ...(extras.disposition && { disposition: extras.disposition }),
+    },
   });
 }
 
@@ -110,8 +114,11 @@ export async function claimNotificationDelivery(
         lastErrorDetail: null,
       })
       .where(selected);
-    if (status === 'failed') {
-      await recordDeliveryAudit(tx, row, 'notification.delivery_failed', { code });
+    if (row.attempts >= 8) {
+      await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
+        code: 'lease_expired',
+        disposition: authorized ? 'unconfirmed' : undefined,
+      });
     }
     return { status, id: row.id, code };
   }
@@ -261,8 +268,16 @@ export async function finishNotificationDelivery(
     transport !== null
   );
   if (finishedState !== 'failed') return finishedState;
-  if (unknown) return 'unconfirmed';
   const failureCode = 'ok' in result && !result.ok ? result.code : undefined;
+  if (unknown) {
+    if (row.attempts >= 8) {
+      await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
+        code: failureCode,
+        disposition: 'unconfirmed',
+      });
+    }
+    return 'unconfirmed';
+  }
   if (
     failureCode === 'subscription_gone' &&
     row.channel === 'push' &&
