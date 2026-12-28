@@ -7,11 +7,20 @@ import { Button, PageHead } from '@interdomestik/ui';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { agentListLink } from '@/features/agent/list-link';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getAgentMembersPageData } from './_core';
 import { AgentMembersSearch } from './components/agent-members-search';
+
+export async function generateMetadata({
+  params,
+}: Readonly<{ params: Promise<{ locale: string }> }>) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: 'nav.office' });
+  return { title: t('members') };
+}
 
 export default async function AgentMembersPage({
   params,
@@ -42,7 +51,9 @@ export default async function AgentMembersPage({
 
   const rows = members.map(member => {
     const memberSegment = toLinkPathSegment(member.memberId);
-    const href = memberSegment ? `/agent/members/${memberSegment}` : null;
+    const href = memberSegment
+      ? agentListLink(`/agent/members/${memberSegment}`, { q: search })
+      : null;
     return {
       key: member.memberId,
       cells: {

@@ -17,6 +17,16 @@ import styles from './role-workspace.module.css';
 const HOME = '/agent';
 const REQUESTS = '/agent/workspace';
 
+function agentLocaleQueryKeys(pathname: string): readonly string[] {
+  if (pathname.startsWith('/agent/members')) return ['q'];
+  if (pathname.startsWith('/agent/clients')) return ['filter', 'search', 'from'];
+  if (pathname === '/agent/leads' || pathname === `${REQUESTS}/leads`) {
+    return ['status', 'cohort', 'selected', 'from'];
+  }
+  if (pathname.startsWith('/agent/leads/')) return ['from'];
+  return [];
+}
+
 export function AgentRoleShell({
   children,
   user,
@@ -43,6 +53,9 @@ export function AgentRoleShell({
     { title: t('requests'), href: REQUESTS, icon: Inbox, exact: true },
     { title: tNav('settings'), href: settingsHref, icon: Settings },
   ].map(item => {
+    if (pathname === `${REQUESTS}/leads` && item.href === '/agent/leads') {
+      return { ...item, selected: true };
+    }
     if (item.href !== pathname || !query) return item;
     return { ...item, href: `${item.href}?${query}` };
   });
@@ -72,6 +85,7 @@ export function AgentRoleShell({
     label: t('menu'),
     homeHref: resolvePortalHome(user.role),
     ...entries,
+    retainedLocaleQueryKeys: agentLocaleQueryKeys(pathname),
     ...officeAccount(user.role, false, entries),
   };
 

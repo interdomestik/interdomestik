@@ -27,7 +27,7 @@ vi.mock('@/i18n/routing', () => ({
   Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 
-import AgentMembersPage from './page';
+import AgentMembersPage, { generateMetadata } from './page';
 
 describe('AgentMembersPage session capability', () => {
   const params = Promise.resolve({ locale: 'de' });
@@ -139,4 +139,24 @@ describe('AgentMembersPage session capability', () => {
     expect(container.querySelector('a[href="/agent/members/."]')).toBeNull();
     expect(container.querySelector('a[href="/agent/members/.."]')).toBeNull();
   });
+});
+
+it.each(['sq', 'mk'])('uses the Members key for the %s browser title', async locale => {
+  const metadata = await generateMetadata({
+    params: Promise.resolve({ locale }),
+  });
+  expect(metadata.title).toBe('members');
+});
+
+it('retains the Members search on the link to the profile', async () => {
+  mocks.authorize.mockResolvedValue({ session: { user: { role: 'agent' } }, authority: {} });
+  mocks.read.mockResolvedValue({
+    members: [{ memberId: 'one', name: 'Arta', memberNumber: null }],
+    search: 'Arta & Besa',
+  });
+  render(await AgentMembersPage({ params: Promise.resolve({ locale: 'mk' }) }));
+  expect(screen.getByTestId('agent-member-link')).toHaveAttribute(
+    'href',
+    '/agent/members/one?q=Arta+%26+Besa'
+  );
 });

@@ -63,7 +63,7 @@ export async function AgentHomeTools({
                 }}
               />
               <RowList>
-                <Row title={t('crm')} href="/agent/crm" linkAs={Link} />
+                <Row title={t('crm')} href="/agent/crm" linkAs={Link} className={styles.crmRow} />
               </RowList>
             </>
           )}

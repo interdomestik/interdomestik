@@ -78,7 +78,10 @@ export function CompletedTaskQueueWidget({
                     taskId={item.taskId}
                   />
                   <Button variant="outline" size="sm" asChild>
-                    <Link href={item.href} data-testid="agent-crm-task-completed-queue-open">
+                    <Link
+                      href={`${item.href}?from=crm`}
+                      data-testid="agent-crm-task-completed-queue-open"
+                    >
                       {t('crm.taskQueue.openLead')}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>

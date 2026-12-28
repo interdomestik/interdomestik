@@ -171,6 +171,14 @@ details[open] > .summary .chevron {
   container: agent-tools / inline-size;
 }
 
+.tools .crmRow[data-slot='row'] {
+  flex-wrap: nowrap;
+}
+
+.tools .crmRow > :global([data-slot='row-text']) {
+  flex: 1 1 auto;
+}
+
 .toolDetails {
   grid-template-columns: minmax(0, 1fr);
 }

@@ -7,7 +7,7 @@ const hoisted = vi.hoisted(() => ({
     const translations: Record<string, string> = {
       requests: 'Kërkesat',
       members: 'Anëtarët',
-      contacts: 'Kontaktet',
+      'contactRequests.title': 'Kërkesat për kontaktim',
       'cards.leads.action_text': 'Hap kontaktet',
     };
 
@@ -34,7 +34,7 @@ vi.mock('@/features/office-agent-contact/agent-contact-panel', () => ({
     initial: { page: null | { requests: { name: string }[] } };
   }) => (
     <aside data-testid="agent-contact-request-panel">
-      {initial.page?.requests.map(row => row.name).join(', ')}
+      {initial.page ? initial.page.requests.map(row => row.name).join(', ') || 'empty' : 'failed'}
     </aside>
   ),
 }));
@@ -49,7 +49,7 @@ describe('Agent workspace localization', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Kërkesat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anëtarët' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Kontaktet' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kërkesat për kontaktim' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Hap kontaktet' })).toHaveAttribute(
       'href',
       '/agent/workspace/leads'
@@ -67,6 +67,18 @@ describe('Agent workspace localization', () => {
 
     expect(screen.getByTestId('agent-contact-request-panel')).toHaveTextContent('Synthetic Member');
   });
+
+  it.each([
+    [{ requests: [], nextCursor: null }, 'empty'],
+    [null, 'failed'],
+  ])(
+    'passes a successful empty or failed request read through separately (%s)',
+    async (data, state) => {
+      hoisted.readAgentContactPageMock.mockResolvedValueOnce(data);
+      render(await AgentWorkspacePage({ params: Promise.resolve({ locale: 'mk' }) }));
+      expect(screen.getByTestId('agent-contact-request-panel')).toHaveTextContent(state);
+    }
+  );
 
   it('offers only the contacts card and no claim link to agents', async () => {
     const tree = await AgentWorkspacePage({ params: Promise.resolve({ locale: 'en' }) });
