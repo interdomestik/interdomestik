@@ -11,7 +11,6 @@ import { deriveClaimSlaPhase } from '@/features/claims/policy';
 import { buildMemberClaimTrustSummary } from '@/features/claims/tracking/memberTrustSummary';
 import claimsEn from '@/messages/en/claims.json';
 import trackingEn from '@/messages/en/claims-tracking.json';
-
 import { locales } from './member-assurance-verification-guidance.fixtures';
 import { MemberClaimDetailOpsPage } from './MemberClaimDetailOpsPage';
 import {
@@ -32,7 +31,6 @@ vi.mock('@/i18n/routing', () => ({
     </a>
   ),
 }));
-
 // History follows the phase marks, then tasks, help and messages precede the remaining details.
 const READING_ORDER_SELECTORS = [
   '#member-claim-detail-history',
@@ -61,11 +59,10 @@ function expectDocumentOrder(nodes: ReadonlyArray<Element>) {
 function expectCaseReadingOrder() {
   expectDocumentOrder(READING_ORDER_SELECTORS.map(selector => requiredNode(selector)));
 }
-
 const ASSURANCE_ROW = 'details:has([data-testid="member-claim-help-summary"]) > summary';
 
 type TestClaim = Parameters<typeof MemberClaimDetailOpsPage>[0]['claim'];
-type Requests = Parameters<typeof ClaimInformationRequests>[0]['requests'];
+type Requests = Parameters<typeof ClaimInformationRequests>[0]['requests'] | undefined;
 // Secondary case content that must stay below the member tasks, help and messages.
 const secondaryCaseContent: Partial<TestClaim> = {
   recoveryDecision: {
@@ -126,7 +123,7 @@ async function renderAssurance(
   overrides: Partial<TestClaim> = {}
 ) {
   const detail = claim(status, overrides);
-  const turn = resolveMemberCaseTurn(requests);
+  const turn = resolveMemberCaseTurn(requests === undefined ? [] : requests);
   const turnLabel = memberCaseTurnStatus(turn, detail.caseCompanionNextStep).label;
   const phase = casePhaseFromStatus(detail.status);
   const user = userEvent.setup();
@@ -150,7 +147,9 @@ async function renderAssurance(
           <CasePhase phase={phase} size="large" turn={turnLabel === 'you' ? 'you' : 'office'} />
         }
         informationRequests={
-          <ClaimInformationRequests audience="member" claimId={detail.id} requests={requests} />
+          requests !== undefined && (
+            <ClaimInformationRequests audience="member" claimId={detail.id} requests={requests} />
+          )
         }
       />
     </NextIntlClientProvider>
@@ -244,8 +243,18 @@ describe('neutral mounted verification handling assurance', () => {
     expect(screen.queryByTestId('member-claim-sla-status')).not.toBeInTheDocument();
   });
 });
-
 describe('real member case workspace composition', () => {
+  const name = claimsEn.claims.memberCase.case.whatConfirmed;
+  it('shows one confirmation heading before the request list', async () => {
+    await renderAssurance(locales[0], [request]);
+    const list = screen.getByTestId('claim-information-requests');
+    expectDocumentOrder([screen.getByRole('heading', { name }), list]);
+  });
+  it('leaves only the progress summary when no request block is supplied', async () => {
+    await renderAssurance(locales[0], undefined);
+    expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
+    expect(requiredNode('#member-claim-detail-progress').children).toHaveLength(1);
+  });
   it('reads tasks, help and messages before secondary case detail', async () => {
     await renderAssurance(locales[0], [], 'verification', secondaryCaseContent);
     const progress = requiredNode('#member-claim-detail-progress');

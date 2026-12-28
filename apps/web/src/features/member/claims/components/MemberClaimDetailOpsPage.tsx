@@ -183,10 +183,7 @@ export function MemberClaimDetailOpsPage({
               progressSummary={claim.progressSummary}
             />
             {claim.status === 'submitted_to_airline' && <p>{t('status.submitted_to_airline')}</p>}
-            <div className="space-y-3">
-              <h3 className="type-label">{t('memberCase.case.whatConfirmed')}</h3>
-              {informationRequests}
-            </div>
+            {informationRequests}
           </section>
         </MemberClaimSection>
 

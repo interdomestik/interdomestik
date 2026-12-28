@@ -48,6 +48,7 @@ export function ClaimInformationRequests({
   readonly heroRequestId?: string;
 }) {
   const t = useTranslations('claims.informationRequests');
+  const tCase = useTranslations('claims.memberCase.case');
   const locale = useLocale();
   const [displayRequests, setDisplayRequests] = useState(requests);
   const [announcement, setAnnouncement] = useState<string | null>(null);
@@ -223,5 +224,16 @@ export function ClaimInformationRequests({
       })}
     </div>
   );
-  return <InformationRequestReadRecovery failed={false}>{list}</InformationRequestReadRecovery>;
+  return (
+    <InformationRequestReadRecovery failed={false}>
+      {memberList ? (
+        <div className="space-y-3">
+          <h3 className="type-label">{tCase('whatConfirmed')}</h3>
+          {list}
+        </div>
+      ) : (
+        list
+      )}
+    </InformationRequestReadRecovery>
+  );
 }
