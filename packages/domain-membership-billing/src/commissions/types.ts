@@ -34,6 +34,10 @@ export interface CommissionSummary {
   paidCount: number;
 }
 
+export interface AgentCommissionCurrencySummary extends CommissionSummary {
+  currency: string;
+}
+
 export interface ActionResult<T = void> {
   success: boolean;
   data?: T;

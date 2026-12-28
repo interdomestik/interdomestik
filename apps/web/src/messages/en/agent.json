@@ -1,10 +1,39 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Renewals could not be loaded.",
+      "empty": "No memberships expire within 14 days.",
+      "lastDay": "Last covered day {date}"
+    },
+    "contactProgress": {
+      "title": "From contact to member",
+      "current": "This month",
+      "previous": "Last month",
+      "contacts": "Contacts",
+      "becameMembers": "Became members",
+      "closed": "Closed",
+      "range": "{start} to {end}",
+      "rate": "{value} became members",
+      "summary": "{members} of {contacts} became members"
+    },
     "home": {
+      "renewals": "Expiring within 14 days",
+      "today": "Today",
+      "waitingForPayment": "Awaiting payment",
+      "paymentQueueReadFailed": "The contacts awaiting payment could not be loaded.",
+      "paymentQueueEmpty": "No contacts are awaiting payment.",
+      "showAmounts": "Show amounts",
       "title": "Agent",
       "logConversation": "Log conversation",
       "selectedContact": "Selected contact",
-      "addContact": "Add contact",
+      "registration": {
+        "title": "New member",
+        "intro": "Start with a contact.",
+        "start": "Register member",
+        "details": "Company and notes",
+        "saved": "Contact saved",
+        "again": "Register another"
+      },
       "firstContact": "Add your first contact",
       "myMembers": "My members"
     },
@@ -105,11 +134,14 @@
       "readFailed": "We couldn't load the notes. Try again."
     },
     "commissions": {
+      "earned": "Total earned",
+      "undated": "No date recorded",
+      "paymentHistory": "Payment history",
       "title": "Commissions",
       "summary": "Commission Summary",
       "summaryReadFailed": "The commission summary could not be loaded.",
-      "pending": "Pending",
-      "approved": "Approved",
+      "pending": "In review",
+      "approved": "Approved, unpaid",
       "paid": "Paid",
       "items": "items",
       "recentCommissions": "Recent Commissions",
@@ -122,8 +154,8 @@
         "b2b": "B2B Deal"
       },
       "status": {
-        "pending": "Pending",
-        "approved": "Approved",
+        "pending": "In review",
+        "approved": "Approved, unpaid",
         "paid": "Paid",
         "void": "Void"
       },
@@ -209,13 +241,11 @@
       "won": "Won",
       "conversion": "Conversion",
       "totalClients": "Total Clients",
-      "campaignDescription": "Hunt Campaign",
       "rapidProspect": "Rapid Prospect",
       "rapidPosLabel": "Rapid POS",
       "addLead": "Add Lead",
       "quickSale": "Quick Sale",
       "earningsBoost": "Earnings Boost",
-      "expertise": "Expertise",
       "existingDataPreserved": "Existing data preserved",
       "yourClients": "Your Clients",
       "clientsSignedUp": "Members you've signed up ({count} total)",
@@ -292,15 +322,9 @@
         "saved": "Outcome saved.",
         "failed": "The outcome could not be saved."
       },
-      "title": "Agent Pro Workspace",
-      "subtitle": "Advanced tools and controls for power users.",
-      "switch_to_lite": "Switch to Lite",
       "cards": {
         "leads": {
-          "title": "Leads (Pro)",
-          "headline": "Manage All",
-          "description": "Advanced filtering, bulk actions, and exports.",
-          "action_text": "Open Leads"
+          "action_text": "Open contacts"
         },
         "reports": {
           "title": "Reports",

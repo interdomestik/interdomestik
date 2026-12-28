@@ -77,6 +77,12 @@ describe('AgentUsersFilters', () => {
     expect(screen.getByPlaceholderText('Search members...')).toBeInTheDocument();
   });
 
+  it('keeps focus out of the renewals search on arrival', () => {
+    searchParamsMock.mockReturnValue(new URLSearchParams('filter=renewals'));
+    render(<AgentUsersFilters />);
+    expect(searchInput()).not.toHaveFocus();
+  });
+
   it('renders search input with correct class', () => {
     render(<AgentUsersFilters />);
     const input = screen.getByPlaceholderText('Search members...');

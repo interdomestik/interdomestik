@@ -24,6 +24,7 @@ export function OfficeTable({
   testId,
   rowTestId,
   cellTestIds,
+  flatOnMobile,
 }: Readonly<{
   caption: string;
   columns: readonly Column[];
@@ -31,9 +32,14 @@ export function OfficeTable({
   testId?: string;
   rowTestId?: string;
   cellTestIds?: Readonly<Record<string, string>>;
+  flatOnMobile?: boolean;
 }>) {
   return (
-    <div className={styles.list} data-office-list="" data-testid={testId}>
+    <div
+      className={flatOnMobile ? `${styles.list} ${styles.flatOnMobile}` : styles.list}
+      data-office-list=""
+      data-testid={testId}
+    >
       <Table role="table">
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader role="rowgroup">

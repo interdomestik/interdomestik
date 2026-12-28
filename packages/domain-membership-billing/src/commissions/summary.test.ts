@@ -27,6 +27,7 @@ vi.mock('@interdomestik/database/schema', () => ({
   agentCommissions: {
     agentId: 'agentCommissions.agentId',
     amount: 'agentCommissions.amount',
+    currency: 'agentCommissions.currency',
     status: 'agentCommissions.status',
     tenantId: 'agentCommissions.tenantId',
   },
@@ -63,6 +64,59 @@ describe('getMyCommissionSummaryCore', () => {
         { op: 'eq', left: 'agentCommissions.tenantId', right: 'tenant-1' },
       ],
     });
+  });
+
+  it('groups by currency and status without mixing balances or including void rows', async () => {
+    hoisted.queryChain.groupBy.mockResolvedValueOnce([
+      { currency: 'EUR', status: 'paid', total: '140', count: '2' },
+      { currency: 'EUR', status: 'approved', total: '40', count: '1' },
+      { currency: 'MKD', status: 'approved', total: '200', count: '1' },
+      { currency: 'MKD', status: 'pending', total: '99', count: '3' },
+      { currency: 'EUR', status: 'void', total: '500', count: '1' },
+      { currency: 'USD', status: 'void', total: '500', count: '1' },
+    ]);
+    const result = await getMyCommissionSummaryCore({
+      authority: mintTestTenantAuthority('tenant-1'),
+      session: { user: { id: 'agent-1', role: 'agent', email: 'agent@example.test' } },
+    });
+
+    expect(hoisted.queryChain.groupBy).toHaveBeenCalledWith(
+      'agentCommissions.currency',
+      'agentCommissions.status'
+    );
+    expect(result).toEqual({
+      success: true,
+      data: [
+        {
+          currency: 'EUR',
+          totalPaid: 140,
+          totalApproved: 40,
+          totalPending: 0,
+          paidCount: 2,
+          approvedCount: 1,
+          pendingCount: 0,
+        },
+        {
+          currency: 'MKD',
+          totalPaid: 0,
+          totalApproved: 200,
+          totalPending: 99,
+          paidCount: 0,
+          approvedCount: 1,
+          pendingCount: 3,
+        },
+      ],
+    });
+  });
+
+  it('refuses a member before opening a tenant transaction', async () => {
+    const result = await getMyCommissionSummaryCore({
+      authority: mintTestTenantAuthority('tenant-1'),
+      session: { user: { id: 'member-1', role: 'member', email: 'member@example.test' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(withTenantContext).not.toHaveBeenCalled();
   });
 });
 

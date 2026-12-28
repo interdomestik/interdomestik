@@ -13,6 +13,10 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
+import {
+  skopjeDate,
+  skopjeDayStart,
+} from '@interdomestik/domain-membership-billing/membership-calendar';
 import { resolveEffectiveMembership } from '@interdomestik/domain-membership-billing/sponsor-coverage';
 import { and, type SQL } from 'drizzle-orm';
 
@@ -36,11 +40,60 @@ export type AgentUser = typeof user.$inferSelect & {
   alertLink: null;
 };
 
-export async function getAgentUsersCore(params: {
+type AgentUsersRead = {
   authority: TenantAuthority;
   session: UserSession | null;
   filters?: Filters;
-}): Promise<AgentUser[]> {
+};
+
+export function getAgentUsersCore(params: AgentUsersRead): Promise<AgentUser[]> {
+  return readAgentUsers(params);
+}
+
+export async function getAgentRenewals({
+  authority,
+  session,
+  search,
+  now = new Date(),
+}: Omit<AgentUsersRead, 'filters'> & { search?: string; now?: Date }) {
+  const branchId = session?.user.branchId;
+  const { principal } = readTenantAuthority(authority);
+  if (session?.user.role !== 'agent' || !branchId?.trim() || principal?.branchId !== branchId) {
+    throw new UnauthorizedError('Unauthorized');
+  }
+
+  const before = skopjeDayStart(skopjeDate(now), 14);
+  const clients = await readAgentUsers(
+    { session, authority, filters: { search } },
+    { branchId, now }
+  );
+  return clients.flatMap(client => {
+    const { subscription } = client;
+    const end = subscription?.currentPeriodEnd;
+    if (
+      client.membershipSource !== 'subscription' ||
+      subscription?.branchId !== branchId ||
+      subscription.status !== 'active' ||
+      !end ||
+      !(now < end && end < before)
+    )
+      return [];
+    return [
+      {
+        id: client.id,
+        name: client.name,
+        email: client.email,
+        end,
+        start: subscription.currentPeriodStart,
+      },
+    ];
+  });
+}
+
+async function readAgentUsers(
+  params: AgentUsersRead,
+  renewal?: { branchId: string; now: Date }
+): Promise<AgentUser[]> {
   const { authority, session, filters } = params;
 
   if (!session || (session.user.role !== 'agent' && session.user.role !== 'admin')) {
@@ -60,6 +113,7 @@ export async function getAgentUsersCore(params: {
   // Every read runs in one tenant transaction carrying the actual verified session role.
   return withTenantAuthority(authority, async tx => {
     const conditions: SQL[] = [inArray(user.role, ['user', 'member'])];
+    if (renewal) conditions.push(eq(user.branchId, renewal.branchId));
 
     if (role === 'agent') {
       const links = await tx
@@ -108,7 +162,7 @@ export async function getAgentUsersCore(params: {
       tx,
       tenantId,
       users.map(row => row.id),
-      new Date()
+      renewal?.now ?? new Date()
     );
     return users.map(userRow => {
       const membership = memberships.get(userRow.id);

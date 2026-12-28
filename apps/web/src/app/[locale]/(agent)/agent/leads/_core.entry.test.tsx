@@ -1,86 +1,31 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const hoisted = vi.hoisted(() => ({
-  headersMock: vi.fn(async () => new Headers()),
-  redirectMock: vi.fn((url: string) => {
-    throw new Error(`redirect:${url}`);
-  }),
-  notFoundMock: vi.fn(() => {
-    throw new Error('notFound');
-  }),
-  getSessionMock: vi.fn<() => Promise<unknown>>(async () => null),
-  authorizeSessionTenantMock: vi.fn(),
-  getAgentLeadsCoreMock: vi.fn(),
-  withTenantContextMock: vi.fn(),
-}));
-
-vi.mock('next/headers', () => ({
-  headers: hoisted.headersMock,
-}));
-
-vi.mock('next/navigation', () => ({
-  notFound: hoisted.notFoundMock,
-  redirect: hoisted.redirectMock,
-}));
-
-vi.mock('@/lib/auth', () => ({
-  auth: {
-    api: {
-      getSession: hoisted.getSessionMock,
-    },
-  },
-}));
-
-vi.mock('@/lib/tenant-authority.server', () => ({
-  authorizeSessionTenant: hoisted.authorizeSessionTenantMock,
-}));
-
-vi.mock('@interdomestik/database', () => ({
-  withTenantContext: hoisted.withTenantContextMock,
-}));
-
-vi.mock('@/features/agent/leads/components/AgentLeadsProPage', () => ({
-  AgentLeadsProPage: () => null,
-}));
-
-vi.mock('./_core', () => ({
-  getAgentLeadsCore: hoisted.getAgentLeadsCoreMock,
-}));
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  agentUser,
+  authorizeWith,
+  hoisted,
+  render,
+  resetLeadMocks,
+  routes,
+} from './_core.entry.test-support';
 
 import AgentLeadsEntry from './_core.entry';
 import AgentLeadsPage from './page';
 import AgentWorkspaceLeadsPage from '../workspace/leads/page';
 
-const authority = mintTestTenantAuthority('tenant-1');
-const agentUser = { id: 'agent-1', role: 'agent', tenantId: 'tenant-1', branchId: 'branch-1' };
-
-type Page = typeof AgentLeadsEntry;
-
-function authorizeAs(user: Record<string, string | null | undefined> | null) {
-  hoisted.authorizeSessionTenantMock.mockResolvedValue(
-    user ? { session: { user }, authority } : null
+const authorizeAs = (user: Parameters<typeof authorizeWith>[0]) =>
+  authorizeWith(
+    user,
+    mintTestTenantAuthority(agentUser.tenantId, {
+      userId: agentUser.id,
+      role: agentUser.role,
+      branchId: agentUser.branchId,
+    })
   );
-}
-
-// Identity the request might carry; the page must never read it.
-const injected = {
-  locale: 'en',
-  agentId: 'agent-2',
-  branchId: 'branch-2',
-  tenantId: 'tenant-2',
-};
-
-function render(page: Page) {
-  const props = {
-    params: Promise.resolve(injected),
-    searchParams: Promise.resolve({ ...injected }),
-  };
-  return page(props as never);
-}
 
 function expectNoLeadRead() {
   expect(hoisted.getAgentLeadsCoreMock).not.toHaveBeenCalled();
+  expect(hoisted.getAgentPendingLeads).not.toHaveBeenCalled();
   expect(hoisted.withTenantContextMock).not.toHaveBeenCalled();
 }
 
@@ -91,18 +36,8 @@ describe('both leads pages are the agent leads entry', () => {
   });
 });
 
-describe.each([
-  ['/agent/leads', AgentLeadsPage as Page],
-  ['/agent/workspace/leads', AgentWorkspaceLeadsPage as Page],
-])('%s', (_route, page) => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    hoisted.withTenantContextMock.mockImplementation(
-      (_context: unknown, callback: (tx: unknown) => unknown) =>
-        Promise.resolve(callback({ tx: true }))
-    );
-    hoisted.getAgentLeadsCoreMock.mockResolvedValue([]);
-  });
+describe.each(routes)('%s', (_route, page) => {
+  beforeEach(resetLeadMocks);
 
   it('redirects an unauthenticated request to the locale login path without a read', async () => {
     authorizeAs(null);
@@ -178,7 +113,7 @@ describe.each([
   });
 
   it("reads the agent's own leads with identity only from the authorization result", async () => {
-    authorizeAs(agentUser);
+    const authority = authorizeAs(agentUser);
     hoisted.getAgentLeadsCoreMock.mockResolvedValue([{ id: 'lead-1' }]);
 
     await expect(render(page)).resolves.toBeDefined();

@@ -1,5 +1,6 @@
 import { readAgentHomeCrmContact } from '@/adapters/crm/agent-home-contact-repository';
 import { getAgentLeadsCore } from '@/app/[locale]/(agent)/agent/leads/_core';
+export { getAgentPendingLeadCount } from '@/app/[locale]/(agent)/agent/leads/_core';
 import { getAgentMemberCount } from '@interdomestik/domain-agent';
 import { getAgentDashboardV2StatsCore } from '@/app/[locale]/(agent)/agent/_core';
 
