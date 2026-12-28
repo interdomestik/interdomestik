@@ -251,11 +251,12 @@ export async function readCorrespondenceRecipientProof(
           asc(claimCorrespondenceObservations.recordedAt),
           asc(claimCorrespondenceObservations.id)
         );
-      const state = proof.activeAcknowledgedId
-        ? 'acknowledged'
-        : proof.activeDeliveredId
-          ? 'delivered'
-          : 'sent';
+      let state: 'acknowledged' | 'delivered' | 'sent' = 'sent';
+      if (proof.activeAcknowledgedId) {
+        state = 'acknowledged';
+      } else if (proof.activeDeliveredId) {
+        state = 'delivered';
+      }
       return {
         ok: true,
         state,

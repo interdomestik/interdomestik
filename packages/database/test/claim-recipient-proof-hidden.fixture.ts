@@ -22,6 +22,7 @@ import {
   observe,
   staff,
 } from './claim-recipient-proof-sql.fixture';
+import { runSequentially } from './in-order';
 import { quoteIdentifier } from './rls-test-connection';
 
 const samePdf = 'a'.repeat(64);
@@ -91,10 +92,11 @@ export async function proveFilteredOwner(connections: Connection) {
       alter ${routine} owner to ${role}`);
     // Under these rules the lookup cannot see the contradiction, so it must not call it absent.
     const open: string[] = [];
-    for (const reference of ['EARLIER-RECEIPT', undefined])
+    await runSequentially(['EARLIER-RECEIPT', undefined], async reference => {
       await assert
         .rejects(acknowledge(reference), filteredOwner)
         .catch(error => open.push(`${reference ?? 'same bytes'}: ${String(error)}`));
+    });
     assert.deepEqual(open, []);
   } finally {
     await admin.unsafe(`

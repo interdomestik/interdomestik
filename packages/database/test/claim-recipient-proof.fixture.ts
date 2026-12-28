@@ -12,6 +12,7 @@ import {
 } from './claim-correspondence.fixture';
 import { approvedPdf, receivedCase } from './claim-recipient-proof-evidence.fixture';
 import { dispatch, fixture, hour, observe, staff } from './claim-recipient-proof-sql.fixture';
+import { runSequentially } from './in-order';
 
 type Correspondence = typeof import('../../domain-claims/src/claims/correspondence');
 type CorrespondenceRead = typeof import('../../domain-claims/src/claims/correspondence-read');
@@ -112,14 +113,15 @@ export async function proveCommands(connections: Connection) {
     }),
     { ok: true, state: 'unknown', correspondenceId: legacy.correspondenceId }
   );
-  for (const role of [
+  const blockedRoles = [
     ROLES.admin,
     ROLES.super_admin,
     ROLES.tenant_admin,
     ROLES.branch_manager,
     ROLES.agent,
     ROLES.member,
-  ]) {
+  ];
+  await runSequentially(blockedRoles, async role => {
     const blocked = actor(homeActor, role, claim.tenant, null);
     const forbidden = { ok: false, code: 'forbidden' };
     assert.deepEqual(
@@ -138,7 +140,7 @@ export async function proveCommands(connections: Connection) {
       await api.readCorrespondenceRecipientProof(blocked.session, blocked.authority, query),
       forbidden
     );
-  }
+  });
 }
 
 export async function proveReplyFollowUp(connections: Connection) {
@@ -187,7 +189,7 @@ export async function proveEarlierReceivedEvidence(connections: Connection) {
   const dispatchEntry = { ...outboundInput(claim, bases), occurred_at: hour(9) };
   const { session, authority } = actor(homeActor, 'staff', claim.tenant, null);
   const api = await importDomain<Correspondence>('/claims/correspondence');
-  for (const receivedHour of [8, 10]) {
+  await runSequentially([8, 10], async receivedHour => {
     const result = await api.recordInboundCorrespondence(session, authority, {
       claimId: claim.id,
       correlationId: randomUUID(),
@@ -199,7 +201,7 @@ export async function proveEarlierReceivedEvidence(connections: Connection) {
       receivedDocumentIds: [document.id],
     });
     assert.ok(result.ok);
-  }
+  });
   await restricted(runtime, async tx => {
     await staff(tx);
     await dispatch(tx, dispatchEntry);

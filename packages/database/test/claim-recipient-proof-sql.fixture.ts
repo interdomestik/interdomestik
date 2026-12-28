@@ -17,6 +17,7 @@ import {
   type Connection,
   type StoredDocument,
 } from './claim-correspondence.fixture';
+import { runSequentially } from './in-order';
 
 type Tx = postgres.TransactionSql;
 type Entry = ReturnType<typeof outboundInput>;
@@ -51,7 +52,9 @@ export async function fixture({ admin, runtime }: Connection) {
 export async function dispatch(tx: Tx, entry: Entry, documents: readonly StoredDocument[] = []) {
   await reserve(tx, entry);
   await insertEntry(tx, entry);
-  for (const document of documents) await insertLink(tx, linkInput(entry, document));
+  await runSequentially(documents, async document => {
+    await insertLink(tx, linkInput(entry, document));
+  });
 }
 
 export function observe(
@@ -117,7 +120,7 @@ export async function proveZonePairs(connections: Connection) {
   const { admin, runtime } = connections;
   const { claim, bases } = await fixture(connections);
   const zones = ['UTC', 'Europe/Skopje', 'America/New_York'];
-  for (const writerZone of zones) {
+  await runSequentially(zones, async writerZone => {
     const document = await restricted(runtime, async tx => {
       await staff(tx);
       await tx`select set_config('TimeZone', ${writerZone}, true)`;
@@ -130,7 +133,7 @@ export async function proveZonePairs(connections: Connection) {
       await tx`select set_config('TimeZone', ${writerZone}, true)`;
       await dispatch(tx, entry, [document]);
     });
-    for (const readerZone of zones) {
+    await runSequentially(zones, async readerZone => {
       await restricted(runtime, async tx => {
         await staff(tx);
         await tx`select set_config('TimeZone', ${readerZone}, true)`;
@@ -143,6 +146,6 @@ export async function proveZonePairs(connections: Connection) {
           writerZone + ' → ' + readerZone
         );
       });
-    }
-  }
+    });
+  });
 }

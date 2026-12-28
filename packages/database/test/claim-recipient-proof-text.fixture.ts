@@ -13,6 +13,7 @@ import {
 } from './claim-correspondence.fixture';
 import { approvedPdf, receivedCase, sendDispatch } from './claim-recipient-proof-evidence.fixture';
 import { badEvent, correct, hour, observe, staff } from './claim-recipient-proof-sql.fixture';
+import { runSequentially } from './in-order';
 
 type Tx = postgres.TransactionSql;
 type Correspondence = typeof import('../../domain-claims/src/claims/correspondence');
@@ -61,7 +62,7 @@ export async function proveOfficeReceiptCommand(connections: Connection) {
 
 export async function proveOfficeReceiptText(connections: Connection) {
   const { deliver } = await sentCase(connections);
-  for (const reference of [
+  const references = [
     'OFFICE-FIXTURE\t',
     '\u00a0office-fixture',
     'Office-Fixture\n',
@@ -79,8 +80,10 @@ export async function proveOfficeReceiptText(connections: Connection) {
     'Nr. OFFICE-FIXTURE',
     'Бр.OFFICE-FIXTURE/26',
     'O\u0301FFICE-FIXTURE',
-  ])
-    await assert.rejects(deliver(reference), badEvent, JSON.stringify(reference));
+  ];
+  await runSequentially(references, reference =>
+    assert.rejects(deliver(reference), badEvent, JSON.stringify(reference))
+  );
 }
 
 /** Records the delivery with this reference, then takes it back so that the next one can stand. */
@@ -92,25 +95,25 @@ async function accepts({ entry, command, deliver }: SentCase, reference: string)
 
 export async function proveOtherReferences(connections: Connection) {
   const sent = await sentCase(connections);
-  for (const reference of [
+  const references = [
     'Бр. 03-1234/26',
     'KÖ-2026/77',
     'REF 77\u00a0A',
     'OFFICE-FIXTURE2',
     'XOFFICE-FIXTURE',
-  ])
-    await accepts(sent, reference);
+  ];
+  await runSequentially(references, reference => accepts(sent, reference));
 }
 
 /** Outside the boundary of the rule: the signed attestation carries these, not the comparison. */
 export async function proveReferenceBoundary(connections: Connection) {
   const sent = await sentCase(connections);
-  for (const reference of [
+  const references = [
     '\u041eFFICE-FIXTURE', // Cyrillic О, a look-alike letter of another script
     'RefOFFICEFIXTURE', // a label joined without a separator
     'OFFICE\u2460FIXTURE', // the circled digit adds a digit
-  ])
-    await accepts(sent, reference);
+  ];
+  await runSequentially(references, reference => accepts(sent, reference));
 }
 
 /** A second decision of the same case with its own office receipt number. */
@@ -130,14 +133,15 @@ async function sentCaseWithReceipt(connections: Connection, receipt: string) {
 }
 
 export async function proveShortOfficeReceipts(connections: Connection) {
-  for (const [receipt, passes, refused] of [
+  const receipts = [
     ['15', '2026/15', '#15'],
     ['2026-15', '2026/155', 'Nr 2026/15'],
-  ] as const) {
+  ] as const;
+  await runSequentially(receipts, async ([receipt, passes, refused]) => {
     const sent = await sentCaseWithReceipt(connections, receipt);
     await assert.rejects(sent.deliver(refused), badEvent, refused);
     await accepts(sent, passes);
-  }
+  });
 }
 
 /**
@@ -185,7 +189,8 @@ export async function proveEveryCodePoint({ admin }: Connection) {
 
 export async function proveReferenceCharacters(connections: Connection) {
   const { claim, bases, command, deliver } = await sentCase(connections);
-  for (const hidden of ['\t', '\n', '\u0001', '\u007f', '\u0085', '\u200b', '\u202e', '\ufeff']) {
+  const hiddenCharacters = ['\t', '\n', '\u0001', '\u007f', '\u0085', '\u200b', '\u202e', '\ufeff'];
+  await runSequentially(hiddenCharacters, async hidden => {
     const text = `REF${hidden}77`;
     await assert.rejects(deliver(text), refusedCheck, JSON.stringify(text));
     await assert.rejects(
@@ -193,7 +198,7 @@ export async function proveReferenceCharacters(connections: Connection) {
       refusedCheck,
       JSON.stringify(text)
     );
-  }
+  });
   const { session, authority } = actor(homeActor, 'staff', claim.tenant, null);
   const api = await importDomain<Correspondence>('/claims/correspondence');
   const refused = await api.recordCorrespondenceObservation(session, authority, {
@@ -226,7 +231,7 @@ async function reserveWith(
 export async function proveBlankText(connections: Connection) {
   const { claim, bases, entry, command, deliver } = await sentCase(connections);
   const [delivery] = await command(tx => observe(tx, entry, 'delivered', hour(10)));
-  for (const blank of blanks) {
+  await runSequentially(blanks, async blank => {
     const label = JSON.stringify(blank);
     const reserve = (destination: string, source: string) =>
       command(tx => reserveWith(tx, outboundInput(claim, bases), destination, source));
@@ -239,7 +244,7 @@ export async function proveBlankText(connections: Connection) {
       refusedCheck,
       label
     );
-  }
+  });
   await command(tx =>
     reserveWith(tx, outboundInput(claim, bases), 'Claims office\nExample street 1', 'Page 4')
   );

@@ -34,6 +34,7 @@ import {
   observe,
   staff,
 } from './claim-recipient-proof-sql.fixture';
+import { runSequentially } from './in-order';
 
 type Tx = postgres.TransactionSql;
 type Correspondence = typeof import('../../domain-claims/src/claims/correspondence');
@@ -153,7 +154,7 @@ export async function proveDatabaseOrder(connections: Connection) {
   const reply = await approvedPdf(connections, later.claim);
   await registerPdf(connections, later.claim, reply, { occurred_at: hour(10) });
   // The stated event stays bounded by the dispatch and by the database clock.
-  for (const eventAt of [hour(8), new Date(Date.now() + 60000).toISOString()]) {
+  await runSequentially([hour(8), new Date(Date.now() + 60000).toISOString()], async eventAt => {
     await assert.rejects(
       restricted(runtime, async tx => {
         await staff(tx);
@@ -161,7 +162,7 @@ export async function proveDatabaseOrder(connections: Connection) {
       }),
       badEvent
     );
-  }
+  });
   assert.equal((await acknowledgeWith(connections, sent, hour(12), reply)).length, 1);
 }
 

@@ -22,10 +22,11 @@ import {
   staff,
   wrongIsolation,
 } from './claim-recipient-proof-sql.fixture';
+import { runSequentially } from './in-order';
 
 export async function proveRepeatableRead(t: TestContext, connections: Connection) {
   const { runtime } = connections;
-  for (const first of ['acknowledged', 'delivered'] as const) {
+  await runSequentially(['acknowledged', 'delivered'] as const, async first => {
     await t.test(
       `a repeatable-read ${first === 'acknowledged' ? 'delivery' : 'acknowledgment'} is refused before it reads`,
       async () => {
@@ -73,7 +74,7 @@ export async function proveRepeatableRead(t: TestContext, connections: Connectio
         });
       }
     );
-  }
+  });
 }
 
 export async function proveCorrectionRace(connections: Connection) {
@@ -161,7 +162,7 @@ export async function proveIsolationRefused(connections: Connection) {
     tx => correct(tx, entry, delivery.id),
     tx => tx`select public.claim_recipient_proof_lock(${claim.tenant}, ${claim.id})`,
   ];
-  for (const write of writes) {
+  await runSequentially(writes, async write => {
     await assert.rejects(
       restricted(
         runtime,
@@ -173,7 +174,7 @@ export async function proveIsolationRefused(connections: Connection) {
       ),
       wrongIsolation
     );
-  }
+  });
 }
 
 /** Runs `first` to its end, starts `second`, commits `first` once `second` waits for the case. */
@@ -199,7 +200,7 @@ async function inOrder(
 
 export async function proveEvidenceRace(connections: Connection) {
   const { admin, runtime } = connections;
-  for (const winner of ['registration', 'acknowledgment'] as const) {
+  await runSequentially(['registration', 'acknowledgment'] as const, async winner => {
     const { claim, entry, document } = await sentWithPdf(connections);
     const key = randomUUID();
     const acknowledge = (tx: Parameters<typeof observe>[0]) =>
@@ -224,5 +225,5 @@ export async function proveEvidenceRace(connections: Connection) {
     const links = await admin`select from claim_correspondence_received_documents
       where claim_document_id = ${document.id}`;
     assert.equal(links.length, 2, winner);
-  }
+  });
 }

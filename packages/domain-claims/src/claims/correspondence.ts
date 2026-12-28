@@ -214,6 +214,12 @@ async function recordOutbound(context: LockedRegister, input: Outbound, proofPri
 
 class RecipientProofConflict extends Error {}
 
+function outboundWriteFailure(error: unknown, attempt: number, data: Outbound) {
+  if (error instanceof RecipientProofConflict) return { ok: false, code: 'conflict' } as const;
+  if (retryRegisterDeadlock(error, attempt)) return undefined;
+  return data.recipientProof ? recipientProofFailure(error) : registerFailure(error);
+}
+
 async function writeOutboundCorrespondence(
   session: ClaimsSession | null,
   authority: TenantAuthority | null,
@@ -243,9 +249,8 @@ async function writeOutboundCorrespondence(
       if (proofPrincipal) return await withPrincipalTenantContext(access.authority, write);
       return await withTenantAuthority(access.authority, write);
     } catch (error) {
-      if (error instanceof RecipientProofConflict) return { ok: false, code: 'conflict' } as const;
-      if (!retryRegisterDeadlock(error, attempt))
-        return data.recipientProof ? recipientProofFailure(error) : registerFailure(error);
+      const failure = outboundWriteFailure(error, attempt, data);
+      if (failure) return failure;
     }
   }
 }

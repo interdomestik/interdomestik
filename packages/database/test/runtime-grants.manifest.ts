@@ -156,7 +156,11 @@ export function compareCodeUnits(a: string, b: string) {
   return a < b ? -1 : 1;
 }
 
-export type RuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
+type InspectedRuntimeAcl = Awaited<ReturnType<typeof inspectReleaseRuntimeAcl>>;
+export type RuntimeAcl = {
+  relations: readonly InspectedRuntimeAcl['relations'][number][];
+  routines: readonly InspectedRuntimeAcl['routines'][number][];
+};
 export function assertRuntimeRelationAcl(
   relation: Pick<RuntimeAcl['relations'][number], 'relation' | 'effectiveTable' | 'columns'>,
   expectedRelations = runtimeGrantRelations
@@ -269,12 +273,13 @@ export function assertRuntimeAcl(
   const executionRoutines = acl.routines.filter(
     ({ routine }) => !guards.includes(routine) && !fenceRoutines.includes(routine)
   );
+  grantedRoutines.sort(compareCodeUnits);
   assert.deepEqual(
     executionRoutines
       .filter(routine => routine.effectiveExecute)
       .map(routine => routine.routine)
       .sort(compareCodeUnits),
-    grantedRoutines.sort(compareCodeUnits)
+    grantedRoutines
   );
   assert.equal(
     executionRoutines.length,
