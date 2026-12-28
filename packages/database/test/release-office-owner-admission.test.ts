@@ -31,6 +31,7 @@ import {
   k1OfficeRoutines,
   k1PolicyAndPrivilegeShape,
   k1PolicyAndPrivilegeShapeAfterOffice,
+  k1PolicyAndPrivilegeShapeAfterPrivacyRights,
   k1Routines,
 } from '../src/release-k1-pins';
 import {
@@ -268,6 +269,14 @@ test('privacy admission requires exact journal anchors, identities and the recip
     };
     assert.equal(matchesK1Catalog(catalog, privacyRequestsAnchor.idx + 1), true);
     assert.equal(matchesK1Catalog(catalog, privacyReadRightsAnchor.idx + 1), false);
+    const afterPrivacyRights = {
+      ...catalog,
+      policies: k1PolicyAndPrivilegeShapeAfterPrivacyRights.policies[environment],
+      privileges: k1PolicyAndPrivilegeShapeAfterPrivacyRights.privileges,
+    };
+    assert.equal(matchesK1Catalog(afterPrivacyRights, recipientProofAnchor.idx + 1), true);
+    assert.equal(matchesK1Catalog(catalog, recipientProofAnchor.idx + 1), false);
+    assert.equal(matchesK1Catalog(afterPrivacyRights, recipientProofAnchor.idx + 2), false);
   }
 });
 
