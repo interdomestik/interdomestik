@@ -55,7 +55,6 @@ export function AgentUsersFilters() {
           disabled={pendingKind === 'filter'}
           value={draft}
           onChange={e => editDraft(e.target.value)}
-          autoFocus
         />
       </div>
 

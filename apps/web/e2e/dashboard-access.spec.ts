@@ -33,7 +33,11 @@ test.describe('Dashboard Access Verification', () => {
     // Dashboard markers
     await expect(page.getByTestId('dashboard-page-ready').filter({ visible: true })).toBeVisible();
 
-    await page.getByTestId('agent-home-more').filter({ visible: true }).locator('summary').click();
+    await page
+      .getByTestId('agent-home-more')
+      .filter({ visible: true })
+      .locator('> summary')
+      .click();
     // Check for agent-specific elements using more specific locators
     await expect(page.getByTestId('agent-pulse-active').filter({ visible: true })).toBeVisible();
     const menuNav = page

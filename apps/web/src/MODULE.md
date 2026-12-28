@@ -18,6 +18,11 @@ The private `components/office` presentation parts compose the case table, filte
 list states and record panels. Callers supply display facts, translated copy and links.
 Case phase marks for member and office views share the private `components/case-phase` module.
 
+The agent leads page delegates its reads to `adapters/crm/agent-leads-repository.ts`. The
+repository reads member leads within the existing tenant, agent and branch scope and shares
+the pending-payment predicate between the list and count. The leads entry test covers caller
+admission and the restricted-role leads suite covers database visibility.
+
 ## Public API
 
 The unlinked, non-indexed `/account-tab` page renders one `data-viewer` element with the

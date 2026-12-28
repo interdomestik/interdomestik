@@ -146,7 +146,7 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     await agentPage
       .getByTestId('agent-home-more')
       .filter({ visible: true })
-      .locator('summary')
+      .locator('> summary')
       .click();
     const branchContext = agentPage.getByTestId('agent-branch-context');
     await expect(branchContext).toBeVisible({ timeout: 10000 });

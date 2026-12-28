@@ -15,10 +15,15 @@ import { PageHead } from '@interdomestik/ui';
 import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPilotDateTime } from '@/lib/utils/date';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { convertLeadToClient, updateLeadStatus } from '../actions';
-import { AgentLeadTimeline, useAgentLeadRows, type AgentLeadPro } from './agent-lead-presentation';
+import {
+  AgentLeadTimeline,
+  filterAgentLeadRows,
+  useAgentLeadRows,
+  type AgentLeadPro,
+} from './agent-lead-presentation';
 import { LeadProfileDetails } from './LeadProfileDetails';
 
 const LOCALIZED_STATUSES = new Set([
@@ -30,8 +35,23 @@ const LOCALIZED_STATUSES = new Set([
   'expired',
 ]);
 
-export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>) {
+type Props = {
+  leads: AgentLeadPro[];
+  paymentPending?: boolean;
+  readFailed?: boolean;
+  cohort?: { title: string; description: string; emptyTitle?: string };
+  children?: ReactNode;
+};
+
+export function AgentLeadsProPage({
+  leads,
+  paymentPending,
+  readFailed,
+  cohort,
+  children,
+}: Readonly<Props>) {
   const t = useTranslations('agent.leads_pro');
+  const tHome = useTranslations('agent.home');
   const locale = useLocale();
   const localizeLeadStatus = (status: string | null | undefined) =>
     status && LOCALIZED_STATUSES.has(status) ? t(`statuses.${status}`) : t('statuses.none');
@@ -115,25 +135,9 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
     disabled: isPending || config.disabled,
   });
 
-  const filteredLeads = leads.filter(lead => {
-    if (activeTab === 'new' && lead.status !== 'new') return false;
-    if (activeTab === 'contacted' && !['contacted', 'payment_pending'].includes(lead.status ?? ''))
-      return false;
-    if (activeTab === 'converted' && lead.status !== 'converted') return false;
-    if (activeTab === 'lost' && lead.status !== 'lost') return false;
-
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matches =
-        lead.firstName?.toLowerCase().includes(q) ||
-        lead.lastName?.toLowerCase().includes(q) ||
-        lead.email?.toLowerCase().includes(q) ||
-        lead.phone?.includes(q);
-      if (!matches) return false;
-    }
-
-    return true;
-  });
+  const filteredLeads = filterAgentLeadRows(leads, activeTab, searchQuery);
+  const isSearching = searchQuery.length > 0;
+  const listEmptyTitle = paymentPending ? tHome('paymentQueueEmpty') : cohort?.emptyTitle;
 
   const { columns, tableRows } = useAgentLeadRows(
     filteredLeads,
@@ -148,24 +152,25 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
       data-testid="agent-leads-pro"
     >
       <Link
-        href="/agent/members"
+        href={paymentPending || cohort ? '/agent/leads' : '/agent/members'}
         data-slot="page-head-back"
         data-testid="agent-pro-back-button"
         className="inline-flex min-h-11 w-fit items-center gap-2"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        {t('back_to_members')}
+        {paymentPending || cohort ? t('tabs.all') : t('back_to_members')}
       </Link>
       <PageHead
-        title={t('title')}
-        description={t('subtitle')}
+        title={cohort?.title ?? (paymentPending ? tHome('waitingForPayment') : t('title'))}
+        description={cohort?.description ?? (paymentPending ? undefined : t('subtitle'))}
         action={<CreateLeadDialog />}
-        className="max-[899.9px]:[&>p]:hidden"
+        className={cohort ? undefined : 'max-[899.9px]:[&>p]:hidden'}
       />
+      {children}
 
       <OpsFiltersBar
         appearance="office"
-        tabs={tabs}
+        tabs={paymentPending || cohort ? [] : tabs}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         searchQuery={searchQuery}
@@ -178,8 +183,10 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
         <OpsQueryState
           appearance="office"
           isEmpty={filteredLeads.length === 0}
-          emptyTitle={t('empty_title')}
-          emptySubtitle={t('empty_subtitle')}
+          isFiltered={isSearching}
+          error={readFailed}
+          errorTitle={tHome('paymentQueueReadFailed')}
+          officeEmptyTitle={isSearching ? undefined : listEmptyTitle}
         >
           <OpsTable
             mobileCards

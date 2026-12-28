@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/actions/agent-users', () => ({
@@ -8,11 +9,23 @@ vi.mock('@/actions/agent-users', () => ({
 vi.mock('@/components/agent/agent-users-filters', () => ({
   AgentUsersFilters: () => null,
 }));
+vi.mock('@/i18n/routing', () => ({
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
+}));
 
 const sections = vi.hoisted(() => vi.fn((_props: { canOpenProfiles: boolean }) => null));
 const session = vi.hoisted(() =>
   vi.fn(() => Promise.resolve({ user: { role: 'agent' } }) as unknown)
 );
+const renewalRead = vi.hoisted(() => vi.fn());
+const authorize = vi.hoisted(() => vi.fn());
+vi.mock('@/actions/agent-users/get', () => ({ getAgentRenewals: renewalRead }));
+vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: authorize }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('notFound');
+  },
+}));
 
 vi.mock('@/components/agent/agent-users-sections', () => ({
   AgentUsersSections: (props: { canOpenProfiles: boolean }) => sections(props),
@@ -57,4 +70,39 @@ describe('/agent/clients list header', () => {
       expect(sections).toHaveBeenLastCalledWith({ users: [], canOpenProfiles: expected });
     }
   );
+});
+
+describe('/agent/clients?filter=renewals', () => {
+  const authority = {};
+  const user = { id: 'agent-1', role: 'agent', branchId: 'branch-1' };
+  const authorized = { session: { user }, authority };
+  const open = () =>
+    AgentClientsPage({
+      params: Promise.resolve({ locale: 'en' }),
+      searchParams: Promise.resolve({
+        filter: 'renewals',
+        search: 'Example',
+        branchId: 'injected',
+      }),
+    });
+
+  it.each([
+    null,
+    { ...authorized, session: { user: { ...user, role: 'member' } } },
+    { ...authorized, session: { user: { ...user, branchId: ' ' } } },
+  ])('denies the filtered read for an inadmissible session', async actor => {
+    renewalRead.mockClear();
+    authorize.mockResolvedValueOnce(actor);
+    await expect(open()).rejects.toThrow('notFound');
+    expect(renewalRead).not.toHaveBeenCalled();
+  });
+
+  it('reads through session authority and reports a read failure instead of an empty list', async () => {
+    authorize.mockResolvedValueOnce(authorized);
+    renewalRead.mockRejectedValueOnce(new Error('read failed'));
+    render(await open());
+    expect(renewalRead).toHaveBeenLastCalledWith({ ...authorized, search: 'Example' });
+    expect(screen.getByRole('alert')).toHaveTextContent('readFailed');
+    expect(screen.queryByText('empty')).not.toBeInTheDocument();
+  });
 });

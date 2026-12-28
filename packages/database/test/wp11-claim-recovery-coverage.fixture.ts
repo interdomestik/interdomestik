@@ -64,7 +64,9 @@ export type SponsorStatusState = {
   subscription?: { provider: 'paddle'; planId: 'family'; exhaustAllowance: boolean };
 };
 
-function sponsorFixture(fixture: StatusFixture, state: SponsorStatusState) {
+type SponsorFixtureOwner = Pick<StatusFixture, 'adminDb' | 'ownerId' | 'staffId' | 'newId'>;
+
+function sponsorFixture(fixture: SponsorFixtureOwner, state: SponsorStatusState) {
   const { adminDb, ownerId, staffId, newId } = fixture;
   const tenant = { tenantId: KS_TENANT_ID };
   const id = (name: string) => newId(`wp11_${name}`);
@@ -215,7 +217,7 @@ function sponsorFixture(fixture: StatusFixture, state: SponsorStatusState) {
 export type SponsorStatusFixture = ReturnType<typeof sponsorFixture>;
 
 export async function withSponsorStatusFixture(
-  fixture: StatusFixture,
+  fixture: SponsorFixtureOwner,
   state: SponsorStatusState,
   run: (sponsor: SponsorStatusFixture) => Promise<void>
 ) {

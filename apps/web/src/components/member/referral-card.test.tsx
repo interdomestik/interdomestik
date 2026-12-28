@@ -245,7 +245,7 @@ describe('ReferralCard', () => {
     );
 
     const copyButton = await screen.findByRole('button', { name: 'Copy referral link' });
-    expect(copyButton).toHaveClass('h-11', 'w-11', 'shrink-0', 'sm:h-10', 'sm:w-10');
+    expect(copyButton).toHaveClass('h-11 w-11 shrink-0', { exact: true });
     fireEvent.click(copyButton);
 
     await waitFor(() => {

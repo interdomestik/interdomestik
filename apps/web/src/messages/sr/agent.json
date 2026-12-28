@@ -1,10 +1,39 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Obnove nisu učitane.",
+      "empty": "Nijedno članstvo ne ističe u narednih 14 dana.",
+      "lastDay": "Poslednji dan pokrića {date}"
+    },
+    "contactProgress": {
+      "title": "Od kontakta do člana",
+      "current": "Ovog meseca",
+      "previous": "Prošlog meseca",
+      "contacts": "Kontakti",
+      "becameMembers": "Postali članovi",
+      "closed": "Zatvoreni",
+      "range": "{start} do {end}",
+      "rate": "Učlanjeno {value} kontakata",
+      "summary": "{members} od {contacts} postali su članovi"
+    },
     "home": {
+      "renewals": "Ističu u narednih 14 dana",
+      "today": "Danas",
+      "waitingForPayment": "Čekaju uplatu",
+      "paymentQueueReadFailed": "Lista kontakata koji čekaju uplatu nije učitana.",
+      "paymentQueueEmpty": "Nema kontakata koji čekaju uplatu.",
+      "showAmounts": "Prikaži iznose",
       "title": "Prodajni predstavnik",
       "logConversation": "Zabeleži razgovor",
       "selectedContact": "Izabrani kontakt",
-      "addContact": "Dodaj kontakt",
+      "registration": {
+        "title": "Novi član",
+        "intro": "Počni od kontakta.",
+        "start": "Registruj člana",
+        "details": "Kompanija i beleške",
+        "saved": "Kontakt je sačuvan",
+        "again": "Registruj još jednog člana"
+      },
       "firstContact": "Dodajte prvi kontakt",
       "myMembers": "Moji članovi"
     },
@@ -156,12 +185,15 @@
       "activityHistory": "Istorija aktivnosti"
     },
     "commissions": {
+      "earned": "Ukupna zarada",
+      "undated": "Datum nije utvrđen",
+      "paymentHistory": "Istorija isplata",
       "title": "Provizije",
       "summary": "Pregled provizija",
       "summaryReadFailed": "Pregled provizija nije mogao da se učita.",
-      "pending": "Na čekanju",
-      "approved": "Odobreno",
-      "paid": "Isplaćeno",
+      "pending": "Na proveri",
+      "approved": "Odobrene, neisplaćene",
+      "paid": "Isplaćene",
       "items": "stavki",
       "recentCommissions": "Nedavne provizije",
       "noCommissions": "Još nema provizija",
@@ -173,9 +205,9 @@
         "b2b": "B2B dogovor"
       },
       "status": {
-        "pending": "Na čekanju",
-        "approved": "Odobreno",
-        "paid": "Isplaćeno",
+        "pending": "Na proveri",
+        "approved": "Odobrene, neisplaćene",
+        "paid": "Isplaćene",
         "void": "Poništeno"
       },
       "referralLink": {
@@ -260,13 +292,11 @@
       "won": "Dobijeni",
       "conversion": "Konverzija",
       "totalClients": "Ukupno klijenata",
-      "campaignDescription": "Instant kampanja",
       "rapidProspect": "Brzi prospekt",
       "rapidPosLabel": "Brzi POS",
       "addLead": "Dodaj potencijalnog klijenta",
       "quickSale": "Brza prodaja",
       "earningsBoost": "Podsticaj zarade",
-      "expertise": "Ekspertiza",
       "existingDataPreserved": "Postojeći podaci su sačuvani",
       "yourClients": "Vaši klijenti",
       "clientsSignedUp": "Članovi koje ste prijavili ({count} ukupno)",
@@ -292,15 +322,9 @@
         "saved": "Ishod je sačuvan.",
         "failed": "Ishod nije sačuvan."
       },
-      "title": "Pro radni prostor agenta",
-      "subtitle": "Napredni alati i kontrole za napredne korisnike.",
-      "switch_to_lite": "Prebaci na Lite",
       "cards": {
         "leads": {
-          "title": "Potencijalni klijenti (Pro)",
-          "headline": "Upravljaj svima",
-          "description": "Napredno filtriranje, grupne akcije i izvoz.",
-          "action_text": "Otvori potencijalne klijente"
+          "action_text": "Otvori kontakte"
         },
         "reports": {
           "title": "Izveštaji",

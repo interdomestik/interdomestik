@@ -150,10 +150,13 @@ export function AgentVerifiedID({
   };
 
   return (
-    <div className="relative group perspective-1000" data-testid="agent-verified-id">
+    <div
+      className="relative group perspective-1000 w-full max-w-64"
+      data-testid="agent-verified-id"
+    >
       {/* Subtle Aura Glow */}
       <div
-        className="absolute -inset-4 bg-gradient-to-r from-indigo-500/20 to-slate-400/20 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none"
+        className="absolute inset-0 bg-gradient-to-r from-indigo-500/20 to-slate-400/20 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none"
         style={{
           transform: `translate3d(${rotate.y * 2}px, ${rotate.x * 2}px, 0)`,
         }}
@@ -168,18 +171,18 @@ export function AgentVerifiedID({
           transform: `rotateX(${rotate.x}deg) rotateY(${rotate.y}deg)`,
           transition: rotate.x === 0 ? 'transform 0.6s ease-out' : 'none',
         }}
-        className="relative w-64 h-36 rounded-2xl border border-white/10 bg-slate-950 overflow-hidden shadow-2xl p-4 flex flex-col justify-between select-none ring-1 ring-white/5"
+        className="relative min-h-36 rounded-2xl border border-white/10 bg-slate-950 overflow-hidden shadow-2xl px-[min(1rem,6%)] py-4 flex flex-col justify-between gap-2 break-words select-none ring-1 ring-white/5"
       >
         {/* Matte Overlay */}
         <div className="absolute inset-0 bg-gradient-to-br from-slate-800/40 to-black pointer-events-none" />
 
         {/* Header: Verified Stamp */}
         <div className="flex justify-between items-start relative z-10">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-indigo-500/10 rounded-lg border border-indigo-500/20">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="shrink-0 p-1.5 bg-indigo-500/10 rounded-lg border border-indigo-500/20">
               <ShieldCheck className="h-4 w-4 text-indigo-400" />
             </div>
-            <span className="text-[10px] font-black text-white/40 tracking-[0.2em] uppercase">
+            <span className="min-w-0 text-[0.625rem] font-black text-white/40 tracking-[0.2em] uppercase">
               {verifiedLabel}
             </span>
           </div>
@@ -187,8 +190,8 @@ export function AgentVerifiedID({
 
         {/* Content: Name & ID */}
         <div className="relative z-10">
-          <h3 className="text-white font-bold text-sm tracking-tight truncate uppercase">{name}</h3>
-          <p className="text-indigo-400/60 font-mono text-[10px] tracking-widest mt-0.5">
+          <h3 className="text-white font-bold text-sm tracking-tight uppercase">{name}</h3>
+          <p className="text-indigo-400/60 font-mono text-[0.625rem] tracking-widest mt-0.5">
             ID: {agentId.slice(0, 8).toUpperCase()}
           </p>
         </div>
@@ -196,8 +199,8 @@ export function AgentVerifiedID({
         {/* Bottom Detail */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <div className="h-1 w-1 rounded-full bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.8)]" />
-            <span className="text-[8px] text-slate-400 font-medium tracking-wide uppercase">
+            <div className="h-1 w-1 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.8)]" />
+            <span className="min-w-0 text-[0.5rem] text-slate-400 font-medium tracking-wide uppercase">
               {activeSinceLabel}: {formattedDate}
             </span>
           </div>
