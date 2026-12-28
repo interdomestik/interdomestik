@@ -8,6 +8,7 @@ export const SQL_REGISTRY_FILES = Object.freeze([
   'scripts/ci/sql-managed-objects.json',
   `${SQL_SHARD_DIR}/0127.json`,
   `${SQL_SHARD_DIR}/0132.json`,
+  `${SQL_SHARD_DIR}/0133.json`,
 ]);
 
 function readShard(root, file) {

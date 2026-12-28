@@ -8,13 +8,12 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import {
-  deliveryOrder,
   deliveryRanks,
   safeFailureCause,
   type DeliveryPage,
 } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
-import { and, eq, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
 
 const ADMIN_ROLES: ReadonlySet<string> = new Set([
   ROLES.admin,
@@ -29,22 +28,13 @@ async function readSponsorDeliveries(
   company: boolean
 ) {
   const rank = company ? deliveryRanks.company : deliveryRanks.sponsor;
-  const order = deliveryOrder(outbox.createdAt, outbox.id, rank, page.cursor);
-  const unknown = sql`coalesce(${outbox.lastErrorCode} IN ('send_failed', 'send_exception'), false)`;
-  const failed = eq(outbox.state, 'failed');
-  const status =
-    page.status === 'failed'
-      ? and(failed, sql`NOT ${unknown}`)
-      : or(
-          and(failed, unknown),
-          and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
-        );
+  const { cursor, status } = page;
   const rows = await tx
     .select({
       id: outbox.id,
       kind: outbox.kind,
       attempts: outbox.attempts,
-      createdAt: order.createdAt,
+      createdAt: sql<string>`to_char(${outbox.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${outbox.terminalAt}, ${outbox.leaseUntil})`,
       code: outbox.lastErrorCode,
     })
@@ -53,11 +43,32 @@ async function readSponsorDeliveries(
       and(
         eq(outbox.tenantId, tenantId),
         company ? eq(outbox.kind, 'renewal_notice') : ne(outbox.kind, 'renewal_notice'),
-        status,
-        order.before
+        status === 'failed'
+          ? and(
+              eq(outbox.state, 'failed'),
+              sql`NOT coalesce(${outbox.lastErrorCode} IN ('send_failed', 'send_exception'), false)`
+            )
+          : or(
+              and(
+                eq(outbox.state, 'failed'),
+                sql`coalesce(${outbox.lastErrorCode} IN ('send_failed', 'send_exception'), false)`
+              ),
+              and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
+            ),
+        cursor &&
+          or(
+            lt(outbox.createdAt, cursor.createdAt),
+            rank < cursor.rank ? eq(outbox.createdAt, cursor.createdAt) : undefined,
+            rank === cursor.rank
+              ? and(
+                  eq(outbox.createdAt, cursor.createdAt),
+                  sql`(${outbox.id}::text) COLLATE "C" < ${cursor.id}`
+                )
+              : undefined
+          )
       )
     )
-    .orderBy(...order.order)
+    .orderBy(desc(outbox.createdAt), desc(sql`(${outbox.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
   return rows.map(({ code, kind, ...row }) => ({
     ...row,
@@ -76,26 +87,40 @@ async function readIndividualDeliveries(
   page: DeliveryPage
 ) {
   const rank = deliveryRanks.individual;
-  const order = deliveryOrder(notices.createdAt, notices.id, rank, page.cursor);
-  const status =
-    page.status === 'failed'
-      ? eq(notices.state, 'failed')
-      : and(
-          eq(notices.state, 'claimed'),
-          isNotNull(notices.authorizedAt),
-          sql`${notices.leaseUntil} <= statement_timestamp()`
-        );
+  const { cursor, status } = page;
   const rows = await tx
     .select({
       id: notices.id,
       attempts: notices.attempts,
-      createdAt: order.createdAt,
+      createdAt: sql<string>`to_char(${notices.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${notices.terminalAt}, ${notices.authorizedAt})`,
       code: notices.lastErrorCode,
     })
     .from(notices)
-    .where(and(eq(notices.tenantId, tenantId), status, order.before))
-    .orderBy(...order.order)
+    .where(
+      and(
+        eq(notices.tenantId, tenantId),
+        status === 'failed'
+          ? eq(notices.state, 'failed')
+          : and(
+              eq(notices.state, 'claimed'),
+              isNotNull(notices.authorizedAt),
+              sql`${notices.leaseUntil} <= statement_timestamp()`
+            ),
+        cursor &&
+          or(
+            lt(notices.createdAt, cursor.createdAt),
+            rank < cursor.rank ? eq(notices.createdAt, cursor.createdAt) : undefined,
+            rank === cursor.rank
+              ? and(
+                  eq(notices.createdAt, cursor.createdAt),
+                  sql`(${notices.id}::text) COLLATE "C" < ${cursor.id}`
+                )
+              : undefined
+          )
+      )
+    )
+    .orderBy(desc(notices.createdAt), desc(sql`(${notices.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
   return rows.map(({ code, ...row }) => ({
     ...row,

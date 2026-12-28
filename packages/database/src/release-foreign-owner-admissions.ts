@@ -24,19 +24,16 @@ import {
   checkWp08OwnerPrefix,
   queryWp08OwnerAdmission,
 } from './release-wp08-owner-admission';
-
 const anchor = {
   idx: 114,
   tag: '0114_wp12_1_inbound_documents',
   when: 1795724107768,
   hash: 'd0516c13878ef0be2ba4a3ba46580bd49bbd24c05b18a65a329633886a5e9336',
 } satisfies JournalEntry;
-
 const guard = 'interdomestik_wp12_guard';
 const writer = 'interdomestik_wp12_receipt_writer';
 const searchPath = '20bd6867b3d59c73bbacde2d9a7e7acd1be5b3c154993be84f528ba9d185bd6d';
 const rowSecurity = '5c1033f20729376065f1c2ea0e1af2b9b4807444168ac373a6b609b58c6331be';
-
 const triggerGuards = [
   [
     'claim_inbound_document_home_guard_fn',
@@ -59,7 +56,6 @@ const triggerGuards = [
     '36d7923768f137b9bd5f5552d4e4ea520ce63846789e7a3f0b19de55245a4633',
   ],
 ] as const;
-
 const functions = [
   ...triggerGuards.map(([routine, body_hash]) => ({
     routine,
@@ -95,7 +91,6 @@ export const wp12RoutineIdentities = functions.map(({ routine, owner_name, input
   owner: owner_name,
   args: input_types.join(', '),
 }));
-
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
 
 function checkWp12OwnerAnchor(entries: readonly JournalEntry[]) {
@@ -126,14 +121,13 @@ export function checkReleaseOwnerPrefixes(
   if (identities.wp12 !== expectedWp12) throw new Error(inconsistent);
   checkWp08OwnerPrefix(identities.wp08, ledgerCount);
   checkOfficeOwnerPrefix(identities.office, ledgerCount);
-  checkPrivacyOwnerPrefix(identities.privacy, ledgerCount, identities.privacyRecipientMap);
+  checkPrivacyOwnerPrefix(identities.privacy, ledgerCount, identities.privacyMapRevision);
 }
-
 const ownerPrefixes = ['wp08', 'k1', 'office', 'privacy'] as const;
 type OwnerPrefix = (typeof ownerPrefixes)[number];
 type ReleasePublicProbe = PublicProbe & {
   identity_count: number;
-  privacy_recipient_map: boolean;
+  privacy_map_revision: number;
   ownership_rejected: boolean;
   role_rejected: boolean;
   definition_rejected: boolean;
@@ -255,7 +249,7 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
   });
   if (
     malformedOwner ||
-    typeof row.privacy_recipient_map !== 'boolean' ||
+    ![0, 132, 133].includes(row.privacy_map_revision) ||
     !Number.isSafeInteger(count) ||
     count < 0 ||
     count > functions.length ||
@@ -289,6 +283,6 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
     k1: row.k1_identity_count,
     office: row.office_identity_count,
     privacy: row.privacy_identity_count,
-    privacyRecipientMap: row.privacy_recipient_map,
+    privacyMapRevision: row.privacy_map_revision,
   };
 }

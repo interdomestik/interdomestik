@@ -29,6 +29,18 @@ export const privacyRightsAfter0131 = '57d6ca0561b39ed629ba60bfb5a81933';
 // persistent ACL entries or policies for the four privacy roles.
 export const privacyRightsAfter0132 = '57d6ca0561b39ed629ba60bfb5a81933';
 
+export const deliveryOutcomesAnchor = {
+  idx: 133,
+  tag: '0133_wp11_delivery_outcomes',
+  when: 1798467149560,
+  hash: '527bafadb48f774b34a904efad51c43b9c4ae2bbb859a2e9de85e6f1a2135501',
+  // Replace the 0132 value with the classifier definition measured after 0133.
+  gapClassifierDefinition: '4800cb033f2ce5dddb3cf89ebb80acac',
+} as const;
+
+// Confirm the unchanged privacy ACL and policy fingerprint on the 0133 catalog.
+export const privacyRightsAfter0133 = privacyRightsAfter0132;
+
 export const privacyOwner = 'interdomestik_privacy_owner';
 export const privacyLookup = 'interdomestik_privacy_lookup';
 export const privacyCapabilityRoles = [

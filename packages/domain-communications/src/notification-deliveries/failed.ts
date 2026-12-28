@@ -1,31 +1,12 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { notificationDeliveries as deliveries } from '@interdomestik/database/schema';
-import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import {
-  accessTenant,
-  deliveryOrder,
-  deliveryRanks,
-  safeFailureCause,
-  type DeliveryPage,
-} from './delivery-list';
+import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { accessTenant, deliveryRanks, safeFailureCause, type DeliveryPage } from './delivery-list';
 import { recordDeliveryAudit } from './store';
-
-const eligibleForRedrive = and(
-  eq(deliveries.state, 'failed'),
-  isNull(deliveries.dispatchAuthorizedAt),
-  sql`${deliveries.createdAt} + interval '72 hours' > statement_timestamp()`,
-  sql`${deliveries.lastErrorCode} IS DISTINCT FROM 'subscription_gone'`
-);
 
 export async function projectClaimDeliveries(tx: TenantTransaction, page: DeliveryPage) {
   const rank = deliveryRanks.claim;
-  const order = deliveryOrder(deliveries.createdAt, deliveries.id, rank, page.cursor);
-  const expired = and(
-    eq(deliveries.state, 'claimed'),
-    isNotNull(deliveries.dispatchAuthorizedAt),
-    sql`${deliveries.leaseUntil} <= statement_timestamp()`
-  );
-  const state = eq(deliveries.state, page.status);
+  const { cursor, status } = page;
   const rows = await tx
     .select({
       id: deliveries.id,
@@ -33,20 +14,44 @@ export async function projectClaimDeliveries(tx: TenantTransaction, page: Delive
       channel: deliveries.channel,
       claimId: deliveries.claimId,
       attempts: deliveries.attempts,
-      createdAt: order.createdAt,
+      createdAt: sql<string>`to_char(${deliveries.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${deliveries.terminalAt}, ${deliveries.leaseUntil})`,
-      redrive: sql<boolean>`(${eligibleForRedrive}) IS TRUE`,
+      redrive: sql<boolean>`(
+        ${deliveries.state} = 'failed'
+        and ${deliveries.dispatchAuthorizedAt} is null
+        and ${deliveries.createdAt} + interval '72 hours' > statement_timestamp()
+        and ${deliveries.lastErrorCode} is distinct from 'subscription_gone'
+      ) is true`,
       code: deliveries.lastErrorCode,
     })
     .from(deliveries)
     .where(
       and(
         eq(deliveries.tenantId, accessTenant),
-        page.status === 'unconfirmed' ? or(state, expired) : state,
-        order.before
+        or(
+          eq(deliveries.state, status),
+          status === 'unconfirmed'
+            ? and(
+                eq(deliveries.state, 'claimed'),
+                isNotNull(deliveries.dispatchAuthorizedAt),
+                sql`${deliveries.leaseUntil} <= statement_timestamp()`
+              )
+            : undefined
+        ),
+        cursor &&
+          or(
+            lt(deliveries.createdAt, cursor.createdAt),
+            rank < cursor.rank ? eq(deliveries.createdAt, cursor.createdAt) : undefined,
+            rank === cursor.rank
+              ? and(
+                  eq(deliveries.createdAt, cursor.createdAt),
+                  sql`(${deliveries.id}::text) COLLATE "C" < ${cursor.id}`
+                )
+              : undefined
+          )
       )
     )
-    .orderBy(...order.order)
+    .orderBy(desc(deliveries.createdAt), desc(sql`(${deliveries.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
   return rows.map(({ code, ...row }) => ({
     ...row,
@@ -97,7 +102,16 @@ export async function redriveNotificationDelivery(
       avoidTransport: null,
       nextAttemptAt: sql`clock_timestamp()`,
     })
-    .where(and(eq(deliveries.tenantId, accessTenant), eq(deliveries.id, id), eligibleForRedrive))
+    .where(
+      and(
+        eq(deliveries.tenantId, accessTenant),
+        eq(deliveries.id, id),
+        eq(deliveries.state, 'failed'),
+        isNull(deliveries.dispatchAuthorizedAt),
+        sql`${deliveries.createdAt} + interval '72 hours' > statement_timestamp()`,
+        sql`${deliveries.lastErrorCode} IS DISTINCT FROM 'subscription_gone'`
+      )
+    )
     .returning({ id: deliveries.id, kind: deliveries.kind, tenantId: deliveries.tenantId });
   if (!row) return false;
   await recordDeliveryAudit(tx, row, 'notification.delivery_redriven', actor ?? {});

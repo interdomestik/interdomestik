@@ -16,13 +16,11 @@ import {
   successorRelease,
 } from './release-identity-test-record.mjs';
 import { crashAt, foldOf, hex, step, world } from './release-identity-test-support.mjs';
-
 const target = release => recordTarget(release.expected.record);
 const digest = release => target(release).doorRecordSha256;
 const hold = (input, code) => assert.deepEqual(evaluate(input), { status: 'HOLD', code });
 const eligible = (input, status, release) =>
   assert.deepEqual(evaluate(input), { status, target: target(release) });
-
 function restored({ input }, release, via = null) {
   assert.deepEqual(evaluate(input), {
     status: via ? 'RESTORE_ELIGIBLE' : 'REVERIFY_ELIGIBLE',
@@ -30,15 +28,14 @@ function restored({ input }, release, via = null) {
     viaDoorRecordSha256: via,
   });
 }
-
 test('B01 completed A1 verifies directly and refuses replay or divergent journals', async t => {
   const w = world(t);
   const { first, journal } = rollbackFixture();
-  assert.equal(journal.entries.length, 133);
-  assert.equal(journal.entries.at(-1).tag, '0132_wp12_recipient_proof');
+  assert.equal(journal.entries.length, 134);
+  assert.equal(journal.entries.at(-1).tag, '0133_wp11_delivery_outcomes');
   assert.equal(
     first.expected.record.ledgerSha256,
-    '260693935e97bc369efc2b45c40f84c617212bbc561b8d7a0f17b93d768e8717'
+    '40b8339b53dea28c43caad2cdc1024f666626afc4c21f54d0688439f6f6784c8'
   );
   await step(w, 'fence');
   const request = (action, count) =>
@@ -58,14 +55,13 @@ test('B01 completed A1 verifies directly and refuses replay or divergent journal
   hold(request('contract'), 'EXPAND_PREFIX_MISMATCH');
   eligible(request('contract', 113), 'FORWARD_ELIGIBLE', first);
 });
-
 test('B02 direct verification requires all ordered entries, exact journal pins and candidate', async t => {
   const w = world(t);
   const { first, c, journal } = rollbackFixture();
   await step(w, 'fence');
   const request = qualificationRequest(w, first, journal);
   const { input } = request;
-  for (const count of [114, 125, 126, 127, 128, 129, 130, 131, 132]) {
+  for (const count of [114, 125, 126, 127, 128, 129, 130, 131, 132, 133]) {
     const partial = qualificationRequest(w, first, journal, { count }).input;
     hold(partial, 'VERIFY_LEDGER_INCOMPLETE');
   }
@@ -82,7 +78,6 @@ test('B02 direct verification requires all ordered entries, exact journal pins a
   hold({ ...input, material: substitute.material }, 'RECORD_EXPECTATION_MISMATCH');
   hold(resign(request, { priorHeadSha256: hex('0') }), 'STALE_HEAD');
 });
-
 test('B03 a committed contract retains B and verification waits for the complete ledger', async t => {
   const w = world(t);
   const { a, b, c, journal } = rollbackFixture();
@@ -100,7 +95,6 @@ test('B03 a committed contract retains B and verification waits for the complete
   hold(contract().input, 'ACTION_NOT_ALLOWED');
   assert.deepEqual({ ...foldOf(w).contractedTarget }, target(b));
 });
-
 test('B04 recovered committed B blocks rollback, including after a later fence', async t => {
   const w = world(t);
   const releases = rollbackFixture();
@@ -127,7 +121,6 @@ test('B04 recovered committed B blocks rollback, including after a later fence',
     reconcile: () => Promise.resolve(ledgerCount === 114 ? 'verified-committed' : 'at-expand'),
   });
   assert.equal(result.outcome, 'committed');
-
   const assertRestoreBlocked = () => {
     const { input, authorization } = restore(w, releases, 'R2');
     hold(input, 'ACTION_NOT_ALLOWED');
@@ -141,7 +134,6 @@ test('B04 recovered committed B blocks rollback, including after a later fence',
   assertRestoreBlocked();
   await step(w, 'fence');
   assertRestoreBlocked();
-
   await t.test(
     'B05 only B verifies and rollback needs committed verification and a fresh fence',
     async () => {
@@ -159,7 +151,6 @@ test('B04 recovered committed B blocks rollback, including after a later fence',
     }
   );
 });
-
 test('B06 exact R1, R2 and R3 results with independent history retained across fencing', async t => {
   const w = world(t);
   const releases = rollbackFixture();
@@ -184,7 +175,6 @@ test('B06 exact R1, R2 and R3 results with independent history retained across f
   hold(r3, 'REVERIFY_LEDGER_MISMATCH');
   hold({ ...r2, history: { ...r2.history, failedPromotion: null } }, 'HISTORY_REQUIRED');
 });
-
 test('B07 genuine authorization naming C refuses for both R1 and R2', async t => {
   const w = world(t);
   const releases = rollbackFixture();

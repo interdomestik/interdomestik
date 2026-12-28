@@ -29,7 +29,6 @@ export {
   reserveDeliveryOutcome,
 } from './outcomes';
 export {
-  deliveryOrder,
   deliveryRanks,
   safeFailureCause,
   type DeliveryCursor,

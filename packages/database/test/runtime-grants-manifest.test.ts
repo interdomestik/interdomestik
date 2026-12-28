@@ -5,9 +5,12 @@ import test from 'node:test';
 import { assertTransactionalMigration } from '../src/release-migration-sql';
 import { pendingRuntimeGrantsBoundaries } from '../src/release-runtime-grants-expand';
 import { assertKnownRuntimeGrantsPins } from '../src/release-runtime-grants-migrations';
+import { createdRelations, provisionerGrants } from './runtime-grants-inventory-sql.fixture';
 import { registerRuntimeGrantInventoryProofs } from './runtime-grants-inventory.fixture';
 import {
   compareCodeUnits,
+  deliveryOutcomeRelations,
+  deliveryOutcomeRoutineAccess,
   fenceRoutines,
   lockGuardRoutines,
   recipientProofRelations,
@@ -26,34 +29,6 @@ const journal: { entries: { tag: string; idx: number }[] } = JSON.parse(
 );
 const migrationBytes = (tag: string) => readFileSync(new URL(`${tag}.sql`, folder));
 const migration = (tag: string) => migrationBytes(tag).toString('utf8');
-
-function createdRelations(sql: string) {
-  const creation =
-    /^CREATE (?:OR REPLACE )?(?:TABLE|VIEW|SEQUENCE) (?:IF NOT EXISTS )?(?:(?:"public"|public)\.)?"?(\w+)"?/iu;
-  return sql.split(/\r\n|[\r\n\u2028\u2029]/u).flatMap(line => {
-    const match = creation.exec(line.trimStart());
-    return match ? [match[1]] : [];
-  });
-}
-
-function provisionerGrants(list: string) {
-  const granted = new Map<string, Record<string, string[] | '*'>>();
-  for (const [, statement] of list.matchAll(/'(GRANT [^']+)'/gu)) {
-    const [, operations, objects] =
-      /^GRANT (.+?) ON (.+?) TO %I$/u.exec(statement.replaceAll(/\s+/gu, ' ')) ?? [];
-    assert.ok(operations && objects, statement);
-    for (const relation of objects.split(', ')) {
-      const name = relation.replace(/^public\./u, '').replaceAll('"', '');
-      const values = granted.get(name) ?? {};
-      for (const [, operation, columns] of operations.matchAll(/([A-Z]+)(?: \(([^)]+)\))?/gu)) {
-        assert.equal(values[operation], undefined, `${name} ${operation} appears twice`);
-        values[operation] = columns ? columns.replaceAll('"', '').split(', ') : '*';
-      }
-      granted.set(name, values);
-    }
-  }
-  return granted;
-}
 
 test('the integrated SQL and inventory describe the same complete runtime grants', () => {
   const sql = migration('0116_wp15_runtime_grants');
@@ -97,6 +72,22 @@ test('0132 documents the exact recipient proof tables and runtime grants', () =>
       .filter(([, execute]) => execute === 'Yes')
       .map(([signature]) => signature)
       .sort(compareCodeUnits)
+  );
+});
+
+test('0133 inventories only the outcome grants and denies direct trigger execution', () => {
+  const sql = migration('0133_wp11_delivery_outcomes');
+  const grants = sql.match(/new_grants constant text := \$a\$([\s\S]+?)\$a\$/u);
+  assert.ok(grants);
+  assert.deepEqual(createdRelations(sql), [...deliveryOutcomeRelations.keys()]);
+  assert.deepEqual(provisionerGrants(grants[1]), deliveryOutcomeRelations);
+  assert.deepEqual(
+    [...deliveryOutcomeRoutineAccess],
+    [['public.guard_notification_delivery_outcome()', '—']]
+  );
+  assert.match(
+    sql,
+    /REVOKE ALL ON FUNCTION public\.guard_notification_delivery_outcome\(\) FROM PUBLIC/u
   );
 });
 
@@ -175,6 +166,7 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
       ...lockGuardRoutines,
       ...vehicleGuardRoutines,
       ...recipientProofRoutineAccess.keys(),
+      ...deliveryOutcomeRoutineAccess.keys(),
       'public.interdomestik_apply_runtime_grants(name)',
     ].sort(compareCodeUnits)
   );

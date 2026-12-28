@@ -32,7 +32,6 @@ test(
   async t => {
     const missing = scratchServerMissing('REQUIRE_STAGING_PG17_FRESH_RELEASE');
     if (missing) return t.skip(missing);
-
     await t.test('the ordinary release wrapper admits PG17 on a reserved session', async () => {
       await withFreshPg17(async (client, url) => {
         let calls = 0;
@@ -53,7 +52,6 @@ test(
         assert.deepEqual(await state(client), before);
       });
     });
-
     await t.test('full journal postflight and second call are stable', async () => {
       await withFreshPg17(async (client, url) => {
         const before = await state(client);
@@ -61,10 +59,10 @@ test(
         await client.end();
         const applied = await protectedRun(url);
         assert.equal(applied.status, 'migrated');
-        assert.equal(applied.journalCount, 133);
+        assert.equal(applied.journalCount, 134);
         assert.equal(
           applied.journalSha256,
-          'c5d45dae9953fe50128fe325544b26a8960f053285dfc22f0650c068323d2b3e'
+          '76087aca5f6bdde7942249cd0289e16ac84d239ab9fa8d948035f26b19d0c917'
         );
         assert.equal(applied.schemaFingerprint, expectedFingerprint);
         await withDisposableClient(
@@ -73,7 +71,7 @@ test(
           async client => {
             const declared = journal();
             const ledger = await readVerifiedLedger(client, declared.migrations);
-            assert.equal(ledger.length, 133);
+            assert.equal(ledger.length, 134);
             const baseline = await checkJournalBaseline(client);
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);
@@ -84,7 +82,7 @@ test(
               [],
               'migration-only runner does not provision runtime access'
             );
-            assert.equal(applied.forceFacts, 81);
+            assert.equal(applied.forceFacts, 82);
             await client.end();
             const again = await protectedRun(url);
             await withDisposableClient(
@@ -115,7 +113,6 @@ test(
         );
       });
     });
-
     await t.test('nonempty candidate refuses without DDL, role or data changes', async () => {
       await withFreshPg17(async client => {
         await client`create table public.private_candidate (id text primary key, secret text)`;
@@ -128,7 +125,6 @@ test(
         assert.equal(row.secret, secret);
       });
     });
-
     await t.test(
       'a complete journal with an ungranted stale runtime login still refuses',
       async () => {
@@ -143,7 +139,6 @@ test(
         });
       }
     );
-
     await t.test(
       'hosted checks refuse missing storage and a view masquerading as an empty table',
       async () => {
@@ -161,7 +156,6 @@ test(
         });
       }
     );
-
     await t.test('an unrelated idle client blocks a fresh migration', async () => {
       await withFreshPg17(async (client, url) => {
         await withDisposableClient(

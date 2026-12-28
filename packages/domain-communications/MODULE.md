@@ -4,6 +4,8 @@
 
 The notification delivery export owns reservation, authorization, completion and safe projection of outcome records. Only the winning reservation may authorize one provider call, after commit. Claim delivery records keep their original keys and may repeat only after proven non-send.
 
+Inbox outcomes stay closed after failure until the writer can prove that the inbox notice and its required restriction committed for that outcome ID.
+
 The package handles messages, notifications, and email and Web Push delivery.
 
 ## WP-11 preparation

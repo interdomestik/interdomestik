@@ -1,0 +1,29 @@
+{
+  "objects": [
+    {
+      "key": "function [\"public\",\"guard_notification_delivery_outcome()\"]",
+      "value": "PENDING_PG_CATALOG",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
+      "value": "433768cae46dae383162a33440634bf1",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "function [\"public\",\"privacy_map_gaps()\"]",
+      "value": "4800cb033f2ce5dddb3cf89ebb80acac",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "rls-force [\"public\",\"notification_delivery_outcomes\"]",
+      "value": "forced",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "trigger [\"public\",\"notification_delivery_outcomes\",\"notification_delivery_outcomes_guard\"]",
+      "value": "CREATE TRIGGER notification_delivery_outcomes_guard BEFORE INSERT OR UPDATE ON public.notification_delivery_outcomes FOR EACH ROW EXECUTE FUNCTION guard_notification_delivery_outcome()",
+      "migration": "0133_wp11_delivery_outcomes"
+    }
+  ]
+}

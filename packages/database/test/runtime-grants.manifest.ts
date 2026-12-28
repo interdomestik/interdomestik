@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import type postgres from 'postgres';
 import type { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
-import { runSequentially } from './in-order';
+import { fenceRoutines } from './runtime-grants-fence-owner.fixture';
 import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
-const inventory = readFileSync(new URL('../runtime-grants.md', import.meta.url), 'utf8');
+export { assertFenceOwner, fenceRoutines } from './runtime-grants-fence-owner.fixture';
+
+const inventory = ['runtime-grants.md', 'runtime-grants-continuation.md']
+  .map(file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'))
+  .join('\n');
 const [relations, sensitive, routines] = inventory.split(/^## .*$/mu);
 const [, contactRequestsAndLater] = inventory.split(/^## 0121 office-to-agent contact requests$/mu);
 const [contactRequests] = contactRequestsAndLater.split(/^## .*$/mu);
@@ -16,7 +19,9 @@ const [paymentFacts] = paymentFactsAndLater.split(/^## .*$/mu);
 
 const [, importsAndLater] = inventory.split(/^## 0127 prior-paid import decisions$/mu);
 const [imports] = importsAndLater.split(/^## .*$/mu);
-const [, recipientProof, recipientRoutines] = inventory.split(/^## 0132 recipient proof .*$/mu);
+const [, recipientProof, recipientRoutines, deliveryOutcomes, outcomeRoutines] = inventory.split(
+  /^## (?:0132 recipient proof|0133 notification delivery outcomes) .*$/mu
+);
 export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
 export type RuntimePrivilege = (typeof privileges)[number];
 type Grant = '*' | string[];
@@ -77,6 +82,7 @@ runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDA
 
 export const fenceRelation = 'member_sign_in_fences';
 export const recipientProofRelations = new Map(relationGrants(recipientProof));
+export const deliveryOutcomeRelations = new Map(relationGrants(deliveryOutcomes));
 export const currentRuntimeGrantRelations = new Map([
   ...runtimeGrantRelations,
   ...relationGrants(contactRequests),
@@ -84,6 +90,7 @@ export const currentRuntimeGrantRelations = new Map([
   ...relationGrants(paymentFacts),
   ...admittedImports,
   ...recipientProofRelations,
+  ...deliveryOutcomeRelations,
   [fenceRelation, {}],
   ['pilot_role_binding', {}],
   ['pilot_role_delegations', {}],
@@ -108,48 +115,20 @@ export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =
 export const runtimeGrantRoutines = tableRows(routines).map(
   ([signature]) => `public.${signature.slice(1, -1)}`
 );
-export const recipientProofRoutineAccess = new Map(
-  tableRows(recipientRoutines).map(([signature, execute]) => [
-    `public.${signature.slice(1, -1)}`,
-    execute,
-  ])
-);
+function routineAccess(section: string) {
+  return new Map(
+    tableRows(section).map(
+      ([signature, execute]) => [`public.${signature.slice(1, -1)}`, execute] as const
+    )
+  );
+}
+export const recipientProofRoutineAccess = routineAccess(recipientRoutines);
+export const deliveryOutcomeRoutineAccess = routineAccess(outcomeRoutines);
 export const lockGuardRoutines = [
   'public.exchange_rate_reject_mutation_fn()',
   'public.sponsor_reject_update_fn()',
 ];
-export const fenceRoutines = [
-  'public.member_sign_in_closed(text)',
-  'public.member_sign_in_guard()',
-];
 export const vehicleGuardRoutines = ['public.vehicle_transition_evidence_runtime_guard_fn()'];
-
-export async function assertFenceOwner(owner: postgres.Sql) {
-  const [posture] = await owner`
-    select row_security_active(oid) as active, relforcerowsecurity as forced,
-      relowner = current_user::regrole as owned, public.member_sign_in_closed(null) as denied,
-      public.member_sign_in_closed('absent') as closed
-    from pg_class where oid = 'public.member_sign_in_fences'::regclass`;
-  assert.deepEqual(
-    { ...posture },
-    { active: true, forced: true, owned: true, denied: true, closed: false }
-  );
-  await runSequentially(fenceRoutines, async routine => {
-    const [access] = await owner`
-      select proowner = current_user::regrole as owned, prosecdef as definer,
-        has_function_privilege('public', oid, 'EXECUTE') as exposed
-      from pg_proc where oid = ${routine}::regprocedure`;
-    assert.deepEqual({ ...access }, { owned: true, definer: true, exposed: false }, routine);
-  });
-
-  await assert.rejects(
-    owner.begin(async tx => {
-      await tx`drop policy member_sign_in_owner_read on public.member_sign_in_fences`;
-      await tx`select public.member_sign_in_closed('absent')`;
-    }),
-    { code: '42501', message: 'Member sign-in fence visibility rejected' }
-  );
-}
 
 export function compareCodeUnits(a: string, b: string) {
   if (a === b) return 0;
@@ -193,10 +172,13 @@ export function assertCurrentRuntimeAcl(acl: RuntimeAcl, role: string, extraRela
     role,
     extraRelations,
     currentRuntimeGrantRelations,
-    recipientProofRoutineAccess
+    new Map([...recipientProofRoutineAccess, ...deliveryOutcomeRoutineAccess])
   );
   for (const relation of acl.relations) {
-    if (recipientProofRelations.has(relation.relation))
+    if (
+      recipientProofRelations.has(relation.relation) ||
+      deliveryOutcomeRelations.has(relation.relation)
+    )
       assert.equal(relation.forcedRls, true, relation.relation);
   }
 }
@@ -206,7 +188,7 @@ export function assertRuntimeAcl(
   role: string,
   extraRelations: string[] = [],
   expectedRelations = runtimeGrantRelations,
-  recipientRoutineAccess = new Map<string, string>()
+  additionalRoutineAccess = new Map<string, string>()
 ) {
   assert.deepEqual(
     acl.relations.map(row => row.relation).sort(compareCodeUnits),
@@ -243,17 +225,17 @@ export function assertRuntimeAcl(
     assert.equal(guard.owner, migrationOwner);
     assert.equal(guard.prosecdef, false);
   }
-  const recipientRoutines = acl.routines.filter(({ routine }) =>
-    recipientRoutineAccess.has(routine)
+  const additionalRoutines = acl.routines.filter(({ routine }) =>
+    additionalRoutineAccess.has(routine)
   );
   assert.deepEqual(
-    recipientRoutines.map(({ routine }) => routine).sort(compareCodeUnits),
-    [...recipientRoutineAccess.keys()].sort(compareCodeUnits)
+    additionalRoutines.map(({ routine }) => routine).sort(compareCodeUnits),
+    [...additionalRoutineAccess.keys()].sort(compareCodeUnits)
   );
   const grantedRoutines = [...runtimeGrantRoutines];
-  for (const routine of recipientRoutines) {
+  for (const routine of additionalRoutines) {
     assert.equal(routine.owner, migrationOwner, routine.routine);
-    const granted = recipientRoutineAccess.get(routine.routine) === 'Yes';
+    const granted = additionalRoutineAccess.get(routine.routine) === 'Yes';
     if (granted) {
       grantedRoutines.push(routine.routine);
       assert.equal(
@@ -283,7 +265,7 @@ export function assertRuntimeAcl(
   );
   assert.equal(
     executionRoutines.length,
-    runtimeGrantRoutines.length + recipientRoutines.length + 8
+    runtimeGrantRoutines.length + additionalRoutines.length + 8
   );
   for (const routine of acl.routines) {
     if (routine.effectiveExecute) assert.equal(routine.prosecdef, false, routine.routine);

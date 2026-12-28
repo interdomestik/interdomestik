@@ -1,8 +1,8 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { notificationDeliveryOutcomes as outcomes } from '@interdomestik/database/schema';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { accessTenant, deliveryOrder, deliveryRanks, type DeliveryPage } from './delivery-list';
+import { accessTenant, deliveryRanks, type DeliveryPage } from './delivery-list';
 
 type Outcome = typeof outcomes.$inferSelect;
 type Identity = Pick<Outcome, 'id' | 'kind' | 'channel'>;
@@ -17,22 +17,23 @@ type Finish =
   | { state: 'skipped'; causeCode: 'recipient_ineligible' | 'suppressed' | 'expired' }
   | { state: 'unconfirmed'; causeCode: 'acceptance_unknown' | 'finish_missing' };
 
-const visible = {
-  id: outcomes.id,
-  kind: outcomes.kind,
-  channel: outcomes.channel,
-  state: outcomes.state,
-  causeCode: outcomes.causeCode,
-  attempts: outcomes.attempts,
-  createdAt: outcomes.createdAt,
-  updatedAt: outcomes.updatedAt,
-  finishedAt: outcomes.finishedAt,
-};
-
 const byId = (id: string) => and(eq(outcomes.tenantId, accessTenant), eq(outcomes.id, id));
 
 export async function readDeliveryOutcome(tx: TenantTransaction, id: string) {
-  const [row] = await tx.select(visible).from(outcomes).where(byId(id));
+  const [row] = await tx
+    .select({
+      id: outcomes.id,
+      kind: outcomes.kind,
+      channel: outcomes.channel,
+      state: outcomes.state,
+      causeCode: outcomes.causeCode,
+      attempts: outcomes.attempts,
+      createdAt: outcomes.createdAt,
+      updatedAt: outcomes.updatedAt,
+      finishedAt: outcomes.finishedAt,
+    })
+    .from(outcomes)
+    .where(and(eq(outcomes.tenantId, accessTenant), eq(outcomes.id, id)));
   return row;
 }
 
@@ -44,7 +45,18 @@ export async function reserveDeliveryOutcome(tx: TenantTransaction, identity: Id
     .insert(outcomes)
     .values({ tenantId: accessTenant, id, kind, channel })
     .onConflictDoNothing({ target: [outcomes.tenantId, outcomes.id] })
-    .returning({ ...visible, tenantId: outcomes.tenantId });
+    .returning({
+      id: outcomes.id,
+      kind: outcomes.kind,
+      channel: outcomes.channel,
+      state: outcomes.state,
+      causeCode: outcomes.causeCode,
+      attempts: outcomes.attempts,
+      createdAt: outcomes.createdAt,
+      updatedAt: outcomes.updatedAt,
+      finishedAt: outcomes.finishedAt,
+      tenantId: outcomes.tenantId,
+    });
   if (inserted) {
     const { tenantId, ...outcome } = inserted;
     const reservation = Object.freeze({ id, kind, channel });
@@ -110,30 +122,30 @@ export async function finishDeliveryOutcome(
         )
       )
     )
-    .returning(visible);
+    .returning({
+      id: outcomes.id,
+      kind: outcomes.kind,
+      channel: outcomes.channel,
+      state: outcomes.state,
+      causeCode: outcomes.causeCode,
+      attempts: outcomes.attempts,
+      createdAt: outcomes.createdAt,
+      updatedAt: outcomes.updatedAt,
+      finishedAt: outcomes.finishedAt,
+    });
   return finished;
 }
 
 export async function projectDeliveryOutcomes(tx: TenantTransaction, page: DeliveryPage) {
   const rank = deliveryRanks.outcome;
-  const order = deliveryOrder(outcomes.createdAt, outcomes.id, rank, page.cursor);
-  const aged =
-    page.status === 'failed'
-      ? and(
-          eq(outcomes.state, 'reserved'),
-          sql`${outcomes.createdAt} + interval '5 minutes' <= statement_timestamp()`
-        )
-      : and(
-          eq(outcomes.state, 'dispatching'),
-          sql`${outcomes.updatedAt} + interval '2 minutes' <= statement_timestamp()`
-        );
+  const { cursor, status } = page;
   const rows = await tx
     .select({
       id: outcomes.id,
       kind: outcomes.kind,
       channel: outcomes.channel,
       attempts: outcomes.attempts,
-      createdAt: order.createdAt,
+      createdAt: sql<string>`to_char(${outcomes.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: outcomes.finishedAt,
       state: outcomes.state,
       cause: outcomes.causeCode,
@@ -142,11 +154,32 @@ export async function projectDeliveryOutcomes(tx: TenantTransaction, page: Deliv
     .where(
       and(
         eq(outcomes.tenantId, accessTenant),
-        or(eq(outcomes.state, page.status), aged),
-        order.before
+        or(
+          eq(outcomes.state, status),
+          status === 'failed'
+            ? and(
+                eq(outcomes.state, 'reserved'),
+                sql`${outcomes.createdAt} + interval '5 minutes' <= statement_timestamp()`
+              )
+            : and(
+                eq(outcomes.state, 'dispatching'),
+                sql`${outcomes.updatedAt} + interval '2 minutes' <= statement_timestamp()`
+              )
+        ),
+        cursor &&
+          or(
+            lt(outcomes.createdAt, cursor.createdAt),
+            rank < cursor.rank ? eq(outcomes.createdAt, cursor.createdAt) : undefined,
+            rank === cursor.rank
+              ? and(
+                  eq(outcomes.createdAt, cursor.createdAt),
+                  sql`(${outcomes.id}::text) COLLATE "C" < ${cursor.id}`
+                )
+              : undefined
+          )
       )
     )
-    .orderBy(...order.order)
+    .orderBy(desc(outcomes.createdAt), desc(sql`(${outcomes.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
   return rows.map(({ state, cause, ...row }) => ({
     ...row,

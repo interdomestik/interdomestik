@@ -1,0 +1,53 @@
+# Runtime grants for 0133
+
+This inventory continues the [runtime grant register](runtime-grants.md).
+
+## 0133 notification delivery outcomes relations
+
+| Relation                         | SELECT                                                                                           | INSERT                         | UPDATE                                         | DELETE | Evidence                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------- | ------ | -------------------------------------------------------------------------------- |
+| `notification_delivery_outcomes` | `tenant_id, id, kind, channel, state, cause_code, attempts, created_at, updated_at, finished_at` | `tenant_id, id, kind, channel` | `state, cause_code, lease_token, finish_lease` | —      | Forced access-tenant row security. The trigger validates and stamps transitions. |
+
+## 0133 notification delivery outcomes routines
+
+| Public routine                          | EXECUTE | Evidence                                                |
+| --------------------------------------- | ------- | ------------------------------------------------------- |
+| `guard_notification_delivery_outcome()` | —       | Trigger only. Runtime and privacy roles cannot execute. |
+
+The existing runtime grant on `notification_deliveries` covers its new dispatch timestamp. Migration 0133 is an ACL replacement. The release configuration needs catalog attestations before and after the migration.
+
+### 0133 measurements on Z620
+
+Run these focused checks on the disposable PostgreSQL fixtures.
+
+```sh
+pnpm --filter @interdomestik/database exec node --import tsx --test test/pg/journal-schema-parity.test.ts
+pnpm --filter @interdomestik/database exec node --import tsx --test --test-concurrency=1 test/pg/privacy-read-release.test.ts
+```
+
+The journal parity test reports the live catalog values for the three functions and the trigger in `scripts/ci/sql-managed-objects.d/0133.json`. The privacy release test reports the four privacy roles' rights fingerprint at ledger count 134. Copy the measured `privacy_map_gaps()` definition hash into the 0133 privacy anchor as well.
+
+Run `pnpm --filter @interdomestik/database exec node --import tsx --test --test-name-pattern='full journal' test/pg/seed-golden-first-build-baseline.test.ts` with the stock PG16 and the PG17.12 Supabase-shaped seed fixtures. Its mismatch report includes the observed schema fingerprint for `src/seed-first-build/baseline.ts`. Use the PG17.12 value in `test/pg17/staging-fresh-release.fixture.ts` too.
+
+Run the following read-only command as the release migration owner on the idle, disposable PG17.12 fixture with its runtime role provisioned. Use the result at ledger count 133 for `baseline` and the result at count 134 for `final` under `runtimeGrantsAclSha256.0133_wp11_delivery_outcomes` in the release configuration.
+
+```sh
+pnpm --filter @interdomestik/database exec tsx -e '
+  import { withDisposableClient } from "./src/disposable-client";
+  import { inspectReleaseRuntimeAcl } from "./src/release-runtime-acl";
+  import { inspectReleaseRuntime } from "./src/release-runtime-posture";
+  import { sha256 } from "./src/release-migration-journal";
+
+  void withDisposableClient(process.env.DATABASE_URL ?? "", { applicationName: "wp11_acl_measurement" }, client =>
+    client.begin(async sql => {
+      await sql`set transaction read only`;
+      await sql`set local search_path = pg_catalog, pg_temp`;
+      const [{ count }] = await sql`select count(*)::int as count from drizzle.__drizzle_migrations`;
+      if (count !== 133 && count !== 134) throw new Error("Expected ledger through 0132 or 0133");
+      const posture = await inspectReleaseRuntime(sql);
+      const acl = await inspectReleaseRuntimeAcl(sql);
+      console.log(count, sha256(JSON.stringify({ posture, acl })));
+    })
+  ).catch(() => { process.exitCode = 1; });
+'
+```

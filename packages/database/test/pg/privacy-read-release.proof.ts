@@ -11,9 +11,11 @@ import {
   verifyPrivacyOwnerRights,
 } from '../../src/release-privacy-owner-admission';
 import {
+  deliveryOutcomesAnchor,
   privacyOwner,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
+  recipientProofAnchor,
 } from '../../src/release-privacy-owner-pins';
 import { inReleaseTransaction, verifiedReleaseLedger } from '../../src/release-journal-ledger';
 import { runSequentially } from '../in-order';
@@ -167,4 +169,9 @@ export async function provePrivacyRightsReentry(
     await assert.rejects(admit(132, statement), fault, statement);
   });
   await admit(132);
+  await migrateJournalThrough(admin, folder, recipientProofAnchor.tag);
+  await admit(recipientProofAnchor.idx + 1);
+  await migrateJournalThrough(admin, folder, deliveryOutcomesAnchor.tag);
+  await measure(deliveryOutcomesAnchor.idx + 1);
+  await admit(deliveryOutcomesAnchor.idx + 1);
 }

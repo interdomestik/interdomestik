@@ -1,5 +1,4 @@
-import { and, desc, eq, lt, or, sql, type SQL } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const deliveryRanks = {
   claim: 1,
@@ -13,28 +12,6 @@ type Rank = (typeof deliveryRanks)[keyof typeof deliveryRanks];
 export type DeliveryView = 'failed' | 'unconfirmed';
 export type DeliveryCursor = { createdAt: string; rank: Rank; id: string; status: DeliveryView };
 export type DeliveryPage = { status: DeliveryView; limit: number; cursor?: DeliveryCursor };
-
-export function deliveryOrder(
-  time: AnyPgColumn,
-  id: AnyPgColumn,
-  rank: Rank,
-  cursor?: DeliveryCursor
-) {
-  const idKey = sql<string>`(${id}::text) COLLATE "C"`;
-  let before: SQL | undefined;
-  if (cursor) {
-    const earlier = lt(time, cursor.createdAt);
-    const tied = eq(time, cursor.createdAt);
-    before = earlier;
-    if (rank < cursor.rank) before = or(earlier, tied);
-    if (rank === cursor.rank) before = or(earlier, and(tied, sql`${idKey} < ${cursor.id}`));
-  }
-  return {
-    before,
-    order: [desc(time), desc(idKey)] as const,
-    createdAt: sql<string>`to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-  };
-}
 
 export const accessTenant = sql<string>`(select current_setting('app.current_access_tenant_id', true))::text`;
 

@@ -232,8 +232,8 @@ DO $policy$ BEGIN
   EXECUTE format('CREATE POLICY privacy_outcomes_map_install ON public.privacy_map FOR INSERT TO %I WITH CHECK (true)', current_user);
 END; $policy$;
 --> statement-breakpoint
-INSERT INTO public.privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns)
-VALUES ('notification_delivery_outcomes','none','keep',false,false,0,'{}','{}','{tenant_id,kind,channel,state,cause_code}');
+INSERT INTO public.privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns) VALUES
+  ('notification_delivery_outcomes', 'none', 'keep', false, false, 0, '{}', '{}', '{tenant_id,kind,channel,state,cause_code}');
 --> statement-breakpoint
 DROP POLICY privacy_outcomes_map_install ON public.privacy_map;
 --> statement-breakpoint
