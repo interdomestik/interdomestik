@@ -62,9 +62,11 @@ export async function AgentHomeTools({
                   wonDeals: stats.value.wonDeals,
                 }}
               />
-              <RowList>
-                <Row title={t('crm')} href="/agent/crm" linkAs={Link} className={styles.crmRow} />
-              </RowList>
+              <div className={styles.compactRows} data-wp18-theme="agent">
+                <RowList>
+                  <Row title={t('crm')} href="/agent/crm" linkAs={Link} className={styles.crmRow} />
+                </RowList>
+              </div>
             </>
           )}
           <AgentHomeLeaderboard label={t('leaderboard.title')} />
