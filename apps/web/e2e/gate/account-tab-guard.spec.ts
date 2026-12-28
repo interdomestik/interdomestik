@@ -1,7 +1,9 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { ACCOUNT_TAB_MARKER } from '../../src/lib/account-tab-browser';
 import { getCanonicalRouteForRole } from '../../src/lib/canonical-routes';
 import { getProjectUrlInfo, getTenantFromTestInfo, ipForRole } from '../fixtures/auth.project';
 import { credsFor } from '../fixtures/auth-users';
+import { gotoApp } from '../utils/navigation';
 
 const ready = {
   member: 'member-dashboard-ready',
@@ -82,6 +84,108 @@ test('ends an older tab after sign-out without a second sign-in', async ({
   await otherTab.goto(`${origin}/${locale}/login`);
   await expect(page).toHaveURL(`${origin}/${locale}/login`, { timeout: readyTimeout });
   await expect(page.getByTestId(ready.member)).toHaveCount(0);
+});
+
+async function signOutFromMenu(page: Page) {
+  await page.getByTestId('sidebar-user-menu-button').filter({ visible: true }).click();
+  await page.getByRole('menu').getByRole('menuitem').last().click();
+}
+
+test('confirms a seeded branch manager on admin account and ends the tab on a switch', async ({
+  context,
+  page,
+}, info) => {
+  const { origin, locale } = getProjectUrlInfo(info);
+  await signIn(page, 'branch_manager', info);
+  await gotoApp(page, `/${locale}/admin/account`, info, { marker: 'role-shell' });
+  const check = await page.request.get(`${origin}/account-tab`, { maxRedirects: 0 });
+  expect(check.status()).toBe(200);
+  expect(check.headers()['cache-control']).toContain('no-store');
+  expect(check.headers()['set-cookie'] ?? '').not.toMatch(/session_(?:token|data)/);
+  expect(await check.text()).toMatch(/data-viewer="[a-f0-9]{24}"/);
+
+  const otherTab = await context.newPage();
+  await signIn(otherTab, 'member', info);
+  await expect(page).toHaveURL(`${origin}/${locale}/member`, { timeout: readyTimeout });
+  await expect(page.getByTestId(ready.member)).toBeVisible({ timeout: readyTimeout });
+});
+
+test('discards the late account page answer after sign-out only', async ({
+  context,
+  page,
+}, info) => {
+  const { origin, locale } = getProjectUrlInfo(info);
+  await signIn(page, 'member', info);
+  const oldTab = await context.newPage();
+  const endpoint = `${origin}/account-tab`;
+  let release = () => {};
+  const held = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  let captured = false;
+
+  // Make the answer observe the new marker before the storage event is delivered.
+  await oldTab.addInitScript(() => {
+    window.addEventListener('storage', event => event.stopImmediatePropagation());
+  });
+  await oldTab.route(
+    endpoint,
+    async route => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      captured = response.ok() && /data-viewer="[a-f0-9]{24}"/.test(await response.text());
+      await held;
+      await route.fulfill({ response });
+    },
+    { times: 1 }
+  );
+
+  try {
+    await page.evaluate(key => localStorage.removeItem(key), ACCOUNT_TAB_MARKER);
+    await gotoApp(oldTab, `/${locale}/member`, info);
+    await expect.poll(() => captured, { timeout: readyTimeout }).toBe(true);
+    await expect(oldTab.getByTestId(ready.member)).toBeHidden();
+    await signOutFromMenu(page);
+    await expect(page).toHaveURL(`${origin}/${locale}/login`, { timeout: readyTimeout });
+    await expect
+      .poll(() => oldTab.evaluate(key => localStorage.getItem(key), ACCOUNT_TAB_MARKER))
+      .toMatch(/^out:/);
+  } finally {
+    release();
+  }
+
+  await expect(oldTab).toHaveURL(`${origin}/${locale}/login`, { timeout: readyTimeout });
+  await expect(oldTab.getByTestId(ready.member)).toHaveCount(0);
+});
+
+test('two confirmed country-host tabs leave when one signs out during cutover', async ({
+  context,
+  page,
+}, info) => {
+  const { origin, locale } = getProjectUrlInfo(info);
+  const neutral = new URL('/account-tab', origin);
+  neutral.hostname = neutral.hostname.replace(/^(ks|mk)\./, 'ida.');
+  test.skip(neutral.origin === origin, 'requires a country-host project');
+
+  await signIn(page, 'member', info);
+  const oldTab = await context.newPage();
+  await gotoApp(oldTab, `/${locale}/member`, info, { marker: ready.member });
+  await expect(page.getByTestId(ready.member)).toBeVisible();
+
+  const login = `${origin}/${locale}/login`;
+  // Model the cutover at the fetch boundary. The blank landing cannot write a login-mount marker.
+  await context.route(login, route =>
+    route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+  );
+  await oldTab.route(`${origin}/account-tab`, route =>
+    route.fulfill({ status: 301, headers: { location: neutral.href } })
+  );
+  await signOutFromMenu(page);
+  await expect(page).toHaveURL(login, { timeout: readyTimeout });
+  await expect(oldTab).toHaveURL(login, { timeout: readyTimeout });
+  await expect(oldTab.getByTestId(ready.member)).toHaveCount(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), ACCOUNT_TAB_MARKER)).toMatch(
+    /^out:/
+  );
 });
 
 test('reveals a returning member page and focuses and scrolls to its fragment', async ({

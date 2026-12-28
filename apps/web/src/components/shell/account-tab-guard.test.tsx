@@ -1,83 +1,26 @@
-import { ClearAccountTabMarker } from '@/components/auth/clear-account-tab-marker';
+import { MarkAccountTabSignedOut } from '@/components/auth/mark-account-tab-signed-out';
 import { ACCOUNT_TAB_MARKER } from '@/lib/account-tab-browser';
 import { accountTabViewer } from '@/lib/account-tab-viewer.server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { AccountTabGuard } from './account-tab-guard';
-
-const fetchViewer = vi.fn();
-const replace = vi.fn();
-const member = { tenantId: 'fixture-ks', id: 'person-a', role: 'member' };
-const otherMember = { ...member, id: 'person-b' };
-const agent = { ...member, role: 'agent' };
-const staff = { ...member, role: 'staff' };
-const admin = { ...member, role: 'admin' };
-const manager = { ...member, role: 'branch_manager' };
-const otherTenant = { ...member, tenantId: 'fixture-mk' };
-
-beforeEach(() => {
-  fetchViewer.mockReset();
-  replace.mockReset();
-  vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-account-tab-key');
-  vi.stubGlobal('fetch', fetchViewer);
-  vi.stubGlobal('location', {
-    replace,
-    href: 'http://localhost/sq/member?search=Synthetic+Person',
-    hash: '',
-  });
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  window.localStorage.clear();
-  document.documentElement.removeAttribute('data-account-tab-leaving');
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
-});
-
-function response(person: typeof member) {
-  return Response.json({ viewer: accountTabViewer(person) });
-}
-
-function marker(person: typeof member | null) {
-  if (person) window.localStorage.setItem(ACCOUNT_TAB_MARKER, accountTabViewer(person));
-  else window.localStorage.removeItem(ACCOUNT_TAB_MARKER);
-}
-
-function openTab(person = member) {
-  const client = new QueryClient();
-  client.setQueryData(['private'], 'Synthetic case');
-  return {
-    client,
-    ...render(
-      <QueryClientProvider client={client}>
-        <AccountTabGuard viewer={accountTabViewer(person)} landing="/sq">
-          <p>Synthetic case</p>
-          <input aria-label="Draft" />
-        </AccountTabGuard>
-      </QueryClientProvider>
-    ),
-  };
-}
-
-async function announceMarker() {
-  await act(async () => {
-    fireEvent(window, new StorageEvent('storage', { key: ACCOUNT_TAB_MARKER }));
-  });
-}
-
-async function pageshow(persisted: boolean) {
-  await act(async () => {
-    fireEvent(window, new PageTransitionEvent('pageshow', { persisted }));
-  });
-}
-
-function holdResponse() {
-  let resolve!: (value: Response) => void;
-  fetchViewer.mockReturnValueOnce(new Promise<Response>(done => (resolve = done)));
-  return (value: Response) => act(async () => resolve(value));
-}
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import {
+  admin,
+  agent,
+  announceMarker,
+  fetchViewer,
+  holdResponse,
+  htmlResponse,
+  manager,
+  marker,
+  member,
+  openTab,
+  otherMember,
+  otherTenant,
+  pageshow,
+  replace,
+  response,
+  staff,
+} from './account-tab-guard.test-support';
 
 it.each([
   ['member A to B', member, otherMember],
@@ -139,6 +82,25 @@ it('rechecks when a newer marker arrives before a pending old answer', async () 
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
 });
 
+it.each(['admin', 'admin/account'])(
+  'leaves a refused-wrapper branch manager A for branch manager B from /%s',
+  async path => {
+    const definedManager = { ...manager, id: 'manager-b' };
+    vi.stubGlobal('location', { hash: '', href: `http://localhost/sq/${path}`, replace });
+    marker(manager);
+    openTab(manager);
+    fetchViewer.mockResolvedValueOnce(htmlResponse('', 403));
+    await act(async () => fireEvent.focus(window));
+    expect(screen.getByText('Synthetic case')).toBeVisible();
+    expect(replace).not.toHaveBeenCalled();
+
+    marker(definedManager);
+    fetchViewer.mockResolvedValueOnce(response(definedManager));
+    await announceMarker();
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
+  }
+);
+
 it('replaces a searched-name address with the clean landing', async () => {
   marker(member);
   openTab();
@@ -158,12 +120,12 @@ it('hides Back from the back cache until a fresh answer', async () => {
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
 });
 
-it('clears the marker on login and ends an older tab after sign-out only', async () => {
+it('writes an end mark on login and ends an older tab after sign-out only', async () => {
   marker(member);
   openTab();
-  render(<ClearAccountTabMarker />);
-  expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
-  fetchViewer.mockResolvedValue(new Response(null, { status: 401 }));
+  render(<MarkAccountTabSignedOut />);
+  expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toMatch(/^out:/);
+  fetchViewer.mockResolvedValue(htmlResponse('<div data-viewer=""></div>'));
   await announceMarker();
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/login');
   expect(screen.getByText('Synthetic case')).not.toBeVisible();
@@ -174,15 +136,73 @@ it('does not show a late A page after sign-out with an absent marker', async () 
   openTab();
   expect(screen.getByText('Synthetic case')).not.toBeVisible();
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
-  await settle(new Response(null, { status: 401 }));
+  await settle(htmlResponse('<div data-viewer=""></div>'));
   expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/login');
   expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
   expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
 });
 
+it('discards a late signed-in answer when another tab signs out during an absent-marker check', async () => {
+  const settleOld = holdResponse();
+  openTab();
+  expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBeNull();
+  render(<MarkAccountTabSignedOut />);
+  const endMark = window.localStorage.getItem(ACCOUNT_TAB_MARKER);
+  fetchViewer.mockResolvedValueOnce(htmlResponse('<div data-viewer=""></div>'));
+
+  // The new marker is already visible to this document before its storage event is delivered.
+  await settleOld(response(member));
+
+  expect(fetchViewer).toHaveBeenCalledTimes(2);
+  expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/login');
+  expect(window.localStorage.getItem(ACCOUNT_TAB_MARKER)).toBe(endMark);
+  expect(screen.queryByText('Synthetic case')).not.toBeInTheDocument();
+});
+
+it('writes a different end mark on two consecutive login mounts', () => {
+  render(<MarkAccountTabSignedOut />).unmount();
+  const first = window.localStorage.getItem(ACCOUNT_TAB_MARKER);
+  render(<MarkAccountTabSignedOut />);
+  const second = window.localStorage.getItem(ACCOUNT_TAB_MARKER);
+  expect(first).toMatch(/^out:[a-f0-9-]{36}$/);
+  expect(second).toMatch(/^out:[a-f0-9-]{36}$/);
+  expect(second).not.toBe(first);
+});
+
+it.each([true, false])('leaves on an opaque redirect (confirmed: %s)', async confirmed => {
+  if (confirmed) marker(member);
+  const redirected = Response.error();
+  vi.spyOn(redirected, 'type', 'get').mockReturnValue('opaqueredirect');
+  fetchViewer.mockResolvedValue(redirected);
+  openTab();
+  await act(async () => fireEvent.focus(window));
+
+  expect(fetchViewer).toHaveBeenCalledExactlyOnceWith('/account-tab', {
+    cache: 'no-store',
+    redirect: 'manual',
+    signal: expect.any(AbortSignal),
+  });
+  expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/login');
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+});
+
+it.each([
+  ['missing viewer', htmlResponse('<div></div>')],
+  ['duplicate viewers', htmlResponse('<div data-viewer=""></div><div data-viewer=""></div>')],
+  ['malformed viewer', htmlResponse('<div data-viewer="unknown"></div>')],
+  ['JSON', Response.json({ viewer: '' })],
+  ['bare 401', htmlResponse('', 401)],
+])('offers retry on a pending page with %s', async (_name, result) => {
+  fetchViewer.mockResolvedValueOnce(result);
+  openTab();
+  expect(await screen.findByRole('button', { name: 'tryAgain' })).toBeVisible();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(replace).not.toHaveBeenCalled();
+});
+
 function blockStorage() {
   for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
-    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+    vi.spyOn(window.localStorage, method).mockImplementation(() => {
       throw new DOMException('Storage blocked', 'SecurityError');
     });
   }
@@ -250,7 +270,7 @@ it.each([201, 403, 429, 503])('keeps a confirmed open form on HTTP %s', async st
   const input = screen.getByRole('textbox');
   fireEvent.change(input, { target: { value: 'Unsent text' } });
   fetchViewer.mockResolvedValue(
-    Response.json({ viewer: accountTabViewer(otherMember) }, { status })
+    htmlResponse(`<div data-viewer="${accountTabViewer(otherMember)}"></div>`, status)
   );
   await act(async () => fireEvent.focus(window));
   expect(input).toBeVisible();

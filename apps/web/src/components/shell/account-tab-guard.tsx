@@ -18,20 +18,26 @@ import { focusPageRegion } from './page-focus';
 const CHECK_INTERVAL_MS = 30_000;
 
 async function readPresentViewer(signal: AbortSignal): Promise<string | null> {
-  const response = await fetch('/api/account-tab', { cache: 'no-store', signal });
-  if (response.status === 401) return null;
-  if (response.status !== 200) throw new Error('Account check failed');
-  const result: unknown = await response.json();
+  const response = await fetch('/account-tab', { cache: 'no-store', redirect: 'manual', signal });
+  if (response.type === 'opaqueredirect') return null;
   if (
-    typeof result !== 'object' ||
-    result === null ||
-    !('viewer' in result) ||
-    typeof result.viewer !== 'string' ||
-    !/^[a-f0-9]{24}$/.test(result.viewer)
+    response.status !== 200 ||
+    !/^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')
+  ) {
+    throw new Error('Account check failed');
+  }
+  const template = document.createElement('template');
+  template.innerHTML = await response.text();
+  const elements = template.content.querySelectorAll('[data-viewer]');
+  const viewer = elements[0]?.getAttribute('data-viewer');
+  if (
+    elements.length !== 1 ||
+    viewer == null ||
+    (viewer !== '' && !/^[a-f0-9]{24}$/.test(viewer))
   ) {
     throw new Error('Invalid account check');
   }
-  return result.viewer;
+  return viewer;
 }
 
 type Props = Readonly<{ viewer: string; landing: string; children: ReactNode }>;
@@ -112,23 +118,24 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       if (current === 'restore-retry') show('restoring');
 
       try {
-        const present = await readPresentViewer(request.signal);
+        const present = await readPresentViewer(request.signal).catch(() => undefined);
         if (request.signal.aborted || isAccountTabLeaving()) return;
         // A newer storage change can be readable before its event reaches this document.
         if (readAccountTabMarker() !== marker) {
           void check(true);
           return;
         }
+        if (present === undefined) {
+          if (current === 'restoring') show('restore-retry');
+          else if (current !== 'ready') show('retry');
+          return;
+        }
         if (present !== viewer) {
-          leave(present === null ? 'login' : 'dashboard');
+          leave(present === null || present === '' ? 'login' : 'dashboard');
           return;
         }
         if (marker !== viewer) writeAccountTabMarker(viewer);
         show('ready');
-      } catch {
-        if (request.signal.aborted || leaving.current) return;
-        if (current === 'restoring') show('restore-retry');
-        else if (current !== 'ready') show('retry');
       } finally {
         if (controller === request) controller = undefined;
       }

@@ -1,3 +1,5 @@
+import { createClientUuidV4 } from '@/lib/client-request-id';
+
 export const ACCOUNT_TAB_MARKER = 'account-tab:v1';
 
 const LEAVING_ATTRIBUTE = 'data-account-tab-leaving';
@@ -18,11 +20,14 @@ export function readAccountTabMarker(): string | null {
   }
 }
 
-export function writeAccountTabMarker(viewer: string | null) {
+export function writeAccountTabMarker(viewer: string) {
   try {
-    if (viewer === null) window.localStorage.removeItem(ACCOUNT_TAB_MARKER);
-    else window.localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);
+    window.localStorage.setItem(ACCOUNT_TAB_MARKER, viewer);
   } catch {
     // Storage may be blocked. Focus and page events still check the session.
   }
+}
+
+export function markAccountTabSignedOut() {
+  writeAccountTabMarker(`out:${createClientUuidV4()}`);
 }
