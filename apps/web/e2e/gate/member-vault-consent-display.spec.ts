@@ -12,7 +12,7 @@ import {
   withMemberVaultConsentFixture as F,
 } from './member-vault-consent-display.fixture';
 
-const S = ['progress', 'messaging', 'evidence', 'history'] as const;
+const S = ['history', 'progress', 'messaging', 'evidence'] as const;
 // prettier-ignore
 const V = [[320, 740, ''], [390, 844, ''], [768, 1024, ''], [1440, 900, ''], [320, 740, '200%']] as const;
 const C = { en, mk, sq, sr } as const;
@@ -49,56 +49,160 @@ test.describe('Vault consent', () => {
     });
   });
 
-  // prettier-ignore
   test('continuity', async ({ authenticatedPage: p }, n) => {
     test.setTimeout(120_000);
     await F(n, async u => {
       const ls = P(n.project.name) ? (['mk', 'sr'] as const) : (['sq', 'en'] as const);
       await p.route('**/api/claims/evidence-upload', route => route.abort());
       for (const l of ls) {
-        const c = C[l].claims, x = c.detail.continuity, L = [x.progress, x.messages, x.evidence, x.history], h = routes.member(l);
-        await p.emulateMedia({ reducedMotion: 'no-preference' }); await gotoApp(p, routes.memberClaimDetail(u.claimId, l), n, { marker: 'member-claim-detail-page' });
+        const claims = C[l].claims;
+        const labels = claims.detail.continuity;
+        const sectionNames = [labels.history, labels.progress, labels.messages, labels.evidence];
+        const sectionIds = S.map(section => `member-claim-detail-${section}`);
+        const caseHref = routes.memberClaimDetail(u.claimId, l);
+        const workspaceHref = routes.member(l);
+        await p.setViewportSize({ width: 320, height: 740 });
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+        await gotoApp(p, caseHref, n, { marker: 'member-claim-detail-page' });
 
-        const b = p.getByTestId('member-claim-head').filter({ visible: true }).getByRole('link', { name: x.backToWorkspace, exact: true }), k = b.locator('xpath=ancestor::div[@data-testid="member-claim-head"][1]'), r = k.locator('xpath=..'), nav = r.getByRole('navigation', { name: x.sectionNavigation, exact: true }), a = nav.getByRole('link'), q = S.map(s => `#member-claim-detail-${s}`).join(','), N = r.locator(`header:has(a[href="${h}"]),nav[aria-label="${x.sectionNavigation}"],${q}`);
-        await E(b).toBeVisible(); await E(b).toHaveAttribute('href', h);
-        const fit = async () => E(await N.evaluateAll(items => { const d = document.documentElement, w = d.clientWidth; return d.scrollWidth <= w + 1 && items.length === 6 && items.every(e => { const box = e.getBoundingClientRect(); return e.getClientRects().length > 0 && box.left >= -1 && box.right <= w + 1; }); })).toBe(true);
-        await E(a).toHaveCount(S.length);
-        for (const [i, s] of S.entries()) {
-          const id = `member-claim-detail-${s}`; const link = a.nth(i);
-          await E(link).toHaveAccessibleName(L[i]); await E(link).toHaveAttribute('href', `#${id}`);
-          await link.focus(); await E(link).toBeFocused();
-          E(await link.evaluate(e => { const style = getComputedStyle(e); return style.outlineStyle !== 'none' || style.boxShadow !== 'none'; })).toBe(true);
-          await p.keyboard.press('Enter'); await E.poll(() => new URL(p.url()).hash).toBe(`#${id}`);
-          await E(r.locator(`#${id}`)).toBeInViewport();
+        const detail = p.getByTestId('member-claim-detail-page').filter({ visible: true });
+        await E(detail.getByTestId('member-case-hero')).toHaveAttribute('data-state', 'office');
+        const head = detail.getByTestId('member-claim-head');
+        const header = head.locator('header');
+        const nav = head.getByRole('navigation', { name: labels.sectionNavigation, exact: true });
+        const jumps = nav.getByRole('link');
+        const caseDetailsSelector = '[data-testid="member-claim-case-details"]';
+        const caseDetails = detail
+          .locator('details')
+          .filter({ has: p.locator(caseDetailsSelector) });
+        await openMemberCaseSection(p, caseDetailsSelector);
+        const back = caseDetails.getByRole('link', { name: labels.backToWorkspace, exact: true });
+        await E(back).toBeVisible();
+        await E(back).toHaveAttribute('href', workspaceHref);
+
+        const evidenceSelector = '#member-claim-detail-evidence';
+        const evidence = detail.locator(evidenceSelector);
+        const evidenceRow = detail.locator('details').filter({ has: p.locator(evidenceSelector) });
+        const evidenceSummary = evidenceRow.locator(':scope > summary');
+        const uploadName = { name: claims.memberCase.case.addDocument, exact: true };
+        const upload = evidence.getByRole('link', uploadName);
+        // Count across the page by label or destination, including a duplicate with different copy.
+        const visibleUploads = p
+          .getByRole('link', uploadName)
+          .or(
+            p.locator(
+              'a[href*="/member/claims/"]:is([href$="/upload"], [href*="/upload?"], [href*="/upload#"])'
+            )
+          )
+          .filter({ visible: true });
+        const verifyUpload = async () => {
+          await E(evidenceRow).not.toHaveAttribute('open');
+          await E(visibleUploads).toHaveCount(0);
+          await openMemberCaseSection(p, evidenceSelector);
+          await E(visibleUploads).toHaveCount(1);
+          await E(upload).toBeVisible();
+          await E(upload).toHaveAttribute('href', `${caseHref}/upload`);
+          await evidenceSummary.focus();
+          await p.keyboard.press('Tab');
+          await E(upload).toBeFocused();
+        };
+        await verifyUpload();
+        await evidenceSummary.click();
+
+        const targets = detail.locator(sectionIds.map(id => `#${id}`).join(','));
+        const targetOrder = await targets.evaluateAll(items => items.map(item => item.id));
+        E(targetOrder).toEqual(sectionIds);
+        await E(jumps).toHaveCount(sectionIds.length);
+        for (const [i, id] of sectionIds.entries()) {
+          const link = jumps.nth(i);
+          await E(link).toHaveAccessibleName(sectionNames[i]);
+          await E(link).toHaveAttribute('href', `#${id}`);
+          await link.focus();
+          await E(link).toBeFocused();
+          E(
+            await link.evaluate(e => {
+              const style = getComputedStyle(e);
+              return style.outlineStyle !== 'none' || style.boxShadow !== 'none';
+            })
+          ).toBe(true);
+          await p.keyboard.press('Enter');
+          await E.poll(() => new URL(p.url()).hash).toBe(`#${id}`);
+          await E(detail.locator(`#${id}`)).toBeInViewport();
         }
 
-        for (const [width, height, f] of V) { await p.setViewportSize({ width, height }); await p.evaluate(value => (document.documentElement.style.fontSize = value), f); await fit(); }
-        await p.evaluate(() => (document.documentElement.style.fontSize = ''));
-
-        // Both ways to the upload lead to the page of this case; that page is proven below.
-        const uploads = r.getByRole('link', { name: C[l].claims.memberCase.case.addDocument, exact: true });
-        await E(uploads).toHaveCount(2);
-        const verifyUpload = async (trigger: typeof uploads) => {
-          await trigger.focus(); await E(trigger).toBeFocused();
-          await E(trigger).toHaveAttribute('href', `${h}/claims/${u.claimId}/upload`);
-        };
-        await p.setViewportSize({ width: 320, height: 740 }); await verifyUpload(uploads.first());
-
-        const z = p.locator('html'), o = await z.getAttribute('class');
+        const reflow = header.or(back).or(nav).or(targets);
+        const html = p.locator('html');
+        const fontSize = await html.evaluate(e => e.style.fontSize);
         try {
-          await z.evaluate(e => e.classList.add('dark')); await E(z).toHaveClass(/\bdark\b/);
-          for (const z of [k, b, nav]) await E(z).toBeVisible();
-          await p.emulateMedia({ reducedMotion: 'reduce' });
-          await p.setViewportSize({ width: 1440, height: 900 }); await verifyUpload(uploads.last());
-          await p.evaluate(() => { const p = Element.prototype, o = p.scrollIntoView; Reflect.set(p, '_memberScroll', o); p.scrollIntoView = function (v) { document.body.dataset.b = typeof v === 'object' ? v?.behavior : undefined; o.call(this, v); }; });
-          try {
-            await k.getByRole('button', { name: c.claimsPro.actions.sendMessage, exact: true }).click();
-            await E(r.locator(`#${M}`)).toBeFocused(); await E(p.locator('body')).toHaveAttribute('data-b', 'auto');
-          } finally {
-            await p.evaluate(() => { const p = Element.prototype; p.scrollIntoView = Reflect.get(p, '_memberScroll'); Reflect.deleteProperty(p, '_memberScroll'); delete document.body.dataset.b; });
+          for (const [width, height, size] of V) {
+            await p.setViewportSize({ width, height });
+            await html.evaluate((e, size) => (e.style.fontSize = size), size);
+            // The section navigation expands when one of its links has focus.
+            await jumps.first().focus();
+            E(
+              await reflow.evaluateAll(items => {
+                const root = document.documentElement;
+                const width = root.clientWidth;
+                return (
+                  root.scrollWidth <= width + 1 &&
+                  items.length === 7 &&
+                  items.every(e => {
+                    const box = e.getBoundingClientRect();
+                    const hasBox = e.getClientRects().length > 0;
+                    return hasBox && box.left >= -1 && box.right <= width + 1;
+                  })
+                );
+              })
+            ).toBe(true);
           }
         } finally {
-          await z.evaluate((e, o) => o === null ? e.removeAttribute('class') : e.setAttribute('class', o), o);
+          await html.evaluate((e, size) => (e.style.fontSize = size), fontSize);
+        }
+
+        const originalClass = await html.getAttribute('class');
+        try {
+          await html.evaluate(e => e.classList.add('dark'));
+          await E(html).toHaveClass(/\bdark\b/);
+          await p.emulateMedia({ reducedMotion: 'reduce' });
+          await p.setViewportSize({ width: 1440, height: 900 });
+          await jumps.first().focus();
+          for (const locator of [header, back, nav]) await E(locator).toBeVisible();
+          await evidenceSummary.click();
+          await verifyUpload();
+
+          const helpSelector = '[data-testid="member-claim-help-summary"]';
+          await openMemberCaseSection(p, helpSelector);
+          const help = detail.locator('details').filter({ has: p.locator(helpSelector) });
+          const message = help.getByRole('button', {
+            name: claims.claimsPro.actions.sendMessage,
+            exact: true,
+          });
+          const messageSection = detail.locator(`#${M}`);
+          await messageSection.evaluate(section => {
+            const original = section.scrollIntoView;
+            section.scrollIntoView = function (options) {
+              if (typeof options === 'object' && options.behavior) {
+                section.setAttribute('data-scroll-behavior', options.behavior);
+              }
+              original.call(section, options);
+            };
+          });
+          try {
+            await message.click();
+            await E(messageSection).toBeFocused();
+            await E(messageSection).toHaveAttribute('data-scroll-behavior', 'auto');
+          } finally {
+            await messageSection.evaluate(section => {
+              Reflect.deleteProperty(section, 'scrollIntoView');
+              section.removeAttribute('data-scroll-behavior');
+            });
+          }
+        } finally {
+          await html.evaluate(
+            (e, v) => (v === null ? e.removeAttribute('class') : e.setAttribute('class', v)),
+            originalClass
+          );
+          await p.emulateMedia({ reducedMotion: 'no-preference' });
         }
       }
     });
