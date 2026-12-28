@@ -1,10 +1,39 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Обновувањата не се вчитаа.",
+      "empty": "Ниту едно членство не истекува во следните 14 дена.",
+      "lastDay": "Последен ден {date}"
+    },
+    "contactProgress": {
+      "title": "Од контакт до член",
+      "current": "Овој месец",
+      "previous": "Минатиот месец",
+      "contacts": "Контакти",
+      "becameMembers": "Станаа членови",
+      "closed": "Затворени",
+      "range": "{start} до {end}",
+      "rate": "{value} станаа членови",
+      "summary": "{members} од {contacts} станаа членови"
+    },
     "home": {
+      "renewals": "Истекуваат во следните 14 дена",
+      "today": "Денес",
+      "waitingForPayment": "Чекаат уплата",
+      "paymentQueueReadFailed": "Списокот на контакти што чекаат уплата не се вчита.",
+      "paymentQueueEmpty": "Нема контакти што чекаат уплата.",
+      "showAmounts": "Прикажи ги износите",
       "title": "Агент",
       "logConversation": "Запиши разговор",
       "selectedContact": "Избран контакт",
-      "addContact": "Додај контакт",
+      "registration": {
+        "title": "Нов член",
+        "intro": "Започни со контакт.",
+        "start": "Регистрирај член",
+        "details": "Компанија и белешки",
+        "saved": "Контактот е зачуван",
+        "again": "Регистрирај друг член"
+      },
       "firstContact": "Додајте го првиот контакт",
       "myMembers": "Мои членови"
     },
@@ -156,11 +185,14 @@
       "activityHistory": "Историја на активности"
     },
     "commissions": {
+      "earned": "Вкупна заработка",
+      "undated": "Без утврден датум",
+      "paymentHistory": "Историја на исплати",
       "title": "Провизии",
       "summary": "Преглед на провизии",
       "summaryReadFailed": "Прегледот на провизиите не можеше да се вчита.",
-      "pending": "Во чекање",
-      "approved": "Одобрени",
+      "pending": "На проверка",
+      "approved": "Одобрени, неисплатени",
       "paid": "Исплатени",
       "items": "ставки",
       "recentCommissions": "Неодамнешни провизии",
@@ -173,9 +205,9 @@
         "b2b": "B2B договор"
       },
       "status": {
-        "pending": "Во чекање",
-        "approved": "Одобрено",
-        "paid": "Исплатено",
+        "pending": "На проверка",
+        "approved": "Одобрени, неисплатени",
+        "paid": "Исплатени",
         "void": "Поништено"
       },
       "referralLink": {
@@ -260,13 +292,11 @@
       "won": "Добиени",
       "conversion": "Конверзија",
       "totalClients": "Вкупно клиенти",
-      "campaignDescription": "Ловечка кампања",
       "rapidProspect": "Брз проспект",
       "rapidPosLabel": "Брза продажба",
       "addLead": "Додај потенцијален клиент",
       "quickSale": "Брза продажба",
       "earningsBoost": "Поттик на заработка",
-      "expertise": "Експертиза",
       "existingDataPreserved": "Постоечките податоци се зачувани",
       "yourClients": "Ваши клиенти",
       "clientsSignedUp": "Членови што сте ги зачлениле ({count} вкупно)",
@@ -292,15 +322,9 @@
         "saved": "Резултатот е зачуван.",
         "failed": "Резултатот не е зачуван."
       },
-      "title": "Про работен простор на агент",
-      "subtitle": "Напредни алатки и контроли за напредни корисници.",
-      "switch_to_lite": "Префрли на Lite",
       "cards": {
         "leads": {
-          "title": "Потенцијални клиенти (Про)",
-          "headline": "Управувај со сите",
-          "description": "Напредно филтрирање, групни акции и извози.",
-          "action_text": "Отвори потенцијални клиенти"
+          "action_text": "Отвори контакти"
         },
         "reports": {
           "title": "Извештаи",

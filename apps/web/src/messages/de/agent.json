@@ -1,10 +1,39 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Verlängerungen konnten nicht geladen werden.",
+      "empty": "Keine Mitgliedschaft läuft innerhalb von 14 Tagen ab.",
+      "lastDay": "Letzter gültiger Tag {date}"
+    },
+    "contactProgress": {
+      "title": "Vom Kontakt zum Mitglied",
+      "current": "Diesen Monat",
+      "previous": "Letzten Monat",
+      "contacts": "Kontakte",
+      "becameMembers": "Mitglied geworden",
+      "closed": "Abgeschlossen",
+      "range": "{start} bis {end}",
+      "rate": "{value} wurden Mitglieder",
+      "summary": "{members} von {contacts} wurden Mitglieder"
+    },
     "home": {
+      "renewals": "Laufen innerhalb von 14 Tagen ab",
+      "today": "Heute",
+      "waitingForPayment": "Warten auf Zahlung",
+      "paymentQueueReadFailed": "Die Liste der Kontakte mit ausstehender Zahlung konnte nicht geladen werden.",
+      "paymentQueueEmpty": "Keine Kontakte warten auf Zahlung.",
+      "showAmounts": "Beträge anzeigen",
       "title": "Vertriebsagent",
       "logConversation": "Gespräch festhalten",
       "selectedContact": "Ausgewählter Kontakt",
-      "addContact": "Kontakt hinzufügen",
+      "registration": {
+        "title": "Neues Mitglied",
+        "intro": "Beginne mit dem Kontakt.",
+        "start": "Mitglied registrieren",
+        "details": "Unternehmen und Notizen",
+        "saved": "Kontakt gespeichert",
+        "again": "Weiteres Mitglied registrieren"
+      },
       "firstContact": "Ersten Kontakt hinzufügen",
       "myMembers": "Meine Mitglieder"
     },
@@ -105,11 +134,14 @@
       "readFailed": "Die Notizen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "commissions": {
+      "earned": "Gesamtverdienst",
+      "undated": "Kein Datum erfasst",
+      "paymentHistory": "Auszahlungsverlauf",
       "title": "Provisionen",
       "summary": "Provisionsübersicht",
       "summaryReadFailed": "Die Provisionsübersicht konnte nicht geladen werden.",
-      "pending": "Ausstehend",
-      "approved": "Genehmigt",
+      "pending": "In Prüfung",
+      "approved": "Genehmigt, unbezahlt",
       "paid": "Ausgezahlt",
       "items": "Einträge",
       "recentCommissions": "Letzte Provisionen",
@@ -122,8 +154,8 @@
         "b2b": "B2B-Deal"
       },
       "status": {
-        "pending": "Ausstehend",
-        "approved": "Genehmigt",
+        "pending": "In Prüfung",
+        "approved": "Genehmigt, unbezahlt",
         "paid": "Ausgezahlt",
         "void": "Storniert"
       },
@@ -209,13 +241,11 @@
       "won": "Gewonnen",
       "conversion": "Umwandlung",
       "totalClients": "Kunden gesamt",
-      "campaignDescription": "Akquise-Kampagne",
       "rapidProspect": "Schnelle Akquise",
       "rapidPosLabel": "Schneller POS",
       "addLead": "Lead hinzufügen",
       "quickSale": "Schnellverkauf",
       "earningsBoost": "Verdienst-Boost",
-      "expertise": "Expertise",
       "existingDataPreserved": "Bestehende Daten bleiben erhalten",
       "yourClients": "Ihre Kunden",
       "clientsSignedUp": "Von Ihnen angemeldete Mitglieder ({count} insgesamt)",
@@ -292,15 +322,9 @@
         "saved": "Ergebnis gespeichert.",
         "failed": "Das Ergebnis konnte nicht gespeichert werden."
       },
-      "title": "Agent-Pro-Arbeitsbereich",
-      "subtitle": "Erweiterte Werkzeuge und Steuerungen für erfahrene Nutzer.",
-      "switch_to_lite": "Zu Lite wechseln",
       "cards": {
         "leads": {
-          "title": "Interessenten (Pro)",
-          "headline": "Alle verwalten",
-          "description": "Erweiterte Filter, Massenaktionen und Exporte.",
-          "action_text": "Leads öffnen"
+          "action_text": "Kontakte öffnen"
         },
         "reports": {
           "title": "Berichte",

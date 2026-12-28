@@ -48,21 +48,24 @@ describe('commissions action wrappers', () => {
     mocks.getActionContext.mockResolvedValue({ session, authority });
     mocks.getMyCommissionSummaryCore.mockResolvedValue({
       success: true,
-      data: {
-        totalPending: 0,
-        totalApproved: 0,
-        totalPaid: 0,
-        pendingCount: 0,
-        approvedCount: 0,
-        paidCount: 0,
-      },
+      data: [
+        {
+          currency: 'EUR',
+          totalPending: 0,
+          totalApproved: 0,
+          totalPaid: 0,
+          pendingCount: 0,
+          approvedCount: 0,
+          paidCount: 0,
+        },
+      ],
     });
 
     const result = await actions.getMyCommissionSummary();
 
     expect(mocks.getMyCommissionSummaryCore).toHaveBeenCalledWith({ session, authority });
     expect(result.success).toBe(true);
-    expect(result.data?.paidCount).toBe(0);
+    expect(result.data?.[0]?.paidCount).toBe(0);
   });
 
   it('exposes only the two read actions of the current agent', () => {

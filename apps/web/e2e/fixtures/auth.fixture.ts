@@ -67,7 +67,7 @@ function readyMarkersForRole(role: Exclude<Role, 'admin_mk'>): string[] {
     case 'member_empty':
       return ['member-dashboard-ready', 'dashboard-page-ready'];
     case 'agent':
-      return ['agent-page-ready', 'agent-members-ready', 'action-campaign'];
+      return ['agent-page-ready', 'agent-members-ready'];
   }
 }
 
