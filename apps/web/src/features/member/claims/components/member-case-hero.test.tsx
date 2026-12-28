@@ -98,7 +98,7 @@ describe('member case head', () => {
     expect(within(card).getByText(claims.claims.memberCase.request.late)).toBeVisible();
     expect(within(card).getAllByRole('link')).toHaveLength(1);
     expect(
-      within(card).getByRole('link', { name: dashboard.dashboard.portal.home.open_request })
+      within(card).getByRole('link', { name: dashboard.dashboard.portal.member_turn.open_request })
     ).toHaveAttribute('href', '#information-request-request-1');
   });
 

@@ -63,6 +63,7 @@ export function MemberCaseHero({
   const t = useTranslations('claims');
   const copy = useTranslations('claims.memberCase');
   const home = useTranslations('dashboard.portal.home');
+  const memberTurn = useTranslations('dashboard.portal.member_turn');
   const locale = useLocale();
   const state = memberCaseHeroState(claim, turn);
   const memberRequest =
@@ -139,7 +140,7 @@ export function MemberCaseHero({
                 }
               }}
             >
-              {home('open_request')}
+              {memberTurn('open_request')}
               <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </a>
           </Button>
