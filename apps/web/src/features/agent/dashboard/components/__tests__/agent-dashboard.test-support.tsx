@@ -121,10 +121,6 @@ vi.mock('@/components/agent/pipeline-chart', () => ({
   PipelineChart: () => null,
 }));
 
-vi.mock('@/components/dashboard/matte-anchor-card', () => ({
-  MatteAnchorCard: ({ href }: { href: string }) => <a href={href}>{href}</a>,
-}));
-
 vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,

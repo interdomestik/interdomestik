@@ -1,7 +1,6 @@
 import type { getActionContext } from '@/actions/commissions/context';
 import { AgentVerifiedID } from '@/components/agent/agent-verified-id';
 import { PipelineChart } from '@/components/agent/pipeline-chart';
-import { MatteAnchorCard } from '@/components/dashboard/matte-anchor-card';
 import { Link } from '@/i18n/routing';
 import { localizeSeededBranchName } from '@/lib/localize-seeded-branch-name';
 import { Row, RowList } from '@interdomestik/ui';
@@ -27,7 +26,6 @@ export async function AgentHomeTools({
 }>) {
   const agentId = session.user.id;
   const t = await getTranslations('agent');
-  const tToolkit = await getTranslations('agent-toolkit');
   const [stats, branch] = await Promise.allSettled([
     isPro ? readAgentDashboardV2Stats({ agentId, authority }) : Promise.resolve(null),
     session.user.branchId
@@ -41,24 +39,6 @@ export async function AgentHomeTools({
 
   return (
     <div className={`${styles.tools} min-w-0 space-y-4`}>
-      <div className={`${styles.toolCards} grid gap-4`}>
-        <MatteAnchorCard
-          label={tToolkit('campaign.title')}
-          description={t('dashboardV2.campaignDescription')}
-          iconName="share"
-          href="/agent/toolkit/campaign"
-          compact
-          testId="action-campaign"
-        />
-        <MatteAnchorCard
-          label={tToolkit('guides.title')}
-          description={t('dashboardV2.expertise')}
-          iconName="globe"
-          href="/agent/toolkit/guides"
-          compact
-          testId="action-guides"
-        />
-      </div>
       {!isAgent && (
         <RowList>
           <Row title={t('commissions.title')} href="/agent/commissions" linkAs={Link} />
