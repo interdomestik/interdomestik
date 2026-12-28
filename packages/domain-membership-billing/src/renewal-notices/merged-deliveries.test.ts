@@ -7,7 +7,7 @@ import { mailFinishValues } from '../sponsors/mail-outbox';
 import { projectBillingDeliveries } from './merged-deliveries';
 
 function reader() {
-  const query = vi.fn();
+  const query = vi.fn<(table: unknown, predicate: ReturnType<PgDialect['sqlToQuery']>) => void>();
   const limit = vi.fn().mockResolvedValue([]);
   const tx = {
     select: () => ({
@@ -37,14 +37,16 @@ it.each([
   const { tx, query, limit } = reader();
   await projectBillingDeliveries(tx, authority, { status: 'unconfirmed', limit: 25 });
   expect(query).toHaveBeenCalledTimes(count);
-  expect(query.mock.calls[0][0]).toBe(sponsorMailOutbox);
-  expect(query.mock.calls[0][1]).toMatchObject({
+  const [[firstTable, firstPredicate]] = query.mock.calls;
+  expect(firstTable).toBe(sponsorMailOutbox);
+  expect(firstPredicate).toMatchObject({
     params: expect.arrayContaining([accessTenantId, 'renewal_notice']),
     sql: expect.stringContaining('"kind" <>'),
   });
   if (count === 3) {
-    expect(query.mock.calls[1][0]).toBe(membershipRenewalNotices);
-    expect(query.mock.calls[2][1].sql).toContain('"kind" =');
+    const [, [secondTable], [, thirdPredicate]] = query.mock.calls;
+    expect(secondTable).toBe(membershipRenewalNotices);
+    expect(thirdPredicate.sql).toContain('"kind" =');
   }
   expect(limit.mock.calls).toEqual(Array.from({ length: count }, () => [26]));
 });
@@ -61,10 +63,9 @@ it('partitions expired authorized notices by stored refusal and preserves known 
     status: 'failed',
     limit: 25,
   });
-  expect(failed.query.mock.calls[0][1].params).toEqual(
-    expect.arrayContaining(['claimed', 'resend_rejected'])
-  );
-  expect(failed.query.mock.calls[0][1].params).not.toContain('lease_expired');
+  const [[, failedPredicate]] = failed.query.mock.calls;
+  expect(failedPredicate.params).toEqual(expect.arrayContaining(['claimed', 'resend_rejected']));
+  expect(failedPredicate.params).not.toContain('lease_expired');
   expect(failedRows.map(row => row.cause)).toEqual(['provider_refused', 'recipient_ineligible']);
 
   const held = reader();
@@ -75,8 +76,9 @@ it('partitions expired authorized notices by stored refusal and preserves known 
     status: 'unconfirmed',
     limit: 25,
   });
-  expect(held.query.mock.calls[1][1].sql).toContain('NOT coalesce');
-  expect(held.query.mock.calls[1][1].params).not.toContain('lease_expired');
+  const [, [, heldPredicate]] = held.query.mock.calls;
+  expect(heldPredicate.sql).toContain('NOT coalesce');
+  expect(heldPredicate.params).not.toContain('lease_expired');
   expect(heldRows.map(row => row.cause)).toEqual([
     'acceptance_unknown',
     'acceptance_unknown',
@@ -111,7 +113,8 @@ it.each([
     await projectBillingDeliveries(failed.tx, authority, { status: 'failed', limit: 25 })
   ).toEqual([]);
   expect(failed.query).toHaveBeenCalledOnce();
-  expect(failed.query.mock.calls[0][0]).toBe(membershipRenewalNotices);
+  const [[failedTable]] = failed.query.mock.calls;
+  expect(failedTable).toBe(membershipRenewalNotices);
 
   const held = reader();
   const index = scenario.kind === 'renewal_notice' ? 2 : 0;

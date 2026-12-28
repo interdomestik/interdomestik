@@ -157,7 +157,8 @@ export async function projectBillingDeliveries(
   }
   const ownTenantAdmin = principal.role === ROLES.tenant_admin && tenantId === accessTenantId;
   if (page.status === 'failed') {
-    return ownTenantAdmin ? readIndividualDeliveries(tx, tenantId, page) : [];
+    if (!ownTenantAdmin) return [];
+    return await readIndividualDeliveries(tx, tenantId, page);
   }
   const sponsor = await readSponsorDeliveries(tx, accessTenantId, page, false);
   if (!ownTenantAdmin) return sponsor;

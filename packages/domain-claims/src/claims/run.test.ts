@@ -13,6 +13,12 @@ import {
   deliveryFailure,
 } from '@interdomestik/domain-communications/notification-deliveries/worker';
 
+async function expectUnconfirmedOnce(schedule: ReturnType<typeof setup>['schedule']) {
+  for (const expected of [{ unconfirmed: 1, failed: 0 }, { unconfirmed: 0 }]) {
+    await expect(schedule()).resolves.toMatchObject(expected);
+  }
+}
+
 describe('delivery state and leases', () => {
   it('leaves early work alone and only claims with enough scheduled time', async () => {
     const row = delivery({ nextAttemptAt: timestamp(start + 1) });
@@ -151,8 +157,7 @@ describe('delivery state and leases', () => {
         lastErrorCode: 'dispatch_authorized',
       });
       const h = setup(row);
-      expect(await h.schedule()).toMatchObject({ unconfirmed: 1, failed: 0 });
-      expect(await h.schedule()).toMatchObject({ unconfirmed: 0 });
+      await expectUnconfirmedOnce(h.schedule);
       expect(h.audit).toMatchObject([
         {
           action: 'notification.delivery_failed',
@@ -172,8 +177,9 @@ describe('delivery state and leases', () => {
     expect(await h.schedule()).toMatchObject({ queued: 1 });
     expect(h.audit).toEqual([]);
     h.setClock(Date.parse(row.nextAttemptAt));
-    expect(await h.schedule()).toMatchObject({ skipped: 1 });
-    expect(await h.schedule()).toMatchObject({ skipped: 0 });
+    for (const skipped of [1, 0]) {
+      await expect(h.schedule()).resolves.toMatchObject({ skipped });
+    }
     expect(h.audit).toMatchObject([
       { action: 'notification.delivery_failed', metadata: { code: 'recipient_out_of_scope' } },
     ]);
@@ -183,8 +189,7 @@ describe('delivery state and leases', () => {
   it('audits a timeout on the eighth attempt once across repeated passes', async () => {
     const h = setup(delivery({ attempts: 7 }));
     h.sendEmail.mockResolvedValue(ambiguous);
-    expect(await h.schedule()).toMatchObject({ unconfirmed: 1, failed: 0 });
-    expect(await h.schedule()).toMatchObject({ unconfirmed: 0 });
+    await expectUnconfirmedOnce(h.schedule);
     expect(h.audit).toMatchObject([
       {
         action: 'notification.delivery_failed',
