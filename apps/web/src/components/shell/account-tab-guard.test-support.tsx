@@ -2,9 +2,7 @@ import { ACCOUNT_TAB_MARKER } from '@/lib/account-tab-browser';
 import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, vi } from 'vitest';
-import type { ReactNode } from 'react';
 import { AccountTabGuard } from './account-tab-guard';
 
 export const fetchViewer = vi.fn();
@@ -63,18 +61,6 @@ export function openTab(person = member) {
       </QueryClientProvider>
     ),
   };
-}
-
-export function guardedScreen(person: typeof member, children: ReactNode) {
-  return (
-    <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ common: { tryAgain: 'Retry' } }}>
-      <QueryClientProvider client={new QueryClient()}>
-        <AccountTabGuard viewer={accountTabViewer(person)} landing="/sq">
-          {children}
-        </AccountTabGuard>
-      </QueryClientProvider>
-    </NextIntlClientProvider>
-  );
 }
 
 export async function announceMarker() {

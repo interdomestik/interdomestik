@@ -276,23 +276,4 @@ it.each([201, 403, 429, 503])('keeps a confirmed open form on HTTP %s', async st
   expect(input).toBeVisible();
   expect(input).toHaveValue('Unsent text');
   expect(replace).not.toHaveBeenCalled();
-  expect(screen.queryByRole('button', { name: 'tryAgain' })).not.toBeInTheDocument();
-  fireEvent(window, new Event('online'));
-  expect(fetchViewer).toHaveBeenCalledOnce();
-});
-
-it.each([true, false])('conceals after a failed check (restored: %s)', async restored => {
-  marker(member);
-  openTab();
-  fetchViewer.mockResolvedValueOnce(htmlResponse('', 503));
-  await act(() => Promise.resolve(fireEvent.focus(window)));
-  const finishCheck = holdResponse();
-  if (restored) await pageshow(true);
-  else {
-    marker(otherMember);
-    await announceMarker();
-  }
-  expect(screen.getByText('Synthetic case')).not.toBeVisible();
-  await finishCheck(response(otherMember));
-  expect(replace).toHaveBeenCalledExactlyOnceWith('/sq/dashboard');
 });
